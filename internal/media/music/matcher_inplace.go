@@ -153,7 +153,7 @@ func (r *batchResult) addUnverified(pending []pendingFile) {
 	first := r.observed[pending[0].index]
 	work := newWorkIdentity(first)
 	folder := path.Dir(first.File.RelPath)
-	key := strings.ToLower(path.Join(r.rootPath, folder)) + "|" + strings.ToLower(work.CanonicalTitle)
+	key := localAlbumKey(r.rootPath, folder, work.CanonicalTitle)
 	r.unverifiedArtist = first.Probe.Tags.First("albumartist", "album_artist", "artist")
 	if r.unverifiedArtist == "" {
 		r.unverifiedArtist, _ = folderNames(r.rootPath, folder)
@@ -242,6 +242,7 @@ func (m Matcher) fingerprintPass(
 			slog.String("path", out.observed[named[0].index].File.RelPath), slog.Any("error", err))
 		for _, file := range named {
 			out.note(file.index, library.AttemptPass{Pass: PassFingerprint, Outcome: PassOutcomeFailed})
+			out.unanswered[file.index] = true
 		}
 		return append(pending, named...)
 	}
@@ -299,6 +300,7 @@ func (m Matcher) namesFromAudio(
 			m.logger.Warn("acoustid lookup failed",
 				slog.String("path", out.observed[file.index].File.RelPath), slog.Any("error", err))
 			out.note(file.index, library.AttemptPass{Pass: PassFingerprint, Outcome: PassOutcomeFailed})
+			out.unanswered[file.index] = true
 			continue
 		}
 		recognised[i] = namedRecordings(matches)
@@ -514,6 +516,7 @@ func (m Matcher) runChain(
 			Confidence: result.Best.ExternalID.Confidence, Work: newWorkIdentity(one),
 			Edition: newEditionLink(one), RootFolderID: out.rootFolderID, MediaObjectID: mediaObjectID,
 		}, ReadTrackFile(mediaObjectID, one.File.RelPath, one.Probe.Tags))
+		delete(out.unanswered, file.index)
 	}
 	return pending
 }
@@ -657,6 +660,7 @@ func (m Matcher) matchAlbum(ctx context.Context, out *batchResult, group []pendi
 			slog.String("path", out.observed[group[0].index].File.RelPath), slog.Any("error", err))
 		for _, file := range group {
 			out.note(file.index, library.AttemptPass{Pass: PassAlbumMatch, Outcome: PassOutcomeFailed})
+			out.unanswered[file.index] = true
 		}
 		return AlbumDecision{}, err
 	}
@@ -720,6 +724,7 @@ func applyAlbumDecision(
 				continue
 			}
 			out.identify(file.index, albumLink(out, file.index, *decision.Best), albumTrackFile(out, file.index, track))
+			delete(out.unanswered, file.index)
 		}
 		return unplaced
 	case AlbumAmbiguous:

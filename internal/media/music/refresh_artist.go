@@ -160,9 +160,12 @@ func (j *EnrichJob) refreshAlbums(ctx, fresh context.Context, workIDs []int64, m
 
 // RefreshAlbum is RefreshArtist for one album: Radarr's per-item "Refresh" (asked 2026-09-30).
 func (j *EnrichJob) RefreshAlbum(ctx context.Context, workID int64) error {
-	refreshed, _, err := j.refreshAlbums(ctx, musicbrainz.WithFresh(ctx), []int64{workID}, true)
+	refreshed, failure, err := j.refreshAlbums(ctx, musicbrainz.WithFresh(ctx), []int64{workID}, true)
 	if err != nil {
 		return err
+	}
+	if failure != nil {
+		return fmt.Errorf("music: refresh album %d: %w", workID, failure)
 	}
 	j.logger.Info("album refreshed", slog.Int64("work_id", workID), slog.Bool("found", len(refreshed) == 1))
 	return nil

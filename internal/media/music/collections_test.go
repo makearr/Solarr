@@ -39,6 +39,29 @@ func (f fakeAlbumWikidata) ItemFranchises(context.Context, []string) (map[string
 	return f.parts, nil
 }
 
+// goneAlbums answers every album as one MusicBrainz no longer has.
+type goneAlbums struct{ fakeAlbumSeries }
+
+func (g *goneAlbums) Album(_ context.Context, _ musicbrainz.Priority, mbid, _ string) (musicbrainz.ReleaseGroup, musicbrainz.Release, error) {
+	g.asked = append(g.asked, mbid)
+	return musicbrainz.ReleaseGroup{}, musicbrainz.Release{}, musicbrainz.ErrNotFound
+}
+
+func TestCollectionPass_AnAlbumMusicBrainzNoLongerHasIsAskedOnce(t *testing.T) {
+	opened := openKnownAlbumsLibrary(t)
+	addAlbum(t, library.NewSeries(opened), "Brightwater", "rg-gone")
+	source := &goneAlbums{}
+	pass := music.CollectionPass{MusicBrainz: source, Franchises: library.NewFranchises(opened), Wikidata: fakeAlbumWikidata{}, Logger: slog.New(slog.DiscardHandler)}
+	for range 2 {
+		if err := pass.Run(t.Context(), jobs.Job{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !reflect.DeepEqual(source.asked, []string{"rg-gone"}) {
+		t.Errorf("asked = %v, want the album once", source.asked)
+	}
+}
+
 type fakeAlbumSeries struct {
 	types  map[string][]string
 	series map[string][]musicbrainz.Series

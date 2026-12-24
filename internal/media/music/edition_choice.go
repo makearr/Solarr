@@ -31,6 +31,7 @@ func chooseRelease(group musicbrainz.ReleaseGroup, releases []musicbrainz.Releas
 	return editionChoice{}, false
 }
 
+// trackCount counts a release's tracks without its hidden pregaps.
 func trackCount(release musicbrainz.Release) int {
 	count := 0
 	for _, medium := range release.Media {

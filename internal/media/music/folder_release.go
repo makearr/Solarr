@@ -59,7 +59,7 @@ func folderReleases(ctx context.Context, lookup AlbumLookup, folder string, file
 		if err != nil {
 			return nil, fmt.Errorf("music: folder release %q: releases of %s: %w", folder, group.MBID, err)
 		}
-		if slices.ContainsFunc(releases, func(release musicbrainz.Release) bool { return trackCountClose(owedTracks(release), files) }) {
+		if slices.ContainsFunc(releases, func(release musicbrainz.Release) bool { return trackCountClose(trackCount(release), files) }) {
 			confirmed = append(confirmed, group.ReleaseGroup)
 		}
 	}
@@ -146,19 +146,6 @@ func onlyNamed(candidates []model.Identification, tied []int, named []musicbrain
 // trackCountClose allows a tenth of the folder, at least one track, for a bonus track or a missing hidden one.
 func trackCountClose(tracks, files int) bool {
 	return tracks > 0 && abs(tracks-files) <= max(1, files/10)
-}
-
-// owedTracks counts a release's tracks without its hidden pregaps.
-func owedTracks(release musicbrainz.Release) int {
-	count := 0
-	for _, medium := range release.Media {
-		for _, track := range medium.Tracks {
-			if !track.Optional {
-				count++
-			}
-		}
-	}
-	return count
 }
 
 // commonDirectory is the deepest folder holding every one of relPaths, "." for the inspected root itself.

@@ -729,6 +729,8 @@ type Querier interface {
 	// The person detail page's own need: every alias this person is known by.
 	ListAliasesForPerson(ctx context.Context, personID int64) ([]string, error)
 	ListAliasesOfTag(ctx context.Context, tagID int64) ([]string, error)
+	// The other names of those artists: a release may carry one of them.
+	ListAliasesOfWantedAlbumArtists(ctx context.Context) ([]ListAliasesOfWantedAlbumArtistsRow, error)
 	// Every credit anywhere under a work, at any scope. Coverage counts use this;
 	// the work-level listing above deliberately does not.
 	ListAllCreditsUnderWork(ctx context.Context, workID int64) ([]Credit, error)
@@ -1283,8 +1285,8 @@ type Querier interface {
 	ListVideoWithoutHashOrPreview(ctx context.Context, arg ListVideoWithoutHashOrPreviewParams) ([]ListVideoWithoutHashOrPreviewRow, error)
 	// Video files scanned before oshash was written at scan time; under 64 KiB the hash is undefined, so those never list.
 	ListVideoWithoutOshash(ctx context.Context, arg ListVideoWithoutOshashParams) ([]ListVideoWithoutOshashRow, error)
-	// RSS sync: the monitored, incomplete albums credited to an artist of this name or alias, ignoring case.
-	ListWantedAlbumsByArtistName(ctx context.Context, arg ListWantedAlbumsByArtistNameParams) ([]int64, error)
+	// RSS sync: every monitored album a release could still satisfy or better, with each artist credited for it.
+	ListWantedAlbumArtists(ctx context.Context) ([]ListWantedAlbumArtistsRow, error)
 	// The missing parts of one or more libraries, newest first or oldest first, whose work or own title holds a text: monitored, out (past their time and grace, as PartOut says), and no file covers them (Sonarr's Wanted, Missing).
 	ListWantedParts(ctx context.Context, arg ListWantedPartsParams) ([]ListWantedPartsRow, error)
 	// Which of several works the library has an item for, work ids given as a JSON array.

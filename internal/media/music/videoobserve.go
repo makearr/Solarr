@@ -54,11 +54,7 @@ func attachVideoFile(ctx context.Context, desired *library.Desired, categories C
 	if !found {
 		return nil
 	}
-	profileID := defaultProfileID
-	if category.QualityProfileID != nil {
-		profileID = *category.QualityProfileID
-	}
-	if _, err := desired.EnsureAlbumItem(ctx, library.AlbumRequest{WorkID: workID, CategoryID: categoryID, ProfileID: profileID, RequiredWithoutParts: 1}); err != nil {
+	if _, err := desired.EnsureAlbumItem(ctx, library.AlbumRequest{WorkID: workID, CategoryID: categoryID, ProfileID: libraryProfile(category, defaultProfileID), RequiredWithoutParts: 1}); err != nil {
 		return fmt.Errorf("item of video work %d: %w", workID, err)
 	}
 	items, err := desired.AlbumItemsForWork(ctx, workID)

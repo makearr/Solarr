@@ -65,7 +65,7 @@ func InspectVideo(relPath string, probe mediatool.Probe, libraryKind string) Vid
 		claim.Year, _ = strconv.Atoi(match[1] + match[2])
 	}
 	if claim.Year == 0 {
-		claim.Year = leadingYear(probe.Tags.First("date", "year", "originaldate"))
+		claim.Year = yearOf(probe.Tags.First("date", "year", "originaldate"))
 	}
 	name = strings.TrimSpace(videoNoise.ReplaceAllString(name, ""))
 	name = strings.TrimSpace(strings.NewReplacer("_", " ").Replace(videoBracket.ReplaceAllString(name, "")))
@@ -86,17 +86,6 @@ func InspectVideo(relPath string, probe mediatool.Probe, libraryKind string) Vid
 	}
 	claim.Subtype = videoSubtype(libraryKind, probe.Measured.Duration)
 	return claim
-}
-
-func leadingYear(date string) int {
-	if len(date) < 4 {
-		return 0
-	}
-	year, err := strconv.Atoi(date[:4])
-	if err != nil {
-		return 0
-	}
-	return year
 }
 
 func videoSubtype(libraryKind string, duration time.Duration) string {

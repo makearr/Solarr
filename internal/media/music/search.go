@@ -558,10 +558,8 @@ func targetIdentity(detail library.WorkDetail, item librarydb.DesiredItem, artis
 
 // primaryArtistName reads the artist=ord0 credit, falling back to the denormalised sort name for works without one.
 func primaryArtistName(detail library.WorkDetail) string {
-	for _, credit := range detail.Credits {
-		if credit.Role == "artist" {
-			return credit.PersonName
-		}
+	if artist, found := firstArtistCredit(detail.Credits); found {
+		return artist
 	}
 	return detail.Work.LeadPersonSortName.String
 }

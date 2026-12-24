@@ -11,7 +11,7 @@ import (
 
 func TestSearchItem_HoldsReleasesAgainstTheArtistsRules(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	filters := library.NewReleaseFilters(env.library)
 	artist, err := library.NewPeople(env.library).ResolvePerson(t.Context(), env.clock.Now(), library.PersonLink{
 		Provider: "test", ExternalID: "Nosi Zada", Person: library.PersonIdentity{Name: "Nosi Zada"},
@@ -25,7 +25,7 @@ func TestSearchItem_HoldsReleasesAgainstTheArtistsRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
-		return []indexer.RawItem{rawItem("guid-1", "Nosi Zada-Discovery-2001-FLAC-BADGRP")}, nil
+		return []indexer.RawItem{rawItem("guid-1", "Nosi Zada-Devokavur-2001-FLAC-BADGRP")}, nil
 	}}
 	search := env.search()
 	search.ReleaseFilters = &filters
@@ -49,7 +49,7 @@ func TestSearchItem_HoldsReleasesAgainstTheArtistsRules(t *testing.T) {
 
 func TestSearchItem_AnIndexerLimitedToATagIsAskedOnlyForItemsCarryingIt(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	people := library.NewPeople(env.library)
 	tag, err := people.CreateTag(t.Context(), "Rare", "", 0)
 	if err != nil {
@@ -61,7 +61,7 @@ func TestSearchItem_AnIndexerLimitedToATagIsAskedOnlyForItemsCarryingIt(t *testi
 	asked := 0
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
 		asked++
-		return []indexer.RawItem{rawItem("guid-1", "Nosi Zada-Discovery-2001-FLAC-GRP")}, nil
+		return []indexer.RawItem{rawItem("guid-1", "Nosi Zada-Devokavur-2001-FLAC-GRP")}, nil
 	}}
 	search := env.search()
 	conn := []music.IndexerConn{{ID: 1, Impl: "newznab", Client: searcher}}
@@ -70,7 +70,7 @@ func TestSearchItem_AnIndexerLimitedToATagIsAskedOnlyForItemsCarryingIt(t *testi
 		if err != nil {
 			t.Fatal(err)
 		}
-		feed, err := search.JudgeFeed(t.Context(), item.ID, conn[0], []indexer.RawItem{rawItem("guid-2", "Nosi Zada-Discovery-2001-FLAC-GRP")}, env.clock.Now())
+		feed, err := search.JudgeFeed(t.Context(), item.ID, conn[0], []indexer.RawItem{rawItem("guid-2", "Nosi Zada-Devokavur-2001-FLAC-GRP")}, env.clock.Now())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -89,7 +89,7 @@ func TestSearchItem_AnIndexerLimitedToATagIsAskedOnlyForItemsCarryingIt(t *testi
 
 func TestSearchItem_ATagsQualityProfileReplacesTheLibrarysButNotTheItemsOwn(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	strict, err := env.settings.CreateQualityProfile(t.Context(), "no-mp3", rejectMP3Rules, `{}`)
 	if err != nil {
 		t.Fatal(err)
@@ -100,7 +100,7 @@ func TestSearchItem_ATagsQualityProfileReplacesTheLibrarysButNotTheItemsOwn(t *t
 		t.Fatal(err)
 	}
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
-		return []indexer.RawItem{rawItem("guid-1", "Nosi Zada-Discovery-2001-MP3-GRP")}, nil
+		return []indexer.RawItem{rawItem("guid-1", "Nosi Zada-Devokavur-2001-MP3-GRP")}, nil
 	}}
 	search := env.search()
 	outcome := func() model.Outcome {

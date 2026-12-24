@@ -123,7 +123,7 @@ func (p *process) musicModule() music.Module {
 	})
 	rename := music.RenameConfig{Works: library.NewWorks(p.library)}
 	feed := music.Feed{
-		Grab: p.musicGrab(), Indexers: p.indexerConns, WantedByArtist: library.NewHunt(p.library).WantedAlbumsByArtist, Logger: p.logger,
+		Grab: p.musicGrab(), Indexers: p.indexerConns, Wanted: library.NewHunt(p.library).WantedAlbums, Logger: p.logger,
 	}
 	check := music.CutoffJob{
 		Desired: library.NewDesired(p.library), Settings: p.cache, Recycle: p.recycleSuperseded,

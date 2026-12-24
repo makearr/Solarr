@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -130,8 +128,7 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 	}
 	var candidates []media.FollowCandidate
 	for _, group := range admitted {
-		year, _ := strconv.ParseInt(strings.SplitN(group.FirstReleaseDate, "-", 2)[0], 10, 64)
-		candidate := media.FollowCandidate{Provider: ProviderReleaseGroup, ExternalID: group.MBID, Title: group.Title, Year: year, Held: heldSet[heldKey{ProviderReleaseGroup, group.MBID}]}
+		candidate := media.FollowCandidate{Provider: ProviderReleaseGroup, ExternalID: group.MBID, Title: group.Title, Year: int64(yearOf(group.FirstReleaseDate)), Held: heldSet[heldKey{ProviderReleaseGroup, group.MBID}]}
 		if follow.SubjectType == "person" {
 			candidate.Role = CreditRoleArtist
 		}
@@ -167,6 +164,7 @@ func (f Following) withListedByLidarr(ctx context.Context, follow media.Follow, 
 		known[group.MBID] = true
 	}
 	listed := make(map[string]bool, len(albums))
+	groups = slices.Clip(groups)
 	for _, album := range albums {
 		if album.ForeignAlbumID == "" {
 			continue
@@ -174,7 +172,7 @@ func (f Following) withListedByLidarr(ctx context.Context, follow media.Follow, 
 		listed[album.ForeignAlbumID] = true
 		if !known[album.ForeignAlbumID] {
 			known[album.ForeignAlbumID] = true
-			groups = append(slices.Clone(groups), musicbrainz.ReleaseGroup{
+			groups = append(groups, musicbrainz.ReleaseGroup{
 				MBID: album.ForeignAlbumID, Title: album.Title, FirstReleaseDate: leadingDate(album.ReleaseDate),
 			})
 		}
@@ -214,14 +212,14 @@ func (f Following) videoCandidates(ctx context.Context, follow media.Follow) ([]
 	for _, recording := range catalogue.Recordings {
 		candidate := media.FollowCandidate{Provider: ProviderVideoRecording, ExternalID: recording.RecordingMBID, Title: recording.Title, Role: CreditRoleArtist}
 		if group, found := earliestGroup(recording.ReleaseGroups); found {
-			candidate.Year = int64(leadingYear(group.FirstReleaseDate))
+			candidate.Year = int64(yearOf(group.FirstReleaseDate))
 			candidate.Also = map[string]string{ProviderVideoAlbum: VideoAlbumID(group.MBID, recording.RecordingMBID)}
 		}
 		candidates = append(candidates, candidate)
 	}
 	for _, concert := range catalogue.Concerts {
 		candidates = append(candidates, media.FollowCandidate{
-			Provider: ProviderLiveVideo, ExternalID: concert.MBID, Title: concert.Title, Year: int64(leadingYear(concert.FirstReleaseDate)), Role: CreditRoleArtist,
+			Provider: ProviderLiveVideo, ExternalID: concert.MBID, Title: concert.Title, Year: int64(yearOf(concert.FirstReleaseDate)), Role: CreditRoleArtist,
 		})
 	}
 	slices.SortStableFunc(candidates, func(a, b media.FollowCandidate) int { return int(b.Year - a.Year) })
@@ -300,7 +298,7 @@ func (f Following) addVideo(ctx context.Context, follow media.Follow, category s
 	if err := f.People.AddLeadCredit(ctx, workIDs[0], follow.SubjectID, CreditRoleArtist); err != nil {
 		return fmt.Errorf("music: credit video: %w", err)
 	}
-	profileID := f.libraryProfile(category)
+	profileID := libraryProfile(category, f.DefaultProfileID)
 	if f.VideoProfile != nil {
 		if id := f.VideoProfile(category); id != 0 {
 			profileID = id
@@ -313,19 +311,12 @@ func (f Following) addVideo(ctx context.Context, follow media.Follow, category s
 		return fmt.Errorf("music: ensure video item: %w", err)
 	}
 	// The library's own profiles judge sound; the item's choice makes the video profile the one that judges it.
-	if profileID != f.libraryProfile(category) {
+	if profileID != libraryProfile(category, f.DefaultProfileID) {
 		if err := f.Desired.SetProfileOverride(ctx, item.ID, &profileID); err != nil {
 			return fmt.Errorf("music: video profile: %w", err)
 		}
 	}
 	return nil
-}
-
-func (f Following) libraryProfile(category settings.Category) int64 {
-	if category.QualityProfileID != nil {
-		return *category.QualityProfileID
-	}
-	return f.DefaultProfileID
 }
 
 // releaseGroupsOf browses the subject's release groups: an artist's whole discography, a label's catalogue from
@@ -382,7 +373,7 @@ func (f Following) AddFollowed(ctx context.Context, follow media.Follow, candida
 	if candidate.Provider == ProviderVideoRecording || candidate.Provider == ProviderLiveVideo {
 		return f.addVideo(ctx, follow, category, candidate)
 	}
-	profileID := f.libraryProfile(category)
+	profileID := libraryProfile(category, f.DefaultProfileID)
 	workIDs, err := f.Identity.ResolveWorks(ctx, f.Clock.Now(), []library.WorkLink{{
 		Provider: ProviderReleaseGroup, ExternalID: candidate.ExternalID, Confidence: 1.0,
 		Work: library.WorkIdentity{MediaType: string(MediaType), CanonicalTitle: candidate.Title, SortTitle: library.SortTitle(candidate.Title)},

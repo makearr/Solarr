@@ -126,6 +126,21 @@ func TestResolveUnidentified_CreatesTheWorkLinksTheRootFolderAndClearsTheQueue(t
 	}
 }
 
+// MusicBrainz answers a merged album's old id with the album it became: that is the id the library keeps.
+func TestResolveUnidentified_AMergedAlbumIsKeptUnderItsCurrentID(t *testing.T) {
+	source := &fakeSource{rg: musicbrainz.ReleaseGroup{MBID: "rg-current", Title: "Zuroveguv Wants to Dance"}}
+	opened, identity, unidentified, provider, fake := newResolveFixture(t, source)
+	mediaObjectID := queueEntry(t, opened, unidentified, 7, "Artist/Album/01.flac", "h1")
+	workID, err := music.ResolveUnidentified(t.Context(), fake, provider, identity, unidentified, mediaObjectID, music.ProviderReleaseGroup, "rg-old")
+	if err != nil {
+		t.Fatalf("ResolveUnidentified: %v", err)
+	}
+	detail, err := library.NewWorks(opened).Detail(t.Context(), workID)
+	if err != nil || len(detail.ExternalIDs) != 1 || detail.ExternalIDs[0].ExternalID != "rg-current" {
+		t.Errorf("ids = %+v, %v; want the current id alone", detail.ExternalIDs, err)
+	}
+}
+
 // Resolving the same candidate twice (a double click, or a retry after a
 // network blip left the client unsure) must not create a second work --
 // ResolveWorks' own find-or-create idempotency already guarantees this, this

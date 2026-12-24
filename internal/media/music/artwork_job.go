@@ -189,6 +189,11 @@ const peopleImagesPerRun = 200
 // sweepPeopleImages fetches the portraits of credited artists whose picture address is known and whose picture is not
 // there yet: a fetch that failed during enrichment, or one that never ran.
 func (j *ArtworkJob) sweepPeopleImages(ctx context.Context, progress *jobs.Progress) error {
+	const scope = "music.artwork:person"
+	waiting, err := j.patience.Waiting(ctx, scope)
+	if err != nil {
+		return fmt.Errorf("music: artwork: %w", err)
+	}
 	var after int64
 	for fetched := 0; fetched < peopleImagesPerRun; {
 		people, err := j.artworks.MusicPeopleWithUnfetchedImage(ctx, after, 50)
@@ -200,13 +205,28 @@ func (j *ArtworkJob) sweepPeopleImages(ctx context.Context, progress *jobs.Progr
 			if err := ctx.Err(); err != nil {
 				return err
 			}
+			key := strconv.FormatInt(person.PersonID, 10)
+			if _, wait := waiting[key]; wait {
+				continue
+			}
 			source, err := j.download(ctx, person.ImageURL)
 			if err == nil {
 				err = j.storeImage(ctx, person.PersonID, person.ImageURL, source)
 			}
-			if err != nil {
+			if errors.Is(err, httpx.ErrCircuitOpen) {
+				// The host is down, which says nothing of the portraits left: the next sweep asks for them.
+				return nil
+			}
+			if err != nil && ctx.Err() == nil {
 				j.logger.WarnContext(ctx, "artist portrait not fetched", slog.Int64("person_id", person.PersonID), slog.Any("error", err))
-				// Noted as looked for, so one dead address does not hold the sweep's place every run.
+			}
+			if err != nil && !portraitMiss(err) && ctx.Err() == nil {
+				if err := j.patience.Failed(ctx, scope, []string{key}); err != nil {
+					return fmt.Errorf("music: artwork: %w", err)
+				}
+			}
+			if portraitMiss(err) {
+				// Noted as looked for, so a dead address is not fetched again every run.
 				if markErr := j.artworks.RecordPersonArtworkAbsent(ctx, person.PersonID, j.clock.Now().Unix()); markErr != nil {
 					return markErr
 				}
@@ -293,6 +313,11 @@ func (j *ArtworkJob) sweep(
 	ctx context.Context, progress *jobs.Progress, ask library.ArtworkAsk, page artworkPage, lookup artworkSource,
 ) error {
 	kind := ask.Source
+	scope := "music.artwork:" + kind
+	waiting, err := j.patience.Waiting(ctx, scope)
+	if err != nil {
+		return fmt.Errorf("music: artwork: %w", err)
+	}
 	total, failed, skipped := 0, 0, 0
 	var afterWorkID int64
 	for {
@@ -308,11 +333,6 @@ func (j *ArtworkJob) sweep(
 			break
 		}
 
-		scope := "music.artwork:" + kind
-		waiting, err := j.patience.Waiting(ctx, scope)
-		if err != nil {
-			return fmt.Errorf("music: artwork: %w", err)
-		}
 		var due []int
 		for index, candidate := range batch {
 			if _, wait := waiting[strconv.FormatInt(candidate.WorkID, 10)]; !wait {
@@ -399,6 +419,12 @@ func artworkMiss(err error) bool {
 	return false
 }
 
+// portraitMiss is artworkMiss for an artist's photo: Wikimedia refuses a busy client with 403, which is no missing photo.
+func portraitMiss(err error) bool {
+	var refused *httpx.StatusError
+	return artworkMiss(err) && (!errors.As(err, &refused) || refused.Status != http.StatusForbidden)
+}
+
 func (j *ArtworkJob) processOne(ctx context.Context, candidate library.ArtworkCandidate, lookup artworkSource) error {
 	imageURL, err := lookup(ctx, candidate.MBID)
 	if err != nil {
@@ -423,9 +449,6 @@ func (j *ArtworkJob) download(ctx context.Context, imageURL string) ([]byte, err
 		return nil, fmt.Errorf("fetch image: %w", err)
 	}
 	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("fetch image: status %d", response.StatusCode)
-	}
 	source, err := httpx.ReadLimited(response.Body, maxImageBytes)
 	if err != nil {
 		return nil, fmt.Errorf("read image: %w", err)

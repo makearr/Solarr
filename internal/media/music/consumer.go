@@ -154,15 +154,11 @@ func DiscoverWanted(
 	if !found || category.MonitorDiscovered == settings.MonitorDiscoveredNone {
 		return nil
 	}
-	profileID := defaultProfileID
-	if category.QualityProfileID != nil {
-		profileID = *category.QualityProfileID
-	}
 	monitored := category.MonitorDiscovered == settings.MonitorDiscoveredMonitored
 	now := cl.Now().Unix()
 
 	item, err := desired.EnsureAlbumItem(ctx, library.AlbumRequest{
-		WorkID: workID, CategoryID: categoryID, ProfileID: profileID, Monitored: monitored,
+		WorkID: workID, CategoryID: categoryID, ProfileID: libraryProfile(category, defaultProfileID), Monitored: monitored,
 	})
 	if err != nil {
 		return fmt.Errorf("ensure album item for work %d: %w", workID, err)

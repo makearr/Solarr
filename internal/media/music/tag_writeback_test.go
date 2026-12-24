@@ -24,10 +24,12 @@ import (
 // fakeTagFiles records every edit and answers each key it was given as changed.
 type fakeTagFiles struct {
 	mediatool.Tool
-	fs         fsx.FS
-	refuse     map[string]bool
-	failBatch  error
-	edits      []mediatool.TagEdit
+	fs        fsx.FS
+	refuse    map[string]bool
+	failBatch error
+	edits     []mediatool.TagEdit
+	// changed is a key every write reports as changed besides those it filled.
+	changed    string
 	coverSeen  bool
 	coverFound bool
 }
@@ -50,6 +52,9 @@ func (f *fakeTagFiles) WriteTags(_ context.Context, edits []mediatool.TagEdit) (
 		f.edits = append(f.edits, edit)
 		for key := range edit.Fill {
 			results[i].Changed = append(results[i].Changed, key)
+		}
+		if f.changed != "" {
+			results[i].Changed = append(results[i].Changed, f.changed)
 		}
 		if _, err := f.fs.Lstat(edit.Path); err == nil {
 			_ = fsx.WriteAtomic(f.fs, edit.Path, func(w io.Writer) error { _, err := w.Write([]byte("tagged")); return err })
@@ -220,6 +225,32 @@ func TestTagWriteback_EmbedsAFetchedCover(t *testing.T) {
 	}
 	if _, err := fixture.fs.Stat("/cache/tag-covers/work-1-cover.jpg"); err == nil {
 		t.Error("the JPEG copy outlived the run")
+	}
+	// The tagged copy took the library's name, so the object is that copy now: a later move compares its size.
+	fixture.tool.changed = "cover"
+	fixture.roots[0].Options.WriteIDs = true
+	fixture.run(t)
+	var size int64
+	if err := fixture.opened.Read().QueryRowContext(t.Context(), "SELECT size_bytes FROM media_object").Scan(&size); err != nil {
+		t.Fatal(err)
+	}
+	if size != int64(len("tagged")) {
+		t.Errorf("object = %d bytes, want the %d of the copy swapped in", size, len("tagged"))
+	}
+}
+
+// A cover that cannot be prepared leaves the file at what it already carries: it is not sent to the helper every run.
+func TestTagWriteback_ACoverThatCannotBePreparedDoesNotRewriteTheFile(t *testing.T) {
+	fixture := newTagWritebackJob(t, music.TagRoot{ID: 1, Path: "/music", Options: music.TagOptions{WriteIDs: true, EmbedCover: true}})
+	workID := identifyFile(t, fixture.opened, "Heka/Zanuvode/01.m4a", "rg-1", "rel-1")
+	if err := library.NewArtworks(fixture.opened).Record(t.Context(), workID, "", "work-1-cover", 8, 8, 5); err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+	if edits := fixture.run(t); len(edits) != 1 || edits[0].Cover != "" {
+		t.Fatalf("first run wrote %v, want the ids without a cover", edits)
+	}
+	if edits := fixture.run(t); len(edits) != 0 {
+		t.Errorf("second run wrote %v, want nothing", edits)
 	}
 }
 

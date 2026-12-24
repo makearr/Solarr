@@ -1,6 +1,7 @@
 package music
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -171,11 +172,13 @@ var errNoExternalID = errors.New("music: identification has no external id to re
 // discs that release spans, and which track each file is, keyed by the file's own RelPath.
 type AlbumPlacement struct {
 	ReleaseMBID string
-	// AlbumTitle and ArtistName are the release's as MusicBrainz spells them, what enrichment names the album by.
-	AlbumTitle string
-	ArtistName string
-	DiscCount  int
-	Tracks     map[string]ReleaseTrack
+	// AlbumTitle and ArtistName are the album's as MusicBrainz spells them and ReleaseYear is the release's, else the
+	// album's: what enrichment names it by, so the import's path stays the library's own.
+	AlbumTitle  string
+	ArtistName  string
+	ReleaseYear *int64
+	DiscCount   int
+	Tracks      map[string]ReleaseTrack
 }
 
 // PlacementOf is the album decision as a unit's placement; nil unless an album was identified.
@@ -183,11 +186,13 @@ func PlacementOf(decision AlbumDecision, relPaths []string) *AlbumPlacement {
 	if decision.Best == nil {
 		return nil
 	}
+	matched := decision.Best.Candidate
 	placement := &AlbumPlacement{
-		ReleaseMBID: decision.Best.Candidate.Release.MBID,
-		AlbumTitle:  decision.Best.Candidate.Release.Title,
-		ArtistName:  decision.Best.Candidate.ArtistCredit,
-		DiscCount:   len(decision.Best.Candidate.Release.Media),
+		ReleaseMBID: matched.Release.MBID,
+		AlbumTitle:  cmp.Or(matched.ReleaseGroup.Title, matched.Release.Title),
+		ArtistName:  matched.ArtistCredit,
+		ReleaseYear: cmp.Or(parseYear(matched.Release.Date), parseYear(matched.ReleaseGroup.FirstReleaseDate)),
+		DiscCount:   len(matched.Release.Media),
 		Tracks:      make(map[string]ReleaseTrack, len(relPaths)),
 	}
 	for index, relPath := range relPaths {
@@ -274,6 +279,9 @@ func (c Committer) CommitMatchedUnit(
 		artist, _ = folderNames(sourceRoot, unit.Directory)
 	}
 	year := parseYear(representative.First("date", "year"))
+	if matched != nil && matched.ReleaseYear != nil {
+		year = matched.ReleaseYear
+	}
 	var knownWorkID int64
 	known, found, err := c.identity.KnownWork(ctx, best.ExternalID.Provider, best.ExternalID.ExternalID)
 	if err != nil {

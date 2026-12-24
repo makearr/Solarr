@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
-	"strconv"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -166,7 +165,7 @@ func (a Adder) addAlbum(ctx context.Context, category settings.Category, request
 		a.Logger.Warn("added album listed without all its artists until the next refresh", slog.Int64("work_id", workID), slog.Any("error", err))
 	}
 
-	profileID := a.libraryProfile(category)
+	profileID := libraryProfile(category, a.DefaultProfileID)
 	if request.ProfileID != nil {
 		profileID = *request.ProfileID
 	}
@@ -177,7 +176,7 @@ func (a Adder) addAlbum(ctx context.Context, category settings.Category, request
 	if err != nil {
 		return media.AddResult{}, fmt.Errorf("ensure album item: %w", err)
 	}
-	if request.ProfileID != nil && resolutions[0].WorkCreated && *request.ProfileID != a.libraryProfile(category) {
+	if request.ProfileID != nil && resolutions[0].WorkCreated && *request.ProfileID != libraryProfile(category, a.DefaultProfileID) {
 		if err := a.Desired.SetProfileOverride(ctx, item.ID, request.ProfileID); err != nil {
 			return media.AddResult{}, fmt.Errorf("keep the chosen quality profile: %w", err)
 		}
@@ -192,12 +191,12 @@ func (a Adder) addAlbum(ctx context.Context, category settings.Category, request
 	return media.AddResult{Kind: AddKindAlbum, WorkID: workID, Searching: searching, Created: resolutions[0].WorkCreated}, nil
 }
 
-// libraryProfile is the profile an album gets when the add names none.
-func (a Adder) libraryProfile(category settings.Category) int64 {
+// libraryProfile is the profile an album of the library gets when nothing chose one for it.
+func libraryProfile(category settings.Category, fallback int64) int64 {
 	if category.QualityProfileID != nil {
 		return *category.QualityProfileID
 	}
-	return a.DefaultProfileID
+	return fallback
 }
 
 // creditArtists records an added album's artists at once, so a search before enrichment has an artist to ask for.
@@ -299,9 +298,5 @@ func LibraryFollowFilters(category settings.Category) (string, error) {
 
 // partialDateYear reads the year off a MusicBrainz partial date ("1978", "1978-01", "1978-01-12"); 0 when it has none.
 func partialDateYear(date string) int64 {
-	if len(date) < 4 {
-		return 0
-	}
-	year, _ := strconv.ParseInt(date[:4], 10, 64)
-	return year
+	return int64(yearOf(date))
 }

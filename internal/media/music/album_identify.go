@@ -100,7 +100,23 @@ func IdentifyAlbum(
 	if len(candidates) == 0 && calls > 0 && len(failures) == calls {
 		return AlbumDecision{}, fmt.Errorf("music: identify album: every lookup failed: %w", errors.Join(failures...))
 	}
-	return DecideAlbum(locals, candidates), nil
+	decision := DecideAlbum(locals, candidates)
+	// The album may be the one a source could not be asked about: only an answer from all of them says there is none.
+	if outage := outagesOf(failures); outage != nil && !decision.settled() {
+		return AlbumDecision{}, fmt.Errorf("music: identify album: not every lookup answered: %w", outage)
+	}
+	return decision, nil
+}
+
+// outagesOf joins the failures that are no answer; a retired id and a kind no source can look up are answers.
+func outagesOf(failures []error) error {
+	var outages []error
+	for _, failure := range failures {
+		if !errors.Is(failure, musicbrainz.ErrNotFound) && !errors.Is(failure, musicbrainz.ErrNoCapableSource) {
+			outages = append(outages, failure)
+		}
+	}
+	return errors.Join(outages...)
 }
 
 // albumFetchConcurrency is how many recalled groups are looked up at once: each lookup waits

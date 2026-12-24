@@ -5,6 +5,11 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- More results: RSS finds a wanted album however the release spells its artist (accents, "The", punctuation, a guest), and also albums that are only below their cutoff and wanted music videos.
+- Fixed: music whose lookup failed because MusicBrainz was out of reach is tried again instead of counting as unknown; a year in a file name is no longer read as a track number.
+- Fixed: a newly imported album no longer shows up at once as a rename; albums of artists Lidarr does not monitor are imported unmonitored.
+- Fixed: an album cover that cannot be read no longer rewrites the album's files on every run, and embedding covers needs far less free space.
+- Fixed: an artist portrait that could not be fetched during an outage is fetched later, and one folder that cannot be written no longer ends the lyrics run.
 - Fixed: the naming tokens for a movie's original title, certification and collection were always empty.
 - Fixed: a movie only Radarr's service knows is found when TMDB has no hit, and can be added from the review; one film no source knows no longer keeps a collection from being followed.
 - Fixed: performers and studios of adult suggestions were not recognised as yours, a larger search showed ten hits only, a performer was not read for three months after an outage, and a studio could be stored under another server's id.

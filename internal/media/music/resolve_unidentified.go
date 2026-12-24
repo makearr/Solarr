@@ -33,6 +33,10 @@ func ResolveUnidentified(
 		return 0, fmt.Errorf("music: resolve unidentified: musicbrainz: %w", err)
 	}
 
+	// MusicBrainz answers a merged id with the album it became, which the library may hold already.
+	if releaseGroup.MBID != "" {
+		externalID = releaseGroup.MBID
+	}
 	workIDs, err := identity.ResolveWorks(ctx, cl.Now(), []library.WorkLink{{
 		Provider: extProvider, ExternalID: externalID, Confidence: 1.0,
 		Work: library.WorkIdentity{

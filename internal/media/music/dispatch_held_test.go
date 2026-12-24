@@ -30,7 +30,7 @@ type heldEnv struct {
 func newHeldEnv(t *testing.T, alwaysSendUser bool) heldEnv {
 	t.Helper()
 	env := newSearchTestEnv(t)
-	first := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, losslessFirstRules)
+	first := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, losslessFirstRules)
 	second := env.createSearchableWork(t, "Nosi Zada", "Pasulo", 2003, losslessFirstRules)
 	third := env.createSearchableWork(t, "Nosi Zada", "Kemaro", 2005, losslessFirstRules)
 	searcher := &fakeIndexerSearcher{responses: func(request indexer.SearchRequest) ([]indexer.RawItem, error) {
@@ -41,7 +41,7 @@ func newHeldEnv(t *testing.T, alwaysSendUser bool) heldEnv {
 				return []indexer.RawItem{rawItem("guid-"+strings.ToLower(title), release)}, nil
 			}
 		}
-		return []indexer.RawItem{rawItem("guid-discovery", "Nosi Zada-Discovery-2001-FLAC-GROUP")}, nil
+		return []indexer.RawItem{rawItem("guid-devokavur", "Nosi Zada-Devokavur-2001-FLAC-GROUP")}, nil
 	}}
 	sender := &fakeSabnzbdSender{clientRef: "nzo-1"}
 	dispatch := env.dispatch([]music.DownloaderConn{{

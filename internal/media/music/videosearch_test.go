@@ -60,12 +60,12 @@ func (env *searchTestEnv) videoSearch() music.Search {
 // A wanted music video is searched by its own spec: artist and title in the release name, the video categories asked.
 func TestSearchItem_AMusicVideoIsFoundByTheNamesOfItsArtistAndTitle(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.wantVideo(t, "Nosi Zada", "Discovery Song", 2019, true)
+	item := env.wantVideo(t, "Nosi Zada", "Devokavur Song", 2019, true)
 	searcher := &fakeIndexerSearcher{
 		responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
 			return []indexer.RawItem{
-				rawItem("guid-1", "Nosi.Zada-Discovery.Song.2019.1080p.WEB.H264-GROUP"),
-				rawItem("guid-2", "Another.Band-Discovery.Song.2019.1080p.WEB.H264-GROUP"),
+				rawItem("guid-1", "Nosi.Zada-Devokavur.Song.2019.1080p.WEB.H264-GROUP"),
+				rawItem("guid-2", "Another.Band-Devokavur.Song.2019.1080p.WEB.H264-GROUP"),
 				rawItem("guid-3", "Nosi.Zada-Other.Song.2019.1080p.WEB.H264-GROUP"),
 			}, nil
 		},
@@ -74,10 +74,10 @@ func TestSearchItem_AMusicVideoIsFoundByTheNamesOfItsArtistAndTitle(t *testing.T
 	if err != nil {
 		t.Fatalf("SearchItem: %v", err)
 	}
-	if len(result.Decisions) != 1 || result.Decisions[0].Decision.Outcome != "ACCEPT" || result.Decisions[0].ReleaseCandidate.Title != "Nosi.Zada-Discovery.Song.2019.1080p.WEB.H264-GROUP" {
+	if len(result.Decisions) != 1 || result.Decisions[0].Decision.Outcome != "ACCEPT" || result.Decisions[0].ReleaseCandidate.Title != "Nosi.Zada-Devokavur.Song.2019.1080p.WEB.H264-GROUP" {
 		t.Fatalf("decisions = %+v, want the one release naming the artist and the title, accepted", result.Decisions)
 	}
-	if len(searcher.requests) == 0 || searcher.requests[0].Query != "Nosi Zada Discovery Song 2019" {
+	if len(searcher.requests) == 0 || searcher.requests[0].Query != "Nosi Zada Devokavur Song 2019" {
 		t.Errorf("first request = %+v, want the artist, title and year as text", searcher.requests)
 	}
 }
@@ -85,7 +85,7 @@ func TestSearchItem_AMusicVideoIsFoundByTheNamesOfItsArtistAndTitle(t *testing.T
 // With the library's switch off a video work is never searched, and nothing is recorded against it.
 func TestSearchItem_AMusicVideoIsNotSearchedWhereVideosAreSwitchedOff(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.wantVideo(t, "Nosi Zada", "Discovery Song", 2019, false)
+	item := env.wantVideo(t, "Nosi Zada", "Devokavur Song", 2019, false)
 	searcher := &fakeIndexerSearcher{}
 	_, err := env.videoSearch().SearchItem(t.Context(), item.ID, []music.IndexerConn{{ID: 1, Impl: "newznab", Client: searcher}}, env.clock.Now())
 	if !errors.Is(err, music.ErrTrackSearchNotSupported) {

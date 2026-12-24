@@ -1,6 +1,7 @@
 package music
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -36,10 +37,11 @@ var TagWritebackDefinition = jobs.Definition{
 	Type: TagWritebackJobType, Pool: jobs.PoolFiles, Mutating: true, MaxAttempts: 1,
 }
 
-// tagWritebackPage is one read of candidates and one helper batch; tagWritebackPerRun paces the
-// files written in one run, as the artwork sweep is paced. Files already current cost no write.
+// tagWritebackPage is one read of candidates; tagWritebackBatch is one helper call, and so the most tagged copies on
+// disk at once. tagWritebackPerRun paces the files written in one run; files already current cost no write.
 const (
 	tagWritebackPage   = 200
+	tagWritebackBatch  = 25
 	tagWritebackPerRun = 2000
 )
 
@@ -150,13 +152,15 @@ func (j *TagWritebackJob) Run(ctx context.Context, job jobs.Job) error {
 		if len(candidates) == 0 {
 			break
 		}
-		if err := j.writePage(ctx, run, candidates); err != nil {
-			// A page the helper cannot take must not keep every page after it from being written.
-			if ctx.Err() != nil || errors.Is(err, mediatool.ErrToolMissing) {
-				return err
+		for batch := range slices.Chunk(candidates, tagWritebackBatch) {
+			if err := j.writeBatch(ctx, run, batch); err != nil {
+				// A batch the helper cannot take must not keep every one after it from being written.
+				if ctx.Err() != nil || errors.Is(err, mediatool.ErrToolMissing) {
+					return err
+				}
+				j.config.Logger.Warn("tag writer batch failed", slog.Int64("first_media_object_id", batch[0].MediaObjectID), slog.Any("error", err))
+				run.failed += len(batch)
 			}
-			j.config.Logger.Warn("tag writer page failed", slog.Int64("after_media_object_id", afterID), slog.Any("error", err))
-			run.failed += len(candidates)
 		}
 		afterID = candidates[len(candidates)-1].MediaObjectID
 	}
@@ -168,12 +172,14 @@ func (j *TagWritebackJob) Run(ctx context.Context, job jobs.Job) error {
 	return nil
 }
 
-// writePage sends the helper every file whose wanted tags changed since it was last written.
-func (j *TagWritebackJob) writePage(ctx context.Context, run *tagRun, candidates []library.TagCandidate) error {
+// writeBatch sends the helper every file whose wanted tags changed since it was last written.
+func (j *TagWritebackJob) writeBatch(ctx context.Context, run *tagRun, candidates []library.TagCandidate) error {
 	var edits []mediatool.TagEdit
 	var digests []string
 	var editOf []library.TagCandidate
 	var originals []string
+	// shared marks a file a download links to: its tagged copy is another object, which the next scan splits off.
+	var shared []bool
 	for _, candidate := range candidates {
 		root := run.roots[candidate.RootFolderID]
 		filePath, err := mover.RootRelativePath(j.config.FS, root.Path, candidate.RelPath)
@@ -201,6 +207,9 @@ func (j *TagWritebackJob) writePage(ctx context.Context, run *tagRun, candidates
 				withoutCover := root.Options
 				withoutCover.EmbedCover = false
 				edit, digest = tagEditFor(candidate, withoutCover, credits)
+				if digest == candidate.Digest || (len(edit.Fill) == 0 && len(edit.Set) == 0) {
+					continue
+				}
 			}
 		}
 		edit.Path = filePath
@@ -216,7 +225,7 @@ func (j *TagWritebackJob) writePage(ctx context.Context, run *tagRun, candidates
 		if linked || edit.Cover != "" {
 			original = filePath
 			edit.Path = filePath + tagCopySuffix
-			if err := j.copyFile(filePath, edit.Path); err != nil {
+			if err := iogate.OnDisk(ctx, "", []string{filePath}, func() error { return j.copyFile(filePath, edit.Path) }); err != nil {
 				run.failed++
 				j.config.Logger.Warn("tag copy not made", slog.Int64("media_object_id", candidate.MediaObjectID), slog.Any("error", err))
 				continue
@@ -224,6 +233,7 @@ func (j *TagWritebackJob) writePage(ctx context.Context, run *tagRun, candidates
 		}
 		edits = append(edits, edit)
 		originals = append(originals, original)
+		shared = append(shared, linked)
 		digests = append(digests, digest)
 		editOf = append(editOf, candidate)
 	}
@@ -275,9 +285,8 @@ func (j *TagWritebackJob) writePage(ctx context.Context, run *tagRun, candidates
 			strings.Join(result.Changed, ","), failure); err != nil {
 			return err
 		}
-		// An in-place write has the file's only path; a swapped copy leaves the object to the next scan to split.
-		if result.Err == nil && len(result.Changed) > 0 && originals[k] == "" {
-			if err := j.rehash(ctx, editOf[k].MediaObjectID, edits[k].Path); err != nil {
+		if result.Err == nil && len(result.Changed) > 0 && !shared[k] {
+			if err := j.rehash(ctx, editOf[k].MediaObjectID, cmp.Or(originals[k], edits[k].Path)); err != nil {
 				return err
 			}
 		}

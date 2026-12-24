@@ -136,7 +136,7 @@ func TestSearchWork_ReturnsWhatThePipelineFound(t *testing.T) {
 		TierUsed: &tier,
 		Decisions: []apiserver.CandidateDecision{{
 			ID: 1, CandidateID: 1, Outcome: "ACCEPT", Score: 12.5,
-			IndexerID: 1, GUID: "guid-1", Title: "Nosi Zada-Discovery-2001-FLAC-GROUP",
+			IndexerID: 1, GUID: "guid-1", Title: "Nosi Zada-Devokavur-2001-FLAC-GROUP",
 			Protocol: "usenet", Source: "search",
 		}},
 	}

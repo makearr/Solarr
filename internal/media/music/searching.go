@@ -11,7 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
-// searchTerms are the words a person may search an album with instead of its own.
+// termChoices are the words a person may search an album with instead of its own.
 var termChoices = []media.Choice{{Key: "artist", Label: "Artist"}, {Key: "album", Label: "Album"}}
 
 // Searching is music's part of a search a person asks for: always a whole album, as in Lidarr.

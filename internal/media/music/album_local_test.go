@@ -43,6 +43,27 @@ func TestReadLocalTrack_FallsBackToThePath(t *testing.T) {
 	}
 }
 
+// A year in a file name is no track number, and it ends the artist's name; "200" is a track, not disc 2 track 0.
+func TestReadLocalTrack_AYearInTheFileNameIsNoTrack(t *testing.T) {
+	type reading struct {
+		artist, title string
+		disc, track   int
+	}
+	for name, want := range map[string]reading{
+		"Rips/P!po - 2004 - Kebilegev - 03 - Tusa Behif.flac": {"P!po", "Tusa Behif", 0, 3},
+		"Rips/P!po - 2004 - Tusa Behif.flac":                  {"P!po", "Tusa Behif", 0, 0},
+		"Rips/P!po - 03 - Tusa Behif.flac":                    {"P!po", "Tusa Behif", 0, 3},
+		"Rips/P!po - 200 - Tusa Behif.flac":                   {"P!po", "Tusa Behif", 0, 200},
+		"Rips/P!po - 1234 - 05 - Tusa Behif.flac":             {"P!po - 1234", "Tusa Behif", 0, 5},
+		"Rips/P!po - 203 - Tusa Behif.flac":                   {"P!po", "Tusa Behif", 2, 3},
+	} {
+		track := music.ReadLocalTrack(mediatool.Tags{}, mediatool.Measured{}, name)
+		if got := (reading{track.Artist.Value, track.Title.Value, track.Disc, track.Track}); got != want {
+			t.Errorf("%s = %+v, want %+v", name, got, want)
+		}
+	}
+}
+
 func TestReadLocalTrack_APlaceholderAbstains(t *testing.T) {
 	got := music.ReadLocalTrack(mediatool.Tags{"artist": "Unknown Artist", "title": "103 Intro"}, mediatool.Measured{}, "Rips/103 Intro.flac")
 	if got.Artist.Provenance != music.ProvenancePlaceholder {

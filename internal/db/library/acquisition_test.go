@@ -250,15 +250,15 @@ func TestRestoringReleasesTheHeldBytes(t *testing.T) {
 
 func TestAcquisitions_CreateRoundTrips(t *testing.T) {
 	opened, _ := newLibrary(t)
-	work := createWork(t, opened, "music", "Discovery")
+	work := createWork(t, opened, "music", "Devokavur")
 	item := createDesired(t, opened, work.ID, "SET", 12)
 	acquisitions := library.NewAcquisitions(opened)
 	itemID, candidateID, indexerID := item.ID, int64(1), int64(1)
 	created, err := acquisitions.Create(t.Context(), library.NewAcquisition{
 		DesiredItemID: &itemID, CandidateID: &candidateID, IndexerID: &indexerID,
-		CandidateGUID: "guid-a", CandidateTitle: "Nosi Zada-Discovery-2001-FLAC-GROUP",
+		CandidateGUID: "guid-a", CandidateTitle: "Nosi Zada-Devokavur-2001-FLAC-GROUP",
 		DownloaderID: 1, DownloadClientRef: "nzo-1", ClientCategory: "music",
-		ClientFingerprint: "1700000000:Nosi Zada-Discovery-2001-FLAC-GROUP:734003200",
+		ClientFingerprint: "1700000000:Nosi Zada-Devokavur-2001-FLAC-GROUP:734003200",
 		Protocol:          "usenet", State: "QUEUED", CreatedAt: 1, UpdatedAt: 1,
 	})
 	if err != nil {
@@ -283,7 +283,7 @@ func TestAcquisitions_CreateRoundTrips(t *testing.T) {
 // raw constraint failure.
 func TestAcquisitions_CreateRefusesASecondInFlightForTheSameItem(t *testing.T) {
 	opened, _ := newLibrary(t)
-	work := createWork(t, opened, "music", "Discovery")
+	work := createWork(t, opened, "music", "Devokavur")
 	item := createDesired(t, opened, work.ID, "SET", 12)
 	acquisitions := library.NewAcquisitions(opened)
 
@@ -309,7 +309,7 @@ func TestAcquisitions_CreateRefusesASecondInFlightForTheSameItem(t *testing.T) {
 // proves at the SQL layer; this proves the Go wrapper preserves it.
 func TestAcquisitions_CreateSucceedsOnceThePriorOneIsTerminal(t *testing.T) {
 	opened, _ := newLibrary(t)
-	work := createWork(t, opened, "music", "Discovery")
+	work := createWork(t, opened, "music", "Devokavur")
 	item := createDesired(t, opened, work.ID, "SET", 12)
 	acquisitions := library.NewAcquisitions(opened)
 
@@ -373,9 +373,9 @@ func TestAcquisitions_DeleteOldFinishedKeepsWhatIsRunningRecentOrStillProvesAFil
 // A torrent added again keeps its hash as the client's reference: the finished row gives it up, a running one does not.
 func TestAcquisitions_CreateTakesBackAReferenceOnlyFromAFinishedRow(t *testing.T) {
 	opened, _ := newLibrary(t)
-	work := createWork(t, opened, "music", "Discovery")
+	work := createWork(t, opened, "music", "Devokavur")
 	item := createDesired(t, opened, work.ID, "SET", 12)
-	other := createDesired(t, opened, createWork(t, opened, "music", "Homework").ID, "SET", 12)
+	other := createDesired(t, opened, createWork(t, opened, "music", "Humovaki").ID, "SET", 12)
 	acquisitions := library.NewAcquisitions(opened)
 	create := func(itemID int64) (library.Acquisition, error) {
 		return acquisitions.Create(t.Context(), library.NewAcquisition{

@@ -2,6 +2,7 @@ package music
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path"
@@ -15,6 +16,7 @@ import (
 	"github.com/makearr/Solarr/internal/moving/sidecar"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // LyricsJobType writes the lyrics LRCLIB holds beside the tracks of the libraries that asked for them.
@@ -72,6 +74,11 @@ func (j LyricsJob) Run(ctx context.Context, _ jobs.Job) error {
 	}
 	asked, written := 0, 0
 	retryBefore := j.Clock.Now().Add(-lyricsRetryAfter).Unix()
+	defer func() {
+		if asked > 0 {
+			j.Logger.InfoContext(ctx, "lyrics asked", slog.Int("asked", asked), slog.Int("written", written))
+		}
+	}()
 	for after := int64(0); asked < lyricsPerRun; {
 		candidates, err := j.Files.Candidates(ctx, ids, after, retryBefore, lyricsPage)
 		if err != nil || len(candidates) == 0 {
@@ -79,24 +86,29 @@ func (j LyricsJob) Run(ctx context.Context, _ jobs.Job) error {
 		}
 		for _, candidate := range candidates {
 			after = candidate.MediaObjectID
+			if candidate.TrackTitle == "" || candidate.ArtistName == "" {
+				continue
+			}
 			made, err := j.one(ctx, byID[candidate.RootFolderID], candidate)
-			if err != nil {
-				return fmt.Errorf("lyrics for file %d: %w", candidate.MediaObjectID, err)
+			switch {
+			case ctx.Err() != nil:
+				return ctx.Err()
+			case errors.Is(err, httpx.ErrCircuitOpen):
+				j.Logger.WarnContext(ctx, "lyrics stopped: LRCLIB is paused")
+				return nil
+			case err != nil:
+				// One folder that takes no file must not keep every track after it from being asked.
+				j.Logger.WarnContext(ctx, "lyrics not written", slog.Int64("media_object_id", candidate.MediaObjectID), slog.Any("error", err))
 			}
 			asked++
 			written += made
 		}
 	}
-	j.Logger.InfoContext(ctx, "lyrics asked", slog.Int("asked", asked), slog.Int("written", written))
 	return nil
 }
 
-// one looks the track up unless a lyrics file is already there, writes the file and records the attempt; a track without
-// a title is skipped without a record, so naming it later asks again.
+// one looks the track up unless a lyrics file is already there, writes the file and records the attempt.
 func (j LyricsJob) one(ctx context.Context, root LyricsRoot, candidate library.LyricsCandidate) (int, error) {
-	if candidate.TrackTitle == "" || candidate.ArtistName == "" {
-		return 0, nil
-	}
 	file, err := mover.RootRelativePath(j.FS, root.Path, candidate.RelPath)
 	if err != nil {
 		return 0, nil //nolint:nilerr // a path outside the root is not this pass's to write
@@ -109,8 +121,7 @@ func (j LyricsJob) one(ctx context.Context, root LyricsRoot, candidate library.L
 		Artist: candidate.ArtistName, Title: candidate.TrackTitle, Album: candidate.AlbumTitle, DurationSeconds: candidate.DurationMs / 1000,
 	})
 	if err != nil {
-		j.Logger.WarnContext(ctx, "lyrics lookup failed", slog.Int64("media_object_id", candidate.MediaObjectID), slog.Any("error", err))
-		return 0, ctx.Err()
+		return 0, fmt.Errorf("look up lyrics: %w", err)
 	}
 	made := 0
 	if found {

@@ -24,14 +24,14 @@ import (
 // "cutoff unmet" (UPGRADABLE); measured again at the target, it is complete.
 func TestCutoffJob_MarksAnAlbumBelowTheCutoffUpgradable(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	if err := env.settings.SetCategoryQuality(t.Context(), item.CategoryID, []int64{item.ProfileID}, nil,
 		aimTarget(t, env.settings, "music", settings.QualityTarget{AudioCodec: "flac", Container: "flac", TolerancePct: 10})); err != nil {
 		t.Fatalf("SetCategoryQuality: %v", err)
 	}
 	physical := library.NewPhysical(env.library)
 	registered, err := physical.RegisterBatch(t.Context(), 1, []library.PhysicalFile{
-		{RelPath: "Nosi Zada/Discovery/01.flac", SizeBytes: 1, QuickHash: "h1", FirstSeenAt: time.Unix(1, 0)},
+		{RelPath: "Nosi Zada/Devokavur/01.flac", SizeBytes: 1, QuickHash: "h1", FirstSeenAt: time.Unix(1, 0)},
 	})
 	if err != nil {
 		t.Fatalf("RegisterBatch: %v", err)
@@ -93,10 +93,10 @@ func TestCutoffJob_MarksAnAlbumBelowTheCutoffUpgradable(t *testing.T) {
 // mp3 enough, the album's own flac-first profile does not.
 func TestCutoffJob_AnAlbumsOwnProfileDecidesWhetherItIsUpgradable(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	physical := library.NewPhysical(env.library)
 	registered, err := physical.RegisterBatch(t.Context(), 1, []library.PhysicalFile{
-		{RelPath: "Nosi Zada/Discovery/01.mp3", SizeBytes: 1, QuickHash: "h1", FirstSeenAt: time.Unix(1, 0)},
+		{RelPath: "Nosi Zada/Devokavur/01.mp3", SizeBytes: 1, QuickHash: "h1", FirstSeenAt: time.Unix(1, 0)},
 	})
 	if err != nil {
 		t.Fatalf("RegisterBatch: %v", err)
@@ -156,10 +156,10 @@ func TestCutoffJob_AnAlbumsOwnProfileDecidesWhetherItIsUpgradable(t *testing.T) 
 // an equal one is refused as no upgrade (ADR-40: ties keep the incumbent).
 func TestSearchItem_AnUpgradableAlbumAcceptsOnlyABetterRelease(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, losslessFirstRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, losslessFirstRules)
 	physical := library.NewPhysical(env.library)
 	registered, err := physical.RegisterBatch(t.Context(), 1, []library.PhysicalFile{
-		{RelPath: "Nosi Zada/Discovery/01.mp3", SizeBytes: 1, QuickHash: "h1", FirstSeenAt: time.Unix(1, 0)},
+		{RelPath: "Nosi Zada/Devokavur/01.mp3", SizeBytes: 1, QuickHash: "h1", FirstSeenAt: time.Unix(1, 0)},
 	})
 	if err != nil {
 		t.Fatalf("RegisterBatch: %v", err)
@@ -181,8 +181,8 @@ func TestSearchItem_AnUpgradableAlbumAcceptsOnlyABetterRelease(t *testing.T) {
 	}
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
 		return []indexer.RawItem{
-			rawItem("guid-mp3", "Nosi Zada-Discovery-2001-MP3-320-GROUP"),
-			rawItem("guid-flac", "Nosi Zada-Discovery-2001-FLAC-GROUP"),
+			rawItem("guid-mp3", "Nosi Zada-Devokavur-2001-MP3-320-GROUP"),
+			rawItem("guid-flac", "Nosi Zada-Devokavur-2001-FLAC-GROUP"),
 		}, nil
 	}}
 
@@ -203,12 +203,12 @@ func TestSearchItem_AnUpgradableAlbumAcceptsOnlyABetterRelease(t *testing.T) {
 // A complete album wants nothing: every release is refused, as Lidarr's "existing files meet cutoff".
 func TestSearchItem_ACompleteAlbumRefusesEveryRelease(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, losslessFirstRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, losslessFirstRules)
 	if err := library.NewDesired(env.library).SetAlbumState(t.Context(), item.ID, music.ItemStateComplete, 1); err != nil {
 		t.Fatalf("SetAlbumState: %v", err)
 	}
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
-		return []indexer.RawItem{rawItem("guid-flac", "Nosi Zada-Discovery-2001-FLAC-GROUP")}, nil
+		return []indexer.RawItem{rawItem("guid-flac", "Nosi Zada-Devokavur-2001-FLAC-GROUP")}, nil
 	}}
 
 	result, err := env.search().SearchItem(t.Context(), item.ID,
@@ -230,22 +230,22 @@ func TestSearchItem_ACompleteAlbumRefusesEveryRelease(t *testing.T) {
 func replacementAlbum(t *testing.T, ownedCodec, downloadedCodec string) (*searchTestEnv, librarydb.DesiredItem, int64, int64) {
 	t.Helper()
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, losslessFirstRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, losslessFirstRules)
 	if err := env.settings.SetCategoryQuality(t.Context(), item.CategoryID, []int64{item.ProfileID}, nil,
 		aimTarget(t, env.settings, "music", settings.QualityTarget{AudioCodec: "flac", Container: "flac", TolerancePct: 10})); err != nil {
 		t.Fatalf("SetCategoryQuality: %v", err)
 	}
 	physical := library.NewPhysical(env.library)
 	registered, err := physical.RegisterBatch(t.Context(), 1, []library.PhysicalFile{
-		{RelPath: "Nosi Zada/Discovery/01." + ownedCodec, SizeBytes: 1, QuickHash: "owned", FirstSeenAt: time.Unix(1, 0)},
-		{RelPath: "Nosi Zada/Discovery/01 (new)." + downloadedCodec, SizeBytes: 1, QuickHash: "new", FirstSeenAt: time.Unix(2, 0)},
+		{RelPath: "Nosi Zada/Devokavur/01." + ownedCodec, SizeBytes: 1, QuickHash: "owned", FirstSeenAt: time.Unix(1, 0)},
+		{RelPath: "Nosi Zada/Devokavur/01 (new)." + downloadedCodec, SizeBytes: 1, QuickHash: "new", FirstSeenAt: time.Unix(2, 0)},
 	})
 	if err != nil {
 		t.Fatalf("RegisterBatch: %v", err)
 	}
 	owned, fromDownload := registered[0].MediaObjectID, registered[1].MediaObjectID
 	acquisition, err := library.NewAcquisitions(env.library).Create(t.Context(), library.NewAcquisition{
-		DesiredItemID: &item.ID, CandidateGUID: "guid-1", CandidateTitle: "Nosi Zada-Discovery-FLAC", DownloaderID: 1,
+		DesiredItemID: &item.ID, CandidateGUID: "guid-1", CandidateTitle: "Nosi Zada-Devokavur-FLAC", DownloaderID: 1,
 		DownloadClientRef: "nzo-1", Protocol: "usenet", State: "IMPORTED", CreatedAt: 1, UpdatedAt: 1,
 	})
 	if err != nil {
@@ -269,13 +269,13 @@ func replacementAlbum(t *testing.T, ownedCodec, downloadedCodec string) (*search
 		t.Fatalf("attach files: %v", err)
 	}
 	if err := library.NewDesired(env.library).RecordTrackClaims(t.Context(), []library.TrackClaim{
-		{MediaObjectID: fromDownload, Disc: 1, Track: 1, Title: "Discovery"},
+		{MediaObjectID: fromDownload, Disc: 1, Track: 1, Title: "Devokavur"},
 	}); err != nil {
 		t.Fatalf("RecordTrackClaims: %v", err)
 	}
 	sessions := library.NewImportSessions(env.library)
 	sessionID, err := sessions.Create(t.Context(), library.NewSession{
-		SourcePath: "/downloads/Nosi Zada-Discovery-FLAC", Origin: "acquisition", AcquisitionID: &acquisition.ID, StartedAt: 1,
+		SourcePath: "/downloads/Nosi Zada-Devokavur-FLAC", Origin: "acquisition", AcquisitionID: &acquisition.ID, StartedAt: 1,
 	})
 	if err != nil {
 		t.Fatalf("Create session: %v", err)

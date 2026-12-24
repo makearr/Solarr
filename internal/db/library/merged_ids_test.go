@@ -11,8 +11,8 @@ import (
 // M1f: a work whose MusicBrainz id was merged follows the new id, unless another work holds it.
 func TestFollowMergedIDs_MovesToTheNewIDUnlessAnotherWorkHoldsIt(t *testing.T) {
 	opened, queries := newLibrary(t)
-	merged := createWork(t, opened, "music", "Homework")
-	holder := createWork(t, opened, "music", "Homework (deluxe)")
+	merged := createWork(t, opened, "music", "Humovaki")
+	holder := createWork(t, opened, "music", "Humovaki (deluxe)")
 	for workID, externalID := range map[int64]string{merged.ID: "rg-old", holder.ID: "rg-held"} {
 		write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
 			return q.LinkWorkExternalID(ctx, librarydb.LinkWorkExternalIDParams{

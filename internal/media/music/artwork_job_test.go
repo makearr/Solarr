@@ -597,6 +597,38 @@ func TestArtworkJob_SweepFetchesTheKnownPortraitsOfArtistsWithoutOneAndMarksADea
 	}
 }
 
+// A host that refuses a portrait for now says nothing about the picture: it is asked again a day later, not written off.
+func TestArtworkJob_ARefusedPortraitIsAskedAgainADayLater(t *testing.T) {
+	asked := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked++
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(server.Close)
+	fake := clock.NewFakeAtEpoch()
+	job, opened, _ := newArtworkJobAt(t, fake, &fakeCoverArt{}, server.URL, nil)
+	for _, statement := range []string{
+		`INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (1, 'music', 'Album', 'album', 0, 0)`,
+		`INSERT INTO person (id, name, sort_name, fields_json, added_at) VALUES (1, 'Heka', 'heka', '{"image_url":"` + server.URL + `/photo.png"}', 0)`,
+		`INSERT INTO credit (person_id, work_id, role) VALUES (1, 1, 'artist')`,
+	} {
+		if _, err := opened.WriteDB().ExecContext(t.Context(), statement); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	for run, want := range []int{1, 1, 2} {
+		if run == 2 {
+			fake.Advance(25 * time.Hour)
+		}
+		if err := job.Run(t.Context(), jobs.Job{Type: music.ArtworkJobType}); err != nil {
+			t.Fatal(err)
+		}
+		if asked != want {
+			t.Errorf("after run %d the portrait was asked for %d times, want %d", run+1, asked, want)
+		}
+	}
+}
+
 func TestArtworkJob_AnAlbumWhoseLookupFailedWaitsADayBeforeItIsAskedAgain(t *testing.T) {
 	server := testImageServer(t)
 	coverArt := &fakeCoverArt{urlByMBID: map[string]string{}, failing: errors.New("archive is down")}

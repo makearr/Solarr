@@ -549,12 +549,12 @@ func createWorkWithYear(t *testing.T, opened *store.Store, title string, year in
 
 func TestWorks_AlternateTitles_ExcludesPrimaryAndIncludesEverythingElse(t *testing.T) {
 	opened, _ := newLibrary(t)
-	work := createWork(t, opened, "music", "Discovery")
+	work := createWork(t, opened, "music", "Devokavur")
 	works := library.NewWorks(opened)
 
 	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
 		for _, title := range []struct{ title, kind string }{
-			{"Discovery", "primary"},
+			{"Devokavur", "primary"},
 			{"Découverte", "translit"},
 			{"Discoverie", "alias"},
 		} {
@@ -581,14 +581,14 @@ func TestWorks_AlternateTitles_ExcludesPrimaryAndIncludesEverythingElse(t *testi
 	if !found["Découverte"] || !found["Discoverie"] {
 		t.Errorf("aliases = %v, want Découverte and Discoverie", aliases)
 	}
-	if found["Discovery"] {
+	if found["Devokavur"] {
 		t.Errorf("aliases = %v, want the primary title excluded", aliases)
 	}
 }
 
 func TestWorks_AlternateTitles_EmptyForAWorkWithNoTitlesRecorded(t *testing.T) {
 	opened, _ := newLibrary(t)
-	work := createWork(t, opened, "music", "Discovery")
+	work := createWork(t, opened, "music", "Devokavur")
 	works := library.NewWorks(opened)
 
 	aliases, err := works.AlternateTitles(t.Context(), work.ID)

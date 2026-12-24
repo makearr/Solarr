@@ -130,11 +130,24 @@ func folderArtist(relPath string, folder parse.Identity) string {
 func parseFileName(relPath string) (artist string, disc, track int, title string) {
 	stem := strings.TrimSuffix(path.Base(relPath), path.Ext(relPath))
 	segments := strings.Split(stem, " - ")
-	for index, segment := range segments {
-		if number, err := strconv.Atoi(strings.TrimSpace(segment)); err == nil && index < len(segments)-1 {
-			disc, track = splitDiscTrack(number)
-			return strings.Join(segments[:index], " - "), disc, track, strings.Join(segments[index+1:], " - ")
+	artistEnd := -1
+	for index, segment := range segments[:len(segments)-1] {
+		segment = strings.TrimSpace(segment)
+		if isYear(segment) && artistEnd < 0 {
+			// "Artist - 2004 - Album - 03 - Title": the year ends the artist's name and is no track number.
+			artistEnd = index
+			continue
 		}
+		if number, err := strconv.Atoi(segment); err == nil && number > 0 && number < 1000 {
+			if artistEnd < 0 {
+				artistEnd = index
+			}
+			disc, track = splitDiscTrack(number)
+			return strings.Join(segments[:artistEnd], " - "), disc, track, strings.Join(segments[index+1:], " - ")
+		}
+	}
+	if artistEnd > 0 {
+		return strings.Join(segments[:artistEnd], " - "), 0, 0, strings.Join(segments[artistEnd+1:], " - ")
 	}
 	if found := leadingTrackNumber.FindStringSubmatch(stem); found != nil {
 		number, _ := strconv.Atoi(found[1])
@@ -144,9 +157,9 @@ func parseFileName(relPath string) (artist string, disc, track int, title string
 	return "", 0, 0, stem
 }
 
-// splitDiscTrack reads a three-digit number as disc and track, the way "103" is disc 1 track 3.
+// splitDiscTrack reads a three-digit number as disc and track, the way "103" is disc 1 track 3; "200" is a track.
 func splitDiscTrack(number int) (disc, track int) {
-	if number >= 100 {
+	if number >= 100 && number%100 > 0 {
 		return number / 100, number % 100
 	}
 	return 0, number

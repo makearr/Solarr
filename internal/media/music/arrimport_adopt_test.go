@@ -95,6 +95,64 @@ func TestLidarrImport_AdoptsFromLidarrsRecordAndNamesWhatItCreated(t *testing.T)
 	}
 }
 
+// Lidarr searches nothing of an artist it does not monitor, whatever the album's own switch says.
+func TestLidarrImport_AnUnmonitoredArtistsAlbumsAreNotWanted(t *testing.T) {
+	opened, identity, _, _, fake := newResolveFixture(t, &refusingSource{})
+	desired := library.NewDesired(opened)
+	importer := music.LidarrImport{
+		Categories: fakeCategories{addLibraryID: settings.Category{ID: addLibraryID, MediaType: string(music.MediaType)}},
+		Identity:   identity, People: library.NewPeople(opened), Desired: desired, DefaultProfileID: 1, Clock: fake,
+	}
+	wall := clock.NewFakeAtEpoch()
+	client := httpx.NewClient(wall, httpx.NewGuard(nil, nil, nil),
+		httpx.NewLimiter(wall, httpx.Config{Defaults: httpx.Limits{}}, httpx.NoJitter),
+		httpx.NewBreaker(wall, httpx.BreakerConfig{FailureThreshold: 100, Cooldown: time.Minute}),
+		httpx.ClientConfig{Provider: "lidarr-test", UserAgent: "test", Transport: pausedArtist{}})
+	var workIDs []int64
+	if _, err := importer.Import(t.Context(), arrmap.Run{
+		Client:   arrimport.NewLidarrClient(client, "http://lidarr.local", "key"),
+		Options:  arrmap.Options{Monitored: true, Unmonitored: true, Albums: "all"},
+		Place:    func(string) (int64, bool) { return addLibraryID, true },
+		Progress: func(int64, int64) {},
+		Record: func(_ context.Context, item library.NewArrImportItem) error {
+			if item.WorkID != nil {
+				workIDs = append(workIDs, *item.WorkID)
+			}
+			return nil
+		},
+		Link: func(context.Context, string, int64, string, int64) {},
+	}); err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if len(workIDs) != 2 {
+		t.Fatalf("adopted works %v, want both albums", workIDs)
+	}
+	for _, workID := range workIDs {
+		items, err := desired.AlbumItemsForWork(t.Context(), workID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range items {
+			if item.Monitored != 0 {
+				t.Errorf("item = %+v, want the album of an unmonitored artist left unmonitored", item)
+			}
+		}
+	}
+}
+
+// pausedArtist is lidarrAnswers with the artist unmonitored.
+type pausedArtist struct{}
+
+func (pausedArtist) RoundTrip(request *http.Request) (*http.Response, error) {
+	response, err := lidarrAnswers{}.RoundTrip(request)
+	if err != nil || request.URL.Path != "/api/v1/artist" {
+		return response, err
+	}
+	body, err := io.ReadAll(response.Body)
+	response.Body = io.NopCloser(strings.NewReader(strings.Replace(string(body), `"monitored":true`, `"monitored":false`, 1)))
+	return response, err
+}
+
 // A profile Lidarr's mapping chose for the artist is the person's choice: the album keeps it as an override of its own,
 // where the library has a list of its own that would otherwise decide.
 func TestLidarrImport_AMappedProfileIsKeptAsAnOverride(t *testing.T) {

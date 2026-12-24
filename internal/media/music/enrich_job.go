@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"path"
 	"slices"
@@ -26,9 +25,6 @@ import (
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/platform/parallel"
 )
-
-// maxPersonImageBytes mirrors ArtworkJob's limit; a source serving far more is a reason to stop reading, not to buffer.
-const maxPersonImageBytes = 20 << 20
 
 // Biographer turns a Wikidata QID into a biography (ADR-8's bridge); named here so this package imports wikidata for one type only.
 type Biographer interface {
@@ -93,22 +89,21 @@ const (
 // real metadata, and populates the parts (tracks) under it. Direct-wired the way
 // the rest of internal/media/music is until stage 9.
 type EnrichJob struct {
-	identity        library.Identity
-	people          library.People
-	organisations   *library.Organisations
-	provider        musicbrainz.Provider
-	biography       Biographer
-	artworks        library.Artworks
-	realigner       Realigner
-	libraries       Libraries
-	desired         *library.Desired
-	onRefined       func(context.Context)
-	artistArt       ArtistArt
-	tags            TagReader
-	roots           RootFolders
-	http            *httpx.Client
-	fs              fsx.FS
-	imagesDir       string
+	identity      library.Identity
+	people        library.People
+	organisations *library.Organisations
+	provider      musicbrainz.Provider
+	biography     Biographer
+	artworks      library.Artworks
+	realigner     Realigner
+	libraries     Libraries
+	desired       *library.Desired
+	onRefined     func(context.Context)
+	artistArt     ArtistArt
+	tags          TagReader
+	roots         RootFolders
+	// pictures downloads and stores the artists' photos; nil fetches none.
+	pictures        *ArtworkJob
 	clock           clock.Clock
 	logger          *slog.Logger
 	wikidataEnabled func() bool
@@ -117,8 +112,6 @@ type EnrichJob struct {
 	checkpointEvery int
 	// editionlessAfter carries enrichEditionless' place between runs, so works that never gain an edition cannot hold every later one back.
 	editionlessAfter atomic.Int64
-	crops            func(ctx context.Context, address string) (artwork.Crop, bool)
-	pace             func(ctx context.Context, address string) error
 }
 
 // AlbumRating is one provider's rating of an album on the library's 0..10, with the people behind it.
@@ -211,15 +204,20 @@ func NewEnrichJob(config EnrichJobConfig) *EnrichJob {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	var pictures *ArtworkJob
+	if config.HTTP != nil && config.FS != nil {
+		pictures = NewArtworkJob(ArtworkJobConfig{
+			Artworks: config.Artworks, HTTP: config.HTTP, FS: config.FS, ImagesDir: config.ImagesDir, Clock: config.Clock, Logger: logger,
+			Crops: config.Crops, Pace: config.Pace,
+		})
+	}
 	return &EnrichJob{
 		identity: config.Identity, people: config.People, organisations: config.Organisations, provider: config.Provider,
 		biography: config.Biography, wikidataEnabled: config.WikidataEnabled, albumRatings: config.AlbumRatings,
 		backfillPerRun: config.PeopleBackfillPerRun, checkpointEvery: config.CheckpointBatches,
 		artworks: config.Artworks, realigner: config.Realigner, libraries: config.Libraries, desired: config.Desired, onRefined: config.OnRefined,
 		artistArt: config.ArtistArt,
-		tags:      config.Tags, roots: config.Roots, http: config.HTTP,
-		fs: config.FS, imagesDir: config.ImagesDir, clock: config.Clock, logger: logger,
-		crops: config.Crops, pace: config.Pace,
+		tags:      config.Tags, roots: config.Roots, pictures: pictures, clock: config.Clock, logger: logger,
 	}
 }
 
@@ -229,11 +227,6 @@ func (j *EnrichJob) Run(ctx context.Context, job jobs.Job) error {
 	if len(job.Payload) > 0 {
 		// An unreadable payload is an ordinary scheduled run, as every run was before it had one.
 		_ = json.Unmarshal(job.Payload, &payload)
-	}
-	if j.fs != nil && j.imagesDir != "" {
-		if err := j.fs.MkdirAll(j.imagesDir, 0o755); err != nil {
-			return fmt.Errorf("music: enrich: create %s: %w", j.imagesDir, err)
-		}
 	}
 
 	checkpointEvery := j.checkpointEvery
@@ -1071,9 +1064,9 @@ func biographyText(bio wikidata.Biography) string {
 	return bio.Description
 }
 
-// fetchPersonImage downloads and records a person's Wikidata photo, duplicating ArtworkJob.processOne (two callers, below the extract threshold); never fails the credit.
+// fetchPersonImage downloads and records a person's photo unless there is one; it never fails the credit.
 func (j *EnrichJob) fetchPersonImage(ctx context.Context, personID int64, imageURL string) imageOutcome {
-	if imageURL == "" || j.artworks == (library.Artworks{}) || j.http == nil || j.fs == nil {
+	if imageURL == "" || j.artworks == (library.Artworks{}) || j.pictures == nil {
 		return imageFailed
 	}
 	existing, err := j.artworks.GetForPerson(ctx, personID)
@@ -1090,65 +1083,15 @@ func (j *EnrichJob) fetchPersonImage(ctx context.Context, personID int64, imageU
 	if err := j.artworks.KeepPersonImageAddress(ctx, personID, imageURL); err != nil {
 		j.logger.WarnContext(ctx, "person image address not kept", slog.Int64("person_id", personID), slog.Any("error", err))
 	}
-	if j.pace != nil {
-		if err := j.pace(ctx, imageURL); err != nil {
-			return imageFailed
-		}
+	source, err := j.pictures.download(ctx, imageURL)
+	if err == nil {
+		err = j.pictures.storeImage(ctx, personID, imageURL, source)
 	}
-	response, err := j.http.Get(ctx, imageURL)
 	if err != nil {
-		j.logger.WarnContext(ctx, "person image fetch failed",
-			slog.Int64("person_id", personID), slog.Any("error", err))
-		if httpx.IsNotFound(err) {
+		j.logger.WarnContext(ctx, "person image not fetched", slog.Int64("person_id", personID), slog.Any("error", err))
+		if portraitMiss(err) {
 			return imageUnusable
 		}
-		return imageFailed
-	}
-	defer func() { _ = response.Body.Close() }()
-	source, err := httpx.ReadLimited(response.Body, maxPersonImageBytes)
-	if err != nil {
-		j.logger.WarnContext(ctx, "person image read failed",
-			slog.Int64("person_id", personID), slog.Any("error", err))
-		return imageFailed
-	}
-
-	// The same bytes will fail to decode next run too, so this is final.
-	var crop *artwork.Crop
-	if j.crops != nil {
-		if chosen, found := j.crops(ctx, imageURL); found {
-			crop = &chosen
-		}
-	}
-	sizes, err := artwork.ProcessCropped(ctx, source, crop)
-	if err != nil {
-		j.logger.WarnContext(ctx, "person image process failed",
-			slog.Int64("person_id", personID), slog.Any("error", err))
-		return imageUnusable
-	}
-
-	cacheKey := fmt.Sprintf("person-%d-cover", personID)
-	for size, image := range sizes {
-		destination, err := artwork.ShardedFor(j.fs, j.imagesDir, fmt.Sprintf("%s-%s%s", cacheKey, artworkSizeName(size), artwork.Ext()))
-		if err != nil {
-			j.logger.WarnContext(ctx, "person image folder not made", slog.Int64("person_id", personID), slog.Any("error", err))
-			return imageFailed
-		}
-		if err := fsx.WriteAtomic(j.fs, destination, func(w io.Writer) error {
-			_, err := w.Write(image.Bytes)
-			return err
-		}); err != nil {
-			j.logger.WarnContext(ctx, "person image write failed",
-				slog.Int64("person_id", personID), slog.Any("error", err))
-			return imageFailed
-		}
-	}
-
-	full := sizes[artwork.Full]
-	if err := j.artworks.RecordForPerson(
-		ctx, personID, imageURL, cacheKey, full.Width, full.Height, j.clock.Now().Unix(),
-	); err != nil {
-		j.logger.WarnContext(ctx, "person artwork record failed",
-			slog.Int64("person_id", personID), slog.Any("error", err))
 		return imageFailed
 	}
 	return imageRecorded

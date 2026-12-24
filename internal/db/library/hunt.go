@@ -229,16 +229,36 @@ func (h Hunt) Postpone(ctx context.Context, itemID, at int64) error {
 	return nil
 }
 
-// WantedAlbumsByArtist answers the monitored, incomplete albums credited to an artist named
-// artistName, ignoring case -- what an RSS release by that artist could satisfy.
-func (h Hunt) WantedAlbumsByArtist(ctx context.Context, artistName string, limit int64) ([]int64, error) {
-	ids, err := librarydb.New(h.store.Read()).ListWantedAlbumsByArtistName(ctx, librarydb.ListWantedAlbumsByArtistNameParams{
-		Name: artistName, PageSize: limit,
-	})
+// WantedAlbum is an album an RSS release could satisfy or better, with every name of the artists credited for it.
+type WantedAlbum struct {
+	ItemID  int64
+	Artists []string
+}
+
+// WantedAlbums answers the monitored albums that are missing, incomplete or below their cutoff, in id order.
+func (h Hunt) WantedAlbums(ctx context.Context) ([]WantedAlbum, error) {
+	queries := librarydb.New(h.store.Read())
+	rows, err := queries.ListWantedAlbumArtists(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("library: wanted albums by artist: %w", err)
+		return nil, fmt.Errorf("library: wanted albums: %w", err)
 	}
-	return ids, nil
+	aliasRows, err := queries.ListAliasesOfWantedAlbumArtists(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("library: names of wanted albums' artists: %w", err)
+	}
+	aliases := map[int64][]string{}
+	for _, row := range aliasRows {
+		aliases[row.PersonID] = append(aliases[row.PersonID], row.Alias)
+	}
+	var albums []WantedAlbum
+	for _, row := range rows {
+		if len(albums) == 0 || albums[len(albums)-1].ItemID != row.ItemID {
+			albums = append(albums, WantedAlbum{ItemID: row.ItemID})
+		}
+		album := &albums[len(albums)-1]
+		album.Artists = append(append(album.Artists, row.Name), aliases[row.PersonID]...)
+	}
+	return albums, nil
 }
 
 // HuntEntry is one item's hunt_queue row, as its album page explains it (F2).

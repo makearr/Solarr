@@ -77,7 +77,7 @@ func (env *searchTestEnv) dispatch(downloaders []music.DownloaderConn) music.Dis
 func (env *searchTestEnv) recordDecision(t *testing.T, itemID int64, outcome string) library.DecisionDetail {
 	t.Helper()
 	candidate, err := env.candidates.Upsert(t.Context(), library.NewReleaseCandidate{
-		IndexerID: 1, GUID: "guid-dispatch", Title: "Nosi Zada-Discovery-2001-FLAC-GROUP",
+		IndexerID: 1, GUID: "guid-dispatch", Title: "Nosi Zada-Devokavur-2001-FLAC-GROUP",
 		Protocol: "usenet", DownloadURL: "https://indexer.example/nzb/1", Source: "search",
 		FirstSeenAt: env.clock.Now().Unix(), ExpiresAt: env.clock.Now().Unix() + 1_000_000,
 	})
@@ -97,7 +97,7 @@ func (env *searchTestEnv) recordDecision(t *testing.T, itemID int64, outcome str
 
 func TestDispatch_SendCreatesAQueuedAcquisition(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	detail := env.recordDecision(t, item.ID, "ACCEPT")
 	sender := &fakeSabnzbdSender{clientRef: "nzo-123"}
 
@@ -115,7 +115,7 @@ func TestDispatch_SendCreatesAQueuedAcquisition(t *testing.T) {
 	}
 	// The NZB is fetched from the listing indexer and sent under the release's own name.
 	want := []download.AddRequest{{
-		Name: "Nosi Zada-Discovery-2001-FLAC-GROUP", File: clienttest.NZB(),
+		Name: "Nosi Zada-Devokavur-2001-FLAC-GROUP", File: clienttest.NZB(),
 		Category: "music",
 	}}
 	if !reflect.DeepEqual(sender.requests, want) {
@@ -126,7 +126,7 @@ func TestDispatch_SendCreatesAQueuedAcquisition(t *testing.T) {
 // A grab is history: M1's acceptance test wants a "grabbed" entry for the album.
 func TestDispatch_RecordsTheGrab(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	detail := env.recordDecision(t, item.ID, "ACCEPT")
 	dispatch := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: &fakeSabnzbdSender{clientRef: "nzo-1"}}})
 	var recorded []string
@@ -145,7 +145,7 @@ func TestDispatch_RecordsTheGrab(t *testing.T) {
 // Two senders for one item (a hunt and a click) must not both put the release in the client.
 func TestDispatch_TwoSendersOfOneItemSendOnce(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	detail := env.recordDecision(t, item.ID, "ACCEPT")
 	sender := &fakeSabnzbdSender{clientRef: "nzo-1"}
 	dispatch := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: sender}})
@@ -177,7 +177,7 @@ func TestDispatch_TwoSendersOfOneItemSendOnce(t *testing.T) {
 // A release the client accepted but no row records would never be followed: it is taken back out.
 func TestDispatch_ARowThatCannotBeRecordedTakesTheReleaseBackOutOfTheClient(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	detail := env.recordDecision(t, item.ID, "ACCEPT")
 	sender := &fakeSabnzbdSender{clientRef: "nzo-late"}
 	// Another sender records its own download between this one's check and its row.
@@ -204,7 +204,7 @@ func TestDispatch_ARowThatCannotBeRecordedTakesTheReleaseBackOutOfTheClient(t *t
 // A busy item (many RSS rounds) has more decisions than one listing holds; any of them can still be sent.
 func TestDispatch_SendsADecisionPastTheNewestHundred(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	var last library.DecisionDetail
 	for range 101 {
 		last = env.recordDecision(t, item.ID, "ACCEPT")
@@ -220,7 +220,7 @@ func TestDispatch_SendsADecisionPastTheNewestHundred(t *testing.T) {
 
 func TestDispatch_RefusesANonAcceptDecision(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	detail := env.recordDecision(t, item.ID, "REJECT")
 	sender := &fakeSabnzbdSender{clientRef: "nzo-123"}
 
@@ -237,7 +237,7 @@ func TestDispatch_RefusesANonAcceptDecision(t *testing.T) {
 
 func TestDispatch_RefusesWhenNoDownloaderMatchesTheProtocol(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	detail := env.recordDecision(t, item.ID, "ACCEPT")
 
 	_, err := env.dispatch([]music.DownloaderConn{
@@ -250,7 +250,7 @@ func TestDispatch_RefusesWhenNoDownloaderMatchesTheProtocol(t *testing.T) {
 
 func TestDispatch_RefusesAnUnknownDecisionID(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	env.recordDecision(t, item.ID, "ACCEPT")
 
 	_, err := env.dispatch([]music.DownloaderConn{
@@ -263,7 +263,7 @@ func TestDispatch_RefusesAnUnknownDecisionID(t *testing.T) {
 
 func TestDispatch_RefusesASecondSendWhileTheFirstIsInFlight(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	first := env.recordDecision(t, item.ID, "ACCEPT")
 	second := env.recordDecision(t, item.ID, "ACCEPT")
 
@@ -280,7 +280,7 @@ func TestDispatch_RefusesASecondSendWhileTheFirstIsInFlight(t *testing.T) {
 
 func TestDispatch_DoesNotRecordAnAcquisitionWhenAddFails(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	detail := env.recordDecision(t, item.ID, "ACCEPT")
 	sender := &fakeSabnzbdSender{err: errors.New("connection refused")}
 
@@ -303,7 +303,7 @@ func TestDispatch_DoesNotRecordAnAcquisitionWhenAddFails(t *testing.T) {
 // An NZB that cannot be fetched is never sent, and nothing is recorded as acquired.
 func TestDispatch_SendsNothingWhenTheReleaseCannotBeFetched(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	detail := env.recordDecision(t, item.ID, "ACCEPT")
 	sender := &fakeSabnzbdSender{clientRef: "nzo-123"}
 	dispatch := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: sender}})
@@ -324,7 +324,7 @@ func TestDispatch_SendsNothingWhenTheReleaseCannotBeFetched(t *testing.T) {
 // A second send while the first download is on its way never reaches the client.
 func TestDispatch_ASecondSendNeverReachesTheClient(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	detail := env.recordDecision(t, item.ID, "ACCEPT")
 	sender := &fakeSabnzbdSender{clientRef: "nzo-1"}
 	dispatch := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: sender}})
@@ -373,7 +373,7 @@ func TestSendBest_SendsEachReleaseOfPartsNothingSentHolds(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			env := newSearchTestEnv(t)
-			item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+			item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 			sender := &fakeSabnzbdSender{refs: []string{"nzo-1", "nzo-2", "nzo-3"}}
 			dispatcher := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: sender}})
 			dispatcher.PartsOf = func(_ context.Context, _ int64, release library.ReleaseCandidate) []string {

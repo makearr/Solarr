@@ -2,6 +2,7 @@ package music
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"strings"
@@ -97,6 +98,9 @@ func (p CollectionPass) readSeries(ctx context.Context) error {
 				workCtx = musicbrainz.ForLibrary(ctx, p.Libraries.OfWork(ctx, work.WorkID))
 			}
 			group, _, err := p.MusicBrainz.Album(workCtx, musicbrainz.PriorityBackfill, work.ExternalID, work.EditionLabel)
+			if errors.Is(err, musicbrainz.ErrNotFound) {
+				done = append(done, work.WorkID)
+			}
 			if err != nil {
 				continue
 			}
@@ -107,6 +111,9 @@ func (p CollectionPass) readSeries(ctx context.Context) error {
 			series, cached, err := p.MusicBrainz.ReleaseGroupSeries(workCtx, musicbrainz.PriorityBackfill, work.ExternalID)
 			if !cached {
 				asked++
+			}
+			if errors.Is(err, musicbrainz.ErrNotFound) {
+				done = append(done, work.WorkID)
 			}
 			if err != nil {
 				continue

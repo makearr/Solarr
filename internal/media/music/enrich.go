@@ -2,8 +2,6 @@ package music
 
 import (
 	"fmt"
-	"strconv"
-	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
@@ -112,13 +110,9 @@ func sortKey(discPosition, trackPosition int) string {
 // YYYY-MM-DD) and keeps only the year. An unparseable or empty date answers nil,
 // never zero -- zero would read as a real year to UpdateWorkYearIfNull.
 func parseYear(date string) *int64 {
-	year, _, _ := strings.Cut(date, "-")
-	if len(year) != 4 {
+	year := partialDateYear(date)
+	if year == 0 {
 		return nil
 	}
-	parsed, err := strconv.ParseInt(year, 10, 64)
-	if err != nil {
-		return nil
-	}
-	return &parsed
+	return &year
 }

@@ -47,7 +47,7 @@ func (f *fakeTorrentSender) Add(_ context.Context, request download.AddRequest) 
 func (env *searchTestEnv) torrentDecision(t *testing.T, itemID int64) library.DecisionDetail {
 	t.Helper()
 	candidate, err := env.candidates.Upsert(t.Context(), library.NewReleaseCandidate{
-		IndexerID: 1, GUID: "guid-torrent", Title: "Nosi Zada-Discovery-2001-FLAC-GROUP",
+		IndexerID: 1, GUID: "guid-torrent", Title: "Nosi Zada-Devokavur-2001-FLAC-GROUP",
 		Protocol: "torrent", DownloadURL: "https://indexer.example/t/1", Source: "search",
 		FirstSeenAt: env.clock.Now().Unix(), ExpiresAt: env.clock.Now().Unix() + 1_000_000,
 	})
@@ -72,7 +72,7 @@ func (env *searchTestEnv) torrentDispatch(client download.Client) music.Dispatch
 
 func TestDispatch_ATorrentTheClientAlreadyHoldsInOurCategoryIsAdopted(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	detail := env.torrentDecision(t, item.ID)
 	hash, err := download.InfoHash(clienttest.TorrentFile("a"))
 	if err != nil {
@@ -91,7 +91,7 @@ func TestDispatch_ATorrentTheClientAlreadyHoldsInOurCategoryIsAdopted(t *testing
 
 func TestDispatch_ATorrentHeldUnderAnotherCategoryIsRefusedAndLeftAlone(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	detail := env.torrentDecision(t, item.ID)
 	hash, err := download.InfoHash(clienttest.TorrentFile("a"))
 	if err != nil {
@@ -110,7 +110,7 @@ func TestDispatch_ATorrentHeldUnderAnotherCategoryIsRefusedAndLeftAlone(t *testi
 
 func TestDispatch_ATorrentTheClientDoesNotHoldIsAdded(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	detail := env.torrentDecision(t, item.ID)
 	client := &fakeTorrentSender{}
 
@@ -123,7 +123,7 @@ func TestDispatch_ATorrentTheClientDoesNotHoldIsAdded(t *testing.T) {
 // A look-up that fails is no reason to hold the release back: the add goes ahead and the client decides.
 func TestDispatch_ATorrentWhoseLookUpFailsIsStillAdded(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	detail := env.torrentDecision(t, item.ID)
 	client := &fakeTorrentSender{lookupErr: errors.New("client unreachable")}
 
@@ -136,7 +136,7 @@ func TestDispatch_ATorrentWhoseLookUpFailsIsStillAdded(t *testing.T) {
 // A duplicate refused because the torrent arrived since the look-up is adopted, not reported as the release's fault.
 func TestDispatch_ATorrentRefusedAsADuplicateThatJustArrivedIsAdopted(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	detail := env.torrentDecision(t, item.ID)
 	hash, err := download.InfoHash(clienttest.TorrentFile("a"))
 	if err != nil {
@@ -153,9 +153,9 @@ func TestDispatch_ATorrentRefusedAsADuplicateThatJustArrivedIsAdopted(t *testing
 // A dead .torrent link falls back to the magnet link the indexer listed with it (IDX-1 step 1b.4).
 func TestDispatch_ADeadTorrentLinkFallsBackToTheMagnetLink(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	candidate, err := env.candidates.Upsert(t.Context(), library.NewReleaseCandidate{
-		IndexerID: 1, GUID: "guid-magnet", Title: "Nosi Zada-Discovery-2001-FLAC-GROUP", Protocol: "torrent",
+		IndexerID: 1, GUID: "guid-magnet", Title: "Nosi Zada-Devokavur-2001-FLAC-GROUP", Protocol: "torrent",
 		DownloadURL: "https://indexer.example/t/dead", MagnetURL: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567",
 		Source: "search", FirstSeenAt: env.clock.Now().Unix(), ExpiresAt: env.clock.Now().Unix() + 1_000_000,
 	})
@@ -215,7 +215,7 @@ func TestDispatch_ATorrentHeldByAClientThatOnlyListsIsFoundToo(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			env := newSearchTestEnv(t)
-			item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+			item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 			detail := env.torrentDecision(t, item.ID)
 			client := &listingTorrentSender{fakeTorrentSender{held: []download.Download{other, test.held}}}
 			acquisition, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
@@ -245,7 +245,7 @@ func TestDispatch_AnAdoptedTorrentSurvivesAFailureToRecordIt(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			env := newSearchTestEnv(t)
-			item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+			item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 			detail := env.torrentDecision(t, item.ID)
 			if _, err := env.library.WriteDB().ExecContext(t.Context(),
 				"CREATE TRIGGER refuse BEFORE INSERT ON acquisition BEGIN SELECT RAISE(ABORT, 'no'); END"); err != nil {

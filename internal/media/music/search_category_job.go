@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
-	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -127,7 +126,7 @@ func NewSearchCategoryJob(config SearchCategoryConfig) *SearchCategoryJob {
 func (j *SearchCategoryJob) Run(ctx context.Context, job jobs.Job) error {
 	var payload SearchCategoryPayload
 	if err := json.Unmarshal(job.Payload, &payload); err != nil {
-		return fmt.Errorf("music: search category: decode payload: %w", err)
+		return jobs.Terminalf("search_category.payload", string(job.Type), err)
 	}
 
 	indexers, err := j.indexers(ctx)
@@ -139,7 +138,6 @@ func (j *SearchCategoryJob) Run(ctx context.Context, job jobs.Job) error {
 		return nil
 	}
 
-	now := j.clock.Now()
 	tally := searchTally{progress: job.Progress}
 	if len(payload.ItemIDs) > 0 {
 		job.Progress.SetTotal(int64(len(payload.ItemIDs)))
@@ -147,9 +145,9 @@ func (j *SearchCategoryJob) Run(ctx context.Context, job jobs.Job) error {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			j.grabOne(ctx, payload.CategoryID, itemID, indexers, now, &tally)
+			j.grabOne(ctx, payload.CategoryID, itemID, indexers, &tally)
 		}
-	} else if err := j.grabIncomplete(ctx, payload, indexers, now, &tally); err != nil {
+	} else if err := j.grabIncomplete(ctx, payload, indexers, &tally); err != nil {
 		return err
 	}
 
@@ -167,7 +165,7 @@ type searchTally struct {
 }
 
 func (j *SearchCategoryJob) grabIncomplete(
-	ctx context.Context, payload SearchCategoryPayload, indexers []IndexerConn, now time.Time, tally *searchTally,
+	ctx context.Context, payload SearchCategoryPayload, indexers []IndexerConn, tally *searchTally,
 ) error {
 	afterID := int64(0)
 	for {
@@ -186,7 +184,7 @@ func (j *SearchCategoryJob) grabIncomplete(
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			j.grabOne(ctx, payload.CategoryID, item.ID, indexers, now, tally)
+			j.grabOne(ctx, payload.CategoryID, item.ID, indexers, tally)
 		}
 		if len(items) < searchCategoryPageSize {
 			return nil
@@ -203,9 +201,9 @@ func (j *SearchCategoryJob) wantedVideos() library.WantedVideos {
 }
 
 func (j *SearchCategoryJob) grabOne(
-	ctx context.Context, categoryID, itemID int64, indexers []IndexerConn, now time.Time, tally *searchTally,
+	ctx context.Context, categoryID, itemID int64, indexers []IndexerConn, tally *searchTally,
 ) {
-	result, err := j.grab.SearchAndSend(ctx, itemID, indexers, GrabAutomatic, now)
+	result, err := j.grab.SearchAndSend(ctx, itemID, indexers, GrabAutomatic, j.clock.Now())
 	tally.progress.Add(1)
 	switch {
 	case errors.Is(err, ErrTrackSearchNotSupported), result.AlreadyInFlight:

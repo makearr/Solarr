@@ -92,7 +92,6 @@ func (m Module) RegisterJobs(register media.JobRegistrar) error {
 // ScanSweep implements media.Scanning.
 func (m Module) ScanSweep() scan.Sweep { return m.Sweep }
 
-// Descriptor implements media.Module.
 // fileSettings are Lidarr's Media Management settings as a music library has them.
 var fileSettings = []media.FileSetting{
 	{Key: media.FileCreateEmptyLeadFolders, Text: "fileSetting.music.create_empty_artist_folders"},
@@ -148,6 +147,7 @@ func (Module) PlacementKey(subject media.PlacementSubject) string {
 	return artistAffinityKey(subject.Lead)
 }
 
+// Descriptor implements media.Module.
 func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
 		Key:                   MediaType,

@@ -24,11 +24,11 @@ const losslessFirstRules = `{"quality_profile":"lossless-first","compare":["audi
 // Lidarr's automatic search sends the best release, whatever order the indexer listed them in.
 func TestGrab_SendsTheBestReleaseAndNeverSearchesAnAlbumAlreadyDownloading(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, losslessFirstRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, losslessFirstRules)
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
 		return []indexer.RawItem{
-			rawItem("guid-mp3", "Nosi Zada-Discovery-2001-MP3-320-GROUP"),
-			rawItem("guid-flac", "Nosi Zada-Discovery-2001-FLAC-GROUP"),
+			rawItem("guid-mp3", "Nosi Zada-Devokavur-2001-MP3-320-GROUP"),
+			rawItem("guid-flac", "Nosi Zada-Devokavur-2001-FLAC-GROUP"),
 		}, nil
 	}}
 	sender := &fakeSabnzbdSender{clientRef: "nzo-1"}
@@ -41,7 +41,7 @@ func TestGrab_SendsTheBestReleaseAndNeverSearchesAnAlbumAlreadyDownloading(t *te
 	if err != nil {
 		t.Fatalf("SearchAndSend: %v", err)
 	}
-	if first.Sent == nil || first.Sent.CandidateTitle != "Nosi Zada-Discovery-2001-FLAC-GROUP" {
+	if first.Sent == nil || first.Sent.CandidateTitle != "Nosi Zada-Devokavur-2001-FLAC-GROUP" {
 		t.Fatalf("sent %+v, want the FLAC release", first.Sent)
 	}
 
@@ -59,12 +59,12 @@ func TestGrab_SendsTheBestReleaseAndNeverSearchesAnAlbumAlreadyDownloading(t *te
 // A torrent ranked best is passed over while no torrent client exists; the best usenet release goes.
 func TestGrab_PassesOverAReleaseNoClientCanTake(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, losslessFirstRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, losslessFirstRules)
 	torrents := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
-		return []indexer.RawItem{rawItem("guid-t", "Nosi Zada-Discovery-2001-FLAC-GROUP")}, nil
+		return []indexer.RawItem{rawItem("guid-t", "Nosi Zada-Devokavur-2001-FLAC-GROUP")}, nil
 	}}
 	usenet := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
-		return []indexer.RawItem{rawItem("guid-u", "Nosi Zada-Discovery-2001-MP3-320-GROUP")}, nil
+		return []indexer.RawItem{rawItem("guid-u", "Nosi Zada-Devokavur-2001-MP3-320-GROUP")}, nil
 	}}
 	sender := &fakeSabnzbdSender{clientRef: "nzo-1"}
 	grab := music.Grab{Search: env.search(), Dispatch: env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: sender}})}
@@ -75,7 +75,7 @@ func TestGrab_PassesOverAReleaseNoClientCanTake(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SearchAndSend: %v", err)
 	}
-	if result.Sent == nil || result.Sent.CandidateTitle != "Nosi Zada-Discovery-2001-MP3-320-GROUP" {
+	if result.Sent == nil || result.Sent.CandidateTitle != "Nosi Zada-Devokavur-2001-MP3-320-GROUP" {
 		t.Errorf("sent %+v, want the usenet release", result.Sent)
 	}
 }
@@ -84,25 +84,25 @@ func TestGrab_PassesOverAReleaseNoClientCanTake(t *testing.T) {
 // gets the next best, as Lidarr does, and the refusal is counted rather than reported as a failure.
 func TestGrab_ARefusedReleaseGivesWayToTheNextBest(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, losslessFirstRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, losslessFirstRules)
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
 		return []indexer.RawItem{
-			rawItem("guid-flac", "Nosi Zada-Discovery-2001-FLAC-GROUP"),
-			rawItem("guid-mp3", "Nosi Zada-Discovery-2001-MP3-320-GROUP"),
+			rawItem("guid-flac", "Nosi Zada-Devokavur-2001-FLAC-GROUP"),
+			rawItem("guid-mp3", "Nosi Zada-Devokavur-2001-MP3-320-GROUP"),
 		}, nil
 	}}
-	sender := &fakeSabnzbdSender{clientRef: "nzo-1", refuse: map[string]bool{"Nosi Zada-Discovery-2001-FLAC-GROUP": true}}
+	sender := &fakeSabnzbdSender{clientRef: "nzo-1", refuse: map[string]bool{"Nosi Zada-Devokavur-2001-FLAC-GROUP": true}}
 	grab := music.Grab{Search: env.search(), Dispatch: env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: sender}})}
 
 	result, err := grab.SearchAndSend(t.Context(), item.ID, []music.IndexerConn{{ID: 1, Impl: "newznab", Client: searcher}}, music.GrabAutomatic, env.clock.Now())
 	if err != nil {
 		t.Fatalf("SearchAndSend: %v", err)
 	}
-	if result.Sent == nil || result.Sent.CandidateTitle != "Nosi Zada-Discovery-2001-MP3-320-GROUP" || result.Refused != 1 {
+	if result.Sent == nil || result.Sent.CandidateTitle != "Nosi Zada-Devokavur-2001-MP3-320-GROUP" || result.Refused != 1 {
 		t.Errorf("sent %+v, refused %d; want the MP3 release after one refusal", result.Sent, result.Refused)
 	}
 	// Why it was refused is kept, so "found but nothing sent" is never unexplained (2026-09-30).
-	if len(result.Refusals) != 1 || !strings.HasPrefix(result.Refusals[0], "Nosi Zada-Discovery-2001-FLAC-GROUP: ") {
+	if len(result.Refusals) != 1 || !strings.HasPrefix(result.Refusals[0], "Nosi Zada-Devokavur-2001-FLAC-GROUP: ") {
 		t.Errorf("Refusals = %q, want the FLAC release named with its reason", result.Refusals)
 	}
 }
@@ -111,11 +111,11 @@ func TestGrab_ARefusedReleaseGivesWayToTheNextBest(t *testing.T) {
 // next best goes instead.
 func TestGrab_ContentThatFailedBeforeIsRefusedUnderANewListing(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, losslessFirstRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, losslessFirstRules)
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
 		return []indexer.RawItem{
-			rawItem("guid-flac", "Nosi Zada-Discovery-2001-FLAC-GROUP"),
-			rawItem("guid-mp3", "Nosi Zada-Discovery-2001-MP3-320-GROUP"),
+			rawItem("guid-flac", "Nosi Zada-Devokavur-2001-FLAC-GROUP"),
+			rawItem("guid-mp3", "Nosi Zada-Devokavur-2001-MP3-320-GROUP"),
 		}, nil
 	}}
 	sender := &fakeSabnzbdSender{clientRef: "nzo-1"}
@@ -142,7 +142,7 @@ func TestGrab_ContentThatFailedBeforeIsRefusedUnderANewListing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SearchAndSend: %v", err)
 	}
-	if result.Sent == nil || result.Sent.CandidateTitle != "Nosi Zada-Discovery-2001-MP3-320-GROUP" {
+	if result.Sent == nil || result.Sent.CandidateTitle != "Nosi Zada-Devokavur-2001-MP3-320-GROUP" {
 		t.Fatalf("sent %+v, want the MP3 release", result.Sent)
 	}
 	if want := download.NZBContentHash([]byte(`<segment bytes="1" number="1">fine@x</segment>`)); result.Sent.ContentHash != want {
@@ -153,7 +153,7 @@ func TestGrab_ContentThatFailedBeforeIsRefusedUnderANewListing(t *testing.T) {
 // ADR-12: an automatic grab never fills a library past its reserve; a person's own grab still goes.
 func TestGrab_AnAutomaticGrabLeavesTheReserveAlone(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	root, err := env.settings.CreateRootFolder(t.Context(), "/music", "")
 	if err != nil {
 		t.Fatalf("CreateRootFolder: %v", err)
@@ -170,7 +170,7 @@ func TestGrab_AnAutomaticGrabLeavesTheReserveAlone(t *testing.T) {
 		t.Fatalf("SetRootFolderCapacity: %v", err)
 	}
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
-		return []indexer.RawItem{rawItem("guid-flac", "Nosi Zada-Discovery-2001-FLAC-GROUP")}, nil
+		return []indexer.RawItem{rawItem("guid-flac", "Nosi Zada-Devokavur-2001-FLAC-GROUP")}, nil
 	}}
 	sender := &fakeSabnzbdSender{clientRef: "nzo-1"}
 	grab := music.Grab{Search: env.search(), Dispatch: env.dispatch([]music.DownloaderConn{
@@ -192,8 +192,8 @@ func TestGrab_AnAutomaticGrabLeavesTheReserveAlone(t *testing.T) {
 // automatic grabs of 500 MB never both go into 700 MB above the reserve (2026-09-30).
 func TestGrab_WhatIsAlreadyDownloadingCountsAgainstTheReserve(t *testing.T) {
 	env := newSearchTestEnv(t)
-	first := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
-	secondWork := env.createWork(t, "Homework", 1997)
+	first := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
+	secondWork := env.createWork(t, "Humovaki", 1997)
 	people := library.NewPeople(env.library)
 	personID, err := people.ResolvePerson(t.Context(), env.clock.Now(), library.PersonLink{
 		Provider: "test", ExternalID: "Nosi Zada", Person: library.PersonIdentity{Name: "Nosi Zada"},
@@ -225,10 +225,10 @@ func TestGrab_WhatIsAlreadyDownloadingCountsAgainstTheReserve(t *testing.T) {
 		t.Fatalf("SetRootFolderCapacity: %v", err)
 	}
 	searcher := &fakeIndexerSearcher{responses: func(request indexer.SearchRequest) ([]indexer.RawItem, error) {
-		if strings.Contains(request.Query, "Homework") || request.Extra["album"] == "Homework" {
-			return []indexer.RawItem{rawItem("guid-homework", "Nosi Zada-Homework-1997-FLAC-GROUP")}, nil
+		if strings.Contains(request.Query, "Humovaki") || request.Extra["album"] == "Humovaki" {
+			return []indexer.RawItem{rawItem("guid-second", "Nosi Zada-Humovaki-1997-FLAC-GROUP")}, nil
 		}
-		return []indexer.RawItem{rawItem("guid-discovery", "Nosi Zada-Discovery-2001-FLAC-GROUP")}, nil
+		return []indexer.RawItem{rawItem("guid-devokavur", "Nosi Zada-Devokavur-2001-FLAC-GROUP")}, nil
 	}}
 	grab := music.Grab{Search: env.search(), Dispatch: env.dispatch([]music.DownloaderConn{
 		{ID: 5, Protocol: "usenet", Client: &fakeSabnzbdSender{clientRef: "nzo-1"}},
@@ -250,9 +250,9 @@ func TestGrab_WhatIsAlreadyDownloadingCountsAgainstTheReserve(t *testing.T) {
 // grab it (plan 10-libraries L2).
 func TestGrab_HoldsAWorkAboveItsLibrarysRating(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, losslessFirstRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, losslessFirstRules)
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
-		return []indexer.RawItem{rawItem("guid-flac", "Nosi Zada-Discovery-2001-FLAC-GROUP")}, nil
+		return []indexer.RawItem{rawItem("guid-flac", "Nosi Zada-Devokavur-2001-FLAC-GROUP")}, nil
 	}}
 	held := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: &fakeSabnzbdSender{clientRef: "nzo-1"}}})
 	var asked []int64
@@ -282,10 +282,10 @@ func TestGrab_HoldsAWorkAboveItsLibrarysRating(t *testing.T) {
 // live_test 40: after a failed grab the next automatic one may not jump far above its size; a person's own grab may.
 func TestGrab_AnAutomaticRetryDoesNotJumpFarAboveTheReleaseThatFailed(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
-	small := rawItem("guid-small", "Nosi Zada-Discovery-2001-MP3-320-GROUP")
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
+	small := rawItem("guid-small", "Nosi Zada-Devokavur-2001-MP3-320-GROUP")
 	small.SizeBytes = 100_000_000
-	huge := rawItem("guid-huge", "Nosi Zada-Discovery-2001-FLAC-GROUP")
+	huge := rawItem("guid-huge", "Nosi Zada-Devokavur-2001-FLAC-GROUP")
 	huge.SizeBytes = 2_000_000_000
 	offered := []indexer.RawItem{small}
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) { return offered, nil }}
@@ -318,9 +318,9 @@ func TestGrab_AnAutomaticRetryDoesNotJumpFarAboveTheReleaseThatFailed(t *testing
 // nothing (revision 2, D7's invariant).
 func TestGrab_AlreadyInFlightSurvivesStatisticsEmptied(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, losslessFirstRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, losslessFirstRules)
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
-		return []indexer.RawItem{rawItem("guid-flac", "Nosi Zada-Discovery-2001-FLAC-GROUP")}, nil
+		return []indexer.RawItem{rawItem("guid-flac", "Nosi Zada-Devokavur-2001-FLAC-GROUP")}, nil
 	}}
 	grab := music.Grab{Search: env.search(), Dispatch: env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: &fakeSabnzbdSender{clientRef: "nzo-1"}}})}
 	indexers := []music.IndexerConn{{ID: 1, Impl: "newznab", Client: searcher}}
@@ -356,11 +356,11 @@ func TestGrab_PassesOverAReleaseTheIndexerDoesNotHandOver(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			env := newSearchTestEnv(t)
-			item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, losslessFirstRules)
+			item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, losslessFirstRules)
 			searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
 				return []indexer.RawItem{
-					rawItem("guid-flac", "Nosi Zada-Discovery-2001-FLAC-GROUP"),
-					rawItem("guid-mp3", "Nosi Zada-Discovery-2001-MP3-320-GROUP"),
+					rawItem("guid-flac", "Nosi Zada-Devokavur-2001-FLAC-GROUP"),
+					rawItem("guid-mp3", "Nosi Zada-Devokavur-2001-MP3-320-GROUP"),
 				}, nil
 			}}
 			sender := &fakeSabnzbdSender{clientRef: "nzo-1"}
@@ -379,7 +379,7 @@ func TestGrab_PassesOverAReleaseTheIndexerDoesNotHandOver(t *testing.T) {
 			if err != nil {
 				t.Fatalf("SearchAndSend: %v", err)
 			}
-			if (result.Sent != nil) != test.wantSent || (result.Sent != nil && result.Sent.CandidateTitle != "Nosi Zada-Discovery-2001-MP3-320-GROUP") {
+			if (result.Sent != nil) != test.wantSent || (result.Sent != nil && result.Sent.CandidateTitle != "Nosi Zada-Devokavur-2001-MP3-320-GROUP") {
 				t.Errorf("sent %+v, want the MP3 release", result.Sent)
 			}
 			indexerID := int64(1)
@@ -400,9 +400,9 @@ func TestGrab_PassesOverAReleaseTheIndexerDoesNotHandOver(t *testing.T) {
 // Nothing fetchable at all is still reported as a failure, so the hunt backs off as before.
 func TestGrab_EveryReleaseFailingToFetchIsStillAnError(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, losslessFirstRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, losslessFirstRules)
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
-		return []indexer.RawItem{rawItem("guid-flac", "Nosi Zada-Discovery-2001-FLAC-GROUP"), rawItem("guid-mp3", "Nosi Zada-Discovery-2001-MP3-320-GROUP")}, nil
+		return []indexer.RawItem{rawItem("guid-flac", "Nosi Zada-Devokavur-2001-FLAC-GROUP"), rawItem("guid-mp3", "Nosi Zada-Devokavur-2001-MP3-320-GROUP")}, nil
 	}}
 	sender := &fakeSabnzbdSender{clientRef: "nzo-1"}
 	dispatch := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: sender}})
@@ -418,11 +418,11 @@ func TestGrab_EveryReleaseFailingToFetchIsStillAnError(t *testing.T) {
 // An indexer that refuses the account answers every fetch the same way, so one refusal ends its releases for the turn (IDX-9).
 func TestGrab_ARefusedAccountSkipsTheIndexersOtherReleases(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, losslessFirstRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, losslessFirstRules)
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
 		return []indexer.RawItem{
-			rawItem("guid-flac", "Nosi Zada-Discovery-2001-FLAC-GROUP"),
-			rawItem("guid-mp3", "Nosi Zada-Discovery-2001-MP3-320-GROUP"),
+			rawItem("guid-flac", "Nosi Zada-Devokavur-2001-FLAC-GROUP"),
+			rawItem("guid-mp3", "Nosi Zada-Devokavur-2001-MP3-320-GROUP"),
 		}, nil
 	}}
 	sender := &fakeSabnzbdSender{clientRef: "nzo-1"}

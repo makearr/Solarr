@@ -101,7 +101,7 @@ func musicVideoCandidates(ctx context.Context, lookup VideoLookup, claim VideoCl
 			Confidence: confidenceOf(titlePenalty, credit),
 		}
 		if group, ok := earliestGroup(recording.ReleaseGroups); ok {
-			identity.ReleaseGroupMBID, identity.Year = group.MBID, leadingYear(group.FirstReleaseDate)
+			identity.ReleaseGroupMBID, identity.Year = group.MBID, yearOf(group.FirstReleaseDate)
 		}
 		candidates = append(candidates, identity)
 	}
@@ -134,7 +134,7 @@ func concertCandidates(ctx context.Context, lookup VideoLookup, claim VideoClaim
 			continue
 		}
 		confidence := confidenceOf(titlePenalty, credit)
-		year := leadingYear(group.FirstReleaseDate)
+		year := yearOf(group.FirstReleaseDate)
 		if claim.Year != 0 && year != 0 && (claim.Year-year > 1 || year-claim.Year > 1) {
 			confidence -= videoYearPenalty
 		}

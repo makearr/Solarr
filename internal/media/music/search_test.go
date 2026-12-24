@@ -226,11 +226,11 @@ func rawItem(guid, title string) indexer.RawItem {
 
 func TestSearchItem_ExactTierAcceptsAMatchingRelease(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 
 	searcher := &fakeIndexerSearcher{
 		responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
-			return []indexer.RawItem{rawItem("guid-1", "Nosi Zada-Discovery-2001-FLAC-GROUP")}, nil
+			return []indexer.RawItem{rawItem("guid-1", "Nosi Zada-Devokavur-2001-FLAC-GROUP")}, nil
 		},
 	}
 
@@ -276,10 +276,10 @@ func TestSearchItem_ExactTierAcceptsAMatchingRelease(t *testing.T) {
 // title would pass the artist check (found 2026-11-20 on a freshly followed artist).
 func TestSearchItem_AnAlbumWithoutAnArtistIsNotSearched(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "", "Devokavur", 2001, alwaysAcceptRules)
 	searcher := &fakeIndexerSearcher{
 		responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
-			return []indexer.RawItem{rawItem("guid-1", "Other Band-Discovery-2001-FLAC-GROUP")}, nil
+			return []indexer.RawItem{rawItem("guid-1", "Other Band-Devokavur-2001-FLAC-GROUP")}, nil
 		},
 	}
 
@@ -446,7 +446,7 @@ func TestSearchItem_AVideoReleaseIsNoMatch(t *testing.T) {
 
 func TestSearchItem_WidensToTheYearTierWhenExactFindsNothing(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 
 	calls := 0
 	searcher := &fakeIndexerSearcher{
@@ -455,7 +455,7 @@ func TestSearchItem_WidensToTheYearTierWhenExactFindsNothing(t *testing.T) {
 			if request.Extra["year"] == "" {
 				return nil, nil // tier 0: nothing
 			}
-			return []indexer.RawItem{rawItem("guid-2", "Nosi Zada-Discovery-2001-FLAC-GROUP")}, nil
+			return []indexer.RawItem{rawItem("guid-2", "Nosi Zada-Devokavur-2001-FLAC-GROUP")}, nil
 		},
 	}
 
@@ -474,7 +474,7 @@ func TestSearchItem_WidensToTheYearTierWhenExactFindsNothing(t *testing.T) {
 
 func TestSearchItem_UnrelatedReleasesAreNeverPersisted(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 
 	searcher := &fakeIndexerSearcher{
 		responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
@@ -505,11 +505,11 @@ func TestSearchItem_UnrelatedReleasesAreNeverPersisted(t *testing.T) {
 
 func TestSearchItem_RejectedByQualityGateIsStillPersisted(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, rejectMP3Rules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, rejectMP3Rules)
 
 	searcher := &fakeIndexerSearcher{
 		responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
-			return []indexer.RawItem{rawItem("guid-4", "Nosi Zada-Discovery-2001-MP3-320-GROUP")}, nil
+			return []indexer.RawItem{rawItem("guid-4", "Nosi Zada-Devokavur-2001-MP3-320-GROUP")}, nil
 		},
 	}
 
@@ -528,7 +528,7 @@ func TestSearchItem_RejectedByQualityGateIsStillPersisted(t *testing.T) {
 
 func TestSearchItem_OneIndexerFailingDoesNotStopAnother(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 
 	failing := &fakeIndexerSearcher{
 		responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
@@ -537,7 +537,7 @@ func TestSearchItem_OneIndexerFailingDoesNotStopAnother(t *testing.T) {
 	}
 	working := &fakeIndexerSearcher{
 		responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
-			return []indexer.RawItem{rawItem("guid-5", "Nosi Zada-Discovery-2001-FLAC-GROUP")}, nil
+			return []indexer.RawItem{rawItem("guid-5", "Nosi Zada-Devokavur-2001-FLAC-GROUP")}, nil
 		},
 	}
 
@@ -558,7 +558,7 @@ func TestSearchItem_OneIndexerFailingDoesNotStopAnother(t *testing.T) {
 
 func TestSearchItem_TrackLevelItemsAreNotSupportedYet(t *testing.T) {
 	env := newSearchTestEnv(t)
-	workID := env.createWork(t, "Discovery", 2001)
+	workID := env.createWork(t, "Devokavur", 2001)
 
 	profile, err := env.settings.CreateQualityProfile(t.Context(), "p", alwaysAcceptRules, "{}")
 	if err != nil {
@@ -619,34 +619,34 @@ func TestSearchCategoryJob_SearchesEveryIncompleteItemInTheCategory(t *testing.T
 		t.Fatalf("ResolvePerson: %v", err)
 	}
 
-	discoveryID := env.createWork(t, "Discovery", 2001)
-	if err := people.AddLeadCredit(t.Context(), discoveryID, personID, "artist"); err != nil {
-		t.Fatalf("AddCredit (Discovery): %v", err)
+	firstID := env.createWork(t, "Devokavur", 2001)
+	if err := people.AddLeadCredit(t.Context(), firstID, personID, "artist"); err != nil {
+		t.Fatalf("AddCredit (Devokavur): %v", err)
 	}
-	homeworkID := env.createWork(t, "Homework", 1997)
-	if err := people.AddLeadCredit(t.Context(), homeworkID, personID, "artist"); err != nil {
-		t.Fatalf("AddCredit (Homework): %v", err)
+	secondID := env.createWork(t, "Humovaki", 1997)
+	if err := people.AddLeadCredit(t.Context(), secondID, personID, "artist"); err != nil {
+		t.Fatalf("AddCredit (Humovaki): %v", err)
 	}
-	discoveryItem, err := env.desired.EnsureAlbumItem(t.Context(), library.AlbumRequest{
-		WorkID: discoveryID, CategoryID: category.ID, ProfileID: profile.ID, Monitored: true,
+	firstItem, err := env.desired.EnsureAlbumItem(t.Context(), library.AlbumRequest{
+		WorkID: firstID, CategoryID: category.ID, ProfileID: profile.ID, Monitored: true,
 	})
 	if err != nil {
-		t.Fatalf("EnsureAlbumItem (Discovery): %v", err)
+		t.Fatalf("EnsureAlbumItem (Devokavur): %v", err)
 	}
-	homeworkItem, err := env.desired.EnsureAlbumItem(t.Context(), library.AlbumRequest{
-		WorkID: homeworkID, CategoryID: category.ID, ProfileID: profile.ID, Monitored: true,
+	secondItem, err := env.desired.EnsureAlbumItem(t.Context(), library.AlbumRequest{
+		WorkID: secondID, CategoryID: category.ID, ProfileID: profile.ID, Monitored: true,
 	})
 	if err != nil {
-		t.Fatalf("EnsureAlbumItem (Homework): %v", err)
+		t.Fatalf("EnsureAlbumItem (Humovaki): %v", err)
 	}
 
 	searcher := &fakeIndexerSearcher{
 		responses: func(request indexer.SearchRequest) ([]indexer.RawItem, error) {
 			switch request.Extra["album"] {
-			case "Discovery":
-				return []indexer.RawItem{rawItem("guid-discovery", "Nosi Zada-Discovery-2001-FLAC-GROUP")}, nil
-			case "Homework":
-				return []indexer.RawItem{rawItem("guid-homework", "Nosi Zada-Homework-1997-FLAC-GROUP")}, nil
+			case "Devokavur":
+				return []indexer.RawItem{rawItem("guid-devokavur", "Nosi Zada-Devokavur-2001-FLAC-GROUP")}, nil
+			case "Humovaki":
+				return []indexer.RawItem{rawItem("guid-second", "Nosi Zada-Humovaki-1997-FLAC-GROUP")}, nil
 			default:
 				return nil, nil
 			}
@@ -677,14 +677,14 @@ func TestSearchCategoryJob_SearchesEveryIncompleteItemInTheCategory(t *testing.T
 		sent = append(sent, request.Name)
 	}
 	slices.Sort(sent)
-	if want := []string{"Nosi Zada-Discovery-2001-FLAC-GROUP", "Nosi Zada-Homework-1997-FLAC-GROUP"}; !slices.Equal(sent, want) {
+	if want := []string{"Nosi Zada-Devokavur-2001-FLAC-GROUP", "Nosi Zada-Humovaki-1997-FLAC-GROUP"}; !slices.Equal(sent, want) {
 		t.Errorf("sent %v, want %v", sent, want)
 	}
 
 	for _, item := range []struct {
 		name string
 		id   int64
-	}{{"Discovery", discoveryItem.ID}, {"Homework", homeworkItem.ID}} {
+	}{{"Devokavur", firstItem.ID}, {"Humovaki", secondItem.ID}} {
 		decisions, err := env.candidates.ListDecisionsForItem(t.Context(), item.id, 10)
 		if err != nil {
 			t.Fatalf("ListDecisionsForItem(%s): %v", item.name, err)
@@ -718,7 +718,7 @@ func TestSearchCategoryJob_OneItemFailingDoesNotStopTheRest(t *testing.T) {
 	}
 
 	people := library.NewPeople(env.library)
-	workingWorkID := env.createWork(t, "Discovery", 2001)
+	workingWorkID := env.createWork(t, "Devokavur", 2001)
 	personID, err := people.ResolvePerson(t.Context(), env.clock.Now(), library.PersonLink{
 		Provider: "test", ExternalID: "Nosi Zada", Person: library.PersonIdentity{Name: "Nosi Zada"},
 	})
@@ -737,7 +737,7 @@ func TestSearchCategoryJob_OneItemFailingDoesNotStopTheRest(t *testing.T) {
 
 	searcher := &fakeIndexerSearcher{
 		responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
-			return []indexer.RawItem{rawItem("guid-x", "Nosi Zada-Discovery-2001-FLAC-GROUP")}, nil
+			return []indexer.RawItem{rawItem("guid-x", "Nosi Zada-Devokavur-2001-FLAC-GROUP")}, nil
 		},
 	}
 	job := music.NewSearchCategoryJob(music.SearchCategoryConfig{
@@ -770,11 +770,11 @@ func TestSearchCategoryJob_OneItemFailingDoesNotStopTheRest(t *testing.T) {
 // Blocklisting a decided release keeps it out of every later search, before it is decided again.
 func TestSearchItem_ABlocklistedReleaseIsNeverDecidedAgain(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
 		return []indexer.RawItem{
-			rawItem("guid-1", "Nosi Zada-Discovery-2001-FLAC-GROUP"),
-			rawItem("guid-2", "Nosi Zada-Discovery-2001-MP3-OTHER"),
+			rawItem("guid-1", "Nosi Zada-Devokavur-2001-FLAC-GROUP"),
+			rawItem("guid-2", "Nosi Zada-Devokavur-2001-MP3-OTHER"),
 		}, nil
 	}}
 	blocklist := library.NewBlocklistStore(env.library)
@@ -805,7 +805,7 @@ func TestSearchItem_ABlocklistedReleaseIsNeverDecidedAgain(t *testing.T) {
 // "Search with different terms" searches exactly those terms, and a release named by them matches.
 func TestSearchItemWithTerms_SearchesThePersonsOwnTerms(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
 		return []indexer.RawItem{rawItem("guid-1", "Dekotu Bangalter-Trax on da Rocks-1995-FLAC-GROUP")}, nil
 	}}
@@ -931,20 +931,20 @@ func (f searchFunc) Search(ctx context.Context, request indexer.SearchRequest) (
 // which a one-after-another search never reaches before the deadline.
 func TestSearchItem_AsksEveryIndexerAtOnce(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	secondAsked := make(chan struct{})
 	var once sync.Once
 	first := searchFunc(func(ctx context.Context, _ indexer.SearchRequest) ([]indexer.RawItem, error) {
 		select {
 		case <-secondAsked:
-			return []indexer.RawItem{rawItem("guid-first", "Nosi Zada-Discovery-2001-FLAC-GROUP")}, nil
+			return []indexer.RawItem{rawItem("guid-first", "Nosi Zada-Devokavur-2001-FLAC-GROUP")}, nil
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
 	})
 	second := searchFunc(func(context.Context, indexer.SearchRequest) ([]indexer.RawItem, error) {
 		once.Do(func() { close(secondAsked) })
-		item := rawItem("guid-second", "Nosi Zada-Discovery-2001-MP3-320-GROUP")
+		item := rawItem("guid-second", "Nosi Zada-Devokavur-2001-MP3-320-GROUP")
 		item.SizeBytes = 120_000_000
 		return []indexer.RawItem{item}, nil
 	})
@@ -965,13 +965,13 @@ func TestSearchItem_AsksEveryIndexerAtOnce(t *testing.T) {
 // A slow indexer costs the search its deadline, not the other indexers' releases, and is named.
 func TestSearchItem_NamesAnIndexerTooSlowToAnswer(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	slow := searchFunc(func(ctx context.Context, _ indexer.SearchRequest) ([]indexer.RawItem, error) {
 		<-ctx.Done()
 		return nil, fmt.Errorf("newznab: %w", ctx.Err())
 	})
 	quick := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
-		return []indexer.RawItem{rawItem("guid-quick", "Nosi Zada-Discovery-2001-FLAC-GROUP")}, nil
+		return []indexer.RawItem{rawItem("guid-quick", "Nosi Zada-Devokavur-2001-FLAC-GROUP")}, nil
 	}}
 	search := env.search()
 	search.IndexerDeadline = 100 * time.Millisecond
@@ -997,7 +997,7 @@ func TestSearchItem_NamesAnIndexerTooSlowToAnswer(t *testing.T) {
 // D17: every search asks in the indexer's own music categories, so video and books stay out.
 func TestSearchItem_AsksInTheIndexersMusicCategories(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	searcher := &fakeIndexerSearcher{}
 	if _, err := env.search().SearchItem(t.Context(), item.ID,
 		[]music.IndexerConn{{ID: 1, Impl: "newznab", Client: searcher, Categories: []int{3010, 3040}}}, env.clock.Now()); err != nil {
@@ -1082,7 +1082,7 @@ func TestSearchItem_AHyphenatedArtistAndATitleEndingInAlbumAreRead(t *testing.T)
 // K-4: the minimum gain comes from the profile that ranked the release, here the item's own, not the library's first.
 func TestLibraryProfiles_CarryTheUpgradePolicyOfTheProfileThatRanked(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	own, err := env.settings.CreateQualityProfile(t.Context(), "own", alwaysAcceptRules, `{"min_delta":5}`)
 	if err != nil {
 		t.Fatalf("CreateQualityProfile: %v", err)
@@ -1099,7 +1099,7 @@ func TestLibraryProfiles_CarryTheUpgradePolicyOfTheProfileThatRanked(t *testing.
 
 func TestLibraryProfiles_AnItemsOwnTargetReplacesTheLibrarys(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 	target, err := env.settings.CreateQualityTarget(t.Context(), settings.QualityTarget{Name: "own target", MediaType: "music", AudioCodec: "flac", Container: "flac", TolerancePct: 10})
 	if err != nil {
 		t.Fatalf("CreateQualityTarget: %v", err)

@@ -756,14 +756,15 @@ func TestCommitMatchedUnit_NamesANewAlbumAsMusicBrainzSpellsIt(t *testing.T) {
 	unit := testUnit("Tamuvo", []inspect.File{{RelPath: "Tamuvo/02-passion.flac", SizeBytes: int64(len(content))}})
 	tags := music.UnitTagSourceFor(commitSourceRoot, []mediatool.Probe{{
 		Path: path.Join(commitSourceRoot, "Tamuvo/02-passion.flac"), Tags: mediatool.Tags{
-			"album": "Here Come The Kites", "artist": "TAMUVO", "date": "2018", "tracknumber": "2", "title": "Passion (Album Version)"},
+			"album": "Here Come The Kites", "artist": "TAMUVO", "date": "2021", "tracknumber": "2", "title": "Passion (Album Version)"},
 	}})
 	best := model.Identification{
 		Strategy: "parse", Confidence: 0.95,
 		ExternalID: &model.ExternalID{Provider: "musicbrainz:release-group", ExternalID: releaseGroupMBID, Confidence: 0.95},
 	}
+	released := int64(2018)
 	matched := &music.AlbumPlacement{
-		ReleaseMBID: "release-of-kites", AlbumTitle: "Here Come the Kites", ArtistName: "Tamuvo", DiscCount: 1,
+		ReleaseMBID: "release-of-kites", AlbumTitle: "Here Come the Kites", ArtistName: "Tamuvo", ReleaseYear: &released, DiscCount: 1,
 		Tracks: map[string]music.ReleaseTrack{"Tamuvo/02-passion.flac": {Disc: 1, Position: 2, Title: "Passion"}},
 	}
 	if _, err := committer.CommitMatchedUnit(t.Context(), commitSourceRoot, unit, best, tags, commitCategoryID, matched, nil); err != nil {

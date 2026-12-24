@@ -1,6 +1,7 @@
 package music
 
 import (
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -73,8 +74,8 @@ func sameLength(a, b time.Duration) bool {
 // followCopies gives each further copy what its kept file got: the same track, the same question for a person, or a
 // place among the files still pending.
 func (r *batchResult) followCopies(copies map[int][]pendingFile, pending []pendingFile) []pendingFile {
-	for best, extras := range copies {
-		for _, extra := range extras {
+	for _, best := range slices.Sorted(maps.Keys(copies)) {
+		for _, extra := range copies[best] {
 			r.passes[extra.index] = slices.Clone(r.passes[best])
 			if at := slices.IndexFunc(pending, func(file pendingFile) bool { return file.index == best }); at >= 0 {
 				extra.candidates, extra.refuted = pending[at].candidates, slices.Clone(pending[at].refuted)

@@ -99,6 +99,7 @@ func (l LidarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrIm
 				if !wanted || !albumWanted(album, options.Albums) {
 					continue
 				}
+				album.Monitored = searchedByLidarr(artist, album)
 				workCreated, err := l.adoptAlbum(ctx, run, categoryID, personID, album, options.ProfileMap[artist.QualityProfileID])
 				switch {
 				case err != nil:
@@ -115,6 +116,11 @@ func (l LidarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrIm
 			return counts, nil
 		},
 	})
+}
+
+// searchedByLidarr is whether Lidarr looks for the album: a monitored album of an unmonitored artist it leaves alone.
+func searchedByLidarr(artist arrimport.LidarrArtist, album arrimport.LidarrAlbum) bool {
+	return artist.Monitored && album.Monitored
 }
 
 // adoptArtist resolves-or-creates the person behind the artist's MusicBrainz id and ensures their subscription,
@@ -257,14 +263,6 @@ func (l LidarrImport) followFilters(categoryID int64, profile SubscriptionFilter
 	return LibraryFollowFilters(category)
 }
 
-// libraryProfile is the profile an item of the library follows when it chose none.
-func (l LidarrImport) libraryProfile(categoryID int64) int64 {
-	if category, ok := l.Categories.Category(categoryID); ok && category.QualityProfileID != nil {
-		return *category.QualityProfileID
-	}
-	return l.DefaultProfileID
-}
-
 // adoptAlbum resolves-or-creates the work behind the album's release-group id and ensures its album-level item, recording
 // one item either way. A new work gets personID as primary artist; a matched one keeps the credits it has.
 func (l LidarrImport) adoptAlbum(
@@ -285,7 +283,9 @@ func (l LidarrImport) adoptAlbum(
 		}
 	}
 
-	profileID := l.libraryProfile(categoryID)
+	category, _ := l.Categories.Category(categoryID)
+	ownProfile := libraryProfile(category, l.DefaultProfileID)
+	profileID := ownProfile
 	if mapped != nil {
 		profileID = *mapped
 	}
@@ -296,7 +296,7 @@ func (l LidarrImport) adoptAlbum(
 		return false, err
 	}
 	// The library's own profile list would decide over the stored id, so a mapped choice is kept as the item's own.
-	if mapped != nil && resolution.WorkCreated && profileID != l.libraryProfile(categoryID) {
+	if mapped != nil && resolution.WorkCreated && profileID != ownProfile {
 		if err := l.Desired.SetProfileOverride(ctx, item.ID, mapped); err != nil {
 			return false, fmt.Errorf("keep the mapped quality profile: %w", err)
 		}
@@ -335,7 +335,7 @@ func (l LidarrImport) monitorArtist(ctx context.Context, run arrmap.Run, categor
 		return counts, fmt.Errorf("list albums: %w", err)
 	}
 	for _, album := range albums {
-		workID, albumHeld, err := l.Monitors.Work(ctx, categoryID, string(MediaType), ProviderReleaseGroup, album.ForeignAlbumID, album.Monitored)
+		workID, albumHeld, err := l.Monitors.Work(ctx, categoryID, string(MediaType), ProviderReleaseGroup, album.ForeignAlbumID, searchedByLidarr(artist, album))
 		if err != nil {
 			return counts, fmt.Errorf("%s: %w", album.Title, err)
 		}

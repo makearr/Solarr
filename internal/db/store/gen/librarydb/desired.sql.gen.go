@@ -614,6 +614,46 @@ func (q *Queries) ListAlbumItemsForCutoff(ctx context.Context, arg ListAlbumItem
 	return items, nil
 }
 
+const listAliasesOfWantedAlbumArtists = `-- name: ListAliasesOfWantedAlbumArtists :many
+SELECT a.person_id, a.alias
+FROM person_alias a
+WHERE a.person_id IN (
+  SELECT c.person_id
+  FROM desired_item di
+  JOIN credit c ON c.work_id = di.work_id AND c.role = 'artist' AND c.edition_id = 0 AND c.part_id = 0
+  WHERE di.monitored = 1 AND di.state IN ('MISSING', 'PARTIAL', 'UPGRADABLE') AND di.satisfaction_kind = 'SET')
+ORDER BY a.person_id, a.alias
+`
+
+type ListAliasesOfWantedAlbumArtistsRow struct {
+	PersonID int64
+	Alias    string
+}
+
+// The other names of those artists: a release may carry one of them.
+func (q *Queries) ListAliasesOfWantedAlbumArtists(ctx context.Context) ([]ListAliasesOfWantedAlbumArtistsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAliasesOfWantedAlbumArtists)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAliasesOfWantedAlbumArtistsRow{}
+	for rows.Next() {
+		var i ListAliasesOfWantedAlbumArtistsRow
+		if err := rows.Scan(&i.PersonID, &i.Alias); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCategoryFileRates = `-- name: ListCategoryFileRates :many
 SELECT o.id AS media_object_id, d.work_id, w.canonical_title AS title, CAST(MIN(d.media_ref) AS TEXT) AS media_ref,
        o.size_bytes, CAST(COALESCE(o.duration_ms, 0) AS INTEGER) AS duration_ms, CAST(COALESCE(o.overall_bitrate, 0) AS INTEGER) AS overall_bitrate
@@ -1620,37 +1660,36 @@ func (q *Queries) ListUpgradableDesiredItems(ctx context.Context, arg ListUpgrad
 	return items, nil
 }
 
-const listWantedAlbumsByArtistName = `-- name: ListWantedAlbumsByArtistName :many
-SELECT DISTINCT di.id
-FROM person p
-JOIN credit c ON c.person_id = p.id AND c.role = 'artist' AND c.edition_id = 0 AND c.part_id = 0
-JOIN desired_item di ON di.work_id = c.work_id
-WHERE (p.name = ?1 COLLATE NOCASE
-       OR EXISTS (SELECT 1 FROM person_alias a WHERE a.person_id = p.id AND a.alias = ?1 COLLATE NOCASE))
-  AND di.monitored = 1 AND di.state IN ('MISSING', 'PARTIAL') AND di.satisfaction_kind = 'SET'
-ORDER BY di.id
-LIMIT ?2
+const listWantedAlbumArtists = `-- name: ListWantedAlbumArtists :many
+SELECT DISTINCT di.id AS item_id, p.id AS person_id, p.name
+FROM desired_item di
+JOIN work w ON w.id = di.work_id AND w.media_type = 'music'
+JOIN credit c ON c.work_id = di.work_id AND c.role = 'artist' AND c.edition_id = 0 AND c.part_id = 0
+JOIN person p ON p.id = c.person_id
+WHERE di.monitored = 1 AND di.state IN ('MISSING', 'PARTIAL', 'UPGRADABLE') AND di.satisfaction_kind = 'SET'
+ORDER BY di.id, p.id
 `
 
-type ListWantedAlbumsByArtistNameParams struct {
+type ListWantedAlbumArtistsRow struct {
+	ItemID   int64
+	PersonID int64
 	Name     string
-	PageSize int64
 }
 
-// RSS sync: the monitored, incomplete albums credited to an artist of this name or alias, ignoring case.
-func (q *Queries) ListWantedAlbumsByArtistName(ctx context.Context, arg ListWantedAlbumsByArtistNameParams) ([]int64, error) {
-	rows, err := q.db.QueryContext(ctx, listWantedAlbumsByArtistName, arg.Name, arg.PageSize)
+// RSS sync: every monitored album a release could still satisfy or better, with each artist credited for it.
+func (q *Queries) ListWantedAlbumArtists(ctx context.Context) ([]ListWantedAlbumArtistsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWantedAlbumArtists)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []ListWantedAlbumArtistsRow{}
 	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
+		var i ListWantedAlbumArtistsRow
+		if err := rows.Scan(&i.ItemID, &i.PersonID, &i.Name); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

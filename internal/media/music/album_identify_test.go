@@ -162,6 +162,42 @@ func TestIdentifyAlbum_EveryLookupFailingIsAnError(t *testing.T) {
 	}
 }
 
+// halfDownLookup fails its album search with err and answers everything else.
+type halfDownLookup struct {
+	*fakeAlbumLookup
+	searchErr error
+}
+
+func (l halfDownLookup) Search(context.Context, musicbrainz.Priority, string, string, int) ([]musicbrainz.ReleaseGroupMatch, error) {
+	return nil, l.searchErr
+}
+
+// One lookup out of reach may be the one that knows the album: "no candidate" needs an answer from each, while a retired
+// id is an answer and an album found without the failed lookup stands.
+func TestIdentifyAlbum_AnOutageIsNoAnswerUnlessTheAlbumIsFoundAnyway(t *testing.T) {
+	down := errors.New("provider down")
+	for name, one := range map[string]struct {
+		searchErr error
+		releases  map[string][]musicbrainz.Release
+		wantErr   bool
+	}{
+		"outage, nothing found":    {searchErr: down, wantErr: true},
+		"retired, nothing found":   {searchErr: musicbrainz.ErrNotFound},
+		"no source, nothing found": {searchErr: musicbrainz.ErrNoCapableSource},
+		"outage, album found":      {searchErr: down, releases: map[string][]musicbrainz.Release{"rg-studio": {studioRelease}}},
+	} {
+		lookup := halfDownLookup{searchErr: one.searchErr, fakeAlbumLookup: &fakeAlbumLookup{
+			groups: map[string]musicbrainz.ReleaseGroup{"rg-studio": {MBID: "rg-studio", Title: "Kebilegev Bibihi", PrimaryType: "Album",
+				ArtistCredit: []musicbrainz.ArtistCredit{{Name: "P!po"}}}},
+			releases: one.releases,
+		}}
+		_, err := music.IdentifyAlbum(t.Context(), lookup, musicbrainz.PriorityIdentify, folderOf(traumaTracks), music.Seeds{Siblings: []string{"rg-studio"}})
+		if (err != nil) != one.wantErr || one.wantErr && !errors.Is(err, down) {
+			t.Errorf("%s: err = %v, want an error %v", name, err, one.wantErr)
+		}
+	}
+}
+
 // Gohudo Cosicatebi's debut is credited "Gohudo": the seeded group must fit the tag through the
 // artist's own name, or a self-titled compilation holding the same track wins (the main library).
 func TestIdentifyAlbum_ASeedCreditedUnderAnotherNameFitsThroughTheArtistsOwnName(t *testing.T) {

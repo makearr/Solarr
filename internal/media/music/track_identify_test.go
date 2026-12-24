@@ -267,9 +267,16 @@ func TestObserve_ARemasterTagAndAJoinedArtistAreSearchedBySongAndFirstArtist(t *
 	}
 }
 
-// An outage is not an answer: a file whose search failed is tried again, not left as having no match.
-func TestObserve_AFailedRecordingSearchIsRetriedNotFinal(t *testing.T) {
-	consumer, opened, fsys := newTrackConsumer(t, &fakeAlbumLookup{}, nil, fakeTrackLookup{searchErr: errors.New("provider down")})
+// An outage is not an answer: a file whose album or track lookup failed is tried again, not left as having no match.
+func TestObserve_AFailedLookupIsRetriedNotFinal(t *testing.T) {
+	down := errors.New("provider down")
+	t.Run("track", func(t *testing.T) { observeRetried(t, &fakeAlbumLookup{}, fakeTrackLookup{searchErr: down}) })
+	t.Run("album", func(t *testing.T) { observeRetried(t, &fakeAlbumLookup{err: down}, fakeTrackLookup{}) })
+}
+
+func observeRetried(t *testing.T, albums *fakeAlbumLookup, tracks fakeTrackLookup) {
+	t.Helper()
+	consumer, opened, fsys := newTrackConsumer(t, albums, nil, tracks)
 	relPath := "Lefite/Loose/01.m4a"
 	file := untaggedTrack(t, fsys, relPath, "Lefite", "Loose", "Invented Song", 201)
 	if err := consumer.Observe(t.Context(), settings.RootFolder{ID: 1, Path: testRoot, Online: true}, 0, []scan.Observed{file}); err != nil {

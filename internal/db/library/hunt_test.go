@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -122,8 +123,9 @@ func TestPostponeKeepsTheHuntAwayUntilThen(t *testing.T) {
 	}
 }
 
-// An RSS release by an artist's old name still finds the album wanted under its current one (M1g 1.1).
-func TestWantedAlbumsByArtist_MatchesNameAndAlias(t *testing.T) {
+// An RSS release by an artist's old name still finds the album wanted under its current one (M1g 1.1), and an album
+// below its cutoff is wanted as well as a missing one.
+func TestWantedAlbums_CarryNameAndAliases(t *testing.T) {
 	opened, _ := newLibrary(t)
 	people := library.NewPeople(opened)
 	artist := resolvePersonNamed(t, people, "artist-1", "Vutu Doci")
@@ -137,14 +139,14 @@ func TestWantedAlbumsByArtist_MatchesNameAndAlias(t *testing.T) {
 	item := createDesired(t, opened, work.ID, "SET", 10)
 
 	hunt := library.NewHunt(opened)
-	for _, name := range []string{"vutu doci", "VUDU DOCI"} {
-		ids, err := hunt.WantedAlbumsByArtist(t.Context(), name, 10)
-		if err != nil || len(ids) != 1 || ids[0] != item.ID {
-			t.Errorf("WantedAlbumsByArtist(%q) = %v, %v; want [%d]", name, ids, err, item.ID)
+	wanted := []library.WantedAlbum{{ItemID: item.ID, Artists: []string{"Vutu Doci", "Vudu Doci"}}}
+	for state, want := range map[string][]library.WantedAlbum{"MISSING": wanted, "PARTIAL": wanted, "UPGRADABLE": wanted, "COMPLETE": nil} {
+		write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+			return q.SetDesiredItemState(ctx, librarydb.SetDesiredItemStateParams{State: state, PresentCount: 1, ID: item.ID})
+		})
+		if got, err := hunt.WantedAlbums(t.Context()); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: WantedAlbums = %+v, %v; want %+v", state, got, err, want)
 		}
-	}
-	if ids, _ := hunt.WantedAlbumsByArtist(t.Context(), "Katupoken", 10); len(ids) != 0 {
-		t.Errorf("an unrelated name matched %v", ids)
 	}
 }
 
