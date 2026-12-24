@@ -21,6 +21,7 @@ import (
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/music"
+	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
@@ -34,6 +35,7 @@ const upgradeReleaseGroup = "rg-upgrade-album"
 
 // upgradeEnv is an album of two tracks the library already holds as measured mp3s, and a committer that judges.
 type upgradeEnv struct {
+	ladder    []mover.PlaceMethod
 	search    *searchTestEnv
 	fsys      *fsx.Mem
 	committer music.Committer
@@ -70,8 +72,10 @@ func newUpgradeEnv(t *testing.T, ownedKbps int64) *upgradeEnv {
 	}
 	plentyFree := int64(1 << 30)
 	desired := library.NewDesired(env.library)
+	upgrade := &upgradeEnv{search: env, fsys: fsys, item: item, owned: map[int]string{}}
 	committer := music.NewCommitter(music.CommitterConfig{
-		FS: fsys,
+		TransferLadder: func() []mover.PlaceMethod { return upgrade.ladder },
+		FS:             fsys,
 		Roots: &fakePlacementRoots{
 			roots: map[int64]settings.RootFolder{commitDestRootID: {
 				ID: commitDestRootID, Path: commitDestRoot, Online: true, Writable: true, FreeBytes: &plentyFree, TotalBytes: &plentyFree,
@@ -85,7 +89,7 @@ func newUpgradeEnv(t *testing.T, ownedKbps int64) *upgradeEnv {
 		ExtraFiles: func(int64) []string { return []string{"lrc"} },
 		Logger:     slog.New(slog.DiscardHandler),
 	})
-	upgrade := &upgradeEnv{search: env, fsys: fsys, committer: committer, item: item, owned: map[int]string{}}
+	upgrade.committer = committer
 
 	// The held album arrived by an earlier import, then the probe measured it.
 	placed, err := upgrade.commit(t, "held", []arrival{{track: 1, codec: "mp3", kbps: ownedKbps}, {track: 2, codec: "mp3", kbps: ownedKbps}})

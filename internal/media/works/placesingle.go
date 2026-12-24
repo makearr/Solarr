@@ -94,7 +94,7 @@ func PlaceSingleFile(
 		destRel = deps.Placer.FreeName(destRoot.Path, destRel)
 	}
 	destAbs := path.Join(destRoot.Path, destRel)
-	methods := deps.Placer.Methods(request.Ladder, request.SourcePath)
+	methods := deps.Placer.Methods(request.Ladder)
 	method, err := mover.PlaceOneOnDisk(ctx, deps.FS, sourceAbs, destAbs, file.SizeBytes, methods)
 	if err != nil {
 		return nil, fmt.Errorf("place %q: %w", file.RelPath, err)

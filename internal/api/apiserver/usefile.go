@@ -16,6 +16,9 @@ type FileUser interface {
 // ErrFileMismatch is a file that looks like another track, applied without saying to use it anyway.
 var ErrFileMismatch = errors.New("apiserver: this file looks like another track")
 
+// ErrFileUnread is a chosen file whose reading did not finish in time.
+var ErrFileUnread = errors.New("apiserver: reading the file did not finish in time; nothing was placed, try again")
+
 // UseFileForPart implements POST /works/{id}/parts/{partId}/use-file.
 func (s *Server) UseFileForPart(w http.ResponseWriter, r *http.Request, id, partID int64) {
 	if !s.requireAdministrator(w, r) {

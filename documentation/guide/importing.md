@@ -105,7 +105,10 @@ into the album and puts it on the track; a file that looks like another track, o
 off, needs **Use it anyway**. The file you chose stays where it is and the copy is a file of its own, with the tags the
 original has (use **Retag** to change them). The import shows under Import, where it can be undone.
 
-A file that already lies in a library is only ever copied by an import, never moved or hardlinked.
+This import always copies (reflink where the disk can), whatever the transfer order says: the chosen file is never
+moved or hardlinked. If a download gave the track a file in the meantime, or the copy would be no better than what the
+album holds, nothing is placed and the import says so. A file that takes more than 45 seconds to read and recognise is
+reported as not finished.
 
 ## Fix a wrong match
 

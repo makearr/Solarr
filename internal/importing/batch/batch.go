@@ -417,6 +417,8 @@ type HeldRequest struct {
 	// placed, each as the track named. Empty leaves the pairing to the media type.
 	ReleaseID string
 	Pairs     []Pair
+	// CopyOnly places copies of files the person keeps: the source is never moved or linked.
+	CopyOnly bool
 }
 
 // Pair is one file and the track a person says it is.

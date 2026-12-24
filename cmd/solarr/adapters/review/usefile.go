@@ -1,6 +1,7 @@
 package review
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -18,6 +19,9 @@ import (
 	"github.com/makearr/Solarr/internal/jobs"
 )
 
+// useFileReadLimit ends a preview below the server's write timeout, so the person is told instead of cut off.
+const useFileReadLimit = 45 * time.Second
+
 // useFileLengthSlack is how far a file's length may be from the track's before it is asked about.
 const useFileLengthSlack = 10 * time.Second
 
@@ -32,6 +36,8 @@ type FileUse struct {
 	CheckSource func(string) error
 	// Track is the media type's reading of a part: nil refuses.
 	Track TrackNaming
+	// ReadLimit replaces useFileReadLimit when set.
+	ReadLimit time.Duration
 }
 
 // TrackNaming is what a media type knows of a part a file may be used for.
@@ -71,7 +77,7 @@ func (a FileUse) UseFile(ctx context.Context, workID, partID int64, request gen.
 	if err != nil {
 		return gen.UseFilePreview{}, err
 	}
-	preview, err := a.Manual.PreviewFile(ctx, category.ID, file, named, disc, track)
+	preview, err := a.preview(ctx, category.ID, file, named, disc, track)
 	switch {
 	case errors.Is(err, importjob.ErrNotOneFile), errors.Is(err, batch.ErrNoPairing), errors.Is(err, batch.ErrPairNotOnRelease):
 		return gen.UseFilePreview{}, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
@@ -87,12 +93,24 @@ func (a FileUse) UseFile(ctx context.Context, workID, partID int64, request gen.
 	}
 	if _, err := importjob.Enqueue(ctx, a.Queue, importjob.Payload{
 		SourcePath: file, Origin: library.ImportOriginManual, CategoryID: &category.ID, Preview: true,
-		Use: &importjob.UseFile{Provider: named.Provider, ExternalID: named.ExternalID, ReleaseID: preview.Pairing.ReleaseID, Disc: disc, Track: track},
+		Use: &importjob.UseFile{Provider: named.Provider, ExternalID: named.ExternalID, ReleaseID: preview.Pairing.ReleaseID, Disc: disc, Track: track,
+			WorkID: workID, PartID: partID},
 	}); err != nil {
 		return gen.UseFilePreview{}, err
 	}
 	view.Queued = true
 	return view, nil
+}
+
+// preview reads and recognises the file within useFileReadLimit.
+func (a FileUse) preview(ctx context.Context, categoryID int64, file string, named batch.Named, disc, track int) (importjob.FilePreview, error) {
+	bounded, cancel := context.WithTimeout(ctx, cmp.Or(a.ReadLimit, useFileReadLimit))
+	defer cancel()
+	preview, err := a.Manual.PreviewFile(bounded, categoryID, file, named, disc, track)
+	if errors.Is(bounded.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
+		return importjob.FilePreview{}, apiserver.ErrFileUnread
+	}
+	return preview, err
 }
 
 // chosen is the absolute path of the file named, by path or by the library's own id for it.

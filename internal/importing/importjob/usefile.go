@@ -16,6 +16,9 @@ type UseFile struct {
 	ReleaseID  string `json:"release_id"`
 	Disc       int    `json:"disc"`
 	Track      int    `json:"track"`
+	// WorkID and PartID are the track that was asked for, checked again before placing.
+	WorkID int64 `json:"work_id"`
+	PartID int64 `json:"part_id"`
 }
 
 // FilePreview is a chosen file beside an album: what it is, which track it looks like, and where a copy would go.
@@ -89,8 +92,11 @@ func (m ManualCommitter) PlaceFile(ctx context.Context, sessionID int64, use Use
 		if len(reconstructed.Media) != 1 {
 			return fmt.Errorf("importjob: unit %d: %w", unit.ID, ErrNotOneFile)
 		}
-		_, err = m.CommitHeldPaired(ctx, unit.ID, importbatch.Named{Provider: use.Provider, ExternalID: use.ExternalID}, use.ReleaseID,
-			[]importbatch.Pair{{RelPath: reconstructed.Media[0].RelPath, Disc: use.Disc, Track: use.Track}})
+		named := importbatch.Named{Provider: use.Provider, ExternalID: use.ExternalID}
+		_, err = m.placeHeld(ctx, session, held, &named, pairedOn{
+			named: named, releaseID: use.ReleaseID, copyOnly: true,
+			pairs: []importbatch.Pair{{RelPath: reconstructed.Media[0].RelPath, Disc: use.Disc, Track: use.Track}},
+		})
 		return err
 	}
 	return fmt.Errorf("importjob: session %d holds no unit to place: %w", sessionID, ErrNotOneFile)

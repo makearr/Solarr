@@ -128,8 +128,9 @@ type Job struct {
 	// nameMatches holds, per running session and unit (nameKey), what the name stage matched, for the identifying pass to confirm.
 	nameMatches map[int64]map[string]importbatch.UnitMatch
 	// workTitle shows a matched work by its title; nil shows none.
-	workTitle func(ctx context.Context, workID int64) (string, error)
-	placeUse  func(ctx context.Context, sessionID int64, use UseFile) error
+	workTitle  func(ctx context.Context, workID int64) (string, error)
+	placeUse   func(ctx context.Context, sessionID int64, use UseFile) error
+	partFilled func(ctx context.Context, workID, partID int64) (bool, error)
 }
 
 // Config is what a Job needs. Every field is required except MediaTypeOf, Libraries, Workspace, ArchiveLimits, Events,
@@ -167,8 +168,10 @@ type Config struct {
 	OnCommitted func(context.Context)
 	// PlaceUse places a session's one file on the track its payload names; nil refuses such a payload.
 	PlaceUse func(ctx context.Context, sessionID int64, use UseFile) error
-	Clock    clock.Clock
-	Logger   *slog.Logger
+	// PartFilled says a part has a file; nil leaves it to the placing.
+	PartFilled func(ctx context.Context, workID, partID int64) (bool, error)
+	Clock      clock.Clock
+	Logger     *slog.Logger
 }
 
 // NewJob builds the handler.
@@ -182,7 +185,7 @@ func NewJob(config Config) *Job {
 		workspace: config.Workspace, recycleArchive: config.RecycleArchive, archiveLimits: config.ArchiveLimits, maxArchive: config.MaxArchiveBytes,
 		importers: config.Importers, mediaTypeOf: config.MediaTypeOf, unassigned: config.Unassigned, libraries: config.Libraries,
 		rules: config.Rules, tracked: config.Tracked, events: config.Events, onCommitted: config.OnCommitted, clock: config.Clock, logger: logger,
-		placeUse: config.PlaceUse,
+		placeUse: config.PlaceUse, partFilled: config.PartFilled,
 		releases: releaseNotes{acquisitions: config.Acquisitions, clock: config.Clock}, workTitle: config.WorkTitle,
 	}
 }
@@ -475,11 +478,48 @@ func (j *Job) use(ctx context.Context, job jobs.Job, sessionID int64, use UseFil
 	if j.placeUse == nil {
 		return jobs.Terminalf("importjob.use", string(job.Type), ErrHeldCommitNotBuilt)
 	}
-	if err := j.placeUse(ctx, sessionID, use); err != nil {
-		return jobs.Terminalf("importjob.use", string(job.Type), err)
+	if err := j.place(ctx, sessionID, use); err != nil {
+		return jobs.Terminalf("importjob.use", string(job.Type), errors.Join(err, j.leaveOut(ctx, sessionID, err)))
 	}
 	j.notifyCommitted(ctx, sessionID)
 	return nil
+}
+
+// place puts the chosen file on its track, unless a download filled it since the person looked.
+func (j *Job) place(ctx context.Context, sessionID int64, use UseFile) error {
+	if j.partFilled != nil {
+		filled, err := j.partFilled(ctx, use.WorkID, use.PartID)
+		if err != nil {
+			return err
+		}
+		if filled {
+			return errTrackFilled
+		}
+	}
+	return j.placeUse(ctx, sessionID, use)
+}
+
+var errTrackFilled = errors.New("importjob: the track has a file already")
+
+// leaveOut skips what was not placed: left queued, a commit from the Import page could move the person's own file.
+func (j *Job) leaveOut(ctx context.Context, sessionID int64, cause error) error {
+	units, err := j.sessions.ListUnits(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	reason := library.UnitReasonNotPlaced
+	if errors.Is(cause, errTrackFilled) {
+		reason = library.UnitReasonTrackFilled
+	}
+	var decisions []library.UnitDecision
+	for _, unit := range units {
+		if unit.Decision == library.UnitQueue {
+			decisions = append(decisions, library.UnitDecision{
+				UnitID: unit.ID, Decision: library.UnitSkip, Reason: reason, CandidatesJSON: unit.CandidatesJSON,
+			})
+		}
+	}
+	return j.sessions.SetUnitDecisions(ctx, sessionID, decisions)
 }
 
 // failSessionIfFinal closes the session as failed when the executor will not run this job again, so the Import page

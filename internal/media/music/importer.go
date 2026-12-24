@@ -18,6 +18,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/spokenword"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/importing/placer"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/filekind"
@@ -572,8 +573,12 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 	if matched == nil {
 		matched = i.namedAlbumPlacement(ctx, request, probes)
 	}
+	var ladder []string
+	if request.CopyOnly {
+		ladder = placer.CopyOnly()
+	}
 	placed, err := i.config.Committer.CommitMatchedUnit(ctx, request.SourcePath, request.Unit, best,
-		UnitTagSourceFor(request.SourcePath, probes), request.CategoryID, matched, nil, cmp.Or(request.ReleaseTitle, request.FolderName()))
+		UnitTagSourceFor(request.SourcePath, probes), request.CategoryID, matched, ladder, cmp.Or(request.ReleaseTitle, request.FolderName()))
 	if err != nil {
 		return library.Placement{}, err
 	}

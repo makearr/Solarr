@@ -62,6 +62,9 @@ const UnitReasonDuplicate = "its picture is one the library already holds, and i
 const (
 	UnitReasonUnpaired  = "UNPAIRED"
 	UnitReasonDismissed = "DISMISSED"
+	// UnitReasonTrackFilled and UnitReasonNotPlaced skip a file a person chose for a track that was not placed.
+	UnitReasonTrackFilled = "TRACK_FILLED"
+	UnitReasonNotPlaced   = "NOT_PLACED"
 )
 
 // UnitReasonWorse is the reason of a downloaded unit the upgrade rules turned away: no file of it beats what is held.

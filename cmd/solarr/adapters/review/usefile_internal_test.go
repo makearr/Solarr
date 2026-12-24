@@ -6,6 +6,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
@@ -156,5 +157,40 @@ func TestFileUse_AsksBeforeUsingAFileThatMayBeAnotherTrack(t *testing.T) {
 	}
 	if _, err := ask(nil, nil); !errors.Is(err, apiserver.ErrInvalidChoice) {
 		t.Errorf("a track with a file: %v", err)
+	}
+}
+
+// stuckImporter reads until the request's limit ends it.
+type stuckImporter struct{ batch.Importer }
+
+func (stuckImporter) Pairing(ctx context.Context, _ batch.HeldRequest, _ bool) (batch.Pairing, error) {
+	<-ctx.Done()
+	return batch.Pairing{}, ctx.Err()
+}
+
+func (stuckImporter) PlannedPath(context.Context, batch.HeldRequest) (string, error) { return "", nil }
+
+// A reading that does not finish is said so, before the server would cut the answer off.
+func TestFileUse_AReadingThatDoesNotFinishSaysSo(t *testing.T) {
+	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
+	if err := fsys.MkdirAll("/music", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	handle, err := fsys.Create("/music/01.flac")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := handle.Write(make([]byte, 4<<20)); err != nil {
+		t.Fatal(err)
+	}
+	if err := handle.Close(); err != nil {
+		t.Fatal(err)
+	}
+	use := FileUse{
+		ReadLimit: 10 * time.Millisecond,
+		Manual:    importjob.NewManualCommitter(fsys, library.ImportSessions{}, library.Packs{}, func(int64) batch.Importer { return stuckImporter{} }),
+	}
+	if _, err := use.preview(t.Context(), 1, "/music/01.flac", batch.Named{}, 1, 1); !errors.Is(err, apiserver.ErrFileUnread) {
+		t.Errorf("error = %v, want ErrFileUnread", err)
 	}
 }

@@ -1432,6 +1432,8 @@ const catalogue = {
   "defects.title": "Defective files: {library}",
   "defects.intro": "Files the scan found broken or incomplete: empty, unreadable, or cut short. Re-request moves a file to the recycle bin, makes what it held wanted again and searches for it where searching is allowed; Delete only moves it to the recycle bin.",
   "retag.title": "Retag to a release",
+  "importSessions.trackFilled": "the track got a file in the meantime, so nothing was placed",
+  "importSessions.notPlaced": "it was not placed; the file is where it was. Tasks says why",
   "useFile.action": "Use a file I have",
   "useFile.title": "A file for {title}",
   "useFile.explain": "A copy of the file is placed in this album. The file you choose is left where it is, and its tags are not rewritten.",

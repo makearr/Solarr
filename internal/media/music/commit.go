@@ -281,7 +281,7 @@ func (c Committer) CommitMatchedUnit(
 	}
 	created := ensuredWork[0]
 	now := c.clock.Now()
-	methods := c.placer.Methods(ladder, sourceRoot)
+	methods := c.placer.Methods(ladder)
 
 	names, fileManagement := c.namesFor(categoryID)
 
@@ -340,7 +340,7 @@ func (c Committer) CommitMatchedUnit(
 		destRelPaths[index] = destRelPath
 		files[index] = library.PhysicalFile{
 			RelPath: destRelPath, SizeBytes: media.SizeBytes, QuickHash: quickHashes[index], FirstSeenAt: now,
-			Separate: c.placer.InLibrary(sourceAbs),
+			Separate: placer.CopiesOnly(ladder),
 		}
 		trackFiles[index] = track
 	}

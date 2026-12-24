@@ -123,6 +123,7 @@ type pairedOn struct {
 	named     importbatch.Named
 	releaseID string
 	pairs     []importbatch.Pair
+	copyOnly  bool
 }
 
 // Pairing shows how a held unit's files line up with the tracks of the album named, else of its top candidate.
@@ -212,7 +213,7 @@ func (m ManualCommitter) placeHeld(
 	request := importbatch.HeldRequest{
 		SessionID: session.ID, CategoryID: categoryID, AcquisitionID: session.AcquisitionID,
 		SourcePath: root, Loose: own != nil, Unit: reconstructed, As: named,
-		ReleaseTitle: m.releases.titleOf(ctx, session.AcquisitionID), ReleaseID: paired.releaseID, Pairs: paired.pairs,
+		ReleaseTitle: m.releases.titleOf(ctx, session.AcquisitionID), ReleaseID: paired.releaseID, Pairs: paired.pairs, CopyOnly: paired.copyOnly,
 	}
 	top, topErr := topCandidate(unit)
 	if topErr == nil {
