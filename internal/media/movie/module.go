@@ -142,6 +142,7 @@ func (Module) PlacementKey(subject media.PlacementSubject) string {
 
 func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
+		RefusedPayload:  media.ProgramExtensions,
 		VideoFiles:      true,
 		Key:             media.Key(MediaType),
 		TargetFamily:    "video",

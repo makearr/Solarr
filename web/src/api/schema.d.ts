@@ -3462,6 +3462,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/wanted/causes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Why the wanted works are missing, counted by cause.
+         * @description The wanted works of the libraries the caller may read, by the reason read from the last record of each item: a download on its way, not released, wrong content downloaded, waiting before another try, the last download failed, no indexer answered, nothing listed, every release refused (split by the rule that refused most), or never searched. A work with items in two libraries may count under two causes. Libraries wanted part by part (series) are not counted.
+         */
+        get: operations["listWantedCauses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/works/{id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What happened to one work, newest first - searches, releases and why refused, downloads, import checks. */
+        get: operations["listWorkTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/wanted/parts": {
         parameters: {
             query?: never;
@@ -6394,6 +6431,41 @@ export interface paths {
         get: operations["getImportDuplicates"];
         /** Set the import's duplicate check and whether such releases are blocklisted. Administrator only. */
         put: operations["setImportDuplicates"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/orphan-cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether unclaimed downloads in Solarr's own categories are recycled. Administrator only. */
+        get: operations["getOrphanCleanup"];
+        /** Turn the clean-up on or off and set what it leaves alone. Administrator only. */
+        put: operations["setOrphanCleanup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/orphan-cleanup/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the clean-up would recycle now. Changes nothing. Administrator only. */
+        get: operations["previewOrphanCleanup"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -13228,6 +13300,41 @@ export interface components {
             /** @description The root folders holding the work's files; moving it is POST /works/{id}/move. */
             readonly root_folder_ids?: number[];
         };
+        WantedCauses: {
+            items: {
+                /** @enum {string} */
+                cause: "downloading" | "not_released" | "wrong_content" | "broken_audio" | "program_files" | "lossy_audio" | "waiting" | "download_failed" | "search_failed" | "nothing_found" | "refused" | "not_searched";
+                /** @description For refused, the rule that refused most releases. */
+                refusal?: string;
+                /** Format: int64 */
+                works: number;
+            }[];
+        };
+        TimelinePage: {
+            items: components["schemas"]["TimelineEvent"][];
+            next_cursor?: string;
+        };
+        TimelineEvent: {
+            /** @enum {string} */
+            kind: "history" | "import_check" | "blocked" | "download" | "release" | "search" | "request" | "added";
+            /**
+             * Format: int64
+             * @description Unix seconds.
+             */
+            at: number;
+            /** @description By kind: the history event, the check's outcome, the block reason, the download state, the decision (ACCEPT, REJECT, DEFER), the search result (unanswered, nothing, refused, found) or the request state. */
+            code?: string;
+            /** @description By kind: the rules that refused or deferred a release (comma separated), the check's or block's code, the rule that refused most of a search, or a download's or history entry's own message. */
+            detail?: string;
+            /** @description The release's name. */
+            title?: string;
+            indexer?: string;
+            /**
+             * Format: int64
+             * @description How many releases a search judged.
+             */
+            releases?: number;
+        };
         /** @description The work's own album-level SET desired_item (section 19.6) -- what makes "9 of 12 tracks" a fact rather than on_disk's coarse badge. */
         Wanted: {
             /** Format: int64 */
@@ -13237,6 +13344,11 @@ export interface components {
              * @description Unix seconds of the last search for this item; absent means never.
              */
             last_searched_at?: number;
+            /**
+             * Format: int64
+             * @description Searches answered so far, which the wait before the next one grows with.
+             */
+            search_count?: number;
             /**
              * Format: int64
              * @description Unix seconds from when the automatic search may search this album again; absent when it will not (see automatic_search). Searched at the first hunt run after it, budget allowing.
@@ -15408,6 +15520,32 @@ export interface components {
             check: boolean;
             /** @description Blocklist a release found to duplicate a file the library holds without being better. */
             blocklist: boolean;
+        };
+        OrphanCleanup: {
+            enabled: boolean;
+            /** @description Name pieces, category names or torrent hashes left alone. */
+            ignored: string[];
+        };
+        OrphanPreview: {
+            /** @description Category folders looked at; with none, a clean-up can do nothing. */
+            checked: number;
+            /** @enum {string} */
+            blocked?: "client_unanswered" | "mapping_unavailable" | "client_lists_nothing";
+            blocked_client?: string;
+            entries: {
+                client: string;
+                category: string;
+                path: string;
+                /** Format: int64 */
+                bytes: number;
+            }[];
+            skipped: {
+                client: string;
+                category: string;
+                folder: string;
+                /** @enum {string} */
+                reason: "client_unsupported" | "shared_name" | "no_folder" | "unmapped" | "missing" | "link" | "default_folder" | "shared_folder" | "library_folder" | "manual_folder";
+            }[];
         };
         DuplicateResolveRequest: {
             /**
@@ -19417,6 +19555,8 @@ export interface operations {
                 wanted?: boolean;
                 /** @description Only works whose monitored album has every track but a file below the library's cutoff (UPGRADABLE; Lidarr's Wanted -> Cutoff Unmet). Wanted, by contrast, is MISSING or PARTIAL. */
                 cutoff_unmet?: boolean;
+                /** @description With wanted, only works with an item missing for this reason (GET /wanted/causes counts them). */
+                cause?: "downloading" | "not_released" | "wrong_content" | "broken_audio" | "program_files" | "lossy_audio" | "waiting" | "download_failed" | "search_failed" | "nothing_found" | "refused" | "not_searched";
                 /** @description The availability shown on each row: present (everything is here), wanted (something is missing and nothing is on its way), downloading, or upcoming (not released yet and not here); or a preset: missing (nothing on disk), incomplete (some parts here, some missing), unmonitored, needs_transcode (a file is judged to need converting). Wanted is monitored and missing. Unset lists every work. */
                 status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
                 /** @description Only the works the library's maximum rating does not admit (held, never searched); needs category_id. */
@@ -21981,6 +22121,55 @@ export interface operations {
             404: components["responses"]["Problem"];
             /** @description The run is not in a revertible state (still running, or already reverted). */
             409: components["responses"]["Problem"];
+        };
+    };
+    listWantedCauses: {
+        parameters: {
+            query?: {
+                category_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts, largest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WantedCauses"];
+                };
+            };
+            401: components["responses"]["Problem"];
+        };
+    };
+    listWorkTimeline: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelinePage"];
+                };
+            };
+            401: components["responses"]["Problem"];
         };
     };
     listWantedParts: {
@@ -27359,6 +27548,77 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getOrphanCleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrphanCleanup"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    setOrphanCleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrphanCleanup"];
+            };
+        };
+        responses: {
+            /** @description The settings now in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrphanCleanup"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    previewOrphanCleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The unclaimed entries and the folders passed over. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrphanPreview"];
+                };
+            };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
         };

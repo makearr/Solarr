@@ -154,6 +154,24 @@ SELECT id, indexer_id, guid, content_hash, title, desired_item_id, reason,
 FROM blocklisted_release
 WHERE id > sqlc.arg(after_id) ORDER BY id LIMIT sqlc.arg(page_size);
 
+-- A second refusal of one listing refreshes its entry.
+-- name: BlockRefusedFileList :exec
+INSERT INTO blocklisted_release (indexer_id, guid, content_hash, title, desired_item_id, reason, detail_json, source, expires_at, created_at)
+VALUES (sqlc.arg(indexer_id), sqlc.arg(guid), NULL, sqlc.arg(title), sqlc.arg(desired_item_id), 'CORRUPT', sqlc.arg(detail_json), 'auto', NULL, sqlc.arg(created_at))
+ON CONFLICT (indexer_id, guid) WHERE guid IS NOT NULL DO UPDATE SET
+  title = excluded.title, desired_item_id = excluded.desired_item_id, reason = excluded.reason, detail_json = excluded.detail_json,
+  source = excluded.source, expires_at = NULL, created_at = excluded.created_at;
+
+-- Taking such an entry off is the person's word that the release may be taken as it is.
+-- name: AllowRefusedRelease :exec
+INSERT OR IGNORE INTO allowed_release (indexer_id, guid)
+SELECT indexer_id, guid FROM blocklisted_release
+WHERE id = ? AND indexer_id IS NOT NULL AND guid IS NOT NULL
+  AND CASE WHEN json_valid(detail_json) THEN json_extract(detail_json, '$.code') END IN ('payload_executable', 'payload_not_lossless');
+
+-- name: CountAllowedReleases :one
+SELECT COUNT(*) FROM allowed_release WHERE indexer_id = ? AND guid = ?;
+
 -- name: RemoveFromBlocklist :exec
 DELETE FROM blocklisted_release WHERE id = ?;
 

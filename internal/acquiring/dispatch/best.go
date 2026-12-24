@@ -120,6 +120,11 @@ func (d Dispatch) SendBest(
 			best.Refused++
 			best.Refusals = append(best.Refusals, detail.ReleaseCandidate.Title+": "+err.Error())
 			continue
+		// Its own file list refutes it: the send blocked it, and the next is tried.
+		case errors.Is(err, ErrPayloadRefused):
+			best.Refused++
+			best.Refusals = append(best.Refusals, detail.ReleaseCandidate.Title+": "+err.Error())
+			continue
 		// The indexer no longer has it: kept out for a day, and the next is tried.
 		case errors.Is(err, ErrReleaseUnavailable):
 			if blockErr := d.blocklistUnavailable(ctx, itemID, detail.ReleaseCandidate, at); blockErr != nil {

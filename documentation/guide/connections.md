@@ -32,6 +32,12 @@ only ever touches downloads in it.
 > Never give it a category Lidarr, Sonarr or Radarr download into: they would import Solarr's downloads. The
 > connection test fails when a connected *Arr uses the same category on the same client.
 
+### slskd (🟡)
+
+- While slskd is signed out of the Soulseek network its unfinished downloads **wait** (the queue says why) and are not
+  counted against the release. After the sign-in Solarr asks the same peer again for what failed.
+- Releases from a peer sending at 500 kB/s or more get a small score bonus ("fast peer"), which only breaks ties.
+
 ### SABnzbd
 
 Add it with its API key.

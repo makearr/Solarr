@@ -118,6 +118,8 @@ type Config struct {
 	// Import starts a targeted import of one download's folder (Invariant 17); only, when set, limits it to those
 	// files, relative to the folder.
 	Import func(ctx context.Context, acquisition library.Acquisition, localPath string, only []string) error
+	// MayRetry says a client may be asked for a transfer again, which is a send; nil always may.
+	MayRetry func() bool
 	// Search searches a desired item again after its download failed.
 	Search func(ctx context.Context, desiredItemID int64) error
 	// History records an imported or failed download for History and the album's page.
@@ -499,6 +501,20 @@ func (j *Job) advance(
 		if entry.LocalError {
 			return j.waitOnClient(ctx, client, acquisition, entry.Error, now)
 		}
+		// What failed while the client was signed out is asked for again before it counts against the release.
+		if retrier, ok := client.Client.(download.Retrier); ok && acquisition.LastError == download.OfflineError {
+			// Kept waiting while nothing may be sent: a failure now would cost the release.
+			if j.config.MayRetry != nil && !j.config.MayRetry() {
+				return nil
+			}
+			err := retrier.Retry(ctx, acquisition.DownloadClientRef)
+			if err == nil {
+				return j.transition(ctx, acquisition, StateDownloading, "", now)
+			}
+			if !errors.Is(err, download.ErrRefused) {
+				return err
+			}
+		}
 		return j.failed(ctx, client, acquisition, library.BlocklistDownloadFailed, entry.Error)
 	case download.StateDownloading, download.StateProcessing:
 		// The client runs it again: its earlier local error no longer applies.
@@ -511,6 +527,9 @@ func (j *Job) advance(
 			return j.checkStall(ctx, client, acquisition, entry)
 		}
 	case download.StatePaused, download.StateQueued:
+		if acquisition.LastError == download.OfflineError {
+			return j.transition(ctx, acquisition, StateDownloading, "", now)
+		}
 		// Waiting is not stalling, and a download a person paused is theirs: its clock starts again once it runs.
 		if !client.Stall.Enabled {
 			return nil
@@ -531,6 +550,10 @@ func (j *Job) waitOnClient(ctx context.Context, client Client, acquisition libra
 	}
 	j.config.Logger.Warn("a download client reports it cannot use its own files; the download waits",
 		slog.String("client", client.Name), slog.String("release", acquisition.CandidateTitle), slog.String("detail", detail))
+	// The time spent waiting is no stall once it runs again.
+	if err := j.config.Acquisitions.ForgetStall(ctx, acquisition.ID); err != nil {
+		return err
+	}
 	return j.transition(ctx, acquisition, StateDownloading, detail, now)
 }
 

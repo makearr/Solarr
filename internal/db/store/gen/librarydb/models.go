@@ -61,6 +61,11 @@ type AcquisitionStall struct {
 	ImportingFinished int64
 }
 
+type AllowedRelease struct {
+	IndexerID int64
+	Guid      string
+}
+
 type AltNumbering struct {
 	PartID   int64
 	Scheme   string
@@ -622,6 +627,22 @@ type ImportUnitMedium struct {
 	UnitID    int64
 	RelPath   string
 	SizeBytes int64
+}
+
+type ItemSearch struct {
+	ID            int64
+	DesiredItemID int64
+	At            int64
+	Result        string
+	Refusal       string
+	Releases      int64
+}
+
+type ItemSearchLatest struct {
+	DesiredItemID int64
+	At            int64
+	Result        string
+	Refusal       string
 }
 
 type LibraryPath struct {

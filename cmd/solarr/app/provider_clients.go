@@ -243,7 +243,7 @@ func (p *process) indexerDriver(ctx context.Context, found settings.Indexer, api
 	if p.indexerPacing != nil {
 		p.indexerPacing.setLimit(found.ID, allowancePerHour(found))
 	}
-	deps := connect.IndexerDeps{HTTP: p.indexerClientFactory()(found.ID, found.BaseURL, p.cache.ResolveEgress(ctx, found)), Clock: clock.NewSystem(), Specs: p.specs}
+	deps := connect.IndexerDeps{HTTP: p.indexerClientFactory()(found.ID, found.BaseURL, p.cache.ResolveEgress(ctx, found)), Clock: clock.NewSystem(), Specs: p.specs, Peers: &p.peers}
 	if p.indexerPacing != nil && found.Impl == indexer.ImplSpec {
 		if one, ok := p.specs.Specs().Get(found.Definition()); ok {
 			p.indexerPacing.setFloor(found.ID, time.Duration(one.RequestDelay*float64(time.Second)))

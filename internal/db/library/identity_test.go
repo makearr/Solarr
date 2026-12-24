@@ -15,13 +15,13 @@ import (
 	"github.com/makearr/Solarr/migrations"
 )
 
-func newLibrary(t *testing.T) (*store.Store, *librarydb.Queries) {
+func newLibrary(t testing.TB) (*store.Store, *librarydb.Queries) {
 	t.Helper()
 	return newLibraryAt(t, clock.NewFakeAtEpoch())
 }
 
 // newLibraryAt is a migrated library whose own clock the test holds, for what depends on the hour it is.
-func newLibraryAt(t *testing.T, fake clock.Clock) (*store.Store, *librarydb.Queries) {
+func newLibraryAt(t testing.TB, fake clock.Clock) (*store.Store, *librarydb.Queries) {
 	t.Helper()
 	directory := t.TempDir()
 	backups := filepath.Join(directory, "backups")

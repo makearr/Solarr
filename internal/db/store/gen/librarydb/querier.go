@@ -85,6 +85,8 @@ type Querier interface {
 	AggregateSizePerHour(ctx context.Context) ([]AggregateSizePerHourRow, error)
 	// Files still waiting in the manual identification queue, per root folder.
 	AggregateUnidentifiedByRoot(ctx context.Context) ([]AggregateUnidentifiedByRootRow, error)
+	// Taking such an entry off is the person's word that the release may be taken as it is.
+	AllowRefusedRelease(ctx context.Context, id int64) error
 	// Whether any unverified work exists (only local ids, D6), so a scan skips the per-file check on a library with none.
 	// The range is every 'local:' provider over the key, which a LIKE would scan.
 	AnyUnverifiedWork(ctx context.Context) (int64, error)
@@ -98,6 +100,8 @@ type Querier interface {
 	// already holds something -- a backfill for people resolved before a field
 	// had a source, not a refresh (a manual override must always win, ADR-8).
 	BackfillPersonDetails(ctx context.Context, arg BackfillPersonDetailsParams) error
+	// A second refusal of one listing refreshes its entry.
+	BlockRefusedFileList(ctx context.Context, arg BlockRefusedFileListParams) error
 	BlockSubtitle(ctx context.Context, arg BlockSubtitleParams) error
 	BlockTagSlug(ctx context.Context, arg BlockTagSlugParams) error
 	// Which of a result list's guids an indexer has blocklisted: one read for the list.
@@ -141,6 +145,7 @@ type Querier interface {
 	// A copy in another library starts unmonitored: it holds what exists, acquisition stays with the original.
 	CopyWorkItemsToCategory(ctx context.Context, arg CopyWorkItemsToCategoryParams) (int64, error)
 	CountAllWorks(ctx context.Context) (int64, error)
+	CountAllowedReleases(ctx context.Context, arg CountAllowedReleasesParams) (int64, error)
 	// The "artists" count for one category (ADR-54's person-entity navigation levels,
 	// e.g. music's Artists): distinct persons credited with role 'artist' on a work
 	// visible to the category. Hard-codes the 'artist' role, the same way
@@ -639,6 +644,7 @@ type Querier interface {
 	// The tag tree: genre trees, aliases, moving and merging tags (plan 10-libraries L1). Column lists follow table order.
 	GetTag(ctx context.Context, id int64) (Tag, error)
 	GetTagBySlug(ctx context.Context, slug string) (Tag, error)
+	GetTimelineAdded(ctx context.Context, id int64) (int64, error)
 	GetTranscodeCopyPath(ctx context.Context, originalID int64) (GetTranscodeCopyPathRow, error)
 	GetTranscodeHealth(ctx context.Context, kind string) (TranscodeHealth, error)
 	GetTranscodeItem(ctx context.Context, mediaObjectID int64) (TranscodeItem, error)
@@ -692,6 +698,8 @@ type Querier interface {
 	// (which path this unit's own placement created, when it can be known).
 	InsertImportUnitFile(ctx context.Context, arg InsertImportUnitFileParams) error
 	InsertImportUnitMedia(ctx context.Context, arg InsertImportUnitMediaParams) error
+	// Searches of a wanted item and the sources of an item's timeline: every one is read by an index, newest first, below a cursor.
+	InsertItemSearch(ctx context.Context, arg InsertItemSearchParams) error
 	// One row per call, looped inside one transaction by the caller (the same
 	// shape ImportSessions.AddUnits already uses) -- modernc's sqlite driver
 	// does not support :copyfrom (pgx/mysql only).
@@ -1115,6 +1123,8 @@ type Querier interface {
 	// A vanished path is MISSING, not deleted, until the root is confirmed online
 	// (section 10.4), so the scan lists a root rather than removing from it.
 	ListPathsInRoot(ctx context.Context, arg ListPathsInRootParams) ([]LibraryPath, error)
+	// The folders of imports that may still be read: unfinished, failed and not dismissed, or with units waiting in Review.
+	ListPendingImportSources(ctx context.Context) ([]string, error)
 	// The people known by one provider and not yet by another, not asked since the time: the readers of that provider can
 	// give them the missing id. Never asked first, then the stalest.
 	ListPeopleLackingProviderID(ctx context.Context, arg ListPeopleLackingProviderIDParams) ([]int64, error)
@@ -1252,6 +1262,12 @@ type Querier interface {
 	// What the tags of a work say: the tags it carries, then those of who it comes from, each with every tag above it.
 	ListTagsInEffectOnWork(ctx context.Context, workID int64) ([]ListTagsInEffectOnWorkRow, error)
 	ListTagsOfGenreTree(ctx context.Context, genreTree string) ([]Tag, error)
+	ListTimelineBlocks(ctx context.Context, arg ListTimelineBlocksParams) ([]ListTimelineBlocksRow, error)
+	ListTimelineDownloads(ctx context.Context, arg ListTimelineDownloadsParams) ([]ListTimelineDownloadsRow, error)
+	ListTimelineImportChecks(ctx context.Context, arg ListTimelineImportChecksParams) ([]ListTimelineImportChecksRow, error)
+	ListTimelineItems(ctx context.Context, workID int64) ([]ListTimelineItemsRow, error)
+	ListTimelineRequests(ctx context.Context, arg ListTimelineRequestsParams) ([]ListTimelineRequestsRow, error)
+	ListTimelineSearches(ctx context.Context, arg ListTimelineSearchesParams) ([]ItemSearch, error)
 	// The genres of the most works in a library.
 	ListTopGenresOfCategory(ctx context.Context, arg ListTopGenresOfCategoryParams) ([]ListTopGenresOfCategoryRow, error)
 	// The artists with the most works held in a library, which seed the music feeds that follow its taste.
@@ -1595,6 +1611,7 @@ type Querier interface {
 	PromoteOriginalRoles(ctx context.Context, mediaObjectID int64) error
 	// Keeps only the newest keep attempts for one file.
 	PruneIdentificationAttempts(ctx context.Context, arg PruneIdentificationAttemptsParams) error
+	PruneItemSearches(ctx context.Context, arg PruneItemSearchesParams) error
 	// Manual blocks never expire (section 10.8); auto entries may, matching
 	// section 10.11's existing blocklisted_release rule.
 	PurgeExpiredBlockedContent(ctx context.Context, expiresAt sql.NullInt64) error

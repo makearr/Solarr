@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/makearr/Solarr/internal/acquiring/download"
 	"github.com/makearr/Solarr/internal/acquiring/indexer"
 	"github.com/makearr/Solarr/internal/acquiring/indexer/beyondhd"
 	"github.com/makearr/Solarr/internal/acquiring/indexer/broadcasthenet"
@@ -32,6 +33,8 @@ type IndexerDeps struct {
 	Clock clock.Clock
 	// Specs is the set of site specs in force; nil serves the embedded ones.
 	Specs *spec.Library
+	// Peers is how fast Soulseek peers ran; nil knows none.
+	Peers *download.PeerSpeeds
 }
 
 type indexerBuild func(deps IndexerDeps, connection indexer.Connection) indexer.Driver
@@ -81,7 +84,7 @@ func indexerImplementations() map[string]indexerBuild {
 			return broadcasthenet.New(deps.HTTP, c.BaseURL, c.APIKey)
 		},
 		indexer.ImplSoulseek: func(deps IndexerDeps, c indexer.Connection) indexer.Driver {
-			return soulseek.New(deps.HTTP, deps.Clock, c.BaseURL, c.APIKey)
+			return soulseek.New(deps.HTTP, deps.Clock, c.BaseURL, c.APIKey).WithPeers(deps.Peers)
 		},
 		indexer.ImplSpec: buildSpecIndexer,
 	}

@@ -10,8 +10,8 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"unicode"
 
+	"github.com/makearr/Solarr/internal/acquiring/download"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/platform/filekind"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -185,7 +185,7 @@ func (j *Job) mayTidy(
 		}
 	}
 	// A category folder holds other downloads: only a folder named after the release is this download's own.
-	if info.IsDir && !namedAfter(path.Base(dir), acquisition.CandidateTitle) {
+	if info.IsDir && !download.NamedAfter(path.Base(dir), acquisition.CandidateTitle) {
 		return "the folder is not named after the release", nil
 	}
 	roots, err := j.config.LibraryRoots(ctx)
@@ -214,29 +214,6 @@ func (j *Job) mayTidy(
 }
 
 func overlaps(one, other string) bool { return fsx.Within(one, other) || fsx.Within(other, one) }
-
-// longName is the length from which a client may have cut a folder name short.
-const longName = 40
-
-// namedAfter says folder is the release's own, ignoring punctuation and the ".1" a client adds to a taken name.
-func namedAfter(folder, release string) bool {
-	plain := func(name string) string {
-		return strings.Map(func(r rune) rune {
-			if unicode.IsLetter(r) || unicode.IsDigit(r) {
-				return unicode.ToLower(r)
-			}
-			return -1
-		}, name)
-	}
-	name, title := plain(folder), plain(release)
-	if title == "" {
-		return false
-	}
-	if rest, found := strings.CutPrefix(name, title); found {
-		return len(rest) <= 2 && strings.Trim(rest, "0123456789") == ""
-	}
-	return len(name) >= longName && strings.HasPrefix(title, name)
-}
 
 // libraryCopies reads the library's copy of every file the download's sessions placed; one missing or changed in size
 // stops the tidying, as the source is then all there is.

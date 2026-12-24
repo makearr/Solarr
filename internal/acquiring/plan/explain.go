@@ -52,7 +52,7 @@ func Explain(c Circumstances, now time.Time) Why {
 		return WhyNoRoom
 	case !c.Planned:
 		return WhyNotPlanned
-	case c.ReleaseDate > 0 && time.Unix(c.ReleaseDate, 0).Add(releaseGrace).After(now):
+	case c.ReleaseDate > 0 && time.Unix(c.ReleaseDate, 0).Add(ReleaseGrace).After(now):
 		return WhyWaitingForRelease
 	default:
 		return WhyScheduled

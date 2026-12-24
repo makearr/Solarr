@@ -144,7 +144,7 @@ func (p *process) downloaderConnsFor(ctx context.Context, mediaType string) ([]d
 			continue
 		}
 		client, known := connect.NewDownloadClient(downloader.Impl,
-			connect.DownloadClientDeps{HTTP: factory(downloader.ID, downloader.BaseURL), FS: p.fsys, Clock: clock.NewSystem(), Blackholes: &p.blackholes},
+			connect.DownloadClientDeps{HTTP: factory(downloader.ID, downloader.BaseURL), FS: p.fsys, Clock: clock.NewSystem(), Blackholes: &p.blackholes, Peers: &p.peers},
 			connect.DownloadConnection(downloader.BaseURL, credentials.Reveal(), downloader.Options()))
 		if !known {
 			continue
@@ -165,7 +165,9 @@ func (p *process) dispatchFor(mediaType string) dispatch.Dispatch {
 	ready := library.NewReadyQueue(p.library)
 	blocklist := library.NewBlocklistStore(p.library)
 	return dispatch.Dispatch{
-		MediaType:  mediaType,
+		MediaType: mediaType,
+		// Read per send: a module wires its own dispatch before the registry of them exists.
+		Payload:    func() dispatch.PayloadRules { return p.payloadRules(mediaType) },
 		Candidates: statistics.NewCandidates(p.statistics), Acquisitions: library.NewAcquisitions(p.library),
 		Desired: library.NewDesired(p.library),
 		Downloaders: func(ctx context.Context) ([]dispatch.DownloaderConn, error) {
@@ -176,6 +178,16 @@ func (p *process) dispatchFor(mediaType string) dispatch.Dispatch {
 		ReadyLimit: func() int64 { return p.cache.Snapshot().ReadyQueueLimit() }, Admits: p.ratingAdmits,
 		Paused: func() bool { return p.solarrMode().DownloadsPaused() }, Locks: &p.sendLocks,
 	}
+}
+
+// payloadRules is what the media type refuses in a release's file list.
+func (p *process) payloadRules(mediaType string) dispatch.PayloadRules {
+	for _, descriptor := range p.media.Descriptors() {
+		if string(descriptor.Key) == mediaType {
+			return dispatch.PayloadRules{Refused: descriptor.RefusedPayload, LossyOnly: descriptor.LossyAudio}
+		}
+	}
+	return dispatch.PayloadRules{}
 }
 
 // boundClient is the download client an indexer's releases are bound to, 0 for none.

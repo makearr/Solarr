@@ -36,7 +36,7 @@ func Refusal(text string) error { return &refusal{errors.New(text)} }
 var foreignRefusals = []error{
 	context.Canceled, context.DeadlineExceeded, sql.ErrNoRows, library.ErrNoWantedItem, library.ErrMergeRefused, library.ErrWorkGone,
 	placer.ErrNoRoot, placer.ErrBlockedContent, judge.ErrNoQualityProfile, dispatch.ErrDecisionNotFound, dispatch.ErrDecisionNotAccepted,
-	dispatch.ErrContentBlocklisted, dispatch.ErrDownloadsPaused, dispatch.ErrNoDownloaderForProtocol, dispatch.ErrInOtherCategory,
+	dispatch.ErrContentBlocklisted, dispatch.ErrPayloadRefused, dispatch.ErrDownloadsPaused, dispatch.ErrNoDownloaderForProtocol, dispatch.ErrInOtherCategory,
 }
 
 func refused(err error) bool {
