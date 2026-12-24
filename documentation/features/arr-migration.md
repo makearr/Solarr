@@ -8,7 +8,7 @@
 
 - **Imports the supported apps, never writes to them by default.** Solarr reads Lidarr, Sonarr, Radarr, Readarr,
   Whisparr, Kapowarr and Mylar3: what they monitor, where it lives and, where the app exposes them, quality profiles,
-  naming formats, indexers and download clients.
+  naming formats, indexers, download clients and the filters saved in their lists.
 - **Keeps Prowlarr in step.** A Prowlarr connection brings in indexers, proxies and compatible download clients, then
   can sync them hourly. It has no media library to import.
 - **Preview and mapping.** You see what would come across and choose what to bring and into which library.

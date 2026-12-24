@@ -6197,6 +6197,13 @@ type ArrInstance struct {
 	UpdatedAt      time.Time `json:"updated_at"`
 }
 
+// ArrPreviewFilter defines model for ArrPreviewFilter.
+type ArrPreviewFilter struct {
+	// Missing The *Arr's names of the rules this list cannot express; a filter with any is left out, since it would show more than its name says.
+	Missing []string `json:"missing"`
+	Name    string   `json:"name"`
+}
+
 // ArrPreviewFollow defines model for ArrPreviewFollow.
 type ArrPreviewFollow struct {
 	// ExcludedSecondaryTypes The secondary types it leaves out.
@@ -6270,7 +6277,10 @@ type ArrPreviewSettings struct {
 		// Proposed The *Arr's value
 		Proposed string `json:"proposed"`
 	} `json:"changes"`
-	LibraryId int64 `json:"library_id"`
+
+	// Filters The filters saved in the *Arr's own list; absent when there are none.
+	Filters   *[]ArrPreviewFilter `json:"filters,omitempty"`
+	LibraryId int64               `json:"library_id"`
 
 	// NamingChanges What taking the *Arr's naming would change, template by template with the translated template and an example name, and what could not be taken over; empty when the naming is the same.
 	NamingChanges *[]ArrSettingChange `json:"naming_changes,omitempty"`
@@ -6383,6 +6393,9 @@ type ArrSyncOptions struct {
 
 	// DownloadClients Also add the *Arr's download clients Solarr can use.
 	DownloadClients *bool `json:"download_clients,omitempty"`
+
+	// FiltersInto The libraries whose list takes the *Arr's saved filters, kept among the caller's own; the preview says which can be taken.
+	FiltersInto *[]int64 `json:"filters_into,omitempty"`
 
 	// ImportLists Also add the *Arr's TMDb and MDBList import lists, switched off, to new_folders_library_id (else the connection's library).
 	ImportLists *bool `json:"import_lists,omitempty"`
@@ -6959,7 +6972,9 @@ type CategoryWrite struct {
 	Kind *string `json:"kind,omitempty"`
 
 	// LanguageProfileId Absent or null clears it -- no default profile.
-	LanguageProfileId *int64                          `json:"language_profile_id,omitempty"`
+	LanguageProfileId *int64 `json:"language_profile_id,omitempty"`
+
+	// MonitorDiscovered Absent leaves it as it is.
 	MonitorDiscovered *CategoryWriteMonitorDiscovered `json:"monitor_discovered,omitempty"`
 	Name              string                          `json:"name"`
 	PriorityRank      int64                           `json:"priority_rank"`
@@ -6974,7 +6989,7 @@ type CategoryWrite struct {
 	TvMonitor *CategoryWriteTvMonitor `json:"tv_monitor,omitempty"`
 }
 
-// CategoryWriteMonitorDiscovered defines model for CategoryWrite.MonitorDiscovered.
+// CategoryWriteMonitorDiscovered Absent leaves it as it is.
 type CategoryWriteMonitorDiscovered string
 
 // CategoryWriteTvMonitor TV libraries only; absent leaves it as it is.
@@ -9687,7 +9702,7 @@ type LibrarySettingDefinition struct {
 	// Card The card of its page the key is drawn in.
 	Card *string `json:"card,omitempty"`
 
-	// Choices The words a string key allows; absent when any text does.
+	// Choices The words a string key allows, absent when any text does; for a number key, the values to offer.
 	Choices *[]string `json:"choices,omitempty"`
 
 	// Default The value a library holds until one is saved.
@@ -9714,7 +9729,7 @@ type LibrarySettingDefinition struct {
 	// Example: quality
 	Section string `json:"section"`
 
-	// ShowWhen A switch key that must be on for this one to be drawn.
+	// ShowWhen A key that must be set for this one to be drawn: a switch on, a number not negative.
 	ShowWhen *string `json:"show_when,omitempty"`
 
 	// Text Catalogue key prefix of a media type's own words for the key; absent when the key's own words apply.

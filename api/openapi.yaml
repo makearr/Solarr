@@ -13529,11 +13529,11 @@ components:
         value: { description: The library's value, the default when none was saved. }
         card: { type: string, description: The card of its page the key is drawn in. }
         rank: { type: integer, description: The key's order in its card. }
-        show_when: { type: string, description: A switch key that must be on for this one to be drawn. }
+        show_when: { type: string, description: "A key that must be set for this one to be drawn: a switch on, a number not negative." }
         choices:
           type: array
           items: { type: string }
-          description: The words a string key allows; absent when any text does.
+          description: "The words a string key allows, absent when any text does; for a number key, the values to offer."
         min: { type: integer, format: int64, description: The least a number key allows. }
         max: { type: integer, format: int64, description: The most a number key allows; absent when unbounded. }
         page: { type: string, description: "The web page the key is edited on: a path under the library, or from the root." }
@@ -15360,6 +15360,10 @@ components:
           type: array
           description: The libraries that take the *Arr's naming formats, translated into Solarr's, before the import; the preview lists them as naming changes.
           items: { type: integer, format: int64 }
+        filters_into:
+          type: array
+          description: The libraries whose list takes the *Arr's saved filters, kept among the caller's own; the preview says which can be taken.
+          items: { type: integer, format: int64 }
         new_folders_library_id:
           type: integer
           format: int64
@@ -15439,6 +15443,16 @@ components:
         name: { type: string }
         reason: { type: string, enum: [indexer, conditions, negated, not_title, pattern, minimum_score] }
 
+    ArrPreviewFilter:
+      type: object
+      required: [name, missing]
+      properties:
+        name: { type: string }
+        missing:
+          type: array
+          description: The *Arr's names of the rules this list cannot express; a filter with any is left out, since it would show more than its name says.
+          items: { type: string }
+
     ArrPreviewFollow:
       type: object
       required: [name, items, primary_types, excluded_secondary_types]
@@ -15491,6 +15505,10 @@ components:
           type: array
           description: What taking the *Arr's naming would change, template by template with the translated template and an example name, and what could not be taken over; empty when the naming is the same.
           items: { $ref: "#/components/schemas/ArrSettingChange" }
+        filters:
+          type: array
+          description: The filters saved in the *Arr's own list; absent when there are none.
+          items: { $ref: "#/components/schemas/ArrPreviewFilter" }
         changes:
           type: array
           description: Only the File Management settings that differ.
@@ -18748,7 +18766,7 @@ components:
         monitor_discovered:
           type: string
           enum: [monitored, unmonitored, none]
-          default: monitored
+          description: Absent leaves it as it is.
         tv_monitor:
           type: string
           enum: [existing, all, none]

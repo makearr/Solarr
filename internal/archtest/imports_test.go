@@ -55,10 +55,10 @@ var allowedInternalImports = map[string][]string{
 		"internal/db/settings", "internal/db/store", "internal/platform/clock", "migrations",
 	},
 	"cmd/solarr/adapters/arrlink": {
-		"cmd/solarr/adapters/connect", "internal/acquiring/indexer", "internal/api/apiserver", "internal/db/library",
+		"cmd/solarr/adapters/connect", "internal/identify/model", "internal/acquiring/indexer", "internal/api/apiserver", "internal/db/library",
 		"internal/db/settings", "internal/importing/arrimport", "internal/importing/arrmap", "internal/jobs",
 		"internal/media", "internal/moving/naming", "internal/platform/clock", "internal/platform/fsx",
-		"internal/platform/httpx", "internal/platform/secrets",
+		"internal/platform/httpx", "internal/platform/listfilter", "internal/platform/secrets",
 	},
 	"cmd/solarr/adapters/connect": {
 		"internal/acquiring/aria2", "internal/acquiring/blackhole", "internal/acquiring/deluge",
@@ -189,7 +189,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/db/library": {"internal/platform/filekind",
 		"internal/platform/clock", "internal/platform/fsx", "internal/importing/inspect", "internal/importing/pack",
 		"internal/identify/model", "internal/platform/paginate", "internal/db/store", "internal/db/store/gen/librarydb",
-		"internal/platform/listfilter", "internal/metadata/metaresolve", "internal/moving/mover",
+		"internal/platform/listfilter", "internal/platform/language", "internal/metadata/metaresolve", "internal/moving/mover",
 	},
 	// ADR-29's fingerprint rung (D12). Talks to acoustid.org and nothing else:
 	// it identifies, and the caller resolves what it names through the ordered
@@ -508,7 +508,7 @@ var allowedInternalImports = map[string][]string{
 	// File Management a sweep applies alike for every type that wants whole works or their parts.
 	"internal/media/housekeeping": {"internal/db/library", "internal/db/settings", "internal/media", "internal/platform/fsx", "internal/scanning/scan"},
 	// The picture cache sweep video types share: posters, organisation logos, billed-first photos.
-	"internal/importing/arrmap":   {"internal/db/library", "internal/db/settings", "internal/importing/arrimport", "internal/media", "internal/platform/clock", "internal/platform/parallel"},
+	"internal/importing/arrmap":   {"internal/platform/language", "internal/platform/listfilter", "internal/db/library", "internal/db/settings", "internal/importing/arrimport", "internal/media", "internal/platform/clock", "internal/platform/parallel"},
 	"internal/media/picturesweep": {"internal/db/library", "internal/jobs", "internal/platform/parallel"},
 	"internal/service/orglogos":   {"internal/db/library", "internal/jobs", "internal/platform/clock"},
 	// What film and TV share as data: their genre tree.

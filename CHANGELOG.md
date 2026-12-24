@@ -5,6 +5,13 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Switching a series to another numbering offers the renaming of its files in the same dialog.
+- Music videos are upgraded properly: judged by their picture instead of the album's audio cutoff, a worse one is refused, and a better one of the same name no longer fails with "destination already exists". A release of a longer title ("Long Way Home" for "Home") is no longer taken for the video.
+- The full sidebar shows from a width of 1024 pixels (was 1100), and lists become cards below 768 pixels (was 700).
+- The Edit library dialog also offers what a scan monitors and the maximum rating of every media type that has them, in that type's own words.
+- Fixed: changing a library through the API without naming `monitor_discovered` switched it back to monitored.
+- Importing from Lidarr, Radarr or Sonarr can take the filters you saved in their lists: the preview names each one, and the rules that have no counterpart here. They are saved as your own filters in the library's list.
+- Fixed: the original language of a series or movie is stored in one spelling whichever provider named it, so filtering by language finds them all; older entries change at their next metadata refresh.
 - Sending a release whose numbers fit two episodes (aired and DVD order, for instance) asks which one it is, and the download is imported there.
 - Fixed: a proper or repack of a film, episode, book or comic you already had was downloaded and then refused by the import as no better.
 - A library with several root folders can choose where new items go: most free space, largest free share, in your order, evenly in turn, or by shares (Settings > Libraries > Folders).

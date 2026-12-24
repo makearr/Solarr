@@ -142,7 +142,7 @@ func TestSyncArrInstance_ReadsTheImportOptions(t *testing.T) {
 		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body)
 	}
 	want := apiserver.ArrSyncOptions{
-		Unmonitored: true, Albums: "missing",
+		Unmonitored: true, Albums: "missing", FiltersFor: 1,
 		PathRewrites: []apiserver.PathRewrite{{From: "/media/music", To: "/mnt/media/music"}},
 	}
 	if !reflect.DeepEqual(fixture.arrSync.lastSyncOptions, want) {
@@ -175,7 +175,7 @@ func TestPreviewArrImport_ReadsTheMappingAndRendersThePreview(t *testing.T) {
 		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body)
 	}
 	want := apiserver.ArrSyncOptions{
-		Monitored: true, Albums: "all", ProfileMap: map[int64]*int64{6: &profile, 7: nil}, SettingsInto: []int64{4}, NewFoldersLibrary: &library,
+		Monitored: true, Albums: "all", ProfileMap: map[int64]*int64{6: &profile, 7: nil}, SettingsInto: []int64{4}, FiltersFor: 1, NewFoldersLibrary: &library,
 	}
 	if !reflect.DeepEqual(fixture.arrSync.lastSyncOptions, want) {
 		t.Errorf("options = %+v, want %+v", fixture.arrSync.lastSyncOptions, want)

@@ -23,6 +23,8 @@ export function ArrImportPreviewPanel({
   onSettingsInto,
   namingInto,
   onNamingInto,
+  filtersInto,
+  onFiltersInto,
 }: {
   preview: Preview;
   appName: string;
@@ -33,6 +35,8 @@ export function ArrImportPreviewPanel({
   onSettingsInto: (libraries: number[]) => void;
   namingInto: number[];
   onNamingInto: (libraries: number[]) => void;
+  filtersInto: number[];
+  onFiltersInto: (libraries: number[]) => void;
 }) {
   const libraries = useLibraries();
   const qualityProfiles = useQualityProfiles();
@@ -186,9 +190,47 @@ export function ArrImportPreviewPanel({
               <NamingChanges changes={library.naming_changes ?? []} />
             </>
           )}
+          {(library.filters ?? []).length > 0 && (
+            <SavedFilters
+              filters={library.filters ?? []}
+              label={t("arrImportPreview.takeFilters", { app: appName, library: libraryName(library.library_id) ?? t("arrImportPreview.theLibrary") })}
+              checked={filtersInto.includes(library.library_id)}
+              onChecked={(checked) => onFiltersInto(checked ? [...filtersInto, library.library_id] : filtersInto.filter((id) => id !== library.library_id))}
+            />
+          )}
         </div>
       ))}
     </div>
+  );
+}
+
+/** The *Arr's saved filters: which become the person's own in this library, and which rules keep the others out. */
+export function SavedFilters({
+  filters,
+  label,
+  checked,
+  onChecked,
+}: {
+  filters: { name: string; missing: string[] }[];
+  label: string;
+  checked: boolean;
+  onChecked: (checked: boolean) => void;
+}) {
+  const none = filters.every((filter) => filter.missing.length > 0);
+  return (
+    <>
+      <label className="flex items-center gap-2 font-medium text-ink">
+        <input type="checkbox" disabled={none} checked={checked && !none} onChange={(event) => onChecked(event.target.checked)} />
+        {label}
+      </label>
+      <ul className="pl-6 text-ink-muted">
+        {filters.map((filter, index) => (
+          <li key={index} className={filter.missing.length > 0 ? "text-warn" : undefined}>
+            {filter.missing.length > 0 ? t("arrImportPreview.filterLeftOut", { name: filter.name, rules: filter.missing.join(", ") }) : filter.name}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

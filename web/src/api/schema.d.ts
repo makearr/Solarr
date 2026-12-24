@@ -9385,9 +9385,9 @@ export interface components {
             card?: string;
             /** @description The key's order in its card. */
             rank?: number;
-            /** @description A switch key that must be on for this one to be drawn. */
+            /** @description A key that must be set for this one to be drawn: a switch on, a number not negative. */
             show_when?: string;
-            /** @description The words a string key allows; absent when any text does. */
+            /** @description The words a string key allows, absent when any text does; for a number key, the values to offer. */
             choices?: string[];
             /**
              * Format: int64
@@ -11028,6 +11028,8 @@ export interface components {
             settings_into?: number[];
             /** @description The libraries that take the *Arr's naming formats, translated into Solarr's, before the import; the preview lists them as naming changes. */
             naming_into?: number[];
+            /** @description The libraries whose list takes the *Arr's saved filters, kept among the caller's own; the preview says which can be taken. */
+            filters_into?: number[];
             /**
              * Format: int64
              * @description The library the *Arr's root folders unknown here will be added to; the preview counts them for it and proposes its settings. The import itself places by the folders as they are by then.
@@ -11110,6 +11112,11 @@ export interface components {
             name: string;
             /** @enum {string} */
             reason: "indexer" | "conditions" | "negated" | "not_title" | "pattern" | "minimum_score";
+        };
+        ArrPreviewFilter: {
+            name: string;
+            /** @description The *Arr's names of the rules this list cannot express; a filter with any is left out, since it would show more than its name says. */
+            missing: string[];
         };
         ArrPreviewFollow: {
             name: string;
@@ -11202,6 +11209,8 @@ export interface components {
             library_id: number;
             /** @description What taking the *Arr's naming would change, template by template with the translated template and an example name, and what could not be taken over; empty when the naming is the same. */
             naming_changes?: components["schemas"]["ArrSettingChange"][];
+            /** @description The filters saved in the *Arr's own list; absent when there are none. */
+            filters?: components["schemas"]["ArrPreviewFilter"][];
             /** @description Only the File Management settings that differ. */
             changes: {
                 key: string;
@@ -14067,10 +14076,10 @@ export interface components {
              */
             language_profile_id?: number;
             /**
-             * @default monitored
+             * @description Absent leaves it as it is.
              * @enum {string}
              */
-            monitor_discovered: "monitored" | "unmonitored" | "none";
+            monitor_discovered?: "monitored" | "unmonitored" | "none";
             /**
              * @description TV libraries only; absent leaves it as it is.
              * @enum {string}

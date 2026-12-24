@@ -49,6 +49,8 @@ type ArrSync struct {
 	AfterFolders func(ctx context.Context)
 	// Registry answers each media type's defaults a preview compares against; nil compares against none.
 	Registry *media.Registry
+	// WorkFacets answers the facets a media type's list filters by; nil takes no saved filters over.
+	WorkFacets func(mediaType string) []library.WorkFacet
 	// Progress holds the live figure of running imports; nil keeps none.
 	Progress *ArrProgress
 	Logger   *slog.Logger
@@ -160,7 +162,8 @@ func (a ArrSync) runAndFinish(
 			_ = a.Imports.Finish(ctx, importID, library.ArrImportFailed, a.Clock.Now().Unix(), "stopped by a defect; the log has the details", nil, library.ArrImportCounts{})
 		}
 	}()
-	settingsErr := errors.Join(a.takeSettings(ctx, instance.App, client, options.SettingsInto), a.takeNaming(ctx, instance.App, client, options.NamingInto))
+	settingsErr := errors.Join(a.takeSettings(ctx, instance.App, client, options.SettingsInto), a.takeNaming(ctx, instance.App, client, options.NamingInto),
+		a.takeFilters(ctx, instance, client, options.FiltersInto, options.FiltersFor))
 	foldersErr := a.rootFolders(ctx, instance, client, options)
 	// Indexers, clients and lists are small and first, so a long library walk never hides them.
 	notes, setupErr := a.importSetup(ctx, instance, client, options)

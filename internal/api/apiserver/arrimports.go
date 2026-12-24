@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
+	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/paginate"
@@ -31,6 +32,9 @@ type ArrSyncOptions struct {
 	SettingsInto []int64
 	// NamingInto are the libraries that take the *Arr's naming formats, translated, before the import.
 	NamingInto []int64
+	// FiltersInto are the libraries whose list takes the *Arr's saved filters, among FiltersFor's own.
+	FiltersInto []int64
+	FiltersFor  int64
 	// NewFoldersLibrary is where the *Arr's root folders unknown here are about to be added, for a preview.
 	NewFoldersLibrary *int64
 	// MonitoringOnly sets the monitored flag of what Solarr already holds, adds nothing and ignores the item choices.
@@ -101,6 +105,14 @@ type ArrPreviewSettings struct {
 	Changes   []ArrSettingChange
 	// NamingChanges are what taking the *Arr's naming formats would change, and what it cannot take.
 	NamingChanges []ArrSettingChange
+	// Filters are the *Arr's saved filters, each with the rules this library's list cannot express.
+	Filters []ArrPreviewFilter
+}
+
+// ArrPreviewFilter is one saved filter; it is taken over only when nothing is Missing.
+type ArrPreviewFilter struct {
+	Name    string
+	Missing []string
 }
 
 // ArrSettingChange is one setting, its value here and the *Arr's, in words.
@@ -301,6 +313,10 @@ func (s *Server) readArrSyncOptions(w http.ResponseWriter, r *http.Request) (Arr
 	}
 	options.SettingsInto = derefOr(body.SettingsInto, nil)
 	options.NamingInto = derefOr(body.NamingInto, nil)
+	options.FiltersInto = derefOr(body.FiltersInto, nil)
+	if access, err := authz.FromContext(r.Context()); err == nil {
+		options.FiltersFor = access.UserID()
+	}
 	options.NewFoldersLibrary = body.NewFoldersLibraryId
 	options.MonitoringOnly = body.Mode != nil && *body.Mode == gen.ArrSyncOptionsModeMonitoring
 	options.Indexers, options.DownloadClients = derefOr(body.Indexers, false), derefOr(body.DownloadClients, false)
@@ -406,6 +422,13 @@ func arrImportPreviewView(preview ArrImportPreview) gen.ArrImportPreview {
 		view.Settings[i] = gen.ArrPreviewSettings{LibraryId: library.LibraryID, Changes: changes}
 		if len(naming) > 0 {
 			view.Settings[i].NamingChanges = &naming
+		}
+		if len(library.Filters) > 0 {
+			filters := make([]gen.ArrPreviewFilter, len(library.Filters))
+			for j, filter := range library.Filters {
+				filters[j] = gen.ArrPreviewFilter{Name: filter.Name, Missing: append([]string{}, filter.Missing...)}
+			}
+			view.Settings[i].Filters = &filters
 		}
 	}
 	return view

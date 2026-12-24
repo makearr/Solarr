@@ -1,6 +1,7 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/platform/language"
 )
 
 // PlaceholderEdition is one edition an Identifier chain resolved by external id but
@@ -467,6 +469,11 @@ func findOrCreatePart(ctx context.Context, queries *librarydb.Queries, workID in
 		return 0, fmt.Errorf("create part: %w", err)
 	}
 	return created.ID, nil
+}
+
+// languageCode keeps one spelling of a language whichever provider named it ("eng", "English"), so filters find them all.
+func languageCode(named string) sql.NullString {
+	return nullString(cmp.Or(language.Code(named), named))
 }
 
 func nullString(s string) sql.NullString {

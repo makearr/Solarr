@@ -44,7 +44,7 @@
       "gb"
     ],
     "original_language": [
-      "eng"
+      "en"
     ],
     "runtime": [
       "2700000"
@@ -85,7 +85,7 @@
     }
   ],
   "id": 2,
-  "language": "eng",
+  "language": "en",
   "library_ids": [
     2
   ],

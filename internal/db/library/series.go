@@ -361,7 +361,7 @@ func upsertSeriesWork(ctx context.Context, queries *librarydb.Queries, at time.T
 	if workID == 0 {
 		row, err := queries.CreateWork(ctx, librarydb.CreateWorkParams{
 			MediaType: write.Work.MediaType, CanonicalTitle: write.Work.CanonicalTitle, SortTitle: write.Work.SortTitle,
-			OriginalLanguage: nullString(write.OriginalLanguage), Year: nullInt64(write.Year), RuntimeMs: nullInt64(write.RuntimeMs),
+			OriginalLanguage: languageCode(write.OriginalLanguage), Year: nullInt64(write.Year), RuntimeMs: nullInt64(write.RuntimeMs),
 			AddedAt: at.Unix(), UpdatedAt: at.Unix(),
 		})
 		if err != nil {
@@ -433,7 +433,7 @@ func writeSeriesMetadata(ctx context.Context, queries *librarydb.Queries, at tim
 		return err
 	}
 	if err := queries.UpdateWorkSeriesDetails(ctx, librarydb.UpdateWorkSeriesDetailsParams{
-		OriginalLanguage: nullString(write.OriginalLanguage), Year: nullInt64(write.Year), RuntimeMs: nullInt64(write.RuntimeMs),
+		OriginalLanguage: languageCode(write.OriginalLanguage), Year: nullInt64(write.Year), RuntimeMs: nullInt64(write.RuntimeMs),
 		Description: nullString(write.Description), UpdatedAt: at.Unix(), ID: workID,
 	}); err != nil {
 		return fmt.Errorf("library: update series details: %w", err)

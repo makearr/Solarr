@@ -131,6 +131,11 @@ func (a ArrSync) Preview(ctx context.Context, instanceID int64, options apiserve
 			libraries = append(libraries, *root.LibraryID)
 		}
 	}
+	// Filters are an extra: an *Arr that cannot answer them still gets its preview.
+	filters, err := a.readFilters(ctx, instance, client)
+	if err != nil && a.Logger != nil {
+		a.Logger.Warn("arr preview: saved filters not read", "instance_id", instance.ID, "error", err)
+	}
 	for _, id := range libraries {
 		category, found := snapshot.Category(id)
 		if !found {
@@ -145,7 +150,7 @@ func (a ArrSync) Preview(ctx context.Context, instanceID int64, options apiserve
 			}
 			_, namingChanges, _ = arrNaming(module, profile, *source.Naming)
 		}
-		preview.Settings = append(preview.Settings, apiserver.ArrPreviewSettings{LibraryID: id, Changes: changes, NamingChanges: namingChanges})
+		preview.Settings = append(preview.Settings, apiserver.ArrPreviewSettings{LibraryID: id, Changes: changes, NamingChanges: namingChanges, Filters: a.previewFilters(filters, category)})
 	}
 	return preview, nil
 }

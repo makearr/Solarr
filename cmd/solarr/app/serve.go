@@ -1275,7 +1275,7 @@ func (p *process) vanishedFiles() review.VanishedFiles {
 func (p *process) arrSync() arrlink.ArrSync {
 	return arrlink.ArrSync{
 		SafeMode: p.config.SafeMode,
-		Progress: arrlink.NewArrProgress(), Registry: p.media, Importers: p.arrImporters(),
+		Progress: arrlink.NewArrProgress(), Registry: p.media, Importers: p.arrImporters(), WorkFacets: workcatalog.MediaTypes{Registry: p.media}.WorkFacets,
 		Cache: p.cache, Identity: library.NewIdentity(p.library), People: library.NewPeople(p.library),
 		Imports: library.NewArrImports(p.library), Desired: library.NewDesired(p.library), Subscriptions: library.NewSubscriptions(p.library),
 		Reverter: library.NewArrImportRevert(

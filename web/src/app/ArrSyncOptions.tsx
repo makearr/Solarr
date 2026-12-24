@@ -62,6 +62,7 @@ export function ArrSyncOptions({
   const [profiles, setProfiles] = useState<ProfileChoice>({});
   const [settingsInto, setSettingsInto] = useState<number[]>([]);
   const [namingInto, setNamingInto] = useState<number[]>([]);
+  const [filtersInto, setFiltersInto] = useState<number[]>([]);
   // A preview answers the options it was asked with; any change asks again.
   useWhenChanged([monitored, unmonitored, albums, rewrites, importFolders, libraryId, monitoringOnly], () => setPreview(null));
 
@@ -105,6 +106,7 @@ export function ArrSyncOptions({
       setSettingsInto(data.settings.filter((library) => library.changes.length > 0).map((library) => library.library_id));
       setPreview(data);
       setNamingInto(data.settings.filter((library) => (library.naming_changes ?? []).length > 0).map((library) => library.library_id));
+      setFiltersInto(data.settings.filter((library) => (library.filters ?? []).some((filter) => filter.missing.length === 0)).map((library) => library.library_id));
     },
   });
 
@@ -144,6 +146,7 @@ export function ArrSyncOptions({
           profile_map: Object.entries(profiles).map(([arr, profile]) => ({ arr_profile_id: Number(arr), profile_id: profile })),
           settings_into: settingsInto,
           naming_into: namingInto,
+          filters_into: filtersInto,
         },
       });
       if (error) throw error;
@@ -266,6 +269,8 @@ export function ArrSyncOptions({
           onSettingsInto={setSettingsInto}
           namingInto={namingInto}
           onNamingInto={setNamingInto}
+          filtersInto={filtersInto}
+          onFiltersInto={setFiltersInto}
         />
       )}
       <div className="flex items-center gap-2">
