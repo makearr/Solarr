@@ -14,7 +14,8 @@ import (
 const allowRefusedRelease = `-- name: AllowRefusedRelease :exec
 INSERT OR IGNORE INTO allowed_release (indexer_id, guid)
 SELECT indexer_id, guid FROM blocklisted_release
-WHERE id = ? AND reason = 'CORRUPT' AND indexer_id IS NOT NULL AND guid IS NOT NULL
+WHERE id = ? AND indexer_id IS NOT NULL AND guid IS NOT NULL
+  AND CASE WHEN json_valid(detail_json) THEN json_extract(detail_json, '$.code') END IN ('payload_executable', 'payload_not_lossless')
 `
 
 // Taking such an entry off is the person's word that the release may be taken as it is.

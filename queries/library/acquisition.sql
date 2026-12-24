@@ -166,7 +166,8 @@ ON CONFLICT (indexer_id, guid) WHERE guid IS NOT NULL DO UPDATE SET
 -- name: AllowRefusedRelease :exec
 INSERT OR IGNORE INTO allowed_release (indexer_id, guid)
 SELECT indexer_id, guid FROM blocklisted_release
-WHERE id = ? AND reason = 'CORRUPT' AND indexer_id IS NOT NULL AND guid IS NOT NULL;
+WHERE id = ? AND indexer_id IS NOT NULL AND guid IS NOT NULL
+  AND CASE WHEN json_valid(detail_json) THEN json_extract(detail_json, '$.code') END IN ('payload_executable', 'payload_not_lossless');
 
 -- name: CountAllowedReleases :one
 SELECT COUNT(*) FROM allowed_release WHERE indexer_id = ? AND guid = ?;

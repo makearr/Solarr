@@ -127,16 +127,20 @@ func TestBlocklist_RemovingAnotherBlockAllowsNothing(t *testing.T) {
 	env := newSearchTestEnv(t)
 	blocklist := library.NewBlocklistStore(env.library)
 	indexerID := int64(1)
-	entry, err := blocklist.Create(t.Context(), library.NewBlocklistEntry{
-		IndexerID: &indexerID, GUID: "guid-manual", Title: "x", Reason: library.BlocklistManual, Source: library.BlocklistSourceUser, CreatedAt: 1,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := blocklist.Remove(t.Context(), entry.ID); err != nil {
-		t.Fatal(err)
-	}
-	if allowed, err := blocklist.Allowed(t.Context(), indexerID, "guid-manual"); err != nil || allowed {
-		t.Errorf("allowed = %v, %v", allowed, err)
+	for guid, entry := range map[string]library.NewBlocklistEntry{
+		"guid-manual": {Reason: library.BlocklistManual, Source: library.BlocklistSourceUser},
+		"guid-other":  {Reason: library.BlocklistCorrupt, DetailJSON: `{"code":"audio_gate"}`, Source: library.BlocklistSourceAuto},
+	} {
+		entry.IndexerID, entry.GUID, entry.Title, entry.CreatedAt = &indexerID, guid, "x", 1
+		created, err := blocklist.Create(t.Context(), entry)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := blocklist.Remove(t.Context(), created.ID); err != nil {
+			t.Fatal(err)
+		}
+		if allowed, err := blocklist.Allowed(t.Context(), indexerID, guid); err != nil || allowed {
+			t.Errorf("%s: allowed = %v, %v", guid, allowed, err)
+		}
 	}
 }
