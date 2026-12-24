@@ -60,6 +60,8 @@ type Rating struct {
 // separately from ReleaseGroup.ArtistCredit, which only carries a name and id
 // -- person_external_id provider "musicbrainz:artist".
 type Artist struct {
+	// Localised are the aliases MusicBrainz marks with a locale; empty from a source that names aliases only.
+	Localised      []LocalisedName
 	MBID           string
 	Name           string
 	SortName       string
@@ -119,6 +121,14 @@ type Medium struct {
 	// Title is the disc's own name ("Live in Berlin"), empty for most discs.
 	Title  string
 	Tracks []Track
+}
+
+// LocalisedName is one alias in a locale ("en", "ja_Latn"); Primary is MusicBrainz's own choice within it.
+type LocalisedName struct {
+	Name, Locale string
+	// Type is "Artist name", "Legal name", "Search hint" or empty.
+	Type    string
+	Primary bool
 }
 
 // Track is one recording's appearance on one medium: work_part_external_id

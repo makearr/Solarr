@@ -78,6 +78,16 @@ saved, and hourly.
 
 The Navidrome profile also fills who made each track (`composer`, `lyricist`, `arranger`, `conductor`, `producer`, `engineer`, `mixer`, `djmixer`, `remixer`, each with `musicbrainz_<role>id`, several values where several people are credited). The credits come from MusicBrainz's relationships, one request per release, by the task **Fetch recording credits** (hourly, 500 releases, only libraries with the profile on, behind every other MusicBrainz request). A file that already names a role keeps it and gets no ids for it. From the same answer each track's `originaldate` is filled with the date its recording first came out, which on a compilation is not the album's date.
 
+**Classical tagging** (per library: **albums with a classical genre**, the default; **every album**; or **off**) writes,
+for a matched album and when fill-empty, other tags or the Navidrome profile is on: `composer`, `conductor`, `lyricist`,
+`work`, `musicbrainz_workid`, `composersort` (the composers' MusicBrainz
+sort names, only where each has one, only ever filled), and for a movement of a larger work `grouping` (the work), `movement`, `movementtotal` and
+`movementname` (Picard's places in ID3, MP4 and Vorbis). Empty fields are filled; with **Write other tags** the work and
+movement replace what the file says. Where MusicBrainz relates a track to no work, a title like
+"Work: II. Movement" is read instead, fill-only and without an id. An album's page heads the movements of a work with
+its title. How many movements a work has is asked once per work, for at most 12 works of a release. Works come from
+MusicBrainz itself only; the BrainzMash and Servarr mirrors carry none.
+
 An album with no matched MusicBrainz release gets only `artist`, `artists`, `albumartist` and `albumartists`, fill-only, when metadata writing or the Navidrome profile is on.
 
 - **Only the library's own root folders**, never a download folder, and never a root that is
@@ -101,3 +111,21 @@ Each file is asked once (`lyrics_attempt` in `library.db`); one LRCLIB had nothi
 ## Reverting an import
 
 A revert recycles every file the session placed, then removes the works and editions it created, and only then forgets each unit's placement: a revert that stops part-way (a busy disk, a shutdown) finishes the other units and can simply be run again. Sessions reverted before this was so can have left works with no files behind; a work with no files and no request is removed from the library screen.
+
+## Name style
+
+A music library's **Names** setting (Naming and tags) chooses which names lead: as MusicBrainz has them (default),
+English, or Latin script. Album and track titles come from the release group's **pseudo-release** (English: a tracklist
+in English; Latin script: one in Latin script that is not English); the artist's name from the alias MusicBrainz marks
+with that locale (`en`, `en_*`; `*_Latn`): only an alias of type "Artist name" or of none, the primary one, else the
+only one there is. Few artists have a `*_Latn` alias, so for a name written in another script the English alias in Latin
+script stands in; a name already in Latin script stays. Nothing is guessed: without such a source the name
+stays as it is.
+
+The style is used in tags (only as the library's tag switches allow), in the names of files placed by later imports, in
+the rename preview, and on the album's page, which shows the album's own title beside it. Lists and search keep
+MusicBrainz's names. Folders already there change only through the rename preview.
+
+The names are fetched by **Fetch recording credits and names**: for each album with files, one request for its releases
+and one for its artist, both cached, once per album and style, at most 500 albums a run.
+

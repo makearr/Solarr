@@ -123,6 +123,7 @@ CREATE TABLE recording_credit (
   name      TEXT    NOT NULL,
   artist_id TEXT    NOT NULL,
   position  INTEGER NOT NULL,
+  sort_name TEXT    NOT NULL,
   PRIMARY KEY (work_id, recording, role, artist_id, name)
 ) WITHOUT ROWID;
 
@@ -500,3 +501,33 @@ WHEN EXISTS (SELECT 1 FROM person_external_refused r WHERE r.person_id = NEW.per
 BEGIN
   SELECT RAISE(IGNORE);
 END;
+
+-- SoulSync parity, ss-match: the composition each recording performs, with its movement, kept with the credits.
+CREATE TABLE recording_work (
+  work_id         INTEGER NOT NULL REFERENCES work(id) ON DELETE CASCADE,
+  recording       TEXT    NOT NULL,
+  mb_work_id      TEXT    NOT NULL,
+  composition     TEXT    NOT NULL,
+  movement        TEXT    NOT NULL,
+  movement_number INTEGER NOT NULL,
+  movement_total  INTEGER NOT NULL,
+  PRIMARY KEY (work_id, recording)
+) WITHOUT ROWID;
+
+-- The names a library's style prefers over an album's own: kind album, artist or track (by recording).
+CREATE TABLE preferred_name (
+    work_id   INTEGER NOT NULL REFERENCES work (id) ON DELETE CASCADE,
+    style     TEXT    NOT NULL,
+    kind      TEXT    NOT NULL,
+    recording TEXT    NOT NULL,
+    name      TEXT    NOT NULL,
+    PRIMARY KEY (work_id, style, kind, recording)
+) WITHOUT ROWID;
+
+-- What was asked, so that "there is none" is asked once.
+CREATE TABLE preferred_name_asked (
+    work_id  INTEGER NOT NULL REFERENCES work (id) ON DELETE CASCADE,
+    style    TEXT    NOT NULL,
+    asked_at INTEGER NOT NULL,
+    PRIMARY KEY (work_id, style)
+) WITHOUT ROWID;

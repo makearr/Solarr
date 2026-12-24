@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -77,6 +78,15 @@ type Placed struct {
 	Size                    int64
 	Method                  mover.PlaceMethod
 }
+
+// copyOnly never moves the source or gives it a second name, so nothing done to the placed file reaches it.
+var copyOnly = []string{string(mover.PlaceReflink), string(mover.PlaceCopy)}
+
+// CopyOnly is the ladder of a file a person keeps.
+func CopyOnly() []string { return slices.Clone(copyOnly) }
+
+// CopiesOnly says a ladder is CopyOnly.
+func CopiesOnly(ladder []string) bool { return slices.Equal(ladder, copyOnly) }
 
 // Methods is the transfer ladder: the request's, else the configured one, else the default.
 func (p Placer) Methods(ladder []string) []mover.PlaceMethod {

@@ -5661,6 +5661,10 @@ paths:
           in: query
           description: The Add page's More asks again with a larger one.
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: catalogue_links
+          in: query
+          description: Also read a pasted Deezer album address; used when a person says what files are.
+          schema: { type: boolean, default: false }
       responses:
         "200":
           description: Candidates, best first.
@@ -5768,6 +5772,41 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+
+  /works/{id}/parts/{partId}/use-file:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+      - name: partId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: useFileForPart
+      tags: [library]
+      summary: Use a file the server has for a missing track. Previews, or with apply places a copy. Administrator only.
+      description: >-
+        The chosen file is read and fingerprinted and shown beside the track, with where a copy of it would go. With
+        `apply` an import is queued that copies it there and puts it on the track; the file itself is left where it is.
+        A file that looks like another track is refused unless `anyway` is set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UseFileRequest" }
+      responses:
+        "200":
+          description: The file beside the track.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UseFilePreview" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
 
   /works/{id}/file-details:
     parameters:
@@ -18292,6 +18331,8 @@ components:
         title: { type: string }
         medium_title: { type: string, description: The disc's own name ("Live in Berlin"); absent for most discs. }
         artist_credit: { type: string, description: The track's credited artists when they are not the album's; absent otherwise. }
+        composition: { type: string, description: The larger work the track is a movement of; absent otherwise. }
+        preferred_title: { type: string, description: The track's title in the library's name style; absent when it keeps its own. }
         in_edition: { $ref: "#/components/schemas/PartEdition" }
         runtime_ms: { type: integer, format: int64 }
         date: { type: string }
@@ -18664,6 +18705,8 @@ components:
         - credits
         - genres
       properties:
+        preferred_title: { type: string, description: The album's title in the library's name style; absent when it keeps its own. }
+        preferred_artist: { type: string, description: The artist's name in the library's name style; absent when it keeps its own. }
         organisations: { type: array, items: { $ref: "#/components/schemas/WorkOrganisation" }, description: "The studios, networks or labels the work belongs to." }
         files: { type: array, items: { $ref: "#/components/schemas/PartFile" }, description: "The files of a work with no parts (a movie), one per version." }
         lead_id: { type: integer, format: int64, description: "The person the work is listed under (an album's artist)." }
@@ -19467,6 +19510,19 @@ components:
           description: >-
             Tag a copy and keep it only when its audio packets equal the original's; on unless switched off. Absent
             in a change keeps what the library has.
+        classical_mode:
+          type: string
+          enum: [auto, "on", "off"]
+          description: >-
+            Which albums get work, movement, composer and conductor tags and are grouped by work: those whose genre
+            is classical (auto), all, or none. Absent in a change keeps what the library has.
+        names:
+          type: string
+          enum: [original, english, romanised]
+          description: >-
+            Which names of artists, albums and tracks go into tags and file names and lead on an album's page: as
+            MusicBrainz has them, its English ones, or its Latin-script ones. A name with no such form stays as it
+            is. Absent in a change keeps what the library has.
 
     PoolSize:
       type: object
@@ -19588,6 +19644,35 @@ components:
         already_queued:
           type: boolean
           description: An identical import of this folder was already waiting or running, so no new one was queued.
+
+    UseFileRequest:
+      type: object
+      required: [category_id]
+      properties:
+        category_id: { type: integer, format: int64 }
+        path: { type: string, description: A file on the server; give this or media_object_id. }
+        media_object_id: { type: integer, format: int64, description: A file the library holds. }
+        apply: { type: boolean }
+        anyway: { type: boolean, description: Use a file that looks like another track. }
+
+    UseFilePreview:
+      type: object
+      required: [path, title, codec, duration_ms, bitrate_kbps, track_title, track_duration_ms, planned_path, mismatches, recognised, queued]
+      properties:
+        path: { type: string }
+        title: { type: string }
+        codec: { type: string }
+        duration_ms: { type: integer, format: int64 }
+        bitrate_kbps: { type: integer }
+        track_title: { type: string }
+        track_duration_ms: { type: integer, format: int64 }
+        planned_path: { type: string, description: Where the copy would go. }
+        mismatches:
+          type: array
+          description: Why the file may not be this track.
+          items: { type: string, enum: [track, length] }
+        recognised: { type: boolean, description: Whether its audio was recognised. }
+        queued: { type: boolean, description: The import was queued. }
 
     ImportPair:
       type: object

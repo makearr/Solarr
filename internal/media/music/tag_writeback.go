@@ -18,6 +18,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/platform/artwork"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -55,6 +56,7 @@ const (
 	tagArtistID       = "musicbrainz_artistid"
 	tagAlbum          = "album"
 	tagAlbumArtist    = "albumartist"
+	tagComposerSort   = "composersort"
 	tagTitle          = "title"
 	tagTrackNumber    = "tracknumber"
 	tagDiscNumber     = "discnumber"
@@ -74,6 +76,10 @@ type TagOptions struct {
 	CopyLinkedFiles bool
 	// VerifyAudio tags a copy and takes it only when its audio packets equal the original's.
 	VerifyAudio bool
+	// Classical is the library's classical mode: which albums take work and movement tags.
+	Classical string
+	// Names is the library's name style.
+	Names string
 }
 
 func (o TagOptions) any() bool {
@@ -93,6 +99,8 @@ type TagRoot struct {
 
 // TagWritebackConfig is what the job needs; every field is required.
 type TagWritebackConfig struct {
+	// Names, optional, is read for a library that wants other than the original names.
+	Names NameReader
 	Files library.TagWriteback
 	// Credits are who made each recording, written under the Navidrome profile.
 	Credits library.RecordingCredits
@@ -227,12 +235,42 @@ func (j *TagWritebackJob) writeBatch(ctx context.Context, run *tagRun, candidate
 			j.folderCover(ctx, run, path.Dir(filePath), candidate.CoverKey)
 		}
 		var credits []library.RecordingCredit
-		if root.Options.Navidrome && candidate.Released == 1 {
+		classical := candidate.Released == 1 && (root.Options.FillEmpty || root.Options.WriteMetadata || root.Options.Navidrome)
+		if classical {
+			genres, err := j.config.Credits.Genres(ctx, candidate.WorkID)
+			if err != nil {
+				return err
+			}
+			classical = classicalApplies(root.Options.Classical, genres)
+		}
+		if (root.Options.Navidrome || classical) && candidate.Released == 1 {
 			if credits, err = j.config.Credits.Of(ctx, candidate.WorkID, candidate.PartExternalID); err != nil {
 				return err
 			}
 		}
-		edit, digest := tagEditFor(candidate, root.Options, credits)
+		var composed *library.RecordingWork
+		if classical {
+			works, err := j.config.Credits.Works(ctx, candidate.WorkID)
+			if err != nil {
+				return err
+			}
+			// Without a relation the title may still say it; a title's reading only ever fills.
+			found := works[candidate.PartExternalID]
+			if found.Work == "" {
+				found, _ = parseMovement(candidate.PartTitle)
+			}
+			composed = &found
+		}
+		if candidate.Released == 1 {
+			names, err := preferredNames(ctx, j.config.Names, candidate.WorkID, root.Options.Names)
+			if err != nil {
+				return err
+			}
+			candidate.WorkTitle = cmp.Or(names.Album, candidate.WorkTitle)
+			candidate.ArtistName = cmp.Or(names.Artist, candidate.ArtistName)
+			candidate.PartTitle = cmp.Or(names.Tracks[candidate.PartExternalID], candidate.PartTitle)
+		}
+		edit, digest := tagEditFor(candidate, root.Options, credits, composed)
 		if digest == candidate.Digest || (len(edit.Fill) == 0 && len(edit.Set) == 0 && edit.Cover == "") {
 			continue
 		}
@@ -262,7 +300,7 @@ func (j *TagWritebackJob) writeBatch(ctx context.Context, run *tagRun, candidate
 				// Recorded without the cover, so a later run tries the picture again.
 				withoutCover := root.Options
 				withoutCover.EmbedCover = false
-				edit, digest = tagEditFor(candidate, withoutCover, credits)
+				edit, digest = tagEditFor(candidate, withoutCover, credits, composed)
 				edit.Wrote = wrote
 				if digest == candidate.Digest || (len(edit.Fill) == 0 && len(edit.Set) == 0) {
 					continue
@@ -554,7 +592,8 @@ func (j *TagWritebackJob) folderCover(ctx context.Context, run *tagRun, folder, 
 
 // tagEditFor is what the options ask of one file, and a digest of it that stays the same until
 // the ids, the metadata, the cover or the options change. Edit.Cover holds the cover's key.
-func tagEditFor(candidate library.TagCandidate, options TagOptions, credits []library.RecordingCredit) (mediatool.TagEdit, string) {
+// composed is non-nil for a file that takes classical tags, and empty where nothing says what it performs.
+func tagEditFor(candidate library.TagCandidate, options TagOptions, credits []library.RecordingCredit, composed *library.RecordingWork) (mediatool.TagEdit, string) {
 	edit := mediatool.TagEdit{Fill: mediatool.Tags{}, Set: mediatool.Tags{}}
 	// Without a matched release only who made it is filled in, and only where the file says nothing.
 	if candidate.Released == 0 {
@@ -585,6 +624,24 @@ func tagEditFor(candidate library.TagCandidate, options TagOptions, credits []li
 		fillCredits(edit.Fill, credits)
 		if options.WriteMetadata {
 			delete(edit.Fill, tagAlbumArtist)
+		}
+	}
+	if composed != nil {
+		if !options.Navidrome {
+			fillCredits(edit.Fill, slices.DeleteFunc(slices.Clone(credits), func(credit library.RecordingCredit) bool {
+				return credit.Role != musicbrainz.RoleComposer && credit.Role != musicbrainz.RoleConductor && credit.Role != musicbrainz.RoleLyricist
+			}))
+		}
+		putTag(edit.Fill, tagComposerSort, composerSort(credits))
+		target := edit.Fill
+		// A reading of the title has no work id, and never replaces what a file says.
+		if options.WriteMetadata && composed.WorkID != "" {
+			target = edit.Set
+		}
+		if composed.Work != "" {
+			for key, value := range classicalTags(*composed) {
+				putTag(target, key, value)
+			}
 		}
 	}
 	coverVersion := ""
@@ -634,6 +691,21 @@ func fillCredits(fill mediatool.Tags, credits []library.RecordingCredit) {
 			fill["musicbrainz_"+role+"id"] = strings.Join(ids[role], mediatool.ListSeparator)
 		}
 	}
+}
+
+// composerSort is the composers as MusicBrainz sorts them, empty unless every one has a sort name.
+func composerSort(credits []library.RecordingCredit) string {
+	var names []string
+	for _, credit := range credits {
+		if credit.Role != musicbrainz.RoleComposer {
+			continue
+		}
+		if credit.SortName == "" {
+			return ""
+		}
+		names = append(names, credit.SortName)
+	}
+	return strings.Join(names, mediatool.ListSeparator)
 }
 
 // tagDigest stays the same until what an edit asks, the cover or the profile changes.

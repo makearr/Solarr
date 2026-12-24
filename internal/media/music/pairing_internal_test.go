@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -176,5 +177,12 @@ func TestPairing_ShowsTheFilesMeasuredBesideTheReleasesTracks(t *testing.T) {
 	}
 	if len(pairing.Files) != 2 || pairing.Files[1].DurationMs != 200000 || pairing.Files[1].Codec != "flac" || pairing.Files[1].BitrateKbps != 900 || pairing.Files[1].Title != "y.flac" {
 		t.Errorf("files = %+v", pairing.Files)
+	}
+}
+
+func TestPlacement_KeepsWhichFilesWereTaken(t *testing.T) {
+	got := Importer{}.placement(1, Placed{WorkID: 2, SourceRels: []string{"a/01.flac"}})
+	if !slices.Equal(got.SourceRels, []string{"a/01.flac"}) {
+		t.Errorf("SourceRels = %v", got.SourceRels)
 	}
 }

@@ -58,6 +58,7 @@ export function IdentifyAs({
   busy,
   failed,
   onPlace,
+  catalogueLinks = false,
 }: {
   categoryId: number;
   /** The search to start with, queryFromPath of the files' path as a rule. */
@@ -65,6 +66,8 @@ export function IdentifyAs({
   busy: boolean;
   failed: string | null;
   onPlace: (choice: IdentityChoice) => void;
+  /** Whether a pasted Deezer album address is read too. */
+  catalogueLinks?: boolean;
 }) {
   const library = useLibrary(String(categoryId));
   const info = useMediaTypes().find((type) => type.key === library?.media_type);
@@ -81,9 +84,9 @@ export function IdentifyAs({
 
   const results = useQuery({
     // The guess names the files asked about: an answer for another item or an earlier term is never shown.
-    queryKey: ["identify-as", categoryId, kind, guess, query],
+    queryKey: ["identify-as", categoryId, kind, guess, query, catalogueLinks],
     enabled: kind !== undefined && query.length >= 2,
-    queryFn: () => ok(api.GET("/works/lookup", { params: { query: { category_id: categoryId, q: query, kind, limit: 15 } } })),
+    queryFn: () => ok(api.GET("/works/lookup", { params: { query: { category_id: categoryId, q: query, kind, limit: 15, ...(catalogueLinks ? { catalogue_links: true } : {}) } } })),
   });
   const parsed = parseParts(parts);
   const explicit = placesParts && parts.trim() !== "";

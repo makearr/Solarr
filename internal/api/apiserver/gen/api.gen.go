@@ -3976,6 +3976,48 @@ func (e TagRunKind) Valid() bool {
 	}
 }
 
+// Defines values for TaggingClassicalMode.
+const (
+	TaggingClassicalModeAuto TaggingClassicalMode = "auto"
+	TaggingClassicalModeOff  TaggingClassicalMode = "off"
+	TaggingClassicalModeOn   TaggingClassicalMode = "on"
+)
+
+// Valid indicates whether the value is a known member of the TaggingClassicalMode enum.
+func (e TaggingClassicalMode) Valid() bool {
+	switch e {
+	case TaggingClassicalModeAuto:
+		return true
+	case TaggingClassicalModeOff:
+		return true
+	case TaggingClassicalModeOn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaggingNames.
+const (
+	TaggingNamesEnglish   TaggingNames = "english"
+	TaggingNamesOriginal  TaggingNames = "original"
+	TaggingNamesRomanised TaggingNames = "romanised"
+)
+
+// Valid indicates whether the value is a known member of the TaggingNames enum.
+func (e TaggingNames) Valid() bool {
+	switch e {
+	case TaggingNamesEnglish:
+		return true
+	case TaggingNamesOriginal:
+		return true
+	case TaggingNamesRomanised:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TargetSizeBinKey.
 const (
 	TargetSizeBinKeyN120To200 TargetSizeBinKey = "120_to_200"
@@ -4888,6 +4930,24 @@ func (e UpdateDownloaderRequestProtocol) Valid() bool {
 	case UpdateDownloaderRequestProtocolTorrent:
 		return true
 	case UpdateDownloaderRequestProtocolUsenet:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UseFilePreviewMismatches.
+const (
+	UseFilePreviewMismatchesLength UseFilePreviewMismatches = "length"
+	UseFilePreviewMismatchesTrack  UseFilePreviewMismatches = "track"
+)
+
+// Valid indicates whether the value is a known member of the UseFilePreviewMismatches enum.
+func (e UseFilePreviewMismatches) Valid() bool {
+	switch e {
+	case UseFilePreviewMismatchesLength:
+		return true
+	case UseFilePreviewMismatchesTrack:
 		return true
 	default:
 		return false
@@ -13743,6 +13803,9 @@ type TagWritePage struct {
 
 // Tagging What the tag writer puts into this library's files once enrichment has identified them (revision D3, widened 2026-09-29). Only the library's own root folders are written, never a read-only one and never a download folder.
 type Tagging struct {
+	// ClassicalMode Which albums get work, movement, composer and conductor tags and are grouped by work: those whose genre is classical (auto), all, or none. Absent in a change keeps what the library has.
+	ClassicalMode *TaggingClassicalMode `json:"classical_mode,omitempty"`
+
 	// CopyLinkedFiles A file a download (a torrent being seeded) still links to is never rewritten in place. Off, it waits until the download is removed; on, a separate copy is tagged and swapped in, which costs the file's size twice while the download exists.
 	CopyLinkedFiles bool `json:"copy_linked_files"`
 
@@ -13751,6 +13814,9 @@ type Tagging struct {
 
 	// FillEmpty Write the album, artist, title, numbering, date and genre only where a file has none; on unless switched off. Absent in a change keeps what the library has.
 	FillEmpty *bool `json:"fill_empty,omitempty"`
+
+	// Names Which names of artists, albums and tracks go into tags and file names and lead on an album's page: as MusicBrainz has them, its English ones, or its Latin-script ones. A name with no such form stays as it is. Absent in a change keeps what the library has.
+	Names *TaggingNames `json:"names,omitempty"`
 
 	// Navidrome Navidrome's profile: also fill the track artist's tags and MusicBrainz id, and put a cover.jpg in each album folder that has no cover file. Nothing a file or folder already has is replaced.
 	Navidrome bool `json:"navidrome"`
@@ -13767,6 +13833,12 @@ type Tagging struct {
 	// WriteMetadata Write album, album artist, track title, track and disc number, date and genre.
 	WriteMetadata bool `json:"write_metadata"`
 }
+
+// TaggingClassicalMode Which albums get work, movement, composer and conductor tags and are grouped by work: those whose genre is classical (auto), all, or none. Absent in a change keeps what the library has.
+type TaggingClassicalMode string
+
+// TaggingNames Which names of artists, albums and tracks go into tags and file names and lead on an album's page: as MusicBrainz has them, its English ones, or its Latin-script ones. A name with no such form stays as it is. Absent in a change keeps what the library has.
+type TaggingNames string
 
 // TargetFit How each tag of a file stands against the library's target; a tag the target names nothing for, or the file does not state, is absent.
 type TargetFit struct {
@@ -14714,6 +14786,46 @@ type UpdateIndexerRequest struct {
 	QueriesPerHour  *int64 `json:"queries_per_hour,omitempty"`
 }
 
+// UseFilePreview defines model for UseFilePreview.
+type UseFilePreview struct {
+	BitrateKbps int    `json:"bitrate_kbps"`
+	Codec       string `json:"codec"`
+	DurationMs  int64  `json:"duration_ms"`
+
+	// Mismatches Why the file may not be this track.
+	Mismatches []UseFilePreviewMismatches `json:"mismatches"`
+	Path       string                     `json:"path"`
+
+	// PlannedPath Where the copy would go.
+	PlannedPath string `json:"planned_path"`
+
+	// Queued The import was queued.
+	Queued bool `json:"queued"`
+
+	// Recognised Whether its audio was recognised.
+	Recognised      bool   `json:"recognised"`
+	Title           string `json:"title"`
+	TrackDurationMs int64  `json:"track_duration_ms"`
+	TrackTitle      string `json:"track_title"`
+}
+
+// UseFilePreviewMismatches defines model for UseFilePreview.Mismatches.
+type UseFilePreviewMismatches string
+
+// UseFileRequest defines model for UseFileRequest.
+type UseFileRequest struct {
+	// Anyway Use a file that looks like another track.
+	Anyway     *bool `json:"anyway,omitempty"`
+	Apply      *bool `json:"apply,omitempty"`
+	CategoryId int64 `json:"category_id"`
+
+	// MediaObjectId A file the library holds.
+	MediaObjectId *int64 `json:"media_object_id,omitempty"`
+
+	// Path A file on the server; give this or media_object_id.
+	Path *string `json:"path,omitempty"`
+}
+
 // UserAccount defines model for UserAccount.
 type UserAccount struct {
 	Access []CategoryGrant `json:"access"`
@@ -15090,6 +15202,12 @@ type WorkDetail struct {
 	// Pictures The work's pictures at their providers, by kind (poster, fanart, logo); a person's own choice first.
 	Pictures *map[string]string `json:"pictures,omitempty"`
 
+	// PreferredArtist The artist's name in the library's name style; absent when it keeps its own.
+	PreferredArtist *string `json:"preferred_artist,omitempty"`
+
+	// PreferredTitle The album's title in the library's name style; absent when it keeps its own.
+	PreferredTitle *string `json:"preferred_title,omitempty"`
+
 	// Provisional Whether the work's metadata came only from a media server of the person's own: true until another metadata provider of its library answers a refresh.
 	Provisional *bool `json:"provisional,omitempty"`
 
@@ -15277,6 +15395,9 @@ type WorkPart struct {
 	// AvailableConfidence How sure the time is; a less sure one is waited out longer before the part counts as out.
 	AvailableConfidence *WorkPartAvailableConfidence `json:"available_confidence,omitempty"`
 
+	// Composition The larger work the track is a movement of; absent otherwise.
+	Composition *string `json:"composition,omitempty"`
+
 	// Credits The part's own credits (an episode's guest stars, director, writers).
 	Credits     *[]Credit    `json:"credits,omitempty"`
 	Date        *string      `json:"date,omitempty"`
@@ -15299,6 +15420,9 @@ type WorkPart struct {
 
 	// OutGraceHours Hours after its time (or the start of its date) it is waited for before it counts as out; set with available_confidence.
 	OutGraceHours *int64 `json:"out_grace_hours,omitempty"`
+
+	// PreferredTitle The track's title in the library's name style; absent when it keeps its own.
+	PreferredTitle *string `json:"preferred_title,omitempty"`
 
 	// Rating The part's own score, 0 to 10 (an episode's IMDb score); absent when no source gave one.
 	Rating    *float64 `json:"rating,omitempty"`
@@ -17109,6 +17233,9 @@ type LookupWorksParams struct {
 
 	// Limit The Add page's More asks again with a larger one.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// CatalogueLinks Also read a pasted Deezer album address; used when a person says what files are.
+	CatalogueLinks *bool `form:"catalogue_links,omitempty" json:"catalogue_links,omitempty"`
 }
 
 // GetWorkArtworkParams defines parameters for GetWorkArtwork.
@@ -17888,6 +18015,9 @@ type SetWorkNumberingJSONRequestBody SetWorkNumberingJSONBody
 
 // RemovePartJSONRequestBody defines body for RemovePart for application/json ContentType.
 type RemovePartJSONRequestBody RemovePartJSONBody
+
+// UseFileForPartJSONRequestBody defines body for UseFileForPart for application/json ContentType.
+type UseFileForPartJSONRequestBody = UseFileRequest
 
 // SetTrackWantedJSONRequestBody defines body for SetTrackWanted for application/json ContentType.
 type SetTrackWantedJSONRequestBody SetTrackWantedJSONBody
@@ -19559,6 +19689,9 @@ type ServerInterface interface {
 	// RemovePart Stop wanting one track, and optionally delete its file. Administrator only.
 	// (POST /works/{id}/parts/{partId}/remove)
 	RemovePart(w http.ResponseWriter, r *http.Request, id int64, partId int64)
+	// UseFileForPart Use a file the server has for a missing track. Previews, or with apply places a copy. Administrator only.
+	// (POST /works/{id}/parts/{partId}/use-file)
+	UseFileForPart(w http.ResponseWriter, r *http.Request, id int64, partId int64)
 	// SetTrackWanted Want (or stop wanting) this one track on its own, independent of the album (section 19.6's track-level SINGLE, todo 4.4).
 	// (POST /works/{id}/parts/{partId}/wanted)
 	SetTrackWanted(w http.ResponseWriter, r *http.Request, id int64, partId int64)
@@ -22903,6 +23036,12 @@ func (_ Unimplemented) ListWorkParts(w http.ResponseWriter, r *http.Request, id 
 // RemovePart Stop wanting one track, and optionally delete its file. Administrator only.
 // (POST /works/{id}/parts/{partId}/remove)
 func (_ Unimplemented) RemovePart(w http.ResponseWriter, r *http.Request, id int64, partId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UseFileForPart Use a file the server has for a missing track. Previews, or with apply places a copy. Administrator only.
+// (POST /works/{id}/parts/{partId}/use-file)
+func (_ Unimplemented) UseFileForPart(w http.ResponseWriter, r *http.Request, id int64, partId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -37465,6 +37604,19 @@ func (siw *ServerInterfaceWrapper) LookupWorks(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// ------------- Optional query parameter "catalogue_links" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "catalogue_links", r.URL.Query(), &params.CatalogueLinks, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "catalogue_links"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "catalogue_links", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.LookupWorks(w, r, params)
 	}))
@@ -38395,6 +38547,41 @@ func (siw *ServerInterfaceWrapper) RemovePart(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RemovePart(w, r, id, partId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UseFileForPart operation middleware
+func (siw *ServerInterfaceWrapper) UseFileForPart(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "partId" -------------
+	var partId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "partId", chi.URLParam(r, "partId"), &partId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "partId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UseFileForPart(w, r, id, partId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -39903,6 +40090,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/works/{id}", wrapper.GetWork)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/works/{id}/parts/{partId}/use-file", wrapper.UseFileForPart)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/works/{id}/file-details", wrapper.GetWorkFileDetails)

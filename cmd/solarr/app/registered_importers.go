@@ -71,6 +71,7 @@ func (p *process) importCommitter() music.Committer {
 	desired := library.NewDesired(p.library)
 	people := library.NewPeople(p.library)
 	return music.NewCommitter(music.CommitterConfig{
+		Preferred:        library.NewNamesStore(p.library),
 		FS:               p.fsys,
 		Roots:            settingsview.DrainRoots{Cache: p.cache},
 		Affinity:         p.cache,

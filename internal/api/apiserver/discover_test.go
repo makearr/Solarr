@@ -24,7 +24,7 @@ type fakeWorkAdder struct {
 	addErr     error
 }
 
-func (f *fakeWorkAdder) Lookup(_ context.Context, categoryID int64, kind, query string, _ int) ([]apiserver.AddCandidateRow, error) {
+func (f *fakeWorkAdder) Lookup(_ context.Context, categoryID int64, kind, query string, _ int, _ bool) ([]apiserver.AddCandidateRow, error) {
 	f.lookups++
 	f.lastLookup = [3]string{fmt.Sprint(categoryID), kind, query}
 	return f.candidates, nil

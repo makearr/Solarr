@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/arrlink"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/persons"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/review"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/storage"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
@@ -122,7 +123,7 @@ func (p *process) musicModule() music.Module {
 		VideoProfile:     func() int64 { return music.VideoProfileFor(p.cache.Snapshot()) },
 		OtherTypes:       p.otherTypeReadings,
 	})
-	rename := music.RenameConfig{Works: library.NewWorks(p.library)}
+	rename := music.RenameConfig{Works: library.NewWorks(p.library), Names: library.NewNamesStore(p.library)}
 	feed := music.Feed{
 		Grab: p.musicGrab(), Indexers: p.indexerConns, Wanted: library.NewHunt(p.library).WantedAlbums, Logger: p.logger,
 	}
@@ -312,6 +313,7 @@ func (p *process) musicAdder() music.Adder {
 		Desired: library.NewDesired(p.library), People: library.NewPeople(p.library),
 		Categories:       settingsview.Categories{Cache: p.cache},
 		DefaultProfileID: p.defaultQualityProfileID, Clock: clock.NewSystem(), Logger: p.logger,
+		Catalogue: p.musicCatalogue(),
 		// A failed enqueue is logged by enrichmentPass; the hourly sweep still picks the album up.
 		Enrich: func(ctx context.Context) { _, _ = p.enrichmentPass(ctx, false) },
 		SearchAlbum: func(ctx context.Context, categoryID, itemID int64) {
@@ -331,11 +333,20 @@ func (p *process) musicAdder() music.Adder {
 func (p *process) musicFiles() adapters.MusicFiles {
 	return adapters.MusicFiles{
 		Unidentified: library.NewUnidentified(p.library), Identity: library.NewIdentity(p.library),
-		Provider: p.musicBrainzProvider(), Clock: clock.NewSystem(), Logger: p.logger,
+		Provider: p.musicBrainzProvider(), Albums: p.albumLookup(), Clock: clock.NewSystem(), Logger: p.logger,
 		Align: func(ctx context.Context, workID int64) error {
 			desired := library.NewDesired(p.library)
 			return music.AlignClaimedFiles(ctx, &desired, clock.NewSystem(), workID)
 		},
+	}
+}
+
+// fileUser places a chosen file on a missing track.
+func (p *process) fileUser() review.FileUse {
+	inspector := review.ImportInspector{Settings: p.cache, FS: p.fsys, Workspace: p.config.Paths.CacheDir}
+	return review.FileUse{
+		Works: library.NewWorks(p.library), Physical: library.NewPhysical(p.library), Settings: p.cache,
+		Manual: p.manualCommitter(), Queue: p.queue, CheckSource: inspector.CheckSource, Track: adapters.MusicTracks{},
 	}
 }
 

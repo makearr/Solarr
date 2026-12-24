@@ -21,6 +21,7 @@ import (
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/music"
+	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
@@ -34,10 +35,12 @@ const upgradeReleaseGroup = "rg-upgrade-album"
 
 // upgradeEnv is an album of two tracks the library already holds as measured mp3s, and a committer that judges.
 type upgradeEnv struct {
-	search    *searchTestEnv
-	fsys      *fsx.Mem
-	committer music.Committer
-	item      librarydb.DesiredItem
+	ladder     []mover.PlaceMethod
+	categories fakeCategories
+	search     *searchTestEnv
+	fsys       *fsx.Mem
+	committer  music.Committer
+	item       librarydb.DesiredItem
 	// owned are the held files by track number, as placed paths below the root.
 	owned map[int]string
 	// releaseTitle is what the next committed download was named.
@@ -70,8 +73,12 @@ func newUpgradeEnv(t *testing.T, ownedKbps int64) *upgradeEnv {
 	}
 	plentyFree := int64(1 << 30)
 	desired := library.NewDesired(env.library)
+	upgrade := &upgradeEnv{search: env, fsys: fsys, item: item, owned: map[int]string{}}
+	upgrade.categories = fakeCategories{item.CategoryID: {ID: item.CategoryID, MonitorDiscovered: settings.MonitorDiscoveredMonitored}}
 	committer := music.NewCommitter(music.CommitterConfig{
-		FS: fsys,
+		Preferred:      library.NewNamesStore(env.library),
+		TransferLadder: func() []mover.PlaceMethod { return upgrade.ladder },
+		FS:             fsys,
 		Roots: &fakePlacementRoots{
 			roots: map[int64]settings.RootFolder{commitDestRootID: {
 				ID: commitDestRootID, Path: commitDestRoot, Online: true, Writable: true, FreeBytes: &plentyFree, TotalBytes: &plentyFree,
@@ -80,12 +87,12 @@ func newUpgradeEnv(t *testing.T, ownedKbps int64) *upgradeEnv {
 		},
 		Affinity: newFakePlacementAffinity(), Physical: library.NewPhysical(env.library), Identity: library.NewIdentity(env.library),
 		Desired:    &desired,
-		Categories: fakeCategories{item.CategoryID: {ID: item.CategoryID, MonitorDiscovered: settings.MonitorDiscoveredMonitored}},
+		Categories: upgrade.categories,
 		Clock:      env.clock, DefaultProfileID: item.ProfileID, Snapshot: env.settings.Snapshot,
 		ExtraFiles: func(int64) []string { return []string{"lrc"} },
 		Logger:     slog.New(slog.DiscardHandler),
 	})
-	upgrade := &upgradeEnv{search: env, fsys: fsys, committer: committer, item: item, owned: map[int]string{}}
+	upgrade.committer = committer
 
 	// The held album arrived by an earlier import, then the probe measured it.
 	placed, err := upgrade.commit(t, "held", []arrival{{track: 1, codec: "mp3", kbps: ownedKbps}, {track: 2, codec: "mp3", kbps: ownedKbps}})
@@ -415,4 +422,16 @@ func (r refusalOfHeld) CommitMatchedUnit(
 	context.Context, string, inspect.Unit, model.Identification, music.Resolved, int64, *music.AlbumPlacement, []string, string,
 ) (music.Placed, error) {
 	return r.env.commit(r.t, "worse", []arrival{{track: 1, codec: "mp3", kbps: 96}, {track: 2, codec: "mp3", kbps: 96}})
+}
+
+// A person's import that only partly beats what is held says which files were taken, so the others can stay held.
+func TestCommitMatchedUnit_SaysWhichFilesItTook(t *testing.T) {
+	env := newUpgradeEnv(t, 128)
+	placed, err := env.commit(t, "mixed", []arrival{{track: 1, codec: "mp3", kbps: 320}, {track: 2, codec: "mp3", kbps: 96}})
+	if err != nil {
+		t.Fatalf("CommitMatchedUnit: %v", err)
+	}
+	if want := []string{env.source("mixed", arrival{track: 1, codec: "mp3"})}; !slices.Equal(placed.SourceRels, want) {
+		t.Errorf("SourceRels = %v, want %v", placed.SourceRels, want)
+	}
 }

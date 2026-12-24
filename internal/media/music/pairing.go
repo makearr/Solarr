@@ -20,7 +20,7 @@ var _ batch.Pairer = Importer{}
 // track it proposes for each file.
 func (i Importer) Pairing(ctx context.Context, request batch.HeldRequest, fingerprint bool) (batch.Pairing, error) {
 	ctx = musicbrainz.ForLibrary(ctx, request.CategoryID)
-	if i.config.Albums == nil || request.As == nil || request.As.Provider != ProviderReleaseGroup {
+	if i.config.Albums == nil || request.As == nil || request.As.Provider != albumExternalID(request.As.ExternalID, 1).Provider {
 		return batch.Pairing{}, batch.ErrNoPairing
 	}
 	probes, err := i.readProbes(ctx, request)
@@ -138,7 +138,7 @@ func (i Importer) recogniseLocals(ctx context.Context, request batch.HeldRequest
 
 // pairedPlacement is a person's own pairing as the matcher's decision, and the unit cut to the files it names.
 func (i Importer) pairedPlacement(ctx context.Context, request batch.HeldRequest) (*AlbumPlacement, batch.HeldRequest, error) {
-	if i.config.Albums == nil || request.As == nil || request.As.Provider != ProviderReleaseGroup || request.ReleaseID == "" {
+	if i.config.Albums == nil || request.As == nil || request.As.Provider != albumExternalID(request.As.ExternalID, 1).Provider || request.ReleaseID == "" {
 		return nil, request, batch.ErrNoPairing
 	}
 	group, release, err := i.config.Albums.Album(ctx, musicbrainz.PriorityInteractive, request.As.ExternalID, request.ReleaseID)
@@ -177,4 +177,23 @@ func (i Importer) pairedPlacement(ctx context.Context, request batch.HeldRequest
 	}
 	request.Unit.Media = kept
 	return placement, request, nil
+}
+
+// PlannedPath implements batch.Planner for the one file of a pairing.
+func (i Importer) PlannedPath(ctx context.Context, request batch.HeldRequest) (string, error) {
+	ctx = musicbrainz.ForLibrary(ctx, request.CategoryID)
+	planner, ok := i.config.Committer.(PlanningCommitter)
+	best, chosen := chosenIdentification(request)
+	if !ok || !chosen {
+		return "", batch.ErrNoPairing
+	}
+	matched, request, err := i.pairedPlacement(ctx, request)
+	if err != nil {
+		return "", err
+	}
+	probes, err := i.readProbes(ctx, request)
+	if err != nil {
+		return "", err
+	}
+	return planner.PlannedPath(ctx, request.SourcePath, request.Unit, best, UnitTagSourceFor(request.SourcePath, probes), request.CategoryID, matched)
 }

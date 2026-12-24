@@ -46,7 +46,7 @@ export function FixMatch({ work, categoryId }: { work: Work; categoryId: number 
       </Button>
       {open && (
         <Dialog title={t("fixMatch.title")} description={t("fixMatch.explain", { count: files.length })} width="wide" onClose={() => setOpen(false)}>
-          <IdentifyAs categoryId={categoryId} guess="" busy={fix.isPending} failed={fix.isError ? problemText(fix.error) : null} onPlace={(choice) => fix.mutate(choice)} />
+          <IdentifyAs categoryId={categoryId} catalogueLinks guess="" busy={fix.isPending} failed={fix.isError ? problemText(fix.error) : null} onPlace={(choice) => fix.mutate(choice)} />
         </Dialog>
       )}
     </>

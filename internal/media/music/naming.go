@@ -381,3 +381,6 @@ func parseMediaRef(mediaRef string) (disc, track int, err error) {
 	track, _ = strconv.Atoi(match[2])
 	return disc, track, nil
 }
+
+// ParsePartRef reads the disc and track a music part's media_ref names.
+func ParsePartRef(mediaRef string) (disc, track int, err error) { return parseMediaRef(mediaRef) }

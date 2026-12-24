@@ -123,6 +123,7 @@ type pairedOn struct {
 	named     importbatch.Named
 	releaseID string
 	pairs     []importbatch.Pair
+	copyOnly  bool
 }
 
 // Pairing shows how a held unit's files line up with the tracks of the album named, else of its top candidate.
@@ -212,7 +213,7 @@ func (m ManualCommitter) placeHeld(
 	request := importbatch.HeldRequest{
 		SessionID: session.ID, CategoryID: categoryID, AcquisitionID: session.AcquisitionID,
 		SourcePath: root, Loose: own != nil, Unit: reconstructed, As: named,
-		ReleaseTitle: m.releases.titleOf(ctx, session.AcquisitionID), ReleaseID: paired.releaseID, Pairs: paired.pairs,
+		ReleaseTitle: m.releases.titleOf(ctx, session.AcquisitionID), ReleaseID: paired.releaseID, Pairs: paired.pairs, CopyOnly: paired.copyOnly,
 	}
 	top, topErr := topCandidate(unit)
 	if topErr == nil {
@@ -248,7 +249,7 @@ func (m ManualCommitter) placeHeld(
 			UnitID: unit.ID, Decision: library.UnitCommit, Confidence: 1, WorkID: &placement.WorkID,
 			CandidatesJSON: unit.CandidatesJSON, Reason: reason,
 		}
-		if err := m.recordOverride(ctx, session.ID, unit, decision, reconstructed, paired); err != nil {
+		if err := m.recordOverride(ctx, session.ID, unit, decision, reconstructed, paired, placement); err != nil {
 			return library.Placement{}, fmt.Errorf("importjob: record decision override for unit %d: %w", unit.ID, err)
 		}
 	}
@@ -264,17 +265,25 @@ func (m ManualCommitter) placeHeld(
 	return placement, nil
 }
 
-// recordOverride records a person's placing; files a pairing left out stay held in a unit of their own.
+// recordOverride records a person's placing; files the person left unpaired, and files the library did not take (no
+// better than its own), stay held in a unit of their own.
 func (m ManualCommitter) recordOverride(
-	ctx context.Context, sessionID int64, unit library.Unit, decision library.UnitDecision, walked inspect.Unit, paired pairedOn,
+	ctx context.Context, sessionID int64, unit library.Unit, decision library.UnitDecision, walked inspect.Unit, paired pairedOn, placement library.Placement,
 ) error {
 	rest := library.NewUnit{
 		RelPath: unit.RelPath, Shape: unit.Shape, EvidenceJSON: unit.EvidenceJSON,
 		Reason: library.UnitReasonUnpaired, CategoryID: unit.CategoryID,
 	}
+	// What was placed, else what was asked for.
+	placed := placement.SourceRels
+	if placed == nil {
+		for _, pair := range paired.pairs {
+			placed = append(placed, pair.RelPath)
+		}
+	}
 	var keptFiles, keptBytes int64
 	for _, file := range walked.Media {
-		if len(paired.pairs) == 0 || slices.ContainsFunc(paired.pairs, func(pair importbatch.Pair) bool { return pair.RelPath == file.RelPath }) {
+		if placed == nil || slices.Contains(placed, file.RelPath) {
 			keptFiles++
 			keptBytes += file.SizeBytes
 			continue
@@ -291,10 +300,13 @@ func (m ManualCommitter) recordOverride(
 		return m.sessions.SetUnitDecisions(ctx, sessionID, []library.UnitDecision{decision})
 	}
 	// The album just chosen is what the matcher opens on for the rest.
-	candidates := library.CandidatesJSON([]model.Identification{{
-		Strategy: "manual", Confidence: 1,
-		ExternalID: &model.ExternalID{Provider: paired.named.Provider, ExternalID: paired.named.ExternalID},
-	}})
+	candidates := unit.CandidatesJSON
+	if paired.named.ExternalID != "" {
+		candidates = library.CandidatesJSON([]model.Identification{{
+			Strategy: "manual", Confidence: 1,
+			ExternalID: &model.ExternalID{Provider: paired.named.Provider, ExternalID: paired.named.ExternalID},
+		}})
+	}
 	return m.sessions.SplitUnit(ctx, sessionID, decision, keptFiles, keptBytes, rest, candidates)
 }
 

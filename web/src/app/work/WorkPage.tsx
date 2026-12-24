@@ -43,6 +43,7 @@ import { TagEffects } from "./TagEffects";
 import { grabNote } from "./grabNote";
 import { TakeBackMatch } from "./TakeBackMatch";
 import { FixMatch } from "./FixMatch";
+import { UseFileDialog } from "./UseFileDialog";
 import { IdentifyUnverifiedWork } from "./IdentifyUnverifiedWork";
 import { ExpertFileInfo, type ExpertFiles, useExpertFiles } from "./FileExpert";
 import { FileThumb } from "../FileThumb";
@@ -343,12 +344,13 @@ function WorkHeader({
             <ChooseImage subject="works" id={work.id} title={work.title} shape={shape} onChosen={changed} />
           </div>
         }
-        title={work.pictures?.logo ? <img src={remoteImage(work.pictures.logo, "small")} alt={work.title} className="max-h-20 max-w-xs object-contain object-left" /> : work.title}
+        title={work.pictures?.logo ? <img src={remoteImage(work.pictures.logo, "small")} alt={work.title} className="max-h-20 max-w-xs object-contain object-left" /> : work.preferred_title ?? work.title}
         subtitle={
           <span className="flex flex-wrap items-center gap-x-2">
+            {work.preferred_title && <span>{t("workPage.ownTitle", { title: work.title })}</span>}
             {lead && (
               <>
-                <PersonLink id={lead.person_id} name={lead.person_name} categoryId={categoryId} />
+                <PersonLink id={lead.person_id} name={work.preferred_artist ?? lead.person_name} categoryId={categoryId} />
                 {facts.length > 0 && "·"}
               </>
             )}
@@ -688,7 +690,9 @@ function OverviewTab({ work, info, words, categoryId }: { work: Work; info: Medi
   const hasCrossovers = library?.levels.some((level) => level.entity === "collection") === true;
   const crossovers = useWorkCrossovers(work.id, hasCrossovers);
   const [crossoverPart, setCrossoverPart] = useState<{ id: number; title?: string; media_ref: string }>();
+  const [fileFor, setFileFor] = useState<{ id: number; title?: string; media_ref: string }>();
   const actions: PartActions = {
+    onUseFile: administrator && categoryId && info?.pairs_held_imports ? (part) => setFileFor(part) : undefined,
     rowsAround: crossovers.data
       ? (part, placement) => (
           <CrossoverGuestRows partId={part.id} workId={work.id} placement={placement} events={crossovers.data.events} categoryId={categoryId} />
@@ -714,6 +718,7 @@ function OverviewTab({ work, info, words, categoryId }: { work: Work; info: Medi
       <CastStrip work={work} info={info} categoryId={categoryId} />
       <AlbumVideos externalIds={work.external_ids} categoryId={categoryId} />
       {categoryId && showCollections && <WorkCollections workId={work.id} categoryId={categoryId} />}
+      {fileFor && categoryId && <UseFileDialog workId={work.id} partId={fileFor.id} title={fileFor.title ?? fileFor.media_ref} categoryId={Number(categoryId)} onClose={() => setFileFor(undefined)} />}
       {crossoverPart && categoryId && <CrossoverDialog part={crossoverPart} categoryId={categoryId} onClose={() => setCrossoverPart(undefined)} />}
       {(grouped || info?.part.one) && <PartColumnsMenu />}
       {grouped ? (

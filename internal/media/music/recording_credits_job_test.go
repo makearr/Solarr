@@ -15,21 +15,22 @@ import (
 )
 
 type creditedReleases struct {
+	works []musicbrainz.RecordingWork
 	asked []string
 	err   error
 }
 
-func (c *creditedReleases) ReleaseCredits(_ context.Context, priority musicbrainz.Priority, release string) ([]musicbrainz.Credit, error) {
+func (c *creditedReleases) ReleaseCredits(_ context.Context, priority musicbrainz.Priority, release string) (musicbrainz.Making, error) {
 	c.asked = append(c.asked, release)
 	if priority != musicbrainz.PriorityBackfill {
-		return nil, errors.New("asked ahead of identification")
+		return musicbrainz.Making{}, errors.New("asked ahead of identification")
 	}
-	return []musicbrainz.Credit{
+	return musicbrainz.Making{Works: c.works, Credits: []musicbrainz.Credit{
 		{Role: musicbrainz.RoleProducer, Name: "Pia Rowe", ArtistID: "p1"},
 		{Recording: "other-recording", Role: musicbrainz.RoleComposer, Name: "Not This", ArtistID: "x"},
 		{Role: musicbrainz.RoleProducer, Name: "Max Ode", ArtistID: "m1"},
 		{Role: musicbrainz.RoleMixer, Name: "No Id"},
-	}, c.err
+	}}, c.err
 }
 
 func TestRecordingCredits_AreAskedOnceForNavidromeLibrariesAndWrittenIntoTheFiles(t *testing.T) {

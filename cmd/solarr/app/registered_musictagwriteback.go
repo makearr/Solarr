@@ -9,6 +9,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/music"
@@ -36,6 +37,7 @@ func (p *process) tagWriter() *music.TagWritebackJob {
 	return music.NewTagWritebackJob(music.TagWritebackConfig{
 		Files: library.NewTagWriteback(p.library), Credits: library.NewRecordingCredits(p.library), Roots: p.tagRoots, Tool: mediatool.New(nil, 0), FS: p.fsys,
 		Log:       library.NewTagLog(p.library),
+		Names:     library.NewNamesStore(p.library),
 		ImagesDir: p.config.Paths.MediaCoverDir,
 		CoversDir: filepath.Join(p.config.Paths.CacheDir, "tag-covers"),
 		Clock:     clock.NewSystem(), Logger: p.logger,
@@ -46,6 +48,7 @@ func (p *process) tagWriter() *music.TagWritebackJob {
 func (p *process) recordingCreditsJob() media.JobRegistration {
 	return media.JobRegistration{Definition: music.RecordingCreditsDefinition, Handler: music.RecordingCreditsJob{
 		Credits: library.NewRecordingCredits(p.library), Source: p.musicBrainzProvider(), Roots: p.tagRoots, Logger: p.logger,
+		Names: &music.NameFetch{Store: library.NewNamesStore(p.library), Source: p.musicBrainzProvider(), Clock: clock.NewSystem(), Logger: p.logger},
 	}}
 }
 
@@ -69,7 +72,7 @@ func (p *process) tagRoots(context.Context) ([]music.TagRoot, error) {
 				roots = append(roots, music.TagRoot{ID: root.ID, Path: root.Path, Options: music.TagOptions{
 					WriteIDs: tagging.WriteIDs, ReplaceIDs: tagging.ReplaceIDs,
 					WriteMetadata: tagging.WriteMetadata, EmbedCover: tagging.EmbedCover, Navidrome: tagging.Navidrome, CopyLinkedFiles: tagging.CopyLinkedFiles,
-					FillEmpty: tagging.FillEmpty, VerifyAudio: tagging.VerifyAudio,
+					FillEmpty: tagging.FillEmpty, VerifyAudio: tagging.VerifyAudio, Classical: tagging.Classical, Names: tagging.Names,
 				}})
 				break
 			}
@@ -248,4 +251,19 @@ func (t findingTagger) Fill(ctx context.Context, runID string, rootFolderID, med
 
 func (t findingTagger) Restore(ctx context.Context, runID string, rootFolderID, mediaObjectID int64) (bool, error) {
 	return t.p.tagWriter().RestoreFill(ctx, runID, rootFolderID, mediaObjectID)
+}
+
+// recordingProvider keys a preferred track name.
+const recordingProvider = music.ProviderRecording
+
+// preferredNames is what the first of a work's libraries with a name style leads with.
+func (p *process) preferredNames(ctx context.Context, workID int64, categoryIDs []int64) (library.PreferredNames, error) {
+	snapshot := p.cache.Snapshot()
+	for _, id := range categoryIDs {
+		category, found := snapshot.Category(id)
+		if found && category.MediaType == string(music.MediaType) && category.FileManagement.Tagging.Names != settings.NamesOriginal {
+			return library.NewNamesStore(p.library).Of(ctx, workID, category.FileManagement.Tagging.Names)
+		}
+	}
+	return library.PreferredNames{}, nil
 }

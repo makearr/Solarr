@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media/music"
@@ -106,7 +107,7 @@ func newTagWritebackJob(t *testing.T, roots ...music.TagRoot) *tagWritebackFixtu
 	opened, fs, fake := newTestLibrary(t)
 	fixture := &tagWritebackFixture{opened: opened, tool: &fakeTagFiles{fs: fs}, fs: fs, roots: roots, clock: fake}
 	fixture.job = music.NewTagWritebackJob(music.TagWritebackConfig{
-		Files: library.NewTagWriteback(opened), Log: library.NewTagLog(opened), Credits: library.NewRecordingCredits(opened),
+		Files: library.NewTagWriteback(opened), Names: library.NewNamesStore(opened), Log: library.NewTagLog(opened), Credits: library.NewRecordingCredits(opened),
 		Roots: func(context.Context) ([]music.TagRoot, error) { return fixture.roots, nil },
 		Tool:  fixture.tool, FS: fs, ImagesDir: "/cache/images", CoversDir: "/cache/tag-covers", Clock: fake,
 	})
@@ -518,5 +519,20 @@ func TestTagWriteback_AnUnmatchedAlbumOnlyFillsItsArtist(t *testing.T) {
 	fixture.roots[0].Options = music.TagOptions{WriteIDs: true}
 	if edits := fixture.run(t); len(edits) != 0 {
 		t.Errorf("with ids only, an unmatched album got %v", edits)
+	}
+}
+
+// The library's name style is what gets written; a library on the original names reads none of it.
+func TestTagWriteback_WritesThePreferredNames(t *testing.T) {
+	for style, want := range map[string]string{settings.NamesEnglish: "Harbor Light", settings.NamesOriginal: "Heka/Zanuvode/01.m4a"} {
+		fixture := newTagWritebackJob(t, music.TagRoot{ID: 1, Path: "/music", Options: music.TagOptions{WriteMetadata: true, Names: style}})
+		workID := identifyFile(t, fixture.opened, "Heka/Zanuvode/01.m4a", "rg-1", "rel-1")
+		if err := library.NewNamesStore(fixture.opened).Answer(t.Context(), workID, settings.NamesEnglish, library.PreferredNames{Album: "Harbor Light"}, 1); err != nil {
+			t.Fatal(err)
+		}
+		edits := fixture.run(t)
+		if len(edits) != 1 || !reflect.DeepEqual(edits[0].Set, mediatool.Tags{"album": want}) {
+			t.Errorf("%s: edits = %v, want album %q", style, edits, want)
+		}
 	}
 }

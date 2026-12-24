@@ -71,7 +71,7 @@ type ArrCompanion interface {
 // implemented by the caller: ErrQueryTooShort under the floor, ErrDiscoverUnsupportedMediaType for a type that
 // cannot add, ErrInvalidChoice for a kind the type does not have.
 type WorkAdder interface {
-	Lookup(ctx context.Context, categoryID int64, kind, query string, limit int) ([]AddCandidateRow, error)
+	Lookup(ctx context.Context, categoryID int64, kind, query string, limit int, catalogueLinks bool) ([]AddCandidateRow, error)
 	Add(ctx context.Context, request AddWorkRequest) (AddWorkResult, error)
 	// Describe is one lookup result as its providers describe it, nothing stored.
 	Describe(ctx context.Context, categoryID int64, kind, provider, externalID string) (WorkPreviewRow, error)
@@ -133,6 +133,9 @@ func (s *Server) routeLookupWorks(w http.ResponseWriter, r *http.Request) {
 		}
 		params.Limit = &limit
 	}
+	if query.Get("catalogue_links") == "true" {
+		params.CatalogueLinks = new(true)
+	}
 	s.LookupWorks(w, r, params)
 }
 
@@ -153,7 +156,7 @@ func (s *Server) LookupWorks(w http.ResponseWriter, r *http.Request, params gen.
 		return
 	}
 	limit := min(derefOr(params.Limit, 20), 100)
-	found, err := s.workAdder.Lookup(r.Context(), params.CategoryId, derefOr(params.Kind, ""), params.Q, max(limit, 1))
+	found, err := s.workAdder.Lookup(r.Context(), params.CategoryId, derefOr(params.Kind, ""), params.Q, max(limit, 1), derefOr(params.CatalogueLinks, false))
 	if err != nil {
 		writeError(w, s.logger, err)
 		return

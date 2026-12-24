@@ -64,11 +64,16 @@ func (m ManualCommitter) MoveUnit(ctx context.Context, unitID, categoryID int64)
 	if err != nil {
 		return fmt.Errorf("importjob: encode candidates for unit %d: %w", unitID, err)
 	}
+	// Files left out of a placing stay that wherever they are read, so they are never placed in bulk.
+	reason := reasonMoved
+	if unit.Reason == library.UnitReasonUnpaired {
+		reason = unit.Reason
+	}
 	if err := m.sessions.SetUnitCategory(ctx, unitID, categoryID); err != nil {
 		return err
 	}
 	if err := m.sessions.SetUnitDecisions(ctx, session.ID, []library.UnitDecision{{
-		UnitID: unitID, Decision: library.UnitQueue, Confidence: match.Confidence, CandidatesJSON: string(encoded), Reason: reasonMoved,
+		UnitID: unitID, Decision: library.UnitQueue, Confidence: match.Confidence, CandidatesJSON: string(encoded), Reason: reason,
 	}}); err != nil {
 		return fmt.Errorf("importjob: record the move of unit %d: %w", unitID, err)
 	}

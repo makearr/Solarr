@@ -6,6 +6,7 @@ import (
 	"os/user"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters/review"
@@ -55,6 +56,16 @@ func (p *process) registerImportJob(registry *jobs.Registry, executor *jobs.Exec
 		// The bin sits on the source's own disk, so an archive is renamed into it, never copied.
 		RecycleArchive: p.recycleSourceArchive,
 		Events:         p.bus,
+		PlaceUse: func(ctx context.Context, sessionID int64, use importjob.UseFile) error {
+			return p.manualCommitter().PlaceFile(ctx, sessionID, use)
+		},
+		PartFilled: func(ctx context.Context, workID, partID int64) (bool, error) {
+			detail, err := library.NewWorks(p.library).Detail(ctx, workID)
+			if err != nil {
+				return false, err
+			}
+			return slices.ContainsFunc(detail.Parts, func(part library.PartDetail) bool { return part.Part.ID == partID && part.File != nil }), nil
+		},
 		// A new edition's tracklist is what lets the placed files count towards the album.
 		OnCommitted: func(ctx context.Context) {
 			_, _ = p.enrichmentPass(ctx, false)

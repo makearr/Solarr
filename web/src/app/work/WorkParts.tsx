@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Columns3, Bookmark, BookmarkCheck, ChevronDown, ChevronRight, Link2, Search, Trash2, User } from "lucide-react";
+import { Columns3, Bookmark, BookmarkCheck, ChevronDown, ChevronRight, Link2, Search, Trash2, User, FileInput } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -125,6 +125,8 @@ export interface PartActions {
   /** Rows around a part's own, in its group: another series' episodes of the same crossover event, in watch order. */
   rowsAround?: (part: Part, placement: "before" | "after") => React.ReactNode;
   onCrossover?: (part: Part) => void;
+  /** Put a file the server has on a part that has none. */
+  onUseFile?: (part: Part) => void;
   /** The work the parts belong to: what it plays opens in that work's own player card. */
   workId?: number;
 }
@@ -238,8 +240,13 @@ export function PartTable({
           )}
           {parts
             .filter((part) => (part.section ?? "") === section)
-            .map((part) => (
+            .map((part, index, inSection) => (
               <Fragment key={part.id}>
+                {part.composition && part.composition !== inSection[index - 1]?.composition && (
+                  <tr>
+                    <th colSpan={6} className="px-3 pt-2 text-left text-xs font-medium">{part.composition}</th>
+                  </tr>
+                )}
                 {actions.rowsAround?.(part, "before")}
                 <PartRow part={part} group={group} categoryId={categoryId} info={info} actions={actions} focused={focusRef === part.media_ref} />
                 {actions.rowsAround?.(part, "after")}
@@ -275,7 +282,7 @@ function PartRow({
   const [removing, setRemoving] = useState(false);
   const [deleteFiles, setDeleteFiles] = useState(false);
   const state = STATE[partState(part)];
-  const title = part.title ?? part.media_ref;
+  const title = part.preferred_title ?? part.title ?? part.media_ref;
   const out = part.available_at
     ? new Date(part.available_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
     : part.date;
@@ -295,6 +302,7 @@ function PartRow({
           {framed && (part.file ? <FileThumb mediaObjectId={part.file.media_object_id} kind="frame" placeholder /> : <span aria-hidden className="w-[clamp(4rem,9vw,9rem)] shrink-0" />)}
           <div className="min-w-0 flex-1">
             <span>{title}</span>
+            {part.preferred_title && part.title && <span className="ml-2 text-xs text-ink-muted">{part.title}</span>}
             {part.artist_credit && <span className="ml-2 text-xs text-ink-muted">{part.artist_credit}</span>}
             {absolute && <span className="ml-2 text-xs text-ink-muted">#{absolute}</span>}
             {part.in_edition && (
@@ -359,6 +367,11 @@ function PartRow({
         {actions.onCrossover && (
           <Button variant="icon" title={t("crossover.action")} aria-label={`${t("crossover.action")} ${title}`} onClick={() => actions.onCrossover?.(part)}>
             <Link2 aria-hidden className="size-3.5" />
+          </Button>
+        )}
+        {actions.onUseFile && !part.file && (
+          <Button variant="icon" title={t("useFile.action")} aria-label={`${t("useFile.action")} ${title}`} onClick={() => actions.onUseFile?.(part)}>
+            <FileInput aria-hidden className="size-3.5" />
           </Button>
         )}
         {actions.onRemove && (

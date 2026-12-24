@@ -18,6 +18,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/spokenword"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/importing/placer"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/filekind"
@@ -37,6 +38,11 @@ type UnitCommitter interface {
 // nothing adds one at import any more, so only works scanned in place or imported earlier are left.
 type UnverifiedCommitter interface {
 	IdentifyUnverified(ctx context.Context, fromWorkID int64, best model.Identification, categoryID int64) (Placed, error)
+}
+
+// PlanningCommitter says where a commit would place a unit's first file, without placing it.
+type PlanningCommitter interface {
+	PlannedPath(ctx context.Context, sourceRoot string, unit inspect.Unit, best model.Identification, tags Resolved, categoryID int64, matched *AlbumPlacement) (string, error)
 }
 
 // ImporterConfig is what an Importer needs; Tool is required. Without a Committer units are identified and placed
@@ -567,8 +573,12 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 	if matched == nil {
 		matched = i.namedAlbumPlacement(ctx, request, probes)
 	}
+	var ladder []string
+	if request.CopyOnly {
+		ladder = placer.CopyOnly()
+	}
 	placed, err := i.config.Committer.CommitMatchedUnit(ctx, request.SourcePath, request.Unit, best,
-		UnitTagSourceFor(request.SourcePath, probes), request.CategoryID, matched, nil, cmp.Or(request.ReleaseTitle, request.FolderName()))
+		UnitTagSourceFor(request.SourcePath, probes), request.CategoryID, matched, ladder, cmp.Or(request.ReleaseTitle, request.FolderName()))
 	if err != nil {
 		return library.Placement{}, err
 	}
@@ -608,7 +618,7 @@ func (i Importer) placement(unitID int64, placed Placed) *library.Placement {
 	}
 	return &library.Placement{
 		WorkID: placed.WorkID, WorkCreated: placed.WorkCreated, EditionID: placed.EditionID, EditionCreated: placed.EditionCreated,
-		MediaObjectIDs: placed.MediaObjectIDs, LibraryPathIDs: placed.LibraryPathIDs,
+		MediaObjectIDs: placed.MediaObjectIDs, LibraryPathIDs: placed.LibraryPathIDs, SourceRels: placed.SourceRels,
 		TransferMethods: placed.TransferMethodNames(), Extras: extras,
 	}
 }
