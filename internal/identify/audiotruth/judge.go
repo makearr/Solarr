@@ -2,11 +2,11 @@ package audiotruth
 
 import "github.com/makearr/Solarr/internal/identify/model"
 
-// The thresholds are SoulSync's (ATTRIBUTION.md): what a lossy encoder of about 128 kbps leaves behind is a wall.
+// What a lossy encoder of about 128 kbps leaves behind is a wall; the floor and the slices are SoulSync's (ATTRIBUTION.md).
 const (
-	midFloorDB   = -72.0
-	topCeilingDB = -85.0
-	cliffDB      = 32.0
+	midFloorDB = -72.0
+	// Real recordings drop by 22 dB at most between the two bands, nearly all 128 kbps encodes by 31 or more (ATTRIBUTION.md).
+	cliffDB = 30.0
 	// SliceSeconds is how long each measured slice is.
 	SliceSeconds = 30.0
 	// MinLengthSeconds and MinSampleRate are what the band test needs to say anything.
@@ -38,7 +38,7 @@ func Readable(midDB float64) bool { return midDB >= midFloorDB }
 
 // SliceSuspect says one readable slice shows the cut.
 func SliceSuspect(midDB, topDB float64) bool {
-	return Readable(midDB) && topDB <= topCeilingDB && midDB-topDB >= cliffDB
+	return Readable(midDB) && midDB-topDB >= cliffDB
 }
 
 // JudgeSlices is suspect only when every readable slice shows the cut and at least two were readable (one when the file

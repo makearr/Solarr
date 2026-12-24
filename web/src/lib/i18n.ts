@@ -1594,7 +1594,7 @@ const catalogue = {
   "finding.fact.container": "header says {value}",
   "finding.fact.known": "providers say {value}",
   "finding.fact.silence": "{value} silent",
-  "finding.fact.slice": "at {value} (13-15.5 kHz / above 19.5 kHz)",
+  "finding.fact.slice": "at {value} (13-15.5 kHz / 17.5-19 kHz)",
   "librarySettings.audio": "Audio checks",
   "librarySetting.audio.checks.name": "Check audio files",
   "librarySetting.audio.checks.help": "Decodes each audio file once, when nothing else uses its disk, to find damaged, cut-short, silent and fake lossless files. Off: nothing is measured, at import either.",

@@ -27,7 +27,7 @@ type Band int
 const (
 	// BandMid is 13 to 15.5 kHz.
 	BandMid Band = iota
-	// BandTop is everything above 19.5 kHz.
+	// BandTop is 17.5 to 19 kHz, above the cut of a 128 kbps encoder and below that of a better one.
 	BandTop
 )
 
@@ -161,23 +161,28 @@ func after(line, marker string) (string, bool) {
 	return fields[0], true
 }
 
-// MeanVolume runs one band filter over one slice: each filter is repeated four times, one alone rolls off too gently.
+// silentDB stands for a band with nothing in it.
+const silentDB = -200.0
+
+// MeanVolume measures one band of one slice. The filter is linear-phase and in floating point: a gentle one lets loud
+// treble below the cut leak into the band above it, and hides the wall.
 func (s *Subprocess) MeanVolume(ctx context.Context, path string, start, seconds float64, band Band, downsample bool) (float64, error) {
-	filters := steep("highpass", 19500)
+	low, high := 17500, 19000
 	if band == BandMid {
-		filters = steep("highpass", 13000) + "," + steep("lowpass", 15500)
+		low, high = 13000, 15500
 	}
+	filters := fmt.Sprintf("aformat=sample_fmts=fltp,firequalizer=gain='if(between(f,%d,%d),0,-150)':delay=0.02", low, high)
 	if downsample {
 		filters = "aresample=44100," + filters
 	}
 	output, err := s.measure(ctx, bandTimeout,
 		"-hide_banner", "-nostats", "-v", "level+info", "-protocol_whitelist", "file",
 		"-ss", strconv.FormatFloat(start, 'f', 1, 64), "-t", strconv.FormatFloat(seconds, 'f', 1, 64), "-i", path,
-		"-map", "0:a:0", "-af", filters+",volumedetect", "-f", "null", "-")
+		"-map", "0:a:0", "-af", filters+",astats=measure_perchannel=none:measure_overall=RMS_level", "-f", "null", "-")
 	if err != nil {
 		return 0, fmt.Errorf("mediatool: volume of %s: %w", path, err)
 	}
-	value, found := after(string(output), "mean_volume: ")
+	value, found := after(string(output), "RMS level dB: ")
 	if !found {
 		return 0, fmt.Errorf("mediatool: volume of %s: none reported", path)
 	}
@@ -185,12 +190,8 @@ func (s *Subprocess) MeanVolume(ctx context.Context, path string, start, seconds
 	if err != nil {
 		return 0, fmt.Errorf("mediatool: volume of %s: %w", path, err)
 	}
-	return level, nil
-}
-
-func steep(kind string, hertz int) string {
-	one := kind + "=f=" + strconv.Itoa(hertz)
-	return strings.Join([]string{one, one, one, one}, ",")
+	// Digital silence is minus infinity, which JSON cannot hold.
+	return max(level, silentDB), nil
 }
 
 // pcmFormats are the raw formats whose bytes a FLAC's STREAMINFO MD5 is taken over; other depths are not comparable.

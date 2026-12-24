@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"path"
 	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -140,6 +141,7 @@ func (u singleWorkUnits) IdentifyBatch(ctx context.Context, request batch.Reques
 			Decision: decision, WorkID: workID, Asserted: seeded != 0, Plan: singleWork{upgrade: upgrade && workID == seeded},
 		}
 	}
+	skipClips(request.Units, units)
 	// Every unit of a tracked download is the seeded work, so the first one placed wins: the largest goes first.
 	return IdentifiedBatch[singleWork]{Units: units, Order: visitOrder(request.Units, seeded != 0)}, nil
 }
@@ -152,6 +154,27 @@ func (u singleWorkUnits) PlaceUnit(ctx context.Context, request batch.Request, u
 // EnsureUnit implements Ensurer: the film, scene or book the unit resolved to is added now, after the preview and the names stage.
 func (u singleWorkUnits) EnsureUnit(ctx context.Context, request batch.Request, external model.ExternalID) (int64, bool, error) {
 	return u.importer.config.Adder.EnsureWork(ctx, request.CategoryID, external)
+}
+
+// skipClips leaves out what matches no work and is only small videos, where the same folder holds an identified full one.
+func skipClips[P any](units []inspect.Unit, identified []Identified[P]) {
+	full := map[string]bool{}
+	for index, unit := range units {
+		for _, file := range unit.Media {
+			if identified[index].Decision.Decision == library.UnitCommit && !file.Small {
+				full[path.Dir(file.RelPath)] = true
+			}
+		}
+	}
+	for index, unit := range units {
+		decision := &identified[index].Decision
+		if decision.Decision != library.UnitQueue || len(unit.Media) == 0 || slices.ContainsFunc(unit.Media, func(file inspect.File) bool { return !file.Small }) {
+			continue
+		}
+		if full[path.Dir(unit.Media[0].RelPath)] {
+			decision.Decision, decision.Reason = library.UnitSkip, batch.ReasonClip
+		}
+	}
 }
 
 // visitOrder is the order units are tried in: request order, or with several units of one seeded work the one holding

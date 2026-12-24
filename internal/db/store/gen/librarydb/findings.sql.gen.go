@@ -210,6 +210,57 @@ func (q *Queries) InsertFinding(ctx context.Context, arg InsertFindingParams) er
 	return err
 }
 
+const listFileFindings = `-- name: ListFileFindings :many
+SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id, asked_at
+FROM finding WHERE subject_kind = 'file' AND subject_id = ?1 AND state = ?2
+ORDER BY id
+`
+
+type ListFileFindingsParams struct {
+	SubjectID int64
+	State     string
+}
+
+// The findings about one file in a state.
+func (q *Queries) ListFileFindings(ctx context.Context, arg ListFileFindingsParams) ([]Finding, error) {
+	rows, err := q.db.QueryContext(ctx, listFileFindings, arg.SubjectID, arg.State)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Finding{}
+	for rows.Next() {
+		var i Finding
+		if err := rows.Scan(
+			&i.ID,
+			&i.CheckKey,
+			&i.SubjectKind,
+			&i.SubjectID,
+			&i.RootFolderID,
+			&i.SubjectLabel,
+			&i.WorkID,
+			&i.State,
+			&i.EvidenceJson,
+			&i.CreatedAt,
+			&i.EvaluatedAt,
+			&i.ResolvedAt,
+			&i.Resolution,
+			&i.BatchID,
+			&i.AskedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFindings = `-- name: ListFindings :many
 SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id, asked_at
 FROM finding

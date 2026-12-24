@@ -41,6 +41,12 @@ FROM finding WHERE batch_id = sqlc.arg(batch_id) AND batch_id <> '' AND state = 
 ORDER BY id
 LIMIT sqlc.arg(page_size);
 
+-- The findings about one file in a state.
+-- name: ListFileFindings :many
+SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id, asked_at
+FROM finding WHERE subject_kind = 'file' AND subject_id = sqlc.arg(subject_id) AND state = sqlc.arg(state)
+ORDER BY id;
+
 -- The open counts per check over the roots, from the counters the finding triggers keep.
 -- name: CountOpenFindings :many
 SELECT metric, CAST(COALESCE(SUM(value), 0) AS INTEGER) AS total

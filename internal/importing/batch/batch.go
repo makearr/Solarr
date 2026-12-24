@@ -41,6 +41,9 @@ const ReasonNothingNew = "nothing in it is missing from the library or better th
 // its release is blocklisted is the person's choice (settings import.duplicate_blocklist), unlike ReasonNothingNew.
 const ReasonDuplicate = library.UnitReasonDuplicate
 
+// ReasonClip skips a small video lying beside the full one of its folder, as Sonarr and Radarr leave a sample behind.
+const ReasonClip = "a small clip beside the full video"
+
 // StrategyResolved is the candidate a unit was resolved to before its library could not take it.
 const StrategyResolved = "resolved"
 
