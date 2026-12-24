@@ -197,8 +197,9 @@ WHERE id = sqlc.arg(id);
 -- library_path_id is nullable: 0029's own migration comment explains why
 -- (which path this unit's own placement created, when it can be known).
 -- name: InsertImportUnitFile :exec
-INSERT INTO import_unit_file (unit_id, media_object_id, library_path_id, transfer_method)
-VALUES (?, ?, ?, ?);
+INSERT INTO import_unit_file (unit_id, media_object_id, library_path_id, transfer_method, placed_size_bytes, placed_quick_hash)
+SELECT sqlc.arg(unit_id), mo.id, sqlc.narg(library_path_id), sqlc.narg(transfer_method), mo.size_bytes, mo.quick_hash
+FROM media_object mo WHERE mo.id = sqlc.arg(media_object_id);
 
 -- What was known of the release a file came in, kept with the file (QUAL-1).
 -- name: UpsertMediaObjectRelease :exec
@@ -214,7 +215,7 @@ ON CONFLICT (media_object_id) DO UPDATE SET
   from_name = 0;
 
 -- name: ListImportUnitFilesForSession :many
-SELECT iuf.unit_id, iuf.media_object_id, iuf.library_path_id, iuf.transfer_method
+SELECT iuf.unit_id, iuf.media_object_id, iuf.library_path_id, iuf.transfer_method, iuf.placed_size_bytes, iuf.placed_quick_hash
 FROM import_unit_file iuf
 JOIN import_unit iu ON iu.id = iuf.unit_id
 WHERE iu.session_id = ?

@@ -69,6 +69,10 @@ CREATE TABLE subtitle_block (
 -- The wanted item an import created for a work that had none, which a revert removes; 0 for none.
 ALTER TABLE import_unit ADD COLUMN created_item_id INTEGER NOT NULL DEFAULT 0;
 
+-- The bytes a file had when it was imported: tags are written into it right after, and its download is told by these.
+ALTER TABLE import_unit_file ADD COLUMN placed_size_bytes INTEGER;
+ALTER TABLE import_unit_file ADD COLUMN placed_quick_hash TEXT;
+
 -- A release record read from the file's own name (never grabbed); a grab overwrites it, never the reverse.
 ALTER TABLE media_object_release ADD COLUMN from_name INTEGER NOT NULL DEFAULT 0;
 

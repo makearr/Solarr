@@ -577,6 +577,9 @@ type UnitFile struct {
 	// TransferMethod is which rung of the import ladder placed this file, or
 	// empty for a row written before the method was recorded (migration 0034).
 	TransferMethod string
+	// PlacedSize and PlacedQuick are its bytes when it was imported, before its tags were written; empty when unknown.
+	PlacedSize  int64
+	PlacedQuick string
 }
 
 // UnitFiles maps every placed unit in a session to the media_object rows its
@@ -596,6 +599,7 @@ func (s ImportSessions) UnitFiles(ctx context.Context, sessionID int64) (map[int
 		byUnit[row.UnitID] = append(byUnit[row.UnitID], UnitFile{
 			MediaObjectID: row.MediaObjectID, LibraryPathID: libraryPathID,
 			TransferMethod: row.TransferMethod.String,
+			PlacedSize:     row.PlacedSizeBytes.Int64, PlacedQuick: row.PlacedQuickHash.String,
 		})
 	}
 	return byUnit, nil

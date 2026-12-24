@@ -6,6 +6,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 ## Unreleased
 
 - Fixed: a SABnzbd, NZBGet or Soulseek client added in the web interface kept finished downloads in its list although Remove completed was on. Clients added before are covered too.
+- Fixed: with tags written on import, the files of a finished SABnzbd download stayed in the download folder, because the tagged library file no longer matched them.
 - A wrong provider id on a person can be forgotten (Provider ids on their page): it is not linked to them again by a refresh or a merge, and can be taken back.
 - Merging two people can be undone, also when Solarr made the merge itself: the person kept lists who was merged in, the undo shows what goes back first, and an undone merge is not made again automatically.
 - Music libraries have a **Names** setting: English or Latin-script names of artists, albums and tracks, where MusicBrainz has them, in tags, new file names, the rename preview and the album page.

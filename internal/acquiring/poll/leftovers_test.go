@@ -131,6 +131,40 @@ func TestPoll_WhatAClientLeavesIsTidied(t *testing.T) {
 	}
 }
 
+// Tags are filled into a copied file seconds after its import, and the download client is asked up to a minute later.
+func TestPoll_AFileTaggedSinceItsImportStillTellsItsDownload(t *testing.T) {
+	e := newEnv(t)
+	source := jobDir + "/one.flac"
+	sent := imported(t, e, "Heka Zanuvode GRP", jobDir, source)
+	if err := e.fsys.Remove("/music/one.flac"); err != nil {
+		t.Fatal(err)
+	}
+	tagged := "tags and the content of one.flac"
+	e.write(t, "/music/one.flac", tagged)
+	units, err := e.sessions.ListForAcquisition(t.Context(), sent.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	placed, err := e.sessions.UnitFiles(t.Context(), units[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, files := range placed {
+		if err := library.NewTagWriteback(e.store).Rehash(t.Context(), files[0].MediaObjectID, int64(len(tagged)), "tagged"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.run(t)
+
+	e.cleaned(t, sent, "")
+	if e.exists(jobDir) || !slices.Equal(e.recycled, []string{source}) {
+		t.Errorf("folder there %t, recycled %v, want the source alone", e.exists(jobDir), e.recycled)
+	}
+	if !e.exists("/music/one.flac") {
+		t.Error("the library's copy is gone")
+	}
+}
+
 func TestPoll_WhatWasNotImportedStaysWithItsFolder(t *testing.T) {
 	e := newEnv(t)
 	sent := imported(t, e, "Heka Zanuvode GRP", jobDir, jobDir+"/one.mkv")

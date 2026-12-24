@@ -257,6 +257,10 @@ func (j *Job) libraryCopies(
 					return nil, nil, missing, nil
 				}
 				copies[copyIdentity{size, quick}] = true
+				// Tags written since the import changed the library's file, not the download it came from.
+				if file.PlacedQuick != "" {
+					copies[copyIdentity{file.PlacedSize, file.PlacedQuick}] = true
+				}
 			}
 		}
 		extras, err := j.config.Sessions.UnitExtras(ctx, session.ID)

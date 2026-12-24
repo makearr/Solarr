@@ -474,15 +474,16 @@ func (q *Queries) InsertImportUnitExtra(ctx context.Context, arg InsertImportUni
 }
 
 const insertImportUnitFile = `-- name: InsertImportUnitFile :exec
-INSERT INTO import_unit_file (unit_id, media_object_id, library_path_id, transfer_method)
-VALUES (?, ?, ?, ?)
+INSERT INTO import_unit_file (unit_id, media_object_id, library_path_id, transfer_method, placed_size_bytes, placed_quick_hash)
+SELECT ?1, mo.id, ?2, ?3, mo.size_bytes, mo.quick_hash
+FROM media_object mo WHERE mo.id = ?4
 `
 
 type InsertImportUnitFileParams struct {
 	UnitID         int64
-	MediaObjectID  int64
 	LibraryPathID  sql.NullInt64
 	TransferMethod sql.NullString
+	MediaObjectID  int64
 }
 
 // library_path_id is nullable: 0029's own migration comment explains why
@@ -490,9 +491,9 @@ type InsertImportUnitFileParams struct {
 func (q *Queries) InsertImportUnitFile(ctx context.Context, arg InsertImportUnitFileParams) error {
 	_, err := q.db.ExecContext(ctx, insertImportUnitFile,
 		arg.UnitID,
-		arg.MediaObjectID,
 		arg.LibraryPathID,
 		arg.TransferMethod,
+		arg.MediaObjectID,
 	)
 	return err
 }
@@ -812,7 +813,7 @@ func (q *Queries) ListImportUnitExtrasForSession(ctx context.Context, sessionID 
 }
 
 const listImportUnitFilesForSession = `-- name: ListImportUnitFilesForSession :many
-SELECT iuf.unit_id, iuf.media_object_id, iuf.library_path_id, iuf.transfer_method
+SELECT iuf.unit_id, iuf.media_object_id, iuf.library_path_id, iuf.transfer_method, iuf.placed_size_bytes, iuf.placed_quick_hash
 FROM import_unit_file iuf
 JOIN import_unit iu ON iu.id = iuf.unit_id
 WHERE iu.session_id = ?
@@ -820,10 +821,12 @@ ORDER BY iuf.id
 `
 
 type ListImportUnitFilesForSessionRow struct {
-	UnitID         int64
-	MediaObjectID  int64
-	LibraryPathID  sql.NullInt64
-	TransferMethod sql.NullString
+	UnitID          int64
+	MediaObjectID   int64
+	LibraryPathID   sql.NullInt64
+	TransferMethod  sql.NullString
+	PlacedSizeBytes sql.NullInt64
+	PlacedQuickHash sql.NullString
 }
 
 func (q *Queries) ListImportUnitFilesForSession(ctx context.Context, sessionID int64) ([]ListImportUnitFilesForSessionRow, error) {
@@ -840,6 +843,8 @@ func (q *Queries) ListImportUnitFilesForSession(ctx context.Context, sessionID i
 			&i.MediaObjectID,
 			&i.LibraryPathID,
 			&i.TransferMethod,
+			&i.PlacedSizeBytes,
+			&i.PlacedQuickHash,
 		); err != nil {
 			return nil, err
 		}
