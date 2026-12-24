@@ -730,10 +730,23 @@ func (p Physical) Relocate(ctx context.Context, oldRootFolderID int64, oldRelPat
 	return nil
 }
 
-// DeleteObject removes a media_object, cascading to its paths and coverage, for callers certain the bytes are gone; MarkMissing covers a scan's uncertainty (section 10.4).
+// DeleteObject removes a media_object, cascading to its paths and coverage and recounting every work it counted for, for callers certain the bytes are gone; MarkMissing covers a scan's uncertainty (section 10.4).
 func (p Physical) DeleteObject(ctx context.Context, mediaObjectID int64) error {
 	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).DeleteMediaObject(ctx, mediaObjectID)
+		queries := librarydb.New(tx)
+		works, err := queries.ListWorkIDsOfObject(ctx, mediaObjectID)
+		if err != nil {
+			return err
+		}
+		if err := queries.DeleteMediaObject(ctx, mediaObjectID); err != nil {
+			return err
+		}
+		for _, workID := range works {
+			if err := recomputeWorkItemsTx(ctx, queries, workID, p.store.Now()); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("library: delete object %d: %w", mediaObjectID, err)

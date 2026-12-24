@@ -63,7 +63,8 @@ func entry(id int64, title, kind, date string) deezer.Entry {
 }
 
 func TestLacking_LeavesOutWhatMusicBrainzListsUnderAnotherSpelling(t *testing.T) {
-	known := []musicbrainz.ReleaseGroup{{Title: "Nebo", PrimaryType: "Album"}, {Title: "Tora", PrimaryType: "Single"}, {Title: "Mel", PrimaryType: "Single"}}
+	known := []musicbrainz.ReleaseGroup{{Title: "Nebo", PrimaryType: "Album"}, {Title: "Tora", PrimaryType: "Single"}, {Title: "Mel", PrimaryType: "Single"},
+		{Title: "Zanuvode: The Best of Nebo", PrimaryType: "Album"}}
 	got := music.Lacking(known, []deezer.Entry{
 		entry(1, "Nebo (Deluxe Edition)", "album", "2001-01-01"),
 		entry(2, "NEBO - 2011 Remaster", "album", "2011-01-01"),
@@ -75,13 +76,17 @@ func TestLacking_LeavesOutWhatMusicBrainzListsUnderAnotherSpelling(t *testing.T)
 		entry(8, "Nebo (Live)", "album", "2004-01-01"),
 		// Deezer calls a single with extra tracks an EP.
 		entry(9, "Mel", "ep", "2005-01-01"),
+		entry(10, "Nebo (Winter Edition)", "album", "2006-01-01"),
+		entry(11, "Mel (7’’ Edit)", "single", "2005-01-01"),
+		entry(12, "Zanuvode", "album", "2007-01-01"),
+		entry(13, "Mel (Acoustic Version)", "single", "2008-01-01"),
 	})
 	var ids []int64
 	for _, one := range got {
 		ids = append(ids, one.ID)
 	}
 	// A single and an album of one name are two releases; a live album is another recording.
-	if want := []int64{3, 4, 6, 8}; !slices.Equal(ids, want) {
+	if want := []int64{3, 4, 6, 8, 13}; !slices.Equal(ids, want) {
 		t.Errorf("lacking %v, want %v", ids, want)
 	}
 }

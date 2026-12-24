@@ -101,3 +101,32 @@ func TestVanishing_CountsWhatASweepWouldMark(t *testing.T) {
 		t.Errorf("Vanishing = %d of %d, %v; want 2 of 3", vanishing, total, err)
 	}
 }
+
+// A file two series share stops counting for both when it is deleted.
+func TestDeleteObject_RecountsEveryWorkTheFileCountedFor(t *testing.T) {
+	opened, queries := newLibrary(t)
+	physical := library.NewPhysical(opened)
+	shared := createObject(t, opened, "shared", 1)
+	addPath(t, opened, shared.ID, 1, "Show/S01E01.mkv")
+	var items []int64
+	for _, title := range []string{"Invented Show", "Invented Spin-off"} {
+		work := createWork(t, opened, "tv", title)
+		item := createDesired(t, opened, work.ID, "SET", 1)
+		attach(t, opened, item.ID, shared.ID, "primary", "s1:e1")
+		if err := physical.RecomputeWorkItems(t.Context(), work.ID); err != nil {
+			t.Fatal(err)
+		}
+		items = append(items, item.ID)
+	}
+
+	if err := physical.DeleteObject(t.Context(), shared.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, id := range items {
+		item, err := queries.GetDesiredItem(t.Context(), id)
+		if err != nil || item.PresentCount != 0 || item.State != "MISSING" {
+			t.Errorf("item %d = %s with %d files (%v), want MISSING with none", id, item.State, item.PresentCount, err)
+		}
+	}
+}
