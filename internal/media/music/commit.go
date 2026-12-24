@@ -129,6 +129,8 @@ type Placed struct {
 	EditionID      *int64
 	EditionCreated bool
 	MediaObjectIDs []int64
+	// SourceRels are the unit's media that were placed; a file no better than the one held is left out.
+	SourceRels []string
 	// LibraryPathIDs parallels MediaObjectIDs: the path this unit created, since quick-hash dedupe may share an object, and a revert must undo only its own path.
 	LibraryPathIDs []int64
 	// PathWarnings are naming's non-fatal notices keyed by MediaObjectID; COMMIT has no preview step, so they are only logged.
@@ -436,7 +438,9 @@ func (c Committer) CommitMatchedUnit(
 		extensions = c.extraFiles(categoryID)
 	}
 	owners := make([]placer.Owner, len(unit.Media))
+	sourceRels := make([]string, len(unit.Media))
 	for index, media := range unit.Media {
+		sourceRels[index] = media.RelPath
 		owners[index] = placer.Owner{SourceRel: media.RelPath, DestRel: destRelPaths[index]}
 	}
 	// Lidarr's "Import Extra Files": an album-wide file (a cue sheet) goes to the album's folder too.
@@ -451,7 +455,7 @@ func (c Committer) CommitMatchedUnit(
 		EditionID: resolution.EditionID, EditionCreated: resolution.EditionCreated,
 		MediaObjectIDs: mediaObjectIDs, LibraryPathIDs: libraryPathIDs,
 		PathWarnings: pathWarningsByObject, TransferMethods: transferMethods,
-		RootFolderID: destRoot.ID, Extras: extras, ExtrasSkipped: extrasSkipped,
+		RootFolderID: destRoot.ID, Extras: extras, ExtrasSkipped: extrasSkipped, SourceRels: sourceRels,
 	}, nil
 }
 

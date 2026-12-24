@@ -608,7 +608,7 @@ func (i Importer) placement(unitID int64, placed Placed) *library.Placement {
 	}
 	return &library.Placement{
 		WorkID: placed.WorkID, WorkCreated: placed.WorkCreated, EditionID: placed.EditionID, EditionCreated: placed.EditionCreated,
-		MediaObjectIDs: placed.MediaObjectIDs, LibraryPathIDs: placed.LibraryPathIDs,
+		MediaObjectIDs: placed.MediaObjectIDs, LibraryPathIDs: placed.LibraryPathIDs, SourceRels: placed.SourceRels,
 		TransferMethods: placed.TransferMethodNames(), Extras: extras,
 	}
 }

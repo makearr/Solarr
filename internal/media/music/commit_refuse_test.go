@@ -416,3 +416,15 @@ func (r refusalOfHeld) CommitMatchedUnit(
 ) (music.Placed, error) {
 	return r.env.commit(r.t, "worse", []arrival{{track: 1, codec: "mp3", kbps: 96}, {track: 2, codec: "mp3", kbps: 96}})
 }
+
+// A person's import that only partly beats what is held says which files were taken, so the others can stay held.
+func TestCommitMatchedUnit_SaysWhichFilesItTook(t *testing.T) {
+	env := newUpgradeEnv(t, 128)
+	placed, err := env.commit(t, "mixed", []arrival{{track: 1, codec: "mp3", kbps: 320}, {track: 2, codec: "mp3", kbps: 96}})
+	if err != nil {
+		t.Fatalf("CommitMatchedUnit: %v", err)
+	}
+	if want := []string{env.source("mixed", arrival{track: 1, codec: "mp3"})}; !slices.Equal(placed.SourceRels, want) {
+		t.Errorf("SourceRels = %v, want %v", placed.SourceRels, want)
+	}
+}

@@ -369,6 +369,9 @@ type Placement struct {
 	WorkCreated    bool
 	EditionID      *int64
 	EditionCreated bool
+	// SourceRels are the unit's media that were placed, as the request named them, from a type that may leave some
+	// out; nil from one that places a unit whole.
+	SourceRels []string
 	// ItemID is the wanted item the import created for a work that had none, 0 otherwise.
 	ItemID         int64
 	MediaObjectIDs []int64

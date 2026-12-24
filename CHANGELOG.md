@@ -5,7 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
-- **Match tracks** on a held music folder: its files beside the album's tracklist, re-paired by dragging or per file, optionally recognised by audio; only the paired files are placed, and the rest stay held until you place or dismiss them.
+- **Match tracks** on a held music folder: its files beside the album's tracklist, re-paired by dragging or per file, optionally recognised by audio; only the paired files are placed; the rest, and files no better than the library's own, stay held until you place or dismiss them.
 - An artist's page files releases into live, compilation, soundtrack, remix and spoken-word sections too, with a completion bar per section (releases added earlier move there once their details are read again).
 - **Fix a wrong match** on an album's page: search or paste a MusicBrainz link or id, and that album's files (no others) become the one you name; nothing moves on disk. A pasted link or id works in every album search.
 - Search results in **Identify as** keep their height, so the button never moves under the pointer.

@@ -69,7 +69,8 @@ the folder are left alone.
 - **Match tracks** (music): the folder's files (length, format, bitrate) beside the album's tracks, each file with
   the track proposed for it. Drag a file onto a track, or pick the track on the file's row; **Recognise by audio**
   asks the sound of each file too (with an AcoustID key). A file whose length is more than 10 seconds off its track is
-  marked. **Place** puts exactly the paired files into the library. The others stay held as an entry of their own, and the
+  marked. **Place** puts exactly the paired files into the library. The others, and any file that is no better than the
+  one the library already has for its track, stay held as an entry of their own, and the
   download is not cleaned up while they wait: match them again, say what they are, or **Dismiss these files**, which
   ends the wait (a client that removes completed downloads then deletes them with the download). **Commit all** leaves
   them out. A folder already added as an unverified album is not matched this way.
