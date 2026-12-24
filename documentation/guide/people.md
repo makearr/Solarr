@@ -30,7 +30,7 @@ library.
 
 | Follow | Adds |
 |---|---|
-| An artist | Albums of the release types you tick |
+| An artist | What comes out from about a month before the follow on, or the whole discography with **Also add older albums**, with the release types you tick |
 | An actor or director | New series by the roles you tick (needs your TMDB key) |
 | A network | Its new series |
 | A label | What it releases from then on, or its back catalogue, up to 25 albums a run, with the release types you tick |

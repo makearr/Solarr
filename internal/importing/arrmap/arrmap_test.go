@@ -227,7 +227,7 @@ func TestWalk_AnUnmappedRootIsOneLineAndFailuresAreGroupedAndCapped(t *testing.T
 
 // SYNC-5: a monitoring change with no library is refused, never applied to every library.
 func TestMonitorsRefuseWhenThereIsNoLibrary(t *testing.T) {
-	if _, _, err := (Monitors{}).Person(t.Context(), "p", "id", "music", "artist", 0, "", false); err == nil {
+	if _, _, err := (Monitors{}).Person(t.Context(), "p", "id", "music", "artist", 0, "", false, false); err == nil {
 		t.Error("a person's monitoring was applied with no library")
 	}
 	if _, _, err := (Monitors{}).Organisation(t.Context(), "p", "id", "adult", 0, false); err == nil {

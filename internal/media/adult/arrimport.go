@@ -173,7 +173,7 @@ func (w WhisparrImport) monitorEntry(ctx context.Context, run arrmap.Run, catego
 		return arrmap.Found(held, err)
 	case entryPerformer:
 		server, id := entry.performer.Identity()
-		personID, held, err := w.Monitors.Person(ctx, performerProvider(server), id, MediaType, RolePerformer, categoryID, "", entry.performer.Monitored)
+		personID, held, err := w.Monitors.Person(ctx, performerProvider(server), id, MediaType, RolePerformer, categoryID, "", false, entry.performer.Monitored)
 		if held && err == nil {
 			run.Link(ctx, arrmap.LinkPerformer, entry.performer.ID, "person", personID)
 		}

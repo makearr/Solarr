@@ -98,7 +98,7 @@ func catalogueFollowing(t *testing.T, catalogue *fakeCatalogue, source musicbrai
 	following.Exclusions = new(library.NewExclusions(opened))
 	following.Releases = following.Discography.(musicbrainz.Provider)
 	following.Logger = slog.New(slog.DiscardHandler)
-	follow := media.Follow{SubjectType: "person", SubjectID: artistWithID(t, opened, "artist-1"), CategoryID: 1}
+	follow := media.Follow{SubjectType: "person", BackCatalogue: true, SubjectID: artistWithID(t, opened, "artist-1"), CategoryID: 1}
 	return following, follow, *following.Desired, following.Identity
 }
 

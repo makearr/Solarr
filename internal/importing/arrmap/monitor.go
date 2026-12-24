@@ -104,8 +104,8 @@ func (m Monitors) Work(ctx context.Context, categoryID int64, mediaType, provide
 }
 
 // Person follows the person the provider names by id in the media type's libraries, or stops following them; false when
-// Solarr holds no such person.
-func (m Monitors) Person(ctx context.Context, provider, externalID, mediaType, role string, categoryID int64, filtersJSON string, monitored bool) (int64, bool, error) {
+// Solarr holds no such person. backCatalogue has a new follow take older works too.
+func (m Monitors) Person(ctx context.Context, provider, externalID, mediaType, role string, categoryID int64, filtersJSON string, backCatalogue, monitored bool) (int64, bool, error) {
 	if externalID == "" {
 		return 0, false, nil
 	}
@@ -117,7 +117,7 @@ func (m Monitors) Person(ctx context.Context, provider, externalID, mediaType, r
 		return 0, false, err
 	}
 	if monitored {
-		_, err := m.People.Subscribe(ctx, m.Clock.Now(), personID, 0, library.SubscriptionRequest{MediaTypes: []string{mediaType}, Roles: []string{role}, CategoryID: categoryID, FiltersJSON: filtersJSON})
+		_, err := m.People.Subscribe(ctx, m.Clock.Now(), personID, 0, library.SubscriptionRequest{MediaTypes: []string{mediaType}, Roles: []string{role}, CategoryID: categoryID, FiltersJSON: filtersJSON, MonitorBackCatalogue: backCatalogue})
 		return personID, true, err
 	}
 	return personID, true, m.unfollow(ctx, library.Subject{Type: "person", ID: personID}, categoryID)

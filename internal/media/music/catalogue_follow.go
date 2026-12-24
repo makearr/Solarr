@@ -57,7 +57,7 @@ func (f Following) gapReleases(ctx context.Context, follow media.Follow, filters
 	var gaps []musicbrainz.ReleaseGroup
 	for _, entry := range Lacking(known, entries) {
 		group := catalogueGroup(entry)
-		if match.DerivativeRelease(name, entry.Title) || !filters.Admits(group) || (since != "" && releasedBefore(group.FirstReleaseDate, since)) {
+		if match.DerivativeRelease(name, entry.Title) || !filters.Admits(group) || releasedBefore(group.FirstReleaseDate, since) {
 			continue
 		}
 		gaps = append(gaps, group)

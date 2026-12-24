@@ -18,6 +18,7 @@ import (
 	"github.com/makearr/Solarr/internal/importing/arrimport"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/music"
+	"github.com/makearr/Solarr/internal/metadata/deezer"
 	"github.com/makearr/Solarr/internal/metadata/metacache"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -145,7 +146,7 @@ func TestFollowing_AdmitsByTheOptionsElseTheLibrarysTypes(t *testing.T) {
 	following, opened := newFollowing(t, source, fixedCategory{ID: 1, MediaType: "music", MonitorReleaseTypes: []string{"Album"}})
 	artist := artistWithID(t, opened, "katupoken-mbid")
 
-	candidates, err := following.FollowCandidates(t.Context(), media.Follow{SubjectType: "person", SubjectID: artist, CategoryID: 1})
+	candidates, err := following.FollowCandidates(t.Context(), media.Follow{SubjectType: "person", BackCatalogue: true, SubjectID: artist, CategoryID: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +154,7 @@ func TestFollowing_AdmitsByTheOptionsElseTheLibrarysTypes(t *testing.T) {
 		t.Errorf("by the library's types = %v, want the two albums, newest first", got)
 	}
 	candidates, err = following.FollowCandidates(t.Context(), media.Follow{
-		SubjectType: "person", SubjectID: artist, CategoryID: 1, FiltersJSON: `{"include_primary_types":["EP"],"exclude_secondary_types":[]}`,
+		SubjectType: "person", BackCatalogue: true, SubjectID: artist, CategoryID: 1, FiltersJSON: `{"include_primary_types":["EP"],"exclude_secondary_types":[]}`,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -170,7 +171,7 @@ func TestFollowing_AddsIntoTheFollowsLibraryAndThenHoldsIt(t *testing.T) {
 	categories := twoCategories{first: settings.Category{ID: 1, MediaType: "music"}, second: settings.Category{ID: 2, MediaType: "music"}}
 	following, opened := newFollowing(t, source, categories)
 	artist := artistWithID(t, opened, "katupoken-mbid")
-	followed := media.Follow{SubjectType: "person", SubjectID: artist, CategoryID: 2}
+	followed := media.Follow{SubjectType: "person", BackCatalogue: true, SubjectID: artist, CategoryID: 2}
 
 	candidates, err := following.FollowCandidates(t.Context(), followed)
 	if err != nil || len(candidates) != 1 || candidates[0].Held {
@@ -192,7 +193,7 @@ func TestFollowing_AddsIntoTheFollowsLibraryAndThenHoldsIt(t *testing.T) {
 	if err != nil || len(candidates) != 1 || !candidates[0].Held {
 		t.Errorf("after adding, candidates = %+v, %v; want the album held", candidates, err)
 	}
-	candidates, err = following.FollowCandidates(t.Context(), media.Follow{SubjectType: "person", SubjectID: artist, CategoryID: 1})
+	candidates, err = following.FollowCandidates(t.Context(), media.Follow{SubjectType: "person", BackCatalogue: true, SubjectID: artist, CategoryID: 1})
 	if err != nil || len(candidates) != 1 || candidates[0].Held {
 		t.Errorf("in the other library, candidates = %+v, %v; want the album, not held there", candidates, err)
 	}
@@ -204,7 +205,7 @@ func TestFollowing_AnArtistWithoutAnIDCannotBeFollowedYet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := following.FollowCandidates(t.Context(), media.Follow{SubjectType: "person", SubjectID: person, CategoryID: 1}); !errors.Is(err, media.ErrNoFollowSource) {
+	if _, err := following.FollowCandidates(t.Context(), media.Follow{SubjectType: "person", BackCatalogue: true, SubjectID: person, CategoryID: 1}); !errors.Is(err, media.ErrNoFollowSource) {
 		t.Errorf("err = %v, want media.ErrNoFollowSource", err)
 	}
 }
@@ -213,7 +214,7 @@ func TestFollowing_VariousArtistsCannotBeFollowed(t *testing.T) {
 	source := &fakeDiscographySource{groups: []musicbrainz.ReleaseGroup{{MBID: "rg-1", Title: "Every Compilation", PrimaryType: "Album"}}}
 	following, opened := newFollowing(t, source, fixedCategory{ID: 1, MediaType: "music"})
 	person := artistWithID(t, opened, "89ad4ac3-39f7-470e-963a-56509c546377")
-	_, err := following.FollowCandidates(t.Context(), media.Follow{SubjectType: "person", SubjectID: person, CategoryID: 1})
+	_, err := following.FollowCandidates(t.Context(), media.Follow{SubjectType: "person", BackCatalogue: true, SubjectID: person, CategoryID: 1})
 	if !errors.Is(err, music.ErrNoDiscography) || source.calls != 0 {
 		t.Errorf("err = %v after %d provider calls, want music.ErrNoDiscography and none", err, source.calls)
 	}
@@ -281,6 +282,52 @@ func TestFollowing_ALabelBringsItsNewReleases(t *testing.T) {
 	}
 }
 
+// Without its older albums an artist's follow takes what comes out from shortly before it on: albums, those only Deezer or
+// Lidarr lists, and videos; one without a date is not known to be new.
+func TestFollowing_AnArtistWithoutTheBackCatalogueBringsOnlyNewReleases(t *testing.T) {
+	source := &fakeVideoSource{
+		fakeDiscographySource: fakeDiscographySource{groups: []musicbrainz.ReleaseGroup{
+			{MBID: "rg-old", Title: "Old", PrimaryType: "Album", FirstReleaseDate: "2001-02-03"},
+			{MBID: "rg-new", Title: "New", PrimaryType: "Album", FirstReleaseDate: "2026-06-01"},
+			{MBID: "rg-undated", Title: "Undated", PrimaryType: "Album"},
+		}},
+		catalogue: musicbrainz.VideoCatalogue{
+			Recordings: []musicbrainz.RecordingMatch{
+				{RecordingMBID: "rec-old", Title: "Old Song", ReleaseGroups: []musicbrainz.ReleaseGroup{{MBID: "rg-old", FirstReleaseDate: "2001-02-03"}}},
+				{RecordingMBID: "rec-new", Title: "New Song", ReleaseGroups: []musicbrainz.ReleaseGroup{{MBID: "rg-new", FirstReleaseDate: "2026-06-01"}}},
+				{RecordingMBID: "rec-loose", Title: "Loose Song"},
+			},
+			Concerts: []musicbrainz.ReleaseGroup{{MBID: "live-old", Title: "Old Night", FirstReleaseDate: "2002"}, {MBID: "live-new", Title: "New Night", FirstReleaseDate: "2026-07"}},
+		},
+	}
+	following, opened := newFollowing(t, source, fixedCategory{ID: 1, MediaType: "music", MusicVideos: true})
+	following.Listed = func(context.Context, int64, string) ([]arrimport.LidarrAlbum, error) {
+		return []arrimport.LidarrAlbum{{ForeignAlbumID: "listed-old", Title: "A", ReleaseDate: "2004-03-02T00:00:00Z"}, {ForeignAlbumID: "listed-new", Title: "B", ReleaseDate: "2026-08-02T00:00:00Z"}}, nil
+	}
+	following.Catalogue = &music.Catalogue{Source: &fakeCatalogue{
+		artists: []deezer.ArtistHit{{ID: 2, Name: "Katupoken"}},
+		albums:  map[int64][]deezer.Entry{2: {entry(10, "Old", "album", "2001-02-03"), entry(13, "New", "album", "2026-06-01"), entry(11, "Tora", "album", "2010-05-05"), entry(12, "Mira", "album", "2026-09-01")}},
+	}}
+	following.Exclusions = new(library.NewExclusions(opened))
+	following.Releases = following.Discography.(musicbrainz.Provider)
+	following.Logger = slog.New(slog.DiscardHandler)
+	follow := media.Follow{SubjectType: "person", SubjectID: artistWithID(t, opened, "artist-1"), CategoryID: 1, CreatedAt: time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC).Unix()}
+
+	for back, want := range map[bool][]string{
+		false: {"deezer:12", "listed-new", "live-new", "rec-new", "rg-new"},
+		true: {"deezer:11", "deezer:12", "listed-new", "listed-old", "live-new", "live-old", "rec-loose", "rec-new", "rec-old",
+			"rg-new", "rg-old", "rg-undated"},
+	} {
+		follow.BackCatalogue = back
+		candidates, err := following.FollowCandidates(t.Context(), follow)
+		got := candidateIDs(candidates)
+		slices.Sort(got)
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("back catalogue %v = %v, %v; want %v", back, got, err, want)
+		}
+	}
+}
+
 // fakeVideoSource is a discography source that also lists one artist's videos.
 type fakeVideoSource struct {
 	fakeDiscographySource
@@ -310,11 +357,11 @@ func TestFollowing_VideosAreWantedOnlyWhereTheLibrarySwitchedThemOn(t *testing.T
 	following.VideoProfile = func(settings.Category) int64 { return 77 }
 	artist := artistWithID(t, opened, "katupoken-mbid")
 
-	candidates, err := following.FollowCandidates(t.Context(), media.Follow{SubjectType: "person", SubjectID: artist, CategoryID: 1})
+	candidates, err := following.FollowCandidates(t.Context(), media.Follow{SubjectType: "person", BackCatalogue: true, SubjectID: artist, CategoryID: 1})
 	if err != nil || !slices.Equal(candidateIDs(candidates), []string{"rg-album"}) {
 		t.Fatalf("switch off: candidates = %v, %v; want the album only", candidateIDs(candidates), err)
 	}
-	followed := media.Follow{SubjectType: "person", SubjectID: artist, CategoryID: 2}
+	followed := media.Follow{SubjectType: "person", BackCatalogue: true, SubjectID: artist, CategoryID: 2}
 	candidates, err = following.FollowCandidates(t.Context(), followed)
 	if err != nil {
 		t.Fatal(err)
@@ -374,7 +421,7 @@ func TestFollowing_AnAlbumLidarrListsIsAdmittedWhateverTheFilterSays(t *testing.
 	}
 	artist := artistWithID(t, opened, "katupoken-mbid")
 
-	candidates, err := following.FollowCandidates(t.Context(), media.Follow{SubjectType: "person", SubjectID: artist, CategoryID: 1})
+	candidates, err := following.FollowCandidates(t.Context(), media.Follow{SubjectType: "person", BackCatalogue: true, SubjectID: artist, CategoryID: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,7 +469,7 @@ func TestFollowing_ReleaseStatusIsOfficialUnlessTheFollowOrTheLibrarySaysOtherwi
 	} {
 		t.Run(name, func(t *testing.T) {
 			following, opened := newFollowing(t, &statusSource{}, fixedCategory{ID: 1, MediaType: "music", IncludeBootlegOnly: test.bootlegLibrary})
-			follow := media.Follow{SubjectType: "person", SubjectID: artistWithID(t, opened, "artist-1"), CategoryID: 1, FiltersJSON: test.filters}
+			follow := media.Follow{SubjectType: "person", BackCatalogue: true, SubjectID: artistWithID(t, opened, "artist-1"), CategoryID: 1, FiltersJSON: test.filters}
 			candidates, err := following.FollowCandidates(t.Context(), follow)
 			if got := candidateIDs(candidates); err != nil || !slices.Equal(got, test.want) {
 				t.Errorf("admitted %v, %v; want %v", got, err, test.want)

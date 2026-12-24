@@ -335,6 +335,8 @@ CREATE TABLE follow_catalogue_since (
   since           INTEGER NOT NULL
 );
 INSERT INTO follow_catalogue_since (subscription_id, since) SELECT id, unixepoch() FROM subscription;
+-- Following an artist used to bring the whole discography whatever this option said: those follows keep doing so.
+UPDATE subscription SET monitor_back_catalogue = 1 WHERE subject_type = 'person' AND media_types_json LIKE '%"music"%';
 
 -- Whether an edition is the explicit or the clean one, where a provider says.
 CREATE TABLE edition_advisory (

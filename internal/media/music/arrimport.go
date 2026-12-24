@@ -151,6 +151,7 @@ func (l LidarrImport) adoptArtist(ctx context.Context, run arrmap.Run, categoryI
 		}
 		subscriptionID, err := l.People.Subscribe(ctx, now, personID, 0, library.SubscriptionRequest{
 			MediaTypes: []string{string(MediaType)}, Roles: []string{CreditRoleArtist}, CategoryID: categoryID, FiltersJSON: filtersJSON,
+			MonitorBackCatalogue: true,
 		})
 		if err != nil {
 			return 0, false, err
@@ -324,7 +325,7 @@ func (l LidarrImport) monitorArtist(ctx context.Context, run arrmap.Run, categor
 			return library.ArrImportCounts{}, err
 		}
 	}
-	personID, held, err := l.Monitors.Person(ctx, ProviderArtist, artist.ForeignArtistID, string(MediaType), CreditRoleArtist, categoryID, filtersJSON, artist.Monitored)
+	personID, held, err := l.Monitors.Person(ctx, ProviderArtist, artist.ForeignArtistID, string(MediaType), CreditRoleArtist, categoryID, filtersJSON, true, artist.Monitored)
 	if err != nil || !held {
 		return arrmap.Found(held, err)
 	}

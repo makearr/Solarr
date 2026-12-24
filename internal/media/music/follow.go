@@ -49,7 +49,7 @@ type ArtistVideos interface {
 // videosPerRun bounds the videos one follow run adds: an artist's video list runs to the hundreds.
 const videosPerRun = 50
 
-// newReleaseWindow lets a label's follow also catch an album released shortly before the follow was made.
+// newReleaseWindow lets a follow also catch an album released shortly before the follow was made.
 const newReleaseWindow = 30 * 24 * time.Hour
 
 // Following is music's part of a follow: an artist's release groups, as the follow's options admit (section 19.6).
@@ -130,7 +130,8 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 	}
 	category, haveCategory := f.Categories.Category(follow.CategoryID)
 	filters := EffectiveFilters(follow.FiltersJSON, category, haveCategory)
-	groups, since, err := f.releaseGroupsOf(musicbrainz.ForLibrary(ctx, follow.CategoryID), follow, filters.statuses())
+	since := newReleasesFrom(follow)
+	groups, err := f.releaseGroupsOf(musicbrainz.ForLibrary(ctx, follow.CategoryID), follow, filters.statuses())
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +140,7 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 	var admitted []musicbrainz.ReleaseGroup
 	var keys []heldKey
 	for _, group := range groups {
-		if (!filters.Admits(group) && !listed[group.MBID]) || (since != "" && releasedBefore(group.FirstReleaseDate, since)) {
+		if (!filters.Admits(group) && !listed[group.MBID]) || releasedBefore(group.FirstReleaseDate, since) {
 			continue
 		}
 		if holdsBack(unproven, group) {
@@ -149,6 +150,9 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 		keys = append(keys, heldKey{ProviderReleaseGroup, group.MBID})
 	}
 	for _, group := range gaps {
+		if releasedBefore(group.FirstReleaseDate, since) {
+			continue
+		}
 		admitted = append(admitted, group)
 		keys = append(keys, heldKey{ProviderCatalogueAlbum, group.MBID})
 	}
@@ -167,7 +171,7 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 	}
 	slices.SortStableFunc(candidates, func(a, b media.FollowCandidate) int { return int(b.Year - a.Year) })
 	if follow.SubjectType == "person" && haveCategory && category.MusicVideos {
-		videos, err := f.videoCandidates(musicbrainz.ForLibrary(ctx, follow.CategoryID), follow)
+		videos, err := f.videoCandidates(musicbrainz.ForLibrary(ctx, follow.CategoryID), follow, since)
 		if err != nil {
 			return nil, err
 		}
@@ -221,7 +225,7 @@ func leadingDate(timestamp string) string {
 
 // videoCandidates are the artist's music videos and concert films the library lacks, newest first and at most
 // videosPerRun of them; what it holds is listed too, marked held.
-func (f Following) videoCandidates(ctx context.Context, follow media.Follow) ([]media.FollowCandidate, error) {
+func (f Following) videoCandidates(ctx context.Context, follow media.Follow, since string) ([]media.FollowCandidate, error) {
 	if f.Videos == nil {
 		return nil, nil
 	}
@@ -242,13 +246,20 @@ func (f Following) videoCandidates(ctx context.Context, follow media.Follow) ([]
 	var candidates []media.FollowCandidate
 	for _, recording := range catalogue.Recordings {
 		candidate := media.FollowCandidate{Provider: ProviderVideoRecording, ExternalID: recording.RecordingMBID, Title: recording.Title, Role: CreditRoleArtist}
-		if group, found := earliestGroup(recording.ReleaseGroups); found {
+		group, found := earliestGroup(recording.ReleaseGroups)
+		if releasedBefore(group.FirstReleaseDate, since) {
+			continue
+		}
+		if found {
 			candidate.Year = int64(yearOf(group.FirstReleaseDate))
 			candidate.Also = map[string]string{ProviderVideoAlbum: VideoAlbumID(group.MBID, recording.RecordingMBID)}
 		}
 		candidates = append(candidates, candidate)
 	}
 	for _, concert := range catalogue.Concerts {
+		if releasedBefore(concert.FirstReleaseDate, since) {
+			continue
+		}
 		candidates = append(candidates, media.FollowCandidate{
 			Provider: ProviderLiveVideo, ExternalID: concert.MBID, Title: concert.Title, Year: int64(yearOf(concert.FirstReleaseDate)), Role: CreditRoleArtist,
 		})
@@ -350,46 +361,49 @@ func (f Following) addVideo(ctx context.Context, follow media.Follow, category s
 	return nil
 }
 
-// releaseGroupsOf browses the subject's release groups: an artist's whole discography, a label's catalogue from
-// shortly before the follow on unless it asked for the back catalogue.
-func (f Following) releaseGroupsOf(ctx context.Context, follow media.Follow, statuses []string) ([]musicbrainz.ReleaseGroup, string, error) {
+// newReleasesFrom is the date from which a follow takes releases, empty when it asked for the back catalogue.
+func newReleasesFrom(follow media.Follow) string {
+	if follow.BackCatalogue {
+		return ""
+	}
+	return time.Unix(follow.CreatedAt, 0).UTC().Add(-newReleaseWindow).Format(time.DateOnly)
+}
+
+// releaseGroupsOf browses the subject's release groups: an artist's whole discography or a label's catalogue.
+func (f Following) releaseGroupsOf(ctx context.Context, follow media.Follow, statuses []string) ([]musicbrainz.ReleaseGroup, error) {
 	switch follow.SubjectType {
 	case "person":
 		artistMBID, ok, err := f.People.ExternalIDFor(ctx, follow.SubjectID, ProviderArtist)
 		if err != nil {
-			return nil, "", fmt.Errorf("music: artist id: %w", err)
+			return nil, fmt.Errorf("music: artist id: %w", err)
 		}
 		if !ok {
-			return nil, "", ErrNoArtistID
+			return nil, ErrNoArtistID
 		}
 		if !hasDiscography(artistMBID) {
-			return nil, "", ErrNoDiscography
+			return nil, ErrNoDiscography
 		}
 		groups, err := f.discographyByStatus(ctx, artistMBID, statuses)
 		if err != nil {
-			return nil, "", fmt.Errorf("musicbrainz: %w", err)
+			return nil, fmt.Errorf("musicbrainz: %w", err)
 		}
-		return groups, "", nil
+		return groups, nil
 	case "organisation":
 		label, err := f.Organisations.Get(ctx, follow.SubjectID, nil)
 		if err != nil {
-			return nil, "", fmt.Errorf("music: label: %w", err)
+			return nil, fmt.Errorf("music: label: %w", err)
 		}
 		labelMBID := label.IDs[ProviderLabel]
 		if labelMBID == "" {
-			return nil, "", ErrNoLabelID
+			return nil, ErrNoLabelID
 		}
 		groups, err := f.Discography.LabelReleaseGroups(ctx, musicbrainz.PriorityBackfill, labelMBID)
 		if err != nil {
-			return nil, "", fmt.Errorf("musicbrainz: %w", err)
+			return nil, fmt.Errorf("musicbrainz: %w", err)
 		}
-		since := time.Unix(follow.CreatedAt, 0).UTC().Add(-newReleaseWindow).Format("2006-01-02")
-		if follow.BackCatalogue {
-			since = ""
-		}
-		return groups, since, nil
+		return groups, nil
 	}
-	return nil, "", nil
+	return nil, nil
 }
 
 // discographyByStatus is the artist's release groups holding a release of one of the statuses, each once.
@@ -461,9 +475,9 @@ func (f Following) SearchFollowed(ctx context.Context, follow media.Follow) erro
 	return f.Search(ctx, follow.CategoryID, follow.SubjectID)
 }
 
-// releasedBefore compares at the precision the release date has: "2024-06" is not before "2024-06-05"; no date is.
+// releasedBefore compares at the precision the release date has: "2024-06" is not before "2024-06-05"; no date is. Nothing is before no start.
 func releasedBefore(date, since string) bool {
-	return date == "" || date < since[:min(len(since), len(date))]
+	return since != "" && (date == "" || date < since[:min(len(since), len(date))])
 }
 
 // EffectiveFilters is what a follow admits: its own filters, and for release types it names none of, its library's own (2026-09-19).
