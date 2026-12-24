@@ -5,6 +5,7 @@ package poll
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -127,6 +128,8 @@ type Config struct {
 	SendHeld func(ctx context.Context) error
 	// Wanted is optional: the work a download was grabbed for, false where a unit's work cannot be compared with it.
 	Wanted func(ctx context.Context, desiredItemID int64) (workID int64, sameLevel bool)
+	// Postpone counts a failed search of an item and keeps the hunt off it, longer with each mismatch.
+	Postpone func(ctx context.Context, desiredItemID, mismatches int64) error
 	// Title names a work in the note of a download that turned out to be another one.
 	Title func(ctx context.Context, workID int64) string
 	// Imported is optional: told once a download's files are in the library, e.g. to settle an upgrade.
@@ -939,7 +942,15 @@ func (j *Job) otherWork(ctx context.Context, acquisition library.Acquisition, un
 	return other
 }
 
-// importedOtherWork keeps what a download turned out to be, blocklists the release and searches for the wanted one again.
+// identityMismatch is the structured record of a download that was not what it was grabbed for.
+type identityMismatch struct {
+	Code         string `json:"code"`
+	Wanted       int64  `json:"wanted"`
+	IdentifiedAs int64  `json:"identifiedAs"`
+}
+
+// importedOtherWork keeps what a download turned out to be and blocklists the release. The wanted work is searched at
+// once the first time only, since releases sharing a wrong name would otherwise be imported one after another.
 func (j *Job) importedOtherWork(ctx context.Context, client Client, acquisition library.Acquisition, other int64) error {
 	note := OtherWork
 	if j.config.Title != nil {
@@ -947,7 +958,17 @@ func (j *Job) importedOtherWork(ctx context.Context, client Client, acquisition 
 			note += ": " + title
 		}
 	}
-	if err := j.blocklistFailed(ctx, acquisition, library.BlocklistImportFailed); err != nil {
+	itemID := *acquisition.DesiredItemID
+	earlier, err := j.config.Blocklist.IdentityMismatches(ctx, itemID, j.config.Clock.Now().Unix())
+	if err != nil {
+		return err
+	}
+	wanted, _ := j.config.Wanted(ctx, itemID)
+	record, err := json.Marshal(identityMismatch{Code: "identity_mismatch", Wanted: wanted, IdentifiedAs: other})
+	if err != nil {
+		return err
+	}
+	if err := j.blocklist(ctx, acquisition, library.BlocklistImportFailed, string(record)); err != nil {
 		return err
 	}
 	if err := j.transition(ctx, acquisition, StateImported, note, j.config.Clock.Now().Unix()); err != nil {
@@ -958,14 +979,15 @@ func (j *Job) importedOtherWork(ctx context.Context, client Client, acquisition 
 	if j.config.Imported != nil {
 		j.config.Imported(ctx, acquisition)
 	}
-	if err := j.cleanUp(ctx, client, acquisition); err != nil {
-		return err
+	if earlier == 0 {
+		err = j.config.Search(ctx, itemID)
+	} else if j.config.Postpone != nil {
+		err = j.config.Postpone(ctx, itemID, earlier+1)
 	}
-	if err := j.config.Search(ctx, *acquisition.DesiredItemID); err != nil {
-		j.config.Logger.Warn("search after a mismatched download did not run",
-			slog.Int64("desired_item_id", *acquisition.DesiredItemID), slog.Any("error", err))
+	if err != nil {
+		j.config.Logger.Warn("search after a mismatched download not arranged", slog.Int64("desired_item_id", itemID), slog.Any("error", err))
 	}
-	return nil
+	return j.cleanUp(ctx, client, acquisition)
 }
 
 // duplicate ends a download whose files the library holds already: blocklisted and searched again only when the person
@@ -1169,6 +1191,11 @@ func (j *Job) turnAway(
 
 // blocklistFailed keeps the release out for failureMemory, by guid and by content (section 10.11).
 func (j *Job) blocklistFailed(ctx context.Context, acquisition library.Acquisition, reason library.BlocklistReason) error {
+	return j.blocklist(ctx, acquisition, reason, "")
+}
+
+// blocklist is blocklistFailed with the structured record of why.
+func (j *Job) blocklist(ctx context.Context, acquisition library.Acquisition, reason library.BlocklistReason, detailJSON string) error {
 	if acquisition.CandidateGUID == "" && acquisition.ContentHash == "" {
 		return nil
 	}
@@ -1177,7 +1204,7 @@ func (j *Job) blocklistFailed(ctx context.Context, acquisition library.Acquisiti
 	_, err := j.config.Blocklist.Create(ctx, library.NewBlocklistEntry{
 		IndexerID: acquisition.IndexerID, GUID: acquisition.CandidateGUID, ContentHash: acquisition.ContentHash,
 		Title:         acquisition.CandidateTitle,
-		DesiredItemID: acquisition.DesiredItemID, Reason: reason, Source: library.BlocklistSourceAuto,
+		DesiredItemID: acquisition.DesiredItemID, Reason: reason, DetailJSON: detailJSON, Source: library.BlocklistSourceAuto,
 		ExpiresAt: &expires, CreatedAt: now.Unix(),
 	})
 	return err

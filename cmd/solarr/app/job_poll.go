@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters/connect"
+	"github.com/makearr/Solarr/internal/acquiring/plan"
 	"github.com/makearr/Solarr/internal/acquiring/poll"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
@@ -35,7 +36,7 @@ func (p *process) pollJob() *poll.Job {
 		Blocklist:     library.NewBlocklistStore(p.library), FS: p.fsys,
 		Clients: p.pollClients, DownloadFolders: p.pollDownloadFolders,
 		Import: p.importAcquisition, Search: p.searchAgain, History: p.recordDownloadHistory, Failed: p.recordWebhookFailure,
-		SendHeld: p.sendHeld, BlocklistDuplicates: func() bool { return p.cache.Snapshot().ImportDuplicateBlocklist() }, Imported: p.afterDownloadImported, Wanted: p.wantedAlbum, Title: p.workTitle, Speed: p.recordDownloadSpeed,
+		SendHeld: p.sendHeld, BlocklistDuplicates: func() bool { return p.cache.Snapshot().ImportDuplicateBlocklist() }, Imported: p.afterDownloadImported, Wanted: p.wantedAlbum, Postpone: p.postponeSearch, Title: p.workTitle, Speed: p.recordDownloadSpeed,
 		Physical: library.NewPhysical(p.library), LibraryRoots: p.libraryRootPaths, Recycle: p.recycleSourceArchive, Clock: clock.NewSystem(), Logger: p.logger,
 	})
 }
@@ -170,6 +171,15 @@ func (p *process) searchAgain(ctx context.Context, desiredItemID int64) error {
 	}
 	_, err = hunting.HuntSearch(ctx, desiredItemID)
 	return err
+}
+
+// postponeSearch records a failed download on the hunt queue and leaves the item to the planner until its backoff ends.
+func (p *process) postponeSearch(ctx context.Context, desiredItemID, failures int64) error {
+	if err := library.NewDesired(p.library).RecordDownloadFailed(ctx, desiredItemID); err != nil {
+		return err
+	}
+	until := clock.NewSystem().Now().Add(plan.AfterFailureDelay(failures))
+	return library.NewHunt(p.library).Postpone(ctx, desiredItemID, until.Unix())
 }
 
 // pollStallRules is a client's stall cleanup as the poll takes it.

@@ -846,6 +846,12 @@ func TestPoll_ADownloadThatIsAnotherAlbumIsBlocklistedAndSearchedAgain(t *testin
 			if err := e.sessions.SetUnitDecisions(t.Context(), sessionID, []library.UnitDecision{{UnitID: unitID, Decision: library.UnitCommit, WorkID: &other}}); err != nil {
 				t.Fatal(err)
 			}
+			// An earlier failure of another kind is not an earlier mismatch.
+			if _, err := e.blocklist.Create(t.Context(), library.NewBlocklistEntry{
+				GUID: "guid-older", DesiredItemID: &item.ID, Reason: library.BlocklistImportFailed, Source: library.BlocklistSourceAuto, CreatedAt: 1,
+			}); err != nil {
+				t.Fatal(err)
+			}
 			job := e.jobWith(func(config *poll.Config) {
 				config.Wanted = func(context.Context, int64) (int64, bool) { return item.WorkID, test.sameLevel }
 				config.Title = func(context.Context, int64) string { return "Zanuvode Heka" }
@@ -867,6 +873,65 @@ func TestPoll_ADownloadThatIsAnotherAlbumIsBlocklistedAndSearchedAgain(t *testin
 				t.Errorf("blocklisted = %v, %v; want %v", got, err, test.mismatch)
 			}
 		})
+	}
+}
+
+// Releases sharing a wrong name must not be imported one after another: from the second the item waits.
+func TestPoll_ASecondMismatchWaitsInsteadOfSearchingAtOnce(t *testing.T) {
+	e := newEnv(t)
+	first := e.send(t, "nzo-1")
+	item, err := library.NewDesired(e.store).Get(t.Context(), *first.DesiredItemID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	others, err := library.NewIdentity(e.store).ResolveWorks(t.Context(), e.clock.Now(), []library.WorkLink{{
+		Provider: "musicbrainz:release-group", ExternalID: "rg-other", Confidence: 1,
+		Work: library.WorkIdentity{MediaType: "music", CanonicalTitle: "Zanuvode Heka"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var postponed []string
+	job := e.jobWith(func(config *poll.Config) {
+		config.Wanted = func(context.Context, int64) (int64, bool) { return item.WorkID, true }
+		config.Postpone = func(_ context.Context, itemID, mismatches int64) error {
+			postponed = append(postponed, fmt.Sprintf("%d after %d", itemID, mismatches))
+			return nil
+		}
+	})
+	indexerID := int64(3)
+	for _, ref := range []string{"nzo-1", "nzo-2"} {
+		sent := first
+		if ref != first.DownloadClientRef {
+			sent, err = e.acquisitions.Create(t.Context(), library.NewAcquisition{
+				DesiredItemID: &item.ID, IndexerID: &indexerID, CandidateGUID: "guid-" + ref, CandidateTitle: "Heka - Zanuvode",
+				DownloaderID: 1, DownloadClientRef: ref, Protocol: "usenet", State: poll.StateQueued,
+				CreatedAt: 1, UpdatedAt: 1, ContentHash: "nzb:content-" + ref,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		sessionID, unitID := e.finishImport(t, sent, false, library.UnitCommit)
+		if err := e.sessions.SetUnitDecisions(t.Context(), sessionID, []library.UnitDecision{{UnitID: unitID, Decision: library.UnitCommit, WorkID: &others[0]}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := job.Run(t.Context(), jobs.Job{Type: poll.JobType}); err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+	}
+	if want := []int64{item.ID}; !slices.Equal(e.searched, want) {
+		t.Errorf("searched %v, want %v", e.searched, want)
+	}
+	entries, err := e.blocklist.List(t.Context(), 0, 10)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("blocklist = %+v, %v; want both releases", entries, err)
+	}
+	if want := fmt.Sprintf(`{"code":"identity_mismatch","wanted":%d,"identifiedAs":%d}`, item.WorkID, others[0]); entries[0].DetailJSON != want {
+		t.Errorf("record = %s, want %s", entries[0].DetailJSON, want)
+	}
+	if want := []string{fmt.Sprintf("%d after 2", item.ID)}; !slices.Equal(postponed, want) {
+		t.Errorf("postponed %v, want %v", postponed, want)
 	}
 }
 

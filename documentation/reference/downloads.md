@@ -201,7 +201,8 @@ library's **Episode Title Required** asks (always, the default; only for whole-s
 named with its real title (`tv.titleWait`).
 A music download whose files were all placed as other albums than the one it was grabbed for is kept in the library,
 its release is blocklisted by guid and content, History names what it turned out to be, and the wanted album is searched
-again. A download with a unit held, skipped or unplaced says nothing either way. Other media types are not compared,
+again at once the first time. From the second such download of the same album the search waits for the item's backoff
+after a failure (12 hours, then a day), so releases sharing a wrong name are not imported one after another. A download with a unit held, skipped or unplaced says nothing either way. Other media types are not compared,
 since some place a file below the work that was wanted.
 A unit held for a person (a rule refused it) waits on the Import page. A downloaded unit refused only because it does
 not beat the file the library has is not held: it is skipped as worse, blocklisted and the next release is searched for. A release that brought nothing usable (every

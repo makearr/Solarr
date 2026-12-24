@@ -103,6 +103,17 @@ func (b BlocklistStore) Create(ctx context.Context, req NewBlocklistEntry) (Bloc
 	return blocklistEntryFromRow(row), nil
 }
 
+// IdentityMismatches counts itemID's unexpired entries for a download that was something else.
+func (b BlocklistStore) IdentityMismatches(ctx context.Context, itemID, now int64) (int64, error) {
+	count, err := librarydb.New(b.store.Read()).CountIdentityMismatches(ctx, librarydb.CountIdentityMismatchesParams{
+		DesiredItemID: sql.NullInt64{Int64: itemID, Valid: true}, Now: sql.NullInt64{Int64: now, Valid: true},
+	})
+	if err != nil {
+		return 0, fmt.Errorf("blocklisted_release: count mismatches: %w", err)
+	}
+	return count, nil
+}
+
 // IsBlocked is the pipeline's own check (section 10.11), between dedupe and
 // evaluate: matched by indexer guid or by content hash, unexpired only.
 func (b BlocklistStore) IsBlocked(ctx context.Context, indexerID *int64, guid, contentHash string, now int64) (bool, error) {

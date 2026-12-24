@@ -167,6 +167,11 @@ func RetryDelay(searchCount int64) time.Duration {
 // UnansweredRetry is how soon an item whose search no indexer answered is searched again.
 const UnansweredRetry = 15 * time.Minute
 
+// AfterFailureDelay is RetryDelay for an item whose download failed, a day away at most.
+func AfterFailureDelay(searchCount int64) time.Duration {
+	return min(RetryDelay(searchCount), maxBackoffAfterFailure)
+}
+
 // RetryAfter is when an item searched searchCount times, last at lastSearchedAt, may be searched again.
 func RetryAfter(lastSearchedAt, searchCount int64, afterFailure bool) int64 {
 	if searchCount <= 0 || lastSearchedAt <= 0 {
