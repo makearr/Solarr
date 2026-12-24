@@ -36,14 +36,14 @@ func TestProbedFilesFit_AnMp3InALosslessOnlyLibraryDoesNotFit(t *testing.T) {
 	mp3 := mediatool.Probe{Measured: mediatool.Measured{AudioCodec: "mp3", AudioBitrate: 320000}}
 	flac := mediatool.Probe{Measured: mediatool.Measured{AudioCodec: "flac"}}
 	request := batch.Request{CategoryID: 3}
-	if importer.probedFilesFit(request, unit, relPaths, []mediatool.Probe{mp3, flac}) {
+	if importer.probedFilesFit(request, unit, relPaths, []mediatool.Probe{mp3, flac}, nil) {
 		t.Error("an MP3 among the files: fits, want refused")
 	}
-	if !importer.probedFilesFit(request, inspect.Unit{Media: []inspect.File{{RelPath: "02.flac"}}}, []string{"02.flac"}, []mediatool.Probe{flac}) {
+	if !importer.probedFilesFit(request, inspect.Unit{Media: []inspect.File{{RelPath: "02.flac"}}}, []string{"02.flac"}, []mediatool.Probe{flac}, nil) {
 		t.Error("only FLAC: refused, want it fits")
 	}
 	unjudged := NewImporter(ImporterConfig{Profile: &ProfileGate{Accepts: func(int64, score.Facts) (bool, bool) { return false, false }}})
-	if !unjudged.probedFilesFit(request, unit, relPaths, []mediatool.Probe{mp3, flac}) {
+	if !unjudged.probedFilesFit(request, unit, relPaths, []mediatool.Probe{mp3, flac}, nil) {
 		t.Error("a library with no profile to judge by: refused, want it fits")
 	}
 }

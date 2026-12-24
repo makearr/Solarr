@@ -65,6 +65,10 @@ const UnitReasonWorse = "it is no better than the file the library has"
 // a release that named no format; the download is blocklisted and the next release is grabbed.
 const UnitReasonBelowProfile = "its files, once probed, meet no quality profile of the library"
 
+// UnitReasonAudioGate starts the reason of a unit whose samples failed an import gate: it waits for a person, and the
+// release it came in is not taken again.
+const UnitReasonAudioGate = "the audio check failed"
+
 // ImportSessions is ADR-48's persistence of inspection-and-import runs and their units, so a session survives the process and a revert has something to undo (inspect types stay in memory, ADR-23).
 type ImportSessions struct{ store *store.Store }
 

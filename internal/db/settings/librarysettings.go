@@ -211,6 +211,12 @@ func (d LibrarySettingDef) AppliesTo(mediaType string) bool {
 	return len(d.MediaTypes) == 0 || slices.Contains(d.MediaTypes, mediaType)
 }
 
+// LibrarySettingApplies says whether libraries of the media type have the key.
+func LibrarySettingApplies(key, mediaType string) bool {
+	def, found := libraryDef(key)
+	return found && def.AppliesTo(mediaType)
+}
+
 // canonical checks raw against the definition and answers it as the JSON stored; a problem says what is wrong.
 func (d LibrarySettingDef) canonical(raw []byte) (string, *config.Problem) {
 	problem := func(expectation string) *config.Problem {

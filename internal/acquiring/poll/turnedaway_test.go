@@ -127,3 +127,23 @@ func TestPoll_OneFileNotTurnedAwayKeepsTheFolder(t *testing.T) {
 		})
 	}
 }
+
+// A download that failed an audio gate is blocklisted and searched again at once, and its files stay for the person
+// the unit waits for.
+func TestPoll_AReleaseThatFailsAnAudioGateIsBlocklistedAndItsFilesStay(t *testing.T) {
+	e := newEnv(t)
+	sent := e.send(t, "nzo-1")
+	sessionID, unitID := e.finishImport(t, sent, false, library.UnitQueue)
+	reason := library.UnitReasonAudioGate + ": cut short (01.flac: decodes 0:29 of 4:12)"
+	if err := e.sessions.SetUnitDecisions(t.Context(), sessionID, []library.UnitDecision{{UnitID: unitID, Decision: library.UnitQueue, Reason: reason}}); err != nil {
+		t.Fatal(err)
+	}
+	e.run(t)
+	e.run(t)
+	indexerID := int64(3)
+	blocked, err := e.blocklist.IsBlocked(t.Context(), &indexerID, "guid-nzo-1", "", e.clock.Now().Unix())
+	got := e.state(t, sent.ID)
+	if got.State != poll.StateFailed || err != nil || !blocked || len(e.searched) != 1 || len(e.client.removed) != 0 {
+		t.Errorf("= %s %q, blocked %v (%v), searched %v, removed %v; want FAILED, blocklisted, searched once, data kept", got.State, got.LastError, blocked, err, e.searched, e.client.removed)
+	}
+}

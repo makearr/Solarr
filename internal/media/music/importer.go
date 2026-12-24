@@ -60,6 +60,8 @@ type ImporterConfig struct {
 	Provenance func(ctx context.Context, acquisitionID int64) ([]string, error)
 	// Profile holds a download that named no format to what the probe finds; nil trusts every release.
 	Profile *ProfileGate
+	// Audio holds arriving files to their samples before anything is placed; nil checks nothing.
+	Audio *AudioGate
 	// Spoken is the spoken-word check of an identified album; nil trusts every identification.
 	Spoken SpokenSource
 	Logger *slog.Logger
@@ -356,10 +358,19 @@ func (u albumUnits) PlaceUnit(ctx context.Context, request batch.Request, unit i
 	if best == nil {
 		return nil, nil
 	}
-	if plan.claimless && !i.probedFilesFit(request, unit, plan.read.relPaths, plan.read.probes) {
+	tags := plan.read.tags
+	if i.config.Audio != nil {
+		// A person's own commit of a held unit does not pass here: the gates act on the automatic import only.
+		rejections, lossy := i.config.Audio.inspect(ctx, request.CategoryID, unit, tags, i.logger)
+		if len(rejections) > 0 {
+			return nil, &batch.RejectedError{MediaType: string(MediaType), Rejections: rejections}
+		}
+		tags.LossyOrigin = lossy
+	}
+	if plan.claimless && !i.probedFilesFit(request, unit, plan.read.relPaths, plan.read.probes, tags.LossyOrigin) {
 		return nil, &batch.SkipError{Reason: library.UnitReasonBelowProfile}
 	}
-	placed, err := i.config.Committer.CommitMatchedUnit(ctx, request.SourcePath, unit, *best, plan.read.tags, request.CategoryID, plan.read.matched[plan.index], request.Ladder,
+	placed, err := i.config.Committer.CommitMatchedUnit(ctx, request.SourcePath, unit, *best, tags, request.CategoryID, plan.read.matched[plan.index], request.Ladder,
 		cmp.Or(request.ReleaseTitle, request.FolderName()))
 	if err != nil {
 		return nil, err
@@ -633,7 +644,9 @@ func (i Importer) claimless(ctx context.Context, request batch.Request) bool {
 
 // probedFilesFit is whether every audio file of the unit, as probed, passes a profile of the library; a file nothing can
 // judge passes, and a file that could not be probed is left to the placing.
-func (i Importer) probedFilesFit(request batch.Request, unit inspect.Unit, relPaths []string, probes []mediatool.Probe) bool {
+func (i Importer) probedFilesFit(
+	request batch.Request, unit inspect.Unit, relPaths []string, probes []mediatool.Probe, lossyOrigin map[string][]model.BandLevel,
+) bool {
 	at := make(map[string]int, len(relPaths))
 	for index, rel := range relPaths {
 		at[rel] = index
@@ -644,7 +657,7 @@ func (i Importer) probedFilesFit(request batch.Request, unit inspect.Unit, relPa
 			continue
 		}
 		measured := probes[index].Measured
-		facts := arrivedFacts(measured, file.RelPath, request.ReleaseTitle)
+		facts := arrivedFacts(measured, file.RelPath, request.ReleaseTitle, lossyOrigin[file.RelPath])
 		if accepts, known := i.config.Profile.Accepts(request.CategoryID, facts); known && !accepts {
 			i.logger.Info("import: a probed file meets no profile of the library", slog.String("file", file.RelPath), slog.String("codec", measured.AudioCodec))
 			return false

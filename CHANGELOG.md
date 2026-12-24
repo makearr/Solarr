@@ -5,6 +5,10 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Music libraries check their audio files: every file is decoded once, when nothing else uses its disk, to find damaged, cut-short and mostly silent files, lossless files made from lossy ones and FLAC checksum mismatches (Settings > Libraries > Quality > Audio checks, on by default). After updating, this reads the whole existing music library once, one file at a time.
+- A lossless file made from an MP3 of about 128 kbps is ranked as that: it never meets a lossless target, and a real MP3 320 beats it.
+- A download that is cut short, mostly silence or a damaged lossless file waits in review, its release is not taken again and another is searched for; each of the three holds can be switched off per library.
+- Manage > Files > Findings lists these problems with what was measured. "Fix all safe" replaces damaged and cut-short files (measured again first, to the recycle bin, blocked, wanted again); other findings are fixed only when you choose them; findings can be dismissed and a fix undone. Keys: j/k to move, f to fix, d to dismiss.
 - Tags are written to a copy that replaces the file only when its audio is unchanged (Settings > Libraries > Naming and tags, on by default). Without block cloning this writes each tagged file once more.
 - Fixed: tags could not be written into AIFF files at all.
 - Fixed: an episode whose file is gone from the library could not be imported again; the import took the missing file for a copy it still holds.

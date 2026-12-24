@@ -84,6 +84,8 @@ type ScoreComponent struct {
 	Rule  string // "preferred-groups"
 	Label string // "Preferred release group"
 	Delta float64
+	// Levels are the measured slices behind a lossy_origin_suspect component.
+	Levels []BandLevel `json:",omitempty"`
 }
 
 // Rejection is one failed gate, as data rather than a formatted string -- the UI
@@ -102,6 +104,16 @@ type PartChoice struct {
 
 // RuleNotAnUpgrade turns away a file which does not strictly beat the owned one it would replace.
 const RuleNotAnUpgrade = "not_an_upgrade"
+
+// The import gates on measured audio: a file that fails one is not the music its name and header say.
+const (
+	RuleAudioTruncated     = "audio_truncated"
+	RuleAudioSilencePadded = "audio_silence_padded"
+	RuleAudioCorrupt       = "audio_corrupt"
+)
+
+// ScoreLossyOrigin is the component of a lossless file whose samples say it was made from a lossy one.
+const ScoreLossyOrigin = "lossy_origin_suspect"
 
 // RuleAmbiguousNumbering is a release whose numbers mean different parts by different orderings: nothing is grabbed for
 // it on its own, and a person who knows which may send it.

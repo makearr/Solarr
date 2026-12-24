@@ -9800,6 +9800,137 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /library/findings:
+    get:
+      operationId: listFindings
+      tags: [library]
+      summary: Library problems the checks found, newest first, in every library the caller can read or in one.
+      description: >-
+        Cursor-paged by finding id. See documentation/contributing/findings.md for what a check is and when a finding opens
+        and closes.
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+        - name: category_id
+          in: query
+          description: Narrows to one library; one the caller cannot read answers 404.
+          schema: { type: integer, format: int64 }
+        - { name: state, in: query, schema: { $ref: "#/components/schemas/FindingState" } }
+        - name: check
+          in: query
+          description: One check's key; unknown keys answer 400.
+          schema: { type: string }
+        - { name: nature, in: query, schema: { $ref: "#/components/schemas/FindingNature" } }
+        - { name: work_id, in: query, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: A page of findings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FindingPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /library/findings/summary:
+    get:
+      operationId: getFindingsSummary
+      tags: [library]
+      summary: Every check with how many of its findings are open, from counters.
+      parameters:
+        - { name: category_id, in: query, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The checks.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FindingsSummary" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /library/findings/fix:
+    post:
+      operationId: fixFindings
+      tags: [library]
+      summary: Preview or queue a fix run over chosen findings, or over every open safe finding of a filter (manage access).
+      description: >-
+        With ids, those findings are fixed. Without, every open finding of the safe checks named (all safe checks when none
+        is) in the libraries, but the excluded. A file is measured again directly before it is removed and kept unless it
+        fails again. Removed files go to the recycle bin and can be brought back with the batch id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FindingsFixRequest" }
+      responses:
+        "200":
+          description: What would be done (preview), or the run queued.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FindingsFix" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /library/findings/dismiss:
+    post:
+      operationId: dismissFindings
+      tags: [library]
+      summary: Set findings aside, or open dismissed ones again (manage access).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FindingsDismissRequest" }
+      responses:
+        "200":
+          description: How many changed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FindingsChanged" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /library/findings/undo:
+    post:
+      operationId: undoFindings
+      tags: [library]
+      summary: Queue an undo of a fix run, or of one finding of it (manage access).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FindingsUndoRequest" }
+      responses:
+        "200":
+          description: The undo queued.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FindingsFix" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /library/findings/runs/{batchId}:
+    parameters:
+      - { name: batchId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getFindingsRun
+      tags: [library]
+      summary: What a finished fix or undo run did; finished is false while it runs, and after a restart.
+      parameters:
+        - { name: undo, in: query, schema: { type: boolean } }
+        - { name: finding_id, in: query, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FindingsRun" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /library/files-counts:
     get:
       operationId: getFilesCounts
@@ -19995,6 +20126,125 @@ components:
             properties:
               media_object_id: { type: integer, format: int64 }
               action: { type: string, enum: [link, recycle] }
+
+    FindingState:
+      type: string
+      enum: [open, fixed, dismissed]
+
+    FindingNature:
+      type: string
+      description: safe is part of "fix all safe", destructive is fixed only when chosen, review has nothing to do but look.
+      enum: [safe, destructive, review]
+
+    FindingFact:
+      type: object
+      required: [key, value]
+      properties:
+        key: { type: string }
+        value: { type: string }
+
+    Finding:
+      type: object
+      required: [id, check, nature, fixable, state, path, evidence, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        check: { type: string }
+        nature: { $ref: "#/components/schemas/FindingNature" }
+        fixable: { type: boolean }
+        state: { $ref: "#/components/schemas/FindingState" }
+        category_id: { type: integer, format: int64 }
+        media_object_id: { type: integer, format: int64, description: Set when the subject is a file. }
+        work_id: { type: integer, format: int64 }
+        path: { type: string, description: The subject, a path relative to its root folder for a file. }
+        evidence: { type: array, items: { $ref: "#/components/schemas/FindingFact" } }
+        created_at: { type: integer, format: int64 }
+        resolved_at: { type: integer, format: int64 }
+        batch_id: { type: string, description: The fix run that closed it; what undo takes. }
+
+    FindingPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Finding" } }
+        next_cursor: { type: string }
+
+    FindingCheck:
+      type: object
+      required: [key, category, nature, fixable, open]
+      properties:
+        key: { type: string }
+        category: { type: string }
+        nature: { $ref: "#/components/schemas/FindingNature" }
+        fixable: { type: boolean }
+        open: { type: integer, format: int64 }
+
+    FindingsSummary:
+      type: object
+      required: [total, checks]
+      properties:
+        total: { type: integer, format: int64 }
+        checks: { type: array, items: { $ref: "#/components/schemas/FindingCheck" } }
+
+    FindingsFixRequest:
+      type: object
+      properties:
+        ids: { type: array, items: { type: integer, format: int64 }, maxItems: 500 }
+        checks: { type: array, items: { type: string } }
+        category_id: { type: integer, format: int64 }
+        excluded: { type: array, items: { type: integer, format: int64 }, maxItems: 500 }
+        preview: { type: boolean }
+
+    FindingsCount:
+      type: object
+      required: [check, count]
+      properties:
+        check: { type: string }
+        count: { type: integer, format: int64 }
+
+    FindingsFix:
+      type: object
+      required: [total, checks]
+      properties:
+        batch_id: { type: string, description: Empty for a preview, and when nothing is to do. }
+        total: { type: integer, format: int64 }
+        checks:
+          type: array
+          description: What the run works on per check; every one of these fixes recycles the file.
+          items: { $ref: "#/components/schemas/FindingsCount" }
+
+    FindingsDismissRequest:
+      type: object
+      required: [ids]
+      properties:
+        ids: { type: array, items: { type: integer, format: int64 }, maxItems: 500 }
+        reopen: { type: boolean }
+
+    FindingsChanged:
+      type: object
+      required: [changed]
+      properties:
+        changed: { type: integer }
+
+    FindingsUndoRequest:
+      type: object
+      properties:
+        batch_id: { type: string }
+        finding_id: { type: integer, format: int64 }
+
+    FindingsKept:
+      type: object
+      required: [reason, count]
+      properties:
+        reason: { type: string }
+        count: { type: integer }
+
+    FindingsRun:
+      type: object
+      required: [finished, done, kept]
+      properties:
+        finished: { type: boolean }
+        done: { type: integer }
+        kept: { type: array, items: { $ref: "#/components/schemas/FindingsKept" } }
 
     DefectPage:
       type: object

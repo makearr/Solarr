@@ -325,7 +325,7 @@ func (j *TagWritebackJob) writeBatch(ctx context.Context, run *tagRun, candidate
 }
 
 // TagWriteAudioChanged is the failure recorded for a file whose audio differed after a tag write.
-const TagWriteAudioChanged = "tag_write_audio_changed"
+const TagWriteAudioChanged = library.TagWriteAudioChanged
 
 var errAudioChanged = errors.New(TagWriteAudioChanged)
 

@@ -167,6 +167,19 @@ When code is incorporated, record it as:
   Languages are ISO codes, not Sonarr's `Language` objects. Subtitle-file language parsing is not ported yet.
 - Files: `internal/identify/parsetv/` (new).
 
+### Audio truth thresholds — from SoulSync (AGPL-3.0)
+
+- Source: `github.com/Nezreka/SoulSync`, `core/imports/lossless_check.py` and `core/imports/silence.py`, read on the
+  project owner's instruction to reach parity with it.
+- Taken: the figures, not the code. A slice whose 13-15.5 kHz band is at or above -72 dB, with everything above 19.5 kHz
+  at or below -85 dB and a drop of 32 dB or more between them, shows a lossy encoder's cut; three 30 s slices at 0.2, 0.5
+  and 0.8 of the length, stopping at the first with real top end; a slice quieter than the floor is not a vote; no test
+  below 44.1 kHz or 8 s. A file decoding to under 0.85 of its stated length is cut short; silence is -50 dB for 2 s or
+  longer, and more than half a file of it is padding.
+- Changed: written anew in Go; at least two readable slices are needed (one for a file with one slice), and every
+  measurement fails open to "unknown".
+- Files: `internal/identify/audiotruth/`, `internal/platform/mediatool/audiometer.go`, `internal/scanning/audiofacts/`.
+
 ### <component> — from <project> (<licence>)
 
 - Source: <repository>, <commit or version>

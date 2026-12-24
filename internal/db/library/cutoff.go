@@ -3,12 +3,14 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"path"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/model"
 )
 
 // CutoffItem is one monitored album with all its tracks, as M1d's cutoff check reads it.
@@ -52,6 +54,8 @@ type MeasuredFile struct {
 	// is 0 when nothing was, 2 and up for a proper or repack.
 	ReleaseTitle, ReleaseSource, ReleaseGroup string
 	Revision                                  int64
+	// LossyOrigin holds the measured slices of a lossless file found to be made from a lossy one; empty otherwise.
+	LossyOrigin []model.BandLevel
 }
 
 // MeasuredFiles answers what the probe measured of each file of a work's album.
@@ -69,6 +73,11 @@ func (d Desired) MeasuredFiles(ctx context.Context, workID int64) ([]MeasuredFil
 			Lossless:       row.Lossless.Valid && row.Lossless.Int64 == 1,
 			AudioLanguages: jsonStrings(row.Languages), LyricsLanguages: jsonStrings(row.LyricsLanguages),
 			ReleaseTitle: row.ReleaseTitle.String, ReleaseSource: row.ReleaseSource.String, ReleaseGroup: row.RecordedGroup.String, Revision: row.Revision.Int64,
+		}
+		if row.LossySlices != "" {
+			if err := json.Unmarshal([]byte(row.LossySlices), &files[index].LossyOrigin); err != nil {
+				return nil, fmt.Errorf("library: measured files of work %d: %w", workID, err)
+			}
 		}
 	}
 	return files, nil

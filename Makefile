@@ -136,7 +136,7 @@ test: cache-init  ## Unit tests. One package or test: make test PKG=./internal/j
 # Root installs the tools, so the build cache stays inside the container and the module cache is only read.
 RUN_MEDIA := docker run --rm $(DNS_FLAGS) $(MOUNT) -v solarr-gopath:/go/pkg -e CGO_ENABLED=0 -e GOCACHE=/tmp/gocache \
              -e GOFLAGS=-mod=readonly $(MEDIA_IMAGE) sh -c
-MEDIA_PKGS := ./internal/platform/mediatool/
+MEDIA_PKGS := ./internal/platform/mediatool/ ./internal/scanning/audiofacts/
 MEDIA_SETUP := apk add -q --no-cache ffmpeg py3-mutagen
 
 test-media: cache-init  ## Tests that need ffmpeg and mutagen: tag corpus, audio hashes, probes

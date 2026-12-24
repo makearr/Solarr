@@ -869,6 +869,17 @@ func (j *Job) followImport(ctx context.Context, client Client, acquisition libra
 	case noRoom > 0:
 		// A library-side failure is never the release's: kept, not blocklisted, until the import retry places it.
 		return j.transition(ctx, acquisition, StateImporting, WaitingForRoom, now)
+	case gatedOnAudio(units) && placed == 0:
+		return j.gated(ctx, acquisition)
+	case gatedOnAudio(units):
+		// Part of the release was placed: it is not taken again, and the held files wait like any other.
+		if acquisition.LastError == WaitingForReview {
+			return nil
+		}
+		if err := j.blocklistFailed(ctx, acquisition, library.BlocklistImportFailed); err != nil {
+			return err
+		}
+		return j.transition(ctx, acquisition, StateImporting, WaitingForReview, now)
 	case waiting > 0 && placed > 0:
 		// Units still held for a person need the downloaded files, so nothing is cleaned up yet.
 		return j.transition(ctx, acquisition, StateImporting, WaitingForReview, now)
@@ -911,6 +922,31 @@ func (j *Job) followImport(ctx context.Context, client Client, acquisition libra
 	default:
 		return j.turnAway(ctx, client, acquisition, library.BlocklistImportFailed, "the import found nothing it could use", verdictOf(units))
 	}
+}
+
+// gatedOnAudio says a unit waits because its samples failed an import gate.
+func gatedOnAudio(units []library.Unit) bool {
+	return slices.ContainsFunc(units, func(unit library.Unit) bool {
+		return unit.Decision == library.UnitQueue && strings.Contains(unit.Reason, library.UnitReasonAudioGate)
+	})
+}
+
+// gated fails a download that brought nothing past the audio gates: blocklisted and searched again at once. The client
+// is left alone, since removing a download removes its files, which the held unit still needs.
+func (j *Job) gated(ctx context.Context, acquisition library.Acquisition) error {
+	if err := j.blocklistFailed(ctx, acquisition, library.BlocklistImportFailed); err != nil {
+		return err
+	}
+	if err := j.setFailedFor(ctx, acquisition, library.BlocklistImportFailed, library.UnitReasonAudioGate+"; its files stay in the download folder"); err != nil {
+		return err
+	}
+	if acquisition.DesiredItemID != nil {
+		if err := j.config.Search(ctx, *acquisition.DesiredItemID); err != nil {
+			j.config.Logger.Warn("search after a failed audio check did not run",
+				slog.Int64("desired_item_id", *acquisition.DesiredItemID), slog.Any("error", err))
+		}
+	}
+	return nil
 }
 
 // duplicate ends a download whose files the library holds already: blocklisted and searched again only when the person
