@@ -95,6 +95,7 @@ func (e *env) finder() orphans.Finder {
 		LibraryRoots:    func(context.Context) ([]string, error) { return e.roots, nil },
 		DownloadFolders: func(context.Context) ([]string, error) { return e.manual, nil },
 		References:      func(context.Context) (orphans.References, error) { return e.references, nil },
+		Pending:         func(context.Context) ([]string, error) { return e.references.Pending, nil },
 		Ignored:         func() []string { return e.ignored },
 		Recycle: func(_ context.Context, root, file string) error {
 			e.recycled = append(e.recycled, root+" "+file)
