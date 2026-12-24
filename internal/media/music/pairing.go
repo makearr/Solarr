@@ -39,25 +39,14 @@ func (i Importer) Pairing(ctx context.Context, request batch.HeldRequest, finger
 	if fingerprint {
 		result.Fingerprinted = i.recogniseLocals(ctx, request, at, locals)
 	}
-	decision, err := IdentifyAlbum(ctx, i.config.Albums, musicbrainz.PriorityInteractive, locals, Seeds{Grabbed: []string{request.As.ExternalID}})
+	group, release, tracks, err := i.releaseToPair(ctx, *request.As, request.ReleaseID, locals)
 	if err != nil {
 		return batch.Pairing{}, fmt.Errorf("music: pair files: %w", err)
 	}
-	var group musicbrainz.ReleaseGroup
-	var release musicbrainz.Release
 	proposed := map[int]ReleaseTrack{}
-	if decision.Best != nil && decision.Best.Candidate.ReleaseGroup.MBID == request.As.ExternalID {
-		group, release = decision.Best.Candidate.ReleaseGroup, decision.Best.Candidate.Release
-		for local, track := range decision.Best.Tracks {
-			if track != nil && local < len(at) {
-				proposed[at[local]] = *track
-			}
-		}
-	} else {
-		// The files fit another album better; the person chose this one, so its own release is shown unpaired.
-		group, release, err = i.config.Albums.Album(ctx, musicbrainz.PriorityInteractive, request.As.ExternalID, "")
-		if err != nil {
-			return batch.Pairing{}, fmt.Errorf("music: pair files: %w", err)
+	for local, track := range tracks {
+		if track != nil && local < len(at) {
+			proposed[at[local]] = *track
 		}
 	}
 	result.As, result.ReleaseID, result.Title, result.Artist = *request.As, release.MBID, group.Title, creditNames(group.ArtistCredit)
@@ -82,6 +71,42 @@ func (i Importer) Pairing(ctx context.Context, request batch.HeldRequest, finger
 		}
 	}
 	return result, nil
+}
+
+// releaseToPair is the release of the album named whose tracks the files are shown beside, and the track each file looks
+// like: the release named, else the one the files match, else the album's likeliest with nothing proposed.
+func (i Importer) releaseToPair(
+	ctx context.Context, as batch.Named, releaseID string, locals []LocalTrack,
+) (musicbrainz.ReleaseGroup, musicbrainz.Release, []*ReleaseTrack, error) {
+	if releaseID != "" {
+		group, release, err := i.config.Albums.Album(ctx, musicbrainz.PriorityInteractive, as.ExternalID, releaseID)
+		if err != nil {
+			return group, release, nil, err
+		}
+		candidate := AlbumCandidate{ReleaseGroup: group, ArtistCredit: creditNames(group.ArtistCredit), Release: release}
+		return group, release, DecideAlbum(locals, []AlbumCandidate{candidate}).Scores[0].Tracks, nil
+	}
+	decision, err := IdentifyAlbum(ctx, i.config.Albums, musicbrainz.PriorityInteractive, locals, Seeds{Grabbed: []string{as.ExternalID}})
+	if err != nil {
+		return musicbrainz.ReleaseGroup{}, musicbrainz.Release{}, nil, err
+	}
+	if decision.Best != nil && decision.Best.Candidate.ReleaseGroup.MBID == as.ExternalID {
+		return decision.Best.Candidate.ReleaseGroup, decision.Best.Candidate.Release, decision.Best.Tracks, nil
+	}
+	// The files fit another album better; the person chose this one. Asked without a release, Album answers no tracks.
+	group, _, err := i.config.Albums.Album(ctx, musicbrainz.PriorityInteractive, as.ExternalID, "")
+	if err != nil {
+		return group, musicbrainz.Release{}, nil, err
+	}
+	releases, err := i.config.Albums.Releases(ctx, musicbrainz.PriorityInteractive, as.ExternalID)
+	if err != nil {
+		return group, musicbrainz.Release{}, nil, err
+	}
+	choice, found := chooseRelease(group, releases, locals, "")
+	if !found {
+		return group, musicbrainz.Release{}, nil, batch.ErrNoPairing
+	}
+	return group, choice.Release, nil, nil
 }
 
 func (i Importer) readProbes(ctx context.Context, request batch.HeldRequest) ([]mediatool.Probe, error) {

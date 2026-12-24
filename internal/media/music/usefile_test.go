@@ -109,7 +109,7 @@ func TestUseFile_ALibraryFileIsCopiedOntoTheTrack(t *testing.T) {
 	manual := importjob.NewManualCommitter(env.fsys, sessions, packs, func(int64) batch.Importer { return importer })
 	named := batch.Named{Provider: music.ProviderReleaseGroup, ExternalID: "rg-meridian"}
 
-	preview, err := manual.PreviewFile(t.Context(), env.item.CategoryID, source, named, 1, 1)
+	preview, err := manual.PreviewFile(t.Context(), env.item.CategoryID, source, importjob.UseFile{Provider: named.Provider, ExternalID: named.ExternalID, Disc: 1, Track: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -27,8 +27,8 @@ type statedTrack struct{}
 
 func (statedTrack) MediaType() string { return "music" }
 
-func (statedTrack) Place(library.WorkDetail, library.PartDetail) (string, string, int, int, error) {
-	return "musicbrainz:test", "rg-1", 1, 1, nil
+func (statedTrack) Place(library.WorkDetail, library.PartDetail) (importjob.UseFile, error) {
+	return importjob.UseFile{Provider: "musicbrainz:test", ExternalID: "rg-1", Disc: 1, Track: 1}, nil
 }
 
 // statedPairing reads any file as the track it is told to.
@@ -190,7 +190,7 @@ func TestFileUse_AReadingThatDoesNotFinishSaysSo(t *testing.T) {
 		ReadLimit: 10 * time.Millisecond,
 		Manual:    importjob.NewManualCommitter(fsys, library.ImportSessions{}, library.Packs{}, func(int64) batch.Importer { return stuckImporter{} }),
 	}
-	if _, err := use.preview(t.Context(), 1, "/music/01.flac", batch.Named{}, 1, 1); !errors.Is(err, apiserver.ErrFileUnread) {
+	if _, err := use.preview(t.Context(), 1, "/music/01.flac", importjob.UseFile{Disc: 1, Track: 1}); !errors.Is(err, apiserver.ErrFileUnread) {
 		t.Errorf("error = %v, want ErrFileUnread", err)
 	}
 }

@@ -30,7 +30,7 @@ type FilePreview struct {
 // PreviewFile reads one file as if paired with a track of the named album, without recording or placing anything. A
 // zero disc and track asks only what the file is.
 func (m ManualCommitter) PreviewFile(
-	ctx context.Context, categoryID int64, file string, named importbatch.Named, disc, track int,
+	ctx context.Context, categoryID int64, file string, use UseFile,
 ) (FilePreview, error) {
 	importer := m.importerFor(categoryID)
 	pairer, pairs := importer.(importbatch.Pairer)
@@ -52,16 +52,17 @@ func (m ManualCommitter) PreviewFile(
 	if own == nil || len(units) != 1 || len(units[0].Media) != 1 {
 		return FilePreview{}, fmt.Errorf("importjob: %s: %w", file, ErrNotOneFile)
 	}
-	request := importbatch.HeldRequest{CategoryID: categoryID, SourcePath: root, Loose: true, Unit: units[0], As: &named}
+	request := importbatch.HeldRequest{CategoryID: categoryID, SourcePath: root, Loose: true, Unit: units[0], ReleaseID: use.ReleaseID,
+		As: &importbatch.Named{Provider: use.Provider, ExternalID: use.ExternalID}}
 	pairing, err := pairer.Pairing(ctx, request, true)
 	if err != nil {
 		return FilePreview{}, err
 	}
 	preview := FilePreview{Pairing: pairing}
-	if track == 0 {
+	if use.Track == 0 {
 		return preview, nil
 	}
-	request.ReleaseID, request.Pairs = pairing.ReleaseID, []importbatch.Pair{{RelPath: units[0].Media[0].RelPath, Disc: disc, Track: track}}
+	request.ReleaseID, request.Pairs = pairing.ReleaseID, []importbatch.Pair{{RelPath: units[0].Media[0].RelPath, Disc: use.Disc, Track: use.Track}}
 	if preview.Planned, err = planner.PlannedPath(ctx, request); err != nil {
 		return FilePreview{}, err
 	}
