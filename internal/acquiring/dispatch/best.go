@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/acquiring/download"
@@ -120,6 +121,14 @@ func (d Dispatch) SendBest(
 			best.Refused++
 			best.Refusals = append(best.Refusals, detail.ReleaseCandidate.Title+": "+err.Error())
 			continue
+		// Its own file list refutes it: blocked, so it is not fetched again, and the next is tried.
+		case errors.Is(err, ErrPayloadRefused):
+			if blockErr := d.blocklistPayload(ctx, itemID, detail.ReleaseCandidate, err, at); blockErr != nil {
+				return best, blockErr
+			}
+			best.Refused++
+			best.Refusals = append(best.Refusals, detail.ReleaseCandidate.Title+": "+err.Error())
+			continue
 		// The indexer no longer has it: kept out for a day, and the next is tried.
 		case errors.Is(err, ErrReleaseUnavailable):
 			if blockErr := d.blocklistUnavailable(ctx, itemID, detail.ReleaseCandidate, at); blockErr != nil {
@@ -157,6 +166,18 @@ func (d Dispatch) SendBest(
 		return best, nil
 	}
 	return best, firstFetchFailure
+}
+
+func (d Dispatch) blocklistPayload(ctx context.Context, itemID int64, release library.ReleaseCandidate, refused error, at time.Time) error {
+	if d.Blocklist == nil || release.GUID == "" {
+		return nil
+	}
+	code := strings.TrimPrefix(refused.Error(), ErrPayloadRefused.Error()+": ")
+	_, err := d.Blocklist.Create(ctx, library.NewBlocklistEntry{
+		IndexerID: &release.IndexerID, GUID: release.GUID, Title: release.Title, DesiredItemID: &itemID,
+		Reason: library.BlocklistCorrupt, DetailJSON: `{"code":"` + code + `"}`, Source: library.BlocklistSourceAuto, CreatedAt: at.Unix(),
+	})
+	return err
 }
 
 // unavailableMemory is how long a release its indexer stopped serving stays out; a day lets a re-upload through.

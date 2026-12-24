@@ -284,6 +284,8 @@ func translateDispatchError(err error) error {
 		return apiserver.ErrDownloadsPaused
 	case errors.Is(err, library.ErrAcquisitionAlreadyInFlight):
 		return apiserver.ErrAcquisitionAlreadyInFlight
+	case errors.Is(err, dispatch.ErrPayloadRefused):
+		return apiserver.ErrPayloadRefused
 	case errors.Is(err, dispatch.ErrContentBlocklisted):
 		return apiserver.ErrContentBlocklisted
 	case errors.Is(err, dispatch.ErrReleaseUnavailable), errors.Is(err, dispatch.ErrReleaseFetchFailed):

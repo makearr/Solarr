@@ -46,6 +46,11 @@ Settings → Scheduler. You do not need to press anything.
 Your own grabs always go to the download client. Automatic ones wait ("held") when its queue is full, and stop
 when the library's root folders have no space above their reserve.
 
+Before a release goes to the client, its own file list is read from the NZB or torrent. One holding a program or
+script (`.exe`, `.scr`, `.lnk` and the like; books also allow `.js` and `.jar`), or one named lossless that holds only
+MP3 or other lossy music, is blocked and the next release is taken. This applies to your own grabs too; remove the
+entry under **Settings → Blocklists** to allow it. A magnet link lists no files and passes.
+
 ## Tuning the search (🟡)
 
 - **RSS freshness window** (Settings → Libraries → Priority; default 48 hours): an album an RSS feed first

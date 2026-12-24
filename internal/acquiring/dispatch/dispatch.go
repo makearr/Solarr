@@ -128,6 +128,8 @@ type Dispatch struct {
 	// PartsOf is optional: the media refs of the item a release holds, for a media type whose items are sets (a TV season),
 	// so several downloads of one item may run together while they do not overlap. Without it, or empty, a release is the whole item.
 	PartsOf func(ctx context.Context, itemID int64, release library.ReleaseCandidate) []string
+	// Payload is what the media type refuses in a release's file list.
+	Payload func() PayloadRules
 	// Locks is optional: one send per item at a time, shared by every Dispatch of the process, so two senders cannot
 	// both pass the in-flight check and put the same release in the client twice.
 	Locks *keyedlock.Locks
@@ -217,6 +219,10 @@ func (d Dispatch) sendParts(ctx context.Context, itemID int64, release library.R
 	file, err := d.fetchRelease(ctx, release)
 	if err != nil {
 		return library.Acquisition{}, err
+	}
+	listed, complete := download.Payload(release.Protocol, file)
+	if code := d.payloadRules().refusal(release.Title, listed, complete); code != "" {
+		return library.Acquisition{}, fmt.Errorf("%w: %s", ErrPayloadRefused, code)
 	}
 	contentHash := ""
 	switch detail.ReleaseCandidate.Protocol {

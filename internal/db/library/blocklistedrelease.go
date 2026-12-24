@@ -14,7 +14,7 @@ import (
 // (blocklisted_release.reason, section 10.11).
 type BlocklistReason string
 
-// The reasons Go writes to blocklisted_release.reason, which also accepts CORRUPT.
+// The reasons Go writes to blocklisted_release.reason.
 const (
 	BlocklistDownloadFailed BlocklistReason = "DOWNLOAD_FAILED"
 	BlocklistStalled        BlocklistReason = "STALLED"
@@ -26,6 +26,8 @@ const (
 	// FAKE is recorded on blocked_content instead; this row just stops the
 	// same release from being re-grabbed.
 	BlocklistManual BlocklistReason = "MANUAL"
+	// BlocklistCorrupt is a release whose own file list refutes it.
+	BlocklistCorrupt BlocklistReason = "CORRUPT"
 )
 
 // BlocklistSource says who created the entry: an automatic one is a fact, never a judgement (section 10.11), and only a user source can feed ADR-45 reputation, via blocked_content reason=FAKE.

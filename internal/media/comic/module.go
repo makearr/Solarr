@@ -220,6 +220,7 @@ var monitorChoices = []media.Choice{
 // Descriptor implements media.Module.
 func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
+		RefusedPayload:  media.ProgramExtensions,
 		Key:             media.Key(MediaType),
 		TargetFamily:    "book",
 		PageArchives:    true,

@@ -3361,6 +3361,8 @@ const catalogue = {
   "timeline.importCheck": "Import check: {outcome}",
   "timeline.blocked": "Release blocked: {reason}",
   "timeline.reason.identity_mismatch": "it held another work",
+  "timeline.reason.payload_executable": "it lists a program",
+  "timeline.reason.payload_not_lossless": "named lossless, but lists only lossy audio",
   "timeline.request": "Requested ({state})",
   "workSearchTab.aReleaseWasFoundAnd": "A release was found and waits for room in the download client.",
   "workSearchTab.nothingIsSearchedAutomaticallyNo": "Nothing is searched automatically: no indexer is enabled.",

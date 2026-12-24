@@ -30,6 +30,9 @@ var ErrDecisionNotAccepted = errors.New("apiserver: decision is not ACCEPT")
 // ErrContentBlocklisted is a release whose content failed before under another listing.
 var ErrContentBlocklisted = errors.New("apiserver: the same content failed before")
 
+// ErrPayloadRefused is a release whose own file list shows it is not what it is listed as.
+var ErrPayloadRefused = errors.New("apiserver: the release's file list was refused")
+
 // ErrReleaseNotFetched is a release its indexer did not hand over (gone, or an error answer); the wrapped text says what.
 var ErrReleaseNotFetched = errors.New("apiserver: the release could not be fetched from its indexer")
 
@@ -456,6 +459,9 @@ func writeCandidateSearchError(w http.ResponseWriter, s *Server, err error) {
 	case errors.Is(err, ErrAcquisitionAlreadyInFlight):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict,
 			"Already in flight", "this item already has an acquisition in flight")
+	case errors.Is(err, ErrPayloadRefused):
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Refused by its file list",
+			"this release holds a program, or only lossy audio although named lossless; pick another")
 	case errors.Is(err, ErrContentBlocklisted):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Blocklisted content",
 			"this release is the same download as one that failed before, listed again; pick another")
