@@ -79,3 +79,46 @@ func TestDiagnostics_CarriesNoSecretAndDownloadsWhatWasRead(t *testing.T) {
 		t.Errorf("another id = %d", got)
 	}
 }
+
+// Paths hold spaces, a user name may be an ordinary word, and the key of config.yml is held nowhere sealed.
+func TestDiagnostics_StrikesPathsWholeAndUsernamesAsWords(t *testing.T) {
+	fixture := newWorksFixture(t)
+	cipher, err := secrets.New(bytes.Repeat([]byte{7}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture.cache.EnableSecrets(cipher)
+	fixture.createUser(t, "boss", settings.RoleAdmin)
+	if _, err := fixture.cache.CreateDownloader(t.Context(), settings.DownloaderRequest{Name: "d", Impl: "sabnzbd", BaseURL: "http://d.invalid", Protocol: "usenet"},
+		`{"username":"mira","password":"pass-word-x"}`, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.cache.CreateRootFolder(t.Context(), "/srv/my media", ""); err != nil {
+		t.Fatal(err)
+	}
+	logger := slog.New(fixture.logged)
+	logger.Warn("mira signed in to miracle", slog.String("path", "/srv/my media/An Artist/An Album: Two/01 x.flac"),
+		slog.String("error", "open /elsewhere/Some Band/1.flac: denied"))
+	// A short base64 key slips past every pattern, and a folder behind a dash past the path shape.
+	logger.Warn("key ab/cd+ef/gh+ij= on volume-/srv/my media/Another Act")
+
+	recorder := fixture.do(authedPost(t, fixture.signIn(t, "boss"), "/api/v1/system/diagnostics", `{"hide_paths":true}`))
+	var bundle struct {
+		Files []struct{ Name, Text string }
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &bundle); err != nil || recorder.Code != http.StatusOK {
+		t.Fatalf("%d %s: %v", recorder.Code, recorder.Body, err)
+	}
+	all := map[string]string{}
+	for _, file := range bundle.Files {
+		all[file.Name] = file.Text
+		for _, leak := range []string{"An Artist", "An Album", "01 x.flac", "Some Band", "my media", "pass-word-x", "mira signed", "ab/cd", "Another Act"} {
+			if strings.Contains(file.Text, leak) {
+				t.Errorf("%s leaks %q: %s", file.Name, leak, file.Text)
+			}
+		}
+	}
+	if want := "<redacted> signed in to miracle path=<path> error=open <path>: denied"; !strings.Contains(all["log.txt"], want) {
+		t.Errorf("log = %s, want %q", all["log.txt"], want)
+	}
+}

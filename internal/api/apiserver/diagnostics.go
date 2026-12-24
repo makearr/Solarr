@@ -50,24 +50,15 @@ func (s *Server) BuildDiagnostics(w http.ResponseWriter, r *http.Request) {
 	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with hide_paths") {
 		return
 	}
-	// Without every secret to strike out there is no bundle.
-	sealed, err := s.auth.Settings.SealedValues(r.Context())
+	redactor, err := s.redactor(r.Context(), body.HidePaths)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
-	known := make([]string, len(sealed))
-	for i, secret := range sealed {
-		known[i] = secret.Reveal()
-	}
-	redactor := redact.New(known, body.HidePaths)
-	files, err := s.diagnosticsFiles(r)
+	files, err := s.diagnosticsFiles(r, redactor)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
-	}
-	for i := range files {
-		files[i].Text = redactor.Text(files[i].Text)
 	}
 	bundle := gen.Diagnostics{Id: requestID(), Files: files}
 	s.diagnostics.mu.Lock()
@@ -76,7 +67,35 @@ func (s *Server) BuildDiagnostics(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.logger, http.StatusOK, bundle)
 }
 
-func (s *Server) diagnosticsFiles(r *http.Request) ([]gen.DiagnosticsFile, error) {
+// redactor knows everything this instance holds that a bundle must not carry; without all of it there is no bundle.
+func (s *Server) redactor(ctx context.Context, hidePaths bool) (redact.Redactor, error) {
+	sealed, err := s.auth.Settings.SealedValues(ctx)
+	if err != nil {
+		return redact.Redactor{}, err
+	}
+	held := redact.Secrets{Known: slices.Clone(s.configSecrets)}
+	for _, secret := range sealed.Secrets {
+		held.Known = append(held.Known, secret.Reveal())
+	}
+	for _, name := range sealed.Usernames {
+		held.Usernames = append(held.Usernames, name.Reveal())
+	}
+	if s.mediaTypes != nil {
+		for _, info := range s.mediaTypes.List() {
+			held.Words = append(held.Words, info.Key, info.Label)
+		}
+	}
+	if held.Folders, err = s.downloadPaths(ctx); err != nil {
+		return redact.Redactor{}, err
+	}
+	for _, root := range s.auth.Settings.Snapshot().RootFolders() {
+		held.Folders = append(held.Folders, root.Path)
+	}
+	return redact.New(held, hidePaths), nil
+}
+
+// diagnosticsFiles gathers the bundle's files, each redacted by what its lines are.
+func (s *Server) diagnosticsFiles(r *http.Request, redactor redact.Redactor) ([]gen.DiagnosticsFile, error) {
 	now := s.wall.Now().UTC()
 	instance := fmt.Sprintf("version: %s\ncommit: %s\nbuilt: %s\nsystem: %s/%s, %d processors\ntaken: %s\n",
 		s.build.Version, s.build.Commit, s.build.BuildDate, runtime.GOOS, runtime.GOARCH, runtime.NumCPU(), now.Format(time.RFC3339))
@@ -99,15 +118,15 @@ func (s *Server) diagnosticsFiles(r *http.Request) ([]gen.DiagnosticsFile, error
 	}
 
 	files := []gen.DiagnosticsFile{
-		{Name: "instance.txt", Text: instance}, {Name: "settings.yaml", Text: string(configuration)},
-		{Name: "health.txt", Text: health.String()},
+		{Name: "instance.txt", Text: redactor.Text(instance)}, {Name: "settings.yaml", Text: redactor.Document(string(configuration))},
+		{Name: "health.txt", Text: redactor.Text(health.String())},
 	}
 	if s.databases != nil {
 		var databases strings.Builder
 		for _, each := range s.databases.Databases(r.Context()) {
 			fmt.Fprintf(&databases, "%s: %d bytes, quick_check %s\n", each.Name, each.Bytes, each.Check)
 		}
-		files = append(files, gen.DiagnosticsFile{Name: "databases.txt", Text: databases.String()})
+		files = append(files, gen.DiagnosticsFile{Name: "databases.txt", Text: redactor.Text(databases.String())})
 	}
 	if s.scheduler != nil {
 		states, err := s.scheduler.AllStates(r.Context())
@@ -120,19 +139,25 @@ func (s *Server) diagnosticsFiles(r *http.Request) ([]gen.DiagnosticsFile, error
 			fmt.Fprintf(&tasks, "%s: enabled %t, last %s %s %s\n", task.Key, s.scheduler.Enabled(task.Key),
 				timeText(state.LastRunAt), state.LastOutcome, strings.ReplaceAll(state.LastError, "\n", " "))
 		}
-		files = append(files, gen.DiagnosticsFile{Name: "tasks.txt", Text: tasks.String()})
+		files = append(files, gen.DiagnosticsFile{Name: "tasks.txt", Text: redactor.Text(tasks.String())})
 	}
 	if s.logReader != nil {
 		records := s.logReader.Records("", "", diagnosticsLogLines)
 		var lines strings.Builder
+		// Redacted here, while message and attributes are still apart.
 		for _, record := range slices.Backward(records) {
-			fmt.Fprintf(&lines, "%s %s %s %s\n", record.Time.UTC().Format(time.RFC3339), record.Level, record.Message,
-				strings.ReplaceAll(strings.Join(record.Attrs, " "), "\n", `\n`))
+			fmt.Fprintf(&lines, "%s %s %s", record.Time.UTC().Format(time.RFC3339), record.Level, oneLine(redactor.Text(record.Message)))
+			for _, attr := range record.Attrs {
+				lines.WriteString(" " + oneLine(redactor.Attr(attr)))
+			}
+			lines.WriteByte('\n')
 		}
 		files = append(files, gen.DiagnosticsFile{Name: "log.txt", Text: lines.String()})
 	}
 	return files, nil
 }
+
+func oneLine(text string) string { return strings.ReplaceAll(text, "\n", `\n`) }
 
 func timeText(at *time.Time) string {
 	if at == nil {

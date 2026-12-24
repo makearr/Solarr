@@ -46,16 +46,22 @@ func TestSealedValues_FindsEveryKindOfSecret(t *testing.T) {
 
 	opened, err := cache.SealedValues(ctx)
 	must(err)
-	found := make([]string, len(opened))
-	for i, secret := range opened {
-		found[i] = secret.Reveal()
+	reveal := func(values []secrets.Secret) (out []string) {
+		for _, value := range values {
+			out = append(out, value.Reveal())
+		}
+		return out
 	}
+	found := reveal(opened.Secrets)
 	for _, want := range []string{
-		"indexer-secret", "downloader-user", "downloader-secret", "arr-secret", "media-secret", "https://hooks.invalid/address-secret",
+		"indexer-secret", "downloader-secret", "arr-secret", "media-secret", "https://hooks.invalid/address-secret",
 		"hook-secret", "subtitle-secret", "provider-secret", "userkey-secret", "api-secret", "feed-secret",
 	} {
 		if !slices.Contains(found, want) {
 			t.Errorf("%s is not found among %d", want, len(found))
 		}
+	}
+	if names := reveal(opened.Usernames); !slices.Equal(names, []string{"downloader-user"}) || slices.Contains(found, "downloader-user") {
+		t.Errorf("user names = %v, want the downloader's apart from the secrets", names)
 	}
 }

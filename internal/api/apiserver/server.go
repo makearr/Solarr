@@ -338,6 +338,8 @@ type Config struct {
 	LogReader LogReader
 	// Databases answers the databases' facts for a diagnostics bundle. Optional.
 	Databases DatabaseInspector
+	// ConfigSecrets are config.yml's own secrets, struck out of a diagnostics bundle with the stored ones.
+	ConfigSecrets []string
 
 	// Calendar answers releases in a date window.
 	Calendar CalendarReader
@@ -544,6 +546,7 @@ type Server struct {
 	logReader               LogReader
 	clientErrorLimit        *windowLimiter
 	databases               DatabaseInspector
+	configSecrets           []string
 	diagnostics             diagnostics
 	calendar                CalendarReader
 	indexerTester           IndexerTester
@@ -730,6 +733,7 @@ func New(config Config) (*Server, error) {
 		backups:                 config.Backups,
 		logReader:               config.LogReader,
 		databases:               config.Databases,
+		configSecrets:           config.ConfigSecrets,
 		calendar:                config.Calendar,
 		indexerTester:           config.IndexerTester,
 		prowlarr:                config.Prowlarr,

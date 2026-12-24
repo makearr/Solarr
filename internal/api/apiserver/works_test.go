@@ -374,6 +374,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		Queue:                  queue,
 		FS:                     fsys,
 		ConfigPath:             configPath,
+		ConfigSecrets:          []string{"ab/cd+ef/gh+ij="},
 		DownloadRoots:          apiserver.FilesystemRoots{FS: fsys},
 		Scheduler:              scheduler,
 		CacheManager:           cacheManager,

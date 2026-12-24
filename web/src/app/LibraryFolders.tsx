@@ -75,7 +75,10 @@ function FolderChoice({
       {existing === NEW_FOLDER && (
         <>
           <PathPicker value={path} onChange={onPath} recent={[]} label={t("libraryFolders.path")} placeholder="/media/library" />
-          <PathWarnings path={path} />
+          {/* Held open, so a warning arriving after typing does not push the buttons below. */}
+          <div className="min-h-8">
+            <PathWarnings path={path} />
+          </div>
         </>
       )}
     </>

@@ -94,9 +94,12 @@ export function FolderField({ value, onChange, label, onRemove }: { value: strin
           </button>
         )}
       </div>
-      <FolderCheck path={value} />
-      {/* FolderCheck already says a path inside the container is missing. */}
-      <PathWarnings path={value} hideProblem={value.trim().startsWith("/")} />
+      {/* Held open, so a verdict arriving after typing does not push the buttons below. */}
+      <div className="min-h-12 space-y-1">
+        <FolderCheck path={value} />
+        {/* FolderCheck already says a path inside the container is missing. */}
+        <PathWarnings path={value} hideProblem={value.trim().startsWith("/")} />
+      </div>
     </div>
   );
 }

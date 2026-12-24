@@ -4812,7 +4812,7 @@ const catalogue = {
   "pathWarnings.holds_root": "The root folder {path} is inside this folder: its files would be seen twice.",
   "pathWarnings.overlaps_download": "Downloads arrive in {path}, which overlaps this folder: a scan would take unfinished downloads for library files.",
   "pathWarnings.container_layer": "This folder is on no mapped volume: its files are lost when the container is recreated.",
-  "diagnostics.explanation": "Version, settings, health, databases, tasks and the log, with keys, passwords, tokens and public addresses struck out. Read it before you share it: names of your media and libraries stay in. Nothing is uploaded.",
+  "diagnostics.explanation": "Version, settings, health, databases, tasks and the log, with keys, passwords, tokens and public IP addresses struck out. Read it before you share it: host names of your services and names of your media and libraries stay in. Nothing is uploaded.",
   "diagnostics.hidePaths": "Strike out file paths too",
   "diagnostics.prepare": "Prepare",
   "diagnostics.download": "Download zip",
