@@ -13,6 +13,7 @@ import { Dialog } from "@/ui/Dialog";
 import { Companions } from "../Moves";
 import type { BulkSelection } from "./worksFilter";
 import { formatBytes } from "@/lib/format";
+import { Failed } from "@/ui/Failed";
 
 type LibraryMovePlan = components["schemas"]["LibraryMovePlan"];
 type BulkLibraryMove = components["schemas"]["BulkLibraryMove"];
@@ -116,7 +117,7 @@ export function LibraryMoveDialog({
             )}
           </div>
           {changesType && <p className="text-ink-muted">{t("libraryMoveDialog.changesType")}</p>}
-          {plan.isError && <p className="text-danger">{t("libraryMoveDialog.thatCouldNotBe")}</p>}
+          {plan.isError && <Failed error={plan.error} className="text-danger">{t("libraryMoveDialog.thatCouldNotBe")}</Failed>}
           {single?.refusal && <p className="text-danger">{t("libraryMoveDialog.itCannotGoThereRefusal", { refusal: single.refusal })}</p>}
           {single && !single.refusal && (
             <>

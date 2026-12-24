@@ -23,6 +23,7 @@ import { PageHeader } from "@/ui/PageHeader";
 import { SearchingLink } from "./SearchingLink";
 import { EmptyState } from "@/ui/EmptyState";
 import { PageMessage } from "@/ui/Message";
+import { Failed } from "@/ui/Failed";
 
 type Work = components["schemas"]["Work"];
 type Sort = "title" | "artist" | "year" | "searched";
@@ -176,7 +177,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
           <IndexViewToggle view={layout} onChange={(next) => setView({ layout: next })} />
           {searchLibrary.isSuccess &&
             (searchLibrary.data?.duplicate ? t("workWanted.thatSearchIsAlreadyRunning") : t("personPage.searchingInTheBackground"))}
-          {searchLibrary.isError && <span className="text-danger">{t("workWanted.theSearchCouldNot")}</span>}
+          {searchLibrary.isError && <Failed error={searchLibrary.error} inline className="text-danger">{t("workWanted.theSearchCouldNot")}</Failed>}
           {!canAdd && <span>{t("workSearchTab.searchingNeedsAddAccess")}</span>}
           {searchesLibrary && (
           <>

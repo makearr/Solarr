@@ -10,6 +10,7 @@ import { inputStyle, labelStyle } from "@/ui/form";
 import { PageHeader } from "@/ui/PageHeader";
 
 import { Card, Toggle } from "./SettingsCard";
+import { Failed } from "@/ui/Failed";
 
 type Provider = components["schemas"]["SubtitleProviderState"];
 type Library = components["schemas"]["SubtitleLibrary"];
@@ -92,7 +93,7 @@ function BazarrImport({ libraries }: { libraries: Library[] }) {
           {t("subtitleSettings.bazarrRead")}
         </Button>
       </div>
-      {read.isError && <p className="text-xs text-danger">{t("subtitleSettings.bazarrFailed")}</p>}
+      {read.isError && <Failed error={read.error}>{t("subtitleSettings.bazarrFailed")}</Failed>}
       {found && (
         <div className="flex flex-col gap-2">
           {found.profiles.map((profile) => (
@@ -121,7 +122,7 @@ function BazarrImport({ libraries }: { libraries: Library[] }) {
           </div>
         </div>
       )}
-      {apply.isError && <p className="text-xs text-danger">{t("subtitleSettings.couldNotSave")}</p>}
+      {apply.isError && <Failed error={apply.error}>{t("subtitleSettings.couldNotSave")}</Failed>}
       {apply.data && (
         <p className="text-xs text-ink-muted">
           {t("subtitleSettings.bazarrDone", { libraries: apply.data.libraries, providers: apply.data.providers })}
@@ -169,7 +170,7 @@ function ProviderRow({ provider }: { provider: Provider }) {
           )}
         </div>
       )}
-      {save.isError && <p className="text-xs text-danger">{t("subtitleSettings.couldNotSave")}</p>}
+      {save.isError && <Failed error={save.error}>{t("subtitleSettings.couldNotSave")}</Failed>}
     </div>
   );
 }
@@ -223,7 +224,7 @@ function LibraryRowForm({ library }: { library: Library }) {
           {t("subtitleSettings.showMissing")}
         </Button>
       </div>
-      {save.isError && <p className="text-xs text-danger">{t("subtitleSettings.couldNotSave")}</p>}
+      {save.isError && <Failed error={save.error}>{t("subtitleSettings.couldNotSave")}</Failed>}
       {showMissing && <MissingList categoryId={library.category_id} />}
     </div>
   );

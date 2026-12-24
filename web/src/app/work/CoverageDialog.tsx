@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { inputStyle } from "@/ui/form";
+import { Failed } from "@/ui/Failed";
 
 interface Covered {
   work_id: number;
@@ -141,7 +142,7 @@ export function CoverageDialog({ workId, title, onClose }: { workId: number; tit
             </div>
           )}
         </section>
-        {save.isError && <p className="text-xs text-danger">{t("coverage.failed")}</p>}
+        {save.isError && <Failed error={save.error}>{t("coverage.failed")}</Failed>}
       </div>
     </Dialog>
   );

@@ -7,6 +7,7 @@ import { useFranchises } from "@/lib/useCollections";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { inputStyle, labelStyle } from "@/ui/form";
+import { Failed } from "@/ui/Failed";
 
 /** Puts a work in one of the library's collections, a provider's included, or in a new one. */
 export function AddToCollection({ categoryId, workId, title, onClose }: { categoryId: string; workId: number; title: string; onClose: () => void }) {
@@ -68,7 +69,7 @@ export function AddToCollection({ categoryId, workId, title, onClose }: { catego
             <input className={inputStyle} value={name} onChange={(event) => setName(event.target.value)} placeholder={t("collection.add.placeholder")} />
           </label>
         )}
-        {add.isError && <p className="text-xs text-danger">{t("franchise.failed")}</p>}
+        {add.isError && <Failed error={add.error}>{t("franchise.failed")}</Failed>}
       </div>
     </Dialog>
   );

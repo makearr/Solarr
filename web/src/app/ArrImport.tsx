@@ -16,6 +16,7 @@ import { ArrConnectionTools } from "./ArrConnectionTools";
 import { ArrSyncOptions } from "./ArrSyncOptions";
 import { SafeModeBanner } from "./SafeModeBanner";
 import { CONNECT_APPS } from "./setup/ConnectStep";
+import { Failed } from "@/ui/Failed";
 
 type ArrInstance = components["schemas"]["ArrInstance"];
 type ArrApp = components["schemas"]["ArrApp"];
@@ -84,7 +85,7 @@ export function ArrImport() {
         )
       )}
 
-      {remove.isError && <p className="text-xs text-danger">{t("arrImport.thatConnectionCouldNot")}</p>}
+      {remove.isError && <Failed error={remove.error}>{t("arrImport.thatConnectionCouldNot")}</Failed>}
 
       <AddInstance categories={categories.data ?? []} onAdded={invalidate} />
     </div>
@@ -427,7 +428,7 @@ function InstanceHistory({ instanceId }: { instanceId: number }) {
           ))}
         </ul>
       )}
-      {revert.isError && <p className="text-xs text-danger">{t("arrImport.thatRunCouldNot")}</p>}
+      {revert.isError && <Failed error={revert.error}>{t("arrImport.thatRunCouldNot")}</Failed>}
     </div>
   );
 }

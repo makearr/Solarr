@@ -11,6 +11,7 @@ import { Button } from "@/ui/Button";
 import { Chip, type ChipTone } from "@/ui/Chip";
 import { Dialog } from "@/ui/Dialog";
 import { SubTabs } from "@/ui/SubTabs";
+import { Failed } from "@/ui/Failed";
 
 type Kind = components["schemas"]["ProviderDefinitionKind"];
 type Definition = components["schemas"]["ProviderDefinition"];
@@ -367,7 +368,7 @@ function KeysDialog({ kind, definition, onClose, onSaved }: { kind: Kind; defini
           />
         </label>
       ))}
-      {save.isError && <p className="text-xs text-danger">{t("providerDefs.saveFailed")}</p>}
+      {save.isError && <Failed error={save.error}>{t("providerDefs.saveFailed")}</Failed>}
     </Dialog>
   );
 }

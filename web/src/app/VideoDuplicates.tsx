@@ -6,6 +6,7 @@ import { t } from "@/lib/i18n";
 import { isTierVisible, useTier } from "@/lib/useTier";
 
 import { SimilarVideos } from "./SimilarVideos";
+import { Failed } from "@/ui/Failed";
 
 /** Whether videos are hashed in the background; off, hashes already stored still serve the finder. */
 export function HashingSwitch() {
@@ -42,7 +43,7 @@ export function HashingSwitch() {
         <span className="text-ink-muted">
           {t("videoDuplicates.takesEveryVideoSStash")}
         </span>
-        {save.isError && <span className="text-danger">{t("importLists.refused")}</span>}
+        {save.isError && <Failed error={save.error} inline className="text-danger">{t("importLists.refused")}</Failed>}
       </span>
     </label>
     {isTierVisible(tier, "advanced") && (
@@ -111,7 +112,7 @@ function ImportSwitches() {
           <span className="text-ink-muted">
             {t("videoDuplicates.offTheSameRelease")}
           </span>
-          {save.isError && <span className="text-danger">{t("importLists.refused")}</span>}
+          {save.isError && <Failed error={save.error} inline className="text-danger">{t("importLists.refused")}</Failed>}
         </span>
       </label>
     </div>

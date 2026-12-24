@@ -18,6 +18,7 @@ import { orderedTags } from "./TagChips";
 import { TagPolicyPanel } from "./TagPolicyPanel";
 import { Tag as TagIcon } from "lucide-react";
 import { EmptyState } from "@/ui/EmptyState";
+import { Failed } from "@/ui/Failed";
 
 type TagNode = components["schemas"]["TagNode"];
 
@@ -281,8 +282,8 @@ export function Tags() {
           {(save.error ?? create.error)?.message === "conflict" ? t("tags.anotherTagAlreadyHasThat") : t("common.saveFailed")}
         </p>
       )}
-      {remove.isError && <p className="text-xs text-danger">{t("tags.thatCouldNotBe")}</p>}
-      {block.isError && <p className="text-xs text-danger">{t("tags.thatCouldNotBe2")}</p>}
+      {remove.isError && <Failed error={remove.error}>{t("tags.thatCouldNotBe")}</Failed>}
+      {block.isError && <Failed error={block.error}>{t("tags.thatCouldNotBe2")}</Failed>}
       {administrator && <BlockedTags />}
       {openTag && administrator && <TagPolicyPanel key={openTag.id} tag={openTag} />}
       {openTag && <TagItems tag={openTag} />}
@@ -349,7 +350,7 @@ function BlockedTags() {
           </li>
         ))}
       </ul>
-      {unblock.isError && <p className="text-xs text-danger">{t("tags.thatCouldNotBe3")}</p>}
+      {unblock.isError && <Failed error={unblock.error}>{t("tags.thatCouldNotBe3")}</Failed>}
     </section>
   );
 }

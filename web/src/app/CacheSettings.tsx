@@ -12,6 +12,7 @@ import { Button } from "@/ui/Button";
 
 import { Card, Field, SaveBar } from "./SettingsCard";
 import { formatBytes } from "@/lib/format";
+import { Failed } from "@/ui/Failed";
 
 type CacheReport = components["schemas"]["CacheReport"];
 
@@ -128,7 +129,7 @@ export function CacheSettings() {
       <DatabaseMemoryCard />
 
       <BudgetForm report={report.data} onSave={(budget) => update.mutate(budget)} busy={update.isPending} />
-      {update.isError && <p className="text-sm text-danger">{t("cacheSettings.thatBudgetWasRefused")}</p>}
+      {update.isError && <Failed error={update.error} className="text-sm text-danger">{t("cacheSettings.thatBudgetWasRefused")}</Failed>}
 
       <MemoryCopiesCard />
 
@@ -141,9 +142,9 @@ export function CacheSettings() {
             {shrink.isPending ? t("cacheSettings.shrinking") : t("cacheSettings.shrinkCache")}
           </Button>
         </div>
-        {shrink.isError && <p className="text-xs text-danger">{t("cacheSettings.theCacheCouldNot")}</p>}
+        {shrink.isError && <Failed error={shrink.error}>{t("cacheSettings.theCacheCouldNot")}</Failed>}
         <ClearButton onClear={() => clear.mutate()} busy={clear.isPending} />
-        {clear.isError && <p className="text-xs text-danger">{t("cacheSettings.theCacheCouldNot2")}</p>}
+        {clear.isError && <Failed error={clear.error}>{t("cacheSettings.theCacheCouldNot2")}</Failed>}
       </Card>
     </section>
   );
@@ -267,7 +268,7 @@ function MemoryCopiesCard() {
         <SaveBar dirty={dirty} busy={save.isPending} canSave={!turnsOn || (current.acknowledged && !short)} onSave={() => save.mutate(current)} sticky={false} />
         {data.restart_required && <span className="text-xs text-warn">{t("cacheSettings.savedRestartSolarrTo")}</span>}
       </div>
-      {save.isError && <p className="text-xs text-danger">{t("cacheSettings.refusedTheContainerDoes")}</p>}
+      {save.isError && <Failed error={save.error}>{t("cacheSettings.refusedTheContainerDoes")}</Failed>}
       {data.notice && <p className="text-xs text-warn">{data.notice}</p>}
     </Card>
   );
@@ -385,7 +386,7 @@ function DatabaseMemoryCard() {
             {t("cacheSettings.savedAsConfiguredKbMb", { configured_kb: Math.round(data.configured_kb / 1024), running_kb: Math.round(data.running_kb / 1024) })}
           </p>
         )}
-        {save.isError && <p className="text-xs text-danger">{t("cacheSettings.thatSizeWasRefused")}</p>}
+        {save.isError && <Failed error={save.error}>{t("cacheSettings.thatSizeWasRefused")}</Failed>}
         <ul className="flex flex-col gap-2">
           {data.databases.map((row) => (
             <li key={row.name} className="flex flex-col gap-1">

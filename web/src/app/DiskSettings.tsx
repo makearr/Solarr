@@ -1,5 +1,4 @@
 import { t } from "@/lib/i18n";
-import { useWhenChanged } from "@/lib/useWhenChanged";
 import { PageHeader } from "@/ui/PageHeader";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -69,18 +68,17 @@ function DiskSettings() {
     // The timings measurement runs in the background: look again while it does.
     refetchInterval: (query) => (query.state.data?.timings_measuring ? 3000 : false),
   });
+  // Only what was typed: the report is read again while a measurement runs, and must not take it back.
   const [groups, setGroups] = useState<Record<string, string>>({});
-
-  useWhenChanged([report.data], () => {
-    if (!report.data) return;
-    setGroups(Object.fromEntries(report.data.paths.map((row) => [row.path, row.group])));
-  });
 
   const store = (data: DiskReport) => queryClient.setQueryData(["disk"], data);
   const save = useMutation({
     meta: { handlesErrors: true },
     mutationFn: (overrides: Record<string, string>) => ok(api.PUT("/settings/disk", { body: { groups: overrides } })),
-    onSuccess: store,
+    onSuccess: (data) => {
+      store(data);
+      setGroups({});
+    },
   });
   const setScan = useMutation({
     mutationFn: (hours: number) => ok(api.PUT("/settings/disk/scan", { body: { interval_hours: hours } })),
@@ -94,7 +92,7 @@ function DiskSettings() {
 
   // Only a label that differs from what was detected is a correction; the rest stay automatic.
   const typed = (row: { path: string; group: string }) => (groups[row.path] ?? row.group).trim();
-  const corrections = Object.fromEntries(data.paths.filter((row) => typed(row) !== (data.paths.find((p) => p.path === row.path)?.detected_group ?? "")).map((row) => [row.path, typed(row)]));
+  const corrections = Object.fromEntries(data.paths.filter((row) => typed(row) !== (row.detected_group ?? "")).map((row) => [row.path, typed(row)]));
   const dirty = JSON.stringify(corrections) !== JSON.stringify(Object.fromEntries(data.paths.filter((row) => row.overridden).map((row) => [row.path, row.group])));
 
   return (
@@ -143,7 +141,7 @@ function DiskSettings() {
         </div>
         <div className="flex items-center gap-3">
           <Button disabled={!dirty || save.isPending} onClick={() => save.mutate(corrections)}>{t("diskSettings.saveCorrections")}</Button>
-          {save.error && <span className="text-xs text-danger">{String(save.error)}</span>}
+          {save.error && <span className="text-xs text-danger">{problemText(save.error)}</span>}
         </div>
       </Card>
 

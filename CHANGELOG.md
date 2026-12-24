@@ -333,6 +333,9 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Sizes read the same on every page (binary units), and the blocklist shows more than its first 100 entries.
 - Calendar: no empty extra week in the month the clocks change. Command palette: the chosen entry stays in view.
 - Deleting a crossover event asks first.
+- New: the name, address and key of an indexer or download client can be changed after it was added.
+- Fixed: adding a client or indexer whose companion could not be added no longer adds it twice on the next try; an import of more than 200 units shows all of them.
+- Fixed: Discover and the defective files no longer ask without end for a page that fails, and a failed action says the server's reason.
 
 ## 2026.12.2.1926 — 2026-12-15
 

@@ -9,6 +9,7 @@ import type { components } from "@/api/schema";
 import { inputStyle, labelStyle } from "@/ui/form";
 
 import { Card, SaveBar, Toggle } from "./SettingsCard";
+import { Failed } from "@/ui/Failed";
 
 type NetworkSettings = components["schemas"]["NetworkSettings"];
 type NetworkUpdate = components["schemas"]["NetworkSettingsUpdate"];
@@ -44,11 +45,7 @@ export function Network() {
         {t("network.whereSolarrListensHowIt")}
       </p>
       <NetworkForm network={network.data} onSave={(body) => update.mutate(body)} busy={update.isPending} />
-      {update.isError && (
-        <p className="text-sm text-danger">
-          {t("network.refused")}
-        </p>
-      )}
+      {update.isError && <Failed error={update.error} className="text-sm text-danger">{t("network.refused")}</Failed>}
     </section>
   );
 }

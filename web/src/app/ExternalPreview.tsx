@@ -4,6 +4,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
+import { formatPlaytime } from "@/lib/format";
 import { t, type MessageKey } from "@/lib/i18n";
 import { remoteImage } from "@/lib/remoteImage";
 import { useLibrary } from "@/lib/useLibrary";
@@ -43,10 +44,6 @@ const factLabel = (key: string) => {
 
 const PART_ROW_HEIGHT = 32;
 const PARTS_VIEWPORT_ROWS = 12;
-
-function duration(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
 
 /** The provider's facts, ratings, people and parts of an item the library lacks, laid out as the library's own item page does. */
 export function ExternalPreview({ preview, categoryId }: { preview: Preview; categoryId: string }) {
@@ -129,7 +126,7 @@ function PreviewGroup({ group, groupName }: { group: Preview["groups"][number]; 
                 <span className="w-10 shrink-0 text-right tabular-nums text-ink-muted">{part.number}</span>
                 <span className="min-w-0 flex-1 truncate">{part.title}</span>
                 {part.date && <span className="shrink-0 text-xs text-ink-muted">{part.date}</span>}
-                {part.duration_sec ? <span className="w-12 shrink-0 text-right text-xs tabular-nums text-ink-muted">{duration(part.duration_sec)}</span> : null}
+                {part.duration_sec ? <span className="w-12 shrink-0 text-right text-xs tabular-nums text-ink-muted">{formatPlaytime(part.duration_sec * 1000)}</span> : null}
               </li>
             );
           })}

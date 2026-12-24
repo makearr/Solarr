@@ -49,13 +49,6 @@ function usePreviewPlaceholders(): boolean {
   return shown && general.data?.video_previews === true;
 }
 
-const VIDEO_MEDIA_TYPES: ReadonlySet<string> = new Set(["tv", "movie", "adult"]);
-
-/** Whether a media type's files are videos, so its file rows carry a preview frame. */
-export function isVideoType(mediaType: string | undefined): boolean {
-  return mediaType !== undefined && VIDEO_MEDIA_TYPES.has(mediaType);
-}
-
 /** Stands where a video's preview picture will be, with the way to the settings that make it. */
 function PreviewPlaceholder({ wide = false, className = "" }: { wide?: boolean; className?: string }) {
   const navigate = useNavigate();

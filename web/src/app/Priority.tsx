@@ -9,6 +9,7 @@ import type { components } from "@/api/schema";
 import { inputStyle, labelStyle } from "@/ui/form";
 
 import { Card, Field, SaveBar } from "./SettingsCard";
+import { Failed } from "@/ui/Failed";
 
 type PrioritySettings = components["schemas"]["PrioritySettings"];
 type RequestShares = components["schemas"]["RequestShares"];
@@ -46,7 +47,7 @@ export function Priority() {
         {t("searching.movedHere")} <Link to="/settings/searching" className="text-accent hover:underline">{t("searching.link")}</Link>
       </p>
       <PriorityForm priority={priority.data} onSave={(body) => update.mutate(body)} busy={update.isPending} />
-      {update.isError && <p className="text-sm text-danger">{t("importLists.refused")}</p>}
+      {update.isError && <Failed error={update.error} className="text-sm text-danger">{t("importLists.refused")}</Failed>}
     </section>
   );
 }

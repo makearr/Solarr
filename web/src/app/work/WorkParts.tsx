@@ -16,7 +16,7 @@ import { ConfirmDialog } from "@/ui/ConfirmDialog";
 
 import { useShowThumbnails } from "@/lib/interfacePreferences";
 
-import { FileThumb, isVideoType } from "../FileThumb";
+import { FileThumb } from "../FileThumb";
 import { PlayButton } from "../player/PlayButton";
 import { ReadButton } from "../reader/ReadButton";
 import { useUnsearched } from "@/lib/useUnsearched";
@@ -280,7 +280,7 @@ function PartRow({
   const scene = sceneNumber(part);
   const [thumbnails] = useShowThumbnails();
   // A video's episode row leads with its file's frame; a row without a file keeps the space, so the titles line up.
-  const framed = thumbnails && isVideoType(info?.key);
+  const framed = thumbnails && info?.video_files === true;
   return (
     <tr ref={rowRef} className={`border-b border-border-subtle last:border-0 align-top ${focused ? "bg-accent/10" : ""}`}>
       <td className="w-9 px-3 py-1.5">

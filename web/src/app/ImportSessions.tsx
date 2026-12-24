@@ -11,6 +11,7 @@ import { useLibraryLabel } from "@/lib/libraryLabel";
 import { invalidateWorkLists, useCategories, useImportSettings } from "@/lib/resources";
 import { useLibrary } from "@/lib/useLibrary";
 import { useMediaTypes } from "@/lib/useMediaTypes";
+import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { inputStyle } from "@/ui/form";
 import { IdentificationCandidates } from "./IdentificationCandidates";
@@ -18,6 +19,7 @@ import { IdentifyAs, type IdentityChoice, queryFromPath } from "./IdentifyAs";
 import type { TransferMethod } from "./ImportRules";
 import { useConfirm } from "@/ui/useConfirm";
 import { PanelMessage } from "@/ui/Message";
+import { Failed } from "@/ui/Failed";
 
 type ImportSession = components["schemas"]["ImportSession"];
 type ImportUnit = components["schemas"]["ImportUnit"];
@@ -370,7 +372,7 @@ function SessionRow({
           {commitHeld.data?.already_queued && (
             <span className="text-ink-muted">{t("importSessions.aPlacementOfThisImport")}</span>
           )}
-          {commitHeld.isError && <span className="text-danger">{t("import.thatCouldNotBe2")}</span>}
+          {commitHeld.isError && <Failed error={commitHeld.error} inline className="text-danger">{t("import.thatCouldNotBe2")}</Failed>}
         </div>
       )}
     </div>
@@ -422,19 +424,24 @@ function AssignCategory({ sessionId }: { sessionId: number }) {
       >
         {t("importSessions.assign")}
       </button>
-      {assign.isError && <span className="text-danger">{t("import.couldNotAssign")}</span>}
+      {assign.isError && <Failed error={assign.error} inline className="text-danger">{t("import.couldNotAssign")}</Failed>}
       {assign.isSuccess && <span className="text-ink-muted">{t("importSessions.placingWhatWasAlreadyDecided")}</span>}
     </div>
   );
 }
 
+const UNIT_PAGE = 200;
+
 export function UnitList({ sessionId }: { sessionId: number }) {
-  const units = useQuery({
+  const units = useInfiniteQuery({
     queryKey: ["import-units", sessionId],
-    queryFn: () => ok(api.GET("/import/sessions/{id}/units", {
-      params: { path: { id: sessionId }, query: { limit: 200 } },
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => ok(api.GET("/import/sessions/{id}/units", {
+      params: { path: { id: sessionId }, query: { after_id: pageParam, limit: UNIT_PAGE } },
     })),
+    getNextPageParam: (page) => (page.length < UNIT_PAGE ? undefined : page.at(-1)?.id),
   });
+  const shown = units.data?.pages.flat() ?? [];
 
   const queryClient = useQueryClient();
   const session = useQuery({
@@ -446,7 +453,7 @@ export function UnitList({ sessionId }: { sessionId: number }) {
   // "Place all identified" (asked 2026-09-30): every waiting unit matched at or above the import's own
   // confidence; the uncertain ones stay for review.
   const threshold = importSettings.data?.auto_commit_confidence ?? 0.9;
-  const identified = (units.data ?? []).filter(
+  const identified = shown.filter(
     (unit) => unit.decision === "QUEUE" && (unit.candidates?.length ?? 0) > 0 && unit.confidence >= threshold,
   );
   const placeAll = useMutation({
@@ -468,10 +475,10 @@ export function UnitList({ sessionId }: { sessionId: number }) {
 
   return (
     <div className="min-w-0 flex-1 rounded-lg border border-border-subtle bg-surface">
-      {units.data && units.data.length > 0 && (
+      {shown.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle px-3 py-2 text-xs text-ink-muted">
-          <span className="flex-1">{describeSessionTransfers(units.data)}</span>
-          {placeAll.isError && <span className="text-danger">{t("import.placingStoppedAtA")}</span>}
+          <span className="flex-1">{describeSessionTransfers(shown)}</span>
+          {placeAll.isError && <Failed error={placeAll.error} inline className="text-danger">{t("import.placingStoppedAtA")}</Failed>}
           <button
             type="button"
             disabled={identified.length === 0 || placeAll.isPending}
@@ -485,13 +492,18 @@ export function UnitList({ sessionId }: { sessionId: number }) {
       )}
       {units.isLoading && <PanelMessage>{t("importSessions.loadingUnits")}</PanelMessage>}
       {units.error !== null && <PanelMessage>{t("import.unitsCouldNotBe")}</PanelMessage>}
-      {units.data && units.data.length === 0 && <PanelMessage>{t("import.nothingFoundUnderThis")}</PanelMessage>}
-      {units.data && units.data.length > 0 && (
+      {units.data && shown.length === 0 && <PanelMessage>{t("import.nothingFoundUnderThis")}</PanelMessage>}
+      {shown.length > 0 && (
         <ul className="divide-y divide-border-subtle">
-          {units.data.map((unit) => (
+          {shown.map((unit) => (
             <UnitRow key={unit.id} sessionId={sessionId} unit={unit} categoryId={categoryId} />
           ))}
         </ul>
+      )}
+      {units.hasNextPage && (
+        <div className="p-3">
+          <Button busy={units.isFetchingNextPage} onClick={() => void units.fetchNextPage()}>{t("tags.showMore")}</Button>
+        </div>
       )}
     </div>
   );

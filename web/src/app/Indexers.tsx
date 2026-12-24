@@ -7,17 +7,33 @@ import { CircleHelp } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
-import { missingDownloader } from "@/lib/indexerCatalog";
+import { editableFields, indexerSecret, missingDownloader } from "@/lib/indexerCatalog";
 import { useDownloaderKinds, useIndexerKinds } from "@/lib/resources";
 import { usePreference } from "@/lib/usePreference";
 import { isTierVisible, useTier } from "@/lib/useTier";
 import { Button } from "@/ui/Button";
 import { RemoveButton } from "@/ui/RemoveButton";
 import { inputStyle, labelStyle, addFormStyle } from "@/ui/form";
+import { problemText } from "@/lib/useNotifications";
+import { SpecField } from "./IndexerCatalog";
 import { SaveBar } from "./SettingsCard";
+import { Failed } from "@/ui/Failed";
 
 type Indexer = components["schemas"]["Indexer"];
+type IndexerKind = components["schemas"]["IndexerKind"];
 type ConnectionTestResult = components["schemas"]["ConnectionTestResult"];
+
+/** Changes some facts of an indexer. PATCH clears the proxy address and categories it is not given, so the rest is sent as it stands. */
+function patchIndexer(indexer: Indexer, change: Partial<components["schemas"]["UpdateIndexerRequest"]>) {
+  return ok(api.PATCH("/indexers/{id}", {
+    params: { path: { id: indexer.id } },
+    body: {
+      name: indexer.name, impl: indexer.impl, base_url: indexer.base_url, priority: indexer.priority,
+      enabled: indexer.enabled, egress_proxy_url: indexer.egress_proxy_url, music_categories: indexer.music_categories,
+      ...change,
+    },
+  }));
+}
 
 /** Stage 5, ADR-37/43/47: search providers -- Newznab/Torznab, Prowlarr's API indexers and Soulseek, chosen from
  *  the catalog (/connections/indexers/add). A public one may need no API key at all. */
@@ -35,6 +51,7 @@ export function Indexers() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["downloaders"] }),
   });
   const expert = isTierVisible(useTier(), "expert");
+  const [editing, setEditing] = useState<number>();
   const [explainPriority, setExplainPriority] = useState(false);
 
   const indexers = useQuery({
@@ -46,21 +63,7 @@ export function Indexers() {
 
   const update = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: async (args: { indexer: Indexer; enabled: boolean; priority: number }) => {
-      // PATCH replaces every field this form can change -- egress_proxy_url
-      // has to be resent from the current row or toggling "enabled" would
-      // silently wipe it (the same staleness shape todo 4.6's category edit
-      // already found once, avoided here by construction).
-      await ok(api.PATCH("/indexers/{id}", {
-        params: { path: { id: args.indexer.id } },
-        body: {
-          name: args.indexer.name, impl: args.indexer.impl, base_url: args.indexer.base_url,
-          priority: args.priority, enabled: args.enabled,
-          egress_proxy_url: args.indexer.egress_proxy_url,
-          music_categories: args.indexer.music_categories,
-        },
-      }));
-    },
+    mutationFn: ({ indexer, ...change }: { indexer: Indexer; enabled?: boolean; priority?: number }) => patchIndexer(indexer, change),
     onSuccess: invalidate,
   });
 
@@ -148,7 +151,7 @@ export function Indexers() {
                       type="checkbox"
                       checked={indexer.enabled}
                       disabled={update.isPending}
-                      onChange={(event) => update.mutate({ indexer, enabled: event.target.checked, priority: indexer.priority })}
+                      onChange={(event) => update.mutate({ indexer, enabled: event.target.checked })}
                     />
                     {indexer.enabled ? t("indexers.active") : t("indexers.paused")}
                   </label>
@@ -160,6 +163,12 @@ export function Indexers() {
                   >
                     {test.isPending && test.variables === indexer.id ? t("mediaServers.testing") : t("mediaServers.test")}
                   </button>
+                  <button
+                    type="button"
+                    aria-expanded={editing === indexer.id}
+                    onClick={() => setEditing(editing === indexer.id ? undefined : indexer.id)}
+                    className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink"
+                  >{t("mediaServers.edit")}</button>
                   <RemoveButton
                     aria-label={t("indexers.remove", { name: indexer.name })}
                     confirm={{ title: t("indexers.removeThisIndexer"), body: t("indexers.removesAndItsStoredApiKey", { name: indexer.name }) }}
@@ -173,14 +182,17 @@ export function Indexers() {
                   key={indexer.priority}
                   value={indexer.priority}
                   busy={update.isPending}
-                  onSave={(priority) => update.mutate({ indexer, enabled: indexer.enabled, priority })}
+                  onSave={(priority) => update.mutate({ indexer, priority })}
                 />
                 {indexer.caps_fetched_at ? t("indexers.capabilitiesLastRead", { value: new Date(indexer.caps_fetched_at).toLocaleString() }) : t("indexers.capabilitiesNeverRead")}
                 {expert && indexer.egress_proxy_url ? t("indexers.flaresolverrProxy", { egress_proxy_url: indexer.egress_proxy_url }) : ""}
               </span>
+              {editing === indexer.id && (
+                <ConnectionForm indexer={indexer} kind={kindOf(indexer)} onSaved={invalidate} onDone={() => setEditing(undefined)} />
+              )}
               <UpstreamKey indexer={indexer} onSaved={invalidate} />
               <ProxyPicker indexer={indexer} onSaved={invalidate} />
-              <ClientPicker indexer={indexer} onSaved={invalidate} />
+              {kindOf(indexer) && <ClientPicker indexer={indexer} protocol={kindOf(indexer)!.protocol} onSaved={invalidate} />}
               <QueryLimit indexer={indexer} onSaved={invalidate} />
               <MusicCategories indexer={indexer} onSaved={invalidate} />
               {(() => {
@@ -198,7 +210,7 @@ export function Indexers() {
                       {t("indexers.addLabelAsADownload", { label: companion.label })}
                     </button>
                     <button type="button" onClick={() => setDismissed([...dismissed, key])} className="hover:text-ink">{t("downloaders.notNow")}</button>
-                    {addCompanion.isError && <span className="text-danger">{t("indexers.itCouldNotBe")}</span>}
+                    {addCompanion.isError && <Failed error={addCompanion.error} inline className="text-danger">{t("indexers.itCouldNotBe")}</Failed>}
                   </span>
                 );
               })()}
@@ -212,7 +224,7 @@ export function Indexers() {
           ))}
         </ul>
       ) : (
-        !indexers.isLoading && (
+        indexers.data && (
           <p className="rounded-lg border border-border-subtle bg-surface p-3 text-sm text-ink-muted">
             {t("indexers.noIndexerIsConfigured")}
           </p>
@@ -232,6 +244,82 @@ export function Indexers() {
         </div>
       </details>
     </div>
+  );
+}
+
+/** An indexer's name, address and credentials; empty credentials keep the stored ones. */
+function ConnectionForm({ indexer, kind, onSaved, onDone }: {
+  indexer: Indexer; kind: IndexerKind | undefined; onSaved: () => void; onDone: () => void;
+}) {
+  const [name, setName] = useState(indexer.name);
+  const [baseUrl, setBaseUrl] = useState(indexer.base_url);
+  const [user, setUser] = useState("");
+  const [secret, setSecret] = useState("");
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const siteFields = kind ? editableFields(kind) : [];
+  const typed = user !== "" || secret !== "" || Object.keys(fields).length > 0;
+  const save = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: async () => {
+      await patchIndexer(indexer, { name: name.trim(), base_url: baseUrl.trim() });
+      if (!typed) return;
+      await ok(api.POST("/indexers/{id}/apikey", {
+        params: { path: { id: indexer.id } }, body: { api_key: kind ? indexerSecret(kind, user, secret, fields) : secret },
+      }));
+    },
+    onSuccess: onDone,
+    // Also after a failure: the name may be saved although the key was not.
+    onSettled: onSaved,
+  });
+  // Both parts are stored as one, so half of a pair would lose the other half.
+  const half = kind?.user_label !== undefined && (user === "") !== (secret === "");
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2 border-t border-border-subtle pt-2 text-xs"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate();
+      }}
+    >
+      <label className="flex min-w-32 flex-col gap-1 text-ink-muted">
+        {t("mediaServers.name")}
+        <input className={inputStyle} value={name} autoComplete="off" onChange={(event) => setName(event.target.value)} />
+      </label>
+      <label className="flex min-w-48 flex-1 flex-col gap-1 text-ink-muted">
+        {t("mediaServers.address")}
+        <input className={inputStyle} value={baseUrl} autoComplete="off" onChange={(event) => setBaseUrl(event.target.value)} />
+      </label>
+      {siteFields.map((field) => (
+        <SpecField
+          key={field.name}
+          field={field}
+          value={fields[field.name] ?? field.default ?? ""}
+          onChange={(value) => setFields({ ...fields, [field.name]: value })}
+        />
+      ))}
+      {siteFields.length === 0 && kind?.user_label && (
+        <label className="flex min-w-32 flex-col gap-1 text-ink-muted">
+          {kind.user_label}
+          <input className={inputStyle} value={user} autoComplete="off" onChange={(event) => setUser(event.target.value)} />
+        </label>
+      )}
+      {siteFields.length === 0 && (!kind || kind.secret_label) && (
+        <label className="flex min-w-40 flex-col gap-1 text-ink-muted">
+          {kind?.secret_label ?? t("indexers.apiKeyOptional")}
+          <input
+            className={inputStyle}
+            type="password"
+            value={secret}
+            placeholder={indexer.api_key.has_value ? t("downloaders.leaveEmptyToKeepTheOne") : ""}
+            autoComplete="off"
+            onChange={(event) => setSecret(event.target.value)}
+          />
+        </label>
+      )}
+      <Button type="submit" disabled={save.isPending || name.trim() === "" || baseUrl.trim() === "" || half}>{t("mediaServers.save")}</Button>
+      {siteFields.length > 0 && indexer.api_key.has_value && <p className="w-full text-ink-muted">{t("indexers.fillAllToChange")}</p>}
+      {save.isError && <p className="w-full text-danger">{problemText(save.error)}</p>}
+    </form>
   );
 }
 
@@ -380,16 +468,7 @@ function MusicCategories({ indexer, onSaved }: { indexer: Indexer; onSaved: () =
   const [text, setText] = useState(current);
   const save = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: async () => {
-      await ok(api.PATCH("/indexers/{id}", {
-        params: { path: { id: indexer.id } },
-        body: {
-          name: indexer.name, impl: indexer.impl, base_url: indexer.base_url, priority: indexer.priority,
-          enabled: indexer.enabled, egress_proxy_url: indexer.egress_proxy_url,
-          music_categories: parseCategories(text),
-        },
-      }));
-    },
+    mutationFn: () => patchIndexer(indexer, { music_categories: parseCategories(text) }),
     onSuccess: onSaved,
   });
   return (
@@ -411,7 +490,7 @@ function MusicCategories({ indexer, onSaved }: { indexer: Indexer; onSaved: () =
         />
       </label>
       <SaveBar dirty={text !== current} busy={save.isPending} sticky={false} />
-      {save.isError && <span className="text-danger">{t("indexers.refused")}</span>}
+      {save.isError && <Failed error={save.error} inline className="text-danger">{t("indexers.refused")}</Failed>}
       <span>{listedMedia(indexer.categories_json)}</span>
     </form>
   );
@@ -533,7 +612,6 @@ function Proxies() {
   );
 }
 
-/** Which proxy of the list one indexer's requests go through. */
 /** An indexer taken over from Prowlarr that still searches through it, because Prowlarr hides the site's key. */
 function UpstreamKey({ indexer, onSaved }: { indexer: Indexer; onSaved: () => void }) {
   const [key, setKey] = useState("");
@@ -570,18 +648,11 @@ function UpstreamKey({ indexer, onSaved }: { indexer: Indexer; onSaved: () => vo
   );
 }
 
+/** Which proxy of the list one indexer's requests go through. */
 function ProxyPicker({ indexer, onSaved }: { indexer: Indexer; onSaved: () => void }) {
   const proxies = useQuery({ queryKey: ["proxies"], queryFn: () => ok(api.GET("/proxies")) });
   const save = useMutation({
-    mutationFn: (proxyId: number) =>
-      ok(api.PATCH("/indexers/{id}", {
-        params: { path: { id: indexer.id } },
-        body: {
-          name: indexer.name, impl: indexer.impl, base_url: indexer.base_url, priority: indexer.priority,
-          enabled: indexer.enabled, egress_proxy_url: indexer.egress_proxy_url, music_categories: indexer.music_categories,
-          proxy_id: proxyId,
-        },
-      })),
+    mutationFn: (proxyId: number) => patchIndexer(indexer, { proxy_id: proxyId }),
     onSuccess: onSaved,
   });
   if (!proxies.data || proxies.data.length === 0) return null;
@@ -604,21 +675,12 @@ function ProxyPicker({ indexer, onSaved }: { indexer: Indexer; onSaved: () => vo
 }
 
 /** Which download client an indexer's releases go to: any that takes the protocol, or one of them. */
-function ClientPicker({ indexer, onSaved }: { indexer: Indexer; onSaved: () => void }) {
+function ClientPicker({ indexer, protocol, onSaved }: { indexer: Indexer; protocol: IndexerKind["protocol"]; onSaved: () => void }) {
   const downloaders = useQuery({ queryKey: ["downloaders"], queryFn: () => ok(api.GET("/downloaders")) });
   const save = useMutation({
-    mutationFn: (clientId: number) =>
-      ok(api.PATCH("/indexers/{id}", {
-        params: { path: { id: indexer.id } },
-        body: {
-          name: indexer.name, impl: indexer.impl, base_url: indexer.base_url, priority: indexer.priority,
-          enabled: indexer.enabled, egress_proxy_url: indexer.egress_proxy_url, music_categories: indexer.music_categories,
-          download_client_id: clientId,
-        },
-      })),
+    mutationFn: (clientId: number) => patchIndexer(indexer, { download_client_id: clientId }),
     onSuccess: onSaved,
   });
-  const protocol = kindProtocol(indexer.impl);
   const fitting = (downloaders.data ?? []).filter((client) => client.protocol === protocol);
   if (fitting.length < 2 && !indexer.download_client_id) return null;
   return (
@@ -639,26 +701,11 @@ function ClientPicker({ indexer, onSaved }: { indexer: Indexer; onSaved: () => v
   );
 }
 
-/** How an implementation's releases are downloaded: usenet for Newznab, soulseek's own, else torrent. */
-function kindProtocol(impl: string): string {
-  if (impl === "newznab") return "usenet";
-  if (impl === "soulseek") return "ddl";
-  return "torrent";
-}
-
 /** The most requests an hour the indexer allows, if it states one; Solarr paces itself 20% under it and backs off on a limit error. */
 function QueryLimit({ indexer, onSaved }: { indexer: Indexer; onSaved: () => void }) {
   const [text, setText] = useState(indexer.queries_per_hour ? String(indexer.queries_per_hour) : "");
   const save = useMutation({
-    mutationFn: (limit: number) =>
-      ok(api.PATCH("/indexers/{id}", {
-        params: { path: { id: indexer.id } },
-        body: {
-          name: indexer.name, impl: indexer.impl, base_url: indexer.base_url, priority: indexer.priority,
-          enabled: indexer.enabled, egress_proxy_url: indexer.egress_proxy_url, music_categories: indexer.music_categories,
-          queries_per_hour: limit,
-        },
-      })),
+    mutationFn: (limit: number) => patchIndexer(indexer, { queries_per_hour: limit }),
     onSuccess: onSaved,
   });
   const current = indexer.queries_per_hour ? String(indexer.queries_per_hour) : "";

@@ -9,6 +9,7 @@ import { useDownloaderKinds, useLibraries } from "@/lib/resources";
 
 import { ClientOptionsForm } from "./Downloaders";
 import type { components } from "@/api/schema";
+import { Failed } from "@/ui/Failed";
 
 type ArrApp = components["schemas"]["ArrApp"];
 type ArrDownloadClient = components["schemas"]["ArrDownloadClient"];
@@ -96,7 +97,7 @@ function UseIndexers({ instanceId }: { instanceId: number }) {
         </button>
       )}
       {use.isSuccess && <p className="text-xs text-ink-muted">{t("arrConnectionTools.addedUnderConnectionsIndexers", { added: use.data.added })}</p>}
-      {use.isError && <p className="text-xs text-danger">{t("arrConnectionTools.notEveryIndexerCould")}</p>}
+      {use.isError && <Failed error={use.error}>{t("arrConnectionTools.notEveryIndexerCould")}</Failed>}
     </section>
   );
 }

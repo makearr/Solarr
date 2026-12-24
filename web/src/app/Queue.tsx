@@ -12,6 +12,7 @@ import { DataTable, type DataColumn } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Message } from "@/ui/Message";
 import { formatBytes } from "@/lib/format";
+import { Failed } from "@/ui/Failed";
 
 type QueueItem = components["schemas"]["QueueItem"];
 type QueueClient = components["schemas"]["QueueClient"];
@@ -228,7 +229,7 @@ function RemoveCell({ item }: { item: QueueItem }) {
             {t("mediaServers.cancel")}
           </button>
         </span>
-        {remove.isError && <span className="text-danger">{t("queue.itCouldNotBe")}</span>}
+        {remove.isError && <Failed error={remove.error} inline className="text-danger">{t("queue.itCouldNotBe")}</Failed>}
       </span>
     );
   }

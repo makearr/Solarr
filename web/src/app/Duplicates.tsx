@@ -18,6 +18,7 @@ import { SimilarVideos } from "./SimilarVideos";
 import { Copy } from "lucide-react";
 import { EmptyState } from "@/ui/EmptyState";
 import { formatBytes, formatPlaytime } from "@/lib/format";
+import { Failed } from "@/ui/Failed";
 
 const skipReasons: Record<string, string> = {
   missing: "not found on disk",
@@ -93,7 +94,7 @@ function IdenticalCopies({ categoryId }: { categoryId: number }) {
           >
             {queued ? t("importLists.queued") : t("duplicates.linkIdenticalFiles")}
           </Button>
-          {start.isError && <span className="text-xs text-danger">{t("duplicates.notQueuedThisNeedsManage")}</span>}
+          {start.isError && <Failed error={start.error} inline>{t("duplicates.notQueuedThisNeedsManage")}</Failed>}
           {queued && <span className="text-xs text-ink-muted">{t("duplicates.runningInTheBackgroundSee")}</span>}
         </div>
       )}
@@ -195,7 +196,7 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
           <button type="button" onClick={() => setConfirming(true)} className="rounded-md bg-accent px-3 py-1 text-xs text-accent-ink">
             {t("duplicates.keepThisCopyDealWith")}
           </button>
-          {apply.isError && <span className="text-xs text-danger">{t("duplicates.thatCouldNotBeDone")}</span>}
+          {apply.isError && <Failed error={apply.error} inline>{t("duplicates.thatCouldNotBeDone")}</Failed>}
         </div>
       )}
       <Dialog.Root open={confirming} onOpenChange={setConfirming}>
@@ -245,8 +246,6 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
   );
 }
 
-/** Parts this library holds more than once, not found by their bytes: for music by audio fingerprint (artist, title and length until a file is fingerprinted), so a flac
- *  and a 96 kbit mp3 of one song are one track twice; otherwise two files on one part. Choose the copy to keep. */
 /** How many groups are added each time the end of the list comes into view. */
 const GROUPS_PER_STEP = 20;
 
@@ -277,7 +276,9 @@ export function Duplicates() {
   return <DuplicatesBody categoryId={categoryId} />;
 }
 
-/** One library's duplicates; `embedded` drops the page header and padding for a section of Manage > Files. */
+/** Parts this library holds more than once, not found by their bytes: for music by audio fingerprint (artist, title and length until a file is fingerprinted), so a flac
+ *  and a 96 kbit mp3 of one song are one track twice; otherwise two files on one part. Choose the copy to keep.
+ *  `embedded` drops the page header and padding for a section of Manage > Files. */
 export function DuplicatesBody({ categoryId, embedded = false }: { categoryId?: string; embedded?: boolean }) {
   const library = useLibrary(categoryId);
   const info = useMediaTypes().find((type) => type.key === library?.media_type);

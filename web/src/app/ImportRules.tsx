@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, HelpCircle } from "lucide-react";
 import { api, ok } from "@/api/client";
 import { t } from "@/lib/i18n";
 import type { components } from "@/api/schema";
 import { useImportSettings } from "@/lib/resources";
+import { Dialog } from "@/ui/Dialog";
+import { Failed } from "@/ui/Failed";
 
 /** Lidarr's own "rename tracks" switch, at the import boundary: on, a file
  *  is named by the library's template; off, it keeps the name it arrived
@@ -47,7 +49,7 @@ function RenameOnImportControl() {
           </span>
         </span>
       </label>
-      {update.isError && <p className="text-danger">{t("downloadFolders.thatCouldNotBe")}</p>}
+      {update.isError && <Failed error={update.error} className="text-danger">{t("downloadFolders.thatCouldNotBe")}</Failed>}
     </fieldset>
   );
 }
@@ -105,7 +107,7 @@ function LargestArchiveControl() {
       <span className="text-[0.6875rem] text-ink-muted">
         {t("import.largestArchiveHelp")}
       </span>
-      {update.isError && <p className="text-danger">{t("import.largestArchiveFailed")}</p>}
+      {update.isError && <Failed error={update.error} className="text-danger">{t("import.largestArchiveFailed")}</Failed>}
     </fieldset>
   );
 }
@@ -156,7 +158,7 @@ function HistoryKeepControl() {
         <span className="text-ink-muted">{t("import.historyDays")}</span>
       </label>
       <span className="text-[0.6875rem] text-ink-muted">{t("import.historyHelp")}</span>
-      {update.isError && <p className="text-danger">{t("import.historyFailed")}</p>}
+      {update.isError && <Failed error={update.error} className="text-danger">{t("import.historyFailed")}</Failed>}
     </fieldset>
   );
 }
@@ -211,7 +213,7 @@ function ThresholdControl() {
           </span>
         </label>
       ))}
-      {update.isError && <p className="text-danger">{t("downloadFolders.thatCouldNotBe")}</p>}
+      {update.isError && <Failed error={update.error} className="text-danger">{t("downloadFolders.thatCouldNotBe")}</Failed>}
     </fieldset>
   );
 }
@@ -396,46 +398,12 @@ export function TransferLadderEditor({
   );
 }
 
-/** The one explanation for all five methods, shown only when asked for. A
- *  plain overlay rather than a Radix dialog: no primitive is installed yet and
- *  one panel does not earn the dependency. */
+/** The one explanation for all five methods, shown only when asked for. */
 function TransferMethodHelp({ onClose }: { onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="transfer-help-title"
-        className="max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-lg border border-border-subtle bg-surface p-4 text-xs shadow-lg"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-2">
-          <h2 id="transfer-help-title" className="text-sm text-ink">
-            {t("importRules.transferMethods")}
-          </h2>
-          <button
-            type="button"
-            className="rounded px-2 py-0.5 text-ink-muted hover:text-ink"
-            onClick={onClose}
-          >
-            {t("action.close")}
-          </button>
-        </div>
-        <p className="pt-2 text-ink-muted">
-          {t("import.eachMethodIsTried")}
-        </p>
-        <dl className="flex flex-col gap-3 pt-3">
+    <Dialog title={t("importRules.transferMethods")} description={t("import.eachMethodIsTried")} onClose={onClose}>
+      <div className="text-xs">
+        <dl className="flex flex-col gap-3">
           {TRANSFER_METHODS.map((method) => (
             <div key={method.id}>
               <dt className="text-ink">
@@ -450,7 +418,7 @@ function TransferMethodHelp({ onClose }: { onClose: () => void }) {
           {t("import.methodsBelowCopy")}
         </p>
       </div>
-    </div>
+    </Dialog>
   );
 }
 

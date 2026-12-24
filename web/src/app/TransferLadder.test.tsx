@@ -79,7 +79,7 @@ test("the dialog closes again", async () => {
   fireEvent.click(screen.getByLabelText(/What do the import methods do/));
   await screen.findByRole("dialog");
 
-  fireEvent.click(screen.getByText("Close"));
+  fireEvent.click(screen.getByLabelText("Close"));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 

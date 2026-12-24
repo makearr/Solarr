@@ -10,6 +10,7 @@ import { inputStyle } from "@/ui/form";
 import { SaveBar } from "./SettingsCard";
 import { useConfirm } from "@/ui/useConfirm";
 import { formatBytes } from "@/lib/format";
+import { Failed } from "@/ui/Failed";
 
 const GB = 1024 * 1024 * 1024;
 
@@ -120,7 +121,7 @@ export function RecycleBin() {
             {empty.isPending ? t("recycleBin.emptying") : t("recycleBin.emptyRecycleBin")}
           </button>
         </div>
-        {empty.isError && <p className="text-xs text-danger">{t("recycleBin.theBinCouldNotBe")}</p>}
+        {empty.isError && <Failed error={empty.error}>{t("recycleBin.theBinCouldNotBe")}</Failed>}
         {empty.data && (
           <p className="text-xs text-ink-muted">
             {t("recycleBin.removedFiles", { count: empty.data.removed, size: formatBytes(empty.data.freed_bytes) })}

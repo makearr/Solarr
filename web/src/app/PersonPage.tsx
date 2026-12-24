@@ -37,6 +37,7 @@ import { HeartButton } from "@/ui/HeartButton";
 import { inputStyle, labelStyle } from "@/ui/form";
 import { PageMessage } from "@/ui/Message";
 import { formatPlaytime } from "@/lib/format";
+import { Failed } from "@/ui/Failed";
 
 type PersonWork = components["schemas"]["PersonWork"];
 type Credit = components["schemas"]["WorkCredit"];
@@ -476,7 +477,7 @@ function EditPerson({ person, onClose }: { person: PersonDetail; onClose: () => 
         {field(t("personPage.hairColour"), "hair")}
         {field("Tattoos", "tattoos")}
         {field("Piercings", "piercings")}
-        {save.isError && <p className="col-span-2 text-xs text-danger">{t("common.saveFailed")}</p>}
+        {save.isError && <Failed error={save.error} className="col-span-2 text-xs text-danger">{t("common.saveFailed")}</Failed>}
       </div>
     </Dialog>
   );
@@ -519,7 +520,7 @@ function MergePerson({ person, onClose }: { person: PersonDetail; onClose: () =>
           </p>
         )}
         <PersonPicker autoFocus exclude={person.id} label={t("personPage.findThePersonToMerge")} onPick={setTarget} />
-        {merge.isError && <p className="text-xs text-danger">{t("personPage.thatCouldNotBe3")}</p>}
+        {merge.isError && <Failed error={merge.error}>{t("personPage.thatCouldNotBe3")}</Failed>}
       </div>
     </Dialog>
   );

@@ -20,6 +20,7 @@ import { DefaultLanguagesEditor } from "./DefaultLanguages";
 import { LibraryLanguageSelect, LibraryTargetSelect } from "./LibraryTargetSelect";
 import { useConfirm } from "@/ui/useConfirm";
 import { AddLibraryTypeForm, LibraryFolders } from "./LibraryFolders";
+import { Failed } from "@/ui/Failed";
 
 type Category = components["schemas"]["LibraryCategory"];
 type CategorySettings = components["schemas"]["CategorySettings"];
@@ -185,11 +186,7 @@ export function Categories() {
         </p>
       )}
 
-      {remove.isError && (
-        <p className="text-xs text-danger">
-          {t("categories.removeRefused")}
-        </p>
-      )}
+      {remove.isError && <Failed error={remove.error}>{t("categories.removeRefused")}</Failed>}
 
       <AddLibraryForm />
     </Card>

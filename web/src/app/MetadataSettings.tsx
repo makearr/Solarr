@@ -15,6 +15,7 @@ import { Chip } from "@/ui/Chip";
 import { Card, SaveBar, Toggle } from "./SettingsCard";
 import { MetadataTypeTab, useLibraryTypeDefaults } from "./TypeDefaults";
 import { mediaTypeName } from "@/lib/mediaTypeIcon";
+import { Failed } from "@/ui/Failed";
 
 type Settings = components["schemas"]["MetadataSettings"];
 type Provider = components["schemas"]["MetadataProviderInfo"];
@@ -440,7 +441,7 @@ function GenericKeyForm({ provider }: { provider: Provider }) {
         </a>
         {t("metadataSettings.withoutAKeyTheProviderIs")}
       </ApiKeyForm>
-      {save.isError && <p className="text-xs text-danger">{t("metadataSettings.thatKeyCouldNot")}</p>}
+      {save.isError && <Failed error={save.error}>{t("metadataSettings.thatKeyCouldNot")}</Failed>}
     </>
   );
 }
@@ -462,7 +463,7 @@ function ProviderTest({ providerKey }: { providerKey: string }) {
       >
         {test.isPending ? t("metadataSettings.testing") : t("metadataSettings.testThisSource")}
       </button>
-      {test.isError && <span className="text-danger">{t("indexerCatalog.theTestCouldNot")}</span>}
+      {test.isError && <Failed error={test.error} inline className="text-danger">{t("indexerCatalog.theTestCouldNot")}</Failed>}
       {test.data && <span className={test.data.ok ? "text-ok" : "text-danger"}>{test.data.message}</span>}
     </div>
   );

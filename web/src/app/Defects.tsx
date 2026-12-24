@@ -96,7 +96,7 @@ export function DefectsBody({ categoryId, embedded = false }: { categoryId?: str
           {virtualizer.getVirtualItems().map((item) => {
             const row = rows[item.index];
             if (!row) return null;
-            if (item.index === rows.length - 3 && list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
+            if (item.index === rows.length - 3 && list.hasNextPage && !list.isFetchingNextPage && !list.isFetchNextPageError) void list.fetchNextPage();
             return (
               <label
                 key={row.media_object_id}

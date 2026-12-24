@@ -8,11 +8,13 @@ import { api, ok } from "@/api/client";
 import { fieldOptions, fieldValues, kindSecret, missingFields, newLabel, type FieldValues } from "@/lib/downloaderKinds";
 import { missingIndexer } from "@/lib/indexerCatalog";
 import { useDownloaderKinds, useDownloadFolders, useIndexerKinds } from "@/lib/resources";
+import { problemText } from "@/lib/useNotifications";
 import { usePreference } from "@/lib/usePreference";
 import type { components } from "@/api/schema";
 import { Button } from "@/ui/Button";
 import { RemoveButton } from "@/ui/RemoveButton";
 import { inputStyle } from "@/ui/form";
+import { Failed } from "@/ui/Failed";
 
 type Downloader = components["schemas"]["Downloader"];
 type DownloaderKind = components["schemas"]["DownloaderKind"];
@@ -176,7 +178,7 @@ export function Downloaders() {
                       {t("downloaders.addTheCompanionIndexer", { companion: companion.name })}
                     </button>
                     <button type="button" onClick={() => setDismissed([...dismissed, key])} className="hover:text-ink">{t("downloaders.notNow")}</button>
-                    {addCompanion.isError && <span className="text-danger">{t("indexers.itCouldNotBe")}</span>}
+                    {addCompanion.isError && <Failed error={addCompanion.error} inline className="text-danger">{t("indexers.itCouldNotBe")}</Failed>}
                   </span>
                 );
               })()}
@@ -214,6 +216,10 @@ export function Downloaders() {
   );
 }
 
+function samePath(one: string, other: string): boolean {
+  return one.replace(/\/$/, "") === other.replace(/\/$/, "");
+}
+
 /** Offers the folder a tested client reported as a download folder, unless it already is one. */
 function AddReportedFolder({ path, label }: { path: string; label: string }) {
   const queryClient = useQueryClient();
@@ -226,7 +232,7 @@ function AddReportedFolder({ path, label }: { path: string; label: string }) {
     },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["downloadfolders"] }),
   });
-  if (!folders.data || folders.data.some((folder) => folder.path.replace(/\/$/, "") === path.replace(/\/$/, ""))) return null;
+  if (!folders.data || folders.data.some((folder) => samePath(folder.path, path))) return null;
   return (
     <button
       type="button"
@@ -272,7 +278,7 @@ function ReadyQueueLimitEditor() {
       {dirty && (
         <Button type="button" disabled={save.isPending} onClick={() => save.mutate(current)}>{t("mediaServers.save")}</Button>
       )}
-      {save.isError && <span className="text-danger">{t("importLists.refused")}</span>}
+      {save.isError && <Failed error={save.error} inline className="text-danger">{t("importLists.refused")}</Failed>}
     </div>
   );
 }
@@ -306,6 +312,8 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
   const [addFolder, setAddFolder] = useState(true);
   const [localFolder, setLocalFolder] = useState("");
   const [addSearcher, setAddSearcher] = useState(false);
+  const queryClient = useQueryClient();
+  const folders = useDownloadFolders();
   const indexerKinds = useIndexerKinds();
   const searcher = indexerKinds.data?.find((one) => one.id === kind?.companion_indexer);
   const missing = missingFields(kind, fields);
@@ -327,7 +335,7 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
   const create = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async () => {
-      if (!kind) return;
+      if (!kind) return undefined;
       // A folder the client names differently from Solarr is Lidarr's remote path mapping.
       const mapped = kind.has_address && reported !== "" && localFolder !== "" && localFolder !== reported;
       const options: DownloaderOptions = {
@@ -346,7 +354,8 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
       };
       // The folder first: a folder Solarr cannot see would leave a client that can never be imported from.
       let folderId: number | undefined;
-      if (addFolder && localFolder) {
+      const known = (folders.data ?? []).some((folder) => samePath(folder.path, localFolder));
+      if (addFolder && localFolder && !known) {
         const added = await api.POST("/downloadfolders", { body: { path: localFolder, label: shownName, watch: false } });
         if (added.error) {
           throw new Error(
@@ -364,10 +373,14 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
       }
       if (searcher && addSearcher && data) {
         const companion = await api.POST("/downloaders/{id}/companion", { params: { path: { id: data.id } } });
-        if (companion.error) throw new Error(t("downloaders.theClientWasAddedTheIndexer", { name: searcher.name }));
+        // Said, not thrown: the client is there, and the form kept for another try would add it twice.
+        if (companion.error) return t("downloaders.theClientWasAddedTheIndexer", { name: searcher.name });
       }
+      return undefined;
     },
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["downloadfolders"] });
+      void queryClient.invalidateQueries({ queryKey: ["indexers"] });
       setBaseUrl("");
       setCredentials("");
       setUsername("");
@@ -466,7 +479,7 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
       {test.data && (
         <p className={`text-xs ${test.data.ok ? "text-ok" : "text-danger"}`}>{test.data.message}</p>
       )}
-      {test.isError && <p className="text-xs text-danger">{t("indexerCatalog.theTestCouldNot")}</p>}
+      {test.isError && <Failed error={test.error}>{t("indexerCatalog.theTestCouldNot")}</Failed>}
       {reported !== "" && (
         <div className="flex flex-wrap items-end gap-2 text-xs">
           <label className="flex items-center gap-2">
@@ -499,8 +512,9 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
         </Button>
       </div>
       {create.isError && (
-        <p className="text-xs text-danger">{(create.error as Error).message || t("downloaders.theClientCouldNotBe")}</p>
+        <p className="text-xs text-danger">{problemText(create.error)}</p>
       )}
+      {create.data && <p className="text-xs text-warn">{create.data}</p>}
     </form>
   );
 }
@@ -670,6 +684,8 @@ function OptionFields({
 /** An existing client's options, as Lidarr's client dialog edits them. */
 export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Downloader; kind: DownloaderKind | undefined; onDone: () => void }) {
   const current = downloader.options ?? {};
+  const [name, setName] = useState(downloader.name);
+  const [baseUrl, setBaseUrl] = useState(downloader.base_url);
   const [category, setCategory] = useState(current.category ?? "");
   const [removeCompleted, setRemoveCompleted] = useState(current.remove_completed ?? true);
   const [remotePath, setRemotePath] = useState(current.remote_path ?? "");
@@ -693,7 +709,7 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
   const folderPath = hasAddress ? localPath || remotePath : (current.watch_folder ?? "");
   const folders = useDownloadFolders();
   const queryClient = useQueryClient();
-  const hasFolder = folderPath !== "" && (folders.data ?? []).some((folder) => folder.path.replace(/\/$/, "") === folderPath.replace(/\/$/, ""));
+  const hasFolder = folderPath !== "" && (folders.data ?? []).some((folder) => samePath(folder.path, folderPath));
   const addFolder = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async () => {
@@ -715,7 +731,7 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
       await ok(api.PATCH("/downloaders/{id}", {
         params: { path: { id: downloader.id } },
         body: {
-          name: downloader.name, impl: downloader.impl, base_url: downloader.base_url, protocol: downloader.protocol,
+          name: name.trim(), impl: downloader.impl, base_url: baseUrl.trim(), protocol: downloader.protocol,
           enabled: downloader.enabled,
           options: {
             category: category || undefined, remove_completed: removeCompleted, max_queued: maxQueued, priority,
@@ -734,6 +750,18 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
   });
   return (
     <div className="flex flex-col gap-2 border-t border-border-subtle pt-2">
+      <div className="flex flex-wrap items-end gap-2 text-xs">
+        <label className="flex min-w-32 flex-col gap-1 text-ink-muted">
+          {t("mediaServers.name")}
+          <input className={inputStyle} value={name} autoComplete="off" onChange={(event) => setName(event.target.value)} />
+        </label>
+        {hasAddress && (
+          <label className="flex min-w-48 flex-1 flex-col gap-1 text-ink-muted">
+            {t("mediaServers.address")}
+            <input className={inputStyle} value={baseUrl} placeholder={kind?.address_placeholder} autoComplete="off" onChange={(event) => setBaseUrl(event.target.value)} />
+          </label>
+        )}
+      </div>
       <KindFields kind={kind} values={fields} onChange={setFields} />
       <OptionFields
         categories={kind?.categories ?? true}
@@ -784,7 +812,7 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
       )}
       <button
         type="button"
-        disabled={save.isPending || seedMissing(kind, removeCompleted, seedRatio, seedMinutes)}
+        disabled={save.isPending || name.trim() === "" || (hasAddress && baseUrl.trim() === "") || seedMissing(kind, removeCompleted, seedRatio, seedMinutes)}
         onClick={() => save.mutate()}
         className="w-fit rounded-md bg-accent px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
       >{t("mediaServers.save")}</button>
@@ -808,7 +836,7 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
           {addFolder.isError && <span className="text-danger">{(addFolder.error as Error).message}</span>}
         </div>
       )}
-      {save.isError && <p className="text-xs text-danger">{t("downloaders.theOptionsCouldNot")}</p>}
+      {save.isError && <p className="text-xs text-danger">{problemText(save.error)}</p>}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { Dialog } from "@/ui/Dialog";
 import { useLibraryQuality } from "../LibraryTargetSelect";
 import { TagPicker } from "../TagChips";
 import type { BulkSelection } from "./worksFilter";
+import { Failed } from "@/ui/Failed";
 
 type Work = components["schemas"]["WorkDetail"];
 
@@ -427,7 +428,7 @@ export function BulkEditWork({
         ))}
         <TagPicker label={t("editWork.addTags")} genreTree={info?.genre_tree.key ?? ""} names={addTags} onChange={(tags) => { setAddTags(tags); changed(); }} />
         <TagPicker label={t("editWork.removeTags")} genreTree={info?.genre_tree.key ?? ""} names={removeTags} onChange={(tags) => { setRemoveTags(tags); changed(); }} />
-        {send.isError && <p className="text-sm text-danger">{t("editWork.thatCouldNotBe")}</p>}
+        {send.isError && <Failed error={send.error} className="text-sm text-danger">{t("editWork.thatCouldNotBe")}</Failed>}
       </div>
     </Dialog>
   );

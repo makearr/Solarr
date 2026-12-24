@@ -12,6 +12,7 @@ import { inputStyle, labelStyle, addFormStyle } from "@/ui/form";
 
 import { KindSelect } from "./LibraryKindSelect";
 import { TargetChoiceField, useTargetChoice } from "./LibraryTargetChoice";
+import { Failed } from "@/ui/Failed";
 
 type MediaType = components["schemas"]["MediaType"];
 
@@ -153,9 +154,7 @@ export function AddLibraryForm() {
         <Plus aria-hidden className="size-4" />
         {create.isPending ? t("addDialog.adding") : t("nav.addLibrary")}
       </Button>
-      {create.isError && (
-        <p className="w-full text-xs text-danger">{t("newLibrary.failed")}</p>
-      )}
+      {create.isError && <Failed error={create.error} className="w-full text-xs text-danger">{t("newLibrary.failed")}</Failed>}
     </form>
   );
 }

@@ -8,6 +8,7 @@ import { inputStyle } from "@/ui/form";
 
 import { SafeModeBanner } from "./SafeModeBanner";
 import { Card, Field, SaveBar } from "./SettingsCard";
+import { Failed } from "@/ui/Failed";
 
 type PrioritySettings = components["schemas"]["PrioritySettings"];
 type HuntMode = NonNullable<PrioritySettings["hunt_mode"]>;
@@ -96,7 +97,7 @@ export function Searching() {
           })}
         </p>
       )}
-      {saveGlobal.isError && <p className="text-sm text-danger">{t("importLists.refused")}</p>}
+      {saveGlobal.isError && <Failed error={saveGlobal.error} className="text-sm text-danger">{t("importLists.refused")}</Failed>}
       <LibraryTable libraries={searching.data.libraries} general={priority.data.search_split ?? DEFAULT_SPLIT} generalOldMissing={searching.data.hunt_old_missing} />
     </section>
   );
@@ -274,7 +275,7 @@ function LibraryRow({
     <tr className="border-t border-border-subtle align-top">
       <th scope="row" className="py-2 pr-3 text-left font-medium">
         {name}
-        {save.isError && <span className="block text-xs font-normal text-danger">{t("importLists.refused")}</span>}
+        {save.isError && <Failed error={save.error} inline className="block text-xs font-normal text-danger">{t("importLists.refused")}</Failed>}
       </th>
       <td className="py-2 pr-3">
         <input

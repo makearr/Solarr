@@ -9,6 +9,7 @@ import { useMediaTypes } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
 
 import { ReleaseFiltersDialog } from "./work/ReleaseFiltersDialog";
+import { Failed } from "@/ui/Failed";
 
 type Policy = components["schemas"]["TagPolicy"];
 
@@ -87,7 +88,7 @@ export function TagPolicyPanel({ tag }: { tag: { id: number; name: string } }) {
         </fieldset>
       )}
       {stored.isError && <p className="text-xs text-danger">{t("tags.policyCouldNotBeRead")}</p>}
-      {save.isError && <p className="text-xs text-danger">{t("common.saveFailed")}</p>}
+      {save.isError && <Failed error={save.error}>{t("common.saveFailed")}</Failed>}
       {filtering && <ReleaseFiltersDialog owner={{ kind: "tag", id: tag.id }} title={tag.name} onClose={() => setFiltering(false)} />}
     </section>
   );

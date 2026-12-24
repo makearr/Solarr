@@ -66,7 +66,6 @@ function Outgoing() {
   const hooks = useQuery({ queryKey: OUT_KEY, queryFn: () => ok(api.GET("/webhooks")) });
   const vocabulary = useQuery({ queryKey: ["webhooks", "events"], queryFn: () => ok(api.GET("/webhooks/events")) });
   const remove = useMutation({
-    meta: { handlesErrors: true },
     mutationFn: (id: number) => ok(api.DELETE("/webhooks/{id}", { params: { path: { id } } })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: OUT_KEY }),
   });
@@ -295,7 +294,6 @@ function Incoming() {
   const hooks = useQuery({ queryKey: IN_KEY, queryFn: () => ok(api.GET("/incoming-webhooks")) });
   const [issued, setIssued] = useState<{ webhook: Inbound; token: string } | undefined>();
   const remove = useMutation({
-    meta: { handlesErrors: true },
     mutationFn: (id: number) => ok(api.DELETE("/incoming-webhooks/{id}", { params: { path: { id } } })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: IN_KEY }),
   });

@@ -14,6 +14,7 @@ import {
 import { useDownloaderKinds, useIndexerKinds } from "@/lib/resources";
 import { Button } from "@/ui/Button";
 import { inputStyle } from "@/ui/form";
+import { Failed } from "@/ui/Failed";
 
 type IndexerKind = components["schemas"]["IndexerKind"];
 
@@ -173,7 +174,8 @@ interface Draft {
   fields: Record<string, string>;
 }
 
-type Outcome = { state: "added" } | { state: "failed"; message: string };
+/** `note` is what went wrong after the indexer itself was added. */
+type Outcome = { state: "added"; note?: string } | { state: "failed"; message: string };
 
 /** The second page: each chosen entry's address and credentials, a test for each, then all are added at once. */
 export function IndexerSetup() {
@@ -200,7 +202,7 @@ export function IndexerSetup() {
       const results: Record<string, Outcome> = {};
       for (const kind of chosen) {
         if (outcomes[kind.id]?.state === "added") {
-          results[kind.id] = { state: "added" };
+          results[kind.id] = outcomes[kind.id]!;
           continue;
         }
         const draft = draftOf(kind);
@@ -217,7 +219,8 @@ export function IndexerSetup() {
         if (draft.companion) {
           const companion = await api.POST("/indexers/{id}/companion", { params: { path: { id: data.id } } });
           if (companion.error) {
-            results[kind.id] = { state: "failed", message: t("indexerCatalog.addedItsDownloadClientWasNot", { detail: (companion.error as { detail?: string }).detail ?? "" }) };
+            // Added all the same: another "Add" must not add it twice.
+            results[kind.id] = { state: "added", note: t("indexerCatalog.addedItsDownloadClientWasNot", { detail: (companion.error as { detail?: string }).detail ?? "" }) };
             continue;
           }
         }
@@ -229,7 +232,7 @@ export function IndexerSetup() {
       setOutcomes(results);
       void queryClient.invalidateQueries({ queryKey: ["indexers"] });
       void queryClient.invalidateQueries({ queryKey: ["downloaders"] });
-      if (Object.values(results).every((result) => result.state === "added")) void navigate({ to: "/connections/indexers" });
+      if (Object.values(results).every((result) => result.state === "added" && !result.note)) void navigate({ to: "/connections/indexers" });
     },
   });
 
@@ -362,14 +365,15 @@ function SetupCard({
       )}
       {missing.length > 0 && <p className="text-xs text-ink-muted">{t("downloaders.stillNeededMissing", { missing: missing.join(", ") })}</p>}
       {test.data && <p className={`text-xs ${test.data.ok ? "text-ok" : "text-danger"}`}>{test.data.message}</p>}
-      {test.isError && <p className="text-xs text-danger">{t("indexerCatalog.theTestCouldNot")}</p>}
+      {test.isError && <Failed error={test.error}>{t("indexerCatalog.theTestCouldNot")}</Failed>}
+      {outcome?.state === "added" && outcome.note && <p className="text-xs text-warn">{outcome.note}</p>}
       {outcome?.state === "failed" && <p className="text-xs text-danger">{outcome.message}</p>}
     </section>
   );
 }
 
 /** One setting a spec indexer asks for: text, password, a tick box or a choice. */
-function SpecField({
+export function SpecField({
   field, value, onChange,
 }: { field: NonNullable<IndexerKind["fields"]>[number]; value: string; onChange: (value: string) => void }) {
   if (field.type === "checkbox") {

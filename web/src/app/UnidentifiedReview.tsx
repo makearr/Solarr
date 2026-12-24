@@ -17,6 +17,7 @@ import { IdentifyAs, type IdentityChoice, queryFromPath } from "./IdentifyAs";
 import { MoveToLibrary } from "./MoveToLibrary";
 import { PageHeader } from "@/ui/PageHeader";
 import { PageMessage } from "@/ui/Message";
+import { Failed } from "@/ui/Failed";
 
 type IdentificationAttempt = components["schemas"]["IdentificationAttempt"];
 
@@ -191,7 +192,7 @@ export function UnidentifiedReview() {
         )}
 
         {choose.isError && <p className="text-xs text-danger">{t("unidentifiedReview.thatWorkCouldNotBe", { work: words.work ?? "" })}</p>}
-        {notMedia.isError && <p className="text-xs text-danger">{t("unidentifiedReview.theFileCouldNot")}</p>}
+        {notMedia.isError && <Failed error={notMedia.error}>{t("unidentifiedReview.theFileCouldNot")}</Failed>}
 
         {suggestions.length > 0 && library?.id === served[0]?.id && (
           <section aria-label={t("unidentifiedReview.suggested")} className="flex flex-col gap-1.5 rounded-lg border border-border-subtle bg-surface p-3 text-xs">

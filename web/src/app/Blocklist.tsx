@@ -8,6 +8,7 @@ import { Ban } from "lucide-react";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/EmptyState";
 import { Message } from "@/ui/Message";
+import { Failed } from "@/ui/Failed";
 
 /** The engine's reason codes in words; a code this build does not know is shown as it is. */
 const REASON_LABELS: Record<string, string> = {
@@ -89,7 +90,7 @@ export function Blocklist() {
         </ul>
       )}
 
-      {remove.isError && <p className="text-xs text-danger">{t("blocklist.thatCouldNotBe")}</p>}
+      {remove.isError && <Failed error={remove.error}>{t("blocklist.thatCouldNotBe")}</Failed>}
     </Card>
   );
 }

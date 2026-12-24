@@ -14,6 +14,7 @@ import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { inputStyle, labelStyle, addFormStyle } from "@/ui/form";
 
 import { TransferLadderEditor, type TransferMethod } from "./Import";
+import { Failed } from "@/ui/Failed";
 
 type DownloadFolder = components["schemas"]["DownloadFolder"];
 type LibraryCategory = components["schemas"]["LibraryCategory"];
@@ -72,7 +73,7 @@ export function DownloadFolderSection() {
         )
       )}
 
-      {remove.isError && <p className="text-xs text-danger">{t("downloadFolders.thatFolderCouldNot")}</p>}
+      {remove.isError && <Failed error={remove.error}>{t("downloadFolders.thatFolderCouldNot")}</Failed>}
 
       <AddDownloadFolder categories={categories.data ?? []} onAdded={invalidate} />
     </section>
@@ -189,7 +190,7 @@ function DownloadFolderCard({
         {folder.watch && folder.category_id == null && (
           <span className="text-warn">{t("downloadFolders.nothingIsImportedFrom")}</span>
         )}
-        {update.isError && <span className="text-danger">{t("downloadFolders.theChangeWasRefused")}</span>}
+        {update.isError && <Failed error={update.error} inline className="text-danger">{t("downloadFolders.theChangeWasRefused")}</Failed>}
         <label className="flex items-center gap-1.5">
           <input
             type="checkbox"
@@ -326,11 +327,7 @@ function AddDownloadFolder({
       >
         {create.isPending ? t("addDialog.adding") : t("downloadFolders.watchFolder")}
       </Button>
-      {create.isError && (
-        <p className="w-full text-xs text-danger">
-          {t("downloadFolders.thatPathCouldNot")}
-        </p>
-      )}
+      {create.isError && <Failed error={create.error} className="w-full text-xs text-danger">{t("downloadFolders.thatPathCouldNot")}</Failed>}
     </form>
   );
 }

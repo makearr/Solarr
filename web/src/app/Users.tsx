@@ -20,6 +20,7 @@ import { inputStyle, labelStyle } from "@/ui/form";
 import { MAX_AGE_CHOICES } from "@/lib/ageBadge";
 
 import { Card } from "./SettingsCard";
+import { Failed } from "@/ui/Failed";
 
 type UserAccount = components["schemas"]["UserAccount"];
 type Role = components["schemas"]["Role"];
@@ -1165,11 +1166,7 @@ function AddUser({ libraries, onAdded }: { libraries: readonly Library[]; onAdde
         >
           {create.isPending ? t("addDialog.adding") : t("users.addUser")}
         </Button>
-        {create.isError && (
-          <p className="text-xs text-danger">
-            {t("users.thatAccountCouldNot")}
-          </p>
-        )}
+        {create.isError && <Failed error={create.error}>{t("users.thatAccountCouldNot")}</Failed>}
       </div>
     </form>
   );

@@ -14,6 +14,7 @@ import { useMediaType } from "@/lib/useMediaTypes";
 import { t, type MessageKey } from "@/lib/i18n";
 import { useMetadataSettings } from "@/lib/resources";
 import { OrderedSources, usePatchMetadataSettings } from "./MetadataSettings";
+import { Failed } from "@/ui/Failed";
 
 type Sources = components["schemas"]["LibraryMetadataSources"];
 
@@ -115,7 +116,7 @@ export function LibraryMetadata() {
               ))}
             </div>
           )}
-          {save.isError && <p className="text-xs text-danger">{t("common.saveFailed")}</p>}
+          {save.isError && <Failed error={save.error}>{t("common.saveFailed")}</Failed>}
         </section>
         {library?.media_type === "music" && (
           <section className="flex flex-col gap-1 rounded-lg border border-border-subtle bg-surface p-3">
@@ -208,7 +209,7 @@ function ReleaseTypes({ id }: { id: number }) {
         ))}
       </div>
       {chosen.length === 1 && <p className="text-xs text-ink-muted">{t("releaseTypes.keepOne")}</p>}
-      {save.isError && <p className="text-xs text-danger">{t("releaseTypes.failed")}</p>}
+      {save.isError && <Failed error={save.error}>{t("releaseTypes.failed")}</Failed>}
     </section>
   );
 }

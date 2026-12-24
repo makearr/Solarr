@@ -18,6 +18,7 @@ import { inputStyle, addFormStyle } from "@/ui/form";
 import { NewLibraryFields, useNewLibrary } from "./NewLibrary";
 import { RootMoveControls } from "./Moves";
 import { formatBytes } from "@/lib/format";
+import { Failed } from "@/ui/Failed";
 
 type RootFolder = components["schemas"]["RootFolder"];
 type LibraryCategory = components["schemas"]["LibraryCategory"];
@@ -587,11 +588,7 @@ function AddRootFolder({
         <Plus aria-hidden className="size-3.5" />
         {create.isPending ? t("addDialog.adding") : t("rootFolders.addRootFolder")}
       </Button>
-      {create.isError && (
-        <p className="w-full text-xs text-danger">
-          {t("rootFolders.addFailed")}
-        </p>
-      )}
+      {create.isError && <Failed error={create.error} className="w-full text-xs text-danger">{t("rootFolders.addFailed")}</Failed>}
     </form>
   );
 }
@@ -638,7 +635,7 @@ function VanishedHeld({ root }: { root: RootFolder }) {
             className="rounded-md border border-border-subtle px-2.5 py-1 text-xs hover:border-accent"
           >{t("rootFolders.acceptAsGone")}</button>
         )}
-        {accept.isError && <span className="text-xs text-danger">{t("rootFolders.thatWasRefused")}</span>}
+        {accept.isError && <Failed error={accept.error} inline>{t("rootFolders.thatWasRefused")}</Failed>}
       </div>
     </div>
   );

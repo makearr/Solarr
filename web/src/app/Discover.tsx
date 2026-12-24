@@ -18,6 +18,7 @@ import { Toolbar, ToolbarSearch, ToolbarSelect } from "@/ui/Toolbar";
 import { useRecommendationDismissal } from "./recommendationActions";
 
 import { AddToLibrary } from "./work/AddToSolarr";
+import { Failed } from "@/ui/Failed";
 
 type Recommendation = components["schemas"]["Recommendation"];
 type DiscoverLibrary = components["schemas"]["DiscoverLibrary"];
@@ -93,7 +94,7 @@ export function Discover() {
       >
         {!hidden && <Filters libraries={all} library={current} search={search} change={change} />}
       </Toolbar>
-      {hidden ? <HiddenList /> : <Wall libraries={all} library={current} search={search} />}
+      {hidden ? <HiddenList /> : <Wall key={`${current?.category_id}:${search.list}`} libraries={all} library={current} search={search} />}
     </div>
   );
 }
@@ -172,7 +173,6 @@ function Wall({ libraries, library, search }: { libraries: DiscoverLibrary[]; li
   });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["discover-recommendations"] });
   const monitor = useMutation({
-    meta: { handlesErrors: true },
     mutationFn: (workId: number) => ok(api.POST("/works/{id}/monitor", { params: { path: { id: workId } }, body: { monitored: true } })),
     onSuccess: () => {
       refresh();
@@ -212,6 +212,7 @@ function Wall({ libraries, library, search }: { libraries: DiscoverLibrary[]; li
   const providerDry = more.isSuccess && more.data.added === 0;
   useEffect(() => {
     if (!nearEnd) return;
+    if (pages.isFetchNextPageError) return;
     if (pages.hasNextPage && !pages.isFetchingNextPage) void pages.fetchNextPage();
     else if (!pages.hasNextPage && canReadFurther && !more.isPending && !more.isError && !providerDry) more.mutate();
   }, [nearEnd, pages, canReadFurther, more, providerDry, items.length]);
@@ -256,7 +257,7 @@ function Wall({ libraries, library, search }: { libraries: DiscoverLibrary[]; li
             {t("discover.more")}
           </Button>
           {more.isSuccess && more.data.added === 0 && <p className="text-xs text-ink-muted">{t("discover.nothingMore")}</p>}
-          {more.isError && <p className="text-xs text-danger">{t("discover.moreFailed")}</p>}
+          {more.isError && <Failed error={more.error}>{t("discover.moreFailed")}</Failed>}
         </div>
       )}
       {adding && (

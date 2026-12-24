@@ -10,6 +10,7 @@ import { RemoveButton } from "@/ui/RemoveButton";
 import { inputStyle, labelStyle, addFormStyle } from "@/ui/form";
 
 import { Card } from "./SettingsCard";
+import { Failed } from "@/ui/Failed";
 
 type ExclusionPattern = components["schemas"]["ExclusionPattern"];
 type ExclusionAction = ExclusionPattern["action"];
@@ -224,11 +225,7 @@ function AddPattern({ onAdded }: { onAdded: () => void }) {
       >
         {create.isPending ? t("addDialog.adding") : t("unwantedFiles.addPattern")}
       </Button>
-      {create.isError && (
-        <p className="w-full text-xs text-danger">
-          {t("unwantedFiles.thatPatternCouldNot")}
-        </p>
-      )}
+      {create.isError && <Failed error={create.error} className="w-full text-xs text-danger">{t("unwantedFiles.thatPatternCouldNot")}</Failed>}
     </form>
   );
 }
@@ -272,7 +269,7 @@ function BlockedContent() {
         </p>
       )}
 
-      {remove.isError && <p className="text-xs text-danger">{t("unwantedFiles.thatBlockCouldNot")}</p>}
+      {remove.isError && <Failed error={remove.error}>{t("unwantedFiles.thatBlockCouldNot")}</Failed>}
     </Card>
   );
 }

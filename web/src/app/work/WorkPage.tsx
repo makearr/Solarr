@@ -56,6 +56,7 @@ import { ReadButton } from "../reader/ReadButton";
 import { useUnsearched } from "@/lib/useUnsearched";
 import { WorkPlayer } from "./WorkPlayer";
 import { AlbumVideos } from "./VideoRows";
+import { Failed } from "@/ui/Failed";
 
 type Work = components["schemas"]["WorkDetail"];
 type Group = components["schemas"]["WorkGroup"];
@@ -144,7 +145,7 @@ function AbsorbedMerges({ workId }: { workId: number }) {
           <Button busy={undo.isPending} onClick={() => undo.mutate(merge.id)}>{t("work.merge.undo")}</Button>
         </div>
       ))}
-      {undo.isError && <span className="text-xs text-danger">{t("work.merge.undoFailed")}</span>}
+      {undo.isError && <Failed error={undo.error} inline>{t("work.merge.undoFailed")}</Failed>}
     </div>
   );
 }
@@ -210,7 +211,7 @@ function MergeSuggestion({ work, words, categoryId }: { work: Work; words: Vocab
             {t("work.merge.review")}
           </Button>
         )}
-        {merge.isError && <span className="text-xs text-danger">{t("work.merge.failed")}</span>}
+        {merge.isError && <Failed error={merge.error} inline>{t("work.merge.failed")}</Failed>}
       </div>
     </div>
   );
@@ -579,7 +580,7 @@ function WorkHeader({
               <input type="checkbox" checked={removal.exclude} onChange={(event) => setRemoval({ ...removal, exclude: event.target.checked })} />
               {t("workPage.doNotAddItBack")}
             </label>
-            {remove.isError && <p className="text-xs text-danger">{t("blocklist.thatCouldNotBe")}</p>}
+            {remove.isError && <Failed error={remove.error}>{t("blocklist.thatCouldNotBe")}</Failed>}
           </div>
         </ConfirmDialog>
       )}

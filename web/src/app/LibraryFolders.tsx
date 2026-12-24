@@ -13,6 +13,7 @@ import { addFormStyle, inputStyle, labelStyle } from "@/ui/form";
 
 import { KindSelect } from "./LibraryKindSelect";
 import { PathPicker } from "./PathPicker";
+import { Failed } from "@/ui/Failed";
 
 type Category = components["schemas"]["LibraryCategory"];
 const NEW_FOLDER = "";
@@ -230,7 +231,7 @@ export function AddLibraryTypeForm({ libraryId, held, onDone }: { libraryId: num
         <Plus aria-hidden className="size-3.5" />
         {add.isPending ? t("libraryFolders.adding") : t("libraryFolders.addType")}
       </Button>
-      {add.isError && <p className="w-full text-xs text-danger">{t("libraryFolders.failed")}</p>}
+      {add.isError && <Failed error={add.error} className="w-full text-xs text-danger">{t("libraryFolders.failed")}</Failed>}
     </form>
     </div>
   );

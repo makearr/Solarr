@@ -10,6 +10,7 @@ import { useQualityProfiles, useRootFolders } from "@/lib/resources";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { inputStyle, labelStyle } from "@/ui/form";
+import { Failed } from "@/ui/Failed";
 
 type ImportList = components["schemas"]["ImportList"];
 type ImportListWrite = components["schemas"]["ImportListWrite"];
@@ -304,7 +305,7 @@ export function ImportListPreview({ list, onClose }: { list: ImportList; onClose
               {t("importLists.preview.enabled", { hours: list.cadence_hours })}
             </span>
           )}
-          {enable.isError && <span className="mr-auto self-center text-xs text-danger">{t("importLists.refused")}</span>}
+          {enable.isError && <Failed error={enable.error} inline className="mr-auto self-center text-xs text-danger">{t("importLists.refused")}</Failed>}
           <Button variant="ghost" onClick={onClose}>{t("importLists.preview.close")}</Button>
           {!list.enabled && !enable.isSuccess && (
             <Button variant="primary" disabled={!preview.isSuccess} busy={enable.isPending} onClick={() => enable.mutate()}>

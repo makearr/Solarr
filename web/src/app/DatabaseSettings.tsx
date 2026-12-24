@@ -11,6 +11,7 @@ import { Button } from "@/ui/Button";
 import { Card, Field, SaveBar } from "./SettingsCard";
 import { BackupRetentionEditor } from "./Scheduler";
 import { formatBytes } from "@/lib/format";
+import { Failed } from "@/ui/Failed";
 
 /** Settings > Database, expert tier: where Solarr's own folders spend space, how many backups are kept, and the
  *  maintenance that can also be run by hand. */
@@ -186,7 +187,7 @@ function BackupsCard() {
           <Button variant="secondary" onClick={() => setConfirming(false)}>{t("mediaServers.cancel")}</Button>
         </div>
       )}
-      {clear.isError && <p className="text-xs text-danger">{t("databaseSettings.theNewestBackupDid")}</p>}
+      {clear.isError && <Failed error={clear.error}>{t("databaseSettings.theNewestBackupDid")}</Failed>}
       {clear.isSuccess && <p className="text-xs text-ink-muted">{t("backups.deleted", { removed: clear.data.removed, kept: clear.data.kept })}</p>}
     </Card>
   );
@@ -217,7 +218,7 @@ function MaintenanceCard() {
           </li>
         ))}
       </ul>
-      {run.isError && <p className="text-xs text-danger">{t("databaseSettings.thatTaskCouldNot")}</p>}
+      {run.isError && <Failed error={run.error}>{t("databaseSettings.thatTaskCouldNot")}</Failed>}
       {run.isSuccess && <p className="text-xs text-ink-muted">{t("databaseSettings.startedWatchSchedulerOr")}</p>}
     </Card>
   );

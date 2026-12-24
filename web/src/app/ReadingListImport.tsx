@@ -4,6 +4,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
+import { problemText } from "@/lib/useNotifications";
 import { t } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
@@ -34,7 +35,7 @@ export function ReadingListImport({ categoryId, onClose }: { categoryId: string;
       setName(data.name);
       setProblem("");
     },
-    onError: (error) => setProblem(error.message),
+    onError: (error) => setProblem(problemText(error)),
   });
   const matched = (preview?.books ?? []).filter((book) => book.part_id !== undefined);
   const create = useMutation({
@@ -44,7 +45,7 @@ export function ReadingListImport({ categoryId, onClose }: { categoryId: string;
       void queryClient.invalidateQueries({ queryKey: ["crossovers", categoryId] });
       onClose();
     },
-    onError: (error) => setProblem(error.message),
+    onError: (error) => setProblem(problemText(error)),
   });
   const books = preview?.books ?? [];
   const rows = useVirtualizer({ count: books.length, getScrollElement: () => scroller.current, estimateSize: () => 36, overscan: 8 });

@@ -37,7 +37,8 @@ export function FollowPanel({ subject, subjectId, libraryIds }: { subject: Subje
   const mediaTypes = useMediaTypes();
   const followed = follows.data ?? [];
   const ids = [...new Set([...libraryIds, ...followed.map((follow) => follow.category_id)])];
-  const shown = (libraries.data ?? []).filter(
+  // Nothing until the follows are read: a row would offer to follow what is followed already, and saving would replace it.
+  const shown = (follows.data ? (libraries.data ?? []) : []).filter(
     (library) =>
       ids.includes(library.id) &&
       (library.permission === "add" || library.permission === "manage") &&
@@ -48,8 +49,7 @@ export function FollowPanel({ subject, subjectId, libraryIds }: { subject: Subje
     <div className="flex flex-col gap-2 text-xs">
       {shown.map((library) => (
         <FollowRow
-          // Remounted once the follow loads: its form copies the follow in when it mounts.
-          key={`${subjectId}:${library.id}:${follows.isSuccess}`}
+          key={`${subjectId}:${library.id}`}
           subject={subject}
           subjectId={subjectId}
           library={library}

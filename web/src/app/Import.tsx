@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { t } from "@/lib/i18n";
 import { subscribe } from "@/lib/eventStream";
 import { invalidateWorkLists } from "@/lib/resources";
+import { throttle } from "@/lib/throttle";
 
 import { InspectForm } from "./ImportInspectForm";
 import { ImportRules } from "./ImportRules";
@@ -26,16 +27,18 @@ export function Import() {
   const [liveProgress, setLiveProgress] = useState<Record<number, ImportProgress>>({});
   const queryClient = useQueryClient();
 
-  useImportProgressStream((sessionId, progress) => {
-    setLiveProgress((held) => ({ ...held, [sessionId]: progress }));
+  const readAgain = (sessionIds: ReadonlySet<number>) => {
     void queryClient.invalidateQueries({ queryKey: ["import-sessions"] });
+    if (selectedSessionId !== null && sessionIds.has(selectedSessionId)) {
+      void queryClient.invalidateQueries({ queryKey: ["import-units", selectedSessionId] });
+    }
+  };
+  useImportProgressStream(readAgain, (sessionId, progress) => {
+    setLiveProgress((held) => ({ ...held, [sessionId]: progress }));
     if (progress.phase === "placed") {
       // A manual placement ran off the request: the library's lists and counts move now.
       invalidateWorkLists(queryClient);
       void queryClient.invalidateQueries({ queryKey: ["unidentified"] });
-    }
-    if (sessionId === selectedSessionId) {
-      void queryClient.invalidateQueries({ queryKey: ["import-units", sessionId] });
     }
   });
 
@@ -66,24 +69,39 @@ export function Import() {
   );
 }
 
-/** Live progress, keyed by session id, most recently seen phase/current unit
- *  per session. Kept outside React state until read, so a burst of events for
- *  a session nobody has selected does not re-render the whole screen. */
+/** One event per placed cluster: a fast import sends many a second, and each reading of the lists answers all of them. */
+const READ_AGAIN_MS = 2000;
+
+/** Import progress as it is told; `readAgain` runs at most every two seconds, with the sessions that moved since. */
 function useImportProgressStream(
+  readAgain: (sessionIds: ReadonlySet<number>) => void,
   onSessionUpdated: (sessionId: number, progress: ImportProgress) => void,
 ) {
   const sessionUpdated = useEffectEvent(onSessionUpdated);
+  const sessionsMoved = useEffectEvent(readAgain);
 
   useEffect(() => {
-    return subscribe<{ topic: string; entity: string; data?: ImportProgress }>({
+    let moved = new Set<number>();
+    const refresh = throttle(() => {
+      const ids = moved;
+      moved = new Set();
+      sessionsMoved(ids);
+    }, READ_AGAIN_MS);
+    const unsubscribe = subscribe<{ topic: string; entity: string; data?: ImportProgress }>({
       topics: ["job"],
       onEvents: (events) => {
         for (const event of events) {
           if (!event.entity.startsWith("import_session:") || !event.data) continue;
           sessionUpdated(event.data.session_id, event.data);
+          moved.add(event.data.session_id);
         }
+        if (moved.size > 0) refresh.call();
       },
     });
+    return () => {
+      unsubscribe();
+      refresh.cancel();
+    };
     // Re-subscribing for every selection change would thrash the connection;
     // the effect event always calls the latest callback instead.
   }, []);

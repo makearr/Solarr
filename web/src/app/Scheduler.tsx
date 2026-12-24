@@ -14,6 +14,7 @@ import { SafeModeBanner } from "./SafeModeBanner";
 import { ToolbarSort } from "@/ui/Toolbar";
 
 import { formatRuntime, greenLimit, heatColor, heatSlots, parseSortKey, poolLoad, slotOf, sortRunning, sortTasks, type RunningSortKey, type SortDirection, type SortKey } from "./schedulerLoad";
+import { Failed } from "@/ui/Failed";
 
 type Schedule = components["schemas"]["Schedule"];
 type RunningJob = components["schemas"]["RunningJob"];
@@ -946,7 +947,7 @@ export function BackupRetentionEditor() {
           </button>
         </>
       )}
-      {save.isError && <span className="text-danger">{t("scheduler.refusedAtLeastBackups")}</span>}
+      {save.isError && <Failed error={save.error} inline className="text-danger">{t("scheduler.refusedAtLeastBackups")}</Failed>}
     </div>
   );
 }

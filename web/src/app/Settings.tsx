@@ -26,6 +26,7 @@ import { SubTabs } from "@/ui/SubTabs";
 
 import { Card } from "./SettingsCard";
 import { RunNowButton } from "./RunNowButton";
+import { Failed } from "@/ui/Failed";
 
 /** Settings -> General, split apart on the 2026-09-19 review: Libraries, Blocklists, Network,
  *  Metadata. Quality profiles, indexers and download clients live where they are configured. */
@@ -241,9 +242,9 @@ export function GeneralSettings() {
           <GenerateButton label={t("settings.unreadable.button")} busy={retryUnreadable.isPending} onClick={() => retryUnreadable.mutate()} />
         </div>
         {retryUnreadable.isSuccess && <p className="text-sm text-ok">{t("settings.unreadable.started", { count: retryUnreadable.data.count })}</p>}
-        {retryUnreadable.isError && <p className="text-sm text-danger">{t("settings.unreadable.refused")}</p>}
-        {change.isError && <p className="text-sm text-danger">{t("importLists.refused")}</p>}
-        {generate.isError && <p className="text-sm text-danger">{t("settings.unreadable.refused")}</p>}
+        {retryUnreadable.isError && <Failed error={retryUnreadable.error} className="text-sm text-danger">{t("settings.unreadable.refused")}</Failed>}
+        {change.isError && <Failed error={change.error} className="text-sm text-danger">{t("importLists.refused")}</Failed>}
+        {generate.isError && <Failed error={generate.error} className="text-sm text-danger">{t("settings.unreadable.refused")}</Failed>}
         {generate.isSuccess && <p className="text-sm text-ok">{t("settings.startedInTheBackground")}</p>}
       </Card>
     </SettingsPage>

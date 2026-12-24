@@ -14,6 +14,7 @@ import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { Card } from "./SettingsCard";
 import { Message } from "@/ui/Message";
 import { formatBytes } from "@/lib/format";
+import { Failed } from "@/ui/Failed";
 
 type ImportWarning = components["schemas"]["SettingsImportWarning"];
 
@@ -69,8 +70,8 @@ export function Backups() {
         <Button variant="danger" disabled={(files.data?.length ?? 0) < 2} onClick={() => setConfirmingClear(true)}>
           {t("backups.deleteOld")}
         </Button>
-        {download.isError && <span className="text-xs text-danger">{t("backups.downloadFailed")}</span>}
-        {clear.isError && <span className="text-xs text-danger">{t("databaseSettings.theNewestBackupDid")}</span>}
+        {download.isError && <Failed error={download.error} inline>{t("backups.downloadFailed")}</Failed>}
+        {clear.isError && <Failed error={clear.error} inline>{t("databaseSettings.theNewestBackupDid")}</Failed>}
         {clear.isSuccess && <span className="text-xs text-ink-muted">{t("backups.deleted", { removed: clear.data.removed, kept: clear.data.kept })}</span>}
       </div>
       {confirmingClear && (
@@ -96,7 +97,7 @@ export function Backups() {
         {groups.map((group) => (
           <BackupGroup key={group.database} group={group} />
         ))}
-        {runNow.isError && <p className="text-xs text-danger">{t("backups.theBackupDidNot")}</p>}
+        {runNow.isError && <Failed error={runNow.error}>{t("backups.theBackupDidNot")}</Failed>}
       </Card>
     </div>
   );
@@ -240,7 +241,7 @@ function SettingsDocument() {
         </div>
       )}
       {restore.isError && <pre className="whitespace-pre-wrap font-mono text-danger">{restore.error.message}</pre>}
-      {download.isError && <p className="text-xs text-danger">{t("backups.theSettingsCouldNot")}</p>}
+      {download.isError && <Failed error={download.error}>{t("backups.theSettingsCouldNot")}</Failed>}
     </Card>
   );
 }
