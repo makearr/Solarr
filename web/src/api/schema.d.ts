@@ -3633,6 +3633,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/works/{id}/parts/{partId}/use-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                partId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use a file the server has for a missing track. Previews, or with apply places a copy. Administrator only.
+         * @description The chosen file is read and fingerprinted and shown beside the track, with where a copy of it would go. With `apply` an import is queued that copies it there and puts it on the track; the file itself is left where it is. A file that looks like another track is refused unless `anyway` is set.
+         */
+        post: operations["useFileForPart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/works/{id}/file-details": {
         parameters: {
             query?: never;
@@ -14222,6 +14245,39 @@ export interface components {
             /** @description An identical import of this folder was already waiting or running, so no new one was queued. */
             already_queued: boolean;
         };
+        UseFileRequest: {
+            /** Format: int64 */
+            category_id: number;
+            /** @description A file on the server; give this or media_object_id. */
+            path?: string;
+            /**
+             * Format: int64
+             * @description A file the library holds.
+             */
+            media_object_id?: number;
+            apply?: boolean;
+            /** @description Use a file that looks like another track. */
+            anyway?: boolean;
+        };
+        UseFilePreview: {
+            path: string;
+            title: string;
+            codec: string;
+            /** Format: int64 */
+            duration_ms: number;
+            bitrate_kbps: number;
+            track_title: string;
+            /** Format: int64 */
+            track_duration_ms: number;
+            /** @description Where the copy would go. */
+            planned_path: string;
+            /** @description Why the file may not be this track. */
+            mismatches: ("track" | "length")[];
+            /** @description Whether its audio was recognised. */
+            recognised: boolean;
+            /** @description The import was queued. */
+            queued: boolean;
+        };
         ImportPair: {
             rel_path: string;
             disc: number;
@@ -22780,6 +22836,38 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    useFileForPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                partId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseFileRequest"];
+            };
+        };
+        responses: {
+            /** @description The file beside the track. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UseFilePreview"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getWorkFileDetails: {

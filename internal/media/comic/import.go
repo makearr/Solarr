@@ -205,7 +205,7 @@ func (p placing) placeFiles(ctx context.Context, request batch.Request, chosen [
 	if err != nil {
 		return nil, err
 	}
-	methods := p.config.Placer.Methods(request.Ladder)
+	methods := p.config.Placer.Methods(request.Ladder, request.SourcePath)
 	var placed []placer.Placed
 	var registered []library.RegisteredFile
 	undo := func(cause error) (*library.Placement, error) {

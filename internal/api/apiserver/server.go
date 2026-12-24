@@ -100,6 +100,8 @@ type Config struct {
 	// UnidentifiedResolver confirms a candidate for one queued file (section
 	// 21.3). Optional: without it, ResolveUnidentified answers 503.
 	UnidentifiedResolver UnidentifiedResolver
+	// FileUser places a chosen file on a missing track; nil answers unavailable.
+	FileUser FileUser
 	// Artwork reads a work's cached cover art. Optional: without it,
 	// GetWorkArtwork answers 503.
 	Artwork ArtworkReader
@@ -426,6 +428,7 @@ type Server struct {
 	scans                   ScanReader
 	unidentified            UnidentifiedReader
 	unidentifiedResolver    UnidentifiedResolver
+	fileUser                FileUser
 	artwork                 ArtworkReader
 	fsys                    fsx.FS
 	imagesDir               string
@@ -612,6 +615,7 @@ func New(config Config) (*Server, error) {
 		scans:                config.Scans,
 		unidentified:         config.Unidentified,
 		unidentifiedResolver: config.UnidentifiedResolver,
+		fileUser:             config.FileUser,
 		artwork:              config.Artwork,
 		fsys:                 config.FS,
 		imagesDir:            config.ImagesDir,
@@ -1203,6 +1207,7 @@ func New(config Config) (*Server, error) {
 			secured.Post("/import/sessions/{id}/units/{unitId}/pairing", wrapped.PairImportUnit)
 			secured.Post("/import/sessions/{id}/units/{unitId}/dismiss", wrapped.DismissImportUnit)
 			secured.Post("/works/{id}/rematch", wrapped.RematchWork)
+			secured.Post("/works/{id}/parts/{partId}/use-file", wrapped.UseFileForPart)
 			secured.Post("/import/sessions/{id}/units/{unitId}/library", wrapped.MoveImportUnit)
 			secured.Get("/import/settings", server.GetImportSettings)
 			secured.Patch("/import/settings", server.UpdateImportSettings)

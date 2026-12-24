@@ -5450,6 +5450,41 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /works/{id}/parts/{partId}/use-file:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+      - name: partId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: useFileForPart
+      tags: [library]
+      summary: Use a file the server has for a missing track. Previews, or with apply places a copy. Administrator only.
+      description: >-
+        The chosen file is read and fingerprinted and shown beside the track, with where a copy of it would go. With
+        `apply` an import is queued that copies it there and puts it on the track; the file itself is left where it is.
+        A file that looks like another track is refused unless `anyway` is set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UseFileRequest" }
+      responses:
+        "200":
+          description: The file beside the track.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UseFilePreview" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /works/{id}/file-details:
     parameters:
       - name: id
@@ -18968,6 +19003,35 @@ components:
         already_queued:
           type: boolean
           description: An identical import of this folder was already waiting or running, so no new one was queued.
+
+    UseFileRequest:
+      type: object
+      required: [category_id]
+      properties:
+        category_id: { type: integer, format: int64 }
+        path: { type: string, description: A file on the server; give this or media_object_id. }
+        media_object_id: { type: integer, format: int64, description: A file the library holds. }
+        apply: { type: boolean }
+        anyway: { type: boolean, description: Use a file that looks like another track. }
+
+    UseFilePreview:
+      type: object
+      required: [path, title, codec, duration_ms, bitrate_kbps, track_title, track_duration_ms, planned_path, mismatches, recognised, queued]
+      properties:
+        path: { type: string }
+        title: { type: string }
+        codec: { type: string }
+        duration_ms: { type: integer, format: int64 }
+        bitrate_kbps: { type: integer }
+        track_title: { type: string }
+        track_duration_ms: { type: integer, format: int64 }
+        planned_path: { type: string, description: Where the copy would go. }
+        mismatches:
+          type: array
+          description: Why the file may not be this track.
+          items: { type: string, enum: [track, length] }
+        recognised: { type: boolean, description: Whether its audio was recognised. }
+        queued: { type: boolean, description: The import was queued. }
 
     ImportPair:
       type: object

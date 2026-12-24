@@ -88,6 +88,9 @@ type PhysicalFile struct {
 	// OSHash is empty for anything but video.
 	OSHash      string
 	FirstSeenAt time.Time
+	// Separate gives a new path its own object although the library holds these bytes already: a copy made of a
+	// library file, which deleting or retagging must not take the original with it.
+	Separate bool
 }
 
 // Physical records what a scan found: media_object and library_path (section 5.2).
@@ -249,7 +252,10 @@ func remeasured(ctx context.Context, queries *librarydb.Queries, existing librar
 // -- a second path to bytes already known, such as a hardlink -- rather than creating
 // a duplicate (ADR-11: "cross-entry: hardlink, else the user picks").
 func findOrCreateObject(ctx context.Context, queries *librarydb.Queries, file PhysicalFile) (id int64, created bool, err error) {
-	matches, err := queries.FindMediaObjectsByQuickHash(ctx, file.QuickHash)
+	var matches []librarydb.MediaObject
+	if !file.Separate {
+		matches, err = queries.FindMediaObjectsByQuickHash(ctx, file.QuickHash)
+	}
 	if err != nil {
 		return 0, false, fmt.Errorf("find by quick hash: %w", err)
 	}

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Columns3, Bookmark, BookmarkCheck, ChevronDown, ChevronRight, Link2, Search, Trash2, User } from "lucide-react";
+import { Columns3, Bookmark, BookmarkCheck, ChevronDown, ChevronRight, Link2, Search, Trash2, User, FileInput } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -125,6 +125,8 @@ export interface PartActions {
   /** Rows around a part's own, in its group: another series' episodes of the same crossover event, in watch order. */
   rowsAround?: (part: Part, placement: "before" | "after") => React.ReactNode;
   onCrossover?: (part: Part) => void;
+  /** Put a file the server has on a part that has none. */
+  onUseFile?: (part: Part) => void;
   /** The work the parts belong to: what it plays opens in that work's own player card. */
   workId?: number;
 }
@@ -359,6 +361,11 @@ function PartRow({
         {actions.onCrossover && (
           <Button variant="icon" title={t("crossover.action")} aria-label={`${t("crossover.action")} ${title}`} onClick={() => actions.onCrossover?.(part)}>
             <Link2 aria-hidden className="size-3.5" />
+          </Button>
+        )}
+        {actions.onUseFile && !part.file && (
+          <Button variant="icon" title={t("useFile.action")} aria-label={`${t("useFile.action")} ${title}`} onClick={() => actions.onUseFile?.(part)}>
+            <FileInput aria-hidden className="size-3.5" />
           </Button>
         )}
         {actions.onRemove && (

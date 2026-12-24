@@ -63,7 +63,7 @@ func (c Committer) CommitVideoUnit(
 	if err != nil {
 		return Placed{}, fmt.Errorf("music: place video unit %q: %w", unit.Directory, err)
 	}
-	methods := c.placer.Methods(ladder)
+	methods := c.placer.Methods(ladder, sourceRoot)
 	now := c.clock.Now()
 
 	var placedSoFar []placer.Placed

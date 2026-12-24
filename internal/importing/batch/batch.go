@@ -437,6 +437,11 @@ type Pairer interface {
 	Pairing(ctx context.Context, request HeldRequest, fingerprint bool) (Pairing, error)
 }
 
+// Planner is a Pairer that can say where a paired file would be placed, without placing it.
+type Planner interface {
+	PlannedPath(ctx context.Context, request HeldRequest) (string, error)
+}
+
 // Pairing is a unit's files beside a release's tracks.
 type Pairing struct {
 	// As is what it was paired against.

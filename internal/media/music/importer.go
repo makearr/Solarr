@@ -39,6 +39,11 @@ type UnverifiedCommitter interface {
 	IdentifyUnverified(ctx context.Context, fromWorkID int64, best model.Identification, categoryID int64) (Placed, error)
 }
 
+// PlanningCommitter says where a commit would place a unit's first file, without placing it.
+type PlanningCommitter interface {
+	PlannedPath(ctx context.Context, sourceRoot string, unit inspect.Unit, best model.Identification, tags Resolved, categoryID int64, matched *AlbumPlacement) (string, error)
+}
+
 // ImporterConfig is what an Importer needs; Tool is required. Without a Committer units are identified and placed
 // nowhere; Search, Albums, AcoustID and Provenance each add a rung of identification when set.
 type ImporterConfig struct {

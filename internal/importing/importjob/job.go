@@ -56,6 +56,10 @@ func ActionKeyOf(payload Payload) string {
 	if payload.AcquisitionID != nil {
 		return fmt.Sprintf("%s.acquisition:%d", JobType, *payload.AcquisitionID)
 	}
+	if payload.Use != nil {
+		// Its own key: an absorbed request would lose the track the file is for.
+		return fmt.Sprintf("%s:use:%s:%d.%d", ActionKeyFor(payload.SourcePath), payload.Use.ExternalID, payload.Use.Disc, payload.Use.Track)
+	}
 	if payload.Preview {
 		// A preview never absorbs a real import of the folder, and the other way round.
 		return ActionKeyFor(payload.SourcePath) + ":preview"
@@ -79,6 +83,8 @@ type Payload struct {
 	Only []string `json:"only,omitempty"`
 	// BestMatch routes each unit of a session without a library to the library that fits it, instead of holding it.
 	BestMatch bool `json:"best_match,omitempty"`
+	// Use places the one file of the source on a named track once it has been inspected.
+	Use *UseFile `json:"use,omitempty"`
 }
 
 // Policy is what this job needs from settings.db, asked fresh per run; no internal/db/settings import (architecture section 2), cmd/solarr/adapters bridges it.
@@ -123,6 +129,7 @@ type Job struct {
 	nameMatches map[int64]map[string]importbatch.UnitMatch
 	// workTitle shows a matched work by its title; nil shows none.
 	workTitle func(ctx context.Context, workID int64) (string, error)
+	placeUse  func(ctx context.Context, sessionID int64, use UseFile) error
 }
 
 // Config is what a Job needs. Every field is required except MediaTypeOf, Libraries, Workspace, ArchiveLimits, Events,
@@ -158,8 +165,10 @@ type Config struct {
 	WorkTitle   func(ctx context.Context, workID int64) (string, error)
 	Events      *events.Bus
 	OnCommitted func(context.Context)
-	Clock       clock.Clock
-	Logger      *slog.Logger
+	// PlaceUse places a session's one file on the track its payload names; nil refuses such a payload.
+	PlaceUse func(ctx context.Context, sessionID int64, use UseFile) error
+	Clock    clock.Clock
+	Logger   *slog.Logger
 }
 
 // NewJob builds the handler.
@@ -173,6 +182,7 @@ func NewJob(config Config) *Job {
 		workspace: config.Workspace, recycleArchive: config.RecycleArchive, archiveLimits: config.ArchiveLimits, maxArchive: config.MaxArchiveBytes,
 		importers: config.Importers, mediaTypeOf: config.MediaTypeOf, unassigned: config.Unassigned, libraries: config.Libraries,
 		rules: config.Rules, tracked: config.Tracked, events: config.Events, onCommitted: config.OnCommitted, clock: config.Clock, logger: logger,
+		placeUse: config.PlaceUse,
 		releases: releaseNotes{acquisitions: config.Acquisitions, clock: config.Clock}, workTitle: config.WorkTitle,
 	}
 }
@@ -453,6 +463,21 @@ func (j *Job) runSession(ctx context.Context, job jobs.Job, payload Payload) err
 		return err
 	}
 	j.publishProgress(ctx, sessionID, importPhaseDone, "")
+	j.notifyCommitted(ctx, sessionID)
+	if payload.Use != nil {
+		return j.use(ctx, job, sessionID, *payload.Use)
+	}
+	return nil
+}
+
+// use places the chosen file; a refusal leaves it held in its session, with the job failed to say why.
+func (j *Job) use(ctx context.Context, job jobs.Job, sessionID int64, use UseFile) error {
+	if j.placeUse == nil {
+		return jobs.Terminalf("importjob.use", string(job.Type), ErrHeldCommitNotBuilt)
+	}
+	if err := j.placeUse(ctx, sessionID, use); err != nil {
+		return jobs.Terminalf("importjob.use", string(job.Type), err)
+	}
 	j.notifyCommitted(ctx, sessionID)
 	return nil
 }

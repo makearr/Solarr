@@ -184,7 +184,7 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 	if episodes {
 		episodeOf = p.episodesFor(ctx, request, files, workID)
 	}
-	methods := p.config.Placer.Methods(request.Ladder)
+	methods := p.config.Placer.Methods(request.Ladder, request.SourcePath)
 	var placed []placer.Placed
 	var registered []library.RegisteredFile
 	undo := func(cause error) (*library.Placement, error) {

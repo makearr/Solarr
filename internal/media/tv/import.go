@@ -681,7 +681,7 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 	if err != nil {
 		return nil, err
 	}
-	methods := i.placer.Methods(request.Ladder)
+	methods := i.placer.Methods(request.Ladder, request.SourcePath)
 
 	placed := make([]placedEpisode, 0, len(files))
 	var registered []library.RegisteredFile

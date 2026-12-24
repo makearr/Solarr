@@ -78,8 +78,25 @@ type Placed struct {
 	Method                  mover.PlaceMethod
 }
 
-// Methods is the transfer ladder: the request's, else the configured one, else the default.
-func (p Placer) Methods(ladder []string) []mover.PlaceMethod {
+// InLibrary says a path lies below a library's root folder.
+func (p Placer) InLibrary(source string) bool {
+	for _, served := range p.config.Roots.CategoryRoots() {
+		if root, found := p.config.Roots.RootFolder(served.RootFolderID); found && fsx.Within(root.Path, source) {
+			return true
+		}
+	}
+	return false
+}
+
+// libraryLadder copies: a library's own file is never moved, linked or shared with what is made of it.
+var libraryLadder = []mover.PlaceMethod{mover.PlaceReflink, mover.PlaceCopy}
+
+// Methods is the transfer ladder: the request's, else the configured one, else the default. A source already in a
+// library is only ever copied.
+func (p Placer) Methods(ladder []string, source string) []mover.PlaceMethod {
+	if p.InLibrary(source) {
+		return libraryLadder
+	}
 	methods := mover.DefaultLadder
 	if p.config.TransferLadder != nil {
 		if configured := p.config.TransferLadder(); len(configured) > 0 {

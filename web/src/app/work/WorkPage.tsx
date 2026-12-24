@@ -43,6 +43,7 @@ import { TagEffects } from "./TagEffects";
 import { grabNote } from "./grabNote";
 import { TakeBackMatch } from "./TakeBackMatch";
 import { FixMatch } from "./FixMatch";
+import { UseFileDialog } from "./UseFileDialog";
 import { IdentifyUnverifiedWork } from "./IdentifyUnverifiedWork";
 import { ExpertFileInfo, type ExpertFiles, useExpertFiles } from "./FileExpert";
 import { FileThumb } from "../FileThumb";
@@ -688,7 +689,9 @@ function OverviewTab({ work, info, words, categoryId }: { work: Work; info: Medi
   const hasCrossovers = library?.levels.some((level) => level.entity === "collection") === true;
   const crossovers = useWorkCrossovers(work.id, hasCrossovers);
   const [crossoverPart, setCrossoverPart] = useState<{ id: number; title?: string; media_ref: string }>();
+  const [fileFor, setFileFor] = useState<{ id: number; title?: string; media_ref: string }>();
   const actions: PartActions = {
+    onUseFile: administrator && categoryId && info?.pairs_held_imports ? (part) => setFileFor(part) : undefined,
     rowsAround: crossovers.data
       ? (part, placement) => (
           <CrossoverGuestRows partId={part.id} workId={work.id} placement={placement} events={crossovers.data.events} categoryId={categoryId} />
@@ -714,6 +717,7 @@ function OverviewTab({ work, info, words, categoryId }: { work: Work; info: Medi
       <CastStrip work={work} info={info} categoryId={categoryId} />
       <AlbumVideos externalIds={work.external_ids} categoryId={categoryId} />
       {categoryId && showCollections && <WorkCollections workId={work.id} categoryId={categoryId} />}
+      {fileFor && categoryId && <UseFileDialog workId={work.id} partId={fileFor.id} title={fileFor.title ?? fileFor.media_ref} categoryId={Number(categoryId)} onClose={() => setFileFor(undefined)} />}
       {crossoverPart && categoryId && <CrossoverDialog part={crossoverPart} categoryId={categoryId} onClose={() => setCrossoverPart(undefined)} />}
       {(grouped || info?.part.one) && <PartColumnsMenu />}
       {grouped ? (

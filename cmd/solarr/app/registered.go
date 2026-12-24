@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/arrlink"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/persons"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/review"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/storage"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
@@ -337,6 +338,15 @@ func (p *process) musicFiles() adapters.MusicFiles {
 			desired := library.NewDesired(p.library)
 			return music.AlignClaimedFiles(ctx, &desired, clock.NewSystem(), workID)
 		},
+	}
+}
+
+// fileUser places a chosen file on a missing track.
+func (p *process) fileUser() review.FileUse {
+	inspector := review.ImportInspector{Settings: p.cache, FS: p.fsys, Workspace: p.config.Paths.CacheDir}
+	return review.FileUse{
+		Works: library.NewWorks(p.library), Physical: library.NewPhysical(p.library), Settings: p.cache,
+		Manual: p.manualCommitter(), Queue: p.queue, CheckSource: inspector.CheckSource, Track: adapters.MusicTracks{},
 	}
 }
 

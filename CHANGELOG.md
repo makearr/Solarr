@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- **Use a file I have** on a missing track: pick a file on the server or one your library holds, see it beside the track and where it would go, and copy it into the album. The original stays.
+- A file imported from inside a library folder is now copied, never moved or hardlinked out of where it is.
 - **Match tracks** on a held music folder: its files beside the album's tracklist, re-paired by dragging or per file, optionally recognised by audio; only the paired files are placed; the rest, and files no better than the library's own, stay held until you place or dismiss them.
 - An artist's page files releases into live, compilation, soundtrack, remix and spoken-word sections too, with a completion bar per section (releases added earlier move there once their details are read again).
 - **Fix a wrong match** on an album's page: search or paste a MusicBrainz link or id, and that album's files (no others) become the one you name; nothing moves on disk. A pasted MusicBrainz link or id works in every album search, and here also a Deezer album link, for a release MusicBrainz lacks.

@@ -4747,6 +4747,24 @@ func (e UpdateDownloaderRequestProtocol) Valid() bool {
 	}
 }
 
+// Defines values for UseFilePreviewMismatches.
+const (
+	UseFilePreviewMismatchesLength UseFilePreviewMismatches = "length"
+	UseFilePreviewMismatchesTrack  UseFilePreviewMismatches = "track"
+)
+
+// Valid indicates whether the value is a known member of the UseFilePreviewMismatches enum.
+func (e UseFilePreviewMismatches) Valid() bool {
+	switch e {
+	case UseFilePreviewMismatchesLength:
+		return true
+	case UseFilePreviewMismatchesTrack:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WantedAutomaticSearch.
 const (
 	WantedAutomaticSearchDownloading       WantedAutomaticSearch = "downloading"
@@ -14353,6 +14371,46 @@ type UpdateIndexerRequest struct {
 	QueriesPerHour  *int64 `json:"queries_per_hour,omitempty"`
 }
 
+// UseFilePreview defines model for UseFilePreview.
+type UseFilePreview struct {
+	BitrateKbps int    `json:"bitrate_kbps"`
+	Codec       string `json:"codec"`
+	DurationMs  int64  `json:"duration_ms"`
+
+	// Mismatches Why the file may not be this track.
+	Mismatches []UseFilePreviewMismatches `json:"mismatches"`
+	Path       string                     `json:"path"`
+
+	// PlannedPath Where the copy would go.
+	PlannedPath string `json:"planned_path"`
+
+	// Queued The import was queued.
+	Queued bool `json:"queued"`
+
+	// Recognised Whether its audio was recognised.
+	Recognised      bool   `json:"recognised"`
+	Title           string `json:"title"`
+	TrackDurationMs int64  `json:"track_duration_ms"`
+	TrackTitle      string `json:"track_title"`
+}
+
+// UseFilePreviewMismatches defines model for UseFilePreview.Mismatches.
+type UseFilePreviewMismatches string
+
+// UseFileRequest defines model for UseFileRequest.
+type UseFileRequest struct {
+	// Anyway Use a file that looks like another track.
+	Anyway     *bool `json:"anyway,omitempty"`
+	Apply      *bool `json:"apply,omitempty"`
+	CategoryId int64 `json:"category_id"`
+
+	// MediaObjectId A file the library holds.
+	MediaObjectId *int64 `json:"media_object_id,omitempty"`
+
+	// Path A file on the server; give this or media_object_id.
+	Path *string `json:"path,omitempty"`
+}
+
 // UserAccount defines model for UserAccount.
 type UserAccount struct {
 	Access []CategoryGrant `json:"access"`
@@ -17476,6 +17534,9 @@ type SetWorkNumberingJSONRequestBody SetWorkNumberingJSONBody
 // RemovePartJSONRequestBody defines body for RemovePart for application/json ContentType.
 type RemovePartJSONRequestBody RemovePartJSONBody
 
+// UseFileForPartJSONRequestBody defines body for UseFileForPart for application/json ContentType.
+type UseFileForPartJSONRequestBody = UseFileRequest
+
 // SetTrackWantedJSONRequestBody defines body for SetTrackWanted for application/json ContentType.
 type SetTrackWantedJSONRequestBody SetTrackWantedJSONBody
 
@@ -19074,6 +19135,9 @@ type ServerInterface interface {
 	// RemovePart Stop wanting one track, and optionally delete its file. Administrator only.
 	// (POST /works/{id}/parts/{partId}/remove)
 	RemovePart(w http.ResponseWriter, r *http.Request, id int64, partId int64)
+	// UseFileForPart Use a file the server has for a missing track. Previews, or with apply places a copy. Administrator only.
+	// (POST /works/{id}/parts/{partId}/use-file)
+	UseFileForPart(w http.ResponseWriter, r *http.Request, id int64, partId int64)
 	// SetTrackWanted Want (or stop wanting) this one track on its own, independent of the album (section 19.6's track-level SINGLE, todo 4.4).
 	// (POST /works/{id}/parts/{partId}/wanted)
 	SetTrackWanted(w http.ResponseWriter, r *http.Request, id int64, partId int64)
@@ -22274,6 +22338,12 @@ func (_ Unimplemented) ListWorkParts(w http.ResponseWriter, r *http.Request, id 
 // RemovePart Stop wanting one track, and optionally delete its file. Administrator only.
 // (POST /works/{id}/parts/{partId}/remove)
 func (_ Unimplemented) RemovePart(w http.ResponseWriter, r *http.Request, id int64, partId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UseFileForPart Use a file the server has for a missing track. Previews, or with apply places a copy. Administrator only.
+// (POST /works/{id}/parts/{partId}/use-file)
+func (_ Unimplemented) UseFileForPart(w http.ResponseWriter, r *http.Request, id int64, partId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -37257,6 +37327,41 @@ func (siw *ServerInterfaceWrapper) RemovePart(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// UseFileForPart operation middleware
+func (siw *ServerInterfaceWrapper) UseFileForPart(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "partId" -------------
+	var partId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "partId", chi.URLParam(r, "partId"), &partId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "partId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UseFileForPart(w, r, id, partId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetTrackWanted operation middleware
 func (siw *ServerInterfaceWrapper) SetTrackWanted(w http.ResponseWriter, r *http.Request) {
 
@@ -38699,6 +38804,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/works/{id}", wrapper.GetWork)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/works/{id}/parts/{partId}/use-file", wrapper.UseFileForPart)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/works/{id}/file-details", wrapper.GetWorkFileDetails)

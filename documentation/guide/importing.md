@@ -96,6 +96,17 @@ it. One file at a time.
 
 [import-rules.md](../reference/import-rules.md), [music-identification.md](../internals/music-identification.md).
 
+## Use a file you have
+
+A missing track's row on an album's page has **Use a file I have** (administrator, music). Give a file's full path on
+the server, or pick one the library holds by searching its album. The file is read, recognised by its audio where
+possible, and shown beside the track with where the copy would go. **Copy it here** queues an import that copies it
+into the album and puts it on the track; a file that looks like another track, or whose length is more than 10 seconds
+off, needs **Use it anyway**. The file you chose stays where it is and the copy is a file of its own, with the tags the
+original has (use **Retag** to change them). The import shows under Import, where it can be undone.
+
+A file that already lies in a library is only ever copied by an import, never moved or hardlinked.
+
 ## Fix a wrong match
 
 An album's page has **Fix a wrong match** (administrator, music). Search, or paste a MusicBrainz link or id; for a release MusicBrainz lacks, a Deezer album link

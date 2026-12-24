@@ -169,6 +169,8 @@ func writeError(w http.ResponseWriter, logger *slog.Logger, err error) {
 	case errors.Is(err, ErrAddSpokenWord):
 		writeProblem(w, logger, http.StatusBadRequest, TypeSpokenWord, "Spoken word", "this is spoken word, not music")
 
+	case errors.Is(err, ErrFileMismatch):
+		writeProblem(w, logger, http.StatusConflict, TypeConflict, "May be another track", err.Error())
 	case errors.Is(err, ErrInvalidChoice):
 		writeProblem(w, logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
 
