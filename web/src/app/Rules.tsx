@@ -5,8 +5,8 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t, tOr, type MessageKey } from "@/lib/i18n";
-import { useCategories, useTagTree } from "@/lib/resources";
-import { DOWNLOAD_REASONS, hasReason, isHealthEvent, ruleBody, type RuleForm } from "@/lib/ruleBody";
+import { useCategories, useQualityProfiles, useTagTree } from "@/lib/resources";
+import { DOWNLOAD_REASONS, hasQuality, hasReason, isHealthEvent, ruleBody, type RuleForm } from "@/lib/ruleBody";
 import { Button } from "@/ui/Button";
 import { PageHeader } from "@/ui/PageHeader";
 import { RemoveButton } from "@/ui/RemoveButton";
@@ -17,7 +17,7 @@ const RULES_KEY = ["rules"];
 type Run = components["schemas"]["RuleRun"];
 type Broken = NonNullable<components["schemas"]["Rule"]["broken"]>[number];
 
-const BROKEN_WORDS: Record<Broken, MessageKey> = { library: "rules.broken.library", tag: "rules.broken.tag" };
+const BROKEN_WORDS: Record<Broken, MessageKey> = { library: "rules.broken.library", tag: "rules.broken.tag", quality: "rules.broken.quality" };
 
 /** Connections > Rules: send one event, when it meets conditions, to one webhook. */
 export function Rules() {
@@ -124,10 +124,11 @@ function RuleEditor({ rule, hooks, onDone, onCancel }: {
 }) {
   const categories = useCategories().data ?? [];
   const tags = useTagTree().data ?? [];
+  const profiles = useQualityProfiles().data ?? [];
   const vocabulary = useQuery({ queryKey: ["webhooks", "events"], queryFn: () => ok(api.GET("/webhooks/events")) });
   const health = useQuery({ queryKey: ["system-health"], queryFn: () => ok(api.GET("/system/health")) });
   const [form, setForm] = useState<RuleForm>(
-    rule ?? { id: 0, name: "", enabled: true, event: "imported", webhook_id: hooks[0]?.id ?? 0, category_id: 0, media_type: "", tag_id: 0, reason: "" },
+    rule ?? { id: 0, name: "", enabled: true, event: "imported", webhook_id: hooks[0]?.id ?? 0, category_id: 0, media_type: "", tag_id: 0, reason: "", quality_profile_id: 0 },
   );
   const [failure, setFailure] = useState<string | undefined>();
   const set = (change: Partial<RuleForm>) => {
@@ -198,6 +199,14 @@ function RuleEditor({ rule, hooks, onDone, onCancel }: {
             {[...new Set([...reasons, ...(form.reason ? [form.reason] : [])])].map((reason) => (
               <option key={reason} value={reason}>{tOr(`rules.reasonName.${reason}`, reason)}</option>
             ))}
+          </select>
+        </label>
+        <label className={labelStyle}>
+          {t("rules.quality")}
+          <select className={inputStyle} disabled={!hasQuality(form.event)} value={form.quality_profile_id} onChange={(event) => set({ quality_profile_id: Number(event.target.value) })}>
+            <option value={0}>{t("rules.any")}</option>
+            {profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+            {form.quality_profile_id !== 0 && !profiles.some((profile) => profile.id === form.quality_profile_id) && <option value={form.quality_profile_id}>{t("rules.gone")}</option>}
           </select>
         </label>
         <label className={labelStyle}>

@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/config"
@@ -108,6 +109,9 @@ func (p *process) recordWebhook(ctx context.Context, categoryID, workID int64, e
 	}
 	if titles, err := library.NewMediaServerPending(p.library).WorkTitles(ctx, []int64{workID}); err == nil {
 		occurrence.Work = &webhook.Work{ID: workID, Title: titles[workID]}
+	}
+	if event == webhook.EventImported || event == webhook.EventUpgraded {
+		p.setQuality(&occurrence, model.QualityProfileFrom(ctx))
 	}
 	if err := p.webhookService().Record(ctx, occurrence); err != nil {
 		p.logger.Warn("could not queue a webhook", "event", string(event), "error", err)

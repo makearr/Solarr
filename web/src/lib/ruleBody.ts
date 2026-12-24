@@ -9,6 +9,8 @@ export const isHealthEvent = (event: string): boolean => event === "health_raise
 
 export const hasReason = (event: string): boolean => event === "download_failed" || isHealthEvent(event);
 
+export const hasQuality = (event: string): boolean => ["grabbed", "download_failed", "import_failed", "imported", "upgraded"].includes(event);
+
 /** The rule to send: conditions the chosen event cannot meet are dropped rather than refused. */
 export function ruleBody(form: RuleForm): components["schemas"]["RuleWrite"] {
   const health = isHealthEvent(form.event);
@@ -21,5 +23,6 @@ export function ruleBody(form: RuleForm): components["schemas"]["RuleWrite"] {
     media_type: health ? "" : form.media_type,
     tag_id: health ? 0 : form.tag_id,
     reason: hasReason(form.event) ? form.reason : "",
+    quality_profile_id: hasQuality(form.event) ? form.quality_profile_id : 0,
   };
 }

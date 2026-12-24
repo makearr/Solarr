@@ -138,6 +138,10 @@ var ErrMergeSelf = errors.New("library: a person cannot be merged into themselve
 // MergePeople folds the loser into the winner: credits, ids, tags, pictures and subscriptions move, the loser's name
 // becomes an alias of the winner, and the loser is deleted. Files stay where they are.
 func (p People) MergePeople(ctx context.Context, loserID, winnerID int64) error {
+	return p.mergePeople(ctx, loserID, winnerID, PersonMergeByHand)
+}
+
+func (p People) mergePeople(ctx context.Context, loserID, winnerID int64, reason string) error {
 	if loserID == winnerID {
 		return ErrMergeSelf
 	}
@@ -151,7 +155,7 @@ func (p People) MergePeople(ctx context.Context, loserID, winnerID int64) error 
 		if err != nil {
 			return err
 		}
-		return mergeArtist(ctx, queries, ArtistMerge{LoserID: loserID, WinnerID: winnerID, LoserName: loser.Name, WinnerName: winner.Name})
+		return mergeArtistLogged(ctx, tx, p.store.Now().Unix(), ArtistMerge{LoserID: loserID, WinnerID: winnerID, LoserName: loser.Name, WinnerName: winner.Name}, reason)
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrPersonNotFound

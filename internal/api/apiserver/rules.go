@@ -19,6 +19,7 @@ type RuleInfo struct {
 	Enabled                      bool
 	CategoryID, TagID, WebhookID int64
 	Reason                       string
+	QualityProfileID             int64
 	// Broken names conditions whose library or tag is gone.
 	Broken []string
 }
@@ -51,6 +52,7 @@ func ruleView(rule RuleInfo) gen.Rule {
 	view := gen.Rule{
 		Id: rule.ID, Name: rule.Name, Enabled: rule.Enabled, Event: rule.Event, CategoryId: rule.CategoryID,
 		MediaType: rule.MediaType, TagId: rule.TagID, Reason: rule.Reason, WebhookId: rule.WebhookID,
+		QualityProfileId: rule.QualityProfileID,
 	}
 	if len(rule.Broken) > 0 {
 		broken := make([]gen.RuleBroken, len(rule.Broken))
@@ -70,6 +72,7 @@ func (s *Server) ruleBody(w http.ResponseWriter, r *http.Request, id int64) (Rul
 	return RuleInfo{
 		ID: id, Name: body.Name, Event: body.Event, Enabled: derefOr(body.Enabled, true), CategoryID: derefOr(body.CategoryId, 0),
 		MediaType: derefOr(body.MediaType, ""), TagID: derefOr(body.TagId, 0), Reason: derefOr(body.Reason, ""), WebhookID: body.WebhookId,
+		QualityProfileID: derefOr(body.QualityProfileId, 0),
 	}, true
 }
 

@@ -453,6 +453,55 @@ CREATE TABLE recycle_actor (
   actor      TEXT    NOT NULL
 );
 
+-- The quality profile a grabbed release fit when it was judged, -1 for none of them; no row where nothing judged it.
+CREATE TABLE acquisition_quality (
+  acquisition_id     INTEGER PRIMARY KEY REFERENCES acquisition(id) ON DELETE CASCADE,
+  quality_profile_id INTEGER NOT NULL
+);
+ALTER TABLE ready_queue ADD COLUMN quality_profile_id INTEGER NOT NULL DEFAULT 0;
+
+-- What each merge of people moved and folded, so it can be undone; the ids name rows that may be gone.
+CREATE TABLE person_merge_log (
+  id          INTEGER PRIMARY KEY,
+  drop_id     INTEGER NOT NULL,
+  keep_id     INTEGER NOT NULL,
+  drop_name   TEXT    NOT NULL,
+  reason      TEXT    NOT NULL,
+  merged_at   INTEGER NOT NULL,
+  reverted_at INTEGER,
+  snapshot    TEXT    NOT NULL
+);
+CREATE INDEX person_merge_log_by_keep ON person_merge_log(keep_id);
+
+-- Two people whose merge was undone, which nothing automatic may merge again.
+CREATE TABLE person_merge_refused (
+  person_id INTEGER NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+  other_id  INTEGER NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+  PRIMARY KEY (person_id, other_id)
+) WITHOUT ROWID;
+CREATE INDEX person_merge_refused_by_other ON person_merge_refused(other_id);
+
+-- Ids a person said are not this person's: no path gives them back by itself.
+CREATE TABLE person_external_refused (
+  person_id   INTEGER NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+  provider    TEXT    NOT NULL,
+  external_id TEXT    NOT NULL,
+  forgotten_at INTEGER NOT NULL,
+  PRIMARY KEY (person_id, provider, external_id)
+) WITHOUT ROWID;
+
+CREATE TRIGGER person_external_refused_insert BEFORE INSERT ON person_external_id
+WHEN EXISTS (SELECT 1 FROM person_external_refused r WHERE r.person_id = NEW.person_id AND r.provider = NEW.provider AND r.external_id = NEW.external_id)
+BEGIN
+  SELECT RAISE(IGNORE);
+END;
+
+CREATE TRIGGER person_external_refused_move BEFORE UPDATE OF person_id ON person_external_id
+WHEN EXISTS (SELECT 1 FROM person_external_refused r WHERE r.person_id = NEW.person_id AND r.provider = NEW.provider AND r.external_id = NEW.external_id)
+BEGIN
+  SELECT RAISE(IGNORE);
+END;
+
 -- SoulSync parity, ss-match: the composition each recording performs, with its movement, kept with the credits.
 CREATE TABLE recording_work (
   work_id         INTEGER NOT NULL REFERENCES work(id) ON DELETE CASCADE,

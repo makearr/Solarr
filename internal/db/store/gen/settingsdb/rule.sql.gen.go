@@ -22,20 +22,21 @@ func (q *Queries) DeleteRule(ctx context.Context, id int64) (int64, error) {
 }
 
 const insertRule = `-- name: InsertRule :one
-INSERT INTO rule (name, enabled, event, category_id, media_type, tag_id, reason, webhook_id, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+INSERT INTO rule (name, enabled, event, category_id, media_type, tag_id, reason, quality_profile_id, webhook_id, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
 `
 
 type InsertRuleParams struct {
-	Name       string
-	Enabled    int64
-	Event      string
-	CategoryID int64
-	MediaType  string
-	TagID      int64
-	Reason     string
-	WebhookID  int64
-	CreatedAt  int64
+	Name             string
+	Enabled          int64
+	Event            string
+	CategoryID       int64
+	MediaType        string
+	TagID            int64
+	Reason           string
+	QualityProfileID int64
+	WebhookID        int64
+	CreatedAt        int64
 }
 
 func (q *Queries) InsertRule(ctx context.Context, arg InsertRuleParams) (int64, error) {
@@ -47,6 +48,7 @@ func (q *Queries) InsertRule(ctx context.Context, arg InsertRuleParams) (int64, 
 		arg.MediaType,
 		arg.TagID,
 		arg.Reason,
+		arg.QualityProfileID,
 		arg.WebhookID,
 		arg.CreatedAt,
 	)
@@ -57,7 +59,7 @@ func (q *Queries) InsertRule(ctx context.Context, arg InsertRuleParams) (int64, 
 
 const listRules = `-- name: ListRules :many
 
-SELECT id, name, enabled, event, category_id, media_type, tag_id, reason, webhook_id, created_at FROM rule ORDER BY id
+SELECT id, name, enabled, event, category_id, media_type, tag_id, reason, quality_profile_id, webhook_id, created_at FROM rule ORDER BY id
 `
 
 // Rules. Column lists follow table order.
@@ -79,6 +81,7 @@ func (q *Queries) ListRules(ctx context.Context) ([]Rule, error) {
 			&i.MediaType,
 			&i.TagID,
 			&i.Reason,
+			&i.QualityProfileID,
 			&i.WebhookID,
 			&i.CreatedAt,
 		); err != nil {
@@ -96,19 +99,20 @@ func (q *Queries) ListRules(ctx context.Context) ([]Rule, error) {
 }
 
 const updateRule = `-- name: UpdateRule :execrows
-UPDATE rule SET name = ?, enabled = ?, event = ?, category_id = ?, media_type = ?, tag_id = ?, reason = ?, webhook_id = ? WHERE id = ?
+UPDATE rule SET name = ?, enabled = ?, event = ?, category_id = ?, media_type = ?, tag_id = ?, reason = ?, quality_profile_id = ?, webhook_id = ? WHERE id = ?
 `
 
 type UpdateRuleParams struct {
-	Name       string
-	Enabled    int64
-	Event      string
-	CategoryID int64
-	MediaType  string
-	TagID      int64
-	Reason     string
-	WebhookID  int64
-	ID         int64
+	Name             string
+	Enabled          int64
+	Event            string
+	CategoryID       int64
+	MediaType        string
+	TagID            int64
+	Reason           string
+	QualityProfileID int64
+	WebhookID        int64
+	ID               int64
 }
 
 func (q *Queries) UpdateRule(ctx context.Context, arg UpdateRuleParams) (int64, error) {
@@ -120,6 +124,7 @@ func (q *Queries) UpdateRule(ctx context.Context, arg UpdateRuleParams) (int64, 
 		arg.MediaType,
 		arg.TagID,
 		arg.Reason,
+		arg.QualityProfileID,
 		arg.WebhookID,
 		arg.ID,
 	)

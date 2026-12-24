@@ -21,6 +21,8 @@ const (
 	OutcomeMediaType         Outcome = "media_type"
 	OutcomeTag               Outcome = "tag"
 	OutcomeReason            Outcome = "reason"
+	OutcomeQuality           Outcome = "quality"
+	OutcomeQualityUnknown    Outcome = "quality_unknown"
 	OutcomeConnectionGone    Outcome = "connection_gone"
 	OutcomeConnectionOff     Outcome = "connection_off"
 	OutcomeConnectionLibrary Outcome = "connection_library"
@@ -54,6 +56,7 @@ type facts struct {
 	Adult     bool    `json:"adult,omitempty"`
 	TagIDs    []int64 `json:"tag_ids,omitempty"`
 	Withheld  []int64 `json:"withheld,omitempty"`
+	Quality   int64   `json:"quality_profile_id,omitempty"`
 }
 
 func subjectOf(occurrence Occurrence) string {
@@ -79,6 +82,10 @@ func decide(rule settings.Rule, seen facts, hook *settings.Webhook, queued bool)
 		return OutcomeTag
 	case rule.Reason != "" && rule.Reason != seen.Reason:
 		return OutcomeReason
+	case rule.QualityProfileID != 0 && seen.Quality == 0:
+		return OutcomeQualityUnknown
+	case rule.QualityProfileID != 0 && rule.QualityProfileID != seen.Quality:
+		return OutcomeQuality
 	case hook == nil:
 		return OutcomeConnectionGone
 	case !hook.Enabled:
@@ -103,7 +110,7 @@ func (s Service) applyRules(ctx context.Context, occurrence Occurrence, hooks []
 	}
 	seen := facts{
 		Subject: subjectOf(occurrence), LibraryID: occurrence.Library.ID, MediaType: occurrence.Library.MediaType,
-		Reason: occurrence.Reason, Adult: occurrence.Adult, TagIDs: occurrence.TagIDs,
+		Reason: occurrence.Reason, Adult: occurrence.Adult, TagIDs: occurrence.TagIDs, Quality: occurrence.QualityProfileID,
 	}
 	if seen.TagIDs == nil && occurrence.Work != nil && s.TagsOf != nil {
 		var err error

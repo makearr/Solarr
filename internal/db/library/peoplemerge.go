@@ -136,9 +136,9 @@ func artistMergeKey(name string) string {
 func (p People) MergeArtists(ctx context.Context, merges []ArtistMerge) error {
 	for _, merge := range merges {
 		err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-			return mergeArtist(ctx, librarydb.New(tx), merge)
+			return mergeArtistLogged(ctx, tx, p.store.Now().Unix(), merge, PersonMergeSameName)
 		})
-		if err != nil {
+		if err != nil && !errors.Is(err, errMergeRefused) {
 			return fmt.Errorf("library: merge artist %d into %d: %w", merge.LoserID, merge.WinnerID, err)
 		}
 	}
@@ -232,7 +232,11 @@ func (p People) LinkWikidata(ctx context.Context, personID int64, qid string) (i
 			if err != nil {
 				return err
 			}
-			if err := mergeArtist(ctx, queries, merge); err != nil {
+			switch err := mergeArtistLogged(ctx, tx, p.store.Now().Unix(), merge, PersonMergeByWikidata); {
+			case errors.Is(err, errMergeRefused):
+				// A person said these are two: the item stays with its holder.
+				return nil
+			case err != nil:
 				return err
 			}
 			survivor = merge.WinnerID
@@ -523,7 +527,11 @@ func (p People) convergeOnce(ctx context.Context) (int, error) {
 				if err := ctx.Err(); err != nil {
 					return merged, err
 				}
-				if err := p.MergePeople(ctx, person.id, winner.id); err != nil {
+				err := p.mergePeople(ctx, person.id, winner.id, PersonMergeSameHuman)
+				if errors.Is(err, errMergeRefused) {
+					continue
+				}
+				if err != nil {
 					return merged, err
 				}
 				gone[person.id] = true

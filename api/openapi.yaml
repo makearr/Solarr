@@ -11322,6 +11322,123 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /people/{id}/ids:
+    get:
+      operationId: getPersonIDs
+      tags: [people]
+      summary: A person's provider ids, the forgotten ones and what stands on the person. Administrator only.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: The ids.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PersonIds" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /people/{id}/ids/forget:
+    post:
+      operationId: forgetPersonID
+      tags: [people]
+      summary: Take a wrong provider id from a person. Administrator only.
+      description: The id is not given back to them automatically, neither by a refresh nor by a merge. What it brought (works, pictures, follows) stays.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonProviderId" }
+      responses:
+        "204": { description: Done. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /people/{id}/ids/restore:
+    post:
+      operationId: restorePersonID
+      tags: [people]
+      summary: Take back a forgotten provider id. Administrator only.
+      description: The person gets the id again unless somebody else holds it by now.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonProviderId" }
+      responses:
+        "204": { description: Done. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /people/{id}/merges:
+    get:
+      operationId: listPersonMerges
+      tags: [people]
+      summary: The merges into this person that can still be undone. Administrator only.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: The merges, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PersonMergeEntry" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /people/{id}/merges/{merge_id}/undo:
+    post:
+      operationId: undoPersonMerge
+      tags: [people]
+      summary: Undo one merge into this person. Administrator only.
+      description: >-
+        The merged person comes back under their id with what the merge moved or folded. A row that changed since stays and
+        is counted as skipped. The two are not merged automatically again. With preview nothing changes.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: merge_id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: preview
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: What went back, or with preview what would.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PersonUnmergeLine" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /people/{id}/merge:
     post:
       operationId: mergePerson
@@ -15520,6 +15637,52 @@ components:
         unchanged: { type: integer }
         new: { type: integer }
 
+    PersonMergeEntry:
+      type: object
+      required: [id, name, reason, merged_at]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string, description: The merged person's name. }
+        reason: { type: string, enum: [manual, same_name, two_sources, wikidata] }
+        merged_at: { type: string, format: date-time }
+    PersonProviderId:
+      type: object
+      required: [provider, external_id]
+      properties:
+        provider: { type: string }
+        external_id: { type: string }
+
+    PersonForgottenId:
+      type: object
+      required: [provider, external_id]
+      properties:
+        provider: { type: string }
+        external_id: { type: string }
+        holder_id: { type: integer, format: int64, description: The person who has the id now. Absent when nobody does. }
+        holder_name: { type: string }
+
+    PersonIds:
+      type: object
+      required: [held, forgotten, works, follows, pictures]
+      properties:
+        held:
+          type: array
+          items: { $ref: "#/components/schemas/PersonProviderId" }
+        forgotten:
+          type: array
+          items: { $ref: "#/components/schemas/PersonForgottenId" }
+        works: { type: integer, format: int64, description: Works the person is credited on. }
+        follows: { type: integer, format: int64, description: Libraries that follow the person. }
+        pictures: { type: integer, format: int64 }
+
+    PersonUnmergeLine:
+      type: object
+      required: [table, restored, skipped]
+      properties:
+        table: { type: string, description: "The kind of row, by its table: credit, person_external_id, person_alias, tag_assignment, subscription, favorite, artwork, subject_release_filter, arr_link or work (works they lead)." }
+        restored: { type: integer }
+        skipped: { type: integer, description: Rows that changed since the merge and stay as they are. }
+
     WorkMergeEntry:
       type: object
       required: [id, work_id, title, reason, merged_at]
@@ -16591,10 +16754,11 @@ components:
         media_type: { type: string, description: "Only this media type; empty is any." }
         tag_id: { type: integer, format: int64, description: "Only items with this tag in effect; 0 is any." }
         reason: { type: string, description: "Only this reason code of a failure or health check; empty is any." }
+        quality_profile_id: { type: integer, format: int64, description: "Only what fits this quality profile; grab, download and import events only; 0 is any." }
         webhook_id: { type: integer, format: int64 }
     Rule:
       type: object
-      required: [id, name, enabled, event, category_id, media_type, tag_id, reason, webhook_id]
+      required: [id, name, enabled, event, category_id, media_type, tag_id, reason, quality_profile_id, webhook_id]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
@@ -16604,12 +16768,13 @@ components:
         media_type: { type: string }
         tag_id: { type: integer, format: int64 }
         reason: { type: string }
+        quality_profile_id: { type: integer, format: int64 }
         webhook_id: { type: integer, format: int64 }
         broken:
           type: array
           readOnly: true
           description: Conditions naming something that is gone, so the rule can never match.
-          items: { type: string, enum: [library, tag] }
+          items: { type: string, enum: [library, tag, quality] }
     RuleRun:
       type: object
       required: [at, subject, outcome]
@@ -16618,7 +16783,7 @@ components:
         subject: { type: string }
         outcome:
           type: string
-          enum: [sent, library, media_type, tag, reason, connection_gone, connection_off, connection_library, adult_library, tag_limit, already_sent, limited]
+          enum: [sent, library, media_type, tag, reason, quality, quality_unknown, connection_gone, connection_off, connection_library, adult_library, tag_limit, already_sent, limited]
     Webhook:
       type: object
       required: [id, name, enabled, preset, address_hint, has_secret, events, category_ids, include_paths, include_adult, last_error, pending]

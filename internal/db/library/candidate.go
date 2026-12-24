@@ -18,6 +18,8 @@ type ReleaseCandidate struct {
 	ExpiresAt       int64
 	// MagnetURL is a magnet link the indexer listed beside the .torrent link; empty when it gave none.
 	MagnetURL string
+	// QualityProfileID is what the decision said the release fits; it is not stored with the candidate.
+	QualityProfileID int64
 }
 
 // NewReleaseCandidate is what statistics.Candidates.Upsert needs to record or refresh one release.

@@ -61,6 +61,7 @@ func (d Dispatch) HoldIfFull(
 		QueuedAt: at.Unix(), ExpiresAt: release.ExpiresAt, Origin: string(origin),
 		IndexerID: release.IndexerID, GUID: release.GUID, Title: release.Title, DownloadURL: release.DownloadURL,
 		Protocol: release.Protocol, SizeBytes: size, Score: detail.Decision.Score, ItemState: item.State, MagnetURL: release.MagnetURL,
+		QualityProfileID: release.QualityProfileID,
 	}, limit)
 }
 
@@ -185,6 +186,7 @@ func heldRelease(entry library.ReadyEntry) library.ReleaseCandidate {
 	release := library.ReleaseCandidate{
 		ID: entry.CandidateID, IndexerID: entry.IndexerID, GUID: entry.GUID, Title: entry.Title,
 		DownloadURL: entry.DownloadURL, MagnetURL: entry.MagnetURL, Protocol: entry.Protocol, ExpiresAt: entry.ExpiresAt,
+		QualityProfileID: entry.QualityProfileID,
 	}
 	if entry.SizeBytes > 0 {
 		size := entry.SizeBytes

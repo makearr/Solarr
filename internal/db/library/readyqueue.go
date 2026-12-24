@@ -26,6 +26,8 @@ type ReadyEntry struct {
 	ItemState string
 	// MagnetURL is the magnet link the release was listed with; empty when none.
 	MagnetURL string
+	// QualityProfileID travels with the release, as the decision it came from is not read again.
+	QualityProfileID int64
 }
 
 // ReadyQueue is section 10.5's ready queue: held releases, sent the moment a client has room.
@@ -48,6 +50,7 @@ func (r ReadyQueue) Hold(ctx context.Context, entry ReadyEntry, limit int64) err
 			SizeBytes: sql.NullInt64{Int64: entry.SizeBytes, Valid: entry.SizeBytes > 0},
 			IndexerID: entry.IndexerID, Guid: entry.GUID, Title: entry.Title, DownloadUrl: entry.DownloadURL,
 			Protocol: entry.Protocol, Score: sql.NullFloat64{Float64: entry.Score, Valid: true}, ItemState: entry.ItemState, MagnetUrl: entry.MagnetURL,
+			QualityProfileID: entry.QualityProfileID,
 		}); err != nil {
 			return err
 		}
@@ -73,6 +76,7 @@ func (r ReadyQueue) NextOf(ctx context.Context, now int64, limit int, mediaType 
 			QueuedAt: row.QueuedAt, ExpiresAt: row.ExpiresAt, Origin: row.Origin,
 			IndexerID: row.IndexerID, GUID: row.Guid, Title: row.Title, DownloadURL: row.DownloadUrl, Protocol: row.Protocol,
 			SizeBytes: row.SizeBytes.Int64, Score: row.Score.Float64, ItemState: row.ItemState, MagnetURL: row.MagnetUrl,
+			QualityProfileID: row.QualityProfileID,
 		}
 	}
 	return entries, nil

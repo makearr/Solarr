@@ -528,32 +528,35 @@ func (q *Queries) DequeueReadyForItem(ctx context.Context, desiredItemID int64) 
 
 const enqueueReady = `-- name: EnqueueReady :exec
 INSERT INTO ready_queue (candidate_id, desired_item_id, priority, queued_at, expires_at, size_bytes, origin,
-                         indexer_id, guid, title, download_url, protocol, score, item_state, magnet_url)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         indexer_id, guid, title, download_url, protocol, score, item_state, magnet_url,
+                         quality_profile_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (candidate_id) DO UPDATE SET
   priority = excluded.priority,
   expires_at = excluded.expires_at,
   origin = excluded.origin,
   item_state = excluded.item_state,
-  magnet_url = excluded.magnet_url
+  magnet_url = excluded.magnet_url,
+  quality_profile_id = excluded.quality_profile_id
 `
 
 type EnqueueReadyParams struct {
-	CandidateID   int64
-	DesiredItemID int64
-	Priority      int64
-	QueuedAt      int64
-	ExpiresAt     int64
-	SizeBytes     sql.NullInt64
-	Origin        string
-	IndexerID     int64
-	Guid          string
-	Title         string
-	DownloadUrl   string
-	Protocol      string
-	Score         sql.NullFloat64
-	ItemState     string
-	MagnetUrl     string
+	CandidateID      int64
+	DesiredItemID    int64
+	Priority         int64
+	QueuedAt         int64
+	ExpiresAt        int64
+	SizeBytes        sql.NullInt64
+	Origin           string
+	IndexerID        int64
+	Guid             string
+	Title            string
+	DownloadUrl      string
+	Protocol         string
+	Score            sql.NullFloat64
+	ItemState        string
+	MagnetUrl        string
+	QualityProfileID int64
 }
 
 // Primed so something dispatches the instant a slot frees (section 10.5).
@@ -574,6 +577,7 @@ func (q *Queries) EnqueueReady(ctx context.Context, arg EnqueueReadyParams) erro
 		arg.Score,
 		arg.ItemState,
 		arg.MagnetUrl,
+		arg.QualityProfileID,
 	)
 	return err
 }
@@ -3184,7 +3188,7 @@ func (q *Queries) MoveCollectionMembers(ctx context.Context, arg MoveCollectionM
 
 const nextReady = `-- name: NextReady :many
 SELECT candidate_id, desired_item_id, priority, queued_at, expires_at, size_bytes, origin,
-       indexer_id, guid, title, download_url, protocol, score, item_state, magnet_url
+       indexer_id, guid, title, download_url, protocol, score, item_state, magnet_url, quality_profile_id
 FROM ready_queue
 WHERE expires_at > ?1
   AND (CAST(?2 AS TEXT) = '' OR EXISTS (SELECT 1 FROM desired_item d JOIN work w ON w.id = d.work_id
@@ -3225,6 +3229,7 @@ func (q *Queries) NextReady(ctx context.Context, arg NextReadyParams) ([]ReadyQu
 			&i.Score,
 			&i.ItemState,
 			&i.MagnetUrl,
+			&i.QualityProfileID,
 		); err != nil {
 			return nil, err
 		}

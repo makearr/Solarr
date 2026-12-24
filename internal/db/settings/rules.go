@@ -14,6 +14,7 @@ type Rule struct {
 	Enabled                      bool
 	CategoryID, TagID, WebhookID int64
 	Reason                       string
+	QualityProfileID             int64
 	CreatedAt                    int64
 }
 
@@ -27,7 +28,7 @@ func (c *Cache) Rules(ctx context.Context) ([]Rule, error) {
 	for index, row := range rows {
 		rules[index] = Rule{
 			ID: row.ID, Name: row.Name, Enabled: row.Enabled == 1, Event: row.Event, CategoryID: row.CategoryID,
-			MediaType: row.MediaType, TagID: row.TagID, Reason: row.Reason, WebhookID: row.WebhookID, CreatedAt: row.CreatedAt,
+			MediaType: row.MediaType, TagID: row.TagID, Reason: row.Reason, QualityProfileID: row.QualityProfileID, WebhookID: row.WebhookID, CreatedAt: row.CreatedAt,
 		}
 	}
 	return rules, nil
@@ -41,13 +42,13 @@ func (c *Cache) SaveRule(ctx context.Context, rule Rule, at int64) (int64, error
 		if id == 0 {
 			id, err = queries.InsertRule(ctx, settingsdb.InsertRuleParams{
 				Name: rule.Name, Enabled: boolToInt(rule.Enabled), Event: rule.Event, CategoryID: rule.CategoryID, MediaType: rule.MediaType,
-				TagID: rule.TagID, Reason: rule.Reason, WebhookID: rule.WebhookID, CreatedAt: at,
+				TagID: rule.TagID, Reason: rule.Reason, QualityProfileID: rule.QualityProfileID, WebhookID: rule.WebhookID, CreatedAt: at,
 			})
 			return err
 		}
 		changed, err = queries.UpdateRule(ctx, settingsdb.UpdateRuleParams{
 			Name: rule.Name, Enabled: boolToInt(rule.Enabled), Event: rule.Event, CategoryID: rule.CategoryID, MediaType: rule.MediaType,
-			TagID: rule.TagID, Reason: rule.Reason, WebhookID: rule.WebhookID, ID: id,
+			TagID: rule.TagID, Reason: rule.Reason, QualityProfileID: rule.QualityProfileID, WebhookID: rule.WebhookID, ID: id,
 		})
 		return err
 	})

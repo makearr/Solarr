@@ -90,6 +90,7 @@ func (d Dispatch) SendBest(
 		if detail.Decision.Outcome != string(model.OutcomeAccept) || refusedIndexers[detail.ReleaseCandidate.IndexerID] {
 			continue
 		}
+		detail.ReleaseCandidate.QualityProfileID = model.QualityProfileOf(detail.Decision.ComponentsJSON)
 		parts := d.partsOf(ctx, itemID, detail.ReleaseCandidate)
 		// After the first send, only a release of parts nothing sent holds is worth another download.
 		if best.Sent != nil && (len(parts) == 0 || partsOverlap(parts, sentParts)) {

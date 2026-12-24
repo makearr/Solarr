@@ -253,7 +253,8 @@ func identifiedMatches(ctx context.Context, tx librarydb.DBTX, lookup, arg strin
 	rows, err := tx.QueryContext(ctx, `SELECT found.id, found.born FROM (`+lookup+`) found
 WHERE EXISTS (SELECT 1 FROM person_external_id y WHERE y.person_id = found.id AND y.provider NOT LIKE 'local:%' `+sameDomain+`)
   AND NOT EXISTS (SELECT 1 FROM person_external_id x WHERE x.person_id = found.id AND x.provider = ?)
-ORDER BY found.id LIMIT 3`, arg, link.Provider)
+  AND NOT EXISTS (SELECT 1 FROM person_external_refused r WHERE r.person_id = found.id AND r.provider = ? AND r.external_id = ?)
+ORDER BY found.id LIMIT 3`, arg, link.Provider, link.Provider, link.ExternalID)
 	if err != nil {
 		return nil, fmt.Errorf("join same-named: %w", err)
 	}

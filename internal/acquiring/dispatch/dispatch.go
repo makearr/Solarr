@@ -153,7 +153,9 @@ func (d Dispatch) Send(ctx context.Context, itemID, decisionID int64, chosen []s
 	if len(chosen) > 0 && !offered(detail.Decision.RejectionsJSON, chosen) {
 		return library.Acquisition{}, ErrNoSuchChoice
 	}
-	return d.sendParts(ctx, itemID, detail.ReleaseCandidate, chosen, at)
+	release := detail.ReleaseCandidate
+	release.QualityProfileID = model.QualityProfileOf(detail.Decision.ComponentsJSON)
+	return d.sendParts(ctx, itemID, release, chosen, at)
 }
 
 // offered is whether the decision named exactly these parts as one of the things the release may hold.
@@ -255,7 +257,7 @@ func (d Dispatch) sendParts(ctx context.Context, itemID int64, release library.R
 	indexerID := detail.ReleaseCandidate.IndexerID
 	// Not cancelled with the caller: between the client accepting the release and this row, a stop would orphan it.
 	created, err := d.Acquisitions.Create(context.WithoutCancel(ctx), library.NewAcquisition{
-		DesiredItemID: &desiredItemID, CandidateID: &candidateID, IndexerID: &indexerID,
+		DesiredItemID: &desiredItemID, CandidateID: &candidateID, IndexerID: &indexerID, QualityProfileID: release.QualityProfileID,
 		CandidateGUID: detail.ReleaseCandidate.GUID, CandidateTitle: detail.ReleaseCandidate.Title,
 		DownloaderID: downloader.ID, DownloadClientRef: clientRef, ClientCategory: category,
 		// section 10.9's own "added time + name + size" client fingerprint --

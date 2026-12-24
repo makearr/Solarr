@@ -158,3 +158,30 @@ func TestRules_ATestEventIsNotARuleEvent(t *testing.T) {
 		t.Errorf("kept %+v", log.events)
 	}
 }
+
+func TestRules_AQualityConditionNeedsAJudgedEvent(t *testing.T) {
+	wanted := rule(1, 1, func(r *settings.Rule) { r.QualityProfileID = 5 })
+	service, outbox, log := ruled([]settings.Rule{wanted}, hook(1, nil, nil, false))
+	for _, judged := range []int64{5, 6, -1, 0} {
+		if err := service.Record(context.Background(), Occurrence{Event: EventImported, QualityProfileID: judged}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got []Outcome
+	for _, run := range log.runs {
+		got = append(got, Outcome(run.Outcome))
+	}
+	if want := []Outcome{OutcomeSent, OutcomeQuality, OutcomeQuality, OutcomeQualityUnknown}; !slices.Equal(got, want) || len(outbox.rows) != 1 {
+		t.Errorf("outcomes = %v, %d sent", got, len(outbox.rows))
+	}
+	previews, err := service.DryRun(context.Background(), wanted)
+	if err != nil || len(previews) != 4 {
+		t.Fatal(previews, err)
+	}
+	dry := []Outcome{previews[0].Outcome, previews[1].Outcome, previews[2].Outcome, previews[3].Outcome}
+	// The fake log answers newest first, as the store does.
+	slices.Sort(dry)
+	if want := []Outcome{OutcomeQuality, OutcomeQuality, OutcomeQualityUnknown, OutcomeSent}; !slices.Equal(dry, want) {
+		t.Errorf("dry run = %v", dry)
+	}
+}

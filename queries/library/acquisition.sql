@@ -20,6 +20,13 @@ RETURNING id, desired_item_id, candidate_id, indexer_id, candidate_guid,
           ddl_resolved_url, ddl_bytes_done, ddl_resumable, state, last_error,
           created_at, updated_at, content_hash, size_bytes, parts_json;
 
+-- name: RecordAcquisitionQuality :exec
+INSERT INTO acquisition_quality (acquisition_id, quality_profile_id) VALUES (?, ?)
+ON CONFLICT (acquisition_id) DO UPDATE SET quality_profile_id = excluded.quality_profile_id;
+
+-- name: GetAcquisitionQuality :one
+SELECT quality_profile_id FROM acquisition_quality WHERE acquisition_id = ?;
+
 -- name: GetAcquisition :one
 SELECT id, desired_item_id, candidate_id, indexer_id, candidate_guid,
        candidate_title, search_terms, downloader_id, download_client_ref,

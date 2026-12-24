@@ -450,16 +450,17 @@ type RootFolder struct {
 }
 
 type Rule struct {
-	ID         int64
-	Name       string
-	Enabled    int64
-	Event      string
-	CategoryID int64
-	MediaType  string
-	TagID      int64
-	Reason     string
-	WebhookID  int64
-	CreatedAt  int64
+	ID               int64
+	Name             string
+	Enabled          int64
+	Event            string
+	CategoryID       int64
+	MediaType        string
+	TagID            int64
+	Reason           string
+	QualityProfileID int64
+	WebhookID        int64
+	CreatedAt        int64
 }
 
 type SubtitleProvider struct {
