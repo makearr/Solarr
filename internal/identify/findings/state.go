@@ -15,6 +15,12 @@ const (
 // ResolvedPassed is the resolution of a finding whose subject passes again.
 const ResolvedPassed = `{"by":"passed"}`
 
+// FixStarted is the resolution of a finding a fix has taken but not yet reported on.
+const FixStarted = `{"by":"fix"}`
+
+// fixRuns is longer than removing one file takes: a fix still unreported after it was cut off.
+const fixRuns = time.Hour
+
 // quietAfterFix is how long a fixed finding is not raised again, so a fix that has not taken effect yet is not repeated.
 const quietAfterFix = 7 * 24 * time.Hour
 
@@ -23,6 +29,7 @@ type Held struct {
 	State      State
 	Evidence   string
 	ResolvedAt int64
+	Resolution string
 }
 
 // Change is what an observation does to what is held.
@@ -54,6 +61,8 @@ func Next(held *Held, failing bool, evidence string, now int64) Change {
 		return Keep
 	case held.State == Open:
 		return Refresh
+	case held.State == Fixed && held.Resolution == FixStarted && now-held.ResolvedAt >= int64(fixRuns/time.Second):
+		return Reopen
 	case held.State == Fixed && now-held.ResolvedAt < int64(quietAfterFix/time.Second):
 		return Keep
 	case held.State == Dismissed && held.Evidence == evidence:

@@ -103,13 +103,13 @@ func (b BlocklistStore) Create(ctx context.Context, req NewBlocklistEntry) (Bloc
 	return blocklistEntryFromRow(row), nil
 }
 
-// IdentityMismatches counts itemID's unexpired entries for a download that was something else.
-func (b BlocklistStore) IdentityMismatches(ctx context.Context, itemID, now int64) (int64, error) {
-	count, err := librarydb.New(b.store.Read()).CountIdentityMismatches(ctx, librarydb.CountIdentityMismatchesParams{
-		DesiredItemID: sql.NullInt64{Int64: itemID, Valid: true}, Now: sql.NullInt64{Int64: now, Valid: true},
+// BlocksByCode counts itemID's unexpired entries whose record carries code.
+func (b BlocklistStore) BlocksByCode(ctx context.Context, itemID int64, code string, now int64) (int64, error) {
+	count, err := librarydb.New(b.store.Read()).CountBlocksByCode(ctx, librarydb.CountBlocksByCodeParams{
+		DesiredItemID: sql.NullInt64{Int64: itemID, Valid: true}, Now: sql.NullInt64{Int64: now, Valid: true}, Code: code,
 	})
 	if err != nil {
-		return 0, fmt.Errorf("blocklisted_release: count mismatches: %w", err)
+		return 0, fmt.Errorf("blocklisted_release: count %s blocks: %w", code, err)
 	}
 	return count, nil
 }

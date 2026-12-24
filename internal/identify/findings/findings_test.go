@@ -22,6 +22,9 @@ func TestNext(t *testing.T) {
 		{"open and failing", &Held{State: Open}, true, Refresh},
 		{"open and passing", &Held{State: Open}, false, Close},
 		{"fixed and passing", &Held{State: Fixed}, false, Keep},
+		{"a fix still running", &Held{State: Fixed, Resolution: FixStarted, ResolvedAt: now - 60}, true, Keep},
+		{"a fix cut off an hour ago", &Held{State: Fixed, Resolution: FixStarted, ResolvedAt: now - 3600}, true, Reopen},
+		{"a fix cut off, and passing", &Held{State: Fixed, Resolution: FixStarted, ResolvedAt: now - 3600}, false, Keep},
 		{"fixed six days ago", &Held{State: Fixed, ResolvedAt: now - week + 1}, true, Keep},
 		{"fixed a week ago", &Held{State: Fixed, ResolvedAt: now - week}, true, Reopen},
 		{"dismissed, same evidence", &Held{State: Dismissed, Evidence: "e"}, true, Keep},
@@ -49,7 +52,8 @@ func TestEvaluateAudio_NamesTheMeasuredValues(t *testing.T) {
 	}})
 	want := []AudioVerdict{
 		{Check: AudioCorrupt},
-		{Check: AudioTruncated, Failing: true, Evidence: []Fact{{"decoded", "0:29"}, {"container", "0:29"}, {"known", "4:12"}}},
+		{Check: AudioTruncated},
+		{Check: AudioShorterThanListed, Failing: true, Evidence: []Fact{{"decoded", "0:29"}, {"known", "4:12"}}},
 		{Check: AudioSilencePadded},
 		{Check: AudioFakeLossless},
 		{Check: AudioFlacMD5, Failing: true},

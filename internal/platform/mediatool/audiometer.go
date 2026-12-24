@@ -118,13 +118,18 @@ func (s *Subprocess) DecodeAudio(ctx context.Context, path string) (DecodeReport
 	return report, nil
 }
 
+// decodingStarts is the line ffmpeg prints between opening its input and decoding it.
+const decodingStarts = "[info] Stream mapping:"
+
 func parseDecode(output []byte) (DecodeReport, bool) {
 	var report DecodeReport
-	counted := false
+	counted, decoding := false, false
 	lines := bufio.NewScanner(bytes.NewReader(output))
 	lines.Buffer(nil, 1<<20)
 	for lines.Scan() {
 		line := lines.Text()
+		// What is printed while the file is opened is about headers, tags and cover pictures; a damaged frame is met again here.
+		decoding = decoding || line == decodingStarts
 		if value, found := after(line, "Number of samples: "); found {
 			if samples, err := strconv.ParseInt(value, 10, 64); err == nil {
 				report.Samples, counted = samples, true
@@ -136,7 +141,7 @@ func parseDecode(output []byte) (DecodeReport, bool) {
 			}
 		}
 		// The muxer's complaints are about the null output, not the file.
-		if complaint(line) && !strings.HasPrefix(line, "[null ") && !strings.HasPrefix(line, "[out#") {
+		if decoding && complaint(line) && !strings.HasPrefix(line, "[null ") && !strings.HasPrefix(line, "[out#") {
 			report.Errors++
 		}
 	}

@@ -12,12 +12,14 @@ type Key string
 
 // The checks.
 const (
-	AudioCorrupt         Key = "audio_corrupt"
-	AudioTruncated       Key = "audio_truncated"
-	AudioSilencePadded   Key = "audio_silence_padded"
-	AudioFakeLossless    Key = "audio_fake_lossless"
-	AudioFlacMD5         Key = "audio_flac_md5"
-	TagWriteAudioChanged Key = "tag_write_audio_changed"
+	AudioCorrupt       Key = "audio_corrupt"
+	AudioTruncated     Key = "audio_truncated"
+	AudioSilencePadded Key = "audio_silence_padded"
+	// AudioShorterThanListed can be a short edit or a wrong match, so measuring again proves nothing.
+	AudioShorterThanListed Key = "audio_shorter_than_listed"
+	AudioFakeLossless      Key = "audio_fake_lossless"
+	AudioFlacMD5           Key = "audio_flac_md5"
+	TagWriteAudioChanged   Key = "tag_write_audio_changed"
 )
 
 // Nature says who may act on a finding: Safe is part of "fix all safe", Destructive is fixed only when chosen and
@@ -62,6 +64,7 @@ var checks = []Check{
 	{AudioCorrupt, Audio, Safe, Replace},
 	{AudioTruncated, Audio, Safe, Replace},
 	{AudioSilencePadded, Audio, Destructive, Replace},
+	{AudioShorterThanListed, Audio, Destructive, Replace},
 	{AudioFakeLossless, Audio, Destructive, Replace},
 	{AudioFlacMD5, Audio, Destructive, Replace},
 	{TagWriteAudioChanged, Tags, Review, NoAction},

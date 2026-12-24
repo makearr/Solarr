@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
@@ -44,6 +45,7 @@ func (p *process) libraryChecks() *librarycheck.Engine {
 		Logger:     p.logger,
 		TagFailure: library.TagWriteAudioChanged,
 		Rescan:     p.rescanRoot,
+		Retain:     func() time.Duration { return p.cache.Snapshot().RecycleBinLimits().MaxAge() },
 	}
 	return p.checks
 }
@@ -171,15 +173,20 @@ func (l libraryFindings) enqueue(ctx context.Context, payload librarycheck.FixPa
 		return err
 	}
 	_, err = l.queue.Enqueue(ctx, jobs.Request{
-		Type: librarycheck.FixJobType, ActionKey: string(librarycheck.FixJobType) + ":" + librarycheck.ReportKey(payload.BatchID, payload.Undo, payload.FindingID),
+		Type: librarycheck.FixJobType, ActionKey: librarycheck.ActionKey(payload.BatchID, payload.Undo, payload.FindingID),
 		Priority: jobs.PriorityInteractive, Payload: encoded,
 	})
 	return err
 }
 
-func (l libraryFindings) FindingsRun(batchID string, undo bool, findingID int64) (apiserver.FindingsRunReport, bool) {
-	report, found := l.engine.Report(librarycheck.ReportKey(batchID, undo, findingID))
-	return apiserver.FindingsRunReport{Done: report.Outcome.Done, Kept: report.Outcome.Kept}, found
+func (l libraryFindings) FindingsRun(ctx context.Context, batchID string, undo bool, findingID int64) (apiserver.FindingsRunReport, error) {
+	// Asked before the report: a run ending in between has stored its report by then.
+	active, err := l.queue.HasActive(ctx, librarycheck.ActionKey(batchID, undo, findingID))
+	if err != nil {
+		return apiserver.FindingsRunReport{}, err
+	}
+	state, err := l.engine.RunState(ctx, batchID, undo, findingID, active)
+	return apiserver.FindingsRunReport{Finished: state.Finished, Lost: state.Lost, Done: state.Outcome.Done, Kept: state.Outcome.Kept}, err
 }
 
 // openFindings is how many library problems are open anywhere.

@@ -88,7 +88,7 @@ func recordOne(ctx context.Context, queries *librarydb.Queries, seen findings.Ob
 	var held *findings.Held
 	switch {
 	case err == nil:
-		held = &findings.Held{State: findings.State(row.State), Evidence: row.EvidenceJson, ResolvedAt: row.ResolvedAt}
+		held = &findings.Held{State: findings.State(row.State), Evidence: row.EvidenceJson, ResolvedAt: row.ResolvedAt, Resolution: row.Resolution}
 	case !errors.Is(err, sql.ErrNoRows):
 		return err
 	}

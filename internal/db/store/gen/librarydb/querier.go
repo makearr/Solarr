@@ -151,6 +151,8 @@ type Querier interface {
 	CountArtistCreditsVisibleToCategory(ctx context.Context, arg CountArtistCreditsVisibleToCategoryParams) (int64, error)
 	// How many audio files of the roots have a fingerprint, and how many are still waiting for the sweep.
 	CountAudioFingerprints(ctx context.Context, rootFolderIds any) (CountAudioFingerprintsRow, error)
+	// How many of a wanted item's releases are blocked for one recorded reason, which is what its next search waits on.
+	CountBlocksByCode(ctx context.Context, arg CountBlocksByCodeParams) (int64, error)
 	// How many releases fall on each date of a window, for the calendar's year view: the same works
 	// ListCalendarEntries answers, counted rather than listed, so a busy year is never truncated.
 	CountCalendarDates(ctx context.Context, arg CountCalendarDatesParams) ([]CountCalendarDatesRow, error)
@@ -179,8 +181,6 @@ type Querier interface {
 	// ready_queue is bounded (section 10.5), so no index is needed to ask this.
 	CountHeldForItem(ctx context.Context, desiredItemID int64) (int64, error)
 	CountHeldFromIndexer(ctx context.Context, indexerID int64) (int64, error)
-	// How often a wanted item's downloads turned out to be something else, which is what its next search waits on.
-	CountIdentityMismatches(ctx context.Context, arg CountIdentityMismatchesParams) (int64, error)
 	// A download folder imports each entry once: any session, finished or dismissed, counts.
 	CountImportSessionsForSource(ctx context.Context, sourcePath string) (int64, error)
 	// One row per (unit, method) for a whole session, so the import screen can

@@ -9938,7 +9938,7 @@ paths:
     get:
       operationId: getFindingsRun
       tags: [library]
-      summary: What a finished fix or undo run did; finished is false while it runs, and after a restart.
+      summary: What a finished fix or undo run did; finished is false while it runs.
       parameters:
         - { name: undo, in: query, schema: { type: boolean } }
         - { name: finding_id, in: query, schema: { type: integer, format: int64 } }
@@ -20263,9 +20263,10 @@ components:
 
     FindingsRun:
       type: object
-      required: [finished, done, kept]
+      required: [finished, lost, done, kept]
       properties:
         finished: { type: boolean }
+        lost: { type: boolean, description: The run's report went with a restart; done counts what of it can still be undone. }
         done: { type: integer }
         kept: { type: array, items: { $ref: "#/components/schemas/FindingsKept" } }
 

@@ -36,12 +36,11 @@ func EvaluateAudio(file AudioFile) []AudioVerdict {
 	}
 	if facts.Decoded {
 		add(AudioCorrupt, facts.Corrupt(), Fact{"decode_errors", strconv.FormatInt(facts.DecodeErrors, 10)})
-		short := facts.ShorterThanKnown(file.KnownMs)
-		evidence := []Fact{{"decoded", clockText(facts.DecodedMs)}, {"container", clockText(facts.ContainerMs)}}
-		if short {
-			evidence = append(evidence, Fact{"known", clockText(file.KnownMs)})
+		add(AudioTruncated, facts.Truncated(), Fact{"decoded", clockText(facts.DecodedMs)}, Fact{"container", clockText(facts.ContainerMs)})
+		if file.KnownMs > 0 {
+			add(AudioShorterThanListed, facts.ShorterThanKnown(file.KnownMs),
+				Fact{"decoded", clockText(facts.DecodedMs)}, Fact{"known", clockText(file.KnownMs)})
 		}
-		add(AudioTruncated, facts.Truncated() || short, evidence...)
 		add(AudioSilencePadded, facts.SilencePadded(), Fact{"silence", clockText(facts.SilenceMs)}, Fact{"decoded", clockText(facts.DecodedMs)})
 	}
 	if facts.LossyOrigin != audiotruth.OriginUnknown {

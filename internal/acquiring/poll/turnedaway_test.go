@@ -1,11 +1,15 @@
 package poll_test
 
 import (
+	"context"
+	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/acquiring/download"
 	"github.com/makearr/Solarr/internal/acquiring/poll"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/jobs"
 )
 
 const refusedFile = jobDir + "/one.mkv"
@@ -145,5 +149,52 @@ func TestPoll_AReleaseThatFailsAnAudioGateIsBlocklistedAndItsFilesStay(t *testin
 	got := e.state(t, sent.ID)
 	if got.State != poll.StateFailed || err != nil || !blocked || len(e.searched) != 1 || len(e.client.removed) != 0 {
 		t.Errorf("= %s %q, blocked %v (%v), searched %v, removed %v; want FAILED, blocklisted, searched once, data kept", got.State, got.LastError, blocked, err, e.searched, e.client.removed)
+	}
+}
+
+// An item whose every release is broken, or a check that is wrong, must not be downloaded one after another.
+func TestPoll_FromTheSecondFailedAudioGateTheItemWaits(t *testing.T) {
+	e := newEnv(t)
+	first := e.send(t, "nzo-1")
+	var postponed []string
+	job := e.jobWith(func(config *poll.Config) {
+		config.Postpone = func(_ context.Context, itemID, failures int64) error {
+			postponed = append(postponed, fmt.Sprintf("%d after %d", itemID, failures))
+			return nil
+		}
+	})
+	indexerID := int64(3)
+	reason := library.UnitReasonAudioGate + ": damaged (01.flac)"
+	for _, ref := range []string{"nzo-1", "nzo-2", "nzo-3"} {
+		sent := first
+		if ref != first.DownloadClientRef {
+			var err error
+			sent, err = e.acquisitions.Create(t.Context(), library.NewAcquisition{
+				DesiredItemID: first.DesiredItemID, IndexerID: &indexerID, CandidateGUID: "guid-" + ref, CandidateTitle: "Heka - Zanuvode",
+				DownloaderID: 1, DownloadClientRef: ref, Protocol: "usenet", State: poll.StateQueued,
+				CreatedAt: 1, UpdatedAt: 1, ContentHash: "nzb:content-" + ref,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		sessionID, unitID := e.finishImport(t, sent, false, library.UnitQueue)
+		if err := e.sessions.SetUnitDecisions(t.Context(), sessionID, []library.UnitDecision{{UnitID: unitID, Decision: library.UnitQueue, Reason: reason}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := job.Run(t.Context(), jobs.Job{Type: poll.JobType}); err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+	}
+	item := *first.DesiredItemID
+	if want := []int64{item}; !slices.Equal(e.searched, want) {
+		t.Errorf("searched %v, want %v", e.searched, want)
+	}
+	if want := []string{fmt.Sprintf("%d after 2", item), fmt.Sprintf("%d after 3", item)}; !slices.Equal(postponed, want) {
+		t.Errorf("postponed %v, want %v", postponed, want)
+	}
+	entries, err := e.blocklist.List(t.Context(), 0, 10)
+	if err != nil || len(entries) != 3 || entries[0].DetailJSON != `{"code":"audio_gate"}` {
+		t.Errorf("blocklist = %+v, %v; want the three releases, each recorded as held by the audio check", entries, err)
 	}
 }

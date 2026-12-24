@@ -6543,7 +6543,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** What a finished fix or undo run did; finished is false while it runs, and after a restart. */
+        /** What a finished fix or undo run did; finished is false while it runs. */
         get: operations["getFindingsRun"];
         put?: never;
         post?: never;
@@ -15510,6 +15510,8 @@ export interface components {
         };
         FindingsRun: {
             finished: boolean;
+            /** @description The run's report went with a restart; done counts what of it can still be undone. */
+            lost: boolean;
             done: number;
             kept: components["schemas"]["FindingsKept"][];
         };

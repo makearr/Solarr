@@ -45,7 +45,7 @@ func (m Measurer) Measure(ctx context.Context, filePath string, probed mediatool
 		facts.SilenceMs, facts.DecodeErrors = report.Silence.Milliseconds(), report.Errors
 	}
 	// A short or complaining decode may be the share ending a read: only a file that reads to its end is judged.
-	if facts.Truncated() || facts.Corrupt() {
+	if facts.Truncated() || (facts.Lossless && facts.DecodeErrors > 0) {
 		if err := m.readThrough(ctx, filePath); err != nil {
 			return facts, fmt.Errorf("audiofacts: %w", err)
 		}

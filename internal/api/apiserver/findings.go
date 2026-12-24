@@ -38,10 +38,12 @@ type FindingsRunRequest struct {
 	Excluded []int64
 }
 
-// FindingsRunReport is what a finished fix or undo run did; Kept counts what was left alone, by reason.
+// FindingsRunReport is where a fix or undo run stands; Kept counts what was left alone, by reason.
 type FindingsRunReport struct {
-	Done int
-	Kept map[string]int
+	// Lost says the report went with a restart; Done then counts what can still be undone.
+	Finished, Lost bool
+	Done           int
+	Kept           map[string]int
 }
 
 // LibraryFindings reads the library problems and queues what a person asks of them.
@@ -56,7 +58,7 @@ type LibraryFindings interface {
 	QueueFix(ctx context.Context, request FindingsRunRequest) (string, error)
 	// QueueUndo queues an undo of a batch, or of one finding of it.
 	QueueUndo(ctx context.Context, batchID string, findingID int64) error
-	FindingsRun(batchID string, undo bool, findingID int64) (FindingsRunReport, bool)
+	FindingsRun(ctx context.Context, batchID string, undo bool, findingID int64) (FindingsRunReport, error)
 }
 
 const findingPageLimit = 100
@@ -339,8 +341,12 @@ func (s *Server) GetFindingsRun(w http.ResponseWriter, r *http.Request, batchID 
 	if _, ok := s.findingsAccess(w, r, nil, settings.PermissionRead); !ok {
 		return
 	}
-	report, finished := s.findings.FindingsRun(batchID, derefOr(params.Undo, false), derefOr(params.FindingId, 0))
-	run := gen.FindingsRun{Finished: finished, Done: report.Done, Kept: []gen.FindingsKept{}}
+	report, err := s.findings.FindingsRun(r.Context(), batchID, derefOr(params.Undo, false), derefOr(params.FindingId, 0))
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	run := gen.FindingsRun{Finished: report.Finished, Lost: report.Lost, Done: report.Done, Kept: []gen.FindingsKept{}}
 	reasons := make([]string, 0, len(report.Kept))
 	for reason := range report.Kept {
 		reasons = append(reasons, reason)

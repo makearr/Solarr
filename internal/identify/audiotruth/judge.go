@@ -74,8 +74,18 @@ func (f Facts) SilencePadded() bool {
 	return f.Decoded && f.ContainerMs > 0 && float64(f.SilenceMs) > float64(f.ContainerMs)*maxSilenceRatio
 }
 
-// Corrupt says a lossless file did not decode cleanly; lossy containers are full of harmless complaints.
-func (f Facts) Corrupt() bool { return f.Decoded && f.Lossless && f.DecodeErrors > 0 }
+// frameSlackMs is below the length of one lossless frame, so rounding is not mistaken for a lost one.
+const frameSlackMs = 20
+
+// Corrupt says a lossless file's audio is damaged: the decoder complained and either its own checksum disagrees or
+// samples are missing. Junk after the last frame, such as an ID3v1 tag, complains and loses nothing.
+func (f Facts) Corrupt() bool {
+	if !f.Decoded || !f.Lossless || f.DecodeErrors == 0 || f.FlacMD5 == MD5OK {
+		return false
+	}
+	short := !f.DSD && f.ContainerMs > 0 && f.DecodedMs < f.ContainerMs-frameSlackMs
+	return f.FlacMD5 == MD5Mismatch || short
+}
 
 // previewRatio and previewShortfallMs are how much shorter than the known length a file is to be a clip of the track
 // and not another cut of it.

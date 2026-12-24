@@ -8217,6 +8217,9 @@ type FindingsRun struct {
 	Done     int            `json:"done"`
 	Finished bool           `json:"finished"`
 	Kept     []FindingsKept `json:"kept"`
+
+	// Lost The run's report went with a restart; done counts what of it can still be undone.
+	Lost bool `json:"lost"`
 }
 
 // FindingsSummary defines model for FindingsSummary.
@@ -17539,7 +17542,7 @@ type ServerInterface interface {
 	// FixFindings Preview or queue a fix run over chosen findings, or over every open safe finding of a filter (manage access).
 	// (POST /library/findings/fix)
 	FixFindings(w http.ResponseWriter, r *http.Request)
-	// GetFindingsRun What a finished fix or undo run did; finished is false while it runs, and after a restart.
+	// GetFindingsRun What a finished fix or undo run did; finished is false while it runs.
 	// (GET /library/findings/runs/{batchId})
 	GetFindingsRun(w http.ResponseWriter, r *http.Request, batchId string, params GetFindingsRunParams)
 	// GetFindingsSummary Every check with how many of its findings are open, from counters.
@@ -19830,7 +19833,7 @@ func (_ Unimplemented) FixFindings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetFindingsRun What a finished fix or undo run did; finished is false while it runs, and after a restart.
+// GetFindingsRun What a finished fix or undo run did; finished is false while it runs.
 // (GET /library/findings/runs/{batchId})
 func (_ Unimplemented) GetFindingsRun(w http.ResponseWriter, r *http.Request, batchId string, params GetFindingsRunParams) {
 	w.WriteHeader(http.StatusNotImplemented)

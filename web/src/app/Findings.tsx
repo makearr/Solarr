@@ -124,8 +124,10 @@ export function Findings() {
   useEffect(() => {
     if (!run || !report.data?.finished) return;
     const kept = report.data.kept.map((one) => t(`findings.kept.${one.reason}` as MessageKey, { count: one.count })).join(", ");
+    const done = run.undo ? "findings.undone" : "findings.done";
+    const lost = run.undo ? "findings.lostUndo" : "findings.lost";
     showToast({
-      message: t(run.undo ? "findings.undone" : "findings.done", { count: report.data.done }),
+      message: t(report.data.lost ? lost : done, { count: report.data.done }),
       detail: kept ? t("findings.kept", { reasons: kept }) : undefined,
       action: !run.undo && administrator && report.data.done > 0 ? { label: t("findings.undoRun"), run: () => undo.mutate({ batch_id: run.batch }) } : undefined,
     });

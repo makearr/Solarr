@@ -30,6 +30,7 @@ evidence. Rules:
 
 - **Unknown is silence.** A check that cannot tell reports nothing for that subject; it neither raises nor closes.
 - A subject observed as passing closes its open finding.
+- A fix that was cut off (the process died before it reported) is opened again after an hour.
 - A fixed finding is not raised again for 7 days. A dismissed one stays dismissed until its evidence changes, also when
   the same path comes back under a new file id.
 - A removed file takes its findings with it, except the fixed ones, which undo reads.
@@ -38,14 +39,24 @@ A check with `Action` `NoAction` needs nothing more. A new action is implemented
 
 ## Fixing
 
-Nature `safe` is part of "Fix all safe"; `destructive` is fixed only when chosen by id; `review` is never fixed. Before a
-file is removed it is probed and measured again and must fail the same check again; offline, read-only and unwritable
-roots are left alone. The file goes to the recycle bin (7 days), its hashes and its release are blocked, and what it held
-is wanted again. Undo restores the files, lifts those two blocks and dismisses the finding. Tag values are not undone:
-there is no log of them yet.
+Nature `safe` is part of "Fix all safe"; `destructive` is fixed only when chosen by id; `review` is never fixed. A file
+much shorter than listed is `destructive`: it can be a genuine short edit or a wrong match, and measuring again gives the
+same answer. Before anything is removed every copy of the file is probed and measured again and each must fail the same
+check; if one passes or cannot be measured, all are kept. Offline, read-only and unwritable roots are left alone. The
+files go to the recycle bin for as long as its own setting keeps files, their hashes and release are blocked, and what
+they held is wanted again. Undo restores the files, lifts those two blocks and dismisses the finding. Tag values are not
+undone: there is no log of them yet. A run's report is held in memory; after a restart the run answers as finished and
+lost, with the count that can still be undone.
+
+## What counts as damaged
+
+Only the decoder's complaints during decoding count; what ffmpeg prints while opening a file is about headers, tags and
+cover pictures. A lossless file is damaged when it has such complaints and either its own checksum disagrees or samples
+are missing. A matching checksum overrules them, and junk after the last frame (an ID3v1 tag) loses no sample.
 
 ## Import gates
 
 Music's automatic import measures arriving files before placing them. Cut short, mostly silent and damaged lossless files
 (each switchable per library) queue the unit for review; a download that brought nothing else is failed, its release
-blocklisted and searched again, and the client is not told to remove it. A person committing the held unit is not gated.
+blocklisted and the client is not told to remove it. The first such release of an item is searched again at once; from
+the second the item waits, longer each time, as for a download that turned out to be something else. A person committing the held unit is not gated.

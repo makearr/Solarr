@@ -53,6 +53,8 @@ type Engine struct {
 	Rescan func(ctx context.Context, rootFolderID int64) error
 	// TagFailure is what the tag writer records when a write changed the audio.
 	TagFailure string
+	// Retain is how long the recycle bin keeps what a fix removes: the person's own setting.
+	Retain func() time.Duration
 
 	mu      sync.Mutex
 	pending map[int64]library.UnmeasuredAudio

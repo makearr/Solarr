@@ -88,6 +88,12 @@ func (e *Engine) Run(ctx context.Context, request jobs.Job) error {
 	return err
 }
 
+// RunState is where a run stands; Lost says its report went with a restart.
+type RunState struct {
+	Finished, Lost bool
+	Outcome        Outcome
+}
+
 // Report is what a finished run did.
 type Report struct {
 	Undo    bool
@@ -111,6 +117,39 @@ func (e *Engine) keepOutcome(payload FixPayload, outcome Outcome) {
 	if len(e.reportOrder) > keptReports {
 		delete(e.reports, e.reportOrder[0])
 		e.reportOrder = e.reportOrder[1:]
+	}
+}
+
+// ActionKey is the job key of one run.
+func ActionKey(batchID string, undo bool, findingID int64) string {
+	return string(FixJobType) + ":" + ReportKey(batchID, undo, findingID)
+}
+
+// RunState answers what a run did. active says its job is still queued or running; a run with neither a job nor a report
+// was lost with a restart, and what it fixed is read from the findings of its batch.
+func (e *Engine) RunState(ctx context.Context, batchID string, undo bool, findingID int64, active bool) (RunState, error) {
+	if report, found := e.Report(ReportKey(batchID, undo, findingID)); found {
+		return RunState{Finished: true, Outcome: report.Outcome}, nil
+	}
+	state := RunState{Finished: !active, Lost: !active}
+	if active || undo {
+		return state, nil
+	}
+	after := int64(0)
+	for {
+		page, err := e.Findings.Batch(ctx, batchID, after, chunk)
+		if err != nil {
+			return RunState{}, err
+		}
+		for _, finding := range page {
+			if _, ok := undoable(finding); ok {
+				state.Outcome.Done++
+			}
+		}
+		if len(page) < chunk {
+			return state, nil
+		}
+		after = page[len(page)-1].ID
 	}
 }
 

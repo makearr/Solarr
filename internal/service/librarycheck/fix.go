@@ -9,14 +9,12 @@ import (
 	"log/slog"
 	"path"
 	"slices"
-	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/audiotruth"
 	"github.com/makearr/Solarr/internal/identify/findings"
 )
-
-// retain is how long a file a fix recycled can be brought back.
-const retain = 7 * 24 * time.Hour
 
 // Why a fix left a finding alone, worded by the web catalogue (finding.kept.<code>).
 const (
@@ -25,6 +23,8 @@ const (
 	KeptReadOnly    = "root_read_only"
 	KeptUnmeasured  = "not_measured_again"
 	KeptPasses      = "passes_now"
+	KeptOtherCopy   = "other_copy_passes"
+	KeptNotOpen     = "no_longer_open"
 	KeptFailed      = "fix_failed"
 	KeptNotRestored = "not_restored"
 	KeptNotUndoable = "nothing_to_undo"
@@ -156,7 +156,7 @@ func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Fin
 	if !found {
 		return KeptOffline, nil
 	}
-	if err := e.confirm(ctx, root, finding); err != nil {
+	if err := e.confirm(ctx, root, finding, copies); err != nil {
 		var kept keptError
 		if errors.As(err, &kept) {
 			return kept.reason, nil
@@ -169,7 +169,7 @@ func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Fin
 		return "", err
 	}
 	request := library.RemoveAndBlockRequest{
-		MediaObjectID: finding.SubjectID, RecycleBin: true, RecycleReason: library.ReasonJunk, RecycleRetain: retain, Reopen: true,
+		MediaObjectID: finding.SubjectID, RecycleBin: true, RecycleReason: library.ReasonJunk, RecycleRetain: e.Retain(), Reopen: true,
 		Block: hashes.OSHash != "" || hashes.QuickHash != "", OSHash: hashes.OSHash, QuickHash: hashes.QuickHash,
 		BlockReason: library.BlockReasonCorrupt, BlockNote: string(finding.Check), BlockTitle: path.Base(finding.Label),
 		BlockSource: library.BlockSourceUser, At: e.Clock.Now().Unix(),
@@ -190,9 +190,13 @@ func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Fin
 	}
 
 	// Marked fixed before the file goes: removing a file drops its findings that are not.
-	moved, err := e.Findings.Move(ctx, finding.ID, findings.Open, findings.Fixed, encode(resolution{By: byFix}), batchID)
-	if err != nil || !moved {
+	moved, err := e.Findings.Move(ctx, finding.ID, findings.Open, findings.Fixed, findings.FixStarted, batchID)
+	if err != nil {
 		return "", err
+	}
+	// Another run, or a dismissal, took it while the file was being measured.
+	if !moved {
+		return KeptNotOpen, nil
 	}
 	result, err := e.Remover.Do(ctx, request)
 	done := resolution{By: byFix}
@@ -220,9 +224,8 @@ type keptError struct{ reason string }
 
 func (k keptError) Error() string { return "kept: " + k.reason }
 
-// confirm probes and measures the file now and errs unless the check still fails; unknown is not failing.
-func (e *Engine) confirm(ctx context.Context, root Root, finding library.Finding) error {
-	filePath := path.Join(root.Path, finding.Label)
+// confirm probes and measures every copy now and errs unless each still fails the check; unknown is not failing.
+func (e *Engine) confirm(ctx context.Context, root Root, finding library.Finding, copies []librarydb.LibraryPath) error {
 	subject, found, err := e.Facts.Subject(ctx, []int64{root.ID}, e.TagFailure, finding.SubjectID)
 	if err != nil {
 		return err
@@ -231,27 +234,17 @@ func (e *Engine) confirm(ctx context.Context, root Root, finding library.Finding
 	if !found || subject.RelPath != finding.Label {
 		return keptError{KeptUnmeasured}
 	}
-	info, err := e.FS.Stat(filePath)
-	if err != nil {
-		return keptError{KeptUnmeasured}
-	}
-	probes, err := e.Probe.ReadTags(ctx, []string{filePath})
-	if err != nil || len(probes) != 1 || probes[0].Err != nil {
-		return keptError{KeptUnmeasured}
-	}
-	facts, err := e.Measurer.Measure(ctx, filePath, probes[0].Measured)
-	if err != nil {
+	facts, size, known := e.measureCopy(ctx, path.Join(root.Path, finding.Label))
+	if !known {
 		return keptError{KeptUnmeasured}
 	}
 	subject.Facts = facts
-	for _, seen := range observe(subject) {
-		if seen.Check != finding.Check {
-			continue
-		}
-		if seen.Failing {
-			return nil
-		}
-		if err := e.Facts.Store(ctx, finding.SubjectID, info.Size, facts, e.Clock.Now().Unix()); err != nil {
+	seen, judged := observed(subject, finding.Check)
+	if !judged {
+		return keptError{KeptUnmeasured}
+	}
+	if !seen.Failing {
+		if err := e.Facts.Store(ctx, finding.SubjectID, size, facts, e.Clock.Now().Unix()); err != nil {
 			return err
 		}
 		if err := e.Findings.Record(ctx, []findings.Observation{seen}); err != nil {
@@ -259,7 +252,51 @@ func (e *Engine) confirm(ctx context.Context, root Root, finding library.Finding
 		}
 		return keptError{KeptPasses}
 	}
-	return keptError{KeptUnmeasured}
+	for _, one := range copies {
+		if one.RootFolderID == finding.RootFolderID && one.RelPath == finding.Label {
+			continue
+		}
+		other, found := e.root(one.RootFolderID)
+		if !found {
+			return keptError{KeptOffline}
+		}
+		facts, _, known := e.measureCopy(ctx, path.Join(other.Path, one.RelPath))
+		if !known {
+			return keptError{KeptUnmeasured}
+		}
+		subject.Facts = facts
+		seen, judged := observed(subject, finding.Check)
+		switch {
+		case !judged:
+			return keptError{KeptUnmeasured}
+		case !seen.Failing:
+			return keptError{KeptOtherCopy}
+		}
+	}
+	return nil
+}
+
+// measureCopy answers false when nothing about the file could be told.
+func (e *Engine) measureCopy(ctx context.Context, filePath string) (audiotruth.Facts, int64, bool) {
+	info, err := e.FS.Stat(filePath)
+	if err != nil {
+		return audiotruth.Facts{}, 0, false
+	}
+	probes, err := e.Probe.ReadTags(ctx, []string{filePath})
+	if err != nil || len(probes) != 1 || probes[0].Err != nil {
+		return audiotruth.Facts{}, 0, false
+	}
+	facts, err := e.Measurer.Measure(ctx, filePath, probes[0].Measured)
+	return facts, info.Size, err == nil
+}
+
+func observed(subject library.AudioSubject, check findings.Key) (findings.Observation, bool) {
+	for _, seen := range observe(subject) {
+		if seen.Check == check {
+			return seen, true
+		}
+	}
+	return findings.Observation{}, false
 }
 
 func encode(done resolution) string {

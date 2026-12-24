@@ -2,6 +2,7 @@ package librarycheck_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"log/slog"
 	"maps"
@@ -32,10 +33,19 @@ const (
 type meter struct {
 	seconds, silent int
 	err             error
+	// paths answers another length, or an error when negative, for one path.
+	paths map[string]int
 }
 
-func (m *meter) DecodeAudio(context.Context, string) (mediatool.DecodeReport, error) {
-	return mediatool.DecodeReport{Samples: int64(m.seconds) * 44100, Silence: time.Duration(m.silent) * time.Second}, m.err
+func (m *meter) DecodeAudio(_ context.Context, path string) (mediatool.DecodeReport, error) {
+	seconds, own := m.paths[path]
+	switch {
+	case own && seconds < 0:
+		return mediatool.DecodeReport{}, mediatool.ErrUnreadableStorage
+	case !own:
+		seconds = m.seconds
+	}
+	return mediatool.DecodeReport{Samples: int64(seconds) * 44100, Silence: time.Duration(m.silent) * time.Second}, m.err
 }
 
 func (*meter) MeanVolume(context.Context, string, float64, float64, mediatool.Band, bool) (float64, error) {
@@ -113,7 +123,7 @@ func newFixture(t *testing.T) *fixture {
 		Roots:   func() []librarycheck.Root { return []librarycheck.Root{f.root} },
 		Remover: library.NewRemoveAndBlock(bin, blocks, blocklist, library.NewDesired(opened), physical, func(int64) (string, bool) { return rootPath, true }),
 		Blocks:  blocks, Blocklist: blocklist, Bin: bin, Physical: physical, FS: mem, Clock: fake, Logger: slog.New(slog.DiscardHandler),
-		TagFailure: library.TagWriteAudioChanged,
+		TagFailure: library.TagWriteAudioChanged, Retain: func() time.Duration { return 30 * 24 * time.Hour },
 	}
 	f.measure(t, f.object, truncated())
 	return f
@@ -302,5 +312,139 @@ func TestFindings_CountsFollowTheState(t *testing.T) {
 	f.fixSafe(t)
 	if got := count(); got != 0 {
 		t.Fatalf("open after the fix = %d, want 0", got)
+	}
+}
+
+// addCopy gives the file a second place in the library, as a hardlink or a second folder would.
+func (f *fixture) addCopy(t *testing.T) string {
+	t.Helper()
+	const second = "Other/01.mp3"
+	if err := f.fs.MkdirAll(rootPath+"/Other", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file, err := f.fs.Create(rootPath + "/" + second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(func() error { _, err := file.Write([]byte("audio")); return err }(), file.Close()); err != nil {
+		t.Fatal(err)
+	}
+	err = f.store.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO library_path (media_object_id, root_folder_id, rel_path, link_kind, is_primary, created_at, last_seen_at)
+SELECT media_object_id, root_folder_id, ?, 'copy', 0, created_at, last_seen_at FROM library_path WHERE media_object_id = ?`, second, f.object)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rootPath + "/" + second
+}
+
+func TestFix_KeepsEveryCopyUnlessEachOneFails(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		seconds int
+		kept    string
+	}{
+		{"both cut short", 29, ""},
+		{"the other copy is whole", 200, librarycheck.KeptOtherCopy},
+		{"the other copy cannot be measured", -1, librarycheck.KeptUnmeasured},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t)
+			second := f.addCopy(t)
+			f.meter.paths = map[string]int{second: c.seconds}
+			outcome := f.fixSafe(t)
+			_, err := f.fs.Stat(second)
+			if c.kept == "" {
+				if outcome.Done != 1 || f.exists() || err == nil {
+					t.Fatalf("outcome = %+v, first there = %t, second: %v; want both recycled", outcome, f.exists(), err)
+				}
+				return
+			}
+			if want := (map[string]int{c.kept: 1}); outcome.Done != 0 || !maps.Equal(outcome.Kept, want) || !f.exists() || err != nil {
+				t.Fatalf("outcome = %+v, first there = %t, second: %v; want both kept as %s", outcome, f.exists(), err, c.kept)
+			}
+		})
+	}
+}
+
+func TestFix_AShortFileIsNeverPartOfAFilterFix(t *testing.T) {
+	f := newFixture(t)
+	shorter := findings.Observation{Check: findings.AudioShorterThanListed, Kind: findings.SubjectFile, SubjectID: f.object,
+		RootFolderID: rootID, Label: relPath, Failing: true}
+	if err := f.engine.Findings.Record(t.Context(), []findings.Observation{shorter}); err != nil {
+		t.Fatal(err)
+	}
+	outcome, err := f.engine.Fix(t.Context(), "batch", librarycheck.Selection{Checks: []findings.Key{findings.AudioShorterThanListed}, Roots: []int64{rootID}}, func(int) {})
+	if err != nil || outcome.Done != 0 || outcome.Kept != nil || !f.exists() {
+		t.Fatalf("outcome = %+v, err = %v, file there = %t; want the finding not taken at all", outcome, err, f.exists())
+	}
+}
+
+func TestFix_RecyclesForAsLongAsTheBinSettingSays(t *testing.T) {
+	f := newFixture(t)
+	f.engine.Retain = func() time.Duration { return 45 * 24 * time.Hour }
+	f.fixSafe(t)
+	entries, _, _, err := f.engine.Bin.List(t.Context())
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("entries = %+v, %v; want one", entries, err)
+	}
+	if got := time.Duration(entries[0].ExpiresAt-entries[0].RecycledAt) * time.Second; got != 45*24*time.Hour {
+		t.Errorf("kept for %s, want 45 days", got)
+	}
+}
+
+// grabbing takes the finding away just as the fix is about to claim it.
+type grabbing struct {
+	librarycheck.TagReader
+	do func()
+}
+
+func (g grabbing) ReadTags(ctx context.Context, paths []string) ([]mediatool.Probe, error) {
+	g.do()
+	return g.TagReader.ReadTags(ctx, paths)
+}
+
+func TestFix_AFindingAnotherRunTookIsNotCounted(t *testing.T) {
+	f := newFixture(t)
+	id := f.one(t, findings.Open).ID
+	f.engine.Probe = grabbing{TagReader: prober{}, do: func() {
+		if _, err := f.engine.Findings.Move(t.Context(), id, findings.Open, findings.Dismissed, "", ""); err != nil {
+			t.Fatal(err)
+		}
+	}}
+	outcome := f.fixSafe(t)
+	if want := (map[string]int{librarycheck.KeptNotOpen: 1}); outcome.Done != 0 || !maps.Equal(outcome.Kept, want) || !f.exists() {
+		t.Fatalf("outcome = %+v, file there = %t; want it left alone", outcome, f.exists())
+	}
+}
+
+// A process that dies between marking a finding and removing its file must not hide the problem for a week.
+func TestFindings_AFixCutOffIsRaisedAgain(t *testing.T) {
+	f := newFixture(t)
+	id := f.one(t, findings.Open).ID
+	if moved, err := f.engine.Findings.Move(t.Context(), id, findings.Open, findings.Fixed, findings.FixStarted, "batch"); err != nil || !moved {
+		t.Fatalf("Move = %t, %v", moved, err)
+	}
+	f.clock.Advance(time.Minute)
+	f.evaluate(t)
+	f.one(t, findings.Fixed)
+	f.clock.Advance(time.Hour)
+	f.evaluate(t)
+	f.one(t, findings.Open)
+}
+
+func TestRunState_ALostRunEndsAndCountsWhatCanBeUndone(t *testing.T) {
+	f := newFixture(t)
+	f.fixSafe(t)
+	got, err := f.engine.RunState(t.Context(), "batch", false, 0, true)
+	if err != nil || got.Finished || got.Lost {
+		t.Fatalf("while its job runs = %+v, %v; want unfinished", got, err)
+	}
+	// No job and no report, as after a restart.
+	got, err = f.engine.RunState(t.Context(), "batch", false, 0, false)
+	if err != nil || !got.Finished || !got.Lost || got.Outcome.Done != 1 {
+		t.Fatalf("after a restart = %+v, %v; want finished, lost, one to undo", got, err)
 	}
 }
