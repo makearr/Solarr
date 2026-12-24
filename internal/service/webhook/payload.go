@@ -100,17 +100,15 @@ func payloadOf(occurrence Occurrence, instance Instance, at int64, includePaths 
 	}
 }
 
-// withDelivery sets the delivery id (the outbox row id) on a stored payload.
-func withDelivery(stored string, id int64) ([]byte, error) {
+// withDelivery is a stored payload under its delivery id (the outbox row id).
+func withDelivery(stored string, id int64) (Payload, error) {
 	var payload Payload
-	if err := json.Unmarshal([]byte(stored), &payload); err != nil {
-		return nil, err
-	}
+	err := json.Unmarshal([]byte(stored), &payload)
 	payload.Delivery = id
-	return json.Marshal(payload)
+	return payload, err
 }
 
-// Message is the one line chat and push presets show.
+// line is the one line chat and push presets show.
 func (p Payload) line() string {
 	if p.Message != "" {
 		return string(p.Event) + ": " + p.Message

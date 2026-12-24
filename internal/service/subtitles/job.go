@@ -71,7 +71,11 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 	if err != nil {
 		return err
 	}
-	run := &runState{}
+	providers, err := j.Fetcher.Providers.Enabled(ctx)
+	if err != nil {
+		return err
+	}
+	run := &runState{providers: len(providers), refused: map[string]bool{}}
 	for _, profile := range profiles {
 		if !profile.Enabled || len(profile.Languages) == 0 {
 			continue
@@ -104,11 +108,20 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 
 type runState struct {
 	searches, downloads, failures, inARow int
-	quotaSpent                            bool
+	// providers is how many are switched on; refused are those that turned a download away (a spent quota, a bad login).
+	providers int
+	refused   map[string]bool
 }
 
 func (r *runState) finished() bool {
-	return r.searches >= searchesPerRun || r.downloads >= downloadsPerRun || r.inARow >= failuresInARow || r.quotaSpent
+	return r.searches >= searchesPerRun || r.downloads >= downloadsPerRun || r.inARow >= failuresInARow || r.allRefused()
+}
+
+func (r *runState) allRefused() bool { return len(r.refused) > 0 && len(r.refused) >= r.providers }
+
+func (r *runState) failed() {
+	r.failures++
+	r.inARow++
 }
 
 type walker func(ctx context.Context, categoryID, afterID int64, limit int) ([]WantedFile, int64, error)
@@ -143,44 +156,19 @@ func (j *Job) library(ctx context.Context, profile settings.SubtitleProfile, run
 func (j *Job) file(ctx context.Context, profile settings.SubtitleProfile, wanted WantedFile, run *runState) error {
 	tracks := wanted.File.Tracks
 	for _, want := range wanted.Missing {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
 		if run.finished() {
 			return nil
 		}
-		run.searches++
-		candidates, failed, err := j.Fetcher.Search(ctx, wanted.File, want.Language, want.Forced, profile.HearingImpaired)
+		track, fetched, err := j.fetchBest(ctx, wanted.File, subtitleWant{want.Language, want.Forced}, profile.HearingImpaired, profile.MinScore, run,
+			func(best Candidate) (library.SubtitleTrack, error) {
+				return j.Fetcher.Fetch(ctx, wanted.File, best, tracks)
+			})
 		if err != nil {
 			return err
 		}
-		if len(failed) > 0 && len(candidates) == 0 {
-			run.failures++
-			run.inARow++
-			continue
+		if fetched {
+			tracks = append(tracks, track)
 		}
-		best, ok := Best(candidates, profile.MinScore)
-		if !ok {
-			continue
-		}
-		track, err := j.Fetcher.Fetch(ctx, wanted.File, best, tracks)
-		switch {
-		case errors.Is(err, subtitleprovider.ErrUnauthorized):
-			run.quotaSpent = true
-			j.Logger.WarnContext(ctx, "subtitle provider refused the download; stopping this run", slog.String("provider", best.Provider))
-			return nil
-		case errors.Is(err, ErrExists):
-			// Something of that name is already there; the next probe records it.
-			continue
-		case err != nil:
-			run.failures++
-			run.inARow++
-			j.Logger.WarnContext(ctx, "subtitle download failed", slog.Int64("media_object_id", wanted.File.MediaObjectID), slog.Any("error", err))
-			continue
-		}
-		run.downloads++
-		run.inARow = 0
-		tracks = append(tracks, track)
 	}
 	return nil
 }
@@ -189,45 +177,63 @@ func (j *Job) file(ctx context.Context, profile settings.SubtitleProfile, wanted
 func (j *Job) upgrade(ctx context.Context, profile settings.SubtitleProfile, wanted WantedFile, run *runState) error {
 	tracks := wanted.File.Tracks
 	for _, old := range wanted.Weak {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
 		if run.finished() {
 			return nil
 		}
-		run.searches++
-		candidates, failed, err := j.Fetcher.Search(ctx, wanted.File, old.Language, old.Forced, profile.HearingImpaired)
+		track, fetched, err := j.fetchBest(ctx, wanted.File, subtitleWant{old.Language, old.Forced}, profile.HearingImpaired, max(profile.MinScore, old.Score+1), run,
+			func(best Candidate) (library.SubtitleTrack, error) {
+				return j.Fetcher.Upgrade(ctx, wanted.File, best, tracks, old)
+			})
 		if err != nil {
 			return err
 		}
-		if len(failed) > 0 && len(candidates) == 0 {
-			run.failures++
-			run.inARow++
-			continue
+		if fetched {
+			tracks = append(slices.DeleteFunc(slices.Clone(tracks), func(one library.SubtitleTrack) bool { return one.Sidecar && one.FileName == old.FileName }), track)
 		}
-		best, ok := Best(candidates, max(profile.MinScore, old.Score+1))
-		if !ok {
-			continue
-		}
-		track, err := j.Fetcher.Upgrade(ctx, wanted.File, best, tracks, old)
-		switch {
-		case errors.Is(err, subtitleprovider.ErrUnauthorized):
-			run.quotaSpent = true
-			j.Logger.WarnContext(ctx, "subtitle provider refused the download; stopping this run", slog.String("provider", best.Provider))
-			return nil
-		case errors.Is(err, ErrExists):
-			continue
-		case err != nil:
-			run.failures++
-			run.inARow++
-			j.Logger.WarnContext(ctx, "subtitle upgrade failed", slog.Int64("media_object_id", wanted.File.MediaObjectID), slog.Any("error", err))
-			continue
-		}
-		run.downloads++
-		run.inARow = 0
-		tracks = append(slices.DeleteFunc(slices.Clone(tracks), func(one library.SubtitleTrack) bool { return one.Sidecar && one.FileName == old.FileName }), track)
 	}
 	return nil
+}
+
+// fetchBest searches one wanted subtitle and places the best that reaches minScore; a provider that refuses the download
+// is left out for the rest of the run and the next best is taken.
+func (j *Job) fetchBest(ctx context.Context, file library.VideoFile, want subtitleWant, hearingImpaired string, minScore int, run *runState,
+	place func(Candidate) (library.SubtitleTrack, error)) (library.SubtitleTrack, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return library.SubtitleTrack{}, false, err
+	}
+	run.searches++
+	candidates, failed, err := j.Fetcher.Search(ctx, file, want.Language, want.Forced, hearingImpaired)
+	if err != nil {
+		return library.SubtitleTrack{}, false, err
+	}
+	if len(failed) > 0 && len(candidates) == 0 {
+		run.failed()
+		return library.SubtitleTrack{}, false, nil
+	}
+	for {
+		candidates = slices.DeleteFunc(candidates, func(one Candidate) bool { return run.refused[one.Provider] })
+		best, ok := Best(candidates, minScore)
+		if !ok {
+			return library.SubtitleTrack{}, false, nil
+		}
+		track, err := place(best)
+		switch {
+		case err == nil:
+			run.downloads++
+			run.inARow = 0
+			return track, true, nil
+		case errors.Is(err, subtitleprovider.ErrUnauthorized):
+			run.refused[best.Provider] = true
+			j.Logger.WarnContext(ctx, "subtitle provider refused the download; left out of this run", slog.String("provider", best.Provider))
+		case errors.Is(err, ErrExists):
+			// Something of that name is already there; the next probe records it.
+			return library.SubtitleTrack{}, false, nil
+		default:
+			run.failed()
+			j.Logger.WarnContext(ctx, "subtitle download failed", slog.Int64("media_object_id", file.MediaObjectID), slog.Any("error", err))
+			return library.SubtitleTrack{}, false, nil
+		}
+	}
 }
 
 // MissingCounters keeps how many videos of a library lack each wanted subtitle language.

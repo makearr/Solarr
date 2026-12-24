@@ -41,3 +41,22 @@ func TestMediaServerPending_AddIgnoresADuplicateAndDueHonoursTheCutoff(t *testin
 		t.Fatalf("due after delete = %+v", due)
 	}
 }
+
+func TestMediaServerPending_AFailedRowWaitsTwiceAsLongEachTime(t *testing.T) {
+	opened, _ := newLibrary(t)
+	queue := library.NewMediaServerPending(opened)
+	if err := queue.Add(t.Context(), []library.PendingPush{{ServerID: 1, CategoryID: 2, Path: "/data/a", Change: library.PendingCreated, QueuedAt: 100}}); err != nil {
+		t.Fatal(err)
+	}
+	for attempt, dueAt := range []int64{100, 160, 280, 520} {
+		early, _ := queue.Due(t.Context(), 1, dueAt-1, 10)
+		servers, _ := queue.ServersDue(t.Context(), dueAt-1)
+		due, err := queue.Due(t.Context(), 1, dueAt, 10)
+		if err != nil || len(early) != 0 || len(servers) != 0 || len(due) != 1 {
+			t.Fatalf("after %d failures: early %v, servers %v, due %v, %v", attempt, early, servers, due, err)
+		}
+		if err := queue.Bump(t.Context(), []int64{due[0].ID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

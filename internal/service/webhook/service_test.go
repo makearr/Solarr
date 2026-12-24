@@ -3,8 +3,10 @@ package webhook
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -18,6 +20,7 @@ import (
 type fakeHooks struct {
 	hooks   []settings.Webhook
 	results map[int64]int
+	message string
 	off     map[int64]bool
 }
 
@@ -30,7 +33,8 @@ func (f *fakeHooks) WebhookByID(_ context.Context, id int64) (settings.Webhook, 
 	}
 	return settings.Webhook{}, settings.ErrNotFound
 }
-func (f *fakeHooks) SetWebhookResult(_ context.Context, id int64, status int, _ string, _ int64) error {
+func (f *fakeHooks) SetWebhookResult(_ context.Context, id int64, status int, message string, _ int64) error {
+	f.message = message
 	f.results[id] = status
 	return nil
 }
@@ -61,10 +65,17 @@ func (f *fakeOutbox) Retry(_ context.Context, id, next int64) error {
 type fakeDoer struct {
 	status  int
 	request *http.Request
+	// down are the webhooks whose receiver gives no answer; sent counts the requests per webhook.
+	down map[int64]error
+	sent map[int64]int
 }
 
-func (f *fakeDoer) Do(_ context.Context, _ settings.Webhook, request *http.Request) (*http.Response, error) {
+func (f *fakeDoer) Do(_ context.Context, hook settings.Webhook, request *http.Request) (*http.Response, error) {
 	f.request = request
+	f.sent[hook.ID]++
+	if err := f.down[hook.ID]; err != nil {
+		return nil, err
+	}
 	return &http.Response{StatusCode: f.status, Body: io.NopCloser(strings.NewReader("reply"))}, nil
 }
 
@@ -73,7 +84,7 @@ var epoch = time.Unix(1_800_000_000, 0)
 func newService(hooks ...settings.Webhook) (Service, *fakeHooks, *fakeOutbox, *fakeDoer) {
 	h := &fakeHooks{hooks: hooks, results: map[int64]int{}, off: map[int64]bool{}}
 	o := &fakeOutbox{retried: map[int64]int64{}}
-	d := &fakeDoer{status: 200}
+	d := &fakeDoer{status: 200, sent: map[int64]int{}}
 	return Service{Hooks: h, Outbox: o, Doer: d, Clock: clock.NewFake(epoch), Instance: Instance{Name: "Solarr", Version: "test"}}, h, o, d
 }
 
@@ -262,5 +273,38 @@ func TestRecordKeepsATagLimitedWebhookFromItemsWithoutItsTags(t *testing.T) {
 		if got := queued(test.occurrence); !slices.Equal(got, test.want) {
 			t.Errorf("%s: queued for %v, want %v", name, got, test.want)
 		}
+	}
+}
+
+// A receiver that gives no answer is asked once a run, its other rows wait as if tried, and its address is never shown.
+func TestDeliverAsksASilentReceiverOnceAndNeverShowsItsAddress(t *testing.T) {
+	service, hooks, outbox, doer := newService(hook(1, nil, nil, false), hook(2, nil, nil, false))
+	doer.down = map[int64]error{1: &url.Error{Op: "Post", URL: "https://chat.example.org/hooks/token", Err: errors.New("connection refused")}}
+	for id, target := range []int64{1, 1, 2, 1} {
+		outbox.rows = append(outbox.rows, library.WebhookDelivery{ID: int64(id + 1), WebhookID: target, Payload: `{}`})
+	}
+	if err := service.Deliver(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if doer.sent[1] != 1 || doer.sent[2] != 1 {
+		t.Errorf("requests by webhook = %v, want one each", doer.sent)
+	}
+	if len(outbox.retried) != 3 || !slices.Equal(outbox.done, []int64{3}) {
+		t.Errorf("retried %v, done %v", outbox.retried, outbox.done)
+	}
+	if want := "the receiver did not answer: connection refused"; hooks.message != want {
+		t.Errorf("message = %q, want %q", hooks.message, want)
+	}
+}
+
+func TestDeliverStopsAtTheFirst410OfARun(t *testing.T) {
+	service, _, outbox, doer := newService(hook(1, nil, nil, false))
+	doer.status = http.StatusGone
+	outbox.rows = []library.WebhookDelivery{{ID: 1, WebhookID: 1, Payload: `{}`}, {ID: 2, WebhookID: 1, Payload: `{}`}}
+	if err := service.Deliver(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if doer.sent[1] != 1 || len(outbox.done) != 2 {
+		t.Errorf("sent %d, done %v, want one request and both rows dropped", doer.sent[1], outbox.done)
 	}
 }

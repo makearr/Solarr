@@ -661,6 +661,53 @@ func (q *Queries) ListRecommendationDismissals(ctx context.Context, userID int64
 	return items, nil
 }
 
+const listRecommendationFeedItemKeys = `-- name: ListRecommendationFeedItemKeys :many
+SELECT r.kind, r.provider, r.external_id
+FROM recommendation_feed_item f JOIN recommendation r ON r.id = f.recommendation_id
+WHERE r.category_id = ? AND r.kind = ? AND f.type = ? AND f.source = ?
+`
+
+type ListRecommendationFeedItemKeysParams struct {
+	CategoryID int64
+	Kind       string
+	Type       string
+	Source     string
+}
+
+type ListRecommendationFeedItemKeysRow struct {
+	Kind       string
+	Provider   string
+	ExternalID string
+}
+
+func (q *Queries) ListRecommendationFeedItemKeys(ctx context.Context, arg ListRecommendationFeedItemKeysParams) ([]ListRecommendationFeedItemKeysRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRecommendationFeedItemKeys,
+		arg.CategoryID,
+		arg.Kind,
+		arg.Type,
+		arg.Source,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRecommendationFeedItemKeysRow{}
+	for rows.Next() {
+		var i ListRecommendationFeedItemKeysRow
+		if err := rows.Scan(&i.Kind, &i.Provider, &i.ExternalID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRecommendationFeedTypesOf = `-- name: ListRecommendationFeedTypesOf :many
 SELECT DISTINCT recommendation_id, type FROM recommendation_feed_item WHERE recommendation_id IN (SELECT value FROM json_each(?1)) ORDER BY recommendation_id, type
 `

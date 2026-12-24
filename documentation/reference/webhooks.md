@@ -17,7 +17,8 @@ An adult library's events reach only a webhook with *include adult libraries*; f
 *include file paths*.
 
 Each event goes into an outbox; a task sends due rows every minute (10 s timeout, the receiver's host only; a redirect is never followed, to the same host or another). A 2xx removes the row; any other answer waits 1 minute, 5 minutes, 30 minutes, 2, 6, 12 and 24 hours; the eighth
-failure drops the row. A 410 switches the webhook off. The job is refused in a read-only or observing instance.
+failure drops the row. A 410 switches the webhook off at once. A receiver that does not answer at all is asked once a run; its other
+events wait as if they had been tried. A stored error never holds the address, which can carry a token. The job is refused in a read-only or observing instance.
 
 Headers: `X-Solarr-Event`, `X-Solarr-Delivery` (the outbox row id) and, with a secret, `X-Solarr-Signature: sha256=<hex>`, the
 HMAC-SHA256 of the body. Verify in shell:

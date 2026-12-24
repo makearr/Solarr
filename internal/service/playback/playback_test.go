@@ -209,3 +209,45 @@ func TestSyncKeepsTheNewestStateWhenAnOlderPageHasTheSamePart(t *testing.T) {
 		t.Errorf("states = %+v, want the newest page's state kept: %+v", store.states, want)
 	}
 }
+
+// An item named by its album and by its own recording is the recording, whichever id is looked up first.
+func TestSyncPrefersTheIDThatNamesAPart(t *testing.T) {
+	service, _, store, _ := setup([]mediaserver.Play{
+		{ProviderIDs: map[string]string{"musicbrainzalbum": "al", "musicbrainztrack": "tr"}, Played: true, LastPlayed: 10},
+	})
+	store.external["musicbrainz:release:al"] = library.PlaybackHit{WorkID: 5}
+	store.external["musicbrainz:recording:tr"] = library.PlaybackHit{WorkID: 5, PartID: 51}
+	if _, err := service.Sync(t.Context(), 3, false); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.states) != 1 || store.states[0].PartID != 51 {
+		t.Fatalf("states %+v, want part 51", store.states)
+	}
+}
+
+type twoUsers struct{}
+
+func (twoUsers) Users(context.Context) ([]mediaserver.User, error) {
+	return []mediaserver.User{{ID: "refused", Name: "Ada"}, {ID: "u2", Name: "Ben"}}, nil
+}
+
+type refusingReader struct{ fakeReader }
+
+func (r *refusingReader) Played(ctx context.Context, user string, since int64, offset, limit int) ([]mediaserver.Play, bool, error) {
+	if user == "refused" {
+		return nil, false, errors.New("forbidden")
+	}
+	return r.fakeReader.Played(ctx, user, since, offset, limit)
+}
+
+func TestSyncReadsTheOtherUsersWhenOneFails(t *testing.T) {
+	service, config, store, _ := setup(nil)
+	reader := &refusingReader{fakeReader{plays: []mediaserver.Play{{Path: "/media/tv/Show/s01e01.mkv", Played: true, LastPlayed: 1000}}}}
+	service.Clients = fakeClients{playback.Client{Reader: reader, Lister: twoUsers{}}}
+	if _, err := service.Sync(t.Context(), 3, false); err == nil || config.result != "watch state: user Ada: forbidden" {
+		t.Errorf("err %v, result %q", err, config.result)
+	}
+	if len(store.states) != 1 || store.states[0].ServerUserID != "u2" {
+		t.Errorf("states %+v, want the second user's", store.states)
+	}
+}

@@ -83,3 +83,35 @@ func TestJob_UpgradesADownloadedSidecarOnABetterScore(t *testing.T) {
 		t.Errorf("recorded %+v", tracks.replaced)
 	}
 }
+
+// A provider whose quota is spent is left out for the rest of the run; the next best of another provider is taken.
+func TestJob_GoesOnWithoutAProviderThatRefusesTheDownload(t *testing.T) {
+	offer := func(provider string, hash bool) []subtitleprovider.Candidate {
+		return []subtitleprovider.Candidate{{Provider: provider, ID: "x", Language: "en", HashMatch: hash, FeatureTitle: "Invented Film", FeatureYear: 2010}}
+	}
+	spent := &fakeProvider{key: "spent", found: offer("spent", true), refuse: true}
+	other := &fakeProvider{key: "other", found: offer("other", false)}
+	fetcher, tracks, _ := newFetcher(t, spent, other)
+	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en"}, Forced: "ignore", HearingImpaired: "any", MinScore: 20}
+	job := &Job{
+		Profiles: fakeProfiles{profile}, Fetcher: fetcher, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Lister: Lister{Profiles: fakeProfiles{profile}, Files: fakeFiles{film}, Roots: func(int64) []int64 { return []int64{1} }},
+	}
+	if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks.replaced) != 1 || tracks.replaced[0].Provider != "other" {
+		t.Errorf("recorded %+v, want the other provider's subtitle", tracks.replaced)
+	}
+}
+
+func TestRunState_EndsOnceEveryProviderRefused(t *testing.T) {
+	run := &runState{providers: 2, refused: map[string]bool{"a": true}}
+	if run.finished() {
+		t.Error("ended with a provider left")
+	}
+	run.refused["b"] = true
+	if !run.finished() {
+		t.Error("went on with every provider refusing")
+	}
+}

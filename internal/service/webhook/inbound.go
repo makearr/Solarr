@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"io"
+	"slices"
 )
 
 // Action is what an incoming webhook may ask for; each only enqueues the job its button does.
@@ -25,14 +26,7 @@ const (
 var Actions = []Action{ActionScan, ActionImport, ActionRefresh, ActionSearch, ActionPlayback}
 
 // KnownAction says the name is an action.
-func KnownAction(name string) bool {
-	for _, action := range Actions {
-		if string(action) == name {
-			return true
-		}
-	}
-	return false
-}
+func KnownAction(name string) bool { return slices.Contains(Actions, Action(name)) }
 
 // HashOfToken is the stored form of a token.
 func HashOfToken(token string) string {

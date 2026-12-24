@@ -18,6 +18,8 @@ type fakeProvider struct {
 	searches int
 	asked    subtitleprovider.Query
 	fail     bool
+	// refuse turns every download away, as a spent quota does.
+	refuse bool
 }
 
 func (p *fakeProvider) Key() string { return p.key }
@@ -30,6 +32,9 @@ func (p *fakeProvider) Search(_ context.Context, query subtitleprovider.Query) (
 	return p.found, nil
 }
 func (p *fakeProvider) Download(_ context.Context, c subtitleprovider.Candidate) (subtitleprovider.Subtitle, error) {
+	if p.refuse {
+		return subtitleprovider.Subtitle{}, subtitleprovider.ErrUnauthorized
+	}
 	return subtitleprovider.Subtitle{Name: "x.srt", Data: []byte("subtitle " + c.ID)}, nil
 }
 

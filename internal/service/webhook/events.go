@@ -2,6 +2,8 @@
 // backing-off retry. Presets shape the body for chat and push services.
 package webhook
 
+import "slices"
+
 // Event names what happened; the set is closed and documented in documentation/reference/webhooks.md.
 type Event string
 
@@ -30,11 +32,4 @@ var Events = []Event{
 }
 
 // Known says the name is in the vocabulary.
-func Known(name string) bool {
-	for _, event := range Events {
-		if string(event) == name {
-			return true
-		}
-	}
-	return false
-}
+func Known(name string) bool { return slices.Contains(Events, Event(name)) }

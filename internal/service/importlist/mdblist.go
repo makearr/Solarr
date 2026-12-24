@@ -82,8 +82,11 @@ func (l MDBList) Entries(ctx context.Context, options Options) ([]media.ListEntr
 
 // mdblistEntry names the show or film by MDBList first, then the ids a library adds by: TheTVDB's, else TMDB's.
 func mdblistEntry(item mdblist.ListItem, form string) media.ListEntry {
-	entry := media.ListEntry{Title: item.Title, Year: item.Year, Form: form,
-		IDs: []media.ProviderID{{Provider: "mdblist", ExternalID: item.IDs.MDBList}}}
+	entry := media.ListEntry{Title: item.Title, Year: item.Year, Form: form}
+	// The first id is the entry's own: an empty one would make every item without it the same entry.
+	if item.IDs.MDBList != "" {
+		entry.IDs = append(entry.IDs, media.ProviderID{Provider: "mdblist", ExternalID: item.IDs.MDBList})
+	}
 	if item.IDs.TVDB > 0 && form == "tv" {
 		entry.IDs = append(entry.IDs, media.ProviderID{Provider: "tvdb", ExternalID: strconv.FormatInt(item.IDs.TVDB, 10)})
 	}
@@ -95,10 +98,8 @@ func mdblistEntry(item mdblist.ListItem, form string) media.ListEntry {
 
 // WithMDBList adds the MDBList list over the client given.
 func (c Catalogue) WithMDBList(client MDBListLists) Catalogue {
-	kinds := append([]Kind(nil), c.kinds...)
-	kinds = append(kinds, Kind{
+	return c.with(Kind{
 		Type: media.ListMDBList, Label: "MDBList list", Fields: mdblistFields, Source: MDBList{Client: client},
 		Help: "A public MDBList list, such as one you imported from IMDb there; a TV library takes its shows, a movie library its films.",
 	})
-	return Catalogue{kinds: kinds}
 }

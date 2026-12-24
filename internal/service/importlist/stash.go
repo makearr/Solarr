@@ -82,10 +82,8 @@ func stashEntry(server string, scene stashbox.Scene) media.ListEntry {
 
 // WithStash adds the stash-box favourites list over the servers named.
 func (c Catalogue) WithStash(servers map[string]StashServer) Catalogue {
-	kinds := append([]Kind(nil), c.kinds...)
-	kinds = append(kinds, Kind{
+	return c.with(Kind{
 		Type: media.ListStashFavourites, Label: "Stash-box favourites", Fields: stashFields, Source: StashFavourites{Servers: servers},
 		Help: "The newest scenes of the performers and studios you favourited at StashDB or FansDB.",
 	})
-	return Catalogue{kinds: kinds}
 }

@@ -253,6 +253,21 @@ func (r Recommendations) FeedState(ctx context.Context, ref FeedRef) (FeedState,
 	return feedStateOf(row), nil
 }
 
+// FeedKeys is every item a feed holds, by AutoAddKey.
+func (r Recommendations) FeedKeys(ctx context.Context, ref FeedRef) (map[string]bool, error) {
+	rows, err := librarydb.New(r.store.Read()).ListRecommendationFeedItemKeys(ctx, librarydb.ListRecommendationFeedItemKeysParams{
+		CategoryID: ref.CategoryID, Kind: ref.Kind, Type: ref.Type, Source: ref.Source,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: feed items: %w", err)
+	}
+	keys := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		keys[AutoAddKey(row.Kind, row.Provider, row.ExternalID)] = true
+	}
+	return keys, nil
+}
+
 func feedStateOf(row librarydb.RecommendationFeed) FeedState {
 	return FeedState{
 		FeedRef: FeedRef{CategoryID: row.CategoryID, Kind: row.Kind, Type: row.Type, Source: row.Source}, PagesRead: row.PagesRead, Exhausted: row.Exhausted == 1,

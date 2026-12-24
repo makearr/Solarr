@@ -29,6 +29,7 @@ type fakeType struct {
 	added      *[]string
 	searched   *[]int64
 	seen       *[]media.Follow
+	onAdd      func()
 }
 
 func (f fakeType) Descriptor() media.Descriptor {
@@ -45,6 +46,7 @@ func (f fakeType) FollowCandidates(_ context.Context, followed media.Follow) ([]
 
 func (f fakeType) AddFollowed(_ context.Context, _ media.Follow, candidate media.FollowCandidate) error {
 	*f.added = append(*f.added, candidate.ExternalID)
+	f.onAdd()
 	return nil
 }
 
@@ -96,6 +98,8 @@ type fixture struct {
 	searched []int64
 	seen     []media.Follow
 	subject  library.Subject
+	// onAdd runs after each addition.
+	onAdd func()
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -104,6 +108,11 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{}
 	module := fakeType{
 		key: "fake", limit: 2, added: &f.added, searched: &f.searched, seen: &f.seen,
+		onAdd: func() {
+			if f.onAdd != nil {
+				f.onAdd()
+			}
+		},
 		candidates: []media.FollowCandidate{
 			{Provider: "p", ExternalID: "held", Held: true},
 			{Provider: "p", ExternalID: "excluded"},
@@ -238,5 +247,21 @@ func TestFollow_SweepReadsOnlyItsBudgetOldestReadFirst(t *testing.T) {
 			t.Errorf("sweep %d read %v, want %v", sweep+1, got, want)
 		}
 		f.service.Clock.(*clock.Fake).Advance(time.Minute)
+	}
+}
+
+func TestFollow_AStoppedRunAddsNothingMore(t *testing.T) {
+	f := newFixture(t)
+	followed, err := f.service.Follow(t.Context(), f.subject, 7, follow.Request{CategoryID: 1, Roles: []string{"actor"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	f.onAdd = stop
+	payload, _ := json.Marshal(follow.Payload{SubscriptionID: followed.ID})
+	_ = f.service.Run(ctx, jobs.Job{Payload: payload})
+	if !slices.Equal(f.added, []string{"c"}) {
+		t.Errorf("added %v, want only the one before the stop", f.added)
 	}
 }

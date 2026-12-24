@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/media"
@@ -48,10 +49,7 @@ type ListenBrainzTop struct{ Client ListenBrainzTops }
 // Entries implements Source.
 func (l ListenBrainzTop) Entries(ctx context.Context, options Options) ([]media.ListEntry, error) {
 	user := strings.TrimSpace(options[listenBrainzUserField])
-	period := options[listenBrainzRangeField]
-	if period == "" {
-		period = "all_time"
-	}
+	period := option(options, listenBrainzFields, listenBrainzRangeField)
 	rows, err := l.Client.UserReleaseGroups(ctx, user, period, 0, listenBrainzCount)
 	switch {
 	case errors.Is(err, listenbrainz.ErrNotFound):
@@ -73,12 +71,10 @@ func (l ListenBrainzTop) Entries(ctx context.Context, options Options) ([]media.
 
 // WithListenBrainz adds a ListenBrainz user's top albums over the client given.
 func (c Catalogue) WithListenBrainz(client ListenBrainzTops) Catalogue {
-	kinds := append([]Kind(nil), c.kinds...)
-	kinds = append(kinds, Kind{
+	return c.with(Kind{
 		Type: media.ListListenBrainzTop, Label: "ListenBrainz top albums", Fields: listenBrainzFields, Source: ListenBrainzTop{Client: client},
 		Help: "The albums a ListenBrainz user listened to most, over the range chosen.",
 	})
-	return Catalogue{kinds: kinds}
 }
 
 var openLibraryFields = []Field{{Key: openLibraryListField, Label: "List", Kind: FieldText, Required: true,
@@ -123,12 +119,10 @@ func (l OpenLibraryList) Entries(ctx context.Context, options Options) ([]media.
 
 // WithOpenLibrary adds a reader's Open Library list over the client given.
 func (c Catalogue) WithOpenLibrary(client OpenLibraryLists) Catalogue {
-	kinds := append([]Kind(nil), c.kinds...)
-	kinds = append(kinds, Kind{
+	return c.with(Kind{
 		Type: media.ListOpenLibrary, Label: "Open Library list", Fields: openLibraryFields, Source: OpenLibraryList{Client: client},
 		Help: "The works on a public Open Library list.",
 	})
-	return Catalogue{kinds: kinds}
 }
 
 // ErrNeedsHardcoverKey says the list cannot be read before Hardcover's token is stored.
@@ -168,7 +162,7 @@ func (l HardcoverList) Entries(ctx context.Context, options Options) ([]media.Li
 	}
 	var chosen *hardcover.List
 	for index, one := range mine {
-		if strings.EqualFold(one.Name, want) || strings.EqualFold(one.Slug, want) || fmt.Sprint(one.ID) == want {
+		if strings.EqualFold(one.Name, want) || strings.EqualFold(one.Slug, want) || strconv.FormatInt(one.ID, 10) == want {
 			chosen = &mine[index]
 			break
 		}
@@ -183,7 +177,7 @@ func (l HardcoverList) Entries(ctx context.Context, options Options) ([]media.Li
 			return nil, hardcoverFailure(err)
 		}
 		for _, book := range books {
-			entries = append(entries, media.ListEntry{Title: book.Title, Year: book.Year, Form: "book", IDs: []media.ProviderID{{Provider: providerHardcover, ExternalID: fmt.Sprint(book.ID)}}})
+			entries = append(entries, media.ListEntry{Title: book.Title, Year: book.Year, Form: "book", IDs: []media.ProviderID{{Provider: providerHardcover, ExternalID: strconv.FormatInt(book.ID, 10)}}})
 		}
 		if len(books) < hardcoverPageSize {
 			break
@@ -201,12 +195,10 @@ func hardcoverFailure(err error) error {
 
 // WithHardcover adds the signed-in Hardcover account's lists over the client given.
 func (c Catalogue) WithHardcover(client HardcoverLists) Catalogue {
-	kinds := append([]Kind(nil), c.kinds...)
-	kinds = append(kinds, Kind{
+	return c.with(Kind{
 		Type: media.ListHardcover, Label: "Hardcover list", Fields: hardcoverFields, Source: HardcoverList{Client: client},
 		Help: "The books on one of your own Hardcover lists; Solarr only reads it.",
 	})
-	return Catalogue{kinds: kinds}
 }
 
 // CollectionAlbum is one release group of a MusicBrainz collection.
@@ -261,10 +253,8 @@ func (l MusicBrainzCollection) Entries(ctx context.Context, options Options) ([]
 
 // WithMusicBrainzCollections adds a public MusicBrainz collection over the client given.
 func (c Catalogue) WithMusicBrainzCollections(client MusicBrainzCollections) Catalogue {
-	kinds := append([]Kind(nil), c.kinds...)
-	kinds = append(kinds, Kind{
+	return c.with(Kind{
 		Type: media.ListMusicBrainzCollection, Label: "MusicBrainz collection", Fields: musicBrainzCollectionFields, Source: MusicBrainzCollection{Client: client},
 		Help: "The release groups of a public MusicBrainz collection.",
 	})
-	return Catalogue{kinds: kinds}
 }

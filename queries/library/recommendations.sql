@@ -28,6 +28,11 @@ INSERT OR IGNORE INTO recommendation_genre (recommendation_id, genre) VALUES (?,
 INSERT INTO recommendation_feed_item (recommendation_id, type, source, rank) VALUES (?, ?, ?, ?)
 ON CONFLICT (recommendation_id, type, source) DO UPDATE SET rank = excluded.rank;
 
+-- name: ListRecommendationFeedItemKeys :many
+SELECT r.kind, r.provider, r.external_id
+FROM recommendation_feed_item f JOIN recommendation r ON r.id = f.recommendation_id
+WHERE r.category_id = ? AND r.kind = ? AND f.type = ? AND f.source = ?;
+
 -- What a refresh no longer names: this source's items of the list outside the new set.
 -- name: DeleteStaleRecommendationFeedItems :exec
 DELETE FROM recommendation_feed_item

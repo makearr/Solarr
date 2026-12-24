@@ -2,6 +2,7 @@ package franchisefacts_test
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"reflect"
 	"testing"
@@ -47,12 +48,20 @@ type store struct {
 	totals  map[int64]int64
 	posters map[int64]string
 	checked map[int64]int64
+	// refuse fails every write of a total.
+	refuse error
 }
 
 func (s *store) InCategory(context.Context, string, int64) ([]library.FranchiseRow, error) {
 	return s.rows, nil
 }
-func (s *store) SetTotal(_ context.Context, id, total int64) error { s.totals[id] = total; return nil }
+func (s *store) SetTotal(_ context.Context, id, total int64) error {
+	if s.refuse != nil {
+		return s.refuse
+	}
+	s.totals[id] = total
+	return nil
+}
 func (s *store) SetPoster(_ context.Context, id int64, url string) error {
 	s.posters[id] = url
 	return nil
@@ -155,5 +164,26 @@ func TestRun_AFailedLookupIsRetriedSoonAnEmptyAnswerWaitsAWeek(t *testing.T) {
 	}
 	if want := [][]int64{{10}}; !reflect.DeepEqual(asked, want) {
 		t.Errorf("two hours later asked %v, want only the failed collection %v", asked, want)
+	}
+}
+
+func TestRun_ACollectionThatCouldNotBeStoredIsAskedAboutAgain(t *testing.T) {
+	fake := clock.NewFakeAtEpoch()
+	fake.Advance(30 * 24 * time.Hour)
+	var asked [][]int64
+	registry, err := media.NewRegistry(factsType{asked: &asked, facts: map[int64]media.FranchiseFact{10: {Total: 4}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := &store{
+		rows: []library.FranchiseRow{{ID: 10, Kind: library.FranchiseKind}}, refuse: errors.New("database busy"),
+		totals: map[int64]int64{}, posters: map[int64]string{}, checked: map[int64]int64{},
+	}
+	service := franchisefacts.Service{Libraries: libraries{{ID: 1, MediaType: "fake"}}, Franchises: rows, Media: registry, Clock: fake, Logger: slog.New(slog.DiscardHandler)}
+	if err := service.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows.checked) != 0 {
+		t.Errorf("checked = %v, want no stamp for a collection whose facts were not stored", rows.checked)
 	}
 }

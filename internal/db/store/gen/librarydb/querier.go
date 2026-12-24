@@ -855,6 +855,7 @@ type Querier interface {
 	// Which of an album's files arrived by a download or a manual import session. Only those can replace
 	// an owned file (M1d); a scan or an adoption never does.
 	ListDownloadedFilesForWork(ctx context.Context, workID int64) ([]int64, error)
+	// A row waits a minute after its first failure and twice as long after each further one, counted from when it was queued.
 	ListDueMediaServerPending(ctx context.Context, arg ListDueMediaServerPendingParams) ([]MediaServerPending, error)
 	// The queued files whose automatic retry is due; ListUnidentified without the due test lists them all.
 	ListDueUnidentified(ctx context.Context, arg ListDueUnidentifiedParams) ([]IdentificationQueue, error)
@@ -997,7 +998,7 @@ type Querier interface {
 	ListLyricsCandidates(ctx context.Context, arg ListLyricsCandidatesParams) ([]ListLyricsCandidatesRow, error)
 	// Which of a batch's files a person already identified; ids is a JSON array.
 	ListManuallyIdentified(ctx context.Context, mediaObjectIds string) ([]int64, error)
-	ListMediaServerPendingServers(ctx context.Context, queuedAt int64) ([]int64, error)
+	ListMediaServerPendingServers(ctx context.Context, cutoff int64) ([]int64, error)
 	// The artists credited on a library's albums, with what a merge needs to rank them. shared is set
 	// when the person also has work in another library, which a merge in this one must leave alone.
 	ListMergeCandidatesForCategory(ctx context.Context, categoryID int64) ([]ListMergeCandidatesForCategoryRow, error)
@@ -1112,6 +1113,7 @@ type Querier interface {
 	// Everything auto-add ever added to a library: one read decides every candidate of a pass.
 	ListRecommendationAutoAddedKeys(ctx context.Context, categoryID int64) ([]ListRecommendationAutoAddedKeysRow, error)
 	ListRecommendationDismissals(ctx context.Context, userID int64) ([]ListRecommendationDismissalsRow, error)
+	ListRecommendationFeedItemKeys(ctx context.Context, arg ListRecommendationFeedItemKeysParams) ([]ListRecommendationFeedItemKeysRow, error)
 	ListRecommendationFeedTypesOf(ctx context.Context, ids any) ([]ListRecommendationFeedTypesOfRow, error)
 	ListRecommendationFeeds(ctx context.Context, categoryID int64) ([]RecommendationFeed, error)
 	// The genre facet of a library and kind.

@@ -4,12 +4,14 @@
 INSERT OR IGNORE INTO media_server_pending (server_id, category_id, path, change, work_id, queued_at, attempts)
 VALUES (?, ?, ?, ?, ?, ?, 0);
 
+-- A row waits a minute after its first failure and twice as long after each further one, counted from when it was queued.
 -- name: ListDueMediaServerPending :many
 SELECT id, server_id, category_id, path, change, work_id, queued_at, attempts FROM media_server_pending
-WHERE server_id = ? AND queued_at <= ? ORDER BY queued_at, id LIMIT ?;
+WHERE server_id = sqlc.arg(server_id) AND queued_at + (60 << attempts) - 60 <= CAST(sqlc.arg(cutoff) AS INTEGER)
+ORDER BY queued_at, id LIMIT sqlc.arg(page_size);
 
 -- name: ListMediaServerPendingServers :many
-SELECT DISTINCT server_id FROM media_server_pending WHERE queued_at <= ? ORDER BY server_id;
+SELECT DISTINCT server_id FROM media_server_pending WHERE queued_at + (60 << attempts) - 60 <= CAST(sqlc.arg(cutoff) AS INTEGER) ORDER BY server_id;
 
 -- name: DeleteMediaServerPending :exec
 DELETE FROM media_server_pending WHERE id IN (SELECT value FROM json_each(sqlc.arg(ids)));

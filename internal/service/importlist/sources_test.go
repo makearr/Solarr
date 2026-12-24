@@ -179,7 +179,7 @@ func TestTMDBListIDReadsTheNumberNeverAnotherSite(t *testing.T) {
 
 func TestValidateChecksTheTypeAndItsSettings(t *testing.T) {
 	catalogue := importlist.NewCatalogue(&fakeAniList{}, &fakeTMDB{}, fall2026)
-	tvTypes := []media.ListType{media.ListAniListUser, media.ListTMDBList}
+	tvTypes := []media.ListType{media.ListAniListUser, media.ListTMDBList, media.ListAniListSeason}
 	cases := []struct {
 		name     string
 		listType media.ListType
@@ -193,6 +193,11 @@ func TestValidateChecksTheTypeAndItsSettings(t *testing.T) {
 			{Path: "options.colour", Expectation: "a setting of AniList user list"},
 			{Path: "options.statuses", Value: "WATCHED", Expectation: "one of the choices offered"},
 			{Path: "options.username", Expectation: "not empty"},
+		}},
+		{"spaces between statuses", media.ListAniListUser, importlist.Options{"username": "x", "statuses": "CURRENT, COMPLETED"}, nil},
+		{"two seasons and half a year", media.ListAniListSeason, importlist.Options{"season": "current,next", "year": "2024abc"}, config.Problems{
+			{Path: "options.season", Value: "current,next", Expectation: "one of the choices offered"},
+			{Path: "options.year", Value: "2024abc", Expectation: "a year"},
 		}},
 		{"a link to another site", media.ListTMDBList, importlist.Options{"list": "https://evil.example/list/8"}, config.Problems{
 			{Path: "options.list", Value: "https://evil.example/list/8", Expectation: "a TMDB list number or its themoviedb.org link"},
@@ -260,8 +265,9 @@ func TestStashFavouritesReadsTheNewestScenesOfTheFavouriteKindAndStopsAtTheCount
 func TestStashFavouritesWithoutAKeyIsAnErrorNotAnEmptyList(t *testing.T) {
 	catalogue := importlist.NewCatalogue(&fakeAniList{}, &fakeTMDB{}, fall2026).WithStash(map[string]importlist.StashServer{"stashdb": &fakeStash{}})
 	kind, _ := catalogue.Kind(media.ListStashFavourites)
-	if _, err := kind.Source.Entries(t.Context(), importlist.Options{}); !errors.Is(err, importlist.ErrNeedsStashKey) {
-		t.Errorf("err = %v, want ErrNeedsStashKey", err)
+	_, err := kind.Source.Entries(t.Context(), importlist.Options{})
+	if !errors.Is(err, importlist.ErrNeedsStashKey) || importlist.FailureOf(err) != importlist.FailureNeedsKey {
+		t.Errorf("err = %v (%s), want ErrNeedsStashKey recorded as a missing key", err, importlist.FailureOf(err))
 	}
 }
 
@@ -389,5 +395,17 @@ func TestOpenLibraryListReadsTheWorksOfAListByItsLink(t *testing.T) {
 		if _, ok := importlist.OpenLibraryListPath(link); ok {
 			t.Errorf("OpenLibraryListPath(%q) accepted", link)
 		}
+	}
+}
+
+// Items MDBList gives no id of its own are still items of their own.
+func TestMDBListItemsWithoutItsIDAreKnownByTheNext(t *testing.T) {
+	client := &fakeMDBList{pages: [][]mdblist.ListItem{{{Title: "One", IDs: mdblist.ListIDs{TVDB: 9}}, {Title: "Two", IDs: mdblist.ListIDs{TVDB: 10}}}}}
+	entries, err := importlist.MDBList{Client: client}.Entries(t.Context(), importlist.Options{"mdblist": "42"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 || entries[0].Key() != (media.ProviderID{Provider: "tvdb", ExternalID: "9"}) || entries[1].Key().ExternalID != "10" {
+		t.Errorf("entries = %+v", entries)
 	}
 }

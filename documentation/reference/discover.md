@@ -69,7 +69,7 @@ A film's five top-billed cast, a music artist (by provider id when the feed has 
 ## Refresh
 
 A daily task refreshes every enabled library; saving a library's settings refreshes it at once. A refresh replaces a list's items,
-so Load more reads are kept until the next one.
+so Load more reads are kept until the next one. A refresh that stops inside a page leaves that page to Load more, which skips what is already held.
 
 ## Replaces
 

@@ -45,6 +45,12 @@ type pool struct {
 	// stored is what FeedState answers; appended is what AppendFeed was given.
 	stored   map[library.FeedRef]library.FeedState
 	appended []replaced
+	// held is what FeedKeys answers.
+	held map[string]bool
+}
+
+func (p *pool) FeedKeys(context.Context, library.FeedRef) (map[string]bool, error) {
+	return p.held, nil
 }
 
 func (p *pool) FeedState(_ context.Context, ref library.FeedRef) (library.FeedState, error) {
@@ -169,7 +175,7 @@ func TestRefreshStopsReadingOnceTheAmountIsAdmitted(t *testing.T) {
 	if want := []string{"a0", "a2", "b0", "b1"}; !reflect.DeepEqual(ids, want) {
 		t.Errorf("admitted %v, want %v", ids, want)
 	}
-	want := library.FeedState{FeedRef: library.FeedRef{CategoryID: 1, Type: "trending"}, PagesRead: 2, RefreshedAt: 1000}
+	want := library.FeedState{FeedRef: library.FeedRef{CategoryID: 1, Type: "trending"}, PagesRead: 1, RefreshedAt: 1000}
 	if p.replaced[0].state != want {
 		t.Errorf("state = %+v, want %+v", p.replaced[0].state, want)
 	}
@@ -425,5 +431,31 @@ func TestMoreReportsAFailedSettingsReadAndNeverAdvancesPastUnresolvedFacts(t *te
 	}
 	if len(p.appended) != 0 {
 		t.Errorf("appended = %+v, want nothing stored for the unresolved page", p.appended)
+	}
+}
+
+// A refresh that has its amount in the middle of a page leaves the rest of that page to Load more.
+func TestMoreTakesTheRestOfThePageARefreshStoppedIn(t *testing.T) {
+	m := &module{
+		feeds: []media.RecommendationFeed{{Type: media.RecommendTrending}},
+		pages: map[media.RecommendationType][][]media.Recommendation{media.RecommendTrending: {titles(3, "a")}},
+	}
+	p := &pool{}
+	s := service(enabledLibrary(2, "trending"), p, m, judge{})
+	if err := s.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	refreshed := p.replaced[0]
+	if refreshed.state.PagesRead != 0 || refreshed.state.Exhausted || len(refreshed.items) != 2 {
+		t.Fatalf("refresh left %+v", refreshed)
+	}
+	p.stored = map[library.FeedRef]library.FeedState{refreshed.ref: refreshed.state}
+	p.held = map[string]bool{library.AutoAddKey("", "tmdb:movie", "a0"): true, library.AutoAddKey("", "tmdb:movie", "a1"): true}
+	result, err := s.More(t.Context(), 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result != (discover.MoreResult{Added: 1, Exhausted: true}) || p.appended[0].items[0].ExternalID != "a2" {
+		t.Errorf("result %+v appended %+v, want only what the refresh left", result, p.appended)
 	}
 }

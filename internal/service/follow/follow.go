@@ -308,6 +308,9 @@ func (s Service) expand(ctx context.Context, subscription library.Subscription, 
 		if limit > 0 && added == limit {
 			break
 		}
+		if err := ctx.Err(); err != nil {
+			return added, err
+		}
 		if skipping.skipped(candidate) {
 			continue
 		}

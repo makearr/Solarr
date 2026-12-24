@@ -3,8 +3,11 @@ package playback
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -122,18 +125,23 @@ func (s Service) sync(ctx context.Context, server settings.MediaServer, full boo
 		pairs[i] = mediaserver.PathPair{Solarr: one.SolarrPrefix, Server: one.ServerPrefix}
 	}
 	var total Outcome
+	var failures []error
 	for _, user := range users {
 		done, err := s.syncUser(ctx, server, client.Reader, pairs, user.ServerUserID, full)
 		total.Stored += done.Stored
 		total.Unresolved += done.Unresolved
+		if ctx.Err() != nil {
+			return total, ctx.Err()
+		}
+		// One user the server refuses never keeps the others from being read.
 		if err != nil {
-			return total, fmt.Errorf("user %s: %w", user.Name, err)
+			failures = append(failures, fmt.Errorf("user %s: %w", user.Name, err))
 		}
 	}
 	if total.Unresolved > 0 {
 		s.logger().Info("played items without a work here", slog.Int64("server_id", server.ID), slog.Int("count", total.Unresolved))
 	}
-	return total, nil
+	return total, errors.Join(failures...)
 }
 
 // users refreshes the stored users from the server; new ones start counted and unmapped.
@@ -282,16 +290,23 @@ func (s Service) find(ctx context.Context, pairs []mediaserver.PathPair, play me
 			}
 		}
 	}
-	for name, id := range play.ProviderIDs {
+	// An id of the part played says more than one of its album or series, so a work alone is kept only when no id names a part.
+	var work library.PlaybackHit
+	var known bool
+	for _, name := range slices.Sorted(maps.Keys(play.ProviderIDs)) {
+		id := play.ProviderIDs[name]
 		if renamed, ok := providerNames[name]; ok {
 			name = renamed
 		}
 		hit, found, err := s.Store.ResolveExternal(ctx, name, id)
-		if err != nil || found {
+		if err != nil || found && hit.PartID != 0 {
 			return hit, found, err
 		}
+		if found && !known {
+			work, known = hit, true
+		}
 	}
-	return library.PlaybackHit{}, false, nil
+	return work, known, nil
 }
 
 func (s Service) logger() *slog.Logger {

@@ -99,16 +99,22 @@ func (s Service) Run(ctx context.Context, _ jobs.Job) error {
 				}
 				continue
 			}
+			stored := 0
+			var err error
 			if fact.Total > 0 && int64(fact.Total) != row.Total {
-				if err := s.Franchises.SetTotal(ctx, ref.ID, int64(fact.Total)); err == nil {
-					filled++
-				}
+				err = s.Franchises.SetTotal(ctx, ref.ID, int64(fact.Total))
+				stored++
 			}
-			if fact.PosterURL != "" && row.PosterURL == "" {
-				if err := s.Franchises.SetPoster(ctx, ref.ID, fact.PosterURL); err == nil {
-					filled++
-				}
+			if err == nil && fact.PosterURL != "" && row.PosterURL == "" {
+				err = s.Franchises.SetPoster(ctx, ref.ID, fact.PosterURL)
+				stored++
 			}
+			if err != nil {
+				// Not stamped as asked, so the next pass asks again.
+				logger.WarnContext(ctx, "collection facts not stored", slog.Int64("franchise_id", ref.ID), slog.Any("error", err))
+				continue
+			}
+			filled += stored
 			if err := s.Franchises.SetFactsChecked(ctx, ref.ID, now.Unix()); err != nil {
 				logger.WarnContext(ctx, "collection facts check not stamped", slog.Int64("franchise_id", ref.ID), slog.Any("error", err))
 			}

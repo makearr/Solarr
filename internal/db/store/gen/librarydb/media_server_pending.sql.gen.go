@@ -66,17 +66,19 @@ func (q *Queries) DeleteMediaServerPendingOf(ctx context.Context, serverID int64
 
 const listDueMediaServerPending = `-- name: ListDueMediaServerPending :many
 SELECT id, server_id, category_id, path, change, work_id, queued_at, attempts FROM media_server_pending
-WHERE server_id = ? AND queued_at <= ? ORDER BY queued_at, id LIMIT ?
+WHERE server_id = ?1 AND queued_at + (60 << attempts) - 60 <= CAST(?2 AS INTEGER)
+ORDER BY queued_at, id LIMIT ?3
 `
 
 type ListDueMediaServerPendingParams struct {
 	ServerID int64
-	QueuedAt int64
-	Limit    int64
+	Cutoff   int64
+	PageSize int64
 }
 
+// A row waits a minute after its first failure and twice as long after each further one, counted from when it was queued.
 func (q *Queries) ListDueMediaServerPending(ctx context.Context, arg ListDueMediaServerPendingParams) ([]MediaServerPending, error) {
-	rows, err := q.db.QueryContext(ctx, listDueMediaServerPending, arg.ServerID, arg.QueuedAt, arg.Limit)
+	rows, err := q.db.QueryContext(ctx, listDueMediaServerPending, arg.ServerID, arg.Cutoff, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -108,11 +110,11 @@ func (q *Queries) ListDueMediaServerPending(ctx context.Context, arg ListDueMedi
 }
 
 const listMediaServerPendingServers = `-- name: ListMediaServerPendingServers :many
-SELECT DISTINCT server_id FROM media_server_pending WHERE queued_at <= ? ORDER BY server_id
+SELECT DISTINCT server_id FROM media_server_pending WHERE queued_at + (60 << attempts) - 60 <= CAST(?1 AS INTEGER) ORDER BY server_id
 `
 
-func (q *Queries) ListMediaServerPendingServers(ctx context.Context, queuedAt int64) ([]int64, error) {
-	rows, err := q.db.QueryContext(ctx, listMediaServerPendingServers, queuedAt)
+func (q *Queries) ListMediaServerPendingServers(ctx context.Context, cutoff int64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listMediaServerPendingServers, cutoff)
 	if err != nil {
 		return nil, err
 	}

@@ -12,6 +12,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"time"
@@ -126,12 +127,8 @@ func (s Service) send(ctx context.Context, hook settings.Webhook, stored string,
 	if !ok {
 		return 0, "", fmt.Errorf("webhook: no preset %q", hook.Preset)
 	}
-	body, err := withDelivery(stored, delivery)
+	payload, err := withDelivery(stored, delivery)
 	if err != nil {
-		return 0, "", err
-	}
-	var payload Payload
-	if err := json.Unmarshal(body, &payload); err != nil {
 		return 0, "", err
 	}
 	rendered, err := preset.Render(payload)
@@ -155,11 +152,23 @@ func (s Service) send(ctx context.Context, hook settings.Webhook, stored string,
 	}
 	response, err := s.Doer.Do(ctx, hook, request)
 	if err != nil {
-		return 0, "", err
+		return 0, "", unreachable(err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	reply, _ := io.ReadAll(io.LimitReader(response.Body, replyBytes))
 	return response.StatusCode, string(reply), nil
+}
+
+// errUnreachable is a receiver that gave no answer at all.
+var errUnreachable = errors.New("the receiver did not answer")
+
+// unreachable keeps why a request failed and drops the address, whose path is the credential of most chat services.
+func unreachable(err error) error {
+	var request *url.Error
+	if errors.As(err, &request) {
+		err = request.Err
+	}
+	return fmt.Errorf("%w: %w", errUnreachable, err)
 }
 
 func firstOf(value, fallback string) string {
@@ -185,6 +194,9 @@ func (s Service) Deliver(ctx context.Context) error {
 	for _, hook := range hooks {
 		byID[hook.ID] = hook
 	}
+	// silent are the webhooks that gave no answer in this run: their other rows wait as if tried, so one dead receiver
+	// never holds up the rest for a timeout each.
+	silent := map[int64]error{}
 	for _, row := range due {
 		hook, found := byID[row.WebhookID]
 		if !found || !hook.Enabled {
@@ -193,11 +205,22 @@ func (s Service) Deliver(ctx context.Context) error {
 			}
 			continue
 		}
-		status, reply, sendErr := s.send(ctx, hook, row.Payload, row.ID)
+		status, reply, sendErr := 0, "", silent[hook.ID]
+		if sendErr == nil {
+			status, reply, sendErr = s.send(ctx, hook, row.Payload, row.ID)
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if errors.Is(sendErr, errUnreachable) {
+			silent[hook.ID] = sendErr
+		}
 		switch {
 		case sendErr == nil && status >= 200 && status < 300:
 			err = errors.Join(s.Outbox.Done(ctx, row.ID), s.Hooks.SetWebhookResult(ctx, hook.ID, status, "", now.Unix()))
 		case sendErr == nil && status == http.StatusGone:
+			hook.Enabled = false
+			byID[hook.ID] = hook
 			err = errors.Join(s.Outbox.Done(ctx, row.ID), s.Hooks.SetWebhookEnabled(ctx, hook.ID, false), s.Hooks.SetWebhookResult(ctx, hook.ID, status, "the receiver answered 410 Gone; the webhook was switched off", now.Unix()))
 		default:
 			message := failure(sendErr, status, reply)

@@ -25,11 +25,7 @@ func (s Service) refreshCollections(ctx context.Context, category settings.Categ
 	// A rejected candidate must not starve the list, so read more than the list holds.
 	candidates, err := s.Collections.Candidates(ctx, category, setting.Amount*4)
 	if err != nil {
-		state.LastError = FailureOther
-		s.logger().WarnContext(ctx, "collection recommendations failed", slog.Int64("category_id", category.ID), slog.Any("error", err))
-		if recordErr := s.Pool.SetFeedState(ctx, ref, state); recordErr != nil {
-			s.logger().WarnContext(ctx, "recommendation feed state", slog.Any("error", recordErr))
-		}
+		s.failFeed(ctx, ref, state, category.ID, "collection recommendations failed", err)
 		return
 	}
 	var admitted []library.PoolItem

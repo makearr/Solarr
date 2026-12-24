@@ -80,6 +80,11 @@ func (s Service) moreOfFeed(ctx context.Context, category settings.Category, lib
 	if state.Exhausted || state.LastError != "" {
 		return 0, state.Exhausted, nil
 	}
+	// The page a refresh stopped in is read again, so what the feed holds already is passed over.
+	held, err := s.Pool.FeedKeys(ctx, ref)
+	if err != nil {
+		return 0, false, err
+	}
 	var admitted []library.PoolItem
 	for read := 0; read < morePages && len(admitted) == 0 && !state.Exhausted; read++ {
 		page := state.PagesRead + 1
@@ -104,6 +109,9 @@ func (s Service) moreOfFeed(ctx context.Context, category settings.Category, lib
 			if item.Kind == "" {
 				item.Kind = feed.Kind
 			}
+			if held[library.AutoAddKey(item.Kind, item.Provider, item.ExternalID)] {
+				continue
+			}
 			facts, workID, err := s.Judge.FactsOf(ctx, category, item)
 			if err != nil {
 				// Nothing is stored yet, so the page is read again next time rather than passed over.
@@ -117,7 +125,7 @@ func (s Service) moreOfFeed(ctx context.Context, category settings.Category, lib
 		}
 	}
 	state.RefreshedAt = s.Clock.Now().Unix()
-	if err := s.Pool.AppendFeed(ctx, ref, admitted, (state.PagesRead-1)*moreRankStride, state, state.RefreshedAt); err != nil {
+	if err := s.Pool.AppendFeed(ctx, ref, admitted, state.PagesRead*moreRankStride, state, state.RefreshedAt); err != nil {
 		return 0, false, err
 	}
 	return len(admitted), state.Exhausted, nil

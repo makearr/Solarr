@@ -129,7 +129,7 @@ func (u AniListUser) Entries(ctx context.Context, options Options) ([]media.List
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrSourceUnavailable, err)
 	}
-	statuses := strings.Split(option(options, userFields, statusesField), ",")
+	statuses := splitChoices(option(options, userFields, statusesField))
 	var entries []media.ListEntry
 	for _, entry := range listed {
 		if slices.Contains(statuses, entry.Status) {

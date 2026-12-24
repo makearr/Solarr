@@ -352,3 +352,14 @@ func TestAutoAddReadsWhatWasAddedBeforeOncePerPass(t *testing.T) {
 		t.Errorf("reads of the auto-added record = %d for 40 candidates, want 1", pool.keyReads)
 	}
 }
+
+func TestAutoAddSkipsAKindTheLibrarySwitchedOff(t *testing.T) {
+	svc, _, add, c := autoFixture(pooled("a", 8, 500))
+	c.libraries[0].DisabledKinds = []string{"movie"}
+	if err := svc.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(add.requests) != 0 {
+		t.Errorf("added %v, want nothing of a kind that is off", ids(add.requests))
+	}
+}

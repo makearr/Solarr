@@ -67,6 +67,8 @@ type Pool interface {
 	SetFeedState(ctx context.Context, ref library.FeedRef, state library.FeedState) error
 	FeedState(ctx context.Context, ref library.FeedRef) (library.FeedState, error)
 	AppendFeed(ctx context.Context, ref library.FeedRef, items []library.PoolItem, firstRank int64, state library.FeedState, at int64) error
+	// FeedKeys is every item a feed holds, by library.AutoAddKey.
+	FeedKeys(ctx context.Context, ref library.FeedRef) (map[string]bool, error)
 }
 
 // Sources answers a media type's recommendation feeds; false for a type that has none.
@@ -223,20 +225,16 @@ func (s Service) refreshFeed(ctx context.Context, category settings.Category, li
 			ExcludeGenres: rules.ExcludeGenres, MaxAge: maxAgeOf(category),
 		})
 		if err != nil {
-			state.LastError = failureOf(err)
-			s.logger().WarnContext(ctx, "recommendation feed failed", slog.Int64("category_id", category.ID), slog.String("type", setting.Type),
-				slog.String("source", feed.Source), slog.String("code", state.LastError), slog.Any("error", err))
-			if recordErr := s.Pool.SetFeedState(ctx, ref, state); recordErr != nil {
-				s.logger().WarnContext(ctx, "recommendation feed state", slog.Any("error", recordErr))
-			}
+			s.failFeed(ctx, ref, state, category.ID, "recommendation feed failed", err)
 			return
 		}
 		state.PagesRead = int64(page)
 		for _, item := range items {
 			state.PopularityMax = max(state.PopularityMax, item.Popularity)
 		}
+		cut := false
 		for _, item := range items {
-			if int64(len(admitted)) >= amount {
+			if cut = int64(len(admitted)) >= amount; cut {
 				break
 			}
 			if item.Kind == "" {
@@ -251,6 +249,11 @@ func (s Service) refreshFeed(ctx context.Context, category settings.Category, li
 			if Admit(item, rules, facts).Admitted {
 				admitted = append(admitted, poolItemOf(item, workID))
 			}
+		}
+		if cut {
+			// The rest of this page is still unread: Load more takes the page again.
+			state.PagesRead = int64(page) - 1
+			break
 		}
 		if !more {
 			state.Exhausted = true
@@ -268,7 +271,8 @@ func (s Service) refreshFeed(ctx context.Context, category settings.Category, li
 // failFeed records why a feed's refresh stopped without replacing what it held.
 func (s Service) failFeed(ctx context.Context, ref library.FeedRef, state library.FeedState, categoryID int64, what string, err error) {
 	state.LastError = failureOf(err)
-	s.logger().WarnContext(ctx, what, slog.Int64("category_id", categoryID), slog.String("type", ref.Type), slog.Any("error", err))
+	s.logger().WarnContext(ctx, what, slog.Int64("category_id", categoryID), slog.String("type", ref.Type), slog.String("source", ref.Source),
+		slog.String("code", state.LastError), slog.Any("error", err))
 	if recordErr := s.Pool.SetFeedState(ctx, ref, state); recordErr != nil {
 		s.logger().WarnContext(ctx, "recommendation feed state", slog.Any("error", recordErr))
 	}

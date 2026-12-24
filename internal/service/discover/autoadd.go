@@ -168,7 +168,11 @@ func (s Service) autoAddVerdicts(ctx context.Context, global settings.DiscoverGl
 				return nil, 0, err
 			}
 			for _, item := range items {
-				key := item.Kind + "\x00" + item.Provider + "\x00" + item.ExternalID
+				// The pool keeps what an earlier refresh read of an add kind the library has switched off since.
+				if slices.Contains(lib.DisabledKinds, item.Kind) {
+					continue
+				}
+				key := library.AutoAddKey(item.Kind, item.Provider, item.ExternalID)
 				if !seen[key] {
 					seen[key] = true
 					pool = append(pool, candidate{item: item, listType: setting.Type})

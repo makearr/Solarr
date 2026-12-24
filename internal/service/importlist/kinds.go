@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/media"
@@ -65,6 +66,11 @@ func NewCatalogue(aniList AniListLists, tmdb TMDBLists, now func() Season) Catal
 	}}
 }
 
+// with is the catalogue and one more list type; the receiver is left as it was.
+func (c Catalogue) with(kind Kind) Catalogue {
+	return Catalogue{kinds: append(slices.Clone(c.kinds), kind)}
+}
+
 // Kind answers one list type.
 func (c Catalogue) Kind(listType media.ListType) (Kind, bool) {
 	index := slices.IndexFunc(c.kinds, func(kind Kind) bool { return kind.Type == listType })
@@ -106,6 +112,26 @@ func (c Catalogue) Validate(accepted []media.ListType, listType media.ListType, 
 	return problems
 }
 
+// references are the text settings that name a list elsewhere, by field key, with what reads them.
+var references = map[string]struct {
+	read        func(value string) (string, bool)
+	expectation string
+}{
+	mdblistListKey:             {MDBListRef, "an MDBList number, user/name or its mdblist.com link"},
+	musicBrainzCollectionField: {MusicBrainzCollectionID, "a MusicBrainz collection id or its musicbrainz.org link"},
+	openLibraryListField:       {OpenLibraryListPath, "an Open Library list link (openlibrary.org/people/<user>/lists/OL1L)"},
+	tmdbListField:              {TMDBListID, "a TMDB list number or its themoviedb.org link"},
+}
+
+// splitChoices reads a stored FieldChoices value.
+func splitChoices(value string) []string {
+	chosen := strings.Split(value, ",")
+	for index := range chosen {
+		chosen[index] = strings.TrimSpace(chosen[index])
+	}
+	return chosen
+}
+
 func (f Field) check(value string) (config.Problem, bool) {
 	path := "options." + f.Key
 	value = strings.TrimSpace(value)
@@ -114,35 +140,23 @@ func (f Field) check(value string) (config.Problem, bool) {
 	}
 	switch f.Kind {
 	case FieldChoice, FieldChoices:
-		for _, picked := range strings.Split(value, ",") {
-			if !slices.ContainsFunc(f.Choices, func(choice media.Choice) bool { return choice.Key == strings.TrimSpace(picked) }) {
+		chosen := []string{value}
+		if f.Kind == FieldChoices {
+			chosen = splitChoices(value)
+		}
+		for _, picked := range chosen {
+			if !slices.ContainsFunc(f.Choices, func(choice media.Choice) bool { return choice.Key == picked }) {
 				return config.Problem{Path: path, Value: picked, Expectation: "one of the choices offered"}, true
 			}
 		}
 	case FieldYear:
-		var year int
-		if _, err := fmt.Sscan(value, &year); err != nil || year < 1900 || year > 2200 {
+		if year, err := strconv.Atoi(value); err != nil || year < 1900 || year > 2200 {
 			return config.Problem{Path: path, Value: value, Expectation: "a year"}, true
 		}
 	case FieldText:
-		if f.Key == mdblistListKey {
-			if _, ok := MDBListRef(value); !ok {
-				return config.Problem{Path: path, Value: value, Expectation: "an MDBList number, user/name or its mdblist.com link"}, true
-			}
-		}
-		if f.Key == musicBrainzCollectionField {
-			if _, ok := MusicBrainzCollectionID(value); !ok {
-				return config.Problem{Path: path, Value: value, Expectation: "a MusicBrainz collection id or its musicbrainz.org link"}, true
-			}
-		}
-		if f.Key == openLibraryListField {
-			if _, ok := OpenLibraryListPath(value); !ok {
-				return config.Problem{Path: path, Value: value, Expectation: "an Open Library list link (openlibrary.org/people/<user>/lists/OL1L)"}, true
-			}
-		}
-		if f.Key == tmdbListField {
-			if _, ok := TMDBListID(value); !ok {
-				return config.Problem{Path: path, Value: value, Expectation: "a TMDB list number or its themoviedb.org link"}, true
+		if reference, checked := references[f.Key]; checked {
+			if _, ok := reference.read(value); !ok {
+				return config.Problem{Path: path, Value: value, Expectation: reference.expectation}, true
 			}
 		}
 	}

@@ -6,8 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"sort"
+	"slices"
 	"strings"
+	"sync"
 	"text/template"
 
 	"github.com/goccy/go-yaml"
@@ -50,8 +51,8 @@ func PresetFiles() map[string][]byte {
 	return files
 }
 
-// Presets lists the shipped presets by key order.
-func Presets() []Preset {
+// shipped reads the preset files once; they are part of the binary.
+var shipped = sync.OnceValue(func() []Preset {
 	var out []Preset
 	for _, data := range PresetFiles() {
 		var preset Preset
@@ -59,13 +60,16 @@ func Presets() []Preset {
 			out = append(out, preset)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
+	slices.SortFunc(out, func(a, b Preset) int { return strings.Compare(a.Key, b.Key) })
 	return out
-}
+})
+
+// Presets lists the shipped presets by key order.
+func Presets() []Preset { return slices.Clone(shipped()) }
 
 // PresetByKey finds a preset.
 func PresetByKey(key string) (Preset, bool) {
-	for _, preset := range Presets() {
+	for _, preset := range shipped() {
 		if preset.Key == key {
 			return preset, true
 		}

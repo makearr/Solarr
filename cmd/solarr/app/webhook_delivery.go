@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"slices"
@@ -54,7 +55,16 @@ type webhookDoer struct{ p *process }
 
 func (d webhookDoer) Do(ctx context.Context, hook settings.Webhook, request *http.Request) (*http.Response, error) {
 	client := d.p.providerClient("webhook:"+strconv.FormatInt(hook.ID, 10), connectionGuard(hook.URL.Reveal()), httpx.ClientConfig{MaxRedirects: 1})
-	return client.Do(ctx, request)
+	return answered(client.Do(ctx, request))
+}
+
+// answered turns a refusal, which the client reports as an error, back into the answer it is: a webhook reads its status.
+func answered(response *http.Response, err error) (*http.Response, error) {
+	var refused *httpx.StatusError
+	if errors.As(err, &refused) {
+		return &http.Response{StatusCode: refused.Status, Header: refused.Header, Body: http.NoBody}, nil
+	}
+	return response, err
 }
 
 func (p *process) registerWebhookJob(registry *jobs.Registry, executor *jobs.Executor) error {

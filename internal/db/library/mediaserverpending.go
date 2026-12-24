@@ -69,9 +69,9 @@ func (m MediaServerPending) Add(ctx context.Context, rows []PendingPush) error {
 	return nil
 }
 
-// Due answers up to limit rows of one server queued at or before cutoff, oldest first.
+// Due answers up to limit rows of one server that may be sent at cutoff, oldest first; a failed row waits longer each time.
 func (m MediaServerPending) Due(ctx context.Context, serverID, cutoff, limit int64) ([]PendingPush, error) {
-	rows, err := librarydb.New(m.store.Read()).ListDueMediaServerPending(ctx, librarydb.ListDueMediaServerPendingParams{ServerID: serverID, QueuedAt: cutoff, Limit: limit})
+	rows, err := librarydb.New(m.store.Read()).ListDueMediaServerPending(ctx, librarydb.ListDueMediaServerPendingParams{ServerID: serverID, Cutoff: cutoff, PageSize: limit})
 	if err != nil {
 		return nil, fmt.Errorf("library: due media server paths: %w", err)
 	}
@@ -82,7 +82,7 @@ func (m MediaServerPending) Due(ctx context.Context, serverID, cutoff, limit int
 	return pending, nil
 }
 
-// ServersDue answers the servers with rows queued at or before cutoff.
+// ServersDue answers the servers with rows that may be sent at cutoff.
 func (m MediaServerPending) ServersDue(ctx context.Context, cutoff int64) ([]int64, error) {
 	ids, err := librarydb.New(m.store.Read()).ListMediaServerPendingServers(ctx, cutoff)
 	if err != nil {
