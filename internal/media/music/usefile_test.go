@@ -242,6 +242,15 @@ func TestImport_AFolderBelowARootStillMoves(t *testing.T) {
 	if _, err := env.fsys.Stat(source); err == nil {
 		t.Errorf("library files = %v; the folder's file was copied, not moved", env.libraryFiles(t))
 	}
+	byUnit, err := sessions.UnitFiles(t.Context(), done[0].ID)
+	files := byUnit[units[0].ID]
+	if err != nil || len(files) != 1 {
+		t.Fatalf("placed files = %+v, %v", files, err)
+	}
+	named, err := library.NewUnidentified(env.search.library).ManuallyIdentified(t.Context(), []int64{files[0].MediaObjectID})
+	if err != nil || !named[files[0].MediaObjectID] {
+		t.Errorf("named by hand = %v, %v; a scan would match the file by its own tags again", named, err)
+	}
 }
 
 func writeBorrowed(t *testing.T, env *upgradeEnv, file string) {

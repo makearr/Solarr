@@ -82,3 +82,23 @@ func TestUnitTransferMethods_AbsentWhenUnrecorded(t *testing.T) {
 		t.Errorf("counts = %v, want no entry for an unrecorded placement", counts)
 	}
 }
+
+// A file placed as the work a person named keeps that answer, so a scan leaves it alone; one placed by itself does not.
+func TestRecordPlacement_RemembersWhatAPersonNamed(t *testing.T) {
+	for name, byHand := range map[string]bool{"named by a person": true, "matched by itself": false} {
+		t.Run(name, func(t *testing.T) {
+			opened, _ := newLibrary(t)
+			_, unitID := placedUnit(t, opened, nil)
+			work, object := createWork(t, opened, "music", "Zanuvode"), createObject(t, opened, "quick-named", 10)
+			if err := library.NewImportSessions(opened).RecordPlacement(t.Context(), unitID, library.Placement{
+				WorkID: work.ID, MediaObjectIDs: []int64{object.ID}, ByHand: byHand,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			named, err := library.NewUnidentified(opened).ManuallyIdentified(t.Context(), []int64{object.ID})
+			if err != nil || named[object.ID] != byHand {
+				t.Errorf("named = %v, %v; want %t", named, err, byHand)
+			}
+		})
+	}
+}
