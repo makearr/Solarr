@@ -122,6 +122,8 @@ func titleDistance(claimed, candidate string) (DistancePart, bool) {
 	if claimed == "" || candidate == "" {
 		return DistancePart{}, false
 	}
+	cross := crossScript(claimed, candidate)
+	claimed, candidate = bridge(claimed, candidate)
 	normalizedClaimed, normalizedCandidate := normalizeTitle(claimed), normalizeTitle(candidate)
 	similarity, method := bestNormalizedSimilarity(claimed, candidate, normalizedClaimed, normalizedCandidate)
 	if distinctive, ok := distinctiveSimilarity(normalizedClaimed, normalizedCandidate); ok && distinctive < similarity {
@@ -129,6 +131,10 @@ func titleDistance(claimed, candidate string) (DistancePart, bool) {
 	}
 	if differentNumbers(normalizedClaimed, normalizedCandidate) {
 		similarity, method = min(similarity, differentNumbersSimilarity), "different numbers"
+	}
+	// Two writing systems that no reading brings together say nothing about each other.
+	if cross && similarity < 1-bridgedPenalty {
+		return DistancePart{}, false
 	}
 	return DistancePart{Dimension: DimensionTitle, Distance: 1 - similarity,
 		Detail: fmt.Sprintf("title %.2f %s", similarity, method)}, true
@@ -179,6 +185,7 @@ func differentNumbers(a, b string) bool {
 // bestTitleSimilarity is the shared "best of token-set overlap and Jaro-Winkler"
 // comparison behind both titleDistance and TitleSimilarity.
 func bestTitleSimilarity(a, b string) (score float64, method string) {
+	a, b = bridge(a, b)
 	return bestNormalizedSimilarity(a, b, normalizeTitle(a), normalizeTitle(b))
 }
 

@@ -48,7 +48,8 @@ func folderReleases(ctx context.Context, lookup AlbumLookup, folder string, file
 	read := 0
 	for _, group := range matches {
 		if match.EditPenalty(album, group.Title) > folderReleaseNamePenalty ||
-			min(artistPenalty(artist, group.ArtistCredit), artistPenalty(artist, group.ArtistNames)) > folderReleaseNamePenalty {
+			(!match.Incomparable(artist, group.ArtistCredit) &&
+				min(artistPenalty(artist, group.ArtistCredit), artistPenalty(artist, group.ArtistNames)) > folderReleaseNamePenalty) {
 			continue
 		}
 		if read == folderReleaseGroupsRead || len(confirmed) == want {

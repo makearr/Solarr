@@ -109,7 +109,12 @@ func (s SearchIdentifier) Identify(ctx context.Context, file model.FileRef) ([]m
 	claimed := match.Claimed{Identity: match.Identity{Title: combinedTitle(artist, album)}}
 	var candidates, derivative []match.Candidate
 	for _, one := range matches {
-		candidate := match.Candidate{ID: one.MBID, Identity: match.Identity{Title: combinedTitle(one.ArtistCredit, one.Title)}}
+		// The search matched a credit in another writing system through an alias: the titles alone are compared.
+		credit := one.ArtistCredit
+		if match.Incomparable(artist, credit) {
+			credit = artist
+		}
+		candidate := match.Candidate{ID: one.MBID, Identity: match.Identity{Title: combinedTitle(credit, one.Title)}}
 		// A tribute or karaoke act never wins for the artist it plays, and stays a choice for a person.
 		if match.DerivativeAct(artist, one.ArtistCredit) {
 			derivative = append(derivative, candidate)

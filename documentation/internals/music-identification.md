@@ -172,6 +172,14 @@ folder-sibling rule, the track search, the part alignment and the release search
   after the part's own recording.
 - A tribute, cover or karaoke act the files do not name is never taken for the artist.
 
+## Writing systems
+
+Fullwidth and halfwidth forms, Traditional and Simplified Chinese, letters spaced out one by one and a Cyrillic "Я"
+set into a Latin name read alike, and a title written in kana alone is compared in Latin letters. Where two writing
+systems meet and nothing bridges them, the comparison is **unknown**, never a mismatch: a title or album name is left
+out of the distance, and an artist passes the gate but ranks behind one that reads alike. Length, position and
+recording ids then speak alone, and a folder still needs two supporting tracks.
+
 ## Decision
 
 A release is **accepted** when its distance without release type is at most 0.20, at least 60%

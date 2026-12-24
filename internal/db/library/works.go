@@ -541,6 +541,19 @@ func (w Works) ExplainList(ctx context.Context, filter WorkFilter, after WorkCur
 	return w.store.ExplainQueryPlan(ctx, query, arguments...)
 }
 
+// PersonAliases are the other names a person goes by: earlier names, stage names, transliterations.
+func (w Works) PersonAliases(ctx context.Context, personID int64) ([]string, error) {
+	rows, err := librarydb.New(w.store.Read()).ListAliasesForPeople(ctx, []int64{personID})
+	if err != nil {
+		return nil, fmt.Errorf("library: aliases of person %d: %w", personID, err)
+	}
+	aliases := make([]string, 0, len(rows))
+	for _, row := range rows {
+		aliases = append(aliases, row.Alias)
+	}
+	return aliases, nil
+}
+
 // AlternateTitles answers a work's alias/original/translit titles (ADR-41, work_title) except "primary"; empty until something populates work_title, so a search tier on it finds nothing extra yet.
 func (w Works) AlternateTitles(ctx context.Context, workID int64) ([]string, error) {
 	rows, err := librarydb.New(w.store.Read()).ListWorkTitles(ctx, workID)

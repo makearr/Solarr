@@ -140,7 +140,8 @@ func (m Matcher) recordingsFor(ctx context.Context, file pendingFile, local Loca
 		recording, err := m.tracks.Recording(ctx, musicbrainz.PriorityIdentify, mbid)
 		// A fingerprint's link to a song of another title is a wrong link, not this file (a live
 		// "Zacami of Lupidegep" named for "Tusa I'fi Zoke", 2026-09-27).
-		if err == nil && len(recording.ReleaseGroups) > 0 && (!local.Title.present() || sameTrackTitle(local.Title.Value, recording.Title)) {
+		if err == nil && len(recording.ReleaseGroups) > 0 && (!local.Title.present() || sameTrackTitle(local.Title.Value, recording.Title) ||
+			match.Incomparable(local.Title.Value, recording.Title)) {
 			known = append(known, recording)
 		}
 	}

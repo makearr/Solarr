@@ -53,3 +53,33 @@ func TestHomeGroup_PrefersARecordingOfTheFilesLengthAndVersion(t *testing.T) {
 		t.Errorf("chosen = %q, want c", chosen.RecordingMBID)
 	}
 }
+
+// Another writing system passes the artist gate and ranks behind a name that reads alike.
+func TestArtistPenalty_AnotherWritingSystem(t *testing.T) {
+	if got := artistPenalty("Vakor", "光の街"); got != maxArtistPenalty {
+		t.Errorf("artistPenalty = %v, want %v", got, maxArtistPenalty)
+	}
+	for _, test := range []struct {
+		released, wanted string
+		aliases          []string
+		want             bool
+	}{
+		{"Vakor", "光の街", nil, true},
+		{"Nebo Tora", "Vakor", []string{"Nebo Tora"}, true},
+		{"Nebo Tora", "Vakor", nil, false},
+	} {
+		if got := sameArtist(test.released, test.wanted, test.aliases...); got != test.want {
+			t.Errorf("sameArtist(%q, %q, %v) = %t, want %t", test.released, test.wanted, test.aliases, got, test.want)
+		}
+	}
+}
+
+// A romanised folder of a release listed in Japanese is neither refuted nor supported by its titles.
+func TestScorePair_AnotherWritingSystemSaysNothing(t *testing.T) {
+	local := LocalTrack{Title: Claim{Value: "Hikari", Provenance: ProvenanceTag}, Track: 1}
+	pair := scorePair(local, musicbrainz.Track{Position: 1, Title: "光の街"}, 1, 1, "", "")
+
+	if pair.hasTitles || pair.cost != 0 || pair.supported() {
+		t.Errorf("pair = %+v, want no title evidence", pair)
+	}
+}

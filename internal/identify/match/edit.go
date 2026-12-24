@@ -12,6 +12,7 @@ func EditPenalty(a, b string) float64 {
 	if a == b {
 		return 0
 	}
+	a, b = bridge(a, b)
 	left := []rune(strings.ReplaceAll(normalizeTitle(a), " ", ""))
 	right := []rune(strings.ReplaceAll(normalizeTitle(b), " ", ""))
 	switch {

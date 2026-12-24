@@ -184,7 +184,9 @@ When code is incorporated, record it as:
     venue), the padding and venue words, the Japanese, Chinese and Korean version words, the numbers-conflict rule, the
     live-title exception, the words that mark a tribute, cover or karaoke act, and the length shares of another
     recording (over 15 % and 10 s short, over 25 % and 30 s long).
-- Files: `internal/identify/match/recording.go`, `internal/identify/match/derivative.go`.
+  - `core/matching_engine.py`: the Traditional to Simplified Chinese character pairs, the Cyrillic lookalike letter.
+- Files: `internal/identify/match/recording.go`, `internal/identify/match/derivative.go`,
+  `internal/identify/match/chinese.go`, `internal/identify/match/script.go`.
 
 ---
 

@@ -22,7 +22,7 @@ func moveTrailingArticle(s string) string {
 
 // normalizeTitle applies section 10.2's case, accent, article, punctuation and separator folding; roman numerals and embedded years are skipped since Year is its own field.
 func normalizeTitle(s string) string {
-	return titlekey.Fold(moveTrailingArticle(strings.TrimSpace(strings.ToLower(s))), titlekey.Words)
+	return joinSpaced(titlekey.Fold(respell(moveTrailingArticle(strings.TrimSpace(strings.ToLower(s)))), titlekey.Words))
 }
 
 func tokenSet(s string) map[string]struct{} {

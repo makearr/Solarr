@@ -324,3 +324,16 @@ func TestSearchIdentify_ThreeSelfTitledAlbumsNeedTheYearTag(t *testing.T) {
 		t.Errorf("confident = %v, want rg-2003 alone", confident)
 	}
 }
+
+// MusicBrainz found the credit by its alias: a title that matches is enough across writing systems.
+func TestSearchIdentify_ACreditInAnotherWritingSystem(t *testing.T) {
+	searcher := &fakeSearcher{matches: []musicbrainz.ReleaseGroupMatch{
+		{ReleaseGroup: musicbrainz.ReleaseGroup{MBID: "rg1", Title: "Invented Title"}, ArtistCredit: "光の街"},
+	}}
+
+	found := searchIdentify(t, mediatool.Tags{"artist": "Hikari", "album": "Invented Title"}, "x/a.flac", searcher)
+
+	if len(found) != 1 || found[0].Confidence < 0.9 {
+		t.Errorf("found = %+v, want rg1 confidently", found)
+	}
+}
