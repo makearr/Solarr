@@ -251,25 +251,45 @@ func VerifyBundle(ctx context.Context, fsys fsx.FS, bundlePath, scratch string) 
 	return nil
 }
 
-// PruneBundles removes bundles beyond keep (at least minBackupsKept) or, when cutoff is set, older than it; answers the removed paths.
-func PruneBundles(fsys fsx.FS, directory string, keep int, cutoff time.Time) ([]string, error) {
+// PruneBundles removes bundles beyond keep (at least minBackupsKept) or, when cutoff is set, older than it; answers the
+// removed paths. The newest bundle that still passes VerifyBundle, unpacked in scratch, is never removed.
+func PruneBundles(ctx context.Context, fsys fsx.FS, directory, scratch string, keep int, cutoff time.Time) ([]string, error) {
 	all, err := ListBundles(fsys, directory)
 	if err != nil {
 		return nil, err
 	}
-	var removed []string
+	var selected []string
 	for index, bundle := range all {
 		drop := index >= max(keep, minBackupsKept)
 		if !cutoff.IsZero() {
 			drop = index >= minBackupsKept && bundle.At.Before(cutoff)
 		}
-		if !drop {
+		if drop {
+			selected = append(selected, bundle.Path)
+		}
+	}
+	if len(selected) == 0 {
+		return nil, nil
+	}
+	var healthy string
+	for _, bundle := range all {
+		if VerifyBundle(ctx, fsys, bundle.Path, scratch) == nil {
+			healthy = bundle.Path
+			break
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
+	var removed []string
+	for _, path := range selected {
+		if path == healthy {
 			continue
 		}
-		if err := fsys.Remove(bundle.Path); err != nil {
-			return removed, fmt.Errorf("store: remove backup bundle %q: %w", bundle.Path, err)
+		if err := fsys.Remove(path); err != nil {
+			return removed, fmt.Errorf("store: remove backup bundle %q: %w", path, err)
 		}
-		removed = append(removed, bundle.Path)
+		removed = append(removed, path)
 	}
 	return removed, nil
 }

@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Backups are checked: a copy of a damaged database is kept apart as `.damaged` and reported under health, and the newest sound backup is never rotated out.
+- A damaged library database that no backup can replace is rebuilt at start from what can still be read, keeping the damaged files in `db/recovery/`; `solarr salvage` does the same by hand.
 - AcoustID has a second key field, the user key of your account: AcoustID refuses lookups without it from 1 January 2027.
 - Last.fm, Discogs, Spotify, ComicVine, Metron, MyAnimeList and AniDB keys can be entered under Settings > Metadata. A Last.fm key refused for lack of Last.fm Pro shows as such, and Discover keeps the other sources.
 - Tags are written to a copy that replaces the file only when its audio is unchanged (Settings > Libraries > Naming and tags, on by default). Without block cloning this writes each tagged file once more.

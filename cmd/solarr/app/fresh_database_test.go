@@ -51,6 +51,8 @@ func (f *taggedTool) WriteTags(_ context.Context, edits []mediatool.TagEdit) ([]
 	return make([]mediatool.TagResult, len(edits)), nil
 }
 
+func (f *taggedTool) AudioStreamMD5(context.Context, string) (string, error) { return "unchanged", nil }
+
 func (f *taggedTool) Fingerprint(_ context.Context, paths []string) ([]mediatool.Fingerprint, error) {
 	return make([]mediatool.Fingerprint, len(paths)), nil
 }
