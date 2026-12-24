@@ -56,6 +56,7 @@ const (
 	tagArtistID       = "musicbrainz_artistid"
 	tagAlbum          = "album"
 	tagAlbumArtist    = "albumartist"
+	tagComposerSort   = "composersort"
 	tagTitle          = "title"
 	tagTrackNumber    = "tracknumber"
 	tagDiscNumber     = "discnumber"
@@ -631,6 +632,7 @@ func tagEditFor(candidate library.TagCandidate, options TagOptions, credits []li
 				return credit.Role != musicbrainz.RoleComposer && credit.Role != musicbrainz.RoleConductor && credit.Role != musicbrainz.RoleLyricist
 			}))
 		}
+		putTag(edit.Fill, tagComposerSort, composerSort(credits))
 		target := edit.Fill
 		// A reading of the title has no work id, and never replaces what a file says.
 		if options.WriteMetadata && composed.WorkID != "" {
@@ -689,6 +691,21 @@ func fillCredits(fill mediatool.Tags, credits []library.RecordingCredit) {
 			fill["musicbrainz_"+role+"id"] = strings.Join(ids[role], mediatool.ListSeparator)
 		}
 	}
+}
+
+// composerSort is the composers as MusicBrainz sorts them, empty unless every one has a sort name.
+func composerSort(credits []library.RecordingCredit) string {
+	var names []string
+	for _, credit := range credits {
+		if credit.Role != musicbrainz.RoleComposer {
+			continue
+		}
+		if credit.SortName == "" {
+			return ""
+		}
+		names = append(names, credit.SortName)
+	}
+	return strings.Join(names, mediatool.ListSeparator)
 }
 
 // tagDigest stays the same until what an edit asks, the cover or the profile changes.

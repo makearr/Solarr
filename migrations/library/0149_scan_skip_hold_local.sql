@@ -123,6 +123,7 @@ CREATE TABLE recording_credit (
   name      TEXT    NOT NULL,
   artist_id TEXT    NOT NULL,
   position  INTEGER NOT NULL,
+  sort_name TEXT    NOT NULL,
   PRIMARY KEY (work_id, recording, role, artist_id, name)
 ) WITHOUT ROWID;
 

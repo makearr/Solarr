@@ -80,7 +80,8 @@ The Navidrome profile also fills who made each track (`composer`, `lyricist`, `a
 
 **Classical tagging** (per library: **albums with a classical genre**, the default; **every album**; or **off**) writes,
 for a matched album and when fill-empty, other tags or the Navidrome profile is on: `composer`, `conductor`, `lyricist`,
-`work`, `musicbrainz_workid`, and for a movement of a larger work `grouping` (the work), `movement`, `movementtotal` and
+`work`, `musicbrainz_workid`, `composersort` (the composers' MusicBrainz
+sort names, only where each has one, only ever filled), and for a movement of a larger work `grouping` (the work), `movement`, `movementtotal` and
 `movementname` (Picard's places in ID3, MP4 and Vorbis). Empty fields are filled; with **Write other tags** the work and
 movement replace what the file says. Where MusicBrainz relates a track to no work, a title like
 "Work: II. Movement" is read instead, fill-only and without an id. An album's page heads the movements of a work with
@@ -116,7 +117,9 @@ A revert recycles every file the session placed, then removes the works and edit
 A music library's **Names** setting (Naming and tags) chooses which names lead: as MusicBrainz has them (default),
 English, or Latin script. Album and track titles come from the release group's **pseudo-release** (English: a tracklist
 in English; Latin script: one in Latin script that is not English); the artist's name from the alias MusicBrainz marks
-with that locale (`en`, `en_*`; `*_Latn`), a primary one first. Nothing is guessed: without such a source the name
+with that locale (`en`, `en_*`; `*_Latn`): only an alias of type "Artist name" or of none, the primary one, else the
+only one there is. Few artists have a `*_Latn` alias, so for a name written in another script the English alias in Latin
+script stands in; a name already in Latin script stays. Nothing is guessed: without such a source the name
 stays as it is.
 
 The style is used in tags (only as the library's tag switches allow), in the names of files placed by later imports, in

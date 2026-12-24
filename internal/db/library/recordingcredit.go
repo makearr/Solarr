@@ -14,6 +14,7 @@ import (
 // RecordingCredit is one person's part in a recording; an empty Recording means the whole release.
 type RecordingCredit struct {
 	Recording, Role, Name, ArtistID string
+	SortName                        string
 }
 
 // CreditsToAsk is a work and the release whose credits it lacks, with its genres.
@@ -66,7 +67,7 @@ func (r RecordingCredits) Answer(ctx context.Context, asked CreditsToAsk, credit
 		for position, credit := range credits {
 			if err := queries.CreateRecordingCredit(ctx, librarydb.CreateRecordingCreditParams{
 				WorkID: asked.WorkID, Recording: credit.Recording, Role: credit.Role, Name: credit.Name,
-				ArtistID: credit.ArtistID, Position: int64(position),
+				ArtistID: credit.ArtistID, Position: int64(position), SortName: credit.SortName,
 			}); err != nil {
 				return err
 			}
@@ -100,7 +101,7 @@ func (r RecordingCredits) Of(ctx context.Context, workID int64, recording string
 	}
 	credits := make([]RecordingCredit, 0, len(rows))
 	for _, row := range rows {
-		credit := RecordingCredit{Recording: recording, Role: row.Role, Name: row.Name, ArtistID: row.ArtistID}
+		credit := RecordingCredit{Recording: recording, Role: row.Role, Name: row.Name, ArtistID: row.ArtistID, SortName: row.SortName}
 		if !slices.Contains(credits, credit) {
 			credits = append(credits, credit)
 		}

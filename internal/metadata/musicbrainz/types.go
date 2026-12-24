@@ -126,7 +126,9 @@ type Medium struct {
 // LocalisedName is one alias in a locale ("en", "ja_Latn"); Primary is MusicBrainz's own choice within it.
 type LocalisedName struct {
 	Name, Locale string
-	Primary      bool
+	// Type is "Artist name", "Legal name", "Search hint" or empty.
+	Type    string
+	Primary bool
 }
 
 // Track is one recording's appearance on one medium: work_part_external_id

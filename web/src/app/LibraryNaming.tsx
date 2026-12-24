@@ -2,7 +2,7 @@ import { t } from "@/lib/i18n";
 import { useWhenChanged } from "@/lib/useWhenChanged";
 import { PageHeader } from "@/ui/PageHeader";
 import { useRef, useState } from "react";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleHelp } from "lucide-react";
 
@@ -357,7 +357,9 @@ export function LibraryNaming() {
               <option value="english">{t("libraryNaming.namesEnglish")}</option>
               <option value="romanised">{t("libraryNaming.namesRomanised")}</option>
             </select>
-            <span className="text-xs text-ink-muted">{t("libraryNaming.namesHelp")}</span>
+            <span className="text-xs text-ink-muted">
+              {t("libraryNaming.namesHelp")} <Link to="/storage/rename" className="underline">{t("libraryNaming.namesRename")}</Link>
+            </span>
           </label>
           <Toggle
             label={t("libraryNaming.checkTheAudioAfterTagging")}

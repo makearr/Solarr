@@ -118,8 +118,9 @@ var tagScenarios = []scenario{
 	{name: "classical", writes: func(_, _ string) []mediatool.TagEdit {
 		return []mediatool.TagEdit{{Set: mediatool.Tags{
 			"composer": list("Ilse Marrow", "Tam Oster"), "conductor": "Ruben Vale", "arranger": "Nim Ashby",
-			"artists": list("Harbour Ensemble", "Ruben Vale"),
-			"work":    "Lantern Suite, op. 3", "grouping": "Lantern Suite, op. 3", "movement": "2", "movementtotal": "4",
+			"artists":      list("Harbour Ensemble", "Ruben Vale"),
+			"composersort": list("Marrow, Ilse", "Oster, Tam"),
+			"work":         "Lantern Suite, op. 3", "grouping": "Lantern Suite, op. 3", "movement": "2", "movementtotal": "4",
 			"movementname": "Lamps", "musicbrainz_workid": "9a1c7a52-0000-4000-8000-000000000003",
 		}}}
 	}},

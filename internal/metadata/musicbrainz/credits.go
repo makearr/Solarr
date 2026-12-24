@@ -11,6 +11,8 @@ import (
 // Credit is one person's part in making a recording; an empty Recording means the whole release.
 type Credit struct {
 	Recording, Role, Name, ArtistID string
+	// SortName is the artist's as MusicBrainz sorts it, empty where a source gives none.
+	SortName string
 }
 
 // RecordingWork is the composition a recording performs. A movement of a larger work has that as Work, with its place
@@ -61,8 +63,9 @@ type creditRelation struct {
 	OrderingKey int      `json:"ordering-key"`
 	Attributes  []string `json:"attributes"`
 	Artist      *struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
+		ID       string `json:"id"`
+		Name     string `json:"name"`
+		SortName string `json:"sort-name"`
 	} `json:"artist"`
 	Work *struct {
 		ID        string           `json:"id"`
@@ -107,9 +110,12 @@ func (d direct) ReleaseCredits(ctx context.Context, releaseMBID string) (Making,
 			if role == "" || relation.Artist == nil || relation.Artist.Name == "" {
 				continue
 			}
-			credit := Credit{Recording: recording, Role: role, Name: relation.Artist.Name, ArtistID: relation.Artist.ID}
-			if !seen[credit] {
-				seen[credit] = true
+			credit := Credit{Recording: recording, Role: role, Name: relation.Artist.Name, ArtistID: relation.Artist.ID, SortName: relation.Artist.SortName}
+			// One person is one credit, however much of them each relation says.
+			key := credit
+			key.SortName = ""
+			if !seen[key] {
+				seen[key] = true
 				credits = append(credits, credit)
 			}
 		}

@@ -1,13 +1,13 @@
 package music
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -69,27 +69,50 @@ func titlesOf(releases []musicbrainz.Release, style string) (string, map[string]
 	return album, tracks
 }
 
-// aliasOf is the artist's alias of the style, a primary one first; empty where MusicBrainz marks none.
-func aliasOf(aliases []musicbrainz.LocalisedName, style string) string {
-	matching := slices.DeleteFunc(slices.Clone(aliases), func(alias musicbrainz.LocalisedName) bool {
-		if style == settings.NamesEnglish {
-			return alias.Locale != "en" && !strings.HasPrefix(alias.Locale, "en_")
-		}
-		return !strings.HasSuffix(alias.Locale, "_Latn")
-	})
-	slices.SortStableFunc(matching, func(a, b musicbrainz.LocalisedName) int {
-		rank := func(alias musicbrainz.LocalisedName) int {
-			if alias.Primary {
-				return 0
-			}
-			return 1
-		}
-		return cmp.Compare(rank(a), rank(b))
-	})
-	if len(matching) == 0 {
-		return ""
+// artistNameAlias is MusicBrainz's alias type for a name the artist goes by; legal names and search hints are not.
+const artistNameAlias = "Artist name"
+
+// aliasOf is the name the artist has in the style; empty where MusicBrainz marks none.
+func aliasOf(artist musicbrainz.Artist, style string) string {
+	english := func(locale string) bool { return locale == "en" || strings.HasPrefix(locale, "en_") }
+	if style == settings.NamesEnglish {
+		return chosenAlias(artist.Localised, english)
 	}
-	return matching[0].Name
+	if name := chosenAlias(artist.Localised, func(locale string) bool { return strings.HasSuffix(locale, "_Latn") }); name != "" {
+		return name
+	}
+	// Few artists have a romanised alias; for a name in another script the English one stands in.
+	if name := chosenAlias(artist.Localised, english); !latinScript(artist.Name) && latinScript(name) {
+		return name
+	}
+	return ""
+}
+
+// chosenAlias is the primary artist name of the locales ("en" before its variants), else the only one there is.
+func chosenAlias(aliases []musicbrainz.LocalisedName, wanted func(locale string) bool) string {
+	var primary musicbrainz.LocalisedName
+	only, several := "", false
+	for _, alias := range aliases {
+		if (alias.Type != "" && alias.Type != artistNameAlias) || !wanted(alias.Locale) {
+			continue
+		}
+		if alias.Primary && (primary.Name == "" || alias.Locale == "en" && primary.Locale != "en") {
+			primary = alias
+		}
+		several = several || (only != "" && only != alias.Name)
+		only = alias.Name
+	}
+	if primary.Name == "" && !several {
+		return only
+	}
+	return primary.Name
+}
+
+// latinScript says a name has no letter of another script.
+func latinScript(name string) bool {
+	return !strings.ContainsFunc(name, func(r rune) bool {
+		return unicode.IsLetter(r) && !unicode.In(r, unicode.Latin, unicode.Common, unicode.Inherited)
+	})
 }
 
 // NameSource answers an album's releases and an artist's aliases.
@@ -170,7 +193,7 @@ func (f NameFetch) ask(ctx context.Context, work library.NamesToAsk, style strin
 	if err != nil && !errors.Is(err, musicbrainz.ErrNotFound) {
 		return library.PreferredNames{}, err
 	}
-	if alias := aliasOf(artist.Localised, style); alias != artist.Name {
+	if alias := aliasOf(artist, style); alias != artist.Name {
 		names.Artist = alias
 	}
 	return names, nil

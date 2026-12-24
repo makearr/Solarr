@@ -81,13 +81,16 @@ func TestClassicalTagging_OnlyAlbumsOfAClassicalGenreByDefault(t *testing.T) {
 	if err != nil || len(detail.Parts) != 1 || detail.Parts[0].Part.ID != partID || detail.Parts[0].Composition == nil || detail.Parts[0].Composition.Work != "Lantern Suite" {
 		t.Fatalf("parts = %+v, %v; want the track under its work", detail.Parts, err)
 	}
-	if err := credits.Answer(t.Context(), library.CreditsToAsk{WorkID: work, ReleaseID: "rel-1"}, nil, []library.RecordingWork{
+	if err := credits.Answer(t.Context(), library.CreditsToAsk{WorkID: work, ReleaseID: "rel-1"}, []library.RecordingCredit{
+		{Role: musicbrainz.RoleComposer, Name: "Ilse Marrow", SortName: "Marrow, Ilse"},
+	}, []library.RecordingWork{
 		{Recording: "", WorkID: "part1", Work: "Lantern Suite", Movement: "Dusk", Number: 1, Total: 3},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	fields := mediatool.Tags{
 		"work": "Lantern Suite", "grouping": "Lantern Suite", "movement": "1", "movementtotal": "3", "movementname": "Dusk", "musicbrainz_workid": "part1",
+		"composer": "Ilse Marrow", "composersort": "Marrow, Ilse",
 	}
 	edits := fixture.run(t)
 	if len(edits) != 1 {
@@ -100,7 +103,8 @@ func TestClassicalTagging_OnlyAlbumsOfAClassicalGenreByDefault(t *testing.T) {
 	}
 	// Writing what the providers say replaces the file's own.
 	fixture.roots[0].Options.WriteMetadata = true
-	if edits = fixture.run(t); len(edits) != 1 || edits[0].Set["work"] != "Lantern Suite" {
+	if edits = fixture.run(t); len(edits) != 1 || edits[0].Set["work"] != "Lantern Suite" ||
+		edits[0].Fill["composersort"] != "Marrow, Ilse" || edits[0].Set["composersort"] != "" {
 		t.Errorf("with metadata written: %+v", edits)
 	}
 	fixture.roots[0].Options = music.TagOptions{FillEmpty: true, Classical: settings.ClassicalOff}

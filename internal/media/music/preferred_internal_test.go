@@ -46,22 +46,42 @@ func TestTitlesOf(t *testing.T) {
 	}
 }
 
-// An artist is renamed only by an alias marked with the style's locale, a primary one first.
+// An artist whose own name is in another script, in MusicBrainz's usual shape: no romanised alias, a primary English
+// one among stage names, a legal name and a search hint.
 func TestAliasOf(t *testing.T) {
-	aliases := []musicbrainz.LocalisedName{
-		{Name: "Kana Name", Locale: "ja"},
-		{Name: "Other English", Locale: "en_GB"},
-		{Name: "Harbour Choir", Locale: "en", Primary: true},
-		{Name: "Minato Gasshodan", Locale: "ja_Latn"},
-		{Name: "Choeur", Locale: "enx"},
+	alias := func(name, locale, kind string, primary bool) musicbrainz.LocalisedName {
+		return musicbrainz.LocalisedName{Name: name, Locale: locale, Type: kind, Primary: primary}
 	}
-	for style, want := range map[string]string{settings.NamesEnglish: "Harbour Choir", settings.NamesRomanised: "Minato Gasshodan"} {
-		if got := aliasOf(aliases, style); got != want {
-			t.Errorf("aliasOf(%s) = %q, want %q", style, got, want)
+	const kana = "灯台みなと"
+	usual := []musicbrainz.LocalisedName{
+		alias("Lamp Side Project", "en", "Artist name", false),
+		alias("Minato Legal", "en", "Legal name", true),
+		alias("minatotodai", "en", "Search hint", false),
+		alias("Minato Todai UK", "en_GB", "Artist name", true),
+		alias("Minato Todai", "en", "Artist name", true),
+		alias("Choeur", "enx", "", true),
+	}
+	romanised := append([]musicbrainz.LocalisedName{alias("Todai Minato", "ja_Latn", "Artist name", true)}, usual...)
+	for name, one := range map[string]struct {
+		artist         string
+		aliases        []musicbrainz.LocalisedName
+		english, latin string
+	}{
+		"usual shape":                  {kana, usual, "Minato Todai", "Minato Todai"},
+		"a romanised alias leads":      {kana, romanised, "Minato Todai", "Todai Minato"},
+		"a Latin name keeps itself":    {"Minato", usual, "Minato Todai", ""},
+		"one unmarked candidate":       {kana, []musicbrainz.LocalisedName{alias("Minato", "en", "", false)}, "Minato", "Minato"},
+		"two and none primary":         {kana, []musicbrainz.LocalisedName{alias("Minato", "en", "", false), alias("Lamp", "en", "", false)}, "", ""},
+		"an English alias not Latin":   {kana, []musicbrainz.LocalisedName{alias("みなと", "en", "", true)}, "みなと", ""},
+		"only a legal name and a hint": {kana, usual[1:3], "", ""},
+	} {
+		artist := musicbrainz.Artist{Name: one.artist, Localised: one.aliases}
+		if got := aliasOf(artist, settings.NamesEnglish); got != one.english {
+			t.Errorf("%s: english = %q, want %q", name, got, one.english)
 		}
-	}
-	if got := aliasOf(aliases[:1], settings.NamesRomanised); got != "" {
-		t.Errorf("aliasOf without a Latin alias = %q, want none", got)
+		if got := aliasOf(artist, settings.NamesRomanised); got != one.latin {
+			t.Errorf("%s: romanised = %q, want %q", name, got, one.latin)
+		}
 	}
 }
 

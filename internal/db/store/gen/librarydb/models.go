@@ -1082,6 +1082,7 @@ type RecordingCredit struct {
 	Name      string
 	ArtistID  string
 	Position  int64
+	SortName  string
 }
 
 type RecordingCreditAsked struct {

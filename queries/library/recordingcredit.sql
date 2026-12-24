@@ -25,7 +25,7 @@ ORDER BY w.id LIMIT sqlc.arg(page_size);
 DELETE FROM recording_credit WHERE work_id = ?;
 
 -- name: CreateRecordingCredit :exec
-INSERT OR IGNORE INTO recording_credit (work_id, recording, role, name, artist_id, position) VALUES (?, ?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO recording_credit (work_id, recording, role, name, artist_id, position, sort_name) VALUES (?, ?, ?, ?, ?, ?, ?);
 
 -- name: SetRecordingCreditAsked :exec
 INSERT INTO recording_credit_asked (work_id, release_id, asked_at) VALUES (?, ?, ?)
@@ -33,7 +33,7 @@ ON CONFLICT (work_id) DO UPDATE SET release_id = excluded.release_id, asked_at =
 
 -- A recording's credits and the whole release's, in the provider's order.
 -- name: ListRecordingCredits :many
-SELECT DISTINCT role, name, artist_id, position FROM recording_credit
+SELECT DISTINCT role, name, artist_id, position, sort_name FROM recording_credit
 WHERE work_id = ? AND recording IN ('', sqlc.arg(recording)) ORDER BY role, position;
 
 -- name: DeleteRecordingWorks :exec

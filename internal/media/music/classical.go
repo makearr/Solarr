@@ -11,7 +11,7 @@ import (
 
 // classicalGenres are the tree's classical names; a genre ending in one of the unambiguous words counts too.
 var classicalGenres = map[string]bool{
-	"classical": true, "classical music": true, "baroque": true, "opera": true, "romantic": true,
+	"classical": true, "classical music": true, "baroque": true, "opera": true,
 	"contemporary classical": true, "classical crossover": true,
 }
 

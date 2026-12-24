@@ -21,8 +21,8 @@ func (answer creditAnswer) RoundTrip(request *http.Request) (*http.Response, err
 		"media":[{"tracks":[{"recording":{"id":"rec1","first-release-date":"1987-03-01","relations":[
 			{"type":"mix","artist":{"id":"m1","name":"Max Ode"}},
 			{"type":"performance","work":{"relations":[
-				{"type":"writer","artist":{"id":"w1","name":"Wim Ash"}},
-				{"type":"composer","artist":{"id":"w1","name":"Wim Ash"}},
+				{"type":"writer","artist":{"id":"w1","name":"Wim Ash","sort-name":"Ash, Wim"}},
+				{"type":"composer","artist":{"id":"w1","name":"Wim Ash","sort-name":"Ash, Wim"}},
 				{"type":"lyricist","artist":{"id":"l1","name":"Lou Fenn"}}]}}
 		]}}]}]}`))}, nil
 }
@@ -41,7 +41,7 @@ func TestReleaseCredits_ReadsReleaseRecordingAndWorkRelations(t *testing.T) {
 	want := []Credit{
 		{Role: RoleProducer, Name: "Pia Rowe", ArtistID: "p1"},
 		{Recording: "rec1", Role: RoleMixer, Name: "Max Ode", ArtistID: "m1"},
-		{Recording: "rec1", Role: RoleComposer, Name: "Wim Ash", ArtistID: "w1"},
+		{Recording: "rec1", Role: RoleComposer, Name: "Wim Ash", ArtistID: "w1", SortName: "Ash, Wim"},
 		{Recording: "rec1", Role: RoleLyricist, Name: "Lou Fenn", ArtistID: "l1"},
 		{Recording: "rec1", Role: RoleOriginalDate, Name: "1987-03-01"},
 	}
@@ -60,7 +60,7 @@ func (answer movementAnswer) RoundTrip(request *http.Request) (*http.Response, e
 	*answer.asked = append(*answer.asked, request.URL.Path)
 	movement := func(recording, work, title, number string) string {
 		return `{"recording":{"id":"` + recording + `","relations":[{"type":"performance","work":{"id":"` + work + `","title":"` + title + `","relations":[
-			{"type":"composer","artist":{"id":"w1","name":"Wim Ash"}},
+			{"type":"composer","artist":{"id":"w1","name":"Wim Ash","sort-name":"Ash, Wim"}},
 			{"type":"arrangement","direction":"forward","work":{"id":"other","title":"Elsewhere","relations":[{"type":"composer","artist":{"id":"z","name":"Not Them"}}]}},
 			{"type":"parts","direction":"backward","ordering-key":` + number + `,"work":{"id":"suite","title":"Lantern Suite, op. 3"}}]}}]}}`
 	}

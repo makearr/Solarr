@@ -173,6 +173,7 @@ type directArtist struct {
 	Aliases   []struct {
 		Name    string `json:"name"`
 		Locale  string `json:"locale"`
+		Type    string `json:"type"`
 		Primary bool   `json:"primary"`
 	} `json:"aliases"`
 }
@@ -193,7 +194,7 @@ func (d direct) Artist(ctx context.Context, mbid string) (Artist, error) {
 	for _, alias := range parsed.Aliases {
 		aliases = append(aliases, alias.Name)
 		if alias.Locale != "" {
-			localised = append(localised, LocalisedName{Name: alias.Name, Locale: alias.Locale, Primary: alias.Primary})
+			localised = append(localised, LocalisedName{Name: alias.Name, Locale: alias.Locale, Type: alias.Type, Primary: alias.Primary})
 		}
 	}
 	genres := make([]Genre, len(parsed.Genres))

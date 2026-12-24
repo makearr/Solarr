@@ -10,7 +10,7 @@ import (
 )
 
 const createRecordingCredit = `-- name: CreateRecordingCredit :exec
-INSERT OR IGNORE INTO recording_credit (work_id, recording, role, name, artist_id, position) VALUES (?, ?, ?, ?, ?, ?)
+INSERT OR IGNORE INTO recording_credit (work_id, recording, role, name, artist_id, position, sort_name) VALUES (?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateRecordingCreditParams struct {
@@ -20,6 +20,7 @@ type CreateRecordingCreditParams struct {
 	Name      string
 	ArtistID  string
 	Position  int64
+	SortName  string
 }
 
 func (q *Queries) CreateRecordingCredit(ctx context.Context, arg CreateRecordingCreditParams) error {
@@ -30,6 +31,7 @@ func (q *Queries) CreateRecordingCredit(ctx context.Context, arg CreateRecording
 		arg.Name,
 		arg.ArtistID,
 		arg.Position,
+		arg.SortName,
 	)
 	return err
 }
@@ -94,7 +96,7 @@ func (q *Queries) GetWorkGenreNames(ctx context.Context, workID int64) (string, 
 }
 
 const listRecordingCredits = `-- name: ListRecordingCredits :many
-SELECT DISTINCT role, name, artist_id, position FROM recording_credit
+SELECT DISTINCT role, name, artist_id, position, sort_name FROM recording_credit
 WHERE work_id = ? AND recording IN ('', ?) ORDER BY role, position
 `
 
@@ -108,6 +110,7 @@ type ListRecordingCreditsRow struct {
 	Name     string
 	ArtistID string
 	Position int64
+	SortName string
 }
 
 // A recording's credits and the whole release's, in the provider's order.
@@ -125,6 +128,7 @@ func (q *Queries) ListRecordingCredits(ctx context.Context, arg ListRecordingCre
 			&i.Name,
 			&i.ArtistID,
 			&i.Position,
+			&i.SortName,
 		); err != nil {
 			return nil, err
 		}

@@ -6,7 +6,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 ## Unreleased
 
 - Music libraries have a **Names** setting: English or Latin-script names of artists, albums and tracks, where MusicBrainz has them, in tags, new file names, the rename preview and the album page.
-- **Classical tagging**: albums with a classical genre get composer, conductor, lyricist, work and movement written into empty tags, and their page groups movements under the work. Settings per library: by genre (default), every album, or off.
+- **Classical tagging**: albums with a classical genre get composer, the composer's sort name, conductor, lyricist, work and movement written into empty tags, and their page groups movements under the work. Settings per library: by genre (default), every album, or off.
 - **Use a file I have** on a missing track: pick a file on the server or one your library holds, see it beside the track and where it would go, and copy it into the album. The original stays.
 - **Match tracks** on a held music folder: its files beside the album's tracklist, re-paired by dragging or per file, optionally recognised by audio; only the paired files are placed; the rest, and files no better than the library's own, stay held until you place or dismiss them.
 - System > Backups can restore a whole backup: upload it, see what it holds and whether passwords stay readable, and it is swapped in at the next start with the replaced databases kept, which the page then says. A backup made by a build whose databases differ is refused before anything changes. A backup can also be downloaded without the encryption key.
