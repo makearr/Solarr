@@ -31,7 +31,7 @@ import { Image } from "@/ui/Image";
 import { Toolbar, ToolbarAdd, ToolbarFavorites, ToolbarSearch, ToolbarSort } from "@/ui/Toolbar";
 
 import { CustomFilterMenu } from "../CustomFilterMenu";
-import { STATUS_CHOICES } from "../filterFields";
+import { CHECK_CHOICES, STATUS_CHOICES } from "../filterFields";
 import {
   DEFAULT_POSTER_OPTIONS, IndexPoster, IndexViewToggle, OVERVIEW_ROW_HEIGHT, OverviewList, POSTER_GAP, POSTER_PADDING,
   POSTER_WIDTHS, PosterOptionsMenu, RowActions, posterRowHeight, workEntry, type IndexView, type PosterOptions,
@@ -66,6 +66,7 @@ const BASE_FIELDS: readonly FilterField[] = [
   { key: "on_disk", label: t("workIndex.hasFiles"), kind: "bool" },
   { key: "verified", label: t("workIndex.identified"), kind: "bool" },
   { key: "size_mb", label: t("workIndex.sizeOnDiskMb"), kind: "number" },
+  { key: "finding", label: t("filterFields.finding"), kind: "enum", choices: CHECK_CHOICES },
 ];
 
 /** What a custom filter may name for a type: the base fields, the lead where there is one, and its own facets. */
