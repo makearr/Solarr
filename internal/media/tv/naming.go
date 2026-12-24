@@ -477,7 +477,7 @@ func NamingExamples(n Naming) []NamingExample {
 	ids := IDs{TVDB: 12345, TMDB: 67890, IMDb: "tt1234567", TVmaze: 321}
 	base := EpisodeNaming{
 		SeriesTitle: "The Series Title's!", SeriesYear: 2010, IDs: ids, Season: 1, QualityTitle: "WEBDL-1080p", VideoCodec: "x264",
-		AudioCodec: "EAC3", AudioChannels: "5.1", ReleaseGroup: "GROUP", OriginalFilename: "series.title.s01e01.720p",
+		AudioCodec: "EAC3", AudioChannels: "5.1", AudioLanguages: "[EN+DE]", SubtitleLangs: "[EN+DE]", ReleaseGroup: "GROUP", OriginalFilename: "series.title.s01e01.720p",
 	}
 	single, multi, daily, anime, special := base, base, base, base, base
 	single.Episodes = []EpisodeNumbering{{Number: 1, Absolute: 1, Title: "Episode's Title"}}

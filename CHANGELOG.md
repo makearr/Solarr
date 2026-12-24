@@ -5,6 +5,11 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Fixed: an episode whose file is gone from the library could not be imported again; the import took the missing file for a copy it still holds.
+- A skipped import says why in its row, and a video below 30 MB is reported as taken for a sample instead of "no library holds what this is".
+- Fixed: the import page's recent paths and the hidden columns of the artist and album lists were not remembered.
+- The naming page speaks of files instead of tracks in film, book and comic libraries, and its examples show the audio and subtitle language tokens.
+- Fixed: the import preview of a Lidarr with a very large library failed with "response exceeded the size limit", or when Lidarr took over a minute to answer.
 - Switching a series to another numbering offers the renaming of its files in the same dialog.
 - Music videos are upgraded properly: judged by their picture instead of the album's audio cutoff, a worse one is refused, and a better one of the same name no longer fails with "destination already exists". A release of a longer title ("Long Way Home" for "Home") is no longer taken for the video.
 - The full sidebar shows from a width of 1024 pixels (was 1100), and lists become cards below 768 pixels (was 700).

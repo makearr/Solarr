@@ -137,7 +137,7 @@ export function LibraryLevelList() {
   const [sort, setSort] = usePreference<SortKey>(`level.sort.${level ?? ""}`, "title");
   const [storedDir, setDir] = usePreference<"asc" | "desc" | "">(`level.dir.${level ?? ""}`, "");
   const dir = storedDir || SORTS[sort].dir || "asc";
-  const [hidden, setHidden] = usePreference<string[]>(`level.hiddenColumns.${level ?? ""}`, []);
+  const [hidden, setHidden] = usePreference<string[]>(`level.hidden-columns.${level ?? ""}`, []);
   // A header clicked again turns its order round, as in Lidarr.
   const sortBy = (key: SortKey) => {
     if (key === sort) setDir(dir === "asc" ? "desc" : "asc");

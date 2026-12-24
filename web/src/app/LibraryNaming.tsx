@@ -153,12 +153,8 @@ export function LibraryNaming() {
 
       <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
         <Toggle
-          label={isTV ? t("libraryNaming.renameEpisodes") : t("libraryNaming.renameTracks")}
-          help={
-            isTV
-              ? t("libraryNaming.offAFileKeeps")
-              : t("libraryNaming.offAFileKeeps2")
-          }
+          label={t("libraryNaming.renameFiles")}
+          help={t("libraryNaming.offAFileKeeps")}
           checked={draft.rename_files}
           onChange={(checked) => setDraft({ ...draft, rename_files: checked })}
         />

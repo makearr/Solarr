@@ -17,7 +17,7 @@ const RECENT_LIMIT = 8;
  *  derived from the session list -- a dismissed session must not take its
  *  own folder out of the history. */
 export function useRecentPaths(): [readonly string[], (path: string) => void] {
-  const [recent, setRecent] = usePreference<string[]>("import.recentPaths", []);
+  const [recent, setRecent] = usePreference<string[]>("import.recent-paths", []);
   const remember = (path: string) => {
     const trimmed = path.trim();
     if (trimmed === "") return;

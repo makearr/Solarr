@@ -223,7 +223,7 @@ func NamingExamples(n Naming) []NamingExample {
 	base := FileNaming{
 		Title: "The Movie Title's!", OriginalTitle: "Le Titre", Year: 2010, IDs: IDs{TMDB: 12345, IMDb: "tt1234567"}, Certification: "R",
 		Collection: "The Movie Collection", QualityTitle: "WEBDL-1080p", VideoCodec: "x264", AudioCodec: "EAC3", AudioChannels: "5.1",
-		ReleaseGroup: "GROUP", OriginalFilename: "movie.title.2010.1080p",
+		AudioLanguages: "[EN+DE]", SubtitleLangs: "[EN+DE]", ReleaseGroup: "GROUP", OriginalFilename: "movie.title.2010.1080p",
 	}
 	cut := base
 	cut.Edition = "Director's Cut"
