@@ -114,7 +114,7 @@ func (s Search) wantedFor(ctx context.Context, item librarydb.DesiredItem, only 
 			return wanted{}, fmt.Errorf("series %d: %w", item.WorkID, err)
 		}
 	}
-	detail, err := s.Series.Get(ctx, item.CategoryID, item.WorkID, now)
+	detail, err := s.Series.GetOf(ctx, MediaType, item.CategoryID, item.WorkID, now)
 	if err != nil {
 		return wanted{}, fmt.Errorf("series %d: %w", item.WorkID, err)
 	}

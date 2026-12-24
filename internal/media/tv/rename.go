@@ -15,7 +15,7 @@ import (
 
 // RenameSeries answers a series with its episodes and their files. Satisfied by library.SeriesReader.
 type RenameSeries interface {
-	Get(ctx context.Context, categoryID, workID int64, now time.Time) (library.SeriesDetailRow, error)
+	GetOf(ctx context.Context, mediaType string, categoryID, workID int64, now time.Time) (library.SeriesDetailRow, error)
 	NameFacts(ctx context.Context, mediaObjectIDs []int64) (map[int64]library.NameFacts, error)
 }
 
@@ -31,7 +31,7 @@ func (cfg RenameConfig) NameFiles(
 	ctx context.Context, category settings.Category, workID int64, files []renamejob.File,
 ) ([]renamejob.Named, error) {
 	now := cfg.Clock.Now()
-	detail, err := cfg.Series.Get(ctx, category.ID, workID, now)
+	detail, err := cfg.Series.GetOf(ctx, MediaType, category.ID, workID, now)
 	if err != nil {
 		return nil, fmt.Errorf("tv: series %d: %w", workID, err)
 	}

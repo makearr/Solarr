@@ -56,7 +56,7 @@ func sceneMap() *fakeScene {
 
 func sceneNumbersOf(t *testing.T, reader library.SeriesReader, workID int64) map[string]string {
 	t.Helper()
-	detail, err := reader.Get(t.Context(), 7, workID, addNow)
+	detail, err := reader.GetOf(t.Context(), tv.MediaType, 7, workID, addNow)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestSceneNumbersAreStoredSearchedByAndEitherNumberIsAccepted(t *testing.T) 
 	if got := sceneNumbersOf(t, reader, added.WorkID); !reflect.DeepEqual(got, want) {
 		t.Errorf("scene numbers = %v, want %v", got, want)
 	}
-	detail, _ := reader.Get(t.Context(), 7, added.WorkID, addNow)
+	detail, _ := reader.GetOf(t.Context(), tv.MediaType, 7, added.WorkID, addNow)
 	if !slices.Contains(detail.Aliases, "Example Show Scene") {
 		t.Errorf("aliases = %q, want TheXEM's scene name", detail.Aliases)
 	}

@@ -45,7 +45,7 @@ func NewRefreshJob(config RefreshConfig) works.RefreshJob {
 	return works.RefreshJob{
 		Name: MediaType, JobType: RefreshJobType, NoSource: ErrNoSource, Clock: config.Clock, Logger: config.Logger,
 		Due: func(ctx context.Context) ([]library.RefreshCandidate, error) {
-			return config.Reader.DueForRefresh(ctx, config.Clock.Now(), continuingRefresh, endedRefresh, refreshPerRun)
+			return config.Reader.DueForRefreshOf(ctx, MediaType, "ended", config.Clock.Now(), continuingRefresh, endedRefresh, refreshPerRun)
 		},
 		Warm: config.Service.WarmWikidata,
 		Refresh: func(ctx context.Context, candidate library.RefreshCandidate) error {

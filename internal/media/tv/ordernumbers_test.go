@@ -33,7 +33,7 @@ func (o switchableOrderings) Episodes(ctx context.Context, id int64, order strin
 
 func storedOrders(t *testing.T, reader library.SeriesReader, workID int64) map[string]map[string]string {
 	t.Helper()
-	detail, err := reader.Get(t.Context(), 7, workID, addNow)
+	detail, err := reader.GetOf(t.Context(), tv.MediaType, 7, workID, addNow)
 	if err != nil {
 		t.Fatal(err)
 	}

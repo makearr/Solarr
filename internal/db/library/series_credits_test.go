@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 )
@@ -122,11 +123,11 @@ func TestASeriesIsInTheCategoryThatWantsItAndNoOther(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader := library.NewSeriesReader(opened)
-	if err := reader.InCategory(t.Context(), 1, result.WorkID); err != nil {
-		t.Errorf("InCategory(its library) = %v, want nil", err)
+	if _, err := reader.GetOf(t.Context(), "tv", 1, result.WorkID, time.Unix(1, 0)); err != nil {
+		t.Errorf("GetOf(its library) = %v, want nil", err)
 	}
-	if err := reader.InCategory(t.Context(), 2, result.WorkID); !errors.Is(err, library.ErrSeriesNotFound) {
-		t.Errorf("InCategory(another library) = %v, want ErrSeriesNotFound", err)
+	if _, err := reader.GetOf(t.Context(), "tv", 2, result.WorkID, time.Unix(1, 0)); !errors.Is(err, library.ErrSeriesNotFound) {
+		t.Errorf("GetOf(another library) = %v, want ErrSeriesNotFound", err)
 	}
 }
 

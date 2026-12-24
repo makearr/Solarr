@@ -85,7 +85,7 @@ func (f Feed) OfferFeed(ctx context.Context, conn judge.Conn, raws []indexer.Raw
 func (f Feed) seriesByTitle(ctx context.Context) (map[string][]int64, error) {
 	byTitle := map[string][]int64{}
 	for _, categoryID := range f.Libraries() {
-		titles, err := f.Reader.Titles(ctx, categoryID)
+		titles, err := f.Reader.TitlesOf(ctx, MediaType, categoryID)
 		if err != nil {
 			return nil, err
 		}

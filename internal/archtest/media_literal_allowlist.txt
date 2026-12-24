@@ -8,8 +8,6 @@ cmd/solarr/app/library_realign.go 1
 internal/acquiring/indexer/definition.go 3
 internal/db/library/arrimport.go 2
 internal/db/library/series.go 1
-internal/db/library/series_read.go 4
-internal/db/library/series_upgrade.go 1
 internal/db/library/showfilms.go 1
 internal/db/settings/librarysettings.go 1
 internal/db/settings/metadata_providers.go 4

@@ -118,7 +118,7 @@ func TestScanAddsTheSeriesAndAttachesEpisodes(t *testing.T) {
 	if c := list[0].Counts; c.Monitored != 2 || c.Present != 2 || c.Total != 5 {
 		t.Errorf("counts = %+v", c)
 	}
-	detail, err := reader.Get(t.Context(), 3, list[0].WorkID, addNow)
+	detail, err := reader.GetOf(t.Context(), tv.MediaType, 3, list[0].WorkID, addNow)
 	if err != nil {
 		t.Fatal(err)
 	}

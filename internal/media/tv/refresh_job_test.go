@@ -29,7 +29,7 @@ func TestRefreshSweepReadsASeriesOnlyWhenItsStatusMakesItDue(t *testing.T) {
 	}
 	job := tv.NewRefreshJob(tv.RefreshConfig{Reader: service.Reader, Service: service, DefaultProfileID: 1, Categories: categories{}, Clock: fake})
 	episodes := func() int {
-		detail, err := service.Reader.Get(t.Context(), 3, added.WorkID, fake.Now())
+		detail, err := service.Reader.GetOf(t.Context(), tv.MediaType, 3, added.WorkID, fake.Now())
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -34,7 +34,10 @@ type CutoffJob struct {
 
 func (j CutoffJob) shared() works.Cutoff {
 	return works.Cutoff{
-		Desired: j.Desired, Recycle: j.Recycle, Page: j.Desired.TVCutoffPage, HandOver: j.HandOver,
+		Desired: j.Desired, Recycle: j.Recycle, HandOver: j.HandOver,
+		Page: func(ctx context.Context, afterID, limit int64) ([]library.CutoffItem, error) {
+			return j.Desired.CutoffPageOf(ctx, MediaType, afterID, limit)
+		},
 		Files: func(ctx context.Context, itemID int64) ([]works.File, error) {
 			return seasonFiles(ctx, j.Series, itemID)
 		},

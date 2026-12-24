@@ -48,7 +48,7 @@ var artworkFiles = []struct{ kind, name string }{
 
 // WriteSeries writes the series' missing files into each writable root its files are on, answering how many it wrote.
 func (w ServerFiles) WriteSeries(ctx context.Context, categoryID, workID int64) (int, error) {
-	detail, err := w.Reader.Get(ctx, categoryID, workID, w.Clock.Now())
+	detail, err := w.Reader.GetOf(ctx, MediaType, categoryID, workID, w.Clock.Now())
 	if err != nil {
 		return 0, err
 	}

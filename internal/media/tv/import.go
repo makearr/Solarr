@@ -512,7 +512,7 @@ func (i Importer) nameFromRelease(request batch.Request, media inspect.File, now
 func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit inspect.Unit, workID int64, upgrade bool, picked []string) (*library.Placement, error) {
 	now := i.config.Clock.Now()
 	i.config.Probe = works.ProbedOnce(i.config.Probe)
-	detail, err := i.config.Reader.Get(ctx, request.CategoryID, workID, now)
+	detail, err := i.config.Reader.GetOf(ctx, MediaType, request.CategoryID, workID, now)
 	if err != nil {
 		return nil, fmt.Errorf("series %d: %w", workID, err)
 	}

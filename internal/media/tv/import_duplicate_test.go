@@ -173,7 +173,7 @@ func TestImportReplacesABelowCutoffEpisodeOfACompleteSeason(t *testing.T) {
 	if first.Placements[0] == nil {
 		t.Fatalf("season not placed: %+v", first.Decisions[0])
 	}
-	detail, err := reader.Get(t.Context(), 3, *first.Decisions[0].WorkID, fake.Now())
+	detail, err := reader.GetOf(t.Context(), tv.MediaType, 3, *first.Decisions[0].WorkID, fake.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

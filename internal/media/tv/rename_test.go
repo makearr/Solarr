@@ -15,7 +15,7 @@ import (
 
 type oneSeries library.SeriesDetailRow
 
-func (s oneSeries) Get(context.Context, int64, int64, time.Time) (library.SeriesDetailRow, error) {
+func (s oneSeries) GetOf(context.Context, string, int64, int64, time.Time) (library.SeriesDetailRow, error) {
 	return library.SeriesDetailRow(s), nil
 }
 

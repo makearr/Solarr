@@ -935,7 +935,7 @@ func (s Service) ApplyMonitor(ctx context.Context, categoryID, workID int64, opt
 		return fmt.Errorf("tv: unknown monitor option %q", option)
 	}
 	now := s.Clock.Now()
-	detail, err := s.Reader.Get(ctx, categoryID, workID, now)
+	detail, err := s.Reader.GetOf(ctx, MediaType, categoryID, workID, now)
 	if err != nil {
 		return err
 	}
@@ -964,7 +964,7 @@ func (s Service) ApplyMonitor(ctx context.Context, categoryID, workID int64, opt
 // SetEpisodeMonitoring sets the monitored flag of the episodes named by (season, number), leaving any it does not name
 // as it is, and each season follows; a Sonarr import carries its own per-episode choices over this way.
 func (s Service) SetEpisodeMonitoring(ctx context.Context, categoryID, workID int64, wanted map[Key]bool) error {
-	detail, err := s.Reader.Get(ctx, categoryID, workID, s.Clock.Now())
+	detail, err := s.Reader.GetOf(ctx, MediaType, categoryID, workID, s.Clock.Now())
 	if err != nil {
 		return err
 	}
@@ -979,7 +979,7 @@ func (s Service) SetEpisodeMonitoring(ctx context.Context, categoryID, workID in
 
 // EpisodeParts is the part id of each episode the series holds, by season and number.
 func (s Service) EpisodeParts(ctx context.Context, categoryID, workID int64) (map[Key]int64, error) {
-	detail, err := s.Reader.Get(ctx, categoryID, workID, s.Clock.Now())
+	detail, err := s.Reader.GetOf(ctx, MediaType, categoryID, workID, s.Clock.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -997,7 +997,7 @@ func (s Service) SetSeriesType(ctx context.Context, workID int64, kind SeriesTyp
 
 // SetProfile gives every season of a series the quality profile, or returns them to the library's when nil.
 func (s Service) SetProfile(ctx context.Context, categoryID, workID int64, profileID *int64) error {
-	detail, err := s.Reader.Get(ctx, categoryID, workID, s.Clock.Now())
+	detail, err := s.Reader.GetOf(ctx, MediaType, categoryID, workID, s.Clock.Now())
 	if err != nil {
 		return err
 	}

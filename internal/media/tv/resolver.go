@@ -354,7 +354,7 @@ func (c Resolver) search(ctx context.Context, guess FolderGuess) ([]Candidate, e
 }
 
 func (c Resolver) inLibrary(ctx context.Context, categoryID int64, guess FolderGuess) (int64, bool) {
-	titles, err := c.Reader.Titles(ctx, categoryID)
+	titles, err := c.Reader.TitlesOf(ctx, MediaType, categoryID)
 	if err != nil {
 		c.Logger.Warn("tv series titles unreadable", slog.Any("error", err))
 		return 0, false

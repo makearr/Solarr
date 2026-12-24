@@ -271,7 +271,7 @@ func TestRefreshMonitorsNewEpisodesByTheirSeasonAndNewSeasonsWhenTheSeriesIsWant
 		t.Fatal(err)
 	}
 
-	detail, err := library.NewSeriesReader(opened).Get(t.Context(), 3, added.WorkID, addNow)
+	detail, err := library.NewSeriesReader(opened).GetOf(t.Context(), tv.MediaType, 3, added.WorkID, addNow)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -356,7 +356,7 @@ func TestRefreshMarksAHeldEpisodeSkyhookNoLongerListsAsRemovedUpstream(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	detail, err := service.Reader.Get(t.Context(), 3, added.WorkID, addNow)
+	detail, err := service.Reader.GetOf(t.Context(), tv.MediaType, 3, added.WorkID, addNow)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -367,7 +367,7 @@ func TestRefreshMarksAHeldEpisodeSkyhookNoLongerListsAsRemovedUpstream(t *testin
 	if _, err := service.Refresh(t.Context(), tv.RefreshRequest{WorkID: added.WorkID, CategoryID: 3, ProfileID: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if detail, err = service.Reader.Get(t.Context(), 3, added.WorkID, addNow); err != nil || detail.Summary.Fields[tv.FieldRemovedUpstream] != "" {
+	if detail, err = service.Reader.GetOf(t.Context(), tv.MediaType, 3, added.WorkID, addNow); err != nil || detail.Summary.Fields[tv.FieldRemovedUpstream] != "" {
 		t.Errorf("listed again, the mark should go: %q, %v", detail.Summary.Fields[tv.FieldRemovedUpstream], err)
 	}
 }
@@ -437,7 +437,7 @@ func seriesIn(ctx context.Context, opened *store.Store, categoryID int64) ([]lib
 	}
 	summaries := make([]library.SeriesSummary, 0, len(rows))
 	for _, row := range rows {
-		detail, err := library.NewSeriesReader(opened).Get(ctx, categoryID, row.ID, addNow)
+		detail, err := library.NewSeriesReader(opened).GetOf(ctx, tv.MediaType, categoryID, row.ID, addNow)
 		if err != nil {
 			return nil, err
 		}

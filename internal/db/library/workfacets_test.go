@@ -140,7 +140,7 @@ func TestFieldFacetsPickTheNewestValueAsTheReaderDoes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	detail, err := library.NewSeriesReader(opened).Get(t.Context(), 4, result.WorkID, seriesAt)
+	detail, err := library.NewSeriesReader(opened).GetOf(t.Context(), "tv", 4, result.WorkID, seriesAt)
 	if err != nil {
 		t.Fatal(err)
 	}

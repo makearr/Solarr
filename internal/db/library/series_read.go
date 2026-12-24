@@ -121,12 +121,7 @@ func NewSeriesReader(opened *store.Store) SeriesReader {
 	return reader
 }
 
-// Get returns one series of a category with every episode; ErrSeriesNotFound when it is not there.
-func (r SeriesReader) Get(ctx context.Context, categoryID, workID int64, now time.Time) (SeriesDetailRow, error) {
-	return r.GetOf(ctx, "tv", categoryID, workID, now)
-}
-
-// GetOf reads one work of the media type as Get reads a series; movies have no episodes, so only the work is read.
+// GetOf reads one work of the media type in a category with every part it has; ErrSeriesNotFound when it is not there.
 func (r SeriesReader) GetOf(ctx context.Context, mediaType string, categoryID, workID int64, now time.Time) (SeriesDetailRow, error) {
 	queries := librarydb.New(r.store.Read())
 	row, err := queries.GetSeriesInCategory(ctx, librarydb.GetSeriesInCategoryParams{ID: workID, CategoryID: categoryID, MediaType: mediaType})
@@ -341,15 +336,6 @@ func parseSeriesRef(ref string) (season, episode int) {
 	return season, episode
 }
 
-// InCategory reports whether the series is a TV series held by the category.
-func (r SeriesReader) InCategory(ctx context.Context, categoryID, workID int64) error {
-	_, err := librarydb.New(r.store.Read()).GetSeriesInCategory(ctx, librarydb.GetSeriesInCategoryParams{ID: workID, CategoryID: categoryID, MediaType: "tv"})
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrSeriesNotFound
-	}
-	return err
-}
-
 // ProviderIDs answers a series' provider ids (tvdb, tvmaze, ...), for a refresh that must find it again.
 func (r SeriesReader) ProviderIDs(ctx context.Context, workID int64) (map[string]string, error) {
 	rows, err := librarydb.New(r.store.Read()).ListWorkExternalIDs(ctx, workID)
@@ -401,12 +387,7 @@ type SeriesTitle struct {
 	Canonical bool
 }
 
-// Titles lists every canonical and alias title of a category's series.
-func (r SeriesReader) Titles(ctx context.Context, categoryID int64) ([]SeriesTitle, error) {
-	return r.TitlesOf(ctx, "tv", categoryID)
-}
-
-// TitlesOf is Titles for the works of one media type: a movie library's titles and aliases, for matching a folder.
+// TitlesOf lists every canonical and alias title of a category's works of one media type, for matching a folder.
 func (r SeriesReader) TitlesOf(ctx context.Context, mediaType string, categoryID int64) ([]SeriesTitle, error) {
 	rows, err := librarydb.New(r.store.Read()).ListSeriesTitles(ctx, librarydb.ListSeriesTitlesParams{MediaType: mediaType, CategoryID: categoryID})
 	if err != nil {
@@ -480,14 +461,8 @@ const (
 	FreshAhead = 7 * 24 * time.Hour
 )
 
-// DueForRefresh lists the series last written longer ago than their status asks: those not known to have ended after
-// continuing, an ended one after endedAfter. The oldest come first.
-func (r SeriesReader) DueForRefresh(ctx context.Context, now time.Time, continuing, ended time.Duration, limit int) ([]RefreshCandidate, error) {
-	return r.DueForRefreshOf(ctx, "tv", "ended", now, continuing, ended, limit)
-}
-
-// DueForRefreshOf is DueForRefresh for the works of one media type: those whose status is the settled one (an ended
-// series, a released movie) are read again as often as settled, the rest as often as active.
+// DueForRefreshOf lists the works of one media type last written longer ago than their status asks, the oldest first:
+// those whose status is the settled one (an ended series, a released movie) after settled, the rest after active.
 func (r SeriesReader) DueForRefreshOf(ctx context.Context, mediaType, settledStatus string, now time.Time, active, settled time.Duration, limit int) ([]RefreshCandidate, error) {
 	rows, err := r.store.Read().QueryContext(ctx,
 		`SELECT w.id, COALESCE((SELECT d.category_id FROM desired_item d WHERE d.work_id = w.id ORDER BY d.id LIMIT 1), 0),

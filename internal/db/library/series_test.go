@@ -245,7 +245,7 @@ func TestSeriesReaderListsAndDetailsOnlyWhatTheCategoryHolds(t *testing.T) {
 	}
 
 	reader := library.NewSeriesReader(opened)
-	got, err := reader.Get(t.Context(), 5, result.WorkID, seriesAt)
+	got, err := reader.GetOf(t.Context(), "tv", 5, result.WorkID, seriesAt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,10 +254,10 @@ func TestSeriesReaderListsAndDetailsOnlyWhatTheCategoryHolds(t *testing.T) {
 		row.Fields["network"] != "" || len(row.Seasons) != 2 || row.Genres[0] != "Drama" {
 		t.Errorf("row = %+v", row)
 	}
-	if _, err := reader.Get(t.Context(), 6, result.WorkID, seriesAt); !errors.Is(err, library.ErrSeriesNotFound) {
+	if _, err := reader.GetOf(t.Context(), "tv", 6, result.WorkID, seriesAt); !errors.Is(err, library.ErrSeriesNotFound) {
 		t.Errorf("Get in the wrong category: %v", err)
 	}
-	detail, err := reader.Get(t.Context(), 5, result.WorkID, seriesAt)
+	detail, err := reader.GetOf(t.Context(), "tv", 5, result.WorkID, seriesAt)
 	if err != nil || len(detail.Episodes) != 3 || detail.IDs["tvdb"] != "1234" || detail.Episodes[1].Season != 1 || detail.Episodes[1].Number != 1 {
 		t.Errorf("detail = %+v, %v", detail, err)
 	}

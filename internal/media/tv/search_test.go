@@ -201,7 +201,7 @@ func TestAnAnimeSeasonIsAlsoSearchedByAbsoluteNumberAndFoundThatWay(t *testing.T
 		t.Fatal(err)
 	}
 	pinProfile(t, opened, added.WorkID, profileID(t, cache, "Any"))
-	detail, err := library.NewSeriesReader(opened).Get(t.Context(), 7, added.WorkID, addNow)
+	detail, err := library.NewSeriesReader(opened).GetOf(t.Context(), tv.MediaType, 7, added.WorkID, addNow)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +256,7 @@ func TestASeriesTakesTheLibrarysOwnDefaultType(t *testing.T) {
 			t.Fatal(err)
 		}
 		pinProfile(t, opened, added.WorkID, profileID(t, cache, "Any"))
-		detail, err := library.NewSeriesReader(opened).Get(t.Context(), 7, added.WorkID, addNow)
+		detail, err := library.NewSeriesReader(opened).GetOf(t.Context(), tv.MediaType, 7, added.WorkID, addNow)
 		if err != nil || detail.Summary.Fields["series_type"] != tc.want {
 			t.Errorf("%s: series type = %q, %v; want %s", name, detail.Summary.Fields["series_type"], err, tc.want)
 		}
@@ -275,7 +275,7 @@ func TestASeriesAddedToAnAnimeLibraryIsAnime(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		detail, err := library.NewSeriesReader(opened).Get(t.Context(), 7, added.WorkID, addNow)
+		detail, err := library.NewSeriesReader(opened).GetOf(t.Context(), tv.MediaType, 7, added.WorkID, addNow)
 		if err != nil || detail.Summary.Fields["series_type"] != want {
 			t.Errorf("added to a %s library: series type = %q, %v; want %s", kind, detail.Summary.Fields["series_type"], err, want)
 		}

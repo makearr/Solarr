@@ -61,11 +61,6 @@ ORDER BY f.media_ref, mo.id`, itemID)
 	return files, rows.Err()
 }
 
-// TVCutoffPage is CutoffPageOf for TV: the season items of series.
-func (d Desired) TVCutoffPage(ctx context.Context, afterID, limit int64) ([]CutoffItem, error) {
-	return d.CutoffPageOf(ctx, "tv", afterID, limit)
-}
-
 // CutoffPageOf pages through the monitored COMPLETE, UPGRADABLE and PARTIAL items of the works of one media type by id.
 func (d Desired) CutoffPageOf(ctx context.Context, mediaType string, afterID, limit int64) ([]CutoffItem, error) {
 	rows, err := d.store.Read().QueryContext(ctx,

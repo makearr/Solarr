@@ -46,7 +46,7 @@ func TestAPersonPlacesAQueuedFileByChoosingTheSeriesAndTheEpisodeTheNameDoesNotS
 	if err != nil || workID == 0 {
 		t.Fatalf("workID = %d, err = %v", workID, err)
 	}
-	detail, err := library.NewSeriesReader(opened).Get(t.Context(), 3, workID, addNow)
+	detail, err := library.NewSeriesReader(opened).GetOf(t.Context(), tv.MediaType, 3, workID, addNow)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestIdentify_TheTitleInTheNameOutranksItsNumberButNotThePersonsChoice(t *te
 	if err != nil || workID == 0 {
 		t.Fatalf("workID = %d, err = %v", workID, err)
 	}
-	detail, err := library.NewSeriesReader(opened).Get(t.Context(), 3, workID, addNow)
+	detail, err := library.NewSeriesReader(opened).GetOf(t.Context(), tv.MediaType, 3, workID, addNow)
 	if err != nil {
 		t.Fatal(err)
 	}

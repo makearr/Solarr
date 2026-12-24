@@ -27,7 +27,7 @@ const shortestTitleKey = 4
 
 // episodeLister reads a series' episodes for a second look at files its numbers could not place.
 type episodeLister interface {
-	Get(ctx context.Context, categoryID, workID int64, now time.Time) (library.SeriesDetailRow, error)
+	GetOf(ctx context.Context, mediaType string, categoryID, workID int64, now time.Time) (library.SeriesDetailRow, error)
 }
 
 // secondLook reads one series' episodes once, for the files of a folder that its numbers did not place.
@@ -87,7 +87,7 @@ func (l *secondLook) series(ctx context.Context) library.SeriesDetailRow {
 		l.read = true
 		if l.workID != 0 && l.reader != nil {
 			// A failed read only leaves the files in the queue.
-			l.detail, _ = l.reader.Get(ctx, l.categoryID, l.workID, l.now)
+			l.detail, _ = l.reader.GetOf(ctx, MediaType, l.categoryID, l.workID, l.now)
 		}
 	}
 	return l.detail

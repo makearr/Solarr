@@ -123,7 +123,7 @@ func (s SharedFiles) placeOne(ctx context.Context, category settings.Category, w
 		return errors.New("no file of the other series can be read")
 	}
 	now := s.Clock.Now()
-	detail, err := s.Reader.Get(ctx, category.ID, workID, now)
+	detail, err := s.Reader.GetOf(ctx, MediaType, category.ID, workID, now)
 	if err != nil {
 		return err
 	}
