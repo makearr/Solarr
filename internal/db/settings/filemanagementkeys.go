@@ -77,6 +77,9 @@ var (
 	TagCopyLinkedFilesKey = NewLibraryKey(LibrarySettingDef{
 		Key: "tagging.tag_copy_linked_files", Tier: TierAdvanced, Section: "tagging", OwnYAML: true,
 	}, false)
+	TagVerifyAudioKey = NewLibraryKey(LibrarySettingDef{
+		Key: "tagging.verify_audio", Tier: TierAdvanced, Section: "tagging", OwnYAML: true,
+	}, true)
 )
 
 // fileManagementFromLibrarySettings overlays a library's saved file keys on the rest of its file management.
@@ -101,6 +104,7 @@ func fileManagementFromLibrarySettings(base FileManagement, snapshot *Snapshot, 
 	base.MergeArtistAliases = GetLibrary(snapshot, id, MergeArtistAliasesKey)
 	base.Tagging.Navidrome = GetLibrary(snapshot, id, NavidromeProfileKey)
 	base.Tagging.CopyLinkedFiles = GetLibrary(snapshot, id, TagCopyLinkedFilesKey)
+	base.Tagging.VerifyAudio = GetLibrary(snapshot, id, TagVerifyAudioKey)
 	return base
 }
 
@@ -119,8 +123,8 @@ func storeFileKeys(ctx context.Context, queries *settingsdb.Queries, categoryID 
 		WriteIDsToTagsKey.def.Key: f.Tagging.WriteIDs, ReplaceIDsInTagsKey.def.Key: f.Tagging.ReplaceIDs,
 		WriteMetadataToTagsKey.def.Key: f.Tagging.WriteMetadata, EmbedCoverInTagsKey.def.Key: f.Tagging.EmbedCover,
 		MergeArtistAliasesKey.def.Key: f.MergeArtistAliases, NavidromeProfileKey.def.Key: f.Tagging.Navidrome,
-		TagCopyLinkedFilesKey.def.Key: f.Tagging.CopyLinkedFiles,
-		MediaServerFilesKey.def.Key:   f.MediaServerFiles, SharedFileFallbackKey.def.Key: string(fallback),
+		TagCopyLinkedFilesKey.def.Key: f.Tagging.CopyLinkedFiles, TagVerifyAudioKey.def.Key: f.Tagging.VerifyAudio,
+		MediaServerFilesKey.def.Key: f.MediaServerFiles, SharedFileFallbackKey.def.Key: string(fallback),
 	} {
 		if err := putLibrarySetting(ctx, queries, categoryID, key, value); err != nil {
 			return err

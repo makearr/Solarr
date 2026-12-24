@@ -281,6 +281,10 @@ func (a fixtureAudio) WriteTags(context.Context, []mediatool.TagEdit) ([]mediato
 	return nil, nil
 }
 
+func (fixtureAudio) AudioStreamMD5(context.Context, string) (string, error) {
+	return "", mediatool.ErrToolMissing
+}
+
 func (a fixtureAudio) Fingerprint(_ context.Context, paths []string) ([]mediatool.Fingerprint, error) {
 	prints := make([]mediatool.Fingerprint, len(paths))
 	for i, p := range paths {

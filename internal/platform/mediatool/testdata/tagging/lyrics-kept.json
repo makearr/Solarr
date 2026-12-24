@@ -1,0 +1,56 @@
+{
+  "aiff": {
+    "TIT2": [
+      "Low Tide"
+    ],
+    "USLT::und": [
+      "first line"
+    ]
+  },
+  "flac": {
+    "lyrics": [
+      "first line"
+    ],
+    "title": [
+      "Low Tide"
+    ]
+  },
+  "m4a": {
+    "©lyr": [
+      "first line"
+    ],
+    "©nam": [
+      "Low Tide"
+    ]
+  },
+  "mp3": {
+    "TIT2": [
+      "Low Tide"
+    ],
+    "USLT::und": [
+      "first line"
+    ]
+  },
+  "ogg": {
+    "encoder": [
+      "Lavc libvorbis"
+    ],
+    "lyrics": [
+      "first line"
+    ],
+    "title": [
+      "Low Tide"
+    ]
+  },
+  "opus": {
+    "encoder": [
+      "Lavc libopus"
+    ],
+    "lyrics": [
+      "first line"
+    ],
+    "title": [
+      "Low Tide"
+    ]
+  }
+}

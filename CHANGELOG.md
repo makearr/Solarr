@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Tags are written to a copy that replaces the file only when its audio is unchanged (Settings > Libraries > Naming and tags, on by default). Without block cloning this writes each tagged file once more.
+- Fixed: tags could not be written into AIFF files at all.
 - Fixed: an episode whose file is gone from the library could not be imported again; the import took the missing file for a copy it still holds.
 - A skipped import says why in its row, and a video below 30 MB is reported as taken for a sample instead of "no library holds what this is".
 - Fixed: the import page's recent paths and the hidden columns of the artist and album lists were not remembered.

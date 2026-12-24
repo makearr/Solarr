@@ -13,6 +13,8 @@ GO_IMAGE    ?= golang:1
 NODE_IMAGE  ?= node:lts-alpine
 SQLC_IMAGE  ?= sqlc/sqlc:latest
 LINT_IMAGE  ?= golangci/golangci-lint:latest
+# The Go toolchain on the runtime image's own base, so the media tools under test are the shipped ones.
+MEDIA_IMAGE ?= golang:alpine
 
 # Generator versions are pinned, not floated: generated output is committed, so a generator that
 # changes its formatting turns every unrelated build red on the CI staleness check (ADR-31).
@@ -40,7 +42,7 @@ RUN_NODE    := docker run --rm -u $(UID):$(GID) $(DNS_FLAGS) $(MOUNT)/web -w /sr
 RUN_NODE_ROOT := docker run --rm -u $(UID):$(GID) $(DNS_FLAGS) $(MOUNT) \
                  -v solarr-npm:/tmp/.npm -e npm_config_cache=/tmp/.npm $(NODE_IMAGE)
 
-.PHONY: help verify build test race bench bench-drivers lint vet fmt fmt-check sqlc sqlc-check \
+.PHONY: help verify build test test-media tag-golden race bench bench-drivers lint vet fmt fmt-check sqlc sqlc-check \
         api web web-test web-dev e2e image image-local push scan-image builder binfmt milestone version cache-init clean-cache deps tidy \
         license-check pull audit
 
@@ -108,11 +110,11 @@ cache-init:
 	   done'
 
 ## ---- the gate: everything that must pass before a subsystem is "done" ----
-verify: pull fmt-check vet lint test sqlc-check license-check audit  ## Full check, as CI runs it
+verify: pull fmt-check vet lint test test-media sqlc-check license-check audit  ## Full check, as CI runs it
 
 # Images track channels, not versions: each verify picks up the newest toolchain.
 pull:       ## Refresh the floating toolchain images
-	@for i in $(GO_IMAGE) $(NODE_IMAGE) $(SQLC_IMAGE) $(LINT_IMAGE); do docker pull -q $$i >/dev/null || exit 1; done
+	@for i in $(GO_IMAGE) $(MEDIA_IMAGE) $(NODE_IMAGE) $(SQLC_IMAGE) $(LINT_IMAGE); do docker pull -q $$i >/dev/null || exit 1; done
 
 # Dependabot alerts on main surface at a release; this fails the commit that brings a known vulnerability in.
 audit: cache-init  ## Fail on a known vulnerability in a Go module the code reaches or any web package
@@ -130,6 +132,18 @@ build: cache-init  ## Build the binary (CGO_ENABLED=0, per ADR-30)
 
 test: cache-init  ## Unit tests. One package or test: make test PKG=./internal/jobs/... [RUN=TestName]
 	$(RUN_GO) go test -count=1 $(if $(RUN),-run '$(RUN)') $(or $(PKG),./...)
+
+# Root installs the tools, so the build cache stays inside the container and the module cache is only read.
+RUN_MEDIA := docker run --rm $(DNS_FLAGS) $(MOUNT) -v solarr-gopath:/go/pkg -e CGO_ENABLED=0 -e GOCACHE=/tmp/gocache \
+             -e GOFLAGS=-mod=readonly $(MEDIA_IMAGE) sh -c
+MEDIA_PKGS := ./internal/platform/mediatool/
+MEDIA_SETUP := apk add -q --no-cache ffmpeg py3-mutagen
+
+test-media: cache-init  ## Tests that need ffmpeg and mutagen: tag corpus, audio hashes, probes
+	$(RUN_MEDIA) '$(MEDIA_SETUP) && go test -count=1 $(MEDIA_PKGS)'
+
+tag-golden: cache-init  ## Rewrite the golden tag corpus after a deliberate change to the tag writer
+	$(RUN_MEDIA) '$(MEDIA_SETUP) && SOLARR_GOLDEN=1 go test -count=1 -run TestTagCorpus $(MEDIA_PKGS) && chown -R $(UID):$(GID) internal/platform/mediatool/testdata'
 
 race: cache-init  ## Tests with the race detector (needs CGO)
 	docker run --rm -u $(UID):$(GID) $(DNS_FLAGS) $(MOUNT) $(CACHE) -e GOCACHE=/.cache/go-build -e HOME=/tmp \

@@ -33,6 +33,10 @@ func (f fakeTagTool) WriteTags(context.Context, []mediatool.TagEdit) ([]mediatoo
 	return nil, nil
 }
 
+func (fakeTagTool) AudioStreamMD5(context.Context, string) (string, error) {
+	return "", mediatool.ErrToolMissing
+}
+
 func (f fakeTagTool) Fingerprint(context.Context, []string) ([]mediatool.Fingerprint, error) {
 	return nil, nil
 }

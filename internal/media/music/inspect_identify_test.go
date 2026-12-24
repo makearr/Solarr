@@ -275,6 +275,10 @@ func TestRefineUnitByAlbum_ADownloadIsMatchedAgainstTheAlbumItWasGrabbedFor(t *t
 // printsByPath fingerprints a file as its own path, so the AcoustID fake can answer per file.
 type printsByPath struct{}
 
+func (printsByPath) AudioStreamMD5(context.Context, string) (string, error) {
+	return "", mediatool.ErrToolMissing
+}
+
 func (printsByPath) Fingerprint(_ context.Context, paths []string) ([]mediatool.Fingerprint, error) {
 	prints := make([]mediatool.Fingerprint, len(paths))
 	for index, path := range paths {

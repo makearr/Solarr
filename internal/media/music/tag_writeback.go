@@ -69,6 +69,8 @@ type TagOptions struct {
 	Navidrome bool
 	// CopyLinkedFiles tags a separate copy of a file a download still links to; off, that file waits until the link is gone.
 	CopyLinkedFiles bool
+	// VerifyAudio tags a copy and takes it only when its audio packets equal the original's.
+	VerifyAudio bool
 }
 
 func (o TagOptions) any() bool { return o.WriteIDs || o.WriteMetadata || o.EmbedCover || o.Navidrome }
@@ -120,6 +122,8 @@ type tagRun struct {
 	written, current, failed int
 	// waiting counts files left alone because a download still links to them.
 	waiting int
+	// audioChanged counts writes thrown away because the audio differed afterwards.
+	audioChanged int
 	// progress counts files sent to the helper, for the status bar.
 	progress *jobs.Progress
 }
@@ -167,7 +171,10 @@ func (j *TagWritebackJob) Run(ctx context.Context, job jobs.Job) error {
 	if run.written+run.failed+run.waiting > 0 {
 		j.config.Logger.Info("tag writer finished",
 			slog.Int("written", run.written), slog.Int("already_current", run.current), slog.Int("failed", run.failed),
-			slog.Int("linked_to_a_download", run.waiting))
+			slog.Int("linked_to_a_download", run.waiting), slog.Int("audio_changed", run.audioChanged))
+	}
+	if run.audioChanged > 0 {
+		return fmt.Errorf("%s: %d files kept as they were, the audio differed after writing tags", TagWriteAudioChanged, run.audioChanged)
 	}
 	return nil
 }
@@ -178,6 +185,9 @@ func (j *TagWritebackJob) writeBatch(ctx context.Context, run *tagRun, candidate
 	var digests []string
 	var editOf []library.TagCandidate
 	var originals []string
+	// verify and before hold, per edit, whether the audio is compared and what the original file's mode and owner were.
+	var verify []bool
+	var before []fsx.FileInfo
 	// shared marks a file a download links to: its tagged copy is another object, which the next scan splits off.
 	var shared []bool
 	for _, candidate := range candidates {
@@ -220,9 +230,9 @@ func (j *TagWritebackJob) writeBatch(ctx context.Context, run *tagRun, candidate
 			run.waiting++
 			continue
 		}
-		// A cover grows the tag block, so the audio may be shifted: that edit, like a linked file, goes through a copy.
+		// A cover grows the tag block, so the audio may be shifted: that edit, like a linked or verified file, goes through a copy.
 		original := ""
-		if linked || edit.Cover != "" {
+		if linked || edit.Cover != "" || root.Options.VerifyAudio {
 			original = filePath
 			edit.Path = filePath + tagCopySuffix
 			if err := iogate.OnDisk(ctx, "", []string{filePath}, func() error { return j.copyFile(filePath, edit.Path) }); err != nil {
@@ -234,6 +244,8 @@ func (j *TagWritebackJob) writeBatch(ctx context.Context, run *tagRun, candidate
 		edits = append(edits, edit)
 		originals = append(originals, original)
 		shared = append(shared, linked)
+		verify = append(verify, root.Options.VerifyAudio)
+		before = append(before, info)
 		digests = append(digests, digest)
 		editOf = append(editOf, candidate)
 	}
@@ -263,7 +275,17 @@ func (j *TagWritebackJob) writeBatch(ctx context.Context, run *tagRun, candidate
 	now := j.config.Clock.Now().Unix()
 	for k, result := range results {
 		failure, digest := "", digests[k]
+		changedAudio := false
+		if result.Err == nil && verify[k] && len(result.Changed) > 0 {
+			err := j.verifyAudio(ctx, originals[k], edits[k].Path)
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			changedAudio = errors.Is(err, errAudioChanged)
+			result.Err = err
+		}
 		if result.Err == nil && originals[k] != "" && len(result.Changed) > 0 {
+			j.keepOwnership(edits[k].Path, before[k])
 			// Flushed first: after a crash the library path must hold a whole tagged file or the untouched original.
 			if err := j.config.FS.Sync(edits[k].Path); err != nil {
 				result.Err = fmt.Errorf("flush the tagged copy: %w", err)
@@ -272,6 +294,14 @@ func (j *TagWritebackJob) writeBatch(ctx context.Context, run *tagRun, candidate
 			}
 		}
 		switch {
+		case changedAudio:
+			// The digest stays: the same write would change the audio again, so it waits until the wanted tags differ.
+			failure = TagWriteAudioChanged
+			result.Changed = nil
+			run.failed++
+			run.audioChanged++
+			j.config.Logger.Warn("tag write changed the audio; the file is kept as it was",
+				slog.Int64("media_object_id", editOf[k].MediaObjectID))
 		case result.Err != nil:
 			// No digest for a failed write, or the next run takes the file as done and never tries again.
 			failure, digest = result.Err.Error(), ""
@@ -294,6 +324,44 @@ func (j *TagWritebackJob) writeBatch(ctx context.Context, run *tagRun, candidate
 	return nil
 }
 
+// TagWriteAudioChanged is the failure recorded for a file whose audio differed after a tag write.
+const TagWriteAudioChanged = "tag_write_audio_changed"
+
+var errAudioChanged = errors.New(TagWriteAudioChanged)
+
+// verifyAudio compares the audio packets of the tagged copy with the original's. An original that cannot be hashed
+// leaves the write unverified; a copy that cannot, next to an original that can, is not taken.
+func (j *TagWritebackJob) verifyAudio(ctx context.Context, original, tagged string) error {
+	var want, got string
+	err := iogate.OnDisk(ctx, "", []string{original}, func() (hashErr error) {
+		want, hashErr = j.config.Tool.AudioStreamMD5(ctx, original)
+		return hashErr
+	})
+	if err != nil {
+		j.config.Logger.Warn("tag write unverified: the audio could not be hashed", slog.String("file", original), slog.Any("error", err))
+		return nil
+	}
+	if err := iogate.OnDisk(ctx, "", []string{tagged}, func() (hashErr error) {
+		got, hashErr = j.config.Tool.AudioStreamMD5(ctx, tagged)
+		return hashErr
+	}); err != nil {
+		return fmt.Errorf("verify the tagged copy: %w", err)
+	}
+	if got != want {
+		return errAudioChanged
+	}
+	return nil
+}
+
+// keepOwnership gives the tagged copy the mode and owner of the file it replaces; a refusal leaves the copy's own.
+func (j *TagWritebackJob) keepOwnership(tagged string, original fsx.FileInfo) {
+	if original.Mode == 0 {
+		return
+	}
+	_ = j.config.FS.Chmod(tagged, original.Mode.Perm())
+	_ = j.config.FS.Chown(tagged, original.UID, original.GID)
+}
+
 // rehash records the size and quick hash the file has now; a file that cannot be read keeps its old record for the scan.
 func (j *TagWritebackJob) rehash(ctx context.Context, mediaObjectID int64, filePath string) error {
 	info, err := j.config.FS.Stat(filePath)
@@ -312,8 +380,12 @@ func (j *TagWritebackJob) rehash(ctx context.Context, mediaObjectID int64, fileP
 // tagCopySuffix names the private copy a file is tagged on before it replaces the original.
 const tagCopySuffix = ".solarr-tag"
 
-// copyFile makes a private copy of source at destination, atomically.
+// copyFile makes a private copy of source at destination: a block clone where the filesystem has one, else atomically.
 func (j *TagWritebackJob) copyFile(source, destination string) error {
+	_ = j.config.FS.Remove(destination) // a copy a crash left behind
+	if err := j.config.FS.Reflink(source, destination); err == nil {
+		return nil
+	}
 	in, err := j.config.FS.Open(source)
 	if err != nil {
 		return err

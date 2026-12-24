@@ -206,3 +206,23 @@ func TestUpdateCategory_LeavesWhatAScanMonitorsWhenNotNamed(t *testing.T) {
 		t.Errorf("after a rename = %q, %q, want Records still monitoring none", held.Name, held.MonitorDiscovered)
 	}
 }
+
+// A client that does not send the audio check keeps what the library has.
+func TestLibraryTagging_AnAbsentAudioCheckIsKept(t *testing.T) {
+	fixture, cookies, id := adminWithLibrary(t)
+	path := "/api/v1/categories/" + strconv.FormatInt(id, 10) + "/tagging"
+	const without = `{"write_ids":true,"replace_ids":false,"write_metadata":false,"embed_cover":false,"navidrome":false,"copy_linked_files":false`
+	for _, step := range []struct {
+		body string
+		want bool
+	}{{without + "}", true}, {without + `,"verify_audio":false}`, false}, {without + "}", false}} {
+		recorder := fixture.do(authedPut(t, cookies, path, step.body))
+		var saved gen.Tagging
+		if err := json.Unmarshal(recorder.Body.Bytes(), &saved); err != nil || saved.VerifyAudio == nil {
+			t.Fatalf("PUT %s = %d (%s)", step.body, recorder.Code, recorder.Body)
+		}
+		if *saved.VerifyAudio != step.want {
+			t.Errorf("after %s the check is %t, want %t", step.body, *saved.VerifyAudio, step.want)
+		}
+	}
+}

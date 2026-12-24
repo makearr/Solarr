@@ -14,6 +14,8 @@ func TestIONiceWrap_ZeroValueLeavesTheCommandAlone(t *testing.T) {
 
 func TestIONiceWrap_PutsTheClassAndLevelBeforeTheCommand(t *testing.T) {
 	ioniceOnce.Do(func() {})
+	installed := ionicePath
+	t.Cleanup(func() { ionicePath = installed }) // later tests of the package run real tools
 	ionicePath = "/usr/bin/ionice"
 	name, args := IONice{Class: 2, Level: 7}.Wrap("ffprobe", []string{"-i", "a.mkv"})
 	want := []string{"-c", "2", "-n", "7", "ffprobe", "-i", "a.mkv"}
