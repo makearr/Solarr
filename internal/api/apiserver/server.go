@@ -1237,6 +1237,7 @@ func New(config Config) (*Server, error) {
 			})
 			secured.Get("/downloaders/speeds", server.ListDownloaderSpeeds)
 			secured.Get("/metadata/providers", server.ListMetadataProviders)
+			secured.Put("/metadata/providers/acoustid/userkey", server.SetAcoustidUserKey)
 			secured.Put("/metadata/providers/{key}/apikey", func(w http.ResponseWriter, r *http.Request) {
 				server.SetMetadataProviderKey(w, r, chi.URLParam(r, "key"))
 			})

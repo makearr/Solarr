@@ -10,6 +10,11 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Searching for music to add lists tributes, karaoke and re-recordings below the originals, unless you search for them.
 - Names in other writing systems no longer count against a match: a Japanese, Chinese or Russian spelling beside a Latin one is treated as unknown, artist aliases are used when judging releases, and fullwidth, Traditional Chinese and kana spellings are recognised.
 - Matching tells recordings apart better: an instrumental, karaoke, remix or other mix is no longer taken for the song (nor a tribute or karaoke act for the artist, or "Vol. 3" for "Vol. 2"), while remasters, dash-written versions ("Song - Live") and live albums are still recognised.
+- A folder that loses most of more than 100 files in a full scan, such as a mount inside a root folder that went away, is held for you to accept instead of being marked missing.
+- Backups are checked: a copy of a damaged database is kept apart as `.damaged` and reported under health, and the newest sound backup is never rotated out.
+- A damaged library database that no backup can replace is rebuilt at start from what can still be read, keeping the damaged files in `db/recovery/`; `solarr salvage` does the same by hand.
+- AcoustID has a second key field, the user key of your account: AcoustID refuses lookups without it from 1 January 2027.
+- Last.fm, Discogs, Spotify, ComicVine, Metron, MyAnimeList and AniDB keys can be entered under Settings > Metadata. A Last.fm key refused for lack of Last.fm Pro shows as such, and Discover keeps the other sources.
 - Tags are written to a copy that replaces the file only when its audio is unchanged (Settings > Libraries > Naming and tags, on by default). Without block cloning this writes each tagged file once more.
 - Fixed: tags could not be written into AIFF files at all.
 - Fixed: an episode whose file is gone from the library could not be imported again; the import took the missing file for a copy it still holds.

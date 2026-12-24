@@ -161,7 +161,9 @@ func (p *process) musicModule() music.Module {
 	realign := func(ctx context.Context, workID int64) error {
 		return music.AlignClaimedFiles(ctx, &desired, clock.NewSystem(), workID)
 	}
-	return music.Module{Identifying: p.musicImporter(), Feeds: p.musicFeeds(), AcoustIDConfigured: func() bool { return p.cache.Snapshot().AcoustIDConfigured() }, Registrations: p.musicJobs(), Realign: realign, Files: p.musicFiles(), Passes: passes, Feed: feed, CutoffJob: check, Following: following, Searching: searching, Rename: &rename, Sweep: scan.Sweep{
+	return music.Module{Identifying: p.musicImporter(), Feeds: p.musicFeeds(), AcoustIDConfigured: func() bool { return p.cache.Snapshot().AcoustIDConfigured() }, AcoustIDUserKeyMissing: func() bool {
+		return *p.cache.Snapshot().MetadataSettings().AcoustID && !p.cache.Snapshot().AcoustIDUserKeyStored()
+	}, Registrations: p.musicJobs(), Realign: realign, Files: p.musicFiles(), Passes: passes, Feed: feed, CutoffJob: check, Following: following, Searching: searching, Rename: &rename, Sweep: scan.Sweep{
 		Consumer: consumer,
 		Include:  music.IsMusicFile,
 		Housekeeping: music.NewHousekeeping(music.HousekeepingConfig{
@@ -1224,7 +1226,7 @@ func spokenWordLibrary(categories []settings.Category, mediaType string, categor
 func (p *process) lastFMFeeds() media.Recommending {
 	key := p.providerKey(settings.SourceLastFM)
 	return lastfmfeeds.Feeds{
-		Charts:         lastfm.New(p.providerClient(providerLastFM, nil, httpx.ClientConfig{}), key),
+		Charts:         lastfm.New(p.providerClient(providerLastFM, nil, httpx.ClientConfig{KeepErrorBody: true}), key),
 		Names:          persons.MusicNames{Provider: p.musicBrainzProvider()},
 		Taste:          musicTaste{pool: library.NewRecommendations(p.library)},
 		ArtistProvider: music.ProviderArtist, AlbumProvider: music.ProviderReleaseGroup, Clock: clock.NewSystem(),

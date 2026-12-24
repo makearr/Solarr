@@ -128,6 +128,7 @@ func (s *Server) metadataSettingsView() gen.MetadataSettings {
 		BrainzmashUserAgent: stored.BrainzMashUserAgent, SourceOrder: &order, TvSources: &tvSources, MovieSources: &movieSources,
 		CoverSources: &covers, Wikidata: stored.Wikidata, Acoustid: stored.AcoustID,
 		AcoustidApiKey:       &gen.SecretMask{HasValue: s.auth.Settings.Snapshot().AcoustIDConfigured()},
+		AcoustidUserKey:      &gen.SecretMask{HasValue: s.auth.Settings.Snapshot().AcoustIDUserKeyStored()},
 		Theaudiodb:           stored.TheAudioDB,
 		TheaudiodbApiKey:     &gen.SecretMask{HasValue: s.auth.Settings.Snapshot().TheAudioDBConfigured()},
 		TmdbApiKey:           &gen.SecretMask{HasValue: s.auth.Settings.Snapshot().TMDBConfigured()},

@@ -41,12 +41,17 @@ func (f *fakeTransport) RoundTrip(request *http.Request) (*http.Response, error)
 
 func newClient(t *testing.T, transport http.RoundTripper, key string) acoustid.Client {
 	t.Helper()
+	return newClientWithUser(t, transport, key, nil)
+}
+
+func newClientWithUser(t *testing.T, transport http.RoundTripper, key string, user func() string) acoustid.Client {
+	t.Helper()
 	fake := clock.NewFakeAtEpoch()
 	http := httpx.NewClient(fake, httpx.NewGuard(nil, nil, nil),
 		httpx.NewLimiter(fake, httpx.Config{Defaults: httpx.Limits{}}, httpx.NoJitter),
 		httpx.NewBreaker(fake, httpx.BreakerConfig{FailureThreshold: 100, Cooldown: time.Minute}),
-		httpx.ClientConfig{Provider: acoustid.Name, UserAgent: "test", Transport: transport})
-	return acoustid.New(http, "https://acoustid.invalid/v2", func() string { return key })
+		httpx.ClientConfig{Provider: acoustid.Name, UserAgent: "test", Transport: transport, KeepErrorBody: true})
+	return acoustid.New(http, "https://acoustid.invalid/v2", func() string { return key }, user)
 }
 
 const goodBody = `{"status":"ok","results":[
@@ -194,5 +199,36 @@ func TestLookup_CarriesTheNamesAndJoinsAnArtistCredit(t *testing.T) {
 	if len(matches) != 1 || len(matches[0].Recordings) != 1 ||
 		!reflect.DeepEqual(matches[0].Recordings[0], want) {
 		t.Errorf("recordings = %+v, want %+v", matches, want)
+	}
+}
+
+// Error 21 turns the rung off until a user key is stored, which then travels with every lookup.
+func TestLookup_AsksForAUserKeyOnceRefused(t *testing.T) {
+	transport := &fakeTransport{statusCode: http.StatusBadRequest, body: `{"status":"error","error":{"code":21,"message":"user_key_required"}}`}
+	user := ""
+	client := newClientWithUser(t, transport, "key", func() string { return user })
+
+	_, err := client.Lookup(t.Context(), "AQAD", 3*time.Minute)
+	if !errors.Is(err, acoustid.ErrUserKeyRequired) || !errors.Is(err, acoustid.ErrNoKey) {
+		t.Fatalf("err = %v, want ErrUserKeyRequired", err)
+	}
+	if transport.lastQuery.Has("user") || client.Enabled() {
+		t.Errorf("sent user=%q, Enabled=%v", transport.lastQuery.Get("user"), client.Enabled())
+	}
+
+	user, transport.statusCode, transport.body = "mine", 0, goodBody
+	if !client.Enabled() {
+		t.Fatal("a stored user key must turn the rung back on")
+	}
+	if _, err := client.Lookup(t.Context(), "AQAD", 3*time.Minute); err != nil || transport.lastQuery.Get("user") != "mine" {
+		t.Errorf("err = %v, user = %q", err, transport.lastQuery.Get("user"))
+	}
+}
+
+func TestLookup_AnotherRefusalStaysAFailure(t *testing.T) {
+	client := newClient(t, &fakeTransport{statusCode: http.StatusBadRequest, body: `{"status":"error","error":{"code":4,"message":"invalid API key"}}`}, "key")
+	_, err := client.Lookup(t.Context(), "AQAD", 3*time.Minute)
+	if err == nil || errors.Is(err, acoustid.ErrNoKey) || !client.Enabled() {
+		t.Errorf("err = %v, Enabled = %v", err, client.Enabled())
 	}
 }

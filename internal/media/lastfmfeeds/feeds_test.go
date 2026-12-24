@@ -166,3 +166,10 @@ func TestAKeyThatVanishedIsASourceUnavailableAndAFeedItDoesNotHaveIsNotWired(t *
 		t.Errorf("upcoming: err = %v", err)
 	}
 }
+
+func TestARefusedKeyIsASourceUnavailable(t *testing.T) {
+	f := feeds(&charts{err: lastfm.ErrKeyRefused}, names{}, taste{}, true)
+	if _, _, err := f.Recommend(t.Context(), media.RecommendQuery{Feed: feedOf("artist", media.RecommendTrending), Page: 1}); !errors.Is(err, media.ErrSourceUnavailable) {
+		t.Errorf("err = %v", err)
+	}
+}

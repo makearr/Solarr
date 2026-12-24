@@ -648,3 +648,22 @@ func TestClient_OneAllowedRedirectMeansNoRedirectIsFollowed(t *testing.T) {
 		}
 	}
 }
+
+func TestARefusalKeepsItsBodyOnlyWhenAskedTo(t *testing.T) {
+	for _, keep := range []bool{true, false} {
+		wall := clock.NewSystem()
+		client := httpx.NewClient(wall, httpx.NewGuard(nil, nil, nil), httpx.NewLimiter(wall, httpx.Config{}, httpx.NoJitter), httpx.NewBreaker(wall, httpx.BreakerConfig{}),
+			httpx.ClientConfig{Provider: "fake", KeepErrorBody: keep, Transport: roundTripperFunc(func(r *http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: http.StatusBadRequest, Body: io.NopCloser(strings.NewReader("why")), Header: http.Header{}, Request: r}, nil
+			})})
+		err := client.GetJSON(t.Context(), "https://api.invalid/x", 100, nil)
+		var status *httpx.StatusError
+		if !errors.As(err, &status) || (string(status.Body) == "why") != keep || strings.Contains(err.Error(), "why") {
+			t.Errorf("keep=%v: err = %v, body = %q", keep, err, status.Body)
+		}
+	}
+}
+
+type roundTripperFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripperFunc) RoundTrip(request *http.Request) (*http.Response, error) { return f(request) }

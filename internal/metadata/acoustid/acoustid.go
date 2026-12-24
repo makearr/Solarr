@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/makearr/Solarr/internal/platform/httpx"
@@ -24,6 +25,13 @@ const DefaultBaseURL = "https://api.acoustid.org/v2"
 
 // ErrNoKey means no API key is configured, so the rung reports itself disabled rather than failing (D12); skipped files re-run once a key appears.
 var ErrNoKey = errors.New("acoustid: no API key configured")
+
+// ErrUserKeyRequired means AcoustID refused a lookup that carried no user key (error 21, required from 2027-01-01); it
+// reads as ErrNoKey, so what is skipped runs again once one is stored.
+var ErrUserKeyRequired = fmt.Errorf("acoustid: lookups need your own user key: %w", ErrNoKey)
+
+// codeUserKeyRequired is AcoustID's error code for a lookup without a user key.
+const codeUserKeyRequired = 21
 
 // MinScore is the floor a match must clear. AcoustID scores 0..1 and returns
 // weak matches freely; below this they are guesses, and a wrong identity is
@@ -64,19 +72,33 @@ type Client struct {
 	// key is read per call rather than captured, so entering one in the
 	// interface takes effect without a restart (D12).
 	key func() string
+	// userKey is the account's own key, sent beside the application key; nil or empty sends none.
+	userKey func() string
+	// refused is set once a lookup without a user key was turned away, and shared by every copy.
+	refused *atomic.Bool
 }
 
-// New builds a client. baseURL empty means DefaultBaseURL.
-func New(client *httpx.Client, baseURL string, key func() string) Client {
+// New builds a client. baseURL empty means DefaultBaseURL. client must keep error bodies, which carry AcoustID's code.
+func New(client *httpx.Client, baseURL string, key, userKey func() string) Client {
 	if baseURL == "" {
 		baseURL = DefaultBaseURL
 	}
-	return Client{http: client, baseURL: strings.TrimSuffix(baseURL, "/"), key: key}
+	return Client{http: client, baseURL: strings.TrimSuffix(baseURL, "/"), key: key, userKey: userKey, refused: &atomic.Bool{}}
 }
 
 // Enabled reports whether a key is configured. Callers use it to say "disabled:
-// no key" rather than reporting a lookup failure for something never set up.
-func (c Client) Enabled() bool { return c.key != nil && c.key() != "" }
+// no key" rather than reporting a lookup failure for something never set up. It is also false once AcoustID asked for
+// a user key that is not stored.
+func (c Client) Enabled() bool {
+	return c.key != nil && c.key() != "" && (c.refused == nil || !c.refused.Load() || c.user() != "")
+}
+
+func (c Client) user() string {
+	if c.userKey == nil {
+		return ""
+	}
+	return c.userKey()
+}
 
 // Lookup answers matches for one fingerprint, best first, dropping anything
 // below MinScore. A fingerprint with no match at all is not an error: most
@@ -91,6 +113,10 @@ func (c Client) Lookup(ctx context.Context, fingerprint string, duration time.Du
 
 	query := url.Values{}
 	query.Set("client", c.key())
+	user := c.user()
+	if user != "" {
+		query.Set("user", user)
+	}
 	query.Set("fingerprint", fingerprint)
 	query.Set("duration", strconv.Itoa(int(duration.Seconds())))
 	// recordings gives ids and releasegroups the albums they sit on (a recording alone does not say); space-separated, never "+", else AcoustID answers bare ids with no metadata.
@@ -99,7 +125,16 @@ func (c Client) Lookup(ctx context.Context, fingerprint string, duration time.Du
 
 	var decoded response
 	if err := c.postForm(ctx, c.baseURL+"/lookup", query, &decoded); err != nil {
-		return nil, fmt.Errorf("acoustid: lookup: %w", err)
+		var status *httpx.StatusError
+		if !errors.As(err, &status) || json.Unmarshal(status.Body, &decoded) != nil || decoded.Error.Code != codeUserKeyRequired {
+			return nil, fmt.Errorf("acoustid: lookup: %w", err)
+		}
+	}
+	if decoded.Error.Code == codeUserKeyRequired {
+		if user == "" && c.refused != nil {
+			c.refused.Store(true)
+		}
+		return nil, ErrUserKeyRequired
 	}
 	if decoded.Status != "ok" {
 		return nil, fmt.Errorf("acoustid: lookup refused: %s", decoded.Error.Message)
@@ -149,6 +184,7 @@ func (c Client) Lookup(ctx context.Context, fingerprint string, duration time.Du
 type response struct {
 	Status string `json:"status"`
 	Error  struct {
+		Code    int    `json:"code"`
 		Message string `json:"message"`
 	} `json:"error"`
 	Results []struct {

@@ -282,3 +282,28 @@ func TestSystemHealth_AsksTheDownloadClientsOnlyWhileSomethingDownloads(t *testi
 		t.Fatalf("checks = %+v after %d asks, want one", got, asked)
 	}
 }
+
+func TestSystemHealth_ADamagedBackupStaysUntilALaterOnePasses(t *testing.T) {
+	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	sound := apiserver.BackupFileRow{Name: "solarr-backup.x.tar.zst", TakenAt: now.Add(-2 * time.Hour)}
+	damaged := apiserver.BackupFileRow{Name: "library.db.rotation.x.damaged", TakenAt: now.Add(-time.Hour)}
+	health := func(rows ...apiserver.BackupFileRow) SystemHealth { return SystemHealth{Backups: fakeBackups(rows)} }
+	want := []apiserver.HealthCheck{{
+		ID: "backup_damaged", Severity: apiserver.HealthError,
+		Message: "A backup found damage and is kept as library.db.rotation.x.damaged in the backup folder; the older backups are kept too. Restart Solarr to have the database checked and, if it is damaged, restored.",
+		Link:    "/settings/backups",
+	}}
+	if got := health(sound, damaged).damagedBackup(t.Context()); !reflect.DeepEqual(got, want) {
+		t.Fatalf("checks = %+v, want %+v", got, want)
+	}
+	later := apiserver.BackupFileRow{Name: "solarr-backup.y.tar.zst", TakenAt: now}
+	if got := health(sound, damaged, later).damagedBackup(t.Context()); got != nil {
+		t.Fatalf("after a sound backup: checks = %+v", got)
+	}
+	// A damaged copy is no recent backup either.
+	stale := health(apiserver.BackupFileRow{TakenAt: now.Add(-30 * 24 * time.Hour)}, damaged)
+	stale.BackupInterval, stale.Now = func(time.Time) time.Duration { return 7 * 24 * time.Hour }, func() time.Time { return now }
+	if got := stale.staleBackup(t.Context()); len(got) != 1 {
+		t.Fatalf("stale checks = %+v", got)
+	}
+}

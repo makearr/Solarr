@@ -52,6 +52,17 @@ func newGoldenServer(t *testing.T) goldenServer {
 // newGoldenServerWith is newGoldenServer with further media types registered beside music and TV.
 func newGoldenServerWith(t *testing.T, extra ...media.Module) goldenServer {
 	t.Helper()
+	return newGoldenProcess(t, mediatool.New(nil, 0), extra...)
+}
+
+// newGoldenServerUsing reads and writes files through tool instead of the real programs.
+func newGoldenServerUsing(t *testing.T, tool mediatool.Tool) goldenServer {
+	t.Helper()
+	return newGoldenProcess(t, tool)
+}
+
+func newGoldenProcess(t *testing.T, tool mediatool.Tool, extra ...media.Module) goldenServer {
+	t.Helper()
 	ctx := t.Context()
 	root := t.TempDir()
 
@@ -77,7 +88,7 @@ func newGoldenServerWith(t *testing.T, extra ...media.Module) goldenServer {
 	running := &process{
 		timings: &timings{rec: measure.New(clock.NewSystem())},
 		build:   Build{Version: "golden"}, config: loaded, fsys: fsx.NewOS(), logger: slog.New(ring), logRing: ring,
-		timezone: "UTC", configPath: filepath.Join(root, "config.yml"), tool: mediatool.New(nil, 0), extraMedia: extra,
+		timezone: "UTC", configPath: filepath.Join(root, "config.yml"), tool: tool, extraMedia: extra,
 	}
 	t.Cleanup(running.close)
 
@@ -125,6 +136,10 @@ type goldenLibraries struct {
 	series, actor        int64
 	network              int64
 	musicRoot, seriesTop int64
+	// albumFiles are the two files the seeded album holds, when not the usual ones.
+	albumFiles [2]string
+	// placeAlbumFiles links each file to its track, as an import would.
+	placeAlbumFiles bool
 }
 
 func profileNamed(t *testing.T, snapshot *settings.Snapshot, name string) int64 {
@@ -199,9 +214,16 @@ func (g goldenServer) seedAlbum(ctx context.Context, t *testing.T, libraries gol
 	opened := g.process.library
 	const releaseGroup, release = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
 
+	paths := libraries.albumFiles
+	if paths == [2]string{} {
+		paths = [2]string{
+			"Amber Lanterns/Quiet Orchards (2019)/Amber Lanterns - 01 - First Light.flac",
+			"Amber Lanterns/Quiet Orchards (2019)/Amber Lanterns - 02 - Low Tide.flac",
+		}
+	}
 	files, err := library.NewPhysical(opened).RegisterBatch(ctx, libraries.musicRoot, []library.PhysicalFile{
-		{RelPath: "Amber Lanterns/Quiet Orchards (2019)/Amber Lanterns - 01 - First Light.flac", SizeBytes: 31_000_000, QuickHash: "golden-a1", FirstSeenAt: goldenSeededAt},
-		{RelPath: "Amber Lanterns/Quiet Orchards (2019)/Amber Lanterns - 02 - Low Tide.flac", SizeBytes: 28_000_000, QuickHash: "golden-a2", FirstSeenAt: goldenSeededAt},
+		{RelPath: paths[0], SizeBytes: 31_000_000, QuickHash: "golden-a1", FirstSeenAt: goldenSeededAt},
+		{RelPath: paths[1], SizeBytes: 28_000_000, QuickHash: "golden-a2", FirstSeenAt: goldenSeededAt},
 	})
 	if err != nil {
 		t.Fatalf("RegisterBatch: %v", err)
@@ -254,8 +276,15 @@ func (g goldenServer) seedAlbum(ctx context.Context, t *testing.T, libraries gol
 
 	profile := profileNamed(t, g.process.cache.Snapshot(), shippedDefaultQualityProfileName)
 	request := library.AlbumRequest{WorkID: albumID, EditionID: resolved[0].EditionID, CategoryID: libraries.music, ProfileID: profile, Monitored: true}
-	if _, err := library.NewDesired(opened).EnsureAlbumItem(ctx, request); err != nil {
+	item, err := library.NewDesired(opened).EnsureAlbumItem(ctx, request)
+	if err != nil {
 		t.Fatalf("EnsureAlbumItem: %v", err)
+	}
+	if libraries.placeAlbumFiles {
+		placed := []library.AlignedFile{{MediaObjectID: files[0].MediaObjectID, MediaRef: "disc1:track1"}, {MediaObjectID: files[1].MediaObjectID, MediaRef: "disc1:track2"}}
+		if err := library.NewDesired(opened).RecordAlignment(ctx, item.ID, albumID, placed, goldenSeededAt.Unix()); err != nil {
+			t.Fatalf("RecordAlignment: %v", err)
+		}
 	}
 	return albumID, artistID
 }
