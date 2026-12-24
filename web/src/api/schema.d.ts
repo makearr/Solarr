@@ -302,6 +302,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/logs/problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Warnings and errors since the start, grouped, the most recently seen first. */
+        get: operations["listLogProblems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/logs/problems/{id}/reviewed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a problem seen until it happens again. */
+        post: operations["reviewLogProblem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/logs/client": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log a fault of the web interface. Rate limited; nothing leaves the instance. */
+        post: operations["reportClientError"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gather a redacted diagnostics bundle to read before downloading. Nothing is sent anywhere. */
+        post: operations["buildDiagnostics"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/diagnostics/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The bundle last built, as a zip. */
+        get: operations["downloadDiagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/backups": {
         parameters: {
             query?: never;
@@ -641,6 +726,23 @@ export interface paths {
          * @description The path is probed for existence and writability before it is accepted, so a typo or a volume the container cannot write surfaces here rather than at the first import.
          */
         post: operations["addRootFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rootfolders/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is wrong or doubtful about a folder before it is made a library root. Adds nothing. */
+        get: operations["checkRootFolder"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1557,6 +1659,26 @@ export interface paths {
         get: operations["listMetadataProviders"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/metadata/providers/{key}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a failing provider again now.
+         * @description The next request is the probe; a provider still down pauses again. A pause the provider itself asked for (429) stays.
+         */
+        post: operations["resumeMetadataProvider"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9695,6 +9817,8 @@ export interface components {
             started_at?: string;
         };
         MetadataProviderInfo: {
+            /** @description Requests sent in each of the last 24 hours, this hour last. */
+            calls: number[];
             /**
              * @description How it stands now. failing is repeated errors, paused is its own rate limit or daily quota.
              * @enum {string}
@@ -11310,6 +11434,42 @@ export interface components {
             message: string;
             /** @description The record's own attributes, rendered as key=value in the order they were logged. */
             attrs?: string[];
+        };
+        LogProblem: {
+            id: string;
+            level: string;
+            message: string;
+            /** @description The error with what differs between occurrences taken out. */
+            shape: string;
+            count: number;
+            /** Format: date-time */
+            first: string;
+            latest: components["schemas"]["LogRecord"];
+            reviewed: boolean;
+        };
+        Diagnostics: {
+            id: string;
+            files: components["schemas"]["DiagnosticsFile"][];
+        };
+        DiagnosticsFile: {
+            name: string;
+            text: string;
+        };
+        RootFolderCheck: {
+            /** @description Why the folder would be refused. */
+            problem?: string;
+            warnings: components["schemas"]["RootFolderWarning"][];
+        };
+        RootFolderWarning: {
+            /** @enum {string} */
+            code: "inside_root" | "holds_root" | "overlaps_download" | "container_layer";
+            /** @description The other folder concerned. */
+            path?: string;
+        };
+        ClientError: {
+            message: string;
+            stack?: string;
+            page?: string;
         };
         /** @description One backup file on disk. */
         BackupFile: {
@@ -16792,6 +16952,124 @@ export interface operations {
             401: components["responses"]["Problem"];
         };
     };
+    listLogProblems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per kind of problem. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogProblem"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    reviewLogProblem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    reportClientError: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientError"];
+            };
+        };
+        responses: {
+            /** @description Taken */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+        };
+    };
+    buildDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Strike out file paths as well. */
+                    hide_paths: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The bundle's files as they would be downloaded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Diagnostics"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    downloadDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A zip of the files. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
     listBackups: {
         parameters: {
             query?: never;
@@ -17437,6 +17715,8 @@ export interface operations {
                 "application/json": {
                     path: string;
                     label?: string;
+                    /** @description Start the root read only, as for a folder taken over from an *Arr that still runs. */
+                    read_only?: boolean;
                 };
             };
         };
@@ -17454,6 +17734,29 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    checkRootFolder: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The refusal, if any, else warnings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RootFolderCheck"];
+                };
+            };
+            403: components["responses"]["Problem"];
         };
     };
     deleteRootFolder: {
@@ -18982,6 +19285,28 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+        };
+    };
+    resumeMetadataProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     setMetadataProviderKey: {

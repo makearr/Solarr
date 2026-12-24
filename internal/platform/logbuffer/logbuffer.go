@@ -32,6 +32,8 @@ type buffer struct {
 	// start is the oldest record's index once the ring has wrapped.
 	start int
 	full  bool
+	// problems groups the warnings and errors by fingerprint.
+	problems map[string]*Problem
 }
 
 // Ring is an slog.Handler keeping the last capacity records and passing every one to the handler it wraps; bounded by count, which an operator can reason about.
@@ -61,10 +63,19 @@ func (r *Ring) Enabled(ctx context.Context, level slog.Level) bool {
 // returned, but the record is kept either way -- the buffer's whole purpose is
 // being readable when the real sink is not.
 func (r *Ring) Handle(ctx context.Context, record slog.Record) error {
+	if attrs, ok := ctx.Value(contextKey{}).([]slog.Attr); ok {
+		record = record.Clone()
+		record.AddAttrs(attrs...)
+	}
 	captured := Record{Time: record.Time, Level: record.Level.String(), Message: record.Message}
 	captured.Attrs = append(captured.Attrs, r.attrs...)
+	var failure string
 	record.Attrs(func(attr slog.Attr) bool {
-		captured.Attrs = append(captured.Attrs, r.group+attr.Key+"="+attr.Value.String())
+		value := attr.Value.Resolve().String()
+		captured.Attrs = append(captured.Attrs, r.group+attr.Key+"="+value)
+		if attr.Key == "error" || attr.Key == "panic" {
+			failure = value
+		}
 		return true
 	})
 
@@ -75,6 +86,9 @@ func (r *Ring) Handle(ctx context.Context, record slog.Record) error {
 		r.buf.records[r.buf.start] = captured
 		r.buf.start = (r.buf.start + 1) % r.buf.capacity
 		r.buf.full = true
+	}
+	if record.Level >= slog.LevelWarn {
+		r.buf.noteLocked(captured, failure)
 	}
 	r.buf.mu.Unlock()
 
@@ -106,6 +120,8 @@ type Filter struct {
 	// Contains matches the message or any attribute, case-insensitively.
 	// Empty matches everything.
 	Contains string
+	// Attr keeps only records carrying exactly this key=value.
+	Attr string
 	// Limit caps how many are returned, newest first. Zero means all of them.
 	Limit int
 }
@@ -123,7 +139,7 @@ func (r *Ring) Records(filter Filter) []Record {
 		if !levelAtLeast(record.Level, filter.MinLevel) {
 			continue
 		}
-		if needle != "" && !matches(record, needle) {
+		if filter.Attr != "" && !slices.Contains(record.Attrs, filter.Attr) || needle != "" && !matches(record, needle) {
 			continue
 		}
 		matched = append(matched, record)

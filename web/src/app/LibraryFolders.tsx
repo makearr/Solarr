@@ -19,6 +19,7 @@ import { addFormStyle, inputStyle, labelStyle } from "@/ui/form";
 import { KindSelect } from "./LibraryKindSelect";
 import { LibrarySettingControl } from "./LibrarySettingControl";
 import { PathPicker } from "./PathPicker";
+import { PathWarnings } from "./PathWarnings";
 
 type Category = components["schemas"]["LibraryCategory"];
 const NEW_FOLDER = "";
@@ -72,7 +73,13 @@ function FolderChoice({
         </label>
       )}
       {existing === NEW_FOLDER && (
-        <PathPicker value={path} onChange={onPath} recent={[]} label={t("libraryFolders.path")} placeholder="/media/library" />
+        <>
+          <PathPicker value={path} onChange={onPath} recent={[]} label={t("libraryFolders.path")} placeholder="/media/library" />
+          {/* Held open, so a warning arriving after typing does not push the buttons below. */}
+          <div className="min-h-8">
+            <PathWarnings path={path} />
+          </div>
+        </>
       )}
     </>
   );

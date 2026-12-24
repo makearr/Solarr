@@ -54,6 +54,8 @@ type Config struct {
 	LibraryRoots    func(ctx context.Context) ([]string, error)
 	DownloadFolders func(ctx context.Context) ([]string, error)
 	References      func(ctx context.Context) (References, error)
+	// Pending is References' own Pending alone, cheap enough to ask before every entry.
+	Pending func(ctx context.Context) ([]string, error)
 	// Ignored are name pieces, category names and hashes left alone.
 	Ignored func() []string
 	// Recycle moves one file into the recycle bin kept under root.
@@ -449,8 +451,12 @@ func (f Finder) Run(ctx context.Context) (Report, int, error) {
 			break
 		}
 		position += len(entries)
+		references, err := f.Config.References(ctx)
+		if err != nil {
+			return report, removed, errors.Join(append(failures, err)...)
+		}
 		for _, entry := range entries {
-			current, still, err := f.again(ctx, held, entry)
+			current, still, err := f.again(ctx, held, references.Hashes, entry)
 			if err == nil && still {
 				err = f.recycle(ctx, current)
 			}
@@ -477,13 +483,13 @@ func silentOwner(held []holding, next []Entry) Report {
 }
 
 // again answers the entry as it is now, and false for one that has changed since the scan.
-func (f Finder) again(ctx context.Context, held []holding, entry Entry) (Entry, bool, error) {
-	references, err := f.Config.References(ctx)
+func (f Finder) again(ctx context.Context, held []holding, hashes map[string]string, entry Entry) (Entry, bool, error) {
+	pending, err := f.Config.Pending(ctx)
 	if err != nil {
 		return entry, false, err
 	}
 	name := path.Base(entry.Path)
-	if claimed(entry.Path, claimsOf(held, references)) || isIgnored(f.Config.Ignored(), entry.Category, name, entry.Path, references.Hashes) {
+	if claimed(entry.Path, claimsOf(held, References{Pending: pending})) || isIgnored(f.Config.Ignored(), entry.Category, name, entry.Path, hashes) {
 		return entry, false, nil
 	}
 	current := Entry{Client: entry.Client, Category: entry.Category, Path: entry.Path, root: entry.root}

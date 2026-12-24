@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+import { api } from "@/api/client";
 
 import { starterProfile } from "./QualityStep";
-import { buildTasks, foldersOf, syncOptions } from "./runSetup";
+import { buildTasks, foldersOf, runTasks, syncOptions } from "./runSetup";
 import { DEFAULT_CHOICES, EMPTY_WIZARD, stepsOf, suggestedLanguages, type WizardConnection, type WizardLibrary, type WizardState } from "./wizardState";
 
 const library: WizardLibrary = { key: "arr-3", name: "Movies", mediaType: "movie", kind: "", folders: [], starter: "arr" };
@@ -80,5 +82,36 @@ describe("suggestedLanguages", () => {
     };
     expect(suggestedLanguages(state)).toEqual(["ja", "en", "de"]);
     expect(suggestedLanguages(EMPTY_WIZARD)).toEqual([]);
+  });
+});
+
+describe("runTasks", () => {
+  it("starts a folder taken over from an app read only while running beside it, and a typed folder not", async () => {
+    const bodies: unknown[] = [];
+    vi.spyOn(api, "GET").mockResolvedValue({ data: [], response: new Response() } as never);
+    vi.spyOn(api, "POST").mockImplementation((async (path: string, options: { body: unknown }) => {
+      if (path === "/rootfolders") bodies.push(options.body);
+      return { data: { id: 1 }, response: new Response() };
+    }) as never);
+    const typed: WizardState = { ...EMPTY_WIZARD, path: "fresh", libraries: [{ ...library, key: "new", madeId: 7, folders: ["/media"], starter: "keep" }] };
+    await runTasks(typed, () => {}, () => {});
+    const adopted: WizardState = { ...typed, libraries: [{ ...library, madeId: 7, starter: "keep" }], connections: [connection] };
+    await runTasks(adopted, () => {}, () => {});
+    await runTasks({ ...adopted, companion: false }, () => {}, () => {});
+    vi.restoreAllMocks();
+    expect(bodies.slice(0, 2)).toEqual([{ path: "/media", read_only: false }, { path: "/mnt/movies", read_only: true }]);
+    expect(bodies.at(-1)).toEqual({ path: "/4k", read_only: false });
+  });
+
+  it("does not write a library down as done when attaching its folder is not confirmed", async () => {
+    const fresh: WizardState = { ...EMPTY_WIZARD, path: "fresh", libraries: [{ ...library, key: "new", madeId: 7, folders: ["/media"], starter: "keep" }] };
+    vi.spyOn(api, "GET").mockResolvedValue({ data: [{ id: 1, path: "/media" }], response: new Response() } as never);
+    vi.spyOn(api, "POST").mockResolvedValue({ error: "", response: new Response(null, { status: 502 }) } as never);
+    const written: WizardState[] = [];
+    const reported: string[] = [];
+    await runTasks(fresh, (next) => written.push(next), (id, status) => reported.push(`${id} ${status.state}`));
+    expect(reported).toContain("library:new failed");
+    expect(written.flatMap((state) => state.done)).not.toContain("library:new");
+    vi.restoreAllMocks();
   });
 });

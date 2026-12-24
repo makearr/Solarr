@@ -305,3 +305,26 @@ func TestListMetadataProviders_OnlyAKeyedProviderSwitchedOnWithoutAKeyIsWaiting(
 		t.Errorf("waiting = %v, want tmdb alone once it is switched on without a key", got)
 	}
 }
+
+func TestResumeMetadataProvider_IsForAdministratorsAndKnownProviders(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "member", settings.RoleReadonly)
+	fixture.createUser(t, "boss", settings.RoleAdmin)
+	member, admin := fixture.signIn(t, "member"), fixture.signIn(t, "boss")
+	for _, tc := range []struct {
+		cookies []*http.Cookie
+		key     string
+		status  int
+	}{
+		{member, settings.SourceAcoustID, http.StatusForbidden},
+		{admin, "nobody", http.StatusNotFound},
+		{admin, settings.SourceAcoustID, http.StatusNoContent},
+	} {
+		if got := fixture.do(authedPost(t, tc.cookies, "/api/v1/metadata/providers/"+tc.key+"/resume", "")).Code; got != tc.status {
+			t.Errorf("%s = %d, want %d", tc.key, got, tc.status)
+		}
+	}
+	if !slices.Equal(*fixture.resumed, []string{settings.SourceAcoustID}) {
+		t.Errorf("resumed %v", *fixture.resumed)
+	}
+}

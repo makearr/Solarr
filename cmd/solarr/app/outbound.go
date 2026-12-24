@@ -238,6 +238,15 @@ func (p *process) sceneNumberingDown() bool {
 
 // metadataProviderStatus is how a metadata provider stands right now, for Settings -> Metadata.
 func (p *process) metadataProviderStatus(key string) apiserver.MetadataProviderStatus {
+	status := p.providerState(key)
+	status.Calls = p.outbound().breaker.Calls(bucketOf(key))
+	return status
+}
+
+// resumeMetadataProvider ends the wait of a provider that keeps failing; a pause the provider asked for stays.
+func (p *process) resumeMetadataProvider(key string) { p.outbound().breaker.Resume(bucketOf(key)) }
+
+func (p *process) providerState(key string) apiserver.MetadataProviderStatus {
 	shared, bucket, now := p.outbound(), bucketOf(key), clock.NewSystem().Now()
 	if circuit := shared.breaker.State(bucket); circuit.State != httpx.BreakerClosed {
 		if circuit.KeyRejected {

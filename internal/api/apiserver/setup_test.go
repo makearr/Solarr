@@ -472,6 +472,23 @@ func TestAddRootFolder_RecordsCapacityImmediately(t *testing.T) {
 	}
 }
 
+func TestAddRootFolder_StartsReadOnlyWhenAsked(t *testing.T) {
+	fixture := newSetupFixture(t, stubRoots{freeBytes: 900 << 30})
+	claim := fixture.post(t, "/api/v1/setup/admin", `{"username":"admin","password":"correct horse battery"}`)
+	for body, want := range map[string]bool{`{"path":"/adopted","read_only":true}`: true, `{"path":"/plain"}`: false} {
+		created := fixture.authed(t, http.MethodPost, "/api/v1/rootfolders", body, claim.Result().Cookies())
+		var root struct {
+			ReadOnly bool `json:"read_only"`
+		}
+		if err := json.Unmarshal(created.Body.Bytes(), &root); err != nil || created.Code != http.StatusCreated {
+			t.Fatalf("add root folder: %d (%s): %v", created.Code, created.Body, err)
+		}
+		if root.ReadOnly != want {
+			t.Errorf("%s: read_only = %v, want %v", body, root.ReadOnly, want)
+		}
+	}
+}
+
 // The same defect one path over: a root folder created by importing a whole
 // configuration document had no free space recorded either, so a restored
 // install could place nothing at all until the six-hourly sweep ran.

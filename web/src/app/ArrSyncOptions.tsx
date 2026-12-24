@@ -1,3 +1,4 @@
+import { addArrFolders } from "@/lib/arrFolders";
 import { t, type MessageKey } from "@/lib/i18n";
 import { useWhenChanged } from "@/lib/useWhenChanged";
 import { useState } from "react";
@@ -56,6 +57,11 @@ export function ArrSyncOptions({
   const [albums, setAlbums] = useState<"all" | "missing" | "complete">("all");
   const [rewrites, setRewrites] = useState<Rewrite[]>([]);
   const [importFolders, setImportFolders] = useState(false);
+  const general = useQuery({ queryKey: ["general-settings"], queryFn: () => ok(api.GET("/settings/general")) });
+  const [readOnlyChoice, setReadOnlyChoice] = useState<boolean>();
+  const readOnlyRoots = readOnlyChoice ?? general.data?.solarr_mode === "arr_companion";
+  // Until the mode is known, adding folders could make writable ones beside a running *Arr.
+  const readOnlyUnknown = !monitoringOnly && importFolders && readOnlyChoice === undefined && general.data === undefined;
   const [libraryId, setLibraryId] = useState<number | undefined>(instance.category_id ?? undefined);
   const [notes, setNotes] = useState<string[]>([]);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -113,32 +119,11 @@ export function ArrSyncOptions({
   const start = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async () => {
-      const problems: string[] = [];
       // The library's folders first, so the import below finds each artist's library by them.
-      if (!monitoringOnly && importFolders && libraryId !== undefined) {
-        let known: { id: number; path: string }[] | undefined;
-        for (const folder of folders.data ?? []) {
-          const path = rewrite(folder.path);
-          const { data: added, error } = await api.POST("/rootfolders", { body: { path } });
-          let rootId = added?.id;
-          // A folder already added (the usual case on a second import) is attached as it is.
-          if (rootId === undefined) {
-            const listed: { id: number; path: string }[] = known ?? (await api.GET("/rootfolders")).data ?? [];
-            known = listed;
-            rootId = listed.find((existing) => existing.path === path)?.id;
-          }
-          if (rootId === undefined) {
-            problems.push(`${path}: ${(error as { detail?: string } | undefined)?.detail ?? "could not be used here"}`);
-            continue;
-          }
-          const attached = await api.POST("/categories/{id}/rootfolders", {
-            params: { path: { id: libraryId } },
-            body: { root_folder_id: rootId },
-          });
-          if (attached.error) problems.push(`${path}: added, but not to the library`);
-        }
-      }
-      const { data, error } = await api.POST("/arr/instances/{id}/sync", {
+      const problems = !monitoringOnly && importFolders && libraryId !== undefined
+        ? await addArrFolders((folders.data ?? []).map((folder) => rewrite(folder.path)), libraryId, readOnlyRoots)
+        : [];
+      const data = await ok(api.POST("/arr/instances/{id}/sync", {
         params: { path: { id: instance.id } },
         body: {
           ...options(),
@@ -148,8 +133,7 @@ export function ArrSyncOptions({
           naming_into: namingInto,
           filters_into: filtersInto,
         },
-      });
-      if (error) throw error;
+      }));
       if (!monitoringOnly && importFolders) await api.POST("/schedules/{key}/run", { params: { path: { key: "scan" } } });
       setNotes(problems);
       return data;
@@ -209,6 +193,12 @@ export function ArrSyncOptions({
       </label>
       {importFolders && (folders.data ?? []).length > 0 && (
         <p className="pl-6 font-mono text-ink-muted">{(folders.data ?? []).map((folder) => rewrite(folder.path)).join(" · ")}</p>
+      )}
+      {importFolders && (
+        <label className="flex items-center gap-1.5 pl-6">
+          <input type="checkbox" checked={readOnlyRoots} onChange={(event) => setReadOnlyChoice(event.target.checked)} />
+          {t("arrSyncOptions.startReadOnly")}
+        </label>
       )}
       <label className="flex items-center gap-2">
         {t("arrSyncOptions.tryFirst")}
@@ -277,7 +267,7 @@ export function ArrSyncOptions({
         {preview || !addsItems ? (
           <button
             type="button"
-            disabled={start.isPending || nothingChosen}
+            disabled={start.isPending || nothingChosen || readOnlyUnknown}
             onClick={() => start.mutate()}
             className="rounded-md bg-accent px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
           >
