@@ -192,7 +192,7 @@ func (p *process) buildTaskRegistry() *jobs.TaskRegistry {
 		Enqueue: p.enqueueTagWriteback,
 	})
 	registry.MustRegister(jobs.Task{
-		Key: "recording_credits", Name: "Fetch recording credits", DefaultCadence: recordingCreditsScheduleCron,
+		Key: "recording_credits", Name: "Fetch recording credits and names", DefaultCadence: recordingCreditsScheduleCron,
 		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMetadata, Startup: jobs.StartupOff,
 		Enqueue: p.enqueueRecordingCredits,
 	})

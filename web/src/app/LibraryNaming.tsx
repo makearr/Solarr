@@ -2,7 +2,7 @@ import { t } from "@/lib/i18n";
 import { useWhenChanged } from "@/lib/useWhenChanged";
 import { PageHeader } from "@/ui/PageHeader";
 import { useRef, useState } from "react";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleHelp } from "lucide-react";
 
@@ -333,6 +333,34 @@ export function LibraryNaming() {
             checked={taggingDraft.fill_empty ?? true}
             onChange={(checked) => setTaggingDraft({ ...taggingDraft, fill_empty: checked })}
           />
+          <label className="flex flex-col gap-1 text-sm">
+            {t("libraryNaming.classical")}
+            <select
+              value={taggingDraft.classical_mode ?? "auto"}
+              onChange={(event) => setTaggingDraft({ ...taggingDraft, classical_mode: event.target.value as "auto" | "on" | "off" })}
+              className={`${inputStyle} w-fit`}
+            >
+              <option value="auto">{t("libraryNaming.classicalAuto")}</option>
+              <option value="on">{t("libraryNaming.classicalOn")}</option>
+              <option value="off">{t("libraryNaming.classicalOff")}</option>
+            </select>
+            <span className="text-xs text-ink-muted">{t("libraryNaming.classicalHelp")}</span>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            {t("libraryNaming.names")}
+            <select
+              value={taggingDraft.names ?? "original"}
+              onChange={(event) => setTaggingDraft({ ...taggingDraft, names: event.target.value as "original" | "english" | "romanised" })}
+              className={`${inputStyle} w-fit`}
+            >
+              <option value="original">{t("libraryNaming.namesOriginal")}</option>
+              <option value="english">{t("libraryNaming.namesEnglish")}</option>
+              <option value="romanised">{t("libraryNaming.namesRomanised")}</option>
+            </select>
+            <span className="text-xs text-ink-muted">
+              {t("libraryNaming.namesHelp")} <Link to="/storage/rename" className="underline">{t("libraryNaming.namesRename")}</Link>
+            </span>
+          </label>
           <Toggle
             label={t("libraryNaming.checkTheAudioAfterTagging")}
             help={t("libraryNaming.tagsACopyAndKeepsIt")}

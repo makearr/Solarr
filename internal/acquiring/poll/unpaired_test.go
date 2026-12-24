@@ -18,18 +18,27 @@ type pairingImporter struct {
 	batch.Pairer
 	workID int64
 	placed []string
+	// worse are files the library takes none of: it holds better ones.
+	worse []string
+}
+
+func (p *pairingImporter) MatchUnits(context.Context, batch.MatchRequest) []batch.UnitMatch {
+	return nil
 }
 
 func (p *pairingImporter) CommitHeld(_ context.Context, request batch.HeldRequest) (library.Placement, error) {
+	var asked []string
+	for _, pair := range request.Pairs {
+		asked = append(asked, pair.RelPath)
+	}
 	if len(request.Pairs) == 0 {
 		for _, file := range request.Unit.Media {
-			p.placed = append(p.placed, file.RelPath)
+			asked = append(asked, file.RelPath)
 		}
 	}
-	for _, pair := range request.Pairs {
-		p.placed = append(p.placed, pair.RelPath)
-	}
-	return library.Placement{WorkID: p.workID}, nil
+	taken := slices.DeleteFunc(asked, func(file string) bool { return slices.Contains(p.worse, file) })
+	p.placed = append(p.placed, taken...)
+	return library.Placement{WorkID: p.workID, SourceRels: taken}, nil
 }
 
 type heldAlbum struct {
@@ -200,6 +209,49 @@ func TestPoll_DismissedUnpairedFilesEndTheWait(t *testing.T) {
 	h.pair(t, h.unit, "01.flac")
 	h.wantKept(t)
 	rest, _ := h.held(t)
+	if err := h.manual.DismissUnpaired(t.Context(), rest.ID); err != nil {
+		t.Fatalf("DismissUnpaired: %v", err)
+	}
+	h.wantCleanedOnce(t)
+}
+
+// A file paired, or committed whole, that is no better than the library's own is not placed, so it keeps the download.
+func TestPoll_AFileTheLibraryDidNotTakeKeepsTheDownload(t *testing.T) {
+	for name, place := range map[string]func(t *testing.T, h heldAlbum){
+		"paired": func(t *testing.T, h heldAlbum) { h.pair(t, h.unit, "01.flac", "02.flac", "03.flac") },
+		"committed whole": func(t *testing.T, h heldAlbum) {
+			if _, err := h.manual.CommitHeldAs(t.Context(), h.unit, "musicbrainz:release-group", "abc"); err != nil {
+				t.Fatalf("CommitHeldAs: %v", err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHeldAlbum(t)
+			h.importer.worse = []string{"02.flac"}
+			place(t, h)
+			h.wantKept(t)
+			if rest, files := h.held(t); rest.Reason != library.UnitReasonUnpaired || !slices.Equal(files, []string{"02.flac"}) {
+				t.Errorf("held %+v with %v, want 02.flac", rest, files)
+			}
+		})
+	}
+}
+
+// Moving left-out files to another library keeps them left out: no bulk commit, still dismissible.
+func TestPoll_MovedLeftOutFilesStayLeftOut(t *testing.T) {
+	h := newHeldAlbum(t)
+	h.pair(t, h.unit, "01.flac")
+	rest, _ := h.held(t)
+	if err := h.manual.MoveUnit(t.Context(), rest.ID, 2); err != nil {
+		t.Fatalf("MoveUnit: %v", err)
+	}
+	moved, _ := h.held(t)
+	if moved.Reason != library.UnitReasonUnpaired || moved.CategoryID == nil || *moved.CategoryID != 2 {
+		t.Fatalf("moved = %+v, want left out, in library 2", moved)
+	}
+	if committed, errs := h.manual.CommitAllHeld(t.Context(), h.session, nil); committed != 0 || len(errs) != 0 {
+		t.Fatalf("CommitAllHeld = %d, %v", committed, errs)
+	}
 	if err := h.manual.DismissUnpaired(t.Context(), rest.ID); err != nil {
 		t.Fatalf("DismissUnpaired: %v", err)
 	}

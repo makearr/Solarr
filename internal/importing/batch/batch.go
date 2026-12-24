@@ -417,6 +417,8 @@ type HeldRequest struct {
 	// placed, each as the track named. Empty leaves the pairing to the media type.
 	ReleaseID string
 	Pairs     []Pair
+	// CopyOnly places copies of files the person keeps: the source is never moved or linked.
+	CopyOnly bool
 }
 
 // Pair is one file and the track a person says it is.
@@ -435,6 +437,11 @@ var ErrPairNotOnRelease = errors.New("batch: the pairing does not fit the releas
 type Pairer interface {
 	// Pairing proposes the release of request.As and which track each file is; fingerprint asks the audio too.
 	Pairing(ctx context.Context, request HeldRequest, fingerprint bool) (Pairing, error)
+}
+
+// Planner is a Pairer that can say where a paired file would be placed, without placing it.
+type Planner interface {
+	PlannedPath(ctx context.Context, request HeldRequest) (string, error)
 }
 
 // Pairing is a unit's files beside a release's tracks.

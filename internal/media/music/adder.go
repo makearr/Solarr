@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -35,6 +36,8 @@ type Adder struct {
 	DefaultProfileID int64
 	Clock            clock.Clock
 	Logger           *slog.Logger
+	// Catalogue reads a pasted Deezer address where a person is naming what files are.
+	Catalogue Catalogue
 	// Enrich starts fetching an added album's tracklist now rather than at the next hourly sweep; nil waits.
 	Enrich func(context.Context)
 	// SearchAlbum searches one added album at once; ExpandArtist adds a new artist's albums now. Nil does neither.
@@ -54,6 +57,11 @@ func (a Adder) LookupWorks(ctx context.Context, lookup media.AddLookup) ([]media
 	}
 	if kind, id, linked := pastedAlbum(lookup.Query); linked {
 		return a.linkedAlbum(ctx, kind, id)
+	}
+	if lookup.CatalogueLinks {
+		if parts := pastedCataloguePattern.FindStringSubmatch(strings.ToLower(strings.TrimSpace(lookup.Query))); parts != nil {
+			return a.linkedCatalogueAlbum(ctx, parts[1])
+		}
 	}
 	matches, err := a.Provider.SearchByQuery(ctx, musicbrainz.PriorityInteractive, lookup.Query, lookup.Limit)
 	if err != nil {

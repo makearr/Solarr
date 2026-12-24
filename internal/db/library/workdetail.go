@@ -46,6 +46,8 @@ type PartDetail struct {
 	// MediumTitle is the disc's own name and ArtistCredit the track's credited artists when they are not the album's.
 	MediumTitle  string
 	ArtistCredit string
+	// Composition is what a music part's recording performs, when it is a movement of a larger work.
+	Composition *RecordingWork
 	// InEdition is the held collected edition that stands for the part, nil when none does.
 	InEdition *EditionRef
 }
@@ -537,9 +539,18 @@ func detailParts(ctx context.Context, queries *librarydb.Queries, id int64, part
 		return nil, fmt.Errorf("library: work detail: part external ids: %w", err)
 	}
 	partDetails := make([]PartDetail, len(parts))
+	composed, err := recordingWorks(ctx, queries, id)
+	if err != nil {
+		return nil, err
+	}
 	for index, part := range parts {
 		partDetails[index] = PartDetail{Part: part, ExternalIDs: partExternalIDsOf[part.ID], Credits: creditsOf[part.ID], AltNumbers: altNumbersOf[part.ID],
 			MediumTitle: detailOf[part.ID].MediumTitle, ArtistCredit: detailOf[part.ID].ArtistCredit, InEdition: editionOf[part.MediaRef]}
+		for _, external := range partExternalIDsOf[part.ID] {
+			if work, found := composed[external.ExternalID]; found && work.Number > 0 {
+				partDetails[index].Composition = &work
+			}
+		}
 		if file, found := fileByRef[part.MediaRef]; found {
 			partDetails[index].File = &file
 		}

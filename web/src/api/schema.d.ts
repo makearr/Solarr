@@ -3899,6 +3899,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/works/{id}/parts/{partId}/use-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                partId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use a file the server has for a missing track. Previews, or with apply places a copy. Administrator only.
+         * @description The chosen file is read and fingerprinted and shown beside the track, with where a copy of it would go. With `apply` an import is queued that copies it there and puts it on the track; the file itself is left where it is. A file that looks like another track is refused unless `anyway` is set.
+         */
+        post: operations["useFileForPart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/works/{id}/file-details": {
         parameters: {
             query?: never;
@@ -13570,6 +13593,10 @@ export interface components {
             medium_title?: string;
             /** @description The track's credited artists when they are not the album's; absent otherwise. */
             artist_credit?: string;
+            /** @description The larger work the track is a movement of; absent otherwise. */
+            composition?: string;
+            /** @description The track's title in the library's name style; absent when it keeps its own. */
+            preferred_title?: string;
             in_edition?: components["schemas"]["PartEdition"];
             /** Format: int64 */
             runtime_ms?: number;
@@ -13957,6 +13984,10 @@ export interface components {
             next_cursor?: string;
         };
         WorkDetail: {
+            /** @description The album's title in the library's name style; absent when it keeps its own. */
+            preferred_title?: string;
+            /** @description The artist's name in the library's name style; absent when it keeps its own. */
+            preferred_artist?: string;
             /** @description The studios, networks or labels the work belongs to. */
             organisations?: components["schemas"]["WorkOrganisation"][];
             /** @description The files of a work with no parts (a movie), one per version. */
@@ -14546,6 +14577,16 @@ export interface components {
             fill_empty?: boolean;
             /** @description Tag a copy and keep it only when its audio packets equal the original's; on unless switched off. Absent in a change keeps what the library has. */
             verify_audio?: boolean;
+            /**
+             * @description Which albums get work, movement, composer and conductor tags and are grouped by work: those whose genre is classical (auto), all, or none. Absent in a change keeps what the library has.
+             * @enum {string}
+             */
+            classical_mode?: "auto" | "on" | "off";
+            /**
+             * @description Which names of artists, albums and tracks go into tags and file names and lead on an album's page: as MusicBrainz has them, its English ones, or its Latin-script ones. A name with no such form stays as it is. Absent in a change keeps what the library has.
+             * @enum {string}
+             */
+            names?: "original" | "english" | "romanised";
         };
         /** @description One job pool's worker count (scheduler.pool.<pool>). */
         PoolSize: {
@@ -14614,6 +14655,39 @@ export interface components {
             enqueued: boolean;
             /** @description An identical import of this folder was already waiting or running, so no new one was queued. */
             already_queued: boolean;
+        };
+        UseFileRequest: {
+            /** Format: int64 */
+            category_id: number;
+            /** @description A file on the server; give this or media_object_id. */
+            path?: string;
+            /**
+             * Format: int64
+             * @description A file the library holds.
+             */
+            media_object_id?: number;
+            apply?: boolean;
+            /** @description Use a file that looks like another track. */
+            anyway?: boolean;
+        };
+        UseFilePreview: {
+            path: string;
+            title: string;
+            codec: string;
+            /** Format: int64 */
+            duration_ms: number;
+            bitrate_kbps: number;
+            track_title: string;
+            /** Format: int64 */
+            track_duration_ms: number;
+            /** @description Where the copy would go. */
+            planned_path: string;
+            /** @description Why the file may not be this track. */
+            mismatches: ("track" | "length")[];
+            /** @description Whether its audio was recognised. */
+            recognised: boolean;
+            /** @description The import was queued. */
+            queued: boolean;
         };
         ImportPair: {
             rel_path: string;
@@ -23518,6 +23592,8 @@ export interface operations {
                 kind?: string;
                 /** @description The Add page's More asks again with a larger one. */
                 limit?: number;
+                /** @description Also read a pasted Deezer album address; used when a person says what files are. */
+                catalogue_links?: boolean;
             };
             header?: never;
             path?: never;
@@ -23645,6 +23721,38 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    useFileForPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                partId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseFileRequest"];
+            };
+        };
+        responses: {
+            /** @description The file beside the track. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UseFilePreview"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getWorkFileDetails: {

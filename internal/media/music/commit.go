@@ -43,6 +43,7 @@ type Committer struct {
 	clock            clock.Clock
 	defaultProfileID int64
 	transferLadder   TransferLadder
+	preferred        NameReader
 	renameOnImport   RenameOnImport
 	extraFiles       ExtraFiles
 	groupID          GroupID
@@ -89,9 +90,11 @@ type CommitterConfig struct {
 	Clock            clock.Clock
 	DefaultProfileID int64
 	TransferLadder   TransferLadder
-	RenameOnImport   RenameOnImport
-	ExtraFiles       ExtraFiles
-	GroupID          GroupID
+	// Preferred, optional, names the files of a library that wants other than the original names.
+	Preferred      NameReader
+	RenameOnImport RenameOnImport
+	ExtraFiles     ExtraFiles
+	GroupID        GroupID
 	// People credits an unverified album's artist (D6); optional.
 	People *library.People
 	// Snapshot judges a file landing on a track the album holds against the owned one; nil places it unjudged.
@@ -112,7 +115,7 @@ func NewCommitter(config CommitterConfig) Committer {
 		fsys: config.FS, roots: config.Roots, affinity: config.Affinity, physical: config.Physical,
 		identity: config.Identity, desired: config.Desired, categories: config.Categories,
 		blockedContent: config.BlockedContent, clock: config.Clock,
-		defaultProfileID: config.DefaultProfileID, transferLadder: config.TransferLadder,
+		defaultProfileID: config.DefaultProfileID, transferLadder: config.TransferLadder, preferred: config.Preferred,
 		renameOnImport: config.RenameOnImport, extraFiles: config.ExtraFiles, groupID: config.GroupID, people: config.People,
 		snapshot: config.Snapshot, videoReader: config.VideoReader, logger: logger,
 		placer: placer.New(placer.Config{
@@ -129,6 +132,8 @@ type Placed struct {
 	EditionID      *int64
 	EditionCreated bool
 	MediaObjectIDs []int64
+	// SourceRels are the unit's media that were placed; a file no better than the one held is left out.
+	SourceRels []string
 	// LibraryPathIDs parallels MediaObjectIDs: the path this unit created, since quick-hash dedupe may share an object, and a revert must undo only its own path.
 	LibraryPathIDs []int64
 	// PathWarnings are naming's non-fatal notices keyed by MediaObjectID; COMMIT has no preview step, so they are only logged.
@@ -258,49 +263,11 @@ func (c Committer) CommitMatchedUnit(
 		return Placed{}, err
 	}
 
-	representative, err := tags.TagsFor(ctx, model.FileRef{RelPath: unit.Media[0].RelPath})
+	named, err := c.nameUnit(ctx, sourceRoot, unit, best, tags, matched)
 	if err != nil {
-		return Placed{}, fmt.Errorf("music: commit unit %q: %w", unit.Directory, err)
+		return Placed{}, err
 	}
-	work := unitWorkIdentity(sourceRoot, unit, representative)
-	edition := unitEditionLink(representative)
-	if matched != nil && matched.ReleaseMBID != "" {
-		// Album matching already chose the release; keeping it saves enrichment choosing a
-		// second time from tags alone, which picked a 15-track edition for 17 matched files.
-		edition = releaseEditionLink(matched.ReleaseMBID, best.Confidence)
-	}
-	artist := representative.First("albumartist", "album_artist", "artist")
-	if artist == "" {
-		// Without it the path lost its artist folder and the files began "- 01" (found 2026-09-30).
-		artist, _ = folderNames(sourceRoot, unit.Directory)
-	}
-	year := parseYear(representative.First("date", "year"))
-	var disambiguation string
-	if matched != nil && matched.ReleaseYear != nil {
-		year = matched.ReleaseYear
-	}
-	var knownWorkID int64
-	known, found, err := c.identity.KnownWork(ctx, best.ExternalID.Provider, best.ExternalID.ExternalID)
-	if err != nil {
-		return Placed{}, fmt.Errorf("music: commit unit %q: %w", unit.Directory, err)
-	}
-	if found {
-		knownWorkID = known.WorkID
-		// Tags said "HEKA" where MusicBrainz says "Heka": a known album is named canonically.
-		work.CanonicalTitle, work.SortTitle = known.Title, library.SortTitle(known.Title)
-		if known.ArtistName != "" {
-			artist, disambiguation = known.ArtistName, known.ArtistDisambiguation
-		}
-		if year == nil {
-			year = known.Year
-		}
-	} else if matched != nil && matched.AlbumTitle != "" {
-		// A new album is named as enrichment will name it, or every import showed up as a rename at once.
-		work.CanonicalTitle, work.SortTitle = matched.AlbumTitle, library.SortTitle(matched.AlbumTitle)
-		if matched.ArtistName != "" {
-			artist = matched.ArtistName
-		}
-	}
+	work, edition, artist, disambiguation, year, knownWorkID := named.work, named.edition, named.artist, named.disambiguation, named.year, named.knownWorkID
 
 	// A known album keeps to the root its files are on, then its artist's.
 	destRoot, err := c.placer.ChooseRoot(ctx, categoryID, knownWorkID, artistAffinityKey(artist), totalBytes)
@@ -319,16 +286,7 @@ func (c Committer) CommitMatchedUnit(
 	now := c.clock.Now()
 	methods := c.placer.Methods(ladder)
 
-	names := NamingFor(nil)
-	fileManagement := settings.DefaultFileManagement
-	if category, found := c.categories.Category(categoryID); found {
-		names = NamingFor(category.Naming)
-		fileManagement = category.FileManagement
-	}
-	// The Import screen's "rename" checkbox can only turn renaming off, never override the library.
-	if c.renameOnImport != nil && !c.renameOnImport() {
-		names.RenameFiles = false
-	}
+	names, fileManagement := c.namesFor(categoryID)
 
 	destRelPaths := make([]string, len(unit.Media))
 	files := make([]library.PhysicalFile, len(unit.Media))
@@ -351,6 +309,10 @@ func (c Committer) CommitMatchedUnit(
 			}
 		}
 	}
+	preferred, err := preferredNames(ctx, c.preferred, knownWorkID, fileManagement.Tagging.Names)
+	if err != nil {
+		return undo(fmt.Errorf("music: commit unit %q: %w", unit.Directory, err))
+	}
 	for index, media := range unit.Media {
 		fileTags, err := tags.TagsFor(ctx, model.FileRef{RelPath: media.RelPath})
 		if err != nil {
@@ -360,7 +322,8 @@ func (c Committer) CommitMatchedUnit(
 		if matched == nil && claimedDiscs > 1 {
 			discCount = claimedDiscs
 		}
-		destRelPath, warnings, err := importRelPath(names, work, artist, disambiguation, year, track, discCount, media.RelPath)
+		namedWork, namedArtist, namedTrack := preferredNaming(preferred, work, artist, track)
+		destRelPath, warnings, err := importRelPath(names, namedWork, namedArtist, disambiguation, year, namedTrack, discCount, media.RelPath)
 		if err != nil {
 			return undo(fmt.Errorf("music: commit unit %q: %w", unit.Directory, err))
 		}
@@ -385,6 +348,7 @@ func (c Committer) CommitMatchedUnit(
 		destRelPaths[index] = destRelPath
 		files[index] = library.PhysicalFile{
 			RelPath: destRelPath, SizeBytes: media.SizeBytes, QuickHash: quickHashes[index], FirstSeenAt: now,
+			Separate: placer.CopiesOnly(ladder),
 		}
 		trackFiles[index] = track
 	}
@@ -436,7 +400,9 @@ func (c Committer) CommitMatchedUnit(
 		extensions = c.extraFiles(categoryID)
 	}
 	owners := make([]placer.Owner, len(unit.Media))
+	sourceRels := make([]string, len(unit.Media))
 	for index, media := range unit.Media {
+		sourceRels[index] = media.RelPath
 		owners[index] = placer.Owner{SourceRel: media.RelPath, DestRel: destRelPaths[index]}
 	}
 	// Lidarr's "Import Extra Files": an album-wide file (a cue sheet) goes to the album's folder too.
@@ -451,7 +417,7 @@ func (c Committer) CommitMatchedUnit(
 		EditionID: resolution.EditionID, EditionCreated: resolution.EditionCreated,
 		MediaObjectIDs: mediaObjectIDs, LibraryPathIDs: libraryPathIDs,
 		PathWarnings: pathWarningsByObject, TransferMethods: transferMethods,
-		RootFolderID: destRoot.ID, Extras: extras, ExtrasSkipped: extrasSkipped,
+		RootFolderID: destRoot.ID, Extras: extras, ExtrasSkipped: extrasSkipped, SourceRels: sourceRels,
 	}, nil
 }
 
@@ -547,6 +513,15 @@ func unitEditionLink(tags mediatool.Tags) *library.EditionLink {
 	}
 }
 
+// preferredNaming is what a file's path is named from; what is recorded about it keeps its own names.
+func preferredNaming(names library.PreferredNames, work library.WorkIdentity, artist string, track TrackFile) (library.WorkIdentity, string, TrackFile) {
+	if names.Album != "" {
+		work.CanonicalTitle, work.SortTitle = names.Album, library.SortTitle(names.Album)
+	}
+	track.Title = cmp.Or(names.Tracks[track.RecordingMBID], track.Title)
+	return work, cmp.Or(names.Artist, artist), track
+}
+
 // importRelPath renders one file's destination: MusicBrainz's names where album matching found the release, else tags.
 func importRelPath(
 	names Naming, work library.WorkIdentity, artist, disambiguation string, year *int64, track TrackFile, discCount int,
@@ -587,4 +562,111 @@ func unitBytes(unit inspect.Unit) int64 {
 		total += f.SizeBytes
 	}
 	return total
+}
+
+// unitNaming is what a unit's files are named and linked as.
+type unitNaming struct {
+	work                   library.WorkIdentity
+	edition                *library.EditionLink
+	artist, disambiguation string
+	year                   *int64
+	knownWorkID            int64
+}
+
+func (c Committer) nameUnit(
+	ctx context.Context, sourceRoot string, unit inspect.Unit, best model.Identification, tags Resolved, matched *AlbumPlacement,
+) (unitNaming, error) {
+	representative, err := tags.TagsFor(ctx, model.FileRef{RelPath: unit.Media[0].RelPath})
+	if err != nil {
+		return unitNaming{}, fmt.Errorf("music: commit unit %q: %w", unit.Directory, err)
+	}
+	work := unitWorkIdentity(sourceRoot, unit, representative)
+	edition := unitEditionLink(representative)
+	if matched != nil && matched.ReleaseMBID != "" {
+		// Album matching already chose the release; keeping it saves enrichment choosing a
+		// second time from tags alone, which picked a 15-track edition for 17 matched files.
+		edition = releaseEditionLink(matched.ReleaseMBID, best.Confidence)
+	}
+	artist := representative.First("albumartist", "album_artist", "artist")
+	if artist == "" {
+		// Without it the path lost its artist folder and the files began "- 01" (found 2026-09-30).
+		artist, _ = folderNames(sourceRoot, unit.Directory)
+	}
+	year := parseYear(representative.First("date", "year"))
+	var disambiguation string
+	if matched != nil && matched.ReleaseYear != nil {
+		year = matched.ReleaseYear
+	}
+	var knownWorkID int64
+	known, found, err := c.identity.KnownWork(ctx, best.ExternalID.Provider, best.ExternalID.ExternalID)
+	if err != nil {
+		return unitNaming{}, fmt.Errorf("music: commit unit %q: %w", unit.Directory, err)
+	}
+	if found {
+		knownWorkID = known.WorkID
+		// Tags said "HEKA" where MusicBrainz says "Heka": a known album is named canonically.
+		work.CanonicalTitle, work.SortTitle = known.Title, library.SortTitle(known.Title)
+		if known.ArtistName != "" {
+			artist, disambiguation = known.ArtistName, known.ArtistDisambiguation
+		}
+		if year == nil {
+			year = known.Year
+		}
+	} else if matched != nil && matched.AlbumTitle != "" {
+		// A new album is named as enrichment will name it, or every import showed up as a rename at once.
+		work.CanonicalTitle, work.SortTitle = matched.AlbumTitle, library.SortTitle(matched.AlbumTitle)
+		if matched.ArtistName != "" {
+			artist = matched.ArtistName
+		}
+	}
+	return unitNaming{work: work, edition: edition, artist: artist, disambiguation: disambiguation, year: year, knownWorkID: knownWorkID}, nil
+}
+
+func (c Committer) namesFor(categoryID int64) (Naming, settings.FileManagement) {
+	names := NamingFor(nil)
+	fileManagement := settings.DefaultFileManagement
+	if category, found := c.categories.Category(categoryID); found {
+		names = NamingFor(category.Naming)
+		fileManagement = category.FileManagement
+	}
+	// The Import screen's "rename" checkbox can only turn renaming off, never override the library.
+	if c.renameOnImport != nil && !c.renameOnImport() {
+		names.RenameFiles = false
+	}
+	return names, fileManagement
+}
+
+// PlannedPath implements PlanningCommitter: the path the commit of this unit would give its first file.
+func (c Committer) PlannedPath(
+	ctx context.Context, sourceRoot string, unit inspect.Unit, best model.Identification, tags Resolved,
+	categoryID int64, matched *AlbumPlacement,
+) (string, error) {
+	if best.ExternalID == nil || len(unit.Media) == 0 {
+		return "", errNoExternalID
+	}
+	named, err := c.nameUnit(ctx, sourceRoot, unit, best, tags, matched)
+	if err != nil {
+		return "", err
+	}
+	media := unit.Media[0]
+	destRoot, err := c.placer.ChooseRoot(ctx, categoryID, named.knownWorkID, artistAffinityKey(named.artist), media.SizeBytes)
+	if err != nil {
+		return "", fmt.Errorf("music: plan %q: %w", media.RelPath, err)
+	}
+	fileTags, err := tags.TagsFor(ctx, model.FileRef{RelPath: media.RelPath})
+	if err != nil {
+		return "", fmt.Errorf("music: plan %q: %w", media.RelPath, err)
+	}
+	names, fileManagement := c.namesFor(categoryID)
+	preferred, err := preferredNames(ctx, c.preferred, named.knownWorkID, fileManagement.Tagging.Names)
+	if err != nil {
+		return "", fmt.Errorf("music: plan %q: %w", media.RelPath, err)
+	}
+	track, discCount := matched.trackOf(media.RelPath, fileTags)
+	namedWork, namedArtist, namedTrack := preferredNaming(preferred, named.work, named.artist, track)
+	destRelPath, _, err := importRelPath(names, namedWork, namedArtist, named.disambiguation, named.year, namedTrack, discCount, media.RelPath)
+	if err != nil {
+		return "", fmt.Errorf("music: plan %q: %w", media.RelPath, err)
+	}
+	return path.Join(destRoot.Path, destRelPath), nil
 }

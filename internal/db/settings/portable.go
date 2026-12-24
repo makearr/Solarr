@@ -281,6 +281,10 @@ type FileManagementEntry struct {
 	TagFillEmpty *bool `yaml:"tag_fill_empty,omitempty"`
 	// TagVerifyAudio is written only when off.
 	TagVerifyAudio *bool `yaml:"tag_verify_audio,omitempty"`
+	// TagClassicalMode is absent while it is the default, auto.
+	TagClassicalMode string `yaml:"tag_classical_mode,omitempty"`
+	// TagNames is absent while it is the default, original.
+	TagNames string `yaml:"tag_names,omitempty"`
 	// ImportExtraFiles and ExtraFileExtensions are absent while the library takes its media type's own.
 	ImportExtraFiles    *bool    `yaml:"import_extra_files,omitempty"`
 	ExtraFileExtensions []string `yaml:"extra_file_extensions,omitempty"`
@@ -303,6 +307,8 @@ func (e FileManagementEntry) fileManagement() FileManagement {
 			WriteIDs: e.WriteIDsToTags == nil || *e.WriteIDsToTags, ReplaceIDs: e.ReplaceIDsInTags,
 			WriteMetadata: e.WriteMetadataToTags, EmbedCover: e.EmbedCoverInTags, Navidrome: e.NavidromeProfile, CopyLinkedFiles: e.TagCopyLinkedFiles,
 			FillEmpty: e.TagFillEmpty == nil || *e.TagFillEmpty, VerifyAudio: e.TagVerifyAudio == nil || *e.TagVerifyAudio,
+			Classical: cmp.Or(e.TagClassicalMode, ClassicalAuto),
+			Names:     cmp.Or(e.TagNames, NamesOriginal),
 		},
 		ExtraFiles:       ExtraFiles{Import: e.ImportExtraFiles, Extensions: e.ExtraFileExtensions},
 		MediaServerFiles: e.MediaServerFiles, SharedFileFallback: SharedFileCopy,
@@ -331,6 +337,12 @@ func fileManagementEntry(f FileManagement) FileManagementEntry {
 	}
 	if !f.Tagging.VerifyAudio {
 		entry.TagVerifyAudio = &f.Tagging.VerifyAudio
+	}
+	if f.Tagging.Classical != ClassicalAuto {
+		entry.TagClassicalMode = f.Tagging.Classical
+	}
+	if f.Tagging.Names != NamesOriginal {
+		entry.TagNames = f.Tagging.Names
 	}
 	if f.SharedFileFallback != SharedFileCopy {
 		entry.SharedFileFallback = string(f.SharedFileFallback)

@@ -18,7 +18,9 @@ type MusicFiles struct {
 	Unidentified library.Unidentified
 	Identity     library.Identity
 	Provider     musicbrainz.Provider
-	Clock        clock.Clock
+	// Albums also reads the releases MusicBrainz lacks, which a rematch may name.
+	Albums music.AlbumReader
+	Clock  clock.Clock
 	// Align puts re-pointed files on the album's own tracks.
 	Align  func(ctx context.Context, workID int64) error
 	Logger *slog.Logger
@@ -27,7 +29,7 @@ type MusicFiles struct {
 // Rematch implements media.Rematching.
 func (a MusicFiles) Rematch(ctx context.Context, categoryID, workID int64, placement media.Placement) (int64, error) {
 	ctx = musicbrainz.ForLibrary(ctx, categoryID)
-	target, err := music.Rematch(ctx, a.Clock, a.Provider, a.Identity, workID, placement.Provider, placement.ExternalID)
+	target, err := music.Rematch(ctx, a.Clock, a.Albums, a.Identity, workID, placement.Provider, placement.ExternalID)
 	if err != nil {
 		return 0, translateResolveError(err)
 	}

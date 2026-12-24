@@ -171,7 +171,10 @@ type directArtist struct {
 	} `json:"life-span"`
 	Relations []directRelation `json:"relations"`
 	Aliases   []struct {
-		Name string `json:"name"`
+		Name    string `json:"name"`
+		Locale  string `json:"locale"`
+		Type    string `json:"type"`
+		Primary bool   `json:"primary"`
 	} `json:"aliases"`
 }
 
@@ -187,15 +190,19 @@ func (d direct) Artist(ctx context.Context, mbid string) (Artist, error) {
 	}
 
 	aliases := make([]string, 0, len(parsed.Aliases))
+	var localised []LocalisedName
 	for _, alias := range parsed.Aliases {
 		aliases = append(aliases, alias.Name)
+		if alias.Locale != "" {
+			localised = append(localised, LocalisedName{Name: alias.Name, Locale: alias.Locale, Type: alias.Type, Primary: alias.Primary})
+		}
 	}
 	genres := make([]Genre, len(parsed.Genres))
 	for i, genre := range parsed.Genres {
 		genres[i] = Genre{Name: genre.Name, Count: genre.Count}
 	}
 	return Artist{
-		MBID: parsed.ID, Name: parsed.Name, SortName: parsed.SortName, Aliases: aliases, Genres: genres,
+		MBID: parsed.ID, Name: parsed.Name, SortName: parsed.SortName, Aliases: aliases, Localised: localised, Genres: genres,
 		Disambiguation: parsed.Disambiguation, Type: parsed.Type, Gender: parsed.Gender,
 		Country: parsed.Country, Area: parsed.Area.Name, BeginArea: parsed.BeginArea.Name,
 		Born: parsed.LifeSpan.Begin, Died: parsed.LifeSpan.End,

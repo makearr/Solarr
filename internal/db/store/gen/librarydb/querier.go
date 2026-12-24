@@ -324,7 +324,9 @@ type Querier interface {
 	CreatePack(ctx context.Context, arg CreatePackParams) (Pack, error)
 	// People, organisations, tags and subscriptions. Column lists follow table order.
 	CreatePerson(ctx context.Context, arg CreatePersonParams) (Person, error)
+	CreatePreferredName(ctx context.Context, arg CreatePreferredNameParams) error
 	CreateRecordingCredit(ctx context.Context, arg CreateRecordingCreditParams) error
+	CreateRecordingWork(ctx context.Context, arg CreateRecordingWorkParams) error
 	// The request workflow's table (ADR-14, stage 12). Carried from stage 1 so approval
 	// is feature work rather than a schema backfill: nothing is monitored or searched
 	// until a request is approved and its desired_item created.
@@ -411,6 +413,7 @@ type Querier interface {
 	DeletePlacedUnidentified(ctx context.Context) error
 	DeletePlaybackStateChunk(ctx context.Context, serverID int64) (int64, error)
 	DeletePlaybackSyncOf(ctx context.Context, serverID int64) error
+	DeletePreferredNames(ctx context.Context, arg DeletePreferredNamesParams) error
 	DeleteProbeFailure(ctx context.Context, mediaObjectID int64) error
 	DeleteProfilesOfTag(ctx context.Context, tagID int64) error
 	DeleteRecommendationAutoAddsOfCategory(ctx context.Context, categoryID int64) error
@@ -421,6 +424,7 @@ type Querier interface {
 	DeleteRecommendationsByExternalID(ctx context.Context, arg DeleteRecommendationsByExternalIDParams) error
 	DeleteRecommendationsOfCategory(ctx context.Context, categoryID int64) error
 	DeleteRecordingCredits(ctx context.Context, workID int64) error
+	DeleteRecordingWorks(ctx context.Context, workID int64) error
 	DeleteRecycleBinEntry(ctx context.Context, id int64) error
 	DeleteRelationship(ctx context.Context, arg DeleteRelationshipParams) error
 	DeleteRuleRunsOf(ctx context.Context, ruleID int64) error
@@ -680,6 +684,8 @@ type Querier interface {
 	// The file a work's picture is taken from inside: the same file ListWorksNeedingEmbeddedArtwork names, whatever the work's cover.
 	GetWorkEmbeddedArtworkFile(ctx context.Context, workID int64) (GetWorkEmbeddedArtworkFileRow, error)
 	GetWorkExternalIDByProvider(ctx context.Context, arg GetWorkExternalIDByProviderParams) (WorkExternalID, error)
+	// A work's genres of every source, '; ' separated: what decides whether it is classical.
+	GetWorkGenreNames(ctx context.Context, workID int64) (string, error)
 	GetWorkMergeSuggestion(ctx context.Context, workID int64) (GetWorkMergeSuggestionRow, error)
 	// An import names an album it already knows by the canonical title and artist, never the tags.
 	GetWorkNamingByExternalID(ctx context.Context, arg GetWorkNamingByExternalIDParams) (GetWorkNamingByExternalIDRow, error)
@@ -1171,6 +1177,7 @@ type Querier interface {
 	// The planner's facts for one page of items (section 9.1): the dirty set, or with dirty_only 0
 	// the paced sweep. Absent hunt columns read as zero.
 	ListPlanInputs(ctx context.Context, arg ListPlanInputsParams) ([]ListPlanInputsRow, error)
+	ListPreferredNames(ctx context.Context, arg ListPreferredNamesParams) ([]ListPreferredNamesRow, error)
 	// One root's present files by name, paged on the unique (root_folder_id, rel_path) index so no page sorts the root.
 	ListPresentRelPathsInRoot(ctx context.Context, arg ListPresentRelPathsInRootParams) ([]ListPresentRelPathsInRootRow, error)
 	ListProfilesOfTag(ctx context.Context, tagID int64) ([]int64, error)
@@ -1202,6 +1209,7 @@ type Querier interface {
 	ListRecommendations(ctx context.Context, arg ListRecommendationsParams) ([]ListRecommendationsRow, error)
 	// A recording's credits and the whole release's, in the provider's order.
 	ListRecordingCredits(ctx context.Context, arg ListRecordingCreditsParams) ([]ListRecordingCreditsRow, error)
+	ListRecordingWorks(ctx context.Context, workID int64) ([]ListRecordingWorksRow, error)
 	// The same window as ListActiveRecycleBinNewestFirst.
 	ListRecycleActors(ctx context.Context, limit int64) ([]RecycleActor, error)
 	// What an upgrade displaced in favour of this file and the bin still holds.
@@ -1492,6 +1500,8 @@ type Querier interface {
 	// The works with a file under the roots whose release has not been asked for its credits, by id. The release is
 	// the one the tag writer names: the default edition's, else the first.
 	ListWorksToAskCredits(ctx context.Context, arg ListWorksToAskCreditsParams) ([]ListWorksToAskCreditsRow, error)
+	// Albums with files under these roots not asked for this style yet, with the album's and its artist's MusicBrainz ids.
+	ListWorksToAskNames(ctx context.Context, arg ListWorksToAskNamesParams) ([]ListWorksToAskNamesRow, error)
 	// Works of a media type with a provider's id whose organisation in one role was never asked for: no work_field of
 	// that role from the asking provider. The edition label is the default (else first) edition's provider id.
 	ListWorksToAskOrganisation(ctx context.Context, arg ListWorksToAskOrganisationParams) ([]ListWorksToAskOrganisationRow, error)
@@ -1869,6 +1879,7 @@ type Querier interface {
 	SetPersonMonitored(ctx context.Context, arg SetPersonMonitoredParams) error
 	SetPhash(ctx context.Context, arg SetPhashParams) error
 	SetPlaybackSince(ctx context.Context, arg SetPlaybackSinceParams) error
+	SetPreferredNamesAsked(ctx context.Context, arg SetPreferredNamesAskedParams) error
 	SetReadingPosition(ctx context.Context, arg SetReadingPositionParams) error
 	SetRecommendationFeed(ctx context.Context, arg SetRecommendationFeedParams) error
 	SetRecordingCreditAsked(ctx context.Context, arg SetRecordingCreditAskedParams) error

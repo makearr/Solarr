@@ -69,7 +69,8 @@ the folder are left alone.
 - **Match tracks** (music): the folder's files (length, format, bitrate) beside the album's tracks, each file with
   the track proposed for it. Drag a file onto a track, or pick the track on the file's row; **Recognise by audio**
   asks the sound of each file too (with an AcoustID key). A file whose length is more than 10 seconds off its track is
-  marked. **Place** puts exactly the paired files into the library. The others stay held as an entry of their own, and the
+  marked. **Place** puts exactly the paired files into the library. The others, and any file that is no better than the
+  one the library already has for its track, stay held as an entry of their own, and the
   download is not cleaned up while they wait: match them again, say what they are, or **Dismiss these files**, which
   ends the wait (a client that removes completed downloads then deletes them with the download). **Commit all** leaves
   them out. A folder already added as an unverified album is not matched this way.
@@ -95,9 +96,24 @@ it. One file at a time.
 
 [import-rules.md](../reference/import-rules.md), [music-identification.md](../internals/music-identification.md).
 
+## Use a file you have
+
+A missing track's row on an album's page has **Use a file I have** (administrator, music). Give a file's full path on
+the server, or pick one the library holds by searching its album. The file is read, recognised by its audio where
+possible, and shown beside the track with where the copy would go. **Copy it here** queues an import that copies it
+into the album and puts it on the track; a file that looks like another track, or whose length is more than 10 seconds
+off, needs **Use it anyway**. The file you chose stays where it is and the copy is a file of its own, with the tags the
+original has (use **Retag** to change them). The import shows under Import, where it can be undone.
+
+This import always copies (reflink where the disk can), whatever the transfer order says: the chosen file is never
+moved or hardlinked. If a download gave the track a file in the meantime, or the copy would be no better than what the
+album holds, nothing is placed and the import says so. A file that takes more than 45 seconds to read and recognise is
+reported as not finished.
+
 ## Fix a wrong match
 
-An album's page has **Fix a wrong match** (administrator, music). Search, or paste a MusicBrainz link or id. The album
+An album's page has **Fix a wrong match** (administrator, music). Search, or paste a MusicBrainz link or id; for a release MusicBrainz lacks, a Deezer album link
+(with Deezer switched on as a source). The album
 named is read first, so a bad id or a source that is down changes nothing. Then this album's files, and only these,
 become that album's; nothing moves on disk. An interrupted run is finished by running it again on what is left. To undo
 it, fix the match back.

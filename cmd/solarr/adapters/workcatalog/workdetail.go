@@ -22,6 +22,10 @@ type WorkDetail struct {
 	PartPosition func(mediaType, ref string) (section, number string)
 	// Admits answers whether a library's maximum rating lets in a work admitting age; nil admits all.
 	Admits func(categoryID, age int64) bool
+	// Names answers what a work's library leads with instead of its own names; optional.
+	Names func(ctx context.Context, workID int64, categoryIDs []int64) (library.PreferredNames, error)
+	// RecordingProvider is the part id a preferred track name is keyed by.
+	RecordingProvider string
 }
 
 func (a WorkDetail) GetWorkDetail(ctx context.Context, id int64) (apiserver.WorkDetailRow, error) {
@@ -50,6 +54,13 @@ func (a WorkDetail) GetWorkDetail(ctx context.Context, id int64) (apiserver.Work
 		RootFolderIDs: detail.RootFolderIDs,
 		CategoryIDs:   detail.CategoryIDs,
 		Provisional:   detail.Provisional,
+	}
+	if a.Names != nil {
+		names, err := a.Names(ctx, id, detail.CategoryIDs)
+		if err != nil {
+			return apiserver.WorkDetailRow{}, err
+		}
+		row.PreferredTitle, row.PreferredArtist = names.Album, names.Artist
 	}
 	for _, score := range detail.Scores {
 		row.Scores = append(row.Scores, apiserver.ScoreRow(score))
@@ -134,7 +145,30 @@ func (a WorkDetail) ListWorkParts(ctx context.Context, id int64, group string, a
 	if err != nil {
 		return nil, err
 	}
-	return a.partRows(mediaType, parts), nil
+	rows := a.partRows(mediaType, parts)
+	if a.Names == nil {
+		return rows, nil
+	}
+	_, categoryIDs, err := a.Works.Places(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	names, err := a.Names(ctx, id, categoryIDs)
+	if err != nil {
+		return nil, err
+	}
+	a.nameParts(rows, names)
+	return rows, nil
+}
+
+func (a WorkDetail) nameParts(rows []apiserver.PartRow, names library.PreferredNames) {
+	for index, row := range rows {
+		for _, id := range row.ExternalIDs {
+			if id.Provider == a.RecordingProvider {
+				rows[index].PreferredTitle = names.Tracks[id.ExternalID]
+			}
+		}
+	}
 }
 
 func creditRows(from []library.Credit) []apiserver.CreditRow {
@@ -195,6 +229,9 @@ func (a WorkDetail) partRows(mediaType string, from []library.PartDetail) []apis
 			Monitored:   detail.Part.Monitored != 0,
 			ExternalIDs: externalIDs, AltNumbers: detail.AltNumbers, Number: detail.Part.MediaRef,
 			MediumTitle: detail.MediumTitle, ArtistCredit: detail.ArtistCredit,
+		}
+		if composed := detail.Composition; composed != nil {
+			row.Composition = composed.Work
 		}
 		if a.PartPosition != nil {
 			row.Section, row.Number = a.PartPosition(mediaType, detail.Part.MediaRef)

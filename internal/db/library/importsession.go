@@ -62,6 +62,9 @@ const UnitReasonDuplicate = "its picture is one the library already holds, and i
 const (
 	UnitReasonUnpaired  = "UNPAIRED"
 	UnitReasonDismissed = "DISMISSED"
+	// UnitReasonTrackFilled and UnitReasonNotPlaced skip a file a person chose for a track that was not placed.
+	UnitReasonTrackFilled = "TRACK_FILLED"
+	UnitReasonNotPlaced   = "NOT_PLACED"
 )
 
 // UnitReasonWorse is the reason of a downloaded unit the upgrade rules turned away: no file of it beats what is held.
@@ -369,6 +372,9 @@ type Placement struct {
 	WorkCreated    bool
 	EditionID      *int64
 	EditionCreated bool
+	// SourceRels are the unit's media that were placed, as the request named them, from a type that may leave some
+	// out; nil from one that places a unit whole.
+	SourceRels []string
 	// ItemID is the wanted item the import created for a work that had none, 0 otherwise.
 	ItemID         int64
 	MediaObjectIDs []int64

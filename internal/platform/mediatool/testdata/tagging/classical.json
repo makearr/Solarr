@@ -1,11 +1,24 @@
 {
   "aiff": {
+    "MVIN": [
+      "2/4"
+    ],
+    "MVNM": [
+      "Lamps"
+    ],
     "TCOM": [
       "Ilse Marrow",
       "Tam Oster"
     ],
+    "TIT1": [
+      "Lantern Suite, op. 3"
+    ],
     "TPE3": [
       "Ruben Vale"
+    ],
+    "TSOC": [
+      "Marrow, Ilse",
+      "Oster, Tam"
     ],
     "TXXX:ARRANGER": [
       "Nim Ashby"
@@ -13,6 +26,12 @@
     "TXXX:ARTISTS": [
       "Harbour Ensemble",
       "Ruben Vale"
+    ],
+    "TXXX:MusicBrainz Work Id": [
+      "9a1c7a52-0000-4000-8000-000000000003"
+    ],
+    "TXXX:WORK": [
+      "Lantern Suite, op. 3"
     ]
   },
   "flac": {
@@ -27,8 +46,30 @@
       "Ilse Marrow",
       "Tam Oster"
     ],
+    "composersort": [
+      "Marrow, Ilse",
+      "Oster, Tam"
+    ],
     "conductor": [
       "Ruben Vale"
+    ],
+    "grouping": [
+      "Lantern Suite, op. 3"
+    ],
+    "movement": [
+      "2"
+    ],
+    "movementname": [
+      "Lamps"
+    ],
+    "movementtotal": [
+      "4"
+    ],
+    "musicbrainz_workid": [
+      "9a1c7a52-0000-4000-8000-000000000003"
+    ],
+    "work": [
+      "Lantern Suite, op. 3"
     ]
   },
   "m4a": {
@@ -36,11 +77,33 @@
       "Harbour Ensemble",
       "Ruben Vale"
     ],
+    "----:com.apple.iTunes:MusicBrainz Work Id": [
+      "9a1c7a52-0000-4000-8000-000000000003"
+    ],
     "----:com.apple.iTunes:arranger": [
       "Nim Ashby"
     ],
     "----:com.apple.iTunes:conductor": [
       "Ruben Vale"
+    ],
+    "soco": [
+      "Marrow, Ilse",
+      "Oster, Tam"
+    ],
+    "©grp": [
+      "Lantern Suite, op. 3"
+    ],
+    "©mvc": [
+      "4"
+    ],
+    "©mvi": [
+      "2"
+    ],
+    "©mvn": [
+      "Lamps"
+    ],
+    "©wrk": [
+      "Lantern Suite, op. 3"
     ],
     "©wrt": [
       "Ilse Marrow",
@@ -48,12 +111,25 @@
     ]
   },
   "mp3": {
+    "MVIN": [
+      "2/4"
+    ],
+    "MVNM": [
+      "Lamps"
+    ],
     "TCOM": [
       "Ilse Marrow",
       "Tam Oster"
     ],
+    "TIT1": [
+      "Lantern Suite, op. 3"
+    ],
     "TPE3": [
       "Ruben Vale"
+    ],
+    "TSOC": [
+      "Marrow, Ilse",
+      "Oster, Tam"
     ],
     "TXXX:ARRANGER": [
       "Nim Ashby"
@@ -61,6 +137,12 @@
     "TXXX:ARTISTS": [
       "Harbour Ensemble",
       "Ruben Vale"
+    ],
+    "TXXX:MusicBrainz Work Id": [
+      "9a1c7a52-0000-4000-8000-000000000003"
+    ],
+    "TXXX:WORK": [
+      "Lantern Suite, op. 3"
     ]
   },
   "ogg": {
@@ -75,11 +157,33 @@
       "Ilse Marrow",
       "Tam Oster"
     ],
+    "composersort": [
+      "Marrow, Ilse",
+      "Oster, Tam"
+    ],
     "conductor": [
       "Ruben Vale"
     ],
     "encoder": [
       "Lavc libvorbis"
+    ],
+    "grouping": [
+      "Lantern Suite, op. 3"
+    ],
+    "movement": [
+      "2"
+    ],
+    "movementname": [
+      "Lamps"
+    ],
+    "movementtotal": [
+      "4"
+    ],
+    "musicbrainz_workid": [
+      "9a1c7a52-0000-4000-8000-000000000003"
+    ],
+    "work": [
+      "Lantern Suite, op. 3"
     ]
   },
   "opus": {
@@ -94,11 +198,33 @@
       "Ilse Marrow",
       "Tam Oster"
     ],
+    "composersort": [
+      "Marrow, Ilse",
+      "Oster, Tam"
+    ],
     "conductor": [
       "Ruben Vale"
     ],
     "encoder": [
       "Lavc libopus"
+    ],
+    "grouping": [
+      "Lantern Suite, op. 3"
+    ],
+    "movement": [
+      "2"
+    ],
+    "movementname": [
+      "Lamps"
+    ],
+    "movementtotal": [
+      "4"
+    ],
+    "musicbrainz_workid": [
+      "9a1c7a52-0000-4000-8000-000000000003"
+    ],
+    "work": [
+      "Lantern Suite, op. 3"
     ]
   }
 }

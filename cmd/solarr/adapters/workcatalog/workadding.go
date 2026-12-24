@@ -82,12 +82,12 @@ func (a WorkAdding) adder(categoryID int64, kind string) (media.Adding, string, 
 }
 
 // Lookup searches the library's type's sources.
-func (a WorkAdding) Lookup(ctx context.Context, categoryID int64, kind, query string, limit int) ([]apiserver.AddCandidateRow, error) {
+func (a WorkAdding) Lookup(ctx context.Context, categoryID int64, kind, query string, limit int, catalogueLinks bool) ([]apiserver.AddCandidateRow, error) {
 	adding, kind, err := a.adder(categoryID, kind)
 	if err != nil {
 		return nil, err
 	}
-	found, err := adding.LookupWorks(ctx, media.AddLookup{CategoryID: categoryID, Kind: kind, Query: query, Limit: limit})
+	found, err := adding.LookupWorks(ctx, media.AddLookup{CategoryID: categoryID, Kind: kind, Query: query, Limit: limit, CatalogueLinks: catalogueLinks})
 	if err != nil {
 		return nil, lookupFailure(err)
 	}

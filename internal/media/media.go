@@ -293,6 +293,8 @@ type AddLookup struct {
 	CategoryID  int64
 	Kind, Query string
 	Limit       int
+	// CatalogueLinks also reads an address of another catalogue than the type's own source.
+	CatalogueLinks bool
 }
 
 // AddCandidate is one thing a lookup found.
