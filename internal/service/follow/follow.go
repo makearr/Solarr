@@ -49,8 +49,10 @@ type Service struct {
 	Queue *jobs.Queue
 	// SweepBudget is how many follows one sweep reads, the longest unread first; nil or 0 reads them all.
 	SweepBudget func() int
-	Clock       clock.Clock
-	Logger      *slog.Logger
+	// CatalogueSince answers a follow's media.Follow.CatalogueSince; nil leaves every follow at zero.
+	CatalogueSince func(ctx context.Context, subscriptionID int64) (int64, error)
+	Clock          clock.Clock
+	Logger         *slog.Logger
 }
 
 // Request is what a follow asks for in one library.
@@ -139,7 +141,7 @@ var ErrInvalidOption = errors.New("follow: invalid option")
 var ErrRunNotQueued = errors.New("follow: the follow is saved but its first run could not be queued")
 
 // Preview answers what following the subject into the request's library would add, without following.
-func (s Service) Preview(ctx context.Context, subject library.Subject, request Request) (Preview, error) {
+func (s Service) Preview(ctx context.Context, subject library.Subject, userID int64, request Request) (Preview, error) {
 	module, category, err := s.following(request.CategoryID)
 	if err != nil {
 		return Preview{}, err
@@ -150,7 +152,19 @@ func (s Service) Preview(ctx context.Context, subject library.Subject, request R
 	}
 	follow := media.Follow{
 		SubjectType: subject.Type, SubjectID: subject.ID, CategoryID: category.ID, Roles: request.Roles,
-		FiltersJSON: filters, BackCatalogue: request.BackCatalogue, CreatedAt: s.Clock.Now().Unix(),
+		FiltersJSON: filters, BackCatalogue: request.BackCatalogue, CreatedAt: s.Clock.Now().Unix(), Preview: true,
+	}
+	// Changing a follow that exists keeps what that follow takes.
+	if s.CatalogueSince != nil {
+		id, found, err := s.Subscriptions.Find(ctx, subject.Type, subject.ID, userID, category.ID)
+		if err != nil {
+			return Preview{}, err
+		}
+		if found {
+			if follow.CatalogueSince, err = s.CatalogueSince(ctx, id); err != nil {
+				return Preview{}, err
+			}
+		}
 	}
 	candidates, err := module.FollowCandidates(ctx, follow)
 	if err != nil {
@@ -293,6 +307,13 @@ func (s Service) expand(ctx context.Context, subscription library.Subscription, 
 		SubjectType: subscription.SubjectType, SubjectID: subscription.SubjectID, CategoryID: subscription.CategoryID,
 		Roles: subscription.Roles, FiltersJSON: subscription.FiltersJSON, BackCatalogue: subscription.MonitorBackCatalogue,
 		CreatedAt: subscription.CreatedAt,
+	}
+	if s.CatalogueSince != nil {
+		since, err := s.CatalogueSince(ctx, subscription.ID)
+		if err != nil {
+			return 0, err
+		}
+		follow.CatalogueSince = since
 	}
 	candidates, err := module.FollowCandidates(ctx, follow)
 	if err != nil {

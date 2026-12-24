@@ -263,6 +263,7 @@ function FollowRow({
                     <span className="min-w-0 flex-1 truncate">
                       {candidate.title}
                       {candidate.year ? <span className="text-ink-muted"> ({candidate.year})</span> : null}
+                      {candidate.provider === "catalogue:album" && <span className="text-ink-muted"> · {t("workPage.onlyOnDeezer")}</span>}
                     </span>
                     {candidate.role && roles.length > 1 && <span className="text-ink-muted">{labelOf(mediaType, candidate.role)}</span>}
                   </li>

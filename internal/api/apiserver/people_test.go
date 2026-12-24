@@ -122,7 +122,7 @@ func (f *fakeFollower) Unfollow(_ context.Context, subject string, id, user, cat
 	return f.err
 }
 
-func (f *fakeFollower) Preview(_ context.Context, subject string, id int64, visible []int64, request gen.FollowRequest) (gen.FollowPreview, error) {
+func (f *fakeFollower) Preview(_ context.Context, subject string, id, _ int64, visible []int64, request gen.FollowRequest) (gen.FollowPreview, error) {
 	f.record("preview", subject, id, 0, visible)
 	f.request = request
 	return f.previewWith, f.err

@@ -11,6 +11,9 @@ func Evaluate(profile Profile, facts Facts, preferred []string) model.Decision {
 	gates, rejections, deferrals, outcome := evaluateGates(profile.Require, profile.Tiers, bitrate.target, bitrate.hasTarget, distances["overall_bitrate"], facts)
 	vector := buildQualityVector(profile.Compare, profile.Tiers, facts, distances)
 	components := append(evaluateScoring(profile.Scoring, facts, preferred), evaluateFreeleech(profile, facts)...)
+	if len(facts.File.LossyOrigin) > 0 {
+		components = append(components, model.ScoreComponent{Rule: model.ScoreLossyOrigin, Label: "Made from a lossy file", Levels: facts.File.LossyOrigin})
+	}
 	components = append(components, evaluateFastPeer(facts)...)
 
 	return model.Decision{

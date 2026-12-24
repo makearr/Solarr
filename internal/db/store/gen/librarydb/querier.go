@@ -61,6 +61,8 @@ type Querier interface {
 	AdjustCategoryTagCount(ctx context.Context, arg AdjustCategoryTagCountParams) error
 	// excluded.value is the delta: sqlc cannot substitute a named argument inside DO UPDATE.
 	AdjustCounter(ctx context.Context, arg AdjustCounterParams) error
+	// A dismissal outlives its file: the same path read again under a new id keeps it.
+	AdoptDismissedFinding(ctx context.Context, arg AdoptDismissedFindingParams) error
 	// Downloads since a time, per library and outcome.
 	AggregateAcquisitionsByCategoryAndState(ctx context.Context, since int64) ([]AggregateAcquisitionsByCategoryAndStateRow, error)
 	// Monitored albums per library and state.
@@ -109,6 +111,7 @@ type Querier interface {
 	ClearCrossoverMemberGuesses(ctx context.Context, collectionID int64) error
 	ClearDesiredProfileOverride(ctx context.Context, desiredItemID int64) error
 	ClearDesiredTargetOverride(ctx context.Context, desiredItemID int64) error
+	ClearEditionAdvisory(ctx context.Context, editionID int64) error
 	// A wanted item of the old work stops pointing at an edition that is no longer its work's.
 	ClearEditionOfOtherWorks(ctx context.Context, arg ClearEditionOfOtherWorksParams) error
 	// Import revert's own first step for one unit (todo 4.9): work_id/edition_id
@@ -149,6 +152,8 @@ type Querier interface {
 	CountArtistCreditsVisibleToCategory(ctx context.Context, arg CountArtistCreditsVisibleToCategoryParams) (int64, error)
 	// How many audio files of the roots have a fingerprint, and how many are still waiting for the sweep.
 	CountAudioFingerprints(ctx context.Context, rootFolderIds any) (CountAudioFingerprintsRow, error)
+	// How many of a wanted item's releases are blocked for one recorded reason, which is what its next search waits on.
+	CountBlocksByCode(ctx context.Context, arg CountBlocksByCodeParams) (int64, error)
 	// How many releases fall on each date of a window, for the calendar's year view: the same works
 	// ListCalendarEntries answers, counted rather than listed, so a busy year is never truncated.
 	CountCalendarDates(ctx context.Context, arg CountCalendarDatesParams) ([]CountCalendarDatesRow, error)
@@ -177,8 +182,6 @@ type Querier interface {
 	// ready_queue is bounded (section 10.5), so no index is needed to ask this.
 	CountHeldForItem(ctx context.Context, desiredItemID int64) (int64, error)
 	CountHeldFromIndexer(ctx context.Context, indexerID int64) (int64, error)
-	// How often a wanted item's downloads turned out to be something else, which is what its next search waits on.
-	CountIdentityMismatches(ctx context.Context, arg CountIdentityMismatchesParams) (int64, error)
 	// A download folder imports each entry once: any session, finished or dismissed, counts.
 	CountImportSessionsForSource(ctx context.Context, sourcePath string) (int64, error)
 	// One row per (unit, method) for a whole session, so the import screen can
@@ -196,6 +199,8 @@ type Querier interface {
 	CountMeasuredByRootFolder(ctx context.Context) ([]CountMeasuredByRootFolderRow, error)
 	// Adds an item to its job's totals the first time it is done; run before the item's state is set.
 	CountMoveItemDone(ctx context.Context, arg CountMoveItemDoneParams) error
+	// The open counts per check over the roots, from the counters the finding triggers keep.
+	CountOpenFindings(ctx context.Context, rootFolderIds any) ([]CountOpenFindingsRow, error)
 	CountOpenFromIndexer(ctx context.Context, indexerID sql.NullInt64) (int64, error)
 	// Everything not finished through one client: a delete or a change of address would orphan these (DEL-1).
 	CountOpenOnDownloader(ctx context.Context, downloaderID int64) (int64, error)
@@ -569,6 +574,13 @@ type Querier interface {
 	GetDesiredTargetOverride(ctx context.Context, desiredItemID int64) (int64, error)
 	GetEdition(ctx context.Context, id int64) (Edition, error)
 	GetEditionByExternalID(ctx context.Context, arg GetEditionByExternalIDParams) (Edition, error)
+	GetFileIdentity(ctx context.Context, id int64) (GetFileIdentityRow, error)
+	// The release a file arrived from, newest first, so a fix can block it.
+	GetFileRelease(ctx context.Context, mediaObjectID sql.NullInt64) (GetFileReleaseRow, error)
+	GetFinding(ctx context.Context, id int64) (Finding, error)
+	GetFindingFor(ctx context.Context, arg GetFindingForParams) (Finding, error)
+	// Releases MusicBrainz lacks. 'catalogue:album' must match music.ProviderCatalogueAlbum.
+	GetFollowCatalogueSince(ctx context.Context, subscriptionID int64) (int64, error)
 	GetGenreTreeSeed(ctx context.Context, key string) (int64, error)
 	// Scoring reads the bounded value, never the raw rate (ADR-45).
 	GetGroupReputation(ctx context.Context, releaseGroup string) (GroupReputation, error)
@@ -669,6 +681,7 @@ type Querier interface {
 	IndexOtherWorkTitles(ctx context.Context) error
 	IndexPartTitles(ctx context.Context) error
 	IndexWorkTitles(ctx context.Context) error
+	InsertFinding(ctx context.Context, arg InsertFindingParams) error
 	// Identification attempts (migration 0033). Column lists follow table order.
 	// A "queued" run of a file that keeps its work and waits in no queue is not recorded: the file does not wait in Review.
 	InsertIdentificationAttempt(ctx context.Context, arg InsertIdentificationAttemptParams) error
@@ -768,8 +781,13 @@ type Querier interface {
 	ListArtworkForSubject(ctx context.Context, arg ListArtworkForSubjectParams) ([]Artwork, error)
 	// The works and people whose recorded picture came from an address, to make again when its crop changes.
 	ListArtworkSubjectsBySource(ctx context.Context, sourceUrl sql.NullString) ([]ListArtworkSubjectsBySourceRow, error)
+	// The measured files of the roots with what a check needs to name and judge them; known_ms is the length the providers
+	// give the track, 0 when they give none.
+	ListAudioFacts(ctx context.Context, arg ListAudioFactsParams) ([]ListAudioFactsRow, error)
 	// The raw audio fingerprints of a few files at a time: a library's together are hundreds of megabytes.
 	ListAudioFingerprintsOf(ctx context.Context, objectIds any) ([]MediaObjectFingerprint, error)
+	// Probed audio files of the roots never measured, or measured at another size or by an older measuring.
+	ListAudioWithoutFacts(ctx context.Context, arg ListAudioWithoutFactsParams) ([]ListAudioWithoutFactsRow, error)
 	// Audio files with no raw fingerprint yet. An empty one means fpcalc could not read the file; it is asked again only
 	// when the file's bytes change (SetMediaObjectContent clears it).
 	ListAudioWithoutFingerprint(ctx context.Context, arg ListAudioWithoutFingerprintParams) ([]ListAudioWithoutFingerprintRow, error)
@@ -800,6 +818,10 @@ type Querier interface {
 	ListCalendarEntries(ctx context.Context, arg ListCalendarEntriesParams) ([]ListCalendarEntriesRow, error)
 	// Dated parts (episodes, issues) in a window, for the calendar: monitored parts of works of the media types that list wanted parts, held by the caller's libraries.
 	ListCalendarEpisodes(ctx context.Context, arg ListCalendarEpisodesParams) ([]ListCalendarEpisodesRow, error)
+	// The catalogue releases held of an artist by name, so a folder of one can be matched to it.
+	ListCatalogueAlbumsByArtist(ctx context.Context, artist string) ([]string, error)
+	// A person's works held from the other catalogue that MusicBrainz has not been seen to hold, with what proves one the same.
+	ListCatalogueWorksOfPerson(ctx context.Context, personID int64) ([]ListCatalogueWorksOfPersonRow, error)
 	// Each primary file of a library, of any kind, with the size and running time its bitrate is judged from, one row per file.
 	ListCategoryFileRates(ctx context.Context, categoryID int64) ([]ListCategoryFileRatesRow, error)
 	// Every hashed video of a library's works of one media type, with the part it covers: what the crossover signal compares.
@@ -876,6 +898,7 @@ type Querier interface {
 	// The queued files whose automatic retry is due; ListUnidentified without the due test lists them all.
 	ListDueUnidentified(ctx context.Context, arg ListDueUnidentifiedParams) ([]IdentificationQueue, error)
 	ListDueWebhookPending(ctx context.Context, arg ListDueWebhookPendingParams) ([]WebhookPending, error)
+	ListEditionAdvisoriesOfWork(ctx context.Context, workID int64) ([]EditionAdvisory, error)
 	ListEditionDetailsOfWork(ctx context.Context, workID int64) ([]EditionDetail, error)
 	// The external ids of several editions at once, ids given as a JSON array.
 	ListEditionExternalIDsOf(ctx context.Context, editionIds any) ([]EditionExternalID, error)
@@ -905,6 +928,9 @@ type Querier interface {
 	ListFilesForDesiredItem(ctx context.Context, desiredItemID int64) ([]DesiredItemFile, error)
 	// Files of a root with no record of the release they came in, for reading it from their names.
 	ListFilesWithoutRelease(ctx context.Context, arg ListFilesWithoutReleaseParams) ([]ListFilesWithoutReleaseRow, error)
+	// A page of findings, newest first; check_keys and root_folder_ids are JSON lists, both required.
+	ListFindings(ctx context.Context, arg ListFindingsParams) ([]Finding, error)
+	ListFindingsByBatch(ctx context.Context, arg ListFindingsByBatchParams) ([]Finding, error)
 	// The episode titles of the files a folder already holds, by path, for telling an episode's title from one shared by several files.
 	ListFolderFileTitles(ctx context.Context, arg ListFolderFileTitlesParams) ([]ListFolderFileTitlesRow, error)
 	// Episodes of the series in a franchise of two or more series of a library, to find the events that run across them.
@@ -1657,6 +1683,8 @@ type Querier interface {
 	ResetDesiredItemsForWork(ctx context.Context, workID int64) error
 	// A setup save is a new chance: every failed item of the target starts again.
 	ResetFailedTranscodeItems(ctx context.Context, arg ResetFailedTranscodeItemsParams) error
+	// A tag write changes a file's size and not its audio, so the measurement follows it.
+	ResizeAudioFacts(ctx context.Context, arg ResizeAudioFactsParams) error
 	// A later placement (todo 4.9's ManualCommitter, an "assign a category
 	// later" or "commit what was held" action reaching a unit that turned out
 	// to belong to a pack) moves that one member from QUEUED to RESOLVED --
@@ -1733,7 +1761,9 @@ type Querier interface {
 	SetDesiredProfileOverride(ctx context.Context, arg SetDesiredProfileOverrideParams) error
 	SetDesiredProfileOverrideForWork(ctx context.Context, arg SetDesiredProfileOverrideForWorkParams) error
 	SetDesiredTargetOverride(ctx context.Context, arg SetDesiredTargetOverrideParams) error
+	SetEditionAdvisory(ctx context.Context, arg SetEditionAdvisoryParams) error
 	SetEditionDetail(ctx context.Context, arg SetEditionDetailParams) error
+	SetFindingState(ctx context.Context, arg SetFindingStateParams) (int64, error)
 	SetGenreTreeSeed(ctx context.Context, arg SetGenreTreeSeedParams) error
 	SetGroupReputation(ctx context.Context, arg SetGroupReputationParams) error
 	SetHuntEligibleAfter(ctx context.Context, arg SetHuntEligibleAfterParams) error
@@ -1868,6 +1898,7 @@ type Querier interface {
 	UnmonitorItemsOfWork(ctx context.Context, workID int64) error
 	UnmonitorWorkItems(ctx context.Context, workID int64) error
 	UpdateEdition(ctx context.Context, arg UpdateEditionParams) error
+	UpdateFindingSeen(ctx context.Context, arg UpdateFindingSeenParams) error
 	UpdateSubscriptionScope(ctx context.Context, arg UpdateSubscriptionScopeParams) error
 	// A provider fills what a work lacks and corrects what it measured; year and language, once set, stay.
 	UpdateWorkSeriesDetails(ctx context.Context, arg UpdateWorkSeriesDetailsParams) error
@@ -1884,6 +1915,7 @@ type Querier interface {
 	UpdateWorkYearIfNull(ctx context.Context, arg UpdateWorkYearIfNullParams) error
 	UpsertArrLink(ctx context.Context, arg UpsertArrLinkParams) error
 	UpsertArtwork(ctx context.Context, arg UpsertArtworkParams) error
+	UpsertAudioFacts(ctx context.Context, arg UpsertAudioFactsParams) error
 	UpsertCrossoverEvent(ctx context.Context, arg UpsertCrossoverEventParams) error
 	UpsertCrossoverMissingPart(ctx context.Context, arg UpsertCrossoverMissingPartParams) error
 	UpsertFileDefect(ctx context.Context, arg UpsertFileDefectParams) error

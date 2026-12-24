@@ -34,7 +34,7 @@ type Follower interface {
 	Follows(ctx context.Context, subjectType string, subjectID, userID int64, visible []int64) ([]gen.Follow, error)
 	Follow(ctx context.Context, subjectType string, subjectID, userID int64, visible []int64, request gen.FollowRequest) (gen.Follow, error)
 	Unfollow(ctx context.Context, subjectType string, subjectID, userID, categoryID int64, visible []int64) error
-	Preview(ctx context.Context, subjectType string, subjectID int64, visible []int64, request gen.FollowRequest) (gen.FollowPreview, error)
+	Preview(ctx context.Context, subjectType string, subjectID, userID int64, visible []int64, request gen.FollowRequest) (gen.FollowPreview, error)
 }
 
 // followCaller answers the subject id, the caller and what they may read; false means the answer was written.
@@ -151,7 +151,7 @@ func (s *Server) previewFollow(w http.ResponseWriter, r *http.Request, subjectTy
 	if !ok {
 		return
 	}
-	preview, err := s.follower.Preview(r.Context(), subjectType, id, visible, body)
+	preview, err := s.follower.Preview(r.Context(), subjectType, id, access.UserID(), visible, body)
 	if err != nil {
 		s.writeFollowError(w, err)
 		return

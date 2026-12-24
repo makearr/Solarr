@@ -10,6 +10,15 @@ import (
 	"database/sql"
 )
 
+const clearCategoryAdvisory = `-- name: ClearCategoryAdvisory :exec
+DELETE FROM category_advisory WHERE category_id = ?
+`
+
+func (q *Queries) ClearCategoryAdvisory(ctx context.Context, categoryID int64) error {
+	_, err := q.db.ExecContext(ctx, clearCategoryAdvisory, categoryID)
+	return err
+}
+
 const clearCategoryBootlegOnly = `-- name: ClearCategoryBootlegOnly :exec
 DELETE FROM category_bootleg_only WHERE category_id = ?
 `
@@ -245,6 +254,33 @@ type InsertCategoryMetadataSourceParams struct {
 func (q *Queries) InsertCategoryMetadataSource(ctx context.Context, arg InsertCategoryMetadataSourceParams) error {
 	_, err := q.db.ExecContext(ctx, insertCategoryMetadataSource, arg.CategoryID, arg.Source, arg.Ord)
 	return err
+}
+
+const listCategoryAdvisory = `-- name: ListCategoryAdvisory :many
+SELECT category_id, prefer FROM category_advisory
+`
+
+func (q *Queries) ListCategoryAdvisory(ctx context.Context) ([]CategoryAdvisory, error) {
+	rows, err := q.db.QueryContext(ctx, listCategoryAdvisory)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CategoryAdvisory{}
+	for rows.Next() {
+		var i CategoryAdvisory
+		if err := rows.Scan(&i.CategoryID, &i.Prefer); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCategoryBootlegOnly = `-- name: ListCategoryBootlegOnly :many
@@ -553,6 +589,21 @@ func (q *Queries) ListQualityTargets(ctx context.Context) ([]QualityTarget, erro
 		return nil, err
 	}
 	return items, nil
+}
+
+const setCategoryAdvisory = `-- name: SetCategoryAdvisory :exec
+INSERT INTO category_advisory (category_id, prefer) VALUES (?, ?)
+ON CONFLICT (category_id) DO UPDATE SET prefer = excluded.prefer
+`
+
+type SetCategoryAdvisoryParams struct {
+	CategoryID int64
+	Prefer     string
+}
+
+func (q *Queries) SetCategoryAdvisory(ctx context.Context, arg SetCategoryAdvisoryParams) error {
+	_, err := q.db.ExecContext(ctx, setCategoryAdvisory, arg.CategoryID, arg.Prefer)
+	return err
 }
 
 const setCategoryBootlegOnly = `-- name: SetCategoryBootlegOnly :exec

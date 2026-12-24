@@ -137,10 +137,11 @@ type Job struct {
 	stashRoots  func() []int64
 	stashDone   func(ctx context.Context)
 	probed      func(ctx context.Context)
+	audio       AudioChecker
 	// forced is the pictures a person asked for from Settings (a PicturesMode), made whatever the settings say.
 	forced atomic.Value
 	// resumeAt is each list's place when a run yielded, so the continuation does not re-read the files that failed first.
-	resumeAt [7]atomic.Int64
+	resumeAt [8]atomic.Int64
 }
 
 // Config is what a Job needs. Every field is required except Logger.
@@ -177,6 +178,8 @@ type Config struct {
 	StashPhashed func(ctx context.Context)
 	// Probed is told after a run measured files, so what depends on a measured file (subtitles) can look again; nil tells no one.
 	Probed func(ctx context.Context)
+	// Audio measures the audio files of libraries with audio checks on; nil measures nothing.
+	Audio AudioChecker
 }
 
 // NewJob builds the handler.
@@ -188,7 +191,7 @@ func NewJob(config Config) *Job {
 	return &Job{
 		physical: config.Physical, subtitles: config.Subtitles, coverage: config.Coverage, roots: config.Roots,
 		tool: config.Tool, fs: config.FS, hashing: config.PerceptualHashing, verifying: config.VerifyFiles, previews: config.VideoPreviews, parallel: config.ParallelFiles, pressure: config.RootPressure, previewsDir: config.PreviewsDir, clock: config.Clock, logger: logger, waiting: config.OthersWaiting, diskQuiet: config.DiskQuiet,
-		stashRoots: config.StashPhashRoots, stashDone: config.StashPhashed, probed: config.Probed,
+		stashRoots: config.StashPhashRoots, stashDone: config.StashPhashed, probed: config.Probed, audio: config.Audio,
 	}
 }
 
@@ -275,6 +278,16 @@ func (j *Job) Run(ctx context.Context, request jobs.Job) error {
 			return err
 		}
 	}
+	if j.audio != nil {
+		list := func(ctx context.Context, afterID, pageSize int64) ([]library.UnmeasuredFile, error) {
+			return j.whileDiskQuiet(pageSize, afterID, func(after, size int64) ([]library.UnmeasuredFile, error) {
+				return j.audio.ListUnmeasured(ctx, after, size)
+			})
+		}
+		if err := j.backfill(ctx, started, audioFactsPass, "audio measurement", 1, list, j.audio.MeasureFile, request.Progress); err != nil {
+			return err
+		}
+	}
 	j.logger.Info("probe sweep finished", slog.Int("processed", total), slog.Int("failed", failed))
 
 	// Best-effort: a coverage recompute failing is not a reason to fail a
@@ -343,7 +356,15 @@ const (
 	audioFingerprintPass = 5
 	// stashPhashPass is the Stash phash of unplaced files, one at a time: each is 25 seeks into the file.
 	stashPhashPass = 6
+	// audioFactsPass decodes each audio file whole, one at a time, after everything else.
+	audioFactsPass = 7
 )
+
+// AudioChecker lists the audio files to measure and measures one.
+type AudioChecker interface {
+	ListUnmeasured(ctx context.Context, afterID, limit int64) ([]library.UnmeasuredFile, error)
+	MeasureFile(ctx context.Context, file library.UnmeasuredFile) error
+}
 
 // AudioFingerprinter is the tool's raw Chromaprint; a Tool without it leaves audio unfingerprinted.
 type AudioFingerprinter interface {

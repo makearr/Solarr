@@ -1,6 +1,7 @@
 package music
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -125,7 +126,7 @@ func (h Housekeeping) createArtistFolders(ctx context.Context, root settings.Roo
 			failures = append(failures, err)
 			continue
 		}
-		folder, err := names.RenderArtistFolder(person.Name)
+		folder, err := names.RenderArtistFolder(person.Name, cmp.Or(person.Disambiguation.String, person.Country.String))
 		if err != nil || folder == "" || h.folderExists(candidates, folder) {
 			continue
 		}

@@ -164,6 +164,8 @@ type KnownWorkNaming struct {
 	Title      string
 	Year       *int64
 	ArtistName string
+	// ArtistDisambiguation tells same-named artists apart: the provider's comment, else the country.
+	ArtistDisambiguation string
 }
 
 // KnownWork answers how the work an external id already resolves to is named, or ok=false.
@@ -176,7 +178,8 @@ func (i Identity) KnownWork(ctx context.Context, provider, externalID string) (K
 	if err != nil {
 		return KnownWorkNaming{}, false, fmt.Errorf("library: known work: %w", err)
 	}
-	known := KnownWorkNaming{WorkID: row.ID, Title: row.CanonicalTitle, ArtistName: row.LeadPersonName.String}
+	known := KnownWorkNaming{WorkID: row.ID, Title: row.CanonicalTitle, ArtistName: row.LeadPersonName.String,
+		ArtistDisambiguation: row.LeadPersonDisambiguation}
 	if row.Year.Valid {
 		known.Year = &row.Year.Int64
 	}
@@ -485,4 +488,14 @@ func nullInt64(v *int64) sql.NullInt64 {
 		return sql.NullInt64{}
 	}
 	return sql.NullInt64{Int64: *v, Valid: true}
+}
+
+// SetEditionAdvisory records an edition as explicit or clean; empty forgets it.
+func (i Identity) SetEditionAdvisory(ctx context.Context, editionID int64, advisory string) error {
+	return i.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		if advisory == "" {
+			return librarydb.New(tx).ClearEditionAdvisory(ctx, editionID)
+		}
+		return librarydb.New(tx).SetEditionAdvisory(ctx, librarydb.SetEditionAdvisoryParams{EditionID: editionID, Advisory: advisory})
+	})
 }

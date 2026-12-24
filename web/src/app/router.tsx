@@ -281,6 +281,13 @@ const routes = [
     },
   }),
   // Import and the recycle bin moved to Manage > Files 2026-12-05.
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/library/findings",
+    beforeLoad: () => {
+      throw redirect({ to: "/files", search: { page: "findings" } });
+    },
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: "/files", component: lazyRouteComponent(() => import("./Files"), "Files") }),
   createRoute({
     getParentRoute: () => rootRoute,

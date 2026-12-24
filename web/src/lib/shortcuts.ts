@@ -1,7 +1,7 @@
 /** One global shortcut as the help overlay lists it. */
 export interface ShortcutInfo {
   readonly keys: string;
-  readonly id: "palette" | "dashboard" | "library" | "settings" | "next" | "previous" | "open" | "help";
+  readonly id: "palette" | "dashboard" | "library" | "settings" | "next" | "previous" | "open" | "fix" | "dismiss" | "help";
 }
 
 export const SHORTCUTS: readonly ShortcutInfo[] = [
@@ -12,6 +12,8 @@ export const SHORTCUTS: readonly ShortcutInfo[] = [
   { keys: "j", id: "next" },
   { keys: "k", id: "previous" },
   { keys: "Enter", id: "open" },
+  { keys: "f", id: "fix" },
+  { keys: "d", id: "dismiss" },
   { keys: "?", id: "help" },
 ];
 

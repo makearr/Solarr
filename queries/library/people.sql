@@ -114,6 +114,7 @@ ORDER BY role, ord, person_id;
 -- a join for.
 -- name: ListCreditsForWorkWithPerson :many
 SELECT c.person_id, c.role, c.ord, p.name AS person_name, c.character,
+       CAST(COALESCE(NULLIF(p.disambiguation, ''), p.country, '') AS TEXT) AS disambiguation,
        CAST(COALESCE(json_extract(p.fields_json, '$.image_url'), '') AS TEXT) AS image_url
 FROM credit c
 JOIN person p ON p.id = c.person_id

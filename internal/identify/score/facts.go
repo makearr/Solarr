@@ -1,6 +1,10 @@
 package score
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/makearr/Solarr/internal/identify/model"
+)
 
 // Facts is what Evaluate reads about one candidate, split into ReleaseFacts (known
 // before download) and FileFacts (known only after a probe, ADR-39).
@@ -60,6 +64,20 @@ type FileFacts struct {
 	// ColourDepth is the picture's bits per colour, 0 when unknown; ChapterCount the chapter marks, known only when ChaptersProbed.
 	ColourDepth, ChapterCount int
 	ChaptersProbed            bool
+	// LossyOrigin holds the measured slices of a lossless file made from a lossy one; set by AsLossy, empty otherwise.
+	LossyOrigin []model.BandLevel
+}
+
+// lossyOriginBitrate is what a lossless file made from a lossy one is judged as, in bits per second.
+const lossyOriginBitrate = 128_000
+
+// AsLossy is the file as what its samples say it is: an MP3 of at most 128 kbps, whatever holds it now. slices are the
+// measurements that said so.
+func (file FileFacts) AsLossy(slices []model.BandLevel) FileFacts {
+	file.Lossless, file.AudioCodec, file.Extension, file.Container, file.BitDepth = false, "mp3", "mp3", "mp3", 0
+	file.AudioBitrate, file.OverallBitrate = lossyOriginBitrate, lossyOriginBitrate
+	file.LossyOrigin = slices
+	return file
 }
 
 // stringField resolves a scoring spec's field name to a string. File-level facts

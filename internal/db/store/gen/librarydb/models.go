@@ -129,6 +129,23 @@ type ArtworkMiss struct {
 	MissedAt    int64
 }
 
+type AudioFact struct {
+	MediaObjectID int64
+	AlgoVersion   int64
+	SizeBytes     int64
+	MeasuredAt    int64
+	ContainerMs   int64
+	Lossless      int64
+	Dsd           int64
+	Decoded       int64
+	DecodedMs     int64
+	SilenceMs     int64
+	DecodeErrors  int64
+	LossyOrigin   string
+	SlicesJson    string
+	FlacMd5       string
+}
+
 type BlockedContent struct {
 	ID           int64
 	Oshash       sql.NullString
@@ -365,6 +382,11 @@ type Edition struct {
 	IsDefault       int64
 }
 
+type EditionAdvisory struct {
+	EditionID int64
+	Advisory  string
+}
+
 type EditionDetail struct {
 	EditionID      int64
 	Disambiguation string
@@ -401,6 +423,28 @@ type FileTrackClaim struct {
 	Track         int64
 	Title         string
 	RecordingMbid string
+}
+
+type Finding struct {
+	ID           int64
+	CheckKey     string
+	SubjectKind  string
+	SubjectID    int64
+	RootFolderID int64
+	SubjectLabel string
+	WorkID       int64
+	State        string
+	EvidenceJson string
+	CreatedAt    int64
+	EvaluatedAt  int64
+	ResolvedAt   int64
+	Resolution   string
+	BatchID      string
+}
+
+type FollowCatalogueSince struct {
+	SubscriptionID int64
+	Since          int64
 }
 
 type GenreTree struct {

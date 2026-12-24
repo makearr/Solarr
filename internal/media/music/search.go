@@ -214,6 +214,8 @@ type yardstick struct {
 	artistAliases []string
 	// filters are the release rules this album is held against.
 	filters []judge.ReleaseFilter
+	// advisory is the library's preference between an explicit and a clean release.
+	advisory settings.Advisory
 }
 
 // ErrArtistUnknown reports an album with no credited artist yet (its metadata is still being fetched): a search could not
@@ -240,7 +242,9 @@ func (s Search) yardstickFor(ctx context.Context, item librarydb.DesiredItem) (y
 		return yardstick{}, ErrArtistUnknown
 	}
 	var delay judge.ProtocolDelay
+	var advisory settings.Advisory
 	if category, found := snapshot.Category(item.CategoryID); found {
+		advisory = category.PreferAdvisory
 		delay = judge.ProtocolDelay{
 			Preferred: category.PreferredProtocol, Window: time.Duration(category.ProtocolDelayMinutes) * time.Minute, Now: s.Clock.Now(),
 			FirstSeen: func(indexerID int64, guids []string) map[string]time.Time {
@@ -262,7 +266,7 @@ func (s Search) yardstickFor(ctx context.Context, item librarydb.DesiredItem) (y
 	built := yardstick{
 		work: detail.Work, aliases: aliases, artistName: artistName, wantedArtist: artistName,
 		target: target, albumTarget: albumTarget, rules: rules,
-		languagePolicy: languagePolicy, preferPropers: judge.PreferPropers(snapshot, item.CategoryID), delay: delay,
+		languagePolicy: languagePolicy, preferPropers: judge.PreferPropers(snapshot, item.CategoryID), delay: delay, advisory: advisory,
 	}
 	for _, credit := range detail.Credits {
 		if credit.Role == CreditRoleArtist {
@@ -314,6 +318,8 @@ func (j yardstick) evaluate(raws []indexer.RawItem, conn IndexerConn) []judge.Fi
 	for index := range finds {
 		find := &finds[index]
 		find.Decision = judge.ApplyFilters(find.Decision, j.filters, find.Raw.Title, parse.Parse(find.Raw.Title).Attributes.ReleaseGroup, "")
+		marked := releaseAdvisory(find.Raw.Title, j.wantedArtist, j.albumTarget.Title)
+		find.Decision = withAdvisoryPreference(find.Decision, j.advisory, marked)
 	}
 	return finds
 }
@@ -576,7 +582,7 @@ func targetIdentity(detail library.WorkDetail, item librarydb.DesiredItem, artis
 // primaryArtistName reads the artist=ord0 credit, falling back to the denormalised sort name for works without one.
 func primaryArtistName(detail library.WorkDetail) string {
 	if artist, found := firstArtistCredit(detail.Credits); found {
-		return artist
+		return artist.PersonName
 	}
 	return detail.Work.LeadPersonSortName.String
 }

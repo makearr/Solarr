@@ -3,6 +3,7 @@ package music
 import (
 	"slices"
 
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 )
 
@@ -15,15 +16,25 @@ type editionChoice struct {
 
 // chooseRelease picks the edition an album identified only at release-group level takes its
 // tracklist from: the best-scoring release (DecideAlbum's order) that at least one file fits,
-// else the best-scoring one with a tracklist.
-func chooseRelease(group musicbrainz.ReleaseGroup, releases []musicbrainz.Release, locals []LocalTrack) (editionChoice, bool) {
+// else the best-scoring one with a tracklist. Of releases the files fit equally well, the preferred advisory wins.
+func chooseRelease(
+	group musicbrainz.ReleaseGroup, releases []musicbrainz.Release, locals []LocalTrack, prefer settings.Advisory,
+) (editionChoice, bool) {
 	candidates := make([]AlbumCandidate, len(releases))
 	for i, release := range releases {
 		candidates[i] = AlbumCandidate{ReleaseGroup: group, ArtistCredit: creditNames(group.ArtistCredit), Release: release}
 	}
 	scores := DecideAlbum(locals, candidates).Scores
 	if best := slices.IndexFunc(scores, func(score ReleaseScore) bool { return score.Supported > 0 }); best >= 0 {
-		return editionChoice{Release: scores[best].Candidate.Release, Fits: true}, true
+		top := scores[best]
+		if prefer != "" {
+			if at := slices.IndexFunc(scores, func(score ReleaseScore) bool {
+				return score.Supported == top.Supported && score.Distance == top.Distance && advisoryOf(score.Candidate.Release.Disambiguation) == prefer
+			}); at >= 0 {
+				top = scores[at]
+			}
+		}
+		return editionChoice{Release: top.Candidate.Release, Fits: true}, true
 	}
 	if best := slices.IndexFunc(scores, func(score ReleaseScore) bool { return trackCount(score.Candidate.Release) > 0 }); best >= 0 {
 		return editionChoice{Release: scores[best].Candidate.Release}, true

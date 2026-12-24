@@ -1021,6 +1021,48 @@ func (e FilePlaybackKind) Valid() bool {
 	}
 }
 
+// Defines values for FindingNature.
+const (
+	FindingNatureDestructive FindingNature = "destructive"
+	FindingNatureReview      FindingNature = "review"
+	FindingNatureSafe        FindingNature = "safe"
+)
+
+// Valid indicates whether the value is a known member of the FindingNature enum.
+func (e FindingNature) Valid() bool {
+	switch e {
+	case FindingNatureDestructive:
+		return true
+	case FindingNatureReview:
+		return true
+	case FindingNatureSafe:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FindingState.
+const (
+	FindingStateDismissed FindingState = "dismissed"
+	FindingStateFixed     FindingState = "fixed"
+	FindingStateOpen      FindingState = "open"
+)
+
+// Valid indicates whether the value is a known member of the FindingState enum.
+func (e FindingState) Valid() bool {
+	switch e {
+	case FindingStateDismissed:
+		return true
+	case FindingStateFixed:
+		return true
+	case FindingStateOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FitLevel.
 const (
 	FitLevelNear FitLevel = "near"
@@ -1978,6 +2020,27 @@ func (e LibraryLevelItemStatus) Valid() bool {
 	case LibraryLevelItemStatusUnreleased:
 		return true
 	case LibraryLevelItemStatusUnverified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LibraryMetadataSourcesPreferAdvisory.
+const (
+	LibraryMetadataSourcesPreferAdvisoryClean    LibraryMetadataSourcesPreferAdvisory = "clean"
+	LibraryMetadataSourcesPreferAdvisoryExplicit LibraryMetadataSourcesPreferAdvisory = "explicit"
+	LibraryMetadataSourcesPreferAdvisoryNone     LibraryMetadataSourcesPreferAdvisory = "none"
+)
+
+// Valid indicates whether the value is a known member of the LibraryMetadataSourcesPreferAdvisory enum.
+func (e LibraryMetadataSourcesPreferAdvisory) Valid() bool {
+	switch e {
+	case LibraryMetadataSourcesPreferAdvisoryClean:
+		return true
+	case LibraryMetadataSourcesPreferAdvisoryExplicit:
+		return true
+	case LibraryMetadataSourcesPreferAdvisoryNone:
 		return true
 	default:
 		return false
@@ -4840,6 +4903,27 @@ func (e WorkWatchStatus) Valid() bool {
 	case WorkWatchStatusNo:
 		return true
 	case WorkWatchStatusYes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SetLibraryMetadataSourcesJSONBodyPreferAdvisory.
+const (
+	SetLibraryMetadataSourcesJSONBodyPreferAdvisoryClean    SetLibraryMetadataSourcesJSONBodyPreferAdvisory = "clean"
+	SetLibraryMetadataSourcesJSONBodyPreferAdvisoryExplicit SetLibraryMetadataSourcesJSONBodyPreferAdvisory = "explicit"
+	SetLibraryMetadataSourcesJSONBodyPreferAdvisoryNone     SetLibraryMetadataSourcesJSONBodyPreferAdvisory = "none"
+)
+
+// Valid indicates whether the value is a known member of the SetLibraryMetadataSourcesJSONBodyPreferAdvisory enum.
+func (e SetLibraryMetadataSourcesJSONBodyPreferAdvisory) Valid() bool {
+	switch e {
+	case SetLibraryMetadataSourcesJSONBodyPreferAdvisoryClean:
+		return true
+	case SetLibraryMetadataSourcesJSONBodyPreferAdvisoryExplicit:
+		return true
+	case SetLibraryMetadataSourcesJSONBodyPreferAdvisoryNone:
 		return true
 	default:
 		return false
@@ -8249,6 +8333,123 @@ type FilesCounts struct {
 	Unidentified *int64 `json:"unidentified,omitempty"`
 }
 
+// Finding defines model for Finding.
+type Finding struct {
+	// BatchId The fix run that closed it; what undo takes.
+	BatchId    *string       `json:"batch_id,omitempty"`
+	CategoryId *int64        `json:"category_id,omitempty"`
+	Check      string        `json:"check"`
+	CreatedAt  int64         `json:"created_at"`
+	Evidence   []FindingFact `json:"evidence"`
+	Fixable    bool          `json:"fixable"`
+	Id         int64         `json:"id"`
+
+	// MediaObjectId Set when the subject is a file.
+	MediaObjectId *int64 `json:"media_object_id,omitempty"`
+
+	// Nature safe is part of "fix all safe", destructive is fixed only when chosen, review has nothing to do but look.
+	Nature FindingNature `json:"nature"`
+
+	// Path The subject
+	Path       string       `json:"path"`
+	ResolvedAt *int64       `json:"resolved_at,omitempty"`
+	State      FindingState `json:"state"`
+	WorkId     *int64       `json:"work_id,omitempty"`
+}
+
+// FindingCheck defines model for FindingCheck.
+type FindingCheck struct {
+	Category string `json:"category"`
+	Fixable  bool   `json:"fixable"`
+	Key      string `json:"key"`
+
+	// Nature safe is part of "fix all safe", destructive is fixed only when chosen, review has nothing to do but look.
+	Nature FindingNature `json:"nature"`
+	Open   int64         `json:"open"`
+}
+
+// FindingFact defines model for FindingFact.
+type FindingFact struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
+// FindingNature safe is part of "fix all safe", destructive is fixed only when chosen, review has nothing to do but look.
+type FindingNature string
+
+// FindingPage defines model for FindingPage.
+type FindingPage struct {
+	Items      []Finding `json:"items"`
+	NextCursor *string   `json:"next_cursor,omitempty"`
+}
+
+// FindingState defines model for FindingState.
+type FindingState string
+
+// FindingsChanged defines model for FindingsChanged.
+type FindingsChanged struct {
+	Changed int `json:"changed"`
+}
+
+// FindingsCount defines model for FindingsCount.
+type FindingsCount struct {
+	Check string `json:"check"`
+	Count int64  `json:"count"`
+}
+
+// FindingsDismissRequest defines model for FindingsDismissRequest.
+type FindingsDismissRequest struct {
+	Ids    []int64 `json:"ids"`
+	Reopen *bool   `json:"reopen,omitempty"`
+}
+
+// FindingsFix defines model for FindingsFix.
+type FindingsFix struct {
+	// BatchId Empty for a preview
+	BatchId *string `json:"batch_id,omitempty"`
+
+	// Checks What the run works on per check; every one of these fixes recycles the file.
+	Checks []FindingsCount `json:"checks"`
+	Total  int64           `json:"total"`
+}
+
+// FindingsFixRequest defines model for FindingsFixRequest.
+type FindingsFixRequest struct {
+	CategoryId *int64    `json:"category_id,omitempty"`
+	Checks     *[]string `json:"checks,omitempty"`
+	Excluded   *[]int64  `json:"excluded,omitempty"`
+	Ids        *[]int64  `json:"ids,omitempty"`
+	Preview    *bool     `json:"preview,omitempty"`
+}
+
+// FindingsKept defines model for FindingsKept.
+type FindingsKept struct {
+	Count  int    `json:"count"`
+	Reason string `json:"reason"`
+}
+
+// FindingsRun defines model for FindingsRun.
+type FindingsRun struct {
+	Done     int            `json:"done"`
+	Finished bool           `json:"finished"`
+	Kept     []FindingsKept `json:"kept"`
+
+	// Lost The run's report went with a restart; done counts what of it can still be undone.
+	Lost bool `json:"lost"`
+}
+
+// FindingsSummary defines model for FindingsSummary.
+type FindingsSummary struct {
+	Checks []FindingCheck `json:"checks"`
+	Total  int64          `json:"total"`
+}
+
+// FindingsUndoRequest defines model for FindingsUndoRequest.
+type FindingsUndoRequest struct {
+	BatchId   *string `json:"batch_id,omitempty"`
+	FindingId *int64  `json:"finding_id,omitempty"`
+}
+
 // FitLevel On the target, a little off it (the right codec at another bitrate, or a resolution in the same bracket), or far off it.
 type FitLevel string
 
@@ -9693,9 +9894,15 @@ type LibraryMetadataSources struct {
 	// MusicVideos A music library wants video works: listed as wanted, searched and grabbed; off by default, on for the video kinds.
 	MusicVideos *bool `json:"music_videos,omitempty"`
 
+	// PreferAdvisory Which of an explicit and a clean edition a music library ranks first.
+	PreferAdvisory *LibraryMetadataSourcesPreferAdvisory `json:"prefer_advisory,omitempty"`
+
 	// Sources The providers asked
 	Sources []string `json:"sources"`
 }
+
+// LibraryMetadataSourcesPreferAdvisory Which of an explicit and a clean edition a music library ranks first.
+type LibraryMetadataSourcesPreferAdvisory string
 
 // LibraryMovePlan defines model for LibraryMovePlan.
 type LibraryMovePlan struct {
@@ -14754,9 +14961,15 @@ type SetLibraryMetadataSourcesJSONBody struct {
 	// MusicVideos List
 	MusicVideos *bool `json:"music_videos,omitempty"`
 
+	// PreferAdvisory Which edition of a music library ranks first. Absent leaves it as it is.
+	PreferAdvisory *SetLibraryMetadataSourcesJSONBodyPreferAdvisory `json:"prefer_advisory,omitempty"`
+
 	// Sources The providers to ask
 	Sources *[]string `json:"sources,omitempty"`
 }
+
+// SetLibraryMetadataSourcesJSONBodyPreferAdvisory defines model for SetLibraryMetadataSourcesJSONBody.PreferAdvisory.
+type SetLibraryMetadataSourcesJSONBodyPreferAdvisory string
 
 // PreviewReadingListJSONBody defines body for PreviewReadingList for application/json ContentType.
 type PreviewReadingListJSONBody struct {
@@ -15255,6 +15468,32 @@ type ListDefectsParams struct {
 
 // GetFilesCountsParams defines parameters for GetFilesCounts.
 type GetFilesCountsParams struct {
+	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
+}
+
+// ListFindingsParams defines parameters for ListFindings.
+type ListFindingsParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// CategoryId Narrows to one library; one the caller cannot read answers 404.
+	CategoryId *int64        `form:"category_id,omitempty" json:"category_id,omitempty"`
+	State      *FindingState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Check One check's key; unknown keys answer 400.
+	Check  *string        `form:"check,omitempty" json:"check,omitempty"`
+	Nature *FindingNature `form:"nature,omitempty" json:"nature,omitempty"`
+	WorkId *int64         `form:"work_id,omitempty" json:"work_id,omitempty"`
+}
+
+// GetFindingsRunParams defines parameters for GetFindingsRun.
+type GetFindingsRunParams struct {
+	Undo      *bool  `form:"undo,omitempty" json:"undo,omitempty"`
+	FindingId *int64 `form:"finding_id,omitempty" json:"finding_id,omitempty"`
+}
+
+// GetFindingsSummaryParams defines parameters for GetFindingsSummary.
+type GetFindingsSummaryParams struct {
 	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
 }
 
@@ -16586,6 +16825,15 @@ type RecycleWatchedWorksJSONRequestBody = RecycleWatchedRequest
 // SetLibraryTypeDefaultsJSONRequestBody defines body for SetLibraryTypeDefaults for application/json ContentType.
 type SetLibraryTypeDefaultsJSONRequestBody = LibraryTypeDefaultsWrite
 
+// DismissFindingsJSONRequestBody defines body for DismissFindings for application/json ContentType.
+type DismissFindingsJSONRequestBody = FindingsDismissRequest
+
+// FixFindingsJSONRequestBody defines body for FixFindings for application/json ContentType.
+type FixFindingsJSONRequestBody = FindingsFixRequest
+
+// UndoFindingsJSONRequestBody defines body for UndoFindings for application/json ContentType.
+type UndoFindingsJSONRequestBody = FindingsUndoRequest
+
 // MoveUnidentifiedJSONRequestBody defines body for MoveUnidentified for application/json ContentType.
 type MoveUnidentifiedJSONRequestBody MoveUnidentifiedJSONBody
 
@@ -17611,6 +17859,24 @@ type ServerInterface interface {
 	// GetFilesCounts How many files wait on each Manage > Files check, from the counters the housekeeping sweep keeps (never a live count).
 	// (GET /library/files-counts)
 	GetFilesCounts(w http.ResponseWriter, r *http.Request, params GetFilesCountsParams)
+	// ListFindings Library problems the checks found, newest first, in every library the caller can read or in one.
+	// (GET /library/findings)
+	ListFindings(w http.ResponseWriter, r *http.Request, params ListFindingsParams)
+	// DismissFindings Set findings aside, or open dismissed ones again (manage access).
+	// (POST /library/findings/dismiss)
+	DismissFindings(w http.ResponseWriter, r *http.Request)
+	// FixFindings Preview or queue a fix run over chosen findings, or over every open safe finding of a filter (manage access).
+	// (POST /library/findings/fix)
+	FixFindings(w http.ResponseWriter, r *http.Request)
+	// GetFindingsRun What a finished fix or undo run did; finished is false while it runs.
+	// (GET /library/findings/runs/{batchId})
+	GetFindingsRun(w http.ResponseWriter, r *http.Request, batchId string, params GetFindingsRunParams)
+	// GetFindingsSummary Every check with how many of its findings are open, from counters.
+	// (GET /library/findings/summary)
+	GetFindingsSummary(w http.ResponseWriter, r *http.Request, params GetFindingsSummaryParams)
+	// UndoFindings Queue an undo of a fix run, or of one finding of it (manage access).
+	// (POST /library/findings/undo)
+	UndoFindings(w http.ResponseWriter, r *http.Request)
 	// GetLibraryHealth Probe coverage, unmatched files, incomplete works, roots near reserve and blocked hashes still in the library (todo 4.8).
 	// (GET /library/health)
 	GetLibraryHealth(w http.ResponseWriter, r *http.Request)
@@ -19887,6 +20153,42 @@ func (_ Unimplemented) ListDefects(w http.ResponseWriter, r *http.Request, param
 // GetFilesCounts How many files wait on each Manage > Files check, from the counters the housekeeping sweep keeps (never a live count).
 // (GET /library/files-counts)
 func (_ Unimplemented) GetFilesCounts(w http.ResponseWriter, r *http.Request, params GetFilesCountsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListFindings Library problems the checks found, newest first, in every library the caller can read or in one.
+// (GET /library/findings)
+func (_ Unimplemented) ListFindings(w http.ResponseWriter, r *http.Request, params ListFindingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DismissFindings Set findings aside, or open dismissed ones again (manage access).
+// (POST /library/findings/dismiss)
+func (_ Unimplemented) DismissFindings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// FixFindings Preview or queue a fix run over chosen findings, or over every open safe finding of a filter (manage access).
+// (POST /library/findings/fix)
+func (_ Unimplemented) FixFindings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFindingsRun What a finished fix or undo run did; finished is false while it runs.
+// (GET /library/findings/runs/{batchId})
+func (_ Unimplemented) GetFindingsRun(w http.ResponseWriter, r *http.Request, batchId string, params GetFindingsRunParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFindingsSummary Every check with how many of its findings are open, from counters.
+// (GET /library/findings/summary)
+func (_ Unimplemented) GetFindingsSummary(w http.ResponseWriter, r *http.Request, params GetFindingsSummaryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UndoFindings Queue an undo of a fix run, or of one finding of it (manage access).
+// (POST /library/findings/undo)
+func (_ Unimplemented) UndoFindings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28297,6 +28599,247 @@ func (siw *ServerInterfaceWrapper) GetFilesCounts(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetFilesCounts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFindings operation middleware
+func (siw *ServerInterfaceWrapper) ListFindings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFindingsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "check" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "check", r.URL.Query(), &params.Check, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "check"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "check", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "nature" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "nature", r.URL.Query(), &params.Nature, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "nature"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nature", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "work_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "work_id", r.URL.Query(), &params.WorkId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "work_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "work_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFindings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DismissFindings operation middleware
+func (siw *ServerInterfaceWrapper) DismissFindings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DismissFindings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FixFindings operation middleware
+func (siw *ServerInterfaceWrapper) FixFindings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FixFindings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFindingsRun operation middleware
+func (siw *ServerInterfaceWrapper) GetFindingsRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "batchId" -------------
+	var batchId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "batchId", chi.URLParam(r, "batchId"), &batchId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "batchId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFindingsRunParams
+
+	// ------------- Optional query parameter "undo" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "undo", r.URL.Query(), &params.Undo, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "undo"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "undo", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "finding_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "finding_id", r.URL.Query(), &params.FindingId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "finding_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "finding_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFindingsRun(w, r, batchId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFindingsSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetFindingsSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFindingsSummaryParams
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFindingsSummary(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoFindings operation middleware
+func (siw *ServerInterfaceWrapper) UndoFindings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoFindings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37955,6 +38498,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/library/defects", wrapper.ListDefects)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/library/findings", wrapper.ListFindings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/library/findings/summary", wrapper.GetFindingsSummary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/library/findings/fix", wrapper.FixFindings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/library/findings/dismiss", wrapper.DismissFindings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/library/findings/undo", wrapper.UndoFindings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/library/findings/runs/{batchId}", wrapper.GetFindingsRun)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/library/files-counts", wrapper.GetFilesCounts)

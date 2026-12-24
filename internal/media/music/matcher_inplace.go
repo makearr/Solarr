@@ -759,11 +759,11 @@ func albumLink(out *batchResult, index int, best ReleaseScore) library.WorkLink 
 	confidence := albumConfidence(best)
 	release := best.Candidate.Release.MBID
 	return library.WorkLink{
-		Provider: ProviderReleaseGroup, ExternalID: best.Candidate.ReleaseGroup.MBID, Confidence: confidence,
+		Provider: albumExternalID(best.Candidate.ReleaseGroup.MBID, confidence).Provider, ExternalID: best.Candidate.ReleaseGroup.MBID, Confidence: confidence,
 		Work:         matchedWorkIdentity(out.observed[index], best.Candidate.ReleaseGroup),
 		RootFolderID: out.rootFolderID, MediaObjectID: out.mediaObjectIDs[index],
 		Edition: &library.EditionLink{
-			Provider: ProviderRelease, ExternalID: release, Confidence: confidence,
+			Provider: releaseProvider(release), ExternalID: release, Confidence: confidence,
 			Edition: library.EditionIdentity{Kind: "unknown", Label: release},
 		},
 	}

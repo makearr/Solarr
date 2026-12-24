@@ -63,6 +63,8 @@ type SystemHealth struct {
 	ReadDir func(path string) error
 	// FollowsWithoutLibrary counts the enabled follows no library was recorded for; nil skips that check.
 	FollowsWithoutLibrary func(ctx context.Context) (int64, error)
+	// Findings counts the library problems still open; nil skips that check.
+	Findings func(ctx context.Context) (int64, error)
 	// Now stamps the stale-backup check.
 	Now func() time.Time
 }
@@ -114,6 +116,7 @@ func (a SystemHealth) Checks(ctx context.Context) []apiserver.HealthCheck {
 	checks = append(checks, a.staleBackup(ctx)...)
 	checks = append(checks, a.damagedBackup(ctx)...)
 	checks = append(checks, a.unreadableFiles(ctx)...)
+	checks = append(checks, a.libraryProblems(ctx)...)
 	checks = append(checks, a.danglingReferences(ctx)...)
 	checks = append(checks, a.followsWithoutLibrary(ctx)...)
 	checks = append(checks, a.unreadableFinishedFolders(ctx)...)
@@ -223,6 +226,22 @@ func (a SystemHealth) unreadableFiles(ctx context.Context) []apiserver.HealthChe
 		ID: "unreadable_files", Severity: apiserver.HealthWarning,
 		Message: fmt.Sprintf("%d media files could not be read (damaged, copy-protected or an unusual format) and are tried again only after growing waits. \"Read unreadable files again\" in Settings, General tries them now.", count),
 		Link:    "/settings/general",
+	}}
+}
+
+// libraryProblems says how many findings of the library checks are open.
+func (a SystemHealth) libraryProblems(ctx context.Context) []apiserver.HealthCheck {
+	if a.Findings == nil {
+		return nil
+	}
+	count, err := a.Findings(ctx)
+	if err != nil || count == 0 {
+		return nil
+	}
+	return []apiserver.HealthCheck{{
+		ID: "library_findings", Severity: apiserver.HealthWarning,
+		Message: fmt.Sprintf("The library checks have %d open findings (damaged, cut-short or fake audio and the like).", count),
+		Link:    "/library/findings",
 	}}
 }
 

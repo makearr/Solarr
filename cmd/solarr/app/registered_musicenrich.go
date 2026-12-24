@@ -32,6 +32,9 @@ func (p *process) enrichJobs() []media.JobRegistration {
 
 	desired := library.NewDesired(p.library)
 	organisations := library.NewOrganisations(p.library)
+	libraries := workcatalog.EntityLibraries{
+		MediaType: string(music.MediaType), Works: library.NewWorks(p.library), People: library.NewPeople(p.library), Cache: p.cache,
+	}
 	job := music.NewEnrichJob(music.EnrichJobConfig{
 		Crops:           p.imageCrops().CropOf,
 		Pace:            p.backfillImages().Wait,
@@ -48,9 +51,7 @@ func (p *process) enrichJobs() []media.JobRegistration {
 		AlbumRatings: p.albumRatings(),
 		Artworks:     library.NewArtworks(p.library),
 		Realigner:    realigner{p: p},
-		Libraries: workcatalog.EntityLibraries{
-			MediaType: string(music.MediaType), Works: library.NewWorks(p.library), People: library.NewPeople(p.library), Cache: p.cache,
-		},
+		Libraries:    libraries, PreferAdvisory: p.preferAdvisory(libraries), Explicit: p.explicitByBarcode(),
 		Desired: &desired,
 		// Covers follow at once rather than at the six-hourly sweep (found 2026-09-28).
 		OnRefined: func(ctx context.Context) {
@@ -71,6 +72,29 @@ func (p *process) enrichJobs() []media.JobRegistration {
 		{Definition: music.RefreshArtistDefinition, Handler: music.RefreshArtistJob{Enrich: job}},
 		{Definition: music.RefreshAlbumDefinition, Handler: music.RefreshAlbumJob{Enrich: job}},
 		{Definition: music.RefreshArtistsDefinition, Handler: music.RefreshArtistsJob{Enrich: job}},
+	}
+}
+
+// preferAdvisory is the preference of the library a work belongs to.
+func (p *process) preferAdvisory(libraries music.Libraries) func(context.Context, int64) settings.Advisory {
+	return func(ctx context.Context, workID int64) settings.Advisory {
+		category, _ := p.cache.Snapshot().Category(libraries.OfWork(ctx, workID))
+		return category.PreferAdvisory
+	}
+}
+
+// explicitByBarcode asks Deezer, while switched on, whether the pressing is explicit; a barcode it lacks is not.
+func (p *process) explicitByBarcode() func(context.Context, string) (bool, error) {
+	client := deezer.New(p.providerClient(providerDeezer, nil, httpx.ClientConfig{}))
+	return func(ctx context.Context, barcode string) (bool, error) {
+		if !p.cache.Snapshot().ProviderEnabled(settings.SourceDeezer) {
+			return false, nil
+		}
+		album, err := client.ByUPC(ctx, barcode)
+		if errors.Is(err, deezer.ErrNotFound) {
+			return false, nil
+		}
+		return album.Explicit, err
 	}
 }
 

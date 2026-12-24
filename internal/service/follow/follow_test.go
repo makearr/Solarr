@@ -138,7 +138,7 @@ func newFixture(t *testing.T) *fixture {
 
 func TestPreview_SaysWhatTheNextRunAddsAndWhatItSkips(t *testing.T) {
 	f := newFixture(t)
-	preview, err := f.service.Preview(t.Context(), f.subject, follow.Request{CategoryID: 1, Options: map[string][]string{"monitor": {"all"}}})
+	preview, err := f.service.Preview(t.Context(), f.subject, 0, follow.Request{CategoryID: 1, Options: map[string][]string{"monitor": {"all"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,5 +263,28 @@ func TestFollow_AStoppedRunAddsNothingMore(t *testing.T) {
 	_ = f.service.Run(ctx, jobs.Job{Payload: payload})
 	if !slices.Equal(f.added, []string{"c"}) {
 		t.Errorf("added %v, want only the one before the stop", f.added)
+	}
+}
+
+func TestPreview_OfAFollowThatExistsTakesWhatThatFollowTakes(t *testing.T) {
+	f := newFixture(t)
+	f.service.CatalogueSince = func(context.Context, int64) (int64, error) { return 1234, nil }
+	request := follow.Request{CategoryID: 1}
+	preview := func(userID int64) media.Follow {
+		t.Helper()
+		if _, err := f.service.Preview(t.Context(), f.subject, userID, request); err != nil {
+			t.Fatal(err)
+		}
+		return f.seen[len(f.seen)-1]
+	}
+
+	if seen := preview(0); seen.CatalogueSince != 0 || !seen.Preview {
+		t.Errorf("before following: since %d, preview %v", seen.CatalogueSince, seen.Preview)
+	}
+	if _, err := f.service.Follow(t.Context(), f.subject, 0, request); err != nil && !errors.Is(err, follow.ErrRunNotQueued) {
+		t.Fatal(err)
+	}
+	if seen := preview(0); seen.CatalogueSince != 1234 || !seen.Preview {
+		t.Errorf("an existing follow: since %d, preview %v", seen.CatalogueSince, seen.Preview)
 	}
 }

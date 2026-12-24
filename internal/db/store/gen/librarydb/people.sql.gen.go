@@ -1106,6 +1106,7 @@ func (q *Queries) ListCreditsForWork(ctx context.Context, workID int64) ([]Credi
 
 const listCreditsForWorkWithPerson = `-- name: ListCreditsForWorkWithPerson :many
 SELECT c.person_id, c.role, c.ord, p.name AS person_name, c.character,
+       CAST(COALESCE(NULLIF(p.disambiguation, ''), p.country, '') AS TEXT) AS disambiguation,
        CAST(COALESCE(json_extract(p.fields_json, '$.image_url'), '') AS TEXT) AS image_url
 FROM credit c
 JOIN person p ON p.id = c.person_id
@@ -1114,12 +1115,13 @@ ORDER BY c.role, c.ord, p.sort_name COLLATE NOCASE
 `
 
 type ListCreditsForWorkWithPersonRow struct {
-	PersonID   int64
-	Role       string
-	Ord        sql.NullInt64
-	PersonName string
-	Character  string
-	ImageUrl   string
+	PersonID       int64
+	Role           string
+	Ord            sql.NullInt64
+	PersonName     string
+	Character      string
+	Disambiguation string
+	ImageUrl       string
 }
 
 // The work detail page's own need: a credit is not useful to display without
@@ -1140,6 +1142,7 @@ func (q *Queries) ListCreditsForWorkWithPerson(ctx context.Context, workID int64
 			&i.Ord,
 			&i.PersonName,
 			&i.Character,
+			&i.Disambiguation,
 			&i.ImageUrl,
 		); err != nil {
 			return nil, err

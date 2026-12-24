@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/scanning/probe"
+	"github.com/makearr/Solarr/internal/service/librarycheck"
 )
 
 // Default cadences for every registered task (ADR-59), gentler since 2026-09-24 and offset so
@@ -45,6 +46,7 @@ const (
 	comingOutScheduleCron          = "*/15 * * * *"  // every 15 minutes
 	serverFilesScheduleCron        = "30 4 * * *"    // daily at 04:30
 	probeScheduleCron              = "0 2 * * *"     // daily at 02:00
+	findingsScheduleCron           = "30 4 * * *"    // daily at 04:30
 	capacityScheduleCron           = "50 */6 * * *"  // every 6 hours
 	reachScheduleCron              = "*/5 * * * *"   // every 5 minutes; a stat and a listing per root
 	cacheMaintenanceScheduleCron   = "0 3 * * *"     // daily at 03:00
@@ -268,6 +270,11 @@ func (p *process) buildTaskRegistry() *jobs.TaskRegistry {
 		Key: "probe", Name: "Attribute probe", DefaultCadence: probeScheduleCron, JobType: probe.JobType,
 		Tier: string(settings.TierNormal), Category: jobs.CategoryLibrary, Startup: jobs.StartupOn,
 		Enqueue: p.enqueueProbe,
+	})
+	registry.MustRegister(jobs.Task{
+		Key: "library_problems", Name: "Look for library problems", DefaultCadence: findingsScheduleCron, JobType: librarycheck.EvaluateJobType,
+		Tier: string(settings.TierNormal), Category: jobs.CategoryLibrary, Startup: jobs.StartupOff,
+		Enqueue: p.enqueueLibraryChecks,
 	})
 	registry.MustRegister(jobs.Task{
 		Key: "capacity", Name: "Root folder capacity", DefaultCadence: capacityScheduleCron,

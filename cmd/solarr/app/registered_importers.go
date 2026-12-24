@@ -8,6 +8,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/judge"
 	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/quality"
 	"github.com/makearr/Solarr/internal/identify/score"
@@ -22,6 +23,7 @@ import (
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
+	"github.com/makearr/Solarr/internal/scanning/audiofacts"
 )
 
 // acquisitionReleaseGroups are the release groups of the album a download was grabbed for.
@@ -40,7 +42,7 @@ func (p *process) acquisitionReleaseGroups(ctx context.Context, acquisitionID in
 	}
 	var groups []string
 	for _, external := range detail.ExternalIDs {
-		if external.Provider == music.ProviderReleaseGroup {
+		if external.Provider == music.ProviderReleaseGroup || external.Provider == music.ProviderCatalogueAlbum {
 			groups = append(groups, external.ExternalID)
 		}
 	}
@@ -140,6 +142,7 @@ func (p *process) musicImporter() music.Importer {
 	return music.NewImporter(music.ImporterConfig{
 		Tool: p.mediaTool(), Search: p.musicBrainzProvider(), Albums: p.albumLookup(), AcoustID: p.acoustIDLookup(), Videos: p.musicBrainzProvider(), WantedVideo: p.acquisitionVideo, Kinds: p.libraryKind,
 		Committer: pushingCommitter{inner: p.importCommitter(), push: p.afterPlacing}, Provenance: p.acquisitionReleaseGroups, Profile: p.musicProfileGate(), Logger: p.logger,
+		Audio:     p.audioGate(),
 		Spoken:    music.BrainzSpoken{Provider: p.musicBrainzProvider()},
 		Threshold: p.acceptThreshold, Categories: settingsview.Categories{Cache: p.cache},
 	})
@@ -291,6 +294,22 @@ const unassignedImportType = string(music.MediaType)
 
 // screenMediaType is the media type whose importer screens a folder before it is placed.
 const screenMediaType = adult.MediaType
+
+// audioGate measures what arrives in a music library, under that library's switches.
+func (p *process) audioGate() *music.AudioGate {
+	return &music.AudioGate{
+		Measurer: audiofacts.Measurer{Meter: mediatool.New(nil, 0), FS: p.fsys},
+		Gates: func(categoryID int64) music.AudioGates {
+			snapshot := p.cache.Snapshot()
+			return music.AudioGates{
+				Checks:    settings.GetLibrary(snapshot, categoryID, settings.AudioChecksKey),
+				Truncated: settings.GetLibrary(snapshot, categoryID, settings.AudioGateTruncatedKey),
+				Silence:   settings.GetLibrary(snapshot, categoryID, settings.AudioGateSilenceKey),
+				Corrupt:   settings.GetLibrary(snapshot, categoryID, settings.AudioGateCorruptKey),
+			}
+		},
+	}
+}
 
 // wantedAlbum is the album a music download was grabbed for; other types place units below the wanted work.
 func (p *process) wantedAlbum(ctx context.Context, desiredItemID int64) (int64, bool) {

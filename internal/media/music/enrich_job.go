@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
@@ -109,6 +110,8 @@ type EnrichJob struct {
 	wikidataEnabled func() bool
 	albumRatings    AlbumRatings
 	backfillPerRun  func() int
+	preferAdvisory  func(ctx context.Context, workID int64) settings.Advisory
+	explicit        func(ctx context.Context, barcode string) (bool, error)
 	checkpointEvery int
 	// editionlessAfter carries enrichEditionless' place between runs, so works that never gain an edition cannot hold every later one back.
 	editionlessAfter atomic.Int64
@@ -193,6 +196,9 @@ type EnrichJobConfig struct {
 	ImagesDir string
 	Clock     clock.Clock
 	Logger    *slog.Logger
+	// PreferAdvisory is the preference of the work's library; Explicit asks whether the pressing of a barcode is explicit. Both optional.
+	PreferAdvisory func(ctx context.Context, workID int64) settings.Advisory
+	Explicit       func(ctx context.Context, barcode string) (bool, error)
 	// Crops and Pace are optional, as on ArtworkJobConfig: the part of a picture to keep, and the host's turn for a download.
 	Crops func(ctx context.Context, address string) (artwork.Crop, bool)
 	Pace  func(ctx context.Context, address string) error
@@ -216,8 +222,8 @@ func NewEnrichJob(config EnrichJobConfig) *EnrichJob {
 		biography: config.Biography, wikidataEnabled: config.WikidataEnabled, albumRatings: config.AlbumRatings,
 		backfillPerRun: config.PeopleBackfillPerRun, checkpointEvery: config.CheckpointBatches,
 		artworks: config.Artworks, realigner: config.Realigner, libraries: config.Libraries, desired: config.Desired, onRefined: config.OnRefined,
-		artistArt: config.ArtistArt,
-		tags:      config.Tags, roots: config.Roots, pictures: pictures, clock: config.Clock, logger: logger,
+		artistArt: config.ArtistArt, preferAdvisory: config.PreferAdvisory, explicit: config.Explicit,
+		tags: config.Tags, roots: config.Roots, pictures: pictures, clock: config.Clock, logger: logger,
 	}
 }
 
@@ -459,7 +465,11 @@ func (j *EnrichJob) chooseEdition(
 		j.logger.WarnContext(ctx, "edition choice release listing failed", slog.Int64("work_id", work.WorkID), slog.Any("error", err))
 		return false
 	}
-	choice, ok := chooseRelease(group, releases, locals)
+	var prefer settings.Advisory
+	if j.preferAdvisory != nil {
+		prefer = j.preferAdvisory(ctx, work.WorkID)
+	}
+	choice, ok := chooseRelease(group, releases, locals, prefer)
 	if !ok {
 		// Without this the album waits for metadata with nothing saying why (found 2026-09-28).
 		j.logger.InfoContext(ctx, "edition choice: no release has a tracklist", slog.Int64("work_id", work.WorkID),
@@ -828,10 +838,30 @@ func (j *EnrichJob) enrichOne(
 	// Best-effort: a credit, genre or description that fails to resolve is not
 	// a reason to fail an edition that otherwise refined correctly. Logged,
 	// not returned.
+	j.recordAdvisory(ctx, edition.EditionID, release)
 	j.retitle(ctx, edition.WorkID, rg)
 	j.enrichCreditsAndGenres(ctx, edition.WorkID, rg, artists)
 	j.enrichDescription(ctx, edition.WorkID, album)
 	return nil
+}
+
+// recordAdvisory stores what the release's comment says, else what the barcode's pressing says. A lookup that fails
+// leaves what is stored; a pressing not marked explicit is unknown, never taken as clean.
+func (j *EnrichJob) recordAdvisory(ctx context.Context, editionID int64, release musicbrainz.Release) {
+	advisory := advisoryOf(release.Disambiguation)
+	if advisory == "" && release.Barcode != "" && j.explicit != nil {
+		explicit, err := j.explicit(ctx, release.Barcode)
+		if err != nil {
+			j.logger.WarnContext(ctx, "advisory lookup failed", slog.Int64("edition_id", editionID), slog.Any("error", err))
+			return
+		}
+		if explicit {
+			advisory = settings.AdvisoryExplicit
+		}
+	}
+	if err := j.identity.SetEditionAdvisory(ctx, editionID, string(advisory)); err != nil {
+		j.logger.WarnContext(ctx, "advisory not stored", slog.Int64("edition_id", editionID), slog.Any("error", err))
+	}
 }
 
 // enrichCreditsAndGenres writes ADR-32 credits and ADR-33 genres from the release group already fetched; Provider.Artist caches permanently, so one lookup per artist.

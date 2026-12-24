@@ -84,6 +84,11 @@ type Category struct {
 	SearchSplitDefault     int64
 }
 
+type CategoryAdvisory struct {
+	CategoryID int64
+	Prefer     string
+}
+
 type CategoryBootlegOnly struct {
 	CategoryID int64
 }

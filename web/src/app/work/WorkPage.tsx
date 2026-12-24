@@ -46,7 +46,7 @@ import { ExpertFileInfo, type ExpertFiles, useExpertFiles } from "./FileExpert";
 import { FileThumb } from "../FileThumb";
 import { TargetChip } from "./TargetChip";
 import { ageLabel, shownAge } from "@/lib/ageBadge";
-import { externalLinks, fileTagChips, formatMinutes, isUnverified } from "./workFormat";
+import { externalLinks, fileTagChips, formatMinutes, isOnlyInCatalogue, isUnverified } from "./workFormat";
 import { GroupSection, MonitorToggle, PartColumnsMenu, PartTable, PersonLink, useAllParts, type PartActions } from "./WorkParts";
 import { useShowCollections } from "@/lib/useShowCollections";
 import { WorkCollections } from "./WorkCollections";
@@ -378,6 +378,11 @@ function WorkHeader({
               {isUnverified(work.external_ids) && (
                 <Chip tone="warn" title={t("workPage.namedFromItsOwnTags")}>
                   {t("workPage.unverified")}
+                </Chip>
+              )}
+              {isOnlyInCatalogue(work.external_ids) && (
+                <Chip tone="caution" title={t("workPage.onlyOnDeezerHint")}>
+                  {t("workPage.onlyOnDeezer")}
                 </Chip>
               )}
               {work.provisional && (

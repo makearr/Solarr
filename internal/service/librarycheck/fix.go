@@ -1,0 +1,401 @@
+package librarycheck
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"path"
+	"slices"
+
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/audiotruth"
+	"github.com/makearr/Solarr/internal/identify/findings"
+)
+
+// Why a fix left a finding alone, worded by the web catalogue (finding.kept.<code>).
+const (
+	KeptNotFixable  = "not_fixable"
+	KeptOffline     = "root_offline"
+	KeptReadOnly    = "root_read_only"
+	KeptUnmeasured  = "not_measured_again"
+	KeptPasses      = "passes_now"
+	KeptOtherCopy   = "other_copy_passes"
+	KeptNotOpen     = "no_longer_open"
+	KeptFailed      = "fix_failed"
+	KeptNotRestored = "not_restored"
+	KeptNotUndoable = "nothing_to_undo"
+)
+
+// Outcome is what a fix or an undo did.
+type Outcome struct {
+	Done int
+	// Kept counts what was left alone, by reason.
+	Kept map[string]int
+}
+
+func (o *Outcome) keep(reason string) {
+	if o.Kept == nil {
+		o.Kept = map[string]int{}
+	}
+	o.Kept[reason]++
+}
+
+// resolution is what closed a finding by a fix, which undo reads.
+type resolution struct {
+	By          string  `json:"by"`
+	Recycled    []int64 `json:"recycled,omitempty"`
+	BlockID     int64   `json:"block_id,omitempty"`
+	BlocklistID int64   `json:"blocklist_id,omitempty"`
+}
+
+const byFix = "fix"
+
+// Selection names what a fix run works on: chosen findings, or every open finding of the filter but the excluded.
+type Selection struct {
+	IDs      []int64        `json:"ids,omitempty"`
+	Checks   []findings.Key `json:"checks,omitempty"`
+	Roots    []int64        `json:"roots,omitempty"`
+	Excluded []int64        `json:"excluded,omitempty"`
+}
+
+// Fix fixes the selection under one batch id. A filter selects safe checks only: a destructive one is chosen by id.
+func (e *Engine) Fix(ctx context.Context, batchID string, selection Selection, progress func(int)) (Outcome, error) {
+	var outcome Outcome
+	one := func(id int64) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		finding, err := e.Findings.Get(ctx, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if finding.State != findings.Open {
+			return nil
+		}
+		reason, err := e.fixOne(ctx, batchID, finding)
+		if err != nil {
+			e.Logger.WarnContext(ctx, "fix a finding", slog.Int64("finding_id", id), slog.Any("error", err))
+			reason = KeptFailed
+		}
+		if reason != "" {
+			outcome.keep(reason)
+		} else {
+			outcome.Done++
+		}
+		progress(1)
+		return nil
+	}
+	for _, id := range selection.IDs {
+		if err := one(id); err != nil {
+			return outcome, err
+		}
+	}
+	if len(selection.IDs) > 0 {
+		return outcome, nil
+	}
+	var safe []findings.Key
+	for _, key := range selection.Checks {
+		if check, found := findings.Lookup(key); found && check.Nature == findings.Safe {
+			safe = append(safe, key)
+		}
+	}
+	if len(safe) == 0 || len(selection.Roots) == 0 {
+		return outcome, nil
+	}
+	filter := library.FindingFilter{State: findings.Open, Checks: safe, RootFolderIDs: selection.Roots}
+	before := int64(0)
+	for {
+		page, err := e.Findings.List(ctx, filter, before, chunk)
+		if err != nil {
+			return outcome, err
+		}
+		for _, finding := range page {
+			if slices.Contains(selection.Excluded, finding.ID) {
+				continue
+			}
+			if err := one(finding.ID); err != nil {
+				return outcome, err
+			}
+		}
+		if len(page) < chunk {
+			return outcome, nil
+		}
+		before = page[len(page)-1].ID
+	}
+}
+
+// fixOne removes one failing file, or answers why it was kept. The file is measured again right before: only one
+// that fails twice goes to the recycle bin.
+func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Finding) (string, error) {
+	check, found := findings.Lookup(finding.Check)
+	if !found || check.Action != findings.Replace || finding.Kind != findings.SubjectFile {
+		return KeptNotFixable, nil
+	}
+	// Every copy goes, so every copy has to be on a root that allows it.
+	copies, err := e.Physical.PathsForObject(ctx, finding.SubjectID)
+	if err != nil {
+		return "", err
+	}
+	places := make([]place, len(copies))
+	for index, one := range copies {
+		places[index] = place{one.RootFolderID, one.RelPath}
+		other, found := e.root(one.RootFolderID)
+		switch {
+		case !found || !other.Online:
+			return KeptOffline, nil
+		case other.ReadOnly || !other.Writable:
+			return KeptReadOnly, nil
+		}
+	}
+	root, found := e.root(finding.RootFolderID)
+	if !found {
+		return KeptOffline, nil
+	}
+	if err := e.confirm(ctx, root, finding, places); err != nil {
+		var kept keptError
+		if errors.As(err, &kept) {
+			return kept.reason, nil
+		}
+		return "", err
+	}
+
+	hashes, err := e.Findings.Hashes(ctx, finding.SubjectID)
+	if err != nil {
+		return "", err
+	}
+	request := library.RemoveAndBlockRequest{
+		MediaObjectID: finding.SubjectID, RecycleBin: true, RecycleReason: library.ReasonJunk, RecycleRetain: e.Retain(), Reopen: true,
+		Block: hashes.OSHash != "" || hashes.QuickHash != "", OSHash: hashes.OSHash, QuickHash: hashes.QuickHash,
+		BlockReason: library.BlockReasonCorrupt, BlockNote: string(finding.Check), BlockTitle: path.Base(finding.Label),
+		BlockSource: library.BlockSourceUser, At: e.Clock.Now().Unix(),
+	}
+	release, known, err := e.Findings.Release(ctx, finding.SubjectID)
+	if err != nil {
+		return "", err
+	}
+	if known && (release.GUID != "" || release.ContentHash != "") {
+		already, err := e.Blocklist.IsBlocked(ctx, release.IndexerID, release.GUID, release.ContentHash, request.At)
+		if err != nil {
+			return "", err
+		}
+		if !already {
+			request.Blocklist, request.IndexerID, request.GUID, request.ContentHash = true, release.IndexerID, release.GUID, release.ContentHash
+			request.BlocklistTitle, request.DesiredItemID = release.Title, release.DesiredItemID
+		}
+	}
+
+	// Marked fixed before the file goes: removing a file drops its findings that are not.
+	moved, err := e.Findings.Move(ctx, finding.ID, findings.Open, findings.Fixed, findings.FixStarted, batchID)
+	if err != nil {
+		return "", err
+	}
+	// Another run, or a dismissal, took it while the file was being measured.
+	if !moved {
+		return KeptNotOpen, nil
+	}
+	result, err := e.Remover.Do(ctx, request)
+	done := resolution{By: byFix}
+	for _, entry := range result.RecycledPaths {
+		done.Recycled = append(done.Recycled, entry.ID)
+	}
+	if result.Block != nil {
+		done.BlockID = result.Block.ID
+	}
+	if result.Blocklisted != nil {
+		done.BlocklistID = result.Blocklisted.ID
+	}
+	// What did happen is recorded even when a later step failed, so it can be undone.
+	record := context.WithoutCancel(ctx)
+	if err != nil && len(done.Recycled) == 0 {
+		e.unblock(record, done)
+		_, moveErr := e.Findings.Move(record, finding.ID, findings.Fixed, findings.Open, "", "")
+		return "", errors.Join(err, moveErr)
+	}
+	_, moveErr := e.Findings.Move(record, finding.ID, findings.Fixed, findings.Fixed, encode(done), batchID)
+	return "", errors.Join(err, moveErr)
+}
+
+type keptError struct{ reason string }
+
+func (k keptError) Error() string { return "kept: " + k.reason }
+
+// place is one path of a file that has several.
+type place struct {
+	rootID  int64
+	relPath string
+}
+
+// confirm probes and measures every copy now and errs unless each still fails the check; unknown is not failing.
+func (e *Engine) confirm(ctx context.Context, root Root, finding library.Finding, copies []place) error {
+	subject, found, err := e.Facts.Subject(ctx, []int64{root.ID}, e.TagFailure, finding.SubjectID)
+	if err != nil {
+		return err
+	}
+	// No current facts, or the file has moved since: what was judged is not what is there.
+	if !found || subject.RelPath != finding.Label {
+		return keptError{KeptUnmeasured}
+	}
+	facts, size, known := e.measureCopy(ctx, path.Join(root.Path, finding.Label))
+	if !known {
+		return keptError{KeptUnmeasured}
+	}
+	subject.Facts = facts
+	seen, judged := observed(subject, finding.Check)
+	if !judged {
+		return keptError{KeptUnmeasured}
+	}
+	if !seen.Failing {
+		if err := e.Facts.Store(ctx, finding.SubjectID, size, facts, e.Clock.Now().Unix()); err != nil {
+			return err
+		}
+		if err := e.Findings.Record(ctx, []findings.Observation{seen}); err != nil {
+			return err
+		}
+		return keptError{KeptPasses}
+	}
+	for _, one := range copies {
+		if one.rootID == finding.RootFolderID && one.relPath == finding.Label {
+			continue
+		}
+		other, found := e.root(one.rootID)
+		if !found {
+			return keptError{KeptOffline}
+		}
+		facts, _, known := e.measureCopy(ctx, path.Join(other.Path, one.relPath))
+		if !known {
+			return keptError{KeptUnmeasured}
+		}
+		subject.Facts = facts
+		seen, judged := observed(subject, finding.Check)
+		switch {
+		case !judged:
+			return keptError{KeptUnmeasured}
+		case !seen.Failing:
+			return keptError{KeptOtherCopy}
+		}
+	}
+	return nil
+}
+
+// measureCopy answers false when nothing about the file could be told.
+func (e *Engine) measureCopy(ctx context.Context, filePath string) (audiotruth.Facts, int64, bool) {
+	info, err := e.FS.Stat(filePath)
+	if err != nil {
+		return audiotruth.Facts{}, 0, false
+	}
+	probes, err := e.Probe.ReadTags(ctx, []string{filePath})
+	if err != nil || len(probes) != 1 || probes[0].Err != nil {
+		return audiotruth.Facts{}, 0, false
+	}
+	facts, err := e.Measurer.Measure(ctx, filePath, probes[0].Measured)
+	return facts, info.Size, err == nil
+}
+
+func observed(subject library.AudioSubject, check findings.Key) (findings.Observation, bool) {
+	for _, seen := range observe(subject) {
+		if seen.Check == check {
+			return seen, true
+		}
+	}
+	return findings.Observation{}, false
+}
+
+func encode(done resolution) string {
+	encoded, _ := json.Marshal(done)
+	return string(encoded)
+}
+
+// undoable answers what a fix did to a finding it can still take back.
+func undoable(finding library.Finding) (resolution, bool) {
+	var done resolution
+	ok := finding.State == findings.Fixed && json.Unmarshal([]byte(finding.Resolution), &done) == nil && done.By == byFix && len(done.Recycled) > 0
+	return done, ok
+}
+
+func (e *Engine) restore(ctx context.Context, findingID int64, entries []int64) bool {
+	for _, entry := range entries {
+		if _, err := e.Bin.Restore(ctx, entry); err != nil && !errors.Is(err, library.ErrAlreadyRestored) {
+			e.Logger.WarnContext(ctx, "restore a fixed file", slog.Int64("finding_id", findingID), slog.Any("error", err))
+			return false
+		}
+	}
+	return true
+}
+
+func (e *Engine) unblock(ctx context.Context, done resolution) {
+	if done.BlockID != 0 {
+		if err := e.Blocks.Remove(ctx, done.BlockID); err != nil {
+			e.Logger.WarnContext(ctx, "lift a block", slog.Any("error", err))
+		}
+	}
+	if done.BlocklistID != 0 {
+		if err := e.Blocklist.Remove(ctx, done.BlocklistID); err != nil {
+			e.Logger.WarnContext(ctx, "lift a release block", slog.Any("error", err))
+		}
+	}
+}
+
+// Undo brings back what a batch, or one finding of it, removed: the files from the recycle bin, their blocks lifted,
+// and the finding set aside so it is not fixed again.
+func (e *Engine) Undo(ctx context.Context, batchID string, findingID int64) (Outcome, error) {
+	var outcome Outcome
+	rescan := map[int64]bool{}
+	one := func(finding library.Finding) error {
+		done, ok := undoable(finding)
+		if !ok {
+			outcome.keep(KeptNotUndoable)
+			return nil
+		}
+		if !e.restore(ctx, finding.ID, done.Recycled) {
+			outcome.keep(KeptNotRestored)
+			return nil
+		}
+		e.unblock(ctx, done)
+		if _, err := e.Findings.Move(ctx, finding.ID, findings.Fixed, findings.Dismissed, "", ""); err != nil {
+			return err
+		}
+		rescan[finding.RootFolderID] = true
+		outcome.Done++
+		return nil
+	}
+	if findingID != 0 {
+		finding, err := e.Findings.Get(ctx, findingID)
+		if err != nil {
+			return outcome, fmt.Errorf("librarycheck: %w", err)
+		}
+		if err := one(finding); err != nil {
+			return outcome, err
+		}
+	} else if batchID != "" {
+		after := int64(0)
+		for {
+			page, err := e.Findings.Batch(ctx, batchID, after, chunk)
+			if err != nil {
+				return outcome, err
+			}
+			for _, finding := range page {
+				if err := one(finding); err != nil {
+					return outcome, err
+				}
+			}
+			if len(page) < chunk {
+				break
+			}
+			after = page[len(page)-1].ID
+		}
+	}
+	for root := range rescan {
+		if e.Rescan != nil {
+			if err := e.Rescan(ctx, root); err != nil {
+				e.Logger.WarnContext(ctx, "rescan after undo", slog.Any("error", err))
+			}
+		}
+	}
+	return outcome, nil
+}
