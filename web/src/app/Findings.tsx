@@ -8,6 +8,7 @@ import type { components } from "@/api/schema";
 import { t, type MessageKey } from "@/lib/i18n";
 import { isTyping } from "@/lib/shortcuts";
 import { showToast } from "@/lib/toast";
+import { problemText } from "@/lib/useNotifications";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
@@ -90,7 +91,7 @@ export function Findings() {
     void queryClient.invalidateQueries({ queryKey: ["findings"] });
     void queryClient.invalidateQueries({ queryKey: ["files-counts"] });
   };
-  const failed = () => showToast({ tone: "error", message: t("findings.actionFailed") });
+  const failed = (error: unknown) => showToast({ tone: "error", message: t("findings.actionFailed"), detail: problemText(error) });
 
   const preview = useQuery({
     queryKey: ["findings", "preview", asking],

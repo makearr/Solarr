@@ -85,3 +85,20 @@ func TestTagJobs_DoNothingInSafeMode(t *testing.T) {
 		}
 	}
 }
+
+func TestTagWriter_IsSkippedInSafeMode(t *testing.T) {
+	running := newGoldenServer(t).process
+	var out bytes.Buffer
+	running.logger = slog.New(slog.NewTextHandler(&out, nil))
+	for _, safe := range []bool{false, true} {
+		out.Reset()
+		running.config.SafeMode = safe
+		registration := running.tagWritebackJob()
+		if err := registration.Handler.Run(t.Context(), jobs.Job{Type: registration.Definition.Type}); err != nil {
+			t.Fatal(err)
+		}
+		if skipped := strings.Contains(out.String(), "skipped: safe mode"); skipped != safe {
+			t.Errorf("safe mode %v: skipped = %v", safe, skipped)
+		}
+	}
+}

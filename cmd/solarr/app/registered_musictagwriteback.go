@@ -20,9 +20,10 @@ import (
 	"github.com/makearr/Solarr/internal/service/librarycheck"
 )
 
-// tagWritebackJob is the tag writer: ids, metadata and covers into library files (revision D3).
+// tagWritebackJob is the tag writer: ids, metadata and covers into library files (revision D3). Never in safe mode: the
+// library is another instance's.
 func (p *process) tagWritebackJob() media.JobRegistration {
-	return media.JobRegistration{Definition: music.TagWritebackDefinition, Handler: p.tagWriter()}
+	return media.JobRegistration{Definition: music.TagWritebackDefinition, Handler: p.unlessSafe(p.tagWriter())}
 }
 
 // tagRestoreJob puts logged tag values back with the writer's own copy, check and swap.

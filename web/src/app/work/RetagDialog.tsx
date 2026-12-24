@@ -6,6 +6,7 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 import { showToast } from "@/lib/toast";
+import { problemText } from "@/lib/useNotifications";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 
@@ -55,7 +56,7 @@ export function RetagDialog({ workId, title, onClose }: { workId: number; title:
       showToast({ message: t("retag.queued") });
       onClose();
     },
-    onError: () => showToast({ tone: "error", message: t("retag.failed") }),
+    onError: (error) => showToast({ tone: "error", message: t("retag.failed"), detail: problemText(error) }),
   });
 
   return (

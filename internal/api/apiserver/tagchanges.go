@@ -134,6 +134,9 @@ func (s *Server) RestoreTags(w http.ResponseWriter, r *http.Request, runID strin
 	if !s.decodeBody(w, r, maxImportBody, &body, "the root folder is required") {
 		return
 	}
+	if s.refusedInSafeMode(w) {
+		return
+	}
 	roots, ok := s.tagAccess(w, r, nil, settings.PermissionManage)
 	if !ok {
 		return

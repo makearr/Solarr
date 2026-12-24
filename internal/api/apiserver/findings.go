@@ -196,6 +196,9 @@ func (s *Server) FixFindings(w http.ResponseWriter, r *http.Request) {
 	if !s.decodeBody(w, r, maxImportBody, &body, "the findings or a filter are required") {
 		return
 	}
+	if !derefOr(body.Preview, false) && s.refusedInSafeMode(w) {
+		return
+	}
 	roots, ok := s.findingsAccess(w, r, body.CategoryId, settings.PermissionManage)
 	if !ok {
 		return
@@ -304,6 +307,9 @@ func (s *Server) DismissFindings(w http.ResponseWriter, r *http.Request) {
 func (s *Server) UndoFindings(w http.ResponseWriter, r *http.Request) {
 	var body gen.FindingsUndoRequest
 	if !s.decodeBody(w, r, maxImportBody, &body, "a batch or a finding is required") {
+		return
+	}
+	if s.refusedInSafeMode(w) {
 		return
 	}
 	roots, ok := s.findingsAccess(w, r, nil, settings.PermissionManage)

@@ -7,6 +7,7 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 import { showToast } from "@/lib/toast";
+import { problemText } from "@/lib/useNotifications";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { EmptyState } from "@/ui/EmptyState";
@@ -70,7 +71,7 @@ export function TagChanges() {
       setFollowUntil(Date.now() + FOLLOW_MS);
       showToast({ message: t("tagChanges.queued") });
     },
-    onError: () => showToast({ tone: "error", message: t("tagChanges.failed") }),
+    onError: (error) => showToast({ tone: "error", message: t("tagChanges.failed"), detail: problemText(error) }),
   });
 
   const runScroll = useRef<HTMLDivElement>(null);

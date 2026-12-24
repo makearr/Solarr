@@ -104,6 +104,9 @@ func (s *Server) RetagWork(w http.ResponseWriter, r *http.Request, id int64) {
 	if !s.decodeBody(w, r, maxImportBody, &body, "the release and its files are required") {
 		return
 	}
+	if s.refusedInSafeMode(w) {
+		return
+	}
 	roots, ok := s.retagAccess(w, r)
 	if !ok {
 		return
