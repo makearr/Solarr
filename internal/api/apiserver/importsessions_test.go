@@ -941,6 +941,7 @@ func TestCommitImportUnit_PairsNeedTheAlbumAndItsReleaseAndReachTheImporter(t *t
 
 	for _, body := range []string{
 		`{"pairs":[{"rel_path":"a","disc":1,"track":1}]}`,
+		`{"provider":"musicbrainz:release-group","external_id":"abc","release_id":"","pairs":[{"rel_path":"a","disc":1,"track":1}]}`,
 		`{"provider":"musicbrainz:release-group","external_id":"abc","pairs":[{"rel_path":"a","disc":1,"track":1}]}`,
 	} {
 		if recorder := fixture.do(authedPost(t, cookies, commit, body)); recorder.Code != http.StatusBadRequest {

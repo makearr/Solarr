@@ -756,6 +756,15 @@ func TestManualCommitter_AHeldUnitOfALibraryWithItsOwnImporterGoesToThatImporter
 	if err != nil || updated.Decision != library.UnitCommit || updated.WorkID == nil || *updated.WorkID != own.workID {
 		t.Errorf("unit = %+v, %v; want COMMIT on work %d", updated, err, own.workID)
 	}
+
+	requeue()
+	pairs := []batch.Pair{{RelPath: "Show/Season 1/Show S01E01.mkv", Disc: 1, Track: 2}}
+	if _, err := manual.CommitHeldPaired(t.Context(), units[0].ID, batch.Named{Provider: "tvdb", ExternalID: "1234"}, "rel", pairs); err != nil {
+		t.Fatalf("CommitHeldPaired: %v", err)
+	}
+	if paired := own.requests[2]; paired.ReleaseID != "rel" || !slices.Equal(paired.Pairs, pairs) {
+		t.Errorf("request release = %q, pairs = %v; want the person's own pairing", paired.ReleaseID, paired.Pairs)
+	}
 }
 
 // "Commit anyway" on a guess below its library's floor is refused by the import itself, whichever type the library is;
