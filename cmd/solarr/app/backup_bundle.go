@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"sync"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -20,10 +21,14 @@ type bundleBackup struct {
 	ConfigPath string
 	Stores     []*store.Store
 	Clock      clock.Clock
+	// Staging is held while the staging folder is in use: the schedule and "back up now" share the folder.
+	Staging *sync.Mutex
 }
 
 // Take answers the bundle's path; any copy that fails its check fails the whole backup and leaves no bundle.
 func (b bundleBackup) Take(ctx context.Context) (string, error) {
+	b.Staging.Lock()
+	defer b.Staging.Unlock()
 	staging := filepath.Join(b.Directory, stagingDirName)
 	if err := b.FS.MkdirAll(staging, 0o700); err != nil {
 		return "", fmt.Errorf("backup: create %s: %w", staging, err)

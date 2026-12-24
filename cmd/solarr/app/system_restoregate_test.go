@@ -1,14 +1,18 @@
 package app
 
 import (
+	"log/slog"
+	"path/filepath"
 	"reflect"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/importing/importjob"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
+	"github.com/makearr/Solarr/migrations"
 )
 
 // The held tasks are released only when no scan is waiting or running, whatever else the queue holds (TRACK-18).
@@ -59,5 +63,41 @@ func TestUntrackedImportPayload(t *testing.T) {
 	want = importjob.Payload{SourcePath: "/dl/solarr/Album", Origin: library.ImportOriginWatched}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("folder download = %+v, want %+v", got, want)
+	}
+}
+
+// A task a person had paused stays paused after the gate, also when Solarr restarts while the gate holds the others.
+func TestRestoreHeldTasks_LeavesOutWhatAPersonPaused(t *testing.T) {
+	directory := t.TempDir()
+	opened, err := store.Open(t.Context(), clock.NewSystem(), store.Config{Name: "jobs", Path: filepath.Join(directory, "jobs.db")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = opened.Close() })
+	owner, err := migrations.Jobs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Migrate(t.Context(), opened, directory, owner); err != nil {
+		t.Fatal(err)
+	}
+	running := &process{fsys: fsx.NewOS(), logger: slog.New(slog.DiscardHandler), pauses: jobs.NewPauses(opened, clock.NewSystem())}
+	running.config.Paths.ConfigDir = directory
+	if err := running.pauses.Pause(t.Context(), "rss"); err != nil {
+		t.Fatal(err)
+	}
+	running.writeRestoreGate("")
+
+	want := []string{"plan", huntTaskKey, "cutoff"}
+	if got := running.restoreHeldTasks(); !reflect.DeepEqual(got, want) {
+		t.Errorf("held = %v, want %v", got, want)
+	}
+	for _, task := range want {
+		if err := running.pauses.Pause(t.Context(), task); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := running.restoreHeldTasks(); !reflect.DeepEqual(got, want) {
+		t.Errorf("held after a restart = %v, want %v", got, want)
 	}
 }

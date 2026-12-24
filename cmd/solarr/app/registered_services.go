@@ -26,7 +26,6 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/fanart"
 	"github.com/makearr/Solarr/internal/metadata/fantlab"
 	"github.com/makearr/Solarr/internal/metadata/googlebooks"
-	"github.com/makearr/Solarr/internal/metadata/hardcover"
 	"github.com/makearr/Solarr/internal/metadata/internetarchive"
 	"github.com/makearr/Solarr/internal/metadata/itunes"
 	"github.com/makearr/Solarr/internal/metadata/kitsu"
@@ -90,15 +89,8 @@ func (p *process) tvService() tv.Service {
 			Priority: func() []string {
 				return p.cache.Snapshot().MetadataSourcesFor(settings.Category{MediaType: tv.MediaType})
 			},
-			PriorityFor: func(categoryID int64) []string {
-				snapshot := p.cache.Snapshot()
-				category, found := snapshot.Category(categoryID)
-				if !found {
-					return nil
-				}
-				return snapshot.MetadataSourcesFor(category)
-			},
-			Patience: jobs.NewPatience(jobs.NewItemRetries(p.jobs), clock.NewSystem()),
+			PriorityFor: p.metadataSourcesOf,
+			Patience:    jobs.NewPatience(jobs.NewItemRetries(p.jobs), clock.NewSystem()),
 			AltTitleLanguages: func(categoryID int64) []string {
 				snapshot := p.cache.Snapshot()
 				category, found := snapshot.Category(categoryID)
@@ -149,15 +141,8 @@ func (p *process) movieService() movie.Service {
 			Priority: func() []string {
 				return p.cache.Snapshot().MetadataSourcesFor(settings.Category{MediaType: movie.MediaType})
 			},
-			PriorityFor: func(categoryID int64) []string {
-				snapshot := p.cache.Snapshot()
-				category, found := snapshot.Category(categoryID)
-				if !found {
-					return nil
-				}
-				return snapshot.MetadataSourcesFor(category)
-			},
-			TMDB: p.tmdbShared, Proxy: proxy,
+			PriorityFor: p.metadataSourcesOf,
+			TMDB:        p.tmdbShared, Proxy: proxy,
 			Series: library.NewSeries(p.library), Reader: library.NewSeriesReader(p.library), Desired: library.NewDesired(p.library),
 			Franchises: library.NewFranchises(p.library), Exclusions: library.NewExclusions(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 		}
@@ -177,22 +162,15 @@ func (p *process) bookService(format book.Format) book.Service {
 		fantLab := fantlab.New(p.providerClient(providerFantLab, nil, httpx.ClientConfig{}))
 		musicBrainz := p.musicBrainzProvider()
 		bookBrainz := bookbrainz.New(p.providerClient(providerBookBrainz, nil, httpx.ClientConfig{}))
-		hardcoverClient := hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover))
+		hardcoverClient := p.hardcoverClient()
 		shows := &book.ShowCache{Now: clock.NewSystem().Now, Source: podcast.New(p.providerClient(providerITunes, nil, httpx.ClientConfig{}), p.providerClient(providerPodcastFeeds, nil, httpx.ClientConfig{}))}
 		p.bookShared = map[string]book.Service{}
 		for _, each := range book.Formats {
 			p.bookShared[each.MediaType] = book.Service{
 				Format: each, OpenLibrary: openLibrary, GoogleBooks: googleBooks, Audible: catalog, ITunes: appleBooks, FantLab: fantLab, BookBrainz: bookBrainz, MusicBrainz: musicBrainz, MusicBrainzOn: func() bool { return p.cache.Snapshot().ProviderEnabled(settings.SourceMusicBrainz) }, Hardcover: hardcoverClient, Archive: internetarchive.New(p.providerClient(providerInternetArchive, nil, httpx.ClientConfig{})), Wikidata: p.wikidataFacts(), Local: p.localMetadata(), Records: p.bookRecords, Shows: shows,
-				PriorityFor: func(categoryID int64) []string {
-					snapshot := p.cache.Snapshot()
-					category, found := snapshot.Category(categoryID)
-					if !found {
-						return nil
-					}
-					return snapshot.MetadataSourcesFor(category)
-				},
-				Series: library.NewSeries(p.library), Reader: library.NewSeriesReader(p.library), Desired: library.NewDesired(p.library),
-				Franchises: library.NewFranchises(p.library), Identity: library.NewIdentity(p.library), Translations: &book.TranslationFolds{Format: each, Identity: library.NewIdentity(p.library), Source: openLibrary, Editions: hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover)), Languages: func() []string { return p.bookLanguages(0) }, Patience: jobs.NewPatience(jobs.NewItemRetries(p.jobs), clock.NewSystem()), Logger: p.logger}, Exclusions: library.NewExclusions(p.library), Clock: clock.NewSystem(), Logger: p.logger,
+				PriorityFor: p.metadataSourcesOf,
+				Series:      library.NewSeries(p.library), Reader: library.NewSeriesReader(p.library), Desired: library.NewDesired(p.library),
+				Franchises: library.NewFranchises(p.library), Identity: library.NewIdentity(p.library), Translations: &book.TranslationFolds{Format: each, Identity: library.NewIdentity(p.library), Source: openLibrary, Editions: p.hardcoverClient(), Languages: func() []string { return p.bookLanguages(0) }, Patience: jobs.NewPatience(jobs.NewItemRetries(p.jobs), clock.NewSystem()), Logger: p.logger}, Exclusions: library.NewExclusions(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 			}
 		}
 	})
@@ -203,9 +181,7 @@ func (p *process) bookService(format book.Format) book.Service {
 func (p *process) bookCatalog(format book.Format) book.Catalog {
 	return book.Catalog{
 		Service: p.bookService(format), Categories: settingsview.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID,
-		AllowAgain: func(ctx context.Context, provider, externalID string) error {
-			return workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)}.Allow(ctx, format.MediaType, provider, externalID)
-		},
+		AllowAgain: p.allowAgain(format.MediaType),
 	}
 }
 
@@ -214,9 +190,7 @@ func (p *process) movieCatalog() movie.Catalog {
 	return movie.Catalog{
 		Service: p.movieService(), Categories: settingsview.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID,
 		FranchiseStore: library.NewFranchises(p.library),
-		AllowAgain: func(ctx context.Context, provider, externalID string) error {
-			return workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)}.Allow(ctx, movie.MediaType, provider, externalID)
-		},
+		AllowAgain:     p.allowAgain(movie.MediaType),
 	}
 }
 
@@ -348,16 +322,9 @@ func (p *process) adultService() adult.Service {
 				adult.ProviderThePornDB: server(providerThePornDB, stashbox.ThePornDBEndpoint),
 				adult.ProviderFansDB:    server(providerFansDB, stashbox.FansDBEndpoint),
 			},
-			Sources: settings.DefaultAdultSources,
-			PriorityFor: func(categoryID int64) []string {
-				snapshot := p.cache.Snapshot()
-				category, found := snapshot.Category(categoryID)
-				if !found {
-					return nil
-				}
-				return snapshot.MetadataSourcesFor(category)
-			},
-			Series: library.NewSeries(p.library), Reader: library.NewSeriesReader(p.library), Desired: library.NewDesired(p.library),
+			Sources:     settings.DefaultAdultSources,
+			PriorityFor: p.metadataSourcesOf,
+			Series:      library.NewSeries(p.library), Reader: library.NewSeriesReader(p.library), Desired: library.NewDesired(p.library),
 			Exclusions: library.NewExclusions(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 		}
 	})
@@ -370,9 +337,7 @@ func (p *process) adultCatalog() adult.Catalog {
 		Performers: &adult.PerformerAdds{People: library.NewPeople(p.library), Now: func() time.Time { return clock.NewSystem().Now() }},
 		Studios:    &adult.StudioAdds{Organisations: library.NewOrganisations(p.library), Follows: library.NewSubscriptions(p.library), Now: func() time.Time { return clock.NewSystem().Now() }},
 		Service:    p.adultService(), Categories: settingsview.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID,
-		AllowAgain: func(ctx context.Context, provider, externalID string) error {
-			return workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)}.Allow(ctx, adult.MediaType, provider, externalID)
-		},
+		AllowAgain: p.allowAgain(adult.MediaType),
 	}
 }
 

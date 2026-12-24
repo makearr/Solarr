@@ -201,6 +201,7 @@ func (a ArrSync) importLists(ctx context.Context, instance settings.ArrInstance,
 		if known[string(listType)+"|"+string(encoded)] {
 			continue
 		}
+		known[string(listType)+"|"+string(encoded)] = true
 		request := settings.ImportListRequest{
 			Name: entry.Name, Type: string(listType), CadenceHours: 24, Monitor: true, Enabled: false, Options: string(encoded),
 		}

@@ -153,13 +153,16 @@ func (p *process) enqueueScans(ctx context.Context, full, manual, startup bool) 
 				continue
 			}
 			attempted++
-			p.rememberFingerprint(ctx, root)
+			looks, known := p.rootFingerprint(root)
 			result, err := scan.Enqueue(ctx, p.queue, root.ID, category.ID, full)
 			if err != nil {
 				p.logger.Warn("enqueue library scan",
 					slog.Int64("root_folder_id", root.ID), slog.Bool("full", full), slog.Any("error", err))
 				errs = append(errs, err)
 				continue
+			}
+			if known {
+				p.rememberFingerprint(ctx, root.ID, looks)
 			}
 			if result.Duplicate {
 				duplicates++

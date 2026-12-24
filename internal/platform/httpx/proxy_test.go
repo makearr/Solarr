@@ -133,3 +133,16 @@ func TestProxyDial_NoPolicyBehavesLikeTheGuardAlone(t *testing.T) {
 		t.Errorf("dial = %v, want ErrBlockedAddress", err)
 	}
 }
+
+// A proxy that cannot be used must not send the traffic out direct: hiding it is what the proxy is for.
+func TestProxyFunc_AnUnusableProxyFailsTheRequestUnlessBypassed(t *testing.T) {
+	unusable := errors.New("unusable")
+	proxyFunc := httpx.ProxyFunc(func() httpx.ProxyPolicy { return httpx.ProxyPolicy{Err: unusable, Bypass: []string{".lan"}} })
+
+	if _, err := proxyFunc(mustNewRequest(t, "https://example.org/")); !errors.Is(err, unusable) {
+		t.Errorf("err = %v, want the policy's error", err)
+	}
+	if got, err := proxyFunc(mustNewRequest(t, "http://mirror.lan/")); got != nil || err != nil {
+		t.Errorf("bypassed host = %v, %v; want direct", got, err)
+	}
+}

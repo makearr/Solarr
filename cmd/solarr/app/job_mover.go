@@ -8,6 +8,7 @@ import (
 	"github.com/makearr/Solarr/cmd/solarr/adapters/storage"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/importing/placer"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/moving/drainjob"
 	"github.com/makearr/Solarr/internal/moving/mover"
@@ -90,7 +91,6 @@ func (p *process) libraryPermissions(categoryID int64) (mover.Permissions, bool,
 	return permissions, err == nil, err
 }
 
-// renameEngine is the one rename every library uses; its media type only names the files.
 // libraryMove moves works between libraries, into a type that adopts them and back.
 func (p *process) libraryMove() storage.LibraryMove {
 	moveJobs := library.NewMoveJobs(p.library)
@@ -116,6 +116,7 @@ type typeChangeFiles struct {
 	library.Unidentified
 }
 
+// renameEngine is the one rename every library uses; its media type only names the files.
 func (p *process) renameEngine() renamejob.Engine {
 	return renamejob.Engine{
 		Config: renamejob.Config{
@@ -128,15 +129,5 @@ func (p *process) renameEngine() renamejob.Engine {
 
 // libraryRootCandidates are a library's roots as placement reads them: the same candidates new files are placed from.
 func (p *process) libraryRootCandidates(categoryID int64) []placement.RootCandidate {
-	snapshot := p.cache.Snapshot()
-	var candidates []placement.RootCandidate
-	for _, attachment := range snapshot.CategoryRoots() {
-		if attachment.CategoryID != categoryID {
-			continue
-		}
-		if root, found := snapshot.RootFolder(attachment.RootFolderID); found {
-			candidates = append(candidates, placement.CandidateOf(root, attachment.AcceptsNew))
-		}
-	}
-	return candidates
+	return placer.RootCandidates(settingsview.DrainRoots{Cache: p.cache}, categoryID)
 }

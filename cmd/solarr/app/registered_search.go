@@ -18,7 +18,6 @@ import (
 	"github.com/makearr/Solarr/internal/media/comic"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/media/tv"
-	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
@@ -58,7 +57,6 @@ func (p *process) tvGrab() tv.Grab {
 
 // tvSearch is the TV module's search over the real stores; what is already downloading is not asked for again.
 func (p *process) tvSearch() tv.Search {
-	blocklist, sightings, filters := library.NewBlocklistStore(p.library), library.NewSightings(p.library), library.NewReleaseFilters(p.library)
 	return tv.Search{
 		Series:     library.NewSeriesReader(p.library),
 		Broadcasts: library.NewCrossovers(p.library).SameContentOf,
@@ -66,7 +64,7 @@ func (p *process) tvSearch() tv.Search {
 			parts, _, err := library.NewAcquisitions(p.library).InFlightParts(ctx, itemID)
 			return parts, err
 		},
-		Deps: works.Deps{Desired: library.NewDesired(p.library), Candidates: statistics.NewCandidates(p.statistics), Settings: p.cache, Clock: clock.NewSystem(), Blocklist: &blocklist, Sightings: &sightings, ReleaseFilters: &filters},
+		Deps: p.searchDeps(),
 	}
 }
 

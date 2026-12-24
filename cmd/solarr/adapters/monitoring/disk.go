@@ -3,6 +3,7 @@ package monitoring
 import (
 	"bufio"
 	"context"
+	"maps"
 	"sort"
 	"strconv"
 	"strings"
@@ -89,18 +90,26 @@ func (a *DiskManager) GroupOfPath(path string) string {
 		return best
 	}
 	a.mu.Lock()
-	defer a.mu.Unlock()
-	if known, ok := a.pathGroups[path]; ok && a.Clock.Now().Sub(known.at) <= layoutTTL {
+	known, ok := a.pathGroups[path]
+	a.mu.Unlock()
+	if ok && a.Clock.Now().Sub(known.at) <= layoutTTL {
 		return known.group
 	}
+	// Detected without the lock: a sleeping disk or a stalled share must not hold up every other reader.
 	layout := disktopo.Detect(a.FS, []string{path})[0]
 	group := layout.Group()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	maps.DeleteFunc(a.pathGroups, func(_ string, old pathGroup) bool { return a.Clock.Now().Sub(old.at) > pathGroupKeep })
 	if a.pathGroups == nil {
 		a.pathGroups = map[string]pathGroup{}
 	}
 	a.pathGroups[path] = pathGroup{group: group, fallback: fallbackGroupName(layout.Group(), layout.FSType, layout.MountPoint), at: a.Clock.Now()}
 	return group
 }
+
+// pathGroupKeep is how long a path nobody asks about any more is remembered, for the names Statistics still shows.
+const pathGroupKeep = 24 * time.Hour
 
 type pathGroup struct {
 	group    string

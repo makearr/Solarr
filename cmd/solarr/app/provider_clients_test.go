@@ -2,8 +2,11 @@ package app
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/makearr/Solarr/internal/acquiring/indexer/flaresolverr"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/config"
 )
@@ -51,4 +54,24 @@ func sourceNames(sources []musicbrainz.Source) []string {
 		names[i] = source.Name()
 	}
 	return names
+}
+
+// The parser's own words quote the address, and with it the proxy's password.
+func TestProxyPolicy_AnUnreadableAddressIsNotQuoted(t *testing.T) {
+	got := proxyPolicy("http://user:hidden-word@proxy .lan:bad", nil)
+	if got.URL != nil || got.Err == nil || strings.Contains(got.Err.Error(), "hidden-word") {
+		t.Errorf("policy = %+v, want an error without the address", got)
+	}
+}
+
+// What a solved challenge earned is kept between two searches of one indexer.
+func TestIndexerClients_ShareOneFlareSolverrTransport(t *testing.T) {
+	p := &process{}
+	build := p.indexerClientFactory()
+	egress := settings.IndexerEgress{FlareSolverrURL: "http://solver.lan:8191"}
+	build(7, "https://tracker.example.org", egress)
+	kept := p.transports.For("indexer:7", "https://tracker.example.org||http://solver.lan:8191", nil)
+	if _, ok := kept.(*flaresolverr.Transport); !ok {
+		t.Errorf("transport = %T, want the FlareSolverr one kept", kept)
+	}
 }

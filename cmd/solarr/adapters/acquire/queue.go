@@ -224,7 +224,7 @@ func (a Queue) held(
 }
 
 func (a Queue) SetClientPaused(ctx context.Context, downloaderID int64, paused bool) error {
-	a.Memo.forget()
+	defer a.Memo.forget()
 	return a.Poll.SetPaused(ctx, downloaderID, paused)
 }
 

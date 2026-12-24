@@ -340,7 +340,7 @@ func (p *process) registerMaintenanceJobs(registry *jobs.Registry, executor *job
 	executor.Handle(backupJobType, backupJob{
 		backup: bundleBackup{
 			FS: p.fsys, Directory: p.config.Paths.BackupDir, ConfigPath: p.configPath, Clock: clock.NewSystem(),
-			Stores: []*store.Store{p.settings, p.jobs, p.library, p.statistics},
+			Stores: []*store.Store{p.settings, p.jobs, p.library, p.statistics}, Staging: &p.backupStaging,
 		},
 		logger: p.logger,
 	})

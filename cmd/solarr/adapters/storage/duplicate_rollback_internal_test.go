@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -69,7 +70,9 @@ func TestDuplicateResolver_AFailedLinkPutsEveryOriginalBack(t *testing.T) {
 		swapped = append(swapped, entry)
 	}
 	cause := errors.New("cross-device link")
-	if err := resolver.rollBack(t.Context(), swapped, cause); !errors.Is(err, cause) {
+	over, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := resolver.rollBack(over, swapped, cause); !errors.Is(err, cause) {
 		t.Fatalf("rollBack = %v, want the cause", err)
 	}
 	for _, name := range []string{"one", "two", "three"} {

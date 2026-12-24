@@ -40,6 +40,15 @@ type clearance struct {
 	userAgent string
 }
 
+// CloseIdleConnections closes the kept sockets to the site and to FlareSolverr.
+func (t *Transport) CloseIdleConnections() {
+	for _, inner := range []http.RoundTripper{t.Direct, t.Solver} {
+		if closer, ok := inner.(interface{ CloseIdleConnections() }); ok {
+			closer.CloseIdleConnections()
+		}
+	}
+}
+
 // RoundTrip implements http.RoundTripper.
 func (t *Transport) RoundTrip(request *http.Request) (*http.Response, error) {
 	if request.Method != http.MethodGet {

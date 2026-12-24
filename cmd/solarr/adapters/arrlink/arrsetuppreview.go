@@ -69,6 +69,7 @@ func (s ArrSetup) countNewIndexers(ctx context.Context, found []arrimport.Indexe
 		if (impl != "newznab" && impl != "torznab") || entry.BaseURL == "" || known[strings.TrimRight(entry.BaseURL, "/")] {
 			continue
 		}
+		known[strings.TrimRight(entry.BaseURL, "/")] = true
 		added++
 		if arrimport.Masked(entry.APIKey) || entry.APIKey == "" {
 			if _, connected := prowlarr[hostOf(entry.BaseURL)]; !connected {
@@ -108,6 +109,7 @@ func (s ArrSetup) countNewDownloadClients(ctx context.Context, found []arrimport
 	var added int64
 	for _, entry := range found {
 		if _, supported := connect.DownloadClientDefinition(strings.ToLower(entry.Implementation)); supported && !known[entry.BaseURL()] {
+			known[entry.BaseURL()] = true
 			added++
 		}
 	}

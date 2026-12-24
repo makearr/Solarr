@@ -92,10 +92,7 @@ func (p *process) restoreDownloadClients(ctx context.Context) []recovery.Downloa
 func (p *process) holdForRestore(report recovery.Report) {
 	p.restoredUntracked = report.Untracked
 	p.restoredUnreached = report.Unreached
-	_ = fsx.WriteAtomic(p.fsys, p.restoreGatePath(), func(w io.Writer) error {
-		_, err := io.WriteString(w, "the library was restored from a backup; planning waits for the first scan\n")
-		return err
-	})
+	p.writeRestoreGate("")
 }
 
 // startRestoreGate, before the schedulers start, holds the searching tasks while every root is scanned again and
@@ -104,7 +101,8 @@ func (p *process) startRestoreGate(ctx context.Context) {
 	if _, err := p.fsys.Stat(p.restoreGatePath()); err != nil {
 		return
 	}
-	for _, task := range restoreGatedTasks {
+	held := p.restoreHeldTasks()
+	for _, task := range held {
 		if err := p.pauses.Pause(ctx, task); err != nil {
 			p.logger.Warn("restore: task not held back", slog.String("task", task), slog.Any("error", err))
 		}
@@ -114,11 +112,46 @@ func (p *process) startRestoreGate(ctx context.Context) {
 	}
 	p.importUntrackedAfterRestore(ctx)
 	p.retryUnreachedClients(ctx)
-	p.logger.Warn("restore: searching is held until every library has been scanned again", slog.String("tasks", strings.Join(restoreGatedTasks, ", ")))
-	go p.releaseRestoreGate(ctx, clock.NewSystem())
+	p.logger.Warn("restore: searching is held until every library has been scanned again", slog.String("tasks", strings.Join(held, ", ")))
+	go p.releaseRestoreGate(ctx, clock.NewSystem(), held)
 }
 
-func (p *process) releaseRestoreGate(ctx context.Context, wall clock.Clock) {
+// restoreHeldLine starts the gate file's line naming the tasks the gate itself paused.
+const restoreHeldLine = "held: "
+
+// restoreHeldTasks are the tasks the gate pauses and later resumes: not those a person had paused already. The first start
+// writes them into the gate file, as after a restart in between every one of them reads as paused.
+func (p *process) restoreHeldTasks() []string {
+	if file, err := p.fsys.Open(p.restoreGatePath()); err == nil {
+		data, _ := io.ReadAll(io.LimitReader(file, 4096))
+		_ = file.Close()
+		for line := range strings.Lines(string(data)) {
+			if names, found := strings.CutPrefix(strings.TrimRight(line, "\n"), restoreHeldLine); found {
+				return strings.Fields(names)
+			}
+		}
+	}
+	var held []string
+	for _, task := range restoreGatedTasks {
+		if _, paused := p.pauses.PausedAt(task); !paused {
+			held = append(held, task)
+		}
+	}
+	p.writeRestoreGate(restoreHeldLine + strings.Join(held, " "))
+	return held
+}
+
+func (p *process) writeRestoreGate(line string) {
+	err := fsx.WriteAtomic(p.fsys, p.restoreGatePath(), func(w io.Writer) error {
+		_, err := io.WriteString(w, "the library was restored from a backup; planning waits for the first scan\n"+line+"\n")
+		return err
+	})
+	if err != nil {
+		p.logger.Warn("restore: the gate file was not written", slog.Any("error", err))
+	}
+}
+
+func (p *process) releaseRestoreGate(ctx context.Context, wall clock.Clock, held []string) {
 	ticker := wall.NewTicker(restoreGateCheckEvery)
 	defer ticker.Stop()
 	for {
@@ -130,7 +163,7 @@ func (p *process) releaseRestoreGate(ctx context.Context, wall clock.Clock) {
 			if err != nil || !scansIdle(counts) {
 				continue
 			}
-			for _, task := range restoreGatedTasks {
+			for _, task := range held {
 				if err := p.pauses.Resume(ctx, task); err != nil {
 					p.logger.Warn("restore: task not released", slog.String("task", task), slog.Any("error", err))
 				}

@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"slices"
 	"strconv"
@@ -17,11 +16,9 @@ import (
 	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/storage"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
-	"github.com/makearr/Solarr/internal/acquiring/dispatch"
 	"github.com/makearr/Solarr/internal/acquiring/plan"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/adult"
@@ -42,7 +39,6 @@ import (
 	"github.com/makearr/Solarr/internal/media/olfeeds"
 	"github.com/makearr/Solarr/internal/media/tmdbfeeds"
 	"github.com/makearr/Solarr/internal/media/tv"
-	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/anilist"
 	"github.com/makearr/Solarr/internal/metadata/audible"
 	"github.com/makearr/Solarr/internal/metadata/comicvine"
@@ -223,20 +219,16 @@ func (p *process) tvModule() tv.Module {
 				FS: p.fsys, Reader: library.NewSeriesReader(p.library), Crossovers: library.NewCrossovers(p.library),
 				Roots: settingsview.Roots{Cache: p.cache}, Picture: p.remoteImages().Original, Clock: clock.NewSystem(),
 			},
-			Libraries: func() []settings.Category { return p.cache.Snapshot().Categories() },
-			RootsOf: func(categoryID int64) []settings.RootFolder {
-				return p.cache.Snapshot().RootFoldersForCategory(categoryID)
-			},
-			Logger: p.logger,
+			Libraries: p.libraries,
+			RootsOf:   p.rootFoldersOf,
+			Logger:    p.logger,
 		},
 		SharedFiles: &tv.SharedFilesJob{Placer: tv.SharedFiles{
 			FS: p.fsys, Crossovers: library.NewCrossovers(p.library), Reader: library.NewSeriesReader(p.library),
 			Links: library.NewObjectLinks(p.library), Series: p.tvService().Series, Categories: settingsview.Categories{Cache: p.cache},
-			Roots: settingsview.Roots{Cache: p.cache},
-			RootsOf: func(categoryID int64) []settings.RootFolder {
-				return p.cache.Snapshot().RootFoldersForCategory(categoryID)
-			},
-			Clock: clock.NewSystem(), Logger: p.logger,
+			Roots:   settingsview.Roots{Cache: p.cache},
+			RootsOf: p.rootFoldersOf,
+			Clock:   clock.NewSystem(), Logger: p.logger,
 		}},
 		Searching: tv.Searching{Acquire: p.tvGrab(), Conns: p.tvIndexerConns, Clock: clock.NewSystem()},
 		Franchise: tv.Franchising{
@@ -264,17 +256,8 @@ func (p *process) tvModule() tv.Module {
 		},
 		Profiling: tv.Profiling{People: library.NewPeople(p.library), Reader: library.NewSeriesReader(p.library), Source: p.tmdbShared, Albums: p.knownAlbums(), TVDB: p.tvdbClient()},
 		Lists:     tv.Lists{Service: p.tvService()},
-		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(tv.MediaType), Hunt: p.tvHunt, Adder: p.seriesCatalog(), Pictures: p.seriesCatalog(), // A series is read again at once, as Sonarr's Refresh: it is one work and a handful of requests.
-			Refresh: func(ctx context.Context, workID int64) (bool, error) {
-				libraries, err := p.workLibraries(ctx, workID)
-				if err != nil {
-					return false, err
-				}
-				if len(libraries) == 0 {
-					return false, fmt.Errorf("series %d is in no library", workID)
-				}
-				return false, p.seriesCatalog().Refresh(ctx, libraries[0], workID)
-			},
+		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(tv.MediaType), Hunt: p.huntWith(p.tvIndexerConns, p.tvGrab().SearchAndSend, tv.ErrNotSearchable), Adder: p.seriesCatalog(), Pictures: p.seriesCatalog(),
+			Refresh: p.refreshAtOnce(tv.MediaType, p.seriesCatalog().Refresh),
 		},
 	}
 }
@@ -309,29 +292,6 @@ func (p *process) musicHunt(ctx context.Context, itemID int64) (plan.Outcome, er
 	}
 	if len(result.Refusals) > 0 {
 		p.logger.Info("hunt: releases refused", slog.Int64("item_id", itemID), slog.Any("refused", result.Refusals))
-	}
-	return plan.OutcomeSearched, nil
-}
-
-// tvHunt searches one season the hunt chose and sends the best release.
-func (p *process) tvHunt(ctx context.Context, itemID int64) (plan.Outcome, error) {
-	conns, err := p.tvIndexerConns(ctx)
-	if err != nil {
-		return plan.OutcomeSearched, err
-	}
-	result, err := p.tvGrab().SearchAndSend(ctx, itemID, conns, dispatch.GrabAutomatic, clock.NewSystem().Now())
-	switch {
-	case errors.Is(err, tv.ErrNotSearchable):
-		return plan.OutcomeNotWanted, nil
-	case err != nil:
-		return plan.OutcomeSearched, err
-	case result.AlreadyInFlight:
-		return plan.OutcomeInFlight, nil
-	case result.Search.Answered == 0:
-		return plan.OutcomeNoAnswer, nil
-	}
-	if result.Sent != nil || result.Held {
-		p.logger.Info("hunt: release chosen", slog.Int64("item_id", itemID), slog.Bool("held", result.Held))
 	}
 	return plan.OutcomeSearched, nil
 }
@@ -531,11 +491,9 @@ func (p *process) movieModule() movie.Module {
 				Physical: library.NewPhysical(p.library), Identity: library.NewIdentity(p.library),
 				Roots: settingsview.Roots{Cache: p.cache}, Clock: clock.NewSystem(),
 			},
-			Libraries: func() []settings.Category { return p.cache.Snapshot().Categories() },
-			RootsOf: func(categoryID int64) []settings.RootFolder {
-				return p.cache.Snapshot().RootFoldersForCategory(categoryID)
-			},
-			Logger: p.logger,
+			Libraries: p.libraries,
+			RootsOf:   p.rootFoldersOf,
+			Logger:    p.logger,
 		},
 		Feed: movie.Feed{
 			Grab: p.movieGrab(), Reader: library.NewSeriesReader(p.library), Indexers: p.movieIndexerConns, Logger: p.logger,
@@ -557,17 +515,8 @@ func (p *process) movieModule() movie.Module {
 				return result.Duplicate, err
 			},
 		},
-		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(movie.MediaType), Adder: catalog, Hunt: p.movieHunt, Pictures: persons.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, // A movie is read again at once, as Radarr's Refresh: it is one work and a couple of requests.
-			Refresh: func(ctx context.Context, workID int64) (bool, error) {
-				libraries, err := p.workLibraries(ctx, workID)
-				if err != nil {
-					return false, err
-				}
-				if len(libraries) == 0 {
-					return false, fmt.Errorf("movie %d is in no library", workID)
-				}
-				return false, catalog.Refresh(ctx, libraries[0], workID)
-			},
+		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(movie.MediaType), Adder: catalog, Hunt: p.huntWith(p.movieIndexerConns, p.movieGrab().SearchAndSend, movie.ErrNotSearchable), Pictures: persons.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()},
+			Refresh: p.refreshAtOnce(movie.MediaType, catalog.Refresh),
 		},
 	}
 }
@@ -588,40 +537,13 @@ func (p *process) movieJobs() []media.JobRegistration {
 
 // movieGrab builds the movie module's automatic search over the real stores.
 func (p *process) movieGrab() movie.Grab {
-	blocklist, sightings, filters := library.NewBlocklistStore(p.library), library.NewSightings(p.library), library.NewReleaseFilters(p.library)
 	return movie.Grab{
 		Search: movie.Search{
 			Reader: library.NewSeriesReader(p.library),
-			Deps:   works.Deps{Desired: library.NewDesired(p.library), Candidates: statistics.NewCandidates(p.statistics), Settings: p.cache, Clock: clock.NewSystem(), Blocklist: &blocklist, Sightings: &sightings, ReleaseFilters: &filters},
+			Deps:   p.searchDeps(),
 		},
-		Automatic: dispatch.Automatic{
-			Dispatch: p.dispatchFor(movie.MediaType), Name: "movie",
-			FreeSpace: func(categoryID int64) (int64, bool) { return p.cache.Snapshot().AcquisitionHeadroom(categoryID) },
-		},
+		Automatic: p.automaticDispatch(movie.MediaType),
 	}
-}
-
-// movieHunt searches one movie the hunt chose and sends the best release.
-func (p *process) movieHunt(ctx context.Context, itemID int64) (plan.Outcome, error) {
-	conns, err := p.movieIndexerConns(ctx)
-	if err != nil {
-		return plan.OutcomeSearched, err
-	}
-	result, err := p.movieGrab().SearchAndSend(ctx, itemID, conns, dispatch.GrabAutomatic, clock.NewSystem().Now())
-	switch {
-	case errors.Is(err, movie.ErrNotSearchable):
-		return plan.OutcomeNotWanted, nil
-	case err != nil:
-		return plan.OutcomeSearched, err
-	case result.AlreadyInFlight:
-		return plan.OutcomeInFlight, nil
-	case result.Search.Answered == 0:
-		return plan.OutcomeNoAnswer, nil
-	}
-	if result.Sent != nil || result.Held {
-		p.logger.Info("hunt: release chosen", slog.Int64("item_id", itemID), slog.Bool("held", result.Held))
-	}
-	return plan.OutcomeSearched, nil
 }
 
 // enqueueUniversePass submits the pass that groups films into Wikidata's franchises and universes.
@@ -654,17 +576,17 @@ func (p *process) enqueueBookSeriesKeys(ctx context.Context) (jobs.EnqueueResult
 	return book.EnqueueSeriesKeys(ctx, p.queue)
 }
 
-// bookModule wires one of the two book types: the sweep that finds its files, the add and refresh over Open Library,
-// Google Books and Audible, the search and the jobs that keep its metadata and covers current.
 // peopleGaps are the ids a person's details readers add: a book author with an Open Library key learns their Wikidata item.
 var peopleGaps = []library.IdentityGap{{Has: book.ProviderOpenLibraryAuthor, Lacks: library.ProviderWikidata}}
 
+// bookModule wires one of the two book types: the sweep that finds its files, the add and refresh over Open Library,
+// Google Books and Audible, the search and the jobs that keep its metadata and covers current.
 func (p *process) bookModule(format book.Format) book.Module {
 	service := p.bookService(format)
 	catalog := p.bookCatalog(format)
 	authors := book.AuthorWorks{
 		Format: format, People: library.NewPeople(p.library), Reader: library.NewSeriesReader(p.library), Source: service.OpenLibrary,
-		Hardcover: hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover)), Languages: p.bookLanguages, Wikidata: p.wikidataFetcher(),
+		Hardcover: p.hardcoverClient(), Languages: p.bookLanguages, Wikidata: p.wikidataFetcher(),
 	}
 	resolver := p.bookResolver(format)
 	grab := p.bookGrab(format)
@@ -694,7 +616,7 @@ func (p *process) bookModule(format book.Format) book.Module {
 		Files:   book.NewFiles(resolver, library.NewUnidentified(p.library), clock.NewSystem(), p.libraryIdentity(), catalog.AllowAgain),
 		Rename:  &book.RenameConfig{Format: format, Reader: library.NewSeriesReader(p.library), Clock: clock.NewSystem()},
 		Authors: &authors,
-		Follow:  &book.Following{Authors: authors, Catalog: catalog, Hardcover: hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover)), Audible: audible.New(p.providerClient(providerAudible, nil, httpx.ClientConfig{}), p.providerClient(providerAudible, nil, httpx.ClientConfig{}), nil)},
+		Follow:  &book.Following{Authors: authors, Catalog: catalog, Hardcover: p.hardcoverClient(), Audible: audible.New(p.providerClient(providerAudible, nil, httpx.ClientConfig{}), p.providerClient(providerAudible, nil, httpx.ClientConfig{}), nil)},
 		Series: &book.SeriesBooks{
 			Franchises: library.NewFranchises(p.library), Reader: library.NewSeriesReader(p.library), Source: p.wikidataFetcher(), Catalog: catalog,
 			Lister:      hardcoverSeries{client: hardcover.New(p.readThrough(providerHardcover, p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), metacache.ReadThroughConfig{CachePosts: true}), p.providerKey(settings.BookSourceHardcover))},
@@ -721,54 +643,21 @@ func (p *process) bookModule(format book.Format) book.Module {
 				return result.Duplicate, err
 			},
 		},
-		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(format.MediaType), Adder: catalog, Pictures: persons.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, Hunt: func(ctx context.Context, itemID int64) (plan.Outcome, error) {
-			found, err := conns(ctx)
-			if err != nil {
-				return plan.OutcomeSearched, err
-			}
-			result, err := grab.SearchAndSend(ctx, itemID, found, dispatch.GrabAutomatic, clock.NewSystem().Now())
-			switch {
-			case errors.Is(err, book.ErrNotSearchable):
-				return plan.OutcomeNotWanted, nil
-			case err != nil:
-				return plan.OutcomeSearched, err
-			case result.AlreadyInFlight:
-				return plan.OutcomeInFlight, nil
-			case result.Search.Answered == 0:
-				return plan.OutcomeNoAnswer, nil
-			}
-			if result.Sent != nil || result.Held {
-				p.logger.Info("hunt: release chosen", slog.Int64("item_id", itemID), slog.Bool("held", result.Held))
-			}
-			return plan.OutcomeSearched, nil
-		}, // A book is read again at once, as Readarr's Refresh: it is one work and a few requests.
-			Refresh: func(ctx context.Context, workID int64) (bool, error) {
-				libraries, err := p.workLibraries(ctx, workID)
-				if err != nil {
-					return false, err
-				}
-				if len(libraries) == 0 {
-					return false, fmt.Errorf("%s %d is in no library", format.MediaType, workID)
-				}
-				return false, catalog.Refresh(ctx, libraries[0], workID)
-			},
+		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(format.MediaType), Adder: catalog, Pictures: persons.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, Hunt: p.huntWith(conns, grab.SearchAndSend, book.ErrNotSearchable),
+			Refresh: p.refreshAtOnce(format.MediaType, catalog.Refresh),
 		},
 	}
 }
 
 // bookGrab builds a book type's automatic search over the real stores.
 func (p *process) bookGrab(format book.Format) book.Grab {
-	blocklist, sightings, filters := library.NewBlocklistStore(p.library), library.NewSightings(p.library), library.NewReleaseFilters(p.library)
 	return book.Grab{
 		Search: book.Search{
 			Format: format,
 			Reader: library.NewSeriesReader(p.library),
-			Deps:   works.Deps{Desired: library.NewDesired(p.library), Candidates: statistics.NewCandidates(p.statistics), Settings: p.cache, Clock: clock.NewSystem(), Blocklist: &blocklist, Sightings: &sightings, ReleaseFilters: &filters},
+			Deps:   p.searchDeps(),
 		},
-		Automatic: dispatch.Automatic{
-			Dispatch: p.dispatchFor(format.MediaType), Name: format.MediaType,
-			FreeSpace: func(categoryID int64) (int64, bool) { return p.cache.Snapshot().AcquisitionHeadroom(categoryID) },
-		},
+		Automatic: p.automaticDispatch(format.MediaType),
 	}
 }
 
@@ -790,11 +679,9 @@ func (p *process) adultModule() adult.Module {
 					Physical: library.NewPhysical(p.library), Identity: library.NewIdentity(p.library),
 					Roots: settingsview.Roots{Cache: p.cache}, Clock: clock.NewSystem(),
 				},
-				Libraries: func() []settings.Category { return p.cache.Snapshot().Categories() },
-				RootsOf: func(categoryID int64) []settings.RootFolder {
-					return p.cache.Snapshot().RootFoldersForCategory(categoryID)
-				},
-				Logger: p.logger,
+				Libraries: p.libraries,
+				RootsOf:   p.rootFoldersOf,
+				Logger:    p.logger,
 			}},
 			{Definition: adult.ArtworkDefinition(), Handler: adult.NewArtworkJob(p.pictureReader(adult.MediaType), p.patientImages(), p.logger)},
 			{Definition: adult.PerformersDefinition(), Handler: adult.Performers{Service: service, People: library.NewPeople(p.library), Wikidata: p.wikidataFetcher(), Clock: clock.NewSystem(), Logger: p.logger}},
@@ -856,54 +743,21 @@ func (p *process) adultModule() adult.Module {
 				return result.Duplicate, err
 			},
 		},
-		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(adult.MediaType), Adder: catalog, Pictures: persons.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, Hunt: func(ctx context.Context, itemID int64) (plan.Outcome, error) {
-			found, err := conns(ctx)
-			if err != nil {
-				return plan.OutcomeSearched, err
-			}
-			result, err := grab.SearchAndSend(ctx, itemID, found, dispatch.GrabAutomatic, clock.NewSystem().Now())
-			switch {
-			case errors.Is(err, adult.ErrNotSearchable):
-				return plan.OutcomeNotWanted, nil
-			case err != nil:
-				return plan.OutcomeSearched, err
-			case result.AlreadyInFlight:
-				return plan.OutcomeInFlight, nil
-			case result.Search.Answered == 0:
-				return plan.OutcomeNoAnswer, nil
-			}
-			if result.Sent != nil || result.Held {
-				p.logger.Info("hunt: release chosen", slog.Int64("item_id", itemID), slog.Bool("held", result.Held))
-			}
-			return plan.OutcomeSearched, nil
-		}, // A scene is read again at once, as Whisparr's Refresh: it is one work and a few requests.
-			Refresh: func(ctx context.Context, workID int64) (bool, error) {
-				libraries, err := p.workLibraries(ctx, workID)
-				if err != nil {
-					return false, err
-				}
-				if len(libraries) == 0 {
-					return false, fmt.Errorf("%s %d is in no library", adult.MediaType, workID)
-				}
-				return false, catalog.Refresh(ctx, libraries[0], workID)
-			},
+		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(adult.MediaType), Adder: catalog, Pictures: persons.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, Hunt: p.huntWith(conns, grab.SearchAndSend, adult.ErrNotSearchable),
+			Refresh: p.refreshAtOnce(adult.MediaType, catalog.Refresh),
 		},
 	}
 }
 
 // adultGrab builds the adult type's automatic search over the real stores.
 func (p *process) adultGrab() adult.Grab {
-	blocklist, sightings, filters := library.NewBlocklistStore(p.library), library.NewSightings(p.library), library.NewReleaseFilters(p.library)
 	return adult.Grab{
 		Search: adult.Search{
 			Reader:   library.NewSeriesReader(p.library),
 			Physical: library.NewPhysical(p.library),
-			Deps:     works.Deps{Desired: library.NewDesired(p.library), Candidates: statistics.NewCandidates(p.statistics), Settings: p.cache, Clock: clock.NewSystem(), Blocklist: &blocklist, Sightings: &sightings, ReleaseFilters: &filters},
+			Deps:     p.searchDeps(),
 		},
-		Automatic: dispatch.Automatic{
-			Dispatch: p.dispatchFor(adult.MediaType), Name: adult.MediaType,
-			FreeSpace: func(categoryID int64) (int64, bool) { return p.cache.Snapshot().AcquisitionHeadroom(categoryID) },
-		},
+		Automatic: p.automaticDispatch(adult.MediaType),
 	}
 }
 
@@ -1060,14 +914,7 @@ func (p *process) comicService() comic.Service {
 			}
 			return category.Kind
 		},
-		ProvidersOf: func(categoryID int64) []string {
-			snapshot := p.cache.Snapshot()
-			category, found := snapshot.Category(categoryID)
-			if !found {
-				return nil
-			}
-			return snapshot.MetadataSourcesFor(category)
-		},
+		ProvidersOf: p.metadataSourcesOf,
 		OptionOf: func(categoryID int64, key, fallback string) string {
 			category, found := p.cache.Snapshot().Category(categoryID)
 			if !found {
@@ -1089,25 +936,21 @@ func (p *process) comicService() comic.Service {
 
 // comicGrab builds the comic type's automatic search over the real stores.
 func (p *process) comicGrab() comic.Grab {
-	blocklist, sightings, filters := library.NewBlocklistStore(p.library), library.NewSightings(p.library), library.NewReleaseFilters(p.library)
 	return comic.Grab{
 		Search: comic.Search{
 			Reader: library.NewSeriesReader(p.library), KindOf: p.comicService().KindOf, OptionOf: p.comicService().OptionOf,
-			Deps: works.Deps{Desired: library.NewDesired(p.library), Candidates: statistics.NewCandidates(p.statistics), Settings: p.cache, Clock: clock.NewSystem(), Blocklist: &blocklist, Sightings: &sightings, ReleaseFilters: &filters},
+			Deps: p.searchDeps(),
 		},
-		Automatic: dispatch.Automatic{
-			Dispatch: p.dispatchFor(comic.MediaType), Name: comic.MediaType,
-			FreeSpace: func(categoryID int64) (int64, bool) { return p.cache.Snapshot().AcquisitionHeadroom(categoryID) },
-		},
+		Automatic: p.automaticDispatch(comic.MediaType),
 	}
 }
 
-// comicResolver finds or adds the series a file or a download names.
 // comicMatcher is the comic IDENTIFY its import and its library scan ask.
 func (p *process) comicMatcher() comic.Matcher {
 	return comic.Matcher{Resolver: p.comicResolver(), FS: p.fsys}
 }
 
+// comicResolver finds or adds the series a file or a download names.
 func (p *process) comicResolver() comic.Resolver {
 	return comic.Resolver{
 		Service: p.comicService(), Logger: p.logger, Categories: settingsview.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID,
@@ -1134,9 +977,7 @@ func (p *process) comicModule() comic.Module {
 	readerFiles := &comic.ReaderFiles{
 		FS: p.fsys, Reader: library.NewSeriesReader(p.library), Roots: settingsview.Roots{Cache: p.cache}, Clock: clock.NewSystem(), Logger: p.logger,
 		KindOf: service.KindOf, OptionOf: service.OptionOf, Rehash: p.rehashFile, KeepOld: p.recycleRewritten,
-		RootsOf: func(categoryID int64) []settings.RootFolder {
-			return p.cache.Snapshot().RootFoldersForCategory(categoryID)
-		},
+		RootsOf: p.rootFoldersOf,
 	}
 	var follow *comic.Following
 	creators, vineOK := service.ComicVine.(comic.CreatorSource)
@@ -1195,11 +1036,9 @@ func (p *process) comicModule() comic.Module {
 			{Definition: comic.CoverDefinition, Handler: comicCovers},
 			{Definition: comic.ReaderFilesDefinition, Handler: comic.ReaderFilesJob{
 				Writer:    *readerFiles,
-				Libraries: func() []settings.Category { return p.cache.Snapshot().Categories() },
-				RootsOf: func(categoryID int64) []settings.RootFolder {
-					return p.cache.Snapshot().RootFoldersForCategory(categoryID)
-				},
-				Logger: p.logger,
+				Libraries: p.libraries,
+				RootsOf:   p.rootFoldersOf,
+				Logger:    p.logger,
 			}},
 		},
 		Service: service,
@@ -1220,34 +1059,9 @@ func (p *process) comicModule() comic.Module {
 			Enrich:   p.enrichAfterAdd(comic.MediaType),
 			Adder:    catalog,
 			Pictures: persons.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()},
-			Hunt: func(ctx context.Context, itemID int64) (plan.Outcome, error) {
-				found, err := conns(ctx)
-				if err != nil {
-					return plan.OutcomeSearched, err
-				}
-				result, err := grab.SearchAndSend(ctx, itemID, found, dispatch.GrabAutomatic, clock.NewSystem().Now())
-				switch {
-				case errors.Is(err, comic.ErrNotSearchable):
-					return plan.OutcomeNotWanted, nil
-				case err != nil:
-					return plan.OutcomeSearched, err
-				case result.AlreadyInFlight:
-					return plan.OutcomeInFlight, nil
-				case result.Search.Answered == 0:
-					return plan.OutcomeNoAnswer, nil
-				}
-				return plan.OutcomeSearched, nil
-			},
-			Refresh: func(ctx context.Context, workID int64) (bool, error) {
-				libraries, err := p.workLibraries(ctx, workID)
-				if err != nil {
-					return false, err
-				}
-				if len(libraries) == 0 {
-					return false, fmt.Errorf("%s %d is in no library", comic.MediaType, workID)
-				}
-				return false, catalog.Refresh(ctx, libraries[0], workID)
-			},
+			Hunt:     p.huntWith(conns, grab.SearchAndSend, comic.ErrNotSearchable),
+
+			Refresh: p.refreshAtOnce(comic.MediaType, catalog.Refresh),
 		},
 	}
 }
@@ -1449,7 +1263,7 @@ func (p *process) bookFeeds(format book.Format) media.Recommending {
 	joined := media.JoinedFeeds{
 		olfeeds.Feeds{Charts: openLibrary, Kind: format.MediaType, Provider: format.Provider(book.ProviderOpenLibrary), Clock: clock.NewSystem()},
 		hcfeeds.Feeds{
-			Charts: hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover)), Kind: format.MediaType,
+			Charts: p.hardcoverClient(), Kind: format.MediaType,
 			WorkProvider: format.Provider(book.ProviderOpenLibrary), HardcoverProvider: format.Provider(book.ProviderHardcover), Clock: clock.NewSystem(),
 			Resolve: func(ctx context.Context, isbn string) (string, bool, error) {
 				edition, err := openLibrary.ByISBN(ctx, isbn)

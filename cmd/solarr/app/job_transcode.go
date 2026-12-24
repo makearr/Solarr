@@ -75,6 +75,9 @@ func (c transcodeComics) ProbeComic(ctx context.Context, absolute string) (trans
 
 // sizeText writes a byte count as the file lists do: decimal units, one decimal under ten.
 func sizeText(bytes int64) string {
+	if bytes < 0 {
+		return "-" + sizeText(-bytes)
+	}
 	units := []string{"B", "KB", "MB", "GB", "TB"}
 	value, unit := float64(bytes), 0
 	for value >= 1000 && unit < len(units)-1 {

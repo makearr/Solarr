@@ -20,39 +20,33 @@ import (
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
-type fakeActive []library.Acquisition
-
-func (f fakeActive) ListActive(context.Context) ([]library.Acquisition, error) { return f, nil }
-
 func TestSystemHealth_CountsOnlyDownloadsHeldForAPerson(t *testing.T) {
-	health := SystemHealth{Acquisitions: fakeActive{
+	checks := waitingForReview([]library.Acquisition{
 		{State: poll.StateImporting, LastError: poll.WaitingForReview},
 		{State: poll.StateImporting, LastError: poll.WaitingForReview},
 		{State: poll.StateImporting},
 		{State: poll.StateDownloading, LastError: poll.WaitingForReview},
-	}}
-	checks := health.waitingForReview(t.Context())
+	})
 	if len(checks) != 1 || !strings.HasPrefix(checks[0].Message, "2 downloads are waiting") || checks[0].Link != "/storage/import" {
 		t.Fatalf("checks = %+v, want one warning for 2 downloads linking to the Import page", checks)
 	}
-	room := (SystemHealth{Acquisitions: fakeActive{{State: poll.StateImporting, LastError: poll.WaitingForRoom}}}).waitingForReview(t.Context())
+	room := waitingForReview([]library.Acquisition{{State: poll.StateImporting, LastError: poll.WaitingForRoom}})
 	if len(room) != 1 || room[0].ID != "downloads_waiting_for_room" || room[0].Link != "/storage/folders" {
 		t.Errorf("checks = %+v, want one warning for a download waiting for room, linking to the folders", room)
 	}
-	if none := (SystemHealth{Acquisitions: fakeActive{{State: poll.StateImporting}}}).waitingForReview(t.Context()); len(none) != 0 {
+	if none := waitingForReview([]library.Acquisition{{State: poll.StateImporting}}); len(none) != 0 {
 		t.Errorf("checks = %+v, want none", none)
 	}
 }
 
 // A download kept DOWNLOADING with the client's own complaint is named; a waiting-for-review leftover is not (TRACK-10).
 func TestSystemHealth_NamesDownloadsWhoseClientCannotUseItsFiles(t *testing.T) {
-	health := SystemHealth{Acquisitions: fakeActive{
+	checks := waitingForReview([]library.Acquisition{
 		{State: poll.StateDownloading, LastError: "qBittorrent reports missingFiles"},
 		{State: poll.StateDownloading, LastError: "Deluge reports No space left"},
 		{State: poll.StateDownloading},
 		{State: poll.StateDownloading, LastError: poll.WaitingForReview},
-	}}
-	checks := health.waitingForReview(t.Context())
+	})
 	if len(checks) != 1 || checks[0].ID != "downloads_client_cannot_write" || !strings.HasPrefix(checks[0].Message, "2 downloads are waiting") {
 		t.Fatalf("checks = %+v, want one warning for 2 downloads", checks)
 	}
@@ -275,21 +269,16 @@ func TestPausedClientChecks_NameAPausedClientWithWaitingDownloads(t *testing.T) 
 	}
 }
 
-type activeDownloads []library.Acquisition
-
-func (a activeDownloads) ListActive(context.Context) ([]library.Acquisition, error) { return a, nil }
-
 func TestSystemHealth_AsksTheDownloadClientsOnlyWhileSomethingDownloads(t *testing.T) {
 	asked := 0
-	health := SystemHealth{Acquisitions: activeDownloads(nil), ClientQueues: func(context.Context) ([]poll.ClientStatus, error) {
+	health := SystemHealth{ClientQueues: func(context.Context) ([]poll.ClientStatus, error) {
 		asked++
 		return []poll.ClientStatus{{ID: 1, Name: "Box", Status: download.QueueStatus{Paused: true}}}, nil
 	}}
-	if got := health.pausedClients(t.Context()); len(got) != 0 || asked != 0 {
+	if got := health.pausedClients(t.Context(), nil); len(got) != 0 || asked != 0 {
 		t.Fatalf("checks = %+v after %d asks, want none and no ask with nothing running", got, asked)
 	}
-	health.Acquisitions = activeDownloads{{DownloaderID: 1}}
-	if got := health.pausedClients(t.Context()); len(got) != 1 || asked != 1 {
+	if got := health.pausedClients(t.Context(), []library.Acquisition{{DownloaderID: 1}}); len(got) != 1 || asked != 1 {
 		t.Fatalf("checks = %+v after %d asks, want one", got, asked)
 	}
 }

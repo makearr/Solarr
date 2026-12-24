@@ -148,11 +148,19 @@ func (p *process) stageMemoryCopies(ctx context.Context) error {
 		p.logger.Warn("RAM copies not started: the container's memory could not be read", slog.Any("error", err))
 		return nil
 	}
+	wantCache, wantDatabase := settings.CacheTmpfs, settings.DatabaseTmpfs
+	if wantDatabase && !p.foldLogs(ctx, libraryProfile, settingsProfile, jobsProfile, statisticsProfile) {
+		wantDatabase = false
+		p.memory.notice = "The databases were not kept in RAM at start: one has unsaved changes on disk that could not be read."
+	}
+	if wantCache && !p.foldLogs(ctx, metadataProfile) {
+		wantCache = false
+		p.memory.notice = "The cache was not kept in RAM at start: its database has unsaved changes on disk that could not be read."
+	}
 	cacheDisk, databaseDisk, err := p.memory.onDisk(ctx)
 	if err != nil {
 		return err
 	}
-	wantCache, wantDatabase := settings.CacheTmpfs, settings.DatabaseTmpfs
 	total, free := p.tmpfsSize(settings.TmpfsDir)
 	p.logger.Info("RAM directory", slog.String("dir", settings.TmpfsDir), slog.Int64("size_bytes", total), slog.Int64("free_bytes", free),
 		slog.Int64("cache_on_disk_bytes", cacheDisk), slog.Int64("databases_on_disk_bytes", databaseDisk))
@@ -182,6 +190,28 @@ func (p *process) stageMemoryCopies(ctx context.Context) error {
 		p.logger.Warn(p.memory.notice, slog.Int64("available_bytes", memory.AvailableBytes), slog.Int64("tmpfs_free_bytes", free))
 	}
 	return nil
+}
+
+// foldLogs writes the log a killed process left beside a database into the database: only the .db files are copied into RAM.
+func (p *process) foldLogs(ctx context.Context, profiles ...databaseProfile) bool {
+	for _, profile := range profiles {
+		configured := p.storeConfig(profile)
+		if fileBytes(p.fsys, configured.Path+"-wal") == 0 {
+			continue
+		}
+		opened, err := store.Open(ctx, clock.NewSystem(), configured)
+		if err == nil {
+			err = opened.Close()
+		}
+		if err == nil && fileBytes(p.fsys, configured.Path+"-wal") > 0 {
+			err = errors.New("the log is still there after the database was closed")
+		}
+		if err != nil {
+			p.logger.Error("a database's log could not be written into it", slog.String("database", profile.name), slog.Any("error", err))
+			return false
+		}
+	}
+	return true
 }
 
 // onDisk is how much the cache's pictures and responses, and the four databases, are on disk now.
@@ -284,6 +314,12 @@ func (m *memoryCopy) load(_ context.Context, disk, ram string, take func(name st
 	for _, entry := range entries {
 		if entry.IsDir || !take(entry.Name) {
 			continue
+		}
+		// A log left by an earlier run in the same RAM folder would be applied to the new copy.
+		for _, suffix := range []string{"-wal", "-shm"} {
+			if err := fsys.Remove(filepath.Join(ram, entry.Name+suffix)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return fmt.Errorf("memory copies: remove the old log of %s: %w", entry.Name, err)
+			}
 		}
 		if err := ramcopy.CopyFile(fsys, filepath.Join(disk, entry.Name), filepath.Join(ram, entry.Name)); err != nil {
 			return fmt.Errorf("memory copies: copy %s into RAM: %w", entry.Name, err)
@@ -436,7 +472,9 @@ func (m *memoryCopy) watch(ctx context.Context) error {
 	if memory.AvailableBytes >= floor {
 		return nil
 	}
+	m.mu.Lock()
 	settings := m.configured
+	m.mu.Unlock()
 	reason := fmt.Sprintf("The container had %d MB of memory left (limit %d MB).", memory.AvailableBytes>>20, memory.LimitBytes>>20)
 	if m.cacheRunning {
 		settings.CacheTmpfs = false

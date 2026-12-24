@@ -134,6 +134,9 @@ func (d DuplicateResolver) paths(ctx context.Context, mediaObjectID int64, roots
 	}
 	var paths []duplicatePath
 	for _, row := range rows {
+		if row.MissingSince.Valid {
+			continue
+		}
 		root, inLibrary := roots[row.RootFolderID]
 		if !inLibrary {
 			return nil, fmt.Errorf("%w: a path of file %d is outside this library", apiserver.ErrInvalidChoice, mediaObjectID)
@@ -226,7 +229,7 @@ func (d DuplicateResolver) link(
 	}
 	works, err := d.Physical.MergeObjectInto(ctx, keepID, dropID, kinds)
 	if err != nil {
-		return 0, err
+		return 0, d.rollBack(ctx, swapped, err)
 	}
 	for _, workID := range works {
 		if err := d.Physical.RecomputeWorkItems(ctx, workID); err != nil {
@@ -239,6 +242,8 @@ func (d DuplicateResolver) link(
 
 // rollBack puts every swapped original back, newest first, and answers cause, with what could not be put back added.
 func (d DuplicateResolver) rollBack(ctx context.Context, swapped []library.Entry, cause error) error {
+	// The request may be over, and the originals have to return all the same.
+	ctx = context.WithoutCancel(ctx)
 	var stuck []error
 	for i := len(swapped) - 1; i >= 0; i-- {
 		// The link that took the original's place has to go before the original can return.

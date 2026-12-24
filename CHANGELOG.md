@@ -289,6 +289,15 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Artists: an artist whose name a provider corrected also moves in the artist order of their albums.
 - Genres and tags in Cyrillic, Japanese and other scripts are tags of their own; they all ended up as one before.
 - Duplicates: the search for the same recording needs far less memory and time on a large library; moving a large library no longer slows down with every file.
+- Databases kept in RAM: what a killed or crashed container had written last is no longer lost at the next start.
+- Indexers behind FlareSolverr: a solved challenge is remembered between searches, so only the first search waits for it.
+- Egress proxy: when its address cannot be read, requests fail instead of going out without the proxy, and the address with its password is no longer written to the log.
+- Download clients: one client whose stored password cannot be read no longer stops searching and queue updates for all others.
+- "Search monitored" goes on with the other seasons when one season's search fails.
+- Backups: a scheduled backup and "Back up now" at the same moment no longer spoil each other.
+- After restoring a backup, tasks you had paused stay paused.
+- Moving many works to another library goes on when one of them cannot be moved, and lists it with the reason; the preview counts the works before it against the free space.
+- Duplicates: when linking a duplicate fails at the last step, the original files are put back.
 
 ## 2026.12.2.1926 — 2026-12-15
 

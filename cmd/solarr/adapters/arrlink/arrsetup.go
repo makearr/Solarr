@@ -69,6 +69,7 @@ func (s ArrSetup) indexers(ctx context.Context, app settings.ArrApp, client arri
 		if (impl != "newznab" && impl != "torznab") || entry.BaseURL == "" || known[strings.TrimRight(entry.BaseURL, "/")] {
 			continue
 		}
+		known[strings.TrimRight(entry.BaseURL, "/")] = true
 		request := settings.IndexerRequest{Name: entry.Name, Impl: impl, BaseURL: entry.BaseURL, Enabled: entry.Enabled}
 		key := entry.APIKey
 		// The *Arr hides its keys: with none to copy the indexer is added switched off, except one that reaches Prowlarr,
@@ -150,6 +151,7 @@ func (s ArrSetup) downloadClients(ctx context.Context, app settings.ArrApp, clie
 		if !supported || known[entry.BaseURL()] {
 			continue
 		}
+		known[entry.BaseURL()] = true
 		request := settings.DownloaderRequest{Name: entry.Name, Impl: impl, BaseURL: entry.BaseURL(), Enabled: false, Protocol: string(definition.Protocol)}
 		// Its priority and the remote path mapping of its host carry over; its category does not, since two apps sharing one category fight over the files.
 		options := settings.DownloaderOptions{}

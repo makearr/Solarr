@@ -45,6 +45,7 @@ func (p *process) definitionStates(kind providerdef.Kind) map[string]providerdef
 	states := map[string]providerdef.State{}
 	stored, err := p.cache.ProviderDefinitionStates(context.Background())
 	if err != nil {
+		p.logger.Warn("definition states not read: every definition counts as not approved", slog.String("kind", string(kind)), slog.Any("error", err))
 		return states
 	}
 	for _, row := range stored {

@@ -123,6 +123,8 @@ var builtinCatalogDefinitions = sync.OnceValue(func() []providerdef.Definition {
 
 // reloadProviderDefinitions reads every custom folder and swaps in a new catalog; a bad file is logged and the rest still load.
 func (p *process) reloadProviderDefinitions() {
+	p.definitionReload.Lock()
+	defer p.definitionReload.Unlock()
 	store := p.providerDefinitions()
 	var custom []providerdef.Definition
 	byKind := map[providerdef.Kind][]providerdef.FileProblems{}
@@ -172,15 +174,7 @@ func (p *process) reloadSpecs(custom []providerdef.Definition) {
 	if err != nil {
 		return
 	}
-	states := map[string]providerdef.State{}
-	if stored, err := p.cache.ProviderDefinitionStates(context.Background()); err == nil {
-		for _, row := range stored {
-			if row.Kind == string(providerdef.KindIndexer) {
-				states[row.Key] = providerdef.State{Enabled: row.Enabled, ApprovedHash: row.ApprovedHash, ApprovedHosts: row.ApprovedHosts}
-			}
-		}
-	}
-	p.specs.Swap(embedded.With(approvedSpecs(custom, states, func(key string, err error) {
+	p.specs.Swap(embedded.With(approvedSpecs(custom, p.definitionStates(providerdef.KindIndexer), func(key string, err error) {
 		p.logger.Warn("custom indexer definition could not be read", slog.String("key", key), slog.Any("error", err))
 	})))
 }

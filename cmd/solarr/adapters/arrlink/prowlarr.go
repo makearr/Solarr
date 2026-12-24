@@ -400,11 +400,9 @@ func (a Prowlarr) syncIndexers(ctx context.Context, instanceID int64) (SyncResul
 			continue
 		}
 		taken[siteKey(impl, baseURL)] = existing.ID
-		request := settings.IndexerRequest{
-			Name: existing.Name, Impl: impl, BaseURL: baseURL, Enabled: enabled, Priority: existing.Priority,
-			EgressProxyURL: existing.Egress().ProxyURL, MusicCategories: existing.StoredMusicCategories(),
-			Definition: definition, Source: source, ProxyID: chosen, DownloadClientID: existing.DownloadClientID(), QueriesPerHour: queries,
-		}
+		request := unchangedRequest(existing)
+		request.Impl, request.BaseURL, request.Definition = impl, baseURL, definition
+		request.Enabled, request.Source, request.ProxyID, request.QueriesPerHour = enabled, source, chosen, queries
 		if _, err := a.Cache.UpdateIndexer(ctx, existing.ID, request, now); err != nil {
 			failures = append(failures, fmt.Errorf("update %s: %w", entry.Name, err))
 			continue
@@ -441,12 +439,8 @@ func (a Prowlarr) pauseGone(ctx context.Context, bySource map[int64]settings.Ind
 		}
 		pausedSource := *source
 		pausedSource.UpstreamEnabled = false
-		request := settings.IndexerRequest{
-			Name: existing.Name, Impl: existing.Impl, BaseURL: existing.BaseURL, Enabled: false, Priority: existing.Priority,
-			EgressProxyURL: existing.Egress().ProxyURL, MusicCategories: existing.StoredMusicCategories(),
-			Definition: existing.Definition(), Source: &pausedSource, ProxyID: existing.ProxyID(),
-			DownloadClientID: existing.DownloadClientID(), QueriesPerHour: existing.QueriesPerHour(),
-		}
+		request := unchangedRequest(existing)
+		request.Enabled, request.Source = false, &pausedSource
 		if _, err := a.Cache.UpdateIndexer(ctx, existing.ID, request, now); err != nil {
 			failures = append(failures, fmt.Errorf("pause %s, gone from Prowlarr: %w", existing.Name, err))
 			continue
@@ -529,11 +523,9 @@ func (a Prowlarr) mergeDuplicateProxies(ctx context.Context, now int64) (map[int
 			continue
 		}
 		moved := replaced[*proxyID]
-		if _, err := a.Cache.UpdateIndexer(ctx, one.ID, settings.IndexerRequest{
-			Name: one.Name, Impl: one.Impl, BaseURL: one.BaseURL, Enabled: one.Enabled, Priority: one.Priority,
-			EgressProxyURL: one.Egress().ProxyURL, MusicCategories: one.StoredMusicCategories(), Definition: one.Definition(),
-			Source: one.Source(), ProxyID: &moved, DownloadClientID: one.DownloadClientID(), QueriesPerHour: one.QueriesPerHour(),
-		}, now); err != nil {
+		request := unchangedRequest(one)
+		request.ProxyID = &moved
+		if _, err := a.Cache.UpdateIndexer(ctx, one.ID, request, now); err != nil {
 			return nil, fmt.Errorf("merge proxies of %s: %w", one.Name, err)
 		}
 	}
@@ -722,4 +714,14 @@ func reachableFrom(prowlarrURL, address string) string {
 		target.Host = base.Hostname()
 	}
 	return target.String()
+}
+
+// unchangedRequest is an update that keeps everything about an indexer, for the caller to change what it means to.
+func unchangedRequest(existing settings.Indexer) settings.IndexerRequest {
+	return settings.IndexerRequest{
+		Name: existing.Name, Impl: existing.Impl, BaseURL: existing.BaseURL, Enabled: existing.Enabled, Priority: existing.Priority,
+		EgressProxyURL: existing.Egress().ProxyURL, MusicCategories: existing.StoredMusicCategories(),
+		Definition: existing.Definition(), Source: existing.Source(), ProxyID: existing.ProxyID(),
+		DownloadClientID: existing.DownloadClientID(), QueriesPerHour: existing.QueriesPerHour(),
+	}
 }

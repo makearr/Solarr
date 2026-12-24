@@ -16,6 +16,8 @@ type ProxyPolicy struct {
 	// Bypass is a CIDR (matched against a literal IP host) or a leading-dot
 	// host suffix (".lan"); neither needs a DNS lookup to evaluate.
 	Bypass []string
+	// Err is why a configured proxy cannot be used: requests then fail instead of going out direct.
+	Err error
 }
 
 // LiveProxyPolicy reads the current policy fresh on every request, so a
@@ -27,10 +29,10 @@ type LiveProxyPolicy func() ProxyPolicy
 func ProxyFunc(policy LiveProxyPolicy) func(*http.Request) (*url.URL, error) {
 	return func(req *http.Request) (*url.URL, error) {
 		current := policy()
-		if current.URL == nil || bypassed(req.URL.Hostname(), current.Bypass) {
+		if (current.URL == nil && current.Err == nil) || bypassed(req.URL.Hostname(), current.Bypass) {
 			return nil, nil
 		}
-		return current.URL, nil
+		return current.URL, current.Err
 	}
 }
 

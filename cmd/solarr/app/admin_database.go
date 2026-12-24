@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"sync"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/store"
@@ -21,6 +22,8 @@ type databaseAdmin struct {
 	Apply func()
 	// Background ends with the process, so a recompress stops at shutdown.
 	Background context.Context
+	// Staging is the lock of the folder Scratch, which a running backup also uses.
+	Staging *sync.Mutex
 }
 
 func (a databaseAdmin) ImagesChanged() { a.Apply() }
@@ -64,6 +67,8 @@ func (a databaseAdmin) ClearOldBackups(ctx context.Context) (int64, string, erro
 	if len(bundles) == 0 {
 		return 0, "", fmt.Errorf("%w: there is no backup yet", apiserver.ErrNoValidBackup)
 	}
+	a.Staging.Lock()
+	defer a.Staging.Unlock()
 	removed, err := store.KeepOnlyLatestBundle(ctx, a.FS, a.BackupDir, a.Scratch)
 	if err != nil {
 		if errors.Is(err, store.ErrInvalidBundle) {

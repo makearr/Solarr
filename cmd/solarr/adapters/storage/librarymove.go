@@ -100,6 +100,9 @@ func (a LibraryMove) moveWork(ctx context.Context, request apiserver.LibraryMove
 	for i, move := range result.Moves {
 		result.Moves[i].Warnings = warnings[move.MediaObjectID]
 	}
+	if planned != nil && len(plan.Refused) == 0 {
+		planned[dest] += result.BytesTotal
+	}
 	if request.Preview || len(plan.Refused) > 0 {
 		return result, "", nil
 	}
@@ -127,9 +130,6 @@ func (a LibraryMove) moveWork(ctx context.Context, request apiserver.LibraryMove
 		if err != nil {
 			return apiserver.DrainPlanResult{}, "", err
 		}
-	}
-	if planned != nil && jobID != 0 {
-		planned[dest] += result.BytesTotal
 	}
 	if a.OnMoved != nil {
 		a.OnMoved(ctx)
@@ -272,14 +272,21 @@ func (a LibraryMove) MoveSelectionToLibrary(
 	if err != nil {
 		return apiserver.BulkLibraryMoveResult{}, err
 	}
+	if _, found := a.Settings.Snapshot().Category(request.ToCategoryID); !found {
+		return apiserver.BulkLibraryMoveResult{}, fmt.Errorf("%w: category %d", settings.ErrNotFound, request.ToCategoryID)
+	}
 	var result apiserver.BulkLibraryMoveResult
 	planned := map[int64]int64{}
 	for _, id := range ids {
 		one := request
 		one.WorkID = id
 		plan, refusal, err := a.moveWork(ctx, one, planned)
+		if ctx.Err() != nil {
+			return result, ctx.Err()
+		}
 		if err != nil {
-			return result, err
+			// The works before this one are already on their way, so the rest go on and this one says why it stayed.
+			refusal = err.Error()
 		}
 		if refusal == "" && len(plan.Refused) > 0 {
 			refusal = plan.Refused[0].Reason

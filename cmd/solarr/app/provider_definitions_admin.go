@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/makearr/Solarr/internal/acquiring/indexer/spec"
+	"github.com/makearr/Solarr/internal/acquiring/specclient"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/metadata/specprovider"
@@ -131,7 +132,7 @@ func (a definitionsAdmin) Text(_ context.Context, kindName, key string) (apiserv
 	}
 	builtin := string(a.p.builtinDefinitions()[kind][key])
 	custom, readErr := a.p.providerDefinitions().ReadCustom(kind, key)
-	if errors.Is(readErr, fs.ErrNotExist) || readErr != nil {
+	if readErr != nil {
 		if builtin == "" {
 			return apiserver.DefinitionText{}, notFound("definition " + key)
 		}
@@ -149,6 +150,8 @@ func checkBody(kind providerdef.Kind, def providerdef.Definition) []providerdef.
 		_, err = specprovider.Parse(def.Key, def.Name, def.Raw)
 	case kind == providerdef.KindIndexer && def.Engine == providerdef.EngineSpec:
 		_, err = spec.FromYAML(def.Raw)
+	case kind == providerdef.KindDownload && def.Engine == providerdef.EngineHTTP:
+		_, err = specclient.Parse(def.Key, def.Name, def.Raw)
 	}
 	if err != nil {
 		return []providerdef.Problem{{Severity: providerdef.SeverityError, Code: providerdef.CodeBadBody, Field: err.Error()}}

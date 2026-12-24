@@ -44,13 +44,19 @@ func (p *process) liveProxyPolicy() httpx.LiveProxyPolicy {
 		if !network.ProxyEnabled || network.ProxyURL == "" {
 			return httpx.ProxyPolicy{}
 		}
-		parsed, err := url.Parse(network.ProxyURL)
-		if err != nil {
-			p.logger.Warn("configured egress proxy no longer parses", "error", err)
-			return httpx.ProxyPolicy{}
-		}
-		return httpx.ProxyPolicy{URL: parsed, Bypass: network.ProxyBypass}
+		return proxyPolicy(network.ProxyURL, network.ProxyBypass)
 	}
+}
+
+// errProxyUnusable leaves out the address and the parser's words, as both hold the proxy's password.
+var errProxyUnusable = errors.New("the configured egress proxy address cannot be read")
+
+func proxyPolicy(address string, bypass []string) httpx.ProxyPolicy {
+	parsed, err := url.Parse(address)
+	if err != nil {
+		return httpx.ProxyPolicy{Bypass: bypass, Err: errProxyUnusable}
+	}
+	return httpx.ProxyPolicy{URL: parsed, Bypass: bypass}
 }
 
 // metadataLanguage is the language every provider that takes one is asked in, read on each call so a change applies at once.
@@ -185,12 +191,8 @@ func (p *process) indexerLiveProxyPolicy(egress settings.IndexerEgress) httpx.Li
 	if egress.ProxyURL == "" {
 		return p.liveProxyPolicy()
 	}
-	parsed, err := url.Parse(egress.ProxyURL)
-	if err != nil {
-		p.logger.Warn("configured indexer egress proxy does not parse", "error", err)
-		return p.liveProxyPolicy()
-	}
-	return func() httpx.ProxyPolicy { return httpx.ProxyPolicy{URL: parsed} }
+	policy := proxyPolicy(egress.ProxyURL, nil)
+	return func() httpx.ProxyPolicy { return policy }
 }
 
 // indexerClientFactory builds adapters.IndexerClientFactory with one rate-limit/breaker bucket per indexer id (ADR-37), created lazily by the registries, so parallel searches never burst one provider.
@@ -210,7 +212,9 @@ func (p *process) indexerClientFactory() connect.IndexerHTTPFactory {
 		}
 		name := providerIndexerPrefix + strconv.FormatInt(indexerID, 10)
 		if egress.FlareSolverrURL != "" {
-			config.Transport = p.flareSolverrTransport(guard, egress.FlareSolverrURL, config.Proxy)
+			config.Transport = p.transports.For(name, strings.Join([]string{baseURL, egress.ProxyURL, egress.FlareSolverrURL}, "|"), func() httpx.PooledTransport {
+				return p.flareSolverrTransport(guard, egress.FlareSolverrURL, config.Proxy)
+			})
 		} else {
 			config.Transport = p.pooledTransport(name, baseURL, egress.ProxyURL, guard, config.Proxy)
 		}
@@ -219,7 +223,7 @@ func (p *process) indexerClientFactory() connect.IndexerHTTPFactory {
 }
 
 // flareSolverrTransport reaches the site direct and FlareSolverr (whose own host the guard allows) when a challenge stops it.
-func (p *process) flareSolverrTransport(site *httpx.Guard, solverURL string, proxy httpx.LiveProxyPolicy) http.RoundTripper {
+func (p *process) flareSolverrTransport(site *httpx.Guard, solverURL string, proxy httpx.LiveProxyPolicy) httpx.PooledTransport {
 	return &flaresolverr.Transport{
 		Direct: httpx.NewTransport(site, proxy), Solver: httpx.NewTransport(connectionGuard(solverURL), nil), SolverURL: solverURL,
 		CheckDestination: site.CheckDestination,
@@ -270,8 +274,8 @@ func (p *process) downloaderClientFactory() connect.DownloaderHTTPFactory {
 
 // pooledTransport is the connection's transport, kept between calls: the address and the connection's own proxy are
 // what it captures, so a change of either builds a new one.
-func (p *process) pooledTransport(name, baseURL, proxyURL string, guard *httpx.Guard, proxy httpx.LiveProxyPolicy) *http.Transport {
-	return p.transports.For(name, baseURL+"|"+proxyURL, func() *http.Transport { return httpx.NewTransport(guard, proxy) })
+func (p *process) pooledTransport(name, baseURL, proxyURL string, guard *httpx.Guard, proxy httpx.LiveProxyPolicy) httpx.PooledTransport {
+	return p.transports.For(name, baseURL+"|"+proxyURL, func() httpx.PooledTransport { return httpx.NewTransport(guard, proxy) })
 }
 
 // connectionGuard is the SSRF guard for a connection an administrator configured: its own host may

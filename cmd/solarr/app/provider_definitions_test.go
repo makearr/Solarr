@@ -32,3 +32,10 @@ func TestACustomSpecIsUsedOnlyOnceApprovedForItsHosts(t *testing.T) {
 		t.Errorf("reported = %v", reported)
 	}
 }
+
+func TestCheckBody_ReadsADownloadClientDefinition(t *testing.T) {
+	broken := providerdef.Definition{Key: "example", Name: "Example", Kind: providerdef.KindDownload, Engine: providerdef.EngineHTTP, Raw: []byte("schema: 1\nkind: download\nkey: example\n")}
+	if problems := checkBody(providerdef.KindDownload, broken); len(problems) != 1 || problems[0].Code != providerdef.CodeBadBody {
+		t.Errorf("problems = %+v, want one bad body", problems)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/store"
@@ -20,6 +21,8 @@ type backupSource struct {
 	ConfigPath string
 	// Stores is what RunNow backs up, in the order it backs them up.
 	Stores []*store.Store
+	// Staging is the lock bundleBackup takes.
+	Staging *sync.Mutex
 }
 
 // List answers every backup file present, newest first.
@@ -52,7 +55,7 @@ func (a backupSource) List(context.Context) ([]apiserver.BackupFileRow, error) {
 // whole request: reporting a partial backup as a backup is how someone discovers at restore time that half is missing.
 func (a backupSource) RunNow(ctx context.Context) ([]apiserver.BackupFileRow, error) {
 	bundlePath, err := bundleBackup{
-		FS: a.FS, Directory: a.Directory, ConfigPath: a.ConfigPath, Stores: a.Stores, Clock: clock.NewSystem(),
+		FS: a.FS, Directory: a.Directory, ConfigPath: a.ConfigPath, Stores: a.Stores, Clock: clock.NewSystem(), Staging: a.Staging,
 	}.Take(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("adapters: back up: %w", err)

@@ -112,22 +112,32 @@ func (c CandidateSearch) GrabWork(ctx context.Context, workID int64, scope apise
 			return apiserver.GrabResult{}, err
 		}
 		if !whole {
-			return c.grabGroups(ctx, workID, refs)
+			return grabGroups(ctx, refs, func(group string) (apiserver.GrabResult, error) {
+				return c.grabOne(ctx, workID, apiserver.SearchScope{Group: &group})
+			})
 		}
 	}
 	return c.grabOne(ctx, workID, scope)
 }
 
-// grabGroups searches each group in turn and adds up what they came to.
-func (c CandidateSearch) grabGroups(ctx context.Context, workID int64, refs []string) (apiserver.GrabResult, error) {
+// grabGroups searches each group in turn and adds up what they came to. One group's failure does not keep the others from
+// being searched; it is answered when nothing was sent.
+func grabGroups(ctx context.Context, refs []string, grab func(group string) (apiserver.GrabResult, error)) (apiserver.GrabResult, error) {
 	if len(refs) == 0 {
 		return apiserver.GrabResult{}, apiserver.ErrWorkNotWanted
 	}
 	var total apiserver.GrabResult
+	var failure error
 	for _, ref := range refs {
-		result, err := c.grabOne(ctx, workID, apiserver.SearchScope{Group: &ref})
+		result, err := grab(ref)
 		if err != nil {
-			return total, err
+			if failure == nil {
+				failure = err
+			}
+			if ctx.Err() != nil || errors.Is(err, apiserver.ErrNoIndexersConfigured) || errors.Is(err, apiserver.ErrSearchesStopped) {
+				break
+			}
+			continue
 		}
 		total.Found += result.Found
 		total.Refused += result.Refused
@@ -136,6 +146,9 @@ func (c CandidateSearch) grabGroups(ctx context.Context, workID int64, refs []st
 		if total.Sent == nil {
 			total.Sent = result.Sent
 		}
+	}
+	if total.Sent == nil && !total.Held && !total.AlreadyDownloading {
+		return total, failure
 	}
 	return total, nil
 }

@@ -56,24 +56,23 @@ func (m MediaTypes) OrganisationProfilingIn(categories interface {
 	}
 }
 
+// descriptor is a media type's declaration, empty for a type nothing registered.
+func (m MediaTypes) descriptor(mediaType string) media.Descriptor {
+	module, found := m.Registry.Module(media.Key(mediaType))
+	if !found {
+		return media.Descriptor{}
+	}
+	return module.Descriptor()
+}
+
 // Facets answers a media type's declared facets.
 func (m MediaTypes) Facets(mediaType string) []media.Facet {
-	for _, descriptor := range m.Registry.Descriptors() {
-		if string(descriptor.Key) == mediaType {
-			return descriptor.Facets
-		}
-	}
-	return nil
+	return m.descriptor(mediaType).Facets
 }
 
 // GenreTreeKey answers the key of the genre tree a media type's tags are mapped onto; "" when it has none.
 func (m MediaTypes) GenreTreeKey(mediaType string) string {
-	for _, descriptor := range m.Registry.Descriptors() {
-		if string(descriptor.Key) == mediaType {
-			return descriptor.GenreTree.Key
-		}
-	}
-	return ""
+	return m.descriptor(mediaType).GenreTree.Key
 }
 
 // WorkFacets answers a media type's work facets as the works list reads them; "" is every type's, once per key.
@@ -126,12 +125,7 @@ func (m MediaTypes) PartPosition(mediaType, ref string) (section, number string)
 
 // ScanHonoursExclusions says whether a media type's scan leaves an excluded work out.
 func (m MediaTypes) ScanHonoursExclusions(mediaType string) bool {
-	for _, descriptor := range m.Registry.Descriptors() {
-		if string(descriptor.Key) == mediaType {
-			return descriptor.ScanHonoursExclusions
-		}
-	}
-	return false
+	return m.descriptor(mediaType).ScanHonoursExclusions
 }
 
 // AddingOf answers a media type's lookup and add.
@@ -146,12 +140,7 @@ func (m MediaTypes) DescribingOf(mediaType string) (media.Describing, bool) {
 
 // AddKinds answers what a media type adds, the first being its default.
 func (m MediaTypes) AddKinds(mediaType string) []media.Choice {
-	for _, descriptor := range m.Registry.Descriptors() {
-		if string(descriptor.Key) == mediaType {
-			return descriptor.AddKinds
-		}
-	}
-	return nil
+	return m.descriptor(mediaType).AddKinds
 }
 
 // CommitsHeldImports says whether a library's type commits a held import unit by hand.

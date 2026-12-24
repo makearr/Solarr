@@ -72,33 +72,37 @@ type SystemHealth struct {
 func (a SystemHealth) Checks(ctx context.Context) []apiserver.HealthCheck {
 	var checks []apiserver.HealthCheck
 
-	if indexers, err := a.Cache.Indexers(ctx); err == nil && !anyEnabledIndexer(indexers) {
+	indexers, indexerErr := a.Cache.Indexers(ctx)
+	downloaders, downloaderErr := a.Cache.Downloaders(ctx)
+	var active []library.Acquisition
+	if a.Acquisitions != nil {
+		active, _ = a.Acquisitions.ListActive(ctx)
+	}
+	if indexerErr == nil && !anyEnabledIndexer(indexers) {
 		checks = append(checks, apiserver.HealthCheck{
 			ID: "no_indexer", Severity: apiserver.HealthWarning,
 			Message: "No indexer is enabled, so nothing can be searched for.",
 			Link:    "/connections/indexers",
 		})
 	}
-	if indexers, err := a.Cache.Indexers(ctx); err == nil {
-		checks = append(checks, unreadableIndexers(indexers)...)
-	}
-	if a.searchingOffWithConnections(ctx) {
+	checks = append(checks, unreadableIndexers(indexers)...)
+	if a.searchingOffWithConnections(indexers, downloaders) {
 		checks = append(checks, apiserver.HealthCheck{
 			ID: "searching_off", Severity: apiserver.HealthWarning,
 			Message: "Automatic searching is off, so nothing wanted is searched for until you switch on \"Search for what is missing\" in the scheduler.",
 			Link:    "/settings/scheduler",
 		})
 	}
-	if downloaders, err := a.Cache.Downloaders(ctx); err == nil && !anyEnabledDownloader(downloaders) {
+	if downloaderErr == nil && !anyEnabledDownloader(downloaders) {
 		checks = append(checks, apiserver.HealthCheck{
 			ID: "no_downloader", Severity: apiserver.HealthWarning,
 			Message: "No download client is enabled, so nothing found could be fetched.",
 			Link:    "/connections/downloaders",
 		})
 	}
-	checks = append(checks, a.waitingForReview(ctx)...)
-	checks = append(checks, a.disabledClientsHolding(ctx)...)
-	checks = append(checks, a.pausedClients(ctx)...)
+	checks = append(checks, waitingForReview(active)...)
+	checks = append(checks, disabledClientChecks(downloaders, active)...)
+	checks = append(checks, a.pausedClients(ctx, active)...)
 	snapshot := a.Cache.Snapshot()
 	checks = append(checks, a.vanishedHeld(ctx, snapshot)...)
 	checks = append(checks, a.mediaChecks(snapshot)...)
@@ -355,14 +359,7 @@ func (a SystemHealth) mediaChecks(snapshot *settings.Snapshot) []apiserver.Healt
 }
 
 // waitingForReview counts the downloads whose import is held: until someone identifies them, or until a root has room.
-func (a SystemHealth) waitingForReview(ctx context.Context) []apiserver.HealthCheck {
-	if a.Acquisitions == nil {
-		return nil
-	}
-	active, err := a.Acquisitions.ListActive(ctx)
-	if err != nil {
-		return nil
-	}
+func waitingForReview(active []library.Acquisition) []apiserver.HealthCheck {
 	waiting, noRoom, clientFault := 0, 0, 0
 	for _, acquisition := range active {
 		if acquisition.State == poll.StateDownloading && acquisition.LastError != "" &&
@@ -467,23 +464,8 @@ func anyEnabledIndexer(indexers []settings.Indexer) bool {
 	return false
 }
 
-// disabledClientsHolding names each switched-off download client that still holds running downloads: they are polled
+// disabledClientChecks names each switched-off download client that still holds running downloads: they are polled
 // to their end, but nothing new is sent to it.
-func (a SystemHealth) disabledClientsHolding(ctx context.Context) []apiserver.HealthCheck {
-	if a.Acquisitions == nil {
-		return nil
-	}
-	downloaders, err := a.Cache.Downloaders(ctx)
-	if err != nil {
-		return nil
-	}
-	active, err := a.Acquisitions.ListActive(ctx)
-	if err != nil {
-		return nil
-	}
-	return disabledClientChecks(downloaders, active)
-}
-
 func disabledClientChecks(downloaders []settings.Downloader, active []library.Acquisition) []apiserver.HealthCheck {
 	held := map[int64]int{}
 	for _, acquisition := range active {
@@ -510,12 +492,8 @@ const clientAskWait = 5 * time.Second
 
 // pausedClients names each download client paused as a whole while it holds running downloads; the clients are only
 // asked when something is running.
-func (a SystemHealth) pausedClients(ctx context.Context) []apiserver.HealthCheck {
-	if a.Acquisitions == nil || a.ClientQueues == nil {
-		return nil
-	}
-	active, err := a.Acquisitions.ListActive(ctx)
-	if err != nil || len(active) == 0 {
+func (a SystemHealth) pausedClients(ctx context.Context, active []library.Acquisition) []apiserver.HealthCheck {
+	if a.ClientQueues == nil || len(active) == 0 {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, clientAskWait)
@@ -622,13 +600,11 @@ func (a SystemHealth) pausedConnection(ctx context.Context, provider string) (na
 }
 
 // searchingOffWithConnections says a client and an indexer are ready while the search task is switched off.
-func (a SystemHealth) searchingOffWithConnections(ctx context.Context) bool {
+func (a SystemHealth) searchingOffWithConnections(indexers []settings.Indexer, downloaders []settings.Downloader) bool {
 	snapshot := a.Cache.Snapshot()
 	// A companion or observing instance does not search by design.
 	if snapshot.ScheduleEnabled("hunt") || snapshot.SolarrMode().SearchesStopped() {
 		return false
 	}
-	indexers, indexerErr := a.Cache.Indexers(ctx)
-	downloaders, downloaderErr := a.Cache.Downloaders(ctx)
-	return indexerErr == nil && downloaderErr == nil && anyEnabledIndexer(indexers) && anyEnabledDownloader(downloaders)
+	return anyEnabledIndexer(indexers) && anyEnabledDownloader(downloaders)
 }

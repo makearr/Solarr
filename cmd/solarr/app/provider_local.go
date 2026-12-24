@@ -93,19 +93,18 @@ func (a *localAsker) Ask(ctx context.Context, categoryID int64, kind, mediaType 
 				}
 			}
 		}
-		item, found := a.byTitle(ctx, catalog, mediaType, question)
-		return item, found, nil
+		return a.byTitle(ctx, catalog, mediaType, question)
 	})
 }
 
 // byTitle finds an item whose title is the question's exactly (case, accents and punctuation aside), and whose author agrees when both name one.
-func (a *localAsker) byTitle(ctx context.Context, catalog mediaserver.Catalog, mediaType string, question mediaserver.Question) (mediaserver.Item, bool) {
+func (a *localAsker) byTitle(ctx context.Context, catalog mediaserver.Catalog, mediaType string, question mediaserver.Question) (mediaserver.Item, bool, error) {
 	if question.Title == "" {
-		return mediaserver.Item{}, false
+		return mediaserver.Item{}, false, nil
 	}
 	found, err := catalog.Search(ctx, mediaType, question.Title, 10)
 	if err != nil {
-		return mediaserver.Item{}, false
+		return mediaserver.Item{}, false, err
 	}
 	for _, item := range found {
 		if titlekey.Fold(item.Title, titlekey.Compact) != titlekey.Fold(question.Title, titlekey.Compact) {
@@ -115,10 +114,10 @@ func (a *localAsker) byTitle(ctx context.Context, catalog mediaserver.Catalog, m
 		if question.Author == "" || len(authors) == 0 || slices.ContainsFunc(authors, func(name string) bool {
 			return titlekey.Fold(name, titlekey.Compact) == titlekey.Fold(question.Author, titlekey.Compact)
 		}) {
-			return item, true
+			return item, true, nil
 		}
 	}
-	return mediaserver.Item{}, false
+	return mediaserver.Item{}, false, nil
 }
 
 func authorsOf(item mediaserver.Item) []string {

@@ -2,6 +2,7 @@ package acquire
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 
@@ -47,5 +48,32 @@ func TestDistinctReleases_KeepsTheFirstDecisionOfEachRelease(t *testing.T) {
 	}
 	if want := []int64{1, 3, 4}; !reflect.DeepEqual(ids, want) {
 		t.Errorf("kept decisions = %v, want %v", ids, want)
+	}
+}
+
+// One season's failure does not end the search of the others; with no indexer there is nothing to go on for.
+func TestGrabGroups_GoesOnAfterAFailureAndStopsWithoutIndexers(t *testing.T) {
+	refused, sent := errors.New("refused"), &apiserver.Acquisition{ID: 7}
+	for name, test := range map[string]struct {
+		answers map[string]error
+		sentIn  string
+		asked   []string
+		want    error
+	}{
+		"a later season is sent":     {map[string]error{"1": refused}, "3", []string{"1", "2", "3"}, nil},
+		"nothing sent says why":      {map[string]error{"2": refused}, "", []string{"1", "2", "3"}, refused},
+		"no indexer ends the search": {map[string]error{"1": apiserver.ErrNoIndexersConfigured}, "", []string{"1"}, apiserver.ErrNoIndexersConfigured},
+	} {
+		var asked []string
+		got, err := grabGroups(t.Context(), []string{"1", "2", "3"}, func(group string) (apiserver.GrabResult, error) {
+			asked = append(asked, group)
+			if group == test.sentIn {
+				return apiserver.GrabResult{Sent: sent}, nil
+			}
+			return apiserver.GrabResult{}, test.answers[group]
+		})
+		if !errors.Is(err, test.want) || !reflect.DeepEqual(asked, test.asked) || (got.Sent != nil) != (test.sentIn != "") {
+			t.Errorf("%s: asked %v, sent %v, err %v", name, asked, got.Sent, err)
+		}
 	}
 }

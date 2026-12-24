@@ -38,12 +38,9 @@ func (p *process) musicPictures() *music.ArtworkChoice {
 		CoverArt: musicbrainz.NewCoverArt(client, coverArtBaseURL),
 		AlbumImages: func(ctx context.Context, ask music.AlbumAsk) ([]media.ImageOption, error) {
 			var options []media.ImageOption
+			var audioDBErr error
 			if audioDBOn() {
-				more, err := audioDBOptions(audioDB.AlbumPictures(ctx, ask.ReleaseGroupMBID))
-				if err != nil {
-					return nil, err
-				}
-				options = append(options, more...)
+				options, audioDBErr = audioDBOptions(audioDB.AlbumPictures(ctx, ask.ReleaseGroupMBID))
 			}
 			if fanartOn() {
 				options = append(options, fanartAlbumOptions(fanartClient.Album(ctx, ask.ReleaseGroupMBID))...)
@@ -57,6 +54,9 @@ func (p *process) musicPictures() *music.ArtworkChoice {
 				if found, err := itunesClient.AlbumByUPC(ctx, ask.Barcode); err == nil {
 					options = append(options, media.ImageOption{URL: found.Cover(), Source: "Apple Music", Label: "Cover"})
 				}
+			}
+			if len(options) == 0 {
+				return nil, audioDBErr
 			}
 			return options, nil
 		},

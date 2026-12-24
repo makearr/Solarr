@@ -13,7 +13,7 @@ import (
 func TestTransports_ReuseOneUntilItsFingerprintChanges(t *testing.T) {
 	var pool httpx.Transports
 	builds := 0
-	build := func() *http.Transport { builds++; return &http.Transport{} }
+	build := func() httpx.PooledTransport { builds++; return &http.Transport{} }
 
 	first := pool.For("downloader:1", "sab.lan", build)
 	if again := pool.For("downloader:1", "sab.lan", build); again != first || builds != 1 {
@@ -40,13 +40,13 @@ func TestTransports_AChangedFingerprintClosesTheOldIdleSockets(t *testing.T) {
 	defer server.Close()
 
 	var pool httpx.Transports
-	old := pool.For("downloader:1", "a", func() *http.Transport { return &http.Transport{} })
+	old := pool.For("downloader:1", "a", func() httpx.PooledTransport { return &http.Transport{} })
 	response, err := (&http.Client{Transport: old}).Get(server.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = response.Body.Close()
-	pool.For("downloader:1", "b", func() *http.Transport { return &http.Transport{} })
+	pool.For("downloader:1", "b", func() httpx.PooledTransport { return &http.Transport{} })
 	select {
 	case <-closed:
 	case <-time.After(5 * time.Second):

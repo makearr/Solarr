@@ -26,7 +26,7 @@ func (p *process) discoverService() discover.Service {
 			},
 			AfterAdd: func(ctx context.Context) { p.requestCategoryCounts(ctx) },
 		},
-		Config: discoverConfiguration{cache: p.cache}, Pool: library.NewRecommendations(p.library), Sources: discoverSources{registry: p.media, category: p.cache.Snapshot().Category, unsearched: p.unsearchedKind},
+		Config: discoverConfiguration{cache: p.cache}, Pool: library.NewRecommendations(p.library), Sources: discoverSources{registry: p.media, category: discoverConfiguration{cache: p.cache}.Category, unsearched: p.unsearchedKind},
 		Judge:       discoverJudge{process: p, pool: library.NewRecommendations(p.library), exclusions: library.NewExclusions(p.library)},
 		Collections: discoverCollections{pool: pool, franchises: library.NewFranchises(p.library), registry: p.media, logger: p.logger},
 		Clock:       clock.NewSystem(), Logger: p.logger,

@@ -348,16 +348,14 @@ func (a People) LibraryFor(mediaType string, pageCategoryID int64, visible []int
 
 // Edit implements apiserver.PersonEditor.
 func (a People) Edit(ctx context.Context, personID int64, edit gen.PersonEdit) error {
-	attributes := library.PersonAttributes{}
-	if given := edit.Attributes; true {
-		attributes = library.PersonAttributes{
-			Nationality: derefString(given.Nationality), HeightCm: derefInt(given.HeightCm), WeightKg: derefInt(given.WeightKg),
-			Measurements: derefString(given.Measurements), HairColor: derefString(given.HairColor), Ethnicity: derefString(given.Ethnicity),
-			Tattoos: derefString(given.Tattoos), Piercings: derefString(given.Piercings),
-		}
-		if given.Status != nil {
-			attributes.Status = string(*given.Status)
-		}
+	given := edit.Attributes
+	attributes := library.PersonAttributes{
+		Nationality: derefString(given.Nationality), HeightCm: derefInt(given.HeightCm), WeightKg: derefInt(given.WeightKg),
+		Measurements: derefString(given.Measurements), HairColor: derefString(given.HairColor), Ethnicity: derefString(given.Ethnicity),
+		Tattoos: derefString(given.Tattoos), Piercings: derefString(given.Piercings),
+	}
+	if given.Status != nil {
+		attributes.Status = string(*given.Status)
 	}
 	err := a.People.Edit(ctx, personID, library.PersonEdit{Name: edit.Name, Gender: derefString(edit.Gender), Attributes: attributes})
 	return personError(err)

@@ -1,6 +1,7 @@
 package arrlink
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -114,8 +115,12 @@ func (a ArrSync) Preview(ctx context.Context, instanceID int64, options apiserve
 	for _, rule := range source.Unconverted {
 		preview.Unconverted = append(preview.Unconverted, apiserver.ArrPreviewUnconverted{Name: rule.Name, Reason: rule.Reason})
 	}
-	slices.SortFunc(preview.Follows, func(x, y apiserver.ArrPreviewFollow) int { return int(y.Items - x.Items) })
-	slices.SortFunc(preview.Profiles, func(x, y apiserver.ArrPreviewProfile) int { return int(y.Items - x.Items) })
+	slices.SortFunc(preview.Follows, func(x, y apiserver.ArrPreviewFollow) int {
+		return cmp.Or(cmp.Compare(y.Items, x.Items), cmp.Compare(x.Name, y.Name))
+	})
+	slices.SortFunc(preview.Profiles, func(x, y apiserver.ArrPreviewProfile) int {
+		return cmp.Or(cmp.Compare(y.Items, x.Items), cmp.Compare(x.Name, y.Name))
+	})
 
 	if module, ok := a.namingModule(source.MediaType); ok && source.Naming != nil {
 		_, preview.NamingChanges, _ = arrNaming(module, module.DefaultNamingProfile(), *source.Naming)

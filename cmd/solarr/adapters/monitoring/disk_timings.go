@@ -143,7 +143,7 @@ func (a *DiskManager) readSequentially(ctx context.Context, root, file string) e
 			break
 		}
 	}
-	if a.Sample != nil && a.Clock != nil {
+	if total > 0 && a.Sample != nil && a.Clock != nil {
 		a.Sample(root, total, a.Clock.Now().Sub(started))
 	}
 	return nil

@@ -13,7 +13,6 @@ import (
 	"github.com/makearr/Solarr/internal/identify/score"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
-	"github.com/makearr/Solarr/internal/importing/placer"
 	"github.com/makearr/Solarr/internal/media/adult"
 	"github.com/makearr/Solarr/internal/media/book"
 	"github.com/makearr/Solarr/internal/media/comic"
@@ -110,12 +109,8 @@ func (p *process) bookImporter(format book.Format) book.Importer {
 		FS: p.fsys, Physical: library.NewPhysical(p.library), Series: library.NewSeries(p.library),
 		Reader: library.NewSeriesReader(p.library), Identity: identity, Desired: library.NewDesired(p.library),
 		Acquisitions: library.NewAcquisitions(p.library),
-		Placer: placer.New(placer.Config{
-			FS: p.fsys, Roots: settingsview.DrainRoots{Cache: p.cache}, Affinity: p.cache, Identity: identity,
-			Blocked: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
-			TransferLadder: p.transferLadder, GroupID: lookupGroupID,
-		}),
-		Resolver: p.bookResolver(format), Matcher: p.bookMatcher(format),
+		Placer:       p.importPlacer(identity),
+		Resolver:     p.bookResolver(format), Matcher: p.bookMatcher(format),
 		Categories: categories, Clock: clock.NewSystem(), Logger: p.logger,
 		Exclusions:     workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, AfterPlacing: p.afterPlacing,
@@ -130,12 +125,8 @@ func (p *process) comicImporter() comic.Importer {
 			FS: p.fsys, Physical: library.NewPhysical(p.library), Series: library.NewSeries(p.library),
 			Reader: library.NewSeriesReader(p.library), Identity: identity, Desired: library.NewDesired(p.library),
 			Acquisitions: library.NewAcquisitions(p.library),
-			Placer: placer.New(placer.Config{
-				FS: p.fsys, Roots: settingsview.DrainRoots{Cache: p.cache}, Affinity: p.cache, Identity: identity,
-				Blocked: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
-				TransferLadder: p.transferLadder, GroupID: lookupGroupID,
-			}),
-			Categories: settingsview.Categories{Cache: p.cache}, Clock: clock.NewSystem(), Logger: p.logger,
+			Placer:       p.importPlacer(identity),
+			Categories:   settingsview.Categories{Cache: p.cache}, Clock: clock.NewSystem(), Logger: p.logger,
 			Exclusions:     workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 			RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, AfterPlacing: p.enqueueReaderFilesFor,
 		},
@@ -181,12 +172,8 @@ func (p *process) movieImporter() movie.Importer {
 		FS: p.fsys, Physical: library.NewPhysical(p.library), Series: library.NewSeries(p.library),
 		Reader: library.NewSeriesReader(p.library), Identity: identity, Desired: library.NewDesired(p.library),
 		Acquisitions: library.NewAcquisitions(p.library),
-		Placer: placer.New(placer.Config{
-			FS: p.fsys, Roots: settingsview.DrainRoots{Cache: p.cache}, Affinity: p.cache, Identity: identity,
-			Blocked: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
-			TransferLadder: p.transferLadder, GroupID: lookupGroupID,
-		}),
-		Resolver: p.movieResolver(), Matcher: p.movieMatcher(),
+		Placer:       p.importPlacer(identity),
+		Resolver:     p.movieResolver(), Matcher: p.movieMatcher(),
 		Categories: categories, Clock: clock.NewSystem(), Logger: p.logger, Snapshot: p.cache.Snapshot,
 		Exclusions:     workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, Probe: p.probeMeasured,
@@ -223,12 +210,8 @@ func (p *process) adultImporter() adult.Importer {
 		FS: p.fsys, Physical: library.NewPhysical(p.library), Series: library.NewSeries(p.library),
 		Reader: library.NewSeriesReader(p.library), Identity: identity, Desired: library.NewDesired(p.library),
 		Acquisitions: library.NewAcquisitions(p.library),
-		Placer: placer.New(placer.Config{
-			FS: p.fsys, Roots: settingsview.DrainRoots{Cache: p.cache}, Affinity: p.cache, Identity: identity,
-			Blocked: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
-			TransferLadder: p.transferLadder, GroupID: lookupGroupID,
-		}),
-		Resolver: p.adultResolver(), Matcher: p.adultMatcher(), Held: library.NewHeldNames(p.library),
+		Placer:       p.importPlacer(identity),
+		Resolver:     p.adultResolver(), Matcher: p.adultMatcher(), Held: library.NewHeldNames(p.library),
 		Categories: categories, Clock: clock.NewSystem(), Logger: p.logger, Snapshot: p.cache.Snapshot,
 		Exclusions:     workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, Probe: p.probeMeasured, AfterPlacing: p.enqueueAdultServerFilesFor,

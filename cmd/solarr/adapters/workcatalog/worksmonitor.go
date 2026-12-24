@@ -63,6 +63,13 @@ func (a WorksMonitor) MonitorWork(ctx context.Context, workID int64, scope apise
 	if err != nil {
 		return nil, err
 	}
+	return a.monitorLoaded(ctx, detail, scope)
+}
+
+// monitorLoaded is MonitorWork for a work already read.
+func (a WorksMonitor) monitorLoaded(ctx context.Context, detail library.WorkDetail, scope apiserver.MonitorScope) ([]apiserver.GroupRow, error) {
+	workID := detail.Work.ID
+	var err error
 	switch {
 	case scope.Option != "":
 		err = a.applyOption(ctx, detail, scope)
@@ -249,7 +256,7 @@ func (a WorksMonitor) BulkSetMonitored(
 			a.Logger.Warn("bulk monitor: one work failed, continuing", slog.Int64("work_id", workID), slog.Any("error", err))
 			continue
 		}
-		groups, err := a.MonitorWork(ctx, workID, apiserver.MonitorScope{Monitored: monitored})
+		groups, err := a.monitorLoaded(ctx, before, apiserver.MonitorScope{Monitored: monitored})
 		if err != nil {
 			a.Logger.Warn("bulk monitor: one work failed, continuing",
 				slog.Int64("work_id", workID), slog.Any("error", err))

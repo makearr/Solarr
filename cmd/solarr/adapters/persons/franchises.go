@@ -403,7 +403,6 @@ func (a LibraryFranchises) monitorCustom(ctx context.Context, franchiseID int64,
 	return len(members), nil
 }
 
-// franchiseView maps a collection with the works the library holds, and those it lacks when the provider lists them.
 // memberStatus is the colour of a work's coverage bar: whole when the wanted item is, unreleased when it is not out yet.
 func memberStatus(member library.FranchiseMember, now time.Time) gen.FranchiseMemberStatus {
 	whole := member.WantedState == "COMPLETE" || member.WantedState == "UPGRADABLE" || (member.WantedState == "" && member.Files > 0)
@@ -416,6 +415,7 @@ func memberStatus(member library.FranchiseMember, now time.Time) gen.FranchiseMe
 	return gen.FranchiseMemberStatusIncomplete
 }
 
+// franchiseView maps a collection with the works the library holds, and those it lacks when the provider lists them.
 func franchiseView(row library.FranchiseRow, missing []media.FranchiseMember, now time.Time) gen.Franchise {
 	kind := gen.FranchiseKind(row.Kind)
 	if kind != gen.FranchiseKindCustom {

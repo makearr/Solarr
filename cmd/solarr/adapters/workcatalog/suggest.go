@@ -49,11 +49,11 @@ type facts struct {
 
 // ForCandidate is the library a looked-up work of the media type belongs in; false when no library's rule says.
 func (s Suggester) ForCandidate(ctx context.Context, mediaType string, traits media.Traits) (apiserver.LibrarySuggestion, bool, error) {
-	descriptor, found := s.descriptor(mediaType)
+	module, found := s.Registry.Module(media.Key(mediaType))
 	if !found {
 		return apiserver.LibrarySuggestion{}, false, nil
 	}
-	genres, err := s.People.GenreTree(ctx, descriptor.GenreTree.Key, traits.Genres)
+	genres, err := s.People.GenreTree(ctx, module.Descriptor().GenreTree.Key, traits.Genres)
 	if err != nil {
 		return apiserver.LibrarySuggestion{}, false, err
 	}
@@ -146,25 +146,12 @@ func (s Suggester) GeneralLibraryFitsBetter(category settings.Category) bool {
 
 // KindRules are the rules a media type ships for a kind of library.
 func (s Suggester) KindRules(mediaType, kind string) []settings.LibraryRule {
-	descriptor, found := s.descriptor(mediaType)
-	if !found {
-		return nil
-	}
-	for _, declared := range descriptor.Kinds {
+	for _, declared := range (MediaTypes{Registry: s.Registry}).descriptor(mediaType).Kinds {
 		if declared.Key == kind {
 			return declared.Rules
 		}
 	}
 	return nil
-}
-
-func (s Suggester) descriptor(mediaType string) (media.Descriptor, bool) {
-	for _, descriptor := range s.Registry.Descriptors() {
-		if string(descriptor.Key) == mediaType {
-			return descriptor, true
-		}
-	}
-	return media.Descriptor{}, false
 }
 
 // bestRule is the matching rule with the most conditions, nil when none matches.
@@ -274,11 +261,17 @@ func (s Suggester) Check(ctx context.Context, categoryID int64) (apiserver.Libra
 	if err != nil {
 		return apiserver.LibraryCheck{}, err
 	}
-	result.Misplaced = slices.DeleteFunc(result.Misplaced, func(work apiserver.MisplacedWork) bool { return slices.Contains(kept, work.WorkID) })
+	isKept := make(map[int64]bool, len(kept))
+	for _, workID := range kept {
+		isKept[workID] = true
+	}
+	result.Misplaced = slices.DeleteFunc(result.Misplaced, func(work apiserver.MisplacedWork) bool { return isKept[work.WorkID] })
 	for _, kind := range missing {
 		result.MissingKinds = append(result.MissingKinds, *kind)
 	}
-	slices.SortFunc(result.MissingKinds, func(a, b apiserver.MissingKind) int { return int(b.Works - a.Works) })
+	slices.SortFunc(result.MissingKinds, func(a, b apiserver.MissingKind) int {
+		return cmp.Or(cmp.Compare(b.Works, a.Works), cmp.Compare(a.MediaType, b.MediaType), cmp.Compare(a.Kind, b.Kind))
+	})
 	return result, nil
 }
 
@@ -309,11 +302,7 @@ func (s Suggester) Screened(ctx context.Context, category settings.Category) (ma
 
 // countMissingKinds counts the work toward each kind of library its type ships rules for, matches, and has none of.
 func (s Suggester) countMissingKinds(snapshot *settings.Snapshot, mediaType string, known facts, missing map[string]*apiserver.MissingKind) {
-	descriptor, found := s.descriptor(mediaType)
-	if !found {
-		return
-	}
-	for _, kind := range descriptor.Kinds {
+	for _, kind := range (MediaTypes{Registry: s.Registry}).descriptor(mediaType).Kinds {
 		if len(kind.Rules) == 0 || bestRule(kind.Rules, known) == nil || s.hasKind(snapshot, mediaType, kind.Key) {
 			continue
 		}
@@ -426,8 +415,7 @@ func (s Suggester) SuggestTypes(ctx context.Context, libraryID int64) ([]apiserv
 }
 
 func (s Suggester) kindDeclared(mediaType, kind string) bool {
-	descriptor, found := s.descriptor(mediaType)
-	return found && slices.ContainsFunc(descriptor.Kinds, func(declared media.LibraryKind) bool { return declared.Key == kind })
+	return slices.ContainsFunc((MediaTypes{Registry: s.Registry}).descriptor(mediaType).Kinds, func(declared media.LibraryKind) bool { return declared.Key == kind })
 }
 
 // ownFileScan bounds how many waiting files of a library are asked about one suggestion.

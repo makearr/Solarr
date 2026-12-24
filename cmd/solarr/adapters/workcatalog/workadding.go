@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
@@ -29,6 +30,7 @@ type WorkAdding struct {
 	Forget func(ctx context.Context, provider, externalID string) error
 	// Placement records the root an add chose; nil ignores the choice.
 	Placement *AddPlacement
+	Logger    *slog.Logger
 }
 
 // AddPlacement turns the root an add dialog chose into the work's placement affinity, so its first file lands there.
@@ -197,12 +199,12 @@ func (a WorkAdding) Add(ctx context.Context, request apiserver.AddWorkRequest) (
 	}
 	if mediaType, found := a.Categories.MediaTypeOf(request.CategoryID); found && a.Placement != nil && request.RootFolderID != nil && result.WorkID != 0 {
 		if err := a.Placement.record(ctx, mediaType, request.CategoryID, result.WorkID, *request.RootFolderID); err != nil {
-			return apiserver.AddWorkResult{}, err
+			a.Logger.Warn("the root folder chosen for an added work was not recorded", slog.Int64("work_id", result.WorkID), slog.Any("error", err))
 		}
 	}
 	if a.Forget != nil {
 		if err := a.Forget(ctx, request.Provider, request.ExternalID); err != nil {
-			return apiserver.AddWorkResult{}, err
+			a.Logger.Warn("an added work stays among the recommendations", slog.Int64("work_id", result.WorkID), slog.Any("error", err))
 		}
 	}
 	if a.AfterAdd != nil {

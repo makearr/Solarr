@@ -187,12 +187,10 @@ func (p *process) rootFingerprint(root settings.RootFolder) (string, bool) {
 	return fmt.Sprintf("used=%d;entries=%d", total-free, len(entries)), true
 }
 
-// rememberFingerprint stores what the root looks like as its scan is queued.
-func (p *process) rememberFingerprint(ctx context.Context, root settings.RootFolder) {
-	if current, ok := p.rootFingerprint(root); ok {
-		if err := p.cache.SetScanFingerprint(ctx, clock.NewSystem(), root.ID, current); err != nil {
-			p.logger.Warn("remember the root's size", slog.Int64("root_folder_id", root.ID), slog.Any("error", err))
-		}
+// rememberFingerprint stores what the root looked like just before its scan was queued.
+func (p *process) rememberFingerprint(ctx context.Context, rootID int64, looks string) {
+	if err := p.cache.SetScanFingerprint(ctx, clock.NewSystem(), rootID, looks); err != nil {
+		p.logger.Warn("remember the root's size", slog.Int64("root_folder_id", rootID), slog.Any("error", err))
 	}
 }
 

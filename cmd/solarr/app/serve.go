@@ -142,6 +142,10 @@ type process struct {
 	definitions *providerdef.Holder
 	// records are the active definition-file metadata providers.
 	records recordProviders
+	// backupStaging is held while the backup folder's staging folder is in use.
+	backupStaging sync.Mutex
+	// definitionReload makes one reload of the definitions finish before the next starts.
+	definitionReload sync.Mutex
 	// definitionReports are what the last reload found wrong with each custom file.
 	definitionReports loadReports
 	// mirroring is the goroutine writing the built-in mirror; close waits for it so nothing writes under a removed folder.
@@ -219,7 +223,6 @@ type process struct {
 	// import must share AcoustID's own 3 req/s bucket, not take one each.
 	acoustIDOnce   sync.Once
 	acoustIDShared acoustid.Client
-	// tvOnce builds the TV providers once so every caller shares their rate buckets (ADR-13).
 	// localOnce builds the asker of the media servers used as metadata once.
 	localOnce   sync.Once
 	localShared *localAsker
@@ -673,110 +676,20 @@ func (p *process) startJobs(ctx context.Context) error {
 	if err := p.registerScanJob(ctx, registry, executor); err != nil {
 		return err
 	}
-	if err := p.registerRuleFiguresJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerDiskTimingsJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerCategoryCountsJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerRestoreRetryJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerStatisticsJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerPollJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerMaintenanceJobs(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerFreshCountsJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerTagCountsJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerWebhookJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerMediaServerPushJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerMediaServerPlaybackJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerSimilarVideosJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerComingOutJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerProbeJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerCapacityJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerDownloadWatchJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerFollowJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerFranchiseExpandJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerArrPushJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerArrPullJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerProwlarrSyncJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerImportListJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerDiscoverJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerTranscodeJobs(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerImportJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerLinkJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerMoverJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerPeopleJobs(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerOrganisationLogoJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerSubtitleJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerCoverJobs(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerPlanJobs(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerCutoffJob(registry, executor); err != nil {
-		return err
-	}
-	if err := p.registerCacheJob(registry, executor); err != nil {
-		return err
+	for _, register := range []func(*jobs.Registry, *jobs.Executor) error{
+		p.registerRuleFiguresJob, p.registerDiskTimingsJob, p.registerCategoryCountsJob, p.registerRestoreRetryJob,
+		p.registerStatisticsJob, p.registerPollJob, p.registerMaintenanceJobs, p.registerFreshCountsJob,
+		p.registerTagCountsJob, p.registerWebhookJob, p.registerMediaServerPushJob, p.registerMediaServerPlaybackJob,
+		p.registerSimilarVideosJob, p.registerComingOutJob, p.registerProbeJob, p.registerCapacityJob,
+		p.registerDownloadWatchJob, p.registerFollowJob, p.registerFranchiseExpandJob, p.registerArrPushJob,
+		p.registerArrPullJob, p.registerProwlarrSyncJob, p.registerImportListJob, p.registerDiscoverJob,
+		p.registerTranscodeJobs, p.registerImportJob, p.registerLinkJob, p.registerMoverJob,
+		p.registerPeopleJobs, p.registerOrganisationLogoJob, p.registerSubtitleJob, p.registerCoverJobs,
+		p.registerPlanJobs, p.registerCutoffJob, p.registerCacheJob,
+	} {
+		if err := register(registry, executor); err != nil {
+			return err
+		}
 	}
 	p.dispatcher = jobs.NewDispatcher(queue, wall, executor, jobs.DispatcherConfig{
 		ShutdownGrace: p.config.Workers.ShutdownGrace.AsDuration(),
@@ -1002,7 +915,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		DatabaseAdmin: databaseAdmin{
 			FS: p.fsys, MediaCoverDir: p.config.Paths.MediaCoverDir, PreviewsDir: filepath.Join(p.config.Paths.ConfigDir, "previews"),
 			CacheDir: p.config.Paths.CacheDir, BackupDir: p.config.Paths.BackupDir,
-			Scratch: filepath.Join(p.config.Paths.BackupDir, stagingDirName),
+			Scratch: filepath.Join(p.config.Paths.BackupDir, stagingDirName), Staging: &p.backupStaging,
 			Recompress: &imageRecompress{
 				fs: p.fsys, clock: clock.NewSystem(), coverDir: p.config.Paths.MediaCoverDir, previewsDir: filepath.Join(p.config.Paths.ConfigDir, "previews"),
 				images: func() settings.ImageSettings { return p.cache.Snapshot().ImageSettings() }, logger: p.logger,
@@ -1012,7 +925,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		MemoryCopies: memoryCopies{p: p},
 		Backups: backupSource{
 			FS: p.fsys, Directory: p.config.Paths.BackupDir, ConfigPath: p.configPath,
-			Stores: []*store.Store{p.library, p.jobs, p.settings, p.statistics},
+			Stores: []*store.Store{p.library, p.jobs, p.settings, p.statistics}, Staging: &p.backupStaging,
 		},
 		WorkAdder: webhookWorkAdder{p: p, WorkAdder: workcatalog.WorkAdding{
 			Categories: settingsview.Categories{Cache: p.cache},
@@ -1022,6 +935,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			Suggest:    p.suggester().ForCandidate,
 			Placement:  p.addPlacement(),
 			Forget:     library.NewRecommendations(p.library).ForgetExternalID,
+			Logger:     p.logger,
 		}},
 		ImportLists: acquire.ImportLists{
 			Service: p.importListService(), Forgetter: library.NewImportLists(p.library), Queue: p.queue,

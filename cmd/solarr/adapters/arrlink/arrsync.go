@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -150,6 +151,15 @@ func (a ArrSync) runAndFinish(
 	ctx context.Context, importID, instanceID int64, instance settings.ArrInstance, client arrimport.LidarrClient,
 	options apiserver.ArrSyncOptions,
 ) {
+	defer func() {
+		// Nothing above this goroutine catches a panic, which would end the whole process.
+		if recovered := recover(); recovered != nil {
+			if a.Logger != nil {
+				a.Logger.Error("arr import: stopped by a defect", slog.Int64("import_id", importID), slog.Any("panic", recovered), slog.String("stack", string(debug.Stack())))
+			}
+			_ = a.Imports.Finish(ctx, importID, library.ArrImportFailed, a.Clock.Now().Unix(), "stopped by a defect; the log has the details", nil, library.ArrImportCounts{})
+		}
+	}()
 	settingsErr := errors.Join(a.takeSettings(ctx, instance.App, client, options.SettingsInto), a.takeNaming(ctx, instance.App, client, options.NamingInto))
 	foldersErr := a.rootFolders(ctx, instance, client, options)
 	// Indexers, clients and lists are small and first, so a long library walk never hides them.

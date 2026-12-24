@@ -54,7 +54,9 @@ func (p *process) webhookService() webhook.Service {
 type webhookDoer struct{ p *process }
 
 func (d webhookDoer) Do(ctx context.Context, hook settings.Webhook, request *http.Request) (*http.Response, error) {
-	client := d.p.providerClient("webhook:"+strconv.FormatInt(hook.ID, 10), connectionGuard(hook.URL.Reveal()), httpx.ClientConfig{MaxRedirects: 1})
+	name, address := "webhook:"+strconv.FormatInt(hook.ID, 10), hook.URL.Reveal()
+	guard, proxy := connectionGuard(address), d.p.liveProxyPolicy()
+	client := d.p.providerClient(name, guard, httpx.ClientConfig{MaxRedirects: 1, Proxy: proxy, Transport: d.p.pooledTransport(name, address, "", guard, proxy)})
 	return answered(client.Do(ctx, request))
 }
 
