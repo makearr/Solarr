@@ -41,7 +41,7 @@ var allowedInternalImports = map[string][]string{
 	},
 	"cmd/solarr/adapters": {
 		"cmd/solarr/adapters/persons", "cmd/solarr/adapters/settingsview", "cmd/solarr/adapters/workcatalog",
-		"internal/api/apiserver", "internal/db/library", "internal/media", "internal/media/music", "internal/media/tv",
+		"internal/api/apiserver", "internal/db/library", "internal/importing/importjob", "internal/media", "internal/media/music", "internal/media/tv",
 		"internal/media/works", "internal/metadata/musicbrainz", "internal/platform/clock",
 	},
 	"cmd/solarr/adapters/acquire": {
