@@ -133,11 +133,11 @@ build: cache-init  ## Build the binary (CGO_ENABLED=0, per ADR-30)
 test: cache-init  ## Unit tests. One package or test: make test PKG=./internal/jobs/... [RUN=TestName]
 	$(RUN_GO) go test -count=1 $(if $(RUN),-run '$(RUN)') $(or $(PKG),./...)
 
-# Root installs the tools, so the build cache stays inside the container and the module cache is only read.
-RUN_MEDIA := docker run --rm $(DNS_FLAGS) $(MOUNT) -v solarr-gopath:/go/pkg -e CGO_ENABLED=0 -e GOCACHE=/tmp/gocache \
-             -e GOFLAGS=-mod=readonly $(MEDIA_IMAGE) sh -c
+# Root installs the tools, so its build cache is a volume of its own; the package volume serves a run while the mirror is out of reach.
+RUN_MEDIA := docker run --rm $(DNS_FLAGS) $(MOUNT) -v solarr-gopath:/go/pkg -v solarr-gobuild-media:/gocache \
+             -v solarr-apk:/etc/apk/cache -e CGO_ENABLED=0 -e GOCACHE=/gocache -e GOFLAGS=-mod=readonly $(MEDIA_IMAGE) sh -c
 MEDIA_PKGS := ./internal/platform/mediatool/
-MEDIA_SETUP := apk add -q --no-cache ffmpeg py3-mutagen
+MEDIA_SETUP := for try in 1 2 3; do apk add -q ffmpeg py3-mutagen && break; sleep 5; done; command -v ffmpeg >/dev/null && python3 -c "import mutagen"
 
 test-media: cache-init  ## Tests that need ffmpeg and mutagen: tag corpus, audio hashes, probes
 	$(RUN_MEDIA) '$(MEDIA_SETUP) && go test -count=1 $(MEDIA_PKGS)'
@@ -296,5 +296,5 @@ binfmt:     ## Register qemu emulators for cross-arch builds (needed once per bu
 	@docker run --privileged --rm tonistiigi/binfmt --install all >/dev/null
 
 clean-cache:
-	-docker volume rm solarr-gopath solarr-gobuild solarr-npm
+	-docker volume rm solarr-gopath solarr-gobuild solarr-npm solarr-gobuild-media solarr-apk
 	-docker buildx rm $(BUILDER)
