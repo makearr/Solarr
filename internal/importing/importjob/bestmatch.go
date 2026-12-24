@@ -2,6 +2,7 @@ package importjob
 
 import (
 	"context"
+	"log/slog"
 	"math"
 	"slices"
 	"strings"
@@ -152,6 +153,24 @@ func (j *Job) whyNoneFits(libraries []Library, unit inspect.Unit) string {
 }
 
 // chooseLibrary is the library of a type a unit goes to: a general one before one its rules narrow, then by priority.
+// routeByRules records a unit in the library its media type's rules name, when that is not the one the group went to.
+func (j *Job) routeByRules(mediaType string, from int64) func(context.Context, int64, importbatch.Facts) int64 {
+	if j.rules == nil {
+		return nil
+	}
+	return func(ctx context.Context, unitID int64, facts importbatch.Facts) int64 {
+		categoryID, err := j.rules(ctx, mediaType, facts)
+		if err == nil && categoryID != 0 && categoryID != from {
+			err = j.sessions.SetUnitCategory(ctx, unitID, categoryID)
+		}
+		if err != nil {
+			j.logger.Warn("import: library rules not applied", slog.Int64("unit_id", unitID), slog.Any("error", err))
+			return 0
+		}
+		return categoryID
+	}
+}
+
 func chooseLibrary(libraries []Library, mediaType string) int64 {
 	var chosen *Library
 	for i := range libraries {

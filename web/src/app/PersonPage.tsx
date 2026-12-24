@@ -38,6 +38,7 @@ import { inputStyle, labelStyle } from "@/ui/form";
 import { PageMessage } from "@/ui/Message";
 import { formatPlaytime } from "@/lib/format";
 import { Failed } from "@/ui/Failed";
+import { CatalogueBadge } from "./work/CatalogueBadge";
 
 type PersonWork = components["schemas"]["PersonWork"];
 type Credit = components["schemas"]["WorkCredit"];
@@ -708,6 +709,7 @@ export function CreditTile({ credit, label }: { credit: Credit; label: string })
         {credit.work.title}
         {credit.work.year ? <span className="font-normal text-ink-muted"> ({credit.work.year})</span> : null}
       </span>
+      {credit.work.catalogue_only && <CatalogueBadge />}
       <span className="truncate text-xs text-ink-muted">{[label, credit.character].filter(Boolean).join(" · ")}</span>
       {parts.length > 0 && (
         <span className="truncate text-xs text-ink-muted" title={parts.join(", ")}>
@@ -909,6 +911,7 @@ function AlbumRow({ work }: { work: PersonWork }) {
           {work.title}
         </Link>
         {work.year != null && <span className="shrink-0 text-xs text-ink-muted">{work.year}</span>}
+        {work.catalogue_only && <CatalogueBadge />}
         <AvailabilityBadge work={work} />
       </div>
 

@@ -154,6 +154,8 @@ type WorkRow struct {
 	LastSearchedAt *time.Time
 	// Unverified is an album known only by its own tags or folder (D6).
 	Unverified bool
+	// CatalogueOnly is a release MusicBrainz does not list.
+	CatalogueOnly bool
 	// ArrivedAt is the Unix time the newest file arrived, 0 with none; the imported sort's cursor.
 	ArrivedAt int64
 	// SortNumber and SortText are the value the size/profile and status/genre/tag orders ranked the row by.
@@ -499,6 +501,9 @@ func buildWorkPage(rows []WorkRow, limit int, sort WorkSort, now time.Time) gen.
 		}
 		if row.Narrators != "" {
 			views[index].Narrators = &row.Narrators
+		}
+		if row.CatalogueOnly {
+			views[index].CatalogueOnly = &row.CatalogueOnly
 		}
 		if row.Unverified {
 			views[index].Unverified = &row.Unverified

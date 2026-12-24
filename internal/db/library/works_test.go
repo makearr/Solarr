@@ -1315,3 +1315,40 @@ func TestList_StatusPresetsMissingIncompleteWantedAndUnmonitored(t *testing.T) {
 		}
 	}
 }
+
+// A release only a catalogue beside MusicBrainz lists is marked, and the filter lists those or everything else.
+func TestWorksList_MarksAndFiltersReleasesMusicBrainzLacks(t *testing.T) {
+	opened, _ := newLibrary(t)
+	for title, providers := range map[string][]string{
+		"Beside": {"catalogue:album"}, "Joined": {"catalogue:album", "musicbrainz:release-group"}, "Plain": {"musicbrainz:release-group"}, "Tagged": {"local:album"},
+	} {
+		work := createWork(t, opened, "music", title)
+		for _, provider := range providers {
+			write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+				return q.LinkWorkExternalID(ctx, librarydb.LinkWorkExternalIDParams{WorkID: work.ID, Provider: provider, ExternalID: title, Confidence: 1, FirstSeenAt: 1})
+			})
+		}
+	}
+	works := library.NewWorks(opened)
+	for value, want := range map[string][]string{"true": {"Beside"}, "false": {"Joined", "Plain", "Tagged"}} {
+		conditions, err := listfilter.Parse(`[{"field":"catalogue_only","op":"is","value":"`+value+`"}]`, library.WorkFields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, err := works.List(t.Context(), library.WorkFilter{Where: conditions}, library.WorkCursor{}, 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, row := range rows {
+			got = append(got, row.CanonicalTitle)
+			if row.CatalogueOnly != (value == "true") {
+				t.Errorf("%s: marked %v", row.CanonicalTitle, row.CatalogueOnly)
+			}
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("catalogue_only %s = %v, want %v", value, got, want)
+		}
+	}
+}

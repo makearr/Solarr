@@ -298,6 +298,7 @@ func personWorkRow(work library.DiscographyRow) apiserver.PersonWorkRow {
 	row := apiserver.PersonWorkRow{
 		ID: work.ID, MediaType: work.MediaType, Title: work.CanonicalTitle, SortTitle: work.SortTitle,
 		OnDisk: work.OnDiskCount > 0, Downloading: work.Downloading, Unverified: work.Unverified,
+		CatalogueOnly: work.CatalogueOnly,
 	}
 	if work.Year.Valid {
 		row.Year = &work.Year.Int64

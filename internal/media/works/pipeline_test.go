@@ -269,3 +269,44 @@ func TestPipeline_AWorkTheImportCreatedIsReleasedWhenNothingOfItWasPlaced(t *tes
 		}
 	}
 }
+
+// ruledType is a fakeType that states each unit's facts and records the library PLACE was handed.
+type ruledType struct {
+	fakeType
+	placedIn map[string]int64
+}
+
+func (r ruledType) UnitFacts(_ context.Context, _ batch.Request, unit inspect.Unit, _ works.Identified[string]) batch.Facts {
+	return batch.Facts{Title: unit.Directory}
+}
+
+func (r ruledType) PlaceUnit(_ context.Context, request batch.Request, unit inspect.Unit, _ works.Identified[string]) (*library.Placement, error) {
+	r.placedIn[unit.Directory] = request.CategoryID
+	return &library.Placement{WorkID: 70}, nil
+}
+
+func TestPipeline_TheRulesLibraryIsWhereAUnitIsPlaced(t *testing.T) {
+	units, ids := unitsIn("claimed", "unclaimed")
+	var visits []string
+	placedIn := map[string]int64{}
+	fake := ruledType{fakeType: fakeType{units: []works.Identified[string]{committed(ids[0], 1), committed(ids[1], 2)}, visits: &visits}, placedIn: placedIn}
+	var told []int64
+	pipeline := works.Pipeline[string]{Type: fake, MediaType: "test", AfterPlacing: func(_ context.Context, categoryID, _ int64) { told = append(told, categoryID) }}
+	var asked []int64
+	route := func(_ context.Context, unitID int64, facts batch.Facts) int64 {
+		asked = append(asked, unitID)
+		if facts.Title == "claimed" {
+			return 9
+		}
+		return 0
+	}
+	if _, err := pipeline.ImportBatch(t.Context(), batch.Request{CategoryID: 3, Units: units, UnitIDs: ids, Route: route}); err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]int64{"claimed": 9, "unclaimed": 3}; !reflect.DeepEqual(placedIn, want) {
+		t.Errorf("placed in %v, want %v", placedIn, want)
+	}
+	if !reflect.DeepEqual(told, []int64{9, 3}) || !reflect.DeepEqual(asked, ids) {
+		t.Errorf("told %v of units asked %v", told, asked)
+	}
+}

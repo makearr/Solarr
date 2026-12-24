@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Library rules can ask for a word in the title or artist name, and for items no metadata source knows. A Best match import now places a new music album by these rules (a classical album goes to your Classical library); **Files → Belongs elsewhere** lists what you already have that they claim, to move with a preview.
 - Music libraries check their audio files: every file is decoded once, when nothing else uses its disk, to find damaged, cut-short and mostly silent files, lossless files made from lossy ones and FLAC checksum mismatches (Settings > Libraries > Quality > Audio checks, on by default). After updating, this reads the whole existing music library once, one file at a time.
 - A lossless file made from an MP3 of about 128 kbps is ranked as that: it never meets a lossless target, and a real MP3 320 beats it.
 - A download that is cut short, mostly silence or a damaged lossless file waits in review, its release is not taken again and another is searched for (at once the first time, later after a growing wait); each of the three holds can be switched off per library.
@@ -12,7 +13,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - A music library can prefer **explicit** or **clean** releases; new naming tokens `{Explicit}` and `{Artist Disambiguation}` keep editions and same-named artists apart.
 - Folders whose album tags say little are identified by the ISRC codes (and Spotify links, with your Spotify credential) their files carry.
 - A music download that turns out to be another album is still imported, but the release is blocklisted and the wanted album is searched again (after a second such download only later); History says what it turned out to be.
-- Following an artist also brings releases MusicBrainz does not list, from Deezer, marked **Deezer only**. A follow you already have takes only ones released from now on; a release MusicBrainz adds later is joined to the one you have. Each follow can leave them out (**Releases MusicBrainz lacks**).
+- Following an artist also brings releases MusicBrainz does not list, from Deezer, marked **Deezer only** (on lists, Wanted and artist pages; the custom filter **Not in MusicBrainz** finds them). A follow you already have takes only ones released from now on, until you choose **Also take the back catalogue** on it (the number is shown first); a release MusicBrainz adds later is joined to the one you have. Each follow can leave them out (**Releases MusicBrainz lacks**).
 - Following an artist has a **Release status** choice: official releases only by default (every status in a library that lists bootleg-only releases), with promotion, bootleg and pseudo-release to tick.
 - Searching for music to add lists tributes, karaoke and re-recordings below the originals, unless you search for them.
 - Names in other writing systems no longer count against a match: a Japanese, Chinese or Russian spelling beside a Latin one is treated as unknown, artist aliases are used when judging releases, and fullwidth, Traditional Chinese and kana spellings are recognised.

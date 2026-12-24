@@ -10660,6 +10660,8 @@ export interface components {
              * @description When the album was last searched. Absent means never.
              */
             last_searched_at?: string;
+            /** @description A release only a catalogue beside MusicBrainz lists so far. Absent means false. */
+            catalogue_only?: boolean;
             /** @description Known only by its own tags or folder (D6): no metadata source recognised it. Absent means false. */
             unverified?: boolean;
             /** @description No cover of its own: its artwork is the primary artist's image, and a poster marks it. Absent means false. */
@@ -12312,8 +12314,8 @@ export interface components {
         };
         RuleCondition: {
             /** @enum {string} */
-            field: "genre" | "language" | "country" | "anilist";
-            /** @description A genre (one below it matches too), an ISO language or country code; unused for anilist. */
+            field: "genre" | "language" | "country" | "anilist" | "keyword" | "unmatched";
+            /** @description A genre (one below it matches too), an ISO language or country code; a whole word of the title or artist; unused for anilist and unmatched. */
             value?: string;
         };
         LibraryRules: {
@@ -12555,6 +12557,8 @@ export interface components {
              * @enum {string}
              */
             wanted_state?: "MISSING" | "PARTIAL" | "COMPLETE" | "UPGRADABLE";
+            /** @description A release only a catalogue beside MusicBrainz lists so far. Absent means false. */
+            catalogue_only?: boolean;
             /** @description Whether this work is linked to any root folder at all (WorkDetail's own OnDisk). */
             on_disk: boolean;
             /**
@@ -12664,6 +12668,8 @@ export interface components {
             back_catalogue?: boolean;
             /** @description Search for what the follow adds as soon as it is added. */
             search?: boolean;
+            /** @description Also take the releases MusicBrainz lacks that are older than an existing follow takes. */
+            take_older?: boolean;
         };
         /** @description The caller's follow of a person or organisation in one library. */
         Follow: {
@@ -12696,6 +12702,8 @@ export interface components {
             held: number;
             /** @description The most one run adds; 0 is no limit. */
             limit: number;
+            /** @description Older releases an existing follow leaves out */
+            older: number;
         };
         KnownFor: {
             provider: string;
@@ -19439,7 +19447,7 @@ export interface operations {
                 watched?: "yes" | "no" | "in_progress";
                 /** @description Only works of this media type (the All list's type chip). */
                 media_type?: string;
-                /** @description A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified (bool); status; profile (a quality profile's id). */
+                /** @description A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified, catalogue_only (bool); status; profile (a quality profile's id). */
                 where?: string;
                 /** @description The list's tag chips, comma-separated tag ids: a work must carry each (or a tag below it); a negative id is a tag it must not carry. */
                 tags?: string;

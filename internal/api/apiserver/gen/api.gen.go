@@ -3249,10 +3249,12 @@ func (e RootFolderDrainState) Valid() bool {
 
 // Defines values for RuleConditionField.
 const (
-	RuleConditionFieldAnilist  RuleConditionField = "anilist"
-	RuleConditionFieldCountry  RuleConditionField = "country"
-	RuleConditionFieldGenre    RuleConditionField = "genre"
-	RuleConditionFieldLanguage RuleConditionField = "language"
+	RuleConditionFieldAnilist   RuleConditionField = "anilist"
+	RuleConditionFieldCountry   RuleConditionField = "country"
+	RuleConditionFieldGenre     RuleConditionField = "genre"
+	RuleConditionFieldKeyword   RuleConditionField = "keyword"
+	RuleConditionFieldLanguage  RuleConditionField = "language"
+	RuleConditionFieldUnmatched RuleConditionField = "unmatched"
 )
 
 // Valid indicates whether the value is a known member of the RuleConditionField enum.
@@ -3264,7 +3266,11 @@ func (e RuleConditionField) Valid() bool {
 		return true
 	case RuleConditionFieldGenre:
 		return true
+	case RuleConditionFieldKeyword:
+		return true
 	case RuleConditionFieldLanguage:
+		return true
+	case RuleConditionFieldUnmatched:
 		return true
 	default:
 		return false
@@ -8336,7 +8342,10 @@ type FollowPreview struct {
 	Limit int `json:"limit"`
 
 	// More Beyond the limit
-	More     int               `json:"more"`
+	More int `json:"more"`
+
+	// Older Older releases an existing follow leaves out
+	Older    int               `json:"older"`
 	WouldAdd []FollowCandidate `json:"would_add"`
 }
 
@@ -8354,6 +8363,9 @@ type FollowRequest struct {
 
 	// Search Search for what the follow adds as soon as it is added.
 	Search *bool `json:"search,omitempty"`
+
+	// TakeOlder Also take the releases MusicBrainz lacks that are older than an existing follow takes.
+	TakeOlder *bool `json:"take_older,omitempty"`
 }
 
 // Franchise defines model for Franchise.
@@ -11195,7 +11207,9 @@ type PersonWebLink struct {
 
 // PersonWork One work in a person's discography, plus the artist page's own "available / missing / requested" signal (Lidarr-like discography).
 type PersonWork struct {
-	Id int64 `json:"id"`
+	// CatalogueOnly A release only a catalogue beside MusicBrainz lists so far. Absent means false.
+	CatalogueOnly *bool `json:"catalogue_only,omitempty"`
+	Id            int64 `json:"id"`
 
 	// MediaType Example: music
 	MediaType string `json:"media_type"`
@@ -12124,7 +12138,7 @@ type RootRenamePlan struct {
 type RuleCondition struct {
 	Field RuleConditionField `json:"field"`
 
-	// Value A genre (one below it matches too), an ISO language or country code; unused for anilist.
+	// Value A genre (one below it matches too), an ISO language or country code; a whole word of the title or artist; unused for anilist and unmatched.
 	Value *string `json:"value,omitempty"`
 }
 
@@ -14069,6 +14083,9 @@ type Work struct {
 	// BadgeUrl The logo that marks the work's tile, its organisation in the type's badge role (a series' network); absent for none.
 	BadgeUrl *string `json:"badge_url,omitempty"`
 
+	// CatalogueOnly A release only a catalogue beside MusicBrainz lists so far. Absent means false.
+	CatalogueOnly *bool `json:"catalogue_only,omitempty"`
+
 	// Facets The media type's own fields of this work, by facet key (GET /mediatypes declares them).
 	Facets *map[string][]string `json:"facets,omitempty"`
 	Id     int64                `json:"id"`
@@ -15896,7 +15913,7 @@ type ListWorksParams struct {
 	// MediaType Only works of this media type (the All list's type chip).
 	MediaType *string `form:"media_type,omitempty" json:"media_type,omitempty"`
 
-	// Where A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified (bool); status; profile (a quality profile's id).
+	// Where A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified, catalogue_only (bool); status; profile (a quality profile's id).
 	Where *string `form:"where,omitempty" json:"where,omitempty"`
 
 	// Tags The list's tag chips, comma-separated tag ids: a work must carry each (or a tag below it); a negative id is a tag it must not carry.

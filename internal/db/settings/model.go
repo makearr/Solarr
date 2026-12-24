@@ -429,7 +429,8 @@ type LibraryRule struct {
 }
 
 // RuleCondition is one fact a rule asks of a work: a genre (or one below it), its original language or a country it
-// comes from (ISO codes), or that AniList knows it (Value unused).
+// comes from (ISO codes), that AniList knows it, a whole word of its title or its artist's name, or that no
+// metadata source knows it (AniList and unmatched use no Value).
 type RuleCondition struct {
 	Field RuleField `json:"field" yaml:"field"`
 	Value string    `json:"value,omitempty" yaml:"value,omitempty"`
@@ -440,14 +441,16 @@ type RuleField string
 
 // The facts a rule may ask.
 const (
-	RuleGenre    RuleField = "genre"
-	RuleLanguage RuleField = "language"
-	RuleCountry  RuleField = "country"
-	RuleAniList  RuleField = "anilist"
+	RuleGenre     RuleField = "genre"
+	RuleLanguage  RuleField = "language"
+	RuleCountry   RuleField = "country"
+	RuleAniList   RuleField = "anilist"
+	RuleKeyword   RuleField = "keyword"
+	RuleUnmatched RuleField = "unmatched"
 )
 
 // RuleFields are every field a condition may name.
-var RuleFields = []RuleField{RuleGenre, RuleLanguage, RuleCountry, RuleAniList}
+var RuleFields = []RuleField{RuleGenre, RuleLanguage, RuleCountry, RuleAniList, RuleKeyword, RuleUnmatched}
 
 // ReserveBytes is the free space the root keeps: the larger of the absolute reserve and its percentage of the size
 // last measured. Every write path reads the reserve here.

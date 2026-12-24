@@ -10,6 +10,7 @@ import { remoteImage } from "@/lib/remoteImage";
 import { invalidatePeopleLists, invalidateWorkLists, useLibraries } from "@/lib/resources";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { Button } from "@/ui/Button";
+import { useConfirm } from "@/ui/useConfirm";
 import { SubjectTags } from "./SubjectTags";
 import { ReleaseFiltersDialog } from "./work/ReleaseFiltersDialog";
 
@@ -129,10 +130,11 @@ function FollowRow({
     invalidatePeopleLists(queryClient);
     invalidateWorkLists(queryClient);
   };
+  const confirm = useConfirm();
   const save = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: async (search: boolean) => {
-      const body = { ...request, search };
+    mutationFn: async ({ search, older }: { search: boolean; older?: boolean }) => {
+      const body = { ...request, search, take_older: older };
       const { error } =
         subject === "person"
           ? await api.PUT("/people/{id}/follow", { params: { path: { id: subjectId } }, body })
@@ -162,6 +164,7 @@ function FollowRow({
 
   return (
     <div className="flex flex-col gap-2">
+      {confirm.dialog}
       <div className="flex flex-wrap items-center gap-2">
         <BellRing aria-hidden className={`size-4 ${follow ? "text-accent" : "text-ink-muted"}`} />
         {follow ? (
@@ -280,12 +283,30 @@ function FollowRow({
                   .join(" · ")}
               </span>
             )}
+            {follow && preview.data && preview.data.older > 0 && (
+              <button
+                type="button"
+                disabled={save.isPending}
+                onClick={() =>
+                  confirm.ask({
+                    title: t("followPanel.takeOlderReleases"),
+                    consequence: t("followPanel.olderWouldBeAdded", { count: preview.data.older, where: library.name }),
+                    confirmLabel: t("followPanel.takeThem"),
+                    danger: false,
+                    run: () => save.mutate({ search: false, older: true }),
+                  })
+                }
+                className="self-start rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink disabled:opacity-50"
+              >
+                {t("followPanel.alsoTakeOlder", { count: preview.data.older })}
+              </button>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={save.isPending}
-              onClick={() => save.mutate(false)}
+              onClick={() => save.mutate({ search: false })}
               className="rounded-md bg-accent px-3 py-1 text-accent-ink disabled:opacity-50"
             >
               {follow ? t("mediaServers.save") : t("followPanel.follow")}
@@ -294,7 +315,7 @@ function FollowRow({
               <button
                 type="button"
                 disabled={save.isPending}
-                onClick={() => save.mutate(true)}
+                onClick={() => save.mutate({ search: true })}
                 className="rounded-md border border-border-subtle px-3 py-1 text-ink-muted hover:text-ink disabled:opacity-50"
               >
                 {t("followPanel.followAndSearch")}

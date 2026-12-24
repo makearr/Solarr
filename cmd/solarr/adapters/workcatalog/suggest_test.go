@@ -10,8 +10,11 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/movie"
+	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/media/screen"
 	"github.com/makearr/Solarr/internal/media/tv"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -160,6 +163,88 @@ func TestSuggester_ChecksALibrary(t *testing.T) {
 	}
 	if kept, err := suggester.Check(t.Context(), series.ID); err != nil || len(kept.Misplaced) != 0 {
 		t.Errorf("after Keep here: misplaced = %+v, %v; want none", kept.Misplaced, err)
+	}
+}
+
+// Keyword, genre and no-match rules (a Holiday, a Classical and an Unmatched library) place an import and are listed
+// by a library's check; a work already held stays where it is.
+func TestSuggester_RoutesByKeywordGenreAndNoMatch(t *testing.T) {
+	cache := adaptertest.NewSettings(t)
+	opened := adaptertest.NewLibrary(t)
+	people := library.NewPeople(opened)
+	if err := people.SeedGenreTree(t.Context(), music.GenreTree.Key, 1, []library.GenreTreeTag{{Name: "Classical", Children: []library.GenreTreeTag{{Name: "Baroque"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	registry, err := media.NewRegistry(music.Module{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]int64{}
+	for rank, entry := range []struct {
+		name  string
+		rules []settings.LibraryRule
+	}{
+		{"Albums", nil},
+		{"Classics", []settings.LibraryRule{{Conditions: []settings.RuleCondition{{Field: settings.RuleGenre, Value: "Classical"}}}}},
+		{"Holiday", []settings.LibraryRule{{Conditions: []settings.RuleCondition{{Field: settings.RuleKeyword, Value: "Frost Fair"}}}}},
+		{"Unsorted", []settings.LibraryRule{{Conditions: []settings.RuleCondition{{Field: settings.RuleUnmatched}}}}},
+	} {
+		category, err := cache.CreateCategory(t.Context(), "music", entry.name, int64(rank+1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := cache.SetCategoryRules(t.Context(), category.ID, entry.rules); err != nil {
+			t.Fatal(err)
+		}
+		ids[entry.name] = category.ID
+	}
+	works := library.NewWorks(opened)
+	suggester := workcatalog.Suggester{Registry: registry, Settings: cache, People: people, Works: works, Identity: library.NewIdentity(opened)}
+	for name, want := range map[string]struct {
+		facts batch.Facts
+		want  string
+	}{
+		"a genre below the rule's":  {batch.Facts{Title: "Suites", Genres: []string{"baroque"}}, "Classics"},
+		"the words in the title":    {batch.Facts{Title: "At the Frost Fair!"}, "Holiday"},
+		"the words in the artist":   {batch.Facts{Title: "Songs", Artist: "The Frost Fair Band"}, "Holiday"},
+		"the words inside another":  {batch.Facts{Title: "Frost Fairground"}, ""},
+		"nothing any rule asks for": {batch.Facts{Title: "Songs", Genres: []string{"Rock"}}, ""},
+	} {
+		got, err := suggester.RouteImport(t.Context(), "music", want.facts)
+		if err != nil || got != ids[want.want] {
+			t.Errorf("%s: library %d, %v; want %q (%d)", name, got, err, want.want, ids[want.want])
+		}
+	}
+
+	for _, entry := range []struct{ title, provider string }{{"Frost Fair Carols", "test"}, {"Loose Tapes", "local:album"}} {
+		write := library.SeriesWrite{
+			Work: library.WorkIdentity{MediaType: "music", CanonicalTitle: entry.title, SortTitle: entry.title},
+			IDs:  []library.ExternalIDWrite{{Provider: entry.provider, ExternalID: entry.title}},
+		}
+		result, err := library.NewSeries(opened).Upsert(t.Context(), clock.NewFakeAtEpoch().Now(), write)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := library.NewDesired(opened).EnsureSeasonItem(t.Context(), library.SeasonRequest{WorkID: result.WorkID, MediaRef: "s01", CategoryID: ids["Albums"], ProfileID: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Held in Albums, so another copy of it goes there although Holiday's rule fits its name.
+	held := batch.Facts{Title: "Frost Fair Carols", External: &model.ExternalID{Provider: "test", ExternalID: "Frost Fair Carols"}}
+	if got, err := suggester.RouteImport(t.Context(), "music", held); err != nil || got != ids["Albums"] {
+		t.Errorf("a held work: library %d, %v; want Albums", got, err)
+	}
+	check, err := suggester.Check(t.Context(), ids["Albums"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, work := range check.Misplaced {
+		got[work.Title] = work.Suggestion.Name + ": " + work.Suggestion.Reason
+	}
+	want := map[string]string{"Frost Fair Carols": "Holiday: named Frost Fair", "Loose Tapes": "Unsorted: no metadata match"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("misplaced = %v, want %v", got, want)
 	}
 }
 

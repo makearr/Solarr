@@ -90,6 +90,17 @@ type Request struct {
 	DeferLead bool
 	// Names is what the name stage matched each unit to before any file was read, parallel to Units; nil when it ran for none.
 	Names []UnitMatch
+	// Route asks the libraries' rules where a unit of a Best match import belongs before it is placed: the library to
+	// use instead of CategoryID, 0 to keep it. Nil where the library was chosen by a person or a download.
+	Route func(ctx context.Context, unitID int64, facts Facts) int64
+}
+
+// Facts is what a library's rules read of a unit once it is identified.
+type Facts struct {
+	// External is the provider id it was identified as, nil when unknown.
+	External      *model.ExternalID
+	Title, Artist string
+	Genres        []string
 }
 
 // FolderName is the name the download's own folder says, empty for a loose file.

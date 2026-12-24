@@ -364,6 +364,7 @@ type Querier interface {
 	DeleteEmptyCategoryTagCounts(ctx context.Context, limitRows int64) (int64, error)
 	DeleteFileDefect(ctx context.Context, mediaObjectID int64) error
 	DeleteFileRoles(ctx context.Context, mediaObjectID int64) error
+	DeleteFollowCatalogueSince(ctx context.Context, subscriptionID int64) error
 	DeleteImageCrop(ctx context.Context, address string) error
 	DeleteImportListEntries(ctx context.Context, listID int64) error
 	DeleteImportListState(ctx context.Context, listID int64) error
@@ -819,6 +820,8 @@ type Querier interface {
 	ListCatalogueAlbumsByArtist(ctx context.Context, artist string) ([]string, error)
 	// A person's works held from the other catalogue that MusicBrainz has not been seen to hold, with what proves one the same.
 	ListCatalogueWorksOfPerson(ctx context.Context, personID int64) ([]ListCatalogueWorksOfPersonRow, error)
+	// The libraries a work is held or wanted in.
+	ListCategoriesOfWork(ctx context.Context, workID int64) ([]int64, error)
 	// Each primary file of a library, of any kind, with the size and running time its bitrate is judged from, one row per file.
 	ListCategoryFileRates(ctx context.Context, categoryID int64) ([]ListCategoryFileRatesRow, error)
 	// Every hashed video of a library's works of one media type, with the part it covers: what the crossover signal compares.

@@ -16,8 +16,9 @@ certification's age (`library.Works.TraitsInCategory`).
 ## Rules
 
 A library suggests itself when every condition of one of its rules holds (`settings.LibraryRule`): a genre (a genre
-below it matches too, through the genre tree), an original language or a country (ISO codes, two- or three-letter), or
-AniList. A library states its own rules (`category.rules_json`, Settings tab "Suggested for", advanced) or follows its
+below it matches too, through the genre tree), an original language or a country (ISO codes, two- or three-letter),
+AniList, `keyword` (the value as whole words in the title or the lead artist's name, case and punctuation aside) or
+`unmatched` (no external id but `local:` ones). A library states its own rules (`category.rules_json`, Settings tab "Suggested for", advanced) or follows its
 kind's shipped ones (`media.LibraryKind.Rules`, `internal/media/screen/kinds.go`):
 
 | Kind | Rules |
@@ -62,6 +63,14 @@ screen lists under Belongs elsewhere) moved into its library: `adapters.LibraryM
 `adapters.Suggester`: among the libraries holding the work's media type, a library whose maximum rating a known
 certification exceeds is left out; the rule matching the most conditions wins, library priority breaking a tie. No
 rule matching anywhere suggests nothing. The API only suggests a library the caller may add to.
+
+## At import
+
+A Best match import (no library chosen by a person or a download) asks `Suggester.RouteImport` for each unit decided to
+commit (`batch.Request.Route`, `works.Factual`; music states facts today): a work already held or wanted stays in its
+library, else the facts (release group genres, the artist's when it has none, else the file's genre tag; album and
+artist name) are put to the same rules. No rule matching leaves the media type's general library. Language, country and
+AniList are not known at this point, and a held unit is not routed: nothing is placed for it.
 
 ## Where it shows
 

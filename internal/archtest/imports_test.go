@@ -110,7 +110,7 @@ var allowedInternalImports = map[string][]string{
 		"internal/platform/language",
 		"cmd/solarr/adapters/settingsview", "internal/api/apiserver", "internal/api/apiserver/gen", "internal/db/library",
 		"internal/db/settings", "internal/db/statistics", "internal/db/store", "internal/identify/model",
-		"internal/identify/priority", "internal/identify/readinglist", "internal/importing/importjob", "internal/jobs",
+		"internal/identify/priority", "internal/identify/readinglist", "internal/importing/batch", "internal/importing/importjob", "internal/jobs",
 		"internal/media", "internal/platform/clock", "internal/platform/httpx", "internal/platform/listfilter",
 		"internal/platform/paginate", "internal/scanning/scan",
 	},

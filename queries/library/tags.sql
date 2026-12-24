@@ -98,10 +98,16 @@ SELECT t.name FROM tag_closure c JOIN tag t ON t.id = c.ancestor_id WHERE c.desc
 SELECT w.id, w.canonical_title, w.media_type, CAST(COALESCE(w.original_language, '') AS TEXT) AS language,
        CAST(COALESCE((SELECT MAX(f.value) FROM work_field f WHERE f.work_id = w.id AND f.field = 'original_country'), '') AS TEXT) AS country,
        CAST(EXISTS (SELECT 1 FROM work_external_id x WHERE x.work_id = w.id AND x.provider = 'anilist') AS INTEGER) AS anilist,
-       CAST(COALESCE((SELECT MAX(wc.age) FROM work_certification wc WHERE wc.work_id = w.id AND wc.age >= 0), -1) AS INTEGER) AS rating_age
+       CAST(COALESCE((SELECT MAX(wc.age) FROM work_certification wc WHERE wc.work_id = w.id AND wc.age >= 0), -1) AS INTEGER) AS rating_age,
+       CAST(COALESCE((SELECT p.name FROM person p WHERE p.id = w.lead_person_id), '') AS TEXT) AS lead_name,
+       CAST(EXISTS (SELECT 1 FROM work_external_id x WHERE x.work_id = w.id AND x.provider NOT LIKE 'local:%') AS INTEGER) AS matched
 FROM work w
 WHERE w.id IN (SELECT d.work_id FROM desired_item d WHERE d.category_id = ?)
 ORDER BY w.sort_title, w.id;
+
+-- The libraries a work is held or wanted in.
+-- name: ListCategoriesOfWork :many
+SELECT DISTINCT category_id FROM desired_item WHERE work_id = ? ORDER BY category_id;
 
 -- name: ListWorkGenreTreesInCategory :many
 SELECT DISTINCT a.subject_id AS work_id, t.name

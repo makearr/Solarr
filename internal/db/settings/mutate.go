@@ -375,8 +375,8 @@ func validateRules(rules []LibraryRule) config.Problems {
 			path := fmt.Sprintf("rules[%d].conditions[%d]", i, j)
 			switch {
 			case !slices.Contains(RuleFields, condition.Field):
-				problems = append(problems, config.Problem{Path: path + ".field", Value: string(condition.Field), Expectation: "genre, language, country or anilist"})
-			case condition.Field != RuleAniList && strings.TrimSpace(condition.Value) == "":
+				problems = append(problems, config.Problem{Path: path + ".field", Value: string(condition.Field), Expectation: "genre, language, country, anilist, keyword or unmatched"})
+			case condition.Field != RuleAniList && condition.Field != RuleUnmatched && strings.TrimSpace(condition.Value) == "":
 				problems = append(problems, config.Problem{Path: path + ".value", Expectation: "a value"})
 			}
 		}

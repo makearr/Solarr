@@ -311,7 +311,46 @@ type albumUnits struct {
 	importer Importer
 }
 
-var _ works.UnitType[albumPlan] = albumUnits{}
+var (
+	_ works.UnitType[albumPlan] = albumUnits{}
+	_ works.Factual[albumPlan]  = albumUnits{}
+)
+
+// UnitFacts implements works.Factual: the album and artist the unit was matched to, and the release group's genres
+// (the artist's when it has none), else what its tags say.
+func (u albumUnits) UnitFacts(ctx context.Context, _ batch.Request, unit inspect.Unit, identified works.Identified[albumPlan]) batch.Facts {
+	plan := identified.Plan
+	facts := batch.Facts{External: identified.External}
+	if isVideoUnit(unit) {
+		return facts
+	}
+	if matched := plan.read.matched[plan.index]; matched != nil {
+		facts.Title, facts.Artist = matched.AlbumTitle, matched.ArtistName
+	}
+	if len(unit.Media) > 0 {
+		if tags, err := plan.read.tags.TagsFor(ctx, model.FileRef{RelPath: unit.Media[0].RelPath}); err == nil {
+			facts.Title = cmp.Or(facts.Title, tags.First("album"))
+			facts.Artist = cmp.Or(facts.Artist, tags.First("albumartist", "album_artist", "artist"))
+			if genre := tags.First("genre"); genre != "" {
+				facts.Genres = []string{genre}
+			}
+		}
+	}
+	best := plan.read.results[plan.index].Best
+	if u.importer.config.Spoken == nil || best == nil || best.ExternalID == nil || best.ExternalID.Provider != ProviderReleaseGroup {
+		return facts
+	}
+	signals, err := u.importer.config.Spoken.ReleaseGroupSignals(ctx, best.ExternalID.ExternalID)
+	if err != nil {
+		return facts
+	}
+	if genres := signals.Genres; len(genres) > 0 {
+		facts.Genres = genres
+	} else if len(signals.ArtistGenres) > 0 {
+		facts.Genres = signals.ArtistGenres
+	}
+	return facts
+}
 
 // IdentifyBatch implements works.UnitType; a spoken recording is held below the threshold so another type is asked for it.
 func (u albumUnits) IdentifyBatch(ctx context.Context, request batch.Request) (works.IdentifiedBatch[albumPlan], error) {
