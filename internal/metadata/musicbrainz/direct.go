@@ -611,6 +611,9 @@ const artistReleaseGroupsPageSize = 100
 // the thousands) rather than looping against a real API without a ceiling.
 const artistReleaseGroupsMaxPages = 20
 
+// DiscographyCap is how many release groups a discography is read up to; one that long may be cut off.
+const DiscographyCap = artistReleaseGroupsMaxPages * artistReleaseGroupsPageSize
+
 // ArtistReleaseGroups implements Discography by browsing musicbrainz.org's
 // release-group endpoint (website-default: no bootleg-only groups, unless the library asks for them) until a page
 // comes back short or the reported total is reached.

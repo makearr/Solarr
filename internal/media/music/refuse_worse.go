@@ -63,7 +63,7 @@ func (c Committer) refuseWorse(
 		if !ok {
 			continue
 		}
-		rejection, err := c.refuseAgainst(ctx, itemID, categoryID, arrivedFacts(measured, media.RelPath, releaseTitle), held)
+		rejection, err := c.refuseAgainst(ctx, itemID, categoryID, arrivedFacts(measured, media.RelPath, releaseTitle, tags.LossyOrigin[media.RelPath]), held)
 		if err != nil {
 			return judged, err
 		}
@@ -166,7 +166,7 @@ func withoutFiles(unit inspect.Unit, refused map[string]bool) inspect.Unit {
 
 // arrivedFacts is what the probe measured of a file not yet placed, in the form the cutoff check reads a placed one,
 // so the two are compared on the same rounding; releaseTitle is what its download was named, empty for an unnamed folder.
-func arrivedFacts(measured mediatool.Measured, relPath, releaseTitle string) score.Facts {
+func arrivedFacts(measured mediatool.Measured, relPath, releaseTitle string, lossyOrigin []model.BandLevel) score.Facts {
 	bitrate := measured.OverallBitrate
 	if bitrate <= 0 {
 		bitrate = measured.AudioBitrate
@@ -176,7 +176,7 @@ func arrivedFacts(measured mediatool.Measured, relPath, releaseTitle string) sco
 		Measured: true, AudioCodec: measured.AudioCodec, Extension: strings.TrimPrefix(strings.ToLower(path.Ext(relPath)), "."),
 		BitrateKbps: bitrate / 1000, Lossless: mediatool.LosslessCodec(measured.AudioCodec),
 		AudioLanguages: measured.AudioLanguages, LyricsLanguages: measured.LyricsLanguages,
-		ReleaseTitle: releaseTitle, ReleaseSource: release.Source, ReleaseGroup: release.ReleaseGroup,
+		ReleaseTitle: releaseTitle, ReleaseSource: release.Source, ReleaseGroup: release.ReleaseGroup, LossyOrigin: lossyOrigin,
 	})
 	facts.File.ProperRepack = release.ProperRepack
 	return facts

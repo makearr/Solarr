@@ -502,6 +502,13 @@ func NewDefaultRegistry() *Registry {
 		Default: "",
 	})
 	registry.MustRegister(SettingDef{
+		Key: KeyAcoustIDUserKey, Kind: KindString, Tier: TierAdvanced,
+		Name: "AcoustID user key",
+		HelpText: "The key on your own acoustid.org account page, which lookups need beside the application key " +
+			"from 1 January 2027. Stored encrypted.",
+		Default: "",
+	})
+	registry.MustRegister(SettingDef{
 		Key: KeyMetadataSourceOrder, Kind: KindStringList, Tier: TierAdvanced,
 		Name: "Metadata source order",
 		HelpText: "Which metadata sources are tried, in order. A source left out is not " +

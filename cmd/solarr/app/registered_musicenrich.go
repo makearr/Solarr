@@ -112,7 +112,7 @@ func (p *process) enrichmentPass(ctx context.Context, manual bool) (duplicate bo
 func (p *process) albumRatings() music.AlbumRatings {
 	lb := listenbrainz.New(p.providerClient(providerListenBrainz, nil, httpx.ClientConfig{}))
 	dz := deezer.New(p.providerClient(providerDeezer, nil, httpx.ClientConfig{}))
-	lf := lastfm.New(p.providerClient(providerLastFM, nil, httpx.ClientConfig{}), p.providerKey(settings.SourceLastFM))
+	lf := lastfm.New(p.providerClient(providerLastFM, nil, httpx.ClientConfig{KeepErrorBody: true}), p.providerKey(settings.SourceLastFM))
 	dc := discogs.New(p.providerClient(providerDiscogs, nil, httpx.ClientConfig{}), p.providerKey(settings.SourceDiscogs))
 	sp := spotify.New(p.providerClient(providerSpotify, nil, httpx.ClientConfig{}), p.providerKey(settings.SourceSpotify), clock.NewSystem().Now)
 	return func(ctx context.Context, releaseGroupMBID, artist, title string) []music.AlbumRating {

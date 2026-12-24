@@ -750,6 +750,8 @@ type Follow struct {
 	BackCatalogue bool
 	// CatalogueSince limits releases a type's main source lacks to ones from about then on; zero takes every one.
 	CatalogueSince int64
+	// Preview is a look at what a follow would add: nothing may be changed by it.
+	Preview bool
 	// CreatedAt is when the follow was made, Unix seconds: what counts as new for it.
 	CreatedAt int64
 }

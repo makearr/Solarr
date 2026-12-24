@@ -90,7 +90,7 @@ func TestPruneBundles_KeepsTheNewestMinimum(t *testing.T) {
 	for index := range 5 {
 		takeBundle(t, fixture, time.Unix(int64(1_000_000*(index+1)), 0))
 	}
-	removed, err := store.PruneBundles(fsx.NewOS(), fixture.backupDir, 1, time.Time{})
+	removed, err := store.PruneBundles(t.Context(), fsx.NewOS(), fixture.backupDir, t.TempDir(), 1, time.Time{})
 	if err != nil {
 		t.Fatalf("PruneBundles: %v", err)
 	}

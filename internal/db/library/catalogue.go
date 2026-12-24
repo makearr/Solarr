@@ -13,7 +13,9 @@ import (
 type CatalogueWork struct {
 	WorkID         int64
 	Title, Barcode string
-	Year, Tracks   int
+	// Type is the release's primary type, "Album", "Single" or "EP".
+	Type         string
+	Year, Tracks int
 }
 
 // CatalogueWorksOfPerson lists a person's releases MusicBrainz lacks.
@@ -24,7 +26,7 @@ func (p People) CatalogueWorksOfPerson(ctx context.Context, personID int64) ([]C
 	}
 	works := make([]CatalogueWork, len(rows))
 	for i, row := range rows {
-		works[i] = CatalogueWork{WorkID: row.WorkID, Title: row.Title, Barcode: row.Barcode, Year: int(row.Year), Tracks: int(row.Tracks)}
+		works[i] = CatalogueWork{WorkID: row.WorkID, Title: row.Title, Barcode: row.Barcode, Type: row.PrimaryType, Year: int(row.Year), Tracks: int(row.Tracks)}
 	}
 	return works, nil
 }

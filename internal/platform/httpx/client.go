@@ -57,6 +57,8 @@ type ClientConfig struct {
 	// AnswerFailed reads the start of a 200 answer and says it is a failure all the same: a GraphQL server reports its
 	// own errors that way, and the breaker has to count them.
 	AnswerFailed func(start []byte) bool
+	// KeepErrorBody hands the start of a refusal to the caller, for an API that says why only in the body.
+	KeepErrorBody bool
 	// Meter, when set, is told each answer's timing.
 	Meter Meter
 	// Jar keeps the cookies a site sets, redirects included; nil keeps none.
@@ -72,6 +74,7 @@ type Client struct {
 	rejectedKeyOpens bool
 	retryTransient   bool
 	answerFailed     func(start []byte) bool
+	keepErrorBody    bool
 	timeout          time.Duration
 	inner            *http.Client
 	limiter          *Limiter
@@ -110,6 +113,7 @@ func NewClient(c clock.Clock, guard *Guard, limiter *Limiter, breaker *Breaker, 
 		rejectedKeyOpens: config.RejectedKeyOpens,
 		retryTransient:   config.RetryTransient,
 		answerFailed:     config.AnswerFailed,
+		keepErrorBody:    config.KeepErrorBody,
 		timeout:          timeout,
 		limiter:          limiter,
 		breaker:          breaker,
@@ -244,11 +248,15 @@ func (c *Client) Do(ctx context.Context, request *http.Request) (*http.Response,
 		response.Body = &cancelOnCloseBody{ReadCloser: response.Body, cancel: cancel}
 		return response, nil
 	}
-	// The body of an error response is discarded; the status is the whole
-	// signal, and a failed close on it tells the caller nothing useful.
+	// The body of an error response is discarded unless asked for, and a failed read or close of it says nothing useful.
+	var refusal []byte
+	if c.keepErrorBody {
+		refusal, _ = io.ReadAll(io.LimitReader(response.Body, errorBodyBytes))
+	}
 	cancel()
 	_ = response.Body.Close()
 	return nil, &StatusError{
+		Body:       refusal,
 		Provider:   c.provider,
 		URL:        RedactURL(request.URL),
 		Status:     response.StatusCode,
@@ -257,6 +265,9 @@ func (c *Client) Do(ctx context.Context, request *http.Request) (*http.Response,
 		Header:     response.Header,
 	}
 }
+
+// errorBodyBytes is how much of a refusal is kept: the reason is a short text at its start.
+const errorBodyBytes = 4 << 10
 
 // answerPeekBytes is how much of an answer AnswerFailed sees; a server's own error is short and comes first.
 const answerPeekBytes = 64 << 10

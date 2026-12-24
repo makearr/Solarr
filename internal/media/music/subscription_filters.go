@@ -24,7 +24,12 @@ type SubscriptionFilters struct {
 
 	// ReleaseStatuses is which of MusicBrainz's release statuses a release group may be brought in by; absent takes the library's.
 	ReleaseStatuses *[]string `json:"release_statuses,omitempty"`
+
+	// CatalogueReleases says whether releases MusicBrainz lacks are brought in; absent includes them.
+	CatalogueReleases string `json:"catalogue_releases,omitempty"`
 }
+
+const catalogueIncluded, catalogueLeftOut = "include", "exclude"
 
 // statusOfficial also stands for a release with no known status, which MusicBrainz lists with the official ones.
 const statusOfficial = "official"

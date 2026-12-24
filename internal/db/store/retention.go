@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -103,16 +104,16 @@ func parseBackupName(name, prefix string) (BackupInfo, bool) {
 }
 
 // PruneBackups deletes rotation backups beyond keep, oldest first; pre-migration backups are never touched (ADR-15) and keep is raised to minBackupsKept.
-func (s *Store) PruneBackups(directory string, keep int) ([]string, error) {
-	return s.pruneKind(directory, BackupRotation, func(index int, _ BackupInfo) bool {
+func (s *Store) PruneBackups(ctx context.Context, directory string, keep int) ([]string, error) {
+	return s.pruneKind(ctx, directory, BackupRotation, func(index int, _ BackupInfo) bool {
 		return index >= max(keep, minBackupsKept)
 	})
 }
 
 // PruneBackupsOlderThan deletes rotation backups taken before cutoff, but never the newest
 // minBackupsKept, so a long outage cannot age every backup away.
-func (s *Store) PruneBackupsOlderThan(directory string, cutoff time.Time) ([]string, error) {
-	return s.pruneKind(directory, BackupRotation, func(index int, backup BackupInfo) bool {
+func (s *Store) PruneBackupsOlderThan(ctx context.Context, directory string, cutoff time.Time) ([]string, error) {
+	return s.pruneKind(ctx, directory, BackupRotation, func(index int, backup BackupInfo) bool {
 		return index >= minBackupsKept && backup.At.Before(cutoff)
 	})
 }
@@ -122,32 +123,56 @@ const minPreMigrationAge = 7 * 24 * time.Hour
 
 // PrunePreMigration deletes copies taken before a migration beyond the newest keep (at least 1, which
 // an older build's refusal points at), except any younger than a week.
-func (s *Store) PrunePreMigration(directory string, keep int) ([]string, error) {
+func (s *Store) PrunePreMigration(ctx context.Context, directory string, keep int) ([]string, error) {
 	now := s.clock.Now()
-	return s.pruneKind(directory, BackupPreMigration, func(index int, backup BackupInfo) bool {
+	return s.pruneKind(ctx, directory, BackupPreMigration, func(index int, backup BackupInfo) bool {
 		return index >= max(keep, 1) && now.Sub(backup.At) >= minPreMigrationAge
 	})
 }
 
-// pruneKind removes each backup of the kind, newest first by index, that remove selects.
-func (s *Store) pruneKind(directory string, kind BackupKind, remove func(index int, backup BackupInfo) bool) ([]string, error) {
+// pruneKind removes each backup of the kind, newest first by index, that remove selects. The newest one that still
+// passes its check stays whatever the rule says, so copies that have since gone bad never push it out.
+func (s *Store) pruneKind(ctx context.Context, directory string, kind BackupKind, remove func(index int, backup BackupInfo) bool) ([]string, error) {
 	all, err := s.ListBackups(directory)
 	if err != nil {
 		return nil, err
 	}
-	var removed []string
-	index := 0
+	var ofKind, selected []BackupInfo
 	for _, backup := range all {
 		if backup.Kind != kind {
 			continue
 		}
-		if remove(index, backup) {
-			if err := s.fs.Remove(backup.Path); err != nil {
-				return removed, fmt.Errorf("store %s: remove backup %q: %w", s.config.Name, backup.Path, err)
-			}
-			removed = append(removed, backup.Path)
+		if remove(len(ofKind), backup) {
+			selected = append(selected, backup)
 		}
-		index++
+		ofKind = append(ofKind, backup)
+	}
+	if len(selected) == 0 {
+		return nil, nil
+	}
+	var healthy string
+	for _, backup := range ofKind {
+		if probe(ctx, Config{Name: s.config.Name, Path: backup.Path, FS: s.fs}, false) == nil {
+			healthy = backup.Path
+			break
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
+	// A share that stops answering fails every check for a while: that is no reason to delete.
+	if healthy == "" {
+		return nil, nil
+	}
+	var removed []string
+	for _, backup := range selected {
+		if backup.Path == healthy {
+			continue
+		}
+		if err := s.fs.Remove(backup.Path); err != nil {
+			return removed, fmt.Errorf("store %s: remove backup %q: %w", s.config.Name, backup.Path, err)
+		}
+		removed = append(removed, backup.Path)
 	}
 	return removed, nil
 }

@@ -43,12 +43,18 @@ func (l albumLookup) Releases(ctx context.Context, priority musicbrainz.Priority
 
 // CatalogueAlbums are the held releases of an artist that MusicBrainz lacks.
 func (l albumLookup) CatalogueAlbums(ctx context.Context, artist string) []string {
+	// Switched off, a held release is not asked after, so recalling it would only report a failed lookup.
+	if !l.catalogueOn() {
+		return nil
+	}
 	ids, err := l.people.CatalogueAlbumsByArtist(ctx, artist)
 	if err != nil {
 		l.logger.WarnContext(ctx, "catalogue albums not read", slog.Any("error", err))
 	}
 	return ids
 }
+
+func (l albumLookup) catalogueOn() bool { return l.catalogue.On == nil || l.catalogue.On() }
 
 // ExactIDFailed reports a folder's ids that could not be resolved, which only narrows what is recalled.
 func (l albumLookup) ExactIDFailed(ctx context.Context, err error) {
@@ -70,5 +76,8 @@ func (p *process) albumLookup() albumLookup {
 }
 
 func (p *process) musicCatalogue() music.Catalogue {
-	return music.Catalogue{Source: deezer.New(p.providerClient(providerDeezer, nil, httpx.ClientConfig{}))}
+	return music.Catalogue{
+		Source: deezer.New(p.providerClient(providerDeezer, nil, httpx.ClientConfig{})),
+		On:     func() bool { return p.cache.Snapshot().ProviderEnabled(settings.SourceDeezer) },
+	}
 }

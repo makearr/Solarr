@@ -151,6 +151,8 @@ type PathOf func(file model.FileRef) (string, bool)
 type Resolved struct {
 	Tags *BatchTags
 	Path PathOf
+	// LossyOrigin holds, by file path in the unit, the measured slices of each lossless file made from a lossy one.
+	LossyOrigin map[string][]model.BandLevel
 }
 
 // rootFolderIDLabel renders an optional root folder id for an error message --

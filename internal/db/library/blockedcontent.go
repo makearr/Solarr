@@ -18,6 +18,7 @@ type BlockReason string
 const (
 	BlockReasonFake     BlockReason = "FAKE"
 	BlockReasonUnwanted BlockReason = "UNWANTED"
+	BlockReasonCorrupt  BlockReason = "CORRUPT"
 )
 
 // BlockSource says who created the block (blocked_content.source).

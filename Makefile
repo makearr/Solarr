@@ -136,7 +136,7 @@ test: cache-init  ## Unit tests. One package or test: make test PKG=./internal/j
 # Root installs the tools, so its build cache is a volume of its own; the package volume serves a run while the mirror is out of reach.
 RUN_MEDIA := docker run --rm $(DNS_FLAGS) $(MOUNT) -v solarr-gopath:/go/pkg -v solarr-gobuild-media:/gocache \
              -v solarr-apk:/etc/apk/cache -e CGO_ENABLED=0 -e GOCACHE=/gocache -e GOFLAGS=-mod=readonly $(MEDIA_IMAGE) sh -c
-MEDIA_PKGS := ./internal/platform/mediatool/
+MEDIA_PKGS := ./internal/platform/mediatool/ ./internal/scanning/audiofacts/
 MEDIA_SETUP := for try in 1 2 3; do apk add -q ffmpeg py3-mutagen && break; sleep 5; done; command -v ffmpeg >/dev/null && python3 -c "import mutagen"
 
 test-media: cache-init  ## Tests that need ffmpeg and mutagen: tag corpus, audio hashes, probes

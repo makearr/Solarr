@@ -56,7 +56,7 @@ func (q *Queries) ListCatalogueAlbumsByArtist(ctx context.Context, artist string
 }
 
 const listCatalogueWorksOfPerson = `-- name: ListCatalogueWorksOfPerson :many
-SELECT w.id AS work_id, w.canonical_title AS title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year,
+SELECT w.id AS work_id, w.canonical_title AS title, CAST(COALESCE(w.subtype, '') AS TEXT) AS primary_type, CAST(COALESCE(w.year, 0) AS INTEGER) AS year,
        CAST(COALESCE((SELECT MAX(e.barcode) FROM edition e WHERE e.work_id = w.id), '') AS TEXT) AS barcode,
        CAST((SELECT COUNT(*) FROM work_part p WHERE p.work_id = w.id) AS INTEGER) AS tracks
 FROM credit c
@@ -69,11 +69,12 @@ ORDER BY w.id
 `
 
 type ListCatalogueWorksOfPersonRow struct {
-	WorkID  int64
-	Title   string
-	Year    int64
-	Barcode string
-	Tracks  int64
+	WorkID      int64
+	Title       string
+	PrimaryType string
+	Year        int64
+	Barcode     string
+	Tracks      int64
 }
 
 // A person's works held from the other catalogue that MusicBrainz has not been seen to hold, with what proves one the same.
@@ -89,6 +90,7 @@ func (q *Queries) ListCatalogueWorksOfPerson(ctx context.Context, personID int64
 		if err := rows.Scan(
 			&i.WorkID,
 			&i.Title,
+			&i.PrimaryType,
 			&i.Year,
 			&i.Barcode,
 			&i.Tracks,

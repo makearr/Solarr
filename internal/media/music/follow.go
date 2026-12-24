@@ -71,10 +71,14 @@ type Following struct {
 	// Catalogue lists releases MusicBrainz lacks; nil lists none.
 	Catalogue *Catalogue
 	// Releases lists a release group's releases, to prove a held catalogue release is the same.
+	// Releases reads what a release group holds, and finds one by its barcode.
 	Releases interface {
 		Releases(ctx context.Context, priority musicbrainz.Priority, releaseGroupMBID string) ([]musicbrainz.Release, error)
+		SearchReleases(ctx context.Context, priority musicbrainz.Priority, query musicbrainz.ReleaseQuery, limit int) ([]musicbrainz.ReleaseGroupMatch, error)
 	}
-	Logger *slog.Logger
+	// Exclusions keeps what the user removed from coming back under another title; nil asks nothing.
+	Exclusions *library.Exclusions
+	Logger     *slog.Logger
 	// Search is optional; without it a follow asking for a search only adds.
 	Search ArtistSearch
 }
@@ -93,6 +97,10 @@ var followOptions = []media.FollowOption{
 		Key: "release_statuses", Label: "Release status", Many: true, Default: []string{statusOfficial},
 		Choices: []media.Choice{{Key: statusOfficial, Label: "Official"}, {Key: "promotion", Label: "Promotion"},
 			{Key: "bootleg", Label: "Bootleg"}, {Key: "pseudo-release", Label: "Pseudo-release"}},
+	},
+	{
+		Key: "catalogue_releases", Label: "Releases MusicBrainz lacks", Default: []string{catalogueIncluded},
+		Choices: []media.Choice{{Key: catalogueIncluded, Label: "Include"}, {Key: catalogueLeftOut, Label: "Leave out"}},
 	},
 	{
 		Key: "exclude_secondary_types", Label: "Leave out", Many: true, Default: DefaultExcludedSecondaryTypes,
@@ -127,15 +135,14 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 		return nil, err
 	}
 	groups, listed := f.withListedByLidarr(ctx, follow, groups)
-	gaps, unsure := f.gapReleases(musicbrainz.ForLibrary(ctx, follow.CategoryID), follow, filters)
+	gaps, unproven := f.gapReleases(musicbrainz.ForLibrary(ctx, follow.CategoryID), follow, filters)
 	var admitted []musicbrainz.ReleaseGroup
 	var keys []heldKey
 	for _, group := range groups {
 		if (!filters.Admits(group) && !listed[group.MBID]) || (since != "" && releasedBefore(group.FirstReleaseDate, since)) {
 			continue
 		}
-		// One title as a release held from the other catalogue, not proven the same: adding it could hold it twice.
-		if unsure[releaseKey(group.Title)] {
+		if holdsBack(unproven, group) {
 			continue
 		}
 		admitted = append(admitted, group)

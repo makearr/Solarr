@@ -232,18 +232,11 @@ func (f *jobFixture) stalePath(t *testing.T, relPath string, lastSeenAt int64) i
 // missingSince reads back whether one library_path is currently marked missing.
 func (f *jobFixture) missingSince(t *testing.T, pathID int64) sql.NullInt64 {
 	t.Helper()
-	all, err := librarydb.New(f.store.Read()).ListPathsInRoot(t.Context(),
-		librarydb.ListPathsInRootParams{RootFolderID: 1, AfterID: 0, PageSize: 1000})
-	if err != nil {
-		t.Fatalf("ListPathsInRoot: %v", err)
+	var missing sql.NullInt64
+	if err := f.store.Read().QueryRowContext(t.Context(), "SELECT missing_since FROM library_path WHERE id = ?", pathID).Scan(&missing); err != nil {
+		t.Fatalf("path %d: %v", pathID, err)
 	}
-	for _, row := range all {
-		if row.ID == pathID {
-			return row.MissingSince
-		}
-	}
-	t.Fatalf("path %d not found", pathID)
-	return sql.NullInt64{}
+	return missing
 }
 
 func (f *jobFixture) run(t *testing.T, handler *scan.Job, payload scan.Payload) error {
@@ -1104,5 +1097,42 @@ func TestJob_AFolderItMayNotReadIsSkipped(t *testing.T) {
 	}
 	if !fixture.missingSince(t, goneID).Valid {
 		t.Error("a file that is gone was not marked missing")
+	}
+}
+
+// A file system mounted inside the root that is gone takes a small share of the root and most of one folder: held too.
+func TestJob_AVanishedSubtreeIsHeldNotMarked(t *testing.T) {
+	for _, test := range []struct {
+		name          string
+		gone, present int
+		held          bool
+	}{
+		{name: "most of a large folder", gone: 60, present: 50, held: true},
+		{name: "half of it is not most", gone: 55, present: 55, held: false},
+		{name: "a folder of a hundred is small", gone: 60, present: 40, held: false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			// The files still there were seen after the sweep started; the root is large enough that its own guard says nothing.
+			fixture := newJobFixture(t, "a/01.flac")
+			seen := fixture.clock.Now().Add(time.Hour).Unix()
+			for index := range test.present {
+				fixture.stalePath(t, fmt.Sprintf("mounted/kept/%03d.flac", index), seen)
+			}
+			for index := range 1300 {
+				fixture.stalePath(t, fmt.Sprintf("other/%04d.flac", index), seen)
+			}
+			var stale []int64
+			for index := range test.gone {
+				stale = append(stale, fixture.stalePath(t, fmt.Sprintf("mounted/disc/%03d.flac", index), fixture.clock.Now().Unix()))
+			}
+			if err := fixture.run(t, fixture.job(t, scan.IsAudio), scan.Payload{RootFolderID: 1, Full: true}); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			for _, id := range stale {
+				if fixture.missingSince(t, id).Valid == test.held {
+					t.Fatalf("path %d was marked missing = %v, want the reverse of held = %v", id, !test.held, test.held)
+				}
+			}
+		})
 	}
 }

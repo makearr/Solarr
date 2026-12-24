@@ -50,7 +50,24 @@ type CatalogueSource interface {
 }
 
 // Catalogue reads the releases another catalogue holds of an artist.
-type Catalogue struct{ Source CatalogueSource }
+type Catalogue struct {
+	Source CatalogueSource
+	// On says the source is switched on, nil always; off, nothing is asked of it.
+	On func() bool
+}
+
+func (c Catalogue) on() bool { return c.On == nil || c.On() }
+
+var errCatalogueOff = errors.New("music: deezer is switched off")
+
+// genericTitles are names many artists give a release, so sharing one says nothing about who the artist is.
+var genericTitles = []string{"collection", "the collection", "hits", "anthology", "singles", "ep", "untitled", "christmas", "essential", "the essential"}
+
+// couldBeSame says a MusicBrainz release group and another catalogue's release of one title may be one release: a single
+// and an album are two, while an EP there may well be a single here.
+func couldBeSame(knownSingle bool, catalogueType string) bool {
+	return knownSingle == isSingle(catalogueType) || (knownSingle && strings.EqualFold(catalogueType, "ep"))
+}
 
 const (
 	// singleTracks and albumTracks keep a single and an album of one name apart.
@@ -78,11 +95,7 @@ func Lacking(known []musicbrainz.ReleaseGroup, entries []deezer.Entry) []deezer.
 		single := isSingle(entry.RecordType)
 		key := releaseKey(entry.Title)
 		// A title that folds to nothing cannot be compared.
-		extended := strings.EqualFold(entry.RecordType, "ep")
-		unsure := key == "" || slices.ContainsFunc(held[key], func(heldSingle bool) bool {
-			// An EP and a single of one name may well be one release.
-			return heldSingle == single || (heldSingle && extended)
-		})
+		unsure := key == "" || slices.ContainsFunc(held[key], func(heldSingle bool) bool { return couldBeSame(heldSingle, entry.RecordType) })
 		pressing := key + "|" + strconv.FormatBool(single)
 		if unsure || taken[pressing] {
 			continue
@@ -93,24 +106,29 @@ func Lacking(known []musicbrainz.ReleaseGroup, entries []deezer.Entry) []deezer.
 	return lacking
 }
 
-// Albums are the artist's releases in the other catalogue. The artist is the namesake whose albums share titles with
-// what MusicBrainz lists, two of them or one where it lists fewer than three; without that proof there is none.
+// Albums are the artist's releases in the other catalogue. The artist is the namesake whose albums share the most titles
+// of their own with what MusicBrainz lists: two of them, or one of the same year where it lists fewer than three.
+// Without that proof, or with two namesakes proven alike, there is none.
 func (c Catalogue) Albums(ctx context.Context, artist string, known []musicbrainz.ReleaseGroup) ([]deezer.Entry, error) {
+	if !c.on() {
+		return nil, nil
+	}
 	hits, err := c.Source.SearchArtists(ctx, artist)
 	if err != nil {
 		return nil, err
 	}
-	titles := map[string]bool{}
+	years := map[string][]int{}
 	for _, group := range known {
-		if key := releaseKey(group.Title); key != "" {
-			titles[key] = true
+		if key := releaseKey(group.Title); key != "" && key != releaseKey(artist) && !genericTitle(group.Title) {
+			years[key] = append(years[key], yearOf(group.FirstReleaseDate))
 		}
 	}
 	needed := 2
-	if len(titles) < 3 {
+	if len(years) < 3 {
 		needed = 1
 	}
-	asked := 0
+	var best []deezer.Entry
+	bestShared, tied, asked := 0, false, 0
 	for _, hit := range hits {
 		if releaseKey(hit.Name) != releaseKey(artist) || asked == artistCandidates {
 			continue
@@ -120,21 +138,48 @@ func (c Catalogue) Albums(ctx context.Context, artist string, known []musicbrain
 		if err != nil {
 			return nil, err
 		}
-		shared := map[string]bool{}
-		for _, entry := range entries {
-			if key := releaseKey(entry.Title); titles[key] {
-				shared[key] = true
-			}
-		}
-		if len(shared) >= needed {
-			return entries, nil
+		shared := sharedTitles(years, entries)
+		switch {
+		case shared > bestShared:
+			best, bestShared, tied = entries, shared, false
+		case shared == bestShared:
+			tied = true
 		}
 	}
-	return nil, nil
+	if bestShared < needed || tied {
+		return nil, nil
+	}
+	return best, nil
+}
+
+func genericTitle(title string) bool {
+	return len(match.TitleSecondaryTypes(title)) > 0 || slices.Contains(genericTitles, releaseKey(title))
+}
+
+// sharedTitles counts the known titles among the entries; a single shared one counts only from the same year or the next.
+func sharedTitles(years map[string][]int, entries []deezer.Entry) int {
+	shared, near := map[string]bool{}, false
+	for _, entry := range entries {
+		key := releaseKey(entry.Title)
+		known, found := years[key]
+		if !found {
+			continue
+		}
+		shared[key] = true
+		year := yearOf(entry.ReleaseDate)
+		near = near || slices.ContainsFunc(known, func(other int) bool { return other != 0 && year != 0 && abs(year-other) <= 1 })
+	}
+	if len(shared) == 1 && !near {
+		return 0
+	}
+	return len(shared)
 }
 
 // Album answers a catalogue id in the shapes album matching and refinement read.
 func (c Catalogue) Album(ctx context.Context, id string) (musicbrainz.ReleaseGroup, musicbrainz.Release, error) {
+	if !c.on() {
+		return musicbrainz.ReleaseGroup{}, musicbrainz.Release{}, errors.Join(musicbrainz.ErrNotFound, errCatalogueOff)
+	}
 	number, err := strconv.ParseInt(strings.TrimPrefix(id, deezerPrefix), 10, 64)
 	if err != nil {
 		return musicbrainz.ReleaseGroup{}, musicbrainz.Release{}, errors.Join(musicbrainz.ErrNotFound, err)
@@ -179,6 +224,11 @@ func catalogueGroup(entry deezer.Entry) musicbrainz.ReleaseGroup {
 		group.PrimaryType, group.SecondaryTypes = "Album", []string{"Compilation"}
 	default:
 		group.PrimaryType = "Album"
+	}
+	for _, kind := range match.TitleSecondaryTypes(entry.Title) {
+		if !slices.Contains(group.SecondaryTypes, kind) {
+			group.SecondaryTypes = append(group.SecondaryTypes, kind)
+		}
 	}
 	return group
 }

@@ -1582,6 +1582,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/metadata/providers/acoustid/userkey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Store or clear the AcoustID account's own key, which lookups need beside the application key. Administrator only. */
+        put: operations["setAcoustidUserKey"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/metadata/providers/{key}": {
         parameters: {
             query?: never;
@@ -6418,6 +6435,116 @@ export interface paths {
          * @description The same list as one library's, across libraries, each item naming its library. Cursor-paged by file id.
          */
         get: operations["listDefects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Library problems the checks found, newest first, in every library the caller can read or in one.
+         * @description Cursor-paged by finding id. See documentation/contributing/findings.md for what a check is and when a finding opens and closes.
+         */
+        get: operations["listFindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/findings/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every check with how many of its findings are open, from counters. */
+        get: operations["getFindingsSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/findings/fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview or queue a fix run over chosen findings, or over every open safe finding of a filter (manage access).
+         * @description With ids, those findings are fixed. Without, every open finding of the safe checks named (all safe checks when none is) in the libraries, but the excluded. A file is measured again directly before it is removed and kept unless it fails again. Removed files go to the recycle bin and can be brought back with the batch id.
+         */
+        post: operations["fixFindings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/findings/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set findings aside, or open dismissed ones again (manage access). */
+        post: operations["dismissFindings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/findings/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue an undo of a fix run, or of one finding of it (manage access). */
+        post: operations["undoFindings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/findings/runs/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        /** What a finished fix or undo run did; finished is false while it runs. */
+        get: operations["getFindingsRun"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13657,6 +13784,8 @@ export interface components {
             acoustid?: boolean;
             /** @description Whether an AcoustID application key is stored. Read-only here and ignored on a PATCH; it is written through POST /metadata/acoustid/apikey. Never returned, not even masked -- saying whether one exists is all a screen asking for one needs, and decrypting it to render would be gratuitous (ADR-14). */
             acoustid_api_key?: components["schemas"]["SecretMask"];
+            /** @description Whether an AcoustID user key is stored. Read-only here. */
+            acoustid_user_key?: components["schemas"]["SecretMask"];
             /** @description Artist photos and biographies from TheAudioDB where Wikidata has none. Omitted on a PATCH leaves it alone. */
             theaudiodb?: boolean;
             /** @description Whether an own TheAudioDB key is stored; without one the public key is used. Read-only here. */
@@ -15292,6 +15421,104 @@ export interface components {
                 /** @enum {string} */
                 action: "link" | "recycle";
             }[];
+        };
+        /** @enum {string} */
+        FindingState: "open" | "fixed" | "dismissed";
+        /**
+         * @description safe is part of "fix all safe", destructive is fixed only when chosen, review has nothing to do but look.
+         * @enum {string}
+         */
+        FindingNature: "safe" | "destructive" | "review";
+        FindingFact: {
+            key: string;
+            value: string;
+        };
+        Finding: {
+            /** Format: int64 */
+            id: number;
+            check: string;
+            nature: components["schemas"]["FindingNature"];
+            fixable: boolean;
+            state: components["schemas"]["FindingState"];
+            /** Format: int64 */
+            category_id?: number;
+            /**
+             * Format: int64
+             * @description Set when the subject is a file.
+             */
+            media_object_id?: number;
+            /** Format: int64 */
+            work_id?: number;
+            /** @description The subject */
+            path: string;
+            evidence: components["schemas"]["FindingFact"][];
+            /** Format: int64 */
+            created_at: number;
+            /** Format: int64 */
+            resolved_at?: number;
+            /** @description The fix run that closed it; what undo takes. */
+            batch_id?: string;
+        };
+        FindingPage: {
+            items: components["schemas"]["Finding"][];
+            next_cursor?: string;
+        };
+        FindingCheck: {
+            key: string;
+            category: string;
+            nature: components["schemas"]["FindingNature"];
+            fixable: boolean;
+            /** Format: int64 */
+            open: number;
+        };
+        FindingsSummary: {
+            /** Format: int64 */
+            total: number;
+            checks: components["schemas"]["FindingCheck"][];
+        };
+        FindingsFixRequest: {
+            ids?: number[];
+            checks?: string[];
+            /** Format: int64 */
+            category_id?: number;
+            excluded?: number[];
+            preview?: boolean;
+        };
+        FindingsCount: {
+            check: string;
+            /** Format: int64 */
+            count: number;
+        };
+        FindingsFix: {
+            /** @description Empty for a preview */
+            batch_id?: string;
+            /** Format: int64 */
+            total: number;
+            /** @description What the run works on per check; every one of these fixes recycles the file. */
+            checks: components["schemas"]["FindingsCount"][];
+        };
+        FindingsDismissRequest: {
+            ids: number[];
+            reopen?: boolean;
+        };
+        FindingsChanged: {
+            changed: number;
+        };
+        FindingsUndoRequest: {
+            batch_id?: string;
+            /** Format: int64 */
+            finding_id?: number;
+        };
+        FindingsKept: {
+            reason: string;
+            count: number;
+        };
+        FindingsRun: {
+            finished: boolean;
+            /** @description The run's report went with a restart; done counts what of it can still be undone. */
+            lost: boolean;
+            done: number;
+            kept: components["schemas"]["FindingsKept"][];
         };
         DefectPage: {
             /**
@@ -18276,6 +18503,35 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    setAcoustidUserKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Empty clears it. */
+                    api_key?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };
     };
@@ -27155,6 +27411,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DefectPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listFindings: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                /** @description Narrows to one library; one the caller cannot read answers 404. */
+                category_id?: number;
+                state?: components["schemas"]["FindingState"];
+                /** @description One check's key; unknown keys answer 400. */
+                check?: string;
+                nature?: components["schemas"]["FindingNature"];
+                work_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of findings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getFindingsSummary: {
+        parameters: {
+            query?: {
+                category_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The checks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingsSummary"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    fixFindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindingsFixRequest"];
+            };
+        };
+        responses: {
+            /** @description What would be done (preview), or the run queued. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingsFix"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    dismissFindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindingsDismissRequest"];
+            };
+        };
+        responses: {
+            /** @description How many changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingsChanged"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    undoFindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindingsUndoRequest"];
+            };
+        };
+        responses: {
+            /** @description The undo queued. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingsFix"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getFindingsRun: {
+        parameters: {
+            query?: {
+                undo?: boolean;
+                finding_id?: number;
+            };
+            header?: never;
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingsRun"];
                 };
             };
             401: components["responses"]["Problem"];

@@ -378,6 +378,12 @@ SELECT CAST(COALESCE(SUM(CASE WHEN missing_since IS NULL AND last_seen_at < sqlc
        CAST(COUNT(*) AS INTEGER) AS total
 FROM library_path WHERE root_folder_id = sqlc.arg(root_folder_id);
 
+-- The paths a full sweep that started at before would mark missing, for the guard over one folder's share of them.
+-- name: ListVanishingPaths :many
+SELECT rel_path FROM library_path
+WHERE root_folder_id = sqlc.arg(root_folder_id) AND missing_since IS NULL AND last_seen_at < sqlc.arg(before)
+ORDER BY rel_path;
+
 -- The works holding a file one sweep found gone, so their counts can follow.
 -- name: ListWorksWithPathsMissingSince :many
 SELECT DISTINCT di.work_id

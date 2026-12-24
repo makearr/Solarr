@@ -332,6 +332,7 @@ function LibraryQualityEditor() {
 
       <LibrarySettingsSection libraryId={id} section="quality" title={t("qualityProfiles.delayProfile")} />
       <LibrarySettingsSection libraryId={id} section="identification" title={t("librarySettings.identification")} />
+      <LibrarySettingsSection libraryId={id} section="audio" title={t("librarySettings.audio")} />
 
       {quality.data.warnings.map((warning) => (
         <p key={warning} className="rounded-md border border-warn/50 bg-warn/10 px-3 py-2 text-xs">

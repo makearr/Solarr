@@ -75,6 +75,7 @@ import (
 	"github.com/makearr/Solarr/internal/scanning/probe"
 	"github.com/makearr/Solarr/internal/scanning/scan"
 	"github.com/makearr/Solarr/internal/scanning/watch"
+	"github.com/makearr/Solarr/internal/service/librarycheck"
 	"github.com/makearr/Solarr/internal/service/subtitles"
 	"github.com/makearr/Solarr/internal/service/transcoder"
 	"github.com/makearr/Solarr/migrations"
@@ -209,6 +210,8 @@ type process struct {
 	runs    runCounts
 	// probeJob is the one sweep that reads file details and makes video pictures.
 	probeJob *probe.Job
+	// checks is the one library check engine, shared by the probe sweep, its jobs and the findings API.
+	checks *librarycheck.Engine
 	// scanStarted is true once the first scheduled scan after start has been asked for.
 	scanStarted atomic.Bool
 	diskTurns   *diskTurns
@@ -402,6 +405,10 @@ func (p *process) openDatabases(ctx context.Context) error {
 	} {
 		opened, report, err := store.OpenChecked(ctx, wall, p.storeConfig(target.profile),
 			store.RecoveryOptions{BackupDir: backupDir})
+		// Only the library is salvaged: with no usable backup, what can still be read is worth more than a refused start.
+		if errors.Is(err, store.ErrUnrecoverable) && target.profile.name == libraryProfile.name {
+			opened, report, err = p.salvageLibrary(ctx, wall, backupDir, err)
+		}
 		if err != nil {
 			return err
 		}
@@ -483,6 +490,37 @@ func (p *process) openDatabases(ctx context.Context) error {
 	}
 
 	return p.reconcileRestore(ctx, wall, restored)
+}
+
+// salvageLibrary rebuilds a damaged library.db from what can still be read of it; unrecoverable stands when that fails.
+func (p *process) salvageLibrary(ctx context.Context, wall clock.Clock, backupDir string, unrecoverable error) (*store.Store, store.RecoveryReport, error) {
+	config := p.storeConfig(libraryProfile)
+	config.FS, config.Logger = p.fsys, p.logger
+	salvaged, err := SalvageLibrary(ctx, wall, config, p.config.Paths.DBDir)
+	if err != nil {
+		return nil, store.RecoveryReport{}, errors.Join(unrecoverable, err)
+	}
+	lost, uncounted := salvaged.Lost()
+	p.logger.Warn("library database salvaged: no backup could replace the damaged one",
+		slog.Int64("rows_lost", lost), slog.Bool("more_lost_uncounted", uncounted),
+		slog.String("damaged_files_kept_in", salvaged.Kept))
+	opened, report, err := store.OpenChecked(ctx, wall, p.storeConfig(libraryProfile), store.RecoveryOptions{BackupDir: backupDir})
+	report.Database, report.Recovered, report.From, report.CorruptPath, report.BackupAt = libraryProfile.name, true, "salvage", salvaged.Replaced, wall.Now()
+	return opened, report, err
+}
+
+// recoveryDirName holds, beside the databases, the damaged files a salvage kept.
+const recoveryDirName = "recovery"
+
+// SalvageLibrary rebuilds library.db, described by config, from what can still be read of it.
+func SalvageLibrary(ctx context.Context, wall clock.Clock, config store.Config, dbDir string) (store.SalvageReport, error) {
+	return store.Salvage(ctx, wall, config, filepath.Join(dbDir, recoveryDirName), func(ctx context.Context, s *store.Store, scratch string) error {
+		owner, err := migrations.Library()
+		if err != nil {
+			return err
+		}
+		return store.Migrate(ctx, s, scratch, owner)
+	}, library.RebuildDerived)
 }
 
 // logRestore says loudly what was replaced with what. Recovery is never silent
@@ -685,7 +723,7 @@ func (p *process) startJobs(ctx context.Context) error {
 		p.registerArrPullJob, p.registerProwlarrSyncJob, p.registerImportListJob, p.registerDiscoverJob,
 		p.registerTranscodeJobs, p.registerImportJob, p.registerLinkJob, p.registerMoverJob,
 		p.registerPeopleJobs, p.registerOrganisationLogoJob, p.registerSubtitleJob, p.registerCoverJobs,
-		p.registerPlanJobs, p.registerCutoffJob, p.registerCacheJob,
+		p.registerPlanJobs, p.registerCutoffJob, p.registerCacheJob, p.registerLibraryCheckJobs,
 	} {
 		if err := register(registry, executor); err != nil {
 			return err
@@ -1020,6 +1058,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		},
 		Ignores:     review.Ignores{Store: library.NewRecommendations(p.library)},
 		FileDefects: review.FileDefects{Defects: library.NewFileDefects(p.library), Desired: library.NewDesired(p.library), Recycler: p.fileRemover()},
+		Findings:    p.findingsAPI(),
 		IncompleteDiscographies: monitoring.IncompleteDiscographies{
 			Coverage: statistics.NewRollup(p.statistics), People: library.NewPeople(p.library),
 		},
@@ -1378,7 +1417,7 @@ func (p *process) systemHealth() monitoring.SystemHealth {
 			return statuses, err
 		}, Registry: p.media,
 		AboveRating: library.NewWorks(p.library).CountAboveRating, Paused: p.outbound().breaker.Paused,
-		Media: p.tool, ProbeFailures: library.NewPhysical(p.library).CountProbeFailures, Dangling: p.dangling, FollowsWithoutLibrary: library.NewSubscriptions(p.library).CountWithoutLibrary,
+		Media: p.tool, Findings: p.openFindings, ProbeFailures: library.NewPhysical(p.library).CountProbeFailures, Dangling: p.dangling, FollowsWithoutLibrary: library.NewSubscriptions(p.library).CountWithoutLibrary,
 		Folders: p.cache.DownloadFolders, ReadDir: func(path string) error { _, err := p.fsys.ReadDir(path); return err }, Tasks: p.taskRegistry.All, TaskRuns: p.scheduleStates,
 		Backups: backupSource{FS: p.fsys, Directory: p.config.Paths.BackupDir}, Now: clock.NewSystem().Now,
 		BackupInterval: func(now time.Time) time.Duration {

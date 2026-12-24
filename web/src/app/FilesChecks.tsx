@@ -15,7 +15,7 @@ import { Unidentified } from "./Unidentified";
 type Category = NonNullable<ReturnType<typeof useCategories>["data"]>[number];
 
 /** The Files pages that look at libraries; each takes the library filter (`category_id`), none meaning all of them. */
-export const LIBRARY_FILES_PAGES = ["unidentified", "duplicates", "defective", "belongs-elsewhere"] as const;
+export const LIBRARY_FILES_PAGES = ["unidentified", "duplicates", "defective", "findings", "belongs-elsewhere"] as const;
 
 /** The library filter of the Files checks, kept in the address so each page and a reload see the same one. */
 export function LibraryFilter() {

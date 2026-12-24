@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/makearr/Solarr/internal/db/store"
@@ -11,8 +13,12 @@ import (
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
-// stagingDirName holds the database copies while they are checked, before they are packed.
-const stagingDirName = ".staging"
+// stagingDirName holds the database copies while they are checked, before they are packed; verifyingDirName is where the
+// cleanup unpacks a bundle to check it, apart, as it runs without the staging lock.
+const (
+	stagingDirName   = ".staging"
+	verifyingDirName = ".verifying"
+)
 
 // bundleBackup takes one rotation backup: a copy of every database, each checked, packed with config.yml.
 type bundleBackup struct {
@@ -42,6 +48,9 @@ func (b bundleBackup) Take(ctx context.Context) (string, error) {
 			return "", fmt.Errorf("back up %s: %w", target.Name(), err)
 		}
 		if err := store.VerifyFile(ctx, b.FS, target.Name(), copied); err != nil {
+			if errors.Is(err, store.ErrCorrupt) {
+				err = errors.Join(err, b.FS.Rename(copied, copied+store.DamagedSuffix))
+			}
 			return "", fmt.Errorf("the backup of %s is not valid: %w", target.Name(), err)
 		}
 		members = append(members, store.BundleMember{Name: target.Name() + ".db", Path: copied})
@@ -56,6 +65,12 @@ func (b bundleBackup) clearStaging(staging string) {
 		return
 	}
 	for _, entry := range entries {
-		_ = b.FS.Remove(filepath.Join(staging, entry.Name))
+		path := filepath.Join(staging, entry.Name)
+		if strings.HasSuffix(entry.Name, store.DamagedSuffix) {
+			// Damaged copies are kept beside the backups, for a person to look at.
+			_ = b.FS.Rename(path, filepath.Join(b.Directory, entry.Name))
+			continue
+		}
+		_ = b.FS.Remove(path)
 	}
 }

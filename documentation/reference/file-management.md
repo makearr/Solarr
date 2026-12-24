@@ -42,6 +42,8 @@ Rules worth knowing:
   **Accept as gone** on Storage -> Folders (`POST /rootfolders/{id}/vanished/accept`), which marks what that scan
   missed and runs *Unmonitor deleted*. An offline root is never scanned, so nothing on it goes missing
   (`scan.MassVanish`, `adapters.VanishedFiles`).
+  The same hold applies when one folder below the root with more than 100 files would lose more than half of them,
+  however small a share of the root that is: a file system mounted inside the root (a ZFS child dataset, say) has gone.
 
 - **The recycling bin is recycle bin** (section 10.8): there is no bin path. Removed files go to
   `<root>/recycle-bin/<date>/`, renamed there, or across filesystems copied, verified and only then

@@ -21,6 +21,7 @@ import { FileThumb } from "../FileThumb";
 import { PlayButton } from "../player/PlayButton";
 import { ReadButton } from "../reader/ReadButton";
 import { useUnsearched } from "@/lib/useUnsearched";
+import { FileFindings } from "../FileFindings";
 import { TargetChip } from "./TargetChip";
 import { ExpertFileInfo } from "./FileExpert";
 import { fileTagChips, formatMinutes, partState, sceneNumber, type PartState } from "./workFormat";
@@ -321,6 +322,7 @@ function PartRow({
                 {!unsearched && <TargetChip file={part.file} />}
               </span>
             )}
+            {part.file && actions.workId !== undefined && <FileFindings workId={actions.workId} mediaObjectId={part.file.media_object_id} />}
             {part.file && !hidden.has("files") && <ExpertFileInfo mediaObjectId={part.file.media_object_id} categoryId={categoryId} />}
             {!hidden.has("credits") && <PartCredits credits={part.credits ?? []} categoryId={categoryId} info={info} />}
             {actions.badgesOf?.(part)}

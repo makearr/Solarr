@@ -116,7 +116,7 @@ func TestNewDefaultRegistry_CoversEveryKnownScalarSetting(t *testing.T) {
 		settings.KeySearchSplitNew, settings.KeySearchSplitGap, settings.KeySearchSplitUpgrade,
 		settings.KeyBrainzMashUserAgent, settings.KeyMetadataSourceOrder,
 		settings.KeyMetadataCoverSources, settings.KeyMetadataTVSources, settings.KeyMetadataMovieSources, settings.KeyMetadataWikidata, settings.KeyMetadataLanguage, settings.KeyDiscoverEnabled, settings.KeyDiscoverExcludeGenres, settings.KeyDiscoverExcludeNetworks, settings.KeyMetadataAcoustID, settings.KeyMetadataDisabledProviders, settings.KeyMetadataProviderPaces, settings.KeyLibraryTypeDefaults, settings.KeyMDBListAPIKey, settings.KeyOMDbAPIKey, settings.KeyFanartAPIKey, settings.KeyGoogleBooksAPIKey, settings.KeyHardcoverAPIKey, settings.KeyStashDBAPIKey, settings.KeyThePornDBAPIKey, settings.KeyFansDBAPIKey, settings.KeyComicVineAPIKey, settings.KeyMetronAccount, settings.KeyLastFMAPIKey, settings.KeyDiscogsToken, settings.KeySpotifyClient, settings.KeyMALClientID, settings.KeyAniDBClient,
-		settings.KeyAcoustIDAPIKey, settings.KeyMetadataTheAudioDB, settings.KeyTheAudioDBAPIKey,
+		settings.KeyAcoustIDAPIKey, settings.KeyAcoustIDUserKey, settings.KeyMetadataTheAudioDB, settings.KeyTheAudioDBAPIKey,
 		settings.KeyMetadataPeopleBackfillPerRun, settings.KeyTMDBAPIKey, settings.KeyTVDBAPIKey,
 		settings.KeyCoverMaxEdge, settings.KeyCoverQuality, settings.KeyPreviewMaxEdge, settings.KeyPreviewQuality,
 		// The non-scalar audit's own KindEntity additions (2026-09-12): each

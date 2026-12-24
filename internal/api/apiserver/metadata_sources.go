@@ -118,6 +118,23 @@ func (s *Server) SetMetadataProviderKey(w http.ResponseWriter, r *http.Request, 
 	})
 }
 
+// SetAcoustidUserKey stores or clears the account key lookups carry; a first one runs what was skipped for want of it.
+func (s *Server) SetAcoustidUserKey(w http.ResponseWriter, r *http.Request) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	hadKey := s.auth.Settings.Snapshot().AcoustIDUserKeyStored()
+	s.setProviderKey(w, r, settings.KeyAcoustIDUserKey, func(ctx context.Context, cl clock.Clock, secret secrets.Secret) error {
+		if err := s.auth.Settings.SetAcoustIDUserKey(ctx, cl, secret); err != nil {
+			return err
+		}
+		if !hadKey && !secret.IsZero() {
+			s.retryFingerprintSkipped(ctx)
+		}
+		return nil
+	})
+}
+
 // The files an absent AcoustID key made the fingerprint pass skip run again once one arrives (D12); never fatal.
 func (s *Server) retryFingerprintSkipped(ctx context.Context) {
 	if s.fingerprintRetrier == nil {

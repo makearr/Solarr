@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/recovery"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
@@ -62,6 +63,8 @@ type SystemHealth struct {
 	ReadDir func(path string) error
 	// FollowsWithoutLibrary counts the enabled follows no library was recorded for; nil skips that check.
 	FollowsWithoutLibrary func(ctx context.Context) (int64, error)
+	// Findings counts the library problems still open; nil skips that check.
+	Findings func(ctx context.Context) (int64, error)
 	// Now stamps the stale-backup check.
 	Now func() time.Time
 }
@@ -111,7 +114,9 @@ func (a SystemHealth) Checks(ctx context.Context) []apiserver.HealthCheck {
 	checks = append(checks, a.missingMediaTools(ctx)...)
 	checks = append(checks, a.failingTasks(ctx)...)
 	checks = append(checks, a.staleBackup(ctx)...)
+	checks = append(checks, a.damagedBackup(ctx)...)
 	checks = append(checks, a.unreadableFiles(ctx)...)
+	checks = append(checks, a.libraryProblems(ctx)...)
 	checks = append(checks, a.danglingReferences(ctx)...)
 	checks = append(checks, a.followsWithoutLibrary(ctx)...)
 	checks = append(checks, a.unreadableFinishedFolders(ctx)...)
@@ -224,6 +229,22 @@ func (a SystemHealth) unreadableFiles(ctx context.Context) []apiserver.HealthChe
 	}}
 }
 
+// libraryProblems says how many findings of the library checks are open.
+func (a SystemHealth) libraryProblems(ctx context.Context) []apiserver.HealthCheck {
+	if a.Findings == nil {
+		return nil
+	}
+	count, err := a.Findings(ctx)
+	if err != nil || count == 0 {
+		return nil
+	}
+	return []apiserver.HealthCheck{{
+		ID: "library_findings", Severity: apiserver.HealthWarning,
+		Message: fmt.Sprintf("The library checks have %d open findings (damaged, cut-short or fake audio and the like).", count),
+		Link:    "/library/findings",
+	}}
+}
+
 // staleBackup warns when the newest backup is older than two scheduled gaps; no backup yet says nothing,
 // since a fresh install has none until its first scheduled run.
 func (a SystemHealth) staleBackup(ctx context.Context) []apiserver.HealthCheck {
@@ -241,7 +262,7 @@ func (a SystemHealth) staleBackup(ctx context.Context) []apiserver.HealthCheck {
 	}
 	var newest time.Time
 	for _, row := range rows {
-		if !row.PreMigration && row.TakenAt.After(newest) {
+		if !row.PreMigration && !strings.HasSuffix(row.Name, store.DamagedSuffix) && row.TakenAt.After(newest) {
 			newest = row.TakenAt
 		}
 	}
@@ -251,6 +272,37 @@ func (a SystemHealth) staleBackup(ctx context.Context) []apiserver.HealthCheck {
 	return []apiserver.HealthCheck{{
 		ID: "backup_stale", Severity: apiserver.HealthWarning,
 		Message: fmt.Sprintf("The newest backup is %d days old, older than two scheduled backups.", int(now.Sub(newest).Hours()/24)),
+		Link:    "/settings/backups",
+	}}
+}
+
+// damagedBackup names the newest copy that failed its check while no later backup has passed one.
+func (a SystemHealth) damagedBackup(ctx context.Context) []apiserver.HealthCheck {
+	if a.Backups == nil {
+		return nil
+	}
+	rows, err := a.Backups.List(ctx)
+	if err != nil {
+		return nil
+	}
+	var damaged string
+	var damagedAt, soundAt time.Time
+	for _, row := range rows {
+		switch {
+		case !strings.HasSuffix(row.Name, store.DamagedSuffix):
+			if row.TakenAt.After(soundAt) {
+				soundAt = row.TakenAt
+			}
+		case row.TakenAt.After(damagedAt):
+			damaged, damagedAt = row.Name, row.TakenAt
+		}
+	}
+	if damaged == "" || soundAt.After(damagedAt) {
+		return nil
+	}
+	return []apiserver.HealthCheck{{
+		ID: "backup_damaged", Severity: apiserver.HealthError,
+		Message: fmt.Sprintf("A backup found damage and is kept as %s in the backup folder; the older backups are kept too. Restart Solarr to have the database checked and, if it is damaged, restored.", damaged),
 		Link:    "/settings/backups",
 	}}
 }
