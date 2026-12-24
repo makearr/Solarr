@@ -1076,6 +1076,16 @@ type RecordingCreditAsked struct {
 	AskedAt   int64
 }
 
+type RecordingWork struct {
+	WorkID         int64
+	Recording      string
+	MbWorkID       string
+	Composition    string
+	Movement       string
+	MovementNumber int64
+	MovementTotal  int64
+}
+
 type RecycleBin struct {
 	ID                      int64
 	OriginalPath            string

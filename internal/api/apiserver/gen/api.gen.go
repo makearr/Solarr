@@ -3829,6 +3829,27 @@ func (e TagRunKind) Valid() bool {
 	}
 }
 
+// Defines values for TaggingClassicalMode.
+const (
+	TaggingClassicalModeAuto TaggingClassicalMode = "auto"
+	TaggingClassicalModeOff  TaggingClassicalMode = "off"
+	TaggingClassicalModeOn   TaggingClassicalMode = "on"
+)
+
+// Valid indicates whether the value is a known member of the TaggingClassicalMode enum.
+func (e TaggingClassicalMode) Valid() bool {
+	switch e {
+	case TaggingClassicalModeAuto:
+		return true
+	case TaggingClassicalModeOff:
+		return true
+	case TaggingClassicalModeOn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TargetSizeBinKey.
 const (
 	TargetSizeBinKeyN120To200 TargetSizeBinKey = "120_to_200"
@@ -13400,6 +13421,9 @@ type TagWritePage struct {
 
 // Tagging What the tag writer puts into this library's files once enrichment has identified them (revision D3, widened 2026-09-29). Only the library's own root folders are written, never a read-only one and never a download folder.
 type Tagging struct {
+	// ClassicalMode Which albums get work, movement, composer and conductor tags and are grouped by work: those whose genre is classical (auto), all, or none. Absent in a change keeps what the library has.
+	ClassicalMode *TaggingClassicalMode `json:"classical_mode,omitempty"`
+
 	// CopyLinkedFiles A file a download (a torrent being seeded) still links to is never rewritten in place. Off, it waits until the download is removed; on, a separate copy is tagged and swapped in, which costs the file's size twice while the download exists.
 	CopyLinkedFiles bool `json:"copy_linked_files"`
 
@@ -13424,6 +13448,9 @@ type Tagging struct {
 	// WriteMetadata Write album, album artist, track title, track and disc number, date and genre.
 	WriteMetadata bool `json:"write_metadata"`
 }
+
+// TaggingClassicalMode Which albums get work, movement, composer and conductor tags and are grouped by work: those whose genre is classical (auto), all, or none. Absent in a change keeps what the library has.
+type TaggingClassicalMode string
 
 // TargetFit How each tag of a file stands against the library's target; a tag the target names nothing for, or the file does not state, is absent.
 type TargetFit struct {
@@ -14973,6 +15000,9 @@ type WorkPart struct {
 
 	// AvailableConfidence How sure the time is; a less sure one is waited out longer before the part counts as out.
 	AvailableConfidence *WorkPartAvailableConfidence `json:"available_confidence,omitempty"`
+
+	// Composition The larger work the track is a movement of; absent otherwise.
+	Composition *string `json:"composition,omitempty"`
 
 	// Credits The part's own credits (an episode's guest stars, director, writers).
 	Credits     *[]Credit    `json:"credits,omitempty"`

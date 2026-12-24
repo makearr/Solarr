@@ -93,6 +93,8 @@ type PartRow struct {
 	Title    *string
 	// MediumTitle and ArtistCredit are empty when the disc has no name and the track has the album's artist.
 	MediumTitle, ArtistCredit string
+	// Composition is the larger work a track is a movement of.
+	Composition string
 	// InEdition names the held collected edition that stands for the part, nil when none does.
 	InEdition *EditionLink
 	RuntimeMs *int64
@@ -1050,7 +1052,7 @@ func buildPartViews(rows []PartRow) []gen.WorkPart {
 		views[index] = gen.WorkPart{
 			Id: row.ID, MediaRef: row.MediaRef, SortKey: row.SortKey, Title: row.Title,
 			RuntimeMs: row.RuntimeMs, Date: row.Date, Monitored: row.Monitored,
-			MediumTitle: strPtr(row.MediumTitle), ArtistCredit: strPtr(row.ArtistCredit),
+			MediumTitle: strPtr(row.MediumTitle), ArtistCredit: strPtr(row.ArtistCredit), Composition: strPtr(row.Composition),
 			ExternalIds: buildExternalIDViews(row.ExternalIDs),
 		}
 		if row.Wanted != nil {

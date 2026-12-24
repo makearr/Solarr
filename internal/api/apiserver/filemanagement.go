@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -176,12 +177,20 @@ func (s *Server) SetLibraryTagging(w http.ResponseWriter, r *http.Request, id in
 		WriteIDs: body.WriteIds, ReplaceIDs: body.ReplaceIds, WriteMetadata: body.WriteMetadata, EmbedCover: body.EmbedCover, Navidrome: body.Navidrome, CopyLinkedFiles: body.CopyLinkedFiles,
 		// Absent keeps what the library has: a client that does not know the switch must not turn it off.
 		FillEmpty: category.FileManagement.Tagging.FillEmpty, VerifyAudio: category.FileManagement.Tagging.VerifyAudio,
+		Classical: category.FileManagement.Tagging.Classical,
 	}
 	if body.FillEmpty != nil {
 		wanted.Tagging.FillEmpty = *body.FillEmpty
 	}
 	if body.VerifyAudio != nil {
 		wanted.Tagging.VerifyAudio = *body.VerifyAudio
+	}
+	if body.ClassicalMode != nil {
+		if !body.ClassicalMode.Valid() {
+			s.badRequest(w, "classical_mode must be auto, on or off")
+			return
+		}
+		wanted.Tagging.Classical = string(*body.ClassicalMode)
 	}
 	if err := s.auth.Settings.SetCategoryFileManagement(r.Context(), id, wanted); err != nil {
 		writeError(w, s.logger, err)
@@ -196,7 +205,8 @@ func (s *Server) SetLibraryTagging(w http.ResponseWriter, r *http.Request, id in
 }
 
 func taggingView(t settings.Tagging) gen.Tagging {
-	return gen.Tagging{WriteIds: t.WriteIDs, ReplaceIds: t.ReplaceIDs, WriteMetadata: t.WriteMetadata, EmbedCover: t.EmbedCover, Navidrome: t.Navidrome, CopyLinkedFiles: t.CopyLinkedFiles, FillEmpty: &t.FillEmpty, VerifyAudio: &t.VerifyAudio}
+	mode := gen.TaggingClassicalMode(cmp.Or(t.Classical, settings.ClassicalAuto))
+	return gen.Tagging{ClassicalMode: &mode, WriteIds: t.WriteIDs, ReplaceIds: t.ReplaceIDs, WriteMetadata: t.WriteMetadata, EmbedCover: t.EmbedCover, Navidrome: t.Navidrome, CopyLinkedFiles: t.CopyLinkedFiles, FillEmpty: &t.FillEmpty, VerifyAudio: &t.VerifyAudio}
 }
 
 // moduleOptions keeps the values the media type declares a choice for, one of its own options each; any other is a problem.

@@ -5,7 +5,9 @@
 -- name: ListWorksToAskCredits :many
 SELECT w.id AS work_id, CAST((SELECT ee.external_id FROM edition e
     JOIN edition_external_id ee ON ee.edition_id = e.id AND ee.provider = sqlc.arg(edition_provider)
-    WHERE e.work_id = w.id ORDER BY e.is_default DESC, e.id, ee.confidence DESC LIMIT 1) AS TEXT) AS release_id
+    WHERE e.work_id = w.id ORDER BY e.is_default DESC, e.id, ee.confidence DESC LIMIT 1) AS TEXT) AS release_id,
+  CAST(COALESCE((SELECT group_concat(t.name, '; ') FROM tag_assignment ta JOIN tag t ON t.id = ta.tag_id
+    WHERE ta.subject_type = 'work' AND ta.subject_id = w.id), '') AS TEXT) AS genres
 FROM work w
 WHERE w.id > sqlc.arg(after_id)
   AND EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id
@@ -33,3 +35,18 @@ ON CONFLICT (work_id) DO UPDATE SET release_id = excluded.release_id, asked_at =
 -- name: ListRecordingCredits :many
 SELECT DISTINCT role, name, artist_id, position FROM recording_credit
 WHERE work_id = ? AND recording IN ('', sqlc.arg(recording)) ORDER BY role, position;
+
+-- name: DeleteRecordingWorks :exec
+DELETE FROM recording_work WHERE work_id = ?;
+
+-- name: CreateRecordingWork :exec
+INSERT OR IGNORE INTO recording_work (work_id, recording, mb_work_id, composition, movement, movement_number, movement_total) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+-- name: ListRecordingWorks :many
+SELECT recording, mb_work_id, composition, movement, movement_number, movement_total FROM recording_work WHERE work_id = ? ORDER BY recording;
+
+-- A work's genres of every source, '; ' separated: what decides whether it is classical.
+-- name: GetWorkGenreNames :one
+SELECT CAST(COALESCE(group_concat(t.name, '; '), '') AS TEXT) AS genres
+FROM tag_assignment ta JOIN tag t ON t.id = ta.tag_id
+WHERE ta.subject_type = 'work' AND ta.subject_id = sqlc.arg(work_id);

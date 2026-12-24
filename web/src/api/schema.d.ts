@@ -13200,6 +13200,8 @@ export interface components {
             medium_title?: string;
             /** @description The track's credited artists when they are not the album's; absent otherwise. */
             artist_credit?: string;
+            /** @description The larger work the track is a movement of; absent otherwise. */
+            composition?: string;
             in_edition?: components["schemas"]["PartEdition"];
             /** Format: int64 */
             runtime_ms?: number;
@@ -14176,6 +14178,11 @@ export interface components {
             fill_empty?: boolean;
             /** @description Tag a copy and keep it only when its audio packets equal the original's; on unless switched off. Absent in a change keeps what the library has. */
             verify_audio?: boolean;
+            /**
+             * @description Which albums get work, movement, composer and conductor tags and are grouped by work: those whose genre is classical (auto), all, or none. Absent in a change keeps what the library has.
+             * @enum {string}
+             */
+            classical_mode?: "auto" | "on" | "off";
         };
         /** @description One job pool's worker count (scheduler.pool.<pool>). */
         PoolSize: {

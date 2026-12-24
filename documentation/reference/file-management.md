@@ -76,7 +76,16 @@ saved, and hourly.
 | Embed cover art | off | the fetched album cover as a JPEG front cover, only into a file that carries no picture |
 | Navidrome profile (D10) | off | also fills `musicbrainz_artistid`, `artist`, `artists`, `albumartist` and `albumartists` (fill-only: what a file has is kept) and writes a `cover.jpg` into each album folder that has no cover file (`cover`/`folder`/`front`, jpg or png); never replaces either | `music.TagWritebackJob` |
 
-The Navidrome profile also fills who made each track (`composer`, `lyricist`, `arranger`, `conductor`, `producer`, `engineer`, `mixer`, `djmixer`, `remixer`, each with `musicbrainz_<role>id`, several values where several people are credited). The credits come from MusicBrainz's relationships, one request per release, by the task **Fetch recording credits** (hourly, 500 releases, only libraries with the profile on, behind every other MusicBrainz request). A file that already names a role keeps it and gets no ids for it.
+The Navidrome profile also fills who made each track (`composer`, `lyricist`, `arranger`, `conductor`, `producer`, `engineer`, `mixer`, `djmixer`, `remixer`, each with `musicbrainz_<role>id`, several values where several people are credited). The credits come from MusicBrainz's relationships, one request per release, by the task **Fetch recording credits** (hourly, 500 releases, libraries with the profile or classical tagging on, behind every other MusicBrainz request). A file that already names a role keeps it and gets no ids for it.
+
+**Classical tagging** (per library: **albums with a classical genre**, the default; **every album**; or **off**) writes,
+for a matched album and when fill-empty, other tags or the Navidrome profile is on: `composer`, `conductor`, `lyricist`,
+`work`, `musicbrainz_workid`, and for a movement of a larger work `grouping` (the work), `movement`, `movementtotal` and
+`movementname` (Picard's places in ID3, MP4 and Vorbis). Empty fields are filled; with **Write other tags** the work and
+movement replace what the file says. Where MusicBrainz relates a track to no work, a title like
+"Work: II. Movement" is read instead, fill-only and without an id. An album's page heads the movements of a work with
+its title. How many movements a work has is asked once per work, for at most 12 works of a release. Works come from
+MusicBrainz itself only; the BrainzMash and Servarr mirrors carry none.
 
 An album with no matched MusicBrainz release gets only `artist`, `artists`, `albumartist` and `albumartists`, fill-only, when metadata writing or the Navidrome profile is on.
 

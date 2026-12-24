@@ -107,12 +107,21 @@ type Tagging struct {
 	FillEmpty bool
 	// VerifyAudio takes a tag write only when the file's audio packets are unchanged.
 	VerifyAudio bool
+	// Classical says which albums get work and movement tags: ClassicalAuto, ClassicalOn or ClassicalOff.
+	Classical string
 }
+
+// The classical modes: by genre, every album, none.
+const (
+	ClassicalAuto = "auto"
+	ClassicalOn   = "on"
+	ClassicalOff  = "off"
+)
 
 // DefaultFileManagement is Sonarr's defaults, with Solarr's 7-day recycle bin as the bin.
 var DefaultFileManagement = FileManagement{
 	PropersRepacks: PropersPreferAndUpgrade, RescanAfterRefresh: RescanAlways, ChangeFileDate: FileDateNone,
-	ChmodFolder: "755", Tagging: Tagging{WriteIDs: true, FillEmpty: true, VerifyAudio: true}, SharedFileFallback: SharedFileCopy,
+	ChmodFolder: "755", Tagging: Tagging{WriteIDs: true, FillEmpty: true, VerifyAudio: true, Classical: ClassicalAuto}, SharedFileFallback: SharedFileCopy,
 }
 
 var (

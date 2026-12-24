@@ -240,8 +240,13 @@ export function PartTable({
           )}
           {parts
             .filter((part) => (part.section ?? "") === section)
-            .map((part) => (
+            .map((part, index, inSection) => (
               <Fragment key={part.id}>
+                {part.composition && part.composition !== inSection[index - 1]?.composition && (
+                  <tr>
+                    <th colSpan={6} className="px-3 pt-2 text-left text-xs font-medium">{part.composition}</th>
+                  </tr>
+                )}
                 {actions.rowsAround?.(part, "before")}
                 <PartRow part={part} group={group} categoryId={categoryId} info={info} actions={actions} focused={focusRef === part.media_ref} />
                 {actions.rowsAround?.(part, "after")}

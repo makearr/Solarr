@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- **Classical tagging**: albums with a classical genre get composer, conductor, lyricist, work and movement written into empty tags, and their page groups movements under the work. Settings per library: by genre (default), every album, or off.
 - **Use a file I have** on a missing track: pick a file on the server or one your library holds, see it beside the track and where it would go, and copy it into the album. The original stays.
 - A file imported from inside a library folder is now copied, never moved or hardlinked out of where it is.
 - **Match tracks** on a held music folder: its files beside the album's tracklist, re-paired by dragging or per file, optionally recognised by audio; only the paired files are placed; the rest, and files no better than the library's own, stay held until you place or dismiss them.

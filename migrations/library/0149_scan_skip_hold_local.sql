@@ -423,3 +423,15 @@ CREATE TABLE tag_facts (
 CREATE TRIGGER finding_work_gone AFTER DELETE ON work BEGIN
   DELETE FROM finding WHERE subject_kind = 'work' AND subject_id = OLD.id AND state <> 'fixed';
 END;
+
+-- SoulSync parity, ss-match: the composition each recording performs, with its movement, kept with the credits.
+CREATE TABLE recording_work (
+  work_id         INTEGER NOT NULL REFERENCES work(id) ON DELETE CASCADE,
+  recording       TEXT    NOT NULL,
+  mb_work_id      TEXT    NOT NULL,
+  composition     TEXT    NOT NULL,
+  movement        TEXT    NOT NULL,
+  movement_number INTEGER NOT NULL,
+  movement_total  INTEGER NOT NULL,
+  PRIMARY KEY (work_id, recording)
+) WITHOUT ROWID;

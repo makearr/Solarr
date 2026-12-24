@@ -333,6 +333,19 @@ export function LibraryNaming() {
             checked={taggingDraft.fill_empty ?? true}
             onChange={(checked) => setTaggingDraft({ ...taggingDraft, fill_empty: checked })}
           />
+          <label className="flex flex-col gap-1 text-sm">
+            {t("libraryNaming.classical")}
+            <select
+              value={taggingDraft.classical_mode ?? "auto"}
+              onChange={(event) => setTaggingDraft({ ...taggingDraft, classical_mode: event.target.value as "auto" | "on" | "off" })}
+              className={`${inputStyle} w-fit`}
+            >
+              <option value="auto">{t("libraryNaming.classicalAuto")}</option>
+              <option value="on">{t("libraryNaming.classicalOn")}</option>
+              <option value="off">{t("libraryNaming.classicalOff")}</option>
+            </select>
+            <span className="text-xs text-ink-muted">{t("libraryNaming.classicalHelp")}</span>
+          </label>
           <Toggle
             label={t("libraryNaming.checkTheAudioAfterTagging")}
             help={t("libraryNaming.tagsACopyAndKeepsIt")}

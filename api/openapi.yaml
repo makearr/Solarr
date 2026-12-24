@@ -17707,6 +17707,7 @@ components:
         title: { type: string }
         medium_title: { type: string, description: The disc's own name ("Live in Berlin"); absent for most discs. }
         artist_credit: { type: string, description: The track's credited artists when they are not the album's; absent otherwise. }
+        composition: { type: string, description: The larger work the track is a movement of; absent otherwise. }
         in_edition: { $ref: "#/components/schemas/PartEdition" }
         runtime_ms: { type: integer, format: int64 }
         date: { type: string }
@@ -18882,6 +18883,12 @@ components:
           description: >-
             Tag a copy and keep it only when its audio packets equal the original's; on unless switched off. Absent
             in a change keeps what the library has.
+        classical_mode:
+          type: string
+          enum: [auto, "on", "off"]
+          description: >-
+            Which albums get work, movement, composer and conductor tags and are grouped by work: those whose genre
+            is classical (auto), all, or none. Absent in a change keeps what the library has.
 
     PoolSize:
       type: object

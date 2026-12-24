@@ -34,6 +34,33 @@ func (q *Queries) CreateRecordingCredit(ctx context.Context, arg CreateRecording
 	return err
 }
 
+const createRecordingWork = `-- name: CreateRecordingWork :exec
+INSERT OR IGNORE INTO recording_work (work_id, recording, mb_work_id, composition, movement, movement_number, movement_total) VALUES (?, ?, ?, ?, ?, ?, ?)
+`
+
+type CreateRecordingWorkParams struct {
+	WorkID         int64
+	Recording      string
+	MbWorkID       string
+	Composition    string
+	Movement       string
+	MovementNumber int64
+	MovementTotal  int64
+}
+
+func (q *Queries) CreateRecordingWork(ctx context.Context, arg CreateRecordingWorkParams) error {
+	_, err := q.db.ExecContext(ctx, createRecordingWork,
+		arg.WorkID,
+		arg.Recording,
+		arg.MbWorkID,
+		arg.Composition,
+		arg.Movement,
+		arg.MovementNumber,
+		arg.MovementTotal,
+	)
+	return err
+}
+
 const deleteRecordingCredits = `-- name: DeleteRecordingCredits :exec
 DELETE FROM recording_credit WHERE work_id = ?
 `
@@ -41,6 +68,29 @@ DELETE FROM recording_credit WHERE work_id = ?
 func (q *Queries) DeleteRecordingCredits(ctx context.Context, workID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteRecordingCredits, workID)
 	return err
+}
+
+const deleteRecordingWorks = `-- name: DeleteRecordingWorks :exec
+DELETE FROM recording_work WHERE work_id = ?
+`
+
+func (q *Queries) DeleteRecordingWorks(ctx context.Context, workID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteRecordingWorks, workID)
+	return err
+}
+
+const getWorkGenreNames = `-- name: GetWorkGenreNames :one
+SELECT CAST(COALESCE(group_concat(t.name, '; '), '') AS TEXT) AS genres
+FROM tag_assignment ta JOIN tag t ON t.id = ta.tag_id
+WHERE ta.subject_type = 'work' AND ta.subject_id = ?1
+`
+
+// A work's genres of every source, '; ' separated: what decides whether it is classical.
+func (q *Queries) GetWorkGenreNames(ctx context.Context, workID int64) (string, error) {
+	row := q.db.QueryRowContext(ctx, getWorkGenreNames, workID)
+	var genres string
+	err := row.Scan(&genres)
+	return genres, err
 }
 
 const listRecordingCredits = `-- name: ListRecordingCredits :many
@@ -89,11 +139,56 @@ func (q *Queries) ListRecordingCredits(ctx context.Context, arg ListRecordingCre
 	return items, nil
 }
 
+const listRecordingWorks = `-- name: ListRecordingWorks :many
+SELECT recording, mb_work_id, composition, movement, movement_number, movement_total FROM recording_work WHERE work_id = ? ORDER BY recording
+`
+
+type ListRecordingWorksRow struct {
+	Recording      string
+	MbWorkID       string
+	Composition    string
+	Movement       string
+	MovementNumber int64
+	MovementTotal  int64
+}
+
+func (q *Queries) ListRecordingWorks(ctx context.Context, workID int64) ([]ListRecordingWorksRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRecordingWorks, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRecordingWorksRow{}
+	for rows.Next() {
+		var i ListRecordingWorksRow
+		if err := rows.Scan(
+			&i.Recording,
+			&i.MbWorkID,
+			&i.Composition,
+			&i.Movement,
+			&i.MovementNumber,
+			&i.MovementTotal,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorksToAskCredits = `-- name: ListWorksToAskCredits :many
 
 SELECT w.id AS work_id, CAST((SELECT ee.external_id FROM edition e
     JOIN edition_external_id ee ON ee.edition_id = e.id AND ee.provider = ?1
-    WHERE e.work_id = w.id ORDER BY e.is_default DESC, e.id, ee.confidence DESC LIMIT 1) AS TEXT) AS release_id
+    WHERE e.work_id = w.id ORDER BY e.is_default DESC, e.id, ee.confidence DESC LIMIT 1) AS TEXT) AS release_id,
+  CAST(COALESCE((SELECT group_concat(t.name, '; ') FROM tag_assignment ta JOIN tag t ON t.id = ta.tag_id
+    WHERE ta.subject_type = 'work' AND ta.subject_id = w.id), '') AS TEXT) AS genres
 FROM work w
 WHERE w.id > ?2
   AND EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id
@@ -118,6 +213,7 @@ type ListWorksToAskCreditsParams struct {
 type ListWorksToAskCreditsRow struct {
 	WorkID    int64
 	ReleaseID string
+	Genres    string
 }
 
 // Who made a work's recordings (recording_credit), asked of the provider once per release.
@@ -137,7 +233,7 @@ func (q *Queries) ListWorksToAskCredits(ctx context.Context, arg ListWorksToAskC
 	items := []ListWorksToAskCreditsRow{}
 	for rows.Next() {
 		var i ListWorksToAskCreditsRow
-		if err := rows.Scan(&i.WorkID, &i.ReleaseID); err != nil {
+		if err := rows.Scan(&i.WorkID, &i.ReleaseID, &i.Genres); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

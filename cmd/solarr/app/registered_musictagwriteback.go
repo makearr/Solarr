@@ -69,7 +69,7 @@ func (p *process) tagRoots(context.Context) ([]music.TagRoot, error) {
 				roots = append(roots, music.TagRoot{ID: root.ID, Path: root.Path, Options: music.TagOptions{
 					WriteIDs: tagging.WriteIDs, ReplaceIDs: tagging.ReplaceIDs,
 					WriteMetadata: tagging.WriteMetadata, EmbedCover: tagging.EmbedCover, Navidrome: tagging.Navidrome, CopyLinkedFiles: tagging.CopyLinkedFiles,
-					FillEmpty: tagging.FillEmpty, VerifyAudio: tagging.VerifyAudio,
+					FillEmpty: tagging.FillEmpty, VerifyAudio: tagging.VerifyAudio, Classical: tagging.Classical,
 				}})
 				break
 			}

@@ -21,7 +21,7 @@ from mutagen.aiff import AIFF
 from mutagen.easyid3 import EasyID3
 from mutagen.easymp4 import EasyMP4Tags
 from mutagen.flac import FLAC, Picture
-from mutagen.id3 import APIC, ID3
+from mutagen.id3 import APIC, ID3, MVIN
 from mutagen.mp3 import MP3
 from mutagen.mp4 import MP4, MP4Cover
 from mutagen.oggopus import OggOpus
@@ -50,6 +50,56 @@ for role in CREDIT_ROLES:
     name = "MusicBrainz %s Id" % role.capitalize()
     EasyID3.RegisterTXXXKey("musicbrainz_%sid" % role, name)
     EasyMP4Tags.RegisterFreeformKey("musicbrainz_%sid" % role, name)
+
+# What a classical file says it performs, in Picard's places.
+EasyID3.RegisterTXXXKey("work", "WORK")
+EasyID3.RegisterTXXXKey("musicbrainz_workid", "MusicBrainz Work Id")
+EasyID3.RegisterTextKey("grouping", "TIT1")
+EasyID3.RegisterTextKey("movementname", "MVNM")
+EasyMP4Tags.RegisterTextKey("work", "\xa9wrk")
+EasyMP4Tags.RegisterTextKey("grouping", "\xa9grp")
+EasyMP4Tags.RegisterTextKey("movementname", "\xa9mvn")
+EasyMP4Tags.RegisterIntKey("movement", "\xa9mvi")
+EasyMP4Tags.RegisterIntKey("movementtotal", "\xa9mvc")
+EasyMP4Tags.RegisterFreeformKey("musicbrainz_workid", "MusicBrainz Work Id")
+
+
+def movement_part(index):
+    """ID3 keeps a movement's number and the work's count in one frame, "2/4"; index picks one of the two."""
+    def parts(id3):
+        frame = id3.get("MVIN")
+        numbers = str(frame.text[0]).split("/") if frame and frame.text else []
+        return (numbers + ["", ""])[:2]
+
+    def write(id3, numbers):
+        if not any(numbers):
+            id3.delall("MVIN")
+        elif numbers[1]:
+            id3.add(MVIN(encoding=3, text=["%s/%s" % (numbers[0] or "0", numbers[1])]))
+        else:
+            id3.add(MVIN(encoding=3, text=[numbers[0]]))
+
+    def get(id3, key):
+        number = parts(id3)[index]
+        if number in ("", "0"):
+            raise KeyError(key)
+        return [number]
+
+    def set_(id3, key, value):
+        numbers = parts(id3)
+        numbers[index] = value[0]
+        write(id3, numbers)
+
+    def delete(id3, key):
+        numbers = parts(id3)
+        numbers[index] = ""
+        write(id3, numbers)
+
+    return get, set_, delete
+
+
+EasyID3.RegisterKey("movement", *movement_part(0))
+EasyID3.RegisterKey("movementtotal", *movement_part(1))
 
 # A value holding this is a list.
 LIST_SEPARATOR = "\x1f"

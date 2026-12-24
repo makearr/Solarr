@@ -196,6 +196,9 @@ func (a WorkDetail) partRows(mediaType string, from []library.PartDetail) []apis
 			ExternalIDs: externalIDs, AltNumbers: detail.AltNumbers, Number: detail.Part.MediaRef,
 			MediumTitle: detail.MediumTitle, ArtistCredit: detail.ArtistCredit,
 		}
+		if composed := detail.Composition; composed != nil {
+			row.Composition = composed.Work
+		}
 		if a.PartPosition != nil {
 			row.Section, row.Number = a.PartPosition(mediaType, detail.Part.MediaRef)
 		}

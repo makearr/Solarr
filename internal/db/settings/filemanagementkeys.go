@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"cmp"
 	"context"
 
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
@@ -83,6 +84,10 @@ var (
 	TagVerifyAudioKey = NewLibraryKey(LibrarySettingDef{
 		Key: "tagging.verify_audio", Tier: TierAdvanced, Section: "tagging", OwnYAML: true,
 	}, true)
+	TagClassicalKey = NewLibraryKey(LibrarySettingDef{
+		Key: "tagging.classical_mode", Tier: TierAdvanced, Section: "tagging", OwnYAML: true,
+		Choices: []string{ClassicalAuto, ClassicalOn, ClassicalOff},
+	}, ClassicalAuto)
 )
 
 // fileManagementFromLibrarySettings overlays a library's saved file keys on the rest of its file management.
@@ -109,6 +114,7 @@ func fileManagementFromLibrarySettings(base FileManagement, snapshot *Snapshot, 
 	base.Tagging.Navidrome = GetLibrary(snapshot, id, NavidromeProfileKey)
 	base.Tagging.CopyLinkedFiles = GetLibrary(snapshot, id, TagCopyLinkedFilesKey)
 	base.Tagging.VerifyAudio = GetLibrary(snapshot, id, TagVerifyAudioKey)
+	base.Tagging.Classical = GetLibrary(snapshot, id, TagClassicalKey)
 	return base
 }
 
@@ -128,6 +134,7 @@ func storeFileKeys(ctx context.Context, queries *settingsdb.Queries, categoryID 
 		WriteMetadataToTagsKey.def.Key: f.Tagging.WriteMetadata, EmbedCoverInTagsKey.def.Key: f.Tagging.EmbedCover,
 		FillEmptyTagsKey.def.Key: f.Tagging.FillEmpty, MergeArtistAliasesKey.def.Key: f.MergeArtistAliases, NavidromeProfileKey.def.Key: f.Tagging.Navidrome,
 		TagCopyLinkedFilesKey.def.Key: f.Tagging.CopyLinkedFiles, TagVerifyAudioKey.def.Key: f.Tagging.VerifyAudio,
+		TagClassicalKey.def.Key:     cmp.Or(f.Tagging.Classical, ClassicalAuto),
 		MediaServerFilesKey.def.Key: f.MediaServerFiles, SharedFileFallbackKey.def.Key: string(fallback),
 	} {
 		if err := putLibrarySetting(ctx, queries, categoryID, key, value); err != nil {
