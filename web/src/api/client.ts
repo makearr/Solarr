@@ -1,3 +1,4 @@
+import { underBase } from "@/lib/base";
 import { t } from "@/lib/i18n";
 import { showToast } from "@/lib/toast";
 import createClient from "openapi-fetch";
@@ -10,7 +11,7 @@ import { fromBase64, hasSecret, sealSecrets, sealWith } from "./seal";
  *  api/openapi.yaml by client.test.ts -- getting this wrong does not fail
  *  loudly, it falls through to the SPA handler and returns index.html with a
  *  200, so every query silently yields nothing. */
-export const API_PREFIX = "/api/v1";
+export const API_PREFIX = underBase("/api/v1");
 
 // Typed from schema.d.ts, generated from api/openapi.yaml (ADR-31).
 // See documentation/contributing/api-generation.md.

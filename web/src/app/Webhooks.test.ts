@@ -11,7 +11,7 @@ describe("outgoingProblems", () => {
 
   it("names every missing piece", () => {
     expect(outgoingProblems({ ...good, name: " ", preset: "", address: "ftp://x", events: [] })).toEqual([
-      "webhooks.needName", "webhooks.needPreset", "webhooks.needAddress", "webhooks.needEvent",
+      "webhooks.needName", "webhooks.needPreset", "webhooks.needAddress",
     ]);
   });
 

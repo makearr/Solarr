@@ -58,6 +58,7 @@ type RestoredFrom struct {
 	BackupAt           time.Time `json:"backup_at"`
 	HistoryLostSeconds int64     `json:"history_lost_seconds"`
 	CorruptPath        string    `json:"corrupt_path,omitempty"`
+	ReplacedPath       string    `json:"replaced_kept_at,omitempty"`
 	RejectedBackups    []string  `json:"rejected_backups,omitempty"`
 }
 
@@ -104,6 +105,7 @@ func Reconcile(
 			BackupAt:           cause.BackupAt,
 			HistoryLostSeconds: int64(cause.HistoryLost(cl.Now()).Seconds()),
 			CorruptPath:        cause.CorruptPath,
+			ReplacedPath:       cause.ReplacedPath,
 			RejectedBackups:    cause.Rejected,
 		})
 	}

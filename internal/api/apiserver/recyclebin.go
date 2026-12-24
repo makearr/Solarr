@@ -56,6 +56,8 @@ type RecycleBinEntryRow struct {
 	OriginalPath, Reason  string
 	SizeBytes             int64
 	RecycledAt, ExpiresAt int64
+	// By is the job or user that recycled it, "" when not recorded.
+	By string
 }
 
 // RecycleBinContents lists the recycle bins and empties them.
@@ -82,7 +84,7 @@ func (s *Server) ListRecycleBinEntries(w http.ResponseWriter, r *http.Request) {
 	for i, entry := range entries {
 		out.Entries[i] = gen.RecycleBinEntry{
 			Id: entry.ID, OriginalPath: entry.OriginalPath, Reason: entry.Reason, SizeBytes: entry.SizeBytes,
-			RecycledAt: entry.RecycledAt, ExpiresAt: entry.ExpiresAt,
+			RecycledAt: entry.RecycledAt, ExpiresAt: entry.ExpiresAt, By: entry.By,
 		}
 	}
 	writeJSON(w, s.logger, http.StatusOK, out)

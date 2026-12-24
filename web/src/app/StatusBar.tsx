@@ -1,3 +1,4 @@
+import { underBase } from "@/lib/base";
 import { t } from "@/lib/i18n";
 import { Fragment, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -164,7 +165,7 @@ export function StatusBar() {
       </span>
     ),
     version: about.data?.version && (
-      <a href="/about" className="shrink-0 font-mono text-ink-muted hover:text-ink hover:underline" title={t("statusBar.aboutSolarr")}>
+      <a href={underBase("/about")} className="shrink-0 font-mono text-ink-muted hover:text-ink hover:underline" title={t("statusBar.aboutSolarr")}>
         v{about.data.version}
       </a>
     ),

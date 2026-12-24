@@ -1,3 +1,4 @@
+import { underBase } from "@/lib/base";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -133,7 +134,7 @@ export function CropImage({ url, aspect, round = false, subject, title, onClose,
           <div className="flex min-h-0 justify-center overflow-auto">
             <div ref={frame} className="relative inline-block max-w-full select-none" onPointerMove={onMove} onPointerUp={() => setDrag(null)} onPointerCancel={() => setDrag(null)}>
               <img
-                src={`/api/v1/images/original?url=${encodeURIComponent(url)}`}
+                src={underBase(`/api/v1/images/original?url=${encodeURIComponent(url)}`)}
                 alt={title}
                 draggable={false}
                 referrerPolicy="no-referrer"

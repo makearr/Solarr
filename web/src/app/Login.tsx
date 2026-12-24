@@ -1,3 +1,4 @@
+import { underBase } from "@/lib/base";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { t } from "@/lib/i18n";
@@ -35,7 +36,7 @@ export function Login() {
 
       <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 p-6">
         <div className="flex flex-col items-center gap-3">
-          <img src="/favicon.svg" alt="" className="size-24" />
+          <img src={underBase("/favicon.svg")} alt="" className="size-24" />
           <span className="text-2xl font-semibold tracking-tight">{t("about.solarr")}</span>
         </div>
         <form

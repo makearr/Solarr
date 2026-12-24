@@ -38,7 +38,6 @@ export function outgoingProblems(form: OutgoingForm): string[] {
       problems.push("webhooks.needAddress");
     }
   }
-  if (form.events.length === 0) problems.push("webhooks.needEvent");
   return problems;
 }
 
@@ -213,6 +212,7 @@ function OutgoingForm({ vocabulary, hook, onDone, onCancel }: {
       </div>
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium">{t("webhooks.events")}</legend>
+        <p className="text-xs text-ink-muted">{t("webhooks.eventsNote")}</p>
         {groups.map((group) => (
           <div key={group} className="flex flex-col gap-1">
             <span className="text-xs font-medium text-ink-muted">{tOr(`webhooks.group.${group}`, group)}</span>

@@ -3289,6 +3289,30 @@ func (e RequestState) Valid() bool {
 	}
 }
 
+// Defines values for RestorePreviewKey.
+const (
+	RestorePreviewKeyDifferent  RestorePreviewKey = "different"
+	RestorePreviewKeyFromBackup RestorePreviewKey = "from_backup"
+	RestorePreviewKeySame       RestorePreviewKey = "same"
+	RestorePreviewKeyUnknown    RestorePreviewKey = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the RestorePreviewKey enum.
+func (e RestorePreviewKey) Valid() bool {
+	switch e {
+	case RestorePreviewKeyDifferent:
+		return true
+	case RestorePreviewKeyFromBackup:
+		return true
+	case RestorePreviewKeySame:
+		return true
+	case RestorePreviewKeyUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RetagFileSkip.
 const (
 	RetagFileSkipEmpty      RetagFileSkip = ""
@@ -3385,6 +3409,24 @@ func (e RootFolderWarningCode) Valid() bool {
 	}
 }
 
+// Defines values for RuleBroken.
+const (
+	RuleBrokenLibrary RuleBroken = "library"
+	RuleBrokenTag     RuleBroken = "tag"
+)
+
+// Valid indicates whether the value is a known member of the RuleBroken enum.
+func (e RuleBroken) Valid() bool {
+	switch e {
+	case RuleBrokenLibrary:
+		return true
+	case RuleBrokenTag:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RuleConditionField.
 const (
 	RuleConditionFieldAnilist   RuleConditionField = "anilist"
@@ -3409,6 +3451,54 @@ func (e RuleConditionField) Valid() bool {
 	case RuleConditionFieldLanguage:
 		return true
 	case RuleConditionFieldUnmatched:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuleRunOutcome.
+const (
+	RuleRunOutcomeAdultLibrary      RuleRunOutcome = "adult_library"
+	RuleRunOutcomeAlreadySent       RuleRunOutcome = "already_sent"
+	RuleRunOutcomeConnectionGone    RuleRunOutcome = "connection_gone"
+	RuleRunOutcomeConnectionLibrary RuleRunOutcome = "connection_library"
+	RuleRunOutcomeConnectionOff     RuleRunOutcome = "connection_off"
+	RuleRunOutcomeLibrary           RuleRunOutcome = "library"
+	RuleRunOutcomeLimited           RuleRunOutcome = "limited"
+	RuleRunOutcomeMediaType         RuleRunOutcome = "media_type"
+	RuleRunOutcomeReason            RuleRunOutcome = "reason"
+	RuleRunOutcomeSent              RuleRunOutcome = "sent"
+	RuleRunOutcomeTag               RuleRunOutcome = "tag"
+	RuleRunOutcomeTagLimit          RuleRunOutcome = "tag_limit"
+)
+
+// Valid indicates whether the value is a known member of the RuleRunOutcome enum.
+func (e RuleRunOutcome) Valid() bool {
+	switch e {
+	case RuleRunOutcomeAdultLibrary:
+		return true
+	case RuleRunOutcomeAlreadySent:
+		return true
+	case RuleRunOutcomeConnectionGone:
+		return true
+	case RuleRunOutcomeConnectionLibrary:
+		return true
+	case RuleRunOutcomeConnectionOff:
+		return true
+	case RuleRunOutcomeLibrary:
+		return true
+	case RuleRunOutcomeLimited:
+		return true
+	case RuleRunOutcomeMediaType:
+		return true
+	case RuleRunOutcomeReason:
+		return true
+	case RuleRunOutcomeSent:
+		return true
+	case RuleRunOutcomeTag:
+		return true
+	case RuleRunOutcomeTagLimit:
 		return true
 	default:
 		return false
@@ -12325,6 +12415,9 @@ type RecycleBinEmptied struct {
 
 // RecycleBinEntry defines model for RecycleBinEntry.
 type RecycleBinEntry struct {
+	// By The job or user that recycled it, empty when not recorded.
+	By string `json:"by"`
+
 	// ExpiresAt Unix seconds.
 	ExpiresAt    int64  `json:"expires_at"`
 	Id           int64  `json:"id"`
@@ -12529,6 +12622,58 @@ type RequestView struct {
 	WorkId *int64 `json:"work_id,omitempty"`
 }
 
+// RestoreDatabase defines model for RestoreDatabase.
+type RestoreDatabase struct {
+	Name   string `json:"name"`
+	Schema int    `json:"schema"`
+}
+
+// RestoreDone The newest restore that went through.
+type RestoreDone struct {
+	At time.Time `json:"at"`
+
+	// Kept The folder holding the replaced databases.
+	Kept string `json:"kept"`
+
+	// SearchHeld Searching waits until every library has been scanned again.
+	SearchHeld bool `json:"search_held"`
+
+	// TakenAt When the backup was made; absent when it does not say.
+	TakenAt *time.Time `json:"taken_at,omitempty"`
+}
+
+// RestorePreview defines model for RestorePreview.
+type RestorePreview struct {
+	Databases []RestoreDatabase `json:"databases"`
+	Key       RestorePreviewKey `json:"key"`
+
+	// Problems Why it cannot be restored; none means it can.
+	Problems []string   `json:"problems"`
+	TakenAt  *time.Time `json:"taken_at,omitempty"`
+
+	// Version The build that made the backup; absent for an older bundle.
+	Version *string `json:"version,omitempty"`
+}
+
+// RestorePreviewKey defines model for RestorePreview.Key.
+type RestorePreviewKey string
+
+// RestoreStatus defines model for RestoreStatus.
+type RestoreStatus struct {
+	// Last The newest restore that went through.
+	Last *RestoreDone `json:"last,omitempty"`
+
+	// Pending A restore waits for the next start.
+	Pending       bool            `json:"pending"`
+	Preview       *RestorePreview `json:"preview,omitempty"`
+	UploadedBytes int64           `json:"uploaded_bytes"`
+}
+
+// RestoreUpload defines model for RestoreUpload.
+type RestoreUpload struct {
+	UploadedBytes int64 `json:"uploaded_bytes"`
+}
+
 // RetagFile defines model for RetagFile.
 type RetagFile struct {
 	Changes []struct {
@@ -12682,6 +12827,24 @@ type RootRenamePlan struct {
 	RootFolderId int64     `json:"root_folder_id"`
 }
 
+// Rule defines model for Rule.
+type Rule struct {
+	// Broken Conditions naming something that is gone, so the rule can never match.
+	Broken     *[]RuleBroken `json:"broken,omitempty"`
+	CategoryId int64         `json:"category_id"`
+	Enabled    bool          `json:"enabled"`
+	Event      string        `json:"event"`
+	Id         int64         `json:"id"`
+	MediaType  string        `json:"media_type"`
+	Name       string        `json:"name"`
+	Reason     string        `json:"reason"`
+	TagId      int64         `json:"tag_id"`
+	WebhookId  int64         `json:"webhook_id"`
+}
+
+// RuleBroken defines model for Rule.Broken.
+type RuleBroken string
+
 // RuleCondition defines model for RuleCondition.
 type RuleCondition struct {
 	Field RuleConditionField `json:"field"`
@@ -12692,6 +12855,35 @@ type RuleCondition struct {
 
 // RuleConditionField defines model for RuleCondition.Field.
 type RuleConditionField string
+
+// RuleRun defines model for RuleRun.
+type RuleRun struct {
+	At      time.Time      `json:"at"`
+	Outcome RuleRunOutcome `json:"outcome"`
+	Subject string         `json:"subject"`
+}
+
+// RuleRunOutcome defines model for RuleRun.Outcome.
+type RuleRunOutcome string
+
+// RuleWrite defines model for RuleWrite.
+type RuleWrite struct {
+	// CategoryId Only this library; 0 is any.
+	CategoryId *int64 `json:"category_id,omitempty"`
+	Enabled    *bool  `json:"enabled,omitempty"`
+	Event      string `json:"event"`
+
+	// MediaType Only this media type; empty is any.
+	MediaType *string `json:"media_type,omitempty"`
+	Name      string  `json:"name"`
+
+	// Reason Only this reason code of a failure or health check; empty is any.
+	Reason *string `json:"reason,omitempty"`
+
+	// TagId Only items with this tag in effect; 0 is any.
+	TagId     *int64 `json:"tag_id,omitempty"`
+	WebhookId int64  `json:"webhook_id"`
+}
 
 // RunningConversion defines model for RunningConversion.
 type RunningConversion struct {
@@ -16471,6 +16663,18 @@ type ListLogsParams struct {
 // ListLogsParamsLevel defines parameters for ListLogs.
 type ListLogsParamsLevel string
 
+// ScheduleRestoreJSONBody defines body for ScheduleRestore for application/json ContentType.
+type ScheduleRestoreJSONBody struct {
+	// AcceptUnreadableSecrets Restore although stored passwords and keys cannot be read.
+	AcceptUnreadableSecrets *bool `json:"accept_unreadable_secrets,omitempty"`
+}
+
+// UploadRestoreParams defines parameters for UploadRestore.
+type UploadRestoreParams struct {
+	// Offset Bytes already held; 0 starts over.
+	Offset int64 `form:"offset" json:"offset"`
+}
+
 // ListTagsParams defines parameters for ListTags.
 type ListTagsParams struct {
 	GenreTree *string `form:"genre_tree,omitempty" json:"genre_tree,omitempty"`
@@ -17532,6 +17736,15 @@ type SetRootFolderOnlineJSONRequestBody SetRootFolderOnlineJSONBody
 // RenameRootFolderJSONRequestBody defines body for RenameRootFolder for application/json ContentType.
 type RenameRootFolderJSONRequestBody RenameRootFolderJSONBody
 
+// AddRuleJSONRequestBody defines body for AddRule for application/json ContentType.
+type AddRuleJSONRequestBody = RuleWrite
+
+// PreviewRuleJSONRequestBody defines body for PreviewRule for application/json ContentType.
+type PreviewRuleJSONRequestBody = RuleWrite
+
+// UpdateRuleJSONRequestBody defines body for UpdateRule for application/json ContentType.
+type UpdateRuleJSONRequestBody = RuleWrite
+
 // SetPoolSizeJSONRequestBody defines body for SetPoolSize for application/json ContentType.
 type SetPoolSizeJSONRequestBody = PoolSize
 
@@ -17615,6 +17828,9 @@ type BuildDiagnosticsJSONRequestBody BuildDiagnosticsJSONBody
 
 // ReportClientErrorJSONRequestBody defines body for ReportClientError for application/json ContentType.
 type ReportClientErrorJSONRequestBody = ClientError
+
+// ScheduleRestoreJSONRequestBody defines body for ScheduleRestore for application/json ContentType.
+type ScheduleRestoreJSONRequestBody ScheduleRestoreJSONBody
 
 // CreateTagJSONRequestBody defines body for CreateTag for application/json ContentType.
 type CreateTagJSONRequestBody CreateTagJSONBody
@@ -18857,6 +19073,24 @@ type ServerInterface interface {
 	// AcceptVanishedFiles Accept the files a full scan found gone as deleted (section 10.4). Administrator only.
 	// (POST /rootfolders/{id}/vanished/accept)
 	AcceptVanishedFiles(w http.ResponseWriter, r *http.Request, id int64)
+	// ListRules Every rule. Administrator only.
+	// (GET /rules)
+	ListRules(w http.ResponseWriter, r *http.Request)
+	// AddRule Add a rule (an event with conditions, sent to one webhook). Administrator only.
+	// (POST /rules)
+	AddRule(w http.ResponseWriter, r *http.Request)
+	// PreviewRule What an unsaved rule would have done with the latest 20 events of its kind. Sends nothing. Administrator only.
+	// (POST /rules/preview)
+	PreviewRule(w http.ResponseWriter, r *http.Request)
+	// DeleteRule Remove a rule and its history. Administrator only.
+	// (DELETE /rules/{id})
+	DeleteRule(w http.ResponseWriter, r *http.Request, id int64)
+	// UpdateRule Replace a rule. Administrator only.
+	// (PUT /rules/{id})
+	UpdateRule(w http.ResponseWriter, r *http.Request, id int64)
+	// ListRuleRuns What a rule did with its latest events and why it did nothing, newest first, at most 100. Administrator only.
+	// (GET /rules/{id}/runs)
+	ListRuleRuns(w http.ResponseWriter, r *http.Request, id int64)
 	// ListScans Each library scan under way, with how far it has come.
 	// (GET /scans)
 	ListScans(w http.ResponseWriter, r *http.Request)
@@ -19055,6 +19289,9 @@ type ServerInterface interface {
 	// DownloadLatestBackup Download the newest backup bundle. Administrator only.
 	// (GET /system/backups/latest)
 	DownloadLatestBackup(w http.ResponseWriter, r *http.Request)
+	// DownloadBackupWithoutKey Download the newest backup bundle with the encryption key removed. Administrator only.
+	// (GET /system/backups/latest-without-key)
+	DownloadBackupWithoutKey(w http.ResponseWriter, r *http.Request)
 	// BuildDiagnostics Gather a redacted diagnostics bundle to read before downloading. Nothing is sent anywhere.
 	// (POST /system/diagnostics)
 	BuildDiagnostics(w http.ResponseWriter, r *http.Request)
@@ -19079,6 +19316,21 @@ type ServerInterface interface {
 	// ReviewLogProblem Mark a problem seen until it happens again.
 	// (POST /system/logs/problems/{id}/reviewed)
 	ReviewLogProblem(w http.ResponseWriter, r *http.Request, id string)
+	// CancelRestore Drop the upload and a scheduled restore. Administrator only.
+	// (DELETE /system/restore)
+	CancelRestore(w http.ResponseWriter, r *http.Request)
+	// GetRestore Where a restore stands. Administrator only.
+	// (GET /system/restore)
+	GetRestore(w http.ResponseWriter, r *http.Request)
+	// ScheduleRestore Back up the current databases and restore the checked upload at the next start. Administrator only.
+	// (POST /system/restore)
+	ScheduleRestore(w http.ResponseWriter, r *http.Request)
+	// CheckRestore Unpack and check the upload; nothing current is touched. Administrator only.
+	// (POST /system/restore/check)
+	CheckRestore(w http.ResponseWriter, r *http.Request)
+	// UploadRestore Upload one chunk (at most 8 MiB) of a backup bundle. Administrator only.
+	// (PUT /system/restore/upload)
+	UploadRestore(w http.ResponseWriter, r *http.Request, params UploadRestoreParams)
 	// ListTags The tag tree, every genre tree's and the free labels, by name; genre tree narrows it to one ("" for the free labels).
 	// (GET /tags)
 	ListTags(w http.ResponseWriter, r *http.Request, params ListTagsParams)
@@ -21640,6 +21892,42 @@ func (_ Unimplemented) AcceptVanishedFiles(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListRules Every rule. Administrator only.
+// (GET /rules)
+func (_ Unimplemented) ListRules(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddRule Add a rule (an event with conditions, sent to one webhook). Administrator only.
+// (POST /rules)
+func (_ Unimplemented) AddRule(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewRule What an unsaved rule would have done with the latest 20 events of its kind. Sends nothing. Administrator only.
+// (POST /rules/preview)
+func (_ Unimplemented) PreviewRule(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteRule Remove a rule and its history. Administrator only.
+// (DELETE /rules/{id})
+func (_ Unimplemented) DeleteRule(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateRule Replace a rule. Administrator only.
+// (PUT /rules/{id})
+func (_ Unimplemented) UpdateRule(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListRuleRuns What a rule did with its latest events and why it did nothing, newest first, at most 100. Administrator only.
+// (GET /rules/{id}/runs)
+func (_ Unimplemented) ListRuleRuns(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListScans Each library scan under way, with how far it has come.
 // (GET /scans)
 func (_ Unimplemented) ListScans(w http.ResponseWriter, r *http.Request) {
@@ -22036,6 +22324,12 @@ func (_ Unimplemented) DownloadLatestBackup(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// DownloadBackupWithoutKey Download the newest backup bundle with the encryption key removed. Administrator only.
+// (GET /system/backups/latest-without-key)
+func (_ Unimplemented) DownloadBackupWithoutKey(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // BuildDiagnostics Gather a redacted diagnostics bundle to read before downloading. Nothing is sent anywhere.
 // (POST /system/diagnostics)
 func (_ Unimplemented) BuildDiagnostics(w http.ResponseWriter, r *http.Request) {
@@ -22081,6 +22375,36 @@ func (_ Unimplemented) ListLogProblems(w http.ResponseWriter, r *http.Request) {
 // ReviewLogProblem Mark a problem seen until it happens again.
 // (POST /system/logs/problems/{id}/reviewed)
 func (_ Unimplemented) ReviewLogProblem(w http.ResponseWriter, r *http.Request, id string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelRestore Drop the upload and a scheduled restore. Administrator only.
+// (DELETE /system/restore)
+func (_ Unimplemented) CancelRestore(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetRestore Where a restore stands. Administrator only.
+// (GET /system/restore)
+func (_ Unimplemented) GetRestore(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ScheduleRestore Back up the current databases and restore the checked upload at the next start. Administrator only.
+// (POST /system/restore)
+func (_ Unimplemented) ScheduleRestore(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CheckRestore Unpack and check the upload; nothing current is touched. Administrator only.
+// (POST /system/restore/check)
+func (_ Unimplemented) CheckRestore(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UploadRestore Upload one chunk (at most 8 MiB) of a backup bundle. Administrator only.
+// (PUT /system/restore/upload)
+func (_ Unimplemented) UploadRestore(w http.ResponseWriter, r *http.Request, params UploadRestoreParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33489,6 +33813,126 @@ func (siw *ServerInterfaceWrapper) AcceptVanishedFiles(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListRules operation middleware
+func (siw *ServerInterfaceWrapper) ListRules(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRules(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddRule operation middleware
+func (siw *ServerInterfaceWrapper) AddRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewRule operation middleware
+func (siw *ServerInterfaceWrapper) PreviewRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRule(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateRule operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateRule(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRuleRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListRuleRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRuleRuns(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListScans operation middleware
 func (siw *ServerInterfaceWrapper) ListScans(w http.ResponseWriter, r *http.Request) {
 
@@ -34695,6 +35139,20 @@ func (siw *ServerInterfaceWrapper) DownloadLatestBackup(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// DownloadBackupWithoutKey operation middleware
+func (siw *ServerInterfaceWrapper) DownloadBackupWithoutKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadBackupWithoutKey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // BuildDiagnostics operation middleware
 func (siw *ServerInterfaceWrapper) BuildDiagnostics(w http.ResponseWriter, r *http.Request) {
 
@@ -34867,6 +35325,95 @@ func (siw *ServerInterfaceWrapper) ReviewLogProblem(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReviewLogProblem(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelRestore operation middleware
+func (siw *ServerInterfaceWrapper) CancelRestore(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelRestore(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRestore operation middleware
+func (siw *ServerInterfaceWrapper) GetRestore(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRestore(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ScheduleRestore operation middleware
+func (siw *ServerInterfaceWrapper) ScheduleRestore(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ScheduleRestore(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckRestore operation middleware
+func (siw *ServerInterfaceWrapper) CheckRestore(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckRestore(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadRestore operation middleware
+func (siw *ServerInterfaceWrapper) UploadRestore(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UploadRestoreParams
+
+	// ------------- Required query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadRestore(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -38540,6 +39087,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/system/backups/latest", wrapper.DownloadLatestBackup)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/system/backups/latest-without-key", wrapper.DownloadBackupWithoutKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/system/restore", wrapper.CancelRestore)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/system/restore", wrapper.GetRestore)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/system/restore", wrapper.ScheduleRestore)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/system/restore/upload", wrapper.UploadRestore)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/system/restore/check", wrapper.CheckRestore)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/system/health", wrapper.GetSystemHealth)
 	})
 	r.Group(func(r chi.Router) {
@@ -38961,6 +39526,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/webhooks/{id}/pending", wrapper.ListWebhookPending)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/rules", wrapper.ListRules)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/rules", wrapper.AddRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/rules/preview", wrapper.PreviewRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/rules/{id}", wrapper.DeleteRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/rules/{id}", wrapper.UpdateRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/rules/{id}/runs", wrapper.ListRuleRuns)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/incoming-webhooks", wrapper.ListInboundWebhooks)

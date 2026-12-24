@@ -110,3 +110,18 @@ CREATE TABLE category_advisory (
   category_id INTEGER PRIMARY KEY REFERENCES category(id) ON DELETE CASCADE,
   prefer      TEXT    NOT NULL CHECK (prefer IN ('explicit', 'clean'))
 );
+
+-- SoulSync parity, ss-system:
+-- A rule sends an event that meets its conditions to one connection; 0 and '' are "any". webhook_id has no foreign key: deleting a used connection is refused.
+CREATE TABLE rule (
+  id          INTEGER PRIMARY KEY,
+  name        TEXT    NOT NULL,
+  enabled     INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+  event       TEXT    NOT NULL,
+  category_id INTEGER NOT NULL DEFAULT 0,
+  media_type  TEXT    NOT NULL DEFAULT '',
+  tag_id      INTEGER NOT NULL DEFAULT 0,
+  reason      TEXT    NOT NULL DEFAULT '',
+  webhook_id  INTEGER NOT NULL,
+  created_at  INTEGER NOT NULL
+);

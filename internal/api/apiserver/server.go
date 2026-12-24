@@ -340,6 +340,8 @@ type Config struct {
 	LogReader LogReader
 	// Databases answers the databases' facts for a diagnostics bundle. Optional.
 	Databases DatabaseInspector
+	// Restores takes a backup from the web interface.
+	Restores Restores
 	// ConfigSecrets are config.yml's own secrets, struck out of a diagnostics bundle with the stored ones.
 	ConfigSecrets []string
 
@@ -385,6 +387,8 @@ type Config struct {
 	ProviderDefinitions ProviderDefinitions
 	// Webhooks administers the outgoing webhooks; optional.
 	Webhooks Webhooks
+	// Rules administers the rules; optional.
+	Rules Rules
 	// InboundWebhooks administers and runs the incoming ones; optional.
 	InboundWebhooks InboundWebhooks
 	// ConfigExtras adds webhooks and definition files to the configuration export and import; optional.
@@ -549,6 +553,7 @@ type Server struct {
 	logReader               LogReader
 	clientErrorLimit        *windowLimiter
 	databases               DatabaseInspector
+	restores                Restores
 	configSecrets           []string
 	diagnostics             diagnostics
 	calendar                CalendarReader
@@ -561,6 +566,7 @@ type Server struct {
 	providerTuned           func(kind, key string) ProviderTune
 	providerDefinitions     ProviderDefinitions
 	webhooks                Webhooks
+	rules                   Rules
 	inbound                 InboundWebhooks
 	configExtras            ConfigExtras
 	inboundLimit            *windowLimiter
@@ -737,6 +743,7 @@ func New(config Config) (*Server, error) {
 		backups:                 config.Backups,
 		logReader:               config.LogReader,
 		databases:               config.Databases,
+		restores:                config.Restores,
 		configSecrets:           config.ConfigSecrets,
 		calendar:                config.Calendar,
 		indexerTester:           config.IndexerTester,
@@ -748,6 +755,7 @@ func New(config Config) (*Server, error) {
 		providerTuned:           config.ProviderTuned,
 		providerDefinitions:     config.ProviderDefinitions,
 		webhooks:                config.Webhooks,
+		rules:                   config.Rules,
 		inbound:                 config.InboundWebhooks,
 		configExtras:            config.ConfigExtras,
 		inboundLimit:            newWindowLimiter(),
@@ -828,6 +836,12 @@ func New(config Config) (*Server, error) {
 			secured.Get("/system/backups", server.ListBackups)
 			secured.Post("/system/backups", server.RunBackupNow)
 			secured.Get("/system/backups/latest", server.DownloadLatestBackup)
+			secured.Get("/system/backups/latest-without-key", server.DownloadBackupWithoutKey)
+			secured.Get("/system/restore", server.GetRestore)
+			secured.Post("/system/restore", server.ScheduleRestore)
+			secured.Delete("/system/restore", server.CancelRestore)
+			secured.Put("/system/restore/upload", wrapped.UploadRestore)
+			secured.Post("/system/restore/check", server.CheckRestore)
 			secured.Get("/blocklist", server.routeListBlocklist)
 			secured.Get("/history", server.routeListHistory)
 			secured.Delete("/blocklist/{id}", wrapped.RemoveBlocklistEntry)
@@ -967,6 +981,12 @@ func New(config Config) (*Server, error) {
 			secured.Delete("/webhooks/{id}", wrapped.DeleteWebhook)
 			secured.Post("/webhooks/{id}/test", wrapped.TestWebhook)
 			secured.Get("/webhooks/{id}/pending", wrapped.ListWebhookPending)
+			secured.Get("/rules", server.ListRules)
+			secured.Post("/rules", server.AddRule)
+			secured.Post("/rules/preview", server.PreviewRule)
+			secured.Put("/rules/{id}", wrapped.UpdateRule)
+			secured.Delete("/rules/{id}", wrapped.DeleteRule)
+			secured.Get("/rules/{id}/runs", wrapped.ListRuleRuns)
 			secured.Get("/incoming-webhooks", server.ListInboundWebhooks)
 			secured.Post("/incoming-webhooks", server.AddInboundWebhook)
 			secured.Put("/incoming-webhooks/{id}", wrapped.UpdateInboundWebhook)

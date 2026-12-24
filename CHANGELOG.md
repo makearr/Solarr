@@ -8,8 +8,15 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Music libraries have a **Names** setting: English or Latin-script names of artists, albums and tracks, where MusicBrainz has them, in tags, new file names, the rename preview and the album page.
 - **Classical tagging**: albums with a classical genre get composer, conductor, lyricist, work and movement written into empty tags, and their page groups movements under the work. Settings per library: by genre (default), every album, or off.
 - **Use a file I have** on a missing track: pick a file on the server or one your library holds, see it beside the track and where it would go, and copy it into the album. The original stays.
-- A file imported from inside a library folder is now copied, never moved or hardlinked out of where it is.
 - **Match tracks** on a held music folder: its files beside the album's tracklist, re-paired by dragging or per file, optionally recognised by audio; only the paired files are placed; the rest, and files no better than the library's own, stay held until you place or dismiss them.
+- System > Backups can restore a whole backup: upload it, see what it holds and whether passwords stay readable, and it is swapped in at the next start with the replaced databases kept, which the page then says. A backup made by a build whose databases differ is refused before anything changes. A backup can also be downloaded without the encryption key.
+- The web interface works under a reverse proxy's sub-path (`base_url`); before, it asked for its files and data at the root.
+- A download too large for the download drive is no longer sent by the hunt, RSS or Search all, not only one too large for the library.
+- The recycle bin shows which job or user put each entry there.
+- Various Artists can no longer be followed by adding it as an artist or by a Lidarr import.
+- With the Navidrome tag profile each track gets the date it first came out (`originaldate`).
+- Database maintenance compacts the search index.
+- Connections > Rules sends one event to one webhook when it matches a library, media type, tag or reason, with a dry run against recent events and a history of what each rule did or why it did nothing. A rule whose library or tag is gone is marked as never matching. A webhook may now subscribe to no event and be used by rules alone.
 - An artist's page files releases into live, compilation, soundtrack, remix and spoken-word sections too, with a completion bar per section (releases added earlier move there once their details are read again).
 - **Fix a wrong match** on an album's page: search or paste a MusicBrainz link or id, and that album's files (no others) become the one you name; nothing moves on disk. A pasted MusicBrainz link or id works in every album search, and here also a Deezer album link, for a release MusicBrainz lacks.
 - Search results in **Identify as** keep their height, so the button never moves under the pointer.

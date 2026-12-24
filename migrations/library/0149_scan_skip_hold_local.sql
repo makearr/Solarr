@@ -424,6 +424,34 @@ CREATE TRIGGER finding_work_gone AFTER DELETE ON work BEGIN
   DELETE FROM finding WHERE subject_kind = 'work' AND subject_id = OLD.id AND state <> 'fixed';
 END;
 
+-- SoulSync parity, ss-system:
+-- The latest events of each kind, for a rule's dry run; facts is JSON and holds no path or address.
+CREATE TABLE rule_event (
+  id    INTEGER PRIMARY KEY,
+  event TEXT    NOT NULL,
+  at    INTEGER NOT NULL,
+  facts TEXT    NOT NULL
+);
+CREATE INDEX rule_event_by_event ON rule_event (event, id);
+
+-- What each rule did with an event, or why it did nothing. rule_id names a row of settings.db.
+CREATE TABLE rule_run (
+  id      INTEGER PRIMARY KEY,
+  rule_id INTEGER NOT NULL,
+  at      INTEGER NOT NULL,
+  event   TEXT    NOT NULL,
+  subject TEXT    NOT NULL,
+  outcome TEXT    NOT NULL
+);
+CREATE INDEX rule_run_by_rule ON rule_run (rule_id, id);
+
+-- SoulSync parity, ss-system:
+-- The job or user that put an entry in the recycle bin.
+CREATE TABLE recycle_actor (
+  recycle_id INTEGER PRIMARY KEY REFERENCES recycle_bin(id) ON DELETE CASCADE,
+  actor      TEXT    NOT NULL
+);
+
 -- SoulSync parity, ss-match: the composition each recording performs, with its movement, kept with the credits.
 CREATE TABLE recording_work (
   work_id         INTEGER NOT NULL REFERENCES work(id) ON DELETE CASCADE,

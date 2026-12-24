@@ -89,6 +89,9 @@ type Build struct {
 
 // process is everything the server owns, so shutdown has one place to look.
 type process struct {
+	// webRestored are the databases a restore from the web interface swapped in at this start.
+	webRestored []store.RecoveryReport
+	restore     restoreState
 	// timings records how long Solarr's own disk calls and requests take.
 	timings *timings
 	health  healthWatch
@@ -289,8 +292,14 @@ func Serve(ctx context.Context, configPath string, out io.Writer, build Build) e
 		logger.Info("library covers moved out of the cache", "files", moved)
 	}
 
+	// Before anything opens a database or reads the key.
+	var restored []store.RecoveryReport
+	if restored, loaded, err = applyRestore(fsys, loaded, configPath, clock.NewSystem(), logger); err != nil {
+		return err
+	}
+
 	running := &process{
-		wall: clock.NewSystem(), timings: measured, build: build, config: loaded, env: env, fsys: fsys, logger: logger, logRing: logRing,
+		webRestored: restored, wall: clock.NewSystem(), timings: measured, build: build, config: loaded, env: env, fsys: fsys, logger: logger, logRing: logRing,
 		timezone: timezone, configPath: configPath, tool: mediatool.New(nil, 0),
 		transcoder: transcode.NewService(mediatool.ExecRunner{}, transcode.ExecPiper{Dir: filepath.Join(loaded.Paths.CacheDir, "transcode"), IONice: mediatool.IONice{Class: 2, Level: 0}}, fsys).WithStallWatch(clock.NewSystem(), playbackStallAfter),
 	}
@@ -395,7 +404,7 @@ func (p *process) openDatabases(ctx context.Context) error {
 
 	// Section 15.1 step 2: each database is checked before it is used, and a
 	// corrupt one is replaced from a backup rather than started from (ADR-15).
-	var restored []store.RecoveryReport
+	restored := p.webRestored
 	for _, target := range []struct {
 		profile databaseProfile
 		into    **store.Store
@@ -904,7 +913,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		Events:        p.bus,
 		Clock:         clock.NewSystem(),
 		Logger:        p.logger,
-		WebUI:         webui.Handler(),
+		WebUI:         webui.Handler(p.config.Server.BaseURL),
 		Roots:         apiserver.FilesystemRoots{FS: p.fsys},
 		DownloadRoots: apiserver.FilesystemRoots{FS: p.fsys},
 		Scheduler: monitoring.Schedule{
@@ -972,8 +981,9 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		MemoryCopies: memoryCopies{p: p},
 		Backups: backupSource{
 			FS: p.fsys, Directory: p.config.Paths.BackupDir, ConfigPath: p.configPath,
-			Stores: []*store.Store{p.library, p.jobs, p.settings, p.statistics}, Staging: &p.backupStaging,
+			Stores: []*store.Store{p.library, p.jobs, p.settings, p.statistics}, Staging: &p.backupStaging, Version: p.build.Version,
 		},
+		Restores: restorer{p: p},
 		WorkAdder: webhookWorkAdder{p: p, WorkAdder: workcatalog.WorkAdding{
 			Categories: settingsview.Categories{Cache: p.cache},
 			Adding:     workcatalog.MediaTypes{Registry: p.media}.AddingOf, AddKinds: workcatalog.MediaTypes{Registry: p.media}.AddKinds,
@@ -1014,7 +1024,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		IndexerKinds:    connect.IndexerKinds{Specs: p.specs},
 		ProviderHidden:  p.providerHidden, ProviderTuned: p.providerTuned,
 		ProviderDefinitions: definitionsAdmin{p: p},
-		Webhooks:            webhookAdmin{p: p}, InboundWebhooks: inboundWebhookAdmin{p: p}, ConfigExtras: configExtras{p: p},
+		Webhooks:            webhookAdmin{p: p}, Rules: ruleAdmin{p: p}, InboundWebhooks: inboundWebhookAdmin{p: p}, ConfigExtras: configExtras{p: p},
 		CandidateSearcher: p.candidateSearcher(),
 		TVProviders:       p.tvProviders(),
 		RemoteImages:      p.remoteImages(),

@@ -1,3 +1,4 @@
+import { underBase } from "@/lib/base";
 import { useQuery } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
@@ -33,7 +34,7 @@ export function About() {
     <div className="flex h-full flex-col">
       <header className="flex shrink-0 items-center justify-between border-b border-border-subtle
                          bg-surface px-4 py-3">
-        <a href="/" className="text-sm font-semibold tracking-tight hover:underline">{t("about.solarr")}</a>
+        <a href={underBase("/")} className="text-sm font-semibold tracking-tight hover:underline">{t("about.solarr")}</a>
         <ThemeToggle />
       </header>
 

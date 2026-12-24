@@ -41,6 +41,10 @@ func TestMergeCategory_CarriesWhatTheSourceOwns(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if _, err := cache.SaveRule(ctx, settings.Rule{Name: "r", Event: "imported", CategoryID: from.ID, WebhookID: 1}, 1); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := cache.DeleteCategory(ctx, from.ID); !errors.Is(err, settings.ErrInUse) {
 		t.Fatalf("delete with owned rows: %v, want in use", err)
 	}
@@ -66,6 +70,9 @@ func TestMergeCategory_CarriesWhatTheSourceOwns(t *testing.T) {
 	}
 	if got, found, _ := cache.PlacementAffinity(ctx, into.ID, "key"); !found || got != root.ID {
 		t.Errorf("placement rule of the target = %d %v", got, found)
+	}
+	if rules, err := cache.Rules(ctx); err != nil || len(rules) != 1 || rules[0].CategoryID != into.ID {
+		t.Errorf("rules = %+v, %v; want the one moved to the target", rules, err)
 	}
 }
 

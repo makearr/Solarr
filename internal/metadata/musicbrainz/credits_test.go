@@ -18,7 +18,7 @@ func (answer creditAnswer) RoundTrip(request *http.Request) (*http.Response, err
 	*answer.asked = request.URL.RequestURI()
 	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{
 		"relations":[{"type":"producer","artist":{"id":"p1","name":"Pia Rowe"}},{"type":"distributed","artist":{"id":"x","name":"Shop"}}],
-		"media":[{"tracks":[{"recording":{"id":"rec1","relations":[
+		"media":[{"tracks":[{"recording":{"id":"rec1","first-release-date":"1987-03-01","relations":[
 			{"type":"mix","artist":{"id":"m1","name":"Max Ode"}},
 			{"type":"performance","work":{"relations":[
 				{"type":"writer","artist":{"id":"w1","name":"Wim Ash"}},
@@ -43,6 +43,7 @@ func TestReleaseCredits_ReadsReleaseRecordingAndWorkRelations(t *testing.T) {
 		{Recording: "rec1", Role: RoleMixer, Name: "Max Ode", ArtistID: "m1"},
 		{Recording: "rec1", Role: RoleComposer, Name: "Wim Ash", ArtistID: "w1"},
 		{Recording: "rec1", Role: RoleLyricist, Name: "Lou Fenn", ArtistID: "l1"},
+		{Recording: "rec1", Role: RoleOriginalDate, Name: "1987-03-01"},
 	}
 	if !reflect.DeepEqual(got.Credits, want) || len(got.Works) != 0 {
 		t.Errorf("credits = %+v\nwant %+v", got, want)

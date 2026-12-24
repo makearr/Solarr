@@ -1100,6 +1100,11 @@ type RecordingWork struct {
 	MovementTotal  int64
 }
 
+type RecycleActor struct {
+	RecycleID int64
+	Actor     string
+}
+
 type RecycleBin struct {
 	ID                      int64
 	OriginalPath            string
@@ -1142,6 +1147,22 @@ type Request struct {
 type RssSighting struct {
 	DesiredItemID int64
 	SeenAt        int64
+}
+
+type RuleEvent struct {
+	ID    int64
+	Event string
+	At    int64
+	Facts string
+}
+
+type RuleRun struct {
+	ID      int64
+	RuleID  int64
+	At      int64
+	Event   string
+	Subject string
+	Outcome string
 }
 
 type ScanState struct {

@@ -19,7 +19,25 @@ func TestServesTheBundleOrExplainsItsAbsence(t *testing.T) {
 }
 
 func assertServesBundle(t *testing.T) {
-	handler := webui.Handler()
+	handler := webui.Handler("")
+
+	t.Run("a base path reaches the same files, passed on or stripped", func(t *testing.T) {
+		under := webui.Handler("/solarr/")
+		document := get(under, "/solarr/").Body.String()
+		if !strings.Contains(document, `<meta name="solarr-base" content="/solarr">`) {
+			t.Fatalf("document = %s", document)
+		}
+		start := strings.Index(document, `"/solarr/assets/`)
+		if start < 0 {
+			t.Fatalf("no asset is referenced under the base:\n%s", document)
+		}
+		asset := document[start+1 : start+1+strings.IndexByte(document[start+1:], '"')]
+		for _, path := range []string{asset, strings.TrimPrefix(asset, "/solarr")} {
+			if got := get(under, path).Header().Get("Cache-Control"); !strings.Contains(got, "immutable") {
+				t.Errorf("GET %s Cache-Control = %q, want the asset itself", path, got)
+			}
+		}
+	})
 
 	t.Run("root serves the document", func(t *testing.T) {
 		response := get(handler, "/")
@@ -66,7 +84,7 @@ func assertServesBundle(t *testing.T) {
 }
 
 func assertExplainsAbsence(t *testing.T) {
-	response := get(webui.Handler(), "/")
+	response := get(webui.Handler(""), "/")
 
 	// 503, not 404: the service runs, the interface is simply not in this build.
 	if response.Code != http.StatusServiceUnavailable {

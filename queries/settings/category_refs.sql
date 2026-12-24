@@ -55,6 +55,9 @@ UPDATE webhook SET category_ids = (
   SELECT json_group_array(DISTINCT CASE j.value WHEN CAST(sqlc.arg(from_category_id) AS INTEGER) THEN CAST(sqlc.arg(into_category_id) AS INTEGER) ELSE j.value END) FROM json_each(webhook.category_ids) j)
 WHERE EXISTS (SELECT 1 FROM json_each(webhook.category_ids) held WHERE held.value = CAST(sqlc.arg(from_category_id) AS INTEGER));
 
+-- name: MoveRuleLibraries :exec
+UPDATE rule SET category_id = sqlc.arg(into_category_id) WHERE category_id = sqlc.arg(from_category_id);
+
 -- name: MoveWebhookInboundLibraries :exec
 UPDATE webhook_inbound SET category_ids = (
   SELECT json_group_array(DISTINCT CASE j.value WHEN CAST(sqlc.arg(from_category_id) AS INTEGER) THEN CAST(sqlc.arg(into_category_id) AS INTEGER) ELSE j.value END) FROM json_each(webhook_inbound.category_ids) j)

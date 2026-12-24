@@ -431,6 +431,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/backups/latest-without-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the newest backup bundle with the encryption key removed. Administrator only. */
+        get: operations["downloadBackupWithoutKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where a restore stands. Administrator only. */
+        get: operations["getRestore"];
+        put?: never;
+        /** Back up the current databases and restore the checked upload at the next start. Administrator only. */
+        post: operations["scheduleRestore"];
+        /** Drop the upload and a scheduled restore. Administrator only. */
+        delete: operations["cancelRestore"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/restore/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload one chunk (at most 8 MiB) of a backup bundle. Administrator only. */
+        put: operations["uploadRestore"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/restore/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unpack and check the upload; nothing current is touched. Administrator only. */
+        post: operations["checkRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/health": {
         parameters: {
             query?: never;
@@ -2634,6 +2704,80 @@ export interface paths {
         };
         /** The deliveries still waiting for a webhook (event, attempts, next try), oldest first, at most 100; never the payload. */
         get: operations["listWebhookPending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every rule. Administrator only. */
+        get: operations["listRules"];
+        put?: never;
+        /** Add a rule (an event with conditions, sent to one webhook). Administrator only. */
+        post: operations["addRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What an unsaved rule would have done with the latest 20 events of its kind. Sends nothing. Administrator only. */
+        post: operations["previewRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a rule. Administrator only. */
+        put: operations["updateRule"];
+        post?: never;
+        /** Remove a rule and its history. Administrator only. */
+        delete: operations["deleteRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** What a rule did with its latest events and why it did nothing, newest first, at most 100. Administrator only. */
+        get: operations["listRuleRuns"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9677,6 +9821,8 @@ export interface components {
             entries: components["schemas"]["RecycleBinEntry"][];
         };
         RecycleBinEntry: {
+            /** @description The job or user that recycled it, empty when not recorded. */
+            by: string;
             /** Format: int64 */
             id: number;
             original_path: string;
@@ -9815,6 +9961,47 @@ export interface components {
             files_expected: number;
             /** Format: date-time */
             started_at?: string;
+        };
+        RestoreUpload: {
+            /** Format: int64 */
+            uploaded_bytes: number;
+        };
+        RestoreDatabase: {
+            name: string;
+            schema: number;
+        };
+        RestorePreview: {
+            /** @description The build that made the backup; absent for an older bundle. */
+            version?: string;
+            /** Format: date-time */
+            taken_at?: string;
+            databases: components["schemas"]["RestoreDatabase"][];
+            /** @enum {string} */
+            key: "same" | "from_backup" | "different" | "unknown";
+            /** @description Why it cannot be restored; none means it can. */
+            problems: string[];
+        };
+        RestoreStatus: {
+            /** @description A restore waits for the next start. */
+            pending: boolean;
+            /** Format: int64 */
+            uploaded_bytes: number;
+            preview?: components["schemas"]["RestorePreview"];
+            last?: components["schemas"]["RestoreDone"];
+        };
+        /** @description The newest restore that went through. */
+        RestoreDone: {
+            /** Format: date-time */
+            at: string;
+            /**
+             * Format: date-time
+             * @description When the backup was made; absent when it does not say.
+             */
+            taken_at?: string;
+            /** @description The folder holding the replaced databases. */
+            kept: string;
+            /** @description Searching waits until every library has been scanned again. */
+            search_held: boolean;
         };
         MetadataProviderInfo: {
             /** @description Requests sent in each of the last 24 hours, this hour last. */
@@ -11892,6 +12079,52 @@ export interface components {
             error?: string;
             records: components["schemas"]["ProviderDefinitionTestRecord"][];
             requests: components["schemas"]["ProviderDefinitionTestRequestMade"][];
+        };
+        RuleWrite: {
+            name: string;
+            /** @default true */
+            enabled: boolean;
+            event: string;
+            /**
+             * Format: int64
+             * @description Only this library; 0 is any.
+             */
+            category_id?: number;
+            /** @description Only this media type; empty is any. */
+            media_type?: string;
+            /**
+             * Format: int64
+             * @description Only items with this tag in effect; 0 is any.
+             */
+            tag_id?: number;
+            /** @description Only this reason code of a failure or health check; empty is any. */
+            reason?: string;
+            /** Format: int64 */
+            webhook_id: number;
+        };
+        Rule: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            enabled: boolean;
+            event: string;
+            /** Format: int64 */
+            category_id: number;
+            media_type: string;
+            /** Format: int64 */
+            tag_id: number;
+            reason: string;
+            /** Format: int64 */
+            webhook_id: number;
+            /** @description Conditions naming something that is gone, so the rule can never match. */
+            readonly broken?: ("library" | "tag")[];
+        };
+        RuleRun: {
+            /** Format: date-time */
+            at: string;
+            subject: string;
+            /** @enum {string} */
+            outcome: "sent" | "library" | "media_type" | "tag" | "reason" | "connection_gone" | "connection_off" | "connection_library" | "adult_library" | "tag_limit" | "already_sent" | "limited";
         };
         Webhook: {
             /** Format: int64 */
@@ -17149,6 +17382,161 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    downloadBackupWithoutKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bundle. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-tar": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The upload, its check and whether a restore waits for the next start. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreStatus"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    scheduleRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Restore although stored passwords and keys cannot be read. */
+                    accept_unreadable_secrets?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Scheduled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreStatus"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    cancelRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dropped. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    uploadRestore: {
+        parameters: {
+            query: {
+                /** @description Bytes already held; 0 starts over. */
+                offset: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Taken. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreUpload"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    checkRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the backup holds and why it could not be restored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestorePreview"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     getSystemHealth: {
         parameters: {
             query?: never;
@@ -20985,6 +21373,160 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookPendingDelivery"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    addRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleWrite"];
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    previewRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleWrite"];
+            };
+        };
+        responses: {
+            /** @description Newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRun"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    updateRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleWrite"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listRuleRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRun"][];
                 };
             };
             401: components["responses"]["Problem"];
