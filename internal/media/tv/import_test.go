@@ -11,6 +11,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
@@ -727,5 +728,78 @@ func TestAFilmShapedUnitNamedByAnExactSeriesTitleAndItsFirstYearIsThatSeries(t *
 		if resolved := got.WorkID == nil && strings.Contains(got.CandidatesJSON, "1234") && got.Confidence > model.FolderLooseMatch; resolved != c.resolved {
 			t.Errorf("%s: decision = %+v, resolved %v; want %v", c.name, got, resolved, c.resolved)
 		}
+	}
+}
+
+// importFixture is an importer over files in memory, with one online root.
+type importFixture struct {
+	importer tv.Importer
+	fsys     *fsx.Mem
+	opened   *store.Store
+}
+
+func newImportFixture(t *testing.T, series skyhook.Series) importFixture {
+	t.Helper()
+	service, opened := newService(t, searchSkyhook{series: series}, fakeTVmaze{err: tvmaze.ErrNotFound})
+	fake := clock.NewFakeAtEpoch()
+	fake.Set(addNow)
+	fsys := fsx.NewMem(fake)
+	if err := fsys.MkdirAll("/library", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	free := int64(1 << 40)
+	reader := library.NewSeriesReader(opened)
+	importer := tv.NewImporter(tv.ImporterConfig{
+		FS: fsys, Roots: oneRoot{settings.RootFolder{ID: 9, Path: "/library", Online: true, Writable: true, FreeBytes: &free, TotalBytes: &free}},
+		Affinity: memoryAffinity{}, Physical: library.NewPhysical(opened), Series: service.Series, Reader: reader,
+		Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened), Acquisitions: noAcquisition{},
+		Resolver:   tv.Resolver{Service: service, Reader: reader, Clock: fake, DefaultProfileID: 1, Categories: categories{}},
+		Categories: categories{}, Clock: fake,
+	})
+	return importFixture{importer: importer, fsys: fsys, opened: opened}
+}
+
+func (f importFixture) download(t *testing.T, rel, content string) inspect.File {
+	t.Helper()
+	writeFile(t, f.fsys, path.Join("/downloads", rel), content)
+	return inspect.File{RelPath: rel, SizeBytes: int64(len(content)), Class: inspect.ClassMedia}
+}
+
+func TestImportTakesTheSeriesFromATvshowNfoAboveTheSeasonFolder(t *testing.T) {
+	fixture := newImportFixture(t, fixtureSkyhook())
+	unit := inspect.Unit{Directory: "zzqx/Season 1", Media: []inspect.File{fixture.download(t, "zzqx/Season 1/S01E01.mkv", "episode")}}
+	fixture.download(t, "zzqx/tvshow.nfo", `<tvshow><uniqueid type="tvdb">1234</uniqueid></tvshow>`)
+	result, err := fixture.importer.ImportBatch(t.Context(), batch.Request{SessionID: 1, CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}, UnitIDs: []int64{1}})
+	if err != nil || result.Placements[0] == nil {
+		t.Fatalf("import with the nfo above: %+v, %v", result.Decisions, err)
+	}
+}
+
+func TestCommitHeldKeepsBothFilesOfOneEpisode(t *testing.T) {
+	fixture := newImportFixture(t, fixtureSkyhook())
+	unit := inspect.Unit{Directory: "keep", Media: []inspect.File{
+		fixture.download(t, "keep/a/S01E02.mkv", "one cut"), fixture.download(t, "keep/b/S01E02.mkv", "another cut"),
+	}}
+	placement, err := fixture.importer.CommitHeld(t.Context(), batch.HeldRequest{
+		SessionID: 1, CategoryID: 3, SourcePath: "/downloads", Unit: unit, As: &batch.Named{Provider: tv.ProviderTVDB, ExternalID: "1234"},
+	})
+	if err != nil || len(placement.MediaObjectIDs) != 2 {
+		t.Fatalf("placement = %+v, %v; want both files placed", placement, err)
+	}
+	for _, name := range []string{"Example Show - S01E02 - Episode.mkv", "Example Show - S01E02 - Episode [upgrade].mkv"} {
+		if _, err := fixture.fsys.Stat("/library/Example Show/Season 1/" + name); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestCommitHeldRefusesTheIDOfAnotherProvider(t *testing.T) {
+	fixture := newImportFixture(t, fixtureSkyhook())
+	unit := inspect.Unit{Directory: "keep", Media: []inspect.File{fixture.download(t, "keep/S01E02.mkv", "episode")}}
+	_, err := fixture.importer.CommitHeld(t.Context(), batch.HeldRequest{
+		SessionID: 1, CategoryID: 3, SourcePath: "/downloads", Unit: unit, As: &batch.Named{Provider: tv.ProviderAniList, ExternalID: "1234"},
+	})
+	if !errors.Is(err, tv.ErrNotASeriesID) {
+		t.Errorf("err = %v, want ErrNotASeriesID: the number is not TheTVDB's", err)
 	}
 }

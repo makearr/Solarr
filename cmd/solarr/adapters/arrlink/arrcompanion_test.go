@@ -26,9 +26,9 @@ func TestCompanionTarget_SendsMoviesByTMDBToRadarrAndSeriesByTVDBToSonarrOnly(t 
 		{apiserver.AddedWork{Kind: "movie", Provider: "tmdb:movie", ExternalID: "3685"}, nil, settings.ArrAppRadarr, 3685, true},
 		{apiserver.AddedWork{Kind: "movie", Provider: "imdb", ExternalID: "tt1"}, map[string]string{"tmdb:movie": "77"}, settings.ArrAppRadarr, 77, true},
 		{apiserver.AddedWork{Kind: "series", Provider: "tmdb", ExternalID: "9"}, map[string]string{"tvdb": "123"}, settings.ArrAppSonarr, 123, true},
-		{apiserver.AddedWork{Kind: "series", Provider: "tvdb", ExternalID: "81189"}, nil, settings.ArrAppSonarr, 81189, true},
+		{apiserver.AddedWork{Kind: "series", Provider: "tvdb", ExternalID: "40404"}, nil, settings.ArrAppSonarr, 40404, true},
 		{apiserver.AddedWork{Kind: "series", Provider: "tvmaze", ExternalID: "5"}, nil, "", 0, false},
-		{apiserver.AddedWork{Kind: "movie", Provider: "tmdb", ExternalID: "tt0133093"}, nil, "", 0, false},
+		{apiserver.AddedWork{Kind: "movie", Provider: "tmdb", ExternalID: "tt0900133"}, nil, "", 0, false},
 		{apiserver.AddedWork{Kind: "album", Provider: "musicbrainz", ExternalID: "1"}, nil, "", 0, false},
 	} {
 		app, id, handled := companionTarget(test.added, test.ids)

@@ -107,6 +107,56 @@ func TestServerFilesWritesWhatIsMissingAndNothingElse(t *testing.T) {
 	}
 }
 
+func TestServerFilesKnowTheLibrarysOwnSeasonFolderAndLeaveTheRootAlone(t *testing.T) {
+	for name, test := range map[string]struct {
+		rel         string
+		there, gone []string
+	}{
+		"own format": {
+			"Example Show/Part 01/e.mkv", []string{"/library/Example Show/tvshow.nfo", "/library/Example Show/Part 01/season.nfo"},
+			[]string{"/library/Example Show/Part 01/tvshow.nfo"},
+		},
+		"straight in the root": {"e.mkv", []string{"/library/e.nfo"}, []string{"/library/tvshow.nfo", "/library/season.nfo"}},
+	} {
+		service, opened := newService(t, fakeSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
+		added, err := service.Add(t.Context(), tv.AddRequest{IDs: tv.IDs{TVDB: 1234}, CategoryID: 7, ProfileID: 1, Monitor: tv.MonitorAll})
+		if err != nil {
+			t.Fatal(err)
+		}
+		fake := clock.NewFake(addNow)
+		fsys := fsx.NewMem(fake)
+		writeFile(t, fsys, "/library/"+test.rel, "video")
+		registered, err := library.NewPhysical(opened).RegisterBatch(t.Context(), 9, []library.PhysicalFile{{RelPath: test.rel, SizeBytes: 5, QuickHash: "q", FirstSeenAt: addNow}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		links := []library.SeriesFileLink{{MediaObjectID: registered[0].MediaObjectID, Parts: []library.PartKey{{MediaRef: tv.MediaRef(1, 2)}}}}
+		if _, err := library.NewSeries(opened).AttachFiles(t.Context(), addNow, added.WorkID, 9, links); err != nil {
+			t.Fatal(err)
+		}
+		writer := tv.ServerFiles{
+			FS: fsys, Reader: library.NewSeriesReader(opened), Crossovers: library.NewCrossovers(opened), Clock: fake,
+			Roots: oneRoot{settings.RootFolder{ID: 9, Path: "/library", Online: true, Writable: true}},
+			Naming: func(int64) tv.Naming {
+				return tv.Naming{Formats: map[string]string{tv.SlotSeasonFolder: "Part {season:00}"}}
+			},
+		}
+		if _, err := writer.WriteSeries(t.Context(), 7, added.WorkID); err != nil {
+			t.Fatal(err)
+		}
+		for _, file := range test.there {
+			if _, err := fsys.Stat(file); err != nil {
+				t.Errorf("%s: %s: %v", name, file, err)
+			}
+		}
+		for _, file := range test.gone {
+			if _, err := fsys.Stat(file); err == nil {
+				t.Errorf("%s: %s was written where no series folder is", name, file)
+			}
+		}
+	}
+}
+
 func writeFile(t *testing.T, fsys *fsx.Mem, name, body string) {
 	t.Helper()
 	if err := fsys.MkdirAll(name[:strings.LastIndex(name, "/")], 0o755); err != nil {

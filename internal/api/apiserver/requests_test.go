@@ -89,7 +89,7 @@ func TestAddWork_RequestOnlyUserFilesARequestAnAdministratorDecides(t *testing.T
 	}
 	fixture.workAdder.result = apiserver.AddWorkResult{Kind: "series", WorkID: 77}
 	askerCookies, adminCookies := fixture.signIn(t, "asker"), fixture.signIn(t, "admin")
-	body := fmt.Sprintf(`{"category_id":%d,"kind":"series","provider":"tvdb","external_id":"81189","title":"Some Show"}`, category.ID)
+	body := fmt.Sprintf(`{"category_id":%d,"kind":"series","provider":"tvdb","external_id":"40404","title":"Some Show"}`, category.ID)
 
 	recorder := fixture.do(authedPost(t, askerCookies, "/api/v1/works", body))
 	if recorder.Code != http.StatusOK || len(fixture.workAdder.adds) != 0 || len(fixture.requests.records) != 1 {
@@ -102,7 +102,7 @@ func TestAddWork_RequestOnlyUserFilesARequestAnAdministratorDecides(t *testing.T
 	if recorder.Code != http.StatusOK || requestState(t, recorder.Body.Bytes()) != "FULFILLED" {
 		t.Fatalf("approve: %d (%s)", recorder.Code, recorder.Body)
 	}
-	if len(fixture.workAdder.adds) != 1 || fixture.workAdder.adds[0].UserID != asker.ID || fixture.workAdder.adds[0].ExternalID != "81189" {
+	if len(fixture.workAdder.adds) != 1 || fixture.workAdder.adds[0].UserID != asker.ID || fixture.workAdder.adds[0].ExternalID != "40404" {
 		t.Errorf("approval added %+v, want one add as the requester", fixture.workAdder.adds)
 	}
 	if recorder = fixture.do(authedPost(t, adminCookies, "/api/v1/requests/1/decline", `{"reason":"no"}`)); recorder.Code != http.StatusConflict {

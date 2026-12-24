@@ -218,6 +218,10 @@ func (p *process) tvModule() tv.Module {
 			Writer: tv.ServerFiles{
 				FS: p.fsys, Reader: library.NewSeriesReader(p.library), Crossovers: library.NewCrossovers(p.library),
 				Roots: settingsview.Roots{Cache: p.cache}, Picture: p.remoteImages().Original, Clock: clock.NewSystem(),
+				Naming: func(categoryID int64) tv.Naming {
+					category, _ := p.cache.Snapshot().Category(categoryID)
+					return tv.NamingFor(category.Naming)
+				},
 			},
 			Libraries: p.libraries,
 			RootsOf:   p.rootFoldersOf,

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -91,14 +92,25 @@ func (p Placer) Methods(ladder []string) []mover.PlaceMethod {
 	return methods
 }
 
-// FreeName keeps an upgrade from landing on the file it replaces when both are named alike.
+// FreeName keeps an upgrade from landing on the file it replaces, or on an earlier upgrade, when they are named alike.
 func (p Placer) FreeName(rootPath, rel string) string {
-	if _, err := p.config.FS.Stat(path.Join(rootPath, rel)); err != nil {
-		return rel
-	}
 	extension := path.Ext(rel)
-	return strings.TrimSuffix(rel, extension) + " [upgrade]" + extension
+	stem := strings.TrimSuffix(rel, extension)
+	free := rel
+	for n := 1; n <= maxFreeNames; n++ {
+		if _, err := p.config.FS.Stat(path.Join(rootPath, free)); err != nil {
+			break
+		}
+		free = stem + " [upgrade]" + extension
+		if n > 1 {
+			free = stem + " [upgrade " + strconv.Itoa(n) + "]" + extension
+		}
+	}
+	return free
 }
+
+// maxFreeNames bounds the names tried beside each other.
+const maxFreeNames = 50
 
 // File is one file to check against the blocked content.
 type File struct {

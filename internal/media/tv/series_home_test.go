@@ -11,7 +11,7 @@ func TestInSeriesHome(t *testing.T) {
 		{"nested held folder", "Example Show/Season 2/e.mkv", "TV/Example Show {tvdb-7}", "TV/Example Show {tvdb-7}/Season 2/e.mkv"},
 	}
 	for _, c := range cases {
-		if got := inSeriesHome(c.rendered, c.home); got != c.want {
+		if got := inSeriesHome(c.rendered, c.home, seriesFolderOf); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
 	}

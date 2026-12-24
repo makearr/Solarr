@@ -2,6 +2,7 @@ package tv_test
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"reflect"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/tv"
 	"github.com/makearr/Solarr/internal/metadata/skyhook"
 	"github.com/makearr/Solarr/internal/metadata/tvdb"
@@ -28,7 +30,7 @@ func (s seriesByID) Search(context.Context, string) ([]skyhook.Series, error) {
 // episodeListsByID answers the pass with a series per TheTVDB id, as the providers list it.
 type episodeListsByID map[int64]tv.Series
 
-func (e episodeListsByID) Fetch(_ context.Context, ids tv.IDs) (tv.Series, error) {
+func (e episodeListsByID) EpisodeList(_ context.Context, ids tv.IDs) (tv.Series, error) {
 	return e[ids.TVDB], nil
 }
 
@@ -190,5 +192,51 @@ func TestTheFranchisePassComparesTheSeriesOfAnOfficialListOnlyAndAsksEachSeriesA
 	}
 	if len(lists.asked) != 0 {
 		t.Errorf("asked again within the month: %v", lists.asked)
+	}
+}
+
+// failingLists answers some series with an error instead of a list.
+type failingLists struct {
+	episodeListsByID
+	errs map[int64]error
+}
+
+func (f failingLists) EpisodeList(ctx context.Context, ids tv.IDs) (tv.Series, error) {
+	if err := f.errs[ids.TVDB]; err != nil {
+		return tv.Series{}, err
+	}
+	return f.episodeListsByID.EpisodeList(ctx, ids)
+}
+
+func TestTheFranchisePassReadsListsAgainWhoseSeriesCouldNotAllBeCompared(t *testing.T) {
+	for name, test := range map[string]struct {
+		err   error
+		again bool
+	}{
+		"a source is down":        {fmt.Errorf("%w: %w", tv.ErrNoSource, media.ErrSourceUnavailable), true},
+		"no source knows the one": {tv.ErrNoSource, false},
+	} {
+		service, opened := newService(t, seriesByID{11: eventSeries(11, "Invented Show")}, fakeTVmaze{err: tvmaze.ErrNotFound})
+		if _, err := service.Add(t.Context(), tv.AddRequest{IDs: tv.IDs{TVDB: 11}, CategoryID: 7, ProfileID: 1, Monitor: tv.MonitorNone}); err != nil {
+			t.Fatal(err)
+		}
+		lists := &fakeSeriesLists{
+			lists:   map[int64][]tvdb.List{11: {{ID: 500, Name: "Invented Franchise", IsOfficial: true}}},
+			entries: map[int64][]tvdb.ListEntry{500: {{SeriesID: 11, Order: 1}, {SeriesID: 33, Order: 2}}},
+		}
+		episodes := failingLists{episodeListsByID{11: listOf("Invented Show")}, map[int64]error{33: test.err}}
+		for range 2 {
+			lists.asked = nil
+			pass := tv.FranchisePass{
+				Franchises: library.NewFranchises(opened), Crossovers: library.NewCrossovers(opened), Series: service.Series, Episodes: episodes, Lists: lists,
+				Clock: clock.NewFake(addNow), Logger: slog.New(slog.DiscardHandler),
+			}
+			if err := pass.Run(t.Context(), jobs.Job{}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if again := len(lists.asked) > 0; again != test.again {
+			t.Errorf("%s: the second pass read the lists = %v (%v), want %v", name, again, lists.asked, test.again)
+		}
 	}
 }

@@ -215,7 +215,6 @@ func (m Module) RegisterJobs(register media.JobRegistrar) error {
 	return nil
 }
 
-// Descriptor implements media.Module.
 // fileSettings are Sonarr's Media Management settings as a TV library has them, and the media server and crossover ones.
 var fileSettings = []media.FileSetting{
 	{Key: media.FileDeleteEmptyFolders, Text: "fileSetting.tv.delete_empty_folders", NewLibraryDefault: "on"},

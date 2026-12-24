@@ -43,6 +43,43 @@ type secondLook struct {
 	root string
 	// placing holds the episode refs other files of the unit are matched to, held once the unit is placed.
 	placing map[string]bool
+	// titled are the series' episodes by each title they have, as episodeKey compares them.
+	titled episodeTitles
+}
+
+// episodeTitles are episodes by each of their titles, normalised; the names of a folder's files are looked up in it.
+type episodeTitles map[string][]library.SeriesEpisode
+
+func titlesOf(episodes []library.SeriesEpisode) episodeTitles {
+	titles := make(episodeTitles, len(episodes))
+	for _, episode := range episodes {
+		keys := []string{episodeKey(episode.Title)}
+		for _, alt := range episode.AltTitles {
+			if key := episodeKey(alt); !slices.Contains(keys, key) {
+				keys = append(keys, key)
+			}
+		}
+		for _, key := range keys {
+			if len(key) >= shortestTitleKey {
+				titles[key] = append(titles[key], episode)
+			}
+		}
+	}
+	return titles
+}
+
+// regular is the one regular episode of a title; false when none has it or several do.
+func (t episodeTitles) regular(key string) (library.SeriesEpisode, bool) {
+	var found []library.SeriesEpisode
+	for _, episode := range t[key] {
+		if episode.Season > 0 {
+			found = append(found, episode)
+		}
+	}
+	if len(found) != 1 {
+		return library.SeriesEpisode{}, false
+	}
+	return found[0], true
 }
 
 func (l *secondLook) series(ctx context.Context) library.SeriesDetailRow {
@@ -56,11 +93,18 @@ func (l *secondLook) series(ctx context.Context) library.SeriesDetailRow {
 	return l.detail
 }
 
+func (l *secondLook) titles(ctx context.Context) episodeTitles {
+	if l.titled == nil {
+		l.titled = titlesOf(l.series(ctx).Episodes)
+	}
+	return l.titled
+}
+
 // byTitle is the episode an unnumbered file's name, or the title tag inside it, is the exact, unique title of (ADR-41:
 // a folder of documentaries named after their episodes); a title several episodes share is settled by the file's
 // runtime when exactly one of them runs that long. Nothing otherwise.
 func (l *secondLook) byTitle(ctx context.Context, relPath, tagTitle string, duration time.Duration) []library.PartKey {
-	episodes := l.series(ctx).Episodes
+	titles := l.titles(ctx)
 	stem := strings.TrimSuffix(path.Base(relPath), path.Ext(relPath))
 	names := []string{stem}
 	if at := strings.LastIndex(stem, " - "); at >= 0 {
@@ -71,15 +115,7 @@ func (l *secondLook) byTitle(ctx context.Context, relPath, tagTitle string, dura
 	}
 	for _, name := range names {
 		key := episodeKey(name)
-		if len(key) < shortestTitleKey {
-			continue
-		}
-		var found []library.SeriesEpisode
-		for _, episode := range episodes {
-			if episodeTitled(episode, key) {
-				found = append(found, episode)
-			}
-		}
+		found := titles[key]
 		if len(found) > 1 {
 			found = nearRuntime(found, duration)
 		}
@@ -212,7 +248,7 @@ func (l *secondLook) continued(ctx context.Context, relPath string) (model.Ident
 	if !known {
 		return model.Identification{}, false
 	}
-	group, parts, found := titledEpisode(series.Episodes, relPath)
+	group, parts, found := l.titles(ctx).titledEpisode(relPath)
 	if !found {
 		if group, parts, found = countedOn(series.Episodes, info); !found {
 			return model.Identification{}, false
@@ -227,60 +263,39 @@ func (l *secondLook) continued(ctx context.Context, relPath string) (model.Ident
 	}, true
 }
 
-// titleOutranksNumber is the one episode a single-numbered file's name titles exactly when its number points to another
+// outranksNumber is the one episode a single-numbered file's name titles exactly when its number points to another
 // episode: numbering is likelier wrong than the title. Nothing when the title is the numbered episode's own or names
 // no unique episode.
-func titleOutranksNumber(episodes []library.SeriesEpisode, relPath string, keys []library.PartKey) ([]library.PartKey, bool) {
+func (t episodeTitles) outranksNumber(relPath string, keys []library.PartKey) ([]library.PartKey, bool) {
 	if len(keys) != 1 || keys[0].MediaRef == "" {
 		return nil, false
 	}
-	title := fileEpisodeTitle(relPath)
-	if len(title) < shortestTitleKey {
+	found, ok := t.regular(fileEpisodeTitle(relPath))
+	if !ok {
 		return nil, false
 	}
-	var found []library.SeriesEpisode
-	for _, episode := range episodes {
-		if episode.Season > 0 && episodeTitled(episode, title) {
-			found = append(found, episode)
-		}
-	}
-	if len(found) != 1 {
-		return nil, false
-	}
-	ref := MediaRef(found[0].Season, found[0].Number)
+	ref := MediaRef(found.Season, found.Number)
 	if ref == keys[0].MediaRef {
 		return nil, false
 	}
 	return []library.PartKey{{MediaRef: ref}}, true
 }
 
-// byTitleOverNumber is titleOutranksNumber over the series this look reads.
+// byTitleOverNumber is outranksNumber over the series this look reads.
 func (l *secondLook) byTitleOverNumber(ctx context.Context, relPath string, keys []library.PartKey) []library.PartKey {
 	if len(keys) != 1 || len(fileEpisodeTitle(relPath)) < shortestTitleKey {
 		return keys
 	}
-	if own, found := titleOutranksNumber(l.series(ctx).Episodes, relPath, keys); found {
+	if own, found := l.titles(ctx).outranksNumber(relPath, keys); found {
 		return own
 	}
 	return keys
 }
 
 // titledEpisode is the one episode the title a file's name carries after its number names, the stronger evidence.
-func titledEpisode(episodes []library.SeriesEpisode, relPath string) (int, []int, bool) {
-	title := fileEpisodeTitle(relPath)
-	if len(title) < shortestTitleKey {
-		return 0, nil, false
-	}
-	var found []library.SeriesEpisode
-	for _, episode := range episodes {
-		if episode.Season > 0 && episodeTitled(episode, title) {
-			found = append(found, episode)
-		}
-	}
-	if len(found) != 1 {
-		return 0, nil, false
-	}
-	return found[0].Season, []int{found[0].Number}, true
+func (t episodeTitles) titledEpisode(relPath string) (int, []int, bool) {
+	found, ok := t.regular(fileEpisodeTitle(relPath))
+	return found.Season, []int{found.Number}, ok
 }
 
 // countedOn is where a file's numbers count on to, all in one season.

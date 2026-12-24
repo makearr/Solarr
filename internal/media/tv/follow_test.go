@@ -19,6 +19,7 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/tvdb"
 	"github.com/makearr/Solarr/internal/metadata/wikidata"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 type fakeFollowSource struct {
@@ -512,5 +513,87 @@ func TestFollowingAPersonWithoutATMDBIDFindsThemByName(t *testing.T) {
 				t.Fatalf("candidates = %+v, %v; want %d", candidates, err, tc.want)
 			}
 		})
+	}
+}
+
+// TMDB alone knows the day a series started and how many episodes someone was in; what it left out by them stays out.
+func TestFollowingAPersonKeepsOutWhatTMDBsDatesAndPartsLeftOut(t *testing.T) {
+	var person tmdb.Person
+	person.ID = 11
+	person.ExternalIDs.Wikidata = "Q11"
+	person.CombinedCredits.Cast = []tmdb.Credit{recentCredit(70, "2026-03-01", 40), recentCredit(71, "2026-12-01", 2)}
+	fixture := newFollowFixture(t, fakeFollowSource{person: person})
+	fixture.following.Wikidata = fakeCast{series: []wikidata.PersonSeries{
+		{Title: "Renamed Show", Year: 2026, TMDB: 70},
+		{Title: "Example Show", Year: 2026, TVDB: 900},
+		{Title: "Undated Show", TVDB: 901},
+		{Title: "New Show", Year: 2026, TVDB: 902},
+	}}
+	for name, test := range map[string]struct {
+		back bool
+		want []string
+	}{
+		"only new ones":  {false, []string{"71", "902"}},
+		"back catalogue": {true, []string{"70", "901", "902"}},
+	} {
+		followed := media.Follow{SubjectType: "person", SubjectID: fixture.person, CategoryID: 3, Roles: []string{tv.RoleActor}, BackCatalogue: test.back, CreatedAt: addNow.Unix()}
+		candidates, err := fixture.following.FollowCandidates(t.Context(), followed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, candidate := range candidates {
+			got = append(got, candidate.ExternalID)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, test.want) {
+			t.Errorf("%s: candidates = %v, want %v", name, got, test.want)
+		}
+	}
+}
+
+// brokenBridgeSource answers every person with one failure and counts what was asked.
+type brokenBridgeSource struct {
+	err   error
+	asked *int
+}
+
+func (brokenBridgeSource) Configured() bool { return true }
+func (b brokenBridgeSource) Person(context.Context, int64) (tmdb.Person, error) {
+	*b.asked++
+	return tmdb.Person{}, b.err
+}
+
+func TestBridgeSweepSettlesAPersonTMDBDroppedAndStopsWhenItIsOutOfReach(t *testing.T) {
+	for name, test := range map[string]struct {
+		err           error
+		first, second int
+	}{
+		"gone":         {tmdb.ErrNotFound, 2, 0},
+		"out of reach": {httpx.ErrCircuitOpen, 1, 1},
+		"one failure":  {errors.New("bad answer"), 2, 2},
+	} {
+		people := library.NewPeople(newLibrary(t))
+		for n, performer := range []string{"Vutu Doci", "Kelo Vosa"} {
+			for _, link := range []library.PersonLink{
+				{Provider: "musicbrainz:artist", ExternalID: "m" + strconv.Itoa(n), Person: library.PersonIdentity{Name: performer}},
+				{Provider: "tmdb", ExternalID: strconv.Itoa(n + 1), Person: library.PersonIdentity{Name: strings.ReplaceAll(performer, " ", "-")}},
+			} {
+				if _, err := people.ResolvePerson(t.Context(), addNow, link); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		asked := 0
+		job := tv.NewBridgeJob(tv.BridgeConfig{People: people, Source: brokenBridgeSource{test.err, &asked}})
+		for run, want := range []int{test.first, test.second} {
+			asked = 0
+			if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+				t.Fatal(err)
+			}
+			if asked != want {
+				t.Errorf("%s: sweep %d asked TMDB %d times, want %d", name, run+1, asked, want)
+			}
+		}
 	}
 }

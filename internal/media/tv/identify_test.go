@@ -39,6 +39,9 @@ func TestAPersonPlacesAQueuedFileByChoosingTheSeriesAndTheEpisodeTheNameDoesNotS
 	if _, err := identifier.Resolve(t.Context(), 3, rows[0], tv.IDs{TVDB: 1234}, 1, []int{99}); !errors.Is(err, tv.ErrEpisodeUnknown) {
 		t.Fatalf("an episode the series lacks: err = %v, want ErrEpisodeUnknown", err)
 	}
+	if _, err := identifier.Resolve(t.Context(), 3, rows[0], tv.IDs{TVDB: 1234}, 1, []int{1, 99}); !errors.Is(err, tv.ErrEpisodeUnknown) {
+		t.Fatalf("one of two episodes unknown: err = %v, want ErrEpisodeUnknown", err)
+	}
 	workID, err := identifier.Resolve(t.Context(), 3, rows[0], tv.IDs{TVDB: 1234}, 1, []int{2})
 	if err != nil || workID == 0 {
 		t.Fatalf("workID = %d, err = %v", workID, err)

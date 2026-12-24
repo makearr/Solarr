@@ -90,7 +90,8 @@ func (s SharedFiles) placeForSeries(ctx context.Context, workID int64, pairs []l
 	for _, pair := range pairs {
 		linked[pair.MediaRef] = true
 	}
-	homes := seriesHomes(paths, linked)
+	seriesOf := NamingFor(category.Naming).SeriesFolders()
+	homes := seriesHomes(paths, linked, seriesOf)
 	placed := 0
 	for _, pair := range pairs {
 		var held []library.PartPath
@@ -100,7 +101,7 @@ func (s SharedFiles) placeForSeries(ctx context.Context, workID int64, pairs []l
 				continue
 			}
 			held = append(held, file)
-			own = own || slices.Contains(homes, seriesHome{file.RootFolderID, seriesFolderOf(file.RelPath)})
+			own = own || slices.Contains(homes, seriesHome{file.RootFolderID, seriesOf(file.RelPath)})
 		}
 		if own || len(held) == 0 {
 			continue
@@ -212,25 +213,16 @@ func boolOrder(b bool) int {
 }
 
 // seriesHomes are the folders a series' own files are in: those of its episodes not shared with another series.
-func seriesHomes(paths []library.PartPath, linked map[string]bool) []seriesHome {
+func seriesHomes(paths []library.PartPath, linked map[string]bool, seriesOf folderOf) []seriesHome {
 	var homes []seriesHome
 	for _, file := range paths {
-		home := seriesHome{file.RootFolderID, seriesFolderOf(file.RelPath)}
+		home := seriesHome{file.RootFolderID, seriesOf(file.RelPath)}
 		if linked[file.MediaRef] || home.folder == "." || slices.Contains(homes, home) {
 			continue
 		}
 		homes = append(homes, home)
 	}
 	return homes
-}
-
-// seriesFolderOf is the folder above an episode file's season folder, or the file's own folder when it has none.
-func seriesFolderOf(relPath string) string {
-	directory := path.Dir(relPath)
-	if seasonFolder.MatchString(path.Base(directory)) {
-		return path.Dir(directory)
-	}
-	return directory
 }
 
 func linkKindOf(method mover.PlaceMethod) string {

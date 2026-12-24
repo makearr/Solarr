@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
@@ -29,6 +28,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
+	"github.com/makearr/Solarr/internal/platform/parallel"
 )
 
 type (
@@ -215,7 +215,7 @@ func (u seriesUnits) EnsureUnit(ctx context.Context, request batch.Request, exte
 // PlaceUnit implements works.UnitType, saying TV's own refusals in the pipeline's words.
 func (u seriesUnits) PlaceUnit(ctx context.Context, request batch.Request, unit inspect.Unit, identified works.Identified[seriesPlan]) (*library.Placement, error) {
 	request.ReleaseTitle, request.ExpectedParts = identified.Plan.releaseTitle, identified.Plan.expectedParts
-	placed, err := u.importer.placeUnit(ctx, request, unit, identified.WorkID, identified.Plan.upgrade)
+	placed, err := u.importer.placeUnit(ctx, request, unit, identified.WorkID, identified.Plan.upgrade, u.importer.picked(request))
 	switch {
 	case errors.Is(err, errNothingToPlace):
 		return nil, batch.ErrNothingToPlace
@@ -254,9 +254,14 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 		if err != nil || id <= 0 {
 			return library.Placement{}, fmt.Errorf("%w: %q", ErrNotASeriesID, request.As.ExternalID)
 		}
-		ids := IDs{TVDB: id}
-		if request.As.Provider == ProviderTMDB {
-			ids = IDs{TMDB: id}
+		var ids IDs
+		switch request.As.Provider {
+		case ProviderTVDB:
+			ids.TVDB = id
+		case ProviderTMDB:
+			ids.TMDB = id
+		default:
+			return library.Placement{}, fmt.Errorf("%w: %s %q", ErrNotASeriesID, request.As.Provider, request.As.ExternalID)
 		}
 		if i.config.Exclusions != nil {
 			if err := i.config.Exclusions.Allow(ctx, MediaType, request.As.Provider, request.As.ExternalID); err != nil {
@@ -287,10 +292,12 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 			return library.Placement{}, fmt.Errorf("tv import: read the download's release: %w", err)
 		}
 	}
+	// A person's own choice settles the file's readings whatever the release was, a season pack included.
+	picked := i.picked(placeRequest)
 	if chosen != nil {
-		placeRequest.ExpectedParts = chosen
+		placeRequest.ExpectedParts, picked = chosen, chosen
 	}
-	placed, err := i.placeUnit(ctx, placeRequest, request.Unit, workID, upgrade)
+	placed, err := i.placeUnit(ctx, placeRequest, request.Unit, workID, upgrade, picked)
 	if err != nil || placed == nil {
 		if created.Created(workID) {
 			_, _ = i.config.Identity.ReleaseUnplacedWork(ctx, workID)
@@ -382,6 +389,26 @@ func (i Importer) settle(
 		return refKeys(chosen), nil
 	}
 	return keys, rivals
+}
+
+// probedOnce remembers what probe measured of each file, which settling, judging and screening one unit all ask.
+func probedOnce(probe func(context.Context, string) (mediatool.Measured, bool)) func(context.Context, string) (mediatool.Measured, bool) {
+	if probe == nil {
+		return nil
+	}
+	type answer struct {
+		measured mediatool.Measured
+		ok       bool
+	}
+	known := map[string]answer{}
+	return func(ctx context.Context, absolutePath string) (mediatool.Measured, bool) {
+		found, asked := known[absolutePath]
+		if !asked {
+			found.measured, found.ok = probe(ctx, absolutePath)
+			known[absolutePath] = found
+		}
+		return found.measured, found.ok
+	}
 }
 
 // screen holds one downloaded file against the checks Sonarr makes before it imports: still being unpacked, a whole
@@ -503,15 +530,19 @@ func (i Importer) nameFromRelease(request batch.Request, media inspect.File, now
 	return parsetv.Info{}, false
 }
 
-func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit inspect.Unit, workID int64, upgrade bool) (*library.Placement, error) {
+// placeUnit names and places the unit's files; picked are the episodes that settle a file's readings.
+func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit inspect.Unit, workID int64, upgrade bool, picked []string) (*library.Placement, error) {
 	now := i.config.Clock.Now()
+	i.config.Probe = probedOnce(i.config.Probe)
 	detail, err := i.config.Reader.Get(ctx, request.CategoryID, workID, now)
 	if err != nil {
 		return nil, fmt.Errorf("series %d: %w", workID, err)
 	}
 	present := map[string]bool{}
 	replaceable := map[string]bool{}
+	runtimes := make(map[string]int64, len(detail.Episodes))
 	for _, episode := range detail.Episodes {
+		runtimes[MediaRef(episode.Season, episode.Number)] = episode.RuntimeMs
 		if episode.Present {
 			ref := MediaRef(episode.Season, episode.Number)
 			present[ref] = true
@@ -519,11 +550,8 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 		}
 	}
 
-	runtimes := map[string]int64{}
-	for _, episode := range detail.Episodes {
-		runtimes[MediaRef(episode.Season, episode.Number)] = episode.RuntimeMs
-	}
 	numbers := newNumbering(detail.Episodes)
+	titles := titlesOf(detail.Episodes)
 	var undecided [][]Key
 	var files []fileEpisodes
 	var rejections []model.Rejection
@@ -543,12 +571,12 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 			continue
 		}
 		keys, rivals := numbers.read(info, media.RelPath, 0)
-		own, titled := titleOutranksNumber(detail.Episodes, media.RelPath, keys)
+		own, titled := titles.outranksNumber(media.RelPath, keys)
 		if titled {
 			keys, rivals = own, nil
 		}
 		if rivals != nil {
-			keys, rivals = i.settle(ctx, numbers, info, path.Join(request.SourcePath, media.RelPath), rivals, i.picked(request), keys)
+			keys, rivals = i.settle(ctx, numbers, info, path.Join(request.SourcePath, media.RelPath), rivals, picked, keys)
 		}
 		if rivals != nil {
 			undecided = rivals
@@ -650,16 +678,18 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 	undo := func(cause error) (*library.Placement, error) {
 		return nil, errors.Join(cause, i.placer.Undo(placedFiles(placed)), i.config.Physical.Unregister(context.WithoutCancel(ctx), registered))
 	}
-	home := i.seriesHomeOn(ctx, workID, destRoot.ID)
+	seriesOf := names.SeriesFolders()
+	home := i.seriesHomeOn(ctx, workID, destRoot.ID, seriesOf)
 	for index, file := range files {
 		naming := episodeNaming(detail, file)
 		destRel, _, err := names.RenderEpisode(naming, file.media.RelPath)
 		if err != nil {
 			return undo(fmt.Errorf("name %q: %w", file.media.RelPath, err))
 		}
-		destRel = inSeriesHome(destRel, home)
+		destRel = inSeriesHome(destRel, home, seriesOf)
 		sourceAbs := path.Join(request.SourcePath, file.media.RelPath)
-		if file.replacing {
+		// Two files of one episode are both kept, as a scan keeps them; the second must not fail the whole unit.
+		if file.replacing || slices.ContainsFunc(placed, func(one placedEpisode) bool { return strings.EqualFold(one.Rel, destRel) }) {
 			destRel = i.placer.FreeName(destRoot.Path, destRel)
 		}
 		destAbs := path.Join(destRoot.Path, destRel)
@@ -769,22 +799,14 @@ func (i Importer) prepareHeldChecks(ctx context.Context, sourcePath string, work
 	if i.config.ParallelFiles != nil {
 		workers = max(1, i.config.ParallelFiles())
 	}
-	var mu sync.Mutex
-	var running sync.WaitGroup
-	slots := make(chan struct{}, workers)
-	for _, rel := range wanted {
-		abs := path.Join(sourcePath, rel)
-		slots <- struct{}{}
-		running.Go(func() {
-			defer func() { <-slots }()
-			var shown fingerprint
-			shown.hash, shown.durationMs, shown.ok = i.config.Fingerprint(ctx, abs)
-			mu.Lock()
-			checks.fingerprints[abs] = shown
-			mu.Unlock()
-		})
+	shown := make([]fingerprint, len(wanted))
+	parallel.Do(ctx, len(wanted), workers, func(ctx context.Context, n int) error {
+		shown[n].hash, shown[n].durationMs, shown[n].ok = i.config.Fingerprint(ctx, path.Join(sourcePath, wanted[n]))
+		return nil
+	})
+	for n, rel := range wanted {
+		checks.fingerprints[path.Join(sourcePath, rel)] = shown[n]
 	}
-	running.Wait()
 	return checks
 }
 
@@ -850,13 +872,13 @@ func (i Importer) heldCopy(ctx context.Context, categoryID, workID int64, source
 }
 
 // seriesHomeOn is the folder the series' held episodes already sit in on one root, "" when there is none.
-func (i Importer) seriesHomeOn(ctx context.Context, workID, rootID int64) string {
+func (i Importer) seriesHomeOn(ctx context.Context, workID, rootID int64, seriesOf folderOf) string {
 	paths, err := i.config.Reader.PartPaths(ctx, workID, ProviderTVDB+":episode")
 	if err != nil {
 		return ""
 	}
 	for _, file := range paths {
-		if home := seriesFolderOf(file.RelPath); file.RootFolderID == rootID && home != "." {
+		if home := seriesOf(file.RelPath); file.RootFolderID == rootID && home != "." {
 			return home
 		}
 	}
@@ -865,11 +887,11 @@ func (i Importer) seriesHomeOn(ctx context.Context, workID, rootID int64) string
 
 // inSeriesHome moves a rendered episode path into the series' existing folder, so a series whose folder carries an id
 // keeps one folder.
-func inSeriesHome(rendered, home string) string {
+func inSeriesHome(rendered, home string, seriesOf folderOf) string {
 	if home == "" {
 		return rendered
 	}
-	folder := seriesFolderOf(rendered)
+	folder := seriesOf(rendered)
 	if folder == "." || folder == home {
 		return rendered
 	}

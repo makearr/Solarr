@@ -2,6 +2,7 @@ package tv
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/metadata/tmdb"
 	"github.com/makearr/Solarr/internal/metadata/wikidata"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // BridgeJobType is the registered type of the sweep that recognises one human across libraries.
@@ -88,7 +90,12 @@ func (j *BridgeJob) Run(ctx context.Context, _ jobs.Job) error {
 			continue
 		}
 		person, err := j.config.Source.Person(ctx, id)
-		if err != nil {
+		if errors.Is(err, httpx.ErrCircuitOpen) {
+			j.logger.WarnContext(ctx, "bridge: tmdb is out of reach, the other people wait for the next sweep", slog.Any("error", err))
+			break
+		}
+		// A person TMDB no longer has is settled like one without an item, or it would hold its place in every sweep.
+		if err != nil && !errors.Is(err, tmdb.ErrNotFound) {
 			j.logger.WarnContext(ctx, "bridge: tmdb person not read", slog.Int64("tmdb", id), slog.Any("error", err))
 			continue
 		}

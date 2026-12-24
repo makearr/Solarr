@@ -17,11 +17,11 @@ func TestSearch_AsksByIMDbIDAndLinksWithThePasskey(t *testing.T) {
 	server := &clienttest.Server{Routes: map[string]clienttest.Route{"POST /api/torrents": {Body: `{"status":0,"data":[
 	 {"id":9,"hash":"ABC","name":"The.Matrix.1999.1080p.BluRay.x264-GRP","size":100,"seeders":50,"leechers":2,"added":"2020-01-02T03:04:05+0000","type_category":1}]}`}}}
 	got, err := hdbits.New(httpClient(t, server), "https://hdbits.org", "me:pk").Search(t.Context(),
-		indexer.SearchRequest{Function: "movie", Extra: map[string]string{"imdbid": "0133093"}, Categories: []int{2000}})
+		indexer.SearchRequest{Function: "movie", Extra: map[string]string{"imdbid": "0900133"}, Categories: []int{2000}})
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Search = %+v, %v", got, err)
 	}
-	if body := server.Seen[0].Body; !strings.Contains(body, `"imdb":{"id":133093}`) || !strings.Contains(body, `"passkey":"pk"`) {
+	if body := server.Seen[0].Body; !strings.Contains(body, `"imdb":{"id":900133}`) || !strings.Contains(body, `"passkey":"pk"`) {
 		t.Errorf("body = %s", body)
 	}
 	if got[0].Link != "https://hdbits.org/download.php?id=9&passkey=pk" || got[0].InfoHash != "abc" || got[0].Categories[0] != 2000 {
@@ -70,13 +70,13 @@ func httpClient(t *testing.T, server *clienttest.Server) *httpx.Client {
 // IDX-1: the ids the tracker lists with a release are carried; an absent or zero one is not.
 func TestSearch_CarriesTheIDsTheTrackerListed(t *testing.T) {
 	server := &clienttest.Server{Routes: map[string]clienttest.Route{"POST /api/torrents": {Body: `{"status":0,"data":[
-	 {"id":9,"hash":"ABC","name":"Show.S01E02.1080p","size":1,"seeders":1,"leechers":0,"added":"2020-01-02T03:04:05+0000","type_category":2,"imdb":{"id":133093},"tvdb":{"id":81189}},
+	 {"id":9,"hash":"ABC","name":"Show.S01E02.1080p","size":1,"seeders":1,"leechers":0,"added":"2020-01-02T03:04:05+0000","type_category":2,"imdb":{"id":900133},"tvdb":{"id":40404}},
 	 {"id":10,"hash":"DEF","name":"Other.1080p","size":1,"seeders":1,"leechers":0,"added":"2020-01-02T03:04:05+0000","type_category":2,"imdb":{"id":0},"tvdb":null}]}`}}}
 	got, err := hdbits.New(httpClient(t, server), "https://hdbits.org", "me:pk").Search(t.Context(), indexer.SearchRequest{Function: "tvsearch"})
 	if err != nil || len(got) != 2 {
 		t.Fatalf("Search = %+v, %v", got, err)
 	}
-	if fmt.Sprint(got[0].IDs) != "map[imdb:tt133093 tvdb:81189]" || got[1].IDs != nil {
+	if fmt.Sprint(got[0].IDs) != "map[imdb:tt900133 tvdb:40404]" || got[1].IDs != nil {
 		t.Errorf("ids = %v and %v", got[0].IDs, got[1].IDs)
 	}
 }

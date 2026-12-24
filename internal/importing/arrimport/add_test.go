@@ -59,13 +59,13 @@ func TestSonarrClient_AddSeriesMonitorsAllAndSearchesForMissingEpisodes(t *testi
 		"http://sonarr.local/api/v3/series": {status: 201, body: `{"id":7}`},
 	}}
 	sonarr := arrimport.NewLidarrClient(newTestClient(t, transport), "http://sonarr.local", "key").Sonarr()
-	id, err := sonarr.AddSeries(t.Context(), arrimport.SonarrAdd{Title: "Zurafo", TVDBID: 81189, QualityProfileID: 3, LanguageProfileID: 1, RootFolderPath: "/series", Monitored: true, Monitor: "all", Search: true})
+	id, err := sonarr.AddSeries(t.Context(), arrimport.SonarrAdd{Title: "Zurafo", TVDBID: 40404, QualityProfileID: 3, LanguageProfileID: 1, RootFolderPath: "/series", Monitored: true, Monitor: "all", Search: true})
 	if err != nil || id != 7 {
 		t.Fatalf("AddSeries = %d, %v; want 7", id, err)
 	}
 	body := bodyOf(t, transport, 0)
 	options, _ := body["addOptions"].(map[string]any)
-	if body["tvdbId"] != float64(81189) || options["searchForMissingEpisodes"] != true || body["languageProfileId"] != float64(1) {
+	if body["tvdbId"] != float64(40404) || options["searchForMissingEpisodes"] != true || body["languageProfileId"] != float64(1) {
 		t.Errorf("body = %v", body)
 	}
 }

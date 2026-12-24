@@ -66,15 +66,19 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 		}
 		unit := request.Units[index]
 		folder := m.unitFolder(request.SourcePath, unit)
+		// A season or specials folder is placed with the series folder above it, so the two share one memory and one nfo.
+		own := path.Join(request.SourcePath, unit.Directory)
+		above := own
+		if seasonFolder.MatchString(path.Base(unit.Directory)) {
+			above = path.Dir(own)
+		}
 		var named FolderGuess
 		if !request.NamesOnly {
-			named = ShowNFOIDs(m.FS, path.Join(request.SourcePath, unit.Directory))
+			if named = ShowNFOIDs(m.FS, own); named == (FolderGuess{}) && above != own {
+				named = ShowNFOIDs(m.FS, above)
+			}
 		}
-		// A season or specials folder is placed with the series folder above it, so the two share one memory.
-		named.Path = path.Join(request.SourcePath, unit.Directory)
-		if seasonFolder.MatchString(path.Base(unit.Directory)) {
-			named.Path = path.Dir(named.Path)
-		}
+		named.Path = above
 		matches[index] = batch.UnitMatchOfResolved(resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named)).Lead(
 			works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request))
 	})
@@ -108,9 +112,12 @@ func (m Matcher) matchInPlace(ctx context.Context, resolver Resolver, request ba
 	var external *model.ExternalID
 	var candidates []model.Identification
 	// Files already placed under the folder name its series, which a directory of specials cannot show alone.
-	if held, found, err := m.Reader.WorkOfFolder(ctx, MediaType, request.RootFolderID, folder); folder != "" && err == nil && found {
-		series = held
-	} else {
+	if folder != "" {
+		if held, found, err := m.Reader.WorkOfFolder(ctx, MediaType, request.RootFolderID, folder); err == nil && found {
+			series = held
+		}
+	}
+	if series == 0 {
 		series, external, candidates = resolver.ResolveFolder(ctx, request.CategoryID, folder, relPaths, named)
 	}
 	match := batch.UnitMatchOfResolved(series, external, candidates).Lead(
@@ -138,14 +145,14 @@ func (m Matcher) matchFiles(ctx context.Context, resolver Resolver, request batc
 	look := secondLook{reader: m.Reader, categoryID: request.CategoryID, workID: series, now: now, fs: m.FS, root: request.SourcePath}
 	match.Files = make(map[string]batch.FileMatch, len(unit.Media))
 	look.placing = map[string]bool{}
+	numbers := newNumbering(look.series(ctx).Episodes)
+	// The library's own files are numbered as the library is, not as the scene releases them.
+	numbers.scene = sceneNumbers{}
 	for _, file := range unit.Media {
 		probe := request.Scanned[file.RelPath].Probe
 		info, ok := parsetv.ParsePath(file.RelPath, now)
 		keys := partKeys(info)
 		if series != 0 && ok {
-			numbers := newNumbering(look.series(ctx).Episodes)
-			// The library's own files are numbered as the library is, not as the scene releases them.
-			numbers.scene = sceneNumbers{}
 			read, rivals := numbers.read(info, file.RelPath, probe.Measured.Duration)
 			keys = look.byTitleOverNumber(ctx, file.RelPath, read)
 			if rivals != nil && slices.Equal(keys, read) {

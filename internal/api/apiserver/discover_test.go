@@ -103,13 +103,13 @@ func TestAddWork_PassesTheChoicesAndReportsOnlyItsOwnIDs(t *testing.T) {
 	}
 	profile := created.ID
 
-	body := fmt.Sprintf(`{"category_id":%d,"kind":"series","provider":"tvdb","external_id":"81189","monitor_option":"future","specials":true,"quality_profile_id":%d,"search":true}`, category.ID, profile)
+	body := fmt.Sprintf(`{"category_id":%d,"kind":"series","provider":"tvdb","external_id":"40404","monitor_option":"future","specials":true,"quality_profile_id":%d,"search":true}`, category.ID, profile)
 	recorder := fixture.do(authedPost(t, cookies, "/api/v1/works", body))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status %d (%s)", recorder.Code, recorder.Body)
 	}
 	want := apiserver.AddWorkRequest{
-		CategoryID: category.ID, UserID: user.ID, Kind: "series", Provider: "tvdb", ExternalID: "81189", Monitored: true,
+		CategoryID: category.ID, UserID: user.ID, Kind: "series", Provider: "tvdb", ExternalID: "40404", Monitored: true,
 		MonitorOption: "future", Specials: true, ProfileID: &profile, Search: true,
 	}
 	if len(fixture.workAdder.adds) != 1 || !reflect.DeepEqual(fixture.workAdder.adds[0], want) {

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -35,7 +34,9 @@ type ServerFiles struct {
 	}
 	// Picture answers a provider picture's bytes as the provider serves them; nil writes no artwork.
 	Picture func(ctx context.Context, address string) ([]byte, error)
-	Clock   clock.Clock
+	// Naming answers a library's naming, whose season folder format tells its season folders; nil knows the usual names.
+	Naming func(categoryID int64) Naming
+	Clock  clock.Clock
 }
 
 func (w ServerFiles) files() sidecar.Writer { return sidecar.Writer{FS: w.FS, Picture: w.Picture} }
@@ -44,8 +45,6 @@ func (w ServerFiles) files() sidecar.Writer { return sidecar.Writer{FS: w.FS, Pi
 var artworkFiles = []struct{ kind, name string }{
 	{"poster", "poster"}, {"fanart", "fanart"}, {"banner", "banner"}, {"logo", "clearlogo"},
 }
-
-var seasonFolder = regexp.MustCompile(`(?i)^(season \d+|specials)$`)
 
 // WriteSeries writes the series' missing files into each writable root its files are on, answering how many it wrote.
 func (w ServerFiles) WriteSeries(ctx context.Context, categoryID, workID int64) (int, error) {
@@ -57,35 +56,43 @@ func (w ServerFiles) WriteSeries(ctx context.Context, categoryID, workID int64) 
 	if err != nil {
 		return 0, err
 	}
-	paths, err = w.ownPaths(ctx, workID, paths)
+	seriesOf := seriesFolderOf
+	if w.Naming != nil {
+		seriesOf = w.Naming(categoryID).SeriesFolders()
+	}
+	paths, err = w.ownPaths(ctx, workID, paths, seriesOf)
 	if err != nil {
 		return 0, err
 	}
 	written := 0
 	seriesFolders := map[string]settings.RootFolder{}
 	seasonFolders := map[string]int{}
+	var stills map[string]string
+	if encoded := detail.Summary.Fields["episode_images"]; w.Picture != nil && encoded != "" && json.Unmarshal([]byte(encoded), &stills) != nil {
+		stills = nil
+	}
 	for _, file := range paths {
 		root, found := w.Roots.RootFolder(file.RootFolderID)
 		if !found || !sidecar.WritableRoot(root) {
 			continue
 		}
 		directory := path.Dir(file.RelPath)
-		series := directory
-		season, _ := splitRef(file.MediaRef)
-		if seasonFolder.MatchString(path.Base(directory)) {
-			series = path.Dir(directory)
-			seasonFolders[path.Join(root.Path, directory)] = season
-		}
+		series := seriesOf(file.RelPath)
+		season, number := splitRef(file.MediaRef)
+		// Straight in the root there is no series folder, and nothing of one series is written beside the others.
 		if series != "." {
 			seriesFolders[path.Join(root.Path, series)] = root
+			if series != directory {
+				seasonFolders[path.Join(root.Path, directory)] = season
+			}
 		}
-		episodeNFO := path.Join(root.Path, strings.TrimSuffix(file.RelPath, path.Ext(file.RelPath))+".nfo")
-		made, err := w.files().Once(episodeNFO, func() ([]byte, error) { return episodeDocument(detail, file) })
+		base := path.Join(root.Path, strings.TrimSuffix(file.RelPath, path.Ext(file.RelPath)))
+		made, err := w.files().Once(base+".nfo", func() ([]byte, error) { return episodeDocument(detail, file) })
 		if err != nil {
 			return written, err
 		}
 		written += made
-		written += w.writeEpisodeThumb(ctx, path.Join(root.Path, strings.TrimSuffix(file.RelPath, path.Ext(file.RelPath))), detail.Summary.Fields["episode_images"], file.MediaRef)
+		written += w.writeEpisodeThumb(ctx, base, stills[stillKey(season, number)])
 	}
 	for folder, number := range seasonFolders {
 		made, err := w.files().Once(path.Join(folder, "season.nfo"), func() ([]byte, error) { return seasonDocument(number) })
@@ -129,16 +136,7 @@ func (w ServerFiles) writeSeasonPosters(ctx context.Context, seasonFolders map[s
 }
 
 // writeEpisodeThumb writes <episode file name>-thumb beside the episode, from the still a provider holds of it.
-func (w ServerFiles) writeEpisodeThumb(ctx context.Context, base, encoded, mediaRef string) int {
-	if w.Picture == nil || encoded == "" {
-		return 0
-	}
-	var stills map[string]string
-	if json.Unmarshal([]byte(encoded), &stills) != nil {
-		return 0
-	}
-	season, number := splitRef(mediaRef)
-	address := stills[stillKey(season, number)]
+func (w ServerFiles) writeEpisodeThumb(ctx context.Context, base, address string) int {
 	name := path.Base(base) + "-thumb"
 	if address == "" || w.files().AnyExists(path.Dir(base), name) {
 		return 0
@@ -154,7 +152,7 @@ func seasonPosterName(number int) string {
 }
 
 // ownPaths drops the files of shared episodes that lie outside the series' own folders.
-func (w ServerFiles) ownPaths(ctx context.Context, workID int64, paths []library.PartPath) ([]library.PartPath, error) {
+func (w ServerFiles) ownPaths(ctx context.Context, workID int64, paths []library.PartPath, seriesOf folderOf) ([]library.PartPath, error) {
 	pairs, err := w.Crossovers.Pairs(ctx, MediaType)
 	if err != nil {
 		return nil, err
@@ -168,9 +166,9 @@ func (w ServerFiles) ownPaths(ctx context.Context, workID int64, paths []library
 	if len(linked) == 0 {
 		return paths, nil
 	}
-	homes := seriesHomes(paths, linked)
+	homes := seriesHomes(paths, linked, seriesOf)
 	return slices.DeleteFunc(paths, func(file library.PartPath) bool {
-		return linked[file.MediaRef] && !slices.Contains(homes, seriesHome{file.RootFolderID, seriesFolderOf(file.RelPath)})
+		return linked[file.MediaRef] && !slices.Contains(homes, seriesHome{file.RootFolderID, seriesOf(file.RelPath)})
 	}), nil
 }
 

@@ -43,8 +43,10 @@ func (i Identifier) Resolve(ctx context.Context, categoryID int64, entry library
 		keys = append(keys, library.PartKey{MediaRef: MediaRef(season, number)})
 	}
 	named := len(keys) == 0
+	var info parsetv.Info
 	if named {
-		info, ok := parsetv.ParsePath(entry.RelPath, i.Clock.Now())
+		var ok bool
+		info, ok = parsetv.ParsePath(entry.RelPath, i.Clock.Now())
 		if keys = partKeys(info); !ok || len(keys) == 0 {
 			return 0, ErrNoEpisodes
 		}
@@ -56,7 +58,6 @@ func (i Identifier) Resolve(ctx context.Context, categoryID int64, entry library
 	// Episodes a person gave stand; the ones the name states give way to the title it carries, as in a scan.
 	if named {
 		look := secondLook{reader: i.Service.Reader, categoryID: categoryID, workID: workID, now: i.Clock.Now()}
-		info, _ := parsetv.ParsePath(entry.RelPath, i.Clock.Now())
 		numbers := newNumbering(look.series(ctx).Episodes)
 		numbers.scene = sceneNumbers{}
 		read, rivals := numbers.read(info, entry.RelPath, 0)
@@ -66,12 +67,14 @@ func (i Identifier) Resolve(ctx context.Context, categoryID int64, entry library
 			return 0, fmt.Errorf("%w: %s or %s", ErrNoEpisodes, rejection.Wanted, rejection.Got)
 		}
 	}
-	keepMonitoring := false
-	if category, found := i.Categories.Category(categoryID); found {
-		keepMonitoring = category.TVMonitor == settings.TVMonitorNone
+	// Asked first: a file is not to be left attached to the episodes that exist while the answer is an error.
+	if _, missing, err := i.Service.Series.ResolveParts(ctx, workID, keys); err != nil {
+		return 0, err
+	} else if missing > 0 {
+		return 0, ErrEpisodeUnknown
 	}
 	result, err := i.Service.Series.AttachFiles(ctx, i.Clock.Now(), workID, entry.RootFolderID, []library.SeriesFileLink{
-		{MediaObjectID: entry.MediaObjectID, Parts: keys, KeepMonitoring: keepMonitoring},
+		{MediaObjectID: entry.MediaObjectID, Parts: keys, KeepMonitoring: keepsMonitoring(i.Categories, categoryID)},
 	})
 	if err != nil {
 		return 0, err

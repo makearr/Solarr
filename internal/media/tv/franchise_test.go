@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -68,10 +69,17 @@ func TestTheFranchisePassGathersTheSeriesTheLibraryHoldsAndOffersTheOthers(t *te
 		t.Errorf("total = %d; want the series held, the franchise's other one and the spin-off Wikidata ties to it", listed[0].Total)
 	}
 
-	provider := tv.Franchising{Source: source, Franchises: franchises, Series: service.Series}
+	provider := tv.Franchising{Source: source, Franchises: franchises, Series: service.Series, Service: service}
 	missing, err := provider.MissingFranchiseMembers(t.Context(), 7, listed[0].ID)
 	if err != nil || len(missing) != 2 || missing[0].Provider != "tvdb" || missing[0].ExternalID != "888" || missing[1].ExternalID != "999" {
 		t.Errorf("missing = %+v, %v; want the series the library lacks, to add by their TheTVDB ids", missing, err)
+	}
+	// One removed for good is not brought back by following the franchise.
+	if err := service.Exclusions.Exclude(t.Context(), addNow, tv.MediaType, "Removed", []library.ExternalIDWrite{{Provider: tv.ProviderTVDB, ExternalID: "888"}}); err != nil {
+		t.Fatal(err)
+	}
+	if missing, err = provider.MissingFranchiseMembers(t.Context(), 7, listed[0].ID); err != nil || len(missing) != 1 || missing[0].ExternalID != "999" {
+		t.Errorf("missing = %+v, %v; want the excluded series left out", missing, err)
 	}
 }
 
@@ -106,5 +114,40 @@ func TestTheFranchisePassAsksForAnotherWhenAniListLeavesAnimeUnread(t *testing.T
 	}
 	if asked != 1 {
 		t.Errorf("another pass asked %d times, want once: one anime was read and one was not", asked)
+	}
+}
+
+// goneAnime is an AniList that dropped one entry and relates the others through it.
+type goneAnime struct{ asked *[]int64 }
+
+func (g goneAnime) Related(_ context.Context, id int64) ([]anilist.Relation, error) {
+	*g.asked = append(*g.asked, id)
+	switch id {
+	case 1:
+		return []anilist.Relation{{ID: 8, Type: "SEQUEL"}, {ID: 9, Type: "SEQUEL"}}, nil
+	case 8:
+		return nil, anilist.ErrNotFound
+	}
+	return nil, nil
+}
+
+func TestTheFranchisePassWalksOnPastAnAnimeAniListDropped(t *testing.T) {
+	service, opened := newService(t, fakeSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
+	if _, err := service.Series.Upsert(t.Context(), addNow, library.SeriesWrite{
+		Work: library.WorkIdentity{MediaType: tv.MediaType, CanonicalTitle: "Anime 1", SortTitle: "anime 1"},
+		IDs:  []library.ExternalIDWrite{{Provider: tv.ProviderAniList, ExternalID: "1"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var asked []int64
+	pass := tv.FranchisePass{
+		Source: fakeFranchises{}, Anime: goneAnime{&asked}, Franchises: library.NewFranchises(opened), Crossovers: library.NewCrossovers(opened),
+		Series: service.Series, Logger: slog.New(slog.DiscardHandler), Again: func(context.Context) {},
+	}
+	if err := pass.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []int64{1, 8, 9}; !slices.Equal(asked, want) {
+		t.Errorf("asked %v, want %v: the entry after the dropped one is read too", asked, want)
 	}
 }

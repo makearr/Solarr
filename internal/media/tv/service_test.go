@@ -24,6 +24,7 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/omdb"
 	"github.com/makearr/Solarr/internal/metadata/skyhook"
 	"github.com/makearr/Solarr/internal/metadata/specprovider"
+	"github.com/makearr/Solarr/internal/metadata/tmdb"
 	"github.com/makearr/Solarr/internal/metadata/tvmaze"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
@@ -800,5 +801,110 @@ func TestRefreshOfASeriesRemovedMeanwhileStoresNothing(t *testing.T) {
 	var works int
 	if err := opened.WriteDB().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM work`).Scan(&works); err != nil || works != 0 {
 		t.Errorf("works after the refresh = %d (%v), want 0", works, err)
+	}
+}
+
+// countedOMDb records which seasons were asked for; the ones in failing answer with an outage.
+type countedOMDb struct {
+	fakeOMDb
+	failing int
+	asked   *[]int
+}
+
+func (c countedOMDb) Season(ctx context.Context, id string, number int) (omdb.Season, error) {
+	*c.asked = append(*c.asked, number)
+	if number == c.failing {
+		return omdb.Season{}, errors.New("request limit reached")
+	}
+	return c.fakeOMDb.Season(ctx, id, number)
+}
+
+func TestOMDbIsAskedForNoMoreSeasonsOnceItRefuses(t *testing.T) {
+	var asked []int
+	service, _ := newService(t, fakeSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
+	service.OMDb = countedOMDb{fakeOMDb{movie: omdb.Movie{IMDbID: "tt9000009", Seasons: "5"}}, 3, &asked}
+	if _, err := service.Fetch(t.Context(), tv.IDs{TVDB: 1234, IMDb: "tt9000009"}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []int{1, 2, 3}; !slices.Equal(asked, want) {
+		t.Errorf("seasons asked = %v, want %v: a missing one is passed over, a refusal ends it", asked, want)
+	}
+}
+
+func TestAnEpisodeListAsksOnlyTheSourcesThatListEpisodes(t *testing.T) {
+	var asked []int
+	service, _ := newService(t, fakeSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
+	shows := map[int64]bool{}
+	service.TMDB = askedTMDB{fakeTMDB{series: sampleTMDB(), seasons: []tmdb.Season{sampleTMDBSeason()}}, &shows}
+	service.OMDb = countedOMDb{fakeOMDb{movie: omdb.Movie{Seasons: "5"}}, 0, &asked}
+	series, err := service.EpisodeList(t.Context(), tv.IDs{TVDB: 1234, IMDb: "tt9000009"})
+	if err != nil || len(series.Episodes) != 6 || len(asked) != 0 || len(shows) != 0 {
+		t.Errorf("episodes = %d, %v, OMDb seasons asked %v, TMDB shows asked %v; want Skyhook's six and nothing asked", len(series.Episodes), err, asked, shows)
+	}
+	if series, err = service.EpisodeList(t.Context(), tv.IDs{TMDB: 7}); err != nil || len(series.Episodes) == 0 || !shows[7] {
+		t.Errorf("episodes = %d, %v; want TMDB's for a series TheTVDB does not have", len(series.Episodes), err)
+	}
+}
+
+func TestASeriesNoSourceCouldAnswerForSaysSoWhenOneIsDown(t *testing.T) {
+	for name, test := range map[string]struct {
+		sky  error
+		down bool
+	}{"down": {errors.New("proxy down"), true}, "unknown": {skyhook.ErrNotFound, false}} {
+		service, _ := newService(t, fakeSkyhook{err: test.sky}, fakeTVmaze{err: tvmaze.ErrNotFound})
+		_, err := service.Fetch(t.Context(), tv.IDs{TVDB: 1234})
+		if !errors.Is(err, tv.ErrNoSource) || errors.Is(err, media.ErrSourceUnavailable) != test.down {
+			t.Errorf("%s: err = %v; want ErrNoSource, unavailable = %v", name, err, test.down)
+		}
+	}
+}
+
+// movedMaze lost the show Skyhook names and has the series under a new id; its episodes may not be readable.
+type movedMaze struct {
+	fakeTVmaze
+	episodesErr error
+}
+
+func (movedMaze) Show(context.Context, int64) (tvmaze.Show, error) {
+	return tvmaze.Show{}, tvmaze.ErrNotFound
+}
+func (m movedMaze) Episodes(context.Context, int64) ([]tvmaze.Episode, error) {
+	return nil, m.episodesErr
+}
+
+func TestAShowTVmazeMovedIsFoundByItsTVDBIDAndAnUnreadEpisodeListIsAnOutage(t *testing.T) {
+	maze := fakeTVmaze{show: tvmaze.Show{ID: 77, Name: "Example Show"}}
+	service, _ := newService(t, fakeSkyhook{series: fixtureSkyhook()}, maze)
+	for name, test := range map[string]struct {
+		err  error
+		want []string
+	}{"read": {nil, nil}, "unread": {errors.New("timed out"), []string{"tvmaze"}}} {
+		service.TVmaze = movedMaze{maze, test.err}
+		series, err := service.Fetch(t.Context(), tv.IDs{TVDB: 1234, TVmaze: 42})
+		if err != nil || series.IDs.TVmaze != 77 || !slices.Equal(series.Failed, test.want) {
+			t.Errorf("%s: tvmaze id = %d, failed = %v, %v; want 77 and %v", name, series.IDs.TVmaze, series.Failed, err, test.want)
+		}
+	}
+}
+
+// lostTMDB cannot look a series up by another provider's id.
+type lostTMDB struct {
+	fakeTMDB
+	err error
+}
+
+func (l lostTMDB) FindByTVDB(context.Context, int64) (tmdb.Hit, error) { return tmdb.Hit{}, l.err }
+
+func TestAFailedTMDBLookupIsAnOutageAndAnUnknownSeriesIsNot(t *testing.T) {
+	for name, test := range map[string]struct {
+		err  error
+		want []string
+	}{"outage": {errors.New("timed out"), []string{"tmdb"}}, "unknown": {tmdb.ErrNotFound, nil}} {
+		service, _ := newService(t, fakeSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
+		service.TMDB = lostTMDB{err: test.err}
+		series, err := service.Fetch(t.Context(), tv.IDs{TVDB: 1234})
+		if err != nil || !slices.Equal(series.Failed, test.want) {
+			t.Errorf("%s: failed = %v, %v; want %v", name, series.Failed, err, test.want)
+		}
 	}
 }

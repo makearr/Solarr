@@ -16,6 +16,7 @@ import (
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/anilist"
+	"github.com/makearr/Solarr/internal/metadata/metaresolve"
 	"github.com/makearr/Solarr/internal/metadata/tmdb"
 	"github.com/makearr/Solarr/internal/metadata/wikidata"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -158,8 +159,12 @@ func (p FranchisePass) relateAnime(ctx context.Context, entry library.UncheckedA
 		queue = queue[1:]
 		related, err := p.Anime.Related(ctx, id)
 		if err != nil {
+			// An entry AniList dropped ends only its own branch of the walk.
+			if errors.Is(err, anilist.ErrNotFound) {
+				continue
+			}
 			p.Logger.Warn("anime relations not read", slog.Int64("anilist", id), slog.Any("error", err))
-			return errors.Is(err, anilist.ErrNotFound)
+			return false
 		}
 		for _, relation := range related {
 			if !relatedTypes[relation.Type] || seen[relation.ID] {
@@ -637,7 +642,7 @@ func (f Franchising) missing(ctx context.Context, franchiseID int64) ([]wikidata
 	held := heldIndex(series)
 	var absent []wikidata.FranchiseSeries
 	for _, member := range known {
-		if _, ok := held.of(member); !ok {
+		if _, ok := held.of(member); !ok && !f.Service.IsExcluded(ctx, IDs{TVDB: member.TVDB, TMDB: member.TMDB}) {
 			absent = append(absent, member)
 		}
 	}
@@ -687,7 +692,11 @@ func (f Franchising) MonitorFranchise(ctx context.Context, categoryID, franchise
 			if member.TVDB == 0 {
 				ids = IDs{TMDB: member.TMDB}
 			}
-			if _, err := f.Service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: MonitorFuture}); err != nil {
+			if _, err := f.Service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: MonitorFuture}); errors.Is(err, ErrNoSource) {
+				// The franchise is still followed; its next check asks for the series again.
+				f.Service.warn("franchise", member.TVDB, err)
+				continue
+			} else if err != nil {
 				return added, fmt.Errorf("add %q: %w", member.Label, err)
 			}
 			added++
@@ -723,15 +732,19 @@ func (f Franchising) poster(ctx context.Context, member wikidata.FranchiseSeries
 		return cached
 	}
 	var path string
+	var err error
 	switch {
 	case member.TMDB > 0:
-		if series, err := f.Service.TMDB.Series(ctx, member.TMDB); err == nil {
-			path = series.PosterPath
-		}
+		var series tmdb.Series
+		series, err = f.Service.TMDB.Series(ctx, member.TMDB)
+		path = series.PosterPath
 	case member.TVDB > 0:
-		if hit, err := f.Service.TMDB.FindByTVDB(ctx, member.TVDB); err == nil {
-			path = hit.PosterPath
-		}
+		var hit tmdb.Hit
+		hit, err = f.Service.TMDB.FindByTVDB(ctx, member.TVDB)
+		path = hit.PosterPath
+	}
+	if metaresolve.Outage(err, tmdb.ErrNotFound) {
+		return ""
 	}
 	poster := tmdb.ImageURL(path)
 	f.Pictures.mu.Lock()

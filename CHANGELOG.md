@@ -315,6 +315,16 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Comics: "Future" no longer monitors a manga's whole back catalogue, and does monitor the next issue of a series whose issues are all out. Finished series are no longer refreshed every day.
 - Comics: a damaged archive is refused at import instead of replacing a good file; file names can use the quality, the issue's title and its year; ComicInfo of a file with several issues is written once, with their range.
 - A book or comic no provider knows stays marked as unverified when its folder is scanned again.
+- TV: packs of several seasons ("S01-S05") are found for the seasons in between too, not only the first and the last, and their size is judged over all their episodes.
+- TV: a library with its own season folder format gets a new season beside the others instead of inside one of them, and `tvshow.nfo` and pictures go into the series folder.
+- TV: a series you removed and excluded is no longer brought back by a franchise you follow, and following an actor for new series no longer adds old ones or guest parts.
+- TV: taking one series out of a collection no longer splits up the rest of it.
+- TV: a `tvshow.nfo` above the season folder identifies a download; two files of one episode in a download are both kept instead of the import failing.
+- TV and movies: `.nfo` files in other character sets, or holding only a link to a provider's page, are read.
+- Statistics count only files that are really there: a file gone from disk, a second path of the same file and optional extras no longer distort sizes, counts and gaps.
+- Wanted no longer lists an episode, book or issue whose date is only a year that has not begun.
+- Large libraries: refreshing a series, finding crossover episodes and storing credits no longer read whole tables. Schema: library 0149 gains two indexes and drops two unused ones (edited in place, a dev library database needs recreating).
+- Merging two libraries keeps the media server mapping, and webhooks limited to the merged library follow it to the new one.
 
 ## 2026.12.2.1926 — 2026-12-15
 

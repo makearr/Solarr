@@ -17,11 +17,11 @@ func TestSearch_NamesEachTorrentSoItsQualityParses(t *testing.T) {
 	  {"url":"https://yts.mx/torrent/download/AAA","hash":"AAA","quality":"1080p","type":"bluray","video_codec":"x264","seeds":100,"peers":5,"size_bytes":2000,"date_uploaded_unix":1700000000},
 	  {"url":"https://yts.mx/torrent/download/BBB","hash":"BBB","quality":"2160p","type":"web","seeds":10,"peers":1,"size_bytes":6000,"date_uploaded_unix":1700000000}]}]}}`}}}
 	got, err := yts.New(httpClient(t, server), "https://yts.mx").Search(t.Context(),
-		indexer.SearchRequest{Function: "movie", Extra: map[string]string{"imdbid": "0133093"}, Categories: []int{2000}})
+		indexer.SearchRequest{Function: "movie", Extra: map[string]string{"imdbid": "0900133"}, Categories: []int{2000}})
 	if err != nil || len(got) != 2 {
 		t.Fatalf("Search = %+v, %v", got, err)
 	}
-	if server.Seen[0].Query != "limit=50&query_term=tt0133093" {
+	if server.Seen[0].Query != "limit=50&query_term=tt0900133" {
 		t.Errorf("query = %q", server.Seen[0].Query)
 	}
 	if got[0].Title != "The Matrix (1999) [1080p] [BluRay] [x264] [YTS.MX]" || got[1].Title != "The Matrix (1999) [2160p] [WEBRip] [YTS.MX]" ||

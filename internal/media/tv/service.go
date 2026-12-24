@@ -161,6 +161,17 @@ func (s Service) Fetch(ctx context.Context, ids IDs) (Series, error) {
 	return s.FetchFor(ctx, 0, ids)
 }
 
+// EpisodeList is a series with its episodes, from the sources that list them and no other: credits, scores and pictures
+// cost dozens of requests a series. TMDB is asked only for a series TheTVDB does not have.
+func (s Service) EpisodeList(ctx context.Context, ids IDs) (Series, error) {
+	ids = s.completeIDs(ctx, ids)
+	order := []string{settings.TVSourceSkyhook, settings.TVSourceTVmaze}
+	if ids.TVDB == 0 {
+		order = []string{settings.TVSourceTMDB}
+	}
+	return s.fetch(ctx, 0, ids, false, order)
+}
+
 // FetchFor is Fetch in the order of a library, which also decides the media servers asked.
 func (s Service) FetchFor(ctx context.Context, categoryID int64, ids IDs) (Series, error) {
 	return s.fetch(ctx, categoryID, ids, false, media.FastAddOrder(ctx, s.order(categoryID)))
@@ -250,7 +261,7 @@ func (s Service) fetch(ctx context.Context, categoryID int64, ids IDs, recentOnl
 				series, found, failed := s.fetchIMDb(ctx, ids)
 				return fetched{series: series, found: found, failed: failed}, nil
 			case settings.TVSourceOMDb:
-				series, found, failed := s.fetchOMDb(ctx, ids)
+				series, found, failed := s.fetchOMDb(ctx, ids, recentOnly)
 				return fetched{series: series, found: found, failed: failed}, nil
 			case settings.TVSourceFanart:
 				series, found, failed := s.fetchFanart(ctx, ids)
@@ -274,7 +285,8 @@ func (s Service) fetch(ctx context.Context, categoryID int64, ids IDs, recentOnl
 			if !found {
 				return fetched{failed: failed}, nil
 			}
-			return fetched{series: s.fromShow(ctx, show), found: true}, nil
+			series, failed := s.fromShow(ctx, show)
+			return fetched{series: series, found: true, failed: failed}, nil
 		})
 	for _, answer := range answers {
 		if answer.Err != nil {
@@ -297,12 +309,15 @@ func (s Service) fetch(ctx context.Context, categoryID int64, ids IDs, recentOnl
 		sources = append(sources, Series{IDs: IDs{Wikidata: facts.QID}, Overview: facts.Summary, Sources: []string{settings.SourceWikidata}})
 		bySource[settings.SourceWikidata] = sources[len(sources)-1]
 	}
+	if len(sources) == 0 && len(failed) > 0 {
+		return Series{}, fmt.Errorf("%w: %w", ErrNoSource, media.ErrSourceUnavailable)
+	}
 	if len(sources) == 0 {
 		return Series{}, ErrNoSource
 	}
 	merged := Merge(inOrder(sources, bySource, order)...)
 	if wrong := wrongTVmaze.Load(); wrong > 0 && merged.IDs.TVmaze == wrong {
-		merged.IDs.TVmaze = 0
+		merged.IDs.TVmaze = bySource[settings.TVSourceTVmaze].IDs.TVmaze
 	}
 	// Ids the series was asked by (a folder name, a file) are kept even when no source of the order repeats them.
 	mergeIDs(&merged.IDs, IDs{TVDB: ids.TVDB, TMDB: ids.TMDB, IMDb: ids.IMDb, Wikidata: ids.Wikidata, AniDB: ids.AniDB, MAL: ids.MAL, AniList: ids.AniList})
@@ -423,7 +438,7 @@ func (s Service) fetchIMDb(ctx context.Context, ids IDs) (Series, bool, bool) {
 }
 
 // fetchOMDb asks OMDb for the series by its IMDb id; a series without one, or a missing key, is not asked.
-func (s Service) fetchOMDb(ctx context.Context, ids IDs) (Series, bool, bool) {
+func (s Service) fetchOMDb(ctx context.Context, ids IDs, recentOnly bool) (Series, bool, bool) {
 	if s.OMDb == nil || !s.OMDb.Configured() || ids.IMDb == "" {
 		return Series{}, false, false
 	}
@@ -432,24 +447,30 @@ func (s Service) fetchOMDb(ctx context.Context, ids IDs) (Series, bool, bool) {
 		return Series{}, false, s.askFailed("omdb", ids.TVDB, err, omdb.ErrNotFound)
 	}
 	series := FromOMDb(movie)
-	series.EpisodeRatings = s.omdbEpisodeRatings(ctx, ids, movie)
+	series.EpisodeRatings = s.omdbEpisodeRatings(ctx, ids, movie, recentOnly)
 	return series, true, false
 }
 
 // maxRatedSeasons bounds the season requests of one refresh: OMDb's free key allows a thousand a day.
 const maxRatedSeasons = 30
 
-// omdbEpisodeRatings reads each season's listing, one request per season; a season that fails is left unrated.
-func (s Service) omdbEpisodeRatings(ctx context.Context, ids IDs, movie omdb.Movie) map[Key]EpisodeRating {
+// omdbEpisodeRatings reads the seasons' listings, one request per season; recentOnly reads the newest two, the stored
+// ratings of the others being kept. A season OMDb lacks is left unrated, any other failure (its daily limit) ends the reading.
+func (s Service) omdbEpisodeRatings(ctx context.Context, ids IDs, movie omdb.Movie, recentOnly bool) map[Key]EpisodeRating {
 	seasons, _ := strconv.Atoi(movie.Seasons)
+	first := 1
+	if recentOnly {
+		first = max(1, seasons-1)
+	}
 	ratings := map[Key]EpisodeRating{}
-	for number := 1; number <= min(seasons, maxRatedSeasons); number++ {
+	for number := first; number <= min(seasons, first+maxRatedSeasons-1); number++ {
 		season, err := s.OMDb.Season(ctx, ids.IMDb, number)
-		if err != nil {
-			if !errors.Is(err, omdb.ErrNotFound) {
-				s.warn("omdb", ids.TVDB, err)
-			}
+		if errors.Is(err, omdb.ErrNotFound) {
 			continue
+		}
+		if err != nil {
+			s.warn("omdb", ids.TVDB, err)
+			break
 		}
 		for _, episode := range season.Episodes {
 			score, err := strconv.ParseFloat(episode.IMDbRating, 64)
@@ -607,19 +628,17 @@ func (s Service) fetchTMDB(ctx context.Context, ids IDs, recentOnly bool) (Serie
 	if s.TMDB == nil || !s.TMDB.Configured() {
 		return Series{}, false, false
 	}
-	id := ids.TMDB
+	id, failed := ids.TMDB, false
 	if id == 0 && ids.TVDB > 0 {
-		if hit, err := s.TMDB.FindByTVDB(ctx, ids.TVDB); err == nil {
-			id = hit.ID
-		}
+		hit, err := s.TMDB.FindByTVDB(ctx, ids.TVDB)
+		id, failed = hit.ID, err != nil && s.askFailed("tmdb", ids.TVDB, err, tmdb.ErrNotFound)
 	}
 	if id == 0 && ids.IMDb != "" {
-		if hit, err := s.TMDB.FindByIMDb(ctx, ids.IMDb); err == nil {
-			id = hit.ID
-		}
+		hit, err := s.TMDB.FindByIMDb(ctx, ids.IMDb)
+		id, failed = hit.ID, failed || err != nil && s.askFailed("tmdb", ids.TVDB, err, tmdb.ErrNotFound)
 	}
 	if id == 0 {
-		return Series{}, false, false
+		return Series{}, false, failed
 	}
 	series, err := s.TMDB.Series(ctx, id)
 	if err != nil {
@@ -784,12 +803,16 @@ func (s Service) findShow(ctx context.Context, ids IDs) (show tvmaze.Show, found
 	switch {
 	case ids.TVmaze > 0:
 		show, err = s.TVmaze.Show(ctx, ids.TVmaze)
-		if err == nil && contradicts(show, ids) {
+		if errors.Is(err, tvmaze.ErrNotFound) || err == nil && contradicts(show, ids) {
 			rejected = ids.TVmaze
 			if ids.TVDB == 0 {
 				return tvmaze.Show{}, false, rejected, false
 			}
 			show, err = s.TVmaze.LookupTVDB(ctx, ids.TVDB)
+			// Found by its TheTVDB id the show is the series, whatever IMDb id TVmaze has for it.
+			if err == nil && contradicts(show, IDs{TVDB: ids.TVDB}) {
+				return tvmaze.Show{}, false, rejected, false
+			}
 		}
 	case ids.TVDB > 0:
 		show, err = s.TVmaze.LookupTVDB(ctx, ids.TVDB)
@@ -814,10 +837,11 @@ func contradicts(show tvmaze.Show, ids IDs) bool {
 	return show.Externals.IMDb != "" && ids.IMDb != "" && show.Externals.IMDb != ids.IMDb
 }
 
-func (s Service) fromShow(ctx context.Context, show tvmaze.Show) Series {
+// fromShow reads the rest of a TVmaze show; failed says its episodes, which carry the air times, could not be had.
+func (s Service) fromShow(ctx context.Context, show tvmaze.Show) (series Series, failed bool) {
 	episodes, err := s.TVmaze.Episodes(ctx, show.ID)
 	if err != nil {
-		s.warn("tvmaze episodes", show.ID, err)
+		failed = s.askFailed("tvmaze episodes", show.ID, err, tvmaze.ErrNotFound)
 	}
 	aliases, err := s.TVmaze.Aliases(ctx, show.ID)
 	if err != nil {
@@ -830,7 +854,7 @@ func (s Service) fromShow(ctx context.Context, show tvmaze.Show) Series {
 			s.warn("tvmaze cast", show.ID, err)
 		}
 	}
-	return FromTVmaze(show, episodes, aliases, cast)
+	return FromTVmaze(show, episodes, aliases, cast), failed
 }
 
 func (s Service) warn(source string, id int64, err error) {

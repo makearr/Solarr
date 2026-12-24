@@ -189,8 +189,10 @@ func (s SonarrImport) syncSeries(
 	if err != nil {
 		return false, err
 	}
+	// An unreadable episode list leaves the season flags to monitor a new series by.
+	episodes, _ := client.Episodes(ctx, series.ID)
 	if result.Created {
-		if err := s.carryOverMonitoring(ctx, categoryID, result.WorkID, series, client); err != nil {
+		if err := s.carryOverMonitoring(ctx, categoryID, result.WorkID, series, episodes); err != nil {
 			return false, err
 		}
 		s.carryOverProfile(ctx, categoryID, result.WorkID, series, profileNames, run.Options.ProfileMap)
@@ -210,19 +212,18 @@ func (s SonarrImport) syncSeries(
 		return false, err
 	}
 	run.Link(ctx, arrmap.LinkSeries, series.ID, "work", workID)
-	s.linkEpisodes(ctx, run, categoryID, workID, series.ID, client)
+	s.linkEpisodes(ctx, run, categoryID, workID, episodes)
 	return result.Created, nil
 }
 
-// sonarrEpisodes is the one call carryOverMonitoring makes of the Sonarr client.
+// sonarrEpisodes is the one call monitorSeries makes of the Sonarr client.
 type sonarrEpisodes interface {
 	Episodes(ctx context.Context, seriesID int64) ([]arrimport.SonarrEpisode, error)
 }
 
 // linkEpisodes remembers which part of the series each Sonarr episode id is; only the link is kept, nothing is pushed.
-func (s SonarrImport) linkEpisodes(ctx context.Context, run arrmap.Run, categoryID, workID, seriesID int64, client sonarrEpisodes) {
-	episodes, err := client.Episodes(ctx, seriesID)
-	if err != nil || len(episodes) == 0 {
+func (s SonarrImport) linkEpisodes(ctx context.Context, run arrmap.Run, categoryID, workID int64, episodes []arrimport.SonarrEpisode) {
+	if len(episodes) == 0 {
 		return
 	}
 	parts, err := s.Adder.EpisodeParts(ctx, categoryID, workID)
@@ -236,10 +237,10 @@ func (s SonarrImport) linkEpisodes(ctx context.Context, run arrmap.Run, category
 	}
 }
 
-// carryOverMonitoring gives a series Solarr just created the monitoring Sonarr holds, episode by episode; when the
-// episode list cannot be read, the season flags stand in.
-func (s SonarrImport) carryOverMonitoring(ctx context.Context, categoryID, workID int64, series arrimport.SonarrSeries, client sonarrEpisodes) error {
-	if episodes, err := client.Episodes(ctx, series.ID); err == nil && len(episodes) > 0 {
+// carryOverMonitoring gives a series the monitoring Sonarr holds, episode by episode; without the episodes, the season
+// flags stand in, which fit only a series just created.
+func (s SonarrImport) carryOverMonitoring(ctx context.Context, categoryID, workID int64, series arrimport.SonarrSeries, episodes []arrimport.SonarrEpisode) error {
+	if len(episodes) > 0 {
 		wanted := make(map[Key]bool, len(episodes))
 		for _, episode := range episodes {
 			wanted[Key{Season: episode.SeasonNumber, Number: episode.EpisodeNumber}] = series.Monitored && episode.Monitored
@@ -299,8 +300,12 @@ func (s SonarrImport) monitorSeries(ctx context.Context, run arrmap.Run, categor
 		}
 	}
 	run.Link(ctx, arrmap.LinkSeries, series.ID, "work", workID)
-	s.linkEpisodes(ctx, run, item.CategoryID, workID, series.ID, client)
-	return arrmap.Found(true, s.carryOverMonitoring(ctx, item.CategoryID, workID, series, client))
+	episodes, err := client.Episodes(ctx, series.ID)
+	if err != nil {
+		return arrmap.Found(true, fmt.Errorf("episodes: %w", err))
+	}
+	s.linkEpisodes(ctx, run, item.CategoryID, workID, episodes)
+	return arrmap.Found(true, s.carryOverMonitoring(ctx, item.CategoryID, workID, series, episodes))
 }
 
 // Preview reads Sonarr's series.

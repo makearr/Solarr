@@ -52,6 +52,18 @@ func titleEdges(works []library.WorkName) [][2]int64 {
 		}
 	}
 	var edges [][2]int64
+	join := func(words []string) string { return strings.Join(words, " ") }
+	byWords := map[string][]int64{}
+	for _, one := range entries {
+		byWords[join(one.words)] = append(byWords[join(one.words)], one.id)
+	}
+	pair := func(id int64, others []int64) {
+		for _, other := range others {
+			if other != id {
+				edges = append(edges, [2]int64{min(id, other), max(id, other)})
+			}
+		}
+	}
 	byStem := map[string][]int64{}
 	byTwo := map[string][]int64{}
 	for _, one := range entries {
@@ -61,36 +73,34 @@ func titleEdges(works []library.WorkName) [][2]int64 {
 		if namesAFranchise(one.words[:min(len(one.words), 2)]) {
 			byTwo[strings.Join(one.words[:2], " ")] = append(byTwo[strings.Join(one.words[:2], " ")], one.id)
 		}
-		for _, other := range entries {
-			if one.id >= other.id {
-				continue
+		pair(one.id, byWords[join(one.words)])
+		for count := 2; count < len(one.words); count++ {
+			if namesAFranchise(one.words[:count]) {
+				pair(one.id, byWords[join(one.words[:count])])
 			}
-			switch {
-			case slices.Equal(one.words, other.words):
-				edges = append(edges, [2]int64{one.id, other.id})
-			case hasPrefix(other.words, one.words) && namesAFranchise(one.words):
-				edges = append(edges, [2]int64{one.id, other.id})
-			case hasPrefix(one.words, other.words) && namesAFranchise(other.words):
-				edges = append(edges, [2]int64{one.id, other.id})
-			case len(one.stem) > 0 && slices.Equal(one.stem, other.words), len(other.stem) > 0 && slices.Equal(other.stem, one.words):
-				edges = append(edges, [2]int64{one.id, other.id})
-			}
+		}
+		if len(one.stem) > 0 {
+			pair(one.id, byWords[join(one.stem)])
 		}
 	}
 	for _, group := range byStem {
-		edges = append(edges, chain(group)...)
+		edges = append(edges, allPairs(group)...)
 	}
 	for _, group := range byTwo {
-		edges = append(edges, chain(group)...)
+		edges = append(edges, allPairs(group)...)
 	}
-	return edges
+	slices.SortFunc(edges, func(a, b [2]int64) int { return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1])) })
+	return slices.Compact(edges)
 }
 
-// chain joins the ids end to end, enough to put them in one group.
-func chain(ids []int64) [][2]int64 {
+// allPairs joins every two of the ids: joined through one of them, a group would fall apart when just that one does not
+// belong.
+func allPairs(ids []int64) [][2]int64 {
 	var edges [][2]int64
-	for index := 1; index < len(ids); index++ {
-		edges = append(edges, [2]int64{ids[0], ids[index]})
+	for index, id := range ids {
+		for _, other := range ids[index+1:] {
+			edges = append(edges, [2]int64{min(id, other), max(id, other)})
+		}
 	}
 	return edges
 }
@@ -484,7 +494,7 @@ func planFranchises(
 		case rebuilt(id):
 			members = listed[id]
 		}
-		for _, edge := range chain(members) {
+		for _, edge := range allPairs(members) {
 			if !unrelated[edge] {
 				edges = append(edges, edge)
 			}

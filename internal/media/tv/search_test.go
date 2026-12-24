@@ -133,7 +133,7 @@ func TestSearchRecordsADecisionPerReleaseThatCoversAWantedEpisode(t *testing.T) 
 
 func TestSearchWidensToTextWhenTheIDQueryFindsNothing(t *testing.T) {
 	cache := settingsCache(t)
-	service, opened := newService(t, fakeSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
+	service, opened := newService(t, fakeSkyhook{series: fixtureSkyhook()}, fakeTVmaze{show: tvmaze.Show{ID: 42, Name: "Example Show"}})
 	added, _ := service.Add(t.Context(), tv.AddRequest{IDs: tv.IDs{TVDB: 1234}, CategoryID: 7, ProfileID: profileID(t, cache, "Any"), Monitor: tv.MonitorAll})
 	pinProfile(t, opened, added.WorkID, profileID(t, cache, "Any"))
 	items, _ := library.NewDesired(opened).AlbumItemsForWork(t.Context(), added.WorkID)
@@ -157,7 +157,7 @@ func TestSearchWidensToTextWhenTheIDQueryFindsNothing(t *testing.T) {
 	if result.TierUsed == nil || *result.TierUsed != 2 || len(result.Decisions) != 1 {
 		t.Fatalf("tier %v decisions %d", result.TierUsed, len(result.Decisions))
 	}
-	if len(fake.requests) != 3 || fake.requests[1].Extra["tvmazeid"] != "42" || fake.requests[2].Query != "Example Show S01" {
+	if len(fake.requests) != 4 || fake.requests[1].Extra["tvmazeid"] != "42" || fake.requests[2].Query != "Example Show S01" {
 		t.Errorf("requests = %+v", fake.requests)
 	}
 }

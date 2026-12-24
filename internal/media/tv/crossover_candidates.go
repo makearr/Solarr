@@ -3,6 +3,7 @@ package tv
 import (
 	"cmp"
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/tvdb"
 	"github.com/makearr/Solarr/internal/metadata/wikidata"
 )
@@ -36,7 +38,7 @@ const (
 
 // EpisodeLists gives a series' episodes as the providers list them, held by the library or not.
 type EpisodeLists interface {
-	Fetch(ctx context.Context, ids IDs) (Series, error)
+	EpisodeList(ctx context.Context, ids IDs) (Series, error)
 }
 
 // listedSeries is a series of a family with the episodes the providers list for it.
@@ -197,14 +199,17 @@ func namedEvents(family []listedSeries, episodes []listedEpisode, used map[strin
 // pilotEvents finds the first episode of a spin-off and the episode of its parent that introduced it: the parent's episode
 // within two weeks before it that names the spin-off in its title or summary, or the pilot's summary naming the parent.
 func pilotEvents(episodes []listedEpisode, used map[string]bool) []library.ProviderEvent {
-	first := map[*listedSeries]listedEpisode{}
+	seen := map[*listedSeries]bool{}
+	var pilots []listedEpisode
 	for _, episode := range episodes {
-		if _, seen := first[episode.series]; !seen {
-			first[episode.series] = episode
+		if !seen[episode.series] {
+			seen[episode.series] = true
+			pilots = append(pilots, episode)
 		}
 	}
 	var events []library.ProviderEvent
-	for child, pilot := range first {
+	for _, pilot := range pilots {
+		child := pilot.series
 		if used[pilot.key()] {
 			continue
 		}
@@ -245,6 +250,8 @@ func providerIDOf(tvdb, tmdb int64) (provider, externalID string, ids IDs) {
 type crossoverFamily struct {
 	key     string
 	members []wikidata.FranchiseSeries
+	// works are the library's series whose lists named the family, recorded as read once it was compared.
+	works []int64
 }
 
 // crossoverFamilies groups the series Wikidata ties to each library series: itself, its franchise and its spin-offs.
@@ -305,15 +312,25 @@ func (p FranchisePass) findProviderCrossovers(ctx context.Context, known *wikida
 	if known != nil {
 		families = crossoverFamilies(*known, titles)
 	}
-	fromLists, err := p.listFamilies(ctx, reads)
+	fromLists, answered, err := p.listFamilies(ctx, reads)
 	if err != nil {
 		return err
 	}
 	for _, family := range fromLists {
-		if !slices.ContainsFunc(families, func(other crossoverFamily) bool { return other.key == family.key }) {
+		if at := slices.IndexFunc(families, func(other crossoverFamily) bool { return other.key == family.key }); at >= 0 {
+			families[at].works = append(families[at].works, family.works...)
+		} else {
 			families = append(families, family)
 		}
 	}
+	// waiting are the series with a family left uncompared; the next pass must read their lists again to find it.
+	waiting := map[int64]bool{}
+	wait := func(family crossoverFamily) {
+		for _, workID := range family.works {
+			waiting[workID] = true
+		}
+	}
+	spent := false
 	fetched, recorded := 0, 0
 	for _, family := range families {
 		if checked, ok, err := p.Crossovers.FamilyCheckedAt(ctx, family.key); err != nil {
@@ -321,8 +338,9 @@ func (p FranchisePass) findProviderCrossovers(ctx context.Context, known *wikida
 		} else if ok && p.Clock.Now().Sub(checked) < crossoverRecheck {
 			continue
 		}
-		if fetched+len(family.members) > crossoverFetchBudget {
-			break
+		if spent = spent || fetched+len(family.members) > crossoverFetchBudget; spent {
+			wait(family)
+			continue
 		}
 		fetched += len(family.members)
 		listed, complete := p.listFamily(ctx, family, held)
@@ -335,11 +353,17 @@ func (p FranchisePass) findProviderCrossovers(ctx context.Context, known *wikida
 				recorded++
 			}
 		}
-		if complete {
-			if err := p.Crossovers.MarkFamilyChecked(ctx, family.key); err != nil {
-				return err
-			}
+		if !complete {
+			wait(family)
+			continue
 		}
+		if err := p.Crossovers.MarkFamilyChecked(ctx, family.key); err != nil {
+			return err
+		}
+	}
+	answered = slices.DeleteFunc(answered, func(workID int64) bool { return waiting[workID] })
+	if err := p.Franchises.MarkChecked(ctx, listsChecked, answered); err != nil {
+		return err
 	}
 	p.Logger.Info("provider crossovers compared", slog.Int("series read", fetched), slog.Int("events kept", recorded))
 	return nil
@@ -352,12 +376,14 @@ func (p FranchisePass) listFamily(ctx context.Context, family crossoverFamily, h
 	for _, member := range family.members {
 		provider, externalID, ids := providerIDOf(member.TVDB, member.TMDB)
 		_, isHeld := held.of(member)
-		fetched, err := p.Episodes.Fetch(ctx, ids)
+		fetched, err := p.Episodes.EpisodeList(ctx, ids)
 		if err != nil {
 			p.Logger.Debug("episode list not read", slog.String("series", member.Label), slog.Any("error", err))
-			complete = false
+			// A series no provider knows is not read next time either, and must not keep its family from being done.
+			complete = complete && errors.Is(err, ErrNoSource) && !errors.Is(err, media.ErrSourceUnavailable)
 			continue
 		}
+		complete = complete && len(fetched.Failed) == 0
 		listed = append(listed, listedSeries{provider: provider, externalID: externalID, title: cmp.Or(fetched.Title, member.Label), held: isHeld, episodes: fetched.Episodes})
 	}
 	return listed, complete
@@ -376,19 +402,18 @@ const (
 	listSeriesPerRun = 60
 )
 
-// listFamilies reads the lists of the series due and answers a family for each official list among them: TheTVDB keeps
-// one per franchise ("one city's emergency services", a spin-off line), a user's own lists say nothing.
-func (p FranchisePass) listFamilies(ctx context.Context, reads *listReads) ([]crossoverFamily, error) {
+// listFamilies reads the lists of the series due and answers a family for each official list among them (TheTVDB keeps
+// one per franchise, a user's own lists say nothing) and the series whose lists could all be read.
+func (p FranchisePass) listFamilies(ctx context.Context, reads *listReads) (families []crossoverFamily, answered []int64, err error) {
 	if p.Lists == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	due, err := p.Franchises.WorksToCheck(ctx, MediaType, ProviderTVDB, listsChecked, crossoverRecheck, 0, listSeriesPerRun)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var families []crossoverFamily
-	read := map[int64]bool{}
-	var answered []int64
+	// familyOf is where each list read so far is in families, -1 for one that is no family.
+	familyOf := map[int64]int{}
 	for _, work := range due {
 		id, err := strconv.ParseInt(work.ExternalID, 10, 64)
 		if err != nil || id <= 0 {
@@ -401,27 +426,31 @@ func (p FranchisePass) listFamilies(ctx context.Context, reads *listReads) ([]cr
 		}
 		complete := true
 		for _, list := range lists {
-			if !list.IsOfficial || read[list.ID] {
+			if !list.IsOfficial {
 				continue
 			}
-			entries, err := reads.listEntries(ctx, list.ID)
-			if err != nil {
-				complete = false
-				continue
+			at, known := familyOf[list.ID]
+			if !known {
+				entries, err := reads.listEntries(ctx, list.ID)
+				if err != nil {
+					complete = false
+					continue
+				}
+				at = -1
+				if family, ok := officialListFamily(entries); ok {
+					at, families = len(families), append(families, family)
+				}
+				familyOf[list.ID] = at
 			}
-			read[list.ID] = true
-			if family, ok := officialListFamily(entries); ok {
-				families = append(families, family)
+			if at >= 0 {
+				families[at].works = append(families[at].works, work.WorkID)
 			}
 		}
 		if complete {
 			answered = append(answered, work.WorkID)
 		}
 	}
-	if err := p.Franchises.MarkChecked(ctx, listsChecked, answered); err != nil {
-		return nil, err
-	}
-	return families, nil
+	return families, answered, nil
 }
 
 // officialListFamily is the series of one list as a family, when it has two to crossoverFamilyMax of them; the list's

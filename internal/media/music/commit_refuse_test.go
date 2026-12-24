@@ -345,9 +345,13 @@ func TestCommitMatchedUnit_AMixedAlbumPlacesOnlyTheTracksThatWin(t *testing.T) {
 // placed and recorded, so a failure part-way leaves the album as it was.
 func TestCommitMatchedUnit_AFailurePartWayLeavesTheHeldAlbumAsItWas(t *testing.T) {
 	env := newUpgradeEnv(t, 128)
-	// A directory where the second upgrade would land makes its placement fail after the first was placed.
-	if err := env.fsys.MkdirAll(path.Join(commitDestRoot, upgradeName(env.owned[2])), 0o755); err != nil {
-		t.Fatalf("MkdirAll: %v", err)
+	// Directories at every name the second upgrade could take make its placement fail after the first was placed.
+	blocked := path.Join(commitDestRoot, upgradeName(env.owned[2]))
+	for n := 1; n <= 50; n++ {
+		if err := env.fsys.MkdirAll(blocked, 0o755); err != nil {
+			t.Fatalf("MkdirAll: %v", err)
+		}
+		blocked = path.Join(commitDestRoot, strings.Replace(upgradeName(env.owned[2]), "[upgrade]", "[upgrade "+strconv.Itoa(n+1)+"]", 1))
 	}
 	_, err := env.commit(t, "broken", []arrival{{track: 1, codec: "mp3", kbps: 320}, {track: 2, codec: "mp3", kbps: 320}})
 	if err == nil {

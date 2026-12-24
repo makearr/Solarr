@@ -204,8 +204,9 @@ func (s Search) addBroadcasts(ctx context.Context, season int, detail library.Se
 		}
 		entry.numbers[Key{otherSeason, otherNumber}] = numberOfPart[link.PartID]
 	}
-	for _, entry := range byWork {
-		w.broadcasts = append(w.broadcasts, *entry)
+	// In a fixed order, as only the first few episodes are asked for by these names.
+	for _, workID := range slices.Sorted(maps.Keys(byWork)) {
+		w.broadcasts = append(w.broadcasts, *byWork[workID])
 	}
 	return nil
 }
@@ -590,8 +591,8 @@ func (seasonSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, now time.
 	}
 	// The indexer's own ids outrank the title: the same id is the series whatever the release calls it, another is not.
 	verdict := works.CompareIDs(raw.IDs, w.providerIDs())
-	numbers, ok := w.broadcastCoverage(info)
-	if !ok {
+	numbers, broadcast := w.broadcastCoverage(info)
+	if !broadcast {
 		if verdict == works.IDsDiffer {
 			return works.Release{}, false
 		}
@@ -600,13 +601,14 @@ func (seasonSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, now time.
 		}
 	}
 	facts := releasefacts.FromRelease(info.Claims, info.ReleaseGroup, raw, conn.Impl)
-	held := releaseEpisodes(info, len(numbers), w.allCount)
+	held := releaseEpisodes(info, len(numbers), w.packSize(info))
 	releasefacts.EstimateBitrate(&facts, raw.SizeBytes, held, w.runtimeMs)
 	release := works.Release{
 		Facts: facts, ReleaseGroup: info.ReleaseGroup, Revised: info.Claims.Version > 1, Parts: numbers, Held: held,
 		Share: float64(len(numbers)) / float64(len(w.missing)),
 	}
-	if rivals := w.ambiguousNumbering(info, raw.Title); rivals != nil {
+	// Named after the other series, the release is numbered by it alone and this one's orderings have no say.
+	if rivals := w.ambiguousNumbering(info, raw.Title); rivals != nil && !broadcast {
 		rejection := w.numbers.ambiguity(rivals)
 		release.Plausible = func(decision *model.Decision) {
 			decision.Outcome = model.OutcomeReject
@@ -792,6 +794,20 @@ func (w wanted) airedOn(day string) []int {
 		return near
 	}
 	return nil
+}
+
+// packSize is how many episodes the seasons a pack names have together, this season's when they are not the series' own.
+func (w wanted) packSize(info parsetv.Info) int {
+	if !info.MultiSeason {
+		return w.allCount
+	}
+	count := 0
+	for own := range w.numbers.episodes {
+		if slices.Contains(info.Seasons, own.Season) {
+			count++
+		}
+	}
+	return max(count, w.allCount)
 }
 
 // releaseEpisodes is how many episodes a release holds: the ones its name numbers, else the season it is a pack of.

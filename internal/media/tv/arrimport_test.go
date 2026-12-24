@@ -2,7 +2,6 @@ package tv
 
 import (
 	"context"
-	"errors"
 	"reflect"
 	"slices"
 	"testing"
@@ -57,7 +56,7 @@ func TestLinkEpisodesKeepsOneLinkPerSonarrEpisodeTheSeriesHolds(t *testing.T) {
 	client := fakeEpisodes{episodes: []arrimport.SonarrEpisode{
 		{ID: 501, SeasonNumber: 1, EpisodeNumber: 1}, {ID: 502, SeasonNumber: 1, EpisodeNumber: 2}, {ID: 503, SeasonNumber: 1, EpisodeNumber: 9},
 	}}
-	SonarrImport{Adder: &recordingTV{}}.linkEpisodes(t.Context(), run, 3, 9, 7, client)
+	SonarrImport{Adder: &recordingTV{}}.linkEpisodes(t.Context(), run, 3, 9, client.episodes)
 	want := []link{{"episode", 501, "episode", 41}, {"episode", 502, "episode", 42}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("links = %v, want %v", got, want)
@@ -71,7 +70,7 @@ func TestCarryOverMonitoringGivesTheCreatedSeriesSonarrsEpisodeChoices(t *testin
 	client := fakeEpisodes{episodes: []arrimport.SonarrEpisode{
 		{SeasonNumber: 1, EpisodeNumber: 1, Monitored: true}, {SeasonNumber: 1, EpisodeNumber: 2, Monitored: false}, {SeasonNumber: 0, EpisodeNumber: 1, Monitored: false},
 	}}
-	if err := sync.carryOverMonitoring(t.Context(), 3, 9, series, client); err != nil {
+	if err := sync.carryOverMonitoring(t.Context(), 3, 9, series, client.episodes); err != nil {
 		t.Fatal(err)
 	}
 	want := map[Key]bool{{Season: 1, Number: 1}: true, {Season: 1, Number: 2}: false, {Season: 0, Number: 1}: false}
@@ -81,7 +80,7 @@ func TestCarryOverMonitoringGivesTheCreatedSeriesSonarrsEpisodeChoices(t *testin
 
 	recorder.wanted = nil
 	series.Monitored = false
-	if err := sync.carryOverMonitoring(t.Context(), 3, 9, series, client); err != nil {
+	if err := sync.carryOverMonitoring(t.Context(), 3, 9, series, client.episodes); err != nil {
 		t.Fatal(err)
 	}
 	for key, on := range recorder.wanted {
@@ -95,7 +94,7 @@ func TestCarryOverMonitoringFallsBackToSeasonFlagsWhenEpisodesCannotBeRead(t *te
 	recorder := &recordingTV{}
 	sync := SonarrImport{Adder: recorder}
 	series := arrimport.SonarrSeries{ID: 7, Monitored: false}
-	if err := sync.carryOverMonitoring(t.Context(), 3, 9, series, fakeEpisodes{err: errors.New("down")}); err != nil {
+	if err := sync.carryOverMonitoring(t.Context(), 3, 9, series, nil); err != nil {
 		t.Fatal(err)
 	}
 	if recorder.wanted != nil {

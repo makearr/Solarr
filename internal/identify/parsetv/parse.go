@@ -609,6 +609,13 @@ func applySeasons(info *Info, first *regexp2.Match, lastIndex *int) {
 	if len(distinct) > 1 {
 		info.MultiSeason = true
 	}
+	// "S01-S05" names the first and the last season of a pack that holds those between as well.
+	if len(info.EpisodeNumbers) == 0 && len(info.Seasons) == 2 {
+		first, last := info.Seasons[0], info.Seasons[1]
+		for season := first + 1; season < last; season++ {
+			info.Seasons = slices.Insert(info.Seasons, len(info.Seasons)-1, season)
+		}
+	}
 	if len(info.Seasons) > 0 {
 		info.SeasonNumber = info.Seasons[0]
 	} else if len(info.AbsoluteNumbers) == 0 && len(info.EpisodeNumbers) > 0 {

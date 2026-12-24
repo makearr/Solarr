@@ -219,3 +219,17 @@ func TestCorpusSeriesNames(t *testing.T) {
 		}
 	}
 }
+
+func TestParse_ASeasonRangeNamesTheSeasonsBetweenItsEnds(t *testing.T) {
+	for title, want := range map[string][]int{
+		"The Series S01-05 WS BDRip X264-GRP":            {1, 2, 3, 4, 5},
+		"Series.Title.S02-S04.1080p.WEB-DL.H.264-GRP":    {2, 3, 4},
+		"Series.Title.Season.1-Season.2.720p.BluRay-GRP": {1, 2},
+		"Series.Title.S03.1080p.WEB-DL.H.264-GRP":        {3},
+	} {
+		info, ok := Parse(title, corpusNow)
+		if !ok || !sameInts(info.Seasons, want) || info.SeasonNumber != want[0] {
+			t.Errorf("%s: seasons %v (%d), want %v", title, info.Seasons, info.SeasonNumber, want)
+		}
+	}
+}

@@ -16,13 +16,13 @@ func TestSearch_SendsTheAPIHeadersAndBuildsTheDownloadLink(t *testing.T) {
 	server := &clienttest.Server{Routes: map[string]clienttest.Route{"/torrents.php": {Body: `{"AuthKey":"ak","PassKey":"pk","Movies":[
 	 {"Title":"The Matrix","Year":"1999","Torrents":[{"Id":"3","ReleaseName":"The.Matrix.1999.2160p.UHD","Size":"900","Seeders":"10","Leechers":"1","UploadTime":"2020-01-02 03:04:05","Resolution":"2160p"}]}]}`}}}
 	got, err := passthepopcorn.New(httpClient(t, server), "https://passthepopcorn.me", "user:key").Search(t.Context(),
-		indexer.SearchRequest{Extra: map[string]string{"imdbid": "0133093"}})
+		indexer.SearchRequest{Extra: map[string]string{"imdbid": "0900133"}})
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Search = %+v, %v", got, err)
 	}
 	seen := server.Seen[0]
 	query, _ := url.ParseQuery(seen.Query)
-	if seen.Header.Get("ApiUser") != "user" || seen.Header.Get("ApiKey") != "key" || query.Get("searchstr") != "tt0133093" {
+	if seen.Header.Get("ApiUser") != "user" || seen.Header.Get("ApiKey") != "key" || query.Get("searchstr") != "tt0900133" {
 		t.Errorf("request = %+v", seen)
 	}
 	link, _ := url.Parse(got[0].Link)

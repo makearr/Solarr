@@ -210,22 +210,23 @@ func (f Following) personCandidates(ctx context.Context, follow media.Follow, si
 	wanted := func(role string) bool { return len(follow.Roles) == 0 || slices.Contains(follow.Roles, role) }
 	var listed []media.FollowCandidate
 	dates := map[string]string{}
+	var leftOut []media.FollowCandidate
 	add := func(credit tmdb.Credit, role string) {
-		if credit.MediaType != "tv" || !wanted(role) || (since != "" && credit.FirstAirDate < since) {
-			return
-		}
-		if since == "" && role == RoleActor && credit.EpisodeCount < regularEpisodes {
-			return
-		}
-		if credit.FirstAirDate == "" {
+		if credit.MediaType != "tv" || !wanted(role) {
 			return
 		}
 		key := strconv.FormatInt(credit.ID, 10)
-		dates[key] = credit.FirstAirDate
-		listed = append(listed, media.FollowCandidate{
+		candidate := media.FollowCandidate{
 			Provider: ProviderTMDB, ExternalID: key, Title: credit.Name, Year: int64(yearOf(credit.FirstAirDate)),
 			PosterURL: tmdb.ImageURL(credit.PosterPath), Role: role,
-		})
+		}
+		guest := since == "" && role == RoleActor && credit.EpisodeCount < regularEpisodes
+		if guest || credit.FirstAirDate == "" || credit.FirstAirDate < since {
+			leftOut = append(leftOut, candidate)
+			return
+		}
+		dates[key] = credit.FirstAirDate
+		listed = append(listed, candidate)
 	}
 	for _, credit := range person.CombinedCredits.Cast {
 		add(credit, RoleActor)
@@ -244,14 +245,31 @@ func (f Following) personCandidates(ctx context.Context, follow media.Follow, si
 			unique = append(unique, entry)
 		}
 	}
-	more := f.tvdbCandidates(ctx, follow, person, since)
-	cast := f.wikidataCandidates(ctx, follow, person, since)
+	more := withoutLeftOut(f.tvdbCandidates(ctx, follow, person, since), leftOut)
+	cast := withoutLeftOut(f.wikidataCandidates(ctx, follow, person, since), leftOut)
 	if len(more) == 0 && len(cast) == 0 {
 		return unique, nil
 	}
 	merged := works.UnionFollowCandidates(unique, more, cast)
 	slices.SortStableFunc(merged, func(a, b media.FollowCandidate) int { return int(b.Year - a.Year) })
 	return merged, nil
+}
+
+// withoutLeftOut drops the series another source lists that TMDB's date or episode count kept out: the others know the
+// year at most, and a guest part as any other.
+func withoutLeftOut(candidates, leftOut []media.FollowCandidate) []media.FollowCandidate {
+	return slices.DeleteFunc(candidates, func(candidate media.FollowCandidate) bool {
+		return slices.ContainsFunc(leftOut, func(out media.FollowCandidate) bool {
+			if out.Role != candidate.Role {
+				return false
+			}
+			if candidate.Provider == out.Provider {
+				return candidate.ExternalID == out.ExternalID
+			}
+			years := candidate.Year - out.Year
+			return normalised(candidate.Title) == normalised(out.Title) && (out.Year == 0 || years >= -1 && years <= 1)
+		})
+	})
 }
 
 // ErrNoPersonID reports a person no provider can follow: no TMDB id, no TMDB person of exactly their name and no Wikidata item.
@@ -322,7 +340,7 @@ func (f Following) wikidataCandidates(ctx context.Context, follow media.Follow, 
 	}
 	var listed []media.FollowCandidate
 	for _, entry := range series {
-		if sinceYear > 0 && entry.Year > 0 && entry.Year < sinceYear {
+		if entry.Year < sinceYear {
 			continue
 		}
 		candidate := media.FollowCandidate{Title: entry.Title, Year: int64(entry.Year), Role: RoleActor}

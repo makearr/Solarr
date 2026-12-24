@@ -219,3 +219,16 @@ func TestWikidataCollectionsHoldWhatWikidataListsAndGoWhenItNoLongerNamesThem(t 
 		t.Errorf("drop = %v; want the collection Wikidata no longer names, not the followed one", drop)
 	}
 }
+
+func TestAGroupStaysTogetherWhenItsFirstSeriesIsTakenOut(t *testing.T) {
+	works := []library.WorkName{{WorkID: 1, Title: "Quill Harbor: North"}, {WorkID: 2, Title: "Quill Harbor: South"}, {WorkID: 3, Title: "Quill Harbor: East"}}
+	var left [][2]int64
+	for _, edge := range titleEdges(works) {
+		if edge[0] != 1 {
+			left = append(left, edge)
+		}
+	}
+	if groups := groupsOf(left); len(groups) != 1 || !slices.Equal(groups[0], []int64{2, 3}) {
+		t.Errorf("groups without the first = %v, want the other two still together", groups)
+	}
+}

@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/makearr/Solarr/internal/acquiring/indexer"
+	"github.com/makearr/Solarr/internal/acquiring/judge"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
@@ -196,5 +198,35 @@ func TestAnAmbiguityCarriesBothEpisodesAsDataAndChoices(t *testing.T) {
 	}
 	if _, ok := among(rivals, []string{"s01:e01", "s01:e03"}); ok {
 		t.Error("a grab holding both readings chose one")
+	}
+}
+
+// The bitrate of a pack is its size over every episode it holds, not over the one season searched for.
+func TestAPackOfSeveralSeasonsCountsTheEpisodesOfAll(t *testing.T) {
+	var episodes []library.SeriesEpisode
+	for season := 1; season <= 3; season++ {
+		for number := 1; number <= 4; number++ {
+			episodes = append(episodes, library.SeriesEpisode{Season: season, Number: number})
+		}
+	}
+	w := wantedSeason(episodes, 2, 1, 2, 3, 4)
+	w.allCount = 4
+	for name, want := range map[string]int{
+		"Example.Show.S02.1080p.WEB-DL-GRP":     4,
+		"Example.Show.S01-S03.1080p.WEB-DL-GRP": 12,
+		"Example.Show.S07-S08.1080p.WEB-DL-GRP": 4,
+	} {
+		if got := w.packSize(parsed(t, name)); got != want {
+			t.Errorf("%s holds %d episodes, want %d", name, got, want)
+		}
+	}
+}
+
+func TestAReleaseNumberedByTheOtherSeriesIsNotAmbiguousInThisOnesOrders(t *testing.T) {
+	w := wantedSeason(dvdEpisodes(), 1, 1)
+	w.broadcasts = []broadcastNumbering{{title: "Other Show", names: parsetv.CleanTitleSet("Other Show", nil), numbers: map[Key]int{{1, 1}: 1}}}
+	release, ok := seasonSpec{}.Read(w, indexer.RawItem{Title: "Other.Show.S01E01.1080p.WEB-DL-GRP", SizeBytes: 2e9}, judge.Conn{Impl: "newznab"}, addNowForTest)
+	if !ok || release.Plausible != nil {
+		t.Errorf("read = %v, checked further = %v; want it taken by the other series' number alone", ok, release.Plausible != nil)
 	}
 }

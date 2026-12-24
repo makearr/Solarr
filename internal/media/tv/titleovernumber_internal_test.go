@@ -33,7 +33,7 @@ func TestTitleOutranksNumber(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, found := titleOutranksNumber(episodes, tt.file, tt.keys)
+			got, found := titlesOf(episodes).outranksNumber(tt.file, tt.keys)
 			if found != (tt.want != nil) || !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("got %v %v, want %v", got, found, tt.want)
 			}
