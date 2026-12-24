@@ -43,6 +43,7 @@ import (
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/jobs/cachebudget"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/metadata/acoustid"
 	"github.com/makearr/Solarr/internal/metadata/anilist"
 	"github.com/makearr/Solarr/internal/metadata/imdbdata"
@@ -1020,7 +1021,8 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		UnidentifiedResolver: review.UnidentifiedResolver{
 			Unidentified: library.NewUnidentified(p.library), Identity: library.NewIdentity(p.library), Attempts: library.NewAttempts(p.library), Cache: p.cache,
 			PlacingFiles: workcatalog.MediaTypes{Registry: p.media}.PlacingFilesOf, Clock: clock.NewSystem(),
-			Moves: p.renameEngine(), FS: p.fsys, Objects: library.NewPhysical(p.library),
+			Rematchers: map[string]media.Rematching{string(music.MediaType): p.musicFiles()},
+			Moves:      p.renameEngine(), FS: p.fsys, Objects: library.NewPhysical(p.library),
 		},
 		Artwork: persons.Artwork{Artworks: library.NewArtworks(p.library), Works: library.NewWorks(p.library)},
 		ArtworkChoices: persons.ArtworkChoices{

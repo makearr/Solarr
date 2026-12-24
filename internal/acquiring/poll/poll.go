@@ -1207,7 +1207,11 @@ func (j *Job) holdsUnplaced(ctx context.Context, acquisitionID int64) (bool, err
 		}
 		for _, unit := range units {
 			switch unit.Decision {
-			case library.UnitCommit, library.UnitQueue:
+			case library.UnitQueue:
+				if unit.Reason == library.UnitReasonUnpaired {
+					return true, nil
+				}
+			case library.UnitCommit:
 			case library.UnitSkip:
 				if unit.Reason == library.UnitReasonNoLibraryFits || unit.Reason == library.UnitReasonTooSmall {
 					return true, nil

@@ -496,6 +496,8 @@ type Querier interface {
 	DropUnpathedMediaObjects(ctx context.Context, objectIds any) error
 	DropUnplacedItemFiles(ctx context.Context, arg DropUnplacedItemFilesParams) error
 	DropWantedItemsOfWorks(ctx context.Context, arg DropWantedItemsOfWorksParams) error
+	// The values one source no longer names for a work; another source's stay.
+	DropWorkClassifications(ctx context.Context, arg DropWorkClassificationsParams) error
 	// A work's items move to another library and take its profile; an item the target already has (a copy made before)
 	// is dropped from the source instead (plan 10-libraries L3).
 	DropWorkItemsTheTargetHas(ctx context.Context, arg DropWorkItemsTheTargetHasParams) error
@@ -1782,6 +1784,8 @@ type Querier interface {
 	// ResolveWorksDetailed have all succeeded for one unit -- work_id becoming
 	// non-null is what "actually placed" means from here on.
 	SetImportUnitPlacement(ctx context.Context, arg SetImportUnitPlacementParams) error
+	// A unit split by a partial pairing keeps only the files that were placed.
+	SetImportUnitSize(ctx context.Context, arg SetImportUnitSizeParams) error
 	SetItemFileRefs(ctx context.Context, arg SetItemFileRefsParams) error
 	SetLibraryPathLinkKind(ctx context.Context, arg SetLibraryPathLinkKindParams) error
 	SetLibraryPathMtime(ctx context.Context, arg SetLibraryPathMtimeParams) error

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -93,11 +94,33 @@ func (m ManualCommitter) CommitHeldPaired(ctx context.Context, unitID int64, nam
 	if err != nil {
 		return library.Placement{}, err
 	}
-	return m.placeHeld(ctx, session, unit, &named, pairedOn{releaseID: releaseID, pairs: pairs})
+	// A unit with a work already has its files in the library, and a media type without a matcher would place every file.
+	if _, ok := m.importerFor(*unit.PlacesInto(session)).(importbatch.Pairer); !ok || unit.WorkID != nil {
+		return library.Placement{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, importbatch.ErrNoPairing)
+	}
+	return m.placeHeld(ctx, session, unit, &named, pairedOn{named: named, releaseID: releaseID, pairs: pairs})
+}
+
+// DismissUnpaired gives up the files a pairing left out, on a person's word: the download may then be cleaned up.
+func (m ManualCommitter) DismissUnpaired(ctx context.Context, unitID int64) error {
+	unit, err := m.sessions.GetUnit(ctx, unitID)
+	if err != nil {
+		return fmt.Errorf("importjob: get unit %d: %w", unitID, err)
+	}
+	if unit.Decision != library.UnitQueue || unit.Reason != library.UnitReasonUnpaired {
+		return fmt.Errorf("importjob: unit %d: %w", unitID, ErrUnitNotQueued)
+	}
+	if err := m.sessions.SetUnitDecisions(ctx, unit.SessionID, []library.UnitDecision{{
+		UnitID: unit.ID, Decision: library.UnitSkip, CandidatesJSON: unit.CandidatesJSON, Reason: library.UnitReasonDismissed,
+	}}); err != nil {
+		return fmt.Errorf("importjob: dismiss unit %d: %w", unit.ID, err)
+	}
+	return nil
 }
 
 // pairedOn is a person's own file-by-file placing; the zero value leaves the pairing to the media type.
 type pairedOn struct {
+	named     importbatch.Named
 	releaseID string
 	pairs     []importbatch.Pair
 }
@@ -107,6 +130,9 @@ func (m ManualCommitter) Pairing(ctx context.Context, unitID int64, named *impor
 	session, unit, err := m.heldUnit(ctx, unitID)
 	if err != nil {
 		return importbatch.Pairing{}, err
+	}
+	if unit.WorkID != nil {
+		return importbatch.Pairing{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, importbatch.ErrNoPairing)
 	}
 	categoryID := *unit.PlacesInto(session)
 	importer := m.importerFor(categoryID)
@@ -218,10 +244,11 @@ func (m ManualCommitter) placeHeld(
 		if unit.Decision == library.UnitCommit {
 			reason = ""
 		}
-		if err := m.sessions.SetUnitDecisions(ctx, session.ID, []library.UnitDecision{{
+		decision := library.UnitDecision{
 			UnitID: unit.ID, Decision: library.UnitCommit, Confidence: 1, WorkID: &placement.WorkID,
 			CandidatesJSON: unit.CandidatesJSON, Reason: reason,
-		}}); err != nil {
+		}
+		if err := m.recordOverride(ctx, session.ID, unit, decision, reconstructed, paired); err != nil {
 			return library.Placement{}, fmt.Errorf("importjob: record decision override for unit %d: %w", unit.ID, err)
 		}
 	}
@@ -235,6 +262,40 @@ func (m ManualCommitter) placeHeld(
 		}
 	}
 	return placement, nil
+}
+
+// recordOverride records a person's placing; files a pairing left out stay held in a unit of their own.
+func (m ManualCommitter) recordOverride(
+	ctx context.Context, sessionID int64, unit library.Unit, decision library.UnitDecision, walked inspect.Unit, paired pairedOn,
+) error {
+	rest := library.NewUnit{
+		RelPath: unit.RelPath, Shape: unit.Shape, EvidenceJSON: unit.EvidenceJSON,
+		Reason: library.UnitReasonUnpaired, CategoryID: unit.CategoryID,
+	}
+	var keptFiles, keptBytes int64
+	for _, file := range walked.Media {
+		if len(paired.pairs) == 0 || slices.ContainsFunc(paired.pairs, func(pair importbatch.Pair) bool { return pair.RelPath == file.RelPath }) {
+			keptFiles++
+			keptBytes += file.SizeBytes
+			continue
+		}
+		within := file.RelPath
+		if unit.RelPath != "" && unit.RelPath != "." {
+			within = strings.TrimPrefix(within, unit.RelPath+"/")
+		}
+		rest.Media = append(rest.Media, library.UnitMedia{RelPath: within, SizeBytes: file.SizeBytes})
+		rest.FileCount++
+		rest.Bytes += file.SizeBytes
+	}
+	if rest.FileCount == 0 {
+		return m.sessions.SetUnitDecisions(ctx, sessionID, []library.UnitDecision{decision})
+	}
+	// The album just chosen is what the matcher opens on for the rest.
+	candidates := library.CandidatesJSON([]model.Identification{{
+		Strategy: "manual", Confidence: 1,
+		ExternalID: &model.ExternalID{Provider: paired.named.Provider, ExternalID: paired.named.ExternalID},
+	}})
+	return m.sessions.SplitUnit(ctx, sessionID, decision, keptFiles, keptBytes, rest, candidates)
 }
 
 // PlaceUnplaced places every unit this session decided COMMIT but never placed, which is what a session walked before
@@ -316,7 +377,8 @@ func (m ManualCommitter) CommitAllHeld(ctx context.Context, sessionID int64, onl
 		if ctx.Err() != nil {
 			return committed, append(errs, ctx.Err())
 		}
-		if unit.Decision != library.UnitQueue || (len(only) > 0 && !slices.Contains(only, unit.ID)) {
+		// Files a person left out of a pairing are not placed by a bulk guess.
+		if unit.Decision != library.UnitQueue || unit.Reason == library.UnitReasonUnpaired || (len(only) > 0 && !slices.Contains(only, unit.ID)) {
 			continue
 		}
 		if _, err := m.placeHeld(ctx, session, unit, nil, pairedOn{}); err != nil {

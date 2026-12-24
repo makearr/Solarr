@@ -60,6 +60,10 @@ type fakeUnidentifiedResolver struct {
 	attemptCalls int
 }
 
+func (f *fakeUnidentifiedResolver) RematchWork(context.Context, int64, int64, string, string) (int64, error) {
+	return f.workID, f.resolveErr
+}
+
 func (f *fakeUnidentifiedResolver) TakeBackMatch(_ context.Context, rootFolderID int64, directory string, recursive bool) (int, []string, error) {
 	f.takenBack = fmt.Sprintf("%d|%s|%t", rootFolderID, directory, recursive)
 	return 3, nil, nil

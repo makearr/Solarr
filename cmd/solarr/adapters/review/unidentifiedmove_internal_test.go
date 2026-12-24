@@ -19,6 +19,7 @@ import (
 )
 
 type moveEnv struct {
+	store              *store.Store
 	resolver           UnidentifiedResolver
 	moves              library.MoveJobs
 	queued             library.Unidentified
@@ -60,7 +61,7 @@ func newMoveEnv(t *testing.T) moveEnv {
 		t.Fatal(err)
 	}
 	libraries, queue := openMigrated(t, fake, "library", migrations.Library), openMigrated(t, fake, "jobs", migrations.Jobs)
-	env := moveEnv{moves: library.NewMoveJobs(libraries), queued: library.NewUnidentified(libraries), fsys: fsx.NewMem(fake)}
+	env := moveEnv{store: libraries, moves: library.NewMoveJobs(libraries), queued: library.NewUnidentified(libraries), fsys: fsx.NewMem(fake)}
 	for _, spec := range []struct {
 		mediaType, path string
 		category, root  *int64

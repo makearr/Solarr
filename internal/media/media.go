@@ -419,6 +419,12 @@ type Refreshing interface {
 	RefreshWork(ctx context.Context, workID int64) (duplicate bool, err error)
 }
 
+// Rematching is the capability of a media type that moves a work's files onto the work a person says they are.
+type Rematching interface {
+	// Rematch reads the named work first, so a failed lookup changes nothing, and answers its id.
+	Rematch(ctx context.Context, categoryID, workID int64, placement Placement) (int64, error)
+}
+
 // Merging is the capability of a media type that places files again on a work that took another's over.
 type Merging interface {
 	// AfterMerge places the files the kept work took over on its own parts.

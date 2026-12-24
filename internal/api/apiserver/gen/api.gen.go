@@ -16345,6 +16345,13 @@ type SetTrackWantedJSONBody struct {
 // SetWorkReleaseFiltersJSONBody defines body for SetWorkReleaseFilters for application/json ContentType.
 type SetWorkReleaseFiltersJSONBody = []ReleaseFilter
 
+// RematchWorkJSONBody defines body for RematchWork for application/json ContentType.
+type RematchWorkJSONBody struct {
+	CategoryId int64  `json:"category_id"`
+	ExternalId string `json:"external_id"`
+	Provider   string `json:"provider"`
+}
+
 // RemoveWorkJSONBody defines body for RemoveWork for application/json ContentType.
 type RemoveWorkJSONBody struct {
 	// CancelDownloads Take the work's running downloads out of their clients first, so a download that finishes later does not bring the title back.
@@ -16967,6 +16974,9 @@ type SetTrackWantedJSONRequestBody SetTrackWantedJSONBody
 // SetWorkReleaseFiltersJSONRequestBody defines body for SetWorkReleaseFilters for application/json ContentType.
 type SetWorkReleaseFiltersJSONRequestBody = SetWorkReleaseFiltersJSONBody
 
+// RematchWorkJSONRequestBody defines body for RematchWork for application/json ContentType.
+type RematchWorkJSONRequestBody RematchWorkJSONBody
+
 // RemoveWorkJSONRequestBody defines body for RemoveWork for application/json ContentType.
 type RemoveWorkJSONRequestBody RemoveWorkJSONBody
 
@@ -17557,6 +17567,9 @@ type ServerInterface interface {
 	// CommitImportUnit Commit one unit DECIDE queued below the confidence threshold, by hand ("commit what was held", ADR-48). Administrator only.
 	// (POST /import/sessions/{id}/units/{unitId}/commit)
 	CommitImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64)
+	// DismissImportUnit Give up the files a pairing left out. Their download may then be cleaned up and they go with it. Administrator only.
+	// (POST /import/sessions/{id}/units/{unitId}/dismiss)
+	DismissImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64)
 	// MoveImportUnit Send one held unit to another library, which reads it again. Administrator only.
 	// (POST /import/sessions/{id}/units/{unitId}/library)
 	MoveImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64)
@@ -18544,6 +18557,9 @@ type ServerInterface interface {
 	// SetWorkReleaseFilters Replace a series' rules. Administrator only.
 	// (PUT /works/{id}/release-filters)
 	SetWorkReleaseFilters(w http.ResponseWriter, r *http.Request, id int64)
+	// RematchWork The files of a work are another one. Reads that one first, then moves this work's files onto it; no file moves on disk. Administrator only.
+	// (POST /works/{id}/rematch)
+	RematchWork(w http.ResponseWriter, r *http.Request, id int64)
 	// RemoveWork Stop wanting a work, optionally delete its files and keep it from being added back. Administrator only.
 	// (POST /works/{id}/remove)
 	RemoveWork(w http.ResponseWriter, r *http.Request, id int64)
@@ -19722,6 +19738,12 @@ func (_ Unimplemented) ListImportUnits(w http.ResponseWriter, r *http.Request, i
 // CommitImportUnit Commit one unit DECIDE queued below the confidence threshold, by hand ("commit what was held", ADR-48). Administrator only.
 // (POST /import/sessions/{id}/units/{unitId}/commit)
 func (_ Unimplemented) CommitImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DismissImportUnit Give up the files a pairing left out. Their download may then be cleaned up and they go with it. Administrator only.
+// (POST /import/sessions/{id}/units/{unitId}/dismiss)
+func (_ Unimplemented) DismissImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21696,6 +21718,12 @@ func (_ Unimplemented) GetWorkReleaseFilters(w http.ResponseWriter, r *http.Requ
 // SetWorkReleaseFilters Replace a series' rules. Administrator only.
 // (PUT /works/{id}/release-filters)
 func (_ Unimplemented) SetWorkReleaseFilters(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RematchWork The files of a work are another one. Reads that one first, then moves this work's files onto it; no file moves on disk. Administrator only.
+// (POST /works/{id}/rematch)
+func (_ Unimplemented) RematchWork(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27254,6 +27282,41 @@ func (siw *ServerInterfaceWrapper) CommitImportUnit(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CommitImportUnit(w, r, id, unitId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DismissImportUnit operation middleware
+func (siw *ServerInterfaceWrapper) DismissImportUnit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "unitId" -------------
+	var unitId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "unitId", chi.URLParam(r, "unitId"), &unitId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unitId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DismissImportUnit(w, r, id, unitId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36495,6 +36558,32 @@ func (siw *ServerInterfaceWrapper) SetWorkReleaseFilters(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// RematchWork operation middleware
+func (siw *ServerInterfaceWrapper) RematchWork(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RematchWork(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveWork operation middleware
 func (siw *ServerInterfaceWrapper) RemoveWork(w http.ResponseWriter, r *http.Request) {
 
@@ -37739,6 +37828,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/library/unidentified/{mediaObjectId}/move", wrapper.MoveUnidentified)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/works/{id}/rematch", wrapper.RematchWork)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/library/unmatch", wrapper.UnmatchFolder)
 	})
 	r.Group(func(r chi.Router) {
@@ -37863,6 +37955,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/import/sessions/{id}/units/{unitId}/commit", wrapper.CommitImportUnit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/import/sessions/{id}/units/{unitId}/dismiss", wrapper.DismissImportUnit)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/import/sessions/{id}/units/{unitId}/pairing", wrapper.PairImportUnit)

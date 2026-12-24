@@ -38,6 +38,8 @@ type ImportSessionLister interface {
 	// ("commit what was held"), using the same top-ranked candidate IDENTIFY
 	// already found.
 	CommitImportUnit(ctx context.Context, sessionID, unitID int64, as *ImportIdentity) (ImportUnitRow, error)
+	// DismissImportUnit gives up the files a pairing left out.
+	DismissImportUnit(ctx context.Context, sessionID, unitID int64) (ImportUnitRow, error)
 	// PairImportUnit shows a held unit's files beside an album's tracks; a nil as takes its top candidate.
 	PairImportUnit(ctx context.Context, sessionID, unitID int64, as *ImportIdentity, fingerprint bool) (gen.ImportPairing, error)
 	// MoveImportUnit sends a held unit to another library, which reads it and holds it for a confirmation.
@@ -607,6 +609,19 @@ func (s *Server) CommitImportUnit(w http.ResponseWriter, r *http.Request, id, un
 	}
 
 	row, err := s.importSessions.CommitImportUnit(r.Context(), id, unitID, as)
+	s.writeImportUnit(w, row, err)
+}
+
+// DismissImportUnit implements POST /import/sessions/{id}/units/{unitId}/dismiss.
+func (s *Server) DismissImportUnit(w http.ResponseWriter, r *http.Request, id, unitID int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.importSessions == nil {
+		s.unavailable(w, "import sessions are not available")
+		return
+	}
+	row, err := s.importSessions.DismissImportUnit(r.Context(), id, unitID)
 	s.writeImportUnit(w, row, err)
 }
 

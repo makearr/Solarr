@@ -6623,6 +6623,42 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /works/{id}/rematch:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: rematchWork
+      tags: [library]
+      summary: The files of a work are another one. Reads that one first, then moves this work's files onto it; no file moves on disk. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category_id, provider, external_id]
+              properties:
+                category_id: { type: integer, format: int64 }
+                provider: { type: string }
+                external_id: { type: string }
+      responses:
+        "200":
+          description: The work that now holds the files.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [work_id]
+                properties:
+                  work_id: { type: integer, format: int64 }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /library/unmatch:
     post:
       operationId: unmatchFolder
@@ -7692,6 +7728,31 @@ paths:
           description: >-
             Not QUEUE, no candidate, no category on the session, the session
             was reverted, or the unit's own files changed since inspection.
+
+  /import/sessions/{id}/units/{unitId}/dismiss:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+      - name: unitId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: dismissImportUnit
+      tags: [library]
+      summary: Give up the files a pairing left out. Their download may then be cleaned up and they go with it. Administrator only.
+      responses:
+        "200":
+          description: The unit, now skipped.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportUnit" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
 
   /import/sessions/{id}/units/{unitId}/pairing:
     parameters:

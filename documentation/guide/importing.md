@@ -69,7 +69,10 @@ the folder are left alone.
 - **Match tracks** (music): the folder's files (length, format, bitrate) beside the album's tracks, each file with
   the track proposed for it. Drag a file onto a track, or pick the track on the file's row; **Recognise by audio**
   asks the sound of each file too (with an AcoustID key). A file whose length is more than 10 seconds off its track is
-  marked. **Place** puts exactly the paired files into the library; the others stay where they are.
+  marked. **Place** puts exactly the paired files into the library. The others stay held as an entry of their own, and the
+  download is not cleaned up while they wait: match them again, say what they are, or **Dismiss these files**, which
+  ends the wait (a client that removes completed downloads then deletes them with the download). **Commit all** leaves
+  them out. A folder already added as an unverified album is not matched this way.
 
 All three need the folder to have a library: its session's, or the one Best match sent it to.
 
@@ -91,3 +94,10 @@ it. One file at a time.
 ## Rules and internals (🔴)
 
 [import-rules.md](../reference/import-rules.md), [music-identification.md](../internals/music-identification.md).
+
+## Fix a wrong match
+
+An album's page has **Fix a wrong match** (administrator, music). Search, or paste a MusicBrainz link or id. The album
+named is read first, so a bad id or a source that is down changes nothing. Then this album's files, and only these,
+become that album's; nothing moves on disk. An interrupted run is finished by running it again on what is left. To undo
+it, fix the match back.

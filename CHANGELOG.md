@@ -5,9 +5,9 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
-- **Match tracks** on a held music folder: its files beside the album's tracklist, re-paired by dragging or per file, optionally recognised by audio; only the paired files are placed.
+- **Match tracks** on a held music folder: its files beside the album's tracklist, re-paired by dragging or per file, optionally recognised by audio; only the paired files are placed, and the rest stay held until you place or dismiss them.
 - An artist's page files releases into live, compilation, soundtrack, remix and spoken-word sections too, with a completion bar per section (releases added earlier move there once their details are read again).
-- **Fix a wrong match** on an album's page: search or paste a MusicBrainz link or id, and its files are placed as that album. A pasted link or id works in every album search.
+- **Fix a wrong match** on an album's page: search or paste a MusicBrainz link or id, and that album's files (no others) become the one you name; nothing moves on disk. A pasted link or id works in every album search.
 - Search results in **Identify as** keep their height, so the button never moves under the pointer.
 - Library rules can ask for a word in the title or artist name, and for items no metadata source knows. A Best match import now places a new music album by these rules (a classical album goes to your Classical library); **Files → Belongs elsewhere** lists what you already have that they claim, to move with a preview.
 - Music libraries check their audio files: every file is decoded once, when nothing else uses its disk, to find damaged, cut-short and mostly silent files, lossless files made from lossy ones and FLAC checksum mismatches (Settings > Libraries > Quality > Audio checks, on by default). After updating, this reads the whole existing music library once, one file at a time.

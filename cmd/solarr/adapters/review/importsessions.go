@@ -383,6 +383,27 @@ func (a ImportSessions) CommitImportUnit(
 	return importUnitRow(updated), nil
 }
 
+// DismissImportUnit gives up the files a pairing left out.
+func (a ImportSessions) DismissImportUnit(ctx context.Context, sessionID, unitID int64) (apiserver.ImportUnitRow, error) {
+	unit, err := a.Sessions.GetUnit(ctx, unitID)
+	if err != nil {
+		return apiserver.ImportUnitRow{}, err
+	}
+	if unit.SessionID != sessionID {
+		return apiserver.ImportUnitRow{}, sql.ErrNoRows
+	}
+	if err := a.Manual.DismissUnpaired(ctx, unitID); errors.Is(err, importjob.ErrUnitNotQueued) {
+		return apiserver.ImportUnitRow{}, apiserver.ErrImportUnitNotQueued
+	} else if err != nil {
+		return apiserver.ImportUnitRow{}, err
+	}
+	updated, err := a.Sessions.GetUnit(ctx, unitID)
+	if err != nil {
+		return apiserver.ImportUnitRow{}, err
+	}
+	return importUnitRow(updated), nil
+}
+
 // PairImportUnit shows a held unit's files beside an album's tracks.
 func (a ImportSessions) PairImportUnit(
 	ctx context.Context, sessionID, unitID int64, as *apiserver.ImportIdentity, fingerprint bool,

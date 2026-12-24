@@ -4329,6 +4329,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/works/{id}/rematch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The files of a work are another one. Reads that one first, then moves this work's files onto it; no file moves on disk. Administrator only. */
+        post: operations["rematchWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/unmatch": {
         parameters: {
             query?: never;
@@ -4961,6 +4980,26 @@ export interface paths {
          *     With a body naming a provider and an external id ("Identify as..."), the unit is placed as that album instead of its top candidate, which is also how a unit IDENTIFY found nothing for is resolved by hand.
          */
         post: operations["commitImportUnit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import/sessions/{id}/units/{unitId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                unitId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give up the files a pairing left out. Their download may then be cleaned up and they go with it. Administrator only. */
+        post: operations["dismissImportUnit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -23714,6 +23753,44 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    rematchWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    category_id: number;
+                    provider: string;
+                    external_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The work that now holds the files. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: int64 */
+                        work_id: number;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     unmatchFolder: {
         parameters: {
             query?: never;
@@ -24851,6 +24928,33 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             /** @description Not QUEUE, no candidate, no category on the session, the session was reverted, or the unit's own files changed since inspection. */
+            409: components["responses"]["Problem"];
+        };
+    };
+    dismissImportUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                unitId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The unit, now skipped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportUnit"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
         };
     };

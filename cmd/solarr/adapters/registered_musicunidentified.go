@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
@@ -18,6 +19,23 @@ type MusicFiles struct {
 	Identity     library.Identity
 	Provider     musicbrainz.Provider
 	Clock        clock.Clock
+	// Align puts re-pointed files on the album's own tracks.
+	Align  func(ctx context.Context, workID int64) error
+	Logger *slog.Logger
+}
+
+// Rematch implements media.Rematching.
+func (a MusicFiles) Rematch(ctx context.Context, categoryID, workID int64, placement media.Placement) (int64, error) {
+	ctx = musicbrainz.ForLibrary(ctx, categoryID)
+	target, err := music.Rematch(ctx, a.Clock, a.Provider, a.Identity, workID, placement.Provider, placement.ExternalID)
+	if err != nil {
+		return 0, translateResolveError(err)
+	}
+	// The files are on the album by now; a tracklist not read yet aligns them later.
+	if err := a.Align(ctx, target); err != nil {
+		a.Logger.Warn("rematched files not aligned on tracks", slog.Int64("work_id", target), slog.Any("error", err))
+	}
+	return target, nil
 }
 
 // PlaceFile implements media.PlacingFiles for music; an album has no groups, so the placement's are not read.

@@ -58,6 +58,12 @@ const UnitReasonTooSmall = "it is so small that it counts as a sample"
 // UnitReasonDuplicate is the reason of a skipped unit whose pictures the library already holds.
 const UnitReasonDuplicate = "its picture is one the library already holds, and it is no better"
 
+// UnitReasonUnpaired holds the files a person left out when pairing the others; UnitReasonDismissed skips them on their word.
+const (
+	UnitReasonUnpaired  = "UNPAIRED"
+	UnitReasonDismissed = "DISMISSED"
+)
+
 // UnitReasonWorse is the reason of a downloaded unit the upgrade rules turned away: no file of it beats what is held.
 const UnitReasonWorse = "it is no better than the file the library has"
 
@@ -232,6 +238,44 @@ func (s ImportSessions) AddUnits(ctx context.Context, sessionID int64, units []N
 		return nil, fmt.Errorf("library: add import units to session %d: %w", sessionID, err)
 	}
 	return ids, nil
+}
+
+// SplitUnit records a unit's decision for the files it keeps and holds the rest as a unit of their own, in one
+// transaction: at no moment is a file of the download in no unit.
+func (s ImportSessions) SplitUnit(ctx context.Context, sessionID int64, kept UnitDecision, keptFiles, keptBytes int64, rest NewUnit, restCandidates string) error {
+	err := s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		if err := queries.SetImportUnitDecision(ctx, librarydb.SetImportUnitDecisionParams{
+			ID: kept.UnitID, Decision: kept.Decision, Confidence: kept.Confidence,
+			WorkID: nullInt64(kept.WorkID), EditionID: nullInt64(kept.EditionID),
+			CandidatesJson: nullString(kept.CandidatesJSON), Reason: nullString(kept.Reason),
+		}); err != nil {
+			return err
+		}
+		if err := queries.SetImportUnitSize(ctx, librarydb.SetImportUnitSizeParams{ID: kept.UnitID, FileCount: keptFiles, Bytes: keptBytes}); err != nil {
+			return err
+		}
+		row, err := queries.InsertImportUnit(ctx, librarydb.InsertImportUnitParams{
+			SessionID: sessionID, RelPath: rest.RelPath, Shape: rest.Shape, FileCount: rest.FileCount, Bytes: rest.Bytes,
+			Decision: UnitQueue, EvidenceJson: rest.EvidenceJSON, Reason: nullString(rest.Reason),
+			CategoryID: nullInt64(rest.CategoryID), CandidatesJson: nullString(restCandidates),
+		})
+		if err != nil {
+			return err
+		}
+		for _, file := range rest.Media {
+			if err := queries.InsertImportUnitMedia(ctx, librarydb.InsertImportUnitMediaParams{
+				UnitID: row.ID, RelPath: file.RelPath, SizeBytes: file.SizeBytes,
+			}); err != nil {
+				return err
+			}
+		}
+		return queries.RecomputeImportSessionCounts(ctx, sessionID)
+	})
+	if err != nil {
+		return fmt.Errorf("library: split import unit %d: %w", kept.UnitID, err)
+	}
+	return nil
 }
 
 // ProvisionalUnits maps the folder of each unit still waiting to be identified to its id.

@@ -94,6 +94,10 @@ func (f *fakeImportSessionLister) CommitImportUnit(
 	return f.commitResult, f.commitErr
 }
 
+func (f *fakeImportSessionLister) DismissImportUnit(context.Context, int64, int64) (apiserver.ImportUnitRow, error) {
+	return apiserver.ImportUnitRow{}, apiserver.ErrImportUnitNotQueued
+}
+
 func (f *fakeImportSessionLister) PairImportUnit(
 	_ context.Context, _, _ int64, as *apiserver.ImportIdentity, fingerprint bool,
 ) (gen.ImportPairing, error) {
