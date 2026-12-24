@@ -128,11 +128,11 @@ func parseStreams(output []byte) (File, error) {
 }
 
 func parseNumber(text string) int64 {
-	value, err := strconv.ParseInt(text, 10, 64)
+	value, err := strconv.Atoi(text)
 	if err != nil || value < 0 {
 		return 0
 	}
-	return value
+	return int64(value)
 }
 
 func lowerKeys(tags map[string]string) map[string]string {

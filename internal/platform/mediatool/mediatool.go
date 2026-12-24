@@ -176,11 +176,11 @@ type Tool interface {
 // parseInt reads a numeric field ffprobe reports as a string, treating anything
 // unparseable as absent -- "N/A" is a routine value for a stream that has none.
 func parseInt(value string) int64 {
-	parsed, err := strconv.ParseInt(value, 10, 64)
+	parsed, err := strconv.Atoi(value)
 	if err != nil {
 		return 0
 	}
-	return parsed
+	return int64(parsed)
 }
 
 // parseSeconds reads ffprobe's fractional-second duration.

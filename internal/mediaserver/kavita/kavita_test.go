@@ -100,7 +100,7 @@ func TestClient_SearchReadsEachSeriesWithItsMetadataAndLinks(t *testing.T) {
 			_, _ = w.Write([]byte(`{"summary":" A gardener. ","genres":[{"title":"Fantasy"}],"tags":[{"title":"Gardens"}],
  "writers":[{"name":"Zed Writer"},{"name":"Ann Writer"}],"pencillers":[{"name":"Pat Pencil"}],"publishers":[{"name":"Example Press"}],
  "releaseYear":2020,"language":"en",
- "webLinks":"https://comicvine.gamespot.com/moon-garden/4050-123456/,https://anilist.co/manga/777"}`))
+ "webLinks":"https://comicvine.gamespot.com/moon-garden/4050-123456/,https://anilist.co/manga/777, https://www.mangadex.org/title/0a1b2c3d-0a1b-4c2d-8e3f-0a1b2c3d4e5f,https://example.org/?to=myanimelist.net/manga/9"}`))
 		}
 	}))
 	defer server.Close()
@@ -110,7 +110,7 @@ func TestClient_SearchReadsEachSeriesWithItsMetadataAndLinks(t *testing.T) {
 	}
 	want := []mediaserver.Item{{
 		ID: "41", MediaType: "comic", Title: "Moon Garden", OriginalTitle: "Tsuki", SortTitle: "Moon Garden", Overview: "A gardener.", Year: 2020,
-		Language: "en", Genres: []string{"Fantasy"}, Tags: []string{"Gardens"}, IDs: map[string]string{"comicvine": "123456", "anilist": "777"},
+		Language: "en", Genres: []string{"Fantasy"}, Tags: []string{"Gardens"}, IDs: map[string]string{"comicvine": "123456", "anilist": "777", "mangadex": "0a1b2c3d-0a1b-4c2d-8e3f-0a1b2c3d4e5f"},
 		Organisations: []string{"Example Press"},
 		People:        []mediaserver.Credit{{Name: "Ann Writer", Kind: "writer"}, {Name: "Zed Writer", Kind: "writer"}, {Name: "Pat Pencil", Kind: "penciller"}},
 	}}

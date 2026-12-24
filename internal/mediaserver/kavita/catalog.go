@@ -54,11 +54,11 @@ var linkIDs = []struct {
 	provider string
 	pattern  *regexp.Regexp
 }{
-	{"comicvine", regexp.MustCompile(`comicvine\.gamespot\.com/.*?/4050-(\d+)`)},
-	{"anilist", regexp.MustCompile(`anilist\.co/manga/(\d+)`)},
-	{"mal", regexp.MustCompile(`myanimelist\.net/manga/(\d+)`)},
-	{"mangadex", regexp.MustCompile(`mangadex\.org/title/([0-9a-f-]{36})`)},
-	{"mangaupdates", regexp.MustCompile(`mangaupdates\.com/series(?:/|\.html\?id=)(\w+)`)},
+	{"comicvine", regexp.MustCompile(`^https?://(?:www\.)?comicvine\.gamespot\.com/.*?/4050-(\d+)`)},
+	{"anilist", regexp.MustCompile(`^https?://(?:www\.)?anilist\.co/manga/(\d+)`)},
+	{"mal", regexp.MustCompile(`^https?://(?:www\.)?myanimelist\.net/manga/(\d+)`)},
+	{"mangadex", regexp.MustCompile(`^https?://(?:www\.)?mangadex\.org/title/([0-9a-f-]{36})`)},
+	{"mangaupdates", regexp.MustCompile(`^https?://(?:www\.)?mangaupdates\.com/series(?:/|\.html\?id=)(\w+)`)},
 }
 
 func names(wire []wireName) []string {
@@ -95,7 +95,7 @@ func (m wireMetadata) item(series wireSeries, mediaType string) mediaserver.Item
 	sortCredits(item.People)
 	for _, link := range strings.Split(m.WebLinks, ",") {
 		for _, known := range linkIDs {
-			if found := known.pattern.FindStringSubmatch(link); found != nil && item.IDs[known.provider] == "" {
+			if found := known.pattern.FindStringSubmatch(strings.TrimSpace(link)); found != nil && item.IDs[known.provider] == "" {
 				item.IDs[known.provider] = found[1]
 			}
 		}

@@ -455,11 +455,11 @@ func (l Listing) download(values map[string]string) download.Download {
 }
 
 func whole(text string) int64 {
-	number, err := strconv.ParseInt(strings.TrimSpace(text), 10, 64)
+	number, err := strconv.Atoi(strings.TrimSpace(text))
 	if err != nil || number < 0 {
 		return 0
 	}
-	return number
+	return int64(number)
 }
 
 // QueueStatus answers the client's totals.

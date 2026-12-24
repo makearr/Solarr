@@ -203,6 +203,12 @@ func (q peopleQuery) inScopeCredit(alias string) sqlPart {
 	return sqlPart{sql: "EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = " + alias + ".work_id AND " + scope.sql + ")", args: scope.args}
 }
 
+// attributeOfField is the stored attribute behind a filter field; only these names ever enter the SQL text.
+var attributeOfField = map[string]string{
+	"height": "height_cm", "weight": "weight_kg", "measurements": "measurements", "ethnicity": "ethnicity",
+	"tattoos": "tattoos", "piercings": "piercings", "hair_colour": "hair_color",
+}
+
 // condition is one custom-filter condition as a predicate over the person p.
 func (q peopleQuery) condition(condition listfilter.Condition) sqlPart {
 	switch condition.Field {
@@ -216,17 +222,13 @@ func (q peopleQuery) condition(condition listfilter.Condition) sqlPart {
 		fragment, arguments := condition.SQL(listfilter.Text, "COALESCE(p.gender, '')")
 		return sqlPart{fragment, arguments}
 	case "height", "weight":
-		fragment, arguments := condition.SQL(listfilter.Number, "COALESCE("+personAttribute(condition.Field+"_"+map[string]string{"height": "cm", "weight": "kg"}[condition.Field])+", 0)")
+		fragment, arguments := condition.SQL(listfilter.Number, "COALESCE("+personAttribute(attributeOfField[condition.Field])+", 0)")
 		return sqlPart{fragment, arguments}
 	case "nationality":
 		fragment, arguments := condition.SQL(listfilter.Text, "COALESCE("+personAttribute("nationality")+", p.country, '')")
 		return sqlPart{fragment, arguments}
 	case "measurements", "ethnicity", "tattoos", "piercings", "hair_colour":
-		key := map[string]string{"hair_colour": "hair_color"}[condition.Field]
-		if key == "" {
-			key = condition.Field
-		}
-		fragment, arguments := condition.SQL(listfilter.Text, "COALESCE("+personAttribute(key)+", '')")
+		fragment, arguments := condition.SQL(listfilter.Text, "COALESCE("+personAttribute(attributeOfField[condition.Field])+", '')")
 		return sqlPart{fragment, arguments}
 	case "status":
 		fragment, arguments := condition.SQL(listfilter.Enum, "COALESCE("+personAttribute("status")+", CASE WHEN COALESCE(p.died, '') <> '' THEN 'deceased' ELSE 'active' END)")
@@ -304,7 +306,10 @@ func composePeople(filter PeopleFilter, after PeopleCursor, pageSize int) (strin
 	}
 	if aggregated {
 		source, sourceArgs = query.rolledUp()
-		key = sqlPart{sql: "a." + filter.Sort}
+		key = sqlPart{sql: "a.works"}
+		if filter.Sort == PeopleByLatest {
+			key = sqlPart{sql: "a.latest"}
+		}
 	}
 	order := key.sql + direction + ", p.id" + direction
 	if after.Set {

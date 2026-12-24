@@ -1,6 +1,9 @@
 package store
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Predicates collects the filters a request carries, because an is-it-empty test in static SQL is not sargable and measured 31 times slower (documentation/contributing/sql-and-sqlc.md).
 type Predicates struct {
@@ -36,9 +39,7 @@ func (p Predicates) Where() string {
 // are positional, so anything after the clause -- a page size -- is passed here rather
 // than appended by the caller.
 func (p Predicates) Args(trailing ...any) []any {
-	arguments := make([]any, 0, len(p.arguments)+len(trailing))
-	arguments = append(arguments, p.arguments...)
-	return append(arguments, trailing...)
+	return slices.Concat(p.arguments, trailing)
 }
 
 // Len reports how many filters were added.

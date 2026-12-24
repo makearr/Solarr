@@ -59,11 +59,11 @@ func (s *Snapshot) policyInt(key string, fallback int64) int64 {
 	if !found {
 		return fallback
 	}
-	parsed, err := strconv.ParseInt(value, 10, 64)
+	parsed, err := strconv.Atoi(value)
 	if err != nil {
 		return fallback
 	}
-	return parsed
+	return int64(parsed)
 }
 
 // SetCacheBudget writes ADR-60's budget (ADR-44: validated on write). The

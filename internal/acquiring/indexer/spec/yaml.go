@@ -187,7 +187,7 @@ func Embedded() (*Specs, error) {
 func (s *Specs) With(custom []Spec) *Specs { return newSpecs(s.list, custom) }
 
 func newSpecs(embedded, custom []Spec) *Specs {
-	set := &Specs{byID: make(map[string]int, len(embedded)+len(custom)), custom: map[string]bool{}, overridden: map[string]bool{}}
+	set := &Specs{byID: make(map[string]int, len(embedded)), custom: map[string]bool{}, overridden: map[string]bool{}}
 	for _, one := range embedded {
 		set.byID[one.ID] = len(set.list)
 		set.list = append(set.list, one)
