@@ -8431,6 +8431,9 @@ type Finding struct {
 	// Action What a fix of it does.
 	Action FindingAction `json:"action"`
 
+	// AskedAt When a fix last asked the providers about it.
+	AskedAt *int64 `json:"asked_at,omitempty"`
+
 	// BatchId The fix run that closed it; what undo takes.
 	BatchId    *string       `json:"batch_id,omitempty"`
 	CategoryId *int64        `json:"category_id,omitempty"`
@@ -8529,6 +8532,8 @@ type FindingsKept struct {
 
 // FindingsRun defines model for FindingsRun.
 type FindingsRun struct {
+	// Asked Albums the providers were asked about again; their findings stay open until a check passes.
+	Asked    int            `json:"asked"`
 	Done     int            `json:"done"`
 	Finished bool           `json:"finished"`
 	Kept     []FindingsKept `json:"kept"`
@@ -13299,7 +13304,10 @@ type TagWrite struct {
 	Id            int64  `json:"id"`
 	MediaObjectId int64  `json:"media_object_id"`
 	Path          string `json:"path"`
-	Undone        bool   `json:"undone"`
+
+	// Replaced An undo found another file
+	Replaced bool `json:"replaced"`
+	Undone   bool `json:"undone"`
 }
 
 // TagWritePage defines model for TagWritePage.

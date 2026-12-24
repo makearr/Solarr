@@ -40,6 +40,9 @@ type TagWrite struct {
 	TaggedFile
 	TagFieldChange
 	At, UndoneAt int64
+	// Audio is the written file's audio stream MD5, empty when it was not known.
+	Audio    string
+	Replaced bool
 }
 
 // TagRun is what one run changed under one root folder.
@@ -56,7 +59,7 @@ type TagLog struct{ store *store.Store }
 func NewTagLog(opened *store.Store) TagLog { return TagLog{store: opened} }
 
 // Add logs what a run changed in one file.
-func (l TagLog) Add(ctx context.Context, runID string, kind TagRunKind, file TaggedFile, changes []TagFieldChange, at int64) error {
+func (l TagLog) Add(ctx context.Context, runID string, kind TagRunKind, file TaggedFile, audio string, changes []TagFieldChange, at int64) error {
 	if len(changes) == 0 {
 		return nil
 	}
@@ -65,7 +68,7 @@ func (l TagLog) Add(ctx context.Context, runID string, kind TagRunKind, file Tag
 		for _, change := range changes {
 			if err := queries.InsertTagWrite(ctx, librarydb.InsertTagWriteParams{
 				RunID: runID, MediaObjectID: file.MediaObjectID, RootFolderID: file.RootFolderID, RelPath: file.RelPath,
-				Field: change.Field, Before: change.Before, After: change.After, At: at,
+				Field: change.Field, Before: change.Before, After: change.After, At: at, Audio: audio,
 			}); err != nil {
 				return err
 			}
@@ -88,7 +91,7 @@ func (l TagLog) Forget(ctx context.Context, runID string, file TaggedFile) error
 		if err := queries.DeleteTagWritesOfRunFile(ctx, librarydb.DeleteTagWritesOfRunFileParams(key)); err != nil {
 			return err
 		}
-		return queries.AddTagRun(ctx, librarydb.AddTagRunParams{RunID: runID, RootFolderID: file.RootFolderID, Kind: string(TagRunWrite), Files: -1, Fields: -writes})
+		return queries.TakeBackTagRunFile(ctx, librarydb.TakeBackTagRunFileParams{Writes: writes, RunID: runID, RootFolderID: file.RootFolderID})
 	})
 }
 
@@ -108,17 +111,42 @@ func (l TagLog) WorkFiles(ctx context.Context, workID int64) ([]TaggedFile, erro
 	return out, nil
 }
 
-// Wrote is what was last written to each field of a file, and whether a picture was ever embedded.
-func (l TagLog) Wrote(ctx context.Context, file TaggedFile) (map[string]string, bool, error) {
+// TagHistory is what was ever logged for a file's id or the place it sits, not all of it necessarily about this file.
+type TagHistory struct {
+	rows []librarydb.ListTagWritesOfFileRow
+}
+
+// Empty is true when nothing was ever written there, and nothing has to be hashed to tell whose it was.
+func (h TagHistory) Empty() bool { return len(h.rows) == 0 }
+
+// History reads it.
+func (l TagLog) History(ctx context.Context, file TaggedFile) (TagHistory, error) {
 	rows, err := librarydb.New(l.store.Read()).ListTagWritesOfFile(ctx, librarydb.ListTagWritesOfFileParams{
 		MediaObjectID: file.MediaObjectID, RootFolderID: file.RootFolderID, RelPath: file.RelPath,
 	})
 	if err != nil {
-		return nil, false, fmt.Errorf("library: tag writes of file %d: %w", file.MediaObjectID, err)
+		return TagHistory{}, fmt.Errorf("library: tag writes of file %d: %w", file.MediaObjectID, err)
 	}
+	return TagHistory{rows: rows}, nil
+}
+
+// SameTaggedFile says whether a logged write was made to the file there now: the same audio, or where either audio is
+// unknown the same object. A path alone never says so, because another file can take it.
+func SameTaggedFile(loggedObject int64, loggedAudio string, object int64, audio string) bool {
+	if loggedAudio != "" && audio != "" {
+		return loggedAudio == audio
+	}
+	return loggedObject == object
+}
+
+// Wrote is what was last written to each field of the file with this audio, and whether a picture was ever embedded.
+func (h TagHistory) Wrote(object int64, audio string) (map[string]string, bool) {
 	var wrote map[string]string
 	cover := false
-	for _, row := range rows {
+	for _, row := range h.rows {
+		if !SameTaggedFile(row.MediaObjectID, row.Audio, object, audio) {
+			continue
+		}
 		if row.Field == TagFieldCover {
 			cover = true
 			continue
@@ -131,7 +159,7 @@ func (l TagLog) Wrote(ctx context.Context, file TaggedFile) (map[string]string, 
 			wrote[row.Field] = pinnedValue
 		}
 	}
-	return wrote, cover, nil
+	return wrote, cover
 }
 
 // Runs pages through the runs under the roots, newest first.
@@ -184,7 +212,7 @@ func (l TagLog) OfRun(ctx context.Context, runID string, rootFolderID, afterID i
 			ID:             row.ID,
 			TaggedFile:     TaggedFile{MediaObjectID: row.MediaObjectID, RootFolderID: row.RootFolderID, RelPath: row.RelPath},
 			TagFieldChange: TagFieldChange{Field: row.Field, Before: row.Before, After: row.After},
-			At:             row.At, UndoneAt: row.UndoneAt,
+			At:             row.At, UndoneAt: row.UndoneAt, Audio: row.Audio, Replaced: row.Replaced == 1,
 		}
 	}
 	return out, nil
@@ -209,13 +237,26 @@ func (l TagLog) SetUndone(ctx context.Context, runID string, rootFolderID int64,
 	})
 }
 
-// CurrentPath is where a logged file sits now, else where it sat when it was written.
-func (l TagLog) CurrentPath(ctx context.Context, file TaggedFile) (string, error) {
-	relPath, err := librarydb.New(l.store.Read()).CurrentPathOfTagWrite(ctx, librarydb.CurrentPathOfTagWriteParams{
+// Replaced marks changes whose file is no longer there to be put back.
+func (l TagLog) Replaced(ctx context.Context, ids []int64) error {
+	return l.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		for _, id := range ids {
+			if err := queries.SetTagWriteReplaced(ctx, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// CurrentPath is where a logged file sits now, else where it sat when it was written; found says the object is still there.
+func (l TagLog) CurrentPath(ctx context.Context, file TaggedFile) (relPath string, found bool, err error) {
+	relPath, err = librarydb.New(l.store.Read()).CurrentPathOfTagWrite(ctx, librarydb.CurrentPathOfTagWriteParams{
 		MediaObjectID: file.MediaObjectID, RootFolderID: file.RootFolderID,
 	})
 	if errors.Is(err, sql.ErrNoRows) {
-		return file.RelPath, nil
+		return file.RelPath, false, nil
 	}
-	return relPath, err
+	return relPath, err == nil, err
 }

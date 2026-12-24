@@ -12,6 +12,10 @@ While it is set these never run, whatever their stored settings say (nothing is 
 | The cutoff check | the job does nothing (`unlessSafe`) |
 | Cleaning up unclaimed downloads | the job does nothing (`unlessSafe`) |
 | Asking Soulseek for a failed transfer again | the download poll leaves it waiting, also while the mode pauses downloads |
+| Undoing tag changes and retagging an album | the jobs do nothing (`unlessSafe`), a queued click included |
+| Fixing library problems (findings) and undoing a fix | the job does nothing (`unlessSafe`) |
 | Sending monitoring to an *Arr | the scheduled push, "Send now", and the companion add (`ArrSync.SafeMode`) |
 
-`GET /settings/general` reports `safe_mode`; the Transcode, Priority, Scheduler and *Arr connection pages show a banner. Safe mode is independent of [Solarr mode](solarr-mode.md): both apply.
+The tag writer itself is not covered: a library that has tag writing switched on is still written by it.
+
+`GET /settings/general` reports `safe_mode`; the Transcode, Priority, Scheduler, *Arr connection, Tag changes and Findings pages and the retag dialog show a banner. Safe mode is independent of [Solarr mode](solarr-mode.md): both apply.

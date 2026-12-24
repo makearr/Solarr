@@ -15697,6 +15697,11 @@ export interface components {
             created_at: number;
             /** Format: int64 */
             resolved_at?: number;
+            /**
+             * Format: int64
+             * @description When a fix last asked the providers about it.
+             */
+            asked_at?: number;
             /** @description The fix run that closed it; what undo takes. */
             batch_id?: string;
         };
@@ -15791,6 +15796,8 @@ export interface components {
             before: string;
             after: string;
             undone: boolean;
+            /** @description An undo found another file */
+            replaced: boolean;
         };
         TagWritePage: {
             items: components["schemas"]["TagWrite"][];
@@ -15850,6 +15857,8 @@ export interface components {
             /** @description The run's report went with a restart; done counts what of it can still be undone. */
             lost: boolean;
             done: number;
+            /** @description Albums the providers were asked about again; their findings stay open until a check passes. */
+            asked: number;
             kept: components["schemas"]["FindingsKept"][];
         };
         DefectPage: {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
@@ -109,8 +110,41 @@ func TestFix_AnAlbumWithoutACoverIsAskedForAgain(t *testing.T) {
 	f.sql(t, "DELETE FROM artwork")
 	f.sql(t, "DELETE FROM finding")
 	f.evaluate(t)
-	if outcome := f.fix(t, findings.CoverMissing); outcome.Done != 1 || len(refreshed) != 1 || refreshed[0] != 7 {
+	ask := func(selection librarycheck.Selection) librarycheck.Outcome {
+		t.Helper()
+		outcome, err := f.engine.Fix(t.Context(), "batch", selection, func(int) {})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return outcome
+	}
+	both := librarycheck.Selection{Checks: []findings.Key{findings.CoverMissing, findings.MetadataGaps}, Roots: []int64{rootID}}
+	if len(f.open(t, findings.MetadataGaps)) != 1 {
+		t.Fatal("want the album's gaps found too")
+	}
+	// One album with two such findings is asked once, and neither is fixed by asking.
+	if outcome := ask(both); outcome.Asked != 1 || outcome.Done != 0 || len(outcome.Kept) != 0 || len(refreshed) != 1 || refreshed[0] != 7 {
 		t.Fatalf("outcome = %+v, refreshed %v", outcome, refreshed)
+	}
+	open := f.open(t, findings.CoverMissing)
+	if len(open) != 1 || open[0].AskedAt != f.clock.Now().Unix() {
+		t.Fatalf("findings = %+v, want it open and saying when it was asked", open)
+	}
+	f.clock.Advance(29 * 24 * time.Hour)
+	if outcome := ask(both); outcome.Asked != 0 || outcome.Kept[librarycheck.KeptAsked] != 2 || len(refreshed) != 1 {
+		t.Fatalf("a bulk run within 30 days = %+v, refreshed %v", outcome, refreshed)
+	}
+	if outcome := ask(librarycheck.Selection{IDs: []int64{open[0].ID}}); outcome.Asked != 1 || len(refreshed) != 2 {
+		t.Fatalf("by hand = %+v, refreshed %v", outcome, refreshed)
+	}
+	f.clock.Advance(31 * 24 * time.Hour)
+	if outcome := ask(both); outcome.Asked != 1 || len(refreshed) != 3 {
+		t.Fatalf("a bulk run after 30 days = %+v, refreshed %v", outcome, refreshed)
+	}
+	f.sql(t, "INSERT INTO artwork (subject_type, subject_id, kind, cache_key) VALUES ('work', 7, 'cover', 'k')")
+	f.evaluate(t)
+	if left := f.open(t, findings.CoverMissing); len(left) != 0 {
+		t.Errorf("open = %+v, want it closed once the check passes", left)
 	}
 }
 
@@ -147,5 +181,45 @@ func TestFix_TakesOverOrLiftsTheBlockACutOffRunLeft(t *testing.T) {
 		if blocks, err = f.engine.Blocks.List(t.Context(), 0, 10); err != nil || len(blocks) != 0 {
 			t.Errorf("after undo blocks = %+v (%v), want none", blocks, err)
 		}
+	}
+}
+
+// A tag edit that keeps the size is seen by its time; either way the tags are read again.
+func TestScan_AFileEditedOutsideHasItsTagsReadAgain(t *testing.T) {
+	f := newFixture(t)
+	physical := library.NewPhysical(f.store)
+	read := func() (rows int) {
+		t.Helper()
+		if err := f.store.Read().QueryRowContext(t.Context(), "SELECT COUNT(*) FROM tag_facts WHERE media_object_id = ?", f.object).Scan(&rows); err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	seen := func(mtime int64) {
+		t.Helper()
+		if err := physical.RecordMtimes(t.Context(), rootID, []library.PathStamp{{RelPath: relPath, SizeBytes: 5, MtimeNs: mtime}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store := func() {
+		t.Helper()
+		f.sql(t, "INSERT OR REPLACE INTO tag_facts (media_object_id, album_key, album_artist_key, missing, release_group_mbid) VALUES (?, 'a', 'b', 'album', '')", f.object)
+	}
+	seen(100)
+	store()
+	seen(100)
+	if read() != 1 {
+		t.Fatal("an untouched file's tags were dropped")
+	}
+	seen(200)
+	if read() != 0 {
+		t.Error("tags kept after an edit of the same size")
+	}
+	store()
+	if _, err := physical.RegisterBatch(t.Context(), rootID, []library.PhysicalFile{{RelPath: relPath, SizeBytes: 9, QuickHash: "other", FirstSeenAt: f.clock.Now()}}); err != nil {
+		t.Fatal(err)
+	}
+	if read() != 0 {
+		t.Error("tags kept after the content changed")
 	}
 }

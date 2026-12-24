@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"path"
 	"slices"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/audiotruth"
@@ -30,11 +31,20 @@ const (
 	KeptNothing     = "nothing_to_fill"
 	KeptLinked      = "linked_to_download"
 	KeptRecent      = "changed_recently"
+	KeptAsked       = "asked_recently"
 )
+
+// askAgainAfter is how long a run over a filter leaves an album alone that was asked about.
+const askAgainAfter = 30 * 24 * time.Hour
+
+// asked is fixOne's answer for an album the providers were asked about: not fixed, only asked.
+const asked = "asked"
 
 // Outcome is what a fix or an undo did.
 type Outcome struct {
 	Done int
+	// Asked counts the albums asked about again; their findings stay open until a check passes.
+	Asked int
 	// Kept counts what was left alone, by reason.
 	Kept map[string]int
 }
@@ -77,6 +87,9 @@ type Selection struct {
 // Fix fixes the selection under one batch id. A filter selects safe checks only: a destructive one is chosen by id.
 func (e *Engine) Fix(ctx context.Context, batchID string, selection Selection, progress func(int)) (Outcome, error) {
 	var outcome Outcome
+	// bulk is a run over a filter, which leaves alone what was asked about lately; a person's own choice always asks.
+	bulk := len(selection.IDs) == 0
+	askedNow := map[int64]bool{}
 	one := func(id int64) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -91,15 +104,28 @@ func (e *Engine) Fix(ctx context.Context, batchID string, selection Selection, p
 		if finding.State != findings.Open {
 			return nil
 		}
-		reason, err := e.fixOne(ctx, batchID, finding)
+		var reason string
+		switch {
+		case asksProviders(finding) && askedNow[finding.SubjectID]:
+			// The album's other finding was answered by the ask just made.
+			return nil
+		case bulk && asksProviders(finding) && e.Clock.Now().Sub(time.Unix(finding.AskedAt, 0)) < askAgainAfter:
+			reason = KeptAsked
+		default:
+			reason, err = e.fixOne(ctx, batchID, finding)
+		}
 		if err != nil {
 			e.Logger.WarnContext(ctx, "fix a finding", slog.Int64("finding_id", id), slog.Any("error", err))
 			reason = KeptFailed
 		}
-		if reason != "" {
-			outcome.keep(reason)
-		} else {
+		switch reason {
+		case "":
 			outcome.Done++
+		case asked:
+			outcome.Asked++
+			askedNow[finding.SubjectID] = true
+		default:
+			outcome.keep(reason)
 		}
 		progress(1)
 		return nil
@@ -150,8 +176,8 @@ func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Fin
 	switch {
 	case found && check.Action == findings.FillTags && finding.Kind == findings.SubjectFile:
 		return e.fillTags(ctx, batchID, finding)
-	case found && check.Action == findings.Refetch && finding.Kind == findings.SubjectWork:
-		return e.refreshAlbum(ctx, batchID, finding)
+	case asksProviders(finding):
+		return e.refreshAlbum(ctx, finding)
 	case !found || check.Action != findings.Replace || finding.Kind != findings.SubjectFile:
 		return KeptNotFixable, nil
 	}
@@ -270,8 +296,15 @@ func (e *Engine) fillTags(ctx context.Context, batchID string, finding library.F
 	})
 }
 
-// refreshAlbum asks the providers again, for an album that still fails now.
-func (e *Engine) refreshAlbum(ctx context.Context, batchID string, finding library.Finding) (string, error) {
+// asksProviders says whether a fix of it only asks for the album again.
+func asksProviders(finding library.Finding) bool {
+	check, found := findings.Lookup(finding.Check)
+	return found && check.Action == findings.Refetch && finding.Kind == findings.SubjectWork
+}
+
+// refreshAlbum asks the providers again for an album that still fails now. The finding stays open: only a check that
+// passes closes it, and the providers may have nothing more.
+func (e *Engine) refreshAlbum(ctx context.Context, finding library.Finding) (string, error) {
 	_, ids := e.onlineRoots()
 	if e.Refresh == nil {
 		return KeptNotFixable, nil
@@ -291,9 +324,10 @@ func (e *Engine) refreshAlbum(ctx context.Context, batchID string, finding libra
 			return KeptPasses, nil
 		}
 	}
-	return e.apply(ctx, batchID, finding, resolution{By: byFix}, func() (string, error) {
-		return "", e.Refresh(ctx, finding.SubjectID)
-	})
+	if err := e.Refresh(ctx, finding.SubjectID); err != nil {
+		return "", err
+	}
+	return asked, e.Findings.Asked(context.WithoutCancel(ctx), finding.SubjectID, e.Clock.Now().Unix())
 }
 
 // apply takes the finding, does the work and hands it back when nothing was done.

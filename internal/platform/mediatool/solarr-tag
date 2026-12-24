@@ -56,7 +56,6 @@ LIST_SEPARATOR = "\x1f"
 
 FRONT_COVER = 3
 
-# Words Picard capitalises its freeform names with, for a key that arrives lowercase with spaces ("musicbrainz album artist id").
 # Release details the easy interfaces lack or would name differently from Picard.
 EasyID3.RegisterTextKey("label", "TPUB")
 for key, name in (("label", "LABEL"), ("barcode", "BARCODE"), ("catalognumber", "CATALOGNUMBER")):

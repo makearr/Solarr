@@ -126,7 +126,7 @@ func findingRow(one library.Finding) apiserver.FindingRow {
 	return apiserver.FindingRow{
 		ID: one.ID, SubjectID: one.SubjectID, RootFolderID: one.RootFolderID, WorkID: one.WorkID, CreatedAt: one.CreatedAt,
 		ResolvedAt: one.ResolvedAt, Check: one.Check, Kind: one.Kind, State: one.State, Path: one.Label, BatchID: one.BatchID,
-		Evidence: one.Evidence,
+		Evidence: one.Evidence, AskedAt: one.AskedAt,
 	}
 }
 
@@ -195,7 +195,7 @@ func (l libraryFindings) FindingsRun(ctx context.Context, batchID string, undo b
 		return apiserver.FindingsRunReport{}, err
 	}
 	state, err := l.engine.RunState(ctx, batchID, undo, findingID, active)
-	return apiserver.FindingsRunReport{Finished: state.Finished, Lost: state.Lost, Done: state.Outcome.Done, Kept: state.Outcome.Kept}, err
+	return apiserver.FindingsRunReport{Finished: state.Finished, Lost: state.Lost, Done: state.Outcome.Done, Asked: state.Outcome.Asked, Kept: state.Outcome.Kept}, err
 }
 
 // openFindings is how many library problems are open anywhere.

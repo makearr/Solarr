@@ -106,8 +106,8 @@ func (q *Queries) DeleteTagWritesOfRunFile(ctx context.Context, arg DeleteTagWri
 }
 
 const insertTagWrite = `-- name: InsertTagWrite :exec
-INSERT INTO tag_write_log (run_id, media_object_id, root_folder_id, rel_path, field, before, after, at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO tag_write_log (run_id, media_object_id, root_folder_id, rel_path, field, before, after, at, audio)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertTagWriteParams struct {
@@ -119,6 +119,7 @@ type InsertTagWriteParams struct {
 	Before        string
 	After         string
 	At            int64
+	Audio         string
 }
 
 func (q *Queries) InsertTagWrite(ctx context.Context, arg InsertTagWriteParams) error {
@@ -131,6 +132,7 @@ func (q *Queries) InsertTagWrite(ctx context.Context, arg InsertTagWriteParams) 
 		arg.Before,
 		arg.After,
 		arg.At,
+		arg.Audio,
 	)
 	return err
 }
@@ -181,7 +183,7 @@ func (q *Queries) ListTagRuns(ctx context.Context, arg ListTagRunsParams) ([]Tag
 }
 
 const listTagWritesOfFile = `-- name: ListTagWritesOfFile :many
-SELECT l.field, l.after, r.kind FROM tag_write_log l
+SELECT l.media_object_id, l.field, l.after, l.audio, r.kind FROM tag_write_log l
 JOIN tag_write_run r ON r.run_id = l.run_id AND r.root_folder_id = l.root_folder_id
 WHERE l.media_object_id = ?1
    OR (l.root_folder_id = ?2 AND l.rel_path = ?3)
@@ -195,9 +197,11 @@ type ListTagWritesOfFileParams struct {
 }
 
 type ListTagWritesOfFileRow struct {
-	Field string
-	After string
-	Kind  string
+	MediaObjectID int64
+	Field         string
+	After         string
+	Audio         string
+	Kind          string
 }
 
 // What was written to a file before, by its id or by the place it sits, oldest first.
@@ -210,7 +214,13 @@ func (q *Queries) ListTagWritesOfFile(ctx context.Context, arg ListTagWritesOfFi
 	items := []ListTagWritesOfFileRow{}
 	for rows.Next() {
 		var i ListTagWritesOfFileRow
-		if err := rows.Scan(&i.Field, &i.After, &i.Kind); err != nil {
+		if err := rows.Scan(
+			&i.MediaObjectID,
+			&i.Field,
+			&i.After,
+			&i.Audio,
+			&i.Kind,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -225,7 +235,7 @@ func (q *Queries) ListTagWritesOfFile(ctx context.Context, arg ListTagWritesOfFi
 }
 
 const listTagWritesOfRun = `-- name: ListTagWritesOfRun :many
-SELECT id, run_id, media_object_id, root_folder_id, rel_path, field, before, after, at, undone_at FROM tag_write_log
+SELECT id, run_id, media_object_id, root_folder_id, rel_path, field, before, after, at, undone_at, audio, replaced FROM tag_write_log
 WHERE run_id = ?1 AND root_folder_id = ?2 AND id > ?3
 ORDER BY id
 LIMIT ?4
@@ -263,6 +273,8 @@ func (q *Queries) ListTagWritesOfRun(ctx context.Context, arg ListTagWritesOfRun
 			&i.After,
 			&i.At,
 			&i.UndoneAt,
+			&i.Audio,
+			&i.Replaced,
 		); err != nil {
 			return nil, err
 		}
@@ -314,8 +326,40 @@ func (q *Queries) ListWorkTagFiles(ctx context.Context, workID int64) ([]ListWor
 	return items, nil
 }
 
+const moveTagWritesToObject = `-- name: MoveTagWritesToObject :exec
+UPDATE tag_write_log SET media_object_id = ?1
+WHERE media_object_id = ?2 AND root_folder_id = ?3 AND rel_path = ?4
+`
+
+type MoveTagWritesToObjectParams struct {
+	MediaObjectID    int64
+	PreviousObjectID int64
+	RootFolderID     int64
+	RelPath          string
+}
+
+// A scan moved this path to an object of its own, such as a tagged copy split off a download: its history goes along.
+func (q *Queries) MoveTagWritesToObject(ctx context.Context, arg MoveTagWritesToObjectParams) error {
+	_, err := q.db.ExecContext(ctx, moveTagWritesToObject,
+		arg.MediaObjectID,
+		arg.PreviousObjectID,
+		arg.RootFolderID,
+		arg.RelPath,
+	)
+	return err
+}
+
+const setTagWriteReplaced = `-- name: SetTagWriteReplaced :exec
+UPDATE tag_write_log SET replaced = 1 WHERE id = ?
+`
+
+func (q *Queries) SetTagWriteReplaced(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, setTagWriteReplaced, id)
+	return err
+}
+
 const setTagWriteUndone = `-- name: SetTagWriteUndone :execrows
-UPDATE tag_write_log SET undone_at = ?1
+UPDATE tag_write_log SET undone_at = ?1, replaced = 0
 WHERE id = ?2 AND (undone_at = 0) = (?1 <> 0)
 `
 
@@ -353,4 +397,21 @@ func (q *Queries) SumTagWritesSince(ctx context.Context, arg SumTagWritesSincePa
 	var i SumTagWritesSinceRow
 	err := row.Scan(&i.Fields, &i.Files)
 	return i, err
+}
+
+const takeBackTagRunFile = `-- name: TakeBackTagRunFile :exec
+UPDATE tag_write_run SET files = files - 1, fields = fields - ?1
+WHERE run_id = ?2 AND root_folder_id = ?3
+`
+
+type TakeBackTagRunFileParams struct {
+	Writes       int64
+	RunID        string
+	RootFolderID int64
+}
+
+// One file less, for a write that never reached the library; the run keeps its time.
+func (q *Queries) TakeBackTagRunFile(ctx context.Context, arg TakeBackTagRunFileParams) error {
+	_, err := q.db.ExecContext(ctx, takeBackTagRunFile, arg.Writes, arg.RunID, arg.RootFolderID)
+	return err
 }

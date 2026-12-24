@@ -140,6 +140,8 @@ func TestTagWriteback_AFileWrittenMeanwhileIsNotReplaced(t *testing.T) {
 	}
 }
 
+func (*restoringTagger) AudioStreamMD5(context.Context, string) (string, error) { return "same", nil }
+
 // restoringTagger answers a change as done unless the field is one somebody else holds.
 type restoringTagger struct {
 	mediatool.Tool
@@ -184,7 +186,7 @@ func TestTagRestore_PutsBackOnlyWhatTheFileStillHolds(t *testing.T) {
 	file := library.TaggedFile{MediaObjectID: object, RootFolderID: 1, RelPath: "Heka/Zanuvode/01.m4a"}
 	log := library.NewTagLog(fixture.opened)
 	changes := []library.TagFieldChange{{Field: "album", Before: "Old", After: "New"}, {Field: "cover", After: "abc"}, {Field: "title", After: "Zanu"}}
-	if err := log.Add(t.Context(), "run", library.TagRunWrite, file, changes, 100); err != nil {
+	if err := log.Add(t.Context(), "run", library.TagRunWrite, file, "same", changes, 100); err != nil {
 		t.Fatal(err)
 	}
 	tool := &restoringTagger{moved: "title"}

@@ -58,6 +58,12 @@ ON CONFLICT (media_object_id) DO UPDATE SET album_key = excluded.album_key, albu
 -- name: DeleteTagFacts :exec
 DELETE FROM tag_facts WHERE media_object_id = ?;
 
+-- A path whose modification time moved was written by somebody: an edit inside the tag padding keeps the size.
+-- name: DeleteTagFactsOfRewrittenPath :exec
+DELETE FROM tag_facts WHERE media_object_id IN (
+  SELECT lp.media_object_id FROM library_path lp
+  WHERE lp.root_folder_id = sqlc.arg(root_folder_id) AND lp.rel_path = sqlc.arg(rel_path) AND lp.mtime_ns <> sqlc.arg(mtime_ns));
+
 -- The music albums with a file on the roots, by id, with what the checks of a whole album read.
 -- name: ListAlbumSubjects :many
 SELECT w.id AS work_id, w.canonical_title, CAST(MIN(lp.root_folder_id) AS INTEGER) AS root_folder_id,

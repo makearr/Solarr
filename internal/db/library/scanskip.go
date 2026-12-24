@@ -72,6 +72,12 @@ func (p Physical) RecordMtimes(ctx context.Context, rootFolderID int64, files []
 	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
 		for _, file := range files {
+			// Before the new time is kept, or there is nothing left to compare with.
+			if err := queries.DeleteTagFactsOfRewrittenPath(ctx, librarydb.DeleteTagFactsOfRewrittenPathParams{
+				RootFolderID: rootFolderID, RelPath: file.RelPath, MtimeNs: file.MtimeNs,
+			}); err != nil {
+				return err
+			}
 			if err := queries.SetLibraryPathMtime(ctx, librarydb.SetLibraryPathMtimeParams{MtimeNs: file.MtimeNs, RootFolderID: rootFolderID, RelPath: file.RelPath}); err != nil {
 				return err
 			}

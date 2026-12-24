@@ -11,6 +11,8 @@ import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { EmptyState } from "@/ui/EmptyState";
 
+import { SafeModeBanner } from "./SafeModeBanner";
+
 type Run = components["schemas"]["TagRun"];
 type Write = components["schemas"]["TagWrite"];
 type Ask = { run: Run; files?: number[]; redo: boolean; path?: string };
@@ -84,6 +86,7 @@ export function TagChanges() {
 
   return (
     <div className="flex flex-col gap-3 p-3">
+      <SafeModeBanner />
       <p className="text-xs text-ink-muted">{t("tagChanges.intro")}</p>
       {week && <p className="text-sm">{t("tagChanges.week", { count: week.week_fields, files: week.week_files })}</p>}
       {runs.isError && <p className="text-sm text-danger">{t("tagChanges.failed")}</p>}
@@ -125,7 +128,8 @@ export function TagChanges() {
                   {one.field === "cover" ? t("tagChanges.cover") : `${value(one.before)} → ${value(one.after)}`}
                 </span>
                 {one.undone && <span className="text-ink-muted">{t("tagChanges.undone")}</span>}
-                {first && <Button variant="ghost" onClick={() => setAsking({ run: open, files: [one.media_object_id], redo, path: one.path })}>
+                {one.replaced && <span className="text-ink-muted">{t("tagChanges.replaced")}</span>}
+                {first && !one.replaced && <Button variant="ghost" onClick={() => setAsking({ run: open, files: [one.media_object_id], redo, path: one.path })}>
                   {redo ? t("tagChanges.redoFile") : t("tagChanges.undoFile")}
                 </Button>}
               </li>

@@ -6,11 +6,11 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 ## Unreleased
 
 - The album list can be filtered by an open finding (no cover, empty tags, damaged audio and so on).
-- A video under 30 MB is no longer ignored outright: it is imported when its running time fits the known length of the film or episode.
-- Findings now also report albums without a cover or with missing details, empty tags (filled with one click, undoable), and tags that disagree across an album or name another one.
-- An album can be retagged to another release (deluxe to standard, a remaster): every change is previewed per file, tracks are never matched by number alone, and it can be undone.
+- A video under 30 MB is no longer ignored outright: it is imported when its running time fits the known length of the film or episode. A small clip beside the full-size video is left alone.
+- Findings now also report albums without a cover or with missing details, empty tags (filled with one click, undoable), and tags that disagree across an album or name another one. A missing cover or missing details is asked for again (a bulk fix asks an album once in 30 days) and stays listed until it is there.
+- An album can be retagged to another release (deluxe to standard, a remaster): every change is previewed per file, tracks are never matched by number alone, and it can be undone. Only the files' tags change.
 - Music files that lack an album, artist, title, track or disc number, date or genre get them written (Settings > Libraries > Naming and tags > Fill empty tags, on by default). A value your files already have is kept, and so is one you changed or removed afterwards.
-- Manage > Files > Tag changes lists every value written into your files, before and after, and puts them back per run or per file.
+- Manage > Files > Tag changes lists every value written into your files, before and after, and puts them back per run or per file. A file replaced by another one is left alone. In safe mode nothing is put back or retagged.
 - Music libraries check their audio files: every file is decoded once, when nothing else uses its disk, to find damaged, cut-short and mostly silent files, lossless files made from lossy ones and FLAC checksum mismatches (Settings > Libraries > Quality > Audio checks, on by default). After updating, this reads the whole existing music library once, one file at a time.
 - A lossless file made from an MP3 of about 128 kbps is ranked as that: it never meets a lossless target, and a real MP3 320 beats it.
 - A download that is cut short, mostly silence or a damaged lossless file waits in review, its release is not taken again and another is searched for (at once the first time, later after a growing wait); each of the three holds can be switched off per library.

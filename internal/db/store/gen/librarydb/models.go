@@ -445,6 +445,7 @@ type Finding struct {
 	ResolvedAt   int64
 	Resolution   string
 	BatchID      string
+	AskedAt      int64
 }
 
 type FollowCatalogueSince struct {
@@ -1255,6 +1256,8 @@ type TagWriteLog struct {
 	After         string
 	At            int64
 	UndoneAt      int64
+	Audio         string
+	Replaced      int64
 }
 
 type TagWriteRun struct {

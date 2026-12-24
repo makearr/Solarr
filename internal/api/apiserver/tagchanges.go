@@ -21,6 +21,7 @@ type TagWriteRow struct {
 	ID, MediaObjectID          int64
 	Path, Field, Before, After string
 	Undone                     bool
+	Replaced                   bool
 }
 
 // TagChanges reads the tag log and queues what a person asks to put back.
@@ -117,7 +118,7 @@ func (s *Server) ListTagWrites(w http.ResponseWriter, r *http.Request, runID str
 	page := gen.TagWritePage{Items: []gen.TagWrite{}}
 	for _, row := range rows {
 		page.Items = append(page.Items, gen.TagWrite{
-			Id: row.ID, MediaObjectId: row.MediaObjectID, Path: row.Path, Field: row.Field, Before: row.Before, After: row.After, Undone: row.Undone,
+			Id: row.ID, MediaObjectId: row.MediaObjectID, Path: row.Path, Field: row.Field, Before: row.Before, After: row.After, Undone: row.Undone, Replaced: row.Replaced,
 		})
 	}
 	if len(rows) == tagWritePageLimit {

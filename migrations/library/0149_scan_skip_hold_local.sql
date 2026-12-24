@@ -292,6 +292,8 @@ CREATE TABLE finding (
   -- What closed it, as JSON: what a fix recycled and blocked, which undo reads.
   resolution     TEXT    NOT NULL DEFAULT '',
   batch_id       TEXT    NOT NULL DEFAULT '',
+  -- When a fix last asked the providers about it; it stays open until a check passes.
+  asked_at       INTEGER NOT NULL DEFAULT 0,
   UNIQUE (check_key, subject_kind, subject_id)
 );
 CREATE INDEX finding_by_state ON finding(state, id);
@@ -382,7 +384,11 @@ CREATE TABLE tag_write_log (
   before          TEXT    NOT NULL,
   after           TEXT    NOT NULL,
   at              INTEGER NOT NULL,
-  undone_at       INTEGER NOT NULL DEFAULT 0
+  undone_at       INTEGER NOT NULL DEFAULT 0,
+  -- The written file's audio stream MD5, '' unknown: the history ends where other audio takes its place.
+  audio           TEXT    NOT NULL DEFAULT '',
+  -- Set by an undo that found another file, or none, where the written one was.
+  replaced        INTEGER NOT NULL DEFAULT 0 CHECK (replaced IN (0, 1))
 );
 CREATE INDEX tag_write_log_by_object ON tag_write_log(media_object_id);
 CREATE INDEX tag_write_log_by_path ON tag_write_log(root_folder_id, rel_path);

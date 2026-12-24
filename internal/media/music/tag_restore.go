@@ -2,9 +2,12 @@ package music
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"slices"
 	"strconv"
@@ -31,9 +34,20 @@ type TagRestorePayload struct {
 	Redo bool `json:"redo,omitempty"`
 }
 
-// TagRestoreActionKey deduplicates one request.
+// TagRestoreActionKey deduplicates one request; other files of the same run are another request.
 func TagRestoreActionKey(payload TagRestorePayload) string {
-	return string(TagRestoreJobType) + ":" + payload.RunID + ":" + strconv.FormatInt(payload.RootFolderID, 10) + ":" + strconv.FormatBool(payload.Redo)
+	return string(TagRestoreJobType) + ":" + payload.RunID + ":" + strconv.FormatInt(payload.RootFolderID, 10) + ":" + strconv.FormatBool(payload.Redo) +
+		":" + choiceKey(slices.Sorted(slices.Values(payload.Files)))
+}
+
+// choiceKey stands for the files a person chose, so a second choice is not taken for the one still waiting.
+func choiceKey[T any](chosen []T) string {
+	encoded, err := json.Marshal(chosen)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:8])
 }
 
 // EnqueueTagRestore submits one restore.
@@ -106,20 +120,45 @@ func (r TagRestoreJob) Run(ctx context.Context, job jobs.Job) error {
 	return nil
 }
 
+// replaced leaves a file alone and says that what Solarr wrote to is not there any more.
+func (r TagRestoreJob) replaced(ctx context.Context, run *tagRun, mediaObjectID int64, writes []library.TagWrite) error {
+	run.failed++
+	r.Writer.config.Logger.WarnContext(ctx, "tags not restored: the file was replaced", slog.Int64("media_object_id", mediaObjectID))
+	ids := make([]int64, len(writes))
+	for i, one := range writes {
+		ids[i] = one.ID
+	}
+	return r.Writer.config.Log.Replaced(ctx, ids)
+}
+
 // restoreFile writes one file's earlier values, each only while the file still says what the log expects.
 func (r TagRestoreJob) restoreFile(ctx context.Context, run *tagRun, payload TagRestorePayload, root TagRoot, writes []library.TagWrite) error {
 	j := r.Writer
 	file := writes[0].TaggedFile
-	relPath, err := j.config.Log.CurrentPath(ctx, file)
+	relPath, found, err := j.config.Log.CurrentPath(ctx, file)
 	if err != nil {
 		return err
 	}
 	file.RelPath = relPath
 	filePath, info, lookErr := j.locate(root.Path, relPath)
+	if errors.Is(lookErr, fs.ErrNotExist) {
+		return r.replaced(ctx, run, file.MediaObjectID, writes)
+	}
 	if lookErr != nil {
 		run.failed++
-		j.config.Logger.WarnContext(ctx, "tags not restored: the file is not there", slog.Int64("media_object_id", file.MediaObjectID), slog.Any("error", lookErr))
+		j.config.Logger.WarnContext(ctx, "tags not restored: the file cannot be read", slog.Int64("media_object_id", file.MediaObjectID), slog.Any("error", lookErr))
 		return nil
+	}
+	audio, object := "", file.MediaObjectID
+	if writes[0].Audio != "" {
+		audio = j.audioOf(ctx, filePath)
+	}
+	if !found {
+		// Only the path is left to go by, so the audio has to say it is still the same file.
+		object = 0
+	}
+	if !library.SameTaggedFile(writes[0].MediaObjectID, writes[0].Audio, object, audio) {
+		return r.replaced(ctx, run, file.MediaObjectID, writes)
 	}
 	edit := mediatool.TagEdit{Change: map[string]mediatool.TagChange{}}
 	for _, one := range writes {

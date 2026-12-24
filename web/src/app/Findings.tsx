@@ -15,6 +15,8 @@ import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { EmptyState } from "@/ui/EmptyState";
 import { inputStyle, labelStyle } from "@/ui/form";
 
+import { SafeModeBanner } from "./SafeModeBanner";
+
 type Finding = components["schemas"]["Finding"];
 type Nature = components["schemas"]["FindingNature"];
 type State = components["schemas"]["FindingState"];
@@ -137,9 +139,13 @@ export function Findings() {
     const kept = report.data.kept.map((one) => t(`findings.kept.${one.reason}` as MessageKey, { count: one.count })).join(", ");
     const done = run.undo ? "findings.undone" : "findings.done";
     const lost = run.undo ? "findings.lostUndo" : "findings.lost";
+    const asked = report.data.asked > 0 ? t("findings.asked", { count: report.data.asked }) : "";
+    // A run that only asked has fixed nothing, and says that instead of "Fixed 0".
+    const onlyAsked = !report.data.lost && asked !== "" && report.data.done === 0;
+    const leftAlone = kept ? t("findings.kept", { reasons: kept }) : "";
     showToast({
-      message: t(report.data.lost ? lost : done, { count: report.data.done }),
-      detail: kept ? t("findings.kept", { reasons: kept }) : undefined,
+      message: onlyAsked ? asked : t(report.data.lost ? lost : done, { count: report.data.done }),
+      detail: [onlyAsked ? "" : asked, leftAlone].filter(Boolean).join(" ") || undefined,
       action: !run.undo && administrator && report.data.done > 0 ? { label: t("findings.undoRun"), run: () => undo.mutate({ batch_id: run.batch }) } : undefined,
     });
     setRun(undefined);
@@ -178,6 +184,7 @@ export function Findings() {
 
   return (
     <div className="flex flex-col gap-3 p-3">
+      <SafeModeBanner />
       <p className="text-xs text-ink-muted">{t("findings.intro")}</p>
       <p className="flex flex-wrap gap-x-3 text-xs text-ink-muted">
         {t("findings.intro.links")}
@@ -256,7 +263,9 @@ export function Findings() {
                   <span className="block truncate font-mono text-xs" title={finding.path}>
                     {finding.work_id ? <Link to="/works/$id" params={{ id: String(finding.work_id) }} className="hover:underline">{finding.path}</Link> : finding.path}
                   </span>
-                  <span className="block truncate text-xs text-ink-muted" title={evidence(finding)}>{evidence(finding)}</span>
+                  <span className="block truncate text-xs text-ink-muted" title={evidence(finding)}>
+                    {[evidence(finding), finding.asked_at ? t("findings.askedAt", { date: new Date(finding.asked_at * 1000).toLocaleDateString() }) : ""].filter(Boolean).join(" · ")}
+                  </span>
                 </span>
                 <Chip tone={finding.nature === "safe" ? "danger" : finding.nature === "destructive" ? "caution" : "neutral"}>{label(finding.check)}</Chip>
                 {finding.state === "open" && finding.fixable && <Button variant="ghost" onClick={() => setAsking({ ids: [finding.id] })}>{t(`finding.verb.${finding.action || "replace"}`)}</Button>}

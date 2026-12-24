@@ -9,6 +9,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/secrets"
 )
 
@@ -67,5 +68,20 @@ func TestUnlessSafe_SaysOnceWhyItSkippedARun(t *testing.T) {
 	}
 	if got := out.String(); strings.Count(got, "skipped: safe mode") != 1 || !strings.Contains(got, "job=rss.sync") {
 		t.Errorf("log = %q, want one line naming the job", got)
+	}
+}
+
+// A click queued on a live instance and copied with its database writes no file from a safe one.
+func TestTagJobs_DoNothingInSafeMode(t *testing.T) {
+	running := newGoldenServer(t).process
+	for _, safe := range []bool{false, true} {
+		running.config.SafeMode = safe
+		for _, registration := range []media.JobRegistration{running.tagRestoreJob(), running.tagRetagJob()} {
+			// A payload neither job can read: outside safe mode each says so.
+			err := registration.Handler.Run(t.Context(), jobs.Job{Type: registration.Definition.Type, Payload: []byte("?")})
+			if (err == nil) != safe {
+				t.Errorf("%s with safe mode %v = %v", registration.Definition.Type, safe, err)
+			}
+		}
 	}
 }

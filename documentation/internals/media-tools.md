@@ -49,6 +49,12 @@ send `change` pairs: a value is written only while the file still says what is e
 written again, the log holding only its checksum. With the audio check off and no copy needed, a file is saved in place
 and logged right after.
 
+The history belongs to a file, not to a path. Each row keeps the written file's audio MD5 (one more read of a written
+file when the audio check is off), so a renamed file and a tagged copy split off a download keep their history (the scan
+moves the rows to the new object), an outside tag edit keeps it too, and another file at the same place starts without
+one: it gets its cover and its empty fields, and an undo of an old run leaves it alone and marks the change "the file was
+replaced". Where either hash is unknown, only the same object counts.
+
 ## The audio is left alone
 
 With "Check the audio after writing tags" on (the default), the writer never saves a library file in place. It tags

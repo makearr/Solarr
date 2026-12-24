@@ -31,6 +31,8 @@ type Finding struct {
 	// Resolution is JSON: what closed it, and what a fix did.
 	Resolution string
 	BatchID    string
+	// AskedAt is when a fix last asked the providers about it.
+	AskedAt int64
 }
 
 // Findings is the store of library problems; it is the findings.Recorder.
@@ -112,6 +114,13 @@ func recordOne(ctx context.Context, queries *librarydb.Queries, seen findings.Ob
 	}
 }
 
+// Asked records that the providers were asked about a work's open problems.
+func (f Findings) Asked(ctx context.Context, workID, at int64) error {
+	return f.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).SetFindingsAsked(ctx, librarydb.SetFindingsAskedParams{AskedAt: at, SubjectID: workID})
+	})
+}
+
 func encodeEvidence(facts []findings.Fact) (string, error) {
 	if len(facts) == 0 {
 		return "[]", nil
@@ -124,7 +133,7 @@ func findingFromRow(row librarydb.Finding) (Finding, error) {
 	out := Finding{
 		ID: row.ID, Check: findings.Key(row.CheckKey), Kind: findings.SubjectKind(row.SubjectKind), SubjectID: row.SubjectID,
 		RootFolderID: row.RootFolderID, Label: row.SubjectLabel, WorkID: row.WorkID, State: findings.State(row.State),
-		CreatedAt: row.CreatedAt, EvaluatedAt: row.EvaluatedAt, ResolvedAt: row.ResolvedAt, Resolution: row.Resolution, BatchID: row.BatchID,
+		CreatedAt: row.CreatedAt, EvaluatedAt: row.EvaluatedAt, ResolvedAt: row.ResolvedAt, Resolution: row.Resolution, BatchID: row.BatchID, AskedAt: row.AskedAt,
 	}
 	if err := json.Unmarshal([]byte(row.EvidenceJson), &out.Evidence); err != nil {
 		return Finding{}, fmt.Errorf("library: finding %d evidence: %w", row.ID, err)

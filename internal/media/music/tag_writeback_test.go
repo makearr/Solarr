@@ -66,6 +66,8 @@ func (f *fakeTagFiles) WriteTags(_ context.Context, edits []mediatool.TagEdit) (
 	return results, nil
 }
 
+func (*fakeTagFiles) AudioStreamMD5(context.Context, string) (string, error) { return "same", nil }
+
 // identifyFile gives one file a work with a release group and an edition with a release.
 func identifyFile(t *testing.T, opened *store.Store, relPath, releaseGroup, release string) int64 {
 	t.Helper()

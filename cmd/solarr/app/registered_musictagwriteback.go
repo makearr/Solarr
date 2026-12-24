@@ -27,7 +27,8 @@ func (p *process) tagWritebackJob() media.JobRegistration {
 
 // tagRestoreJob puts logged tag values back with the writer's own copy, check and swap.
 func (p *process) tagRestoreJob() media.JobRegistration {
-	return media.JobRegistration{Definition: music.TagRestoreDefinition, Handler: music.TagRestoreJob{Writer: p.tagWriter()}}
+	// A copied database can hold a queued click; in safe mode it must not write the original's files.
+	return media.JobRegistration{Definition: music.TagRestoreDefinition, Handler: p.unlessSafe(music.TagRestoreJob{Writer: p.tagWriter()})}
 }
 
 func (p *process) tagWriter() *music.TagWritebackJob {
@@ -158,7 +159,7 @@ func (t tagChanges) TagWrites(ctx context.Context, runID string, rootFolderID, a
 	for i, one := range writes {
 		out[i] = apiserver.TagWriteRow{
 			ID: one.ID, MediaObjectID: one.MediaObjectID, Path: one.RelPath, Field: one.Field, Before: one.Before, After: one.After,
-			Undone: one.UndoneAt != 0,
+			Undone: one.UndoneAt != 0, Replaced: one.Replaced,
 		}
 	}
 	return out, nil
@@ -174,7 +175,7 @@ func (p *process) retagger() music.Retagger {
 }
 
 func (p *process) tagRetagJob() media.JobRegistration {
-	return media.JobRegistration{Definition: music.TagRetagDefinition, Handler: music.TagRetagJob{Retagger: p.retagger()}}
+	return media.JobRegistration{Definition: music.TagRetagDefinition, Handler: p.unlessSafe(music.TagRetagJob{Retagger: p.retagger()})}
 }
 
 // retagAPI satisfies apiserver.Retag.

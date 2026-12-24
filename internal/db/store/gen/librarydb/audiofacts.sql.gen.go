@@ -19,6 +19,24 @@ func (q *Queries) DeleteTagFacts(ctx context.Context, mediaObjectID int64) error
 	return err
 }
 
+const deleteTagFactsOfRewrittenPath = `-- name: DeleteTagFactsOfRewrittenPath :exec
+DELETE FROM tag_facts WHERE media_object_id IN (
+  SELECT lp.media_object_id FROM library_path lp
+  WHERE lp.root_folder_id = ?1 AND lp.rel_path = ?2 AND lp.mtime_ns <> ?3)
+`
+
+type DeleteTagFactsOfRewrittenPathParams struct {
+	RootFolderID int64
+	RelPath      string
+	MtimeNs      int64
+}
+
+// A path whose modification time moved was written by somebody: an edit inside the tag padding keeps the size.
+func (q *Queries) DeleteTagFactsOfRewrittenPath(ctx context.Context, arg DeleteTagFactsOfRewrittenPathParams) error {
+	_, err := q.db.ExecContext(ctx, deleteTagFactsOfRewrittenPath, arg.RootFolderID, arg.RelPath, arg.MtimeNs)
+	return err
+}
+
 const listAlbumSubjects = `-- name: ListAlbumSubjects :many
 SELECT w.id AS work_id, w.canonical_title, CAST(MIN(lp.root_folder_id) AS INTEGER) AS root_folder_id,
   CAST(COALESCE(w.year, (SELECT e.year FROM edition e WHERE e.work_id = w.id AND e.year IS NOT NULL ORDER BY e.id LIMIT 1), 0) AS INTEGER) AS year,

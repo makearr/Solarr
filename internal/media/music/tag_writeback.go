@@ -243,10 +243,15 @@ func (j *TagWritebackJob) writeBatch(ctx context.Context, run *tagRun, candidate
 			continue
 		}
 		file := library.TaggedFile{MediaObjectID: candidate.MediaObjectID, RootFolderID: candidate.RootFolderID, RelPath: candidate.RelPath}
-		wrote, covered, err := j.config.Log.Wrote(ctx, file)
+		history, err := j.config.Log.History(ctx, file)
 		if err != nil {
 			return err
 		}
+		audio := ""
+		if !history.Empty() {
+			audio = j.audioOf(ctx, filePath)
+		}
+		wrote, covered := history.Wrote(file.MediaObjectID, audio)
 		edit.Wrote = wrote
 		// A picture embedded once and gone since was removed on purpose.
 		if covered {
@@ -342,9 +347,10 @@ func (j *TagWritebackJob) commit(ctx context.Context, run *tagRun, kind library.
 	run.progress.Add(int64(len(results)))
 	for k, result := range results {
 		one := planned[k]
-		changedAudio := false
+		changedAudio, audio := false, ""
 		if result.Err == nil && one.verify && len(result.Changed) > 0 {
-			err := j.verifyAudio(ctx, one.original, one.edit.Path)
+			var err error
+			audio, err = j.verifyAudio(ctx, one.original, one.edit.Path)
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -353,7 +359,7 @@ func (j *TagWritebackJob) commit(ctx context.Context, run *tagRun, kind library.
 		}
 		if result.Err == nil && len(result.Changed) > 0 {
 			var err error
-			if result.Err, err = j.keep(ctx, run, kind, one, result); err != nil {
+			if result.Err, err = j.keep(ctx, run, kind, one, result, audio); err != nil {
 				return err
 			}
 		}
@@ -383,7 +389,9 @@ func (j *TagWritebackJob) commit(ctx context.Context, run *tagRun, kind library.
 }
 
 // keep logs what a write replaced and puts the tagged copy in place. The first error is the file's, the second the run's.
-func (j *TagWritebackJob) keep(ctx context.Context, run *tagRun, kind library.TagRunKind, one plannedWrite, result mediatool.TagResult) (error, error) {
+func (j *TagWritebackJob) keep(ctx context.Context, run *tagRun, kind library.TagRunKind, one plannedWrite,
+	result mediatool.TagResult, audio string,
+) (error, error) {
 	if one.original != "" {
 		// A write by another program since the copy was made would be lost with the swap.
 		now, err := j.config.FS.Lstat(one.original)
@@ -393,7 +401,10 @@ func (j *TagWritebackJob) keep(ctx context.Context, run *tagRun, kind library.Ta
 	}
 	// Logged before the swap: a change that cannot be traced must not be able to happen. A restore is not a new change.
 	if kind != "" {
-		if err := j.config.Log.Add(ctx, run.id, kind, one.file, tagChanges(result), j.config.Clock.Now().Unix()); err != nil {
+		if audio == "" {
+			audio = j.audioOf(ctx, one.edit.Path)
+		}
+		if err := j.config.Log.Add(ctx, run.id, kind, one.file, audio, tagChanges(result), j.config.Clock.Now().Unix()); err != nil {
 			return nil, err
 		}
 	}
@@ -432,28 +443,37 @@ const TagWriteAudioChanged = library.TagWriteAudioChanged
 
 var errAudioChanged = errors.New(TagWriteAudioChanged)
 
-// verifyAudio compares the audio packets of the tagged copy with the original's. An original that cannot be hashed
-// leaves the write unverified; a copy that cannot, next to an original that can, is not taken.
-func (j *TagWritebackJob) verifyAudio(ctx context.Context, original, tagged string) error {
-	var want, got string
-	err := iogate.OnDisk(ctx, "", []string{original}, func() (hashErr error) {
-		want, hashErr = j.config.Tool.AudioStreamMD5(ctx, original)
-		return hashErr
-	})
-	if err != nil {
-		j.config.Logger.Warn("tag write unverified: the audio could not be hashed", slog.String("file", original), slog.Any("error", err))
-		return nil
+// verifyAudio compares the audio packets of the tagged copy with the original's and answers their hash. An original
+// that cannot be hashed leaves the write unverified; a copy that cannot, next to an original that can, is not taken.
+func (j *TagWritebackJob) verifyAudio(ctx context.Context, original, tagged string) (string, error) {
+	want := j.audioOf(ctx, original)
+	if want == "" {
+		return "", nil
 	}
+	var got string
 	if err := iogate.OnDisk(ctx, "", []string{tagged}, func() (hashErr error) {
 		got, hashErr = j.config.Tool.AudioStreamMD5(ctx, tagged)
 		return hashErr
 	}); err != nil {
-		return fmt.Errorf("verify the tagged copy: %w", err)
+		return "", fmt.Errorf("verify the tagged copy: %w", err)
 	}
 	if got != want {
-		return errAudioChanged
+		return "", errAudioChanged
 	}
-	return nil
+	return got, nil
+}
+
+// audioOf is the audio stream MD5, which tags and pictures do not change; empty when it cannot be taken.
+func (j *TagWritebackJob) audioOf(ctx context.Context, filePath string) string {
+	var sum string
+	if err := iogate.OnDisk(ctx, "", []string{filePath}, func() (hashErr error) {
+		sum, hashErr = j.config.Tool.AudioStreamMD5(ctx, filePath)
+		return hashErr
+	}); err != nil {
+		j.config.Logger.Warn("audio not hashed", slog.String("file", filePath), slog.Any("error", err))
+		return ""
+	}
+	return sum
 }
 
 // keepOwnership gives the tagged copy the mode and owner of the file it replaces; a refusal leaves the copy's own.

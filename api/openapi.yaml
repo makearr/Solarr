@@ -20481,6 +20481,7 @@ components:
         evidence: { type: array, items: { $ref: "#/components/schemas/FindingFact" } }
         created_at: { type: integer, format: int64 }
         resolved_at: { type: integer, format: int64 }
+        asked_at: { type: integer, format: int64, description: When a fix last asked the providers about it. }
         batch_id: { type: string, description: The fix run that closed it; what undo takes. }
 
     FindingPage:
@@ -20578,7 +20579,7 @@ components:
 
     TagWrite:
       type: object
-      required: [id, media_object_id, path, field, before, after, undone]
+      required: [id, media_object_id, path, field, before, after, undone, replaced]
       properties:
         id: { type: integer, format: int64 }
         media_object_id: { type: integer, format: int64 }
@@ -20587,6 +20588,7 @@ components:
         before: { type: string, description: Empty when the file had no such value. }
         after: { type: string }
         undone: { type: boolean }
+        replaced: { type: boolean, description: An undo found another file, or none, where the written one was. }
 
     TagWritePage:
       type: object
@@ -20665,11 +20667,12 @@ components:
 
     FindingsRun:
       type: object
-      required: [finished, lost, done, kept]
+      required: [finished, lost, done, asked, kept]
       properties:
         finished: { type: boolean }
         lost: { type: boolean, description: The run's report went with a restart; done counts what of it can still be undone. }
         done: { type: integer }
+        asked: { type: integer, description: Albums the providers were asked about again; their findings stay open until a check passes. }
         kept: { type: array, items: { $ref: "#/components/schemas/FindingsKept" } }
 
     DefectPage:

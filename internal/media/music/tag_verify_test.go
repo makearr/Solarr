@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -188,12 +189,13 @@ func TestTagWriteback_ACopyThatCannotBeHashedIsNotTakenAndIsTriedAgain(t *testin
 	noCopyLeft(t, fixture)
 }
 
-func TestTagWriteback_WithoutTheCheckNothingIsHashed(t *testing.T) {
+// Without the check the file is written in place; its audio is read once afterwards, so its history can tell it apart.
+func TestTagWriteback_WithoutTheCheckTheFileIsWrittenInPlace(t *testing.T) {
 	fixture, tool := newVerifyFixture(t, idsOnly)
 	if err := runVerify(t, fixture); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if got := readFile(t, fixture.fs, verifiedTrack); got != "audio|tags" || len(tool.hashed) != 0 {
-		t.Errorf("file = %q, hashed %v, want it written in place", got, tool.hashed)
+	if got := readFile(t, fixture.fs, verifiedTrack); got != "audio|tags" || !reflect.DeepEqual(tool.hashed, []string{verifiedTrack}) {
+		t.Errorf("file = %q, hashed %v, want it written in place and hashed once", got, tool.hashed)
 	}
 }

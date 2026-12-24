@@ -489,6 +489,14 @@ type fileEpisodes struct {
 	hash *uint64
 }
 
+// btoi orders the full-sized videos first.
+func btoi(small bool) int {
+	if small {
+		return 1
+	}
+	return 0
+}
+
 // countVideos counts the unit's videos; small ones beside a full-sized one are samples and do not count.
 func countVideos(unit inspect.Unit) int {
 	videos := 0
@@ -549,7 +557,13 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 	// season pack of obfuscated files nothing can be inferred.
 	single := countVideos(unit) == 1 || len(unit.Media) == 1
 	checks := i.prepareHeldChecks(ctx, request.SourcePath, workID, unit, single, now)
-	for _, media := range unit.Media {
+	// A small video beside a full-sized one is its clip unless it names an episode no full-sized file does.
+	ordered := slices.Clone(unit.Media)
+	slices.SortStableFunc(ordered, func(a, b inspect.File) int { return cmp.Compare(btoi(a.Small), btoi(b.Small)) })
+	hasFull := len(ordered) > 0 && !ordered[0].Small
+	named := map[string]bool{}
+	for _, media := range ordered {
+		clip := hasFull && media.Small
 		info, ok := parsetv.ParsePath(media.RelPath, now)
 		if !ok && single {
 			info, ok = i.nameFromRelease(request, media, now)
@@ -574,6 +588,14 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 		parts, _, err := i.config.Series.ResolveParts(ctx, workID, keys)
 		if err != nil {
 			return nil, err
+		}
+		if clip && !slices.ContainsFunc(parts, func(part library.ResolvedPart) bool { return !named[part.MediaRef] }) {
+			continue
+		}
+		if !media.Small {
+			for _, part := range parts {
+				named[part.MediaRef] = true
+			}
 		}
 		sourceAbs := path.Join(request.SourcePath, media.RelPath)
 		replaceableHere := replaceable

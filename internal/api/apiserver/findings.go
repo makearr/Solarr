@@ -20,6 +20,7 @@ type FindingRow struct {
 	State                                                      findings.State
 	Path, BatchID                                              string
 	Evidence                                                   []findings.Fact
+	AskedAt                                                    int64
 }
 
 // FindingQuery narrows a list of findings.
@@ -42,7 +43,7 @@ type FindingsRunRequest struct {
 type FindingsRunReport struct {
 	// Lost says the report went with a restart; Done then counts what can still be undone.
 	Finished, Lost bool
-	Done           int
+	Done, Asked    int
 	Kept           map[string]int
 }
 
@@ -152,6 +153,9 @@ func (s *Server) ListFindings(w http.ResponseWriter, r *http.Request, params gen
 		}
 		if row.ResolvedAt != 0 {
 			item.ResolvedAt = &row.ResolvedAt
+		}
+		if row.AskedAt != 0 {
+			item.AskedAt = &row.AskedAt
 		}
 		if row.BatchID != "" {
 			item.BatchId = &row.BatchID
@@ -346,7 +350,7 @@ func (s *Server) GetFindingsRun(w http.ResponseWriter, r *http.Request, batchID 
 		writeError(w, s.logger, err)
 		return
 	}
-	run := gen.FindingsRun{Finished: report.Finished, Lost: report.Lost, Done: report.Done, Kept: []gen.FindingsKept{}}
+	run := gen.FindingsRun{Finished: report.Finished, Lost: report.Lost, Done: report.Done, Asked: report.Asked, Kept: []gen.FindingsKept{}}
 	reasons := make([]string, 0, len(report.Kept))
 	for reason := range report.Kept {
 		reasons = append(reasons, reason)

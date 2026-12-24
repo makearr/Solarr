@@ -402,7 +402,7 @@ func EnqueueTagRetag(ctx context.Context, queue *jobs.Queue, payload TagRetagPay
 	if err != nil {
 		return err
 	}
-	key := TagRetagJobType + ":" + strconv.FormatInt(payload.WorkID, 10) + ":" + payload.ReleaseMBID
+	key := TagRetagJobType + ":" + strconv.FormatInt(payload.WorkID, 10) + ":" + payload.ReleaseMBID + ":" + choiceKey(payload.Files)
 	_, err = queue.Enqueue(ctx, jobs.Request{Type: TagRetagJobType, ActionKey: key, Priority: jobs.PriorityInteractive, Payload: encoded})
 	return err
 }

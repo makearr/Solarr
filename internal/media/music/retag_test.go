@@ -117,7 +117,8 @@ func TestRetag_WritesThePreviewedChangesAndNothingThatMovedSince(t *testing.T) {
 	if err != nil || len(runs) != 1 || runs[0].Kind != library.TagRunRetag {
 		t.Fatalf("runs = %+v (%v), want one retag", runs, err)
 	}
-	wrote, _, err := log.Wrote(t.Context(), now.TaggedFile)
+	history, err := log.History(t.Context(), now.TaggedFile)
+	wrote, _ := history.Wrote(now.MediaObjectID, "same")
 	if err != nil || wrote["musicbrainz_albumid"] == "rel-2" || wrote["musicbrainz_albumid"] == "" {
 		t.Errorf("wrote = %v (%v), want the retagged field pinned against the automatic writer", wrote, err)
 	}

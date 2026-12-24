@@ -9,6 +9,8 @@ import { showToast } from "@/lib/toast";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 
+import { SafeModeBanner } from "../SafeModeBanner";
+
 type Release = components["schemas"]["RetagRelease"];
 type File = components["schemas"]["RetagFile"];
 type Row = { file: File; change?: File["changes"][number] };
@@ -69,6 +71,7 @@ export function RetagDialog({ workId, title, onClose }: { workId: number; title:
       }
     >
       <div className="flex flex-col gap-2">
+        <SafeModeBanner />
         <select aria-label={t("retag.release")} className="rounded-md border border-border-subtle bg-canvas px-2 py-1 text-sm" value={release}
           onChange={(event) => { setRelease(event.target.value); setLeft(new Set()); }}>
           <option value="">{releases.isPending ? t("retag.loading") : t("retag.release")}</option>

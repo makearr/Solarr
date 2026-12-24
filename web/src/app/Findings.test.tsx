@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 import { Findings } from "./Findings";
 
 const toast = vi.fn();
+let report = { finished: true, lost: true, done: 1, asked: 0, kept: [] as never[] };
 vi.mock("@/lib/toast", () => ({ showToast: (input: unknown) => toast(input) }));
 vi.mock("@/lib/useAdministrator", () => ({ useIsAdministrator: () => true }));
 vi.mock("@tanstack/react-router", () => ({
@@ -20,7 +21,7 @@ vi.mock("@/api/client", async (importOriginal) => ({
         return Promise.resolve({ data: { checks: [{ key: "audio_corrupt", nature: "safe", open: 2 }] } });
       }
       if (path === "/library/findings/runs/{batchId}") {
-        return Promise.resolve({ data: { finished: true, lost: true, done: 1, kept: [] } });
+        return Promise.resolve({ data: report });
       }
       return Promise.resolve({ data: { items: [] } });
     },
@@ -29,8 +30,7 @@ vi.mock("@/api/client", async (importOriginal) => ({
   },
 }));
 
-// A restart loses the run's report; the page must say so instead of claiming the run finished as asked.
-test("a run whose report was lost says so", async () => {
+async function fixAllSafe() {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <Findings />
@@ -42,5 +42,18 @@ test("a run whose report was lost says so", async () => {
   const confirm = await screen.findByRole("button", { name: "Fix and recycle" });
   await waitFor(() => expect(confirm).toHaveProperty("disabled", false));
   fireEvent.click(confirm);
+}
+
+// A restart loses the run's report; the page must say so instead of claiming the run finished as asked.
+test("a run whose report was lost says so", async () => {
+  await fixAllSafe();
   await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining("restarted") })));
+});
+
+test("a run that only asked the providers says so instead of claiming it fixed nothing", async () => {
+  cleanup();
+  toast.mockClear();
+  report = { finished: true, lost: false, done: 0, asked: 3, kept: [] };
+  await fixAllSafe();
+  await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: "Asked again: 3." })));
 });

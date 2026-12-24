@@ -436,6 +436,8 @@ type Querier interface {
 	DeleteSubtitleTracks(ctx context.Context, mediaObjectID int64) error
 	DeleteTag(ctx context.Context, id int64) (int64, error)
 	DeleteTagFacts(ctx context.Context, mediaObjectID int64) error
+	// A path whose modification time moved was written by somebody: an edit inside the tag padding keeps the size.
+	DeleteTagFactsOfRewrittenPath(ctx context.Context, arg DeleteTagFactsOfRewrittenPathParams) error
 	DeleteTagWritesOfRunFile(ctx context.Context, arg DeleteTagWritesOfRunFileParams) error
 	DeleteTagsOfIndexer(ctx context.Context, indexerID int64) error
 	DeleteTagsOfWebhook(ctx context.Context, webhookID int64) error
@@ -1575,6 +1577,8 @@ type Querier interface {
 	MoveSubscriptionsToCategory(ctx context.Context, arg MoveSubscriptionsToCategoryParams) error
 	MoveTagAliases(ctx context.Context, arg MoveTagAliasesParams) error
 	MoveTagAssignments(ctx context.Context, arg MoveTagAssignmentsParams) error
+	// A scan moved this path to an object of its own, such as a tagged copy split off a download: its history goes along.
+	MoveTagWritesToObject(ctx context.Context, arg MoveTagWritesToObjectParams) error
 	// A file that covers an episode is identified, whoever placed it and whenever. Types placing by part only (episodes): an unverified album's files
 	// are attached to it and still await identification (D6).
 	MoveUnidentifiedWithPath(ctx context.Context, arg MoveUnidentifiedWithPathParams) error
@@ -1784,6 +1788,8 @@ type Querier interface {
 	SetEditionAdvisory(ctx context.Context, arg SetEditionAdvisoryParams) error
 	SetEditionDetail(ctx context.Context, arg SetEditionDetailParams) error
 	SetFindingState(ctx context.Context, arg SetFindingStateParams) (int64, error)
+	// One ask covers every open problem of the album it fixes by asking.
+	SetFindingsAsked(ctx context.Context, arg SetFindingsAskedParams) error
 	SetGenreTreeSeed(ctx context.Context, arg SetGenreTreeSeedParams) error
 	SetGroupReputation(ctx context.Context, arg SetGroupReputationParams) error
 	SetHuntEligibleAfter(ctx context.Context, arg SetHuntEligibleAfterParams) error
@@ -1858,6 +1864,7 @@ type Querier interface {
 	SetSweepCursor(ctx context.Context, arg SetSweepCursorParams) error
 	SetTagName(ctx context.Context, arg SetTagNameParams) error
 	SetTagParentColumn(ctx context.Context, arg SetTagParentColumnParams) error
+	SetTagWriteReplaced(ctx context.Context, id int64) error
 	SetTagWriteUndone(ctx context.Context, arg SetTagWriteUndoneParams) (int64, error)
 	SetTranscodeItemJournal(ctx context.Context, arg SetTranscodeItemJournalParams) error
 	// The reasons, plan and warnings a conversion's own analysis or check found, for the item the dispatcher judged coarsely.
@@ -1898,6 +1905,8 @@ type Querier interface {
 	SumTagWritesSince(ctx context.Context, arg SumTagWritesSinceParams) (SumTagWritesSinceRow, error)
 	// The originals kept in the recycle bin after a conversion, for the size cap.
 	SumTranscodeOriginals(ctx context.Context) (int64, error)
+	// One file less, for a write that never reached the library; the run keeps its time.
+	TakeBackTagRunFile(ctx context.Context, arg TakeBackTagRunFileParams) error
 	// Re-observing a known path proves it is still present, and clears any earlier
 	// missing mark (section 10.4): a file coming back is exactly the case this exists
 	// for.
