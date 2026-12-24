@@ -7,7 +7,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 - **Match tracks** on a held music folder: its files beside the album's tracklist, re-paired by dragging or per file, optionally recognised by audio; only the paired files are placed; the rest, and files no better than the library's own, stay held until you place or dismiss them.
 - An artist's page files releases into live, compilation, soundtrack, remix and spoken-word sections too, with a completion bar per section (releases added earlier move there once their details are read again).
-- **Fix a wrong match** on an album's page: search or paste a MusicBrainz link or id, and that album's files (no others) become the one you name; nothing moves on disk. A pasted link or id works in every album search.
+- **Fix a wrong match** on an album's page: search or paste a MusicBrainz link or id, and that album's files (no others) become the one you name; nothing moves on disk. A pasted MusicBrainz link or id works in every album search, and here also a Deezer album link, for a release MusicBrainz lacks.
 - Search results in **Identify as** keep their height, so the button never moves under the pointer.
 - Library rules can ask for a word in the title or artist name, and for items no metadata source knows. A Best match import now places a new music album by these rules (a classical album goes to your Classical library); **Files → Belongs elsewhere** lists what you already have that they claim, to move with a preview.
 - The album list can be filtered by an open finding (no cover, empty tags, damaged audio and so on).

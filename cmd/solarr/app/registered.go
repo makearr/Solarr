@@ -312,6 +312,7 @@ func (p *process) musicAdder() music.Adder {
 		Desired: library.NewDesired(p.library), People: library.NewPeople(p.library),
 		Categories:       settingsview.Categories{Cache: p.cache},
 		DefaultProfileID: p.defaultQualityProfileID, Clock: clock.NewSystem(), Logger: p.logger,
+		Catalogue: p.musicCatalogue(),
 		// A failed enqueue is logged by enrichmentPass; the hourly sweep still picks the album up.
 		Enrich: func(ctx context.Context) { _, _ = p.enrichmentPass(ctx, false) },
 		SearchAlbum: func(ctx context.Context, categoryID, itemID int64) {
@@ -331,7 +332,7 @@ func (p *process) musicAdder() music.Adder {
 func (p *process) musicFiles() adapters.MusicFiles {
 	return adapters.MusicFiles{
 		Unidentified: library.NewUnidentified(p.library), Identity: library.NewIdentity(p.library),
-		Provider: p.musicBrainzProvider(), Clock: clock.NewSystem(), Logger: p.logger,
+		Provider: p.musicBrainzProvider(), Albums: p.albumLookup(), Clock: clock.NewSystem(), Logger: p.logger,
 		Align: func(ctx context.Context, workID int64) error {
 			desired := library.NewDesired(p.library)
 			return music.AlignClaimedFiles(ctx, &desired, clock.NewSystem(), workID)

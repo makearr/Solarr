@@ -22651,6 +22651,8 @@ export interface operations {
                 kind?: string;
                 /** @description The Add page's More asks again with a larger one. */
                 limit?: number;
+                /** @description Also read a pasted Deezer album address; used when a person says what files are. */
+                catalogue_links?: boolean;
             };
             header?: never;
             path?: never;

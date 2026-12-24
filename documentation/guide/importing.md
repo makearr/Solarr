@@ -98,7 +98,8 @@ it. One file at a time.
 
 ## Fix a wrong match
 
-An album's page has **Fix a wrong match** (administrator, music). Search, or paste a MusicBrainz link or id. The album
+An album's page has **Fix a wrong match** (administrator, music). Search, or paste a MusicBrainz link or id; for a release MusicBrainz lacks, a Deezer album link
+(with Deezer switched on as a source). The album
 named is read first, so a bad id or a source that is down changes nothing. Then this album's files, and only these,
 become that album's; nothing moves on disk. An interrupted run is finished by running it again on what is left. To undo
 it, fix the match back.

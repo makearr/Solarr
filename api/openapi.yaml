@@ -5338,6 +5338,10 @@ paths:
           in: query
           description: The Add page's More asks again with a larger one.
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: catalogue_links
+          in: query
+          description: Also read a pasted Deezer album address; used when a person says what files are.
+          schema: { type: boolean, default: false }
       responses:
         "200":
           description: Candidates, best first.

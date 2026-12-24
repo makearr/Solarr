@@ -16717,6 +16717,9 @@ type LookupWorksParams struct {
 
 	// Limit The Add page's More asks again with a larger one.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// CatalogueLinks Also read a pasted Deezer album address; used when a person says what files are.
+	CatalogueLinks *bool `form:"catalogue_links,omitempty" json:"catalogue_links,omitempty"`
 }
 
 // GetWorkArtworkParams defines parameters for GetWorkArtwork.
@@ -36298,6 +36301,19 @@ func (siw *ServerInterfaceWrapper) LookupWorks(w http.ResponseWriter, r *http.Re
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "catalogue_links" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "catalogue_links", r.URL.Query(), &params.CatalogueLinks, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "catalogue_links"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "catalogue_links", Err: err})
 		}
 		return
 	}

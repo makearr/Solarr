@@ -76,7 +76,8 @@ func Rematch(
 	ctx context.Context, cl clock.Clock, provider AlbumReader, identity library.Identity,
 	workID int64, extProvider, externalID string,
 ) (int64, error) {
-	if extProvider != ProviderReleaseGroup {
+	// A catalogue release goes by its own provider, so an id is never read as the other source's.
+	if extProvider != albumExternalID(externalID, 1).Provider {
 		return 0, fmt.Errorf("%w: %q", ErrUnsupportedProvider, extProvider)
 	}
 	releaseGroup, _, err := provider.Album(ctx, musicbrainz.PriorityInteractive, externalID, "")

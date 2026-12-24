@@ -4444,7 +4444,7 @@ const catalogue = {
   "identificationCandidates.distance": "distance {distance}",
   "fixMatch.button": "Fix a wrong match",
   "fixMatch.title": "Which album is this really?",
-  "fixMatch.explain": "Search, or paste a MusicBrainz link or id. The {count} files of this album become the one you choose; other files in the same folders are not touched. Nothing moves on disk. To undo it, fix the match again.",
+  "fixMatch.explain": "Search, or paste a MusicBrainz link or id, or a Deezer album link for a release MusicBrainz lacks. The {count} files of this album become the one you choose; other files in the same folders are not touched. Nothing moves on disk. To undo it, fix the match again.",
   "identifyAs.searchForThe": "Search for the {work}",
   "identifyAs.alreadyInTheLibrary": " · already in the library",
   "identifyAs.fromTheName": "from the name",
