@@ -2812,6 +2812,30 @@ func (e PersonAttributesStatus) Valid() bool {
 	}
 }
 
+// Defines values for PersonMergeEntryReason.
+const (
+	PersonMergeEntryReasonManual     PersonMergeEntryReason = "manual"
+	PersonMergeEntryReasonSameName   PersonMergeEntryReason = "same_name"
+	PersonMergeEntryReasonTwoSources PersonMergeEntryReason = "two_sources"
+	PersonMergeEntryReasonWikidata   PersonMergeEntryReason = "wikidata"
+)
+
+// Valid indicates whether the value is a known member of the PersonMergeEntryReason enum.
+func (e PersonMergeEntryReason) Valid() bool {
+	switch e {
+	case PersonMergeEntryReasonManual:
+		return true
+	case PersonMergeEntryReasonSameName:
+		return true
+	case PersonMergeEntryReasonTwoSources:
+		return true
+	case PersonMergeEntryReasonWikidata:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PersonWorkStatus.
 const (
 	PersonWorkStatusComplete    PersonWorkStatus = "complete"
@@ -11715,12 +11739,36 @@ type PersonLibrary struct {
 	Works      int64  `json:"works"`
 }
 
+// PersonMergeEntry defines model for PersonMergeEntry.
+type PersonMergeEntry struct {
+	Id       int64     `json:"id"`
+	MergedAt time.Time `json:"merged_at"`
+
+	// Name The merged person's name.
+	Name   string                 `json:"name"`
+	Reason PersonMergeEntryReason `json:"reason"`
+}
+
+// PersonMergeEntryReason defines model for PersonMergeEntry.Reason.
+type PersonMergeEntryReason string
+
 // PersonPage defines model for PersonPage.
 type PersonPage struct {
 	Items []PersonEntry `json:"items"`
 
 	// NextCursor Empty on the last page, which is how a client knows to stop without one more request that returns nothing.
 	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// PersonUnmergeLine defines model for PersonUnmergeLine.
+type PersonUnmergeLine struct {
+	Restored int `json:"restored"`
+
+	// Skipped Rows that changed since the merge and stay as they are.
+	Skipped int `json:"skipped"`
+
+	// Table The kind of row, by its table: credit, person_external_id, person_alias, tag_assignment, subscription, favorite, artwork, subject_release_filter, arr_link or work (works they lead).
+	Table string `json:"table"`
 }
 
 // PersonWebLink defines model for PersonWebLink.
@@ -16351,6 +16399,11 @@ type MergePersonJSONBody struct {
 	IntoId int64 `json:"into_id"`
 }
 
+// UndoPersonMergeParams defines parameters for UndoPersonMerge.
+type UndoPersonMergeParams struct {
+	Preview *bool `form:"preview,omitempty" json:"preview,omitempty"`
+}
+
 // SetPersonReleaseFiltersJSONBody defines body for SetPersonReleaseFilters for application/json ContentType.
 type SetPersonReleaseFiltersJSONBody = []ReleaseFilter
 
@@ -18794,6 +18847,12 @@ type ServerInterface interface {
 	// MergePerson Fold this person into another. Administrator only.
 	// (POST /people/{id}/merge)
 	MergePerson(w http.ResponseWriter, r *http.Request, id int64)
+	// ListPersonMerges The merges into this person that can still be undone. Administrator only.
+	// (GET /people/{id}/merges)
+	ListPersonMerges(w http.ResponseWriter, r *http.Request, id int64)
+	// UndoPersonMerge Undo one merge into this person. Administrator only.
+	// (POST /people/{id}/merges/{merge_id}/undo)
+	UndoPersonMerge(w http.ResponseWriter, r *http.Request, id int64, mergeId int64, params UndoPersonMergeParams)
 	// MonitorPersonAll Monitor every album of this artist's discography. Administrator only.
 	// (POST /people/{id}/monitor-all)
 	MonitorPersonAll(w http.ResponseWriter, r *http.Request, id int64)
@@ -21445,6 +21504,18 @@ func (_ Unimplemented) ListPersonKnownFor(w http.ResponseWriter, r *http.Request
 // MergePerson Fold this person into another. Administrator only.
 // (POST /people/{id}/merge)
 func (_ Unimplemented) MergePerson(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPersonMerges The merges into this person that can still be undone. Administrator only.
+// (GET /people/{id}/merges)
+func (_ Unimplemented) ListPersonMerges(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UndoPersonMerge Undo one merge into this person. Administrator only.
+// (POST /people/{id}/merges/{merge_id}/undo)
+func (_ Unimplemented) UndoPersonMerge(w http.ResponseWriter, r *http.Request, id int64, mergeId int64, params UndoPersonMergeParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32290,6 +32361,83 @@ func (siw *ServerInterfaceWrapper) MergePerson(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListPersonMerges operation middleware
+func (siw *ServerInterfaceWrapper) ListPersonMerges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPersonMerges(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoPersonMerge operation middleware
+func (siw *ServerInterfaceWrapper) UndoPersonMerge(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "merge_id" -------------
+	var mergeId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "merge_id", chi.URLParam(r, "merge_id"), &mergeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "merge_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UndoPersonMergeParams
+
+	// ------------- Optional query parameter "preview" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "preview", r.URL.Query(), &params.Preview, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "preview"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "preview", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoPersonMerge(w, r, id, mergeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MonitorPersonAll operation middleware
 func (siw *ServerInterfaceWrapper) MonitorPersonAll(w http.ResponseWriter, r *http.Request) {
 
@@ -40288,6 +40436,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/people/{id}", wrapper.EditPerson)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/people/{id}/merges", wrapper.ListPersonMerges)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/people/{id}/merges/{merge_id}/undo", wrapper.UndoPersonMerge)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/people/{id}/merge", wrapper.MergePerson)

@@ -368,6 +368,35 @@ func (a People) Merge(ctx context.Context, loserID, winnerID int64) error {
 	return personError(a.People.MergePeople(ctx, loserID, winnerID))
 }
 
+// Merges implements apiserver.PersonEditor.
+func (a People) Merges(ctx context.Context, personID int64) ([]gen.PersonMergeEntry, error) {
+	merges, err := a.People.PersonMerges(ctx, personID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]gen.PersonMergeEntry, len(merges))
+	for i, merge := range merges {
+		out[i] = gen.PersonMergeEntry{Id: merge.ID, Name: merge.Name, Reason: gen.PersonMergeEntryReason(merge.Reason), MergedAt: time.Unix(merge.MergedAt, 0)}
+	}
+	return out, nil
+}
+
+// Unmerge implements apiserver.PersonEditor.
+func (a People) Unmerge(ctx context.Context, personID, mergeID int64, preview bool) ([]gen.PersonUnmergeLine, error) {
+	lines, err := a.People.UnmergePerson(ctx, personID, mergeID, preview)
+	if errors.Is(err, library.ErrUnmergeRefused) {
+		return nil, fmt.Errorf("%w: %w", apiserver.ErrMergeGone, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]gen.PersonUnmergeLine, len(lines))
+	for i, line := range lines {
+		out[i] = gen.PersonUnmergeLine{Table: line.Table, Restored: line.Restored, Skipped: line.Skipped}
+	}
+	return out, nil
+}
+
 func personError(err error) error {
 	if errors.Is(err, library.ErrPersonNotFound) {
 		return fmt.Errorf("%w: %w", apiserver.ErrPersonNotFound, err)

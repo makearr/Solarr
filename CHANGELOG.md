@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Merging two people can be undone, also when Solarr made the merge itself: the person kept lists who was merged in, the undo shows what goes back first, and an undone merge is not made again automatically.
 - System > Backups can restore a whole backup: upload it, see what it holds and whether passwords stay readable, and it is swapped in at the next start with the replaced databases kept, which the page then says. A backup made by a build whose databases differ is refused before anything changes. A backup can also be downloaded without the encryption key.
 - The web interface works under a reverse proxy's sub-path (`base_url`); before, it asked for its files and data at the root.
 - A download too large for the download drive is no longer sent by the hunt, RSS or Search all, not only one too large for the library.

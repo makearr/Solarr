@@ -7465,6 +7465,43 @@ export interface paths {
         patch: operations["editPerson"];
         trace?: never;
     };
+    "/people/{id}/merges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The merges into this person that can still be undone. Administrator only. */
+        get: operations["listPersonMerges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/people/{id}/merges/{merge_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo one merge into this person. Administrator only.
+         * @description The merged person comes back under their id with what the merge moved or folded. A row that changed since stays and is counted as skipped. The two are not merged automatically again. With preview nothing changes.
+         */
+        post: operations["undoPersonMerge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/people/{id}/merge": {
         parameters: {
             query?: never;
@@ -11032,6 +11069,23 @@ export interface components {
             blocked: components["schemas"]["NumberingMove"][];
             unchanged: number;
             new: number;
+        };
+        PersonMergeEntry: {
+            /** Format: int64 */
+            id: number;
+            /** @description The merged person's name. */
+            name: string;
+            /** @enum {string} */
+            reason: "manual" | "same_name" | "two_sources" | "wikidata";
+            /** Format: date-time */
+            merged_at: string;
+        };
+        PersonUnmergeLine: {
+            /** @description The kind of row, by its table: credit, person_external_id, person_alias, tag_assignment, subscription, favorite, artwork, subject_release_filter, arr_link or work (works they lead). */
+            table: string;
+            restored: number;
+            /** @description Rows that changed since the merge and stay as they are. */
+            skipped: number;
         };
         WorkMergeEntry: {
             /**
@@ -30063,6 +30117,58 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    listPersonMerges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The merges, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonMergeEntry"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    undoPersonMerge: {
+        parameters: {
+            query?: {
+                preview?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+                merge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What went back, or with preview what would. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonUnmergeLine"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     mergePerson: {

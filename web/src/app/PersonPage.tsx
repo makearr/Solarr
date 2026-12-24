@@ -19,7 +19,7 @@ import { workLink } from "@/lib/workLink";
 import { useMoreCredits } from "@/lib/useMoreCredits";
 import { VirtualWall } from "./VirtualWall";
 
-import { t, vocabularyOf } from "@/lib/i18n";
+import { t, vocabularyOf, type MessageKey } from "@/lib/i18n";
 import { sectionName } from "@/lib/sectionName";
 import { AddToLibrary } from "./work/AddToSolarr";
 import { ChooseImage } from "./ChooseImage";
@@ -262,6 +262,7 @@ export function PersonPage() {
             />
           );
         })}
+        <MergedPeople personId={person.id} />
         {sectionIds.length === 0 && <p className="text-sm text-ink-muted">{t("personPage.noWorkInYour")}</p>}
         {editing && <EditPerson person={person} onClose={() => setEditing(false)} />}
         {merging && <MergePerson person={person} onClose={() => setMerging(false)} />}
@@ -477,6 +478,93 @@ function MergePerson({ person, onClose }: { person: PersonDetail; onClose: () =>
         )}
         <PersonPicker autoFocus exclude={person.id} label={t("personPage.findThePersonToMerge")} onPick={setTarget} />
         {merge.isError && <Failed error={merge.error}>{t("personPage.thatCouldNotBe3")}</Failed>}
+      </div>
+    </Dialog>
+  );
+}
+
+/** The people merged into this one, each undone after a preview of what goes back. */
+function MergedPeople({ personId }: { personId: number }) {
+  const administrator = useIsAdministrator();
+  const [undoing, setUndoing] = useState<components["schemas"]["PersonMergeEntry"]>();
+  const merges = useQuery({
+    queryKey: ["person-merges", personId],
+    enabled: administrator,
+    queryFn: () => ok(api.GET("/people/{id}/merges", { params: { path: { id: personId } } })),
+  });
+  if (!administrator || !merges.data || merges.data.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-border-subtle p-3 text-sm">
+      {merges.data.map((merge) => (
+        <div key={merge.id} className="flex flex-wrap items-center gap-2">
+          <span>{t("personPage.mergedIn", { name: merge.name, reason: t(MERGE_REASONS[merge.reason] ?? "personPage.mergeReason.manual") })}</span>
+          <Button onClick={() => setUndoing(merge)}>{t("work.merge.undo")}</Button>
+        </div>
+      ))}
+      {undoing && <UndoPersonMerge personId={personId} merge={undoing} onClose={() => setUndoing(undefined)} />}
+    </div>
+  );
+}
+
+const MERGE_REASONS: Record<string, MessageKey> = {
+  manual: "personPage.mergeReason.manual",
+  same_name: "personPage.mergeReason.sameName",
+  two_sources: "personPage.mergeReason.twoSources",
+  wikidata: "personPage.mergeReason.wikidata",
+};
+
+const UNMERGED_ROWS: Record<string, MessageKey> = {
+  credit: "personPage.unmerge.credit",
+  work: "personPage.unmerge.work",
+  person_external_id: "personPage.unmerge.ids",
+  person_alias: "personPage.unmerge.names",
+  subscription: "personPage.unmerge.follow",
+  favorite: "personPage.unmerge.favorite",
+  tag_assignment: "personPage.unmerge.tags",
+  artwork: "personPage.unmerge.pictures",
+};
+
+function UndoPersonMerge({ personId, merge, onClose }: { personId: number; merge: components["schemas"]["PersonMergeEntry"]; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const send = (preview: boolean) =>
+    ok(api.POST("/people/{id}/merges/{merge_id}/undo", { params: { path: { id: personId, merge_id: merge.id }, query: { preview } } }));
+  const preview = useQuery({ queryKey: ["person-unmerge", personId, merge.id], gcTime: 0, retry: false, queryFn: () => send(true) });
+  const undo = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: () => send(false),
+    onSuccess: () => {
+      invalidatePeopleLists(queryClient);
+      invalidateWorkLists(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ["person"] });
+      void queryClient.invalidateQueries({ queryKey: ["person-merges", personId] });
+      onClose();
+    },
+  });
+  return (
+    <Dialog
+      title={t("personPage.undoMergeOf", { name: merge.name })}
+      description={t("personPage.undoMergeExplained")}
+      onClose={onClose}
+      actions={
+        <>
+          <Button onClick={onClose}>{t("mediaServers.cancel")}</Button>
+          <Button variant="primary" busy={undo.isPending} disabled={!preview.data} onClick={() => undo.mutate()}>
+            {t("work.merge.undo")}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex min-h-48 flex-col gap-1 text-sm">
+        {preview.isPending && <p className="text-ink-muted">{t("personPage.lookingAtWhatGoesBack")}</p>}
+        {preview.data?.map((line) => (
+          <p key={line.table}>
+            {t(UNMERGED_ROWS[line.table] ?? "personPage.unmerge.other", { count: line.restored })}
+            {line.skipped > 0 && <span className="text-ink-muted"> {t("personPage.unmerge.skipped", { count: line.skipped })}</span>}
+          </p>
+        ))}
+        {preview.data && preview.data.length === 0 && <p>{t("personPage.unmerge.nameOnly")}</p>}
+        {preview.isError && <Failed error={preview.error}>{t("work.merge.undoFailed")}</Failed>}
+        {undo.isError && <Failed error={undo.error}>{t("work.merge.undoFailed")}</Failed>}
       </div>
     </Dialog>
   );

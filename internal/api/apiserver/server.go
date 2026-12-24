@@ -1195,6 +1195,8 @@ func New(config Config) (*Server, error) {
 			secured.Get("/people/{id}/credits", wrapped.ListPersonCredits)
 			secured.Patch("/people/{id}", wrapped.EditPerson)
 			secured.Post("/people/{id}/merge", wrapped.MergePerson)
+			secured.Get("/people/{id}/merges", wrapped.ListPersonMerges)
+			secured.Post("/people/{id}/merges/{merge_id}/undo", wrapped.UndoPersonMerge)
 			secured.Get("/people/{id}/artwork", server.routeGetPersonArtwork)
 			secured.Put("/people/{id}/artwork", wrapped.ChoosePersonArtwork)
 			secured.Get("/people/{id}/artwork/options", wrapped.GetPersonArtworkOptions)

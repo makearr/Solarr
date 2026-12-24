@@ -458,3 +458,24 @@ CREATE TABLE acquisition_quality (
   quality_profile_id INTEGER NOT NULL
 );
 ALTER TABLE ready_queue ADD COLUMN quality_profile_id INTEGER NOT NULL DEFAULT 0;
+
+-- What each merge of people moved and folded, so it can be undone; the ids name rows that may be gone.
+CREATE TABLE person_merge_log (
+  id          INTEGER PRIMARY KEY,
+  drop_id     INTEGER NOT NULL,
+  keep_id     INTEGER NOT NULL,
+  drop_name   TEXT    NOT NULL,
+  reason      TEXT    NOT NULL,
+  merged_at   INTEGER NOT NULL,
+  reverted_at INTEGER,
+  snapshot    TEXT    NOT NULL
+);
+CREATE INDEX person_merge_log_by_keep ON person_merge_log(keep_id);
+
+-- Two people whose merge was undone, which nothing automatic may merge again.
+CREATE TABLE person_merge_refused (
+  person_id INTEGER NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+  other_id  INTEGER NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+  PRIMARY KEY (person_id, other_id)
+) WITHOUT ROWID;
+CREATE INDEX person_merge_refused_by_other ON person_merge_refused(other_id);

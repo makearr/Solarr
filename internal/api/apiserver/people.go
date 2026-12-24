@@ -136,6 +136,51 @@ type PersonEditor interface {
 	Edit(ctx context.Context, personID int64, edit gen.PersonEdit) error
 	// Merge folds the loser into the winner; ErrPersonNotFound when either is none.
 	Merge(ctx context.Context, loserID, winnerID int64) error
+	// Merges are the merges into a person that can still be undone, newest first.
+	Merges(ctx context.Context, personID int64) ([]gen.PersonMergeEntry, error)
+	// Unmerge undoes one of them, or with preview says what that would do; ErrMergeGone when it cannot be undone.
+	Unmerge(ctx context.Context, personID, mergeID int64, preview bool) ([]gen.PersonUnmergeLine, error)
+}
+
+// ErrMergeGone is a merge that was undone already, or whose kept person or old id is taken.
+var ErrMergeGone = errors.New("this merge cannot be undone")
+
+// ListPersonMerges lists what was merged into a person.
+func (s *Server) ListPersonMerges(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.personEditor == nil {
+		s.unavailable(w, "people are not available")
+		return
+	}
+	merges, err := s.personEditor.Merges(r.Context(), id)
+	if err != nil {
+		s.writePersonError(w, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, nonNil(merges))
+}
+
+// UndoPersonMerge splits a merged person off again.
+func (s *Server) UndoPersonMerge(w http.ResponseWriter, r *http.Request, id, mergeID int64, params gen.UndoPersonMergeParams) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.personEditor == nil {
+		s.unavailable(w, "people are not available")
+		return
+	}
+	lines, err := s.personEditor.Unmerge(r.Context(), id, mergeID, derefOr(params.Preview, false))
+	if errors.Is(err, ErrMergeGone) {
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Cannot undo", err.Error())
+		return
+	}
+	if err != nil {
+		s.writePersonError(w, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, nonNil(lines))
 }
 
 // routeListPeople parses the query string into the generated parameters.

@@ -549,26 +549,28 @@ func decodeSnapshot(encoded string) (workSnapshot, error) {
 	if err := decoder.Decode(&snapshot); err != nil {
 		return snapshot, fmt.Errorf("decode snapshot: %w", err)
 	}
-	whole := func(row map[string]any) {
-		for column, value := range row {
-			number, isNumber := value.(json.Number)
-			if !isNumber {
-				continue
-			}
-			if integer, err := number.Int64(); err == nil {
-				row[column] = integer
-			} else if fraction, err := number.Float64(); err == nil {
-				row[column] = fraction
-			}
-		}
-	}
-	whole(snapshot.Work)
+	wholeNumbers(snapshot.Work)
 	for _, table := range snapshot.Tables {
 		for _, row := range table.Rows {
-			whole(row)
+			wholeNumbers(row)
 		}
 	}
 	return snapshot, nil
+}
+
+// wholeNumbers gives a decoded row its integers back.
+func wholeNumbers(row map[string]any) {
+	for column, value := range row {
+		number, isNumber := value.(json.Number)
+		if !isNumber {
+			continue
+		}
+		if integer, err := number.Int64(); err == nil {
+			row[column] = integer
+		} else if fraction, err := number.Float64(); err == nil {
+			row[column] = fraction
+		}
+	}
 }
 
 // putBack sets every column outside the primary key of a row the merge may have repointed back to what it was.
