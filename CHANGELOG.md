@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- **Soulseek**: downloads wait while slskd is signed out, and are asked for again from the same peer afterwards; faster
+  peers are preferred between equal releases.
 - **Clean up unclaimed downloads** (off by default, Connections → Download clients): what no client lists any more in
   Solarr's own SABnzbd and qBittorrent categories goes to the recycle bin, after a preview.
 - Folders whose album tags say little are identified by the ISRC codes (and Spotify links, with your Spotify credential) their files carry.

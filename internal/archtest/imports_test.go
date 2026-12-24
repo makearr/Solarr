@@ -315,7 +315,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/acquiring/flood":        {"internal/platform/httpx", "internal/acquiring/download"},
 	"internal/acquiring/rtorrent":     {"internal/platform/httpx", "internal/acquiring/download"},
 	"internal/acquiring/transmission": {"internal/platform/httpx", "internal/acquiring/download"},
-	"internal/acquiring/slskd":        {"internal/platform/httpx", "internal/acquiring/download"},
+	"internal/acquiring/slskd":        {"internal/platform/clock", "internal/platform/httpx", "internal/acquiring/download"},
 	// Sonarr's Torrent and Usenet Blackhole: folders, not an API, so the filesystem seam instead of httpx.
 	"internal/acquiring/blackhole": {"internal/acquiring/download", "internal/platform/clock", "internal/platform/fsx"},
 	// The fake server and release files the download clients' tests share.

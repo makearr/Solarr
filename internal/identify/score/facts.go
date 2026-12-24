@@ -19,6 +19,8 @@ type ReleaseFacts struct {
 	Protocol     string // "usenet" | "torrent" | "ddl"
 	// DownloadVolumeFactor is how much of the download an indexer counts against the ratio: 0 freeleech, 0.5 half; nil when it does not say.
 	DownloadVolumeFactor *float64
+	// PeerBytesPerSec is how fast the one peer offering it sends; 0 when not known.
+	PeerBytesPerSec int64
 }
 
 // FileFacts mirrors library.db's media_attributes table (measured half, ADR-39) --

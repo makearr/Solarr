@@ -26,6 +26,7 @@ import (
 	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/storage"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
+	"github.com/makearr/Solarr/internal/acquiring/download"
 	"github.com/makearr/Solarr/internal/acquiring/indexer/spec"
 	"github.com/makearr/Solarr/internal/acquiring/plan"
 	"github.com/makearr/Solarr/internal/acquiring/poll"
@@ -102,6 +103,8 @@ type process struct {
 	backfillOnce sync.Once
 	// blackholes keeps what blackhole downloads measured, because every poll builds its clients anew.
 	blackholes connect.BlackholeMemo
+	// peers is how fast Soulseek peers ran, learnt by the slskd client and read by its search.
+	peers download.PeerSpeeds
 	// transports keeps the sockets of each download client and indexer between the calls that rebuild their clients.
 	transports httpx.Transports
 	// extraMedia are media types a test registers beside the built-in ones (revision 2's R1.9 proof).

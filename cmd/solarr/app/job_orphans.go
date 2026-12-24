@@ -75,7 +75,7 @@ func (p *process) orphanClients(ctx context.Context) ([]orphans.Client, error) {
 		if err != nil {
 			p.logger.Warn("a download client's credentials cannot be read", slog.Int64("downloader_id", downloader.ID), slog.Any("error", err))
 		} else if source, known := connect.NewDownloadClient(downloader.Impl,
-			connect.DownloadClientDeps{HTTP: factory(downloader.ID, downloader.BaseURL), FS: p.fsys, Clock: clock.NewSystem(), Blackholes: &p.blackholes},
+			connect.DownloadClientDeps{HTTP: factory(downloader.ID, downloader.BaseURL), FS: p.fsys, Clock: clock.NewSystem(), Blackholes: &p.blackholes, Peers: &p.peers},
 			connect.DownloadConnection(downloader.BaseURL, credentials.Reveal(), options)); known {
 			client.Source = source
 		}

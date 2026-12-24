@@ -144,7 +144,7 @@ func (p *process) downloaderConnsFor(ctx context.Context, mediaType string) ([]d
 			continue
 		}
 		client, known := connect.NewDownloadClient(downloader.Impl,
-			connect.DownloadClientDeps{HTTP: factory(downloader.ID, downloader.BaseURL), FS: p.fsys, Clock: clock.NewSystem(), Blackholes: &p.blackholes},
+			connect.DownloadClientDeps{HTTP: factory(downloader.ID, downloader.BaseURL), FS: p.fsys, Clock: clock.NewSystem(), Blackholes: &p.blackholes, Peers: &p.peers},
 			connect.DownloadConnection(downloader.BaseURL, credentials.Reveal(), downloader.Options()))
 		if !known {
 			continue

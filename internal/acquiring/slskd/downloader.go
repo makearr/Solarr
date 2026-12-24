@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/makearr/Solarr/internal/acquiring/download"
+	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
@@ -25,12 +26,18 @@ func Definition() download.Definition {
 // Downloader is slskd's part of download.DirectClient; download.NewDirect supplies the rest. A download is one peer's
 // whole folder, or one file and what shares its name (a film and its subtitles): its reference is the peer, the folder
 // and, for a file, the file's name. slskd saves either below its downloads directory, under the folder's own name.
-type Downloader struct{ Client Client }
+type Downloader struct {
+	Client Client
+	// Peers learns how fast each peer's files arrive, by Clock; nil learns nothing.
+	Peers *download.PeerSpeeds
+	Clock clock.Clock
+}
 
 var (
 	_ download.DirectClient = Downloader{}
 	_ download.OwnFiles     = Downloader{}
 	_ download.Gatherer     = Downloader{}
+	_ download.Retrier      = Downloader{}
 )
 
 // discsMarker ends the reference directory of an album sent as several disc folders: the parent folder, then this.
@@ -154,6 +161,12 @@ func (d Downloader) AddDirect(ctx context.Context, release download.DirectReleas
 			return "", fmt.Errorf("%w: %s", download.ErrRefused, clash)
 		}
 	}
+	// Not a refusal of the release: nothing can be asked of any peer until slskd is signed in again.
+	if online, err := d.Client.LoggedIn(ctx); err != nil {
+		return "", err
+	} else if !online {
+		return "", errors.New(download.OfflineError)
+	}
 	answer, err := d.Client.Enqueue(ctx, release.Source, files)
 	var refused *httpx.StatusError
 	if errors.As(err, &refused) {
@@ -244,6 +257,11 @@ func (d Downloader) Downloads(ctx context.Context, _ string) ([]download.Downloa
 		return nil, err
 	}
 	root = strings.TrimRight(root, "/")
+	online, err := d.Client.LoggedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	d.observe(users)
 	var downloads []download.Download
 	for _, user := range users {
 		for _, directory := range user.Directories {
@@ -272,7 +290,89 @@ func (d Downloader) Downloads(ctx context.Context, _ string) ([]download.Downloa
 		}
 		downloads = append(downloads, albumsOfDiscs(user, root)...)
 	}
+	if !online {
+		// The release is not at fault for what a sign-out stops: everything unfinished waits.
+		for i := range downloads {
+			if downloads[i].State != download.StateCompleted {
+				downloads[i].State, downloads[i].LocalError, downloads[i].Error = download.StateFailed, true, download.OfflineError
+			}
+		}
+	}
 	return downloads, nil
+}
+
+// observe tells Peers each peer's mean speed over the transfers that ran.
+func (d Downloader) observe(users []UserTransfers) {
+	if d.Peers == nil {
+		return
+	}
+	for _, user := range users {
+		var total, count int64
+		for _, folder := range user.Directories {
+			for _, file := range folder.Files {
+				ran := strings.Contains(file.State, "Succeeded") || strings.HasPrefix(file.State, "InProgress")
+				if ran && file.AverageSpeed > 0 {
+					total, count = total+int64(file.AverageSpeed), count+1
+				}
+			}
+		}
+		if count > 0 {
+			d.Peers.Observe(user.Username, total/count, d.Clock.Now())
+		}
+	}
+}
+
+// Retry asks the same peer again for the download's failed files, then forgets the failed transfers.
+func (d Downloader) Retry(ctx context.Context, clientRef string) error {
+	reference, err := parseReference(clientRef)
+	if err != nil {
+		return err
+	}
+	users, err := d.Client.Downloads(ctx)
+	if err != nil {
+		return err
+	}
+	var files []FileRequest
+	var failed []string
+	for _, user := range users {
+		if user.Username != reference.username {
+			continue
+		}
+		for _, folder := range user.Directories {
+			if !reference.holds(folder.Directory) {
+				continue
+			}
+			transfers := folder.Files
+			if reference.file != "" {
+				transfers = sameStem(transfers, reference.file)
+			}
+			for _, file := range transfers {
+				if isFailed(file.State) {
+					files, failed = append(files, FileRequest{Filename: file.Filename, Size: file.Size}), append(failed, file.ID)
+				}
+			}
+		}
+	}
+	if len(files) == 0 {
+		return nil
+	}
+	answer, err := d.Client.Enqueue(ctx, reference.username, files)
+	var refused *httpx.StatusError
+	if errors.As(err, &refused) {
+		return fmt.Errorf("%w: %w", download.ErrRefused, err)
+	}
+	if err != nil {
+		return err
+	}
+	if len(answer.Failed) > 0 {
+		return fmt.Errorf("%w: the peer refused %d of %d files", download.ErrRefused, len(answer.Failed), len(files))
+	}
+	for _, id := range failed {
+		if err := d.Client.RemoveTransfer(ctx, reference.username, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // albumsOfDiscs answers one download for each album the peer's disc folders make up, which is where a multi-disc release is tracked.

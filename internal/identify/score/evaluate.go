@@ -11,6 +11,7 @@ func Evaluate(profile Profile, facts Facts, preferred []string) model.Decision {
 	gates, rejections, deferrals, outcome := evaluateGates(profile.Require, profile.Tiers, bitrate.target, bitrate.hasTarget, distances["overall_bitrate"], facts)
 	vector := buildQualityVector(profile.Compare, profile.Tiers, facts, distances)
 	components := append(evaluateScoring(profile.Scoring, facts, preferred), evaluateFreeleech(profile, facts)...)
+	components = append(components, evaluateFastPeer(facts)...)
 
 	return model.Decision{
 		Outcome:    outcome,
