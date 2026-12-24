@@ -7,7 +7,8 @@ needs no extra container; it is part of the same process and the same web interf
 
 The probe reads each video's embedded subtitle streams and finds the subtitle files beside it
 (`Name.en.srt`, `Name.de.forced.srt`, `Name.en.hi.srt`). Language, forced and hearing-impaired marks are stored per file
-in `library.db` (`subtitle_track`), and the work page's Files tab shows them. A video probed before this existed is
+in `library.db` (`subtitle_track`), and the work page's Files tab shows them. `hi` beside a language marks subtitles for the
+hearing impaired; alone (`Name.hi.srt`) it is Hindi. A video probed before this existed is
 probed once more.
 
 ## What a library wants

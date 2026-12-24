@@ -46,7 +46,8 @@ func FoldAccents(s string) string {
 
 // Fold is the key of title under o.
 func Fold(title string, o Options) string {
-	title = FoldAccents(strings.ToLower(title))
+	// Decomposing first: "™" decomposes to capitals, and "´" to a space that would split its word.
+	title = FoldAccents(strings.ToLower(norm.NFKD.String(lookalikeApostrophes.Replace(title))))
 	if o.AndForAmpersand {
 		title = strings.ReplaceAll(title, "&", " and ")
 	}
@@ -69,6 +70,9 @@ func Fold(title string, o Options) string {
 	}
 	return strings.Join(words, " ")
 }
+
+// lookalikeApostrophes are typed for an apostrophe but read as a letter or a space once decomposed.
+var lookalikeApostrophes = strings.NewReplacer("´", "'", "ʼ", "'", "′", "'")
 
 // isApostrophe says r joins its word ("Shep's" is "sheps"), whichever of the look-alikes a tagger typed.
 func isApostrophe(r rune) bool { return r == '\'' || r == '’' || r == '‘' || r == '`' }

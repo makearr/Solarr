@@ -19,6 +19,11 @@ func TestFold(t *testing.T) {
 		{"words decomposed accent", "Beyoncé", Words, "beyonce"},
 		{"article dropped", "The Example", WordsNoArticle, "example"},
 		{"a lone article stays", "The", WordsNoArticle, "the"},
+		{"capitals of a sign", "Quarry™", Words, "quarrytm"},
+		{"an accent typed as apostrophe", "Don´t Tell", Words, "dont tell"},
+		{"a letter apostrophe", "Shepʼs", Compact, "sheps"},
+		{"a capital sharp s", "STRAẞE", Words, "strasse"},
+		{"a dotted capital i", "İzmir", Words, "izmir"},
 		{"empty", " - ", Words, ""},
 	}
 	for _, test := range tests {

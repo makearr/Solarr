@@ -2,6 +2,8 @@ package score
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -33,7 +35,9 @@ func Accepts(profile Profile, facts Facts) (bool, string) {
 }
 
 func withinTargets(profile Profile, facts Facts) (bool, string) {
-	for dimension, resolved := range resolveTargets(profile.Targets, facts) {
+	targets := resolveTargets(profile.Targets, facts)
+	for _, dimension := range slices.Sorted(maps.Keys(targets)) {
+		resolved := targets[dimension]
 		if !resolved.hasTarget {
 			continue
 		}

@@ -230,7 +230,7 @@ func normalizeAirDate(s string) string {
 	} else {
 		month, day, year = s[m[12]:m[13]], s[m[14]:m[15]], s[m[16]:m[17]]
 	}
-	return prefix + year + "." + month + "." + day
+	return prefix + year + "." + month + "." + day + s[dateEnd:]
 }
 
 // normalizeSixDigitAirDate ports SixDigitAirDateRegex's substitution: a bare

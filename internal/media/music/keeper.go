@@ -93,7 +93,7 @@ func categoryRankedProfiles(snapshot *settings.Snapshot, categoryID int64) []jud
 		if !found {
 			continue
 		}
-		rules, err := score.Parse([]byte(profile.RulesJSON))
+		rules, err := snapshot.ParsedQualityProfile(id)
 		if err != nil {
 			continue
 		}

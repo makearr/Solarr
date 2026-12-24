@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Info is what a name says. Date is yyyy-mm-dd when the name has a day, Year when it has only a year.
@@ -41,6 +42,8 @@ var (
 	dayFirstName = regexp.MustCompile(`^(?:\d{1,3}\s+)?(?:\[([^\]]*)\]\s*)?(?:\(\d+\)\s*)?(.*?)\s*\((\d{1,2})[ ._/-](\d{1,2})[ ._/-](\d{4})\)\s*$`)
 	// releaseName is "Studio.20.05.14.rest" with a two or four digit year.
 	releaseName = regexp.MustCompile(`^([A-Za-z0-9]+)[. _-](\d{4}|\d{2})[. _-](\d{2})[. _-](\d{2})[. _-](.+)$`)
+	// fileEnding is a file extension a release name may carry; any other dotted tail (".x265-GRP") is part of the name.
+	fileEnding = regexp.MustCompile(`(?i)\.(?:mp4|mkv|avi|wmv|mov|m4v|ts|nzb|torrent)$`)
 	// qualityStart ends the title words of a release name.
 	qualityStart = regexp.MustCompile(`(?i)[. _-](?:2160p|1080p|720p|480p|360p|XXX|WEB(?:-?DL|RIP)?|HDRip|BluRay|MP4|MKV|H\.?26[45]|x26[45])\b`)
 	// qualityWord is a resolution or format tag a person types into a library title; a provider's title has none of them.
@@ -81,8 +84,8 @@ func ParseName(name string) (Info, bool) {
 			info.Raw = raw
 		}
 		info.Year, _ = strconv.Atoi(match[3])
-		if match[4] != "" {
-			info.Date = match[3] + "-" + match[4] + "-" + match[5]
+		if date := match[3] + "-" + match[4] + "-" + match[5]; isDate(date) {
+			info.Date = date
 		}
 		return info, info.Title != ""
 	}
@@ -109,23 +112,27 @@ func parseDayFirst(name string) (Info, bool) {
 	if second > 12 && first <= 12 {
 		day, month = second, first
 	}
-	if month < 1 || month > 12 || day < 1 || day > 31 {
+	year, _ := strconv.Atoi(match[5])
+	date := fmt.Sprintf("%04d-%02d-%02d", year, month, day)
+	if !isDate(date) {
 		return Info{}, false
 	}
 	words := tidy(match[2])
 	if words == "" {
 		return Info{}, false
 	}
-	year, _ := strconv.Atoi(match[5])
-	return Info{
-		Studio: strings.TrimSpace(match[1]), Title: words, Words: words, Year: year,
-		Date: fmt.Sprintf("%04d-%02d-%02d", year, month, day),
-	}, true
+	return Info{Studio: strings.TrimSpace(match[1]), Title: words, Words: words, Year: year, Date: date}, true
+}
+
+// isDate says a yyyy-mm-dd is a day of the calendar.
+func isDate(date string) bool {
+	_, err := time.Parse(time.DateOnly, date)
+	return err == nil
 }
 
 // ParseRelease reads a scene group's release name.
 func ParseRelease(name string) (Info, bool) {
-	name = strings.TrimSpace(strings.TrimSuffix(name, path.Ext(name)))
+	name = strings.TrimSpace(fileEnding.ReplaceAllString(name, ""))
 	match := releaseName.FindStringSubmatch(name)
 	if match == nil {
 		return Info{}, false
@@ -137,7 +144,11 @@ func ParseRelease(name string) (Info, bool) {
 			year -= 100
 		}
 	}
-	info := Info{Studio: match[1], Year: year, Date: strconv.Itoa(year) + "-" + match[3] + "-" + match[4]}
+	date := strconv.Itoa(year) + "-" + match[3] + "-" + match[4]
+	if !isDate(date) {
+		return Info{}, false
+	}
+	info := Info{Studio: match[1], Year: year, Date: date}
 	rest := match[5]
 	if group := groupSuffix.FindStringSubmatch(rest); group != nil {
 		info.Group = group[1]

@@ -241,7 +241,7 @@ func distinctiveSimilarity(a, b string) (float64, bool) {
 	if strippedA == "" || strippedB == "" {
 		return 0, false
 	}
-	score, _ := bestTitleSimilarity(strippedA, strippedB)
+	score, _ := bestNormalizedSimilarity(strippedA, strippedB, strippedA, strippedB)
 	return score, true
 }
 

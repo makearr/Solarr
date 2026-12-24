@@ -5,6 +5,11 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Fixed: Hindi subtitles ("Film.hi.srt") were taken for subtitles for the hearing impaired of no language, and picture subtitles (.sup) stayed behind when their video was replaced.
+- Fixed: a book titled by a year is found, translators and illustrators are no longer counted as a book's authors, and book and comic metadata in older character sets is read.
+- Fixed: writing ComicInfo.xml keeps the archive's own comment and never cuts an oversized file; reading lists match a series spelled with other apostrophes, accents or "&".
+- Fixed: scene releases keep their release group and last word, live recordings named by a date keep what follows it, and a stopped server no longer sends albums it was looking at to review.
+- Changed: a quality profile's scoring condition on a field that does not exist is refused when saved instead of never matching.
 - Fixed: one library or folder a media server refuses no longer keeps its other libraries from being refreshed, and an error of Stash is shown instead of counted as success.
 - Fixed: subtitles from OpenSubtitles stopped about a day after a start until the next restart; episodes of a series' later years are found again.
 - Fixed: books are now really found on Wikidata by their ISBN, and one unknown id no longer hides the descriptions, pictures and links of up to fifty others for a week.

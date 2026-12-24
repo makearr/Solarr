@@ -86,15 +86,18 @@ func Parse(name string) (Info, bool) {
 	info.read(name)
 	clean := exportDate.ReplaceAllString(bracketPattern.ReplaceAllString(name, " "), " ")
 	clean = noiseWords.ReplaceAllString(clean, " ")
-	if info.Year > 0 {
-		clean = strings.Replace(clean, strconv.Itoa(info.Year), " ", 1)
-	}
 	for _, id := range []string{info.ISBN, info.ASIN} {
 		if id != "" {
 			clean = strings.ReplaceAll(clean, id, " ")
 		}
 	}
-	info.split(clean)
+	if info.Year == 0 {
+		info.split(clean)
+		return info, info.Title != ""
+	}
+	year := strconv.Itoa(info.Year)
+	info.split(strings.Replace(clean, year, " ", 1))
+	info.addYearReadings(clean, year)
 	return info, info.Title != ""
 }
 
@@ -134,12 +137,7 @@ func (info *Info) read(name string) {
 // split finds author and title in what is left: "Author - Title", "Author - Series 03 - Title", "Title by Author".
 func (info *Info) split(clean string) {
 	clean = collapse(clean)
-	var parts []string
-	for _, part := range separatorPattern.Split(clean, -1) {
-		if part = strings.Trim(collapse(part), " -.,:;"); part != "" {
-			parts = append(parts, part)
-		}
-	}
+	parts := partsOf(clean)
 	switch {
 	case len(parts) == 0:
 		return
@@ -175,6 +173,56 @@ func (info *Info) split(clean string) {
 	}
 }
 
+// partsOf are what the dashes of a name separate.
+func partsOf(clean string) []string {
+	var parts []string
+	for _, part := range separatorPattern.Split(collapse(clean), -1) {
+		if part = strings.Trim(collapse(part), " -.,:;"); part != "" {
+			parts = append(parts, part)
+		}
+	}
+	return parts
+}
+
+// addYearReadings is for a title that is a year or starts with one: "1984" alone is the title and no year at all, "Author -
+// 1984" may be either, and "2001 A Lantern" keeps the whole beside "A Lantern".
+func (info *Info) addYearReadings(clean, year string) {
+	parts := partsOf(clean)
+	if len(parts) == 0 {
+		return
+	}
+	last := parts[len(parts)-1]
+	switch author, named := strings.CutPrefix(last, year+" by "); {
+	case len(parts) == 1 && (last == year || named):
+		info.Title, info.Titles, info.Year = year, []string{year}, 0
+		if named {
+			info.Author = author
+		}
+	case len(parts) == 2 && slices.Contains(parts, year):
+		info.Titles = append(info.Titles, year)
+	case strings.HasPrefix(last, year+" "+info.Title):
+		info.Titles = append(info.Titles, year+" "+info.Title)
+	}
+}
+
+// readAsYearTitle takes the reading "Author - 1984" when a folder names that author: the outermost one, or one above a
+// folder named by the year. A nearer folder of that name is the title's own ("Author/Title/Title - 1984").
+func (info *Info) readAsYearTitle(folder string) {
+	if info.Author != "" || info.Year == 0 || !slices.Contains(info.Titles, strconv.Itoa(info.Year)) {
+		return
+	}
+	year, yearFolder := strconv.Itoa(info.Year), false
+	for ; folder != "." && folder != "/"; folder = path.Dir(folder) {
+		name := path.Base(folder)
+		yearFolder = yearFolder || strings.HasPrefix(name, year)
+		if CleanTitle(name) == CleanTitle(info.Title) && (yearFolder || path.Dir(folder) == ".") {
+			info.Author, info.Title, info.Year = info.Title, year, 0
+			info.Titles = []string{info.Title}
+			return
+		}
+	}
+}
+
 // ParsePath reads a library file's path. A book file names itself ("Author - Title.epub"); an audiobook's files are
 // chapters, so byFolder reads the book from its folder and the author from the one above ("Author/Title (2001)/01.mp3").
 func ParsePath(relPath string, byFolder bool) (Info, bool) {
@@ -195,6 +243,7 @@ func ParsePath(relPath string, byFolder bool) (Info, bool) {
 	if !ok {
 		return info, false
 	}
+	info.readAsYearTitle(folder)
 	if info.Language == "" {
 		info.Language = edition.FromName(relPath)
 	}

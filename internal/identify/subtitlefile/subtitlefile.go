@@ -6,11 +6,9 @@ import (
 	"path"
 	"strings"
 
+	"github.com/makearr/Solarr/internal/platform/filekind"
 	"github.com/makearr/Solarr/internal/platform/language"
 )
-
-// formats are the subtitle containers read as sidecars.
-var formats = map[string]bool{"srt": true, "ass": true, "ssa": true, "sub": true, "vtt": true, "sup": true, "idx": true}
 
 // Track is one subtitle a file name describes.
 type Track struct {
@@ -22,26 +20,24 @@ type Track struct {
 	Format          string
 }
 
-// IsSubtitle says a file name has a subtitle extension.
-func IsSubtitle(name string) bool {
-	return formats[strings.ToLower(strings.TrimPrefix(path.Ext(name), "."))]
-}
-
 // Of reads a sidecar's name: the dot-separated tags after the video's own name ("Film.en.forced.srt"). ok is false for
 // a name that is not a subtitle.
 func Of(name string) (track Track, ok bool) {
-	if !IsSubtitle(name) {
+	if filekind.Of(name) != filekind.Subtitle {
 		return Track{}, false
 	}
 	base := path.Base(name)
 	track.Format = strings.ToLower(strings.TrimPrefix(path.Ext(base), "."))
 	parts := strings.Split(strings.TrimSuffix(base, path.Ext(base)), ".")
 	// The first part is the title, so a bare "en.srt" is a name, not a language.
+	hindi := 0
 	for _, part := range parts[min(1, len(parts)):] {
 		switch tag := strings.ToLower(strings.TrimSpace(part)); tag {
 		case "forced":
 			track.Forced = true
-		case "hi", "sdh", "cc":
+		case "hi":
+			hindi++
+		case "sdh", "cc":
 			track.HearingImpaired = true
 		default:
 			if code := language.Code(tag); code != "" && track.Language == "" {
@@ -49,5 +45,11 @@ func Of(name string) (track Track, ok bool) {
 			}
 		}
 	}
+	// "hi" marks the hearing impaired beside a language and is Hindi when no other is named.
+	if hindi > 0 && track.Language == "" {
+		track.Language = "hi"
+		hindi--
+	}
+	track.HearingImpaired = track.HearingImpaired || hindi > 0
 	return track, true
 }

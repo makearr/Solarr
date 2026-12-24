@@ -68,3 +68,24 @@ func TestRewriteCBZKeepsEntriesOrderAndMethod(t *testing.T) {
 		t.Fatalf("entries = %v", names)
 	}
 }
+
+func TestRewriteCBZKeepsTheArchiveCommentAndAnOversizedInfoIsRefused(t *testing.T) {
+	var source bytes.Buffer
+	writer := zip.NewWriter(&source)
+	out, _ := writer.Create(ComicInfoName)
+	_, _ = out.Write(bytes.Repeat([]byte("x"), maxXMLBytes+1))
+	_ = writer.SetComment(`{"ComicBookInfo/1.0":{}}`)
+	_ = writer.Close()
+
+	if data, err := ReadFromCBZ(bytes.NewReader(source.Bytes()), int64(source.Len())); err == nil {
+		t.Errorf("read %d bytes of a cut file, want an error", len(data))
+	}
+	var rewritten bytes.Buffer
+	if err := RewriteCBZ(bytes.NewReader(source.Bytes()), int64(source.Len()), &rewritten, []byte("<ComicInfo/>")); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := zip.NewReader(bytes.NewReader(rewritten.Bytes()), int64(rewritten.Len()))
+	if err != nil || reader.Comment != `{"ComicBookInfo/1.0":{}}` {
+		t.Errorf("comment = %q, %v", reader.Comment, err)
+	}
+}

@@ -4,10 +4,9 @@ import (
 	"path"
 	"strings"
 
+	"github.com/makearr/Solarr/internal/platform/filekind"
 	"github.com/makearr/Solarr/internal/platform/language"
 )
-
-var subtitleExtensions = map[string]bool{".srt": true, ".ass": true, ".ssa": true, ".sub": true, ".vtt": true, ".idx": true, ".sup": true}
 
 // subtitleLanguage is the language a token between a video's name and a subtitle's extension states, "" when it states none.
 func subtitleLanguage(token string) string {
@@ -36,7 +35,7 @@ func IsSubtitleSuffix(middle string) bool {
 // language and lower-case flags (".en.forced.srt"); tokens that claim nothing stay as written.
 func CanonicalSubtitleSuffix(suffix string) string {
 	extension := path.Ext(suffix)
-	if !subtitleExtensions[strings.ToLower(extension)] {
+	if filekind.Of(suffix) != filekind.Subtitle {
 		return suffix
 	}
 	middle := strings.TrimPrefix(strings.TrimSuffix(suffix, extension), ".")

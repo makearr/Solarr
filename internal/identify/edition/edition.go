@@ -13,8 +13,8 @@ import (
 // taggedLanguage is a language written as a bracketed or dotted tag in a name: "[German]", "(fr)", ".ger.".
 var taggedLanguage = regexp.MustCompile(`(?i)[\[(._ -](english|french|german|spanish|italian|portuguese|japanese|korean|chinese|russian|dutch|swedish|polish|danish|norwegian|finnish|eng|fre|fra|ger|deu|spa|ita|por|jpn|kor|rus|nl|fr|de|es|it|pt|ja|ko|ru)[\])._ -]`)
 
-// FromName reads the language a file or folder name claims; empty when it claims none. A bare two-letter word counts only
-// inside brackets, so "It" in a title is not Italian.
+// FromName reads the language a file or folder name claims; empty when it claims none. A bare word of two or three letters
+// counts only inside brackets, so "It" in a title is not Italian.
 func FromName(name string) string {
 	padded := " " + name + " "
 	for _, match := range taggedLanguage.FindAllStringSubmatchIndex(padded, -1) {

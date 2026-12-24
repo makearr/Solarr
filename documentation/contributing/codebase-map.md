@@ -34,7 +34,7 @@ internal/
 │               ramcopy (cache and databases run from RAM, memory-copies.md)  previewstore (video preview pictures)
 │               remoteimage (provider pictures in the image cache)  filekind (what a path's extension names)
 │               listfilter (a list's custom filter)  keyedlock  parallel  hitcount  logbuffer
-│               boundedio  comicrepack  ebookconv  extract  zipbest  fswatch  iogate  disktopo  disklatency  measure  procstat
+│               boundedio  xmltext (XML in any charset)  comicrepack  ebookconv  extract  zipbest  fswatch  iogate  disktopo  disklatency  measure  procstat
 ├── db/         store (+gen)  settings  library (+fixture)  statistics  recovery
 ├── jobs/       the durable queue, executor, dispatcher, task registry
 │               + capacity  cachebudget  providerdef (definition files, catalog, stored state)

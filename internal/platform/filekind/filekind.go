@@ -28,7 +28,7 @@ func init() {
 	for kind, extensions := range map[Kind][]string{
 		Audio:    {".flac", ".mp3", ".m4a", ".m4b", ".aac", ".ogg", ".opus", ".wav", ".aiff", ".aif", ".wma", ".ape", ".wv", ".alac", ".dsf", ".dff"},
 		Video:    {".mkv", ".mp4", ".m4v", ".avi", ".ts", ".m2ts", ".mov", ".wmv", ".webm", ".mpg", ".mpeg", ".flv", ".ogm", ".iso"},
-		Subtitle: {".srt", ".vtt", ".ass", ".ssa", ".sub", ".idx"},
+		Subtitle: {".srt", ".vtt", ".ass", ".ssa", ".sub", ".idx", ".sup"},
 		Image:    {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"},
 		Book:     {".epub", ".azw3", ".azw", ".kfx", ".mobi", ".pdf", ".fb2", ".djvu", ".lit", ".cbz", ".cbr", ".cb7", ".cbt", ".pdb", ".pml"},
 	} {

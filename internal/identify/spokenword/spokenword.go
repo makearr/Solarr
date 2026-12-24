@@ -31,7 +31,7 @@ const spokenTrackLength = 20 * time.Minute
 const siblingEpisodesNeeded = 3
 
 // episodeTitle matches a title numbered as an episode in the vocabularies audio dramas are published in.
-var episodeTitle = regexp.MustCompile(`(?i)\b(folge|episode|episodio|épisode|aflevering|afsnit|avsnitt|odcinek|teil)\s+(\d{1,4})\b`)
+var episodeTitle = regexp.MustCompile(`(?i)(?:^|[^\pL\pN])(folge|episode|episodio|épisode|aflevering|afsnit|avsnitt|odcinek|teil)\s+(\d{1,4})\b`)
 
 // NumberedEpisode reads the episode number a title carries ("Folge 012: ..." is "12").
 func NumberedEpisode(title string) (string, bool) {

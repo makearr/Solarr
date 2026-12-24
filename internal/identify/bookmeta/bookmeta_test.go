@@ -18,6 +18,7 @@ const opf = `<?xml version="1.0"?>
   <dc:title> Invented Tale </dc:title>
   <dc:creator opf:role="aut">Mara Quell</dc:creator>
   <dc:creator opf:role="aut">Ivo Penn</dc:creator>
+  <dc:creator opf:role="trl">Tess Lator</dc:creator>
   <dc:language>en</dc:language>
   <dc:identifier opf:scheme="ISBN">978-0-306-40615-7</dc:identifier>
   <dc:identifier opf:scheme="AMAZON">B000INVENT</dc:identifier>
@@ -131,6 +132,26 @@ func TestRead_OnlyAValidISBNCounts(t *testing.T) {
 		got, ok := bookmeta.Read(fsys, dir+"/book.pdf")
 		if !ok || got.ISBN != c.want {
 			t.Errorf("%s: ISBN = %q (ok %v), want %q", c.name, got.ISBN, ok, c.want)
+		}
+	}
+}
+
+func TestRead_TheRoleOfACreatorDecidesWhoIsAnAuthor(t *testing.T) {
+	for name, test := range map[string]struct {
+		creators string
+		want     []string
+	}{
+		"epub 3 roles": {`<creator id="a">Mara Quell</creator><creator id="b">Tess Lator</creator>
+			<meta refines="#a" property="role">aut</meta><meta refines="#b" property="role">trl</meta>`, []string{"Mara Quell"}},
+		"only an editor": {`<creator role="edt">Ed Itor</creator>`, []string{"Ed Itor"}},
+		"latin-1":        {"<creator>M\xe9ro</creator>", []string{"Méro"}},
+	} {
+		fsys := memory(t)
+		write(t, fsys, "/lib/Mara Quell/Invented Tale/metadata.opf", []byte(`<?xml version="1.0" encoding="ISO-8859-1"?><package><metadata>`+test.creators+`</metadata></package>`))
+		write(t, fsys, "/lib/Mara Quell/Invented Tale/tale.mobi", []byte("x"))
+		got, ok := bookmeta.Read(fsys, "/lib/Mara Quell/Invented Tale/tale.mobi")
+		if !ok || !reflect.DeepEqual(got.Authors, test.want) {
+			t.Errorf("%s: %v, %v; want %v", name, got.Authors, ok, test.want)
 		}
 	}
 }

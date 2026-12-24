@@ -28,7 +28,7 @@ func TestParsePathReadsASceneBelowItsStudioFolder(t *testing.T) {
 
 func TestParseReleaseReadsTheGroupsDottedName(t *testing.T) {
 	got, ok := parseadult.ParseRelease("NightStudio.20.05.14.Ada.Vale.Class.Two.XXX.1080p.MP4-GRP")
-	want := parseadult.Info{Studio: "NightStudio", Date: "2020-05-14", Year: 2020, Title: "Ada Vale Class Two", Words: "Ada Vale Class Two"}
+	want := parseadult.Info{Studio: "NightStudio", Date: "2020-05-14", Year: 2020, Title: "Ada Vale Class Two", Words: "Ada Vale Class Two", Group: "GRP"}
 	if !ok || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, %v; want %+v", got, ok, want)
 	}
@@ -110,5 +110,21 @@ func TestParseNameReadsADayFirstDateInParentheses(t *testing.T) {
 	}
 	if got, _ := parseadult.ParseName("Ada Vale (45 13 2019)"); got.Date != "" {
 		t.Errorf("an impossible date read as %q", got.Date)
+	}
+}
+
+func TestParseRelease_KeepsADottedTailAndRefusesAnImpossibleDay(t *testing.T) {
+	got, ok := parseadult.ParseRelease("NightStudio.20.05.14.Ada.Vale.1080p.HEVC.x265-GRP.mp4")
+	if !ok || got.Group != "GRP" || got.Title != "Ada Vale" {
+		t.Errorf("got %+v, %v", got, ok)
+	}
+	if got, _ := parseadult.ParseRelease("NightStudio.20.05.14.Ada.Vale"); got.Title != "Ada Vale" {
+		t.Errorf("the last word of a name without a file ending is lost: %+v", got)
+	}
+	if got, ok := parseadult.ParseRelease("NightStudio.20.13.45.Ada.Vale"); ok {
+		t.Errorf("month 13 read as a date: %+v", got)
+	}
+	if got, _ := parseadult.ParseName("Ada Vale (2020-02-31)"); got.Date != "" || got.Year != 2020 {
+		t.Errorf("31 February read as a date: %+v", got)
 	}
 }

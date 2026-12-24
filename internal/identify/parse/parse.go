@@ -112,9 +112,9 @@ func init() {
 	}
 }
 
-// creditPrefixes mark a collaborator credit, stripped the same way as an edition
+// creditStart opens a collaborator credit, stripped the same way as an edition
 // marker: a title's featuring credits are not part of its canonical identity.
-var creditPrefixes = []string{"feat", "ft.", "ft ", "featuring", "produced"}
+var creditStart = regexp.MustCompile(`^(?:feat|featuring|ft|produced)\b`)
 
 var variousArtistsNames = map[string]bool{"va": true, "v.a.": true, "various artists": true, "various": true}
 
@@ -146,6 +146,7 @@ func AlbumText(artist, rest string) Result {
 // parseTitle is Parse; a non-empty knownArtist says title holds only the album text after that artist.
 func parseTitle(title, knownArtist string) Result {
 	releaseTitle := removeFileExtension(title)
+	extension := strings.ToLower(strings.TrimPrefix(title[len(releaseTitle):], "."))
 	releaseTitle = bitDepthSpelledRe.ReplaceAllString(releaseTitle, "${1}bit")
 	releaseTitle = hiResWordRe.ReplaceAllString(releaseTitle, "hires")
 	dotted := false
@@ -178,7 +179,7 @@ func parseTitle(title, knownArtist string) Result {
 
 	claims := &claimSet{}
 	// "...LOSSLESS.FLAC" names its codec where a file has its extension; Lidarr reads it too.
-	if extension := strings.ToLower(strings.TrimPrefix(title[len(releaseTitle):], ".")); losslessFormats[extension] != "" || lossyFormats[extension] != "" {
+	if losslessFormats[extension] != "" || lossyFormats[extension] != "" {
 		claimField(extension, claims)
 	}
 
@@ -305,14 +306,8 @@ func isNoise(phrase string, claims *claimSet) bool {
 	if lower == "" {
 		return true
 	}
-	noise := false
+	noise := creditStart.MatchString(lower)
 	var edition []string
-	for _, prefix := range creditPrefixes {
-		if strings.HasPrefix(lower, prefix) {
-			noise = true
-			break
-		}
-	}
 	if !noise {
 		// Whole-word membership, never substring: "ep" matched inside a title word and made the whole title edition noise.
 		for _, token := range bracketTokenRe.Split(lower, -1) {

@@ -66,11 +66,7 @@ func ProfileAccepts(snapshot *settings.Snapshot, profileID int64, facts score.Fa
 func judgeProfile(
 	snapshot *settings.Snapshot, profileID int64, facts score.Facts, check func(score.Profile, score.Facts) (bool, string),
 ) (bool, bool, string) {
-	profile, found := snapshot.QualityProfile(profileID)
-	if !found {
-		return false, false, ""
-	}
-	rules, err := score.Parse([]byte(profile.RulesJSON))
+	rules, err := snapshot.ParsedQualityProfile(profileID)
 	if err != nil {
 		return false, false, ""
 	}

@@ -30,6 +30,10 @@ func TestValidateStrict(t *testing.T) {
 			[]Problem{{Path: "compare[0]", Value: "bitrat_distance", Expectation: "score, lossless, a field name, a tiers dimension or <number field>_distance"}}},
 		{"bad regex", `{"scoring":[{"name":"x","score":1,"specs":[{"field":"title","matches":"([bad"}]}]}`,
 			[]Problem{{Path: "scoring[0].specs[0].matches", Value: "([bad", Expectation: "a valid regular expression"}}},
+		{"a condition on an unknown field", `{"scoring":[{"name":"x","score":1,"specs":[{"field":"titel","eq":"a"},{"field":"audio_languages","has":"de"},{"field":"seeders","gte":1}]}]}`,
+			[]Problem{{Path: "scoring[0].specs[0].field", Value: "titel", Expectation: "a field this condition can read: title, protocol, release_group, resolution, source, video_codec, hdr, audio_codec, audio_channels, scan_type, container, extension"}}},
+		{"a condition without an operator", `{"scoring":[{"name":"x","score":1,"specs":[{"field":"title"}]}]}`,
+			[]Problem{{Path: "scoring[0].specs[0].field", Value: "title", Expectation: "a condition: in, has, matches, gte, gt, lte, lt, eq or ne"}}},
 		{"upper case codec", `{"require":{"reject_codecs":["XviD"]}}`,
 			[]Problem{{Path: "require.reject_codecs[0]", Value: "XviD", Expectation: "lower case, as the probe reports codecs"}}},
 	}

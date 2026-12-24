@@ -95,3 +95,15 @@ func TestParseSeriesJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestParseComicInfo_AMetronSeriesNoteIsNoIssue(t *testing.T) {
+	for note, want := range map[string]ID{
+		"Metron Series ID: 41": {Source: IDMetronSeries, Value: "41"}, "Metron Issue ID: 42": {Source: IDMetronIssue, Value: "42"},
+		"Metron ID 43": {Source: IDMetronIssue, Value: "43"},
+	} {
+		info, err := ParseComicInfo([]byte("<ComicInfo><Notes>" + note + "</Notes></ComicInfo>"))
+		if err != nil || len(info.IDs) != 1 || info.IDs[0] != want {
+			t.Errorf("%q: %+v, %v; want %+v", note, info.IDs, err, want)
+		}
+	}
+}

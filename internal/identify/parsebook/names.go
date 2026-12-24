@@ -29,8 +29,7 @@ func isLatinName(text string) bool {
 	return strings.IndexFunc(text, func(r rune) bool { return unicode.Is(unicode.Latin, r) }) >= 0
 }
 
-// NamesAuthor says cleaned words (spaced at both ends) name the author: in full, by surname of four letters or more,
-// or as their initials and surname.
+// NamesAuthor says cleaned words (spaced at both ends) name the author: in full, or by surname of four letters or more.
 func NamesAuthor(words, author string) bool {
 	clean := CleanTitle(author)
 	if clean == "" {
@@ -41,10 +40,7 @@ func NamesAuthor(words, author string) bool {
 	}
 	parts := strings.Fields(clean)
 	surname := parts[len(parts)-1]
-	if len([]rune(surname)) >= 4 && strings.Contains(words, " "+surname+" ") {
-		return true
-	}
-	return false
+	return len([]rune(surname)) >= 4 && strings.Contains(words, " "+surname+" ")
 }
 
 func containsTitle(words, title string) bool {
@@ -61,7 +57,7 @@ func titleForms(title string) []string {
 	forms := []string{CleanTitle(title)}
 	for _, cut := range []string{":", " - ", "("} {
 		if before, _, found := strings.Cut(title, cut); found {
-			if short := CleanTitle(before); len(strings.Fields(short)) >= 1 && len([]rune(short)) >= 3 {
+			if short := CleanTitle(before); len([]rune(short)) >= 3 {
 				forms = append(forms, short)
 			}
 		}

@@ -27,12 +27,12 @@ func (s *Server) SimulateScore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	snapshot := s.auth.Settings.Snapshot()
-	qualityProfile, found := snapshot.QualityProfile(request.QualityProfileId)
+	_, found := snapshot.QualityProfile(request.QualityProfileId)
 	if !found {
 		s.notFound(w, "quality_profile_id does not exist")
 		return
 	}
-	rules, err := score.Parse([]byte(qualityProfile.RulesJSON))
+	rules, err := snapshot.ParsedQualityProfile(request.QualityProfileId)
 	if err != nil {
 		// Already validated on write (ADR-44); a stored profile that no longer
 		// parses is a data problem, not a request problem.

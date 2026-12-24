@@ -13,7 +13,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/makearr/Solarr/internal/identify/subtitlefile"
+	"github.com/makearr/Solarr/internal/platform/filekind"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
@@ -98,14 +98,14 @@ func fetch(ctx context.Context, doer Doer, request *http.Request, limit int64) (
 func subtitleFromArchive(name string, data []byte) (Subtitle, error) {
 	reader, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		if subtitlefile.IsSubtitle(name) {
+		if filekind.Of(name) == filekind.Subtitle {
 			return Subtitle{Name: path.Base(name), Data: data}, nil
 		}
 		return Subtitle{}, fmt.Errorf("subtitleprovider: %s is neither a subtitle nor a zip", name)
 	}
 	var best *zip.File
 	for _, file := range reader.File {
-		if file.FileInfo().IsDir() || !subtitlefile.IsSubtitle(file.Name) {
+		if file.FileInfo().IsDir() || filekind.Of(file.Name) != filekind.Subtitle {
 			continue
 		}
 		if best == nil || strings.ToLower(file.Name) < strings.ToLower(best.Name) {

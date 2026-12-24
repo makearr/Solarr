@@ -8,6 +8,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/subtitlefile"
+	"github.com/makearr/Solarr/internal/platform/filekind"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
@@ -48,7 +49,7 @@ func sidecarSubtitleTracks(folders *folderListings, videoPath string) []library.
 	base := strings.TrimSuffix(path.Base(videoPath), path.Ext(videoPath))
 	var tracks []library.SubtitleTrack
 	for _, entry := range folders.of(path.Dir(videoPath)) {
-		if entry.IsDir || !subtitlefile.IsSubtitle(entry.Name) || !strings.HasPrefix(entry.Name, base+".") {
+		if entry.IsDir || filekind.Of(entry.Name) != filekind.Subtitle || !strings.HasPrefix(entry.Name, base+".") {
 			continue
 		}
 		// "x." stands in for the title, which the name reader never takes for a tag.

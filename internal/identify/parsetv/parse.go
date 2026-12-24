@@ -212,7 +212,7 @@ func numberingIsReleaseYear(info Info, title string) bool {
 		text, _ := groupValue(m, "year")
 		year, _ := strconv.Atoi(text)
 		century, rest := year/100, year%100
-		if containsInt(info.AbsoluteNumbers, year) {
+		if slices.Contains(info.AbsoluteNumbers, year) {
 			return true
 		}
 		episodes := info.EpisodeNumbers
@@ -773,10 +773,10 @@ func ParsePath(path string, now time.Time) (Info, bool) {
 		if number, err := strconv.Atoi(stem); err == nil {
 			folder, folderOK := Parse(dir, now)
 			switch {
-			case folderOK && containsInt(folder.AbsoluteNumbers, number):
+			case folderOK && slices.Contains(folder.AbsoluteNumbers, number):
 				folder.AbsoluteNumbers = []int{number}
 				return folder, true
-			case folderOK && containsInt(folder.EpisodeNumbers, number):
+			case folderOK && slices.Contains(folder.EpisodeNumbers, number):
 				folder.EpisodeNumbers = []int{number}
 				return folder, true
 			}
@@ -814,15 +814,6 @@ func twoDigits(n int) string {
 		return "0" + strconv.Itoa(n)
 	}
 	return strconv.Itoa(n)
-}
-
-func containsInt(list []int, n int) bool {
-	for _, have := range list {
-		if have == n {
-			return true
-		}
-	}
-	return false
 }
 
 // CleanTitleSet is every name a release may call a work by (its title and aliases), cleaned for comparison.

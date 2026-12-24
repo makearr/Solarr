@@ -54,3 +54,12 @@ func TestAReadingListIsRefusedWhenEmptyOrTooLarge(t *testing.T) {
 		t.Error("a list over the cap must be refused")
 	}
 }
+
+func TestASeriesIsFoundThroughAnotherSpelling(t *testing.T) {
+	list := ReadingList{Books: []ReadingBook{{Series: "Keeper's Light and Shadow", Number: "1"}}}
+	titles := []SeriesTitle{{WorkID: 1, Title: "Keeper’s Light & Shadow", Canonical: true}}
+	got := MatchReadingList(list, titles, func(int64, string) (int64, bool) { return 7, true })
+	if got[0].Status != MatchFound || got[0].PartID != 7 {
+		t.Errorf("match = %+v", got[0])
+	}
+}

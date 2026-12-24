@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -16,7 +17,7 @@ type Problem struct {
 	Expectation string
 }
 
-// stringDimensions and numberDimensions list the names Facts.stringField and Facts.numberField resolve.
+// stringDimensions and the two after it list the names Facts.stringField, numberField and listField resolve.
 var (
 	stringDimensions = []string{
 		"title", "protocol", "release_group", "resolution", "source", "video_codec", "hdr", "audio_codec",
@@ -25,6 +26,7 @@ var (
 	numberDimensions = []string{
 		"seeders", "leechers", "bit_depth", "sample_rate", "frame_rate", "video_bitrate", "audio_bitrate", "overall_bitrate",
 	}
+	listDimensions = []string{"edition_tokens", "audio_languages", "subtitle_languages", "lyrics_languages"}
 )
 
 // targetDimension reports whether a target block may be keyed on name; "bitrate" stands for the overall bitrate.
@@ -64,17 +66,17 @@ func ValidateStrict(data []byte) []Problem {
 			add(fmt.Sprintf("require.reject_codecs[%d]", index), codec, "lower case, as the probe reports codecs")
 		}
 	}
-	for dimension := range profile.Tiers {
+	for _, dimension := range slices.Sorted(maps.Keys(profile.Tiers)) {
 		if !slices.Contains(stringDimensions, dimension) {
 			add("tiers."+dimension, dimension, "a field a release or file reports: "+strings.Join(stringDimensions, ", "))
 		}
 	}
-	for dimension, targets := range profile.Targets {
+	for _, dimension := range slices.Sorted(maps.Keys(profile.Targets)) {
 		if !targetDimension(dimension) {
 			add("targets."+dimension, dimension, "a numeric field: bitrate, "+strings.Join(numberDimensions, ", "))
 			continue
 		}
-		for index, target := range targets {
+		for index, target := range profile.Targets[dimension] {
 			problems = append(problems, validateTarget(fmt.Sprintf("targets.%s[%d]", dimension, index), dimension, target)...)
 		}
 	}
@@ -95,9 +97,31 @@ func ValidateStrict(data []byte) []Problem {
 			if spec.Matches != "" && CompiledPattern(spec.Matches) == nil {
 				add(fmt.Sprintf("scoring[%d].specs[%d].matches", ruleIndex, specIndex), spec.Matches, "a valid regular expression")
 			}
+			if known := spec.fields(); !slices.Contains(known, spec.Field) {
+				expectation := "a field this condition can read: " + strings.Join(known, ", ")
+				if known == nil {
+					expectation = "a condition: in, has, matches, gte, gt, lte, lt, eq or ne"
+				}
+				add(fmt.Sprintf("scoring[%d].specs[%d].field", ruleIndex, specIndex), spec.Field, expectation)
+			}
 		}
 	}
 	return problems
+}
+
+// fields are the fields the condition's operator can read, nil when it has none; evaluateOperator reads any other as no match.
+func (spec Spec) fields() []string {
+	switch {
+	case spec.In != nil || (spec.Has == "" && spec.Matches != ""):
+		return stringDimensions
+	case spec.Has != "":
+		return listDimensions
+	case spec.GTE != nil || spec.GT != nil || spec.LTE != nil || spec.LT != nil:
+		return numberDimensions
+	case spec.Eq != nil || spec.Ne != nil:
+		return stringDimensions
+	}
+	return nil
 }
 
 func compareEntryKnown(entry string, profile Profile) bool {
@@ -152,7 +176,7 @@ func validateTarget(path, dimension string, target Target) []Problem {
 	if target.Weights.Under < 0 {
 		add("weights.under", fmt.Sprint(target.Weights.Under), "zero or more")
 	}
-	for field := range target.When {
+	for _, field := range slices.Sorted(maps.Keys(target.When)) {
 		if !slices.Contains(stringDimensions, field) {
 			add("when."+field, field, "a field a file reports: "+strings.Join(stringDimensions, ", "))
 		}

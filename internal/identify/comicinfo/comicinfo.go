@@ -6,10 +6,11 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
-	"io"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/makearr/Solarr/internal/platform/xmltext"
 )
 
 // Provider keys of the ids a file can carry; each is the key used in work_external_id and work_part_external_id.
@@ -83,10 +84,8 @@ func newDecoder(data []byte) (*xml.Decoder, error) {
 	if len(data) > maxXMLBytes {
 		return nil, fmt.Errorf("comicinfo: metadata file larger than %d bytes", maxXMLBytes)
 	}
-	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
-	d := xml.NewDecoder(bytes.NewReader(data))
+	d := xmltext.NewDecoder(data)
 	d.Strict = false
-	d.CharsetReader = func(_ string, input io.Reader) (io.Reader, error) { return input, nil }
 	return d, nil
 }
 
@@ -136,7 +135,7 @@ var (
 	comicVineURL  = regexp.MustCompile(`comicvine\.gamespot\.com/[^\s"]*?(4000|4050)-(\d+)`)
 	issueIDNote   = regexp.MustCompile(`(?i)\[Issue ID (\d+)\]`)
 	cvdbNote      = regexp.MustCompile(`(?i)\[CVDB(\d+)\]`)
-	metronIDNote  = regexp.MustCompile(`(?i)Metron (?:Issue |Series )?ID:? ?(\d+)`)
+	metronIDNote  = regexp.MustCompile(`(?i)Metron (Issue |Series )?ID:? ?(\d+)`)
 	metronURLPath = regexp.MustCompile(`metron\.cloud/(issue|series)/(\d+)`)
 )
 
@@ -164,7 +163,11 @@ func idsFromText(web, notes string) []ID {
 		add(IDComicVineIssue, m[1])
 	}
 	if m := metronIDNote.FindStringSubmatch(notes); m != nil {
-		add(IDMetronIssue, m[1])
+		source := IDMetronIssue
+		if strings.EqualFold(m[1], "series ") {
+			source = IDMetronSeries
+		}
+		add(source, m[2])
 	}
 	return ids
 }

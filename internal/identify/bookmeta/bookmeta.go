@@ -4,13 +4,13 @@ package bookmeta
 
 import (
 	"archive/zip"
-	"encoding/xml"
 	"io"
 	"path"
 	"strconv"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/platform/fsx"
+	"github.com/makearr/Solarr/internal/platform/xmltext"
 )
 
 // Limits on what is read from an untrusted file.
@@ -62,7 +62,11 @@ func readSidecar(fsys fsx.FS, opfPath string) (Meta, bool) {
 		return Meta{}, false
 	}
 	defer func() { _ = file.Close() }()
-	return parsePackage(io.LimitReader(file, maxPackageBytes))
+	data, err := io.ReadAll(io.LimitReader(file, maxPackageBytes))
+	if err != nil {
+		return Meta{}, false
+	}
+	return parsePackage(data)
 }
 
 func readEPUB(fsys fsx.FS, epubPath string) (Meta, bool) {
@@ -88,7 +92,7 @@ func readEPUB(fsys fsx.FS, epubPath string) (Meta, bool) {
 			FullPath string `xml:"full-path,attr"`
 		} `xml:"rootfiles>rootfile"`
 	}
-	if xml.Unmarshal(container, &parsed) != nil || len(parsed.Rootfiles) == 0 {
+	if xmltext.NewDecoder(container).Decode(&parsed) != nil || len(parsed.Rootfiles) == 0 {
 		return Meta{}, false
 	}
 	root := parsed.Rootfiles[0].FullPath
@@ -99,7 +103,7 @@ func readEPUB(fsys fsx.FS, epubPath string) (Meta, bool) {
 	if !ok {
 		return Meta{}, false
 	}
-	return parsePackage(strings.NewReader(string(pkg)))
+	return parsePackage(pkg)
 }
 
 // readEntry reads at most limit bytes of the named entry.
@@ -121,8 +125,12 @@ func readEntry(archive *zip.Reader, name string, limit int64) ([]byte, bool) {
 
 type opfPackage struct {
 	Metadata struct {
-		Titles      []string `xml:"title"`
-		Creators    []string `xml:"creator"`
+		Titles   []string `xml:"title"`
+		Creators []struct {
+			ID   string `xml:"id,attr"`
+			Role string `xml:"role,attr"`
+			Name string `xml:",chardata"`
+		} `xml:"creator"`
 		Languages   []string `xml:"language"`
 		Identifiers []struct {
 			Scheme string `xml:"scheme,attr"`
@@ -131,23 +139,51 @@ type opfPackage struct {
 		Metas []struct {
 			Name    string `xml:"name,attr"`
 			Content string `xml:"content,attr"`
+			// Refines, Property and Value are EPUB 3's way to say it of another element.
+			Refines  string `xml:"refines,attr"`
+			Property string `xml:"property,attr"`
+			Value    string `xml:",chardata"`
 		} `xml:"meta"`
 	} `xml:"metadata"`
 }
 
-func parsePackage(reader io.Reader) (Meta, bool) {
+// authors are the creators credited as authors, or all of them when none is: an anthology names only its editor.
+func (pkg opfPackage) authors() []string {
+	roleOf := map[string]string{}
+	for _, one := range pkg.Metadata.Metas {
+		if one.Property == "role" {
+			roleOf[strings.TrimPrefix(one.Refines, "#")] = one.Value
+		}
+	}
+	var credited, all []string
+	for _, creator := range pkg.Metadata.Creators {
+		name := strings.TrimSpace(creator.Name)
+		if name == "" {
+			continue
+		}
+		all = append(all, name)
+		role := creator.Role
+		if role == "" && creator.ID != "" {
+			role = roleOf[creator.ID]
+		}
+		if role = strings.ToLower(strings.TrimSpace(role)); role == "" || role == "aut" {
+			credited = append(credited, name)
+		}
+	}
+	if len(credited) > 0 {
+		return credited
+	}
+	return all
+}
+
+func parsePackage(data []byte) (Meta, bool) {
 	var pkg opfPackage
-	if xml.NewDecoder(reader).Decode(&pkg) != nil {
+	if xmltext.NewDecoder(data).Decode(&pkg) != nil {
 		return Meta{}, false
 	}
-	var meta Meta
+	meta := Meta{Authors: pkg.authors()}
 	if len(pkg.Metadata.Titles) > 0 {
 		meta.Title = strings.TrimSpace(pkg.Metadata.Titles[0])
-	}
-	for _, creator := range pkg.Metadata.Creators {
-		if name := strings.TrimSpace(creator); name != "" {
-			meta.Authors = append(meta.Authors, name)
-		}
 	}
 	if len(pkg.Metadata.Languages) > 0 {
 		meta.Language = strings.TrimSpace(pkg.Metadata.Languages[0])

@@ -224,3 +224,30 @@ func TestAlbumText_ATitleAfterAKnownArtistIsReadWithoutSplittingTheArtist(t *tes
 		t.Errorf("AlbumText = %+v / %+v, want %+v, flac, GRP", result.Identity, result.Attributes, want)
 	}
 }
+
+func TestParse_ACodecAsExtensionSurvivesAShortenedDepth(t *testing.T) {
+	got := parse.Parse("Invented Artist - Quiet Rooms (2031) [24-bit Hi-Res].flac")
+	if got.Attributes.Format != "flac" || got.Attributes.BitDepth != 24 {
+		t.Errorf("format %q, depth %d; want flac, 24", got.Attributes.Format, got.Attributes.BitDepth)
+	}
+}
+
+func TestParse_OnlyACreditIsACredit(t *testing.T) {
+	for name, album := range map[string]string{
+		"Invented Artist - Quiet Rooms (Feather Mix) (2031)":     "Quiet Rooms (Feather Mix)",
+		"Invented Artist - Quiet Rooms (feat. Other One) (2031)": "Quiet Rooms",
+		"Invented Artist - Quiet Rooms (ft Other One) (2031)":    "Quiet Rooms",
+		"Invented Artist - Quiet Rooms (Featuring Them) (2031)":  "Quiet Rooms",
+	} {
+		if got := parse.Parse(name).Identity.Album; got != album {
+			t.Errorf("%q: album %q, want %q", name, got, album)
+		}
+	}
+}
+
+func TestParse_WhatFollowsADateStays(t *testing.T) {
+	got := parse.Parse("Invented Artist - 2031-05-14 Harbour Hall [FLAC]")
+	if got.Identity.Album != "2031.05.14 Harbour Hall" || got.Attributes.Format != "flac" {
+		t.Errorf("album %q, format %q", got.Identity.Album, got.Attributes.Format)
+	}
+}

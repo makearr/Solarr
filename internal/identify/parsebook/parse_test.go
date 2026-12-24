@@ -151,3 +151,27 @@ func TestParsePath_ACalibreFileNameIsTitleThenAuthor(t *testing.T) {
 		t.Errorf("flat: %+v ok=%v", got, ok)
 	}
 }
+
+func TestParse_ATitleMayBeAYear(t *testing.T) {
+	for name, want := range map[string]parsebook.Info{
+		"2031":               {Title: "2031", Titles: []string{"2031"}},
+		"2031 by Mara Quell": {Author: "Mara Quell", Title: "2031", Titles: []string{"2031"}},
+		"Mara Quell - 2031":  {Title: "Mara Quell", Titles: []string{"Mara Quell", "2031"}, Year: 2031},
+		"2031 A Lantern":     {Title: "A Lantern", Titles: []string{"A Lantern", "2031 A Lantern"}, Year: 2031},
+		"2031 (1949)":        {Title: "2031", Titles: []string{"2031"}, Year: 1949},
+	} {
+		if got, ok := parsebook.Parse(name); !ok || !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: %+v, %v; want %+v", name, got, ok, want)
+		}
+	}
+	for file, byFolder := range map[string]bool{
+		"Mara Quell/2031/Mara Quell - 2031.epub": false, "Mara Quell/2031 (12)/2031 - Mara Quell.epub": false, "Mara Quell/2031/01.mp3": true,
+	} {
+		if got, ok := parsebook.ParsePath(file, byFolder); !ok || got.Author != "Mara Quell" || got.Title != "2031" || got.Year != 0 {
+			t.Errorf("%q: %+v, %v", file, got, ok)
+		}
+	}
+	if got, _ := parsebook.ParsePath("Mara Quell/The Lantern/The Lantern - 2031.epub", false); got.Title != "The Lantern" || got.Year != 2031 {
+		t.Errorf("a title with its year: %+v", got)
+	}
+}

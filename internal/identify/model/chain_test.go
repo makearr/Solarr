@@ -431,3 +431,12 @@ func TestMergeIdentifications_PrecedenceBeforeConfidence(t *testing.T) {
 		t.Errorf("merged = %+v, want one candidate carried by the assertion", one)
 	}
 }
+
+func TestRunChainForFiles_AShutdownIsNoVerdictOnTheFiles(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	failing := fakeIdentifier{name: "tags", err: context.Canceled}
+	if _, err := model.RunChainForFiles(ctx, []model.Identifier{failing}, []model.FileRef{{}, {}}, model.ChainConfig{}); !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want the cancellation", err)
+	}
+}

@@ -164,7 +164,7 @@ var allowedInternalImports = map[string][]string{
 	// the attribute vocabulary it shares with future scorers via model.Attributes.
 	"internal/identify/parse": {"internal/identify/model"},
 	// Stage 8's TV parser: pure too, and it brings no domain types with it.
-	"internal/identify/parsetv": {"internal/platform/language"},
+	"internal/identify/parsetv": {"internal/platform/filekind", "internal/platform/language"},
 	// ADR-40's quality/language interpreter: pure rule evaluation producing a
 	// model.Decision, no I/O. A caller decodes settings.QualityProfile's raw JSON
 	// itself and passes the parsed rules in, so this never imports internal/db/settings.
@@ -172,7 +172,7 @@ var allowedInternalImports = map[string][]string{
 	// Section 10.2's weighted-distance identity matcher: pure, no I/O. Produces a
 	// model.Decision-shaped explanation the same way internal/identify/score does.
 	"internal/identify/match":        {"internal/identify/titlekey", "internal/identify/model"},
-	"internal/identify/subtitlefile": {"internal/platform/language"},
+	"internal/identify/subtitlefile": {"internal/platform/filekind", "internal/platform/language"},
 	"internal/identify/subtitlesync": {},
 	// Field-level provider merge (ADR-8): no I/O, the caller fetches rows and
 	// priority order.
@@ -501,7 +501,7 @@ var allowedInternalImports = map[string][]string{
 	// Import lists (ADR-38): AniList and TMDB lists read, previewed and synced through each media type's add.
 	"internal/service/importlist": {"internal/db/library", "internal/db/settings", "internal/jobs", "internal/media", "internal/metadata/anilist", "internal/metadata/hardcover", "internal/metadata/listenbrainz", "internal/metadata/mdblist", "internal/metadata/openlibrary", "internal/metadata/stashbox", "internal/metadata/tmdb", "internal/platform/clock", "internal/platform/config"},
 	"internal/media":              {"internal/db/library", "internal/acquiring/indexer", "internal/acquiring/cutoff", "internal/acquiring/dispatch", "internal/acquiring/judge", "internal/acquiring/rss", "internal/moving/renamejob", "internal/acquiring/plan", "internal/db/settings", "internal/identify/model", "internal/importing/batch", "internal/importing/placer", "internal/jobs", "internal/moving/naming", "internal/platform/clock", "internal/scanning/scan"},
-	"internal/moving/sidecar":     {"internal/db/settings", "internal/identify/parsetv", "internal/moving/mover", "internal/platform/fsx"},
+	"internal/moving/sidecar":     {"internal/platform/filekind", "internal/db/settings", "internal/identify/parsetv", "internal/moving/mover", "internal/platform/fsx"},
 	"internal/importing/placer":   {"internal/identify/model", "internal/identify/parsetv", "internal/importing/inspect", "internal/db/library", "internal/db/settings", "internal/moving/mover", "internal/moving/placement", "internal/platform/clock", "internal/platform/fsx"},
 	"internal/media/knownfor":     {"internal/db/library", "internal/identify/titlekey", "internal/media", "internal/metadata/tmdb", "internal/metadata/tvdb"},
 	// File Management a sweep applies alike for every type that wants whole works or their parts.
@@ -562,7 +562,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/metadata/animeids":         {"internal/platform/clock"},
 	"internal/metadata/lrclib":           {"internal/platform/httpx"},
 	"internal/metadata/bazarr":           {"internal/platform/httpx"},
-	"internal/metadata/subtitleprovider": {"internal/platform/httpx", "internal/identify/subtitlefile", "internal/platform/clock"},
+	"internal/metadata/subtitleprovider": {"internal/platform/httpx", "internal/platform/filekind", "internal/platform/clock"},
 	"internal/metadata/fantlab":          {"internal/platform/httpx"},
 	"internal/metadata/bookbrainz":       {},
 	"internal/metadata/hardcover":        {"internal/platform/httpx"},
@@ -573,10 +573,11 @@ var allowedInternalImports = map[string][]string{
 	"internal/identify/parsebook":        {"internal/identify/edition", "internal/identify/titlekey"},
 	"internal/identify/edition":          {"internal/platform/language"},
 	"internal/identify/parsecomic":       {},
-	"internal/identify/readinglist":      {},
-	"internal/identify/comicinfo":        {},
+	"internal/identify/readinglist":      {"internal/identify/titlekey", "internal/platform/xmltext"},
+	"internal/platform/xmltext":          {},
+	"internal/identify/comicinfo":        {"internal/platform/xmltext"},
 	"internal/media/comic":               {"internal/platform/language", "internal/identify/match", "internal/platform/artwork", "internal/identify/edition", "internal/identify/titlekey", "internal/metadata/wikidata", "internal/mediaserver", "internal/importing/arrmap", "internal/importing/arrimport", "internal/metadata/specprovider", "internal/moving/sidecar", "internal/identify/comicinfo", "internal/platform/archive", "internal/platform/fsx", "internal/media", "internal/db/settings", "internal/identify/model", "internal/moving/naming", "internal/media/works", "internal/db/library", "internal/jobs", "internal/media/picturesweep", "internal/platform/clock", "internal/metadata/anilist", "internal/metadata/comicvine", "internal/metadata/gcd", "internal/metadata/mangadex", "internal/metadata/mangaupdates", "internal/metadata/metron", "internal/identify/parsecomic", "internal/scanning/scan", "internal/platform/keyedlock", "internal/importing/batch", "internal/importing/inspect", "internal/importing/placer", "internal/importing/rules", "internal/moving/mover", "internal/acquiring/cutoff", "internal/acquiring/indexer", "internal/acquiring/judge", "internal/acquiring/rss", "internal/acquiring/releasefacts", "internal/identify/score", "internal/db/store/gen/librarydb", "internal/moving/renamejob"},
-	"internal/identify/bookmeta":         {"internal/platform/fsx"},
+	"internal/identify/bookmeta":         {"internal/platform/fsx", "internal/platform/xmltext"},
 	"internal/identify/spokenword":       {},
 	"internal/identify/titlekey":         {},
 	"internal/identify/parseadult":       {},

@@ -16,6 +16,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/moving/mover"
+	"github.com/makearr/Solarr/internal/platform/filekind"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
@@ -112,8 +113,6 @@ func (w Writer) WritePicture(ctx context.Context, folder, name, address string) 
 	return made
 }
 
-var subtitleExtensions = map[string]bool{".srt": true, ".ass": true, ".ssa": true, ".sub": true, ".idx": true, ".vtt": true}
-
 // HandOverSidecars moves the subtitles named after the file at from (".en.srt") to follow the file at to, keeping what
 // the new file already has. A subtitle whose extra words name another video ("Film.2010.Extended.en.srt" beside
 // "Film.2010.mkv") stays; one that fails to move does not stop the others.
@@ -127,7 +126,7 @@ func HandOverSidecars(ctx context.Context, fsys fsx.FS, from, to string) error {
 	var failures []error
 	for _, entry := range entries {
 		extension := path.Ext(entry.Name)
-		if entry.IsDir || !strings.HasPrefix(entry.Name, fromStem+".") || !subtitleExtensions[strings.ToLower(extension)] {
+		if entry.IsDir || !strings.HasPrefix(entry.Name, fromStem+".") || filekind.Of(entry.Name) != filekind.Subtitle {
 			continue
 		}
 		suffix := strings.TrimPrefix(entry.Name, fromStem)

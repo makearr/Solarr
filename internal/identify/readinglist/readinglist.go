@@ -2,11 +2,14 @@
 package readinglist
 
 import (
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
+
+	"github.com/makearr/Solarr/internal/identify/titlekey"
+	"github.com/makearr/Solarr/internal/platform/xmltext"
 )
 
 // SeriesTitle is one title (canonical or alias) a held series answers to.
@@ -56,7 +59,7 @@ func ParseReadingList(r io.Reader) (ReadingList, error) {
 		return ReadingList{}, fmt.Errorf("%w: larger than %d bytes", ErrReadingList, MaxReadingListBytes)
 	}
 	var file cblFile
-	if err := xml.Unmarshal(limited, &file); err != nil {
+	if err := xmltext.NewDecoder(limited).Decode(&file); err != nil {
 		return ReadingList{}, fmt.Errorf("%w: %w", ErrReadingList, err)
 	}
 	list := ReadingList{Name: strings.TrimSpace(file.Name)}
@@ -95,7 +98,7 @@ type BookMatch struct {
 func MatchReadingList(list ReadingList, titles []SeriesTitle, part func(workID int64, ref string) (int64, bool)) []BookMatch {
 	byKey := map[string][]SeriesTitle{}
 	for _, title := range titles {
-		key := titleKey(title.Title)
+		key := titlekey.Fold(title.Title, titlekey.Compact)
 		byKey[key] = append(byKey[key], title)
 	}
 	canonical := map[int64]string{}
@@ -107,11 +110,11 @@ func MatchReadingList(list ReadingList, titles []SeriesTitle, part func(workID i
 	matches := make([]BookMatch, len(list.Books))
 	for i, book := range list.Books {
 		matches[i] = BookMatch{Book: book, Status: MatchNotFound, Missing: "series"}
-		candidates := distinctWorks(byKey[titleKey(book.Series)])
+		candidates := distinctWorks(byKey[titlekey.Fold(book.Series, titlekey.Compact)])
 		if len(candidates) > 1 && book.Volume != "" {
 			var sameYear []SeriesTitle
 			for _, candidate := range candidates {
-				if fmt.Sprint(candidate.Year) == book.Volume {
+				if strconv.FormatInt(candidate.Year, 10) == book.Volume {
 					sameYear = append(sameYear, candidate)
 				}
 			}
@@ -147,15 +150,4 @@ func distinctWorks(titles []SeriesTitle) []SeriesTitle {
 		}
 	}
 	return out
-}
-
-// titleKey is a title as comparable text: lower case letters and digits only.
-func titleKey(title string) string {
-	var out strings.Builder
-	for _, r := range strings.ToLower(title) {
-		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r > 127 {
-			out.WriteRune(r)
-		}
-	}
-	return out.String()
 }

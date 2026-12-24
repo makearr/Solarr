@@ -153,6 +153,9 @@ func RewriteCBZ(source io.ReaderAt, size int64, destination io.Writer, data []by
 		return fmt.Errorf("comicinfo: open cbz: %w", err)
 	}
 	writer := zip.NewWriter(destination)
+	if err := writer.SetComment(reader.Comment); err != nil {
+		return fmt.Errorf("comicinfo: write the archive comment: %w", err)
+	}
 	placed := false
 	for _, file := range reader.File {
 		if file.Name == ComicInfoName {
@@ -218,7 +221,14 @@ func ReadFromCBZ(source io.ReaderAt, size int64) ([]byte, error) {
 			return nil, fmt.Errorf("comicinfo: read %s: %w", ComicInfoName, err)
 		}
 		defer func() { _ = body.Close() }()
-		return io.ReadAll(io.LimitReader(body, maxXMLBytes))
+		data, err := io.ReadAll(io.LimitReader(body, maxXMLBytes+1))
+		if err != nil {
+			return nil, fmt.Errorf("comicinfo: read %s: %w", ComicInfoName, err)
+		}
+		if len(data) > maxXMLBytes {
+			return nil, fmt.Errorf("comicinfo: %s is larger than %d bytes", ComicInfoName, maxXMLBytes)
+		}
+		return data, nil
 	}
 	return nil, nil
 }

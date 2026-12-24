@@ -45,6 +45,9 @@ func RunChainForFiles(ctx context.Context, identifiers []Identifier, files []Fil
 		for _, f := range files {
 			found, err := identifier.Identify(ctx, f)
 			if err != nil {
+				if ctx.Err() != nil {
+					return ChainResult{}, ctx.Err() // a shutdown says nothing about the files
+				}
 				if len(files) == 1 {
 					// RunChain's own single-file contract, unchanged: a strategy
 					// failing to run at all is the caller's problem to log and
