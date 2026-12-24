@@ -597,7 +597,7 @@ func (c *Cache) backupNow(ctx context.Context) {
 		c.logger.Error("settings backup on change failed", slog.Any("error", err))
 		return
 	}
-	if _, err := c.store.PruneBackups(policy.dir, policy.keep); err != nil {
+	if _, err := c.store.PruneBackups(ctx, policy.dir, policy.keep); err != nil {
 		c.logger.Error("settings backup rotation failed", slog.Any("error", err))
 	}
 }

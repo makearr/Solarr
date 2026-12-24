@@ -405,6 +405,10 @@ func (p *process) openDatabases(ctx context.Context) error {
 	} {
 		opened, report, err := store.OpenChecked(ctx, wall, p.storeConfig(target.profile),
 			store.RecoveryOptions{BackupDir: backupDir})
+		// Only the library is salvaged: with no usable backup, what can still be read is worth more than a refused start.
+		if errors.Is(err, store.ErrUnrecoverable) && target.profile.name == libraryProfile.name {
+			opened, report, err = p.salvageLibrary(ctx, wall, backupDir, err)
+		}
 		if err != nil {
 			return err
 		}
@@ -486,6 +490,37 @@ func (p *process) openDatabases(ctx context.Context) error {
 	}
 
 	return p.reconcileRestore(ctx, wall, restored)
+}
+
+// salvageLibrary rebuilds a damaged library.db from what can still be read of it; unrecoverable stands when that fails.
+func (p *process) salvageLibrary(ctx context.Context, wall clock.Clock, backupDir string, unrecoverable error) (*store.Store, store.RecoveryReport, error) {
+	config := p.storeConfig(libraryProfile)
+	config.FS, config.Logger = p.fsys, p.logger
+	salvaged, err := SalvageLibrary(ctx, wall, config, p.config.Paths.DBDir)
+	if err != nil {
+		return nil, store.RecoveryReport{}, errors.Join(unrecoverable, err)
+	}
+	lost, uncounted := salvaged.Lost()
+	p.logger.Warn("library database salvaged: no backup could replace the damaged one",
+		slog.Int64("rows_lost", lost), slog.Bool("more_lost_uncounted", uncounted),
+		slog.String("damaged_files_kept_in", salvaged.Kept))
+	opened, report, err := store.OpenChecked(ctx, wall, p.storeConfig(libraryProfile), store.RecoveryOptions{BackupDir: backupDir})
+	report.Database, report.Recovered, report.From, report.CorruptPath, report.BackupAt = libraryProfile.name, true, "salvage", salvaged.Replaced, wall.Now()
+	return opened, report, err
+}
+
+// recoveryDirName holds, beside the databases, the damaged files a salvage kept.
+const recoveryDirName = "recovery"
+
+// SalvageLibrary rebuilds library.db, described by config, from what can still be read of it.
+func SalvageLibrary(ctx context.Context, wall clock.Clock, config store.Config, dbDir string) (store.SalvageReport, error) {
+	return store.Salvage(ctx, wall, config, filepath.Join(dbDir, recoveryDirName), func(ctx context.Context, s *store.Store, scratch string) error {
+		owner, err := migrations.Library()
+		if err != nil {
+			return err
+		}
+		return store.Migrate(ctx, s, scratch, owner)
+	}, library.RebuildDerived)
 }
 
 // logRestore says loudly what was replaced with what. Recovery is never silent

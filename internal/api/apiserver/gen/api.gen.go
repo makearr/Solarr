@@ -10456,6 +10456,9 @@ type MetadataSettings struct {
 	// AcoustidApiKey Whether an AcoustID application key is stored. Read-only here and ignored on a PATCH; it is written through POST /metadata/acoustid/apikey. Never returned, not even masked -- saying whether one exists is all a screen asking for one needs, and decrypting it to render would be gratuitous (ADR-14).
 	AcoustidApiKey *SecretMask `json:"acoustid_api_key,omitempty"`
 
+	// AcoustidUserKey Whether an AcoustID user key is stored. Read-only here.
+	AcoustidUserKey *SecretMask `json:"acoustid_user_key,omitempty"`
+
 	// AvailabilityGraceHours How many hours after an episode's time it is waited for before it counts as missing and is searched for, by how sure the time is: stated exactly (default 2), worked out by a provider (12), a date alone (36). 0 to 336 each. Omitted on a PATCH leaves them alone.
 	AvailabilityGraceHours *struct {
 		High   int64 `json:"high"`
@@ -15265,6 +15268,12 @@ type SetMediaServerPathsJSONBody = []MediaServerPathPair
 // SetMediaServerUsersJSONBody defines body for SetMediaServerUsers for application/json ContentType.
 type SetMediaServerUsersJSONBody = []MediaServerUserMap
 
+// SetAcoustidUserKeyJSONBody defines body for SetAcoustidUserKey for application/json ContentType.
+type SetAcoustidUserKeyJSONBody struct {
+	// ApiKey Empty clears it.
+	ApiKey *string `json:"api_key,omitempty"`
+}
+
 // SetMetadataProviderEnabledJSONBody defines body for SetMetadataProviderEnabled for application/json ContentType.
 type SetMetadataProviderEnabledJSONBody struct {
 	Enabled bool `json:"enabled"`
@@ -16535,6 +16544,9 @@ type SetMediaServerPathsJSONRequestBody = SetMediaServerPathsJSONBody
 // SetMediaServerUsersJSONRequestBody defines body for SetMediaServerUsers for application/json ContentType.
 type SetMediaServerUsersJSONRequestBody = SetMediaServerUsersJSONBody
 
+// SetAcoustidUserKeyJSONRequestBody defines body for SetAcoustidUserKey for application/json ContentType.
+type SetAcoustidUserKeyJSONRequestBody SetAcoustidUserKeyJSONBody
+
 // SetMetadataProviderEnabledJSONRequestBody defines body for SetMetadataProviderEnabled for application/json ContentType.
 type SetMetadataProviderEnabledJSONRequestBody SetMetadataProviderEnabledJSONBody
 
@@ -17632,6 +17644,9 @@ type ServerInterface interface {
 	// ListMetadataProviders Every metadata provider, what it is for and whether it is switched on.
 	// (GET /metadata/providers)
 	ListMetadataProviders(w http.ResponseWriter, r *http.Request)
+	// SetAcoustidUserKey Store or clear the AcoustID account's own key, which lookups need beside the application key. Administrator only.
+	// (PUT /metadata/providers/acoustid/userkey)
+	SetAcoustidUserKey(w http.ResponseWriter, r *http.Request)
 	// SetMetadataProviderEnabled Switch a provider on or off for every library. Administrator only.
 	// (PUT /metadata/providers/{key})
 	SetMetadataProviderEnabled(w http.ResponseWriter, r *http.Request, key string)
@@ -20022,6 +20037,12 @@ func (_ Unimplemented) ListMediaTypes(w http.ResponseWriter, r *http.Request) {
 // ListMetadataProviders Every metadata provider, what it is for and whether it is switched on.
 // (GET /metadata/providers)
 func (_ Unimplemented) ListMetadataProviders(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetAcoustidUserKey Store or clear the AcoustID account's own key, which lookups need beside the application key. Administrator only.
+// (PUT /metadata/providers/acoustid/userkey)
+func (_ Unimplemented) SetAcoustidUserKey(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29127,6 +29148,20 @@ func (siw *ServerInterfaceWrapper) ListMetadataProviders(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// SetAcoustidUserKey operation middleware
+func (siw *ServerInterfaceWrapper) SetAcoustidUserKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAcoustidUserKey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetMetadataProviderEnabled operation middleware
 func (siw *ServerInterfaceWrapper) SetMetadataProviderEnabled(w http.ResponseWriter, r *http.Request) {
 
@@ -36980,6 +37015,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/metadata/providers/{key}/apikey", wrapper.SetMetadataProviderKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/metadata/providers/acoustid/userkey", wrapper.SetAcoustidUserKey)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/metadata/providers/{key}", wrapper.SetMetadataProviderEnabled)

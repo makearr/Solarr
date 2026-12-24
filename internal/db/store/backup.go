@@ -4,9 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"log/slog"
 	"path/filepath"
 	"strings"
+	"time"
+
+	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
 // maxBackupDisambiguation caps the search for an unused backup name.
@@ -25,7 +30,15 @@ const (
 	BackupPreMigration BackupKind = "premigration"
 )
 
-// Backup writes a consistent copy of the database into directory and returns its path.
+// DamagedSuffix ends the name of a copy that failed its check, or of the note left when none could be made. Such a
+// file is kept, and is never listed as a backup, restored or counted by retention.
+const DamagedSuffix = ".damaged"
+
+// sourceCheckBudget bounds the check of the live database before it is copied; the copy is checked whatever it says.
+const sourceCheckBudget = 2 * time.Minute
+
+// Backup writes a consistent copy of the database into directory and returns its path. A copy of a database that fails
+// quick_check, or that fails it itself, is kept under DamagedSuffix and answered as ErrCorrupt.
 func (s *Store) Backup(ctx context.Context, directory string, kind BackupKind) (string, error) {
 	if !filepath.IsAbs(directory) {
 		return "", fmt.Errorf("store %s: backup directory %q must be absolute", s.config.Name, directory)
@@ -34,6 +47,7 @@ func (s *Store) Backup(ctx context.Context, directory string, kind BackupKind) (
 		return "", fmt.Errorf("store %s: unsupported backup kind %q", s.config.Name, kind)
 	}
 
+	sourceErr := s.checkSource(ctx)
 	var path string
 	err := s.copyOut(ctx, func() (string, error) {
 		var err error
@@ -41,9 +55,52 @@ func (s *Store) Backup(ctx context.Context, directory string, kind BackupKind) (
 		return path, err
 	})
 	if err != nil {
-		return "", fmt.Errorf("store %s: backup to %q: %w", s.config.Name, path, err)
+		err = fmt.Errorf("store %s: backup to %q: %w", s.config.Name, path, err)
+		if path != "" && damageReported(err) {
+			note := fsx.WriteAtomicSecret(s.fs, path+DamagedSuffix, func(w io.Writer) error {
+				_, writeErr := io.WriteString(w, err.Error()+"\n")
+				return writeErr
+			})
+			return "", errors.Join(fmt.Errorf("%w: %w", ErrCorrupt, err), note)
+		}
+		return "", err
+	}
+	damage := probe(ctx, Config{Name: s.config.Name, Path: path, FS: s.fs}, false)
+	if damage != nil && !errors.Is(damage, ErrCorrupt) {
+		return "", errors.Join(damage, s.fs.Remove(path)) // an unchecked copy would be listed as a sound one
+	}
+	if damage == nil {
+		damage = sourceErr
+	}
+	if damage != nil {
+		if err := s.fs.Rename(path, path+DamagedSuffix); err != nil {
+			return "", errors.Join(damage, err)
+		}
+		return "", fmt.Errorf("store %s: the backup is kept as %s: %w", s.config.Name, path+DamagedSuffix, damage)
 	}
 	return path, nil
+}
+
+// checkSource answers the damage quick_check finds in the live database. A check that could not finish says nothing.
+func (s *Store) checkSource(ctx context.Context) error {
+	bounded, cancel := context.WithTimeout(ctx, sourceCheckBudget)
+	defer cancel()
+	err := s.Check(bounded, false)
+	if err == nil || errors.Is(err, ErrCorrupt) {
+		return err
+	}
+	s.logger.Warn("database not checked before its backup", slog.Any("error", err))
+	return nil
+}
+
+// damageReported says SQLite itself called the file damaged.
+func damageReported(err error) bool {
+	var coded interface{ Code() int }
+	if !errors.As(err, &coded) {
+		return false
+	}
+	primary := coded.Code() & 0xff
+	return primary == sqliteCorrupt || primary == sqliteNotADB
 }
 
 // SnapshotTo writes a consistent copy of the database to path, which must not exist. Writes go on meanwhile.

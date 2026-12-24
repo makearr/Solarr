@@ -288,11 +288,8 @@ const (
 // checkFailure is a check that could not finish. Only SQLite calling the file damaged is ErrCorrupt: a stop during the
 // check, or a disk that failed to answer, must never have the database replaced by an older backup.
 func checkFailure(name, pragma string, err error) error {
-	var coded interface{ Code() int }
-	if errors.As(err, &coded) {
-		if primary := coded.Code() & 0xff; primary == sqliteCorrupt || primary == sqliteNotADB {
-			return fmt.Errorf("store %s: %w: %s: %w", name, ErrCorrupt, pragma, err)
-		}
+	if damageReported(err) {
+		return fmt.Errorf("store %s: %w: %s: %w", name, ErrCorrupt, pragma, err)
 	}
 	return fmt.Errorf("store %s: %s: %w", name, pragma, err)
 }

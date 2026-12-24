@@ -263,14 +263,15 @@ type backupCleanupJob struct {
 	logger    *slog.Logger
 }
 
-func (j backupCleanupJob) Run(_ context.Context, _ jobs.Job) error {
+func (j backupCleanupJob) Run(ctx context.Context, _ jobs.Job) error {
+	scratch := filepath.Join(j.directory, verifyingDirName)
 	retention := j.cache.Snapshot().BackupRetention()
 	var bundles []string
 	var err error
 	if retention.Mode == settings.BackupKeepDays {
-		bundles, err = store.PruneBundles(j.fs, j.directory, 0, j.clock.Now().Add(-time.Duration(retention.KeepDays)*24*time.Hour))
+		bundles, err = store.PruneBundles(ctx, j.fs, j.directory, scratch, 0, j.clock.Now().Add(-time.Duration(retention.KeepDays)*24*time.Hour))
 	} else {
-		bundles, err = store.PruneBundles(j.fs, j.directory, int(retention.KeepCount), time.Time{})
+		bundles, err = store.PruneBundles(ctx, j.fs, j.directory, scratch, int(retention.KeepCount), time.Time{})
 	}
 	if err != nil {
 		return fmt.Errorf("clean backup bundles: %w", err)
@@ -283,9 +284,9 @@ func (j backupCleanupJob) Run(_ context.Context, _ jobs.Job) error {
 		var err error
 		if retention.Mode == settings.BackupKeepDays {
 			cutoff := j.clock.Now().Add(-time.Duration(retention.KeepDays) * 24 * time.Hour)
-			removed, err = target.PruneBackupsOlderThan(j.directory, cutoff)
+			removed, err = target.PruneBackupsOlderThan(ctx, j.directory, cutoff)
 		} else {
-			removed, err = target.PruneBackups(j.directory, int(retention.KeepCount))
+			removed, err = target.PruneBackups(ctx, j.directory, int(retention.KeepCount))
 		}
 		if err != nil {
 			return fmt.Errorf("clean backups of %s: %w", target.Name(), err)
@@ -295,7 +296,7 @@ func (j backupCleanupJob) Run(_ context.Context, _ jobs.Job) error {
 		}
 	}
 	for _, target := range j.migrated {
-		removed, err := target.PrunePreMigration(j.directory, preMigrationCopiesKept)
+		removed, err := target.PrunePreMigration(ctx, j.directory, preMigrationCopiesKept)
 		if err != nil {
 			return fmt.Errorf("clean pre-migration copies of %s: %w", target.Name(), err)
 		}

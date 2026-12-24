@@ -256,6 +256,12 @@ never hold the writer. A copy pins the log while it runs, so checkpoints wait fo
 would push every real one out of the rotation. Backups are written `0600`, as the live file is.
 `config.yml`'s `backup.schedule` and `backup.keep` are still accepted but ignored, with a warning.
 
+**Every copy is checked.** `store.Backup` runs `quick_check` on the live database (at most two minutes; a check that
+does not finish is logged, not held against it) and on the copy. A finding in either keeps the copy as `<name>...damaged`
+(or, when `VACUUM INTO` itself fails on a damaged page, a note of the error under that name). Such a file is never listed
+as a backup, restored or pruned, and health reports it until a later backup passes. Pruning never removes the newest copy
+or bundle that still passes its check, even where the count or age rule would.
+
 **The Backup task writes one bundle**, `solarr-backup.<timestamp>.tar.zst`, holding a copy of each of the four databases
 and `config.yml`. Each copy is taken with `VACUUM INTO` into `backups/.staging` and must pass `PRAGMA integrity_check`
 before it is packed; one failing copy fails the whole backup and leaves no bundle. The Clean old backups rule (count or
@@ -292,6 +298,23 @@ unreadable `-wal` when the probe opens the database — including on `SQLITE_NOT
 where SQLite never reads a page — so by the time anything is moved aside there is no
 log left to move. `Restore` still clears stale sidecars, because a user-initiated
 restore runs with no probe in front of it.
+
+**Salvage is the last resort, for `library.db` only.** When no backup can replace it, `store.Salvage` keeps the damaged
+file with its `-wal` and `-shm` as they are under `<db dir>/recovery/<timestamp>/`, builds an empty database from the
+migrations, copies every readable row into it table by table (stepping over unreadable pages), checks the result and only
+then puts it in the damaged file's place. The log names each table that lost rows, and post-restore reconciliation runs.
+`solarr salvage` does the same by hand with the server stopped; both refuse a database that passes its check, and if not
+one row can be read the process refuses to start as before.
+
+- **Rows whose parent was lost** are resolved as the schema says: `ON DELETE SET NULL` empties the column, anything else
+  removes the row, until `foreign_key_check` is empty. A dangling row would stop the next migration. The ids of lost rows
+  are not handed out again (`id_high_water`).
+- **Derived tables** are filled anew, since triggers are off during the copy: title search, sort keys, tag counts. The
+  `counter` table has its own sweeps.
+- **Disk**: an attempt needs three times the size of the damaged files and says so if that is not free. Its working copy
+  is always removed, and a failed attempt removes its whole folder, so a restart loop cannot fill the disk.
+
+Backup rotation removes nothing when no copy passes its check: a share that stops answering fails them all for a moment.
 
 ## The library sweep
 

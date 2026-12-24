@@ -46,12 +46,24 @@ type Module struct {
 	Searching
 	// AcoustIDConfigured says an AcoustID key is stored; nil skips the health check.
 	AcoustIDConfigured func() bool
+	// AcoustIDUserKeyMissing says an application key is stored without the user key lookups need from 2027; nil skips it.
+	AcoustIDUserKeyMissing func() bool
 }
 
-// HealthChecks implements media.Healthy: without an AcoustID key, files carrying no tags cannot be recognised.
+// HealthChecks implements media.Healthy: without AcoustID's keys, files carrying no tags cannot be recognised.
 func (m Module) HealthChecks(libraries int) []media.HealthCheck {
-	if libraries == 0 || m.AcoustIDConfigured == nil || m.AcoustIDConfigured() {
+	if libraries == 0 || m.AcoustIDConfigured == nil {
 		return nil
+	}
+	if m.AcoustIDConfigured() {
+		if m.AcoustIDUserKeyMissing == nil || !m.AcoustIDUserKeyMissing() {
+			return nil
+		}
+		return []media.HealthCheck{{
+			ID: "music_no_acoustid_user_key", Severity: media.HealthWarning,
+			Message: "AcoustID refuses lookups without your own user key from 1 January 2027: add it under Metadata.",
+			Link:    "/settings/metadata",
+		}}
 	}
 	return []media.HealthCheck{{
 		ID: "music_no_acoustid_key", Severity: media.HealthWarning,

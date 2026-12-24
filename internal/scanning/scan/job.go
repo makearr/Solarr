@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -400,9 +401,36 @@ const (
 	massVanishShare = 20
 )
 
+// A folder below the root with more than subtreeFloor files that loses more than half of them is held the same way,
+// however small a share of the root that is: a file system mounted inside the root has gone missing.
+const subtreeFloor = 100
+
 // MassVanish reports whether vanishing paths out of a root's total are too many to believe without a person.
 func MassVanish(vanishing, total int64) bool {
 	return vanishing > massVanishFloor && vanishing*massVanishShare > total
+}
+
+// lostSubtree names the outermost folder below the root that lost more than half of its more than subtreeFloor files,
+// "" when none did. vanishing are the paths a sweep would mark, relative to the root.
+func (j *Job) lostSubtree(ctx context.Context, rootID int64, vanishing []string) (string, error) {
+	lost := map[string]int{}
+	for _, relPath := range vanishing {
+		for directory := path.Dir(relPath); directory != "."; directory = path.Dir(directory) {
+			lost[directory]++
+		}
+	}
+	// Losing half of more than subtreeFloor files takes more than half of subtreeFloor.
+	candidates := slices.DeleteFunc(slices.Sorted(maps.Keys(lost)), func(directory string) bool { return lost[directory] <= subtreeFloor/2 })
+	for _, directory := range candidates {
+		below, err := j.physical.PresentPathsBelow(ctx, rootID, directory)
+		if err != nil {
+			return "", err
+		}
+		if len(below) > subtreeFloor && lost[directory]*2 > len(below) {
+			return directory, nil
+		}
+	}
+	return "", nil
 }
 
 // keepUnreadable notes the known files below a directory Solarr may not read as seen: it is no evidence that they are gone.
@@ -432,14 +460,25 @@ func (j *Job) markMissing(ctx context.Context, root settings.RootFolder, sweptTh
 		j.logger.Warn("mark missing failed", slog.Int64("root_folder_id", root.ID), slog.Any("error", err))
 		return false
 	}
-	if MassVanish(vanishing, total) {
+	var subtree string
+	if vanishing > subtreeFloor/2 && !MassVanish(vanishing, total) {
+		paths, err := j.physical.VanishingPaths(ctx, root.ID, sweptThrough)
+		if err == nil {
+			subtree, err = j.lostSubtree(ctx, root.ID, paths)
+		}
+		if err != nil {
+			j.logger.Warn("mark missing failed", slog.Int64("root_folder_id", root.ID), slog.Any("error", err))
+			return false
+		}
+	}
+	if subtree != "" || MassVanish(vanishing, total) {
 		if err := j.scans.HoldVanished(ctx, root.ID, vanishing, sweptThrough); err != nil {
 			j.logger.Warn("hold vanished files failed", slog.Int64("root_folder_id", root.ID), slog.Any("error", err))
 		}
-		j.logger.Error("a full scan found most of a root folder's files gone and marked none of them missing; "+
+		j.logger.Error("a full scan found most of a root folder's or one of its folders' files gone and marked none of them missing; "+
 			"if they were deleted on purpose, accept it under Storage -> Root folders",
 			slog.Int64("root_folder_id", root.ID), slog.String("path", root.Path),
-			slog.Int64("vanished", vanishing), slog.Int64("of", total))
+			slog.Int64("vanished", vanishing), slog.Int64("of", total), slog.String("folder", subtree))
 		return false
 	}
 	if err := j.scans.ClearVanished(ctx, root.ID); err != nil {

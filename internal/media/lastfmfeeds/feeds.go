@@ -116,7 +116,7 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 		return nil, false, fmt.Errorf("lastfm: no feed %s of %s: %w", query.Feed.Type, query.Feed.Kind, media.ErrNotWired)
 	}
 	if err != nil {
-		if errors.Is(err, lastfm.ErrNoKey) {
+		if errors.Is(err, lastfm.ErrNoKey) || errors.Is(err, lastfm.ErrUnavailable) {
 			return nil, false, fmt.Errorf("lastfm %s: %w", query.Feed.Type, media.ErrSourceUnavailable)
 		}
 		return nil, false, fmt.Errorf("lastfm %s %s: %w", query.Feed.Kind, query.Feed.Type, err)

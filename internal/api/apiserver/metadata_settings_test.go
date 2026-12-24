@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -313,5 +314,31 @@ func TestTVProviderKeysAndTestsRequireAnAdministrator(t *testing.T) {
 	}
 	if recorder := fixture.do(authedPost(t, cookies, "/api/v1/metadata/tv/providers/tvmaze/test", "")); recorder.Code != http.StatusForbidden {
 		t.Errorf("test: status = %d, want 403", recorder.Code)
+	}
+}
+
+func TestSetAcoustidUserKey_StoresItSealedForAnAdministratorOnly(t *testing.T) {
+	fixture := newWorksFixture(t)
+	cipher, err := secrets.New(testArrCipherKey())
+	if err != nil {
+		t.Fatalf("secrets.New: %v", err)
+	}
+	fixture.cache.EnableSecrets(cipher)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	fixture.createUser(t, "listener", settings.RoleReadonly)
+	const path = "/api/v1/metadata/providers/acoustid/userkey"
+	if recorder := fixture.do(authedPut(t, fixture.signIn(t, "listener"), path, `{"api_key":"k"}`)); recorder.Code != http.StatusForbidden {
+		t.Errorf("listener: status = %d, want 403", recorder.Code)
+	}
+	cookies := fixture.signIn(t, "admin")
+	if recorder := fixture.do(authedPut(t, cookies, path, `{"api_key":"the-user-key"}`)); recorder.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body)
+	}
+	after := fixture.do(authedGet(t, cookies, "/api/v1/metadata/settings"))
+	if !strings.Contains(after.Body.String(), `"acoustid_user_key":{"has_value":true}`) || strings.Contains(after.Body.String(), "the-user-key") {
+		t.Errorf("settings = %s", after.Body)
+	}
+	if stored, err := fixture.cache.AcoustIDUserKey(); err != nil || string(stored) != "the-user-key" {
+		t.Errorf("stored = %q, %v", string(stored), err)
 	}
 }

@@ -69,7 +69,7 @@ func TestPruneBackups_NeverGoesBelowTheEnforcedMinimum(t *testing.T) {
 		fixture.clock.Advance(time.Hour)
 	}
 
-	removed, err := fixture.store.PruneBackups(fixture.backupDir, 1)
+	removed, err := fixture.store.PruneBackups(t.Context(), fixture.backupDir, 1)
 	if err != nil {
 		t.Fatalf("PruneBackups: %v", err)
 	}
@@ -90,7 +90,7 @@ func TestPruneBackups_RemovesOnlyTheOldestBeyondKeep(t *testing.T) {
 		fixture.clock.Advance(time.Hour)
 	}
 
-	removed, err := fixture.store.PruneBackups(fixture.backupDir, 3)
+	removed, err := fixture.store.PruneBackups(t.Context(), fixture.backupDir, 3)
 	if err != nil {
 		t.Fatalf("PruneBackups: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestPruneBackups_NeverTouchesPreMigrationBackups(t *testing.T) {
 		fixture.clock.Advance(time.Hour)
 	}
 
-	if _, err := fixture.store.PruneBackups(fixture.backupDir, 3); err != nil {
+	if _, err := fixture.store.PruneBackups(t.Context(), fixture.backupDir, 3); err != nil {
 		t.Fatalf("PruneBackups: %v", err)
 	}
 
@@ -175,7 +175,7 @@ func TestPruneBackupsOlderThan_KeepsTheNewestThreeWhateverTheirAge(t *testing.T)
 		fixture.clock.Advance(24 * time.Hour)
 	}
 
-	removed, err := fixture.store.PruneBackupsOlderThan(fixture.backupDir, fixture.clock.Now().Add(-48*time.Hour))
+	removed, err := fixture.store.PruneBackupsOlderThan(t.Context(), fixture.backupDir, fixture.clock.Now().Add(-48*time.Hour))
 	if err != nil {
 		t.Fatalf("PruneBackupsOlderThan: %v", err)
 	}
@@ -183,7 +183,7 @@ func TestPruneBackupsOlderThan_KeepsTheNewestThreeWhateverTheirAge(t *testing.T)
 		t.Errorf("removed %v, want the two oldest %v", removed, want)
 	}
 
-	removed, err = fixture.store.PruneBackupsOlderThan(fixture.backupDir, fixture.clock.Now())
+	removed, err = fixture.store.PruneBackupsOlderThan(t.Context(), fixture.backupDir, fixture.clock.Now())
 	if err != nil {
 		t.Fatalf("PruneBackupsOlderThan: %v", err)
 	}
@@ -212,7 +212,7 @@ func TestPrunePreMigration_KeepsTheNewestAndAnythingYoungerThanAWeek(t *testing.
 	}
 	fixture.clock.Advance(day)
 
-	removed, err := fixture.store.PrunePreMigration(fixture.backupDir, 0)
+	removed, err := fixture.store.PrunePreMigration(t.Context(), fixture.backupDir, 0)
 	if err != nil {
 		t.Fatalf("PrunePreMigration: %v", err)
 	}

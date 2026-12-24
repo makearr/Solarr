@@ -1935,6 +1935,41 @@ func (q *Queries) ListUnmeasuredAt(ctx context.Context, arg ListUnmeasuredAtPara
 	return items, nil
 }
 
+const listVanishingPaths = `-- name: ListVanishingPaths :many
+SELECT rel_path FROM library_path
+WHERE root_folder_id = ?1 AND missing_since IS NULL AND last_seen_at < ?2
+ORDER BY rel_path
+`
+
+type ListVanishingPathsParams struct {
+	RootFolderID int64
+	Before       int64
+}
+
+// The paths a full sweep that started at before would mark missing, for the guard over one folder's share of them.
+func (q *Queries) ListVanishingPaths(ctx context.Context, arg ListVanishingPathsParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listVanishingPaths, arg.RootFolderID, arg.Before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var rel_path string
+		if err := rows.Scan(&rel_path); err != nil {
+			return nil, err
+		}
+		items = append(items, rel_path)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVideoFacts = `-- name: ListVideoFacts :many
 SELECT o.id, o.overall_bitrate, o.audio_bitrate, o.video_bitrate, o.size_bytes, o.height, o.duration_ms,
        a.audio_codec, a.video_codec, a.container, a.lossless, a.languages,

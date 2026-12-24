@@ -106,6 +106,7 @@ type Querier interface {
 	BumpMediaServerPending(ctx context.Context, ids any) error
 	CancelMoveJob(ctx context.Context, arg CancelMoveJobParams) (int64, error)
 	ChooseOrganisationLogo(ctx context.Context, arg ChooseOrganisationLogoParams) error
+	ClearCategoryTagCounts(ctx context.Context) error
 	ClearClassificationGenres(ctx context.Context, workID int64) error
 	ClearCrossoverMemberGuesses(ctx context.Context, collectionID int64) error
 	ClearDesiredProfileOverride(ctx context.Context, desiredItemID int64) error
@@ -124,9 +125,13 @@ type Querier interface {
 	// A provider refresh removes only what that provider assigned, never a user's
 	// own curation (ADR-33).
 	ClearProviderTagAssignments(ctx context.Context, arg ClearProviderTagAssignmentsParams) error
+	// Tables derived from others, filled anew after a salvage: rows were copied without the triggers that keep them.
+	ClearTitleSearch(ctx context.Context) error
 	ClearVanished(ctx context.Context, rootFolderID int64) error
 	ClearWorkOrganisationRole(ctx context.Context, arg ClearWorkOrganisationRoleParams) error
 	ClearWorkPartLocal(ctx context.Context, partID int64) error
+	ClearWorkSortKeys(ctx context.Context) error
+	ClearWorkWriteDigests(ctx context.Context) error
 	// A conversion that could not replace a file on a read-only root lands beside it on a writable one: the converted file
 	// takes the original's place in every item, and the original stays as a file nobody judges, plays or counts.
 	CopyPrimaryRolesToObject(ctx context.Context, arg CopyPrimaryRolesToObjectParams) error
@@ -494,10 +499,12 @@ type Querier interface {
 	DropWorkItemsTheTargetHas(ctx context.Context, arg DropWorkItemsTheTargetHasParams) error
 	// Primed so something dispatches the instant a slot frees (section 10.5).
 	EnqueueReady(ctx context.Context, arg EnqueueReadyParams) error
+	FillCategoryTagCounts(ctx context.Context) error
 	FillOrganisationDetails(ctx context.Context, arg FillOrganisationDetailsParams) error
 	FillOrganisationLibrary(ctx context.Context, organisationIds []int64) error
 	// One pass yields a row per role and the any-role row: sqlc expands a slice only once per query.
 	FillPersonLibrary(ctx context.Context, personIds []int64) error
+	FillWorkSortKeys(ctx context.Context) error
 	// The import gate's own check (section 10.3 step 3, ADR-53): exact hashes
 	// only, oshash first since it is the stronger identifier when both exist.
 	// Perceptual columns (chromaprint/phash) are matched separately once
@@ -666,6 +673,10 @@ type Querier interface {
 	// What a library's downloads still on their way will take when they land, so the free-space gate
 	// does not count the same room twice between capacity measurements (ADR-12).
 	InFlightBytesForCategory(ctx context.Context, categoryID int64) (int64, error)
+	IndexOtherPartTitles(ctx context.Context) error
+	IndexOtherWorkTitles(ctx context.Context) error
+	IndexPartTitles(ctx context.Context) error
+	IndexWorkTitles(ctx context.Context) error
 	InsertFinding(ctx context.Context, arg InsertFindingParams) error
 	// Identification attempts (migration 0033). Column lists follow table order.
 	// A "queued" run of a file that keeps its work and waits in no queue is not recorded: the file does not wait in Review.
@@ -1295,6 +1306,8 @@ type Querier interface {
 	ListUnverifiedWorkFilePairs(ctx context.Context, mediaObjectIds any) ([]ListUnverifiedWorkFilePairsRow, error)
 	// Monitored albums below their library's cutoff: what the Cutoff Unmet search walks.
 	ListUpgradableDesiredItems(ctx context.Context, arg ListUpgradableDesiredItemsParams) ([]ListUpgradableDesiredItemsRow, error)
+	// The paths a full sweep that started at before would mark missing, for the guard over one folder's share of them.
+	ListVanishingPaths(ctx context.Context, arg ListVanishingPathsParams) ([]string, error)
 	// What the duplicate screens show of videos: their measured facts and the work each belongs to. ids is a JSON array of media object ids.
 	ListVideoFacts(ctx context.Context, ids any) ([]ListVideoFactsRow, error)
 	// Probed video files under some roots, by id after a cursor: what the missing-subtitles list and sweep walk.
