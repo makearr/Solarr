@@ -83,6 +83,12 @@ and **Undo merge** first shows what goes back. The merged person returns with th
 and pictures. What changed after the merge stays where it is and is counted as such. Two people whose merge you undid
 are not merged automatically again; you can still merge them yourself. The last 1000 merges are kept.
 
+**Provider ids** lists what each provider calls the person. **Forget** takes away an id that belongs to somebody
+else, after showing what stands on the person: works, pictures and follows stay, but nothing gives the id back to
+them by itself, neither a refresh nor a merge. A later release that names that id belongs to a separate person.
+**Take back** allows it again and restores it, unless somebody else holds it by then. Merging the two yourself also
+overrides the refusal.
+
 ## One person, many sources
 
 A person two sources know under different ids (a performer on StashDB and on ThePornDB, an actor on TMDB and TVDB, an

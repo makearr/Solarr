@@ -87,6 +87,10 @@ func mergeArtistLogged(ctx context.Context, tx *sql.Tx, now int64, merge ArtistM
 	}
 	// A person's own merge overrides an earlier undo; the kept one inherits what was refused of the merged one.
 	for _, statement := range []string{
+		// The merged person's forgotten ids stay forgotten; a merge says the rest is one person again.
+		`UPDATE OR IGNORE person_external_refused SET person_id = ?1 WHERE person_id = ?2`,
+		`DELETE FROM person_external_refused WHERE person_id = ?1 AND EXISTS (SELECT 1 FROM person_external_id x
+			WHERE x.person_id = ?2 AND x.provider = person_external_refused.provider AND x.external_id = person_external_refused.external_id)`,
 		`DELETE FROM person_merge_refused WHERE (person_id = ?1 AND other_id = ?2) OR (person_id = ?2 AND other_id = ?1)`,
 		`UPDATE OR IGNORE person_merge_refused SET person_id = ?1 WHERE person_id = ?2`,
 		`UPDATE OR IGNORE person_merge_refused SET other_id = ?1 WHERE other_id = ?2`,
@@ -118,9 +122,13 @@ func mergeArtistLogged(ctx context.Context, tx *sql.Tx, now int64, merge ArtistM
 	return err
 }
 
+// mergeRefused is true for two people a merge was undone between, or one of whom holds an id the other forgot.
 func mergeRefused(ctx context.Context, tx *sql.Tx, a, b int64) (bool, error) {
 	var count int64
-	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM person_merge_refused WHERE (person_id = ?1 AND other_id = ?2) OR (person_id = ?2 AND other_id = ?1)`, a, b).Scan(&count)
+	err := tx.QueryRowContext(ctx, `SELECT
+		(SELECT COUNT(*) FROM person_merge_refused WHERE (person_id = ?1 AND other_id = ?2) OR (person_id = ?2 AND other_id = ?1))
+		+ (SELECT COUNT(*) FROM person_external_refused r JOIN person_external_id x ON x.provider = r.provider AND x.external_id = r.external_id
+			WHERE (r.person_id = ?1 AND x.person_id = ?2) OR (r.person_id = ?2 AND x.person_id = ?1))`, a, b).Scan(&count)
 	return count > 0, err
 }
 

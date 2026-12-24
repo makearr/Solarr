@@ -926,12 +926,35 @@ type PersonExternalID struct {
 	PersonID   int64
 }
 
+type PersonExternalRefused struct {
+	PersonID    int64
+	Provider    string
+	ExternalID  string
+	ForgottenAt int64
+}
+
 type PersonLibrary struct {
 	PersonID   int64
 	CategoryID int64
 	Role       string
 	Works      int64
 	Latest     sql.NullInt64
+}
+
+type PersonMergeLog struct {
+	ID         int64
+	DropID     int64
+	KeepID     int64
+	DropName   string
+	Reason     string
+	MergedAt   int64
+	RevertedAt sql.NullInt64
+	Snapshot   string
+}
+
+type PersonMergeRefused struct {
+	PersonID int64
+	OtherID  int64
 }
 
 type PersonRefresh struct {

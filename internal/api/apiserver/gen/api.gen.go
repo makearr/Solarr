@@ -11726,10 +11726,32 @@ type PersonFact struct {
 	Value string `json:"value"`
 }
 
+// PersonForgottenId defines model for PersonForgottenId.
+type PersonForgottenId struct {
+	ExternalId string `json:"external_id"`
+
+	// HolderId The person who has the id now. Absent when nobody does.
+	HolderId   *int64  `json:"holder_id,omitempty"`
+	HolderName *string `json:"holder_name,omitempty"`
+	Provider   string  `json:"provider"`
+}
+
 // PersonGenreTag defines model for PersonGenreTag.
 type PersonGenreTag struct {
 	Id   int64  `json:"id"`
 	Name string `json:"name"`
+}
+
+// PersonIds defines model for PersonIds.
+type PersonIds struct {
+	// Follows Libraries that follow the person.
+	Follows   int64               `json:"follows"`
+	Forgotten []PersonForgottenId `json:"forgotten"`
+	Held      []PersonProviderId  `json:"held"`
+	Pictures  int64               `json:"pictures"`
+
+	// Works Works the person is credited on.
+	Works int64 `json:"works"`
 }
 
 // PersonLibrary A person's place in one library the caller may read.
@@ -11758,6 +11780,12 @@ type PersonPage struct {
 
 	// NextCursor Empty on the last page, which is how a client knows to stop without one more request that returns nothing.
 	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// PersonProviderId defines model for PersonProviderId.
+type PersonProviderId struct {
+	ExternalId string `json:"external_id"`
+	Provider   string `json:"provider"`
 }
 
 // PersonUnmergeLine defines model for PersonUnmergeLine.
@@ -17612,6 +17640,12 @@ type FollowPersonJSONRequestBody = FollowRequest
 // PreviewPersonFollowJSONRequestBody defines body for PreviewPersonFollow for application/json ContentType.
 type PreviewPersonFollowJSONRequestBody = FollowRequest
 
+// ForgetPersonIDJSONRequestBody defines body for ForgetPersonID for application/json ContentType.
+type ForgetPersonIDJSONRequestBody = PersonProviderId
+
+// RestorePersonIDJSONRequestBody defines body for RestorePersonID for application/json ContentType.
+type RestorePersonIDJSONRequestBody = PersonProviderId
+
 // MergePersonJSONRequestBody defines body for MergePerson for application/json ContentType.
 type MergePersonJSONRequestBody MergePersonJSONBody
 
@@ -18841,6 +18875,15 @@ type ServerInterface interface {
 	// PreviewPersonFollow What following the person into one library would add right now, without following.
 	// (POST /people/{id}/follow/preview)
 	PreviewPersonFollow(w http.ResponseWriter, r *http.Request, id int64)
+	// GetPersonIDs A person's provider ids, the forgotten ones and what stands on the person. Administrator only.
+	// (GET /people/{id}/ids)
+	GetPersonIDs(w http.ResponseWriter, r *http.Request, id int64)
+	// ForgetPersonID Take a wrong provider id from a person. Administrator only.
+	// (POST /people/{id}/ids/forget)
+	ForgetPersonID(w http.ResponseWriter, r *http.Request, id int64)
+	// RestorePersonID Take back a forgotten provider id. Administrator only.
+	// (POST /people/{id}/ids/restore)
+	RestorePersonID(w http.ResponseWriter, r *http.Request, id int64)
 	// ListPersonKnownFor What the providers know a person for, newest first, each marked with the library's work when it holds it.
 	// (GET /people/{id}/known-for)
 	ListPersonKnownFor(w http.ResponseWriter, r *http.Request, id int64, params ListPersonKnownForParams)
@@ -21492,6 +21535,24 @@ func (_ Unimplemented) FollowPerson(w http.ResponseWriter, r *http.Request, id i
 // PreviewPersonFollow What following the person into one library would add right now, without following.
 // (POST /people/{id}/follow/preview)
 func (_ Unimplemented) PreviewPersonFollow(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPersonIDs A person's provider ids, the forgotten ones and what stands on the person. Administrator only.
+// (GET /people/{id}/ids)
+func (_ Unimplemented) GetPersonIDs(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ForgetPersonID Take a wrong provider id from a person. Administrator only.
+// (POST /people/{id}/ids/forget)
+func (_ Unimplemented) ForgetPersonID(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RestorePersonID Take back a forgotten provider id. Administrator only.
+// (POST /people/{id}/ids/restore)
+func (_ Unimplemented) RestorePersonID(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32293,6 +32354,84 @@ func (siw *ServerInterfaceWrapper) PreviewPersonFollow(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetPersonIDs operation middleware
+func (siw *ServerInterfaceWrapper) GetPersonIDs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPersonIDs(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ForgetPersonID operation middleware
+func (siw *ServerInterfaceWrapper) ForgetPersonID(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgetPersonID(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestorePersonID operation middleware
+func (siw *ServerInterfaceWrapper) RestorePersonID(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestorePersonID(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPersonKnownFor operation middleware
 func (siw *ServerInterfaceWrapper) ListPersonKnownFor(w http.ResponseWriter, r *http.Request) {
 
@@ -40436,6 +40575,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/people/{id}", wrapper.EditPerson)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/people/{id}/ids", wrapper.GetPersonIDs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/people/{id}/ids/forget", wrapper.ForgetPersonID)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/people/{id}/ids/restore", wrapper.RestorePersonID)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/people/{id}/merges", wrapper.ListPersonMerges)

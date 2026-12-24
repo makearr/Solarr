@@ -7465,6 +7465,63 @@ export interface paths {
         patch: operations["editPerson"];
         trace?: never;
     };
+    "/people/{id}/ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A person's provider ids, the forgotten ones and what stands on the person. Administrator only. */
+        get: operations["getPersonIDs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/people/{id}/ids/forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a wrong provider id from a person. Administrator only.
+         * @description The id is not given back to them automatically, neither by a refresh nor by a merge. What it brought (works, pictures, follows) stays.
+         */
+        post: operations["forgetPersonID"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/people/{id}/ids/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back a forgotten provider id. Administrator only.
+         * @description The person gets the id again unless somebody else holds it by now.
+         */
+        post: operations["restorePersonID"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/people/{id}/merges": {
         parameters: {
             query?: never;
@@ -11079,6 +11136,36 @@ export interface components {
             reason: "manual" | "same_name" | "two_sources" | "wikidata";
             /** Format: date-time */
             merged_at: string;
+        };
+        PersonProviderId: {
+            provider: string;
+            external_id: string;
+        };
+        PersonForgottenId: {
+            provider: string;
+            external_id: string;
+            /**
+             * Format: int64
+             * @description The person who has the id now. Absent when nobody does.
+             */
+            holder_id?: number;
+            holder_name?: string;
+        };
+        PersonIds: {
+            held: components["schemas"]["PersonProviderId"][];
+            forgotten: components["schemas"]["PersonForgottenId"][];
+            /**
+             * Format: int64
+             * @description Works the person is credited on.
+             */
+            works: number;
+            /**
+             * Format: int64
+             * @description Libraries that follow the person.
+             */
+            follows: number;
+            /** Format: int64 */
+            pictures: number;
         };
         PersonUnmergeLine: {
             /** @description The kind of row, by its table: credit, person_external_id, person_alias, tag_assignment, subscription, favorite, artwork, subject_release_filter, arr_link or work (works they lead). */
@@ -30114,6 +30201,85 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getPersonIDs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ids. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonIds"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    forgetPersonID: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonProviderId"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    restorePersonID: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonProviderId"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];

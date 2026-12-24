@@ -91,6 +91,7 @@ type Querier interface {
 	AggregateSizePerHour(ctx context.Context) ([]AggregateSizePerHourRow, error)
 	// Files still waiting in the manual identification queue, per root folder.
 	AggregateUnidentifiedByRoot(ctx context.Context) ([]AggregateUnidentifiedByRootRow, error)
+	AllowPersonExternalID(ctx context.Context, arg AllowPersonExternalIDParams) (int64, error)
 	// Taking such an entry off is the person's word that the release may be taken as it is.
 	AllowRefusedRelease(ctx context.Context, id int64) error
 	// Whether any unverified work exists (only local ids, D6), so a scan skips the per-file check on a library with none.
@@ -404,6 +405,7 @@ type Querier interface {
 	DeleteOrphanRecommendations(ctx context.Context, arg DeleteOrphanRecommendationsParams) error
 	DeletePerson(ctx context.Context, id int64) error
 	DeletePersonArtwork(ctx context.Context, subjectID int64) error
+	DeletePersonExternalID(ctx context.Context, arg DeletePersonExternalIDParams) (int64, error)
 	// What the winner already had stays; the loser's duplicates go with it.
 	DeletePersonFavorites(ctx context.Context, subjectID int64) error
 	DeletePersonSubscriptions(ctx context.Context, subjectID int64) error
@@ -962,6 +964,8 @@ type Querier interface {
 	ListFindingsByBatch(ctx context.Context, arg ListFindingsByBatchParams) ([]Finding, error)
 	// The episode titles of the files a folder already holds, by path, for telling an episode's title from one shared by several files.
 	ListFolderFileTitles(ctx context.Context, arg ListFolderFileTitlesParams) ([]ListFolderFileTitlesRow, error)
+	// The forgotten ids of a person, with who holds each now.
+	ListForgottenPersonIDs(ctx context.Context, personID int64) ([]ListForgottenPersonIDsRow, error)
 	// Episodes of the series in a franchise of two or more series of a library, to find the events that run across them.
 	ListFranchiseEpisodes(ctx context.Context, arg ListFranchiseEpisodesParams) ([]ListFranchiseEpisodesRow, error)
 	ListFranchiseExternalIDsOfType(ctx context.Context, mediaType string) ([]ListFranchiseExternalIDsOfTypeRow, error)
@@ -1624,6 +1628,8 @@ type Querier interface {
 	ObjectHasRecycleEntry(ctx context.Context, mediaObjectID sql.NullInt64) (bool, error)
 	// Pause, resume and cancel say how many rows changed so a job in the wrong state is told apart from a missing one.
 	PauseMoveJob(ctx context.Context, id int64) (int64, error)
+	// What stands on a person, shown before one of their ids is forgotten.
+	PersonDependents(ctx context.Context, personID int64) (PersonDependentsRow, error)
 	PickNeededAlphabetical(ctx context.Context, arg PickNeededAlphabeticalParams) ([]PickNeededAlphabeticalRow, error)
 	// The far end of the alphabet outside one top-level folder: a probe after failures must not land next to the files that failed.
 	PickNeededFarAway(ctx context.Context, arg PickNeededFarAwayParams) ([]PickNeededFarAwayRow, error)
@@ -1696,6 +1702,7 @@ type Querier interface {
 	// Recycled bytes count against the free-space gate, so they are summed per
 	// root rather than assumed to be free (ADR-12).
 	RecycledBytesForRoot(ctx context.Context, rootFolderID sql.NullInt64) (int64, error)
+	RefusePersonExternalID(ctx context.Context, arg RefusePersonExternalIDParams) error
 	ReleaseIdentificationHold(ctx context.Context, mediaObjectID int64) error
 	RelocateLibraryPath(ctx context.Context, arg RelocateLibraryPathParams) (int64, error)
 	// A pass that no longer finds a work in a franchise takes it out; one a person put there stays.

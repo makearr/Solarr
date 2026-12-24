@@ -11283,6 +11283,70 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /people/{id}/ids:
+    get:
+      operationId: getPersonIDs
+      tags: [people]
+      summary: A person's provider ids, the forgotten ones and what stands on the person. Administrator only.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: The ids.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PersonIds" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /people/{id}/ids/forget:
+    post:
+      operationId: forgetPersonID
+      tags: [people]
+      summary: Take a wrong provider id from a person. Administrator only.
+      description: The id is not given back to them automatically, neither by a refresh nor by a merge. What it brought (works, pictures, follows) stays.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonProviderId" }
+      responses:
+        "204": { description: Done. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /people/{id}/ids/restore:
+    post:
+      operationId: restorePersonID
+      tags: [people]
+      summary: Take back a forgotten provider id. Administrator only.
+      description: The person gets the id again unless somebody else holds it by now.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonProviderId" }
+      responses:
+        "204": { description: Done. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /people/{id}/merges:
     get:
       operationId: listPersonMerges
@@ -15542,6 +15606,36 @@ components:
         name: { type: string, description: The merged person's name. }
         reason: { type: string, enum: [manual, same_name, two_sources, wikidata] }
         merged_at: { type: string, format: date-time }
+    PersonProviderId:
+      type: object
+      required: [provider, external_id]
+      properties:
+        provider: { type: string }
+        external_id: { type: string }
+
+    PersonForgottenId:
+      type: object
+      required: [provider, external_id]
+      properties:
+        provider: { type: string }
+        external_id: { type: string }
+        holder_id: { type: integer, format: int64, description: The person who has the id now. Absent when nobody does. }
+        holder_name: { type: string }
+
+    PersonIds:
+      type: object
+      required: [held, forgotten, works, follows, pictures]
+      properties:
+        held:
+          type: array
+          items: { $ref: "#/components/schemas/PersonProviderId" }
+        forgotten:
+          type: array
+          items: { $ref: "#/components/schemas/PersonForgottenId" }
+        works: { type: integer, format: int64, description: Works the person is credited on. }
+        follows: { type: integer, format: int64, description: Libraries that follow the person. }
+        pictures: { type: integer, format: int64 }
+
     PersonUnmergeLine:
       type: object
       required: [table, restored, skipped]

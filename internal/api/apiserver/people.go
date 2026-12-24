@@ -3,6 +3,7 @@ package apiserver
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -140,7 +141,14 @@ type PersonEditor interface {
 	Merges(ctx context.Context, personID int64) ([]gen.PersonMergeEntry, error)
 	// Unmerge undoes one of them, or with preview says what that would do; ErrMergeGone when it cannot be undone.
 	Unmerge(ctx context.Context, personID, mergeID int64, preview bool) ([]gen.PersonUnmergeLine, error)
+	// IDs are a person's provider ids; ForgetID and RestoreID answer ErrPersonIDGone for one that is not there.
+	IDs(ctx context.Context, personID int64) (gen.PersonIds, error)
+	ForgetID(ctx context.Context, personID int64, id gen.PersonProviderId) error
+	RestoreID(ctx context.Context, personID int64, id gen.PersonProviderId) error
 }
+
+// ErrPersonIDGone is an id the person does not hold, or has not forgotten.
+var ErrPersonIDGone = errors.New("the person has no such id")
 
 // ErrMergeGone is a merge that was undone already, or whose kept person or old id is taken.
 var ErrMergeGone = errors.New("this merge cannot be undone")
@@ -181,6 +189,60 @@ func (s *Server) UndoPersonMerge(w http.ResponseWriter, r *http.Request, id, mer
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, nonNil(lines))
+}
+
+// GetPersonIDs lists a person's provider ids, held and forgotten.
+func (s *Server) GetPersonIDs(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.personEditor == nil {
+		s.unavailable(w, "people are not available")
+		return
+	}
+	ids, err := s.personEditor.IDs(r.Context(), id)
+	if err != nil {
+		s.writePersonError(w, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, ids)
+}
+
+// ForgetPersonID takes a wrong id from a person.
+func (s *Server) ForgetPersonID(w http.ResponseWriter, r *http.Request, id int64) {
+	s.changePersonID(w, r, id, PersonEditor.ForgetID)
+}
+
+// RestorePersonID takes a forgetting back.
+func (s *Server) RestorePersonID(w http.ResponseWriter, r *http.Request, id int64) {
+	s.changePersonID(w, r, id, PersonEditor.RestoreID)
+}
+
+func (s *Server) changePersonID(w http.ResponseWriter, r *http.Request, id int64,
+	change func(PersonEditor, context.Context, int64, gen.PersonProviderId) error,
+) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.personEditor == nil {
+		s.unavailable(w, "people are not available")
+		return
+	}
+	var body gen.PersonProviderId
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		s.badRequest(w, "the body is not valid")
+		return
+	}
+	err := change(s.personEditor, r.Context(), id, body)
+	if errors.Is(err, ErrPersonIDGone) {
+		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", err.Error())
+		return
+	}
+	if err != nil {
+		s.writePersonError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // routeListPeople parses the query string into the generated parameters.

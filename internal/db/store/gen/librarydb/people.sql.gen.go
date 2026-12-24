@@ -146,6 +146,24 @@ func (q *Queries) AddTagSelfClosure(ctx context.Context, arg AddTagSelfClosurePa
 	return err
 }
 
+const allowPersonExternalID = `-- name: AllowPersonExternalID :execrows
+DELETE FROM person_external_refused WHERE person_id = ? AND provider = ? AND external_id = ?
+`
+
+type AllowPersonExternalIDParams struct {
+	PersonID   int64
+	Provider   string
+	ExternalID string
+}
+
+func (q *Queries) AllowPersonExternalID(ctx context.Context, arg AllowPersonExternalIDParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, allowPersonExternalID, arg.PersonID, arg.Provider, arg.ExternalID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const assignTag = `-- name: AssignTag :exec
 INSERT INTO tag_assignment (tag_id, subject_type, subject_id, source)
 VALUES (?, ?, ?, ?)
@@ -464,6 +482,24 @@ DELETE FROM person WHERE id = ?
 func (q *Queries) DeletePerson(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, deletePerson, id)
 	return err
+}
+
+const deletePersonExternalID = `-- name: DeletePersonExternalID :execrows
+DELETE FROM person_external_id WHERE person_id = ? AND provider = ? AND external_id = ?
+`
+
+type DeletePersonExternalIDParams struct {
+	PersonID   int64
+	Provider   string
+	ExternalID string
+}
+
+func (q *Queries) DeletePersonExternalID(ctx context.Context, arg DeletePersonExternalIDParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deletePersonExternalID, arg.PersonID, arg.Provider, arg.ExternalID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const deleteSubscription = `-- name: DeleteSubscription :exec
@@ -1245,6 +1281,51 @@ func (q *Queries) ListEnabledSubscriptionsOldestRead(ctx context.Context) ([]Sub
 	return items, nil
 }
 
+const listForgottenPersonIDs = `-- name: ListForgottenPersonIDs :many
+SELECT r.provider, r.external_id, x.person_id AS holder_id, p.name AS holder_name
+FROM person_external_refused r
+LEFT JOIN person_external_id x ON x.provider = r.provider AND x.external_id = r.external_id
+LEFT JOIN person p ON p.id = x.person_id
+WHERE r.person_id = ?
+ORDER BY r.forgotten_at DESC, r.provider, r.external_id
+`
+
+type ListForgottenPersonIDsRow struct {
+	Provider   string
+	ExternalID string
+	HolderID   sql.NullInt64
+	HolderName sql.NullString
+}
+
+// The forgotten ids of a person, with who holds each now.
+func (q *Queries) ListForgottenPersonIDs(ctx context.Context, personID int64) ([]ListForgottenPersonIDsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listForgottenPersonIDs, personID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListForgottenPersonIDsRow{}
+	for rows.Next() {
+		var i ListForgottenPersonIDsRow
+		if err := rows.Scan(
+			&i.Provider,
+			&i.ExternalID,
+			&i.HolderID,
+			&i.HolderName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listGenresForPersonDiscography = `-- name: ListGenresForPersonDiscography :many
 SELECT DISTINCT t.id AS tag_id, t.name AS tag_name
 FROM tag_assignment a
@@ -1627,6 +1708,28 @@ func (q *Queries) ListTagsForSubjectWithName(ctx context.Context, arg ListTagsFo
 	return items, nil
 }
 
+const personDependents = `-- name: PersonDependents :one
+SELECT
+  (SELECT COUNT(DISTINCT c.work_id) FROM credit c WHERE c.person_id = ?1) AS works,
+  (SELECT COUNT(*) FROM subscription s WHERE s.subject_type = 'person' AND s.subject_id = ?1) AS follows,
+  (SELECT COUNT(*) FROM artwork a WHERE a.subject_type = 'person' AND a.subject_id = ?1)
+    + (SELECT COUNT(*) FROM person i WHERE i.id = ?1 AND json_extract(i.fields_json, '$.image_url') <> '') AS pictures
+`
+
+type PersonDependentsRow struct {
+	Works    int64
+	Follows  int64
+	Pictures int64
+}
+
+// What stands on a person, shown before one of their ids is forgotten.
+func (q *Queries) PersonDependents(ctx context.Context, personID int64) (PersonDependentsRow, error) {
+	row := q.db.QueryRowContext(ctx, personDependents, personID)
+	var i PersonDependentsRow
+	err := row.Scan(&i.Works, &i.Follows, &i.Pictures)
+	return i, err
+}
+
 const recordPersonRefresh = `-- name: RecordPersonRefresh :exec
 INSERT INTO person_refresh (person_id, refreshed_at) VALUES (?, ?)
 ON CONFLICT (person_id) DO UPDATE SET refreshed_at = excluded.refreshed_at
@@ -1654,6 +1757,27 @@ type RecordSubscriptionReadParams struct {
 
 func (q *Queries) RecordSubscriptionRead(ctx context.Context, arg RecordSubscriptionReadParams) error {
 	_, err := q.db.ExecContext(ctx, recordSubscriptionRead, arg.SubscriptionID, arg.ReadAt)
+	return err
+}
+
+const refusePersonExternalID = `-- name: RefusePersonExternalID :exec
+INSERT OR REPLACE INTO person_external_refused (person_id, provider, external_id, forgotten_at) VALUES (?, ?, ?, ?)
+`
+
+type RefusePersonExternalIDParams struct {
+	PersonID    int64
+	Provider    string
+	ExternalID  string
+	ForgottenAt int64
+}
+
+func (q *Queries) RefusePersonExternalID(ctx context.Context, arg RefusePersonExternalIDParams) error {
+	_, err := q.db.ExecContext(ctx, refusePersonExternalID,
+		arg.PersonID,
+		arg.Provider,
+		arg.ExternalID,
+		arg.ForgottenAt,
+	)
 	return err
 }
 

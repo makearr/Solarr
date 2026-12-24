@@ -31,6 +31,7 @@ import { FollowPanel } from "./FollowPanel";
 import { PersonPicker } from "./PersonPicker";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
+import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { Zoomable } from "@/ui/Lightbox";
 import { IgnoreHeldButton } from "@/ui/IgnoreButton";
 import { HeartButton } from "@/ui/HeartButton";
@@ -75,6 +76,7 @@ export function PersonPage() {
   const monitorAll = usePersonAction(id, "/people/{id}/monitor-all");
   const [editing, setEditing] = useState(false);
   const [merging, setMerging] = useState(false);
+  const [showingIds, setShowingIds] = useState(false);
   const { ask, dialog } = useConfirm();
   const remove = useMutation({
     mutationFn: async () => {
@@ -149,6 +151,7 @@ export function PersonPage() {
                 <>
                   <Button onClick={() => setEditing(true)}>{t("mediaServers.edit")}</Button>
                   <Button onClick={() => setMerging(true)}>{t("categories.mergeInto")}</Button>
+                  <Button onClick={() => setShowingIds(true)}>{t("personPage.providerIds")}</Button>
                 </>
               )}
               {administrator && leads && (
@@ -266,6 +269,7 @@ export function PersonPage() {
         {sectionIds.length === 0 && <p className="text-sm text-ink-muted">{t("personPage.noWorkInYour")}</p>}
         {editing && <EditPerson person={person} onClose={() => setEditing(false)} />}
         {merging && <MergePerson person={person} onClose={() => setMerging(false)} />}
+        {showingIds && <PersonIds person={person} onClose={() => setShowingIds(false)} />}
         {dialog}
 
         {profiled.length > 0 && <KnownForSection personId={person.id} categoryIds={profiled} />}
@@ -565,6 +569,69 @@ function UndoPersonMerge({ personId, merge, onClose }: { personId: number; merge
         {preview.data && preview.data.length === 0 && <p>{t("personPage.unmerge.nameOnly")}</p>}
         {preview.isError && <Failed error={preview.error}>{t("work.merge.undoFailed")}</Failed>}
         {undo.isError && <Failed error={undo.error}>{t("work.merge.undoFailed")}</Failed>}
+      </div>
+    </Dialog>
+  );
+}
+
+/** The person's ids at providers: a wrong one is forgotten, and can be taken back. */
+function PersonIds({ person, onClose }: { person: PersonDetail; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [forgetting, setForgetting] = useState<components["schemas"]["PersonProviderId"]>();
+  const ids = useQuery({ queryKey: ["person-ids", person.id], queryFn: () => ok(api.GET("/people/{id}/ids", { params: { path: { id: person.id } } })) });
+  const change = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: ({ path, id }: { path: "/people/{id}/ids/forget" | "/people/{id}/ids/restore"; id: components["schemas"]["PersonProviderId"] }) =>
+      ok(api.POST(path, { params: { path: { id: person.id } }, body: { provider: id.provider, external_id: id.external_id } })),
+    onSuccess: () => {
+      setForgetting(undefined);
+      void queryClient.invalidateQueries({ queryKey: ["person"] });
+      return queryClient.invalidateQueries({ queryKey: ["person-ids", person.id] });
+    },
+  });
+  if (forgetting && ids.data) {
+    return (
+      <ConfirmDialog
+        title={t("personPage.forgetIdOf", { provider: forgetting.provider, id: forgetting.external_id, name: person.name })}
+        consequence={t("personPage.forgetExplained", { works: ids.data.works, pictures: ids.data.pictures, follows: ids.data.follows })}
+        confirmLabel={t("personPage.forgetId")}
+        cancelLabel={t("mediaServers.cancel")}
+        danger
+        busy={change.isPending}
+        onConfirm={() => change.mutate({ path: "/people/{id}/ids/forget", id: forgetting })}
+        onCancel={() => setForgetting(undefined)}
+      >
+        {ids.data.held.length === 1 && <p className="text-sm">{t("personPage.theirOnlyId")}</p>}
+        {change.isError && <Failed error={change.error}>{t("personPage.idNotChanged")}</Failed>}
+      </ConfirmDialog>
+    );
+  }
+  // One list in a fixed order, so forgetting changes a row's button and moves nothing.
+  const rows = [
+    ...(ids.data?.held ?? []).map((id) => ({ ...id, forgotten: false, holder: undefined })),
+    ...(ids.data?.forgotten ?? []).map((id) => ({ ...id, forgotten: true, holder: id.holder_name })),
+  ].sort((a, b) => `${a.provider} ${a.external_id}`.localeCompare(`${b.provider} ${b.external_id}`));
+  return (
+    <Dialog title={t("personPage.idsOf", { name: person.name })} description={t("personPage.idsExplained")} onClose={onClose}>
+      <div className="flex min-h-32 flex-col gap-2 text-sm">
+        {rows.map((row) => (
+          <div key={`${row.provider} ${row.external_id}`} className="flex items-center justify-between gap-3">
+            <span className={row.forgotten ? "min-w-0 break-all text-ink-muted" : "min-w-0 break-all"}>
+              {row.provider} {row.external_id}
+              {row.forgotten && ` (${row.holder ? t("personPage.forgottenNowWith", { name: row.holder }) : t("personPage.forgotten")})`}
+            </span>
+            <Button
+              className="w-28 shrink-0"
+              busy={change.isPending && change.variables.id.external_id === row.external_id && change.variables.id.provider === row.provider}
+              onClick={() => (row.forgotten ? change.mutate({ path: "/people/{id}/ids/restore", id: row }) : setForgetting(row))}
+            >
+              {row.forgotten ? t("personPage.takeBack") : t("personPage.forget")}
+            </Button>
+          </div>
+        ))}
+        {ids.data && rows.length === 0 && <p className="text-ink-muted">{t("personPage.noIds")}</p>}
+        {ids.isError && <Failed error={ids.error}>{t("personPage.idNotChanged")}</Failed>}
+        {change.isError && <Failed error={change.error}>{t("personPage.idNotChanged")}</Failed>}
       </div>
     </Dialog>
   );

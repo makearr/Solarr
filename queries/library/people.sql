@@ -361,3 +361,29 @@ SELECT value FROM id_high_water WHERE name = ?;
 
 -- name: SetSweepCursor :exec
 INSERT INTO id_high_water (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value;
+
+-- name: RefusePersonExternalID :exec
+INSERT OR REPLACE INTO person_external_refused (person_id, provider, external_id, forgotten_at) VALUES (?, ?, ?, ?);
+
+-- name: AllowPersonExternalID :execrows
+DELETE FROM person_external_refused WHERE person_id = ? AND provider = ? AND external_id = ?;
+
+-- name: DeletePersonExternalID :execrows
+DELETE FROM person_external_id WHERE person_id = ? AND provider = ? AND external_id = ?;
+
+-- The forgotten ids of a person, with who holds each now.
+-- name: ListForgottenPersonIDs :many
+SELECT r.provider, r.external_id, x.person_id AS holder_id, p.name AS holder_name
+FROM person_external_refused r
+LEFT JOIN person_external_id x ON x.provider = r.provider AND x.external_id = r.external_id
+LEFT JOIN person p ON p.id = x.person_id
+WHERE r.person_id = ?
+ORDER BY r.forgotten_at DESC, r.provider, r.external_id;
+
+-- What stands on a person, shown before one of their ids is forgotten.
+-- name: PersonDependents :one
+SELECT
+  (SELECT COUNT(DISTINCT c.work_id) FROM credit c WHERE c.person_id = sqlc.arg(person_id)) AS works,
+  (SELECT COUNT(*) FROM subscription s WHERE s.subject_type = 'person' AND s.subject_id = sqlc.arg(person_id)) AS follows,
+  (SELECT COUNT(*) FROM artwork a WHERE a.subject_type = 'person' AND a.subject_id = sqlc.arg(person_id))
+    + (SELECT COUNT(*) FROM person i WHERE i.id = sqlc.arg(person_id) AND json_extract(i.fields_json, '$.image_url') <> '') AS pictures;

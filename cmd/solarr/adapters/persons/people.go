@@ -397,6 +397,43 @@ func (a People) Unmerge(ctx context.Context, personID, mergeID int64, preview bo
 	return out, nil
 }
 
+// IDs lists a person's provider ids, held and forgotten.
+func (a People) IDs(ctx context.Context, personID int64) (gen.PersonIds, error) {
+	ids, err := a.People.IDs(ctx, personID)
+	if err != nil {
+		return gen.PersonIds{}, personError(err)
+	}
+	out := gen.PersonIds{Held: []gen.PersonProviderId{}, Forgotten: []gen.PersonForgottenId{}, Works: ids.Works, Follows: ids.Follows, Pictures: ids.Pictures}
+	for _, id := range ids.Held {
+		out.Held = append(out.Held, gen.PersonProviderId{Provider: id.Provider, ExternalId: id.ExternalID})
+	}
+	for _, id := range ids.Forgotten {
+		entry := gen.PersonForgottenId{Provider: id.Provider, ExternalId: id.ExternalID}
+		if id.HolderID != 0 {
+			entry.HolderId, entry.HolderName = &id.HolderID, &id.HolderName
+		}
+		out.Forgotten = append(out.Forgotten, entry)
+	}
+	return out, nil
+}
+
+// ForgetID takes a wrong id from a person.
+func (a People) ForgetID(ctx context.Context, personID int64, id gen.PersonProviderId) error {
+	return personIDError(a.People.ForgetID(ctx, personID, library.PersonID{Provider: id.Provider, ExternalID: id.ExternalId}))
+}
+
+// RestoreID takes a forgetting back.
+func (a People) RestoreID(ctx context.Context, personID int64, id gen.PersonProviderId) error {
+	return personIDError(a.People.RestoreID(ctx, personID, library.PersonID{Provider: id.Provider, ExternalID: id.ExternalId}))
+}
+
+func personIDError(err error) error {
+	if errors.Is(err, library.ErrNoSuchPersonID) {
+		return fmt.Errorf("%w: %w", apiserver.ErrPersonIDGone, err)
+	}
+	return err
+}
+
 func personError(err error) error {
 	if errors.Is(err, library.ErrPersonNotFound) {
 		return fmt.Errorf("%w: %w", apiserver.ErrPersonNotFound, err)

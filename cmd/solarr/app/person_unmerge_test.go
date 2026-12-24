@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"reflect"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -58,5 +59,38 @@ func TestPersonMerge_IsListedPreviewedAndUndoneOverTheAPI(t *testing.T) {
 	send(http.MethodPost, undo, "", 409)
 	if got := send(http.MethodGet, list, "", 200); string(got) != "[]\n" {
 		t.Errorf("still listed: %s", got)
+	}
+}
+
+func TestPersonID_IsForgottenAndTakenBackOverTheAPI(t *testing.T) {
+	server := newGoldenServer(t)
+	people := library.NewPeople(server.process.library)
+	person, err := people.ResolvePerson(t.Context(), goldenSeededAt, library.PersonLink{Provider: "alpha:person", ExternalID: "a1", Person: library.PersonIdentity{Name: "Ada Vale"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := fmt.Sprintf("/people/%d/ids", person)
+	want := func(method, target, body string, status int, reply string) {
+		t.Helper()
+		code, got := server.send(t, method, target, body)
+		if code != status || (reply != "" && got != reply+"\n") {
+			t.Fatalf("%s %s = %d %s, want %d %s", method, target, code, got, status, reply)
+		}
+	}
+	id := `{"provider":"alpha:person","external_id":"a1"}`
+	held := `{"follows":0,"forgotten":[],"held":[{"external_id":"a1","provider":"alpha:person"}],"pictures":0,"works":0}`
+	forgotten := `{"follows":0,"forgotten":[{"external_id":"a1","provider":"alpha:person"}],"held":[],"pictures":0,"works":0}`
+	want(http.MethodPost, path+"/forget", id, 204, "")
+	want(http.MethodGet, path, "", 200, "")
+	want(http.MethodPost, path+"/forget", id, 404, "")
+	code, got := server.send(t, http.MethodGet, path, "")
+	var a, b any
+	if code != 200 || json.Unmarshal([]byte(got), &a) != nil || json.Unmarshal([]byte(forgotten), &b) != nil || !reflect.DeepEqual(a, b) {
+		t.Fatalf("after forgetting = %d %s", code, got)
+	}
+	want(http.MethodPost, path+"/restore", id, 204, "")
+	code, got = server.send(t, http.MethodGet, path, "")
+	if code != 200 || json.Unmarshal([]byte(got), &a) != nil || json.Unmarshal([]byte(held), &b) != nil || !reflect.DeepEqual(a, b) {
+		t.Fatalf("after taking back = %d %s", code, got)
 	}
 }
