@@ -61,6 +61,8 @@ type StatusError struct {
 	RetryAfter time.Duration
 	// Header is the response's own: some APIs answer a handshake in a refusal (Transmission's 409 session id).
 	Header http.Header
+	// Body is the start of the refusal, only for a client that asked to keep it; never part of Error.
+	Body []byte
 }
 
 func (e *StatusError) Error() string {

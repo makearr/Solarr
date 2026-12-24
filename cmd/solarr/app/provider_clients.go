@@ -84,7 +84,7 @@ func (p *process) wikidataFacts() *wikidata.Cached {
 // rung, on its own ADR-13 bucket at the 3 req/s acoustid.org publishes.
 func (p *process) acoustIDLookup() acoustid.Client {
 	p.acoustIDOnce.Do(func() {
-		p.acoustIDShared = acoustid.New(p.providerClient(acoustid.Name, nil, httpx.ClientConfig{}), "", p.acoustIDKey)
+		p.acoustIDShared = acoustid.New(p.providerClient(acoustid.Name, nil, httpx.ClientConfig{KeepErrorBody: true}), "", p.acoustIDKey, p.acoustIDUserKey)
 	})
 	return p.acoustIDShared
 }
@@ -451,4 +451,13 @@ func backgroundImageGap(host string) time.Duration {
 		}
 	}
 	return 2 * imageMinInterval
+}
+
+func (p *process) acoustIDUserKey() string {
+	key, err := p.cache.AcoustIDUserKey()
+	if err != nil {
+		p.logger.Warn("acoustid user key could not be opened; lookups go without it", "error", err)
+		return ""
+	}
+	return string(key)
 }

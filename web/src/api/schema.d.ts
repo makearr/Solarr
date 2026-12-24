@@ -1582,6 +1582,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/metadata/providers/acoustid/userkey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Store or clear the AcoustID account's own key, which lookups need beside the application key. Administrator only. */
+        put: operations["setAcoustidUserKey"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/metadata/providers/{key}": {
         parameters: {
             query?: never;
@@ -13652,6 +13669,8 @@ export interface components {
             acoustid?: boolean;
             /** @description Whether an AcoustID application key is stored. Read-only here and ignored on a PATCH; it is written through POST /metadata/acoustid/apikey. Never returned, not even masked -- saying whether one exists is all a screen asking for one needs, and decrypting it to render would be gratuitous (ADR-14). */
             acoustid_api_key?: components["schemas"]["SecretMask"];
+            /** @description Whether an AcoustID user key is stored. Read-only here. */
+            acoustid_user_key?: components["schemas"]["SecretMask"];
             /** @description Artist photos and biographies from TheAudioDB where Wikidata has none. Omitted on a PATCH leaves it alone. */
             theaudiodb?: boolean;
             /** @description Whether an own TheAudioDB key is stored; without one the public key is used. Read-only here. */
@@ -18269,6 +18288,35 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    setAcoustidUserKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Empty clears it. */
+                    api_key?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };
     };

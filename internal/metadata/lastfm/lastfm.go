@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 
 	"github.com/makearr/Solarr/internal/platform/httpx"
@@ -24,6 +26,15 @@ var ErrNotFound = errors.New("lastfm: not found")
 
 // ErrNoKey means no key is stored, so nothing is asked.
 var ErrNoKey = errors.New("lastfm: no api key")
+
+// ErrUnavailable means Last.fm answered nothing usable; ErrKeyRefused is the case where it turned the key away.
+var (
+	ErrUnavailable = errors.New("lastfm: not answering")
+	ErrKeyRefused  = fmt.Errorf("lastfm: key refused: %w", ErrUnavailable)
+)
+
+// The codes that turn a key away: invalid, suspended, and "Pro Required" (keys without Last.fm Pro, from 2026-12-01).
+var refusalCodes = []int{10, 26, 33}
 
 // Getter is the one method of httpx.Client this package needs.
 type Getter interface {
@@ -71,6 +82,9 @@ func (e wireError) failure() error {
 	case codeNotFound:
 		return ErrNotFound
 	}
+	if slices.Contains(refusalCodes, e.Code) {
+		return fmt.Errorf("%w: error %d: %s", ErrKeyRefused, e.Code, e.Message)
+	}
 	return fmt.Errorf("lastfm: error %d: %s", e.Code, e.Message)
 }
 
@@ -103,9 +117,27 @@ func (c Client) ask(ctx context.Context, method string, values url.Values, into 
 	values.Set("api_key", key)
 	values.Set("format", "json")
 	if err := c.http.GetJSON(ctx, baseURL+"?"+values.Encode(), maxResponseBytes, into); err != nil {
-		return httpx.ProviderError("lastfm: "+method, err, ErrNotFound)
+		return failedRequest(method, err)
 	}
 	return into.failure()
+}
+
+// failedRequest words a request Last.fm did not answer with a 200; a client keeping error bodies lets its code be read.
+func failedRequest(method string, err error) error {
+	var status *httpx.StatusError
+	if errors.As(err, &status) {
+		var said wireError
+		if json.Unmarshal(status.Body, &said) == nil && slices.Contains(refusalCodes, said.Code) {
+			return fmt.Errorf("%w: %s: %w", ErrKeyRefused, method, err)
+		}
+		if status.Status == http.StatusUnauthorized || status.Status == http.StatusForbidden {
+			return fmt.Errorf("%w: %s: %w", ErrKeyRefused, method, err)
+		}
+	}
+	if errors.Is(err, httpx.ErrCircuitOpen) {
+		return fmt.Errorf("%w: %s: %w", ErrUnavailable, method, err)
+	}
+	return httpx.ProviderError("lastfm: "+method, err, ErrNotFound)
 }
 
 // AlbumInfo reads the listeners and plays of an album by its artist and title.

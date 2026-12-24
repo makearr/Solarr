@@ -270,11 +270,17 @@ A match below 0.70 is dropped, and a match naming nothing identifies nothing. A 
 matcher identifies is named after its release group, not after the folder it sits in: an
 untagged rip lives in "Ripped/CD01", and that is a fact about our directories, not the record.
 
-It needs an **application** API key, free from https://acoustid.org/new-application, entered
-under Settings → Metadata. The key an AcoustID account shows on its own page is a different
-one, for submitting fingerprints, and a lookup refuses it. Stored sealed in `settings.db`
-(`metadata.acoustid.api_key`), never returned by the API — `GET /metadata/settings` says only
-whether one exists, `PUT /metadata/providers/acoustid/apikey` replaces it and an empty key clears it.
+It needs two keys, both entered under Settings → Metadata and stored sealed in `settings.db`,
+neither ever returned by the API:
+
+- the **application** key, free from https://acoustid.org/new-application (`metadata.acoustid.api_key`);
+- the **user** key from your own account page, https://acoustid.org/api-key (`metadata.acoustid.user_key`,
+  `PUT /metadata/providers/acoustid/userkey`). From 1 January 2027 AcoustID refuses a lookup without it
+  (error 21, announced on blog.acoustid.org on 19 November 2026).
+
+Without a user key the lookup is sent with the application key alone; once AcoustID refuses that, the pass
+reports itself disabled until a user key is stored, and health names the missing key from the start.
+
 With no key the pass reports itself disabled and does not fingerprint at all, so identification
 keeps working with one fewer pass. Switching `metadata.acoustid` off does the same with a key
 stored; switching it back on re-runs every file it skipped.

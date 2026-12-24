@@ -2194,6 +2194,26 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
 
+  /metadata/providers/acoustid/userkey:
+    put:
+      operationId: setAcoustidUserKey
+      tags: [settings]
+      summary: Store or clear the AcoustID account's own key, which lookups need beside the application key. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                api_key: { type: string, maxLength: 512, description: Empty clears it. }
+      responses:
+        "204": { description: Stored. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
   /metadata/providers/{key}:
     parameters:
       - { name: key, in: path, required: true, schema: { type: string } }
@@ -18163,6 +18183,9 @@ components:
             /metadata/acoustid/apikey. Never returned, not even masked --
             saying whether one exists is all a screen asking for one needs,
             and decrypting it to render would be gratuitous (ADR-14).
+        acoustid_user_key:
+          allOf: [{ $ref: "#/components/schemas/SecretMask" }]
+          description: Whether an AcoustID user key is stored. Read-only here.
         theaudiodb:
           type: boolean
           description: Artist photos and biographies from TheAudioDB where Wikidata has none. Omitted on a PATCH leaves it alone.

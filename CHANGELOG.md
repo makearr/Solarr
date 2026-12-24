@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- AcoustID has a second key field, the user key of your account: AcoustID refuses lookups without it from 1 January 2027.
+- Last.fm, Discogs, Spotify, ComicVine, Metron, MyAnimeList and AniDB keys can be entered under Settings > Metadata. A Last.fm key refused for lack of Last.fm Pro shows as such, and Discover keeps the other sources.
 - Fixed: an episode whose file is gone from the library could not be imported again; the import took the missing file for a copy it still holds.
 - A skipped import says why in its row, and a video below 30 MB is reported as taken for a sample instead of "no library holds what this is".
 - Fixed: the import page's recent paths and the hidden columns of the artist and album lists were not remembered.

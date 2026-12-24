@@ -54,6 +54,9 @@ const NOTES: Record<string, string> = {
   whisparr: "Whisparr's own metadata server, backed by ThePornDB: scenes with their performers, sites and genres. No key.",
   stashdb: t("metadataSettings.theCommunityDatabaseStashAnd"),
   theporndb: t("metadataSettings.scenesPerformersSitesAndMoviesWith"),
+  lastfm: t("metadataSettings.lastfmNeedsPro"),
+  spotify: t("metadataSettings.spotifyKeyForm"),
+  metron: t("metadataSettings.metronKeyForm"),
   fansdb: "StashDB's sister database for fan-platform creators and their scenes. Needs your own key.",
 };
 
@@ -67,6 +70,13 @@ const KEY_SIGNUP: Record<string, { url: string; label: string }> = {
   theporndb: { url: "https://theporndb.net/user/api-tokens", label: t("metadataSettings.theporndbNetUserApiTokens") },
   fansdb: { url: "https://fansdb.cc/users/me", label: t("metadataSettings.fansdbCcYourAccount") },
   googlebooks: { url: "https://console.cloud.google.com/apis/library/books.googleapis.com", label: "console.cloud.google.com" },
+  lastfm: { url: "https://www.last.fm/api/account/create", label: t("metadataSettings.lastfmKeyPage") },
+  discogs: { url: "https://www.discogs.com/settings/developers", label: t("metadataSettings.discogsKeyPage") },
+  spotify: { url: "https://developer.spotify.com/dashboard", label: t("metadataSettings.spotifyKeyPage") },
+  comicvine: { url: "https://comicvine.gamespot.com/api/", label: t("metadataSettings.comicvineKeyPage") },
+  metron: { url: "https://metron.cloud/accounts/signup/", label: t("metadataSettings.metronKeyPage") },
+  myanimelist: { url: "https://myanimelist.net/apiconfig", label: t("metadataSettings.myanimelistKeyPage") },
+  anidb: { url: "https://anidb.net/software/add", label: t("metadataSettings.anidbKeyPage") },
 };
 
 /** One overview of every metadata provider: what it serves, whether it is on, and its key. The order a library asks them
@@ -178,6 +188,20 @@ function useKeySaver(provider: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["metadata-settings"] });
       void queryClient.invalidateQueries({ queryKey: ["metadata-providers"] });
+    },
+  });
+}
+
+/** The AcoustID account key sits beside the application key, under its own endpoint. */
+function useAcoustidUserKeySaver() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: async (key: string) => {
+      await ok(api.PUT("/metadata/providers/acoustid/userkey", { body: { api_key: key } }));
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["metadata-settings"] });
     },
   });
 }
@@ -366,6 +390,7 @@ function ProviderDetails({
   const tvdb = useKeySaver("tvdb");
   const audiodb = useKeySaver("theaudiodb");
   const acoustid = useKeySaver("acoustid");
+  const acoustidUser = useAcoustidUserKeySaver();
   const failed = <p className="text-xs text-danger">{t("metadataSettings.thatKeyCouldNot")}</p>;
   switch (providerKey) {
     case "brainzmash":
@@ -420,6 +445,12 @@ function ProviderDetails({
             </a> })}
           </ApiKeyForm>
           {acoustid.isError && failed}
+          <ApiKeyForm key={`acoustid-user-${String(settings.acoustid_user_key?.has_value ?? false)}`} label={t("metadataSettings.acoustidUserKey")} unset={t("metadataSettings.notSet")} stored={settings.acoustid_user_key?.has_value ?? false} onSave={(key) => acoustidUser.mutate(key)} busy={acoustidUser.isPending}>
+            {tr("metadataSettings.acoustidUserKeyHelp", { link: <a href="https://acoustid.org/api-key" target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
+              {t("metadataSettings.acoustidOrgApiKey")}
+            </a> })}
+          </ApiKeyForm>
+          {acoustidUser.isError && failed}
         </>
       );
     case "skyhook":
@@ -437,7 +468,7 @@ function GenericKeyForm({ provider }: { provider: Provider }) {
   return (
     <>
       <ApiKeyForm key={`${provider.key}-${String(provider.key_stored)}`} label={t("metadataSettings.key", { label: provider.label })} unset={t("metadataSettings.notSet")} stored={provider.key_stored} onSave={(key) => save.mutate(key)} busy={save.isPending}>
-        {t("metadataSettings.freeGetOneAt")}{" "}
+        {provider.key === "lastfm" ? t("metadataSettings.getOneAt") : t("metadataSettings.freeGetOneAt")}{" "}
         <a href={signup?.url} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
           {signup?.label}
         </a>
