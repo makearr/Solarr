@@ -281,6 +281,10 @@ func PruneBundles(ctx context.Context, fsys fsx.FS, directory, scratch string, k
 			return nil, err
 		}
 	}
+	// A share that stops answering fails every check for a while: that is no reason to delete.
+	if healthy == "" {
+		return nil, nil
+	}
 	var removed []string
 	for _, path := range selected {
 		if path == healthy {

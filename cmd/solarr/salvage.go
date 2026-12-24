@@ -8,11 +8,11 @@ import (
 	"log/slog"
 	"path/filepath"
 
+	"github.com/makearr/Solarr/cmd/solarr/app"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/config"
 	"github.com/makearr/Solarr/internal/platform/fsx"
-	"github.com/makearr/Solarr/migrations"
 )
 
 // runSalvage rebuilds a damaged library.db from what can still be read; serve does the same by itself when no backup
@@ -32,26 +32,21 @@ func runSalvage(args []string, out, errOut io.Writer) error {
 	if err := config.CheckDirectories(fsys, loaded).OrNil(); err != nil {
 		return err
 	}
-	report, err := store.Salvage(context.Background(), clock.NewSystem(), store.Config{
+	report, err := app.SalvageLibrary(context.Background(), clock.NewSystem(), store.Config{
 		Name: "library", Path: filepath.Join(loaded.Paths.DBDir, "library.db"), FS: fsys, Logger: slog.New(slog.DiscardHandler),
 		BusyTimeout: loaded.Database.BusyTimeout.AsDuration(), PageSize: loaded.Database.PageSize, CacheSizeKB: loaded.Database.CacheSizeKB,
-	}, filepath.Join(loaded.Paths.DBDir, "recovery"), func(ctx context.Context, s *store.Store, scratch string) error {
-		owner, err := migrations.Library()
-		if err != nil {
-			return err
-		}
-		return store.Migrate(ctx, s, scratch, owner)
-	})
+	}, loaded.Paths.DBDir)
 	if err != nil {
 		return err
 	}
 	for _, table := range report.Tables {
-		if table.Damaged {
+		if table.Damaged || table.Removed > 0 {
 			expected := "unknown"
 			if table.Expected >= 0 {
 				expected = fmt.Sprint(table.Expected)
 			}
-			if _, err := fmt.Fprintf(out, "%s: kept %d of %s rows\n", table.Name, table.Copied, expected); err != nil {
+			if _, err := fmt.Fprintf(out, "%s: kept %d of %s rows, %d dropped for a lost parent\n",
+				table.Name, table.Copied, expected, table.Removed); err != nil {
 				return err
 			}
 		}

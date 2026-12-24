@@ -306,6 +306,16 @@ then puts it in the damaged file's place. The log names each table that lost row
 `solarr salvage` does the same by hand with the server stopped; both refuse a database that passes its check, and if not
 one row can be read the process refuses to start as before.
 
+- **Rows whose parent was lost** are resolved as the schema says: `ON DELETE SET NULL` empties the column, anything else
+  removes the row, until `foreign_key_check` is empty. A dangling row would stop the next migration. The ids of lost rows
+  are not handed out again (`id_high_water`).
+- **Derived tables** are filled anew, since triggers are off during the copy: title search, sort keys, tag counts. The
+  `counter` table has its own sweeps.
+- **Disk**: an attempt needs three times the size of the damaged files and says so if that is not free. Its working copy
+  is always removed, and a failed attempt removes its whole folder, so a restart loop cannot fill the disk.
+
+Backup rotation removes nothing when no copy passes its check: a share that stops answering fails them all for a moment.
+
 ## The library sweep
 
 `internal/scanning/scan` is section 10.4's mtime sweep: at ADR-22's 500k files a full rescan is

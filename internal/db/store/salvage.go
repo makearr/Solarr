@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -22,12 +23,20 @@ var ErrHealthy = errors.New("store: the database is healthy, nothing to salvage"
 // ErrNothingSalvaged means not one row could be read, so the damaged database stays where it is.
 var ErrNothingSalvaged = errors.New("store: no row could be read from the damaged database")
 
+// ErrSalvageSpace means the disk cannot hold the copies and the new database a salvage writes.
+var ErrSalvageSpace = errors.New("store: not enough free space to salvage")
+
+// salvageCopies is what an attempt writes, in sizes of the damaged files: the kept copy, the working copy, the new database.
+const salvageCopies = 3
+
 // SalvagedTable is what one table kept. Expected is -1 when the damaged database could not count its own rows.
 type SalvagedTable struct {
 	Name             string
 	Copied, Expected int64
 	// Damaged says reading the table failed somewhere, so rows may be missing even when the count is unknown.
 	Damaged bool
+	// Removed is the rows read but dropped because what they belong to was lost.
+	Removed int64
 }
 
 // SalvageReport says what a salvage kept and where the untouched damaged files are.
@@ -46,8 +55,9 @@ func (r SalvageReport) Lost() (rows int64, uncounted bool) {
 		switch {
 		case table.Expected >= table.Copied:
 			rows += table.Expected - table.Copied
-		case table.Damaged:
-			uncounted = true
+		default:
+			rows += table.Removed
+			uncounted = uncounted || table.Damaged
 		}
 	}
 	return rows, uncounted
@@ -61,12 +71,15 @@ const (
 // Migrator brings an empty database to the current schema; scratch takes the copy a migration run makes first.
 type Migrator func(ctx context.Context, s *Store, scratch string) error
 
+// Rebuilder fills the tables derived from others, which the copy leaves stale because triggers do not run during it.
+type Rebuilder func(ctx context.Context, s *Store) error
+
 // Salvage rebuilds a damaged database that no backup can replace: the damaged files are kept raw under recoveryDir, a
-// fresh database is built by migrate, every readable row is copied into it, and only then does it take the place of the
-// damaged one. The database must not be open.
-func Salvage(ctx context.Context, c clock.Clock, config Config, recoveryDir string, migrate Migrator) (SalvageReport, error) {
+// fresh database is built by migrate, every readable row is copied into it, rebuild (which may be nil) restores what is
+// derived from them, and only then does it take the place of the damaged one. The database must not be open.
+func Salvage(ctx context.Context, c clock.Clock, config Config, recoveryDir string, migrate Migrator, rebuild Rebuilder) (report SalvageReport, err error) {
 	config = config.withDefaults()
-	report := SalvageReport{Database: config.Name}
+	report = SalvageReport{Database: config.Name}
 
 	switch err := probeExisting(ctx, config); {
 	case err == nil:
@@ -75,11 +88,34 @@ func Salvage(ctx context.Context, c clock.Clock, config Config, recoveryDir stri
 		return report, err
 	}
 
-	stamp := strings.ReplaceAll(c.Now().UTC().Format("2006-01-02T15:04:05Z"), ":", "-")
-	report.Kept = filepath.Join(recoveryDir, stamp)
+	_, statErr := config.FS.Stat(recoveryDir)
+	createdRecoveryDir := errors.Is(statErr, fs.ErrNotExist)
+	report.Kept, err = unusedFolder(config.FS, recoveryDir, strings.ReplaceAll(c.Now().UTC().Format("2006-01-02T15:04:05Z"), ":", "-"))
+	if err != nil {
+		return report, err
+	}
 	work := filepath.Join(report.Kept, "work")
+	// A restart loop must not fill the disk: working copies always go, and a failed attempt leaves nothing behind.
+	defer func() {
+		_, _ = fsx.RemoveTree(config.FS, work)
+		if err == nil {
+			return
+		}
+		// Without the database in place the kept copy may be the only one.
+		if _, stat := config.FS.Stat(config.Path); stat != nil {
+			return
+		}
+		_, _ = fsx.RemoveTree(config.FS, report.Kept)
+		report.Kept = ""
+		if createdRecoveryDir {
+			_ = config.FS.Remove(recoveryDir)
+		}
+	}()
 	if err := config.FS.MkdirAll(work, 0o700); err != nil {
 		return report, fmt.Errorf("store %s: create %s: %w", config.Name, work, err)
+	}
+	if err := checkSalvageSpace(config, report.Kept); err != nil {
+		return report, err
 	}
 	name := filepath.Base(config.Path)
 	for _, suffix := range append([]string{""}, walSuffixes...) {
@@ -112,6 +148,11 @@ func Salvage(ctx context.Context, c clock.Clock, config Config, recoveryDir stri
 	if copied == 0 {
 		return report, fmt.Errorf("store %s: %w", config.Name, ErrNothingSalvaged)
 	}
+	if rebuild != nil {
+		if err := rebuildDerived(ctx, c, fresh, rebuild); err != nil {
+			return report, fmt.Errorf("store %s: rebuild derived tables: %w", config.Name, err)
+		}
+	}
 	if err := VerifyFile(ctx, config.FS, config.Name, fresh.Path); err != nil {
 		return report, fmt.Errorf("store %s: the salvaged database is not sound: %w", config.Name, err)
 	}
@@ -121,12 +162,60 @@ func Salvage(ctx context.Context, c clock.Clock, config Config, recoveryDir stri
 		return report, err
 	}
 	for _, table := range tables {
-		if table.Damaged {
+		if table.Damaged || table.Removed > 0 {
 			config.Logger.Warn("salvaged table lost rows", slog.String("database", config.Name),
-				slog.String("table", table.Name), slog.Int64("copied", table.Copied), slog.Int64("expected", table.Expected))
+				slog.String("table", table.Name), slog.Int64("copied", table.Copied), slog.Int64("expected", table.Expected),
+				slog.Int64("removed_without_parent", table.Removed))
 		}
 	}
 	return report, nil
+}
+
+// unusedFolder is parent/stamp, numbered when an attempt of the same second already took it.
+func unusedFolder(fsys fsx.FS, parent, stamp string) (string, error) {
+	path := filepath.Join(parent, stamp)
+	for n := 2; ; n++ {
+		_, err := fsys.Stat(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			return path, nil
+		}
+		if err != nil {
+			return "", fmt.Errorf("store: check %q: %w", path, err)
+		}
+		path = filepath.Join(parent, stamp+"-"+strconv.Itoa(n))
+	}
+}
+
+func checkSalvageSpace(config Config, directory string) error {
+	var size int64
+	for _, suffix := range append([]string{""}, walSuffixes...) {
+		info, err := config.FS.Stat(config.Path + suffix)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("store %s: size of the damaged files: %w", config.Name, err)
+		}
+		size += info.Size
+	}
+	_, free, err := config.FS.DiskUsage(directory)
+	if err != nil {
+		return fmt.Errorf("store %s: free space in %q: %w", config.Name, directory, err)
+	}
+	if need := size * salvageCopies; free < need {
+		return fmt.Errorf("store %s: %w: %d bytes are needed in %q and %d are free", config.Name, ErrSalvageSpace,
+			need, directory, free)
+	}
+	return nil
+}
+
+func rebuildDerived(ctx context.Context, c clock.Clock, config Config, rebuild Rebuilder) error {
+	opened, err := Open(ctx, c, config)
+	if err != nil {
+		return err
+	}
+	err = rebuild(ctx, opened)
+	return errors.Join(err, opened.Close())
 }
 
 // probeExisting is probe with the full check, and a missing database is an error rather than a fresh install.
@@ -212,6 +301,17 @@ func copyRows(ctx context.Context, from, to string) ([]SalvagedTable, error) {
 			return copied, fmt.Errorf("table %s: %w", table[0], err)
 		}
 		copied = append(copied, result)
+	}
+	if err := raiseHighWater(ctx, target); err != nil {
+		return copied, fmt.Errorf("keep lost ids unused: %w", err)
+	}
+	removed, err := dropDangling(ctx, target)
+	if err != nil {
+		return copied, fmt.Errorf("resolve references to lost rows: %w", err)
+	}
+	for i := range copied {
+		copied[i].Removed = removed[copied[i].Name]
+		copied[i].Copied -= copied[i].Removed
 	}
 	for _, trigger := range triggers {
 		if _, err := target.ExecContext(ctx, trigger[1]); err != nil {
@@ -451,4 +551,131 @@ func readBothWays(ctx context.Context, source *sql.DB, table string, shared []st
 		writer.damaged = true
 	}
 	return nil
+}
+
+// raiseHighWater keeps the ids of lost rows from being handed out again: the other databases still refer to them.
+func raiseHighWater(ctx context.Context, target *sql.DB) error {
+	var present int
+	if err := target.QueryRowContext(ctx, "SELECT COUNT(*) FROM pragma_table_list WHERE name = 'id_high_water'").
+		Scan(&present); err != nil || present == 0 {
+		return err
+	}
+	// Each tracked table's own ids, and every column that refers to them.
+	sources, err := pairs(ctx, target, "SELECT name, name || char(0) || 'id' FROM id_high_water UNION ALL "+
+		`SELECT f."table", m.name || char(0) || f."from" FROM sqlite_master m, pragma_foreign_key_list(m.name) f
+		WHERE m.type = 'table' AND f."table" IN (SELECT name FROM id_high_water)`)
+	if err != nil {
+		return err
+	}
+	for _, source := range sources {
+		table, column, _ := strings.Cut(source[1], "\x00")
+		if _, err := target.ExecContext(ctx, "UPDATE id_high_water SET value = MAX(value, COALESCE((SELECT MAX("+
+			quoted(column)+") FROM "+quoted(table)+"), 0)) WHERE name = ?", source[0]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// reference is one foreign key that rows break.
+type reference struct {
+	child, parent string
+	id            int
+}
+
+// dropDangling resolves every row left referring to a lost one the way the schema says: ON DELETE SET NULL empties the
+// column, anything else removes the row. It repeats until nothing dangles, and answers the rows removed per table.
+func dropDangling(ctx context.Context, target *sql.DB) (map[string]int64, error) {
+	removed := map[string]int64{}
+	for {
+		broken, err := brokenReferences(ctx, target)
+		if err != nil || len(broken) == 0 {
+			return removed, err
+		}
+		var changed int64
+		for _, each := range broken {
+			dangling, assignments, setNull, err := each.condition(ctx, target)
+			if err != nil {
+				return removed, err
+			}
+			if setNull {
+				// A row a constraint keeps from being emptied is removed by the next round.
+				emptied, err := affected(ctx, target, "UPDATE OR IGNORE "+quoted(each.child)+" SET "+assignments+" WHERE "+dangling)
+				if err != nil {
+					return removed, err
+				}
+				if emptied > 0 {
+					changed += emptied
+					continue
+				}
+			}
+			count, err := affected(ctx, target, "DELETE FROM "+quoted(each.child)+" WHERE "+dangling)
+			if err != nil {
+				return removed, err
+			}
+			removed[each.child] += count
+			changed += count
+		}
+		if changed == 0 {
+			return removed, fmt.Errorf("%d references stay broken", len(broken))
+		}
+	}
+}
+
+func brokenReferences(ctx context.Context, target *sql.DB) ([]reference, error) {
+	rows, err := target.QueryContext(ctx, `SELECT DISTINCT "table", parent, fkid FROM pragma_foreign_key_check`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var broken []reference
+	for rows.Next() {
+		var found reference
+		if err := rows.Scan(&found.child, &found.parent, &found.id); err != nil {
+			return nil, err
+		}
+		broken = append(broken, found)
+	}
+	return broken, rows.Err()
+}
+
+// condition matches the child rows whose parent is gone; rows are matched by value, so tables without rowids work too.
+func (r reference) condition(ctx context.Context, target *sql.DB) (dangling, assignments string, setNull bool, err error) {
+	columns, err := pairs(ctx, target, `SELECT "from", COALESCE("to", '') FROM pragma_foreign_key_list(?) WHERE id = ?
+		ORDER BY seq`, r.child, r.id)
+	if err != nil {
+		return "", "", false, err
+	}
+	// A key that names no column refers to the parent's primary key.
+	primary, err := pairs(ctx, target, "SELECT name, '' FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk", r.parent)
+	if err != nil {
+		return "", "", false, err
+	}
+	var present, matches, empties []string
+	for i, column := range columns {
+		to := column[1]
+		if to == "" && i < len(primary) {
+			to = primary[i][0]
+		}
+		from := quoted(r.child) + "." + quoted(column[0])
+		present = append(present, from+" IS NOT NULL")
+		matches = append(matches, "parent."+quoted(to)+" = "+from)
+		empties = append(empties, quoted(column[0])+" = NULL")
+	}
+	var onDelete string
+	if err := target.QueryRowContext(ctx, "SELECT on_delete FROM pragma_foreign_key_list(?) WHERE id = ? AND seq = 0",
+		r.child, r.id).Scan(&onDelete); err != nil {
+		return "", "", false, err
+	}
+	dangling = strings.Join(present, " AND ") + " AND NOT EXISTS (SELECT 1 FROM " + quoted(r.parent) +
+		" AS parent WHERE " + strings.Join(matches, " AND ") + ")"
+	return dangling, strings.Join(empties, ", "), onDelete == "SET NULL", nil
+}
+
+func affected(ctx context.Context, target *sql.DB, statement string) (int64, error) {
+	result, err := target.ExecContext(ctx, statement)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

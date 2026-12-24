@@ -160,6 +160,10 @@ func (s *Store) pruneKind(ctx context.Context, directory string, kind BackupKind
 			return nil, err
 		}
 	}
+	// A share that stops answering fails every check for a while: that is no reason to delete.
+	if healthy == "" {
+		return nil, nil
+	}
 	var removed []string
 	for _, backup := range selected {
 		if backup.Path == healthy {

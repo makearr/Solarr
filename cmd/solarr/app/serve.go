@@ -493,13 +493,7 @@ func (p *process) openDatabases(ctx context.Context) error {
 func (p *process) salvageLibrary(ctx context.Context, wall clock.Clock, backupDir string, unrecoverable error) (*store.Store, store.RecoveryReport, error) {
 	config := p.storeConfig(libraryProfile)
 	config.FS, config.Logger = p.fsys, p.logger
-	salvaged, err := store.Salvage(ctx, wall, config, filepath.Join(p.config.Paths.DBDir, recoveryDirName), func(ctx context.Context, s *store.Store, scratch string) error {
-		owner, err := migrations.Library()
-		if err != nil {
-			return err
-		}
-		return store.Migrate(ctx, s, scratch, owner)
-	})
+	salvaged, err := SalvageLibrary(ctx, wall, config, p.config.Paths.DBDir)
 	if err != nil {
 		return nil, store.RecoveryReport{}, errors.Join(unrecoverable, err)
 	}
@@ -514,6 +508,17 @@ func (p *process) salvageLibrary(ctx context.Context, wall clock.Clock, backupDi
 
 // recoveryDirName holds, beside the databases, the damaged files a salvage kept.
 const recoveryDirName = "recovery"
+
+// SalvageLibrary rebuilds library.db, described by config, from what can still be read of it.
+func SalvageLibrary(ctx context.Context, wall clock.Clock, config store.Config, dbDir string) (store.SalvageReport, error) {
+	return store.Salvage(ctx, wall, config, filepath.Join(dbDir, recoveryDirName), func(ctx context.Context, s *store.Store, scratch string) error {
+		owner, err := migrations.Library()
+		if err != nil {
+			return err
+		}
+		return store.Migrate(ctx, s, scratch, owner)
+	}, library.RebuildDerived)
+}
 
 // logRestore says loudly what was replaced with what. Recovery is never silent
 // (ADR-15), and this is the line an operator finds first.

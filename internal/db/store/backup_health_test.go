@@ -170,7 +170,7 @@ func TestSalvage_KeepsWhatCanBeReadAndTheDamagedFiles(t *testing.T) {
 	}
 	recoveryDir := filepath.Join(t.TempDir(), "recovery")
 
-	report, err := store.Salvage(t.Context(), fixture.clock, fixture.config(), recoveryDir, migrateNotes)
+	report, err := store.Salvage(t.Context(), fixture.clock, fixture.config(), recoveryDir, migrateNotes, nil)
 	if err != nil {
 		t.Fatalf("Salvage: %v", err)
 	}
@@ -203,7 +203,7 @@ func TestSalvage_RefusesAHealthyDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = store.Salvage(t.Context(), fixture.clock, fixture.config(), t.TempDir(), migrateNotes)
+	_, err = store.Salvage(t.Context(), fixture.clock, fixture.config(), t.TempDir(), migrateNotes, nil)
 	after, readErr := os.ReadFile(fixture.path)
 	if !errors.Is(err, store.ErrHealthy) || readErr != nil || string(after) != string(before) {
 		t.Errorf("err = %v, unchanged = %v", err, string(after) == string(before))

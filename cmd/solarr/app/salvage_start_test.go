@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/binary"
 	"errors"
 	"log/slog"
@@ -56,6 +57,13 @@ func TestStartSalvagesALibraryNoBackupCanReplace(t *testing.T) {
 	if _, err := library.NewPhysical(first.library).RegisterBatch(t.Context(), 1, files); err != nil {
 		t.Fatal(err)
 	}
+	if err := first.library.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO work (media_type, canonical_title, sort_title, added_at, updated_at)
+			VALUES ('music', 'Invented Lantern', 'invented lantern', 1, 1)`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	first.close()
 	// Every backup goes: the copies made before the first migrations would otherwise be restored.
 	if err := os.RemoveAll(loaded.Paths.BackupDir); err != nil {
@@ -92,6 +100,12 @@ func TestStartSalvagesALibraryNoBackupCanReplace(t *testing.T) {
 	var kept int
 	if err := second.library.Read().QueryRowContext(t.Context(), "SELECT COUNT(*) FROM media_object").Scan(&kept); err != nil || kept < 1800 {
 		t.Errorf("kept %d of 2000 files, %v", kept, err)
+	}
+	var dangling, found, keys int
+	if err := second.library.Read().QueryRowContext(t.Context(), `SELECT (SELECT COUNT(*) FROM pragma_foreign_key_check),
+		(SELECT COUNT(*) FROM title_search WHERE title_search MATCH 'lantern'), (SELECT COUNT(*) FROM work_sort_key)`).
+		Scan(&dangling, &found, &keys); err != nil || dangling != 0 || found != 1 || keys != 1 {
+		t.Errorf("dangling %d, title found %d, sort keys %d, %v", dangling, found, keys, err)
 	}
 	recovered, err := filepath.Glob(filepath.Join(loaded.Paths.DBDir, recoveryDirName, "*", "library.db"))
 	if err != nil || len(recovered) != 1 {
