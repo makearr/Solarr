@@ -17,7 +17,7 @@ const RecordingCreditsJobType = jobs.Type("music.recording_credits")
 
 // RecordingCreditsDefinition runs in the background; each release is asked once.
 var RecordingCreditsDefinition = jobs.Definition{
-	Name: "Fetching recording credits",
+	Name: "Fetching recording credits and names",
 	Type: RecordingCreditsJobType, Pool: jobs.PoolMetadata, Mutating: true, MaxAttempts: 2,
 }
 
@@ -39,6 +39,8 @@ type RecordingCreditsJob struct {
 	Source  CreditSource
 	Roots   func(ctx context.Context) ([]TagRoot, error)
 	Logger  *slog.Logger
+	// Names also asks for the names of libraries that want other than the original ones; nil asks none.
+	Names *NameFetch
 }
 
 // Run implements jobs.Handler; what one run leaves, the next takes up.
@@ -46,6 +48,11 @@ func (j RecordingCreditsJob) Run(ctx context.Context, _ jobs.Job) error {
 	roots, err := j.Roots(ctx)
 	if err != nil {
 		return err
+	}
+	if j.Names != nil {
+		if err := j.Names.run(ctx, roots); err != nil {
+			return err
+		}
 	}
 	// Every album of a Navidrome or all-classical root is asked; of the others only those of a classical genre.
 	var every, byGenre []int64

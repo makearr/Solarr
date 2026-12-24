@@ -346,6 +346,19 @@ export function LibraryNaming() {
             </select>
             <span className="text-xs text-ink-muted">{t("libraryNaming.classicalHelp")}</span>
           </label>
+          <label className="flex flex-col gap-1 text-sm">
+            {t("libraryNaming.names")}
+            <select
+              value={taggingDraft.names ?? "original"}
+              onChange={(event) => setTaggingDraft({ ...taggingDraft, names: event.target.value as "original" | "english" | "romanised" })}
+              className={`${inputStyle} w-fit`}
+            >
+              <option value="original">{t("libraryNaming.namesOriginal")}</option>
+              <option value="english">{t("libraryNaming.namesEnglish")}</option>
+              <option value="romanised">{t("libraryNaming.namesRomanised")}</option>
+            </select>
+            <span className="text-xs text-ink-muted">{t("libraryNaming.namesHelp")}</span>
+          </label>
           <Toggle
             label={t("libraryNaming.checkTheAudioAfterTagging")}
             help={t("libraryNaming.tagsACopyAndKeepsIt")}

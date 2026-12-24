@@ -123,7 +123,7 @@ func (p *process) musicModule() music.Module {
 		VideoProfile:     func() int64 { return music.VideoProfileFor(p.cache.Snapshot()) },
 		OtherTypes:       p.otherTypeReadings,
 	})
-	rename := music.RenameConfig{Works: library.NewWorks(p.library)}
+	rename := music.RenameConfig{Works: library.NewWorks(p.library), Names: library.NewNamesStore(p.library)}
 	feed := music.Feed{
 		Grab: p.musicGrab(), Indexers: p.indexerConns, Wanted: library.NewHunt(p.library).WantedAlbums, Logger: p.logger,
 	}

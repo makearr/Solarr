@@ -3874,6 +3874,27 @@ func (e TaggingClassicalMode) Valid() bool {
 	}
 }
 
+// Defines values for TaggingNames.
+const (
+	TaggingNamesEnglish   TaggingNames = "english"
+	TaggingNamesOriginal  TaggingNames = "original"
+	TaggingNamesRomanised TaggingNames = "romanised"
+)
+
+// Valid indicates whether the value is a known member of the TaggingNames enum.
+func (e TaggingNames) Valid() bool {
+	switch e {
+	case TaggingNamesEnglish:
+		return true
+	case TaggingNamesOriginal:
+		return true
+	case TaggingNamesRomanised:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TargetSizeBinKey.
 const (
 	TargetSizeBinKeyN120To200 TargetSizeBinKey = "120_to_200"
@@ -13513,6 +13534,9 @@ type Tagging struct {
 	// FillEmpty Write the album, artist, title, numbering, date and genre only where a file has none; on unless switched off. Absent in a change keeps what the library has.
 	FillEmpty *bool `json:"fill_empty,omitempty"`
 
+	// Names Which names of artists, albums and tracks go into tags and file names and lead on an album's page: as MusicBrainz has them, its English ones, or its Latin-script ones. A name with no such form stays as it is. Absent in a change keeps what the library has.
+	Names *TaggingNames `json:"names,omitempty"`
+
 	// Navidrome Navidrome's profile: also fill the track artist's tags and MusicBrainz id, and put a cover.jpg in each album folder that has no cover file. Nothing a file or folder already has is replaced.
 	Navidrome bool `json:"navidrome"`
 
@@ -13531,6 +13555,9 @@ type Tagging struct {
 
 // TaggingClassicalMode Which albums get work, movement, composer and conductor tags and are grouped by work: those whose genre is classical (auto), all, or none. Absent in a change keeps what the library has.
 type TaggingClassicalMode string
+
+// TaggingNames Which names of artists, albums and tracks go into tags and file names and lead on an album's page: as MusicBrainz has them, its English ones, or its Latin-script ones. A name with no such form stays as it is. Absent in a change keeps what the library has.
+type TaggingNames string
 
 // TargetFit How each tag of a file stands against the library's target; a tag the target names nothing for, or the file does not state, is absent.
 type TargetFit struct {
@@ -14894,6 +14921,12 @@ type WorkDetail struct {
 	// Pictures The work's pictures at their providers, by kind (poster, fanart, logo); a person's own choice first.
 	Pictures *map[string]string `json:"pictures,omitempty"`
 
+	// PreferredArtist The artist's name in the library's name style; absent when it keeps its own.
+	PreferredArtist *string `json:"preferred_artist,omitempty"`
+
+	// PreferredTitle The album's title in the library's name style; absent when it keeps its own.
+	PreferredTitle *string `json:"preferred_title,omitempty"`
+
 	// Provisional Whether the work's metadata came only from a media server of the person's own: true until another metadata provider of its library answers a refresh.
 	Provisional *bool `json:"provisional,omitempty"`
 
@@ -15106,6 +15139,9 @@ type WorkPart struct {
 
 	// OutGraceHours Hours after its time (or the start of its date) it is waited for before it counts as out; set with available_confidence.
 	OutGraceHours *int64 `json:"out_grace_hours,omitempty"`
+
+	// PreferredTitle The track's title in the library's name style; absent when it keeps its own.
+	PreferredTitle *string `json:"preferred_title,omitempty"`
 
 	// Rating The part's own score, 0 to 10 (an episode's IMDb score); absent when no source gave one.
 	Rating    *float64 `json:"rating,omitempty"`

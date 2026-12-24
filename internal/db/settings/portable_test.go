@@ -724,7 +724,7 @@ func TestDocument_RoundTrips_IncludesFileManagement(t *testing.T) {
 		PropersRepacks: settings.PropersDoNotPrefer, RescanAfterRefresh: settings.RescanNever,
 		ChangeFileDate: settings.FileDateReleaseDate, DeleteEmptyFolders: true,
 		CreateEmptyArtistFolders: true, UnmonitorDeleted: true, SetPermissions: true, ChmodFolder: "775", ChownGroup: "media",
-		Tagging:            settings.Tagging{Classical: settings.ClassicalOn},
+		Tagging:            settings.Tagging{Classical: settings.ClassicalOn, Names: settings.NamesEnglish},
 		ExtraFiles:         settings.ExtraFiles{Import: &extrasOn, Extensions: []string{"srt", "ass"}},
 		SharedFileFallback: settings.SharedFileSymlink,
 	}

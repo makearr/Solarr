@@ -110,3 +110,19 @@ Each file is asked once (`lyrics_attempt` in `library.db`); one LRCLIB had nothi
 ## Reverting an import
 
 A revert recycles every file the session placed, then removes the works and editions it created, and only then forgets each unit's placement: a revert that stops part-way (a busy disk, a shutdown) finishes the other units and can simply be run again. Sessions reverted before this was so can have left works with no files behind; a work with no files and no request is removed from the library screen.
+
+## Name style
+
+A music library's **Names** setting (Naming and tags) chooses which names lead: as MusicBrainz has them (default),
+English, or Latin script. Album and track titles come from the release group's **pseudo-release** (English: a tracklist
+in English; Latin script: one in Latin script that is not English); the artist's name from the alias MusicBrainz marks
+with that locale (`en`, `en_*`; `*_Latn`), a primary one first. Nothing is guessed: without such a source the name
+stays as it is.
+
+The style is used in tags (only as the library's tag switches allow), in the names of files placed by later imports, in
+the rename preview, and on the album's page, which shows the album's own title beside it. Lists and search keep
+MusicBrainz's names. Folders already there change only through the rename preview.
+
+The names are fetched by **Fetch recording credits and names**: for each album with files, one request for its releases
+and one for its artist, both cached, once per album and style, at most 500 albums a run.
+

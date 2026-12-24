@@ -344,12 +344,13 @@ function WorkHeader({
             <ChooseImage subject="works" id={work.id} title={work.title} shape={shape} onChosen={changed} />
           </div>
         }
-        title={work.pictures?.logo ? <img src={remoteImage(work.pictures.logo, "small")} alt={work.title} className="max-h-20 max-w-xs object-contain object-left" /> : work.title}
+        title={work.pictures?.logo ? <img src={remoteImage(work.pictures.logo, "small")} alt={work.title} className="max-h-20 max-w-xs object-contain object-left" /> : work.preferred_title ?? work.title}
         subtitle={
           <span className="flex flex-wrap items-center gap-x-2">
+            {work.preferred_title && <span>{t("workPage.ownTitle", { title: work.title })}</span>}
             {lead && (
               <>
-                <PersonLink id={lead.person_id} name={lead.person_name} categoryId={categoryId} />
+                <PersonLink id={lead.person_id} name={work.preferred_artist ?? lead.person_name} categoryId={categoryId} />
                 {facts.length > 0 && "·"}
               </>
             )}

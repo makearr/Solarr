@@ -435,3 +435,21 @@ CREATE TABLE recording_work (
   movement_total  INTEGER NOT NULL,
   PRIMARY KEY (work_id, recording)
 ) WITHOUT ROWID;
+
+-- The names a library's style prefers over an album's own: kind album, artist or track (by recording).
+CREATE TABLE preferred_name (
+    work_id   INTEGER NOT NULL REFERENCES work (id) ON DELETE CASCADE,
+    style     TEXT    NOT NULL,
+    kind      TEXT    NOT NULL,
+    recording TEXT    NOT NULL,
+    name      TEXT    NOT NULL,
+    PRIMARY KEY (work_id, style, kind, recording)
+) WITHOUT ROWID;
+
+-- What was asked, so that "there is none" is asked once.
+CREATE TABLE preferred_name_asked (
+    work_id  INTEGER NOT NULL REFERENCES work (id) ON DELETE CASCADE,
+    style    TEXT    NOT NULL,
+    asked_at INTEGER NOT NULL,
+    PRIMARY KEY (work_id, style)
+) WITHOUT ROWID;

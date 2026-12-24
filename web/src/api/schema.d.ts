@@ -13362,6 +13362,8 @@ export interface components {
             artist_credit?: string;
             /** @description The larger work the track is a movement of; absent otherwise. */
             composition?: string;
+            /** @description The track's title in the library's name style; absent when it keeps its own. */
+            preferred_title?: string;
             in_edition?: components["schemas"]["PartEdition"];
             /** Format: int64 */
             runtime_ms?: number;
@@ -13749,6 +13751,10 @@ export interface components {
             next_cursor?: string;
         };
         WorkDetail: {
+            /** @description The album's title in the library's name style; absent when it keeps its own. */
+            preferred_title?: string;
+            /** @description The artist's name in the library's name style; absent when it keeps its own. */
+            preferred_artist?: string;
             /** @description The studios, networks or labels the work belongs to. */
             organisations?: components["schemas"]["WorkOrganisation"][];
             /** @description The files of a work with no parts (a movie), one per version. */
@@ -14343,6 +14349,11 @@ export interface components {
              * @enum {string}
              */
             classical_mode?: "auto" | "on" | "off";
+            /**
+             * @description Which names of artists, albums and tracks go into tags and file names and lead on an album's page: as MusicBrainz has them, its English ones, or its Latin-script ones. A name with no such form stays as it is. Absent in a change keeps what the library has.
+             * @enum {string}
+             */
+            names?: "original" | "english" | "romanised";
         };
         /** @description One job pool's worker count (scheduler.pool.<pool>). */
         PoolSize: {

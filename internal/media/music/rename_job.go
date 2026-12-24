@@ -17,6 +17,8 @@ type RenameWorkDetails interface {
 // RenameConfig is what naming a music library's files needs; renamejob.Engine does the rest of a rename.
 type RenameConfig struct {
 	Works RenameWorkDetails
+	// Names, optional, is read for a library that wants other than the original names.
+	Names NameReader
 }
 
 // NameFiles is music's part of a rename: each of an album's files under the library's naming, from the track it holds.
@@ -28,6 +30,11 @@ func (cfg RenameConfig) NameFiles(
 	if err != nil {
 		return nil, fmt.Errorf("music: work detail for %d: %w", workID, err)
 	}
+	preferred, err := preferredNames(ctx, cfg.Names, workID, category.FileManagement.Tagging.Names)
+	if err != nil {
+		return nil, fmt.Errorf("music: names of %d: %w", workID, err)
+	}
+	detail = preferDetail(detail, preferred)
 	names := NamingFor(category.Naming)
 	named := make([]renamejob.Named, 0, len(files))
 	for _, file := range files {

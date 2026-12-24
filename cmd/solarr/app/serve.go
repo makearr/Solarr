@@ -926,6 +926,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			Works: library.NewWorks(p.library), SearchStatus: p.searchStatus,
 			Facets: workcatalog.MediaTypes{Registry: p.media}.WorkFacets, GroupLabel: workcatalog.MediaTypes{Registry: p.media}.GroupLabel,
 			PartPosition: workcatalog.MediaTypes{Registry: p.media}.PartPosition, Admits: p.ratingAdmits,
+			Names: p.preferredNames, RecordingProvider: recordingProvider,
 		},
 		Subtitles: storage.Subtitles{
 			Store: library.NewSubtitles(p.library), Registry: p.media, Fetcher: p.subtitleFetcher(), CategoryOfRoot: p.categoryOfRoot,

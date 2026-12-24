@@ -177,7 +177,7 @@ func (s *Server) SetLibraryTagging(w http.ResponseWriter, r *http.Request, id in
 		WriteIDs: body.WriteIds, ReplaceIDs: body.ReplaceIds, WriteMetadata: body.WriteMetadata, EmbedCover: body.EmbedCover, Navidrome: body.Navidrome, CopyLinkedFiles: body.CopyLinkedFiles,
 		// Absent keeps what the library has: a client that does not know the switch must not turn it off.
 		FillEmpty: category.FileManagement.Tagging.FillEmpty, VerifyAudio: category.FileManagement.Tagging.VerifyAudio,
-		Classical: category.FileManagement.Tagging.Classical,
+		Classical: category.FileManagement.Tagging.Classical, Names: category.FileManagement.Tagging.Names,
 	}
 	if body.FillEmpty != nil {
 		wanted.Tagging.FillEmpty = *body.FillEmpty
@@ -191,6 +191,13 @@ func (s *Server) SetLibraryTagging(w http.ResponseWriter, r *http.Request, id in
 			return
 		}
 		wanted.Tagging.Classical = string(*body.ClassicalMode)
+	}
+	if body.Names != nil {
+		if !body.Names.Valid() {
+			s.badRequest(w, "names must be original, english or romanised")
+			return
+		}
+		wanted.Tagging.Names = string(*body.Names)
 	}
 	if err := s.auth.Settings.SetCategoryFileManagement(r.Context(), id, wanted); err != nil {
 		writeError(w, s.logger, err)
@@ -206,7 +213,8 @@ func (s *Server) SetLibraryTagging(w http.ResponseWriter, r *http.Request, id in
 
 func taggingView(t settings.Tagging) gen.Tagging {
 	mode := gen.TaggingClassicalMode(cmp.Or(t.Classical, settings.ClassicalAuto))
-	return gen.Tagging{ClassicalMode: &mode, WriteIds: t.WriteIDs, ReplaceIds: t.ReplaceIDs, WriteMetadata: t.WriteMetadata, EmbedCover: t.EmbedCover, Navidrome: t.Navidrome, CopyLinkedFiles: t.CopyLinkedFiles, FillEmpty: &t.FillEmpty, VerifyAudio: &t.VerifyAudio}
+	names := gen.TaggingNames(cmp.Or(t.Names, settings.NamesOriginal))
+	return gen.Tagging{Names: &names, ClassicalMode: &mode, WriteIds: t.WriteIDs, ReplaceIds: t.ReplaceIDs, WriteMetadata: t.WriteMetadata, EmbedCover: t.EmbedCover, Navidrome: t.Navidrome, CopyLinkedFiles: t.CopyLinkedFiles, FillEmpty: &t.FillEmpty, VerifyAudio: &t.VerifyAudio}
 }
 
 // moduleOptions keeps the values the media type declares a choice for, one of its own options each; any other is a problem.

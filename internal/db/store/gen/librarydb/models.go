@@ -957,6 +957,20 @@ type PlaybackSync struct {
 	Since        int64
 }
 
+type PreferredName struct {
+	WorkID    int64
+	Style     string
+	Kind      string
+	Recording string
+	Name      string
+}
+
+type PreferredNameAsked struct {
+	WorkID  int64
+	Style   string
+	AskedAt int64
+}
+
 type ReadingPosition struct {
 	UserID        int64
 	MediaObjectID int64

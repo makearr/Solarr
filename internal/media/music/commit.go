@@ -43,6 +43,7 @@ type Committer struct {
 	clock            clock.Clock
 	defaultProfileID int64
 	transferLadder   TransferLadder
+	preferred        NameReader
 	renameOnImport   RenameOnImport
 	extraFiles       ExtraFiles
 	groupID          GroupID
@@ -89,9 +90,11 @@ type CommitterConfig struct {
 	Clock            clock.Clock
 	DefaultProfileID int64
 	TransferLadder   TransferLadder
-	RenameOnImport   RenameOnImport
-	ExtraFiles       ExtraFiles
-	GroupID          GroupID
+	// Preferred, optional, names the files of a library that wants other than the original names.
+	Preferred      NameReader
+	RenameOnImport RenameOnImport
+	ExtraFiles     ExtraFiles
+	GroupID        GroupID
 	// People credits an unverified album's artist (D6); optional.
 	People *library.People
 	// Snapshot judges a file landing on a track the album holds against the owned one; nil places it unjudged.
@@ -112,7 +115,7 @@ func NewCommitter(config CommitterConfig) Committer {
 		fsys: config.FS, roots: config.Roots, affinity: config.Affinity, physical: config.Physical,
 		identity: config.Identity, desired: config.Desired, categories: config.Categories,
 		blockedContent: config.BlockedContent, clock: config.Clock,
-		defaultProfileID: config.DefaultProfileID, transferLadder: config.TransferLadder,
+		defaultProfileID: config.DefaultProfileID, transferLadder: config.TransferLadder, preferred: config.Preferred,
 		renameOnImport: config.RenameOnImport, extraFiles: config.ExtraFiles, groupID: config.GroupID, people: config.People,
 		snapshot: config.Snapshot, videoReader: config.VideoReader, logger: logger,
 		placer: placer.New(placer.Config{
@@ -306,6 +309,10 @@ func (c Committer) CommitMatchedUnit(
 			}
 		}
 	}
+	preferred, err := preferredNames(ctx, c.preferred, knownWorkID, fileManagement.Tagging.Names)
+	if err != nil {
+		return undo(fmt.Errorf("music: commit unit %q: %w", unit.Directory, err))
+	}
 	for index, media := range unit.Media {
 		fileTags, err := tags.TagsFor(ctx, model.FileRef{RelPath: media.RelPath})
 		if err != nil {
@@ -315,7 +322,8 @@ func (c Committer) CommitMatchedUnit(
 		if matched == nil && claimedDiscs > 1 {
 			discCount = claimedDiscs
 		}
-		destRelPath, warnings, err := importRelPath(names, work, artist, disambiguation, year, track, discCount, media.RelPath)
+		namedWork, namedArtist, namedTrack := preferredNaming(preferred, work, artist, track)
+		destRelPath, warnings, err := importRelPath(names, namedWork, namedArtist, disambiguation, year, namedTrack, discCount, media.RelPath)
 		if err != nil {
 			return undo(fmt.Errorf("music: commit unit %q: %w", unit.Directory, err))
 		}
@@ -505,6 +513,15 @@ func unitEditionLink(tags mediatool.Tags) *library.EditionLink {
 	}
 }
 
+// preferredNaming is what a file's path is named from; what is recorded about it keeps its own names.
+func preferredNaming(names library.PreferredNames, work library.WorkIdentity, artist string, track TrackFile) (library.WorkIdentity, string, TrackFile) {
+	if names.Album != "" {
+		work.CanonicalTitle, work.SortTitle = names.Album, library.SortTitle(names.Album)
+	}
+	track.Title = cmp.Or(names.Tracks[track.RecordingMBID], track.Title)
+	return work, cmp.Or(names.Artist, artist), track
+}
+
 // importRelPath renders one file's destination: MusicBrainz's names where album matching found the release, else tags.
 func importRelPath(
 	names Naming, work library.WorkIdentity, artist, disambiguation string, year *int64, track TrackFile, discCount int,
@@ -640,9 +657,14 @@ func (c Committer) PlannedPath(
 	if err != nil {
 		return "", fmt.Errorf("music: plan %q: %w", media.RelPath, err)
 	}
-	names, _ := c.namesFor(categoryID)
+	names, fileManagement := c.namesFor(categoryID)
+	preferred, err := preferredNames(ctx, c.preferred, named.knownWorkID, fileManagement.Tagging.Names)
+	if err != nil {
+		return "", fmt.Errorf("music: plan %q: %w", media.RelPath, err)
+	}
 	track, discCount := matched.trackOf(media.RelPath, fileTags)
-	destRelPath, _, err := importRelPath(names, named.work, named.artist, named.disambiguation, named.year, track, discCount, media.RelPath)
+	namedWork, namedArtist, namedTrack := preferredNaming(preferred, named.work, named.artist, track)
+	destRelPath, _, err := importRelPath(names, namedWork, namedArtist, named.disambiguation, named.year, namedTrack, discCount, media.RelPath)
 	if err != nil {
 		return "", fmt.Errorf("music: plan %q: %w", media.RelPath, err)
 	}

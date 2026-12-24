@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Music libraries have a **Names** setting: English or Latin-script names of artists, albums and tracks, where MusicBrainz has them, in tags, new file names, the rename preview and the album page.
 - **Classical tagging**: albums with a classical genre get composer, conductor, lyricist, work and movement written into empty tags, and their page groups movements under the work. Settings per library: by genre (default), every album, or off.
 - **Use a file I have** on a missing track: pick a file on the server or one your library holds, see it beside the track and where it would go, and copy it into the album. The original stays.
 - A file imported from inside a library folder is now copied, never moved or hardlinked out of where it is.

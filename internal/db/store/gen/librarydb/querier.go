@@ -318,6 +318,7 @@ type Querier interface {
 	CreatePack(ctx context.Context, arg CreatePackParams) (Pack, error)
 	// People, organisations, tags and subscriptions. Column lists follow table order.
 	CreatePerson(ctx context.Context, arg CreatePersonParams) (Person, error)
+	CreatePreferredName(ctx context.Context, arg CreatePreferredNameParams) error
 	CreateRecordingCredit(ctx context.Context, arg CreateRecordingCreditParams) error
 	CreateRecordingWork(ctx context.Context, arg CreateRecordingWorkParams) error
 	// The request workflow's table (ADR-14, stage 12). Carried from stage 1 so approval
@@ -406,6 +407,7 @@ type Querier interface {
 	DeletePlacedUnidentified(ctx context.Context) error
 	DeletePlaybackStateChunk(ctx context.Context, serverID int64) (int64, error)
 	DeletePlaybackSyncOf(ctx context.Context, serverID int64) error
+	DeletePreferredNames(ctx context.Context, arg DeletePreferredNamesParams) error
 	DeleteProbeFailure(ctx context.Context, mediaObjectID int64) error
 	DeleteProfilesOfTag(ctx context.Context, tagID int64) error
 	DeleteRecommendationAutoAddsOfCategory(ctx context.Context, categoryID int64) error
@@ -1168,6 +1170,7 @@ type Querier interface {
 	// The planner's facts for one page of items (section 9.1): the dirty set, or with dirty_only 0
 	// the paced sweep. Absent hunt columns read as zero.
 	ListPlanInputs(ctx context.Context, arg ListPlanInputsParams) ([]ListPlanInputsRow, error)
+	ListPreferredNames(ctx context.Context, arg ListPreferredNamesParams) ([]ListPreferredNamesRow, error)
 	// One root's present files by name, paged on the unique (root_folder_id, rel_path) index so no page sorts the root.
 	ListPresentRelPathsInRoot(ctx context.Context, arg ListPresentRelPathsInRootParams) ([]ListPresentRelPathsInRootRow, error)
 	ListProfilesOfTag(ctx context.Context, tagID int64) ([]int64, error)
@@ -1486,6 +1489,8 @@ type Querier interface {
 	// The works with a file under the roots whose release has not been asked for its credits, by id. The release is
 	// the one the tag writer names: the default edition's, else the first.
 	ListWorksToAskCredits(ctx context.Context, arg ListWorksToAskCreditsParams) ([]ListWorksToAskCreditsRow, error)
+	// Albums with files under these roots not asked for this style yet, with the album's and its artist's MusicBrainz ids.
+	ListWorksToAskNames(ctx context.Context, arg ListWorksToAskNamesParams) ([]ListWorksToAskNamesRow, error)
 	// Works of a media type with a provider's id whose organisation in one role was never asked for: no work_field of
 	// that role from the asking provider. The edition label is the default (else first) edition's provider id.
 	ListWorksToAskOrganisation(ctx context.Context, arg ListWorksToAskOrganisationParams) ([]ListWorksToAskOrganisationRow, error)
@@ -1863,6 +1868,7 @@ type Querier interface {
 	SetPersonMonitored(ctx context.Context, arg SetPersonMonitoredParams) error
 	SetPhash(ctx context.Context, arg SetPhashParams) error
 	SetPlaybackSince(ctx context.Context, arg SetPlaybackSinceParams) error
+	SetPreferredNamesAsked(ctx context.Context, arg SetPreferredNamesAskedParams) error
 	SetReadingPosition(ctx context.Context, arg SetReadingPositionParams) error
 	SetRecommendationFeed(ctx context.Context, arg SetRecommendationFeedParams) error
 	SetRecordingCreditAsked(ctx context.Context, arg SetRecordingCreditAskedParams) error

@@ -282,7 +282,7 @@ function PartRow({
   const [removing, setRemoving] = useState(false);
   const [deleteFiles, setDeleteFiles] = useState(false);
   const state = STATE[partState(part)];
-  const title = part.title ?? part.media_ref;
+  const title = part.preferred_title ?? part.title ?? part.media_ref;
   const out = part.available_at
     ? new Date(part.available_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
     : part.date;
@@ -302,6 +302,7 @@ function PartRow({
           {framed && (part.file ? <FileThumb mediaObjectId={part.file.media_object_id} kind="frame" placeholder /> : <span aria-hidden className="w-[clamp(4rem,9vw,9rem)] shrink-0" />)}
           <div className="min-w-0 flex-1">
             <span>{title}</span>
+            {part.preferred_title && part.title && <span className="ml-2 text-xs text-ink-muted">{part.title}</span>}
             {part.artist_credit && <span className="ml-2 text-xs text-ink-muted">{part.artist_credit}</span>}
             {absolute && <span className="ml-2 text-xs text-ink-muted">#{absolute}</span>}
             {part.in_edition && (

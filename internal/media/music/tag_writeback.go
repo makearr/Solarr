@@ -77,6 +77,8 @@ type TagOptions struct {
 	VerifyAudio bool
 	// Classical is the library's classical mode: which albums take work and movement tags.
 	Classical string
+	// Names is the library's name style.
+	Names string
 }
 
 func (o TagOptions) any() bool {
@@ -96,6 +98,8 @@ type TagRoot struct {
 
 // TagWritebackConfig is what the job needs; every field is required.
 type TagWritebackConfig struct {
+	// Names, optional, is read for a library that wants other than the original names.
+	Names NameReader
 	Files library.TagWriteback
 	// Credits are who made each recording, written under the Navidrome profile.
 	Credits library.RecordingCredits
@@ -255,6 +259,15 @@ func (j *TagWritebackJob) writeBatch(ctx context.Context, run *tagRun, candidate
 				found, _ = parseMovement(candidate.PartTitle)
 			}
 			composed = &found
+		}
+		if candidate.Released == 1 {
+			names, err := preferredNames(ctx, j.config.Names, candidate.WorkID, root.Options.Names)
+			if err != nil {
+				return err
+			}
+			candidate.WorkTitle = cmp.Or(names.Album, candidate.WorkTitle)
+			candidate.ArtistName = cmp.Or(names.Artist, candidate.ArtistName)
+			candidate.PartTitle = cmp.Or(names.Tracks[candidate.PartExternalID], candidate.PartTitle)
 		}
 		edit, digest := tagEditFor(candidate, root.Options, credits, composed)
 		if digest == candidate.Digest || (len(edit.Fill) == 0 && len(edit.Set) == 0 && edit.Cover == "") {

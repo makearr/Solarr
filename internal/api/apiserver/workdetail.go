@@ -93,6 +93,8 @@ type PartRow struct {
 	Title    *string
 	// MediumTitle and ArtistCredit are empty when the disc has no name and the track has the album's artist.
 	MediumTitle, ArtistCredit string
+	// PreferredTitle is what the library's name style calls the part, empty when it keeps its own.
+	PreferredTitle string
 	// Composition is the larger work a track is a movement of.
 	Composition string
 	// InEdition names the held collected edition that stands for the part, nil when none does.
@@ -174,22 +176,24 @@ type WantedRow struct {
 // rendered -- GetWork uses them to run ListWorks' ADR-27 visibility check
 // (both halves) against one item.
 type WorkDetailRow struct {
-	ID          int64
-	MediaType   string
-	Title       string
-	SortTitle   string
-	Year        *int64
-	RuntimeMs   *int64
-	Language    *string
-	Description *string
-	OnDisk      bool
-	AddedAt     time.Time
-	UpdatedAt   time.Time
-	ExternalIDs []ExternalIDRow
-	Editions    []EditionRow
-	PartCount   int64
-	Credits     []CreditRow
-	Genres      []string
+	// PreferredTitle and PreferredArtist are the library's name style's, empty where the work keeps its own.
+	PreferredTitle, PreferredArtist string
+	ID                              int64
+	MediaType                       string
+	Title                           string
+	SortTitle                       string
+	Year                            *int64
+	RuntimeMs                       *int64
+	Language                        *string
+	Description                     *string
+	OnDisk                          bool
+	AddedAt                         time.Time
+	UpdatedAt                       time.Time
+	ExternalIDs                     []ExternalIDRow
+	Editions                        []EditionRow
+	PartCount                       int64
+	Credits                         []CreditRow
+	Genres                          []string
 	// Tags are the work's tags with their ids, each once.
 	Tags []TagRef
 	// Rating is the work's certification ("" for none), RatingAge its youngest age (-1 unrated), AboveLimit whether a
@@ -871,6 +875,7 @@ func sharesAnID(a, b []int64) bool {
 func buildWorkDetailView(row WorkDetailRow) gen.WorkDetail {
 	view := gen.WorkDetail{
 		Id: row.ID, MediaType: row.MediaType, Title: row.Title, SortTitle: row.SortTitle,
+		PreferredTitle: strPtr(row.PreferredTitle), PreferredArtist: strPtr(row.PreferredArtist),
 		Year: yearOf(row.Year), RuntimeMs: row.RuntimeMs, Language: row.Language,
 		Description: row.Description, OnDisk: row.OnDisk, LibraryIds: &row.CategoryIDs,
 		AddedAt: row.AddedAt, UpdatedAt: row.UpdatedAt,
@@ -1052,7 +1057,7 @@ func buildPartViews(rows []PartRow) []gen.WorkPart {
 		views[index] = gen.WorkPart{
 			Id: row.ID, MediaRef: row.MediaRef, SortKey: row.SortKey, Title: row.Title,
 			RuntimeMs: row.RuntimeMs, Date: row.Date, Monitored: row.Monitored,
-			MediumTitle: strPtr(row.MediumTitle), ArtistCredit: strPtr(row.ArtistCredit), Composition: strPtr(row.Composition),
+			MediumTitle: strPtr(row.MediumTitle), ArtistCredit: strPtr(row.ArtistCredit), Composition: strPtr(row.Composition), PreferredTitle: strPtr(row.PreferredTitle),
 			ExternalIds: buildExternalIDViews(row.ExternalIDs),
 		}
 		if row.Wanted != nil {

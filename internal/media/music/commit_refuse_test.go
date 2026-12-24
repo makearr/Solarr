@@ -35,11 +35,12 @@ const upgradeReleaseGroup = "rg-upgrade-album"
 
 // upgradeEnv is an album of two tracks the library already holds as measured mp3s, and a committer that judges.
 type upgradeEnv struct {
-	ladder    []mover.PlaceMethod
-	search    *searchTestEnv
-	fsys      *fsx.Mem
-	committer music.Committer
-	item      librarydb.DesiredItem
+	ladder     []mover.PlaceMethod
+	categories fakeCategories
+	search     *searchTestEnv
+	fsys       *fsx.Mem
+	committer  music.Committer
+	item       librarydb.DesiredItem
 	// owned are the held files by track number, as placed paths below the root.
 	owned map[int]string
 	// releaseTitle is what the next committed download was named.
@@ -73,7 +74,9 @@ func newUpgradeEnv(t *testing.T, ownedKbps int64) *upgradeEnv {
 	plentyFree := int64(1 << 30)
 	desired := library.NewDesired(env.library)
 	upgrade := &upgradeEnv{search: env, fsys: fsys, item: item, owned: map[int]string{}}
+	upgrade.categories = fakeCategories{item.CategoryID: {ID: item.CategoryID, MonitorDiscovered: settings.MonitorDiscoveredMonitored}}
 	committer := music.NewCommitter(music.CommitterConfig{
+		Preferred:      library.NewNamesStore(env.library),
 		TransferLadder: func() []mover.PlaceMethod { return upgrade.ladder },
 		FS:             fsys,
 		Roots: &fakePlacementRoots{
@@ -84,7 +87,7 @@ func newUpgradeEnv(t *testing.T, ownedKbps int64) *upgradeEnv {
 		},
 		Affinity: newFakePlacementAffinity(), Physical: library.NewPhysical(env.library), Identity: library.NewIdentity(env.library),
 		Desired:    &desired,
-		Categories: fakeCategories{item.CategoryID: {ID: item.CategoryID, MonitorDiscovered: settings.MonitorDiscoveredMonitored}},
+		Categories: upgrade.categories,
 		Clock:      env.clock, DefaultProfileID: item.ProfileID, Snapshot: env.settings.Snapshot,
 		ExtraFiles: func(int64) []string { return []string{"lrc"} },
 		Logger:     slog.New(slog.DiscardHandler),

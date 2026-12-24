@@ -17870,6 +17870,7 @@ components:
         medium_title: { type: string, description: The disc's own name ("Live in Berlin"); absent for most discs. }
         artist_credit: { type: string, description: The track's credited artists when they are not the album's; absent otherwise. }
         composition: { type: string, description: The larger work the track is a movement of; absent otherwise. }
+        preferred_title: { type: string, description: The track's title in the library's name style; absent when it keeps its own. }
         in_edition: { $ref: "#/components/schemas/PartEdition" }
         runtime_ms: { type: integer, format: int64 }
         date: { type: string }
@@ -18242,6 +18243,8 @@ components:
         - credits
         - genres
       properties:
+        preferred_title: { type: string, description: The album's title in the library's name style; absent when it keeps its own. }
+        preferred_artist: { type: string, description: The artist's name in the library's name style; absent when it keeps its own. }
         organisations: { type: array, items: { $ref: "#/components/schemas/WorkOrganisation" }, description: "The studios, networks or labels the work belongs to." }
         files: { type: array, items: { $ref: "#/components/schemas/PartFile" }, description: "The files of a work with no parts (a movie), one per version." }
         lead_id: { type: integer, format: int64, description: "The person the work is listed under (an album's artist)." }
@@ -19051,6 +19054,13 @@ components:
           description: >-
             Which albums get work, movement, composer and conductor tags and are grouped by work: those whose genre
             is classical (auto), all, or none. Absent in a change keeps what the library has.
+        names:
+          type: string
+          enum: [original, english, romanised]
+          description: >-
+            Which names of artists, albums and tracks go into tags and file names and lead on an album's page: as
+            MusicBrainz has them, its English ones, or its Latin-script ones. A name with no such form stays as it
+            is. Absent in a change keeps what the library has.
 
     PoolSize:
       type: object
