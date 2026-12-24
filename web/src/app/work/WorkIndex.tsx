@@ -46,6 +46,7 @@ import { formatMinutes } from "./workFormat";
 import { bulkSelection, SECTION_PREFIX, worksFilter, type BulkSelection } from "./worksFilter";
 import { VirtualWall } from "../VirtualWall";
 import { formatBytes } from "@/lib/format";
+import { CatalogueBadge } from "./CatalogueBadge";
 
 type Work = components["schemas"]["Work"];
 
@@ -71,7 +72,10 @@ const BASE_FIELDS: readonly FilterField[] = [
 function filterFieldsOf(info: MediaTypeInfo | undefined, profiles: readonly { id: number; name: string }[] = []): FilterField[] {
   const lead = info?.roles.find((role) => role.lead);
   const profile: FilterField[] = profiles.length > 0 ? [{ key: "profile", label: t("workIndex.qualityProfile"), kind: "enum", choices: profiles.map((entry) => [String(entry.id), entry.name] as const) }] : [];
-  const fields: FilterField[] = [...BASE_FIELDS, ...profile, ...(lead ? [{ key: "artist", label: lead.label, kind: "text" as const }] : [])];
+  const catalogue: FilterField[] = info?.follow_options.some((option) => option.key === "catalogue_releases")
+    ? [{ key: "catalogue_only", label: t("filterFields.notInMusicbrainz"), kind: "bool" }]
+    : [];
+  const fields: FilterField[] = [...BASE_FIELDS, ...catalogue, ...profile, ...(lead ? [{ key: "artist", label: lead.label, kind: "text" as const }] : [])];
   for (const facet of info?.facets ?? []) {
     if (!facet.filterable || facet.entity !== "work") continue;
     const field: FilterField =
@@ -373,6 +377,7 @@ function buildColumns(info: MediaTypeInfo | undefined, categoryId: string, hidde
         <Link to="/library/$categoryId/works/$workId" params={{ categoryId, workId: String(work.id) }} onClick={(event) => event.stopPropagation()} className="hover:underline">
           {work.title}
           {work.unverified && <span className="ml-2 text-xs text-ink-muted">{t("workIndex.unverified")}</span>}
+          {work.catalogue_only && <span className="ml-2"><CatalogueBadge /></span>}
         </Link>
       ),
     },

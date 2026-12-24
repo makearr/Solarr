@@ -48,6 +48,8 @@ func observed[T any](o observer, capability T) T {
 		*slot = observedFranchising{*slot, o}
 	case *Picturing:
 		*slot = observedPicturing{*slot, o}
+	case *Rematching:
+		*slot = observedRematching{*slot, o}
 	case *PlacingFiles:
 		*slot = observedPlacing{*slot, o}
 	case *Enriching:
@@ -203,6 +205,16 @@ func (w observedPlacing) PlaceFile(ctx context.Context, categoryID, mediaObjectI
 		return
 	})
 	return workID, placed, err
+}
+
+type observedRematching struct {
+	Rematching
+	o observer
+}
+
+func (w observedRematching) Rematch(ctx context.Context, categoryID, workID int64, placement Placement) (target int64, err error) {
+	err = w.o.run("rematch", func() (e error) { target, e = w.Rematching.Rematch(ctx, categoryID, workID, placement); return })
+	return target, err
 }
 
 type observedEnriching struct {

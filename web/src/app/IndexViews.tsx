@@ -57,7 +57,7 @@ type Work = components["schemas"]["Work"];
 export function workEntry(work: Work, categoryId?: string, info?: MediaTypeInfo, kind?: string): IndexEntry {
   return {
     id: work.id, kind: "works", title: work.title,
-    subtitle: [work.artist, work.narrators && t("work.readBy", { narrators: work.narrators }), work.year, work.age === undefined ? null : ageLabel(shownAge(work.age, false) ?? 0), work.unverified ? "unverified" : null].filter(Boolean).join(" · "),
+    subtitle: [work.artist, work.narrators && t("work.readBy", { narrators: work.narrators }), work.year, work.age === undefined ? null : ageLabel(shownAge(work.age, false) ?? 0), work.unverified ? "unverified" : null, work.catalogue_only ? t("workPage.onlyOnDeezer") : null].filter(Boolean).join(" · "),
     year: work.year, status: work.status, presentCount: work.present_count, requiredCount: work.required_count,
     monitored: work.monitored, overview: work.overview, sizeBytes: work.size_bytes, artistCover: work.artist_cover,
     // Nothing to ask for when neither the work, its lead nor a provider poster has a picture.

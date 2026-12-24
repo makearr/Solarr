@@ -62,6 +62,9 @@ type PersonWorkRow struct {
 	Downloading   bool
 	// Unverified is an album known only by its own tags or folder (D6).
 	Unverified bool
+	// CatalogueOnly is a release MusicBrainz does not list.
+	CatalogueOnly  bool
+	SecondaryTypes []string
 }
 
 // AlbumStatus is one colour vocabulary (red incomplete, purple downloading, yellow unreleased, green complete) shared by artist page, wall and album page.
@@ -500,6 +503,12 @@ func personWorkView(row PersonWorkRow, now time.Time) gen.PersonWork {
 		Year: yearOf(row.Year), PrimaryType: row.PrimaryType, OnDisk: row.OnDisk,
 		PresentCount: row.PresentCount, RequiredCount: row.RequiredCount,
 		Status: gen.PersonWorkStatus(albumStatus(row, now)),
+	}
+	if len(row.SecondaryTypes) > 0 {
+		view.SecondaryTypes = &row.SecondaryTypes
+	}
+	if row.CatalogueOnly {
+		view.CatalogueOnly = &row.CatalogueOnly
 	}
 	if row.WantedState != nil {
 		state := gen.PersonWorkWantedState(*row.WantedState)

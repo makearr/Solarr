@@ -25,6 +25,7 @@ import { SearchingLink } from "./SearchingLink";
 import { EmptyState } from "@/ui/EmptyState";
 import { PageMessage } from "@/ui/Message";
 import { Failed } from "@/ui/Failed";
+import { CatalogueBadge } from "./CatalogueBadge";
 
 type Work = components["schemas"]["Work"];
 type Sort = "title" | "artist" | "year" | "searched";
@@ -257,6 +258,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
             <span className="truncate">{work.artist ?? ""}</span>
             <Link {...workEntry(work, categoryId, info, kind).link} className="truncate hover:underline">
               {work.title}
+              {work.catalogue_only && <span className="ml-2"><CatalogueBadge /></span>}
             </Link>
             <span className="text-ink-muted">{work.year ?? ""}</span>
             <span className="text-xs text-ink-muted">

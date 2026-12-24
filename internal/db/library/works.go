@@ -182,6 +182,8 @@ type WorkListRow struct {
 	LastSearchedAt int64
 	// Unverified is an album known only by its own tags or folder: every id it has is local (D6).
 	Unverified bool
+	// CatalogueOnly is a release only a catalogue beside MusicBrainz lists so far.
+	CatalogueOnly bool
 	// ArrivedAt is when the work's newest file arrived; 0 with none.
 	ArrivedAt int64
 	// SortNumber and SortText are the value the size/profile and status/genre/tag sorts ordered this row by.
@@ -357,6 +359,7 @@ func composeList(filter WorkFilter, after WorkCursor, pageSize int) (string, []a
 		",\n       COALESCE(work.lead_person_sort_name, '') AS artist_sort" +
 		",\n       " + lastSearchedColumn + " AS last_searched" +
 		",\n       " + unverifiedColumn + " AS unverified" +
+		",\n       " + catalogueOnlyColumn + " AS catalogue_only" +
 		",\n       COALESCE((SELECT a.arrived_at FROM work_arrival a WHERE a.work_id = work.id), 0) AS arrived_at" +
 		",\n       (work.lead_person_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM artwork aw" +
 		" WHERE aw.subject_type = 'work' AND aw.subject_id = work.id AND aw.cache_key <> '')" +
@@ -428,6 +431,14 @@ const setTotalsColumns = `CAST(COALESCE((SELECT SUM(st.present_count) FROM desir
 // unverifiedColumn is D6's "only local ids", over the per-work external-id index.
 const unverifiedColumn = "(EXISTS (SELECT 1 FROM work_external_id ux WHERE ux.work_id = work.id) AND " +
 	"NOT EXISTS (SELECT 1 FROM work_external_id vx WHERE vx.work_id = work.id AND vx.provider NOT LIKE 'local:%'))"
+
+// catalogueOnlyColumn is a work with a catalogue's id and none of MusicBrainz's.
+const catalogueOnlyColumn = "(EXISTS (SELECT 1 FROM work_external_id cx WHERE cx.work_id = work.id AND cx.provider LIKE 'catalogue:%') AND " +
+	"NOT EXISTS (SELECT 1 FROM work_external_id mx WHERE mx.work_id = work.id AND mx.provider LIKE 'musicbrainz:%'))"
+
+// secondaryTypesColumn is a work's secondary types joined by ";".
+const secondaryTypesColumn = "COALESCE((SELECT GROUP_CONCAT(sc.value, ';') FROM work_classification sc" +
+	" WHERE sc.work_id = work.id AND sc.kind = '" + SecondaryClassification + "'), '')"
 
 // lastSearchedColumn is when the work was last searched, 0 for never. Not indexed: the only list
 // sorting on it is Wanted, which holds the incomplete albums alone.
@@ -533,7 +544,7 @@ func (w Works) List(ctx context.Context, filter WorkFilter, after WorkCursor, pa
 			&work.OriginalLanguage, &work.Year, &work.RuntimeMs, &work.AddedAt,
 			&work.UpdatedAt, &work.AddedBy, &work.Artist, &work.WantedState,
 			&work.PresentCount, &work.RequiredCount, &work.AvailableFrom, &work.Downloading,
-			&work.OnDisk, &work.ArtistSortName, &work.LastSearchedAt, &work.Unverified, &work.ArrivedAt, &work.ArtistCover, &work.NoArtwork,
+			&work.OnDisk, &work.ArtistSortName, &work.LastSearchedAt, &work.Unverified, &work.CatalogueOnly, &work.ArrivedAt, &work.ArtistCover, &work.NoArtwork,
 			&work.Monitored, &work.Description, &work.SortNumber, &work.SortText, &work.SizeBytes,
 			&work.PresentTotal, &work.RequiredTotal, &work.Upgradable, &work.LeadPersonID, &work.Narrators); err != nil {
 			return nil, fmt.Errorf("library: scan work: %w", err)

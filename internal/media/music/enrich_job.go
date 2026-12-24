@@ -868,6 +868,9 @@ func (j *EnrichJob) recordAdvisory(ctx context.Context, editionID int64, release
 func (j *EnrichJob) enrichCreditsAndGenres(
 	ctx context.Context, workID int64, rg musicbrainz.ReleaseGroup, artists artistMemo,
 ) {
+	if err := j.identity.SetSecondaryTypes(ctx, workID, "musicbrainz", rg.SecondaryTypes); err != nil {
+		j.logger.WarnContext(ctx, "secondary types not recorded", slog.Int64("work_id", workID), slog.Any("error", err))
+	}
 	for index, credit := range rg.ArtistCredit {
 		personID, err := j.resolveArtist(ctx, credit, artists)
 		if err != nil {

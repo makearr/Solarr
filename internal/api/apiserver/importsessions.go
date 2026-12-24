@@ -38,6 +38,10 @@ type ImportSessionLister interface {
 	// ("commit what was held"), using the same top-ranked candidate IDENTIFY
 	// already found.
 	CommitImportUnit(ctx context.Context, sessionID, unitID int64, as *ImportIdentity) (ImportUnitRow, error)
+	// DismissImportUnit gives up the files a pairing left out.
+	DismissImportUnit(ctx context.Context, sessionID, unitID int64) (ImportUnitRow, error)
+	// PairImportUnit shows a held unit's files beside an album's tracks; a nil as takes its top candidate.
+	PairImportUnit(ctx context.Context, sessionID, unitID int64, as *ImportIdentity, fingerprint bool) (gen.ImportPairing, error)
 	// MoveImportUnit sends a held unit to another library, which reads it and holds it for a confirmation.
 	MoveImportUnit(ctx context.Context, sessionID, unitID, categoryID int64) (ImportUnitRow, error)
 	// CommitHeldImportUnits force-commits the units a session held for
@@ -72,7 +76,12 @@ var ErrImportSessionPlacing = errors.New("apiserver: a placement of this import 
 var ErrImportSessionCategoryAlreadySet = errors.New("apiserver: import session already has a category")
 
 // ImportIdentity is the album a person named for a unit, instead of the one identification ranked first.
-type ImportIdentity struct{ Provider, ExternalID string }
+type ImportIdentity struct {
+	Provider, ExternalID string
+	// ReleaseID and Pairs are a person's own file-by-file placing, both empty otherwise.
+	ReleaseID string
+	Pairs     []gen.ImportPair
+}
 
 // ErrImportSessionReverted is AssignImportCategory's and CommitImportUnit's
 // refusal to place anything new into a session whose own placements were
@@ -591,9 +600,55 @@ func (s *Server) CommitImportUnit(w http.ResponseWriter, r *http.Request, id, un
 	default:
 		as = &ImportIdentity{Provider: body.Provider, ExternalID: body.ExternalId}
 	}
+	if body.Pairs != nil && len(*body.Pairs) > 0 {
+		if as == nil || body.ReleaseId == nil || *body.ReleaseId == "" {
+			s.badRequest(w, "pairs need the album and the release they are of")
+			return
+		}
+		as.Pairs, as.ReleaseID = *body.Pairs, *body.ReleaseId
+	}
 
 	row, err := s.importSessions.CommitImportUnit(r.Context(), id, unitID, as)
 	s.writeImportUnit(w, row, err)
+}
+
+// DismissImportUnit implements POST /import/sessions/{id}/units/{unitId}/dismiss.
+func (s *Server) DismissImportUnit(w http.ResponseWriter, r *http.Request, id, unitID int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.importSessions == nil {
+		s.unavailable(w, "import sessions are not available")
+		return
+	}
+	row, err := s.importSessions.DismissImportUnit(r.Context(), id, unitID)
+	s.writeImportUnit(w, row, err)
+}
+
+// PairImportUnit implements POST /import/sessions/{id}/units/{unitId}/pairing.
+func (s *Server) PairImportUnit(w http.ResponseWriter, r *http.Request, id, unitID int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.importSessions == nil {
+		s.unavailable(w, "import sessions are not available")
+		return
+	}
+	var body gen.PairImportUnitJSONRequestBody
+	if err := decodeOptionalJSONBody(w, r, &body, maxImportBody); err != nil {
+		s.badRequest(w, "the request body could not be read")
+		return
+	}
+	var as *ImportIdentity
+	if body.Provider != nil && body.ExternalId != nil && *body.Provider != "" && *body.ExternalId != "" {
+		as = &ImportIdentity{Provider: *body.Provider, ExternalID: *body.ExternalId}
+	}
+	pairing, err := s.importSessions.PairImportUnit(r.Context(), id, unitID, as, body.Fingerprint != nil && *body.Fingerprint)
+	if err != nil {
+		s.writeImportUnit(w, ImportUnitRow{}, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, pairing)
 }
 
 // MoveImportUnit implements POST /import/sessions/{id}/units/{unitId}/library.

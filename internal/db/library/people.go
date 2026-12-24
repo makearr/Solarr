@@ -454,6 +454,10 @@ type DiscographyRow struct {
 	Downloading bool
 	// Unverified is an album known only by its own tags or folder (D6).
 	Unverified bool
+	// CatalogueOnly is WorkListRow.CatalogueOnly.
+	CatalogueOnly bool
+	// SecondaryTypes are the release's secondary types joined by ";".
+	SecondaryTypes string
 }
 
 // discographyStatusColumns are the four facts the artist page colours a row
@@ -478,7 +482,9 @@ func (p People) Discography(ctx context.Context, personID int64, role string) ([
        ` + workStateColumn + `,
        CAST(EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id WHERE wf.work_id = work.id AND lp.missing_since IS NULL) AS INTEGER) AS on_disk_count,
        ` + discographyStatusColumns + `,
-       ` + unverifiedColumn + ` AS unverified
+       ` + unverifiedColumn + ` AS unverified,
+       ` + catalogueOnlyColumn + ` AS catalogue_only,
+       ` + secondaryTypesColumn + ` AS secondary_types
 FROM work
 JOIN credit c ON c.work_id = work.id
 WHERE c.person_id = ? AND (? = '' OR c.role = ?)
@@ -496,7 +502,7 @@ ORDER BY work.year, work.sort_title, work.id`
 		if err := rows.Scan(&row.ID, &row.MediaType, &row.CanonicalTitle, &row.SortTitle,
 			&row.OriginalLanguage, &row.Year, &row.RuntimeMs, &row.AddedAt, &row.UpdatedAt, &row.AddedBy,
 			&row.Subtype, &row.WantedState, &row.OnDiskCount,
-			&row.PresentCount, &row.RequiredCount, &row.AvailableFrom, &row.Downloading, &row.Unverified); err != nil {
+			&row.PresentCount, &row.RequiredCount, &row.AvailableFrom, &row.Downloading, &row.Unverified, &row.CatalogueOnly, &row.SecondaryTypes); err != nil {
 			return nil, fmt.Errorf("library: scan discography row: %w", err)
 		}
 		discography = append(discography, row)

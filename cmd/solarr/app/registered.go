@@ -331,7 +331,11 @@ func (p *process) musicAdder() music.Adder {
 func (p *process) musicFiles() adapters.MusicFiles {
 	return adapters.MusicFiles{
 		Unidentified: library.NewUnidentified(p.library), Identity: library.NewIdentity(p.library),
-		Provider: p.musicBrainzProvider(), Clock: clock.NewSystem(),
+		Provider: p.musicBrainzProvider(), Clock: clock.NewSystem(), Logger: p.logger,
+		Align: func(ctx context.Context, workID int64) error {
+			desired := library.NewDesired(p.library)
+			return music.AlignClaimedFiles(ctx, &desired, clock.NewSystem(), workID)
+		},
 	}
 }
 

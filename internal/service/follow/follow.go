@@ -51,8 +51,10 @@ type Service struct {
 	SweepBudget func() int
 	// CatalogueSince answers a follow's media.Follow.CatalogueSince; nil leaves every follow at zero.
 	CatalogueSince func(ctx context.Context, subscriptionID int64) (int64, error)
-	Clock          clock.Clock
-	Logger         *slog.Logger
+	// TakeOlder forgets that start, so the follow takes the older releases of that source too.
+	TakeOlder func(ctx context.Context, subscriptionID int64) error
+	Clock     clock.Clock
+	Logger    *slog.Logger
 }
 
 // Request is what a follow asks for in one library.
@@ -63,6 +65,8 @@ type Request struct {
 	// Options are the media type's follow options by key, a missing key taking its default.
 	Options       map[string][]string
 	BackCatalogue bool
+	// TakeOlder also takes what an existing follow left out as older than its catalogue start.
+	TakeOlder bool
 	// Search looks for what the follow adds as soon as it is added.
 	Search bool
 }
@@ -76,6 +80,8 @@ type Preview struct {
 	// Held counts candidates the library already has or has excluded.
 	Held  int
 	Limit int
+	// Older counts what the follow leaves out only for being older than its catalogue start, which TakeOlder would add.
+	Older int
 }
 
 // Payload scopes a run to one follow, the one just made; empty is the sweep.
@@ -185,7 +191,36 @@ func (s Service) Preview(ctx context.Context, subject library.Subject, userID in
 			preview.More++
 		}
 	}
+	if follow.CatalogueSince > 0 {
+		if preview.Older, err = s.older(ctx, module, follow, candidates); err != nil {
+			return Preview{}, err
+		}
+	}
 	return preview, nil
+}
+
+// older counts the candidates a follow gains without its catalogue start.
+func (s Service) older(ctx context.Context, module media.Following, follow media.Follow, taken []media.FollowCandidate) (int, error) {
+	follow.CatalogueSince = 0
+	all, err := module.FollowCandidates(ctx, follow)
+	if err != nil {
+		return 0, err
+	}
+	skipping, err := s.skipperFor(ctx, all)
+	if err != nil {
+		return 0, err
+	}
+	already := map[library.ExternalIDWrite]bool{}
+	for _, candidate := range taken {
+		already[library.ExternalIDWrite{Provider: candidate.Provider, ExternalID: candidate.ExternalID}] = true
+	}
+	older := 0
+	for _, candidate := range all {
+		if !already[library.ExternalIDWrite{Provider: candidate.Provider, ExternalID: candidate.ExternalID}] && !skipping.skipped(candidate) {
+			older++
+		}
+	}
+	return older, nil
 }
 
 // skipper decides, for one follow's candidates, which the library holds or the user excluded: one read for all of them.
@@ -226,6 +261,11 @@ func (s Service) Follow(ctx context.Context, subject library.Subject, userID int
 	})
 	if err != nil {
 		return library.Subscription{}, err
+	}
+	if request.TakeOlder && s.TakeOlder != nil {
+		if err := s.TakeOlder(ctx, followed.ID); err != nil {
+			return library.Subscription{}, err
+		}
 	}
 	if s.Queue != nil {
 		if _, err := Enqueue(ctx, s.Queue, followed.ID, request.Search); err != nil {

@@ -51,6 +51,7 @@ type UnidentifiedResolver struct {
 	Cache        *settings.Cache
 	PlacingFiles func(mediaType string) (media.PlacingFiles, bool)
 	Clock        clock.Clock
+	Rematching   func(mediaType string) (media.Rematching, bool)
 	// Moves, FS and Objects carry a file into a library its folder does not serve.
 	Moves   renamejob.Engine
 	FS      fsx.FS
@@ -103,6 +104,42 @@ func (a UnidentifiedResolver) ResolveUnidentified(
 		return workID, resolved, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
 	}
 	return workID, resolved, err
+}
+
+// RematchWork moves a work's files onto the work named, for a library that serves every one of their folders.
+func (a UnidentifiedResolver) RematchWork(ctx context.Context, workID, categoryID int64, provider, externalID string) (int64, error) {
+	snapshot := a.Cache.Snapshot()
+	category, found := snapshot.Category(categoryID)
+	if !found {
+		return 0, fmt.Errorf("%w: category %d", settings.ErrNotFound, categoryID)
+	}
+	rematcher, ok := a.Rematching(category.MediaType)
+	if !ok {
+		return 0, apiserver.ErrNotBuiltForMediaType
+	}
+	work, err := a.Identity.WorkIdentityOf(ctx, workID)
+	if err != nil {
+		return 0, err
+	}
+	files, err := a.Identity.WorkFileRoots(ctx, workID)
+	if err != nil {
+		return 0, err
+	}
+	for _, file := range files {
+		if work.MediaType != category.MediaType || !slices.Contains(snapshot.CategoriesForRootFolder(file.RootFolderID), categoryID) {
+			return 0, fmt.Errorf("%w: %s does not hold these files", apiserver.ErrInvalidChoice, category.Name)
+		}
+	}
+	target, err := rematcher.Rematch(ctx, categoryID, workID, media.Placement{Provider: provider, ExternalID: externalID})
+	switch {
+	case errors.Is(err, media.ErrNotWired):
+		return 0, apiserver.ErrNotBuiltForMediaType
+	case errors.Is(err, library.ErrSameWork):
+		return 0, fmt.Errorf("%w: these files are that album already", apiserver.ErrInvalidChoice)
+	case errors.Is(err, media.ErrRefused):
+		return 0, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
+	}
+	return target, err
 }
 
 // MoveUnidentified moves a queued file under the same path into a root folder of a library its own folder does not serve.

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 )
 
@@ -38,6 +39,17 @@ func (p People) CatalogueAlbumsByArtist(ctx context.Context, artist string) ([]s
 		return nil, fmt.Errorf("library: catalogue albums by artist: %w", err)
 	}
 	return ids, nil
+}
+
+// ForgetCatalogueSince lets a follow take releases of the other catalogue from any date.
+func (p People) ForgetCatalogueSince(ctx context.Context, subscriptionID int64) error {
+	err := p.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).DeleteFollowCatalogueSince(ctx, subscriptionID)
+	})
+	if err != nil {
+		return fmt.Errorf("library: take the older releases of follow %d: %w", subscriptionID, err)
+	}
+	return nil
 }
 
 // CatalogueSince is the time from which a follow takes releases MusicBrainz lacks, zero for every one.

@@ -3363,10 +3363,12 @@ func (e RootFolderDrainState) Valid() bool {
 
 // Defines values for RuleConditionField.
 const (
-	RuleConditionFieldAnilist  RuleConditionField = "anilist"
-	RuleConditionFieldCountry  RuleConditionField = "country"
-	RuleConditionFieldGenre    RuleConditionField = "genre"
-	RuleConditionFieldLanguage RuleConditionField = "language"
+	RuleConditionFieldAnilist   RuleConditionField = "anilist"
+	RuleConditionFieldCountry   RuleConditionField = "country"
+	RuleConditionFieldGenre     RuleConditionField = "genre"
+	RuleConditionFieldKeyword   RuleConditionField = "keyword"
+	RuleConditionFieldLanguage  RuleConditionField = "language"
+	RuleConditionFieldUnmatched RuleConditionField = "unmatched"
 )
 
 // Valid indicates whether the value is a known member of the RuleConditionField enum.
@@ -3378,7 +3380,11 @@ func (e RuleConditionField) Valid() bool {
 		return true
 	case RuleConditionFieldGenre:
 		return true
+	case RuleConditionFieldKeyword:
+		return true
 	case RuleConditionFieldLanguage:
+		return true
+	case RuleConditionFieldUnmatched:
 		return true
 	default:
 		return false
@@ -8614,7 +8620,10 @@ type FollowPreview struct {
 	Limit int `json:"limit"`
 
 	// More Beyond the limit
-	More     int               `json:"more"`
+	More int `json:"more"`
+
+	// Older Older releases an existing follow leaves out
+	Older    int               `json:"older"`
 	WouldAdd []FollowCandidate `json:"would_add"`
 }
 
@@ -8632,6 +8641,9 @@ type FollowRequest struct {
 
 	// Search Search for what the follow adds as soon as it is added.
 	Search *bool `json:"search,omitempty"`
+
+	// TakeOlder Also take the releases MusicBrainz lacks that are older than an existing follow takes.
+	TakeOlder *bool `json:"take_older,omitempty"`
 }
 
 // Franchise defines model for Franchise.
@@ -9317,6 +9329,50 @@ type ImportListWrite struct {
 	SearchOnAdd      *bool              `json:"search_on_add,omitempty"`
 	Type             string             `json:"type"`
 	Url              *string            `json:"url,omitempty"`
+}
+
+// ImportPair defines model for ImportPair.
+type ImportPair struct {
+	Disc    int    `json:"disc"`
+	RelPath string `json:"rel_path"`
+	Track   int    `json:"track"`
+}
+
+// ImportPairTrack defines model for ImportPairTrack.
+type ImportPairTrack struct {
+	Disc       int    `json:"disc"`
+	DurationMs int64  `json:"duration_ms"`
+	Title      string `json:"title"`
+	Track      int    `json:"track"`
+}
+
+// ImportPairedFile defines model for ImportPairedFile.
+type ImportPairedFile struct {
+	BitrateKbps int    `json:"bitrate_kbps"`
+	Codec       string `json:"codec"`
+
+	// Disc The proposed track's disc, 0 for none.
+	Disc       int    `json:"disc"`
+	DurationMs int64  `json:"duration_ms"`
+	RelPath    string `json:"rel_path"`
+	Title      string `json:"title"`
+
+	// Track The proposed track, 0 for none.
+	Track int `json:"track"`
+}
+
+// ImportPairing defines model for ImportPairing.
+type ImportPairing struct {
+	Artist     string             `json:"artist"`
+	ExternalId string             `json:"external_id"`
+	Files      []ImportPairedFile `json:"files"`
+
+	// Fingerprinted Files the audio recognised, when it was asked.
+	Fingerprinted int               `json:"fingerprinted"`
+	Provider      string            `json:"provider"`
+	ReleaseId     string            `json:"release_id"`
+	Title         string            `json:"title"`
+	Tracks        []ImportPairTrack `json:"tracks"`
 }
 
 // ImportPlacementQueued A manual placement (assign a library, commit held units) handed to the import pool. Its progress arrives as `import_session:<id>` events.
@@ -10610,7 +10666,10 @@ type MediaTypeInfo struct {
 		Label string `json:"label"`
 	} `json:"monitor_options"`
 	Organisation MediaTerm `json:"organisation"`
-	Part         MediaTerm `json:"part"`
+
+	// PairsHeldImports A held unit's files can be paired with a release's tracks before it is placed.
+	PairsHeldImports bool      `json:"pairs_held_imports"`
+	Part             MediaTerm `json:"part"`
 
 	// PartCoverage A held part can stand for parts of other works (GET /works/{id}/coverage).
 	PartCoverage bool `json:"part_coverage"`
@@ -11511,7 +11570,9 @@ type PersonWebLink struct {
 
 // PersonWork One work in a person's discography, plus the artist page's own "available / missing / requested" signal (Lidarr-like discography).
 type PersonWork struct {
-	Id int64 `json:"id"`
+	// CatalogueOnly A release only a catalogue beside MusicBrainz lists so far. Absent means false.
+	CatalogueOnly *bool `json:"catalogue_only,omitempty"`
+	Id            int64 `json:"id"`
 
 	// MediaType Example: music
 	MediaType string `json:"media_type"`
@@ -11532,7 +11593,10 @@ type PersonWork struct {
 
 	// RequiredCount How many it needs, absent when nothing has counted them yet.
 	RequiredCount *int64 `json:"required_count,omitempty"`
-	SortTitle     string `json:"sort_title"`
+
+	// SecondaryTypes MusicBrainz's secondary types (Live, Compilation, Soundtrack, ...), when known.
+	SecondaryTypes *[]string `json:"secondary_types,omitempty"`
+	SortTitle      string    `json:"sort_title"`
 
 	// Status The colour this album carries wherever it is listed -- green complete, red incomplete, purple downloading, yellow not released yet. Unreleased outranks everything: an album that is not out is not missing.
 	Status PersonWorkStatus `json:"status"`
@@ -12482,7 +12546,7 @@ type RootRenamePlan struct {
 type RuleCondition struct {
 	Field RuleConditionField `json:"field"`
 
-	// Value A genre (one below it matches too), an ISO language or country code; unused for anilist.
+	// Value A genre (one below it matches too), an ISO language or country code; a whole word of the title or artist; unused for anilist and unmatched.
 	Value *string `json:"value,omitempty"`
 }
 
@@ -14534,6 +14598,9 @@ type Work struct {
 	// BadgeUrl The logo that marks the work's tile, its organisation in the type's badge role (a series' network); absent for none.
 	BadgeUrl *string `json:"badge_url,omitempty"`
 
+	// CatalogueOnly A release only a catalogue beside MusicBrainz lists so far. Absent means false.
+	CatalogueOnly *bool `json:"catalogue_only,omitempty"`
+
 	// Facets The media type's own fields of this work, by facet key (GET /mediatypes declares them).
 	Facets *map[string][]string `json:"facets,omitempty"`
 	Id     int64                `json:"id"`
@@ -15576,13 +15643,30 @@ type ListImportUnitsParamsDecision string
 type CommitImportUnitJSONBody struct {
 	ExternalId string `json:"external_id"`
 
+	// Pairs A person's own file-by-file placing; only these files are placed, the others stay where they are.
+	Pairs *[]ImportPair `json:"pairs,omitempty"`
+
 	// Provider Example: musicbrainz:release-group
 	Provider string `json:"provider"`
+
+	// ReleaseId The release the pairs are of, as the pairing answered it.
+	ReleaseId *string `json:"release_id,omitempty"`
 }
 
 // MoveImportUnitJSONBody defines body for MoveImportUnit for application/json ContentType.
 type MoveImportUnitJSONBody struct {
 	CategoryId int64 `json:"category_id"`
+}
+
+// PairImportUnitJSONBody defines body for PairImportUnit for application/json ContentType.
+type PairImportUnitJSONBody struct {
+	ExternalId *string `json:"external_id,omitempty"`
+
+	// Fingerprint Also recognise each file by its audio.
+	Fingerprint *bool `json:"fingerprint,omitempty"`
+
+	// Provider With external_id
+	Provider *string `json:"provider,omitempty"`
 }
 
 // ListProwlarrIndexersJSONBody defines body for ListProwlarrIndexers for application/json ContentType.
@@ -16381,7 +16465,7 @@ type ListWorksParams struct {
 	// MediaType Only works of this media type (the All list's type chip).
 	MediaType *string `form:"media_type,omitempty" json:"media_type,omitempty"`
 
-	// Where A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified (bool); status; profile (a quality profile's id).
+	// Where A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified, catalogue_only (bool); status; profile (a quality profile's id).
 	Where *string `form:"where,omitempty" json:"where,omitempty"`
 
 	// Tags The list's tag chips, comma-separated tag ids: a work must carry each (or a tag below it); a negative id is a tag it must not carry.
@@ -16749,6 +16833,13 @@ type SetTrackWantedJSONBody struct {
 // SetWorkReleaseFiltersJSONBody defines body for SetWorkReleaseFilters for application/json ContentType.
 type SetWorkReleaseFiltersJSONBody = []ReleaseFilter
 
+// RematchWorkJSONBody defines body for RematchWork for application/json ContentType.
+type RematchWorkJSONBody struct {
+	CategoryId int64  `json:"category_id"`
+	ExternalId string `json:"external_id"`
+	Provider   string `json:"provider"`
+}
+
 // RemoveWorkJSONBody defines body for RemoveWork for application/json ContentType.
 type RemoveWorkJSONBody struct {
 	// CancelDownloads Take the work's running downloads out of their clients first, so a download that finishes later does not bring the title back.
@@ -17006,6 +17097,9 @@ type CommitImportUnitJSONRequestBody CommitImportUnitJSONBody
 
 // MoveImportUnitJSONRequestBody defines body for MoveImportUnit for application/json ContentType.
 type MoveImportUnitJSONRequestBody MoveImportUnitJSONBody
+
+// PairImportUnitJSONRequestBody defines body for PairImportUnit for application/json ContentType.
+type PairImportUnitJSONRequestBody PairImportUnitJSONBody
 
 // UpdateImportSettingsJSONRequestBody defines body for UpdateImportSettings for application/json ContentType.
 type UpdateImportSettingsJSONRequestBody = ImportSettings
@@ -17384,6 +17478,9 @@ type SetTrackWantedJSONRequestBody SetTrackWantedJSONBody
 
 // SetWorkReleaseFiltersJSONRequestBody defines body for SetWorkReleaseFilters for application/json ContentType.
 type SetWorkReleaseFiltersJSONRequestBody = SetWorkReleaseFiltersJSONBody
+
+// RematchWorkJSONRequestBody defines body for RematchWork for application/json ContentType.
+type RematchWorkJSONRequestBody RematchWorkJSONBody
 
 // RemoveWorkJSONRequestBody defines body for RemoveWork for application/json ContentType.
 type RemoveWorkJSONRequestBody RemoveWorkJSONBody
@@ -17978,9 +18075,15 @@ type ServerInterface interface {
 	// CommitImportUnit Commit one unit DECIDE queued below the confidence threshold, by hand ("commit what was held", ADR-48). Administrator only.
 	// (POST /import/sessions/{id}/units/{unitId}/commit)
 	CommitImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64)
+	// DismissImportUnit Give up the files a pairing left out. Their download may then be cleaned up and they go with it. Administrator only.
+	// (POST /import/sessions/{id}/units/{unitId}/dismiss)
+	DismissImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64)
 	// MoveImportUnit Send one held unit to another library, which reads it again. Administrator only.
 	// (POST /import/sessions/{id}/units/{unitId}/library)
 	MoveImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64)
+	// PairImportUnit A held unit's files beside an album's tracklist, with the track proposed for each. Places nothing. Administrator only.
+	// (POST /import/sessions/{id}/units/{unitId}/pairing)
+	PairImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64)
 	// GetImportSettings The commit line and the transfer ladder.
 	// (GET /import/settings)
 	GetImportSettings(w http.ResponseWriter, r *http.Request)
@@ -18983,6 +19086,9 @@ type ServerInterface interface {
 	// SetWorkReleaseFilters Replace a series' rules. Administrator only.
 	// (PUT /works/{id}/release-filters)
 	SetWorkReleaseFilters(w http.ResponseWriter, r *http.Request, id int64)
+	// RematchWork The files of a work are another one. Reads that one first, then moves this work's files onto it; no file moves on disk. Administrator only.
+	// (POST /works/{id}/rematch)
+	RematchWork(w http.ResponseWriter, r *http.Request, id int64)
 	// RemoveWork Stop wanting a work, optionally delete its files and keep it from being added back. Administrator only.
 	// (POST /works/{id}/remove)
 	RemoveWork(w http.ResponseWriter, r *http.Request, id int64)
@@ -20176,9 +20282,21 @@ func (_ Unimplemented) CommitImportUnit(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// DismissImportUnit Give up the files a pairing left out. Their download may then be cleaned up and they go with it. Administrator only.
+// (POST /import/sessions/{id}/units/{unitId}/dismiss)
+func (_ Unimplemented) DismissImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // MoveImportUnit Send one held unit to another library, which reads it again. Administrator only.
 // (POST /import/sessions/{id}/units/{unitId}/library)
 func (_ Unimplemented) MoveImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PairImportUnit A held unit's files beside an album's tracklist, with the track proposed for each. Places nothing. Administrator only.
+// (POST /import/sessions/{id}/units/{unitId}/pairing)
+func (_ Unimplemented) PairImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22183,6 +22301,12 @@ func (_ Unimplemented) GetWorkReleaseFilters(w http.ResponseWriter, r *http.Requ
 // SetWorkReleaseFilters Replace a series' rules. Administrator only.
 // (PUT /works/{id}/release-filters)
 func (_ Unimplemented) SetWorkReleaseFilters(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RematchWork The files of a work are another one. Reads that one first, then moves this work's files onto it; no file moves on disk. Administrator only.
+// (POST /works/{id}/rematch)
+func (_ Unimplemented) RematchWork(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27774,6 +27898,41 @@ func (siw *ServerInterfaceWrapper) CommitImportUnit(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// DismissImportUnit operation middleware
+func (siw *ServerInterfaceWrapper) DismissImportUnit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "unitId" -------------
+	var unitId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "unitId", chi.URLParam(r, "unitId"), &unitId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unitId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DismissImportUnit(w, r, id, unitId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MoveImportUnit operation middleware
 func (siw *ServerInterfaceWrapper) MoveImportUnit(w http.ResponseWriter, r *http.Request) {
 
@@ -27800,6 +27959,41 @@ func (siw *ServerInterfaceWrapper) MoveImportUnit(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MoveImportUnit(w, r, id, unitId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PairImportUnit operation middleware
+func (siw *ServerInterfaceWrapper) PairImportUnit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "unitId" -------------
+	var unitId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "unitId", chi.URLParam(r, "unitId"), &unitId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unitId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PairImportUnit(w, r, id, unitId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37186,6 +37380,32 @@ func (siw *ServerInterfaceWrapper) SetWorkReleaseFilters(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// RematchWork operation middleware
+func (siw *ServerInterfaceWrapper) RematchWork(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RematchWork(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveWork operation middleware
 func (siw *ServerInterfaceWrapper) RemoveWork(w http.ResponseWriter, r *http.Request) {
 
@@ -38585,6 +38805,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/library/unidentified/{mediaObjectId}/move", wrapper.MoveUnidentified)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/works/{id}/rematch", wrapper.RematchWork)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/library/unmatch", wrapper.UnmatchFolder)
 	})
 	r.Group(func(r chi.Router) {
@@ -38709,6 +38932,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/import/sessions/{id}/units/{unitId}/commit", wrapper.CommitImportUnit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/import/sessions/{id}/units/{unitId}/dismiss", wrapper.DismissImportUnit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/import/sessions/{id}/units/{unitId}/pairing", wrapper.PairImportUnit)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/packs", wrapper.ListPacks)

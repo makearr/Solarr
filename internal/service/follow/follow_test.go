@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -30,6 +31,8 @@ type fakeType struct {
 	searched   *[]int64
 	seen       *[]media.Follow
 	onAdd      func()
+	// older are found only by a follow with no catalogue start.
+	older []media.FollowCandidate
 }
 
 func (f fakeType) Descriptor() media.Descriptor {
@@ -41,6 +44,9 @@ func (f fakeType) Descriptor() media.Descriptor {
 
 func (f fakeType) FollowCandidates(_ context.Context, followed media.Follow) ([]media.FollowCandidate, error) {
 	*f.seen = append(*f.seen, followed)
+	if followed.CatalogueSince == 0 {
+		return append(slices.Clone(f.candidates), f.older...), nil
+	}
 	return f.candidates, nil
 }
 
@@ -102,12 +108,12 @@ type fixture struct {
 	onAdd func()
 }
 
-func newFixture(t *testing.T) *fixture {
+func newFixture(t *testing.T, older ...media.FollowCandidate) *fixture {
 	t.Helper()
 	opened := openLibrary(t)
 	f := &fixture{}
 	module := fakeType{
-		key: "fake", limit: 2, added: &f.added, searched: &f.searched, seen: &f.seen,
+		key: "fake", limit: 2, older: older, added: &f.added, searched: &f.searched, seen: &f.seen,
 		onAdd: func() {
 			if f.onAdd != nil {
 				f.onAdd()
@@ -272,10 +278,11 @@ func TestPreview_OfAFollowThatExistsTakesWhatThatFollowTakes(t *testing.T) {
 	request := follow.Request{CategoryID: 1}
 	preview := func(userID int64) media.Follow {
 		t.Helper()
+		asked := len(f.seen)
 		if _, err := f.service.Preview(t.Context(), f.subject, userID, request); err != nil {
 			t.Fatal(err)
 		}
-		return f.seen[len(f.seen)-1]
+		return f.seen[asked]
 	}
 
 	if seen := preview(0); seen.CatalogueSince != 0 || !seen.Preview {
@@ -286,5 +293,33 @@ func TestPreview_OfAFollowThatExistsTakesWhatThatFollowTakes(t *testing.T) {
 	}
 	if seen := preview(0); seen.CatalogueSince != 1234 || !seen.Preview {
 		t.Errorf("an existing follow: since %d, preview %v", seen.CatalogueSince, seen.Preview)
+	}
+}
+
+// A follow made before catalogue releases were listed says how many older ones it leaves out, and taking them forgets
+// its start.
+func TestFollow_OlderCatalogueReleasesAreCountedAndTaken(t *testing.T) {
+	f := newFixture(t, media.FollowCandidate{Provider: "p", ExternalID: "old"}, media.FollowCandidate{Provider: "p", ExternalID: "old-held", Held: true})
+	since := int64(1234)
+	f.service.CatalogueSince = func(context.Context, int64) (int64, error) { return since, nil }
+	var forgotten []int64
+	f.service.TakeOlder = func(_ context.Context, id int64) error {
+		forgotten, since = append(forgotten, id), 0
+		return nil
+	}
+	request := follow.Request{CategoryID: 1}
+	followed, err := f.service.Follow(t.Context(), f.subject, 0, request)
+	if err != nil && !errors.Is(err, follow.ErrRunNotQueued) {
+		t.Fatal(err)
+	}
+	if preview, err := f.service.Preview(t.Context(), f.subject, 0, request); err != nil || preview.Older != 1 || len(forgotten) != 0 {
+		t.Fatalf("older = %d, %v, forgotten %v; want 1 and nothing forgotten", preview.Older, err, forgotten)
+	}
+	request.TakeOlder = true
+	if _, err := f.service.Follow(t.Context(), f.subject, 0, request); err != nil && !errors.Is(err, follow.ErrRunNotQueued) {
+		t.Fatal(err)
+	}
+	if preview, err := f.service.Preview(t.Context(), f.subject, 0, request); err != nil || preview.Older != 0 || !reflect.DeepEqual(forgotten, []int64{followed.ID}) {
+		t.Errorf("older = %d, %v, forgotten %v; want 0 after taking them", preview.Older, err, forgotten)
 	}
 }

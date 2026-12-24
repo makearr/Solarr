@@ -192,6 +192,7 @@ func (a Works) ListWorks(
 		view.Downloading = row.Downloading
 		view.OnDisk = row.OnDisk
 		view.Unverified = row.Unverified
+		view.CatalogueOnly = row.CatalogueOnly
 		view.ArrivedAt = row.ArrivedAt
 		view.SortNumber, view.SortText = row.SortNumber, row.SortText
 		view.ArtistCover = row.ArtistCover

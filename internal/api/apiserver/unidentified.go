@@ -105,6 +105,8 @@ type UnidentifiedResolver interface {
 	MarkNotMedia(ctx context.Context, mediaObjectID int64) error
 	// IdentificationAttempts answers a file's recorded identification runs, newest first.
 	IdentificationAttempts(ctx context.Context, mediaObjectID int64) ([]IdentificationAttempt, error)
+	// RematchWork moves a work's files onto the work named and answers its id; a failed lookup changes nothing.
+	RematchWork(ctx context.Context, workID, categoryID int64, provider, externalID string) (int64, error)
 	// TakeBackMatch detaches a folder's files from their works and holds them in the queue; answers the files and the works removed.
 	TakeBackMatch(ctx context.Context, rootFolderID int64, directory string, recursive bool) (files int, worksRemoved []string, err error)
 }
@@ -243,6 +245,31 @@ func (s *Server) ResolveUnidentified(w http.ResponseWriter, r *http.Request, med
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, map[string]int64{"work_id": workID, "resolved": resolved})
+}
+
+// RematchWork implements POST /works/{id}/rematch.
+func (s *Server) RematchWork(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.unidentifiedResolver == nil {
+		s.unavailable(w, "manual resolution is not available")
+		return
+	}
+	var body gen.RematchWorkJSONRequestBody
+	if !s.decodeBody(w, r, maxImportBody, &body, "the request body could not be read") {
+		return
+	}
+	target, err := s.unidentifiedResolver.RematchWork(r.Context(), id, body.CategoryId, body.Provider, body.ExternalId)
+	if errors.Is(err, ErrUnsupportedProvider) {
+		s.badRequest(w, err.Error())
+		return
+	}
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, map[string]int64{"work_id": target})
 }
 
 // MarkUnidentifiedNotMedia takes a queued file out of the queue for good (F29's "not media").

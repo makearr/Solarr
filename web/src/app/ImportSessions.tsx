@@ -16,6 +16,7 @@ import { Dialog } from "@/ui/Dialog";
 import { inputStyle } from "@/ui/form";
 import { IdentificationCandidates } from "./IdentificationCandidates";
 import { IdentifyAs, type IdentityChoice, queryFromPath } from "./IdentifyAs";
+import { ImportMatcher } from "./ImportMatcher";
 import type { TransferMethod } from "./ImportRules";
 import { useConfirm } from "@/ui/useConfirm";
 import { PanelMessage } from "@/ui/Message";
@@ -542,9 +543,16 @@ function describeTransfer(methods: { method: TransferMethod; files: number }[]):
   return methods.map((m) => `${m.files} ${TRANSFER_PAST[m.method]}`).join(", ");
 }
 
+function reasonText(reason: string): string {
+  if (reason === "UNPAIRED") return t("importSessions.leftUnpaired");
+  if (reason === "DISMISSED") return t("importSessions.dismissedUnpaired");
+  return reason;
+}
+
 function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId: number; unit: ImportUnit; categoryId: number | null }) {
   const [expanded, setExpanded] = useState(false);
   const [identifying, setIdentifying] = useState(false);
+  const [matching, setMatching] = useState(false);
   const queryClient = useQueryClient();
   // A Best match import routed the unit to a library of its own; the rest go where the session does.
   const categoryId = unit.category_id ?? sessionCategoryId;
@@ -594,6 +602,18 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
     },
   });
 
+  const unpaired = unit.decision === "QUEUE" && unit.reason === "UNPAIRED";
+  const { ask, dialog } = useConfirm();
+  const dismissUnpaired = useMutation({
+    mutationFn: async () => {
+      await ok(api.POST("/import/sessions/{id}/units/{unitId}/dismiss", { params: { path: { id: sessionId, unitId: unit.id } } }));
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["import-units", sessionId] });
+      void queryClient.invalidateQueries({ queryKey: ["import-sessions"] });
+    },
+  });
+
   return (
     <li className="flex flex-col gap-1.5 px-3 py-2.5 text-xs">
       <div className="flex flex-wrap items-center gap-2">
@@ -620,12 +640,12 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
               ? t("importSessions.fileCount", { count: unit.file_count })
               : t("importSessions.fileCountConfidence", { count: unit.file_count, percent: Math.round(unit.confidence * 100) })}
           </span>
-          {unit.decision === "SKIP" && unit.reason && <span className="text-ink-muted">{t("importSessions.reason", { reason: unit.reason })}</span>}
+          {unit.decision === "SKIP" && unit.reason && <span className="text-ink-muted">{t("importSessions.reason", { reason: reasonText(unit.reason) })}</span>}
           {(unit.transfer_methods?.length ?? 0) > 0 && (
             <span className="text-ink-muted">{describeTransfer(unit.transfer_methods!)}</span>
           )}
         </button>
-        {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && !otherType && ((unit.candidates?.length ?? 0) > 0 || unit.work_id != null) && guessPlaceable && partChoices.length === 0 && (
+        {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && !otherType && !unpaired && ((unit.candidates?.length ?? 0) > 0 || unit.work_id != null) && guessPlaceable && partChoices.length === 0 && (
           <button
             type="button"
             onClick={() => commit.mutate()}
@@ -637,7 +657,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
             {commit.isPending ? t("importSessions.committing") : t("importSessions.commitAnyway")}
           </button>
         )}
-        {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && !guessPlaceable && exact !== undefined && (
+        {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && !guessPlaceable && !unpaired && exact !== undefined && (
           <button
             type="button"
             onClick={() => commit.mutate({ provider: exact.provider!, external_id: exact.external_id! })}
@@ -685,7 +705,39 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
             {t("importSessions.identifyAs")}
           </button>
         )}
+        {mediaType?.pairs_held_imports && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && !otherType && categoryId !== null && unit.work_id == null && (
+          <button
+            type="button"
+            onClick={() => setMatching(true)}
+            className="shrink-0 rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink
+                       focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {t("importSessions.matchTracks")}
+          </button>
+        )}
+        {unpaired && (
+          <button
+            type="button"
+            onClick={() =>
+              ask({
+                title: t("importSessions.dismissUnpaired"),
+                consequence: t("importSessions.dismissUnpairedConsequence", { count: unit.file_count }),
+                confirmLabel: t("importSessions.dismissUnpaired"),
+                run: () => dismissUnpaired.mutate(),
+              })
+            }
+            disabled={dismissUnpaired.isPending}
+            className="shrink-0 rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink
+                       disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {t("importSessions.dismissUnpaired")}
+          </button>
+        )}
+        {dialog}
       </div>
+      {matching && categoryId !== null && (
+        <ImportMatcher sessionId={sessionId} unit={unit} categoryId={categoryId} onClose={() => setMatching(false)} />
+      )}
       {identifying && categoryId !== null && (
         <Dialog title={t("importSessions.identifyAs")} width="wide" onClose={() => setIdentifying(false)}>
           <IdentifyAs
@@ -718,7 +770,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
               <IdentificationCandidates candidates={unit.candidates} />
             </div>
           )}
-          {unit.reason && unit.reason !== "IDENTIFYING" && unit.decision !== "SKIP" && <span>{t("importSessions.reason", { reason: unit.reason })}</span>}
+          {unit.reason && unit.reason !== "IDENTIFYING" && unit.decision !== "SKIP" && <span>{t("importSessions.reason", { reason: reasonText(unit.reason) })}</span>}
         </div>
       )}
     </li>

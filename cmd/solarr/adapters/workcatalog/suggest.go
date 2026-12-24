@@ -5,11 +5,13 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/importjob"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/language"
@@ -25,6 +27,8 @@ type Suggester struct {
 	Works    library.Works
 	// Unidentified and FitFile let a library's own waiting files vote for a type it does not hold; both nil leaves that out.
 	Unidentified library.Unidentified
+	// Identity tells a work already held from a new one, for RouteImport; its zero value is never asked without External.
+	Identity library.Identity
 	// FitFile is how well a file suits a media type on the import scale (0 not at all, 1 decisively).
 	FitFile func(mediaType, relPath string) float64
 	// ScreenType and ScreenPath let a library's works whose file names the screening type claims be listed as belonging
@@ -45,6 +49,9 @@ type facts struct {
 	// ratingAge is the youngest age its certification admits; ratingKnown false leaves the rating limits out.
 	ratingAge   int64
 	ratingKnown bool
+	// title and leadName are what a keyword is looked for in; unmatched says no metadata source knows the work.
+	title, leadName string
+	unmatched       bool
 }
 
 // ForCandidate is the library a looked-up work of the media type belongs in; false when no library's rule says.
@@ -66,6 +73,48 @@ func (s Suggester) ForCandidate(ctx context.Context, mediaType string, traits me
 	}
 	suggestion, score := s.best(s.Settings.Snapshot(), mediaType, known)
 	return suggestion, score > 0, nil
+}
+
+// RouteImport is the library of the type an identified unit of a Best match import goes to: the one already holding
+// the work, else the one whose rules its facts fit; 0 when neither says.
+func (s Suggester) RouteImport(ctx context.Context, mediaType string, unit batch.Facts) (int64, error) {
+	snapshot := s.Settings.Snapshot()
+	if unit.External != nil {
+		known, found, err := s.Identity.KnownWork(ctx, unit.External.Provider, unit.External.ExternalID)
+		if err != nil {
+			return 0, err
+		}
+		if found {
+			held, err := s.Works.CategoriesOfWork(ctx, known.WorkID)
+			if err != nil {
+				return 0, err
+			}
+			var winner int64
+			for _, id := range held {
+				category, ok := snapshot.Category(id)
+				if ok && category.MediaType == mediaType && (winner == 0 || s.rank(snapshot, snapshot.LibraryOf(id)) < s.rank(snapshot, snapshot.LibraryOf(winner))) {
+					winner = id
+				}
+			}
+			if winner != 0 {
+				return winner, nil
+			}
+		}
+	}
+	module, found := s.Registry.Module(media.Key(mediaType))
+	if !found {
+		return 0, nil
+	}
+	genres, err := s.People.GenreTree(ctx, module.Descriptor().GenreTree.Key, unit.Genres)
+	if err != nil {
+		return 0, err
+	}
+	// An import knows no certification, so the unit counts as unrated against a library's maximum rating.
+	suggestion, score := s.best(snapshot, mediaType, facts{genres: genres, title: unit.Title, leadName: unit.Artist, ratingAge: -1, ratingKnown: true})
+	if score == 0 {
+		return 0, nil
+	}
+	return suggestion.CategoryID, nil
 }
 
 // best is the library of the type the facts fit best, with how many facts its winning rule matched (0 for none).
@@ -185,11 +234,29 @@ func matches(rule settings.LibraryRule, known facts) bool {
 			if !known.aniList {
 				return false
 			}
+		case settings.RuleKeyword:
+			if !hasWords(known.title, value) && !hasWords(known.leadName, value) {
+				return false
+			}
+		case settings.RuleUnmatched:
+			if !known.unmatched {
+				return false
+			}
 		default:
 			return false
 		}
 	}
 	return len(rule.Conditions) > 0
+}
+
+// hasWords says text holds the phrase as whole words, ignoring case and punctuation ("art" is not in "Heart").
+func hasWords(text, phrase string) bool {
+	split := func(s string) string {
+		words := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '\'' })
+		return " " + strings.Join(words, " ") + " "
+	}
+	want := split(phrase)
+	return strings.TrimSpace(want) != "" && strings.Contains(split(text), want)
 }
 
 // sameCountry compares two country codes, a two-letter one equal to its three-letter one ("jp" and "jpn").
@@ -214,6 +281,10 @@ func reasonOf(conditions []settings.RuleCondition) string {
 			parts[i] = "from " + strings.ToUpper(condition.Value)
 		case settings.RuleAniList:
 			parts[i] = "on AniList"
+		case settings.RuleKeyword:
+			parts[i] = "named " + condition.Value
+		case settings.RuleUnmatched:
+			parts[i] = "no metadata match"
 		}
 	}
 	return strings.Join(parts, ", ")
@@ -242,12 +313,7 @@ func (s Suggester) Check(ctx context.Context, categoryID int64) (apiserver.Libra
 				})
 				continue
 			}
-			known := facts{
-				genres: work.Genres, language: work.Language, aniList: work.AniList, ratingAge: work.RatingAge, ratingKnown: true,
-			}
-			if work.Country != "" {
-				known.countries = []string{work.Country}
-			}
+			known := factsOf(work)
 			suggestion, score := s.best(snapshot, work.MediaType, known)
 			if score > len(bestRule(own, known)) && suggestion.CategoryID != category.ID {
 				result.Misplaced = append(result.Misplaced, apiserver.MisplacedWork{
@@ -273,6 +339,18 @@ func (s Suggester) Check(ctx context.Context, categoryID int64) (apiserver.Libra
 		return cmp.Or(cmp.Compare(b.Works, a.Works), cmp.Compare(a.MediaType, b.MediaType), cmp.Compare(a.Kind, b.Kind))
 	})
 	return result, nil
+}
+
+// factsOf is what the rules read of a work the library holds.
+func factsOf(work library.WorkTraits) facts {
+	known := facts{
+		genres: work.Genres, language: work.Language, aniList: work.AniList, ratingAge: work.RatingAge, ratingKnown: true,
+		title: work.Title, leadName: work.LeadName, unmatched: !work.Matched,
+	}
+	if work.Country != "" {
+		known.countries = []string{work.Country}
+	}
+	return known
 }
 
 // Screened is the works of a library of another type whose file names the screening type claims, each with the library
@@ -373,10 +451,7 @@ func (s Suggester) SuggestTypes(ctx context.Context, libraryID int64) ([]apiserv
 			return nil, err
 		}
 		for _, work := range works {
-			known := facts{genres: work.Genres, language: work.Language, aniList: work.AniList, ratingAge: work.RatingAge, ratingKnown: true}
-			if work.Country != "" {
-				known.countries = []string{work.Country}
-			}
+			known := factsOf(work)
 			if bestRule(rules, known) == nil {
 				continue
 			}

@@ -3,6 +3,9 @@
 -- name: GetFollowCatalogueSince :one
 SELECT since FROM follow_catalogue_since WHERE subscription_id = ?;
 
+-- name: DeleteFollowCatalogueSince :exec
+DELETE FROM follow_catalogue_since WHERE subscription_id = ?;
+
 -- A person's works held from the other catalogue that MusicBrainz has not been seen to hold, with what proves one the same.
 -- name: ListCatalogueWorksOfPerson :many
 SELECT w.id AS work_id, w.canonical_title AS title, CAST(COALESCE(w.subtype, '') AS TEXT) AS primary_type, CAST(COALESCE(w.year, 0) AS INTEGER) AS year,

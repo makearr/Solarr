@@ -51,6 +51,18 @@ type WorkTraits struct {
 	RatingAge        int64
 	// Genres are its genres and every genre above them, lower-cased.
 	Genres map[string]bool
+	// LeadName is who the work is by, empty when none; Matched says a metadata source knows it.
+	LeadName string
+	Matched  bool
+}
+
+// CategoriesOfWork are the libraries a work is held or wanted in.
+func (w Works) CategoriesOfWork(ctx context.Context, workID int64) ([]int64, error) {
+	ids, err := librarydb.New(w.store.Read()).ListCategoriesOfWork(ctx, workID)
+	if err != nil {
+		return nil, fmt.Errorf("library: libraries of work %d: %w", workID, err)
+	}
+	return ids, nil
 }
 
 // TraitsInCategory answers the facts of every work a library holds, by title.
@@ -76,6 +88,7 @@ func (w Works) TraitsInCategory(ctx context.Context, categoryID int64) ([]WorkTr
 		traits[i] = WorkTraits{
 			WorkID: row.ID, Title: row.CanonicalTitle, MediaType: row.MediaType, Language: row.Language, Country: row.Country,
 			AniList: row.Anilist == 1, RatingAge: row.RatingAge, Genres: byWork[row.ID],
+			LeadName: row.LeadName, Matched: row.Matched == 1,
 		}
 	}
 	return traits, nil

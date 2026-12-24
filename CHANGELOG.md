@@ -5,6 +5,11 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- **Match tracks** on a held music folder: its files beside the album's tracklist, re-paired by dragging or per file, optionally recognised by audio; only the paired files are placed, and the rest stay held until you place or dismiss them.
+- An artist's page files releases into live, compilation, soundtrack, remix and spoken-word sections too, with a completion bar per section (releases added earlier move there once their details are read again).
+- **Fix a wrong match** on an album's page: search or paste a MusicBrainz link or id, and that album's files (no others) become the one you name; nothing moves on disk. A pasted link or id works in every album search.
+- Search results in **Identify as** keep their height, so the button never moves under the pointer.
+- Library rules can ask for a word in the title or artist name, and for items no metadata source knows. A Best match import now places a new music album by these rules (a classical album goes to your Classical library); **Files → Belongs elsewhere** lists what you already have that they claim, to move with a preview.
 - The album list can be filtered by an open finding (no cover, empty tags, damaged audio and so on).
 - A video under 30 MB is no longer ignored outright: it is imported when its running time fits the known length of the film or episode. A small clip beside the full-size video is left alone.
 - Findings now also report albums without a cover or with missing details, empty tags (filled with one click, undoable), and tags that disagree across an album or name another one. A missing cover or missing details is asked for again (a bulk fix asks an album once in 30 days) and stays listed until it is there.
@@ -22,7 +27,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
   Solarr's own SABnzbd and qBittorrent categories goes to the recycle bin, after a preview.
 - Folders whose album tags say little are identified by the ISRC codes (and Spotify links, with your Spotify credential) their files carry.
 - A music download that turns out to be another album is still imported, but the release is blocklisted and the wanted album is searched again (after a second such download only later); History says what it turned out to be.
-- Following an artist also brings releases MusicBrainz does not list, from Deezer, marked **Deezer only**. A follow you already have takes only ones released from now on; a release MusicBrainz adds later is joined to the one you have. Each follow can leave them out (**Releases MusicBrainz lacks**).
+- Following an artist also brings releases MusicBrainz does not list, from Deezer, marked **Deezer only** (on lists, Wanted and artist pages; the custom filter **Not in MusicBrainz** finds them). A follow you already have takes only ones released from now on, until you choose **Also take the back catalogue** on it (the number is shown first); a release MusicBrainz adds later is joined to the one you have. Each follow can leave them out (**Releases MusicBrainz lacks**).
 - Following an artist has a **Release status** choice: official releases only by default (every status in a library that lists bootleg-only releases), with promotion, bootleg and pseudo-release to tick.
 - Searching for music to add lists tributes, karaoke and re-recordings below the originals, unless you search for them.
 - Names in other writing systems no longer count against a match: a Japanese, Chinese or Russian spelling beside a Latin one is treated as unknown, artist aliases are used when judging releases, and fullwidth, Traditional Chinese and kana spellings are recognised.

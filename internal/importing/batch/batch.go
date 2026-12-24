@@ -87,6 +87,17 @@ type Request struct {
 	DeferLead bool
 	// Names is what the name stage matched each unit to before any file was read, parallel to Units; nil when it ran for none.
 	Names []UnitMatch
+	// Route asks the libraries' rules where a unit of a Best match import belongs before it is placed: the library to
+	// use instead of CategoryID, 0 to keep it. Nil where the library was chosen by a person or a download.
+	Route func(ctx context.Context, unitID int64, facts Facts) int64
+}
+
+// Facts is what a library's rules read of a unit once it is identified.
+type Facts struct {
+	// External is the provider id it was identified as, nil when unknown.
+	External      *model.ExternalID
+	Title, Artist string
+	Genres        []string
 }
 
 // FolderName is the name the download's own folder says, empty for a loose file.
@@ -402,6 +413,55 @@ type HeldRequest struct {
 	Guess float64
 	// Top is the unit's own top-ranked identification, nil when it has none.
 	Top *model.Identification
+	// ReleaseID and Pairs are a person's own file-by-file placing on one release of As: only the paired files are
+	// placed, each as the track named. Empty leaves the pairing to the media type.
+	ReleaseID string
+	Pairs     []Pair
+}
+
+// Pair is one file and the track a person says it is.
+type Pair struct {
+	RelPath     string
+	Disc, Track int
+}
+
+// ErrNoPairing is a pairing asked of an identity whose tracklist the media type cannot read.
+var ErrNoPairing = errors.New("batch: files can only be paired with the tracks of an album from the metadata source")
+
+// ErrPairNotOnRelease is a person's pairing naming a track the release does not have, or one track or file twice.
+var ErrPairNotOnRelease = errors.New("batch: the pairing does not fit the release's tracklist")
+
+// Pairer is a media type that can show how a held unit's files line up with a release's tracks before it is placed.
+type Pairer interface {
+	// Pairing proposes the release of request.As and which track each file is; fingerprint asks the audio too.
+	Pairing(ctx context.Context, request HeldRequest, fingerprint bool) (Pairing, error)
+}
+
+// Pairing is a unit's files beside a release's tracks.
+type Pairing struct {
+	// As is what it was paired against.
+	As            Named
+	ReleaseID     string
+	Title, Artist string
+	Files         []PairedFile
+	Tracks        []PairTrack
+	// Fingerprinted counts the files the audio recognised, when it was asked.
+	Fingerprinted int
+}
+
+// PairedFile is one of the unit's files with what was measured of it and the track proposed for it, 0 for none.
+type PairedFile struct {
+	RelPath, Title, Codec string
+	DurationMs            int64
+	BitrateKbps           int
+	Disc, Track           int
+}
+
+// PairTrack is one track of the release.
+type PairTrack struct {
+	Disc, Position int
+	Title          string
+	DurationMs     int64
 }
 
 // ErrGuessTooWeak is "Commit anyway" on a guess the media type will not place without a person naming the work.

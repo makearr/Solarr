@@ -94,6 +94,23 @@ func (f *fakeImportSessionLister) CommitImportUnit(
 	return f.commitResult, f.commitErr
 }
 
+func (f *fakeImportSessionLister) DismissImportUnit(context.Context, int64, int64) (apiserver.ImportUnitRow, error) {
+	return apiserver.ImportUnitRow{}, apiserver.ErrImportUnitNotQueued
+}
+
+func (f *fakeImportSessionLister) PairImportUnit(
+	_ context.Context, _, _ int64, as *apiserver.ImportIdentity, fingerprint bool,
+) (gen.ImportPairing, error) {
+	pairing := gen.ImportPairing{Files: []gen.ImportPairedFile{}, Tracks: []gen.ImportPairTrack{}}
+	if as != nil {
+		pairing.Provider, pairing.ExternalId = as.Provider, as.ExternalID
+	}
+	if fingerprint {
+		pairing.Fingerprinted = 1
+	}
+	return pairing, f.err
+}
+
 func (f *fakeImportSessionLister) CancelImportSession(_ context.Context, id int64) error {
 	f.cancelled = id
 	return f.cancelErr
@@ -624,7 +641,7 @@ func TestCommitImportUnit_IdentifyAsPassesTheNamedAlbumAndNeedsBothFields(t *tes
 		t.Fatalf("status = %d (%s)", recorder.Code, recorder.Body)
 	}
 	if want := (apiserver.ImportIdentity{Provider: "musicbrainz:release-group", ExternalID: "abc"}); fixture.importSessions.commitAs == nil ||
-		*fixture.importSessions.commitAs != want {
+		!reflect.DeepEqual(*fixture.importSessions.commitAs, want) {
 		t.Errorf("commitAs = %+v, want %+v", fixture.importSessions.commitAs, want)
 	}
 	if recorder := fixture.do(authedPost(t, cookies, "/api/v1/import/sessions/42/units/5/commit", `{"provider":"x"}`)); recorder.Code != http.StatusBadRequest {
@@ -917,5 +934,36 @@ func TestCommitImportUnit_NamesAnotherTypesReading(t *testing.T) {
 		if !strings.Contains(recorder.Body.String(), want) {
 			t.Errorf("body %s does not name %q", recorder.Body, want)
 		}
+	}
+}
+
+func TestCommitImportUnit_PairsNeedTheAlbumAndItsReleaseAndReachTheImporter(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	const commit = "/api/v1/import/sessions/42/units/5/commit"
+
+	for _, body := range []string{
+		`{"pairs":[{"rel_path":"a","disc":1,"track":1}]}`,
+		`{"provider":"musicbrainz:release-group","external_id":"abc","release_id":"","pairs":[{"rel_path":"a","disc":1,"track":1}]}`,
+		`{"provider":"musicbrainz:release-group","external_id":"abc","pairs":[{"rel_path":"a","disc":1,"track":1}]}`,
+	} {
+		if recorder := fixture.do(authedPost(t, cookies, commit, body)); recorder.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d, want 400", body, recorder.Code)
+		}
+	}
+	body := `{"provider":"musicbrainz:release-group","external_id":"abc","release_id":"rel","pairs":[{"rel_path":"a","disc":1,"track":2}]}`
+	if recorder := fixture.do(authedPost(t, cookies, commit, body)); recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d (%s)", recorder.Code, recorder.Body)
+	}
+	want := &apiserver.ImportIdentity{
+		Provider: "musicbrainz:release-group", ExternalID: "abc", ReleaseID: "rel", Pairs: []gen.ImportPair{{RelPath: "a", Disc: 1, Track: 2}},
+	}
+	if !reflect.DeepEqual(fixture.importSessions.commitAs, want) {
+		t.Errorf("commitAs = %+v, want %+v", fixture.importSessions.commitAs, want)
+	}
+	recorder := fixture.do(authedPost(t, cookies, "/api/v1/import/sessions/42/units/5/pairing", `{"fingerprint":true}`))
+	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"fingerprinted":1`) {
+		t.Errorf("pairing: status = %d (%s)", recorder.Code, recorder.Body)
 	}
 }

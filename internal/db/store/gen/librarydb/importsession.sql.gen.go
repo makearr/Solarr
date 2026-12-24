@@ -1358,6 +1358,22 @@ func (q *Queries) SetImportUnitPlacement(ctx context.Context, arg SetImportUnitP
 	return err
 }
 
+const setImportUnitSize = `-- name: SetImportUnitSize :exec
+UPDATE import_unit SET file_count = ?1, bytes = ?2 WHERE id = ?3
+`
+
+type SetImportUnitSizeParams struct {
+	FileCount int64
+	Bytes     int64
+	ID        int64
+}
+
+// A unit split by a partial pairing keeps only the files that were placed.
+func (q *Queries) SetImportUnitSize(ctx context.Context, arg SetImportUnitSizeParams) error {
+	_, err := q.db.ExecContext(ctx, setImportUnitSize, arg.FileCount, arg.Bytes, arg.ID)
+	return err
+}
+
 const upsertMediaObjectRelease = `-- name: UpsertMediaObjectRelease :exec
 INSERT INTO media_object_release (media_object_id, release_title, source, release_group, revision, indexer_id, grabbed_at)
 VALUES (?, ?, ?, ?, ?, ?, ?)

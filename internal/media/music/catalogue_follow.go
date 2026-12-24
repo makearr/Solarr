@@ -224,6 +224,9 @@ func (f Following) addCatalogueAlbum(
 		return fmt.Errorf("music: resolve catalogue album %s: %w", candidate.ExternalID, err)
 	}
 	workID := resolutions[0].WorkID
+	if err := f.Identity.SetSecondaryTypes(ctx, workID, "deezer", group.SecondaryTypes); err != nil {
+		f.Logger.WarnContext(ctx, "secondary types not recorded", slog.Int64("work_id", workID), slog.Any("error", err))
+	}
 	if err := f.People.AddLeadCredit(ctx, workID, follow.SubjectID, CreditRoleArtist); err != nil {
 		return fmt.Errorf("music: credit catalogue album: %w", err)
 	}
