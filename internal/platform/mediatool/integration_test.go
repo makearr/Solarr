@@ -3,7 +3,6 @@ package mediatool_test
 import (
 	"bytes"
 	"image"
-	"image/jpeg"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/makearr/Solarr/internal/platform/artwork"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
@@ -240,7 +240,7 @@ func TestHashAndPreview_AgainstRealFFmpeg(t *testing.T) {
 	}
 	for name, want := range map[string]image.Rectangle{"frame": image.Rect(0, 0, 1280, 534), "sheet": image.Rect(0, 0, 3*426, 3*178)} {
 		data := map[string][]byte{"frame": preview.Frame, "sheet": preview.Sheet}[name]
-		picture, err := jpeg.Decode(bytes.NewReader(data))
+		picture, err := artwork.Decode(data) // previews are written in the image format in force
 		if err != nil || picture.Bounds() != want {
 			t.Errorf("%s: %v %v, want %v", name, picture != nil && picture.Bounds() == want, err, want)
 		}

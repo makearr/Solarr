@@ -1,0 +1,56 @@
+{
+  "aiff": {
+    "APIC:Cover": [
+      "image/jpeg type 3"
+    ],
+    "TIT2": [
+      "High Tide"
+    ]
+  },
+  "flac": {
+    "picture": [
+      "image/jpeg type 3"
+    ],
+    "title": [
+      "High Tide"
+    ]
+  },
+  "m4a": {
+    "covr": [
+      "picture"
+    ],
+    "©nam": [
+      "High Tide"
+    ]
+  },
+  "mp3": {
+    "APIC:Cover": [
+      "image/jpeg type 3"
+    ],
+    "TIT2": [
+      "High Tide"
+    ]
+  },
+  "ogg": {
+    "encoder": [
+      "Lavc libvorbis"
+    ],
+    "metadata_block_picture": [
+      "image/jpeg type 3"
+    ],
+    "title": [
+      "High Tide"
+    ]
+  },
+  "opus": {
+    "encoder": [
+      "Lavc libopus"
+    ],
+    "metadata_block_picture": [
+      "image/jpeg type 3"
+    ],
+    "title": [
+      "High Tide"
+    ]
+  }
+}

@@ -1,0 +1,548 @@
+{
+  "aiff": {
+    "TCOM": [
+      "Ada composer",
+      "Ben composer"
+    ],
+    "TEXT": [
+      "Ada lyricist",
+      "Ben lyricist"
+    ],
+    "TPE1": [
+      "Vessa Lund"
+    ],
+    "TPE2": [
+      "Vessa Lund"
+    ],
+    "TPE3": [
+      "Ada conductor",
+      "Ben conductor"
+    ],
+    "TXXX:ALBUMARTISTS": [
+      "Vessa Lund"
+    ],
+    "TXXX:ARRANGER": [
+      "Ada arranger",
+      "Ben arranger"
+    ],
+    "TXXX:ARTISTS": [
+      "Vessa Lund",
+      "Orrin Bale"
+    ],
+    "TXXX:DJMIXER": [
+      "Ada djmixer",
+      "Ben djmixer"
+    ],
+    "TXXX:ENGINEER": [
+      "Ada engineer",
+      "Ben engineer"
+    ],
+    "TXXX:MIXER": [
+      "Ada mixer",
+      "Ben mixer"
+    ],
+    "TXXX:MusicBrainz Arranger Id": [
+      "arranger-1",
+      "arranger-2"
+    ],
+    "TXXX:MusicBrainz Artist Id": [
+      "artist-id"
+    ],
+    "TXXX:MusicBrainz Composer Id": [
+      "composer-1",
+      "composer-2"
+    ],
+    "TXXX:MusicBrainz Conductor Id": [
+      "conductor-1",
+      "conductor-2"
+    ],
+    "TXXX:MusicBrainz Djmixer Id": [
+      "djmixer-1",
+      "djmixer-2"
+    ],
+    "TXXX:MusicBrainz Engineer Id": [
+      "engineer-1",
+      "engineer-2"
+    ],
+    "TXXX:MusicBrainz Lyricist Id": [
+      "lyricist-1",
+      "lyricist-2"
+    ],
+    "TXXX:MusicBrainz Mixer Id": [
+      "mixer-1",
+      "mixer-2"
+    ],
+    "TXXX:MusicBrainz Producer Id": [
+      "producer-1",
+      "producer-2"
+    ],
+    "TXXX:MusicBrainz Remixer Id": [
+      "remixer-1",
+      "remixer-2"
+    ],
+    "TXXX:PRODUCER": [
+      "Ada producer",
+      "Ben producer"
+    ],
+    "TXXX:REMIXER": [
+      "Ada remixer",
+      "Ben remixer"
+    ]
+  },
+  "flac": {
+    "albumartist": [
+      "Vessa Lund"
+    ],
+    "albumartists": [
+      "Vessa Lund"
+    ],
+    "arranger": [
+      "Ada arranger",
+      "Ben arranger"
+    ],
+    "artist": [
+      "Vessa Lund"
+    ],
+    "artists": [
+      "Vessa Lund",
+      "Orrin Bale"
+    ],
+    "composer": [
+      "Ada composer",
+      "Ben composer"
+    ],
+    "conductor": [
+      "Ada conductor",
+      "Ben conductor"
+    ],
+    "djmixer": [
+      "Ada djmixer",
+      "Ben djmixer"
+    ],
+    "engineer": [
+      "Ada engineer",
+      "Ben engineer"
+    ],
+    "lyricist": [
+      "Ada lyricist",
+      "Ben lyricist"
+    ],
+    "mixer": [
+      "Ada mixer",
+      "Ben mixer"
+    ],
+    "musicbrainz_arrangerid": [
+      "arranger-1",
+      "arranger-2"
+    ],
+    "musicbrainz_artistid": [
+      "artist-id"
+    ],
+    "musicbrainz_composerid": [
+      "composer-1",
+      "composer-2"
+    ],
+    "musicbrainz_conductorid": [
+      "conductor-1",
+      "conductor-2"
+    ],
+    "musicbrainz_djmixerid": [
+      "djmixer-1",
+      "djmixer-2"
+    ],
+    "musicbrainz_engineerid": [
+      "engineer-1",
+      "engineer-2"
+    ],
+    "musicbrainz_lyricistid": [
+      "lyricist-1",
+      "lyricist-2"
+    ],
+    "musicbrainz_mixerid": [
+      "mixer-1",
+      "mixer-2"
+    ],
+    "musicbrainz_producerid": [
+      "producer-1",
+      "producer-2"
+    ],
+    "musicbrainz_remixerid": [
+      "remixer-1",
+      "remixer-2"
+    ],
+    "producer": [
+      "Ada producer",
+      "Ben producer"
+    ],
+    "remixer": [
+      "Ada remixer",
+      "Ben remixer"
+    ]
+  },
+  "m4a": {
+    "----:com.apple.iTunes:ALBUMARTISTS": [
+      "Vessa Lund"
+    ],
+    "----:com.apple.iTunes:ARTISTS": [
+      "Vessa Lund",
+      "Orrin Bale"
+    ],
+    "----:com.apple.iTunes:MusicBrainz Arranger Id": [
+      "arranger-1",
+      "arranger-2"
+    ],
+    "----:com.apple.iTunes:MusicBrainz Artist Id": [
+      "artist-id"
+    ],
+    "----:com.apple.iTunes:MusicBrainz Composer Id": [
+      "composer-1",
+      "composer-2"
+    ],
+    "----:com.apple.iTunes:MusicBrainz Conductor Id": [
+      "conductor-1",
+      "conductor-2"
+    ],
+    "----:com.apple.iTunes:MusicBrainz Djmixer Id": [
+      "djmixer-1",
+      "djmixer-2"
+    ],
+    "----:com.apple.iTunes:MusicBrainz Engineer Id": [
+      "engineer-1",
+      "engineer-2"
+    ],
+    "----:com.apple.iTunes:MusicBrainz Lyricist Id": [
+      "lyricist-1",
+      "lyricist-2"
+    ],
+    "----:com.apple.iTunes:MusicBrainz Mixer Id": [
+      "mixer-1",
+      "mixer-2"
+    ],
+    "----:com.apple.iTunes:MusicBrainz Producer Id": [
+      "producer-1",
+      "producer-2"
+    ],
+    "----:com.apple.iTunes:MusicBrainz Remixer Id": [
+      "remixer-1",
+      "remixer-2"
+    ],
+    "----:com.apple.iTunes:arranger": [
+      "Ada arranger",
+      "Ben arranger"
+    ],
+    "----:com.apple.iTunes:conductor": [
+      "Ada conductor",
+      "Ben conductor"
+    ],
+    "----:com.apple.iTunes:djmixer": [
+      "Ada djmixer",
+      "Ben djmixer"
+    ],
+    "----:com.apple.iTunes:engineer": [
+      "Ada engineer",
+      "Ben engineer"
+    ],
+    "----:com.apple.iTunes:lyricist": [
+      "Ada lyricist",
+      "Ben lyricist"
+    ],
+    "----:com.apple.iTunes:mixer": [
+      "Ada mixer",
+      "Ben mixer"
+    ],
+    "----:com.apple.iTunes:producer": [
+      "Ada producer",
+      "Ben producer"
+    ],
+    "----:com.apple.iTunes:remixer": [
+      "Ada remixer",
+      "Ben remixer"
+    ],
+    "aART": [
+      "Vessa Lund"
+    ],
+    "©ART": [
+      "Vessa Lund"
+    ],
+    "©wrt": [
+      "Ada composer",
+      "Ben composer"
+    ]
+  },
+  "mp3": {
+    "TCOM": [
+      "Ada composer",
+      "Ben composer"
+    ],
+    "TEXT": [
+      "Ada lyricist",
+      "Ben lyricist"
+    ],
+    "TPE1": [
+      "Vessa Lund"
+    ],
+    "TPE2": [
+      "Vessa Lund"
+    ],
+    "TPE3": [
+      "Ada conductor",
+      "Ben conductor"
+    ],
+    "TXXX:ALBUMARTISTS": [
+      "Vessa Lund"
+    ],
+    "TXXX:ARRANGER": [
+      "Ada arranger",
+      "Ben arranger"
+    ],
+    "TXXX:ARTISTS": [
+      "Vessa Lund",
+      "Orrin Bale"
+    ],
+    "TXXX:DJMIXER": [
+      "Ada djmixer",
+      "Ben djmixer"
+    ],
+    "TXXX:ENGINEER": [
+      "Ada engineer",
+      "Ben engineer"
+    ],
+    "TXXX:MIXER": [
+      "Ada mixer",
+      "Ben mixer"
+    ],
+    "TXXX:MusicBrainz Arranger Id": [
+      "arranger-1",
+      "arranger-2"
+    ],
+    "TXXX:MusicBrainz Artist Id": [
+      "artist-id"
+    ],
+    "TXXX:MusicBrainz Composer Id": [
+      "composer-1",
+      "composer-2"
+    ],
+    "TXXX:MusicBrainz Conductor Id": [
+      "conductor-1",
+      "conductor-2"
+    ],
+    "TXXX:MusicBrainz Djmixer Id": [
+      "djmixer-1",
+      "djmixer-2"
+    ],
+    "TXXX:MusicBrainz Engineer Id": [
+      "engineer-1",
+      "engineer-2"
+    ],
+    "TXXX:MusicBrainz Lyricist Id": [
+      "lyricist-1",
+      "lyricist-2"
+    ],
+    "TXXX:MusicBrainz Mixer Id": [
+      "mixer-1",
+      "mixer-2"
+    ],
+    "TXXX:MusicBrainz Producer Id": [
+      "producer-1",
+      "producer-2"
+    ],
+    "TXXX:MusicBrainz Remixer Id": [
+      "remixer-1",
+      "remixer-2"
+    ],
+    "TXXX:PRODUCER": [
+      "Ada producer",
+      "Ben producer"
+    ],
+    "TXXX:REMIXER": [
+      "Ada remixer",
+      "Ben remixer"
+    ]
+  },
+  "ogg": {
+    "albumartist": [
+      "Vessa Lund"
+    ],
+    "albumartists": [
+      "Vessa Lund"
+    ],
+    "arranger": [
+      "Ada arranger",
+      "Ben arranger"
+    ],
+    "artist": [
+      "Vessa Lund"
+    ],
+    "artists": [
+      "Vessa Lund",
+      "Orrin Bale"
+    ],
+    "composer": [
+      "Ada composer",
+      "Ben composer"
+    ],
+    "conductor": [
+      "Ada conductor",
+      "Ben conductor"
+    ],
+    "djmixer": [
+      "Ada djmixer",
+      "Ben djmixer"
+    ],
+    "encoder": [
+      "Lavc libvorbis"
+    ],
+    "engineer": [
+      "Ada engineer",
+      "Ben engineer"
+    ],
+    "lyricist": [
+      "Ada lyricist",
+      "Ben lyricist"
+    ],
+    "mixer": [
+      "Ada mixer",
+      "Ben mixer"
+    ],
+    "musicbrainz_arrangerid": [
+      "arranger-1",
+      "arranger-2"
+    ],
+    "musicbrainz_artistid": [
+      "artist-id"
+    ],
+    "musicbrainz_composerid": [
+      "composer-1",
+      "composer-2"
+    ],
+    "musicbrainz_conductorid": [
+      "conductor-1",
+      "conductor-2"
+    ],
+    "musicbrainz_djmixerid": [
+      "djmixer-1",
+      "djmixer-2"
+    ],
+    "musicbrainz_engineerid": [
+      "engineer-1",
+      "engineer-2"
+    ],
+    "musicbrainz_lyricistid": [
+      "lyricist-1",
+      "lyricist-2"
+    ],
+    "musicbrainz_mixerid": [
+      "mixer-1",
+      "mixer-2"
+    ],
+    "musicbrainz_producerid": [
+      "producer-1",
+      "producer-2"
+    ],
+    "musicbrainz_remixerid": [
+      "remixer-1",
+      "remixer-2"
+    ],
+    "producer": [
+      "Ada producer",
+      "Ben producer"
+    ],
+    "remixer": [
+      "Ada remixer",
+      "Ben remixer"
+    ]
+  },
+  "opus": {
+    "albumartist": [
+      "Vessa Lund"
+    ],
+    "albumartists": [
+      "Vessa Lund"
+    ],
+    "arranger": [
+      "Ada arranger",
+      "Ben arranger"
+    ],
+    "artist": [
+      "Vessa Lund"
+    ],
+    "artists": [
+      "Vessa Lund",
+      "Orrin Bale"
+    ],
+    "composer": [
+      "Ada composer",
+      "Ben composer"
+    ],
+    "conductor": [
+      "Ada conductor",
+      "Ben conductor"
+    ],
+    "djmixer": [
+      "Ada djmixer",
+      "Ben djmixer"
+    ],
+    "encoder": [
+      "Lavc libopus"
+    ],
+    "engineer": [
+      "Ada engineer",
+      "Ben engineer"
+    ],
+    "lyricist": [
+      "Ada lyricist",
+      "Ben lyricist"
+    ],
+    "mixer": [
+      "Ada mixer",
+      "Ben mixer"
+    ],
+    "musicbrainz_arrangerid": [
+      "arranger-1",
+      "arranger-2"
+    ],
+    "musicbrainz_artistid": [
+      "artist-id"
+    ],
+    "musicbrainz_composerid": [
+      "composer-1",
+      "composer-2"
+    ],
+    "musicbrainz_conductorid": [
+      "conductor-1",
+      "conductor-2"
+    ],
+    "musicbrainz_djmixerid": [
+      "djmixer-1",
+      "djmixer-2"
+    ],
+    "musicbrainz_engineerid": [
+      "engineer-1",
+      "engineer-2"
+    ],
+    "musicbrainz_lyricistid": [
+      "lyricist-1",
+      "lyricist-2"
+    ],
+    "musicbrainz_mixerid": [
+      "mixer-1",
+      "mixer-2"
+    ],
+    "musicbrainz_producerid": [
+      "producer-1",
+      "producer-2"
+    ],
+    "musicbrainz_remixerid": [
+      "remixer-1",
+      "remixer-2"
+    ],
+    "producer": [
+      "Ada producer",
+      "Ben producer"
+    ],
+    "remixer": [
+      "Ada remixer",
+      "Ben remixer"
+    ]
+  }
+}

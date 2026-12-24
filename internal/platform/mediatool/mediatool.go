@@ -171,6 +171,8 @@ type Tool interface {
 	// whole (the tool missing, the context cancelled).
 	WriteTags(ctx context.Context, edits []TagEdit) ([]TagResult, error)
 	Fingerprint(ctx context.Context, paths []string) ([]Fingerprint, error)
+	// AudioStreamMD5 hashes a file's audio packets, so a tag write can be shown to have left them alone.
+	AudioStreamMD5(ctx context.Context, path string) (string, error)
 }
 
 // parseInt reads a numeric field ffprobe reports as a string, treating anything

@@ -12704,6 +12704,9 @@ type Tagging struct {
 	// ReplaceIds Overwrite ids a file carries that differ from the current ones.
 	ReplaceIds bool `json:"replace_ids"`
 
+	// VerifyAudio Tag a copy and keep it only when its audio packets equal the original's; on unless switched off. Absent in a change keeps what the library has.
+	VerifyAudio *bool `json:"verify_audio,omitempty"`
+
 	// WriteIds Fill the MusicBrainz ids a file lacks.
 	WriteIds bool `json:"write_ids"`
 

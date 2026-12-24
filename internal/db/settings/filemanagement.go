@@ -103,12 +103,14 @@ type Tagging struct {
 	Navidrome bool
 	// CopyLinkedFiles writes a separate copy of a file a download still links to; off, such a file waits until the link is gone.
 	CopyLinkedFiles bool
+	// VerifyAudio takes a tag write only when the file's audio packets are unchanged.
+	VerifyAudio bool
 }
 
 // DefaultFileManagement is Sonarr's defaults, with Solarr's 7-day recycle bin as the bin.
 var DefaultFileManagement = FileManagement{
 	PropersRepacks: PropersPreferAndUpgrade, RescanAfterRefresh: RescanAlways, ChangeFileDate: FileDateNone,
-	ChmodFolder: "755", Tagging: Tagging{WriteIDs: true}, SharedFileFallback: SharedFileCopy,
+	ChmodFolder: "755", Tagging: Tagging{WriteIDs: true, VerifyAudio: true}, SharedFileFallback: SharedFileCopy,
 }
 
 var (

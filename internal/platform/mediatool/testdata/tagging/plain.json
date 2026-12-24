@@ -1,0 +1,218 @@
+{
+  "aiff": {
+    "TALB": [
+      "Glass Harbour"
+    ],
+    "TCON": [
+      "ambient"
+    ],
+    "TDRC": [
+      "2018"
+    ],
+    "TIT2": [
+      "Low Tide"
+    ],
+    "TPE2": [
+      "Vessa Lund"
+    ],
+    "TPOS": [
+      "1"
+    ],
+    "TRCK": [
+      "3"
+    ],
+    "TXXX:MusicBrainz Album Artist Id": [
+      "artist-id"
+    ],
+    "TXXX:MusicBrainz Album Id": [
+      "release-id"
+    ],
+    "TXXX:MusicBrainz Release Group Id": [
+      "rg-id"
+    ],
+    "UFID:http://musicbrainz.org": [
+      "recording-id"
+    ]
+  },
+  "flac": {
+    "album": [
+      "Glass Harbour"
+    ],
+    "albumartist": [
+      "Vessa Lund"
+    ],
+    "date": [
+      "2018"
+    ],
+    "discnumber": [
+      "1"
+    ],
+    "genre": [
+      "ambient"
+    ],
+    "musicbrainz_albumartistid": [
+      "artist-id"
+    ],
+    "musicbrainz_albumid": [
+      "release-id"
+    ],
+    "musicbrainz_releasegroupid": [
+      "rg-id"
+    ],
+    "musicbrainz_trackid": [
+      "recording-id"
+    ],
+    "title": [
+      "Low Tide"
+    ],
+    "tracknumber": [
+      "3"
+    ]
+  },
+  "m4a": {
+    "----:com.apple.iTunes:MusicBrainz Album Artist Id": [
+      "artist-id"
+    ],
+    "----:com.apple.iTunes:MusicBrainz Album Id": [
+      "release-id"
+    ],
+    "----:com.apple.iTunes:MusicBrainz Release Group Id": [
+      "rg-id"
+    ],
+    "----:com.apple.iTunes:MusicBrainz Track Id": [
+      "recording-id"
+    ],
+    "aART": [
+      "Vessa Lund"
+    ],
+    "disk": [
+      "(1, 0)"
+    ],
+    "trkn": [
+      "(3, 0)"
+    ],
+    "©alb": [
+      "Glass Harbour"
+    ],
+    "©day": [
+      "2018"
+    ],
+    "©gen": [
+      "ambient"
+    ],
+    "©nam": [
+      "Low Tide"
+    ]
+  },
+  "mp3": {
+    "TALB": [
+      "Glass Harbour"
+    ],
+    "TCON": [
+      "ambient"
+    ],
+    "TDRC": [
+      "2018"
+    ],
+    "TIT2": [
+      "Low Tide"
+    ],
+    "TPE2": [
+      "Vessa Lund"
+    ],
+    "TPOS": [
+      "1"
+    ],
+    "TRCK": [
+      "3"
+    ],
+    "TXXX:MusicBrainz Album Artist Id": [
+      "artist-id"
+    ],
+    "TXXX:MusicBrainz Album Id": [
+      "release-id"
+    ],
+    "TXXX:MusicBrainz Release Group Id": [
+      "rg-id"
+    ],
+    "UFID:http://musicbrainz.org": [
+      "recording-id"
+    ]
+  },
+  "ogg": {
+    "album": [
+      "Glass Harbour"
+    ],
+    "albumartist": [
+      "Vessa Lund"
+    ],
+    "date": [
+      "2018"
+    ],
+    "discnumber": [
+      "1"
+    ],
+    "encoder": [
+      "Lavc libvorbis"
+    ],
+    "genre": [
+      "ambient"
+    ],
+    "musicbrainz_albumartistid": [
+      "artist-id"
+    ],
+    "musicbrainz_albumid": [
+      "release-id"
+    ],
+    "musicbrainz_releasegroupid": [
+      "rg-id"
+    ],
+    "musicbrainz_trackid": [
+      "recording-id"
+    ],
+    "title": [
+      "Low Tide"
+    ],
+    "tracknumber": [
+      "3"
+    ]
+  },
+  "opus": {
+    "album": [
+      "Glass Harbour"
+    ],
+    "albumartist": [
+      "Vessa Lund"
+    ],
+    "date": [
+      "2018"
+    ],
+    "discnumber": [
+      "1"
+    ],
+    "encoder": [
+      "Lavc libopus"
+    ],
+    "genre": [
+      "ambient"
+    ],
+    "musicbrainz_albumartistid": [
+      "artist-id"
+    ],
+    "musicbrainz_albumid": [
+      "release-id"
+    ],
+    "musicbrainz_releasegroupid": [
+      "rg-id"
+    ],
+    "musicbrainz_trackid": [
+      "recording-id"
+    ],
+    "title": [
+      "Low Tide"
+    ],
+    "tracknumber": [
+      "3"
+    ]
+  }
+}

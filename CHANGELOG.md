@@ -9,6 +9,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Searching for music to add lists tributes, karaoke and re-recordings below the originals, unless you search for them.
 - Names in other writing systems no longer count against a match: a Japanese, Chinese or Russian spelling beside a Latin one is treated as unknown, artist aliases are used when judging releases, and fullwidth, Traditional Chinese and kana spellings are recognised.
 - Matching tells recordings apart better: an instrumental, karaoke, remix or other mix is no longer taken for the song (nor a tribute or karaoke act for the artist, or "Vol. 3" for "Vol. 2"), while remasters, dash-written versions ("Song - Live") and live albums are still recognised.
+- Tags are written to a copy that replaces the file only when its audio is unchanged (Settings > Libraries > Naming and tags, on by default). Without block cloning this writes each tagged file once more.
+- Fixed: tags could not be written into AIFF files at all.
 - Fixed: an episode whose file is gone from the library could not be imported again; the import took the missing file for a copy it still holds.
 - A skipped import says why in its row, and a video below 30 MB is reported as taken for a sample instead of "no library holds what this is".
 - Fixed: the import page's recent paths and the hidden columns of the artist and album lists were not remembered.

@@ -1,0 +1,104 @@
+{
+  "aiff": {
+    "TCOM": [
+      "Ilse Marrow",
+      "Tam Oster"
+    ],
+    "TPE3": [
+      "Ruben Vale"
+    ],
+    "TXXX:ARRANGER": [
+      "Nim Ashby"
+    ],
+    "TXXX:ARTISTS": [
+      "Harbour Ensemble",
+      "Ruben Vale"
+    ]
+  },
+  "flac": {
+    "arranger": [
+      "Nim Ashby"
+    ],
+    "artists": [
+      "Harbour Ensemble",
+      "Ruben Vale"
+    ],
+    "composer": [
+      "Ilse Marrow",
+      "Tam Oster"
+    ],
+    "conductor": [
+      "Ruben Vale"
+    ]
+  },
+  "m4a": {
+    "----:com.apple.iTunes:ARTISTS": [
+      "Harbour Ensemble",
+      "Ruben Vale"
+    ],
+    "----:com.apple.iTunes:arranger": [
+      "Nim Ashby"
+    ],
+    "----:com.apple.iTunes:conductor": [
+      "Ruben Vale"
+    ],
+    "©wrt": [
+      "Ilse Marrow",
+      "Tam Oster"
+    ]
+  },
+  "mp3": {
+    "TCOM": [
+      "Ilse Marrow",
+      "Tam Oster"
+    ],
+    "TPE3": [
+      "Ruben Vale"
+    ],
+    "TXXX:ARRANGER": [
+      "Nim Ashby"
+    ],
+    "TXXX:ARTISTS": [
+      "Harbour Ensemble",
+      "Ruben Vale"
+    ]
+  },
+  "ogg": {
+    "arranger": [
+      "Nim Ashby"
+    ],
+    "artists": [
+      "Harbour Ensemble",
+      "Ruben Vale"
+    ],
+    "composer": [
+      "Ilse Marrow",
+      "Tam Oster"
+    ],
+    "conductor": [
+      "Ruben Vale"
+    ],
+    "encoder": [
+      "Lavc libvorbis"
+    ]
+  },
+  "opus": {
+    "arranger": [
+      "Nim Ashby"
+    ],
+    "artists": [
+      "Harbour Ensemble",
+      "Ruben Vale"
+    ],
+    "composer": [
+      "Ilse Marrow",
+      "Tam Oster"
+    ],
+    "conductor": [
+      "Ruben Vale"
+    ],
+    "encoder": [
+      "Lavc libopus"
+    ]
+  }
+}

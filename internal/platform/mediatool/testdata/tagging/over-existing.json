@@ -1,0 +1,128 @@
+{
+  "aiff": {
+    "TALB": [
+      "Glass Harbour"
+    ],
+    "TCON": [
+      "Country"
+    ],
+    "TDRC": [
+      "2018-10-05"
+    ],
+    "TIT2": [
+      "Low Tide"
+    ],
+    "TRCK": [
+      "3/12"
+    ],
+    "TXXX:MusicBrainz Album Id": [
+      "release-id"
+    ]
+  },
+  "flac": {
+    "album": [
+      "Glass Harbour"
+    ],
+    "date": [
+      "2018-10-05"
+    ],
+    "genre": [
+      "Country"
+    ],
+    "musicbrainz_albumid": [
+      "release-id"
+    ],
+    "title": [
+      "Low Tide"
+    ],
+    "tracknumber": [
+      "3/12"
+    ]
+  },
+  "m4a": {
+    "----:com.apple.iTunes:MusicBrainz Album Id": [
+      "release-id"
+    ],
+    "trkn": [
+      "(3, 12)"
+    ],
+    "©alb": [
+      "Glass Harbour"
+    ],
+    "©day": [
+      "2018-10-05"
+    ],
+    "©gen": [
+      "Country"
+    ],
+    "©nam": [
+      "Low Tide"
+    ]
+  },
+  "mp3": {
+    "TALB": [
+      "Glass Harbour"
+    ],
+    "TCON": [
+      "Country"
+    ],
+    "TDRC": [
+      "2018-10-05"
+    ],
+    "TIT2": [
+      "Low Tide"
+    ],
+    "TRCK": [
+      "3/12"
+    ],
+    "TXXX:MusicBrainz Album Id": [
+      "release-id"
+    ]
+  },
+  "ogg": {
+    "album": [
+      "Glass Harbour"
+    ],
+    "date": [
+      "2018-10-05"
+    ],
+    "encoder": [
+      "Lavc libvorbis"
+    ],
+    "genre": [
+      "Country"
+    ],
+    "musicbrainz_albumid": [
+      "release-id"
+    ],
+    "title": [
+      "Low Tide"
+    ],
+    "tracknumber": [
+      "3/12"
+    ]
+  },
+  "opus": {
+    "album": [
+      "Glass Harbour"
+    ],
+    "date": [
+      "2018-10-05"
+    ],
+    "encoder": [
+      "Lavc libopus"
+    ],
+    "genre": [
+      "Country"
+    ],
+    "musicbrainz_albumid": [
+      "release-id"
+    ],
+    "title": [
+      "Low Tide"
+    ],
+    "tracknumber": [
+      "3/12"
+    ]
+  }
+}

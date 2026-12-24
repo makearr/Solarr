@@ -327,6 +327,12 @@ export function LibraryNaming() {
             checked={taggingDraft.copy_linked_files}
             onChange={(checked) => setTaggingDraft({ ...taggingDraft, copy_linked_files: checked })}
           />
+          <Toggle
+            label={t("libraryNaming.checkTheAudioAfterTagging")}
+            help={t("libraryNaming.tagsACopyAndKeepsIt")}
+            checked={taggingDraft.verify_audio ?? true}
+            onChange={(checked) => setTaggingDraft({ ...taggingDraft, verify_audio: checked })}
+          />
         </section>
       )}
 
