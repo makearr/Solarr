@@ -195,7 +195,7 @@ func (s *Snapshot) AcquisitionHeadroom(categoryID int64) (bytes int64, measured 
 			!folder.Online || !folder.Writable || folder.ReadOnly || folder.FreeBytes == nil {
 			continue
 		}
-		room := max(*folder.FreeBytes-folder.MinFreeBytes, 0)
+		room := max(*folder.FreeBytes-folder.ReserveBytes(), 0)
 		if !measured || room > bytes {
 			bytes, measured = room, true
 		}

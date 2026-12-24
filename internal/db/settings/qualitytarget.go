@@ -48,15 +48,15 @@ func targetFromRow(row settingsdb.QualityTarget) QualityTarget {
 // createParams is the target as a new row.
 func (t QualityTarget) createParams() settingsdb.CreateQualityTargetParams {
 	return settingsdb.CreateQualityTargetParams{
-		Name: t.Name, MediaType: t.MediaType, AudioCodec: t.AudioCodec, Container: t.Container, BitrateKbps: int64PtrToNull(t.BitrateKbps),
+		Name: t.Name, MediaType: t.MediaType, AudioCodec: t.AudioCodec, Container: t.Container, BitrateKbps: nullInt64(t.BitrateKbps),
 		TolerancePct: t.TolerancePct, Resolution: t.Resolution, VideoCodec: t.VideoCodec, Hdr: t.HDR,
 		AudioChannels: t.AudioChannels, AudioLanguages: joinList(t.AudioLanguages), SubtitleLanguages: joinList(t.SubtitleLanguages),
-		AudioBitrateKbps: int64PtrToNull(t.AudioBitrateKbps), VideoBitrateKbps: int64PtrToNull(t.VideoBitrateKbps),
+		AudioBitrateKbps: nullInt64(t.AudioBitrateKbps), VideoBitrateKbps: nullInt64(t.VideoBitrateKbps),
 		FrameRate: floatToNull(t.FrameRate), Crf: floatToNull(t.CRF),
 		PreferOver: boolToInt(t.PreferOver), IgnoreBelow: boolToInt(t.IgnoreBelow),
 		Label: t.Label, Description: t.Description, SampleRateHz: positiveToNull(t.SampleRateHz), BitDepth: positiveToNull(t.BitDepth),
 		EncoderPreset: t.EncoderPreset, MaxFrameRate: floatToNull(t.MaxFrameRate), Chapters: boolToInt(t.Chapters),
-		ProfileID: int64PtrToNull(t.ProfileID), EncoderTune: t.EncoderTune, Deinterlace: boolToInt(t.Deinterlace),
+		ProfileID: nullInt64(t.ProfileID), EncoderTune: t.EncoderTune, Deinterlace: boolToInt(t.Deinterlace),
 		PageLong: positiveToNull(t.PageLong), PageShort: positiveToNull(t.PageShort), ImageFormat: t.ImageFormat, ImageQuality: positiveToNull(t.ImageQuality),
 	}
 }
@@ -64,15 +64,15 @@ func (t QualityTarget) createParams() settingsdb.CreateQualityTargetParams {
 // updateParams is the target as the replacement of its row.
 func (t QualityTarget) updateParams() settingsdb.UpdateQualityTargetParams {
 	return settingsdb.UpdateQualityTargetParams{
-		ID: t.ID, Name: t.Name, AudioCodec: t.AudioCodec, Container: t.Container, BitrateKbps: int64PtrToNull(t.BitrateKbps),
+		ID: t.ID, Name: t.Name, AudioCodec: t.AudioCodec, Container: t.Container, BitrateKbps: nullInt64(t.BitrateKbps),
 		TolerancePct: t.TolerancePct, Resolution: t.Resolution, VideoCodec: t.VideoCodec, Hdr: t.HDR,
 		AudioChannels: t.AudioChannels, AudioLanguages: joinList(t.AudioLanguages), SubtitleLanguages: joinList(t.SubtitleLanguages),
-		AudioBitrateKbps: int64PtrToNull(t.AudioBitrateKbps), VideoBitrateKbps: int64PtrToNull(t.VideoBitrateKbps),
+		AudioBitrateKbps: nullInt64(t.AudioBitrateKbps), VideoBitrateKbps: nullInt64(t.VideoBitrateKbps),
 		FrameRate: floatToNull(t.FrameRate), Crf: floatToNull(t.CRF),
 		PreferOver: boolToInt(t.PreferOver), IgnoreBelow: boolToInt(t.IgnoreBelow),
 		Label: t.Label, Description: t.Description, SampleRateHz: positiveToNull(t.SampleRateHz), BitDepth: positiveToNull(t.BitDepth),
 		EncoderPreset: t.EncoderPreset, MaxFrameRate: floatToNull(t.MaxFrameRate), Chapters: boolToInt(t.Chapters),
-		ProfileID: int64PtrToNull(t.ProfileID), EncoderTune: t.EncoderTune, Deinterlace: boolToInt(t.Deinterlace),
+		ProfileID: nullInt64(t.ProfileID), EncoderTune: t.EncoderTune, Deinterlace: boolToInt(t.Deinterlace),
 		PageLong: positiveToNull(t.PageLong), PageShort: positiveToNull(t.PageShort), ImageFormat: t.ImageFormat, ImageQuality: positiveToNull(t.ImageQuality),
 	}
 }

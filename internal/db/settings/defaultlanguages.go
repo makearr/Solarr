@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
@@ -12,6 +13,9 @@ import (
 // DefaultLanguages are the audio languages a library prefers when it is made, best first; asked in the setup wizard.
 func (s *Snapshot) DefaultLanguages() []string { return s.defaultLanguages }
 
+// spokenLanguageCode is the two or three letters of an ISO 639 code.
+var spokenLanguageCode = regexp.MustCompile(`^[a-z]{2,3}$`)
+
 // SetDefaultLanguages replaces the defaults; every code is two or three letters.
 func (c *Cache) SetDefaultLanguages(ctx context.Context, codes []string) error {
 	var problems config.Problems
@@ -19,7 +23,7 @@ func (c *Cache) SetDefaultLanguages(ctx context.Context, codes []string) error {
 	var clean []string
 	for _, code := range codes {
 		code = strings.ToLower(strings.TrimSpace(code))
-		if len(code) < 2 || len(code) > 3 {
+		if !spokenLanguageCode.MatchString(code) {
 			problems = append(problems, config.Problem{Path: "languages", Value: code, Expectation: "language codes such as en or de"})
 			continue
 		}

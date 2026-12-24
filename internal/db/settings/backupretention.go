@@ -4,7 +4,6 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/config"
 )
@@ -75,21 +74,9 @@ func (c *Cache) SetBackupRetention(ctx context.Context, cl clock.Clock, retentio
 	if problems := validateBackupRetention(retention); len(problems) > 0 {
 		return problems
 	}
-	values := map[string]string{
+	return c.setPolicies(ctx, cl, map[string]string{
 		KeyBackupRetention: string(retention.Mode),
 		KeyBackupKeepCount: strconv.FormatInt(retention.KeepCount, 10),
 		KeyBackupKeepDays:  strconv.FormatInt(retention.KeepDays, 10),
-	}
-	// One transaction, so the rule never changes halfway and settings.db is backed up once.
-	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		for key, value := range values {
-			err := queries.SetInstanceSetting(ctx, settingsdb.SetInstanceSettingParams{
-				Key: key, ValueJson: value, UpdatedAt: cl.Now().Unix(),
-			})
-			if err != nil {
-				return err
-			}
-		}
-		return nil
 	})
 }

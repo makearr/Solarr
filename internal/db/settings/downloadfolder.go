@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
 	"github.com/makearr/Solarr/internal/platform/config"
 )
@@ -120,9 +119,9 @@ func (c *Cache) CreateDownloadFolder(ctx context.Context, request DownloadFolder
 		return DownloadFolder{}, err
 	}
 	var created settingsdb.DownloadFolder
-	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		var err error
-		created, err = c.queries.WithTx(tx).CreateDownloadFolder(ctx, settingsdb.CreateDownloadFolderParams{
+		created, err = queries.CreateDownloadFolder(ctx, settingsdb.CreateDownloadFolderParams{
 			Path: request.Path, Label: sql.NullString{String: request.Label, Valid: request.Label != ""},
 			CategoryID: nullInt64(request.CategoryID), Readable: boolToInt(request.Readable),
 			ReadableReason: sql.NullString{String: request.ReadableReason, Valid: request.ReadableReason != ""},
@@ -158,8 +157,8 @@ func (c *Cache) UpdateDownloadFolder(ctx context.Context, id int64, update Downl
 	if err != nil {
 		return DownloadFolder{}, err
 	}
-	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).UpdateDownloadFolder(ctx, settingsdb.UpdateDownloadFolderParams{
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.UpdateDownloadFolder(ctx, settingsdb.UpdateDownloadFolderParams{
 			Label: sql.NullString{String: update.Label, Valid: update.Label != ""}, CategoryID: nullInt64(update.CategoryID),
 			Watch: boolToInt(update.Watch), TransferLadder: ladder, ID: id,
 		})
@@ -173,8 +172,8 @@ func (c *Cache) UpdateDownloadFolder(ctx context.Context, id int64, update Downl
 // DeleteDownloadFolder removes one download folder. Deleting one that does
 // not exist is not an error -- DELETE already answers "gone" either way.
 func (c *Cache) DeleteDownloadFolder(ctx context.Context, id int64) error {
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).DeleteDownloadFolder(ctx, id)
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.DeleteDownloadFolder(ctx, id)
 	})
 	if err != nil {
 		return fmt.Errorf("settings: delete download folder %d: %w", id, err)
@@ -184,7 +183,7 @@ func (c *Cache) DeleteDownloadFolder(ctx context.Context, id int64) error {
 
 func convertDownloadFolder(row settingsdb.DownloadFolder) DownloadFolder {
 	folder := DownloadFolder{
-		ID: row.ID, Path: row.Path, Label: row.Label.String, CategoryID: int64Ptr(row.CategoryID),
+		ID: row.ID, Path: row.Path, Label: row.Label.String, CategoryID: nullInt64Ptr(row.CategoryID),
 		Readable: row.Readable != 0, ReadableReason: row.ReadableReason.String, Watch: row.Watch != 0,
 	}
 	// A stored order that no longer decodes falls back to the Import screen's, never to nothing.

@@ -281,9 +281,9 @@ func (c *Cache) CreateIndexer(ctx context.Context, request IndexerRequest, apiKe
 
 	settingsJSON := buildIndexerSettingsJSON(request)
 	var created settingsdb.Indexer
-	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		var err error
-		created, err = c.queries.WithTx(tx).CreateIndexer(ctx, settingsdb.CreateIndexerParams{
+		created, err = queries.CreateIndexer(ctx, settingsdb.CreateIndexerParams{
 			Name: request.Name, Impl: request.Impl, BaseUrl: request.BaseURL, ApiKey: sealed,
 			Enabled: boolToInt(request.Enabled), Priority: request.withDefaults().Priority,
 			SettingsJson: sql.NullString{String: settingsJSON, Valid: settingsJSON != ""},
@@ -329,8 +329,8 @@ func (c *Cache) UpdateIndexer(ctx context.Context, id int64, request IndexerRequ
 	}
 
 	settingsJSON := buildIndexerSettingsJSON(request)
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).UpdateIndexer(ctx, settingsdb.UpdateIndexerParams{
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.UpdateIndexer(ctx, settingsdb.UpdateIndexerParams{
 			Name: request.Name, Impl: request.Impl, BaseUrl: request.BaseURL,
 			Enabled: boolToInt(request.Enabled), Priority: request.withDefaults().Priority,
 			SettingsJson: sql.NullString{String: settingsJSON, Valid: settingsJSON != ""},
@@ -352,8 +352,8 @@ func (c *Cache) SetIndexerAPIKey(ctx context.Context, id int64, apiKey secrets.S
 	if err != nil {
 		return fmt.Errorf("settings: seal indexer api key: %w", err)
 	}
-	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).SetIndexerAPIKey(ctx, settingsdb.SetIndexerAPIKeyParams{
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.SetIndexerAPIKey(ctx, settingsdb.SetIndexerAPIKeyParams{
 			ApiKey: sealed, UpdatedAt: at, ID: id,
 		})
 	})
@@ -417,8 +417,8 @@ func (c *Cache) DeleteIndexer(ctx context.Context, id int64) error {
 			return &InUseError{Entity: "indexer", ID: id, References: references}
 		}
 	}
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).DeleteIndexer(ctx, id)
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.DeleteIndexer(ctx, id)
 	})
 	if err != nil {
 		return fmt.Errorf("settings: delete indexer %d: %w", id, err)
@@ -442,7 +442,7 @@ func convertIndexer(row settingsdb.Indexer) Indexer {
 	return Indexer{
 		ID: row.ID, Name: row.Name, Impl: row.Impl, BaseURL: row.BaseUrl,
 		HasAPIKey: len(row.ApiKey) > 0, Enabled: row.Enabled != 0, Priority: row.Priority,
-		CategoriesJSON: row.CategoriesJson.String, CapsFetchedAt: int64Ptr(row.CapsFetchedAt),
+		CategoriesJSON: row.CategoriesJson.String, CapsFetchedAt: nullInt64Ptr(row.CapsFetchedAt),
 		SettingsJSON: row.SettingsJson.String, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
 }

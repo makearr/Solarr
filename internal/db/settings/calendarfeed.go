@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/secrets"
@@ -26,8 +25,8 @@ func (c *Cache) SetCalendarFeed(
 	if err != nil {
 		return fmt.Errorf("settings: seal calendar feed token: %w", err)
 	}
-	return c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).UpsertCalendarFeed(ctx, settingsdb.UpsertCalendarFeedParams{
+	return c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.UpsertCalendarFeed(ctx, settingsdb.UpsertCalendarFeedParams{
 			UserID: userID, TokenHash: tokenHash, TokenSealed: sealed, CreatedAt: cl.Now().Unix(),
 		})
 	})
@@ -54,8 +53,8 @@ func (c *Cache) CalendarFeed(ctx context.Context, userID int64) (secrets.Secret,
 
 // DeleteCalendarFeed revokes the user's token; the old link stops working at once.
 func (c *Cache) DeleteCalendarFeed(ctx context.Context, userID int64) error {
-	return c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).DeleteCalendarFeed(ctx, userID)
+	return c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.DeleteCalendarFeed(ctx, userID)
 	})
 }
 

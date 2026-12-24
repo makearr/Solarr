@@ -5,9 +5,9 @@ import (
 	"database/sql"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
-	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
 	"github.com/makearr/Solarr/internal/platform/config"
 )
@@ -53,19 +53,10 @@ func validateProxy(request ProxyRequest) config.Problems {
 		return append(problems, config.Problem{Path: "kind", Value: string(request.Kind), Expectation: "one of http, socks5, flaresolverr"})
 	}
 	parsed, err := url.Parse(strings.TrimSpace(request.URL))
-	if err != nil || parsed.Host == "" || !containsString(allowed, parsed.Scheme) {
-		problems = append(problems, config.Problem{Path: "url", Value: request.URL, Expectation: "an address starting " + strings.Join(allowed, ":// or ") + "://"})
+	if err != nil || parsed.Host == "" || !slices.Contains(allowed, parsed.Scheme) {
+		problems = append(problems, config.Problem{Path: "url", Value: redactedProxyValue(request.URL), Expectation: "an address starting " + strings.Join(allowed, ":// or ") + "://"})
 	}
 	return problems
-}
-
-func containsString(list []string, value string) bool {
-	for _, one := range list {
-		if one == value {
-			return true
-		}
-	}
-	return false
 }
 
 // Proxies reads the proxy list.
@@ -96,9 +87,9 @@ func (c *Cache) CreateProxy(ctx context.Context, request ProxyRequest, at int64)
 		return Proxy{}, problems
 	}
 	var created settingsdb.Proxy
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		var err error
-		created, err = c.queries.WithTx(tx).CreateProxy(ctx, settingsdb.CreateProxyParams{
+		created, err = queries.CreateProxy(ctx, settingsdb.CreateProxyParams{
 			Name: strings.TrimSpace(request.Name), Kind: string(request.Kind), Url: strings.TrimSpace(request.URL),
 			SourceArrID: nullPositive(request.SourceArrID), SourceExternalID: nullPositive(request.SourceExternalID),
 			CreatedAt: at, UpdatedAt: at,
@@ -119,8 +110,8 @@ func (c *Cache) UpdateProxy(ctx context.Context, id int64, request ProxyRequest,
 	if problems := validateProxy(request); len(problems) > 0 {
 		return Proxy{}, problems
 	}
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).UpdateProxy(ctx, settingsdb.UpdateProxyParams{
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.UpdateProxy(ctx, settingsdb.UpdateProxyParams{
 			Name: strings.TrimSpace(request.Name), Kind: string(request.Kind), Url: strings.TrimSpace(request.URL), UpdatedAt: at, ID: id,
 		})
 	})
@@ -144,8 +135,8 @@ func (c *Cache) DeleteProxy(ctx context.Context, id int64) error {
 			return fmt.Errorf("%w: %s", ErrProxyInUse, found.Name)
 		}
 	}
-	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).DeleteProxy(ctx, id)
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.DeleteProxy(ctx, id)
 	})
 	if err != nil {
 		return fmt.Errorf("settings: delete proxy %d: %w", id, err)

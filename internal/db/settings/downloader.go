@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
 	"github.com/makearr/Solarr/internal/platform/config"
 	"github.com/makearr/Solarr/internal/platform/secrets"
@@ -101,9 +100,9 @@ func (c *Cache) CreateDownloader(ctx context.Context, request DownloaderRequest,
 	}
 
 	var created settingsdb.Downloader
-	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		var err error
-		created, err = c.queries.WithTx(tx).CreateDownloader(ctx, settingsdb.CreateDownloaderParams{
+		created, err = queries.CreateDownloader(ctx, settingsdb.CreateDownloaderParams{
 			Name: request.Name, Impl: request.Impl, BaseUrl: request.BaseURL, Credentials: sealed,
 			Enabled: boolToInt(request.Enabled), Protocol: request.Protocol,
 			SettingsJson: sql.NullString{String: request.SettingsJSON, Valid: request.SettingsJSON != ""},
@@ -131,8 +130,8 @@ func (c *Cache) UpdateDownloader(ctx context.Context, id int64, request Download
 		return Downloader{}, err
 	}
 
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).UpdateDownloader(ctx, settingsdb.UpdateDownloaderParams{
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.UpdateDownloader(ctx, settingsdb.UpdateDownloaderParams{
 			Name: request.Name, Impl: request.Impl, BaseUrl: request.BaseURL,
 			Enabled: boolToInt(request.Enabled), Protocol: request.Protocol,
 			SettingsJson: sql.NullString{String: request.SettingsJSON, Valid: request.SettingsJSON != ""},
@@ -184,8 +183,8 @@ func (c *Cache) SetDownloaderCredentials(ctx context.Context, id int64, credenti
 	if err != nil {
 		return fmt.Errorf("settings: seal downloader credentials: %w", err)
 	}
-	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).SetDownloaderCredentials(ctx, settingsdb.SetDownloaderCredentialsParams{
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.SetDownloaderCredentials(ctx, settingsdb.SetDownloaderCredentialsParams{
 			Credentials: sealed, UpdatedAt: at, ID: id,
 		})
 	})
@@ -227,8 +226,8 @@ func (c *Cache) DeleteDownloader(ctx context.Context, id int64) error {
 				Hint: "wait for them, or disable the client instead"}
 		}
 	}
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).DeleteDownloader(ctx, id)
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.DeleteDownloader(ctx, id)
 	})
 	if err != nil {
 		return fmt.Errorf("settings: delete downloader %d: %w", id, err)

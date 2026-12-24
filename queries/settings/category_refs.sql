@@ -1,6 +1,3 @@
--- name: CountPlacementAffinityForCategory :one
-SELECT CAST(COUNT(*) AS INTEGER) FROM placement_affinity WHERE category_id = ?;
-
 -- name: CountDownloadFoldersForCategory :one
 SELECT CAST(COUNT(*) AS INTEGER) FROM download_folder WHERE category_id = ?;
 

@@ -51,6 +51,18 @@ func (e LibraryDiscoverEntry) setting(categoryID int64) LibraryDiscover {
 	return out
 }
 
+// global is what applies to every library; a document written before these were instance-wide takes the defaults.
+func (e DiscoverEntry) global() DiscoverGlobal {
+	global := DiscoverGlobal{
+		Enabled: e.Enabled, ExcludeGenres: e.ExcludeGenres, ExcludeNetworks: e.ExcludeNetworks, ClassicAgeYears: e.ClassicAgeYears,
+		MinRating: e.MinRating, MinVotes: e.MinVotes, AutoAddPerDay: e.AutoAddPerDay, AutoAddSearch: e.AutoAddSearch,
+	}
+	if e.ClassicAgeYears == 0 {
+		global.ClassicAgeYears, global.MinRating, global.MinVotes, global.AutoAddPerDay = DefaultDiscoverClassicYears, DefaultDiscoverMinRating, DefaultDiscoverMinVotes, DefaultDiscoverAutoAddPerDay
+	}
+	return global
+}
+
 // ExportDiscover fills the document's Discover section from what is saved.
 func (c *Cache) ExportDiscover(ctx context.Context, document *Document) error {
 	libraries, err := c.LibraryDiscovers(ctx)
@@ -87,6 +99,9 @@ func (d Document) validateDiscover() config.Problems {
 	if d.Discover == nil {
 		return nil
 	}
+	for _, problem := range validateDiscoverGlobal(d.Discover.global()) {
+		problems = append(problems, prefixed("discover", problem))
+	}
 	for index, library := range d.Discover.Libraries {
 		where := fmt.Sprintf("discover.libraries[%d]", index)
 		for _, problem := range validateLibraryDiscover(library.setting(0)) {
@@ -108,15 +123,7 @@ func (c *Cache) ImportDiscover(ctx context.Context, cl clock.Clock, document Doc
 		idByKey[category.MediaType+"/"+category.Name] = category.ID
 	}
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		imported := document.Discover
-		if imported.ClassicAgeYears == 0 { // a document written before these were instance-wide
-			imported.ClassicAgeYears, imported.MinRating, imported.MinVotes, imported.AutoAddPerDay = DefaultDiscoverClassicYears, DefaultDiscoverMinRating, DefaultDiscoverMinVotes, DefaultDiscoverAutoAddPerDay
-		}
-		if err := setDiscoverGlobal(ctx, queries, cl, DiscoverGlobal{
-			Enabled: document.Discover.Enabled, ExcludeGenres: document.Discover.ExcludeGenres, ExcludeNetworks: document.Discover.ExcludeNetworks,
-			ClassicAgeYears: imported.ClassicAgeYears, MinRating: imported.MinRating, MinVotes: imported.MinVotes,
-			AutoAddPerDay: imported.AutoAddPerDay, AutoAddSearch: imported.AutoAddSearch,
-		}); err != nil {
+		if err := setDiscoverGlobal(ctx, queries, cl, document.Discover.global()); err != nil {
 			return err
 		}
 		for _, library := range document.Discover.Libraries {

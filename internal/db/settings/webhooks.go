@@ -111,8 +111,7 @@ func (c *Cache) SaveWebhook(ctx context.Context, hook Webhook, at int64) (int64,
 	events, _ := json.Marshal(nonNil(hook.Events))
 	libraries, _ := json.Marshal(nonNil(hook.CategoryIDs))
 	id := hook.ID
-	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		queries := c.queries.WithTx(tx)
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		if id == 0 {
 			var err error
 			id, err = queries.InsertWebhook(ctx, settingsdb.InsertWebhookParams{
@@ -141,15 +140,15 @@ func nonNil[T any](values []T) []T {
 
 // DeleteWebhook removes a webhook.
 func (c *Cache) DeleteWebhook(ctx context.Context, id int64) error {
-	return c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).DeleteWebhook(ctx, id)
+	return c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.DeleteWebhook(ctx, id)
 	})
 }
 
 // SetWebhookEnabled switches a webhook on or off; a 410 from the receiver switches it off.
 func (c *Cache) SetWebhookEnabled(ctx context.Context, id int64, enabled bool) error {
-	return c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).SetWebhookEnabled(ctx, settingsdb.SetWebhookEnabledParams{Enabled: boolToInt(enabled), ID: id})
+	return c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.SetWebhookEnabled(ctx, settingsdb.SetWebhookEnabledParams{Enabled: boolToInt(enabled), ID: id})
 	})
 }
 

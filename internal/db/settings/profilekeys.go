@@ -68,6 +68,17 @@ func (s *Snapshot) LibrariesUsing(ref string, id int64) int64 {
 	return count
 }
 
+// choosing counts the libraries, and the media types whose defaults, name the profile.
+func (s *Snapshot) choosing(ref string, id int64) []Reference {
+	var types int64
+	for _, defaults := range s.typeDefaultsAll() {
+		if ref == RefQualityProfile && slices.Contains(defaults.QualityProfileIDs, id) || ref == RefLanguageProfile && derefInt64(defaults.LanguageProfileID) == id {
+			types++
+		}
+	}
+	return countedReferences(Reference{"categories", s.LibrariesUsing(ref, id)}, Reference{"defaults of a media type", types})
+}
+
 // holdsID reports whether a saved value, one id or a list of them, contains the id.
 func holdsID(raw string, id int64) bool {
 	var list []int64

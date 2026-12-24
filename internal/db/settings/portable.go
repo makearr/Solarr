@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -21,18 +22,20 @@ import (
 // Document is configuration a person can read, diff and share (F9). Policy
 // only, matched on natural keys. See documentation/setup/configuration-export.md.
 type Document struct {
-	Version           int                     `yaml:"version"`
-	Settings          *ScalarSettingsEntry    `yaml:"settings,omitempty"`
-	Categories        []CategoryEntry         `yaml:"categories,omitempty"`
-	Roots             []RootEntry             `yaml:"root_folders,omitempty"`
-	QualityProfiles   []QualityProfileEntry   `yaml:"quality_profiles,omitempty"`
-	QualityTargets    []QualityTargetEntry    `yaml:"quality_targets,omitempty"`
-	TargetProfiles    []TargetProfileEntry    `yaml:"target_profiles,omitempty"`
-	DefaultLanguages  []string                `yaml:"default_languages,omitempty"`
-	LanguageProfiles  []LanguageProfileEntry  `yaml:"language_profiles,omitempty"`
-	ExclusionPatterns []ExclusionPatternEntry `yaml:"exclusion_patterns,omitempty"`
-	Discover          *DiscoverEntry          `yaml:"discover,omitempty"`
-	Transcode         *TranscodeEntry         `yaml:"transcode,omitempty"`
+	Version          int                    `yaml:"version"`
+	Settings         *ScalarSettingsEntry   `yaml:"settings,omitempty"`
+	Categories       []CategoryEntry        `yaml:"categories,omitempty"`
+	Roots            []RootEntry            `yaml:"root_folders,omitempty"`
+	QualityProfiles  []QualityProfileEntry  `yaml:"quality_profiles,omitempty"`
+	QualityTargets   []QualityTargetEntry   `yaml:"quality_targets,omitempty"`
+	TargetProfiles   []TargetProfileEntry   `yaml:"target_profiles,omitempty"`
+	DefaultLanguages []string               `yaml:"default_languages,omitempty"`
+	LanguageProfiles []LanguageProfileEntry `yaml:"language_profiles,omitempty"`
+	// TypeDefaults are what a media type's libraries use until they set their own, by media type.
+	TypeDefaults      map[string]TypeDefaultsEntry `yaml:"type_defaults,omitempty"`
+	ExclusionPatterns []ExclusionPatternEntry      `yaml:"exclusion_patterns,omitempty"`
+	Discover          *DiscoverEntry               `yaml:"discover,omitempty"`
+	Transcode         *TranscodeEntry              `yaml:"transcode,omitempty"`
 	// Schedules holds each task's stored overrides by task key; a task absent here runs on its defaults.
 	Schedules map[string]ScheduleEntry `yaml:"schedules,omitempty"`
 	// The three below are filled and applied by the API layer (webhooks and definition files are not in the settings snapshot).
@@ -238,6 +241,20 @@ type CategoryEntry struct {
 	LibraryOf string `yaml:"library_of,omitempty"`
 	// Rules are the library's own rules for suggesting it; absent while it follows its kind's.
 	Rules []LibraryRule `yaml:"rules,omitempty"`
+	// MetadataSources is the library's own provider order; absent while it follows its media type's.
+	MetadataSources []string `yaml:"metadata_sources,omitempty"`
+	// MusicVideos is present only when it differs from what the library's kind starts with.
+	MusicVideos *bool `yaml:"music_videos,omitempty"`
+	BootlegOnly bool  `yaml:"include_bootleg_only,omitempty"`
+}
+
+// TypeDefaultsEntry are one media type's defaults, profiles and target by name.
+type TypeDefaultsEntry struct {
+	MetadataSources   []string `yaml:"metadata_sources,omitempty"`
+	QualityProfiles   []string `yaml:"quality_profiles,omitempty"`
+	QualityTarget     string   `yaml:"quality_target,omitempty"`
+	QualityTargetAuto bool     `yaml:"quality_target_auto,omitempty"`
+	LanguageProfile   string   `yaml:"language_profile,omitempty"`
 }
 
 // FileManagementEntry is one library's File Management and Permissions.
@@ -607,6 +624,7 @@ func (c *Cache) Export() Document {
 		return document.LanguageProfiles[i].Name < document.LanguageProfiles[j].Name
 	})
 
+	document.TypeDefaults = snapshot.exportedTypeDefaults()
 	attachments := snapshot.CategoryRoots()
 	for _, category := range snapshot.Categories() {
 		entry := CategoryEntry{
@@ -619,16 +637,22 @@ func (c *Cache) Export() Document {
 		if head, found := snapshot.Category(category.LibraryID); found && category.LibraryID != 0 {
 			entry.LibraryOf = snapshot.portableCategoryKey(head)
 		}
-		for _, id := range category.QualityProfileIDs {
+		for _, id := range ownQualityProfileIDs(category) {
 			entry.QualityProfiles = append(entry.QualityProfiles, qualityNameByID[id])
 		}
 		if category.QualityCutoffID != nil {
 			entry.QualityCutoff = qualityNameByID[*category.QualityCutoffID]
 		}
-		if category.QualityTargetAuto {
+		switch {
+		case category.QualityTargetInherited:
+		case category.QualityTargetAuto:
 			entry.QualityTargetAuto = true
-		} else if target := category.QualityTarget; target != nil {
-			entry.QualityTarget = &QualityTargetRef{Name: target.Name}
+		case category.QualityTarget != nil:
+			entry.QualityTarget = &QualityTargetRef{Name: category.QualityTarget.Name}
+		}
+		entry.MetadataSources, entry.BootlegOnly = category.MetadataSources, category.IncludeBootlegOnly
+		if category.MusicVideos != startsWithMusicVideos(category.MediaType, category.Kind) {
+			entry.MusicVideos = &category.MusicVideos
 		}
 		if !category.UpgradesBelowTarget {
 			off := false
@@ -643,7 +667,7 @@ func (c *Cache) Export() Document {
 			entry.SearchSplit = &SearchSplitEntry{New: category.SearchSplit.New, Gap: category.SearchSplit.Gap, Upgrade: category.SearchSplit.Upgrade}
 		}
 		entry.Settings = exportedLibrarySettings(snapshot.LibrarySettingValues(category.ID))
-		if category.LanguageProfileID != nil {
+		if category.LanguageProfileID != nil && !category.LanguageProfileInherited {
 			entry.LanguageProfile = languageNameByID[*category.LanguageProfileID]
 		}
 		if category.Naming != nil {
@@ -760,76 +784,8 @@ func (d Document) Validate(callerAddress netip.Addr) config.Problems {
 				problems = append(problems, prefixed("settings", problem))
 			}
 		}
-		priority := PrioritySettings{
-			UserRequestWeight: d.Settings.PriorityUserRequestWeight, NewReleaseWeight: d.Settings.PriorityNewReleaseWeight,
-			GapWeight: d.Settings.PriorityGapWeight, UpgradeWeight: d.Settings.PriorityUpgradeWeight,
-			NewReleaseDays: d.Settings.PriorityNewReleaseDays,
-		}
-		if d.Settings.hasAll(settingsGroups[2]) {
-			for _, problem := range validatePrioritySettings(priority) {
-				problems = append(problems, prefixed("settings", problem))
-			}
-		}
-		if hours := d.Settings.RSSFreshHours; hours != nil {
-			for _, problem := range validatePrioritySettings(PrioritySettings{
-				UserRequestWeight: 0, NewReleaseDays: 1, RSSFreshHours: hours}) {
-				problems = append(problems, prefixed("settings", problem))
-			}
-		}
-		if shares := d.Settings.RequestShares; shares != nil {
-			for _, problem := range validatePrioritySettings(PrioritySettings{
-				UserRequestWeight: 0, NewReleaseDays: 1, RequestShares: &RequestShares{User: shares.User, Fresh: shares.Fresh, Background: shares.Background}}) {
-				problems = append(problems, prefixed("settings", problem))
-			}
-		}
-		if perHour := d.Settings.AutomaticSearchesPerHour; perHour != nil {
-			for _, problem := range validatePrioritySettings(PrioritySettings{
-				UserRequestWeight: 0, NewReleaseDays: 1, SearchesPerHour: perHour}) {
-				problems = append(problems, prefixed("settings", problem))
-			}
-		}
-		// Absent means the document predates the setting, so the stored agent is kept.
-		if d.Settings.BrainzMashUserAgent != "" {
-			// Absent means "say nothing about it", so the order validated here
-			// is the document's own when it has one and the default otherwise.
-			order := d.Settings.MetadataSourceOrder
-			if len(order) == 0 {
-				order = DefaultMetadataSourceOrder
-			}
-			for _, problem := range validateMetadataSettings(MetadataSettings{
-				BrainzMashUserAgent: d.Settings.BrainzMashUserAgent, SourceOrder: order}) {
-				problems = append(problems, prefixed("settings", problem))
-			}
-		}
-		if grace := d.Settings.AvailabilityGraceHours; grace != nil {
-			for _, problem := range validateMetadataSettings(MetadataSettings{BrainzMashUserAgent: DefaultBrainzMashUserAgent,
-				AvailabilityGrace: &AvailabilityGraceHours{High: grace.High, Medium: grace.Medium, Low: grace.Low}}) {
-				problems = append(problems, prefixed("settings", problem))
-			}
-		}
-		if perRun := d.Settings.MetadataPeopleBackfillPerRun; perRun != nil {
-			for _, problem := range validateMetadataSettings(MetadataSettings{
-				BrainzMashUserAgent: DefaultBrainzMashUserAgent, PeopleBackfillPerRun: perRun}) {
-				problems = append(problems, prefixed("settings", problem))
-			}
-		}
-		if covers := d.Settings.MetadataCoverSources; covers != nil {
-			for _, problem := range validateMetadataSettings(MetadataSettings{
-				BrainzMashUserAgent: DefaultBrainzMashUserAgent, CoverSources: *covers}) {
-				problems = append(problems, prefixed("settings", problem))
-			}
-		}
-		if sources := d.Settings.MetadataMovieSources; sources != nil {
-			for _, problem := range validateMetadataSettings(MetadataSettings{
-				BrainzMashUserAgent: DefaultBrainzMashUserAgent, MovieSources: *sources}) {
-				problems = append(problems, prefixed("settings", problem))
-			}
-		}
-		if sources := d.Settings.MetadataTVSources; sources != nil {
-			for _, problem := range validateMetadataSettings(MetadataSettings{
-				BrainzMashUserAgent: DefaultBrainzMashUserAgent, TVSources: *sources}) {
-				problems = append(problems, prefixed("settings", problem))
-			}
+		for _, problem := range append(validatePrioritySettings(d.Settings.priority()), validateMetadataSettings(d.Settings.metadata())...) {
+			problems = append(problems, prefixed("settings", problem))
 		}
 		if d.Settings.BackupRetention != "" {
 			for _, problem := range validateBackupRetention(BackupRetention{Mode: d.Settings.BackupRetention,
@@ -881,6 +837,9 @@ func (d Document) Validate(callerAddress netip.Addr) config.Problems {
 		for _, problem := range validateQualityProfile(profile.Name, profile.Rules, profile.Upgrade) {
 			problem.Path = where + "." + problem.Path
 			problems = append(problems, problem)
+		}
+		if !slices.Contains(MediaTypes, profile.mediaType()) {
+			problems = append(problems, config.Problem{Path: where + ".media_type", Value: profile.MediaType, Expectation: "one of " + strings.Join(MediaTypes, ", ")})
 		}
 		if knownQualityProfiles[profile.Name] {
 			problems = append(problems, config.Problem{
@@ -955,6 +914,11 @@ func (d Document) Validate(callerAddress netip.Addr) config.Problems {
 			})
 		}
 		seenCategories[key] = true
+		// The types of one library may share a root folder.
+		library := cmp.Or(category.LibraryOf, key)
+		for _, problem := range category.ownProblems() {
+			problems = append(problems, prefixed(where, problem))
+		}
 
 		if _, settingProblems := CheckLibrarySettings(category.MediaType, category.librarySettingChanges()); len(settingProblems) > 0 {
 			for _, problem := range settingProblems {
@@ -979,24 +943,17 @@ func (d Document) Validate(callerAddress netip.Addr) config.Problems {
 					Expectation: "a path also listed under root_folders",
 				})
 			}
-			if owner, taken := rootOwners[attached.Path]; taken && owner != key {
+			if owner, taken := rootOwners[attached.Path]; taken && owner != library {
 				problems = append(problems, config.Problem{
 					Path:        fmt.Sprintf("%s.roots[%d].path", where, rootIndex),
 					Value:       attached.Path,
 					Expectation: "a root folder in at most one library (also listed under " + owner + ")",
 				})
 			}
-			rootOwners[attached.Path] = key
+			rootOwners[attached.Path] = library
 		}
 		names := category.qualityProfileNames()
-		for _, name := range names {
-			if !knownQualityProfiles[name] {
-				problems = append(problems, config.Problem{
-					Path: where + ".quality_profiles", Value: name,
-					Expectation: "a name also listed under quality_profiles",
-				})
-			}
-		}
+		problems = append(problems, d.profileProblems(where+".quality_profiles", category.MediaType, names)...)
 		if category.QualityCutoff != "" && !slices.Contains(names, category.QualityCutoff) {
 			problems = append(problems, config.Problem{
 				Path: where + ".quality_cutoff", Value: category.QualityCutoff,
@@ -1049,6 +1006,7 @@ func (d Document) Validate(callerAddress netip.Addr) config.Problems {
 		}
 	}
 
+	problems = append(problems, d.typeDefaultProblems(knownQualityTargets, knownLanguageProfiles)...)
 	problems = append(problems, d.validateDiscover()...)
 
 	return problems
@@ -1074,8 +1032,10 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 		return problems
 	}
 
-	administrators := c.administratorIDs()
 	snapshot := c.Snapshot()
+	if problems := document.conflictsWith(snapshot); len(problems) > 0 {
+		return problems
+	}
 
 	rootIDByPath := make(map[string]int64)
 	for _, root := range snapshot.RootFolders() {
@@ -1118,7 +1078,7 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		if document.Settings != nil {
-			if err := importScalarSettings(ctx, queries, cl, *document.Settings); err != nil {
+			if err := c.importScalarSettings(ctx, queries, cl, *document.Settings); err != nil {
 				return err
 			}
 		}
@@ -1130,15 +1090,8 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 			if _, exists := qualityIDByName[profile.Name]; exists {
 				continue
 			}
-			mediaType := profile.MediaType
-			if mediaType == "" {
-				mediaType = UnstatedProfileMediaType
-			}
-			if !slices.Contains(MediaTypes, mediaType) {
-				return fmt.Errorf("quality profile %q: media_type %q is not one of %s", profile.Name, mediaType, strings.Join(MediaTypes, ", "))
-			}
 			created, err := queries.CreateQualityProfile(ctx, settingsdb.CreateQualityProfileParams{
-				Name: profile.Name, RulesJson: profile.Rules, UpgradeJson: profile.Upgrade, MediaType: mediaType,
+				Name: profile.Name, RulesJson: profile.Rules, UpgradeJson: profile.Upgrade, MediaType: profile.mediaType(),
 			})
 			if err != nil {
 				return fmt.Errorf("quality profile %q: %w", profile.Name, err)
@@ -1189,31 +1142,7 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 			if _, exists := languageIDByName[profile.Name]; exists {
 				continue
 			}
-			audioPreferred, err := encodeStringArray(profile.AudioPreferred)
-			if err != nil {
-				return fmt.Errorf("language profile %q: %w", profile.Name, err)
-			}
-			audioRequired, err := encodeOptionalStringArray(profile.AudioRequired)
-			if err != nil {
-				return fmt.Errorf("language profile %q: %w", profile.Name, err)
-			}
-			subtitlePreferred, err := encodeOptionalStringArray(profile.SubtitlePreferred)
-			if err != nil {
-				return fmt.Errorf("language profile %q: %w", profile.Name, err)
-			}
-			subtitleRequired, err := encodeOptionalStringArray(profile.SubtitleRequired)
-			if err != nil {
-				return fmt.Errorf("language profile %q: %w", profile.Name, err)
-			}
-			created, err := queries.CreateLanguageProfile(ctx, settingsdb.CreateLanguageProfileParams{
-				Name:                  profile.Name,
-				AudioPreferredJson:    audioPreferred,
-				AudioRequiredJson:     audioRequired,
-				SubtitlePreferredJson: subtitlePreferred,
-				SubtitleRequiredJson:  subtitleRequired,
-				PreferOriginalAudio:   boolToInt(profile.PreferOriginalAudio),
-				RejectDubbed:          boolToInt(profile.RejectDubbed),
-			})
+			created, err := queries.CreateLanguageProfile(ctx, profile.profile().createParams())
 			if err != nil {
 				return fmt.Errorf("language profile %q: %w", profile.Name, err)
 			}
@@ -1250,13 +1179,13 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 				id = created.ID
 				categoryIDByKey[key] = id
 
-				// As CreateCategory does: explicit and visible (ADR-27).
-				for _, administrator := range administrators {
-					if err := queries.SetCategoryAccess(ctx, settingsdb.SetCategoryAccessParams{
-						UserID: administrator, CategoryID: id, Permission: string(PermissionManage),
-					}); err != nil {
-						return fmt.Errorf("category %q access: %w", key, err)
-					}
+				// As a category made in the interface; a library_of that is new too starts with the same grants.
+				var library int64
+				if head, found := snapshot.categoryByPortableKey(category.LibraryOf); found {
+					library = head.ID
+				}
+				if err := grantCategory(ctx, queries, id, snapshot.grantsForNewCategory(library)); err != nil {
+					return fmt.Errorf("category %q access: %w", key, err)
 				}
 			}
 
@@ -1309,6 +1238,9 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 				if err := queries.SetCategoryTargetAuto(ctx, id); err != nil {
 					return fmt.Errorf("category %q automatic quality target: %w", key, err)
 				}
+			}
+			if err := importCategoryExtras(ctx, queries, id, category); err != nil {
+				return fmt.Errorf("category %q: %w", key, err)
 			}
 			if category.UpgradesBelowTarget != nil || category.AutomaticSearch != nil || category.HuntOldMissing != nil {
 				hunt := settingsdb.SetCategoryHuntParams{CategoryID: id, Enabled: 1, UpgradesBelowTarget: 1}
@@ -1383,6 +1315,16 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 			}
 		}
 
+		if len(document.TypeDefaults) > 0 {
+			encoded, err := json.Marshal(document.typeDefaults(snapshot.typeDefaultsAll(), qualityIDByName, targetIDByKey, languageIDByName))
+			if err != nil {
+				return fmt.Errorf("type_defaults: %w", err)
+			}
+			if err := setInstanceSettings(ctx, queries, cl, map[string]string{KeyLibraryTypeDefaults: string(encoded)}); err != nil {
+				return fmt.Errorf("type_defaults: %w", err)
+			}
+		}
+
 		for _, pattern := range document.ExclusionPatterns {
 			key := exclusionPatternKey(pattern.Pattern, pattern.Action, pattern.MediaType, pattern.Category)
 			if existingPatternKeys[key] {
@@ -1412,7 +1354,7 @@ func exclusionPatternKey(pattern, action, mediaType, category string) string {
 }
 
 // importScalarSettings writes through SetInstanceSetting inside Import's transaction, since the typed Cache.Set* wrappers each open their own write and would nest; Validate already ran.
-func importScalarSettings(ctx context.Context, queries *settingsdb.Queries, cl clock.Clock, entry ScalarSettingsEntry) error {
+func (c *Cache) importScalarSettings(ctx context.Context, queries *settingsdb.Queries, cl clock.Clock, entry ScalarSettingsEntry) error {
 	proxyBypass, err := json.Marshal(entry.NetworkProxyBypass)
 	if err != nil {
 		return fmt.Errorf("settings.network_proxy_bypass: %w", err)
@@ -1447,7 +1389,16 @@ func importScalarSettings(ctx context.Context, queries *settingsdb.Queries, cl c
 	if entry.hasAny(networkGroupKeys) {
 		values[KeyNetworkPort] = strconv.Itoa(entry.NetworkPort)
 		values[KeyNetworkProxyEnabled] = strconv.FormatBool(entry.NetworkProxyEnabled)
-		values[KeyNetworkProxyURL] = entry.NetworkProxyURL
+		proxyURL, credentials, keep := splitProxyURL(entry.NetworkProxyURL)
+		// An export carries the proxy without its password; importing it again keeps the one stored.
+		if keep = keep || credentials == "" && proxyURL == c.Snapshot().NetworkSettings().ProxyURLPublic; !keep {
+			sealed, err := c.sealProxyCredentials(credentials)
+			if err != nil {
+				return err
+			}
+			values[KeyNetworkProxyCredentials] = sealed
+		}
+		values[KeyNetworkProxyURL] = proxyURL
 		values[KeyNetworkProxyBypass] = string(proxyBypass)
 		values[KeyNetworkAllowCIDRsEnabled] = strconv.FormatBool(entry.NetworkAllowCIDRsEnabled)
 		values[KeyNetworkAllowCIDRs] = string(allowCIDRs)
@@ -1547,13 +1498,8 @@ func importScalarSettings(ctx context.Context, queries *settingsdb.Queries, cl c
 	if entry.UsersNewLibraryPermission != "" {
 		values[KeyUsersNewLibraryPermission] = string(entry.UsersNewLibraryPermission)
 	}
-	at := cl.Now().Unix()
-	for key, value := range values {
-		if err := queries.SetInstanceSetting(ctx, settingsdb.SetInstanceSettingParams{
-			Key: key, ValueJson: value, UpdatedAt: at,
-		}); err != nil {
-			return fmt.Errorf("settings.%s: %w", key, err)
-		}
+	if err := setInstanceSettings(ctx, queries, cl, values); err != nil {
+		return fmt.Errorf("settings: %w", err)
 	}
 	return nil
 }

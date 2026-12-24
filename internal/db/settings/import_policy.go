@@ -8,7 +8,6 @@ import (
 
 	"github.com/makearr/Solarr/internal/platform/config"
 
-	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
@@ -63,11 +62,7 @@ func (c *Cache) SetImportTransferLadder(ctx context.Context, cl clock.Clock, lad
 	if err != nil {
 		return err
 	}
-	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		return queries.SetInstanceSetting(ctx, settingsdb.SetInstanceSettingParams{
-			Key: KeyImportTransferLadder, ValueJson: string(encoded), UpdatedAt: cl.Now().Unix(),
-		})
-	})
+	return c.setPolicy(ctx, cl, KeyImportTransferLadder, string(encoded))
 }
 
 // KeyImportAutoCommitConfidence is ADR-48's single commit-line knob, tier normal:
@@ -101,12 +96,7 @@ func (c *Cache) SetImportAutoCommitConfidence(ctx context.Context, cl clock.Cloc
 	if problems := validateImportAutoCommitConfidence(confidence); len(problems) > 0 {
 		return problems
 	}
-	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		return queries.SetInstanceSetting(ctx, settingsdb.SetInstanceSettingParams{
-			Key: KeyImportAutoCommitConfidence, ValueJson: strconv.FormatFloat(confidence, 'f', -1, 64),
-			UpdatedAt: cl.Now().Unix(),
-		})
-	})
+	return c.setPolicy(ctx, cl, KeyImportAutoCommitConfidence, strconv.FormatFloat(confidence, 'f', -1, 64))
 }
 
 // KeyImportRenameOnImport is Lidarr's own "rename tracks" switch at the
@@ -125,86 +115,41 @@ func (s *Snapshot) ImportRenameOnImport() bool {
 	return s.policyBool(KeyImportRenameOnImport, DefaultImportRenameOnImport)
 }
 
-// SetImportRenameOnImport writes the switch.
-func (c *Cache) SetImportRenameOnImport(ctx context.Context, cl clock.Clock, rename bool) error {
-	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		return queries.SetInstanceSetting(ctx, settingsdb.SetInstanceSettingParams{
-			Key: KeyImportRenameOnImport, ValueJson: boolPolicy(rename), UpdatedAt: cl.Now().Unix(),
-		})
-	})
-}
-
 // UpdateImportSettings validates and writes the supplied import policy values
 // in one transaction. A nil value leaves that setting untouched.
 func (c *Cache) UpdateImportSettings(ctx context.Context, cl clock.Clock, confidence *float64, ladder *[]string, rename *bool, maxArchiveBytes, historyKeepDays *int64) error {
+	var problems config.Problems
+	values := map[string]string{}
 	if confidence != nil {
-		if problems := validateImportAutoCommitConfidence(*confidence); len(problems) > 0 {
-			return problems
-		}
+		problems = append(problems, validateImportAutoCommitConfidence(*confidence)...)
+		values[KeyImportAutoCommitConfidence] = strconv.FormatFloat(*confidence, 'f', -1, 64)
 	}
-	var encodedLadder []byte
 	if ladder != nil {
-		if problems := validateImportTransferLadder(*ladder); len(problems) > 0 {
-			return problems
-		}
-		var err error
-		encodedLadder, err = json.Marshal(*ladder)
+		problems = append(problems, validateImportTransferLadder(*ladder)...)
+		encoded, err := json.Marshal(*ladder)
 		if err != nil {
 			return err
 		}
+		values[KeyImportTransferLadder] = string(encoded)
+	}
+	if rename != nil {
+		values[KeyImportRenameOnImport] = boolPolicy(*rename)
 	}
 	if maxArchiveBytes != nil {
-		if problems := validateImportMaxArchiveBytes(*maxArchiveBytes); len(problems) > 0 {
-			return problems
-		}
+		problems = append(problems, validateImportMaxArchiveBytes(*maxArchiveBytes)...)
+		values[KeyImportMaxArchiveBytes] = strconv.FormatInt(*maxArchiveBytes, 10)
 	}
 	if historyKeepDays != nil {
-		if problems := validateImportHistoryKeepDays(*historyKeepDays); len(problems) > 0 {
-			return problems
-		}
+		problems = append(problems, validateImportHistoryKeepDays(*historyKeepDays)...)
+		values[KeyImportHistoryKeepDays] = strconv.FormatInt(*historyKeepDays, 10)
 	}
-	if confidence == nil && ladder == nil && rename == nil && maxArchiveBytes == nil && historyKeepDays == nil {
+	if len(problems) > 0 {
+		return problems
+	}
+	if len(values) == 0 {
 		return nil
 	}
-	updatedAt := cl.Now().Unix()
-	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		if confidence != nil {
-			if err := queries.SetInstanceSetting(ctx, settingsdb.SetInstanceSettingParams{
-				Key: KeyImportAutoCommitConfidence, ValueJson: strconv.FormatFloat(*confidence, 'f', -1, 64), UpdatedAt: updatedAt,
-			}); err != nil {
-				return err
-			}
-		}
-		if ladder != nil {
-			if err := queries.SetInstanceSetting(ctx, settingsdb.SetInstanceSettingParams{
-				Key: KeyImportTransferLadder, ValueJson: string(encodedLadder), UpdatedAt: updatedAt,
-			}); err != nil {
-				return err
-			}
-		}
-		if rename != nil {
-			if err := queries.SetInstanceSetting(ctx, settingsdb.SetInstanceSettingParams{
-				Key: KeyImportRenameOnImport, ValueJson: boolPolicy(*rename), UpdatedAt: updatedAt,
-			}); err != nil {
-				return err
-			}
-		}
-		if maxArchiveBytes != nil {
-			if err := queries.SetInstanceSetting(ctx, settingsdb.SetInstanceSettingParams{
-				Key: KeyImportMaxArchiveBytes, ValueJson: strconv.FormatInt(*maxArchiveBytes, 10), UpdatedAt: updatedAt,
-			}); err != nil {
-				return err
-			}
-		}
-		if historyKeepDays != nil {
-			if err := queries.SetInstanceSetting(ctx, settingsdb.SetInstanceSettingParams{
-				Key: KeyImportHistoryKeepDays, ValueJson: strconv.FormatInt(*historyKeepDays, 10), UpdatedAt: updatedAt,
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	return c.setPolicies(ctx, cl, values)
 }
 
 // KeyImportHistoryKeepDays is how long finished imports, downloads and move jobs are kept before the daily clean-up.

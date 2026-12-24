@@ -561,6 +561,18 @@ func (c *Cache) writeFact(ctx context.Context, mutate func(context.Context, *set
 	return c.Reload(context.WithoutCancel(ctx))
 }
 
+// writeRows is write for the tables the snapshot does not hold (connections, webhooks, keys): backed up, nothing to reload.
+func (c *Cache) writeRows(ctx context.Context, mutate func(context.Context, *settingsdb.Queries) error) error {
+	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		return mutate(ctx, c.queries.WithTx(tx))
+	})
+	if err != nil {
+		return err
+	}
+	c.backupIfEnabled(context.WithoutCancel(ctx))
+	return nil
+}
+
 // backupIfEnabled backs up when a day has passed since the last backup: the backup holds every change made since,
 // so a burst of settings changes costs one copy.
 func (c *Cache) backupIfEnabled(ctx context.Context) {
@@ -625,10 +637,15 @@ func withHunt(categories []Category, choices []settingsdb.CategoryHunt) []Catego
 	return categories
 }
 
+// startsWithMusicVideos says a library of the kind is made of video works.
+func startsWithMusicVideos(mediaType, kind string) bool {
+	return slices.Contains(videoKindsOf(mediaType), kind)
+}
+
 // withMusicVideos settles each library's switch: its stored choice, else on for the kinds made of video works.
 func withMusicVideos(categories []Category, choices []settingsdb.CategoryMusicVideo) []Category {
 	for i := range categories {
-		categories[i].MusicVideos = slices.Contains(videoKindsOf(categories[i].MediaType), categories[i].Kind)
+		categories[i].MusicVideos = startsWithMusicVideos(categories[i].MediaType, categories[i].Kind)
 		for _, choice := range choices {
 			if choice.CategoryID == categories[i].ID {
 				categories[i].MusicVideos = choice.Enabled != 0

@@ -229,7 +229,7 @@ func validateNetworkSettings(ns NetworkSettings, callerAddress netip.Addr) confi
 		parsed, err := url.Parse(ns.ProxyURL)
 		if err != nil || parsed.Host == "" || parsed.Port() == "" || !isSupportedProxyScheme(parsed.Scheme) {
 			problems = append(problems, config.Problem{
-				Path: "proxy_url", Value: ns.ProxyURL,
+				Path: "proxy_url", Value: redactedProxyValue(ns.ProxyURL),
 				Expectation: "a URL with scheme http, https or socks5 and an explicit port, e.g. socks5://host:1080",
 			})
 		}

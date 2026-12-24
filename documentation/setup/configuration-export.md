@@ -35,6 +35,14 @@ links it again. A category's `naming` block is present only once the library's n
 the library uses its media type's default. On import it is checked by the media type's own
 naming scheme (every slot, every token), the same check a save through the interface gets.
 
+A category also carries `type_defaults` (what works added to it start with), `metadata_sources` (its own provider order),
+`music_videos` and `include_bootleg_only`. What a library inherits is not written, so an import does not turn it into its own.
+Media types of one library may share a root folder; two different libraries may not. A media type an import adds to a library is
+open to the accounts that may see the library, and to nobody else.
+
+A proxy's password is never exported. One written into a document by hand is sealed on import; without one the stored password
+is kept only while the proxy's address and user stay the same.
+
 ## Stable output
 
 Ordering is by natural key, not by id, so exporting twice produces an identical file and a diff

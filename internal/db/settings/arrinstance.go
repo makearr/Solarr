@@ -183,8 +183,8 @@ func (c *Cache) SetArrInstancePull(ctx context.Context, id int64, options ArrPul
 	if err != nil {
 		return fmt.Errorf("settings: encode pull options: %w", err)
 	}
-	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).SetArrInstanceSyncOptions(ctx, settingsdb.SetArrInstanceSyncOptionsParams{
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.SetArrInstanceSyncOptions(ctx, settingsdb.SetArrInstanceSyncOptionsParams{
 			SyncJson: sql.NullString{String: string(encoded), Valid: true}, UpdatedAt: at, ID: id,
 		})
 	})
@@ -200,8 +200,8 @@ func (c *Cache) SetArrInstanceSyncOptions(ctx context.Context, id int64, options
 	if err != nil {
 		return fmt.Errorf("settings: encode sync options: %w", err)
 	}
-	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).SetArrInstanceSyncOptions(ctx, settingsdb.SetArrInstanceSyncOptionsParams{
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.SetArrInstanceSyncOptions(ctx, settingsdb.SetArrInstanceSyncOptionsParams{
 			SyncJson: sql.NullString{String: string(encoded), Valid: true}, UpdatedAt: at, ID: id,
 		})
 	})
@@ -292,9 +292,9 @@ func (c *Cache) CreateArrInstance(
 	}
 
 	var created settingsdb.ArrInstance
-	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		var err error
-		created, err = c.queries.WithTx(tx).CreateArrInstance(ctx, settingsdb.CreateArrInstanceParams{
+		created, err = queries.CreateArrInstance(ctx, settingsdb.CreateArrInstanceParams{
 			App: string(request.App), Name: request.Name, BaseUrl: request.BaseURL, ApiKey: sealed,
 			CategoryID: nullInt64(request.CategoryID), Enabled: boolToInt(request.Enabled),
 			CreatedAt: at, UpdatedAt: at, PushMonitoring: boolToInt(request.PushMonitoring),
@@ -322,8 +322,8 @@ func (c *Cache) UpdateArrInstance(ctx context.Context, id int64, request ArrInst
 		return ArrInstance{}, problems
 	}
 
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).UpdateArrInstance(ctx, settingsdb.UpdateArrInstanceParams{
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.UpdateArrInstance(ctx, settingsdb.UpdateArrInstanceParams{
 			Name: request.Name, BaseUrl: request.BaseURL, CategoryID: nullInt64(request.CategoryID),
 			Enabled: boolToInt(request.Enabled), UpdatedAt: at, ID: id, PushMonitoring: boolToInt(request.PushMonitoring),
 		})
@@ -346,8 +346,8 @@ func (c *Cache) SetArrInstanceAPIKey(ctx context.Context, id int64, apiKey secre
 	if err != nil {
 		return fmt.Errorf("settings: seal arr instance api key: %w", err)
 	}
-	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).SetArrInstanceAPIKey(ctx, settingsdb.SetArrInstanceAPIKeyParams{
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.SetArrInstanceAPIKey(ctx, settingsdb.SetArrInstanceAPIKeyParams{
 			ApiKey: sealed, UpdatedAt: at, ID: id,
 		})
 	})
@@ -394,8 +394,8 @@ func (c *Cache) SetArrInstanceSyncResult(ctx context.Context, id int64, at int64
 // DeleteArrInstance removes one connection. Deleting one that does not
 // exist is not an error -- DELETE already answers "gone" either way.
 func (c *Cache) DeleteArrInstance(ctx context.Context, id int64) error {
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).DeleteArrInstance(ctx, id)
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.DeleteArrInstance(ctx, id)
 	})
 	if err != nil {
 		return fmt.Errorf("settings: delete arr instance %d: %w", id, err)
@@ -406,10 +406,10 @@ func (c *Cache) DeleteArrInstance(ctx context.Context, id int64) error {
 func convertArrInstance(row settingsdb.ArrInstance) ArrInstance {
 	return ArrInstance{
 		ID: row.ID, App: ArrApp(row.App), Name: row.Name, BaseURL: row.BaseUrl,
-		CategoryID: int64Ptr(row.CategoryID), Enabled: row.Enabled != 0,
+		CategoryID: nullInt64Ptr(row.CategoryID), Enabled: row.Enabled != 0,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
-		LastSyncedAt: int64Ptr(row.LastSyncedAt), LastSyncError: row.LastSyncError.String,
-		PushMonitoring: row.PushMonitoring != 0, LastPushedAt: int64Ptr(row.LastPushedAt), SyncJSON: row.SyncJson.String,
+		LastSyncedAt: nullInt64Ptr(row.LastSyncedAt), LastSyncError: row.LastSyncError.String,
+		PushMonitoring: row.PushMonitoring != 0, LastPushedAt: nullInt64Ptr(row.LastPushedAt), SyncJSON: row.SyncJson.String,
 	}
 }
 

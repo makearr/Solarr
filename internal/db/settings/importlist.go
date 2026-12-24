@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
 	"github.com/makearr/Solarr/internal/platform/config"
 )
@@ -90,9 +89,9 @@ func (c *Cache) CreateImportList(ctx context.Context, categoryID int64, request 
 	}
 
 	var created settingsdb.ImportList
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		var err error
-		created, err = c.queries.WithTx(tx).CreateImportList(ctx, settingsdb.CreateImportListParams{
+		created, err = queries.CreateImportList(ctx, settingsdb.CreateImportListParams{
 			CategoryID: categoryID, Name: request.Name, Type: request.Type, Url: request.URL,
 			CadenceHours: request.CadenceHours, Monitor: boolToInt(request.Monitor),
 			QualityProfileID: nullInt64(request.QualityProfileID), Exclusions: request.Exclusions,
@@ -114,8 +113,7 @@ func (c *Cache) UpdateImportList(ctx context.Context, id int64, request ImportLi
 		return ImportList{}, problems
 	}
 
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		queries := c.queries.WithTx(tx)
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		if _, err := queries.GetImportList(ctx, id); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return fmt.Errorf("%w: import list %d", ErrNotFound, id)
@@ -144,8 +142,8 @@ func (c *Cache) UpdateImportList(ctx context.Context, id int64, request ImportLi
 // DeleteImportList removes one import list. Deleting one that does not
 // exist is not an error -- DELETE already answers "gone" either way.
 func (c *Cache) DeleteImportList(ctx context.Context, id int64) error {
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).DeleteImportList(ctx, id)
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.DeleteImportList(ctx, id)
 	})
 	if err != nil {
 		return fmt.Errorf("settings: delete import list %d: %w", id, err)
@@ -157,9 +155,9 @@ func convertImportList(row settingsdb.ImportList) ImportList {
 	return ImportList{
 		ID: row.ID, CategoryID: row.CategoryID, Name: row.Name, Type: row.Type, URL: row.Url,
 		CadenceHours: row.CadenceHours, Monitor: row.Monitor != 0,
-		QualityProfileID: int64Ptr(row.QualityProfileID), Exclusions: row.Exclusions,
+		QualityProfileID: nullInt64Ptr(row.QualityProfileID), Exclusions: row.Exclusions,
 		Enabled: row.Enabled != 0, Options: row.Options, MonitorOption: row.MonitorOption,
-		RootFolderID: int64Ptr(row.RootFolderID), SearchOnAdd: row.SearchOnAdd != 0,
+		RootFolderID: nullInt64Ptr(row.RootFolderID), SearchOnAdd: row.SearchOnAdd != 0,
 	}
 }
 
@@ -193,11 +191,4 @@ func nullInt64(value *int64) sql.NullInt64 {
 		return sql.NullInt64{}
 	}
 	return sql.NullInt64{Int64: *value, Valid: true}
-}
-
-func int64Ptr(value sql.NullInt64) *int64 {
-	if !value.Valid {
-		return nil
-	}
-	return &value.Int64
 }

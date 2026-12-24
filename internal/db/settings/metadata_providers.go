@@ -56,7 +56,7 @@ const (
 var DefaultComicSources = []string{ComicSourceComicVine, ComicSourceMetron, ComicSourceGCD, SourceWikidata}
 
 // DefaultMangaSources is AniList, which names a manga, then MangaUpdates and MangaDex, whose chapter map gives the volumes.
-var DefaultMangaSources = []string{TVSourceAniList, ComicSourceMangaUpdates, ComicSourceMangaDex, TVSourceMAL, TVSourceAniDB, SourceLastFM, SourceDiscogs, SourceSpotify, SourceWikidata}
+var DefaultMangaSources = []string{TVSourceAniList, ComicSourceMangaUpdates, ComicSourceMangaDex, SourceWikidata}
 
 // The adult providers: Whisparr's server, backed by ThePornDB, and three stash-box servers.
 const (
@@ -302,8 +302,8 @@ var musicSources = []string{SourceBrainzMash, SourceLidarrProxy, SourceMusicBrai
 // ProviderPace is a provider's pace in requests a minute, a person's own where set, else the shipped one; 0 is not paced.
 func (s *Snapshot) ProviderPace(key string) (perMinute int64, own bool) {
 	for _, entry := range s.policyStringList(KeyMetadataProviderPaces) {
-		name, value, found := strings.Cut(entry, ":")
-		if !found || name != key {
+		value, found := strings.CutPrefix(entry, key+":")
+		if !found {
 			continue
 		}
 		if parsed, err := strconv.ParseInt(value, 10, 64); err == nil && parsed > 0 {
@@ -563,16 +563,20 @@ func (c *Cache) SetCategoryMetadataSources(ctx context.Context, id int64, source
 		return problems
 	}
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		if err := queries.DeleteCategoryMetadataSources(ctx, id); err != nil {
+		return storeMetadataSources(ctx, queries, id, sources)
+	})
+}
+
+func storeMetadataSources(ctx context.Context, queries *settingsdb.Queries, id int64, sources []string) error {
+	if err := queries.DeleteCategoryMetadataSources(ctx, id); err != nil {
+		return err
+	}
+	for index, source := range sources {
+		if err := queries.InsertCategoryMetadataSource(ctx, settingsdb.InsertCategoryMetadataSourceParams{CategoryID: id, Source: source, Ord: int64(index)}); err != nil {
 			return err
 		}
-		for index, source := range sources {
-			if err := queries.InsertCategoryMetadataSource(ctx, settingsdb.InsertCategoryMetadataSourceParams{CategoryID: id, Source: source, Ord: int64(index)}); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	}
+	return nil
 }
 
 // SetCategoryIncludeBootlegOnly switches a library's listing of bootleg-only release groups on or off.

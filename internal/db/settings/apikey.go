@@ -55,8 +55,8 @@ func (c *Cache) CreateAPIKey(ctx context.Context, cl clock.Clock, userID int64,
 	}
 
 	var created settingsdb.ApiKey
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		row, err := c.queries.WithTx(tx).CreateAPIKey(ctx, settingsdb.CreateAPIKeyParams{
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		row, err := queries.CreateAPIKey(ctx, settingsdb.CreateAPIKeyParams{
 			UserID: userID, Name: name, KeyHash: keyHash, CreatedAt: cl.Now().Unix(), KeySealed: sealed,
 			ExpiresAt: unixOrNull(expires),
 		})
@@ -181,8 +181,8 @@ func (c *Cache) DeleteAPIKey(ctx context.Context, userID, keyID int64) error {
 		return fmt.Errorf("%w: api key %d", ErrNotFound, keyID)
 	}
 
-	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).DeleteAPIKey(ctx, keyID)
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.DeleteAPIKey(ctx, keyID)
 	})
 	if err != nil {
 		return fmt.Errorf("settings: delete api key %d: %w", keyID, err)

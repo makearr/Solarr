@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
@@ -171,21 +172,11 @@ func LibrarySettingDefs() []LibrarySettingDef {
 	defs := allLibraryDefs()
 	slices.SortFunc(defs, func(a, b LibrarySettingDef) int {
 		if a.Section != b.Section {
-			return compareStrings(a.Section, b.Section)
+			return strings.Compare(a.Section, b.Section)
 		}
-		return compareStrings(a.Key, b.Key)
+		return strings.Compare(a.Key, b.Key)
 	})
 	return defs
-}
-
-func compareStrings(a, b string) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
 }
 
 func libraryDef(key string) (LibrarySettingDef, bool) {
@@ -358,7 +349,7 @@ func CheckLibrarySettings(mediaType string, changes map[string]json.RawMessage) 
 		}
 		checked[key] = canonical
 	}
-	slices.SortFunc(problems, func(a, b config.Problem) int { return compareStrings(a.Path, b.Path) })
+	slices.SortFunc(problems, func(a, b config.Problem) int { return strings.Compare(a.Path, b.Path) })
 	return checked, problems
 }
 

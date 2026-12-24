@@ -5,6 +5,18 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Fixed: a library that had ever been given a folder by its own placement rules could not be deleted.
+- Fixed: exporting and importing the settings lost what a library keeps per media type (its defaults, its own provider order, music videos, bootleg-only releases), and refused two media types of one library sharing a folder.
+- Security: a new media type of a library no longer opens to accounts that may not see the library; a proxy password in an imported document is stored encrypted.
+- Fixed: a free-space reserve given in percent was ignored for downloads; the pace set for a local provider was ignored; the default provider order of manga could not be saved; changes of connections, indexers and webhooks now also trigger the daily settings backup.
+- Fixed: a webhook whose receiver answered 410 was never switched off, and one dead receiver held up the others' events. The error shown no longer contains the receiver's address, which can hold a token.
+- Fixed: a media server that was off for more than ten minutes never heard of what changed meanwhile; it is now told for about eight hours.
+- Fixed: Load more on Discover could skip titles of a page that was only partly read, and automatic adding could add a kind the library has switched off.
+- Fixed: a subtitle provider whose downloads are used up ended the whole search; the next best subtitle of another provider is taken.
+- Fixed: one media server user whose watch state cannot be read no longer keeps the others from being read; several import list filters and lists without their own ids now work.
+- Fixed: a conversion that failed after its original went to the recycle bin left the library without the file; it is now finished by itself, also when the disk was away, and a file that cannot be checked is never taken for gone.
+- Fixed: a "Transcode now" cut short by a restart stayed "running" for good while transcoding was switched off.
+- Fixed: conversions to MKV with MP4 text subtitles, to MP4 with TrueHD sound, to WebM, and with a quality target that names no video codec always failed.
 - Fixed: "Select all matching" under a status, level or letter filter changed, edited or moved more works than the list showed, up to the whole library; bulk actions now follow every filter of the list, and one that names no selection is refused.
 - Security: works of libraries, or with tags, that a user may not see no longer appear to them in the calendar feed, the queue, missing subtitles, statistics, wanted parts, similar videos, scans and moves. The blocklist is for administrators. A request whose body stalls is ended after a minute.
 - Fixed: an indexer's figures could fall on another indexer; saving an indexer could lose settings when it could not be read first; a removed connection, title or conversion answered with an error instead of "not found"; long lists could not be saved; an unknown folder whose name contains two dots could not be handled.

@@ -18,8 +18,10 @@ func TestDefaultLanguages_AreKeptInOrderAndValidated(t *testing.T) {
 	if got := cache.Snapshot().DefaultLanguages(); !reflect.DeepEqual(got, []string{"de", "en"}) {
 		t.Errorf("defaults = %v, want [de en]: lower case, in order, listed once", got)
 	}
-	if err := cache.SetDefaultLanguages(t.Context(), []string{"english"}); err == nil {
-		t.Error("a language name instead of a code was accepted")
+	for _, code := range []string{"english", "12"} {
+		if err := cache.SetDefaultLanguages(t.Context(), []string{"en", code}); err == nil {
+			t.Errorf("%q was accepted as a language code", code)
+		}
 	}
 }
 

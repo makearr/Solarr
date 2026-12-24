@@ -79,8 +79,8 @@ func (p TargetProfile) createParams() settingsdb.CreateTargetProfileParams {
 		Name: p.Name, MediaTypes: joinList(p.MediaTypes), Description: p.Description,
 		Resolution: p.Resolution, VideoCodec: p.VideoCodec, FrameRate: floatToNull(p.FrameRate), MaxFrameRate: floatToNull(p.MaxFrameRate), Crf: floatToNull(p.CRF),
 		EncoderPreset: p.EncoderPreset, EncoderTune: p.EncoderTune, Deinterlace: boolToInt(p.Deinterlace),
-		AudioCodec: p.AudioCodec, AudioChannels: p.AudioChannels, AudioBitrateKbps: int64PtrToNull(p.AudioBitrateKbps),
-		SampleRateHz: positiveToNull(p.SampleRateHz), BitDepth: positiveToNull(p.BitDepth), BitrateKbps: int64PtrToNull(p.BitrateKbps),
+		AudioCodec: p.AudioCodec, AudioChannels: p.AudioChannels, AudioBitrateKbps: nullInt64(p.AudioBitrateKbps),
+		SampleRateHz: positiveToNull(p.SampleRateHz), BitDepth: positiveToNull(p.BitDepth), BitrateKbps: nullInt64(p.BitrateKbps),
 		RecommendedTarget: p.RecommendedTarget,
 	}
 }

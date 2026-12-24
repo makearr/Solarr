@@ -70,8 +70,7 @@ func (c *Cache) SaveInboundWebhook(ctx context.Context, hook InboundWebhook, at 
 	actions, _ := json.Marshal(nonNil(hook.Actions))
 	libraries, _ := json.Marshal(nonNil(hook.CategoryIDs))
 	id := hook.ID
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		queries := c.queries.WithTx(tx)
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		if id == 0 {
 			var err error
 			id, err = queries.InsertWebhookInbound(ctx, settingsdb.InsertWebhookInboundParams{
@@ -92,8 +91,8 @@ func (c *Cache) SaveInboundWebhook(ctx context.Context, hook InboundWebhook, at 
 
 // SetInboundWebhookToken replaces the hash, so the old token stops working.
 func (c *Cache) SetInboundWebhookToken(ctx context.Context, id int64, hash string) error {
-	return c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).SetWebhookInboundToken(ctx, settingsdb.SetWebhookInboundTokenParams{TokenHash: hash, ID: id})
+	return c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.SetWebhookInboundToken(ctx, settingsdb.SetWebhookInboundTokenParams{TokenHash: hash, ID: id})
 	})
 }
 
@@ -106,7 +105,7 @@ func (c *Cache) TouchInboundWebhook(ctx context.Context, id, at int64) error {
 
 // DeleteInboundWebhook removes one.
 func (c *Cache) DeleteInboundWebhook(ctx context.Context, id int64) error {
-	return c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).DeleteWebhookInbound(ctx, id)
+	return c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.DeleteWebhookInbound(ctx, id)
 	})
 }

@@ -61,17 +61,6 @@ func (q *Queries) CountImportListsForCategory(ctx context.Context, categoryID in
 	return column_1, err
 }
 
-const countPlacementAffinityForCategory = `-- name: CountPlacementAffinityForCategory :one
-SELECT CAST(COUNT(*) AS INTEGER) FROM placement_affinity WHERE category_id = ?
-`
-
-func (q *Queries) CountPlacementAffinityForCategory(ctx context.Context, categoryID int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countPlacementAffinityForCategory, categoryID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const deleteExclusionPatternsForCategory = `-- name: DeleteExclusionPatternsForCategory :exec
 DELETE FROM exclusion_pattern WHERE category_id = ?
 `

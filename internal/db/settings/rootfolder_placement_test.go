@@ -346,6 +346,14 @@ func TestAcquisitionHeadroom_IsTheBestAcceptingRootAboveItsReserve(t *testing.T)
 	if want := 10_000_000_000 - settings.DefaultMinFreeBytes; !measured || bytes != want {
 		t.Errorf("AcquisitionHeadroom = %d, %v; want %d from /media/a (b takes nothing new, c has less)", bytes, measured, want)
 	}
+	for _, root := range cache.Snapshot().RootFoldersForCategory(category.ID) {
+		if err := cache.SetRootFolderPolicy(t.Context(), root.ID, false, false, 0, 9); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if bytes, _ := cache.Snapshot().AcquisitionHeadroom(category.ID); bytes != 1_000_000_000 {
+		t.Errorf("AcquisitionHeadroom = %d with nine percent of each root reserved, want the 1 GB left on /media/a", bytes)
+	}
 }
 
 func TestCategoryIDsOf_AnswersOnlyThatMediaTypesLibraries(t *testing.T) {

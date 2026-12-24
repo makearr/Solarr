@@ -397,7 +397,7 @@ type CategoryRemover interface {
 }
 
 // DeleteCategory removes a library (administrator only): its records in the library file end, its access grants are revoked and
-// its root folders detach. What settings still names (placement rules, download folders, linked *Arrs, import lists) refuses it.
+// its root folders detach. What settings still names (download folders, linked *Arrs, import lists) refuses it.
 func (s *Server) DeleteCategory(w http.ResponseWriter, r *http.Request, id int64) {
 	if !s.requireAdministrator(w, r) {
 		return

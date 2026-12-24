@@ -122,9 +122,9 @@ func (c *Cache) CreateMediaServer(ctx context.Context, request MediaServerReques
 		return MediaServer{}, fmt.Errorf("settings: seal media server credential: %w", err)
 	}
 	var created settingsdb.MediaServer
-	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		var err error
-		created, err = c.queries.WithTx(tx).CreateMediaServer(ctx, settingsdb.CreateMediaServerParams{
+		created, err = queries.CreateMediaServer(ctx, settingsdb.CreateMediaServerParams{
 			Kind: request.Kind, Name: request.Name, BaseUrl: request.BaseURL, Username: request.Username, Credential: sealed,
 			Enabled: boolToInt(request.Enabled), AsMetadata: boolToInt(request.AsMetadata), PushFiles: boolToInt(request.PushFiles),
 			Announce: boolToInt(request.Announce), SyncPlayback: boolToInt(request.SyncPlayback), CreatedAt: at, UpdatedAt: at,
@@ -148,8 +148,8 @@ func (c *Cache) UpdateMediaServer(ctx context.Context, id int64, request MediaSe
 	if problems := validateMediaServer(request); len(problems) > 0 {
 		return MediaServer{}, problems
 	}
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).UpdateMediaServer(ctx, settingsdb.UpdateMediaServerParams{
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.UpdateMediaServer(ctx, settingsdb.UpdateMediaServerParams{
 			Name: request.Name, BaseUrl: request.BaseURL, Username: request.Username, Enabled: boolToInt(request.Enabled),
 			AsMetadata: boolToInt(request.AsMetadata), PushFiles: boolToInt(request.PushFiles), Announce: boolToInt(request.Announce),
 			SyncPlayback: boolToInt(request.SyncPlayback), UpdatedAt: at, ID: id,
@@ -176,8 +176,8 @@ func (c *Cache) SetMediaServerCredential(ctx context.Context, id int64, credenti
 	if err != nil {
 		return fmt.Errorf("settings: seal media server credential: %w", err)
 	}
-	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).SetMediaServerCredential(ctx, settingsdb.SetMediaServerCredentialParams{Credential: sealed, UpdatedAt: at, ID: id})
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.SetMediaServerCredential(ctx, settingsdb.SetMediaServerCredentialParams{Credential: sealed, UpdatedAt: at, ID: id})
 	})
 	if err != nil {
 		return fmt.Errorf("settings: set media server %d credential: %w", id, err)
@@ -219,8 +219,8 @@ func (c *Cache) DeleteMediaServer(ctx context.Context, id int64) error {
 	if err := c.refuseWhileOrderNamesIt(ctx, id); err != nil {
 		return err
 	}
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).DeleteMediaServer(ctx, id)
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.DeleteMediaServer(ctx, id)
 	})
 	if err != nil {
 		return fmt.Errorf("settings: delete media server %d: %w", id, err)
@@ -298,8 +298,7 @@ func (c *Cache) SetMediaServerLibraries(ctx context.Context, serverID int64, lib
 			return fmt.Errorf("%w: category %d", ErrNotFound, library.CategoryID)
 		}
 	}
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		queries := c.queries.WithTx(tx)
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		if err := queries.DeleteMediaServerLibraries(ctx, serverID); err != nil {
 			return err
 		}
@@ -334,8 +333,7 @@ func (c *Cache) MediaServerPaths(ctx context.Context, serverID int64) ([]MediaSe
 
 // SetMediaServerPaths replaces the path pairs of one connection.
 func (c *Cache) SetMediaServerPaths(ctx context.Context, serverID int64, paths []MediaServerPath) error {
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		queries := c.queries.WithTx(tx)
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		if err := queries.DeleteMediaServerPaths(ctx, serverID); err != nil {
 			return err
 		}
@@ -362,15 +360,14 @@ func (c *Cache) MediaServerUsers(ctx context.Context, serverID int64) ([]MediaSe
 	}
 	users := make([]MediaServerUser, len(rows))
 	for index, row := range rows {
-		users[index] = MediaServerUser{ServerUserID: row.ServerUserID, Name: row.Name, UserID: int64Ptr(row.UserID), Counted: row.Counted != 0}
+		users[index] = MediaServerUser{ServerUserID: row.ServerUserID, Name: row.Name, UserID: nullInt64Ptr(row.UserID), Counted: row.Counted != 0}
 	}
 	return users, nil
 }
 
 // SetMediaServerUsers replaces the users of one connection.
 func (c *Cache) SetMediaServerUsers(ctx context.Context, serverID int64, users []MediaServerUser) error {
-	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		queries := c.queries.WithTx(tx)
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		if err := queries.DeleteMediaServerUsers(ctx, serverID); err != nil {
 			return err
 		}
@@ -392,7 +389,7 @@ func (c *Cache) SetMediaServerUsers(ctx context.Context, serverID int64, users [
 func convertMediaServer(row settingsdb.MediaServer) MediaServer {
 	return MediaServer{
 		ID: row.ID, Kind: row.Kind, Name: row.Name, BaseURL: row.BaseUrl, Username: row.Username, Enabled: row.Enabled != 0,
-		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, LastOKAt: int64Ptr(row.LastOkAt), LastError: row.LastError,
+		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, LastOKAt: nullInt64Ptr(row.LastOkAt), LastError: row.LastError,
 		MediaServerUse: MediaServerUse{
 			AsMetadata: row.AsMetadata != 0, PushFiles: row.PushFiles != 0, Announce: row.Announce != 0, SyncPlayback: row.SyncPlayback != 0,
 		},

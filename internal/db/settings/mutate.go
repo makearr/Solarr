@@ -55,15 +55,17 @@ func (e *InUseError) Unwrap() error { return ErrInUse }
 
 // CreateCategory adds a category and grants every administrator manage on it (ADR-27).
 func (c *Cache) CreateCategory(ctx context.Context, mediaType, name string, priorityRank int64) (Category, error) {
-	return c.createCategory(ctx, mediaType, name, "", priorityRank)
+	return c.createCategory(ctx, mediaType, name, "", priorityRank, 0)
 }
 
-func (c *Cache) createCategory(ctx context.Context, mediaType, name, kind string, priorityRank int64) (Category, error) {
+// createCategory adds a library, or with libraryID a further media type of that one, which takes its access instead of the new-library grants.
+func (c *Cache) createCategory(ctx context.Context, mediaType, name, kind string, priorityRank, libraryID int64) (Category, error) {
 	if problems := validateCategory(mediaType, name, priorityRank); len(problems) > 0 {
 		return Category{}, problems
 	}
+	snapshot := c.Snapshot()
 	// Checked here because the UNIQUE(media_type, name, kind) constraint's raw error maps to nothing writeError can say; the setup wizard hit it re-submitting an existing category.
-	for _, existing := range c.Snapshot().Categories() {
+	for _, existing := range snapshot.Categories() {
 		if existing.MediaType == mediaType && existing.Name == name && existing.Kind == kind {
 			return Category{}, config.Problems{{
 				Path: "name", Value: name,
@@ -71,10 +73,9 @@ func (c *Cache) createCategory(ctx context.Context, mediaType, name, kind string
 			}}
 		}
 	}
+	grants := snapshot.grantsForNewCategory(libraryID)
 
-	grants := c.newLibraryGrants()
-
-	var created settingsdb.Category
+	var id int64
 	err := c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		row, err := queries.CreateCategory(ctx, settingsdb.CreateCategoryParams{
 			MediaType: mediaType, Name: name, PriorityRank: priorityRank, Kind: kind,
@@ -82,22 +83,34 @@ func (c *Cache) createCategory(ctx context.Context, mediaType, name, kind string
 		if err != nil {
 			return err
 		}
-		created = row
-		for userID, permission := range grants {
-			if err := queries.SetCategoryAccess(ctx, settingsdb.SetCategoryAccessParams{
-				UserID: userID, CategoryID: row.ID, Permission: string(permission),
-			}); err != nil {
-				return err
-			}
+		id = row.ID
+		if err := grantCategory(ctx, queries, id, grants); err != nil {
+			return err
 		}
-		return nil
+		if libraryID == 0 {
+			return nil
+		}
+		if err := queries.SetCategoryLibrary(ctx, settingsdb.SetCategoryLibraryParams{LibraryID: sql.NullInt64{Int64: libraryID, Valid: true}, ID: id}); err != nil {
+			return err
+		}
+		return syncLibraryMembers(ctx, queries, snapshot, libraryID, []int64{id})
 	})
 	if err != nil {
 		return Category{}, fmt.Errorf("settings: create category %q: %w", name, err)
 	}
-	return Category{ID: created.ID, MediaType: created.MediaType, Name: created.Name,
-		PriorityRank: created.PriorityRank, MonitorDiscovered: created.MonitorDiscovered, TVMonitor: created.TvMonitor, Kind: created.Kind,
-		MonitorReleaseTypes: decodeReleaseTypes(created.MonitorReleaseTypes)}, nil
+	created, _ := c.Snapshot().Category(id)
+	return created, nil
+}
+
+func grantCategory(ctx context.Context, queries *settingsdb.Queries, id int64, grants map[int64]Permission) error {
+	for userID, permission := range grants {
+		if err := queries.SetCategoryAccess(ctx, settingsdb.SetCategoryAccessParams{
+			UserID: userID, CategoryID: id, Permission: string(permission),
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // UpdateCategory renames, re-ranks and sets default profiles and monitor policy in one write, because a handler writing each then reading its request-frozen Access back would see stale values; media_type never changes; nil profile ids clear the default.
@@ -202,13 +215,7 @@ func (c *Cache) SetCategorySearch(ctx context.Context, id int64, search Category
 	if _, found := c.Snapshot().Category(id); !found {
 		return fmt.Errorf("%w: category %d", ErrNotFound, id)
 	}
-	var problems config.Problems
-	for path, weight := range map[string]int64{"search_share": search.Share, "search_split_new": search.Split.New, "search_split_gap": search.Split.Gap, "search_split_upgrade": search.Split.Upgrade} {
-		if weight < 0 || weight > maxSearchShare {
-			problems = append(problems, config.Problem{Path: path, Value: strconv.FormatInt(weight, 10),
-				Expectation: "0 (none) to " + strconv.Itoa(maxSearchShare)})
-		}
-	}
+	problems := append(searchWeightProblem("search_share", search.Share), validateSplitWeights(search.Split)...)
 	if len(problems) > 0 {
 		return problems
 	}
@@ -221,6 +228,17 @@ func (c *Cache) SetCategorySearch(ctx context.Context, id int64, search Category
 			SearchSplitUpgrade: search.Split.Upgrade, SearchSplitDefault: boolToInt(search.UseDefault), ID: id,
 		})
 	})
+}
+
+func validateSplitWeights(split SearchSplit) config.Problems {
+	return slices.Concat(searchWeightProblem("search_split_new", split.New), searchWeightProblem("search_split_gap", split.Gap), searchWeightProblem("search_split_upgrade", split.Upgrade))
+}
+
+func searchWeightProblem(path string, weight int64) config.Problems {
+	if weight >= 0 && weight <= maxSearchShare {
+		return nil
+	}
+	return config.Problems{{Path: path, Value: strconv.FormatInt(weight, 10), Expectation: "0 (none) to " + strconv.Itoa(maxSearchShare)}}
 }
 
 // SetCategorySearchShare changes only a library's weight in the search budget; its split stays as it was.
@@ -279,21 +297,7 @@ func (c *Cache) AddLibraryType(ctx context.Context, libraryID int64, mediaType, 
 			return Category{}, config.Problems{{Path: "media_type", Value: mediaType, Expectation: "a media type, or a kind of one, the library does not hold yet"}}
 		}
 	}
-	member, err := c.createCategory(ctx, mediaType, head.Name, kind, head.PriorityRank)
-	if err != nil {
-		return Category{}, err
-	}
-	err = c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		if err := queries.SetCategoryLibrary(ctx, settingsdb.SetCategoryLibraryParams{LibraryID: sql.NullInt64{Int64: libraryID, Valid: true}, ID: member.ID}); err != nil {
-			return err
-		}
-		return syncLibraryMembers(ctx, queries, snapshot, libraryID, []int64{member.ID})
-	})
-	if err != nil {
-		return Category{}, fmt.Errorf("settings: add %s to library %d: %w", mediaType, libraryID, err)
-	}
-	updated, _ := c.Snapshot().Category(member.ID)
-	return updated, nil
+	return c.createCategory(ctx, mediaType, head.Name, kind, head.PriorityRank, libraryID)
 }
 
 // OrderLibraries ranks the libraries in the order given, ten apart; a library's further media types follow its rank.
@@ -361,11 +365,7 @@ func syncLibraryMembers(ctx context.Context, queries *settingsdb.Queries, snapsh
 	return nil
 }
 
-// SetCategoryRules stores a library's own rules for suggesting it, or with nil returns it to its kind's shipped rules.
-func (c *Cache) SetCategoryRules(ctx context.Context, id int64, rules []LibraryRule) (Category, error) {
-	if _, found := c.Snapshot().Category(id); !found {
-		return Category{}, fmt.Errorf("%w: category %d", ErrNotFound, id)
-	}
+func validateRules(rules []LibraryRule) config.Problems {
 	var problems config.Problems
 	for i, rule := range rules {
 		if len(rule.Conditions) == 0 {
@@ -381,7 +381,15 @@ func (c *Cache) SetCategoryRules(ctx context.Context, id int64, rules []LibraryR
 			}
 		}
 	}
-	if len(problems) > 0 {
+	return problems
+}
+
+// SetCategoryRules stores a library's own rules for suggesting it, or with nil returns it to its kind's shipped rules.
+func (c *Cache) SetCategoryRules(ctx context.Context, id int64, rules []LibraryRule) (Category, error) {
+	if _, found := c.Snapshot().Category(id); !found {
+		return Category{}, fmt.Errorf("%w: category %d", ErrNotFound, id)
+	}
+	if problems := validateRules(rules); len(problems) > 0 {
 		return Category{}, problems
 	}
 	stored := sql.NullString{}
@@ -498,6 +506,10 @@ func (c *Cache) deleteCategory(ctx context.Context, id int64, detach bool) error
 		return fmt.Errorf("settings: read category %d: %w", id, err)
 	}
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		// Remembered placements are a cache of past choices nobody can see or remove.
+		if err := queries.DropPlacementAffinity(ctx, id); err != nil {
+			return err
+		}
 		if detach {
 			if err := queries.DropCategoryRootFolders(ctx, id); err != nil {
 				return err
@@ -594,10 +606,8 @@ func (c *Cache) DeleteQualityProfile(ctx context.Context, id int64) error {
 	if !found {
 		return fmt.Errorf("%w: quality profile %d", ErrNotFound, id)
 	}
-	categories := c.Snapshot().LibrariesUsing(RefQualityProfile, id)
-	if categories > 0 {
-		return &InUseError{Entity: "quality profile", ID: id, Name: profile.Name,
-			References: []Reference{{Kind: "categories", Count: categories}}}
+	if used := c.Snapshot().choosing(RefQualityProfile, id); len(used) > 0 {
+		return &InUseError{Entity: "quality profile", ID: id, Name: profile.Name, References: used}
 	}
 	lists, err := c.queries.CountImportListsUsingQualityProfile(ctx, sql.NullInt64{Int64: id, Valid: true})
 	if err != nil {
@@ -632,9 +642,8 @@ func (c *Cache) ReplaceQualityProfile(ctx context.Context, id, replacementID int
 	if !found || replacementID == id || to.MediaType != from.MediaType {
 		return fmt.Errorf("%w: replacement quality profile %d must be another %s profile", ErrNotFound, replacementID, from.MediaType)
 	}
-	categories := c.Snapshot().LibrariesUsing(RefQualityProfile, id)
-	if categories > 0 {
-		return &InUseError{Entity: "quality profile", ID: id, Name: from.Name, References: []Reference{{Kind: "categories", Count: categories}}}
+	if used := c.Snapshot().choosing(RefQualityProfile, id); len(used) > 0 {
+		return &InUseError{Entity: "quality profile", ID: id, Name: from.Name, References: used}
 	}
 	if c.libraryUsage != nil {
 		if err := c.libraryUsage.RepointProfile(ctx, id, replacementID); err != nil {
@@ -661,10 +670,8 @@ func (c *Cache) ReplaceQualityTarget(ctx context.Context, id, replacementID int6
 	if !found || replacementID == id || to.MediaType != from.MediaType {
 		return fmt.Errorf("%w: replacement quality target %d must be another %s target", ErrNotFound, replacementID, from.MediaType)
 	}
-	for _, category := range c.Snapshot().Categories() {
-		if category.QualityTarget != nil && category.QualityTarget.ID == id {
-			return fmt.Errorf("%w: library %s still aims for this target", ErrInUse, category.Name)
-		}
+	if err := c.Snapshot().targetInUse(id); err != nil {
+		return err
 	}
 	if c.libraryUsage != nil {
 		if err := c.libraryUsage.RepointTarget(ctx, id, replacementID); err != nil {
@@ -674,39 +681,29 @@ func (c *Cache) ReplaceQualityTarget(ctx context.Context, id, replacementID int6
 	return c.DeleteQualityTarget(ctx, id)
 }
 
+// targetInUse refuses a target a library, or a media type's defaults, still aim for.
+func (s *Snapshot) targetInUse(id int64) error {
+	for _, category := range s.categories {
+		if category.QualityTarget != nil && category.QualityTarget.ID == id {
+			return fmt.Errorf("%w: library %s still aims for this target", ErrInUse, category.Name)
+		}
+	}
+	for mediaType, defaults := range s.typeDefaultsAll() {
+		if derefInt64(defaults.TargetID) == id {
+			return fmt.Errorf("%w: the defaults of %s libraries still aim for this target", ErrInUse, mediaType)
+		}
+	}
+	return nil
+}
+
 // CreateLanguageProfile adds a language profile (section 19.8).
 func (c *Cache) CreateLanguageProfile(ctx context.Context, profile LanguageProfile) (LanguageProfile, error) {
 	if problems := validateLanguageProfile(profile.Name); len(problems) > 0 {
 		return LanguageProfile{}, problems
 	}
-	audioPreferred, err := encodeStringArray(profile.AudioPreferred)
-	if err != nil {
-		return LanguageProfile{}, fmt.Errorf("settings: encode audio_preferred: %w", err)
-	}
-	audioRequired, err := encodeOptionalStringArray(profile.AudioRequired)
-	if err != nil {
-		return LanguageProfile{}, fmt.Errorf("settings: encode audio_required: %w", err)
-	}
-	subtitlePreferred, err := encodeOptionalStringArray(profile.SubtitlePreferred)
-	if err != nil {
-		return LanguageProfile{}, fmt.Errorf("settings: encode subtitle_preferred: %w", err)
-	}
-	subtitleRequired, err := encodeOptionalStringArray(profile.SubtitleRequired)
-	if err != nil {
-		return LanguageProfile{}, fmt.Errorf("settings: encode subtitle_required: %w", err)
-	}
-
 	var created settingsdb.LanguageProfile
-	err = c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		row, err := queries.CreateLanguageProfile(ctx, settingsdb.CreateLanguageProfileParams{
-			Name:                  profile.Name,
-			AudioPreferredJson:    audioPreferred,
-			AudioRequiredJson:     audioRequired,
-			SubtitlePreferredJson: subtitlePreferred,
-			SubtitleRequiredJson:  subtitleRequired,
-			PreferOriginalAudio:   boolToInt(profile.PreferOriginalAudio),
-			RejectDubbed:          boolToInt(profile.RejectDubbed),
-		})
+	err := c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		row, err := queries.CreateLanguageProfile(ctx, profile.createParams())
 		created = row
 		return err
 	})
@@ -728,34 +725,30 @@ func (c *Cache) UpdateLanguageProfile(ctx context.Context, id int64, profile Lan
 	if problems := validateLanguageProfile(profile.Name); len(problems) > 0 {
 		return problems
 	}
-	audioPreferred, err := encodeStringArray(profile.AudioPreferred)
-	if err != nil {
-		return fmt.Errorf("settings: encode audio_preferred: %w", err)
-	}
-	audioRequired, err := encodeOptionalStringArray(profile.AudioRequired)
-	if err != nil {
-		return fmt.Errorf("settings: encode audio_required: %w", err)
-	}
-	subtitlePreferred, err := encodeOptionalStringArray(profile.SubtitlePreferred)
-	if err != nil {
-		return fmt.Errorf("settings: encode subtitle_preferred: %w", err)
-	}
-	subtitleRequired, err := encodeOptionalStringArray(profile.SubtitleRequired)
-	if err != nil {
-		return fmt.Errorf("settings: encode subtitle_required: %w", err)
-	}
+	params := profile.createParams()
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		return queries.UpdateLanguageProfile(ctx, settingsdb.UpdateLanguageProfileParams{
-			Name:                  profile.Name,
-			AudioPreferredJson:    audioPreferred,
-			AudioRequiredJson:     audioRequired,
-			SubtitlePreferredJson: subtitlePreferred,
-			SubtitleRequiredJson:  subtitleRequired,
-			PreferOriginalAudio:   boolToInt(profile.PreferOriginalAudio),
-			RejectDubbed:          boolToInt(profile.RejectDubbed),
-			ID:                    id,
+			Name: params.Name, AudioPreferredJson: params.AudioPreferredJson, AudioRequiredJson: params.AudioRequiredJson,
+			SubtitlePreferredJson: params.SubtitlePreferredJson, SubtitleRequiredJson: params.SubtitleRequiredJson,
+			PreferOriginalAudio: params.PreferOriginalAudio, RejectDubbed: params.RejectDubbed, ID: id,
 		})
 	})
+}
+
+// createParams is the profile as a new row; an empty list stores null, but audio_preferred always holds a list.
+func (p LanguageProfile) createParams() settingsdb.CreateLanguageProfileParams {
+	list := func(values []string) string {
+		encoded, _ := json.Marshal(nonNil(values)) // a list of strings always encodes
+		return string(encoded)
+	}
+	optional := func(values []string) sql.NullString {
+		return sql.NullString{String: list(values), Valid: len(values) > 0}
+	}
+	return settingsdb.CreateLanguageProfileParams{
+		Name: p.Name, AudioPreferredJson: list(p.AudioPreferred), AudioRequiredJson: optional(p.AudioRequired),
+		SubtitlePreferredJson: optional(p.SubtitlePreferred), SubtitleRequiredJson: optional(p.SubtitleRequired),
+		PreferOriginalAudio: boolToInt(p.PreferOriginalAudio), RejectDubbed: boolToInt(p.RejectDubbed),
+	}
 }
 
 // DeleteLanguageProfile removes a language profile, or refuses and says which
@@ -765,10 +758,8 @@ func (c *Cache) DeleteLanguageProfile(ctx context.Context, id int64) error {
 	if !found {
 		return fmt.Errorf("%w: language profile %d", ErrNotFound, id)
 	}
-	categories := c.Snapshot().LibrariesUsing(RefLanguageProfile, id)
-	if categories > 0 {
-		return &InUseError{Entity: "language profile", ID: id, Name: profile.Name,
-			References: []Reference{{Kind: "categories", Count: categories}}}
+	if used := c.Snapshot().choosing(RefLanguageProfile, id); len(used) > 0 {
+		return &InUseError{Entity: "language profile", ID: id, Name: profile.Name, References: used}
 	}
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		return queries.DeleteLanguageProfile(ctx, id)
@@ -922,10 +913,8 @@ func (c *Cache) DeleteQualityTarget(ctx context.Context, id int64) error {
 	if _, found := c.Snapshot().QualityTarget(id); !found {
 		return fmt.Errorf("%w: quality target %d", ErrNotFound, id)
 	}
-	for _, category := range c.Snapshot().Categories() {
-		if category.QualityTarget != nil && category.QualityTarget.ID == id {
-			return fmt.Errorf("%w: library %s still aims for this target", ErrInUse, category.Name)
-		}
+	if err := c.Snapshot().targetInUse(id); err != nil {
+		return err
 	}
 	if c.libraryUsage != nil {
 		pinned, err := c.libraryUsage.ItemsPinnedToTarget(ctx, id)
@@ -1048,16 +1037,23 @@ func (c *Cache) SetCategoryLanguageProfile(ctx context.Context, categoryID int64
 	})
 }
 
+func validateRenameMode(profile NamingProfile) error {
+	switch profile.RenameMode() {
+	case RenameExistingNever, RenameExistingOnRequest, RenameExistingAutomatic:
+		return nil
+	default:
+		return fmt.Errorf("%w: unknown rename_existing %q", ErrInvalidNaming, profile.RenameExisting)
+	}
+}
+
 // SetCategoryNaming saves a library's naming, creating its own profile on first save.
 func (c *Cache) SetCategoryNaming(ctx context.Context, categoryID int64, profile NamingProfile) error {
 	category, found := c.Snapshot().Category(categoryID)
 	if !found {
 		return fmt.Errorf("%w: category %d", ErrNotFound, categoryID)
 	}
-	switch profile.RenameMode() {
-	case RenameExistingNever, RenameExistingOnRequest, RenameExistingAutomatic:
-	default:
-		return fmt.Errorf("%w: unknown rename_existing %q", ErrInvalidNaming, profile.RenameExisting)
+	if err := validateRenameMode(profile); err != nil {
+		return err
 	}
 	if c.validateNaming != nil {
 		if err := c.validateNaming(category.MediaType, profile); err != nil {
@@ -1122,35 +1118,6 @@ func writeCategoryNaming(
 		}
 	}
 	return nil
-}
-
-func int64PtrToNull(id *int64) sql.NullInt64 {
-	if id == nil {
-		return sql.NullInt64{}
-	}
-	return sql.NullInt64{Int64: *id, Valid: true}
-}
-
-func encodeStringArray(values []string) (string, error) {
-	if values == nil {
-		values = []string{}
-	}
-	raw, err := json.Marshal(values)
-	if err != nil {
-		return "", err
-	}
-	return string(raw), nil
-}
-
-func encodeOptionalStringArray(values []string) (sql.NullString, error) {
-	if len(values) == 0 {
-		return sql.NullString{}, nil
-	}
-	raw, err := json.Marshal(values)
-	if err != nil {
-		return sql.NullString{}, err
-	}
-	return sql.NullString{String: string(raw), Valid: true}, nil
 }
 
 // CreateRootFolder adds a root folder.
@@ -1223,17 +1190,19 @@ func (c *Cache) SetRootFolderCapacity(ctx context.Context, id int64, capacity Ro
 
 // SetAcceptsNewForRootFolder flips accepts_new on every attached category because a drain evacuates the whole disk (ADR-51), keeping each attachment's ord and weight.
 func (c *Cache) SetAcceptsNewForRootFolder(ctx context.Context, rootFolderID int64, acceptsNew bool) error {
-	for _, attachment := range c.Snapshot().CategoryRoots() {
-		if attachment.RootFolderID != rootFolderID {
-			continue
-		}
-		attachment.AcceptsNew = acceptsNew
-		if err := c.AttachRootFolder(ctx, attachment); err != nil {
-			return fmt.Errorf("settings: set accepts_new for root folder %d, category %d: %w",
-				rootFolderID, attachment.CategoryID, err)
-		}
+	attachments := slices.DeleteFunc(slices.Clone(c.Snapshot().CategoryRoots()), func(attachment CategoryRoot) bool { return attachment.RootFolderID != rootFolderID })
+	if len(attachments) == 0 {
+		return nil
 	}
-	return nil
+	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		for _, attachment := range attachments {
+			attachment.AcceptsNew = acceptsNew
+			if err := attachRoot(ctx, queries, attachment); err != nil {
+				return fmt.Errorf("settings: set accepts_new for root folder %d, category %d: %w", rootFolderID, attachment.CategoryID, err)
+			}
+		}
+		return nil
+	})
 }
 
 // SetRootFolderDrainState records ADR-51's own drain state machine.
@@ -1245,7 +1214,7 @@ func (c *Cache) SetRootFolderDrainState(ctx context.Context, id int64, state str
 	}
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		return queries.SetRootFolderDrainState(ctx, settingsdb.SetRootFolderDrainStateParams{
-			DrainState: state, DrainJobID: int64PtrToNull(drainJobID), ID: id,
+			DrainState: state, DrainJobID: nullInt64(drainJobID), ID: id,
 		})
 	})
 }
@@ -1370,13 +1339,17 @@ func (c *Cache) AttachRootFolder(ctx context.Context, attachment CategoryRoot) e
 	}
 
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		return queries.AttachRootFolderToCategory(ctx, settingsdb.AttachRootFolderToCategoryParams{
-			CategoryID:   attachment.CategoryID,
-			RootFolderID: attachment.RootFolderID,
-			Ord:          attachment.Order,
-			Weight:       attachment.Weight,
-			AcceptsNew:   boolToInt(attachment.AcceptsNew),
-		})
+		return attachRoot(ctx, queries, attachment)
+	})
+}
+
+func attachRoot(ctx context.Context, queries *settingsdb.Queries, attachment CategoryRoot) error {
+	return queries.AttachRootFolderToCategory(ctx, settingsdb.AttachRootFolderToCategoryParams{
+		CategoryID:   attachment.CategoryID,
+		RootFolderID: attachment.RootFolderID,
+		Ord:          attachment.Order,
+		Weight:       attachment.Weight,
+		AcceptsNew:   boolToInt(attachment.AcceptsNew),
 	})
 }
 
@@ -1399,7 +1372,6 @@ func (c *Cache) DetachRootFolder(ctx context.Context, categoryID, rootFolderID i
 	})
 }
 
-// CreateUser adds an account.
 // SetPassword replaces an account's password hash. An empty hash leaves the
 // account unable to sign in, which is what an open-access install stores.
 func (c *Cache) SetPassword(ctx context.Context, userID int64, passwordHash string) error {
@@ -1591,7 +1563,7 @@ func (c *Cache) CreateExclusionPattern(ctx context.Context, pattern ExclusionPat
 	err := c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		row, err := queries.CreateExclusionPattern(ctx, settingsdb.CreateExclusionPatternParams{
 			Pattern: pattern.Pattern, Action: pattern.Action, MediaType: sql.NullString{String: pattern.MediaType, Valid: pattern.MediaType != ""},
-			CategoryID: int64PtrToNull(pattern.CategoryID), Note: pattern.Note,
+			CategoryID: nullInt64(pattern.CategoryID), Note: pattern.Note,
 			Builtin: 0, Enabled: boolToInt(pattern.Enabled),
 		})
 		created = row
@@ -1617,7 +1589,7 @@ func (c *Cache) UpdateExclusionPattern(ctx context.Context, id int64, pattern Ex
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		return queries.UpdateExclusionPattern(ctx, settingsdb.UpdateExclusionPatternParams{
 			Pattern: pattern.Pattern, Action: pattern.Action, MediaType: sql.NullString{String: pattern.MediaType, Valid: pattern.MediaType != ""},
-			CategoryID: int64PtrToNull(pattern.CategoryID), Note: pattern.Note,
+			CategoryID: nullInt64(pattern.CategoryID), Note: pattern.Note,
 			Enabled: boolToInt(pattern.Enabled), ID: id,
 		})
 	})
@@ -1771,10 +1743,6 @@ func (c *Cache) CheckMergeCategory(ctx context.Context, from, into int64) error 
 // categoryRowCounts names what in settings.db still belongs to a library besides its folders, grants and jobs.
 func (c *Cache) categoryRowCounts(ctx context.Context, id int64) ([]Reference, error) {
 	nullable := sql.NullInt64{Int64: id, Valid: true}
-	placement, err := c.queries.CountPlacementAffinityForCategory(ctx, id)
-	if err != nil {
-		return nil, fmt.Errorf("settings: count placement rules for category %d: %w", id, err)
-	}
 	folders, err := c.queries.CountDownloadFoldersForCategory(ctx, nullable)
 	if err != nil {
 		return nil, fmt.Errorf("settings: count download folders for category %d: %w", id, err)
@@ -1787,8 +1755,8 @@ func (c *Cache) categoryRowCounts(ctx context.Context, id int64) ([]Reference, e
 	if err != nil {
 		return nil, fmt.Errorf("settings: count import lists for category %d: %w", id, err)
 	}
-	return countedReferences(Reference{"placement rules", placement}, Reference{"download folders", folders},
-		Reference{"linked *Arr instances", arrs}, Reference{"import lists", lists}), nil
+	return countedReferences(Reference{"download folders", folders}, Reference{"linked *Arr instances", arrs},
+		Reference{"import lists", lists}), nil
 }
 
 // MergeCategory is the settings half of merging library from into library into, after what the library holds has moved:

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
 	"github.com/makearr/Solarr/internal/platform/secrets"
 )
@@ -59,8 +58,8 @@ func (c *Cache) SetProviderDefinitionEnabled(ctx context.Context, kind, key stri
 	if enabled != nil {
 		value = sql.NullInt64{Int64: boolToInt(*enabled), Valid: true}
 	}
-	return c.writeDefinition(ctx, "enable", func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).SetProviderDefinitionEnabled(ctx, settingsdb.SetProviderDefinitionEnabledParams{Kind: kind, Key: key, Enabled: value, UpdatedAt: at})
+	return c.writeDefinition(ctx, "enable", func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.SetProviderDefinitionEnabled(ctx, settingsdb.SetProviderDefinitionEnabledParams{Kind: kind, Key: key, Enabled: value, UpdatedAt: at})
 	})
 }
 
@@ -73,8 +72,8 @@ func (c *Cache) ApproveProviderDefinition(ctx context.Context, kind, key, hash s
 	if err != nil {
 		return fmt.Errorf("settings: encode approved hosts: %w", err)
 	}
-	return c.writeDefinition(ctx, "approve", func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).ApproveProviderDefinition(ctx, settingsdb.ApproveProviderDefinitionParams{
+	return c.writeDefinition(ctx, "approve", func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.ApproveProviderDefinition(ctx, settingsdb.ApproveProviderDefinitionParams{
 			Kind: kind, Key: key, ApprovedHash: hash, ApprovedHosts: string(encoded), UpdatedAt: at,
 		})
 	})
@@ -95,8 +94,8 @@ func (c *Cache) SetProviderDefinitionSettings(ctx context.Context, kind, key str
 			return fmt.Errorf("settings: seal definition settings: %w", err)
 		}
 	}
-	return c.writeDefinition(ctx, "settings", func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).SetProviderDefinitionSettings(ctx, settingsdb.SetProviderDefinitionSettingsParams{Kind: kind, Key: key, Settings: sealed, UpdatedAt: at})
+	return c.writeDefinition(ctx, "settings", func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.SetProviderDefinitionSettings(ctx, settingsdb.SetProviderDefinitionSettingsParams{Kind: kind, Key: key, Settings: sealed, UpdatedAt: at})
 	})
 }
 
@@ -125,13 +124,13 @@ func (c *Cache) ProviderDefinitionSettings(ctx context.Context, kind, key string
 
 // ClearProviderDefinitionState forgets everything set about a definition (its file was removed).
 func (c *Cache) ClearProviderDefinitionState(ctx context.Context, kind, key string) error {
-	return c.writeDefinition(ctx, "clear", func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).DeleteProviderDefinitionState(ctx, settingsdb.DeleteProviderDefinitionStateParams{Kind: kind, Key: key})
+	return c.writeDefinition(ctx, "clear", func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.DeleteProviderDefinitionState(ctx, settingsdb.DeleteProviderDefinitionStateParams{Kind: kind, Key: key})
 	})
 }
 
-func (c *Cache) writeDefinition(ctx context.Context, what string, write func(context.Context, *sql.Tx) error) error {
-	if err := c.store.Write(ctx, store.PrioInteractive, write); err != nil {
+func (c *Cache) writeDefinition(ctx context.Context, what string, write func(context.Context, *settingsdb.Queries) error) error {
+	if err := c.writeRows(ctx, write); err != nil {
 		return fmt.Errorf("settings: provider definition %s: %w", what, err)
 	}
 	return nil

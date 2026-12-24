@@ -249,15 +249,19 @@ func (c *Cache) SetUserLimits(ctx context.Context, id int64, limits UserLimits) 
 	})
 }
 
-// newLibraryGrants is what each account is granted on a library created now.
-func (c *Cache) newLibraryGrants() map[int64]Permission {
+// grantsForNewCategory is what each account is granted on a category created now: its access to the library the category
+// becomes part of, or with libraryID 0 what it gets on a new library.
+func (s *Snapshot) grantsForNewCategory(libraryID int64) map[int64]Permission {
 	grants := make(map[int64]Permission)
-	for _, user := range c.Snapshot().Users() {
+	for _, user := range s.users {
 		permission := user.Limits.NewLibraryPermission
-		if user.Role == RoleAdmin {
+		switch {
+		case user.Role == RoleAdmin:
 			permission = PermissionManage
+		case libraryID != 0:
+			permission = s.accessByUser[user.ID][libraryID]
 		}
-		if permission != PermissionNone {
+		if permission != PermissionNone && permission != "" {
 			grants[user.ID] = permission
 		}
 	}
