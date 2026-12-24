@@ -89,3 +89,24 @@ func TestClient_ItemByProviderIDSearchesTheIdentifierAndReadsTheBook(t *testing.
 		t.Error("an unknown identifier was found")
 	}
 }
+
+func TestClient_TheDigestCoversAProxyPrefix(t *testing.T) {
+	var authorization string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		authorization = r.Header.Get("Authorization")
+		if authorization == "" {
+			w.Header().Set("WWW-Authenticate", `Digest realm="calibre", nonce="n", qop="auth"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"library_map":{}}`))
+	}))
+	defer server.Close()
+	client := calibre.New(mediaservertest.Direct(), server.URL+"/books", "home", "pw", func() string { return "c" })
+	if _, err := client.Libraries(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(authorization, `uri="/books/ajax/library-info"`) {
+		t.Errorf("Authorization = %s, want the full request target signed", authorization)
+	}
+}

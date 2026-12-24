@@ -136,11 +136,8 @@ func (c *Client) Users(ctx context.Context) ([]mediaserver.User, error) {
 
 // Changed scans each library the changes belong to once.
 func (c *Client) Changed(ctx context.Context, changes []mediaserver.Change) error {
-	for _, id := range mediaserver.LibraryIDsOf(changes) {
+	return mediaserver.ScanEach(changes, func(id string) error {
 		address := mediaserver.Join(c.base, "/api/Library/scan") + mediaserver.Query(url.Values{"libraryId": {id}})
-		if err := c.call(ctx, http.MethodPost, address, nil, nil); err != nil {
-			return err
-		}
-	}
-	return nil
+		return c.call(ctx, http.MethodPost, address, nil, nil)
+	})
 }

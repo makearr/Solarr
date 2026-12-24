@@ -74,17 +74,15 @@ func (wire wireScene) item() mediaserver.Item {
 
 func (c *Client) scenes(ctx context.Context, filter string, limit int) ([]wireScene, error) {
 	var reply struct {
-		Data struct {
-			FindScenes struct {
-				Scenes []wireScene `json:"scenes"`
-			} `json:"findScenes"`
-		} `json:"data"`
+		FindScenes struct {
+			Scenes []wireScene `json:"scenes"`
+		} `json:"findScenes"`
 	}
 	query := fmt.Sprintf(`{ findScenes(%s, filter: {per_page: %d}) { scenes { %s } } }`, filter, limit, sceneFields)
 	if err := c.query(ctx, query, &reply); err != nil {
 		return nil, err
 	}
-	return reply.Data.FindScenes.Scenes, nil
+	return reply.FindScenes.Scenes, nil
 }
 
 // ItemByProviderID finds the scene linked to the stash-box id; a provider that is no stash-box finds none.
@@ -93,7 +91,7 @@ func (c *Client) ItemByProviderID(ctx context.Context, _, provider, id string) (
 	if !known {
 		return mediaserver.Item{}, false, nil
 	}
-	filter := fmt.Sprintf(`scene_filter: {stash_id_endpoint: {endpoint: %s, stash_id: %s, modifier: EQUALS}}`, strconv.Quote(endpoint), strconv.Quote(id))
+	filter := fmt.Sprintf(`scene_filter: {stash_id_endpoint: {endpoint: %s, stash_id: %s, modifier: EQUALS}}`, quoted(endpoint), quoted(id))
 	found, err := c.scenes(ctx, filter, 1)
 	if err != nil || len(found) == 0 {
 		return mediaserver.Item{}, false, err
@@ -103,7 +101,7 @@ func (c *Client) ItemByProviderID(ctx context.Context, _, provider, id string) (
 
 // ItemByPath finds the scene whose file is serverPath.
 func (c *Client) ItemByPath(ctx context.Context, serverPath string) (mediaserver.Item, bool, error) {
-	filter := fmt.Sprintf(`scene_filter: {path: {value: %s, modifier: INCLUDES}}`, strconv.Quote(path.Base(serverPath)))
+	filter := fmt.Sprintf(`scene_filter: {path: {value: %s, modifier: INCLUDES}}`, quoted(path.Base(serverPath)))
 	found, err := c.scenes(ctx, filter, 10)
 	if err != nil {
 		return mediaserver.Item{}, false, err
@@ -123,7 +121,7 @@ func (c *Client) Search(ctx context.Context, _, query string, limit int) ([]medi
 	if strings.TrimSpace(query) == "" {
 		return nil, nil
 	}
-	found, err := c.scenes(ctx, fmt.Sprintf(`scene_filter: {title: {value: %s, modifier: INCLUDES}}`, strconv.Quote(strings.TrimSpace(query))), limit)
+	found, err := c.scenes(ctx, fmt.Sprintf(`scene_filter: {title: {value: %s, modifier: INCLUDES}}`, quoted(strings.TrimSpace(query))), limit)
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,8 @@
 package mediaserver_test
 
 import (
+	"errors"
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/mediaserver"
@@ -42,5 +44,20 @@ func TestKinds_JellyfinCapabilities(t *testing.T) {
 	}
 	if kind, _ := mediaserver.KindOf("calibre"); kind.CanPush || kind.CanPlayback || !kind.CanMetadata {
 		t.Errorf("calibre = %+v, want metadata only", kind)
+	}
+}
+
+func TestScanEach_AFailingLibraryDoesNotStopTheOthers(t *testing.T) {
+	var scanned []string
+	refused := errors.New("no such library")
+	err := mediaserver.ScanEach([]mediaserver.Change{{LibraryIDs: []string{"1", "2"}}, {LibraryIDs: []string{"2", "3"}}}, func(id string) error {
+		scanned = append(scanned, id)
+		if id == "1" {
+			return refused
+		}
+		return nil
+	})
+	if !errors.Is(err, refused) || !slices.Equal(scanned, []string{"1", "2", "3"}) {
+		t.Errorf("scanned %v, err %v; want every library once and the one failure", scanned, err)
 	}
 }

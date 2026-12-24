@@ -199,16 +199,18 @@ func (c *Client) Announce(ctx context.Context, text string) error {
 		Text      string `json:"Text"`
 		TimeoutMs int    `json:"TimeoutMs"`
 	}{Header: "Solarr", Text: text, TimeoutMs: 8000}
+	var failures []error
 	for _, session := range sessions {
 		if !session.IsActive || !session.SupportsRemoteControl {
 			continue
 		}
 		address := mediaserver.Join(c.base, "/Sessions/"+url.PathEscape(session.ID)+"/Message")
+		// A session that just ended refuses the message; the others still get it.
 		if err := c.call(ctx, http.MethodPost, address, message, nil); err != nil {
-			return err
+			failures = append(failures, err)
 		}
 	}
-	return nil
+	return errors.Join(failures...)
 }
 
 // Played lists a user's items by last play, newest first, with their files and provider ids.

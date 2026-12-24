@@ -3,11 +3,13 @@ package audiobookshelf
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"slices"
 
 	"github.com/makearr/Solarr/internal/mediaserver"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // Client talks to one Audiobookshelf server.
@@ -88,13 +90,10 @@ func (c *Client) Users(ctx context.Context) ([]mediaserver.User, error) {
 
 // Changed scans each library the changes belong to once; the server has no per-folder call to rely on.
 func (c *Client) Changed(ctx context.Context, changes []mediaserver.Change) error {
-	for _, id := range mediaserver.LibraryIDsOf(changes) {
+	return mediaserver.ScanEach(changes, func(id string) error {
 		address := mediaserver.Join(c.base, "/api/libraries/"+url.PathEscape(id)+"/scan")
-		if err := mediaserver.Call(ctx, c.doer, http.MethodPost, address, c.header(), nil, nil); err != nil {
-			return err
-		}
-	}
-	return nil
+		return mediaserver.Call(ctx, c.doer, http.MethodPost, address, c.header(), nil, nil)
+	})
 }
 
 type progress struct {
@@ -132,7 +131,12 @@ func (c *Client) Played(ctx context.Context, userID string, since int64, offset,
 			} `json:"media"`
 		}
 		address := mediaserver.Join(c.base, "/api/items/"+url.PathEscape(one.LibraryItemID))
-		if err := mediaserver.Call(ctx, c.doer, http.MethodGet, address, c.header(), nil, &item); err != nil {
+		err := mediaserver.Call(ctx, c.doer, http.MethodGet, address, c.header(), nil, &item)
+		// The server keeps the progress of a book it no longer has.
+		if status := new(httpx.StatusError); errors.As(err, &status) && status.Status == http.StatusNotFound {
+			continue
+		}
+		if err != nil {
 			return nil, false, mediaserver.Refused(err)
 		}
 		ids := map[string]string{}

@@ -80,10 +80,7 @@ func (c *Client) Libraries(ctx context.Context) ([]mediaserver.Library, error) {
 
 // Changed starts a scan of each library the changes belong to, once.
 func (c *Client) Changed(ctx context.Context, changes []mediaserver.Change) error {
-	for _, id := range mediaserver.LibraryIDsOf(changes) {
-		if err := c.call(ctx, http.MethodPost, mediaserver.Join(c.base, "/api/v1/libraries/"+url.PathEscape(id)+"/scan"), nil); err != nil {
-			return err
-		}
-	}
-	return nil
+	return mediaserver.ScanEach(changes, func(id string) error {
+		return c.call(ctx, http.MethodPost, mediaserver.Join(c.base, "/api/v1/libraries/"+url.PathEscape(id)+"/scan"), nil)
+	})
 }

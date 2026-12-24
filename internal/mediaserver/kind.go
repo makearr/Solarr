@@ -2,7 +2,10 @@
 // and the interfaces their clients implement. A kind's own package holds its wire format; nothing outside it names a kind.
 package mediaserver
 
-import "sort"
+import (
+	"slices"
+	"sort"
+)
 
 // Kind says what a media server kind can do; the interface offers a switch only where the kind can.
 type Kind struct {
@@ -40,12 +43,7 @@ const (
 
 // Takes says the kind serves libraries of mediaType.
 func (k Kind) Takes(mediaType string) bool {
-	for _, taken := range k.MediaTypes {
-		if taken == mediaType {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(k.MediaTypes, mediaType)
 }
 
 var kinds = map[string]Kind{

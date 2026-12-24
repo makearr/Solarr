@@ -59,6 +59,17 @@ func LibraryIDsOf(changes []Change) []string {
 	return ids
 }
 
+// ScanEach scans every library the changes belong to once; one that fails does not keep the others from being scanned.
+func ScanEach(changes []Change, scan func(libraryID string) error) error {
+	var failures []error
+	for _, id := range LibraryIDsOf(changes) {
+		if err := scan(id); err != nil {
+			failures = append(failures, Refused(err))
+		}
+	}
+	return errors.Join(failures...)
+}
+
 // ErrItemNotFound means the server holds no item under that id.
 var ErrItemNotFound = errors.New("mediaserver: the server has no such item")
 

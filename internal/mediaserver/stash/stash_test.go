@@ -89,9 +89,10 @@ func TestClient_ItemByProviderIDAsksTheBoxEndpointAndMapsTheScene(t *testing.T) 
 
 func TestClient_ChangedScansTheFoldersOfNewFilesOnce(t *testing.T) {
 	var bodies []string
-	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		bodies = append(bodies, string(body))
+		_, _ = io.WriteString(w, `{"data":{"metadataScan":"1"}}`)
 	}))
 	defer server.Close()
 	client := stash.New(mediaservertest.Direct(), server.URL, "k")
@@ -106,5 +107,20 @@ func TestClient_ChangedScansTheFoldersOfNewFilesOnce(t *testing.T) {
 	bodies = nil
 	if err := client.Changed(t.Context(), []mediaserver.Change{{Path: "/m/b/gone.mp4", Kind: "deleted"}}); err != nil || len(bodies) != 0 {
 		t.Errorf("a deletion alone sent %q (%v)", bodies, err)
+	}
+}
+
+// GraphQL reports a failure inside a 200; a scan that never started must not count as told.
+func TestClient_AnErrorInsideA200IsAnError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"errors":[{"message":"library is locked"}],"data":null}`)
+	}))
+	defer server.Close()
+	client := stash.New(mediaservertest.Direct(), server.URL, "k")
+	if err := client.Changed(t.Context(), []mediaserver.Change{{Path: "/data/new/a.mp4", Kind: "created"}}); err == nil || !strings.Contains(err.Error(), "library is locked") {
+		t.Errorf("Changed = %v, want the server's message", err)
+	}
+	if _, _, err := client.ItemByPath(t.Context(), "/data/new/a.mp4"); err == nil {
+		t.Error("ItemByPath read a failure as no such scene")
 	}
 }

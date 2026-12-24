@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 
@@ -39,7 +40,12 @@ func (c *Client) get(ctx context.Context, path string, into any) error {
 	if !errors.As(err, &refused) || refused.Status != http.StatusUnauthorized || c.username == "" {
 		return mediaserver.Refused(err)
 	}
-	authorization, ok := c.answer(refused.Header.Values("WWW-Authenticate"), path)
+	target, parseErr := url.Parse(address)
+	if parseErr != nil {
+		return parseErr
+	}
+	// The digest covers the whole request target, the prefix of a reverse proxy included.
+	authorization, ok := c.answer(refused.Header.Values("WWW-Authenticate"), target.RequestURI())
 	if !ok {
 		return mediaserver.Refused(err)
 	}

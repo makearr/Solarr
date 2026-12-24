@@ -3,6 +3,7 @@ package stash
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -70,43 +71,64 @@ func (c *Client) run(ctx context.Context, body map[string]any, into any) error {
 		}
 		return http.Header{}
 	}
-	err := mediaserver.CallSigned(ctx, c.doer, c.session, header, http.MethodPost, mediaserver.Join(c.base, "/graphql"), body, into)
-	return mediaserver.Refused(err)
+	var reply struct {
+		Data   json.RawMessage `json:"data"`
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	err := mediaserver.CallSigned(ctx, c.doer, c.session, header, http.MethodPost, mediaserver.Join(c.base, "/graphql"), body, &reply)
+	if err != nil {
+		return mediaserver.Refused(err)
+	}
+	// GraphQL answers a failure with 200 and a list of errors.
+	if len(reply.Errors) > 0 {
+		return fmt.Errorf("stash: %s", reply.Errors[0].Message)
+	}
+	if into == nil {
+		return nil
+	}
+	if err := json.Unmarshal(reply.Data, into); err != nil {
+		return fmt.Errorf("stash: decode answer: %w", err)
+	}
+	return nil
+}
+
+// quoted is a GraphQL string literal, whose escapes are JSON's and not Go's.
+func quoted(text string) string {
+	encoded, _ := json.Marshal(text)
+	return string(encoded)
 }
 
 // Test reads the version; a Stash key has no administrator notion.
 func (c *Client) Test(ctx context.Context) (mediaserver.Info, error) {
 	var reply struct {
-		Data struct {
-			Version struct {
-				Version string `json:"version"`
-			} `json:"version"`
-		} `json:"data"`
+		Version struct {
+			Version string `json:"version"`
+		} `json:"version"`
 	}
 	if err := c.query(ctx, "query { version { version } }", &reply); err != nil {
 		return mediaserver.Info{}, err
 	}
-	return mediaserver.Info{Name: "Stash", Version: reply.Data.Version.Version, Admin: true}, nil
+	return mediaserver.Info{Name: "Stash", Version: reply.Version.Version, Admin: true}, nil
 }
 
 // Libraries answers Stash's one library, with the folders it scans.
 func (c *Client) Libraries(ctx context.Context) ([]mediaserver.Library, error) {
 	var reply struct {
-		Data struct {
-			Configuration struct {
-				General struct {
-					Stashes []struct {
-						Path string `json:"path"`
-					} `json:"stashes"`
-				} `json:"general"`
-			} `json:"configuration"`
-		} `json:"data"`
+		Configuration struct {
+			General struct {
+				Stashes []struct {
+					Path string `json:"path"`
+				} `json:"stashes"`
+			} `json:"general"`
+		} `json:"configuration"`
 	}
 	if err := c.query(ctx, "query { configuration { general { stashes { path } } } }", &reply); err != nil {
 		return nil, err
 	}
 	var paths []string
-	for _, stash := range reply.Data.Configuration.General.Stashes {
+	for _, stash := range reply.Configuration.General.Stashes {
 		paths = append(paths, stash.Path)
 	}
 	return []mediaserver.Library{{ID: "stash", Name: "Stash", Type: "adult", Paths: paths}}, nil

@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -18,7 +20,7 @@ import (
 const localClientLife = 10 * time.Minute
 
 type localClient struct {
-	catalog   mediaserver.IDCatalog
+	catalog   mediaserver.Catalog
 	updatedAt int64
 	built     time.Time
 }
@@ -35,56 +37,73 @@ func newLocalAsker(p *process) *localAsker {
 	return &localAsker{p: p, clock: clock.NewSystem(), kept: map[int64]localClient{}}
 }
 
-// Ask implements mediaserver.LocalAsker.
-func (a *localAsker) Ask(ctx context.Context, categoryID int64, kind, mediaType string, question mediaserver.Question) (mediaserver.Item, bool, error) {
+// sources are the servers a library takes its metadata from.
+func (a *localAsker) sources(ctx context.Context, categoryID int64) ([]settings.MediaServer, error) {
 	servers, err := a.p.cache.MediaServers(ctx)
 	if err != nil {
-		return mediaserver.Item{}, false, err
+		return nil, err
 	}
 	mapped, err := a.p.cache.AllMediaServerLibraries(ctx)
 	if err != nil {
-		return mediaserver.Item{}, false, err
+		return nil, err
 	}
-	ids := question.IDs
-	names := make([]string, 0, len(ids))
-	for name, id := range ids {
-		if id != "" {
-			names = append(names, name)
-		}
-	}
-	slices.Sort(names)
+	return slices.DeleteFunc(slices.Clone(servers), func(server settings.MediaServer) bool {
+		return !server.Enabled || !server.AsMetadata ||
+			!slices.ContainsFunc(mapped[server.ID], func(library settings.MediaServerLibrary) bool { return library.CategoryID == categoryID })
+	}), nil
+}
+
+// firstOf asks the servers in turn until one holds the item; one that fails is read afresh next time and does not hide the others' answers.
+func (a *localAsker) firstOf(servers []settings.MediaServer, ask func(settings.MediaServer) (mediaserver.Item, bool, error)) (mediaserver.Item, bool, error) {
+	var failures []error
 	for _, server := range servers {
-		if !server.Enabled || !server.AsMetadata || server.Kind != kind || !slices.ContainsFunc(mapped[server.ID], func(l settings.MediaServerLibrary) bool { return l.CategoryID == categoryID }) {
+		item, found, err := ask(server)
+		if err != nil {
+			a.forget(server.ID)
+			failures = append(failures, err)
 			continue
 		}
+		if found {
+			return item, true, nil
+		}
+	}
+	return mediaserver.Item{}, false, errors.Join(failures...)
+}
+
+// Ask implements mediaserver.LocalAsker.
+func (a *localAsker) Ask(ctx context.Context, categoryID int64, kind, mediaType string, question mediaserver.Question) (mediaserver.Item, bool, error) {
+	servers, err := a.sources(ctx, categoryID)
+	if err != nil {
+		return mediaserver.Item{}, false, err
+	}
+	servers = slices.DeleteFunc(servers, func(server settings.MediaServer) bool { return server.Kind != kind })
+	names := slices.Sorted(maps.Keys(question.IDs))
+	return a.firstOf(servers, func(server settings.MediaServer) (mediaserver.Item, bool, error) {
 		catalog, err := a.catalogOf(ctx, server)
 		if err != nil {
 			return mediaserver.Item{}, false, err
 		}
-		for _, name := range names {
-			item, found, err := catalog.ItemByProviderID(ctx, mediaType, name, ids[name])
-			if err != nil {
-				a.forget(server.ID)
-				return mediaserver.Item{}, false, err
-			}
-			if found {
-				return item, true, nil
+		if byID, ok := catalog.(mediaserver.IDCatalog); ok {
+			for _, name := range names {
+				if question.IDs[name] == "" {
+					continue
+				}
+				if item, found, err := byID.ItemByProviderID(ctx, mediaType, name, question.IDs[name]); err != nil || found {
+					return item, found, err
+				}
 			}
 		}
-		if item, found := a.byTitle(ctx, catalog, mediaType, question); found {
-			return item, true, nil
-		}
-	}
-	return mediaserver.Item{}, false, nil
+		item, found := a.byTitle(ctx, catalog, mediaType, question)
+		return item, found, nil
+	})
 }
 
 // byTitle finds an item whose title is the question's exactly (case, accents and punctuation aside), and whose author agrees when both name one.
-func (a *localAsker) byTitle(ctx context.Context, catalog mediaserver.IDCatalog, mediaType string, question mediaserver.Question) (mediaserver.Item, bool) {
-	searcher, ok := catalog.(mediaserver.Catalog)
-	if !ok || question.Title == "" {
+func (a *localAsker) byTitle(ctx context.Context, catalog mediaserver.Catalog, mediaType string, question mediaserver.Question) (mediaserver.Item, bool) {
+	if question.Title == "" {
 		return mediaserver.Item{}, false
 	}
-	found, err := searcher.Search(ctx, mediaType, question.Title, 10)
+	found, err := catalog.Search(ctx, mediaType, question.Title, 10)
 	if err != nil {
 		return mediaserver.Item{}, false
 	}
@@ -114,25 +133,14 @@ func authorsOf(item mediaserver.Item) []string {
 
 // AskByPath implements mediaserver.LocalAsker.
 func (a *localAsker) AskByPath(ctx context.Context, categoryID int64, solarrPath string) (mediaserver.Item, bool, error) {
-	servers, err := a.p.cache.MediaServers(ctx)
+	servers, err := a.sources(ctx, categoryID)
 	if err != nil {
 		return mediaserver.Item{}, false, err
 	}
-	mapped, err := a.p.cache.AllMediaServerLibraries(ctx)
-	if err != nil {
-		return mediaserver.Item{}, false, err
-	}
-	for _, server := range servers {
-		if !server.Enabled || !server.AsMetadata || !slices.ContainsFunc(mapped[server.ID], func(l settings.MediaServerLibrary) bool { return l.CategoryID == categoryID }) {
-			continue
-		}
+	return a.firstOf(servers, func(server settings.MediaServer) (mediaserver.Item, bool, error) {
 		catalog, err := a.catalogOf(ctx, server)
 		if err != nil {
 			return mediaserver.Item{}, false, err
-		}
-		byPath, ok := catalog.(mediaserver.Catalog)
-		if !ok {
-			continue
 		}
 		pairs, err := a.p.cache.MediaServerPaths(ctx, server.ID)
 		if err != nil {
@@ -143,19 +151,11 @@ func (a *localAsker) AskByPath(ctx context.Context, categoryID int64, solarrPath
 			prefixes[index] = mediaserver.PathPair{Solarr: pair.SolarrPrefix, Server: pair.ServerPrefix}
 		}
 		serverPath, _ := mediaserver.MapPath(prefixes, solarrPath)
-		item, found, err := byPath.ItemByPath(ctx, serverPath)
-		if err != nil {
-			a.forget(server.ID)
-			return mediaserver.Item{}, false, err
-		}
-		if found {
-			return item, true, nil
-		}
-	}
-	return mediaserver.Item{}, false, nil
+		return catalog.ItemByPath(ctx, serverPath)
+	})
 }
 
-func (a *localAsker) catalogOf(ctx context.Context, server settings.MediaServer) (mediaserver.IDCatalog, error) {
+func (a *localAsker) catalogOf(ctx context.Context, server settings.MediaServer) (mediaserver.Catalog, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	now := a.clock.Now()
@@ -170,7 +170,7 @@ func (a *localAsker) catalogOf(ctx context.Context, server settings.MediaServer)
 	if err != nil {
 		return nil, err
 	}
-	catalog, ok := client.(mediaserver.IDCatalog)
+	catalog, ok := client.(mediaserver.Catalog)
 	if !ok {
 		return nil, mediaserver.ErrItemNotFound
 	}

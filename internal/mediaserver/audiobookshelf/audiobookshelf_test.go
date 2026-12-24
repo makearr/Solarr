@@ -97,3 +97,21 @@ func TestClient_CatalogReadsEveryBookOnceAndFindsItByIDPathAndTitle(t *testing.T
 		t.Errorf("unknown id found = %v, listings = %d", found, listings)
 	}
 }
+
+func TestClient_PlayedSkipsABookTheServerNoLongerHas(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/users/u1":
+			_, _ = io.WriteString(w, `{"mediaProgress":[{"libraryItemId":"gone","lastUpdate":9000},{"libraryItemId":"b","isFinished":true,"lastUpdate":8000}]}`)
+		case "/api/items/b":
+			_, _ = io.WriteString(w, `{"path":"/books/b"}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	plays, done, err := audiobookshelf.New(mediaservertest.Direct(), server.URL, "t").Played(t.Context(), "u1", 0, 0, 10)
+	if err != nil || !done || len(plays) != 1 || plays[0].Path != "/books/b" {
+		t.Errorf("plays = %+v, done %v, err %v; want the one book still there", plays, done, err)
+	}
+}
