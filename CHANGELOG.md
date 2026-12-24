@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A folder that loses most of more than 100 files in a full scan, such as a mount inside a root folder that went away, is held for you to accept instead of being marked missing.
 - Backups are checked: a copy of a damaged database is kept apart as `.damaged` and reported under health, and the newest sound backup is never rotated out.
 - A damaged library database that no backup can replace is rebuilt at start from what can still be read, keeping the damaged files in `db/recovery/`; `solarr salvage` does the same by hand.
 - AcoustID has a second key field, the user key of your account: AcoustID refuses lookups without it from 1 January 2027.

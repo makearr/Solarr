@@ -1275,6 +1275,8 @@ type Querier interface {
 	ListUnverifiedWorkFilePairs(ctx context.Context, mediaObjectIds any) ([]ListUnverifiedWorkFilePairsRow, error)
 	// Monitored albums below their library's cutoff: what the Cutoff Unmet search walks.
 	ListUpgradableDesiredItems(ctx context.Context, arg ListUpgradableDesiredItemsParams) ([]ListUpgradableDesiredItemsRow, error)
+	// The paths a full sweep that started at before would mark missing, for the guard over one folder's share of them.
+	ListVanishingPaths(ctx context.Context, arg ListVanishingPathsParams) ([]string, error)
 	// What the duplicate screens show of videos: their measured facts and the work each belongs to. ids is a JSON array of media object ids.
 	ListVideoFacts(ctx context.Context, ids any) ([]ListVideoFactsRow, error)
 	// Probed video files under some roots, by id after a cursor: what the missing-subtitles list and sweep walk.

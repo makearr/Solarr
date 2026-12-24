@@ -913,6 +913,17 @@ func (p Physical) Vanishing(ctx context.Context, rootFolderID int64, before time
 	return row.Vanishing, row.Total, nil
 }
 
+// VanishingPaths lists, relative to the root, what a full sweep that started at before would mark missing.
+func (p Physical) VanishingPaths(ctx context.Context, rootFolderID int64, before time.Time) ([]string, error) {
+	paths, err := librarydb.New(p.store.Read()).ListVanishingPaths(ctx, librarydb.ListVanishingPathsParams{
+		RootFolderID: rootFolderID, Before: before.Unix(),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: vanishing paths of root %d: %w", rootFolderID, err)
+	}
+	return paths, nil
+}
+
 // noteMissingRecount records that a marking is under way, before its first path is marked, so a stop leaves the recount
 // to FinishPendingRecounts.
 func (p Physical) noteMissingRecount(ctx context.Context, rootFolderID, missingSince int64) error {
