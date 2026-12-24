@@ -9950,6 +9950,54 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /works/{id}/retag/releases:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: listRetagReleases
+      tags: [library]
+      summary: "The releases an album's files can be retagged to, as the metadata provider lists them (manage access)."
+      responses:
+        "200":
+          description: The releases; none when the work has no release group.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/RetagRelease" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /works/{id}/retag:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: previewRetag
+      tags: [library]
+      summary: "Per file, what retagging to the release would change, or why the file is left alone (manage access)."
+      parameters:
+        - { name: release, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: One entry per file of the work.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/RetagFile" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: retagWork
+      tags: [library]
+      summary: "Write the previewed changes of the listed files; a file or release that no longer matches its token is left alone (manage access)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RetagRequest" }
+      responses:
+        "202": { description: The retag is queued. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /library/findings/dismiss:
     post:
       operationId: dismissFindings
@@ -14286,7 +14334,7 @@ components:
 
     MediaTypeInfo:
       type: object
-      required: [key, label, genre_tree, ratings, work, part, group, lead_people, organisation, roles, follow_options, facets, monitor_options, search_terms, work_image, wanted_grain, add_kinds, commits_held_imports, duplicates_by_name, video_files, adopts_video_works, file_settings, scan_monitor, searches_library, cover_sources, release_filters, part_coverage, previewable_settings]
+      required: [key, label, genre_tree, ratings, work, part, group, lead_people, organisation, roles, follow_options, facets, monitor_options, search_terms, work_image, wanted_grain, add_kinds, commits_held_imports, duplicates_by_name, video_files, retags_releases, adopts_video_works, file_settings, scan_monitor, searches_library, cover_sources, release_filters, part_coverage, previewable_settings]
       properties:
         key: { $ref: "#/components/schemas/MediaType" }
         label: { type: string, description: Also the default name of a library of this type. }
@@ -14358,6 +14406,7 @@ components:
           description: The least confidence "Commit anyway" places a held unit's best guess at; below it the unit is named with Identify as. 0 takes any.
         duplicates_by_name: { type: boolean, description: "A duplicate is one recording under any work, matched by artist, title and length (music); otherwise two files covering one part." }
         video_files: { type: boolean, description: "The type's files are video, so the similar-videos report applies to its libraries." }
+        retags_releases: { type: boolean, description: "An album's files can be moved to another release's numbering and details." }
         adopts_video_works: { type: boolean, description: "A library of the type takes a work of another video type moved into it: the work leaves its type, its files are identified again there, and the move job can move it back." }
         file_settings:
           type: array
@@ -20358,6 +20407,56 @@ components:
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/TagWrite" } }
         next_cursor: { type: string }
+
+    RetagRelease:
+      type: object
+      required: [mbid, title, disambiguation, status, date, country, label, catalogue_number, barcode, discs, tracks]
+      properties:
+        mbid: { type: string }
+        title: { type: string }
+        disambiguation: { type: string }
+        status: { type: string }
+        date: { type: string }
+        country: { type: string }
+        label: { type: string }
+        catalogue_number: { type: string }
+        barcode: { type: string }
+        discs: { type: integer }
+        tracks: { type: integer }
+
+    RetagFile:
+      type: object
+      required: [media_object_id, root_folder_id, rel_path, changes, skip, token]
+      properties:
+        media_object_id: { type: integer, format: int64 }
+        root_folder_id: { type: integer, format: int64 }
+        rel_path: { type: string }
+        changes:
+          type: array
+          items:
+            type: object
+            required: [field, before, after]
+            properties:
+              field: { type: string }
+              before: { type: string }
+              after: { type: string }
+        skip: { type: string, enum: ["", unplaced, read_only, linked, unreadable] }
+        token: { type: string }
+
+    RetagRequest:
+      type: object
+      required: [release, files]
+      properties:
+        release: { type: string }
+        files:
+          type: array
+          items:
+            type: object
+            required: [media_object_id, root_folder_id, token]
+            properties:
+              media_object_id: { type: integer, format: int64 }
+              root_folder_id: { type: integer, format: int64 }
+              token: { type: string }
 
     TagRestoreRequest:
       type: object

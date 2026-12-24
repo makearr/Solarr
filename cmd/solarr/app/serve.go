@@ -1060,6 +1060,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		FileDefects: review.FileDefects{Defects: library.NewFileDefects(p.library), Desired: library.NewDesired(p.library), Recycler: p.fileRemover()},
 		Findings:    p.findingsAPI(),
 		TagChanges:  p.tagChangesAPI(),
+		Retag:       p.retagAPI(),
 		IncompleteDiscographies: monitoring.IncompleteDiscographies{
 			Coverage: statistics.NewRollup(p.statistics), People: library.NewPeople(p.library),
 		},

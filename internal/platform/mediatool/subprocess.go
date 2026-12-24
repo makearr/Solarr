@@ -168,6 +168,8 @@ func (s *Subprocess) writeBatch(ctx context.Context, edits []TagEdit) ([]TagResu
 		Wrote   Tags                 `json:"wrote,omitempty"`
 		Change  map[string]TagChange `json:"change,omitempty"`
 		Uncover string               `json:"uncover,omitempty"`
+		Replace Tags                 `json:"replace,omitempty"`
+		Dry     bool                 `json:"dry,omitempty"`
 	}
 	payload := make([]edit, len(edits))
 	for i, one := range edits {

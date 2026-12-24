@@ -169,6 +169,8 @@ type Config struct {
 	Findings LibraryFindings
 	// TagChanges is what the tag writer changed, and putting it back.
 	TagChanges TagChanges
+	// Retag moves an album's files to another of its releases.
+	Retag Retag
 	// Links previews and queues the linking of a library's identical copies. Optional: nil answers 503.
 	Links LinkManager
 
@@ -452,6 +454,7 @@ type Server struct {
 	fileDefects             FileDefects
 	findings                LibraryFindings
 	tagChanges              TagChanges
+	retag                   Retag
 	ignores                 IgnoreStore
 	links                   LinkManager
 	incompleteDiscographies IncompleteDiscographies
@@ -588,53 +591,53 @@ func New(config Config) (*Server, error) {
 		webui:   config.WebUI,
 		roots:   config.Roots,
 
-		librarySize:             config.LibrarySize,
-		timezone:                config.Timezone,
-		egress:                  config.Egress,
-		works:                   config.Works,
-		workDetail:              config.WorkDetail,
-		subtitles:               config.Subtitles,
-		bazarr:                  config.Bazarr,
-		worksMonitor:            config.WorksMonitor,
-		workEditor:              config.WorkEditor,
-		search:                  config.Search,
-		providerStatus:          config.MetadataProviderStatus,
-		libraryIdentifier:       config.LibraryIdentifier,
-		scans:                   config.Scans,
-		unidentified:            config.Unidentified,
-		unidentifiedResolver:    config.UnidentifiedResolver,
-		artwork:                 config.Artwork,
-		fsys:                    config.FS,
-		imagesDir:               config.ImagesDir,
-		mediaCoverDir:           config.MediaCoverDir,
-		previewsDir:             config.PreviewsDir,
-		videoPictures:           config.VideoPictures,
-		discoverRefresher:       config.DiscoverRefresher,
-		discoverPreviewer:       config.DiscoverAutoAddPreviewer,
-		discoverPool:            config.DiscoverPool,
-		unreadableFiles:         config.UnreadableFiles,
-		configPath:              config.ConfigPath,
-		people:                  config.People,
-		organisations:           config.Organisations,
-		personRemover:           config.PersonRemover,
-		personEditor:            config.PersonEditor,
-		follower:                config.Follower,
-		artistActions:           config.ArtistActions,
-		artworkChoices:          config.ArtworkChoices,
-		statistics:              config.Statistics,
-		indexerUsage:            config.IndexerUsage,
-		fileRates:               config.FileRates,
-		qualityPreview:          config.QualityPreview,
-		huntBudget:              config.HuntBudget,
-		downloaderSpeeds:        config.DownloaderSpeeds,
-		importDecisions:         config.ImportDecisions,
-		duplicates:              config.Duplicates,
-		similarVideos:           config.SimilarVideos,
-		recycleContents:         config.RecycleBinContents,
-		duplicateResolver:       config.DuplicateResolver,
-		fileDefects:             config.FileDefects,
-		findings:                config.Findings,
-		tagChanges:              config.TagChanges,
+		librarySize:          config.LibrarySize,
+		timezone:             config.Timezone,
+		egress:               config.Egress,
+		works:                config.Works,
+		workDetail:           config.WorkDetail,
+		subtitles:            config.Subtitles,
+		bazarr:               config.Bazarr,
+		worksMonitor:         config.WorksMonitor,
+		workEditor:           config.WorkEditor,
+		search:               config.Search,
+		providerStatus:       config.MetadataProviderStatus,
+		libraryIdentifier:    config.LibraryIdentifier,
+		scans:                config.Scans,
+		unidentified:         config.Unidentified,
+		unidentifiedResolver: config.UnidentifiedResolver,
+		artwork:              config.Artwork,
+		fsys:                 config.FS,
+		imagesDir:            config.ImagesDir,
+		mediaCoverDir:        config.MediaCoverDir,
+		previewsDir:          config.PreviewsDir,
+		videoPictures:        config.VideoPictures,
+		discoverRefresher:    config.DiscoverRefresher,
+		discoverPreviewer:    config.DiscoverAutoAddPreviewer,
+		discoverPool:         config.DiscoverPool,
+		unreadableFiles:      config.UnreadableFiles,
+		configPath:           config.ConfigPath,
+		people:               config.People,
+		organisations:        config.Organisations,
+		personRemover:        config.PersonRemover,
+		personEditor:         config.PersonEditor,
+		follower:             config.Follower,
+		artistActions:        config.ArtistActions,
+		artworkChoices:       config.ArtworkChoices,
+		statistics:           config.Statistics,
+		indexerUsage:         config.IndexerUsage,
+		fileRates:            config.FileRates,
+		qualityPreview:       config.QualityPreview,
+		huntBudget:           config.HuntBudget,
+		downloaderSpeeds:     config.DownloaderSpeeds,
+		importDecisions:      config.ImportDecisions,
+		duplicates:           config.Duplicates,
+		similarVideos:        config.SimilarVideos,
+		recycleContents:      config.RecycleBinContents,
+		duplicateResolver:    config.DuplicateResolver,
+		fileDefects:          config.FileDefects,
+		findings:             config.Findings,
+		tagChanges:           config.TagChanges, retag: config.Retag,
 		ignores:                 config.Ignores,
 		links:                   config.Links,
 		incompleteDiscographies: config.IncompleteDiscographies,
@@ -1052,6 +1055,9 @@ func New(config Config) (*Server, error) {
 			secured.Get("/library/tags/changes", wrapped.ListTagRuns)
 			secured.Get("/library/tags/changes/{runId}", wrapped.ListTagWrites)
 			secured.Post("/library/tags/changes/{runId}/restore", wrapped.RestoreTags)
+			secured.Get("/works/{id}/retag/releases", wrapped.ListRetagReleases)
+			secured.Get("/works/{id}/retag", wrapped.PreviewRetag)
+			secured.Post("/works/{id}/retag", wrapped.RetagWork)
 			secured.Get("/categories/{id}/defects", wrapped.ListCategoryDefects)
 			secured.Post("/categories/{id}/defects/resolve", wrapped.ResolveCategoryDefects)
 			secured.Get("/categories/{id}/similar-videos", server.routeGetCategorySimilarVideos)

@@ -157,6 +157,10 @@ type TagEdit struct {
 	Change map[string]TagChange
 	// Uncover removes the picture with this SHA-256.
 	Uncover string
+	// Replace writes a field where the file says something else; an empty value leaves the field alone.
+	Replace Tags
+	// Dry answers what the edit would change without saving the file.
+	Dry bool
 }
 
 // TagChange is one field's guarded write; an empty value is an absent field, so an empty To removes it.

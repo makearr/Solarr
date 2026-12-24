@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- An album can be retagged to another release (deluxe to standard, a remaster): every change is previewed per file, tracks are never matched by number alone, and it can be undone.
 - Music files that lack an album, artist, title, track or disc number, date or genre get them written (Settings > Libraries > Naming and tags > Fill empty tags, on by default). A value your files already have is kept, and so is one you changed or removed afterwards.
 - Manage > Files > Tag changes lists every value written into your files, before and after, and puts them back per run or per file.
 - Music libraries check their audio files: every file is decoded once, when nothing else uses its disk, to find damaged, cut-short and mostly silent files, lossless files made from lossy ones and FLAC checksum mismatches (Settings > Libraries > Quality > Audio checks, on by default). After updating, this reads the whole existing music library once, one file at a time.

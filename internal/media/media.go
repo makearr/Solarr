@@ -118,6 +118,8 @@ type Descriptor struct {
 	DuplicatesByName bool
 	// VideoFiles says the type's files are video, so the perceptual-hash similarity report applies to its libraries.
 	VideoFiles bool
+	// RetagsReleases says a work's files can be moved to another release of it.
+	RetagsReleases bool
 	// AdoptsVideoWorks says a library of the type takes another video type's work moved into it: the work leaves its
 	// type, its files are filed again by this type's scan, and a move back restores it.
 	AdoptsVideoWorks bool

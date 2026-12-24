@@ -181,10 +181,11 @@ func (q *Queries) ListTagRuns(ctx context.Context, arg ListTagRunsParams) ([]Tag
 }
 
 const listTagWritesOfFile = `-- name: ListTagWritesOfFile :many
-SELECT field, after FROM tag_write_log
-WHERE media_object_id = ?1
-   OR (root_folder_id = ?2 AND rel_path = ?3)
-ORDER BY id
+SELECT l.field, l.after, r.kind FROM tag_write_log l
+JOIN tag_write_run r ON r.run_id = l.run_id AND r.root_folder_id = l.root_folder_id
+WHERE l.media_object_id = ?1
+   OR (l.root_folder_id = ?2 AND l.rel_path = ?3)
+ORDER BY l.id
 `
 
 type ListTagWritesOfFileParams struct {
@@ -196,6 +197,7 @@ type ListTagWritesOfFileParams struct {
 type ListTagWritesOfFileRow struct {
 	Field string
 	After string
+	Kind  string
 }
 
 // What was written to a file before, by its id or by the place it sits, oldest first.
@@ -208,7 +210,7 @@ func (q *Queries) ListTagWritesOfFile(ctx context.Context, arg ListTagWritesOfFi
 	items := []ListTagWritesOfFileRow{}
 	for rows.Next() {
 		var i ListTagWritesOfFileRow
-		if err := rows.Scan(&i.Field, &i.After); err != nil {
+		if err := rows.Scan(&i.Field, &i.After, &i.Kind); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -262,6 +264,43 @@ func (q *Queries) ListTagWritesOfRun(ctx context.Context, arg ListTagWritesOfRun
 			&i.At,
 			&i.UndoneAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkTagFiles = `-- name: ListWorkTagFiles :many
+SELECT lp.media_object_id, lp.root_folder_id, lp.rel_path FROM work_file f
+JOIN library_path lp ON lp.media_object_id = f.media_object_id
+WHERE f.work_id = ?1 AND lp.missing_since IS NULL
+ORDER BY lp.rel_path, lp.id
+`
+
+type ListWorkTagFilesRow struct {
+	MediaObjectID int64
+	RootFolderID  int64
+	RelPath       string
+}
+
+// The present files of one work, for the retag preview.
+func (q *Queries) ListWorkTagFiles(ctx context.Context, workID int64) ([]ListWorkTagFilesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkTagFiles, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkTagFilesRow{}
+	for rows.Next() {
+		var i ListWorkTagFilesRow
+		if err := rows.Scan(&i.MediaObjectID, &i.RootFolderID, &i.RelPath); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

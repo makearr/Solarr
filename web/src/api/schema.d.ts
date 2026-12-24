@@ -6555,6 +6555,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/works/{id}/retag/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** The releases an album's files can be retagged to, as the metadata provider lists them (manage access). */
+        get: operations["listRetagReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/works/{id}/retag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** Per file, what retagging to the release would change, or why the file is left alone (manage access). */
+        get: operations["previewRetag"];
+        put?: never;
+        /** Write the previewed changes of the listed files; a file or release that no longer matches its token is left alone (manage access). */
+        post: operations["retagWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/findings/dismiss": {
         parameters: {
             query?: never;
@@ -10112,6 +10151,8 @@ export interface components {
             duplicates_by_name: boolean;
             /** @description The type's files are video, so the similar-videos report applies to its libraries. */
             video_files: boolean;
+            /** @description An album's files can be moved to another release's numbering and details. */
+            retags_releases: boolean;
             /** @description A library of the type takes a work of another video type moved into it: the work leaves its type, its files are identified again there, and the move job can move it back. */
             adopts_video_works: boolean;
             /** @description The File Management settings that mean something for the type, one left out is not offered. The rest of File Management is the same for every type. */
@@ -15606,6 +15647,44 @@ export interface components {
         TagWritePage: {
             items: components["schemas"]["TagWrite"][];
             next_cursor?: string;
+        };
+        RetagRelease: {
+            mbid: string;
+            title: string;
+            disambiguation: string;
+            status: string;
+            date: string;
+            country: string;
+            label: string;
+            catalogue_number: string;
+            barcode: string;
+            discs: number;
+            tracks: number;
+        };
+        RetagFile: {
+            /** Format: int64 */
+            media_object_id: number;
+            /** Format: int64 */
+            root_folder_id: number;
+            rel_path: string;
+            changes: {
+                field: string;
+                before: string;
+                after: string;
+            }[];
+            /** @enum {string} */
+            skip: "" | "unplaced" | "read_only" | "linked" | "unreadable";
+            token: string;
+        };
+        RetagRequest: {
+            release: string;
+            files: {
+                /** Format: int64 */
+                media_object_id: number;
+                /** Format: int64 */
+                root_folder_id: number;
+                token: string;
+            }[];
         };
         TagRestoreRequest: {
             /** Format: int64 */
@@ -27671,6 +27750,83 @@ export interface operations {
         };
         responses: {
             /** @description The restore is queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listRetagReleases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The releases; none when the work has no release group. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetagRelease"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    previewRetag: {
+        parameters: {
+            query: {
+                release: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per file of the work. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetagFile"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    retagWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetagRequest"];
+            };
+        };
+        responses: {
+            /** @description The retag is queued. */
             202: {
                 headers: {
                     [name: string]: unknown;

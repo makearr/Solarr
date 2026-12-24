@@ -1402,6 +1402,8 @@ type Querier interface {
 	ListWorkReleaseFilters(ctx context.Context, workID int64) ([]WorkReleaseFilter, error)
 	ListWorkReleaseMBIDs(ctx context.Context, workID int64) ([]string, error)
 	ListWorkSubtitleTracks(ctx context.Context, workID int64) ([]SubtitleTrack, error)
+	// The present files of one work, for the retag preview.
+	ListWorkTagFiles(ctx context.Context, workID int64) ([]ListWorkTagFilesRow, error)
 	ListWorkTitles(ctx context.Context, workID int64) ([]WorkTitle, error)
 	ListWorkTitlesForPush(ctx context.Context, ids any) ([]ListWorkTitlesForPushRow, error)
 	// The facts a library's rules read of each of its works (plan 10-libraries L5).

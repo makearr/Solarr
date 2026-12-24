@@ -165,3 +165,57 @@ func (t tagChanges) TagWrites(ctx context.Context, runID string, rootFolderID, a
 func (t tagChanges) QueueTagRestore(ctx context.Context, runID string, rootFolderID int64, files []int64, redo bool) error {
 	return music.EnqueueTagRestore(ctx, t.queue, music.TagRestorePayload{RunID: runID, RootFolderID: rootFolderID, Files: files, Redo: redo})
 }
+
+// retagger reads releases from the metadata provider and writes with the tag writer's own copy, check and swap.
+func (p *process) retagger() music.Retagger {
+	return music.Retagger{Writer: p.tagWriter(), Source: p.musicBrainzProvider(), Works: library.NewIdentity(p.library)}
+}
+
+func (p *process) tagRetagJob() media.JobRegistration {
+	return media.JobRegistration{Definition: music.TagRetagDefinition, Handler: music.TagRetagJob{Retagger: p.retagger()}}
+}
+
+// retagAPI satisfies apiserver.Retag.
+type retagAPI struct {
+	retagger music.Retagger
+	queue    *jobs.Queue
+}
+
+func (p *process) retagAPI() apiserver.Retag { return retagAPI{retagger: p.retagger(), queue: p.queue} }
+
+func (a retagAPI) RetagReleases(ctx context.Context, workID int64) ([]apiserver.RetagRelease, error) {
+	releases, err := a.retagger.Releases(ctx, workID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]apiserver.RetagRelease, len(releases))
+	for i, release := range releases {
+		out[i] = apiserver.RetagRelease(release)
+	}
+	return out, nil
+}
+
+func (a retagAPI) RetagPreview(ctx context.Context, workID int64, releaseMBID string, rootFolderIDs []int64) ([]apiserver.RetagFile, error) {
+	files, err := a.retagger.Preview(ctx, workID, releaseMBID, rootFolderIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]apiserver.RetagFile, len(files))
+	for i, file := range files {
+		out[i] = apiserver.RetagFile{
+			MediaObjectID: file.MediaObjectID, RootFolderID: file.RootFolderID, RelPath: file.RelPath, Skip: file.Skip, Token: file.Token,
+		}
+		for _, change := range file.Changes {
+			out[i].Changes = append(out[i].Changes, apiserver.RetagChange(change))
+		}
+	}
+	return out, nil
+}
+
+func (a retagAPI) QueueRetag(ctx context.Context, workID int64, releaseMBID string, files []apiserver.RetagChoice) error {
+	payload := music.TagRetagPayload{WorkID: workID, ReleaseMBID: releaseMBID}
+	for _, file := range files {
+		payload.Files = append(payload.Files, music.RetagChoice(file))
+	}
+	return music.EnqueueTagRetag(ctx, a.queue, payload)
+}

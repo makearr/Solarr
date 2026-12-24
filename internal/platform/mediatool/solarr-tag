@@ -8,6 +8,8 @@
 # empty "to" removes the field. "uncover" removes the picture whose SHA-256 it names.
 # Output: one {"path", "changed", "before", "after", "held", "cover_sha", "error"} per edit, in order;
 # before and after give each changed field's value, held the fields left alone because they moved.
+# "replace": {key: value} writes where the file says something else, "n/total" kept as the format keeps totals;
+# "dry": true answers changed, before and after without saving.
 # "--read path..." prints every stored frame instead, one {"path", "frames": {name: [values]}} per file.
 import base64
 import hashlib
@@ -53,6 +55,15 @@ for role in CREDIT_ROLES:
 LIST_SEPARATOR = "\x1f"
 
 FRONT_COVER = 3
+
+# Words Picard capitalises its freeform names with, for a key that arrives lowercase with spaces ("musicbrainz album artist id").
+# Release details the easy interfaces lack or would name differently from Picard.
+EasyID3.RegisterTextKey("label", "TPUB")
+for key, name in (("label", "LABEL"), ("barcode", "BARCODE"), ("catalognumber", "CATALOGNUMBER")):
+    EasyMP4Tags.RegisterFreeformKey(key, name)
+
+# Where a Vorbis comment keeps the total that ID3 and MP4 write behind the number.
+TOTAL_KEYS = {"tracknumber": ("tracktotal", "totaltracks"), "discnumber": ("disctotal", "totaldiscs")}
 
 # Words Picard capitalises its freeform names with, for a key that arrives lowercase with spaces ("musicbrainz album artist id").
 PICARD_WORDS = {"musicbrainz": "MusicBrainz", "acoustid": "AcoustID", "id": "Id"}
@@ -129,6 +140,31 @@ def put(tags, key, value):
         del tags[key]
 
 
+def replaced_already(key, have, want):
+    """Whether a replaced field already says the new value; stricter than same, a changed total counts."""
+    if not have:
+        return False
+    if key == "date":
+        return have[0].startswith(want)
+    if key in TOTAL_KEYS or any(key in names for names in TOTAL_KEYS.values()):
+        def numbers(value):
+            return [part.strip().lstrip("0") for part in value.split("/")]
+        return numbers(have[0]) == numbers(want)
+    return have == want.split(LIST_SEPARATOR)
+
+
+def replacements(audio, tags, wanted):
+    """The fields to replace, with "n/total" split where the format keeps the total apart."""
+    wanted = dict(wanted)
+    if isinstance(audio, (FLAC, OggVorbis, OggOpus)):
+        for key, names in TOTAL_KEYS.items():
+            if "/" in wanted.get(key, ""):
+                wanted[key], total = wanted[key].split("/", 1)
+                for name in [one for one in names if present_or_unknown(tags, one)] or names[:1]:
+                    wanted[name] = total
+    return wanted
+
+
 def write_text(edit):
     audio, tags = opened(edit["path"])
     changed, held, before = [], [], {}
@@ -169,9 +205,16 @@ def write_text(edit):
             held.append(key)
         else:
             take(key, change.get("to", ""))
-    if changed:
+    for key, value in replacements(audio, tags, edit.get("replace") or {}).items():
+        know_key(tags, key)
+        if value and not replaced_already(key, present(tags, key), value):
+            take(key, value)
+    after = {}
+    if edit.get("dry"):
+        after = {key: joined(tags, key) for key in before}
+    elif changed:
         audio.save()
-    return changed, held, before
+    return changed, held, before, after
 
 
 def pictures(audio):
@@ -208,7 +251,9 @@ def remove_cover(path, sha):
 def apply(edit):
     result = {"path": edit["path"], "changed": [], "before": {}, "after": {}, "held": []}
     try:
-        result["changed"], result["held"], result["before"] = write_text(edit)
+        result["changed"], result["held"], result["before"], result["after"] = write_text(edit)
+        if edit.get("dry"):
+            return result
         if edit.get("cover") and embed_cover(edit["path"], edit["cover"]):
             result["changed"].append("cover")
             with open(edit["cover"], "rb") as source:

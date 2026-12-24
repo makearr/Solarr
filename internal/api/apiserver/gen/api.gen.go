@@ -3181,6 +3181,33 @@ func (e RequestState) Valid() bool {
 	}
 }
 
+// Defines values for RetagFileSkip.
+const (
+	RetagFileSkipEmpty      RetagFileSkip = ""
+	RetagFileSkipLinked     RetagFileSkip = "linked"
+	RetagFileSkipReadOnly   RetagFileSkip = "read_only"
+	RetagFileSkipUnplaced   RetagFileSkip = "unplaced"
+	RetagFileSkipUnreadable RetagFileSkip = "unreadable"
+)
+
+// Valid indicates whether the value is a known member of the RetagFileSkip enum.
+func (e RetagFileSkip) Valid() bool {
+	switch e {
+	case RetagFileSkipEmpty:
+		return true
+	case RetagFileSkipLinked:
+		return true
+	case RetagFileSkipReadOnly:
+		return true
+	case RetagFileSkipUnplaced:
+		return true
+	case RetagFileSkipUnreadable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	RoleAdmin    Role = "admin"
@@ -10317,7 +10344,10 @@ type MediaTypeInfo struct {
 	Ratings bool `json:"ratings"`
 
 	// ReleaseFilters A work can carry release filters (GET /works/{id}/release-filters).
-	ReleaseFilters bool        `json:"release_filters"`
+	ReleaseFilters bool `json:"release_filters"`
+
+	// RetagsReleases An album's files can be moved to another release's numbering and details.
+	RetagsReleases bool        `json:"retags_releases"`
 	Roles          []MediaRole `json:"roles"`
 
 	// ScanMonitor What a scan monitors of a work it finds, and the library setting that holds it.
@@ -11998,6 +12028,48 @@ type RequestView struct {
 
 	// WorkId The work the approval added.
 	WorkId *int64 `json:"work_id,omitempty"`
+}
+
+// RetagFile defines model for RetagFile.
+type RetagFile struct {
+	Changes []struct {
+		After  string `json:"after"`
+		Before string `json:"before"`
+		Field  string `json:"field"`
+	} `json:"changes"`
+	MediaObjectId int64         `json:"media_object_id"`
+	RelPath       string        `json:"rel_path"`
+	RootFolderId  int64         `json:"root_folder_id"`
+	Skip          RetagFileSkip `json:"skip"`
+	Token         string        `json:"token"`
+}
+
+// RetagFileSkip defines model for RetagFile.Skip.
+type RetagFileSkip string
+
+// RetagRelease defines model for RetagRelease.
+type RetagRelease struct {
+	Barcode         string `json:"barcode"`
+	CatalogueNumber string `json:"catalogue_number"`
+	Country         string `json:"country"`
+	Date            string `json:"date"`
+	Disambiguation  string `json:"disambiguation"`
+	Discs           int    `json:"discs"`
+	Label           string `json:"label"`
+	Mbid            string `json:"mbid"`
+	Status          string `json:"status"`
+	Title           string `json:"title"`
+	Tracks          int    `json:"tracks"`
+}
+
+// RetagRequest defines model for RetagRequest.
+type RetagRequest struct {
+	Files []struct {
+		MediaObjectId int64  `json:"media_object_id"`
+		RootFolderId  int64  `json:"root_folder_id"`
+		Token         string `json:"token"`
+	} `json:"files"`
+	Release string `json:"release"`
 }
 
 // Role defines model for Role.
@@ -16310,6 +16382,11 @@ type RemoveWorkJSONBody struct {
 	Exclude *bool `json:"exclude,omitempty"`
 }
 
+// PreviewRetagParams defines parameters for PreviewRetag.
+type PreviewRetagParams struct {
+	Release string `form:"release" json:"release"`
+}
+
 // SearchWorkJSONBody defines body for SearchWork for application/json ContentType.
 type SearchWorkJSONBody map[string]string
 
@@ -16922,6 +16999,9 @@ type SetWorkReleaseFiltersJSONRequestBody = SetWorkReleaseFiltersJSONBody
 
 // RemoveWorkJSONRequestBody defines body for RemoveWork for application/json ContentType.
 type RemoveWorkJSONRequestBody RemoveWorkJSONBody
+
+// RetagWorkJSONRequestBody defines body for RetagWork for application/json ContentType.
+type RetagWorkJSONRequestBody = RetagRequest
 
 // SearchWorkJSONRequestBody defines body for SearchWork for application/json ContentType.
 type SearchWorkJSONRequestBody SearchWorkJSONBody
@@ -18509,6 +18589,15 @@ type ServerInterface interface {
 	// RequestWorkSearch Ask for an automatic search of a work already in the library; an administrator approves, which runs the search.
 	// (POST /works/{id}/request-search)
 	RequestWorkSearch(w http.ResponseWriter, r *http.Request, id int64)
+	// PreviewRetag Per file, what retagging to the release would change, or why the file is left alone (manage access).
+	// (GET /works/{id}/retag)
+	PreviewRetag(w http.ResponseWriter, r *http.Request, id int64, params PreviewRetagParams)
+	// RetagWork Write the previewed changes of the listed files; a file or release that no longer matches its token is left alone (manage access).
+	// (POST /works/{id}/retag)
+	RetagWork(w http.ResponseWriter, r *http.Request, id int64)
+	// ListRetagReleases The releases an album's files can be retagged to, as the metadata provider lists them (manage access).
+	// (GET /works/{id}/retag/releases)
+	ListRetagReleases(w http.ResponseWriter, r *http.Request, id int64)
 	// SearchWork Interactive search: ask every enabled indexer for what the scope names (the work's own item, one group, or one part of a group) and record a decision per release. Nothing is sent. With a body, searches those terms instead, keyed by the media type's search_terms; a release matching them counts as matching the work.
 	// (POST /works/{id}/search)
 	SearchWork(w http.ResponseWriter, r *http.Request, id int64, params SearchWorkParams)
@@ -21679,6 +21768,24 @@ func (_ Unimplemented) RemoveWork(w http.ResponseWriter, r *http.Request, id int
 // RequestWorkSearch Ask for an automatic search of a work already in the library; an administrator approves, which runs the search.
 // (POST /works/{id}/request-search)
 func (_ Unimplemented) RequestWorkSearch(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewRetag Per file, what retagging to the release would change, or why the file is left alone (manage access).
+// (GET /works/{id}/retag)
+func (_ Unimplemented) PreviewRetag(w http.ResponseWriter, r *http.Request, id int64, params PreviewRetagParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RetagWork Write the previewed changes of the listed files; a file or release that no longer matches its token is left alone (manage access).
+// (POST /works/{id}/retag)
+func (_ Unimplemented) RetagWork(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListRetagReleases The releases an album's files can be retagged to, as the metadata provider lists them (manage access).
+// (GET /works/{id}/retag/releases)
+func (_ Unimplemented) ListRetagReleases(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -36610,6 +36717,100 @@ func (siw *ServerInterfaceWrapper) RequestWorkSearch(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// PreviewRetag operation middleware
+func (siw *ServerInterfaceWrapper) PreviewRetag(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewRetagParams
+
+	// ------------- Required query parameter "release" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "release", r.URL.Query(), &params.Release, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "release"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "release", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewRetag(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetagWork operation middleware
+func (siw *ServerInterfaceWrapper) RetagWork(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetagWork(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRetagReleases operation middleware
+func (siw *ServerInterfaceWrapper) ListRetagReleases(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRetagReleases(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SearchWork operation middleware
 func (siw *ServerInterfaceWrapper) SearchWork(w http.ResponseWriter, r *http.Request) {
 
@@ -38235,6 +38436,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/library/tags/changes/{runId}/restore", wrapper.RestoreTags)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/works/{id}/retag/releases", wrapper.ListRetagReleases)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/works/{id}/retag", wrapper.PreviewRetag)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/works/{id}/retag", wrapper.RetagWork)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/library/findings/dismiss", wrapper.DismissFindings)

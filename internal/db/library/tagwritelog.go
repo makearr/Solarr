@@ -92,6 +92,22 @@ func (l TagLog) Forget(ctx context.Context, runID string, file TaggedFile) error
 	})
 }
 
+// pinnedValue matches no file, so the automatic writer holds a field a person retagged instead of putting its own value back.
+const pinnedValue = "\x00pinned"
+
+// WorkFiles are the files of a work that are present.
+func (l TagLog) WorkFiles(ctx context.Context, workID int64) ([]TaggedFile, error) {
+	rows, err := librarydb.New(l.store.Read()).ListWorkTagFiles(ctx, workID)
+	if err != nil {
+		return nil, fmt.Errorf("library: files of work %d: %w", workID, err)
+	}
+	out := make([]TaggedFile, len(rows))
+	for i, row := range rows {
+		out[i] = TaggedFile{MediaObjectID: row.MediaObjectID, RootFolderID: row.RootFolderID, RelPath: row.RelPath}
+	}
+	return out, nil
+}
+
 // Wrote is what was last written to each field of a file, and whether a picture was ever embedded.
 func (l TagLog) Wrote(ctx context.Context, file TaggedFile) (map[string]string, bool, error) {
 	rows, err := librarydb.New(l.store.Read()).ListTagWritesOfFile(ctx, librarydb.ListTagWritesOfFileParams{
@@ -111,6 +127,9 @@ func (l TagLog) Wrote(ctx context.Context, file TaggedFile) (map[string]string, 
 			wrote = map[string]string{}
 		}
 		wrote[row.Field] = row.After
+		if TagRunKind(row.Kind) == TagRunRetag {
+			wrote[row.Field] = pinnedValue
+		}
 	}
 	return wrote, cover, nil
 }

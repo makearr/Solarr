@@ -2,7 +2,7 @@ import { ReplacementHistory } from "./ReplacementHistory";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FilePen, Filter, Layers, Library, ListChecks, ListOrdered, Pencil, RefreshCw, Search, Trash2, UserRound, FolderInput } from "lucide-react";
+import { Disc3, FilePen, Filter, Layers, Library, ListChecks, ListOrdered, Pencil, RefreshCw, Search, Trash2, UserRound, FolderInput } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -35,6 +35,7 @@ import { statusLabel, useQueue, GLANCE_REFRESH_MS } from "../Queue";
 import { CrossoverBadges, CrossoverDialog, CrossoverGuestRows, useWorkCrossovers } from "../Crossovers";
 import { useLibrary } from "@/lib/useLibrary";
 import { EditWork } from "./EditWork";
+import { RetagDialog } from "./RetagDialog";
 import { NumberingDialog, useNumberingChoices } from "./NumberingDialog";
 import { CoverageDialog } from "./CoverageDialog";
 import { ReleaseFiltersDialog } from "./ReleaseFiltersDialog";
@@ -243,6 +244,7 @@ function WorkHeader({
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [retagging, setRetagging] = useState(false);
   const [movingLibrary, setMovingLibrary] = useState(false);
   const [collecting, setCollecting] = useState(false);
   const library = useLibrary(categoryId ?? "");
@@ -509,6 +511,11 @@ function WorkHeader({
                 {t("action.renamePreview")}
               </Button>
             )}
+            {administrator && info?.retags_releases && (
+              <Button icon={<Disc3 aria-hidden className="size-4" />} onClick={() => setRetagging(true)}>
+                {t("retag.title")}
+              </Button>
+            )}
             {administrator && categoryId !== undefined && (
               <Button icon={<FolderInput aria-hidden className="size-4" />} onClick={() => setMovingLibrary(true)}>
                 {t("workIndex.moveToLibrary")}
@@ -551,6 +558,7 @@ function WorkHeader({
           <RenamePlanner categoryId={Number(categoryId)} workId={work.id} previewAtOnce />
         </Dialog>
       )}
+      {retagging && <RetagDialog workId={work.id} title={work.title} onClose={() => setRetagging(false)} />}
       {movingLibrary && categoryId !== undefined && (
         <LibraryMoveDialog
           subject={{ workId: work.id, title: work.title }}

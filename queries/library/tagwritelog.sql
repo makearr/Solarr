@@ -10,10 +10,11 @@ ON CONFLICT (run_id, root_folder_id) DO UPDATE SET
 
 -- What was written to a file before, by its id or by the place it sits, oldest first.
 -- name: ListTagWritesOfFile :many
-SELECT field, after FROM tag_write_log
-WHERE media_object_id = sqlc.arg(media_object_id)
-   OR (root_folder_id = sqlc.arg(root_folder_id) AND rel_path = sqlc.arg(rel_path))
-ORDER BY id;
+SELECT l.field, l.after, r.kind FROM tag_write_log l
+JOIN tag_write_run r ON r.run_id = l.run_id AND r.root_folder_id = l.root_folder_id
+WHERE l.media_object_id = sqlc.arg(media_object_id)
+   OR (l.root_folder_id = sqlc.arg(root_folder_id) AND l.rel_path = sqlc.arg(rel_path))
+ORDER BY l.id;
 
 -- name: CountTagWritesOfRunFile :one
 SELECT CAST(COUNT(*) AS INTEGER) AS writes FROM tag_write_log
@@ -52,3 +53,10 @@ WHERE run_id = sqlc.arg(run_id) AND root_folder_id = sqlc.arg(root_folder_id);
 SELECT rel_path FROM library_path
 WHERE media_object_id = sqlc.arg(media_object_id) AND root_folder_id = sqlc.arg(root_folder_id) AND missing_since IS NULL
 ORDER BY is_primary DESC, id LIMIT 1;
+
+-- The present files of one work, for the retag preview.
+-- name: ListWorkTagFiles :many
+SELECT lp.media_object_id, lp.root_folder_id, lp.rel_path FROM work_file f
+JOIN library_path lp ON lp.media_object_id = f.media_object_id
+WHERE f.work_id = sqlc.arg(work_id) AND lp.missing_since IS NULL
+ORDER BY lp.rel_path, lp.id;

@@ -121,3 +121,16 @@ Library conversion runs `ffmpeg` under `nice -n 19` and `ionice -c 3` in its own
 ## Defective files
 
 The probe marks a file defective when it is empty, when ffprobe cannot read it on two attempts, or when the last eight seconds of a video or audio file do not decode (a download cut short; `ffmpeg -xerror`, skipped under 30 seconds and when Settings, General, "Check the end of each file" is off). A later good probe clears the mark. `file_defect` holds the reason and the tool's message; a library's Files, Defective page lists them and offers Re-request (recycle bin, the items they satisfied are wanted again, the works are searched where searching is allowed) and Delete (recycle bin). Both use the one recycle engine, so nothing is lost. Comic archives (cbz, cbr, cb7, cbt) are checked by the comic module's own probe at scan time: an unreadable archive is "unreadable", one with no page image "empty".
+
+### Retag to a release
+
+An album's page offers its releases; the preview asks the helper for a dry run (`replace` with `dry`) over every
+file and lists the changes to disc and track numbers, totals, date, release id, label, barcode and catalogue number.
+
+- A file is placed by its recording id, else by disc, number and title together, never by the number alone; two
+  files on one track place neither. Unplaced, read-only, unreadable and download-linked files are listed and left.
+- What the release does not say stays in the file.
+- Applying previews again and writes only files whose token (path, size, mtime, changes) is unchanged, guarded by
+  the value each field held. The writes are in the tag log as a retag, so each can be undone, and the automatic
+  writer no longer overwrites those fields.
+- The album in Solarr stays matched as before: tracklist and wanted state do not move to the chosen release.
