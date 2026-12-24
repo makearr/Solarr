@@ -180,6 +180,8 @@ folder-sibling rule, the track search, the part alignment and the release search
   after the part's own recording.
 - A tribute, cover or karaoke act the files do not name is never taken for the artist.
 
+The add search applies the same words to order its results: a tribute, karaoke or re-recorded hit the query did not name is listed after the rest, never dropped.
+
 ## Writing systems
 
 Fullwidth and halfwidth forms, Traditional and Simplified Chinese, letters spaced out one by one and a Cyrillic "Я"

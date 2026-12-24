@@ -24,6 +24,13 @@ func DerivativeAct(source, credit string) bool {
 // DerivativeRelease is DerivativeAct for a release or folder name, by the narrower list.
 func DerivativeRelease(source, name string) bool { return namesUnasked(source, name, derivativeActs) }
 
+var rerecordings = []string{"rerecorded", "re recorded", "rerecording", "re recording"}
+
+// StandIn says a search result is another act's take on what was asked for, or a later take of it.
+func StandIn(query, title, credit string) bool {
+	return DerivativeAct(query, credit) || DerivativeRelease(query, title) || namesUnasked(query, title, rerecordings)
+}
+
 func namesUnasked(source, found string, list []string) bool {
 	padded := func(text string) string {
 		return " " + titlekey.Fold(strings.ReplaceAll(text, "_", " "), titlekey.Words) + " "
