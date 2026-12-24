@@ -774,7 +774,7 @@ function WholeParts({ work, info, words, categoryId, actions, focusRef }: { work
           {parts.filter((part) => part.file).length}/{parts.length}
         </span>
       </header>
-      <PartTable parts={parts} group={undefined} categoryId={categoryId} info={info} words={words} actions={{ ...actions, onGrab: undefined, onInteractive: undefined }} focusRef={focusRef} />
+      <PartTable parts={parts} group={undefined} categoryId={categoryId} info={info} words={words} actions={{ ...actions, onGrab: undefined, onInteractive: undefined }} focusRef={focusRef} workOut={group?.next_out} />
     </section>
   );
 }

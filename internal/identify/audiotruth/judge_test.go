@@ -23,8 +23,8 @@ func TestJudgeSlices(t *testing.T) {
 		{"the only slice walled", []model.BandLevel{wall}, OriginSuspect},
 		{"one with top end clears", []model.BandLevel{wall, open, wall}, OriginNone},
 		{"nothing readable", []model.BandLevel{quiet, quiet}, OriginUnknown},
-		{"at the ceiling with too small a cliff", []model.BandLevel{slice(-60, -85), slice(-60, -85)}, OriginNone},
-		{"just above the ceiling", []model.BandLevel{slice(-40, -84.9), slice(-40, -84.9)}, OriginNone},
+		{"loud treble leaves noise above the wall", []model.BandLevel{slice(-40, -70), slice(-40, -70)}, OriginSuspect},
+		{"a steep but natural roll-off", []model.BandLevel{slice(-40, -69.9), slice(-40, -69.9)}, OriginNone},
 	}
 	for _, c := range cases {
 		if got := JudgeSlices(c.slices); got != c.want {

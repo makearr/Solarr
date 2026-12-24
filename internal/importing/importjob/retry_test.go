@@ -127,9 +127,14 @@ func TestPlaceUnplaced_RetriesAWaitingUnitAsTheWorkItResolvedTo(t *testing.T) {
 		t.Fatal(err)
 	}
 	recorder := &heldRecorder{work: work}
-	manual := importjob.NewManualCommitter(fx.fsys, fx.sessions(), library.NewPacks(fx.store), func(int64) batch.Importer { return recorder })
+	followed := 0
+	manual := importjob.NewManualCommitter(fx.fsys, fx.sessions(), library.NewPacks(fx.store), func(int64) batch.Importer { return recorder }).
+		WithCommitted(func(context.Context) { followed++ })
 	if placed, errs := manual.PlaceUnplaced(t.Context(), sessionID); placed != 1 || len(errs) != 0 {
 		t.Fatalf("placed %d, errs %v; want the unit placed", placed, errs)
+	}
+	if followed != 1 {
+		t.Errorf("what follows an import was queued %d times, want once", followed)
 	}
 	if len(recorder.requests) != 1 || recorder.requests[0].WorkID != work || recorder.requests[0].As != nil {
 		t.Errorf("requests = %+v, want one for work %d with nothing to look up", recorder.requests, work)

@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/moving/renamejob"
@@ -52,6 +53,9 @@ type UnidentifiedResolver struct {
 	PlacingFiles func(mediaType string) (media.PlacingFiles, bool)
 	Clock        clock.Clock
 	Rematching   func(mediaType string) (media.Rematching, bool)
+	Desired      library.Desired
+	// Monitor wants a whole work; a rematch calls it when the work the files came from was wanted.
+	Monitor func(ctx context.Context, workID int64) error
 	// Moves, FS and Objects carry a file into a library its folder does not serve.
 	Moves   renamejob.Engine
 	FS      fsx.FS
@@ -130,6 +134,12 @@ func (a UnidentifiedResolver) RematchWork(ctx context.Context, workID, categoryI
 			return 0, fmt.Errorf("%w: %s does not hold these files", apiserver.ErrInvalidChoice, category.Name)
 		}
 	}
+	// Read first: a work left without files goes away with its wanted state.
+	items, err := a.Desired.AlbumItemsForWork(ctx, workID)
+	if err != nil {
+		return 0, err
+	}
+	wanted := slices.ContainsFunc(items, func(item librarydb.DesiredItem) bool { return item.Monitored == 1 })
 	target, err := rematcher.Rematch(ctx, categoryID, workID, media.Placement{Provider: provider, ExternalID: externalID})
 	switch {
 	case errors.Is(err, media.ErrNotWired):
@@ -138,8 +148,15 @@ func (a UnidentifiedResolver) RematchWork(ctx context.Context, workID, categoryI
 		return 0, fmt.Errorf("%w: these files are that album already", apiserver.ErrInvalidChoice)
 	case errors.Is(err, media.ErrRefused):
 		return 0, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
+	case err != nil:
+		return target, err
 	}
-	return target, err
+	if wanted {
+		if err := a.Monitor(ctx, target); err != nil {
+			return 0, fmt.Errorf("the files moved, but the album they moved to is not monitored: %w", err)
+		}
+	}
+	return target, nil
 }
 
 // MoveUnidentified moves a queued file under the same path into a root folder of a library its own folder does not serve.

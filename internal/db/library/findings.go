@@ -193,6 +193,15 @@ func (f Findings) List(ctx context.Context, filter FindingFilter, beforeID int64
 	return findingsFromRows(rows)
 }
 
+// OfFile are the findings about one file in a state.
+func (f Findings) OfFile(ctx context.Context, mediaObjectID int64, state findings.State) ([]Finding, error) {
+	rows, err := librarydb.New(f.store.Read()).ListFileFindings(ctx, librarydb.ListFileFindingsParams{SubjectID: mediaObjectID, State: string(state)})
+	if err != nil {
+		return nil, fmt.Errorf("library: list findings of file %d: %w", mediaObjectID, err)
+	}
+	return findingsFromRows(rows)
+}
+
 // Batch pages through what one fix run fixed, by id.
 func (f Findings) Batch(ctx context.Context, batchID string, afterID int64, limit int) ([]Finding, error) {
 	rows, err := librarydb.New(f.store.Read()).ListFindingsByBatch(ctx, librarydb.ListFindingsByBatchParams{BatchID: batchID, AfterID: afterID, PageSize: int64(limit)})

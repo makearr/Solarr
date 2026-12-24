@@ -66,15 +66,9 @@ func (p *process) registerImportJob(registry *jobs.Registry, executor *jobs.Exec
 			}
 			return slices.ContainsFunc(detail.Parts, func(part library.PartDetail) bool { return part.Part.ID == partID && part.File != nil }), nil
 		},
-		// A new edition's tracklist is what lets the placed files count towards the album.
-		OnCommitted: func(ctx context.Context) {
-			_, _ = p.enrichmentPass(ctx, false)
-			p.requestCategoryCounts(ctx)
-			p.enqueueAnalyze(ctx)
-			p.settleAfterImport(ctx)
-		},
-		Clock:  clock.NewSystem(),
-		Logger: p.logger,
+		OnCommitted: p.afterImport,
+		Clock:       clock.NewSystem(),
+		Logger:      p.logger,
 	})
 	executor.Handle(importjob.JobType, job)
 	if err := registry.Register(importjob.RetryDefinition); err != nil {
@@ -198,7 +192,16 @@ func (p *process) manualCommitter() importjob.ManualCommitter {
 			return 0
 		}
 		return module.Descriptor().GuessFloor
-	})
+	}).WithCommitted(p.afterImport)
+}
+
+// afterImport queues what follows files placed by an import or by hand. A new edition's tracklist is what lets them
+// count towards the album.
+func (p *process) afterImport(ctx context.Context) {
+	_, _ = p.enrichmentPass(ctx, false)
+	p.requestCategoryCounts(ctx)
+	p.enqueueAnalyze(ctx)
+	p.settleAfterImport(ctx)
 }
 
 // probeMeasured is what ffprobe measured of one file, for the import rules (sample by runtime, no audio track).

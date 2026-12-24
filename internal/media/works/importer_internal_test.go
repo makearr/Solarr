@@ -85,3 +85,38 @@ func TestMatchUnits_NamesOnlyShowTheWorkTheNamesResolveTo(t *testing.T) {
 		t.Errorf("a unit the names cannot place matched: %+v", none[0])
 	}
 }
+
+// named resolves the unit whose first file has the name, and no other.
+type named struct {
+	UnitPlacer
+	file string
+}
+
+func (n named) MatchUnits(_ context.Context, request batch.MatchRequest) []batch.UnitMatch {
+	matches := make([]batch.UnitMatch, len(request.Units))
+	for i, unit := range request.Units {
+		if unit.Media[0].RelPath == n.file {
+			matches[i] = batch.UnitMatchOf(41, nil)
+		}
+	}
+	return matches
+}
+
+func TestImportBatch_ASmallClipBesideTheFilmIsLeftOut(t *testing.T) {
+	video := func(relPath string, small bool) inspect.Unit {
+		return inspect.Unit{Media: []inspect.File{{RelPath: relPath, SizeBytes: 10, Small: small}}}
+	}
+	importer := NewImporter(ImporterConfig{Noun: "film", Matcher: named{file: "Film/film.mkv"}})
+	units := []inspect.Unit{video("Film/film.mkv", false), video("Film/clip.mkv", true), video("Film/other.mkv", false), video("Else/clip.mkv", true)}
+	result, err := importer.ImportBatch(t.Context(), batch.Request{Units: units, UnitIDs: []int64{1, 2, 3, 4}, Preview: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const none = "no film of the library was found in it"
+	want := [][2]string{{library.UnitQueue, batch.ReasonPreview}, {library.UnitSkip, batch.ReasonClip}, {library.UnitQueue, none}, {library.UnitQueue, none}}
+	for index, decision := range result.Decisions {
+		if got := [2]string{decision.Decision, decision.Reason}; got != want[index] {
+			t.Errorf("%s = %v, want %v", units[index].Media[0].RelPath, got, want[index])
+		}
+	}
+}

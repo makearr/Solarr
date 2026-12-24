@@ -3,6 +3,7 @@ package review
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -39,9 +40,28 @@ func TestRematchWork_OnlyByALibraryThatHoldsTheFiles(t *testing.T) {
 		return works[0]
 	}
 	film, stray := workIn("Katupo", env.sourceRoot), workIn("Binip", env.destin)
+	var monitored []int64
+	env.resolver.Desired = library.NewDesired(env.store)
+	env.resolver.Monitor = func(_ context.Context, workID int64) error {
+		monitored = append(monitored, workID)
+		return nil
+	}
+	if _, err := env.resolver.Desired.EnsureAlbumItem(t.Context(), library.AlbumRequest{WorkID: film, CategoryID: env.films, ProfileID: 1, Monitored: true}); err != nil {
+		t.Fatal(err)
+	}
+	ignored := workIn("Ozumi", env.sourceRoot)
+	if _, err := env.resolver.Desired.EnsureAlbumItem(t.Context(), library.AlbumRequest{WorkID: ignored, CategoryID: env.films, ProfileID: 1}); err != nil {
+		t.Fatal(err)
+	}
 
 	if target, err := env.resolver.RematchWork(t.Context(), film, env.films, "tmdb", "9"); err != nil || target != film+1 {
 		t.Fatalf("RematchWork = %d, %v", target, err)
+	}
+	if _, err := env.resolver.RematchWork(t.Context(), ignored, env.films, "tmdb", "9"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(monitored, []int64{film + 1}) {
+		t.Errorf("monitored %v, want only what the monitored work's files moved to", monitored)
 	}
 	for name, try := range map[string]struct{ work, category int64 }{
 		"a library of another type":  {film, env.shows},
@@ -53,7 +73,7 @@ func TestRematchWork_OnlyByALibraryThatHoldsTheFiles(t *testing.T) {
 			t.Errorf("%s: err = %v, want refused", name, err)
 		}
 	}
-	if len(*calls) != 1 {
-		t.Errorf("rematched %v, want only the first", *calls)
+	if len(*calls) != 2 {
+		t.Errorf("rematched %v, want only the two allowed", *calls)
 	}
 }

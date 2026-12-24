@@ -163,7 +163,7 @@ export function IdentifyAs({
           }
           className="rounded-md bg-accent px-3 py-1.5 text-accent-ink disabled:opacity-50"
         >
-          {busy ? t("identifyAs.placing") : chosen ? t("identifyAs.placeItAs", { title: chosen.title }) : t("identifyAs.chooseA", { work: words.work ?? "" })}
+          {busy ? t("identifyAs.placing") : chosen ? t("identifyAs.placeItAs", { title: chosen.title }) : t("identifyAs.chooseA")}
         </button>
         {failed && <span className="text-xs text-danger">{failed}</span>}
       </div>

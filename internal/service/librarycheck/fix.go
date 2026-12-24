@@ -64,6 +64,8 @@ type resolution struct {
 	BlocklistID int64   `json:"blocklist_id,omitempty"`
 	// Tagged says the fix wrote tags, logged under the finding's batch.
 	Tagged bool `json:"tagged,omitempty"`
+	// With is the finding whose fix removed the file this one is about too; undoing either brings the file back.
+	With int64 `json:"with,omitempty"`
 }
 
 // Tagger writes the tag findings' fixes into one file and takes them back.
@@ -120,7 +122,11 @@ func (e *Engine) Fix(ctx context.Context, batchID string, selection Selection, p
 		}
 		switch reason {
 		case "":
-			outcome.Done++
+			closed, err := e.closedWith(ctx, finding)
+			if err != nil {
+				return err
+			}
+			outcome.Done += 1 + len(closed)
 		case asked:
 			outcome.Asked++
 			askedNow[finding.SubjectID] = true
@@ -257,6 +263,12 @@ func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Fin
 	if !moved {
 		return KeptNotOpen, nil
 	}
+	// The file's other problems leave with it, and come back with it.
+	siblings, err := e.takeSiblings(ctx, finding, batchID)
+	if err != nil {
+		_, moveErr := e.Findings.Move(context.WithoutCancel(ctx), finding.ID, findings.Fixed, findings.Open, "", "")
+		return "", errors.Join(err, moveErr)
+	}
 	result, err := e.Remover.Do(ctx, request)
 	done := resolution{By: byFix, BlockID: earlier}
 	for _, entry := range result.RecycledPaths {
@@ -273,10 +285,42 @@ func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Fin
 	if err != nil && len(done.Recycled) == 0 {
 		e.unblock(record, done)
 		_, moveErr := e.Findings.Move(record, finding.ID, findings.Fixed, findings.Open, "", "")
-		return "", errors.Join(err, moveErr)
+		return "", errors.Join(err, moveErr, e.moveAll(record, siblings, findings.Fixed, findings.Open, "", ""))
 	}
 	_, moveErr := e.Findings.Move(record, finding.ID, findings.Fixed, findings.Fixed, encode(done), batchID)
-	return "", errors.Join(err, moveErr)
+	settled := e.moveAll(record, siblings, findings.Fixed, findings.Fixed, encode(resolution{By: byFix, With: finding.ID}), batchID)
+	return "", errors.Join(err, moveErr, settled)
+}
+
+// takeSiblings takes the other open findings a removal of the same file answers.
+func (e *Engine) takeSiblings(ctx context.Context, finding library.Finding, batchID string) ([]library.Finding, error) {
+	open, err := e.Findings.OfFile(ctx, finding.SubjectID, findings.Open)
+	if err != nil {
+		return nil, err
+	}
+	siblings := slices.DeleteFunc(open, func(other library.Finding) bool {
+		check, found := findings.Lookup(other.Check)
+		return !found || check.Action != findings.Replace
+	})
+	return siblings, e.moveAll(ctx, siblings, findings.Open, findings.Fixed, findings.FixStarted, batchID)
+}
+
+func (e *Engine) moveAll(ctx context.Context, found []library.Finding, from, to findings.State, resolved, batchID string) error {
+	var failed error
+	for _, one := range found {
+		_, err := e.Findings.Move(ctx, one.ID, from, to, resolved, batchID)
+		failed = errors.Join(failed, err)
+	}
+	return failed
+}
+
+// closedWith are the findings the fix of this one closed along with it.
+func (e *Engine) closedWith(ctx context.Context, finding library.Finding) ([]library.Finding, error) {
+	fixed, err := e.Findings.OfFile(ctx, finding.SubjectID, findings.Fixed)
+	return slices.DeleteFunc(fixed, func(other library.Finding) bool {
+		done, ok := undoable(other)
+		return !ok || done.With != finding.ID
+	}), err
 }
 
 // fillTags fills one file's empty fields. The writer reads the file again itself and only ever fills.
@@ -460,7 +504,7 @@ func encode(done resolution) string {
 // undoable answers what a fix did to a finding it can still take back.
 func undoable(finding library.Finding) (resolution, bool) {
 	var done resolution
-	ok := finding.State == findings.Fixed && json.Unmarshal([]byte(finding.Resolution), &done) == nil && done.By == byFix && (len(done.Recycled) > 0 || done.Tagged)
+	ok := finding.State == findings.Fixed && json.Unmarshal([]byte(finding.Resolution), &done) == nil && done.By == byFix && (len(done.Recycled) > 0 || done.Tagged || done.With != 0)
 	return done, ok
 }
 
@@ -498,6 +542,25 @@ func (e *Engine) Undo(ctx context.Context, batchID string, findingID int64) (Out
 			outcome.keep(KeptNotUndoable)
 			return nil
 		}
+		if done.With != 0 {
+			// In a run its file's own finding brings both back.
+			if findingID == 0 {
+				return nil
+			}
+			main, err := e.Findings.Get(ctx, done.With)
+			if err != nil {
+				return fmt.Errorf("librarycheck: %w", err)
+			}
+			if done, ok = undoable(main); !ok || done.With != 0 {
+				outcome.keep(KeptNotUndoable)
+				return nil
+			}
+			finding = main
+		}
+		siblings, err := e.closedWith(ctx, finding)
+		if err != nil {
+			return err
+		}
 		if done.Tagged {
 			restored, err := e.restoreTags(ctx, finding)
 			if err != nil {
@@ -516,10 +579,13 @@ func (e *Engine) Undo(ctx context.Context, batchID string, findingID int64) (Out
 		if _, err := e.Findings.Move(ctx, finding.ID, findings.Fixed, findings.Dismissed, "", ""); err != nil {
 			return err
 		}
+		if err := e.moveAll(ctx, siblings, findings.Fixed, findings.Dismissed, "", ""); err != nil {
+			return err
+		}
 		if len(done.Recycled) > 0 {
 			rescan[finding.RootFolderID] = true
 		}
-		outcome.Done++
+		outcome.Done += 1 + len(siblings)
 		return nil
 	}
 	if findingID != 0 {

@@ -22,7 +22,9 @@ type MusicFiles struct {
 	Albums music.AlbumReader
 	Clock  clock.Clock
 	// Align puts re-pointed files on the album's own tracks.
-	Align  func(ctx context.Context, workID int64) error
+	Align func(ctx context.Context, workID int64) error
+	// Enrich fetches what a newly named album has: its tracklist, artist and cover.
+	Enrich func(ctx context.Context)
 	Logger *slog.Logger
 }
 
@@ -37,6 +39,7 @@ func (a MusicFiles) Rematch(ctx context.Context, categoryID, workID int64, place
 	if err := a.Align(ctx, target); err != nil {
 		a.Logger.Warn("rematched files not aligned on tracks", slog.Int64("work_id", target), slog.Any("error", err))
 	}
+	a.Enrich(ctx)
 	return target, nil
 }
 
@@ -65,6 +68,7 @@ func (a MusicFiles) PlaceFile(
 		workID = resolvedWorkID
 		resolved++
 	}
+	a.Enrich(ctx)
 	return workID, resolved, nil
 }
 

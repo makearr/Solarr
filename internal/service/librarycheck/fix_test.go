@@ -420,6 +420,52 @@ func TestFix_AFindingAnotherRunTookIsNotCounted(t *testing.T) {
 	}
 }
 
+// A file with several problems is one removal: every finding closes with it, and either one's undo sets all aside.
+func TestFixAndUndo_AFilesOtherFindingsGoWithIt(t *testing.T) {
+	both := []findings.Key{findings.AudioTruncated, findings.AudioCorrupt}
+	for name, chosen := range map[string]func(main, other int64) int64{
+		"the run":           func(int64, int64) int64 { return 0 },
+		"the fixed finding": func(main, _ int64) int64 { return main },
+		"the other finding": func(_, other int64) int64 { return other },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			facts := truncated()
+			facts.Lossless, facts.DecodeErrors = true, 3
+			f.measure(t, f.object, facts)
+			listed := func(state findings.State) []library.Finding {
+				found, err := f.engine.Findings.List(t.Context(), library.FindingFilter{State: state, Checks: both, RootFolderIDs: []int64{rootID}}, 0, 10)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return found
+			}
+			if open := listed(findings.Open); len(open) != 2 {
+				t.Fatalf("open = %+v, want both", open)
+			}
+			if outcome := f.fixSafe(t); outcome.Done != 2 || outcome.Kept != nil || f.exists() || len(listed(findings.Fixed)) != 2 {
+				t.Fatalf("outcome = %+v, fixed = %+v; want both closed", outcome, listed(findings.Fixed))
+			}
+			var main, other int64
+			for _, one := range listed(findings.Fixed) {
+				if one.Check == findings.AudioTruncated {
+					main = one.ID
+				} else {
+					other = one.ID
+				}
+			}
+			outcome, err := f.engine.Undo(t.Context(), "batch", chosen(main, other))
+			if err != nil || outcome.Done != 2 || outcome.Kept != nil || !f.exists() || len(listed(findings.Dismissed)) != 2 {
+				t.Fatalf("outcome = %+v, err = %v, dismissed = %+v; want both set aside", outcome, err, listed(findings.Dismissed))
+			}
+			f.measure(t, f.register(t), facts)
+			if open := listed(findings.Open); len(open) != 0 {
+				t.Errorf("open after a new scan = %+v, want none", open)
+			}
+		})
+	}
+}
+
 // A process that dies between marking a finding and removing its file must not hide the problem for a week.
 func TestFindings_AFixCutOffIsRaisedAgain(t *testing.T) {
 	f := newFixture(t)
