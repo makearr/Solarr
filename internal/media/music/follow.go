@@ -36,6 +36,7 @@ type ArtistSearch func(ctx context.Context, categoryID, personID int64) error
 // Discography is the provider as following an artist or a label needs it.
 type Discography interface {
 	ArtistReleaseGroups(ctx context.Context, priority musicbrainz.Priority, artistMBID string) ([]musicbrainz.ReleaseGroup, error)
+	ArtistReleaseGroupsByStatus(ctx context.Context, priority musicbrainz.Priority, artistMBID, status string) ([]musicbrainz.ReleaseGroup, error)
 	LabelReleaseGroups(ctx context.Context, priority musicbrainz.Priority, labelMBID string) ([]musicbrainz.ReleaseGroup, error)
 }
 
@@ -81,6 +82,11 @@ var followOptions = []media.FollowOption{
 			{Key: "Broadcast", Label: "Broadcasts"}, {Key: "Other", Label: "Other"}},
 	},
 	{
+		Key: "release_statuses", Label: "Release status", Many: true, Default: []string{statusOfficial},
+		Choices: []media.Choice{{Key: statusOfficial, Label: "Official"}, {Key: "promotion", Label: "Promotion"},
+			{Key: "bootleg", Label: "Bootleg"}, {Key: "pseudo-release", Label: "Pseudo-release"}},
+	},
+	{
 		Key: "exclude_secondary_types", Label: "Leave out", Many: true, Default: DefaultExcludedSecondaryTypes,
 		Choices: []media.Choice{{Key: "compilation", Label: "Compilations"}, {Key: "live", Label: "Live"}, {Key: "remix", Label: "Remixes"},
 			{Key: "dj-mix", Label: "DJ mixes"}, {Key: "mixtape", Label: "Mixtapes"}, {Key: "soundtrack", Label: "Soundtracks"},
@@ -106,12 +112,12 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 	if f.Discography == nil || f.Desired == nil {
 		return nil, ErrFollowNotWired
 	}
-	groups, since, err := f.releaseGroupsOf(musicbrainz.ForLibrary(ctx, follow.CategoryID), follow)
+	category, haveCategory := f.Categories.Category(follow.CategoryID)
+	filters := EffectiveFilters(follow.FiltersJSON, category, haveCategory)
+	groups, since, err := f.releaseGroupsOf(musicbrainz.ForLibrary(ctx, follow.CategoryID), follow, filters.statuses())
 	if err != nil {
 		return nil, err
 	}
-	category, haveCategory := f.Categories.Category(follow.CategoryID)
-	filters := EffectiveFilters(follow.FiltersJSON, category, haveCategory)
 	groups, listed := f.withListedByLidarr(ctx, follow, groups)
 	var admitted []musicbrainz.ReleaseGroup
 	var keys []heldKey
@@ -321,7 +327,7 @@ func (f Following) addVideo(ctx context.Context, follow media.Follow, category s
 
 // releaseGroupsOf browses the subject's release groups: an artist's whole discography, a label's catalogue from
 // shortly before the follow on unless it asked for the back catalogue.
-func (f Following) releaseGroupsOf(ctx context.Context, follow media.Follow) ([]musicbrainz.ReleaseGroup, string, error) {
+func (f Following) releaseGroupsOf(ctx context.Context, follow media.Follow, statuses []string) ([]musicbrainz.ReleaseGroup, string, error) {
 	switch follow.SubjectType {
 	case "person":
 		artistMBID, ok, err := f.People.ExternalIDFor(ctx, follow.SubjectID, ProviderArtist)
@@ -334,7 +340,7 @@ func (f Following) releaseGroupsOf(ctx context.Context, follow media.Follow) ([]
 		if !hasDiscography(artistMBID) {
 			return nil, "", ErrNoDiscography
 		}
-		groups, err := f.Discography.ArtistReleaseGroups(ctx, musicbrainz.PriorityBackfill, artistMBID)
+		groups, err := f.discographyByStatus(ctx, artistMBID, statuses)
 		if err != nil {
 			return nil, "", fmt.Errorf("musicbrainz: %w", err)
 		}
@@ -359,6 +365,37 @@ func (f Following) releaseGroupsOf(ctx context.Context, follow media.Follow) ([]
 		return groups, since, nil
 	}
 	return nil, "", nil
+}
+
+// discographyByStatus is the artist's release groups holding a release of one of the statuses, each once.
+func (f Following) discographyByStatus(ctx context.Context, artistMBID string, statuses []string) ([]musicbrainz.ReleaseGroup, error) {
+	switch {
+	case !slices.ContainsFunc(releaseStatuses, func(status string) bool { return !slices.Contains(statuses, status) }):
+		return f.Discography.ArtistReleaseGroups(musicbrainz.WithBootlegOnlyGroups(ctx), musicbrainz.PriorityBackfill, artistMBID)
+	case slices.Equal(statuses, []string{statusOfficial}):
+		return f.Discography.ArtistReleaseGroups(musicbrainz.WithoutBootlegOnlyGroups(ctx), musicbrainz.PriorityBackfill, artistMBID)
+	}
+	var groups []musicbrainz.ReleaseGroup
+	seen := map[string]bool{}
+	for _, status := range statuses {
+		var found []musicbrainz.ReleaseGroup
+		var err error
+		if status == statusOfficial {
+			found, err = f.Discography.ArtistReleaseGroups(musicbrainz.WithoutBootlegOnlyGroups(ctx), musicbrainz.PriorityBackfill, artistMBID)
+		} else {
+			found, err = f.Discography.ArtistReleaseGroupsByStatus(ctx, musicbrainz.PriorityBackfill, artistMBID, status)
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, group := range found {
+			if !seen[group.MBID] {
+				seen[group.MBID] = true
+				groups = append(groups, group)
+			}
+		}
+	}
+	return groups, nil
 }
 
 // AddFollowed implements media.Following: the release group becomes a work with a monitored album item.
@@ -407,6 +444,11 @@ func EffectiveFilters(followFiltersJSON string, category settings.Category, have
 	if haveCategory && filters.IncludePrimaryTypes == nil && category.MonitorReleaseTypes != nil {
 		types := category.MonitorReleaseTypes
 		filters.IncludePrimaryTypes = &types
+	}
+	// A library that lists bootleg-only releases follows every status.
+	if haveCategory && filters.ReleaseStatuses == nil && category.IncludeBootlegOnly {
+		every := releaseStatuses
+		filters.ReleaseStatuses = &every
 	}
 	return filters
 }

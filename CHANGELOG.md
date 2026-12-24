@@ -7,6 +7,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 - Folders whose album tags say little are identified by the ISRC codes (and Spotify links, with your Spotify credential) their files carry.
 - A music download that turns out to be another album is still imported, but the release is blocklisted and the wanted album is searched again (after a second such download only later); History says what it turned out to be.
+- Following an artist has a **Release status** choice: official releases only by default (every status in a library that lists bootleg-only releases), with promotion, bootleg and pseudo-release to tick.
 - Searching for music to add lists tributes, karaoke and re-recordings below the originals, unless you search for them.
 - Names in other writing systems no longer count against a match: a Japanese, Chinese or Russian spelling beside a Latin one is treated as unknown, artist aliases are used when judging releases, and fullwidth, Traditional Chinese and kana spellings are recognised.
 - Matching tells recordings apart better: an instrumental, karaoke, remix or other mix is no longer taken for the song (nor a tribute or karaoke act for the artist, or "Vol. 3" for "Vol. 2"), while remasters, dash-written versions ("Song - Live") and live albums are still recognised.

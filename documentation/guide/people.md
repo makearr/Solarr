@@ -35,6 +35,9 @@ library.
 | A network | Its new series |
 | A label | What it releases from then on, or its back catalogue, up to 25 albums a run, with the release types you tick |
 
+- An artist follow takes an album only when it holds a release of a ticked **Release status**. Official (which covers
+  releases MusicBrainz gives no status) is the default; a library that lists bootleg-only releases takes every status.
+  What the library already holds or wants is never removed by it. A label's follow has no status choice.
 - A TV follow adds at most five series each time it runs, with the monitor choice you set. Older works come only
   if you ask for the back catalogue.
 - Before you follow, the panel lists the series it would add right now (and how many already are in your

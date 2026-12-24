@@ -157,6 +157,32 @@
       {
         "choices": [
           {
+            "key": "official",
+            "label": "Official"
+          },
+          {
+            "key": "promotion",
+            "label": "Promotion"
+          },
+          {
+            "key": "bootleg",
+            "label": "Bootleg"
+          },
+          {
+            "key": "pseudo-release",
+            "label": "Pseudo-release"
+          }
+        ],
+        "default": [
+          "official"
+        ],
+        "key": "release_statuses",
+        "label": "Release status",
+        "many": true
+      },
+      {
+        "choices": [
+          {
             "key": "compilation",
             "label": "Compilations"
           },

@@ -640,6 +640,32 @@ func (d direct) ArtistReleaseGroups(ctx context.Context, artistMBID string) ([]R
 	return all, nil
 }
 
+// ArtistReleaseGroupsByStatus implements StatusDiscography by the release browse, which the release-group browse
+// cannot narrow by status; each group once, bounded like the discography itself.
+func (d direct) ArtistReleaseGroupsByStatus(ctx context.Context, artistMBID, status string) ([]ReleaseGroup, error) {
+	var all []ReleaseGroup
+	seen := map[string]bool{}
+	for page := range artistReleaseGroupsMaxPages {
+		offset := page * artistReleaseGroupsPageSize
+		requestURL := fmt.Sprintf("%s/release?artist=%s&status=%s&inc=release-groups&limit=%d&offset=%d&fmt=json",
+			d.baseURL, url.QueryEscape(artistMBID), url.QueryEscape(status), artistReleaseGroupsPageSize, offset)
+		var parsed directLiveReleases
+		if err := getJSON(ctx, d.client, requestURL, &parsed); err != nil {
+			return nil, fmt.Errorf("musicbrainz: %s releases of %s: %w", status, artistMBID, err)
+		}
+		for _, release := range parsed.Releases {
+			if group := release.ReleaseGroup; group.ID != "" && !seen[group.ID] {
+				seen[group.ID] = true
+				all = append(all, group.group())
+			}
+		}
+		if len(parsed.Releases) < artistReleaseGroupsPageSize || offset+len(parsed.Releases) >= parsed.ReleaseCount {
+			break
+		}
+	}
+	return all, nil
+}
+
 type directLabel struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`

@@ -21,7 +21,16 @@ type SubscriptionFilters struct {
 
 	// ExcludeSecondaryTypes overrides the default; a pointer so an explicit empty list (exclude nothing) differs from absent, which gets the default, never a silent exclude-nothing.
 	ExcludeSecondaryTypes *[]string `json:"exclude_secondary_types,omitempty"`
+
+	// ReleaseStatuses is which of MusicBrainz's release statuses a release group may be brought in by; absent takes the library's.
+	ReleaseStatuses *[]string `json:"release_statuses,omitempty"`
 }
+
+// statusOfficial also stands for a release with no known status, which MusicBrainz lists with the official ones.
+const statusOfficial = "official"
+
+// releaseStatuses is Lidarr's "release statuses" list.
+var releaseStatuses = []string{statusOfficial, "promotion", "bootleg", "pseudo-release"}
 
 // studioAlbumType is Lidarr's name for "no secondary type": allowing it excludes nothing, so it never becomes an exclusion.
 const studioAlbumType = "studio"
@@ -63,6 +72,14 @@ func (f SubscriptionFilters) exclusions() []string {
 		return *f.ExcludeSecondaryTypes
 	}
 	return DefaultExcludedSecondaryTypes
+}
+
+// statuses is the follow's own choice, else official only.
+func (f SubscriptionFilters) statuses() []string {
+	if f.ReleaseStatuses != nil {
+		return *f.ReleaseStatuses
+	}
+	return []string{statusOfficial}
 }
 
 // inclusions is the effective primary-type list, the subscription's own
