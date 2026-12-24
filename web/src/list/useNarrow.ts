@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 
 // Below this a dense table stops being readable and becomes cards (section 21.8).
-export const NARROW = 700;
+export const NARROW = 768;
 
-// Below this the sidebar collapses to icons (section 21.8's 700-1100px row).
-export const SIDEBAR_COLLAPSE = 1100;
+// Below this the sidebar collapses to icons (section 21.8's 768-1024px row).
+export const SIDEBAR_COLLAPSE = 1024;
 
 /** Tracks whether the viewport is at or below a max-width breakpoint. */
 function useBelow(px: number): boolean {

@@ -1,4 +1,4 @@
-import { t, tOr, vocabularyOf } from "@/lib/i18n";
+import { t, vocabularyOf } from "@/lib/i18n";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,7 +7,9 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { mediaTypeName } from "@/lib/mediaTypeIcon";
 import { invalidateWorkLists, useCategories, useLanguageProfiles, useQualityProfiles, useRootFolders } from "@/lib/resources";
+import { settingHelp, settingName } from "@/lib/settingWords";
 import { usePreference } from "@/lib/usePreference";
+import { useTier } from "@/lib/useTier";
 import { useMediaType, useMediaTypes, type MediaTypeInfo } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
 import { RemoveButton } from "@/ui/RemoveButton";
@@ -16,6 +18,8 @@ import { inputStyle, labelStyle } from "@/ui/form";
 import { Card } from "./SettingsCard";
 import { AddLibraryForm } from "./NewLibrary";
 import { KindSelect } from "./LibraryKindSelect";
+import { LibrarySettingControl } from "./LibrarySettingControl";
+import { cardsOf, changedValues, shownSettings, type Definition, type Values } from "./librarySettingsForm";
 import { DefaultLanguagesEditor } from "./DefaultLanguages";
 import { LibraryLanguageSelect, LibraryTargetSelect } from "./LibraryTargetSelect";
 import { useConfirm } from "@/ui/useConfirm";
@@ -24,22 +28,6 @@ import { Failed, ReadFailed } from "@/ui/Failed";
 
 type Category = components["schemas"]["LibraryCategory"];
 type CategorySettings = components["schemas"]["CategorySettings"];
-type MonitorDiscovered = components["schemas"]["CategorySettings"]["monitor_discovered"];
-type TVMonitor = NonNullable<components["schemas"]["CategorySettings"]["tv_monitor"]>;
-
-// The limits a library may set, as the youngest viewer age a work admits and the ratings that are that age.
-const RATING_CHOICES: readonly [number | null, string][] = [
-  [null, t("categories.noLimit")],
-  [0, t("categories.allAgesGTvYTv")],
-  [7, "7 (PG, TV-Y7)"],
-  [10, "10 (TV-PG)"],
-  [12, "12 (12A, FSK 12)"],
-  [13, "13 (PG-13)"],
-  [14, "14 (TV-14)"],
-  [16, "16 (FSK 16)"],
-  [17, "17 (R, TV-MA)"],
-  [18, "18 (NC-17, FSK 18)"],
-];
 
 /** The policy boundary for naming, profiles and access (ADR-27). Section 21.14's
  *  "no POST /categories at all" gap: standing one up used to need a hand-written
@@ -376,7 +364,7 @@ function Row({
 }
 
 // Lazy-loaded on "Edit": the list itself renders from the lean LibraryCategory,
-// which carries none of priority_rank/the two profile ids/monitor_discovered.
+// which carries none of priority_rank/the two profile ids.
 export function EditCategoryForm({
   categoryId,
   isFurtherType = false,
@@ -394,10 +382,16 @@ export function EditCategoryForm({
     // The form keeps what it opens with, so it never opens on an answer from before another control changed the library.
     gcTime: 0,
   });
+  const settings = useQuery({
+    queryKey: ["librarySettings", categoryId],
+    queryFn: () => ok(api.GET("/libraries/{id}/settings", { params: { path: { id: categoryId } } })),
+    refetchOnMount: "always",
+  });
   const qualityProfiles = useQualityProfiles();
   const languageProfiles = useLanguageProfiles();
 
-  if (detail.isLoading) return <p className="text-xs text-ink-muted">{t("mediaServers.loading")}</p>;
+  if (settings.isError) return <p className="text-xs text-danger">{t("categories.thisLibraryCouldNot")}</p>;
+  if (detail.isLoading || !settings.isFetchedAfterMount || !settings.data) return <p className="text-xs text-ink-muted">{t("mediaServers.loading")}</p>;
   if (detail.error !== null || !detail.data) {
     return <p className="text-xs text-danger">{t("categories.thisLibraryCouldNot")}</p>;
   }
@@ -407,6 +401,7 @@ export function EditCategoryForm({
       categoryId={categoryId}
       isFurtherType={isFurtherType}
       initial={detail.data}
+      definitions={cardsOf(settings.data.settings).get("library") ?? []}
       qualityProfiles={qualityProfiles.data ?? []}
       languageProfiles={languageProfiles.data ?? []}
       onDone={onDone}
@@ -419,6 +414,7 @@ function EditCategoryFields({
   categoryId,
   isFurtherType,
   initial,
+  definitions,
   qualityProfiles,
   languageProfiles,
   onDone,
@@ -427,6 +423,7 @@ function EditCategoryFields({
   categoryId: number;
   isFurtherType: boolean;
   initial: CategorySettings;
+  definitions: readonly Definition[];
   qualityProfiles: components["schemas"]["QualityProfile"][];
   languageProfiles: components["schemas"]["LanguageProfile"][];
   onDone: () => void;
@@ -437,14 +434,10 @@ function EditCategoryFields({
   // A value that is the media type's default shows as "default" (0) and stays unsent, so saving does not make it the library's own.
   const [qualityProfileId, setQualityProfileId] = useState(initial.quality_profile_inherited ? 0 : (initial.quality_profile_id ?? 0));
   const [languageProfileId, setLanguageProfileId] = useState(initial.language_profile_inherited ? 0 : (initial.language_profile_id ?? 0));
-  const [monitorDiscovered, setMonitorDiscovered] = useState<MonitorDiscovered>(initial.monitor_discovered);
-  const [tvMonitor, setTvMonitor] = useState<TVMonitor>(initial.tv_monitor ?? "existing");
   const [kind, setKind] = useState(initial.kind ?? "");
-  const [maxAge, setMaxAge] = useState<number | null>(initial.rating_limit.max_age ?? null);
-  const [allowUnrated, setAllowUnrated] = useState(initial.rating_limit.allow_unrated);
-  const info = useMediaType(initial.media_type);
-  const scanMonitor = info?.scan_monitor;
-  const monitorsParts = scanMonitor?.setting === "tv_monitor";
+  const [draft, setDraft] = useState<Values>(Object.fromEntries(definitions.map((one) => [one.key, one.value])));
+  const [librarySaved, setLibrarySaved] = useState(false);
+  const shown = shownSettings(definitions, draft, useTier());
   const queryClient = useQueryClient();
 
   const save = useMutation({
@@ -457,19 +450,24 @@ function EditCategoryFields({
           priority_rank: priorityRank,
           quality_profile_id: qualityProfileId || undefined,
           language_profile_id: languageProfileId || undefined,
-          monitor_discovered: monitorDiscovered,
-          tv_monitor: monitorsParts ? tvMonitor : undefined,
           kind: kind || undefined,
-          rating_limit: info?.ratings && !isFurtherType ? { max_age: maxAge, allow_unrated: allowUnrated } : undefined,
         },
       }));
+      setLibrarySaved(true);
+      const values = changedValues(definitions, draft);
+      if (Object.keys(values).length > 0) {
+        await ok(api.PATCH("/libraries/{id}/settings", { params: { path: { id: categoryId } }, body: { values } }));
+      }
     },
-    onSuccess: () => {
+    onMutate: () => setLibrarySaved(false),
+    onSuccess: onDone,
+    // The library may be saved although its settings were refused, so what shows it is read again either way.
+    onSettled: () => {
       // The sidebar tree reads "libraries", not "categories"; a rename must reach both.
       void queryClient.invalidateQueries({ queryKey: ["libraries"] });
       void queryClient.invalidateQueries({ queryKey: ["categories"] });
       void queryClient.invalidateQueries({ queryKey: ["category", categoryId] });
-      onDone();
+      void queryClient.invalidateQueries({ queryKey: ["librarySettings", categoryId] });
     },
   });
 
@@ -537,56 +535,17 @@ function EditCategoryFields({
           </select>
         </label>
         <KindSelect mediaType={initial.media_type} value={kind} onChange={setKind} />
-        {scanMonitor && (
-          <label className={labelStyle}>
-            {tOr(`${scanMonitor.text}.name`, "")}
-            <select
-              className={inputStyle}
-              value={monitorsParts ? tvMonitor : monitorDiscovered}
-              onChange={(event) =>
-                monitorsParts
-                  ? setTvMonitor(event.target.value as TVMonitor)
-                  : setMonitorDiscovered(event.target.value as MonitorDiscovered)
-              }
-            >
-              {scanMonitor.options.map((option) => (
-                <option key={option} value={option}>
-                  {tOr(`${scanMonitor.text}.option.${option}`, option)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {info?.ratings && !isFurtherType && (
-          <label className={labelStyle}>
-            {t("categories.maximumRating")}
-            <select
-              className={inputStyle}
-              value={maxAge ?? ""}
-              onChange={(event) => setMaxAge(event.target.value === "" ? null : Number(event.target.value))}
-            >
-              {RATING_CHOICES.map(([age, label]) => (
-                <option key={label} value={age ?? ""}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {info?.ratings && !isFurtherType && maxAge !== null && (
-          <label className="flex items-center gap-2 self-end pb-2 text-sm">
-            <input type="checkbox" checked={allowUnrated} onChange={(event) => setAllowUnrated(event.target.checked)} />
-            {t("categories.alsoAllowUnrated")}
-          </label>
-        )}
+        {shown.map((one) => (
+          <div key={one.key} className={labelStyle}>
+            {settingName(one)}
+            <LibrarySettingControl definition={one} value={draft[one.key]} onChange={(value) => setDraft({ ...draft, [one.key]: value })} />
+            {settingHelp(one) && <span className="text-xs text-ink-muted">{settingHelp(one)}</span>}
+          </div>
+        ))}
       </div>
-      {info?.ratings && !isFurtherType && maxAge !== null && (
-        <p className="text-xs text-ink-muted">
-          {t("categories.aboveRating", { unrated: allowUnrated ? "" : ", or not rated at all," })}
-        </p>
-      )}
       {save.isError && (
         <p className="text-xs text-danger">
+          {librarySaved && `${t("categories.librarySavedSettingsNot")} `}
           {(save.error as { detail?: string }).detail ?? t("categories.thatLibraryCouldNotBe")}
         </p>
       )}

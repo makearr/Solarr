@@ -7,6 +7,20 @@ import { Switch } from "./SettingsCard";
 /** The control of one registry setting: a switch, a number, a choice, a list or a text. */
 export function LibrarySettingControl({ definition, value, onChange }: { definition: Definition; value: unknown; onChange: (value: unknown) => void }) {
   if (definition.kind === "bool") return <Switch label={settingName(definition)} checked={value === true} onChange={onChange} />;
+  if (definition.kind === "int" && definition.choices && definition.choices.length > 0) {
+    // A value set elsewhere that is not among those offered is still shown.
+    const current = String(value ?? definition.default);
+    const offered = definition.choices.includes(current) ? definition.choices : [...definition.choices, current];
+    return (
+      <select aria-label={settingName(definition)} value={current} onChange={(event) => onChange(Number(event.target.value))} className={inputStyle}>
+        {offered.map((choice) => (
+          <option key={choice} value={choice}>
+            {choiceLabel(definition, choice)}
+          </option>
+        ))}
+      </select>
+    );
+  }
   if (definition.kind === "int") {
     return (
       <input

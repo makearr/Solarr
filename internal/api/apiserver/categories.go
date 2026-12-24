@@ -168,10 +168,6 @@ func (s *Server) UpdateCategory(w http.ResponseWriter, r *http.Request, id int64
 		return
 	}
 
-	monitorDiscovered := settings.MonitorDiscoveredMonitored
-	if body.MonitorDiscovered != nil {
-		monitorDiscovered = string(*body.MonitorDiscovered)
-	}
 	// A further media type of a library keeps the library's name and priority; those are changed on the library.
 	snapshot := s.auth.Settings.Snapshot()
 	library := snapshot.LibraryOf(id)
@@ -182,6 +178,10 @@ func (s *Server) UpdateCategory(w http.ResponseWriter, r *http.Request, id int64
 	if !found {
 		writeError(w, s.logger, fmt.Errorf("%w: category %d", settings.ErrNotFound, id))
 		return
+	}
+	monitorDiscovered := category.MonitorDiscovered
+	if body.MonitorDiscovered != nil {
+		monitorDiscovered = string(*body.MonitorDiscovered)
 	}
 	// Every refusal before the first write, or a 400 would follow a name and profiles already committed.
 	if body.Kind != nil {
@@ -222,12 +222,7 @@ func (s *Server) UpdateCategory(w http.ResponseWriter, r *http.Request, id int64
 	if err == nil && body.RatingLimit != nil {
 		_, err = s.auth.Settings.SetCategoryRatingLimit(r.Context(), library, body.RatingLimit.MaxAge, body.RatingLimit.AllowUnrated)
 		if err == nil {
-			err = s.auth.Settings.SyncLibrary(r.Context(), library)
-		}
-		for _, category := range s.auth.Settings.Snapshot().LibraryCategories(library) {
-			if err == nil && s.replanning != nil {
-				err = s.replanning.MarkLibraryDirty(r.Context(), category.ID)
-			}
+			err = s.applyRatingLimit(r.Context(), library)
 		}
 		updated = categoryOf(s.auth.Settings.Snapshot().LibraryCategories(id), id, updated)
 	}

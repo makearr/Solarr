@@ -1,8 +1,12 @@
 package apiserver
 
 import (
+	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
+	"slices"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -39,12 +43,42 @@ func (s *Server) PatchLibrarySettings(w http.ResponseWriter, r *http.Request, id
 	for key, value := range body.Values {
 		changes[key], _ = json.Marshal(value)
 	}
+	limitsAccess := slices.ContainsFunc(slices.Collect(maps.Keys(changes)), func(key string) bool { return strings.HasPrefix(key, accessSection+".") })
+	if limitsAccess && s.auth.Settings.Snapshot().LibraryOf(id) != id {
+		s.badRequest(w, "the maximum rating is set on the library, not on one of its further media types")
+		return
+	}
 	if err := s.auth.Settings.SetLibrarySettings(r.Context(), id, changes); err != nil {
 		s.writeSettingsProblem(w, err, "The library settings have problems", "the library settings", "Nothing was changed.")
 		return
 	}
+	if limitsAccess {
+		if err := s.applyRatingLimit(r.Context(), id); err != nil {
+			writeError(w, s.logger, err)
+			return
+		}
+	}
 	s.afterLibrarySettings(r, category, id)
 	writeJSON(w, s.logger, http.StatusOK, s.librarySettingsView(category.ID, category.MediaType))
+}
+
+// accessSection holds the keys every media type of a library shares.
+const accessSection = "access"
+
+// applyRatingLimit carries a library's changed limit to its further media types and has its items planned again.
+func (s *Server) applyRatingLimit(ctx context.Context, library int64) error {
+	if err := s.auth.Settings.SyncLibrary(ctx, library); err != nil {
+		return err
+	}
+	if s.replanning == nil {
+		return nil
+	}
+	for _, category := range s.auth.Settings.Snapshot().LibraryCategories(library) {
+		if err := s.replanning.MarkLibraryDirty(ctx, category.ID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // afterLibrarySettings starts what a changed key asks for: switching the Jellyfin and Kodi files on writes them now.
@@ -62,11 +96,19 @@ func (s *Server) librarySettingsView(categoryID int64, mediaType string) gen.Lib
 	saved := s.auth.Settings.Snapshot().LibrarySettingValues(categoryID)
 	view := gen.LibrarySettings{Settings: []gen.LibrarySettingDefinition{}}
 	info, _ := s.mediaTypeInfo(mediaType)
+	isMember := s.auth.Settings.Snapshot().LibraryOf(categoryID) != categoryID
 	for _, def := range settings.LibrarySettingDefs() {
-		if !def.AppliesTo(mediaType) || def.Ref != "" {
+		if !def.AppliesTo(mediaType) || def.Ref != "" || def.Section == accessSection && (!info.Ratings || isMember) {
 			continue
 		}
 		var text *string
+		choices := def.Choices
+		if scanSetting, scans := strings.CutPrefix(def.Key, "monitoring."); scans && scanSetting != "release_types" {
+			if scanSetting != info.ScanMonitor.Setting {
+				continue
+			}
+			text, choices = &info.ScanMonitor.Text, info.ScanMonitor.Options
+		}
 		if def.Declared != "" {
 			declared, offered := fileSetting(info, def.Declared)
 			if !offered {
@@ -94,8 +136,8 @@ func (s *Server) librarySettingsView(categoryID int64, mediaType string) gen.Lib
 		if def.ShowWhen != "" {
 			entry.ShowWhen = &def.ShowWhen
 		}
-		if len(def.Choices) > 0 {
-			entry.Choices = &def.Choices
+		if len(choices) > 0 {
+			entry.Choices = &choices
 		}
 		if def.Kind == settings.KindInt {
 			entry.Min = &def.Min

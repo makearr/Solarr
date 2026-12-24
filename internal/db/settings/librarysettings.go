@@ -32,7 +32,7 @@ type LibrarySettingDef struct {
 	MediaTypes []string
 	// Default is the JSON a library holds without a row.
 	Default string
-	// Choices are the allowed words of a string key; empty allows any.
+	// Choices are the allowed words of a string key, empty for any, or the values a number key offers among those it allows.
 	Choices []string
 	// Min and Max bound a number key.
 	Min, Max int64
@@ -45,7 +45,7 @@ type LibrarySettingDef struct {
 	// Card and Rank place the key on its page: the card it is drawn in and its order there.
 	Card string
 	Rank int
-	// ShowWhen is a switch key that must be on for this one to be drawn.
+	// ShowWhen is a key that must be set for this one to be drawn: a switch on, a number not negative.
 	ShowWhen string
 	// Declared names the media type's File Management setting that offers this key; a type that declares none has no such control.
 	Declared string
@@ -125,26 +125,29 @@ var SeriesDefaultTypeKey = NewLibraryKey(LibrarySettingDef{
 	Key: "series.default_type", Tier: TierNormal, Section: "identification", MediaTypes: []string{"tv"}, Choices: []string{"", "standard", "anime", "daily"},
 }, "")
 
-// Group 1 of the category scalars: what a scan monitors, what a library's searches weigh, who may see it. None has a
-// registry-drawn section yet; their screens are still their own.
+// CardLibrary is the Edit library dialog.
+const CardLibrary = "library"
+
+// Group 1 of the category scalars: what a scan monitors, what a library's searches weigh, who may see it.
 var (
 	MonitorDiscoveredKey = NewLibraryKey(LibrarySettingDef{
-		Key: "monitoring.monitor_discovered", Tier: TierNormal, Section: "monitoring", Choices: []string{MonitorDiscoveredMonitored, MonitorDiscoveredUnmonitored, MonitorDiscoveredNone},
+		Key: "monitoring.monitor_discovered", Tier: TierNormal, Section: "monitoring", Card: CardLibrary, Rank: 1, Choices: []string{MonitorDiscoveredMonitored, MonitorDiscoveredUnmonitored, MonitorDiscoveredNone},
 	}, MonitorDiscoveredMonitored)
 	MonitorReleaseTypesKey = NewLibraryKey(LibrarySettingDef{
 		Key: "monitoring.release_types", Tier: TierNormal, Section: "monitoring",
 	}, []string{"Album", "EP", "Single"})
 	TVMonitorKey = NewLibraryKey(LibrarySettingDef{
-		Key: "monitoring.tv_monitor", Tier: TierNormal, Section: "monitoring", Choices: []string{TVMonitorExisting, TVMonitorAll, TVMonitorNone},
+		Key: "monitoring.tv_monitor", Tier: TierNormal, Section: "monitoring", Card: CardLibrary, Rank: 1, Choices: []string{TVMonitorExisting, TVMonitorAll, TVMonitorNone},
 	}, TVMonitorExisting)
 	SearchShareKey = NewLibraryKey(LibrarySettingDef{
 		Key: "search.share", Tier: TierAdvanced, Section: "search", Min: 0, Max: maxSearchShare,
 	}, int64(1))
 	MaxAgeKey = NewLibraryKey(LibrarySettingDef{
-		Key: "access.max_age", Tier: TierNormal, Section: "access", Min: -1, Max: maxRatingAge,
+		Key: "access.max_age", Tier: TierNormal, Section: "access", Card: CardLibrary, Rank: 2, Min: -1, Max: maxRatingAge,
+		Choices: []string{"-1", "0", "7", "10", "12", "13", "14", "16", "17", "18"},
 	}, int64(-1))
 	AllowUnratedKey = NewLibraryKey(LibrarySettingDef{
-		Key: "access.allow_unrated", Tier: TierNormal, Section: "access",
+		Key: "access.allow_unrated", Tier: TierNormal, Section: "access", Card: CardLibrary, Rank: 3, ShowWhen: "access.max_age",
 	}, false)
 )
 

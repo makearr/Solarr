@@ -3,6 +3,7 @@ package apiserver_test
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -137,5 +138,71 @@ func TestLibrarySettings_FileKeysAreOfferedInTheTypesWords(t *testing.T) {
 		if recorder := fixture.do(authedPatch(t, cookies, path, refused)); recorder.Code != http.StatusBadRequest {
 			t.Errorf("%s = %d, want 400", refused, recorder.Code)
 		}
+	}
+}
+
+// D3: the Edit library dialog draws its keys from the registry in the media type's words.
+func TestLibrarySettings_EditDialogKeysFollowTheMediaType(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	tv, err := fixture.cache.CreateCategory(t.Context(), "tv", "Series", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	music, err := fixture.cache.CreateCategory(t.Context(), "music", "Records", 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	member, err := fixture.cache.AddLibraryType(t.Context(), tv.ID, "music", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dialog := func(id int64) map[string]gen.LibrarySettingDefinition {
+		var view gen.LibrarySettings
+		if err := json.Unmarshal(fixture.do(authedGet(t, cookies, "/api/v1/libraries/"+strconv.FormatInt(id, 10)+"/settings")).Body.Bytes(), &view); err != nil {
+			t.Fatal(err)
+		}
+		drawn := map[string]gen.LibrarySettingDefinition{}
+		for _, entry := range view.Settings {
+			if entry.Card != nil && *entry.Card == settings.CardLibrary {
+				drawn[entry.Key] = entry
+			}
+		}
+		return drawn
+	}
+	series := dialog(tv.ID)
+	monitor := series["monitoring.tv_monitor"]
+	if len(series) != 3 || monitor.Text == nil || *monitor.Text != "scanMonitor.tv" || monitor.Choices == nil || !slices.Equal(*monitor.Choices, []string{"existing", "none"}) {
+		t.Errorf("tv dialog = %+v, want its own scan choices and the two rating keys", series)
+	}
+	if records := dialog(music.ID); len(records) != 1 || records["monitoring.monitor_discovered"].Key == "" {
+		t.Errorf("music dialog = %+v, want only what a scan monitors: it has no ratings", records)
+	}
+
+	patch := func(id int64) int {
+		return fixture.do(authedPatch(t, cookies, "/api/v1/libraries/"+strconv.FormatInt(id, 10)+"/settings", `{"values":{"access.max_age":12}}`)).Code
+	}
+	if code := patch(member.ID); code != http.StatusBadRequest {
+		t.Errorf("a limit on a further type = %d, want 400: it is the library's", code)
+	}
+	if code := patch(tv.ID); code != http.StatusOK {
+		t.Fatalf("a limit on the library = %d, want 200", code)
+	}
+	if held, _ := fixture.cache.Snapshot().Category(member.ID); held.MaxAge == nil || *held.MaxAge != 12 {
+		t.Errorf("the further type's limit = %v, want the library's 12", held.MaxAge)
+	}
+}
+
+func TestUpdateCategory_LeavesWhatAScanMonitorsWhenNotNamed(t *testing.T) {
+	fixture, cookies, id := adminWithLibrary(t)
+	if err := fixture.cache.SetCategoryMonitorDiscovered(t.Context(), id, settings.MonitorDiscoveredNone); err != nil {
+		t.Fatal(err)
+	}
+	if recorder := fixture.do(authedPatch(t, cookies, "/api/v1/categories/"+strconv.FormatInt(id, 10), `{"name":"Records","priority_rank":3}`)); recorder.Code != http.StatusOK {
+		t.Fatalf("PATCH = %d (%s)", recorder.Code, recorder.Body)
+	}
+	if held, _ := fixture.cache.Snapshot().Category(id); held.Name != "Records" || held.MonitorDiscovered != settings.MonitorDiscoveredNone {
+		t.Errorf("after a rename = %q, %q, want Records still monitoring none", held.Name, held.MonitorDiscovered)
 	}
 }
