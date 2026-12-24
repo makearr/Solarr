@@ -1,0 +1,116 @@
+{
+  "aiff": {
+    "TALB": [
+      "Γυάλινο Λιμάνι"
+    ],
+    "TIT2": [
+      "潮 ~ Low Tide"
+    ],
+    "TPE1": [
+      "Весса Лунд"
+    ],
+    "TPE2": [
+      "海辺の灯"
+    ],
+    "TXXX:ARTISTS": [
+      "Весса Лунд",
+      "Vessa Lund"
+    ]
+  },
+  "flac": {
+    "album": [
+      "Γυάλινο Λιμάνι"
+    ],
+    "albumartist": [
+      "海辺の灯"
+    ],
+    "artist": [
+      "Весса Лунд"
+    ],
+    "artists": [
+      "Весса Лунд",
+      "Vessa Lund"
+    ],
+    "title": [
+      "潮 ~ Low Tide"
+    ]
+  },
+  "m4a": {
+    "----:com.apple.iTunes:ARTISTS": [
+      "Весса Лунд",
+      "Vessa Lund"
+    ],
+    "aART": [
+      "海辺の灯"
+    ],
+    "©ART": [
+      "Весса Лунд"
+    ],
+    "©alb": [
+      "Γυάλινο Λιμάνι"
+    ],
+    "©nam": [
+      "潮 ~ Low Tide"
+    ]
+  },
+  "mp3": {
+    "TALB": [
+      "Γυάλινο Λιμάνι"
+    ],
+    "TIT2": [
+      "潮 ~ Low Tide"
+    ],
+    "TPE1": [
+      "Весса Лунд"
+    ],
+    "TPE2": [
+      "海辺の灯"
+    ],
+    "TXXX:ARTISTS": [
+      "Весса Лунд",
+      "Vessa Lund"
+    ]
+  },
+  "ogg": {
+    "album": [
+      "Γυάλινο Λιμάνι"
+    ],
+    "albumartist": [
+      "海辺の灯"
+    ],
+    "artist": [
+      "Весса Лунд"
+    ],
+    "artists": [
+      "Весса Лунд",
+      "Vessa Lund"
+    ],
+    "encoder": [
+      "Lavc libvorbis"
+    ],
+    "title": [
+      "潮 ~ Low Tide"
+    ]
+  },
+  "opus": {
+    "album": [
+      "Γυάλινο Λιμάνι"
+    ],
+    "albumartist": [
+      "海辺の灯"
+    ],
+    "artist": [
+      "Весса Лунд"
+    ],
+    "artists": [
+      "Весса Лунд",
+      "Vessa Lund"
+    ],
+    "encoder": [
+      "Lavc libopus"
+    ],
+    "title": [
+      "潮 ~ Low Tide"
+    ]
+  }
+}

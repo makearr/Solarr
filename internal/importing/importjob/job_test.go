@@ -110,6 +110,10 @@ func (t *pathTagTool) WriteTags(context.Context, []mediatool.TagEdit) ([]mediato
 	return nil, nil
 }
 
+func (*pathTagTool) AudioStreamMD5(context.Context, string) (string, error) {
+	return "", mediatool.ErrToolMissing
+}
+
 func (t *pathTagTool) Fingerprint(_ context.Context, paths []string) ([]mediatool.Fingerprint, error) {
 	t.fingerprinted = append(t.fingerprinted, paths...)
 	prints := make([]mediatool.Fingerprint, len(paths))

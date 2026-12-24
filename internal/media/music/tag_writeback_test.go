@@ -108,6 +108,15 @@ func newTagWritebackJob(t *testing.T, roots ...music.TagRoot) *tagWritebackFixtu
 	return fixture
 }
 
+// jobWith is the fixture's job over another tagger.
+func (f *tagWritebackFixture) jobWith(tool mediatool.Tool) *music.TagWritebackJob {
+	return music.NewTagWritebackJob(music.TagWritebackConfig{
+		Files: library.NewTagWriteback(f.opened), Credits: library.NewRecordingCredits(f.opened),
+		Roots: func(context.Context) ([]music.TagRoot, error) { return f.roots, nil },
+		Tool:  tool, FS: f.fs, ImagesDir: "/cache/images", CoversDir: "/cache/tag-covers", Clock: f.clock,
+	})
+}
+
 func (f *tagWritebackFixture) run(t *testing.T) []mediatool.TagEdit {
 	t.Helper()
 	f.tool.edits = nil

@@ -276,6 +276,8 @@ type FileManagementEntry struct {
 	EmbedCoverInTags    bool  `yaml:"embed_cover_in_tags,omitempty"`
 	NavidromeProfile    bool  `yaml:"navidrome_profile,omitempty"`
 	TagCopyLinkedFiles  bool  `yaml:"tag_copy_linked_files,omitempty"`
+	// TagVerifyAudio is written only when off.
+	TagVerifyAudio *bool `yaml:"tag_verify_audio,omitempty"`
 	// ImportExtraFiles and ExtraFileExtensions are absent while the library takes its media type's own.
 	ImportExtraFiles    *bool    `yaml:"import_extra_files,omitempty"`
 	ExtraFileExtensions []string `yaml:"extra_file_extensions,omitempty"`
@@ -297,6 +299,7 @@ func (e FileManagementEntry) fileManagement() FileManagement {
 		Tagging: Tagging{
 			WriteIDs: e.WriteIDsToTags == nil || *e.WriteIDsToTags, ReplaceIDs: e.ReplaceIDsInTags,
 			WriteMetadata: e.WriteMetadataToTags, EmbedCover: e.EmbedCoverInTags, Navidrome: e.NavidromeProfile, CopyLinkedFiles: e.TagCopyLinkedFiles,
+			VerifyAudio: e.TagVerifyAudio == nil || *e.TagVerifyAudio,
 		},
 		ExtraFiles:       ExtraFiles{Import: e.ImportExtraFiles, Extensions: e.ExtraFileExtensions},
 		MediaServerFiles: e.MediaServerFiles, SharedFileFallback: SharedFileCopy,
@@ -319,6 +322,9 @@ func fileManagementEntry(f FileManagement) FileManagementEntry {
 		EmbedCoverInTags: f.Tagging.EmbedCover, NavidromeProfile: f.Tagging.Navidrome, TagCopyLinkedFiles: f.Tagging.CopyLinkedFiles,
 		ImportExtraFiles: f.ExtraFiles.Import, ExtraFileExtensions: f.ExtraFiles.Extensions,
 		MediaServerFiles: f.MediaServerFiles,
+	}
+	if !f.Tagging.VerifyAudio {
+		entry.TagVerifyAudio = &f.Tagging.VerifyAudio
 	}
 	if f.SharedFileFallback != SharedFileCopy {
 		entry.SharedFileFallback = string(f.SharedFileFallback)

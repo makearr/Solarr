@@ -160,7 +160,7 @@ var libraryKeyDefs = []LibrarySettingDef{
 	ImportExtraFilesKey.def, ExtraFileExtensionsKey.def, MediaServerFilesKey.def, SharedFileFallbackKey.def,
 	QualityProfilesKey.def, CutoffProfileKey.def, LanguageProfileKey.def,
 	WriteIDsToTagsKey.def, ReplaceIDsInTagsKey.def, WriteMetadataToTagsKey.def, EmbedCoverInTagsKey.def, MergeArtistAliasesKey.def,
-	NavidromeProfileKey.def, TagCopyLinkedFilesKey.def,
+	NavidromeProfileKey.def, TagCopyLinkedFilesKey.def, TagVerifyAudioKey.def,
 }
 
 // moduleLibraryDefs are the keys media modules registered for their own libraries, guarded for a late registration.

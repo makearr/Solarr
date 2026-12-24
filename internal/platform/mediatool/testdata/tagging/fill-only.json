@@ -1,0 +1,56 @@
+{
+  "aiff": {
+    "TALB": [
+      "Glass Harbour"
+    ],
+    "TIT2": [
+      "Kept Title"
+    ]
+  },
+  "flac": {
+    "album": [
+      "Glass Harbour"
+    ],
+    "title": [
+      "Kept Title"
+    ]
+  },
+  "m4a": {
+    "©alb": [
+      "Glass Harbour"
+    ],
+    "©nam": [
+      "Kept Title"
+    ]
+  },
+  "mp3": {
+    "TALB": [
+      "Glass Harbour"
+    ],
+    "TIT2": [
+      "Kept Title"
+    ]
+  },
+  "ogg": {
+    "album": [
+      "Glass Harbour"
+    ],
+    "encoder": [
+      "Lavc libvorbis"
+    ],
+    "title": [
+      "Kept Title"
+    ]
+  },
+  "opus": {
+    "album": [
+      "Glass Harbour"
+    ],
+    "encoder": [
+      "Lavc libopus"
+    ],
+    "title": [
+      "Kept Title"
+    ]
+  }
+}

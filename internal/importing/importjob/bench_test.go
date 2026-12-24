@@ -69,6 +69,10 @@ func (z *zeroCostTool) WriteTags(context.Context, []mediatool.TagEdit) ([]mediat
 	return nil, nil
 }
 
+func (*zeroCostTool) AudioStreamMD5(context.Context, string) (string, error) {
+	return "", mediatool.ErrToolMissing
+}
+
 func (z *zeroCostTool) Fingerprint(context.Context, []string) ([]mediatool.Fingerprint, error) {
 	return nil, nil
 }

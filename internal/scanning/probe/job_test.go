@@ -77,6 +77,10 @@ func (f *fakeTool) WriteTags(context.Context, []mediatool.TagEdit) ([]mediatool.
 	return nil, nil
 }
 
+func (*fakeTool) AudioStreamMD5(context.Context, string) (string, error) {
+	return "", mediatool.ErrToolMissing
+}
+
 func (f *fakeTool) Fingerprint(context.Context, []string) ([]mediatool.Fingerprint, error) {
 	return nil, nil
 }

@@ -13755,6 +13755,8 @@ export interface components {
             navidrome: boolean;
             /** @description A file a download (a torrent being seeded) still links to is never rewritten in place. Off, it waits until the download is removed; on, a separate copy is tagged and swapped in, which costs the file's size twice while the download exists. */
             copy_linked_files: boolean;
+            /** @description Tag a copy and keep it only when its audio packets equal the original's; on unless switched off. Absent in a change keeps what the library has. */
+            verify_audio?: boolean;
         };
         /** @description One job pool's worker count (scheduler.pool.<pool>). */
         PoolSize: {

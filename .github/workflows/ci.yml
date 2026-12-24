@@ -61,6 +61,10 @@ jobs:
         # Several packages take 5-10 minutes under -race; the 10m default kills them.
         run: go test -race -count=1 -timeout 40m ./...
 
+      # The runner has no ffmpeg or mutagen, so the tag corpus and the audio hashes run on the image's base.
+      - name: Media tool tests
+        run: make test-media
+
       # ADR-31: generated code is committed. Stale output fails the build.
       - name: sqlc up to date
         run: |
