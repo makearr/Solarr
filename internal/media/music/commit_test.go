@@ -720,7 +720,7 @@ func TestCommitMatchedUnit_UsesTheMatchedReleaseAndDiscPrefixedNames(t *testing.
 
 	// A download folder's own order overrides the configured one for this unit.
 	placed, err := committer.CommitMatchedUnit(t.Context(), commitSourceRoot, unit, best, tags, commitCategoryID,
-		matched, []string{"copy"})
+		matched, []string{"copy"}, "")
 	if err != nil {
 		t.Fatalf("CommitMatchedUnit: %v", err)
 	}
@@ -771,7 +771,7 @@ func TestCommitMatchedUnit_NamesANewAlbumAsMusicBrainzSpellsIt(t *testing.T) {
 		ReleaseMBID: "release-of-kites", AlbumTitle: "Here Come the Kites", ArtistName: "Tamuvo", ReleaseYear: &released, DiscCount: 1,
 		Tracks: map[string]music.ReleaseTrack{"Tamuvo/02-passion.flac": {Disc: 1, Position: 2, Title: "Passion"}},
 	}
-	if _, err := committer.CommitMatchedUnit(t.Context(), commitSourceRoot, unit, best, tags, commitCategoryID, matched, nil); err != nil {
+	if _, err := committer.CommitMatchedUnit(t.Context(), commitSourceRoot, unit, best, tags, commitCategoryID, matched, nil, ""); err != nil {
 		t.Fatalf("CommitMatchedUnit: %v", err)
 	}
 	want := "Tamuvo/Here Come the Kites (2018)/Tamuvo - 02 - Passion.flac"

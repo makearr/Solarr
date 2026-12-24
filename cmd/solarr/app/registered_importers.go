@@ -226,9 +226,9 @@ type pushingCommitter struct {
 
 func (c pushingCommitter) CommitMatchedUnit(
 	ctx context.Context, sourceRoot string, unit inspect.Unit, best model.Identification, tags music.Resolved,
-	categoryID int64, matched *music.AlbumPlacement, ladder []string,
+	categoryID int64, matched *music.AlbumPlacement, ladder []string, releaseTitle string,
 ) (music.Placed, error) {
-	placed, err := c.inner.CommitMatchedUnit(ctx, sourceRoot, unit, best, tags, categoryID, matched, ladder)
+	placed, err := c.inner.CommitMatchedUnit(ctx, sourceRoot, unit, best, tags, categoryID, matched, ladder, releaseTitle)
 	if err == nil {
 		c.push(ctx, categoryID, placed.WorkID)
 	}

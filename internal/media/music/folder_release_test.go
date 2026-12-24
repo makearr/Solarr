@@ -190,7 +190,7 @@ func TestImporter_InspectTags_OnlyAnAudioFolderItsTagsSplitIsLookedUp(t *testing
 type matchedCommitter struct{ committed []model.ExternalID }
 
 func (m *matchedCommitter) CommitMatchedUnit(
-	_ context.Context, _ string, _ inspect.Unit, best model.Identification, _ music.Resolved, _ int64, _ *music.AlbumPlacement, _ []string,
+	_ context.Context, _ string, _ inspect.Unit, best model.Identification, _ music.Resolved, _ int64, _ *music.AlbumPlacement, _ []string, _ string,
 ) (music.Placed, error) {
 	m.committed = append(m.committed, *best.ExternalID)
 	return music.Placed{WorkID: 7}, nil
@@ -224,7 +224,7 @@ func TestImporter_ImportBatch_AFolderKeptWholeIsMatchedAsTheReleaseItNames(t *te
 type refusingCommitter struct{}
 
 func (refusingCommitter) CommitMatchedUnit(
-	context.Context, string, inspect.Unit, model.Identification, music.Resolved, int64, *music.AlbumPlacement, []string,
+	context.Context, string, inspect.Unit, model.Identification, music.Resolved, int64, *music.AlbumPlacement, []string, string,
 ) (music.Placed, error) {
 	return music.Placed{}, &batch.RejectedError{MediaType: "music", Rejections: []model.Rejection{{Rule: "not_an_upgrade"}}}
 }
@@ -442,7 +442,7 @@ func TestImporter_ImportBatch_ChapterLongFilesAreHeldAsSpokenWordWhateverTheAlbu
 type erringCommitter struct{ err error }
 
 func (e erringCommitter) CommitMatchedUnit(
-	context.Context, string, inspect.Unit, model.Identification, music.Resolved, int64, *music.AlbumPlacement, []string,
+	context.Context, string, inspect.Unit, model.Identification, music.Resolved, int64, *music.AlbumPlacement, []string, string,
 ) (music.Placed, error) {
 	return music.Placed{}, e.err
 }

@@ -48,6 +48,10 @@ type MeasuredFile struct {
 	Lossless    bool
 	// AudioLanguages and LyricsLanguages are what the probe read from the tags; empty when none was stated.
 	AudioLanguages, LyricsLanguages []string
+	// ReleaseTitle, ReleaseSource, ReleaseGroup and Revision are what was known of the release the file came in; Revision
+	// is 0 when nothing was, 2 and up for a proper or repack.
+	ReleaseTitle, ReleaseSource, ReleaseGroup string
+	Revision                                  int64
 }
 
 // MeasuredFiles answers what the probe measured of each file of a work's album.
@@ -64,6 +68,7 @@ func (d Desired) MeasuredFiles(ctx context.Context, workID int64) ([]MeasuredFil
 			BitrateKbps:    bitrateKbps(row.OverallBitrate, row.AudioBitrate, false),
 			Lossless:       row.Lossless.Valid && row.Lossless.Int64 == 1,
 			AudioLanguages: jsonStrings(row.Languages), LyricsLanguages: jsonStrings(row.LyricsLanguages),
+			ReleaseTitle: row.ReleaseTitle.String, ReleaseSource: row.ReleaseSource.String, ReleaseGroup: row.RecordedGroup.String, Revision: row.Revision.Int64,
 		}
 	}
 	return files, nil

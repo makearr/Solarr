@@ -8,6 +8,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/judge"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/identify/parse"
 	"github.com/makearr/Solarr/internal/identify/score"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -24,7 +25,7 @@ type judgedUnit struct {
 // refuseWorse leaves out, before anything is placed, each file that does not strictly beat the owned file of its track
 // (a tie keeps the owned one); the cutoff check after the import recycles what a winner replaced.
 func (c Committer) refuseWorse(
-	ctx context.Context, unit inspect.Unit, best model.Identification, tags Resolved, categoryID int64, matched *AlbumPlacement,
+	ctx context.Context, unit inspect.Unit, best model.Identification, tags Resolved, categoryID int64, matched *AlbumPlacement, releaseTitle string,
 ) (judgedUnit, error) {
 	judged := judgedUnit{unit: unit}
 	if c.snapshot == nil || c.desired == nil {
@@ -62,7 +63,7 @@ func (c Committer) refuseWorse(
 		if !ok {
 			continue
 		}
-		rejection, err := c.refuseAgainst(ctx, itemID, categoryID, arrivedFacts(measured, media.RelPath), held)
+		rejection, err := c.refuseAgainst(ctx, itemID, categoryID, arrivedFacts(measured, media.RelPath, releaseTitle), held)
 		if err != nil {
 			return judged, err
 		}
@@ -164,15 +165,19 @@ func withoutFiles(unit inspect.Unit, refused map[string]bool) inspect.Unit {
 }
 
 // arrivedFacts is what the probe measured of a file not yet placed, in the form the cutoff check reads a placed one,
-// so the two are compared on the same rounding.
-func arrivedFacts(measured mediatool.Measured, relPath string) score.Facts {
+// so the two are compared on the same rounding; releaseTitle is what its download was named, empty for an unnamed folder.
+func arrivedFacts(measured mediatool.Measured, relPath, releaseTitle string) score.Facts {
 	bitrate := measured.OverallBitrate
 	if bitrate <= 0 {
 		bitrate = measured.AudioBitrate
 	}
-	return measuredFacts(library.MeasuredFile{
+	release := parse.Parse(releaseTitle).Attributes
+	facts := measuredFacts(library.MeasuredFile{
 		Measured: true, AudioCodec: measured.AudioCodec, Extension: strings.TrimPrefix(strings.ToLower(path.Ext(relPath)), "."),
 		BitrateKbps: bitrate / 1000, Lossless: mediatool.LosslessCodec(measured.AudioCodec),
 		AudioLanguages: measured.AudioLanguages, LyricsLanguages: measured.LyricsLanguages,
+		ReleaseTitle: releaseTitle, ReleaseSource: release.Source, ReleaseGroup: release.ReleaseGroup,
 	})
+	facts.File.ProperRepack = release.ProperRepack
+	return facts
 }

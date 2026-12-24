@@ -1,6 +1,7 @@
 package music
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/identify/parse"
 	"github.com/makearr/Solarr/internal/identify/score"
 	"github.com/makearr/Solarr/internal/identify/spokenword"
 	"github.com/makearr/Solarr/internal/importing/batch"
@@ -27,7 +29,7 @@ import (
 type UnitCommitter interface {
 	CommitMatchedUnit(
 		ctx context.Context, sourceRoot string, unit inspect.Unit, best model.Identification, tags Resolved,
-		categoryID int64, matched *AlbumPlacement, ladder []string,
+		categoryID int64, matched *AlbumPlacement, ladder []string, releaseTitle string,
 	) (Placed, error)
 }
 
@@ -86,6 +88,7 @@ var (
 	_ batch.Importer      = Importer{}
 	_ batch.HeldCommitter = Importer{}
 	_ batch.TagEvidence   = Importer{}
+	_ batch.ReleaseReader = Importer{}
 )
 
 // NewImporter builds one.
@@ -99,6 +102,20 @@ func NewImporter(config ImporterConfig) Importer {
 		Threshold: config.Threshold, Categories: config.Categories,
 	})
 	return Importer{config: config, matcher: matcher, logger: logger, inspected: &probeMemo{}}
+}
+
+// ReleaseFactsOf reads a release name for the facts an import keeps with the files it brought; false when it names no
+// format and no source, as an ordinary album folder does.
+func (Importer) ReleaseFactsOf(title string) (batch.ReleaseFacts, bool) {
+	attributes := parse.Parse(title).Attributes
+	if attributes.Source == "" && !NamesAFormat(title) {
+		return batch.ReleaseFacts{}, false
+	}
+	revision := 1
+	if attributes.ProperRepack {
+		revision = 2
+	}
+	return batch.ReleaseFacts{Source: attributes.Source, Group: attributes.ReleaseGroup, Revision: revision}, true
 }
 
 // InspectTags implements batch.TagEvidence: the tags of the audio files among relPaths, read in one batch.
@@ -342,7 +359,8 @@ func (u albumUnits) PlaceUnit(ctx context.Context, request batch.Request, unit i
 	if plan.claimless && !i.probedFilesFit(request, unit, plan.read.relPaths, plan.read.probes) {
 		return nil, &batch.SkipError{Reason: library.UnitReasonBelowProfile}
 	}
-	placed, err := i.config.Committer.CommitMatchedUnit(ctx, request.SourcePath, unit, *best, plan.read.tags, request.CategoryID, plan.read.matched[plan.index], request.Ladder)
+	placed, err := i.config.Committer.CommitMatchedUnit(ctx, request.SourcePath, unit, *best, plan.read.tags, request.CategoryID, plan.read.matched[plan.index], request.Ladder,
+		cmp.Or(request.ReleaseTitle, request.FolderName()))
 	if err != nil {
 		return nil, err
 	}
@@ -495,7 +513,7 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 	}
 	matched := i.namedAlbumPlacement(ctx, request, probes)
 	placed, err := i.config.Committer.CommitMatchedUnit(ctx, request.SourcePath, request.Unit, best,
-		UnitTagSourceFor(request.SourcePath, probes), request.CategoryID, matched, nil)
+		UnitTagSourceFor(request.SourcePath, probes), request.CategoryID, matched, nil, cmp.Or(request.ReleaseTitle, request.FolderName()))
 	if err != nil {
 		return library.Placement{}, err
 	}
@@ -626,7 +644,7 @@ func (i Importer) probedFilesFit(request batch.Request, unit inspect.Unit, relPa
 			continue
 		}
 		measured := probes[index].Measured
-		facts := arrivedFacts(measured, file.RelPath)
+		facts := arrivedFacts(measured, file.RelPath, request.ReleaseTitle)
 		if accepts, known := i.config.Profile.Accepts(request.CategoryID, facts); known && !accepts {
 			i.logger.Info("import: a probed file meets no profile of the library", slog.String("file", file.RelPath), slog.String("codec", measured.AudioCodec))
 			return false

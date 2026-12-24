@@ -224,15 +224,14 @@ func (p *AlbumPlacement) trackOf(relPath string, tags mediatool.Tags) (TrackFile
 func (c Committer) CommitUnit(
 	ctx context.Context, sourceRoot string, unit inspect.Unit, best model.Identification, tags Resolved, categoryID int64,
 ) (Placed, error) {
-	return c.CommitMatchedUnit(ctx, sourceRoot, unit, best, tags, categoryID, nil, nil)
+	return c.CommitMatchedUnit(ctx, sourceRoot, unit, best, tags, categoryID, nil, nil, "")
 }
 
-// CommitMatchedUnit is CommitUnit knowing what album matching decided: the release to record as
-// the edition, and which track each file is (placement nil falls back to each file's own tags).
-// ladder overrides the configured transfer order for this unit; nil keeps it.
+// CommitMatchedUnit is CommitUnit knowing the album match, which is recorded as the edition (nil falls back to the files'
+// tags), the transfer ladder for this unit (nil keeps the configured one) and what the download was named.
 func (c Committer) CommitMatchedUnit(
 	ctx context.Context, sourceRoot string, unit inspect.Unit, best model.Identification, tags Resolved,
-	categoryID int64, matched *AlbumPlacement, ladder []string,
+	categoryID int64, matched *AlbumPlacement, ladder []string, releaseTitle string,
 ) (Placed, error) {
 	if best.ExternalID == nil {
 		return Placed{}, fmt.Errorf("music: commit unit %q: %w", unit.Directory, errNoExternalID)
@@ -240,7 +239,7 @@ func (c Committer) CommitMatchedUnit(
 	if len(unit.Media) == 0 {
 		return Placed{}, fmt.Errorf("music: commit unit %q: no media files", unit.Directory)
 	}
-	judged, err := c.refuseWorse(ctx, unit, best, tags, categoryID, matched)
+	judged, err := c.refuseWorse(ctx, unit, best, tags, categoryID, matched, releaseTitle)
 	if err != nil {
 		return Placed{}, fmt.Errorf("music: commit unit %q: %w", unit.Directory, err)
 	}

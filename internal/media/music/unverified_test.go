@@ -36,7 +36,7 @@ func TestUnverifiedAlbum_IsAddedThenMovedOntoTheIdentifiedOne(t *testing.T) {
 	unverified, err := committer.CommitMatchedUnit(t.Context(), commitSourceRoot, unit, model.Identification{
 		Strategy: "unverified", Confidence: 0.5,
 		ExternalID: &model.ExternalID{Provider: music.ProviderLocalAlbum, ExternalID: "/in/katupoken/ki pecezinu|ki pecezinu", Confidence: 0.5},
-	}, tags, commitCategoryID, nil, nil)
+	}, tags, commitCategoryID, nil, nil, "")
 	if err != nil {
 		t.Fatalf("CommitMatchedUnit: %v", err)
 	}

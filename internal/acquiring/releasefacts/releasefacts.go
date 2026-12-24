@@ -191,7 +191,9 @@ func Arrived(measured mediatool.Measured, name, releaseTitle string) score.Facts
 	if releaseTitle == "" {
 		releaseTitle = strings.TrimSuffix(path.Base(name), path.Ext(name))
 	}
-	group := parsetv.ParseReleaseGroup(releaseTitle)
+	claims, group := parsetv.ParseClaims(releaseTitle), parsetv.ParseReleaseGroup(releaseTitle)
+	// What the import records with the file, so the cutoff check afterwards compares the same.
+	facts.File.Source, facts.File.ProperRepack = cmp.Or(Source(claims), facts.File.Source), claims.Version > 1
 	facts.Release = score.ReleaseFacts{Title: releaseTitle, ReleaseGroup: group}
 	facts.File.ReleaseGroup = group
 	return facts

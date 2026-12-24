@@ -230,10 +230,6 @@ func (s Search) yardstickFor(ctx context.Context, item librarydb.DesiredItem) (y
 	if err != nil {
 		return yardstick{}, err
 	}
-	preferPropers := true
-	if category, found := snapshot.Category(item.CategoryID); found {
-		preferPropers = category.FileManagement.PropersRepacks != settings.PropersDoNotPrefer
-	}
 	artistName := primaryArtistName(detail)
 	if artistName == "" {
 		return yardstick{}, ErrArtistUnknown
@@ -261,7 +257,7 @@ func (s Search) yardstickFor(ctx context.Context, item librarydb.DesiredItem) (y
 	built := yardstick{
 		work: detail.Work, aliases: aliases, artistName: artistName, wantedArtist: artistName,
 		target: target, albumTarget: albumTarget, rules: rules,
-		languagePolicy: languagePolicy, preferPropers: preferPropers, delay: delay,
+		languagePolicy: languagePolicy, preferPropers: judge.PreferPropers(snapshot, item.CategoryID), delay: delay,
 	}
 	if s.ReleaseFilters != nil {
 		if built.filters, err = judge.WorkFilters(ctx, *s.ReleaseFilters, item.WorkID); err != nil {
@@ -329,7 +325,11 @@ func (j yardstick) judged(raws []indexer.RawItem, conn IndexerConn) []judge.Find
 	}
 	for index := range finds {
 		decision := &finds[index].Decision
-		if decision.Outcome == model.OutcomeAccept && !judge.UpgradeBeats(j.rules, *decision, *j.incumbent, j.incumbentFile, judge.MinScoreGain(j.rules, j.incumbentFile)) {
+		if decision.Outcome != model.OutcomeAccept {
+			continue
+		}
+		facts := factsFromRelease(parse.Parse(finds[index].Raw.Title), finds[index].Raw, conn.Impl)
+		if !judge.NewChallenger(j.rules, j.languagePolicy, j.preferPropers, facts, facts.File.ProperRepack).Beats(*j.incumbent, j.incumbentFile) {
 			decision.Outcome = model.OutcomeReject
 			decision.Rejections = append(decision.Rejections, model.Rejection{
 				Rule: "upgrade", Field: "quality", Wanted: "better than the files you have", Got: "not better",

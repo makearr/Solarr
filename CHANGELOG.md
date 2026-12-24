@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Fixed: a proper or repack of a film, episode, book or comic you already had was downloaded and then refused by the import as no better.
 - A library with several root folders can choose where new items go: most free space, largest free share, in your order, evenly in turn, or by shares (Settings > Libraries > Folders).
 - A single file lying directly in a watched download folder is imported on its own, with the subtitles named after it, and so is a download that is one file without a folder; both failed before with "the source is a file, not a folder".
 - File names of movies and episodes can hold the audio and subtitle languages (`{MediaInfo AudioLanguages}`, `{MediaInfo SubtitleLanguages}`, written `[EN+DE]` as in Sonarr and Radarr); a codec or resolution the release name does not state is taken from the file, at an import as at a rename.
@@ -53,7 +54,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Fixed: of a release listed by two indexers the preferred one was kept even when it had no seeders, needed a password or was waiting for its protocol, so the release was not grabbed although the other could.
 - Fixed: an RSS sync cut short, or whose further pages failed, could skip the releases it had not got to for good.
 - Fixed: one bad character in a title, or an answer in an older character set, made a whole indexer answer unreadable; an indexer's error is now shown in its own words.
-- Fixed: a music release that was equal in quality and only scored better was downloaded and then refused by the import; it is no longer grabbed. The Why of a replaced or refused file now always names the file that was kept.
+- An album is upgraded by score as films and series are: a music release of equal quality that your release rules score higher, or that is a proper or repack, replaces files whose own release is known. The Why of a replaced or refused file now always names the file that was kept.
 - Fewer requests: an indexer without pages is no longer asked the same question up to three times.
 - Security: download links of music releases, and of trackers and sites that sign in with a user name, passkey or settings, no longer keep the credential in the database.
 - Fixed: a torrent that was already in the download client could be deleted with its files when Solarr failed to record the download; a torrent of your own in Transmission, Deluge, rTorrent, µTorrent or Flood is no longer taken for Solarr's (and removed after the import).

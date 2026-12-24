@@ -51,7 +51,7 @@ type fakeCommitterCall struct {
 
 func (f *fakeCommitter) CommitMatchedUnit(
 	_ context.Context, sourceRoot string, unit inspect.Unit, best model.Identification, _ music.Resolved,
-	categoryID int64, matched *music.AlbumPlacement, ladder []string,
+	categoryID int64, matched *music.AlbumPlacement, ladder []string, _ string,
 ) (music.Placed, error) {
 	f.lastPlacement = matched
 	f.lastLadder = ladder

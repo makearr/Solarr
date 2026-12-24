@@ -94,15 +94,10 @@ func (j CutoffJob) replaceSuperseded(ctx context.Context, snapshot *settings.Sna
 	if err != nil {
 		return 0, err
 	}
-	rules, err := judge.LibraryProfiles(ctx, j.Desired, snapshot, item.ID, item.CategoryID)
+	contest, err := judge.ContestFor(ctx, j.Desired, snapshot, item.ID, item.CategoryID)
 	if errors.Is(err, ErrNoQualityProfile) {
 		return 0, nil // a library without a usable profile has nothing to judge by
 	}
-	if err != nil {
-		return 0, err
-	}
-	rules = judge.ForUpgrade(rules)
-	language, err := judge.LanguagePolicyFor(ctx, j.Desired, snapshot, item.CategoryID, item.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -123,8 +118,7 @@ func (j CutoffJob) replaceSuperseded(ctx context.Context, snapshot *settings.Sna
 			}
 		}
 		for _, file := range track {
-			if judge.UpgradeBeats(rules, judge.EvaluateInOrder(rules, measuredFacts(file), language),
-				judge.EvaluateInOrder(rules, measuredFacts(keeper), language), measuredFacts(keeper).File, -1) {
+			if contest.Beats(measuredFacts(file), measuredFacts(keeper)) {
 				keeper = file
 			}
 		}
@@ -137,13 +131,8 @@ func (j CutoffJob) replaceSuperseded(ctx context.Context, snapshot *settings.Sna
 			if replaced {
 				arrived, incumbent = keeper, file
 			}
-			arrivedFacts, incumbentFacts := measuredFacts(arrived), measuredFacts(incumbent)
-			settled := judge.Replacement{
-				ItemID: item.ID, ArrivedID: arrived.MediaObjectID, IncumbentID: incumbent.MediaObjectID,
-				Arrived: judge.EvaluateInOrder(rules, arrivedFacts, language), Incumbent: judge.EvaluateInOrder(rules, incumbentFacts, language),
-				ArrivedFacts: arrivedFacts, IncumbentFacts: incumbentFacts, Rules: rules, Won: replaced,
-			}
-			if err := j.Desired.RecordImportDecision(ctx, settled.Decision()); err != nil {
+			settled := contest.Settled(item.ID, arrived.MediaObjectID, incumbent.MediaObjectID, measuredFacts(arrived), measuredFacts(incumbent), replaced)
+			if err := j.Desired.RecordImportDecision(ctx, settled); err != nil {
 				return recycled, err
 			}
 			if err := j.Recycle(ctx, file.MediaObjectID, item.CategoryID, keeper.MediaObjectID, replaced); err != nil {
@@ -275,11 +264,16 @@ func (j CutoffJob) stateFor(ctx context.Context, snapshot *settings.Snapshot, ca
 // measuredFacts is a measured file as the facts a profile judges; the file's own type, not ffprobe's
 // demuxer list, is its container.
 func measuredFacts(file library.MeasuredFile) score.Facts {
-	return score.Facts{File: score.FileFacts{
-		AudioCodec: file.AudioCodec, Extension: file.Extension, Lossless: file.Lossless,
-		AudioBitrate: file.BitrateKbps * 1000, OverallBitrate: file.BitrateKbps * 1000,
-		AudioLanguages: file.AudioLanguages, LyricsLanguages: file.LyricsLanguages,
-	}}
+	return score.Facts{
+		// The release name and group are what a score by name reads, so an owned file is scored like the release it was.
+		Release: score.ReleaseFacts{Title: file.ReleaseTitle, ReleaseGroup: file.ReleaseGroup},
+		File: score.FileFacts{
+			AudioCodec: file.AudioCodec, Extension: file.Extension, Lossless: file.Lossless,
+			AudioBitrate: file.BitrateKbps * 1000, OverallBitrate: file.BitrateKbps * 1000,
+			AudioLanguages: file.AudioLanguages, LyricsLanguages: file.LyricsLanguages,
+			Source: file.ReleaseSource, ReleaseGroup: file.ReleaseGroup, ProperRepack: file.Revision > 1, ReleaseKnown: file.Revision > 0,
+		},
+	}
 }
 
 // oldestFile is the incumbent when every file arrived by an import: a tie keeps the one placed first.

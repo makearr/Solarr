@@ -96,6 +96,9 @@ type Request struct {
 func (r Request) FolderName() string { return folderName(r.SourcePath, r.Loose) }
 
 // FolderName is Request.FolderName.
+func (r HeldRequest) FolderName() string { return folderName(r.SourcePath, r.Loose) }
+
+// FolderName is Request.FolderName.
 func (r MatchRequest) FolderName() string { return folderName(r.SourcePath, r.Loose) }
 
 func folderName(sourcePath string, loose bool) string {
@@ -392,6 +395,8 @@ type HeldRequest struct {
 	Unit          inspect.Unit
 	// Loose is Request.Loose.
 	Loose bool
+	// ReleaseTitle is Request.ReleaseTitle.
+	ReleaseTitle string
 	// WorkID is what the import resolved the unit to, 0 when it found nothing.
 	WorkID int64
 	// As is the work a person named instead; nil places the unit as resolved.

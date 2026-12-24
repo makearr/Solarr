@@ -138,15 +138,10 @@ func (c Cutoff) settle(ctx context.Context, snapshot *settings.Snapshot, item li
 	if err != nil {
 		return 0, err
 	}
-	rules, err := judge.LibraryProfiles(ctx, c.Desired, snapshot, item.ID, item.CategoryID)
+	contest, err := judge.ContestFor(ctx, c.Desired, snapshot, item.ID, item.CategoryID)
 	if errors.Is(err, judge.ErrNoQualityProfile) {
 		return 0, nil
 	}
-	if err != nil {
-		return 0, err
-	}
-	rules = judge.ForUpgrade(rules)
-	language, err := judge.LanguagePolicyFor(ctx, c.Desired, snapshot, item.CategoryID, item.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -175,7 +170,7 @@ func (c Cutoff) settle(ctx context.Context, snapshot *settings.Snapshot, item li
 			}
 		}
 		for _, file := range part {
-			if judge.UpgradeBeats(rules, judge.EvaluateInOrder(rules, file.Facts, language), judge.EvaluateInOrder(rules, keeper.Facts, language), keeper.Facts.File, judge.MinScoreGain(rules, keeper.Facts.File)) {
+			if contest.Beats(file.Facts, keeper.Facts) {
 				keeper = file
 			}
 		}
@@ -197,12 +192,8 @@ func (c Cutoff) settle(ctx context.Context, snapshot *settings.Snapshot, item li
 		if replaced {
 			arrived, incumbent = loser.keeper, loser.file
 		}
-		settled := judge.Replacement{
-			ItemID: item.ID, ArrivedID: arrived.MediaObjectID, IncumbentID: incumbent.MediaObjectID,
-			Arrived: judge.EvaluateInOrder(rules, arrived.Facts, language), Incumbent: judge.EvaluateInOrder(rules, incumbent.Facts, language),
-			ArrivedFacts: arrived.Facts, IncumbentFacts: incumbent.Facts, Rules: rules, Won: replaced,
-		}
-		if err := c.Desired.RecordImportDecision(ctx, settled.Decision()); err != nil {
+		settled := contest.Settled(item.ID, arrived.MediaObjectID, incumbent.MediaObjectID, arrived.Facts, incumbent.Facts, replaced)
+		if err := c.Desired.RecordImportDecision(ctx, settled); err != nil {
 			return recycled, err
 		}
 		if replaced && c.HandOver != nil {

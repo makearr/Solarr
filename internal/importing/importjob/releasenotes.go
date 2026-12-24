@@ -40,3 +40,15 @@ func (n releaseNotes) originOf(ctx context.Context, importer importbatch.Importe
 	origin.Source, origin.Group, origin.Revision = facts.Source, facts.Group, facts.Revision
 	return &origin
 }
+
+// titleOf is the release name a download was grabbed as; empty for a folder a person pointed at or a grab that is gone.
+func (n releaseNotes) titleOf(ctx context.Context, acquisitionID *int64) string {
+	if acquisitionID == nil || n.acquisitions == nil {
+		return ""
+	}
+	acquisition, err := n.acquisitions.Get(ctx, *acquisitionID)
+	if err != nil {
+		return ""
+	}
+	return acquisition.CandidateTitle
+}

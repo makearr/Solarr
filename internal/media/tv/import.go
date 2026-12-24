@@ -164,10 +164,8 @@ func (u seriesUnits) IdentifyBatch(ctx context.Context, request batch.Request) (
 		if seeded, upgrade, err = i.seedSeries(ctx, *request.AcquisitionID); err != nil {
 			return works.IdentifiedBatch[seriesPlan]{}, fmt.Errorf("tv import: read the download's target: %w", err)
 		}
-		if request.ReleaseTitle == "" {
-			if request.ReleaseTitle, request.ExpectedParts, err = i.grabbed(ctx, *request.AcquisitionID); err != nil {
-				return works.IdentifiedBatch[seriesPlan]{}, fmt.Errorf("tv import: read the download's release: %w", err)
-			}
+		if request.ReleaseTitle, request.ExpectedParts, err = i.grabbed(ctx, *request.AcquisitionID); err != nil {
+			return works.IdentifiedBatch[seriesPlan]{}, fmt.Errorf("tv import: read the download's release: %w", err)
 		}
 	}
 	var matches []batch.UnitMatch

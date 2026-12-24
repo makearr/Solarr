@@ -130,6 +130,7 @@ func (m ManualCommitter) placeHeld(
 	request := importbatch.HeldRequest{
 		SessionID: session.ID, CategoryID: categoryID, AcquisitionID: session.AcquisitionID,
 		SourcePath: root, Loose: own != nil, Unit: reconstructed, As: named,
+		ReleaseTitle: m.releases.titleOf(ctx, session.AcquisitionID),
 	}
 	top, topErr := topCandidate(unit)
 	if topErr == nil {

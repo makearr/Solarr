@@ -883,7 +883,7 @@ func (j *Job) commitCluster(
 	for _, group := range groups {
 		request := importbatch.Request{
 			SessionID: sessionID, AcquisitionID: session.AcquisitionID, SourcePath: root, Loose: loose,
-			Preview: preview, Ladder: ladder, Threshold: threshold,
+			Preview: preview, Ladder: ladder, Threshold: threshold, ReleaseTitle: j.releases.titleOf(ctx, session.AcquisitionID),
 		}
 		if group.category != nil {
 			request.CategoryID = *group.category

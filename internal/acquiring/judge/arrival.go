@@ -19,27 +19,17 @@ const RuleNotAnUpgrade = model.RuleNotAnUpgrade
 func RefuseWorse(
 	ctx context.Context, desired library.Desired, snapshot *settings.Snapshot, itemID, categoryID, ownedObjectID int64, arrived, owned score.Facts,
 ) (*model.Rejection, error) {
-	rules, err := LibraryProfiles(ctx, desired, snapshot, itemID, categoryID)
+	contest, err := ContestFor(ctx, desired, snapshot, itemID, categoryID)
 	if errors.Is(err, ErrNoQualityProfile) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	rules = ForUpgrade(rules)
-	language, err := LanguagePolicyFor(ctx, desired, snapshot, categoryID, itemID)
-	if err != nil {
-		return nil, err
-	}
-	arrivedDecision, ownedDecision := EvaluateInOrder(rules, arrived, language), EvaluateInOrder(rules, owned, language)
-	if UpgradeBeats(rules, arrivedDecision, ownedDecision, owned.File, MinScoreGain(rules, owned.File)) {
+	if contest.Beats(arrived, owned) {
 		return nil, nil
 	}
-	refused := Replacement{
-		ItemID: itemID, IncumbentID: ownedObjectID, Arrived: arrivedDecision, Incumbent: ownedDecision,
-		ArrivedFacts: arrived, IncumbentFacts: owned, Rules: rules,
-	}
-	if err := desired.RecordImportDecision(ctx, refused.Decision()); err != nil {
+	if err := desired.RecordImportDecision(ctx, contest.Settled(itemID, 0, ownedObjectID, arrived, owned, false)); err != nil {
 		return nil, err
 	}
 	return &model.Rejection{Rule: RuleNotAnUpgrade, Field: "quality", Wanted: "strictly better than the owned file", Got: "no better"}, nil
