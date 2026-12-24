@@ -251,3 +251,26 @@ func TestSonarrClient_ReadsEpisodesAndQualityProfiles(t *testing.T) {
 		t.Errorf("profiles = %+v, err = %v", profiles, err)
 	}
 }
+
+// Every album of a large library is far over the bound of one ordinary answer, and a cut-off list is no list.
+func TestLidarrClient_AllAlbumsReadsEntryByEntry(t *testing.T) {
+	pad := `,"overview":"` + strings.Repeat("x", 65<<20) + `"}`
+	for _, test := range []struct {
+		name, body string
+		want       int
+		fails      bool
+	}{
+		{"over 128 MiB", `[{"id":1,"artistId":7` + pad + `,{"id":2,"artistId":7` + pad + `]`, 2, false},
+		{"empty", `[]`, 0, false},
+		{"cut short", `[{"id":1,"artistId":7}`, 0, true},
+		{"not a list", `{"message":"no"}`, 0, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			transport := &fakeTransport{responses: map[string]fakeResponse{"http://lidarr.local/api/v1/album": {status: 200, body: test.body}}}
+			albums, err := arrimport.NewLidarrClient(newTestClient(t, transport), "http://lidarr.local", "key").AllAlbums(t.Context())
+			if len(albums) != test.want || (err != nil) != test.fails {
+				t.Errorf("got %d albums, %v; want %d, failure %v", len(albums), err, test.want, test.fails)
+			}
+		})
+	}
+}

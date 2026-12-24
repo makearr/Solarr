@@ -506,7 +506,7 @@ func parseStart(raw string) (float64, error) {
 // streamed or converted to a browser that reads it at playback speed would otherwise be cut off after a minute.
 func (s *Server) clearWriteDeadline(w http.ResponseWriter) {
 	if err := http.NewResponseController(w).SetWriteDeadline(time.Time{}); err != nil {
-		s.logger.Debug("could not clear the write deadline for a media stream", "error", err)
+		s.logger.Debug("could not clear the write deadline of a long answer", "error", err)
 	}
 }
 

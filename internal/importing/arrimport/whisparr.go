@@ -111,27 +111,15 @@ func (c LidarrClient) Whisparr() WhisparrClient { return WhisparrClient{app{inne
 // Items answers every scene and film of the instance. Whisparr answers a large library as one response of over a hundred
 // megabytes, minutes in coming, so it is decoded as it arrives.
 func (c WhisparrClient) Items(ctx context.Context) ([]WhisparrItem, error) {
-	var items []WhisparrItem
-	if err := c.inner.getStream(ctx, WhisparrScenePath, &items); err != nil {
-		return nil, err
-	}
-	return items, nil
+	return streamList[WhisparrItem](ctx, c.inner, WhisparrScenePath)
 }
 
 // Performers answers every performer the instance knows, monitored or not.
 func (c WhisparrClient) Performers(ctx context.Context) ([]WhisparrPerformer, error) {
-	var performers []WhisparrPerformer
-	if err := c.inner.getStream(ctx, WhisparrPerformerPath, &performers); err != nil {
-		return nil, err
-	}
-	return performers, nil
+	return streamList[WhisparrPerformer](ctx, c.inner, WhisparrPerformerPath)
 }
 
 // Studios answers every studio the instance knows, monitored or not.
 func (c WhisparrClient) Studios(ctx context.Context) ([]WhisparrStudio, error) {
-	var studios []WhisparrStudio
-	if err := c.inner.getStream(ctx, WhisparrStudioPath, &studios); err != nil {
-		return nil, err
-	}
-	return studios, nil
+	return streamList[WhisparrStudio](ctx, c.inner, WhisparrStudioPath)
 }

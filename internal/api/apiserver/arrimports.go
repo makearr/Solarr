@@ -342,6 +342,8 @@ func (s *Server) PreviewArrImport(w http.ResponseWriter, r *http.Request, id int
 	if !ok {
 		return
 	}
+	// A large *Arr takes minutes to list what it holds, longer than the server lets an ordinary answer take.
+	s.clearWriteDeadline(w)
 	preview, err := s.arrSync.Preview(r.Context(), id, options)
 	switch {
 	case errors.Is(err, ErrArrAppNotYetSupported):

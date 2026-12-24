@@ -149,9 +149,9 @@ func (c LidarrClient) Albums(ctx context.Context, artistID int64) ([]LidarrAlbum
 	return read[[]LidarrAlbum](ctx, c, "/api/v1/album?artistId="+strconv.FormatInt(artistID, 10))
 }
 
-// AllAlbums answers every album of every artist in one read.
+// AllAlbums answers every album of every artist in one read, which a large library makes far bigger than any other answer.
 func (c LidarrClient) AllAlbums(ctx context.Context) ([]LidarrAlbum, error) {
-	return read[[]LidarrAlbum](ctx, c, "/api/v1/album")
+	return streamList[LidarrAlbum](ctx, c, "/api/v1/album")
 }
 
 // QualityProfiles answers every quality profile configured on the instance
@@ -315,29 +315,53 @@ func (c LidarrClient) decode(ctx context.Context, request *http.Request, path st
 	return nil
 }
 
-// getStream is get for a response too large to hold twice: it is decoded as it arrives, to the same bound.
-func (c LidarrClient) getStream(ctx context.Context, path string, into any) error {
+// streamList is read for a list too large to hold as text: each entry is decoded as it arrives.
+func streamList[T any](ctx context.Context, c LidarrClient, path string) ([]T, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
 	if err != nil {
-		return fmt.Errorf("arrimport: build request for %s: %w", path, err)
+		return nil, fmt.Errorf("arrimport: build request for %s: %w", path, err)
 	}
 	request.Header.Set("X-Api-Key", c.apiKey)
 	response, err := c.client.Do(ctx, request)
 	if err != nil {
-		return fmt.Errorf("arrimport: %s: %w", path, err)
+		return nil, fmt.Errorf("arrimport: %s: %w", path, err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	limited := &io.LimitedReader{R: response.Body, N: maxStreamedResponseBytes + 1}
-	if err := json.NewDecoder(limited).Decode(into); err != nil {
-		if limited.N <= 0 {
-			return fmt.Errorf("arrimport: %s: %w (over %d bytes)", path, ErrResponseTooLarge, maxStreamedResponseBytes)
-		}
-		return fmt.Errorf("arrimport: decode response for %s: %w", path, err)
+	list, err := decodeList[T](limited)
+	if err != nil && limited.N <= 0 {
+		return nil, fmt.Errorf("arrimport: %s: %w (over %d bytes)", path, ErrResponseTooLarge, maxStreamedResponseBytes)
 	}
-	return nil
+	if err != nil {
+		return nil, fmt.Errorf("arrimport: decode response for %s: %w", path, err)
+	}
+	return list, nil
 }
 
-// maxStreamedResponseBytes bounds a streamed list: a Whisparr library of tens of thousands of scenes answers over 120 MiB.
+func decodeList[T any](body io.Reader) ([]T, error) {
+	decoder := json.NewDecoder(body)
+	switch start, err := decoder.Token(); {
+	case err != nil:
+		return nil, err
+	case start == nil:
+		return nil, nil
+	case start != json.Delim('['):
+		return nil, fmt.Errorf("a list expected, got %v", start)
+	}
+	var list []T
+	for decoder.More() {
+		var entry T
+		if err := decoder.Decode(&entry); err != nil {
+			return nil, err
+		}
+		list = append(list, entry)
+	}
+	// The closing bracket tells a whole list from one the connection cut short.
+	_, err := decoder.Token()
+	return list, err
+}
+
+// maxStreamedResponseBytes bounds a streamed list: a Whisparr library of tens of thousands of scenes answers over 120 MiB, a large Lidarr's albums more.
 const maxStreamedResponseBytes = 1 << 30
 
 // SetMonitored writes one resource's monitored flag: the resource is read, changed in that one field and written back, so
