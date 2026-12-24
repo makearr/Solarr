@@ -1,3 +1,4 @@
+import { pagePath, underBase } from "@/lib/base";
 import { tr } from "@/lib/i18nRich";
 import { t } from "@/lib/i18n";
 import { useState } from "react";
@@ -57,7 +58,7 @@ export function App() {
   // 13's "all users interacting with it remotely" is not limited to those who
   // can authenticate (documentation/contributing/licence-compliance.md). Checked after
   // every hook above, or React renders fewer hooks on some passes than others.
-  if (window.location.pathname === "/about") return <About />;
+  if (pagePath() === "/about") return <About />;
 
   if (setup.isLoading) return <Splash>{t("renamePlanner.starting")}</Splash>;
 
@@ -78,7 +79,7 @@ export function App() {
 
   // Skippable: without a root folder the library stays empty, but everything
   // else works and the dashboard says what is missing.
-  if (window.location.pathname === "/setup") return <Setup rerun onDone={() => window.location.assign("/")} />;
+  if (pagePath() === "/setup") return <Setup rerun onDone={() => window.location.assign(underBase("/"))} />;
   if (!skipped && !closedAssistant && (!setup.data.has_root_folder || unfinishedAssistant)) {
     return <Setup onDone={() => setSkipped(true)} />;
   }

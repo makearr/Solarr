@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/iogate"
 	"github.com/makearr/Solarr/internal/platform/logbuffer"
+	"github.com/makearr/Solarr/internal/platform/origin"
 )
 
 // Mode is the dry-run level (ADR-20).
@@ -420,7 +421,7 @@ func runWithRecovery(ctx context.Context, handler Handler, job Job) (err error) 
 				fmt.Errorf("panic: %v\n%s", recovered, debug.Stack()))
 		}
 	}()
-	return handler.Run(ctx, job)
+	return handler.Run(origin.With(ctx, "job "+string(job.Type)), job)
 }
 
 func levelFor(class Class) slog.Level {

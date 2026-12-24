@@ -1,3 +1,4 @@
+import { BASE, underBase } from "@/lib/base";
 import { RouteError } from "./ErrorBoundary";
 import {
   createRootRoute,
@@ -343,6 +344,7 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/downloaders", component: lazyRouteComponent(() => import("./Downloaders"), "Downloaders") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/import-lists", component: lazyRouteComponent(() => import("./ConnectionImportLists"), "ConnectionImportLists") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/webhooks", component: lazyRouteComponent(() => import("./Webhooks"), "Webhooks") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/connections/rules", component: lazyRouteComponent(() => import("./Rules"), "Rules") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/media-servers", component: lazyRouteComponent(() => import("./MediaServers"), "MediaServers") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/arr", component: lazyRouteComponent(() => import("./ArrImport"), "ArrImport") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/quality-profiles", component: lazyRouteComponent(() => import("./QualityProfileEditor"), "QualityProfilesPage") }),
@@ -383,7 +385,7 @@ const routes = [
     path: "/settings/about",
     // Hovering a link preloads its route; only opening it may leave the page.
     beforeLoad: ({ preload }) => {
-      if (!preload) window.location.replace("/about");
+      if (!preload) window.location.replace(underBase("/about"));
     },
     component: () => null,
   }),
@@ -428,6 +430,7 @@ const routes = [
 
 export const router = createRouter({
   routeTree: rootRoute.addChildren(routes),
+  basepath: BASE || "/",
   defaultPreload: "intent",
   defaultErrorComponent: RouteError,
 });

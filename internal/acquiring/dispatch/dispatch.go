@@ -110,6 +110,8 @@ type Dispatch struct {
 	// BoundClient answers the download client an indexer is bound to, 0 for none: its releases go there.
 	BoundClient func(ctx context.Context, indexerID int64) int64
 	Fetch       ReleaseFetcher
+	// DownloadRoom is optional: the free bytes where downloads land, and whether that could be measured.
+	DownloadRoom func(ctx context.Context) (free int64, measured bool)
 	// History is optional: told of every grab, for History and the album's page.
 	History func(ctx context.Context, kind download.HistoryKind, acquisition library.Acquisition, detail string)
 	// MediaType is the type this dispatch sends for, which SendHeld takes held releases of; empty takes every type's.

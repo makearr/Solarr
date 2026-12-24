@@ -496,6 +496,108 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
 
+  /system/backups/latest-without-key:
+    get:
+      operationId: downloadBackupWithoutKey
+      tags: [system]
+      summary: Download the newest backup bundle with the encryption key removed. Administrator only.
+      responses:
+        "200":
+          description: The bundle.
+          content:
+            application/x-tar:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /system/restore:
+    get:
+      operationId: getRestore
+      tags: [system]
+      summary: Where a restore stands. Administrator only.
+      responses:
+        "200":
+          description: The upload, its check and whether a restore waits for the next start.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestoreStatus" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: scheduleRestore
+      tags: [system]
+      summary: Back up the current databases and restore the checked upload at the next start. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                accept_unreadable_secrets: { type: boolean, description: "Restore although stored passwords and keys cannot be read." }
+      responses:
+        "200":
+          description: Scheduled.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestoreStatus" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: cancelRestore
+      tags: [system]
+      summary: Drop the upload and a scheduled restore. Administrator only.
+      responses:
+        "204": { description: Dropped. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /system/restore/upload:
+    put:
+      operationId: uploadRestore
+      tags: [system]
+      summary: Upload one chunk (at most 8 MiB) of a backup bundle. Administrator only.
+      parameters:
+        - { name: offset, in: query, required: true, schema: { type: integer, format: int64, minimum: 0 }, description: "Bytes already held; 0 starts over." }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Taken.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestoreUpload" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /system/restore/check:
+    post:
+      operationId: checkRestore
+      tags: [system]
+      summary: Unpack and check the upload; nothing current is touched. Administrator only.
+      responses:
+        "200":
+          description: What the backup holds and why it could not be restored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestorePreview" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
   /system/health:
     get:
       operationId: getSystemHealth
@@ -3738,6 +3840,119 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/WebhookPendingDelivery" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /rules:
+    get:
+      operationId: listRules
+      tags: [settings]
+      summary: Every rule. Administrator only.
+      responses:
+        "200":
+          description: The rules, oldest first.
+          content:
+            application/json:
+              schema: 
+                type: array
+                items: { $ref: "#/components/schemas/Rule" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: addRule
+      tags: [settings]
+      summary: Add a rule (an event with conditions, sent to one webhook). Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleWrite" }
+      responses:
+        "201":
+          description: Added.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rule" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /rules/preview:
+    post:
+      operationId: previewRule
+      tags: [settings]
+      summary: What an unsaved rule would have done with the latest 20 events of its kind. Sends nothing. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleWrite" }
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema: 
+                type: array
+                items: { $ref: "#/components/schemas/RuleRun" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /rules/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      operationId: updateRule
+      tags: [settings]
+      summary: Replace a rule. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleWrite" }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rule" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteRule
+      tags: [settings]
+      summary: Remove a rule and its history. Administrator only.
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /rules/{id}/runs:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: listRuleRuns
+      tags: [settings]
+      summary: What a rule did with its latest events and why it did nothing, newest first, at most 100. Administrator only.
+      responses:
+        "200":
+          description: The runs.
+          content:
+            application/json:
+              schema: 
+                type: array
+                items: { $ref: "#/components/schemas/RuleRun" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
@@ -13962,8 +14177,9 @@ components:
           items: { $ref: "#/components/schemas/RecycleBinEntry" }
     RecycleBinEntry:
       type: object
-      required: [id, original_path, reason, size_bytes, recycled_at, expires_at]
+      required: [id, original_path, reason, size_bytes, recycled_at, expires_at, by]
       properties:
+        by: { type: string, description: "The job or user that recycled it, empty when not recorded." }
         id: { type: integer, format: int64 }
         original_path: { type: string }
         reason: { type: string, description: "replaced, rejected_worse, junk, user_delete, failed_import or imported (a source archive whose contents are in the library)." }
@@ -14061,6 +14277,48 @@ components:
         files_seen: { type: integer, format: int64, description: Files committed so far. }
         files_expected: { type: integer, format: int64, description: "What the last scan that read everything found; 0 for an incremental scan, or when none has." }
         started_at: { type: string, format: date-time }
+
+    RestoreUpload:
+      type: object
+      required: [uploaded_bytes]
+      properties:
+        uploaded_bytes: { type: integer, format: int64 }
+
+    RestoreDatabase:
+      type: object
+      required: [name, schema]
+      properties:
+        name: { type: string }
+        schema: { type: integer }
+
+    RestorePreview:
+      type: object
+      required: [databases, key, problems]
+      properties:
+        version: { type: string, description: "The build that made the backup; absent for an older bundle." }
+        taken_at: { type: string, format: date-time }
+        databases: { type: array, items: { $ref: "#/components/schemas/RestoreDatabase" } }
+        key: { type: string, enum: [same, from_backup, different, unknown] }
+        problems: { type: array, items: { type: string }, description: Why it cannot be restored; none means it can. }
+
+    RestoreStatus:
+      type: object
+      required: [pending, uploaded_bytes]
+      properties:
+        pending: { type: boolean, description: A restore waits for the next start. }
+        uploaded_bytes: { type: integer, format: int64 }
+        preview: { $ref: "#/components/schemas/RestorePreview" }
+        last: { $ref: "#/components/schemas/RestoreDone" }
+
+    RestoreDone:
+      type: object
+      description: The newest restore that went through.
+      required: [at, kept, search_held]
+      properties:
+        at: { type: string, format: date-time }
+        taken_at: { type: string, format: date-time, description: When the backup was made; absent when it does not say. }
+        kept: { type: string, description: The folder holding the replaced databases. }
+        search_held: { type: boolean, description: Searching waits until every library has been scanned again. }
 
     MetadataProviderInfo:
       type: object
@@ -16283,6 +16541,45 @@ components:
         error: { type: string }
         records: { type: array, items: { $ref: "#/components/schemas/ProviderDefinitionTestRecord" } }
         requests: { type: array, items: { $ref: "#/components/schemas/ProviderDefinitionTestRequestMade" } }
+    RuleWrite:
+      type: object
+      required: [name, event, webhook_id]
+      properties:
+        name: { type: string, maxLength: 100 }
+        enabled: { type: boolean, default: true }
+        event: { type: string }
+        category_id: { type: integer, format: int64, description: "Only this library; 0 is any." }
+        media_type: { type: string, description: "Only this media type; empty is any." }
+        tag_id: { type: integer, format: int64, description: "Only items with this tag in effect; 0 is any." }
+        reason: { type: string, description: "Only this reason code of a failure or health check; empty is any." }
+        webhook_id: { type: integer, format: int64 }
+    Rule:
+      type: object
+      required: [id, name, enabled, event, category_id, media_type, tag_id, reason, webhook_id]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        enabled: { type: boolean }
+        event: { type: string }
+        category_id: { type: integer, format: int64 }
+        media_type: { type: string }
+        tag_id: { type: integer, format: int64 }
+        reason: { type: string }
+        webhook_id: { type: integer, format: int64 }
+        broken:
+          type: array
+          readOnly: true
+          description: Conditions naming something that is gone, so the rule can never match.
+          items: { type: string, enum: [library, tag] }
+    RuleRun:
+      type: object
+      required: [at, subject, outcome]
+      properties:
+        at: { type: string, format: date-time }
+        subject: { type: string }
+        outcome:
+          type: string
+          enum: [sent, library, media_type, tag, reason, connection_gone, connection_off, connection_library, adult_library, tag_limit, already_sent, limited]
     Webhook:
       type: object
       required: [id, name, enabled, preset, address_hint, has_secret, events, category_ids, include_paths, include_adult, last_error, pending]

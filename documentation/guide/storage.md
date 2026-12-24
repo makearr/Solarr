@@ -39,7 +39,7 @@ scan once the disk is back, or press **Accept as gone** on the root's card.
 ## Recycle bin (🟡, administrators)
 
 **Storage → Recycle bin** lists what the bins hold, newest first, with the day each file is removed for good.
-An administrator can **Empty recycle bin** by hand. Besides the size limits, **Keep free on a root folder** (GB and/or a share of the root) empties a root's bin, oldest first, while the root has less free space than the larger of the two (`recycle_bin.min_free_*`). Nothing in Solarr is deleted directly; it goes here first.
+An administrator can **Empty recycle bin** by hand. Besides the size limits, **Keep free on a root folder** (GB and/or a share of the root) empties a root's bin, oldest first, while the root has less free space than the larger of the two (`recycle_bin.min_free_*`). Nothing in Solarr is deleted directly; it goes here first. Each entry keeps the reason and the job or user that put it there.
 Reference: [file-management.md](../reference/file-management.md).
 
 ## Similar videos (🔴)

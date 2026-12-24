@@ -49,6 +49,8 @@ type RecoveryReport struct {
 
 	// CorruptPath is where the damaged file was moved. It is never deleted.
 	CorruptPath string
+	// ReplacedPath is where a database a person restored over was moved; it was not damaged.
+	ReplacedPath string
 
 	// From is the backup that was restored, and BackupAt when it was taken --
 	// the notification has to say how much history was lost.

@@ -54,10 +54,18 @@ const retryGrowthFactor = 3
 // retryWindow is how long a failed release keeps limiting the size of the next automatic one.
 const retryWindow = 24 * time.Hour
 
-// HeadroomFor is free the library's free space less what is already on its way; free space is measured every six
-// hours, so what is in flight has not been subtracted from it yet.
+// HeadroomFor is the library's free space, or the download drive's where that is tighter, less what is already on its
+// way; free space is measured every six hours, so what is in flight has not been subtracted from it yet.
 func (d Dispatch) HeadroomFor(ctx context.Context, categoryID int64, origin GrabOrigin, free int64, measured bool) (Headroom, error) {
-	if origin == GrabUser || !measured {
+	if origin == GrabUser {
+		return Headroom{}, nil
+	}
+	if d.DownloadRoom != nil {
+		if room, known := d.DownloadRoom(ctx); known && (!measured || room < free) {
+			free, measured = room, true
+		}
+	}
+	if !measured {
 		return Headroom{}, nil
 	}
 	inFlight, err := d.Acquisitions.InFlightBytes(ctx, categoryID)

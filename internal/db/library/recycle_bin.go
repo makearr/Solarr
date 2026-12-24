@@ -16,6 +16,7 @@ import (
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
+	"github.com/makearr/Solarr/internal/platform/origin"
 )
 
 // Reason says why a file was recycled (section 5.8's recycle bin.reason
@@ -61,6 +62,8 @@ type Entry struct {
 	RestoredAt    *int64
 	// ReplacedByObjectID is the media_object that took the file's place; nil when none did.
 	ReplacedByObjectID *int64
+	// Actor is the job or user that recycled it, filled by List.
+	Actor string
 }
 
 // PutRequest is one file to the recycle bin.
@@ -159,6 +162,11 @@ func (q RecycleBin) Put(ctx context.Context, req PutRequest) (Entry, error) {
 		})
 		if writeErr != nil {
 			return writeErr
+		}
+		if actor := origin.From(ctx); actor != "" {
+			if err := queries.AddRecycleActor(ctx, librarydb.AddRecycleActorParams{RecycleID: row.ID, Actor: actor}); err != nil {
+				return err
+			}
 		}
 		row.RecycledPath = filepath.Join(dir, fmt.Sprintf("%d-%s", row.ID, recycledBaseName(req.OriginalPath)))
 		return queries.SetRecycleBinPath(ctx, librarydb.SetRecycleBinPathParams{RecycledPath: row.RecycledPath, ID: row.ID})

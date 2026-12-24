@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/origin"
 )
 
 // APIKeyHeader is the non-interactive credential header.
@@ -67,7 +68,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 
 		s.renewSession(w, r)
 		access := authz.ForUser(s.auth.Settings.Snapshot(), user)
-		next.ServeHTTP(w, r.WithContext(authz.WithAccess(r.Context(), access)))
+		next.ServeHTTP(w, r.WithContext(origin.With(authz.WithAccess(r.Context(), access), "user "+user.Username)))
 	})
 }
 

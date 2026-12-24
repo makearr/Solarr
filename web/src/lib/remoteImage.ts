@@ -1,3 +1,5 @@
+import { underBase } from "@/lib/base";
+
 /** original is the provider's own picture, unresized and not kept by Solarr. */
 export type RemoteImageSize = "thumb" | "small" | "full" | "original";
 
@@ -25,11 +27,11 @@ export function subjectImageVersion(subject: "works" | "people", id: number): nu
 export function remoteImage(address: string, size: RemoteImageSize = "small"): string {
   const version = versions.addresses[address];
   const bust = version ? `&v=${version}` : "";
-  return `/api/v1/images/remote?url=${encodeURIComponent(address)}&size=${size}${bust}`;
+  return underBase(`/api/v1/images/remote?url=${encodeURIComponent(address)}&size=${size}${bust}`);
 }
 
 /** The unresized picture of a work or person Solarr holds, from the provider it came from or else the largest stored size. */
 export function originalArtwork(subject: "works" | "people", id: number): string {
   const version = subjectImageVersion(subject, id);
-  return `/api/v1/${subject}/${id}/artwork?size=original${version > 0 ? `&v=${version}` : ""}`;
+  return underBase(`/api/v1/${subject}/${id}/artwork?size=original${version > 0 ? `&v=${version}` : ""}`);
 }

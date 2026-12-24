@@ -69,6 +69,10 @@ type Service struct {
 	Logger   *slog.Logger
 	// Tags, when set, keeps a tag-limited webhook from items without its tags.
 	Tags Tags
+	// Rules and RuleLog, when both set, add rules to the subscriptions; TagsOf answers the tags a rule may ask for.
+	Rules   RuleBook
+	RuleLog RuleLog
+	TagsOf  func(ctx context.Context, workID int64) ([]int64, error)
 }
 
 // subscribed says a webhook takes the occurrence: on, subscribed, its library, and the adult gate.
@@ -83,7 +87,7 @@ func subscribed(hook settings.Webhook, occurrence Occurrence) bool {
 	return !occurrence.Adult || hook.IncludeAdult
 }
 
-// Record queues the occurrence for every webhook that takes it.
+// Record queues the occurrence for every webhook that takes it, then applies the rules.
 func (s Service) Record(ctx context.Context, occurrence Occurrence) error {
 	hooks, err := s.Hooks.Webhooks(ctx)
 	if err != nil {
@@ -98,6 +102,7 @@ func (s Service) Record(ctx context.Context, occurrence Occurrence) error {
 		}
 	}
 	var rows []library.WebhookDelivery
+	queued := map[int64]bool{}
 	for _, hook := range hooks {
 		if !subscribed(hook, occurrence) || withheld[hook.ID] {
 			continue
@@ -107,11 +112,14 @@ func (s Service) Record(ctx context.Context, occurrence Occurrence) error {
 			return err
 		}
 		rows = append(rows, library.WebhookDelivery{WebhookID: hook.ID, Event: string(occurrence.Event), Payload: string(encoded), QueuedAt: now, NextAt: now})
+		queued[hook.ID] = true
 	}
-	if len(rows) == 0 {
-		return nil
+	if len(rows) > 0 {
+		if err := s.Outbox.Add(ctx, rows); err != nil {
+			return err
+		}
 	}
-	return s.Outbox.Add(ctx, rows)
+	return s.applyRules(ctx, occurrence, hooks, queued, withheld, now)
 }
 
 // Signature is the X-Solarr-Signature value of a body under a secret.

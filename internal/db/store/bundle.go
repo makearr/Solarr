@@ -172,26 +172,39 @@ func readBundle(fsys fsx.FS, bundlePath string, visit func(name string, content 
 		return fmt.Errorf("store: open backup bundle %q: %w", bundlePath, err)
 	}
 	defer func() { _ = file.Close() }()
-	decoder, err := zstd.NewReader(file)
+	if err := walkBundle(file, visit); err != nil {
+		return fmt.Errorf("store: backup bundle %q: %w", bundlePath, err)
+	}
+	return nil
+}
+
+// memberReader is one member's content and its length.
+type memberReader struct {
+	io.Reader
+	size int64
+}
+
+func walkBundle(source io.Reader, visit func(name string, content io.Reader) (bool, error)) error {
+	decoder, err := zstd.NewReader(source)
 	if err != nil {
-		return fmt.Errorf("store: read backup bundle %q: %w", bundlePath, err)
+		return fmt.Errorf("%w: %w", ErrInvalidBundle, err)
 	}
 	defer decoder.Close()
 	archive := tar.NewReader(decoder)
 	for {
 		header, err := archive.Next()
 		if errors.Is(err, io.EOF) {
-			return fmt.Errorf("store: backup bundle %q: %w", bundlePath, fs.ErrNotExist)
+			return fs.ErrNotExist
 		}
 		if err != nil {
-			return fmt.Errorf("store: read backup bundle %q: %w", bundlePath, err)
+			return fmt.Errorf("%w: %w", ErrInvalidBundle, err)
 		}
 		// A bundle is flat by construction: a member that names a folder, climbs out or is no plain file is not one of ours.
 		name := path.Clean(header.Name)
 		if header.Typeflag != tar.TypeReg || name == "." || name == ".." || strings.Contains(name, "/") || strings.Contains(name, `\`) {
 			return fmt.Errorf("%w: member %q is not a plain file of the bundle", ErrInvalidBundle, header.Name)
 		}
-		done, err := visit(name, archive)
+		done, err := visit(name, &memberReader{Reader: archive, size: header.Size})
 		if err != nil || done {
 			return err
 		}

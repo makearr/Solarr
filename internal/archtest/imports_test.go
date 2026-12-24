@@ -117,7 +117,7 @@ var allowedInternalImports = map[string][]string{
 	},
 	"internal/api/auth":  {"internal/platform/clock", "internal/platform/secrets"},
 	"internal/api/authz": {"internal/db/settings"},
-	"internal/api/apiserver": {"internal/identify/findings", "internal/mediaserver", "internal/platform/artwork", "internal/platform/iogate", "internal/platform/parallel",
+	"internal/api/apiserver": {"internal/platform/origin", "internal/identify/findings", "internal/mediaserver", "internal/platform/artwork", "internal/platform/iogate", "internal/platform/parallel",
 		"internal/platform/remoteimage", "internal/api/apiserver/gen", "internal/api/apiserver/legal", "internal/api/auth", "internal/api/authz",
 		"internal/platform/logbuffer", "internal/platform/redact", "internal/platform/disktopo", "internal/platform/clock", "internal/platform/config", "internal/platform/events", "internal/platform/fsx",
 		"internal/jobs", "internal/identify/model", "internal/platform/paginate", "internal/identify/parse", "internal/identify/parsetv",
@@ -125,8 +125,9 @@ var allowedInternalImports = map[string][]string{
 		"internal/identify/quality", "internal/identify/priority", "internal/platform/listfilter", "internal/platform/httpx", "internal/platform/transcode",
 		"internal/platform/previewstore",
 	},
-	"internal/platform/clock": {},
-	"internal/providerdef":    {"internal/platform/fsx"},
+	"internal/platform/origin": {},
+	"internal/platform/clock":  {},
+	"internal/providerdef":     {"internal/platform/fsx"},
 	// Where a video's preview pictures are kept on disk: path arithmetic only.
 	"internal/platform/previewstore": {},
 	// A RAM-backed working copy of a folder and the container's memory headroom: filesystem only.
@@ -154,7 +155,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/platform/fsx":         {"internal/platform/clock"},
 	"internal/platform/httpx":       {"internal/platform/boundedio", "internal/platform/clock"},
 	"internal/api/health":           {"internal/db/store"},
-	"internal/jobs": {
+	"internal/jobs": {"internal/platform/origin",
 		"internal/platform/iogate",
 		"internal/platform/logbuffer", "internal/platform/clock", "internal/platform/paginate", "internal/db/store", "internal/db/store/gen/jobsdb",
 	},
@@ -195,7 +196,7 @@ var allowedInternalImports = map[string][]string{
 	// touches the filesystem. model is F29's queue entry shape (model.Identification,
 	// the ADR-24 chain's own candidate type) -- model has no dependencies of its own,
 	// so this stays a downward arrow like every other entry here.
-	"internal/db/library": {"internal/identify/audiotruth", "internal/identify/findings", "internal/platform/filekind",
+	"internal/db/library": {"internal/platform/origin", "internal/identify/audiotruth", "internal/identify/findings", "internal/platform/filekind",
 		"internal/platform/clock", "internal/platform/fsx", "internal/importing/inspect", "internal/importing/pack",
 		"internal/identify/model", "internal/platform/paginate", "internal/db/store", "internal/db/store/gen/librarydb",
 		"internal/platform/listfilter", "internal/platform/language", "internal/metadata/metaresolve", "internal/moving/mover",
@@ -206,7 +207,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/metadata/acoustid": {"internal/platform/httpx"},
 	// The only unprompted outbound call, so it needs the one way out (Invariant 28).
 	"internal/platform/egress": {"internal/platform/clock", "internal/platform/httpx"},
-	"internal/db/store":        {"internal/platform/clock", "internal/platform/fsx", "internal/platform/httpx", "internal/platform/logthrottle"},
+	"internal/db/store":        {"internal/platform/origin", "internal/platform/clock", "internal/platform/fsx", "internal/platform/httpx", "internal/platform/logthrottle"},
 	// ADR-30's external tools. It runs subprocesses and parses their output; it
 	// touches no database and no filesystem of ours.
 	"internal/platform/language":  {},

@@ -45,6 +45,7 @@ export const CONNECTIONS: Section = {
     { label: t("sections.mediaServers"), path: "/connections/media-servers", tier: "normal", administrator: true },
     { label: t("sections.importLists"), path: "/connections/import-lists", tier: "advanced", administrator: true },
     { label: t("sections.webhooks"), path: "/connections/webhooks", tier: "advanced", administrator: true },
+    { label: t("sections.rules"), path: "/connections/rules", tier: "advanced", administrator: true },
   ],
 };
 

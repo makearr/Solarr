@@ -42,7 +42,12 @@ type Querier interface {
 	AddPlacedByPartType(ctx context.Context, mediaType string) error
 	AddRecommendationCredit(ctx context.Context, arg AddRecommendationCreditParams) error
 	AddRecommendationGenre(ctx context.Context, arg AddRecommendationGenreParams) error
+	// Who recycled what. Column lists follow table order.
+	AddRecycleActor(ctx context.Context, arg AddRecycleActorParams) error
 	AddRelationship(ctx context.Context, arg AddRelationshipParams) error
+	// What rules saw and did. Column lists follow table order.
+	AddRuleEvent(ctx context.Context, arg AddRuleEventParams) error
+	AddRuleRun(ctx context.Context, arg AddRuleRunParams) error
 	AddTagAlias(ctx context.Context, arg AddTagAliasParams) error
 	// The closure is materialised, so inserting a tag inserts its ancestry too.
 	AddTagClosure(ctx context.Context, arg AddTagClosureParams) error
@@ -234,6 +239,7 @@ type Querier interface {
 	CountRootIdentificationQueue(ctx context.Context, rootFolderID int64) (int64, error)
 	// What still names a settings row, asked before the settings row is deleted. Settings cannot see these tables.
 	CountRootRecycleEntries(ctx context.Context, rootFolderID sql.NullInt64) (int64, error)
+	CountRuleRunsSince(ctx context.Context, arg CountRuleRunsSinceParams) (int64, error)
 	CountRunningArrImports(ctx context.Context, instanceID int64) (int64, error)
 	CountStaleProbes(ctx context.Context, arg CountStaleProbesParams) (int64, error)
 	CountStaleVideoProbes(ctx context.Context, arg CountStaleVideoProbesParams) (int64, error)
@@ -417,6 +423,7 @@ type Querier interface {
 	DeleteRecordingCredits(ctx context.Context, workID int64) error
 	DeleteRecycleBinEntry(ctx context.Context, id int64) error
 	DeleteRelationship(ctx context.Context, arg DeleteRelationshipParams) error
+	DeleteRuleRunsOf(ctx context.Context, ruleID int64) error
 	// A root that is removed from configuration leaves no progress behind.
 	DeleteScanState(ctx context.Context, rootFolderID int64) error
 	DeleteSelfCollectionLinks(ctx context.Context) error
@@ -1195,6 +1202,8 @@ type Querier interface {
 	ListRecommendations(ctx context.Context, arg ListRecommendationsParams) ([]ListRecommendationsRow, error)
 	// A recording's credits and the whole release's, in the provider's order.
 	ListRecordingCredits(ctx context.Context, arg ListRecordingCreditsParams) ([]ListRecordingCreditsRow, error)
+	// The same window as ListActiveRecycleBinNewestFirst.
+	ListRecycleActors(ctx context.Context, limit int64) ([]RecycleActor, error)
 	// What an upgrade displaced in favour of this file and the bin still holds.
 	ListRecycledInFavourOf(ctx context.Context, replacedByMediaObjectID sql.NullInt64) ([]RecycleBin, error)
 	// Pairs of works a provider says are related (an anime's sequel, its spin-off).
@@ -1207,6 +1216,8 @@ type Querier interface {
 	// Newest first, cursor on id (Invariant 32). A zero user_id or an empty state does not filter.
 	ListRequests(ctx context.Context, arg ListRequestsParams) ([]Request, error)
 	ListRootFoldersForWork(ctx context.Context, workID int64) ([]int64, error)
+	ListRuleEvents(ctx context.Context, arg ListRuleEventsParams) ([]RuleEvent, error)
+	ListRuleRuns(ctx context.Context, arg ListRuleRunsParams) ([]RuleRun, error)
 	ListRunningTranscodeItems(ctx context.Context) ([]ListRunningTranscodeItemsRow, error)
 	// Other files with the same bytes (size and head and tail sample) as each of a work's files.
 	ListSameBytesPeersForWork(ctx context.Context, workID int64) ([]ListSameBytesPeersForWorkRow, error)
@@ -1924,6 +1935,8 @@ type Querier interface {
 	TransitionAcquisitionState(ctx context.Context, arg TransitionAcquisitionStateParams) (int64, error)
 	// The queue holds at most keep entries: what would be sent last goes first (section 10.5).
 	TrimReady(ctx context.Context, keep int64) error
+	TrimRuleEvents(ctx context.Context, arg TrimRuleEventsParams) error
+	TrimRuleRuns(ctx context.Context, arg TrimRuleRunsParams) error
 	UnblockTagSlugs(ctx context.Context, arg UnblockTagSlugsParams) error
 	UnignoreHeldPerson(ctx context.Context, arg UnignoreHeldPersonParams) error
 	UnignoreHeldWork(ctx context.Context, arg UnignoreHeldWorkParams) error

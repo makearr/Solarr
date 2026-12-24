@@ -124,8 +124,18 @@ func (q RecycleBin) List(ctx context.Context) (entries []Entry, totalEntries, to
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("recycle bin: list: %w", err)
 	}
+	actors, err := reader.ListRecycleActors(ctx, maxRecycleBinList)
+	if err != nil {
+		return nil, 0, 0, fmt.Errorf("recycle bin: actors: %w", err)
+	}
+	by := make(map[int64]string, len(actors))
+	for _, actor := range actors {
+		by[actor.RecycleID] = actor.Actor
+	}
 	for _, row := range rows {
-		entries = append(entries, recycleBinEntryFromRow(row))
+		entry := recycleBinEntryFromRow(row)
+		entry.Actor = by[entry.ID]
+		entries = append(entries, entry)
 	}
 	if totalBytes, err = reader.SumRecycledBytes(ctx); err != nil {
 		return nil, 0, 0, fmt.Errorf("recycle bin: sum: %w", err)

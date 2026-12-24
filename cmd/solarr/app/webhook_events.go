@@ -9,6 +9,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/service/webhook"
 )
@@ -27,13 +28,13 @@ func (p *process) recordWebhookOccurrence(ctx context.Context, categoryID int64,
 }
 
 // recordWebhookDownload tells the webhooks a release was grabbed or a download failed, from the history seam.
-func (p *process) recordWebhookDownload(ctx context.Context, event webhook.Event, acquisition library.Acquisition, detail string) {
+func (p *process) recordWebhookDownload(ctx context.Context, event webhook.Event, acquisition library.Acquisition, detail, reason string) {
 	data, workID := p.describeAcquisition(ctx, acquisition)
 	if data.CategoryID == 0 {
 		return
 	}
 	occurrence := webhook.Occurrence{
-		Event: event, Message: detail,
+		Event: event, Message: detail, Reason: reason,
 		Release: &webhook.Release{Title: data.ReleaseTitle, Indexer: data.Indexer, Protocol: acquisition.Protocol, Size: acquisition.SizeBytes},
 	}
 	if workID != 0 {
@@ -48,7 +49,7 @@ func (p *process) recordWebhookFailure(ctx context.Context, acquisition library.
 	if reason == library.BlocklistImportFailed {
 		event = webhook.EventImportFailed
 	}
-	p.recordWebhookDownload(ctx, event, acquisition, detail)
+	p.recordWebhookDownload(ctx, event, acquisition, detail, string(reason))
 }
 
 // webhookWorkAdder tells the webhooks of a work that was added.
@@ -77,11 +78,15 @@ func (m webhookWorksMonitor) RemoveWork(ctx context.Context, workID int64, delet
 	if withheldErr != nil {
 		m.p.logger.Warn("could not read the tag limits of a work being removed", "work_id", workID, "error", withheldErr)
 	}
+	tagIDs, tagsErr := m.p.tagIDsOf(ctx, workID)
+	if tagsErr != nil {
+		m.p.logger.Warn("could not read the tags of a work being removed", "work_id", workID, "error", tagsErr)
+	}
 	result, err := m.WorksMonitor.RemoveWork(ctx, workID, deleteFiles, exclude)
 	if err == nil && result.WorkDeleted && detailErr == nil {
 		for _, categoryID := range detail.CategoryIDs {
 			m.p.recordWebhookOccurrence(ctx, categoryID, webhook.Occurrence{
-				Event: webhook.EventWorkRemoved, Work: &webhook.Work{ID: workID, Title: detail.Work.CanonicalTitle}, Withheld: withheld,
+				Event: webhook.EventWorkRemoved, Work: &webhook.Work{ID: workID, Title: detail.Work.CanonicalTitle}, Withheld: withheld, TagIDs: tagIDs,
 			})
 		}
 	}
@@ -147,7 +152,13 @@ func (p *process) watchHealth(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	wanted := false
+	rules, err := p.cache.Rules(ctx)
+	if err != nil {
+		return
+	}
+	wanted := slices.ContainsFunc(rules, func(rule settings.Rule) bool {
+		return rule.Enabled && (rule.Event == string(webhook.EventHealthRaised) || rule.Event == string(webhook.EventHealthCleared))
+	})
 	for _, hook := range hooks {
 		wanted = wanted || (hook.Enabled && (slices.Contains(hook.Events, string(webhook.EventHealthRaised)) || slices.Contains(hook.Events, string(webhook.EventHealthCleared))))
 	}
@@ -169,16 +180,16 @@ func (p *process) watchHealth(ctx context.Context) {
 	}
 	raised, cleared := healthChanges(previous, current)
 	for _, id := range raised {
-		p.recordWebhookInstance(ctx, webhook.EventHealthRaised, current[id])
+		p.recordWebhookInstance(ctx, webhook.EventHealthRaised, id, current[id])
 	}
 	for _, id := range cleared {
-		p.recordWebhookInstance(ctx, webhook.EventHealthCleared, previous[id])
+		p.recordWebhookInstance(ctx, webhook.EventHealthCleared, id, previous[id])
 	}
 }
 
 // recordWebhookInstance queues an event that belongs to no library.
-func (p *process) recordWebhookInstance(ctx context.Context, event webhook.Event, message string) {
-	if err := p.webhookService().Record(ctx, webhook.Occurrence{Event: event, Message: message}); err != nil {
+func (p *process) recordWebhookInstance(ctx context.Context, event webhook.Event, reason, message string) {
+	if err := p.webhookService().Record(ctx, webhook.Occurrence{Event: event, Reason: reason, Message: message}); err != nil {
 		p.logger.Warn("could not queue a webhook", "event", string(event), "error", err)
 	}
 }
