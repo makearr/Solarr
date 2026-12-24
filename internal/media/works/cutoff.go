@@ -54,6 +54,8 @@ type Cutoff struct {
 	Uncontested bool
 	// NeverUpgrades marks an item complete once it has its files: a set of chapters is replaced by hand.
 	NeverUpgrades bool
+	// Quality is the library with the target and cutoff these items are judged by; nil is the library's own.
+	Quality func(snapshot *settings.Snapshot, category settings.Category) settings.Category
 }
 
 // CutoffPage implements cutoff.Check: a page of the type's items, or every item of the one work workID names.
@@ -90,6 +92,7 @@ func (c Cutoff) CheckCutoff(ctx context.Context, snapshot *settings.Snapshot, it
 	if !found {
 		return cutoff.Outcome{Replaced: settled}, nil
 	}
+	category = c.judgedBy(snapshot, category)
 	state, decided, tally, err := c.stateFor(ctx, snapshot, category, item, files, haveFiles)
 	if err != nil {
 		return cutoff.Outcome{}, err
@@ -104,8 +107,16 @@ func (c Cutoff) StateUnder(ctx context.Context, snapshot *settings.Snapshot, cat
 	if item.State == StatePartial {
 		return "", false, nil
 	}
-	state, decided, _, err := c.stateFor(ctx, snapshot, category, item, nil, false)
+	state, decided, _, err := c.stateFor(ctx, snapshot, c.judgedBy(snapshot, category), item, nil, false)
 	return state, decided, err
+}
+
+// judgedBy is the library with the quality its items are judged by.
+func (c Cutoff) judgedBy(snapshot *settings.Snapshot, category settings.Category) settings.Category {
+	if c.Quality == nil {
+		return category
+	}
+	return c.Quality(snapshot, category)
 }
 
 // settles says a second file of a part is weighed against the first and the loser recycled.
@@ -306,7 +317,14 @@ func (c Cutoff) tally(snapshot *settings.Snapshot, category settings.Category, i
 // replaces. A file added after newest (Unix seconds), or unmeasured, has not settled and is left alone.
 func BelowCutoff(snapshot *settings.Snapshot, categoryID int64, files []File, newest int64) map[string]File {
 	category, found := snapshot.Category(categoryID)
-	if !found || !category.QualityUpgrades {
+	if !found {
+		return nil
+	}
+	return belowCutoffOf(snapshot, category, files, newest)
+}
+
+func belowCutoffOf(snapshot *settings.Snapshot, category settings.Category, files []File, newest int64) map[string]File {
+	if !category.QualityUpgrades {
 		return nil
 	}
 	below := map[string]File{}
@@ -369,7 +387,16 @@ func countTarget(tally *cutoff.Tally, item library.CutoffItem, file File, judgem
 
 // OwnedBelowCutoff is the facts of the whole-item file an upgrade must strictly beat, nil when the item has none below its cutoff.
 func OwnedBelowCutoff(ctx context.Context, snapshot *settings.Snapshot, categoryID int64, files []File, now time.Time) *score.Facts {
-	owned, below := BelowCutoff(snapshot, categoryID, files, UpgradeNewest(ctx, now))[""]
+	category, found := snapshot.Category(categoryID)
+	if !found {
+		return nil
+	}
+	return OwnedBelowCutoffOf(ctx, snapshot, category, files, now)
+}
+
+// OwnedBelowCutoffOf is OwnedBelowCutoff for a library whose items of this kind are judged by another quality than its own.
+func OwnedBelowCutoffOf(ctx context.Context, snapshot *settings.Snapshot, category settings.Category, files []File, now time.Time) *score.Facts {
+	owned, below := belowCutoffOf(snapshot, category, files, UpgradeNewest(ctx, now))[""]
 	if !below {
 		return nil
 	}

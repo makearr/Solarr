@@ -119,6 +119,16 @@ func WantedVideosOf(snapshot *settings.Snapshot) library.WantedVideos {
 // movie profiles, since a music profile judges sound.
 var videoProfileNames = []string{"Movie HD 1080p", "Movie Any"}
 
+// videoQuality is a music library as its video works are judged: by the video profile, since its own target and cutoff judge sound.
+func videoQuality(snapshot *settings.Snapshot, category settings.Category) settings.Category {
+	category.QualityTarget, category.UpgradesBelowTarget = nil, false
+	category.QualityProfileIDs, category.QualityCutoffID = nil, nil
+	if id := VideoProfileFor(snapshot); id != 0 {
+		category.QualityProfileIDs, category.QualityCutoffID = []int64{id}, &id
+	}
+	return category
+}
+
 // VideoProfileFor is the quality profile a library's video works get; zero when the shipped ones are gone.
 func VideoProfileFor(snapshot *settings.Snapshot) int64 {
 	for _, name := range videoProfileNames {

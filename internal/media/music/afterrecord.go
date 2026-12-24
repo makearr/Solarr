@@ -94,7 +94,7 @@ func (c Consumer) afterVideo(ctx context.Context, categoryID int64, file works.R
 		}
 	}
 	now := c.clock.Now()
-	if err := attachVideoFile(ctx, c.desired, c.categories, c.defaultProfileID, categoryID, file.WorkID, file.MediaObjectID, now.Unix()); err != nil {
+	if err := attachVideoFile(ctx, c.desired, c.categories, c.defaultProfileID, c.videoProfile(), categoryID, file.WorkID, file.MediaObjectID, now.Unix()); err != nil {
 		return err
 	}
 	if err := linkVideoAlbum(ctx, c.identity, now, file.WorkID, read.Identity); err != nil {

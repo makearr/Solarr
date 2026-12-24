@@ -48,6 +48,7 @@ type Committer struct {
 	groupID          GroupID
 	people           *library.People
 	snapshot         func() *settings.Snapshot
+	videoReader      library.SeriesReader
 	logger           *slog.Logger
 	// placer is the placing every media type shares: root, blocked content, transfer, finish, extras and take-back.
 	placer placer.Placer
@@ -95,6 +96,8 @@ type CommitterConfig struct {
 	People *library.People
 	// Snapshot judges a file landing on a track the album holds against the owned one; nil places it unjudged.
 	Snapshot func() *settings.Snapshot
+	// VideoReader reads the files a video work holds, so an arriving one is judged against them; the zero value places it unjudged.
+	VideoReader library.SeriesReader
 	// Logger says what was kept despite a failure; optional.
 	Logger *slog.Logger
 }
@@ -111,7 +114,7 @@ func NewCommitter(config CommitterConfig) Committer {
 		blockedContent: config.BlockedContent, clock: config.Clock,
 		defaultProfileID: config.DefaultProfileID, transferLadder: config.TransferLadder,
 		renameOnImport: config.RenameOnImport, extraFiles: config.ExtraFiles, groupID: config.GroupID, people: config.People,
-		snapshot: config.Snapshot, logger: logger,
+		snapshot: config.Snapshot, videoReader: config.VideoReader, logger: logger,
 		placer: placer.New(placer.Config{
 			FS: config.FS, Roots: config.Roots, Affinity: config.Affinity, Identity: config.Identity, Blocked: config.BlockedContent,
 			Clock: config.Clock, Logger: logger, TransferLadder: config.TransferLadder, GroupID: config.GroupID,

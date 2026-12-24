@@ -46,7 +46,7 @@ func linkVideoAlbum(ctx context.Context, identity library.Identity, at time.Time
 
 // attachVideoFile fills the library's item of a video work with the file that arrived, which completes it. A library
 // with no item for the work gets an unmonitored one, as an unverified album does (D17), so the artist belongs to the library.
-func attachVideoFile(ctx context.Context, desired *library.Desired, categories Categories, defaultProfileID, categoryID, workID, mediaObjectID, at int64) error {
+func attachVideoFile(ctx context.Context, desired *library.Desired, categories Categories, defaultProfileID, videoProfileID, categoryID, workID, mediaObjectID, at int64) error {
 	if desired == nil || categories == nil || categoryID == 0 {
 		return nil
 	}
@@ -54,8 +54,12 @@ func attachVideoFile(ctx context.Context, desired *library.Desired, categories C
 	if !found {
 		return nil
 	}
-	if _, err := desired.EnsureAlbumItem(ctx, library.AlbumRequest{WorkID: workID, CategoryID: categoryID, ProfileID: libraryProfile(category, defaultProfileID), RequiredWithoutParts: 1}); err != nil {
+	ensured, err := desired.EnsureAlbumItem(ctx, library.AlbumRequest{WorkID: workID, CategoryID: categoryID, ProfileID: libraryProfile(category, defaultProfileID), RequiredWithoutParts: 1})
+	if err != nil {
 		return fmt.Errorf("item of video work %d: %w", workID, err)
+	}
+	if err := judgeAsVideo(ctx, desired, ensured.ID, videoProfileID); err != nil {
+		return err
 	}
 	items, err := desired.AlbumItemsForWork(ctx, workID)
 	if err != nil {
@@ -68,6 +72,21 @@ func attachVideoFile(ctx context.Context, desired *library.Desired, categories C
 		if err := desired.RecordAlignment(ctx, item.ID, workID, []library.AlignedFile{{MediaObjectID: mediaObjectID}}, at); err != nil {
 			return fmt.Errorf("attach video file to item %d: %w", item.ID, err)
 		}
+	}
+	return nil
+}
+
+// judgeAsVideo gives a video's item the video profile unless a person chose one: the library's own judge sound.
+func judgeAsVideo(ctx context.Context, desired *library.Desired, itemID, videoProfileID int64) error {
+	if videoProfileID == 0 {
+		return nil
+	}
+	chosen, _, err := desired.Overrides(ctx, itemID)
+	if err != nil || chosen != 0 {
+		return err
+	}
+	if err := desired.SetProfileOverride(ctx, itemID, &videoProfileID); err != nil {
+		return fmt.Errorf("music: video profile: %w", err)
 	}
 	return nil
 }

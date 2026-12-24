@@ -26,6 +26,8 @@ type videoWanted struct {
 	artist, title string
 	aliases       []string
 	year          int
+	// concert is a whole show rather than one song: a release may call it live although its title does not.
+	concert bool
 	// owned is, for an upgrade, the file the video has now: a release must strictly beat it.
 	owned *score.Facts
 }
@@ -80,7 +82,7 @@ func (v videoSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int
 	if err != nil {
 		return videoWanted{}, false, err
 	}
-	wanted := videoWanted{artist: primaryArtistName(detail), title: basics.Title, aliases: basics.Aliases, year: int(basics.Year)}
+	wanted := videoWanted{artist: primaryArtistName(detail), title: basics.Title, aliases: basics.Aliases, year: int(basics.Year), concert: detail.Work.Subtype.String == SubtypeConcertVideo}
 	if wanted.artist == "" {
 		return wanted, false, ErrArtistUnknown
 	}
@@ -94,7 +96,12 @@ func (v videoSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int
 	if err != nil {
 		return wanted, false, err
 	}
-	wanted.owned = works.OwnedBelowCutoff(ctx, v.search.Settings.Snapshot(), item.CategoryID, files, now)
+	snapshot := v.search.Settings.Snapshot()
+	category, found := snapshot.Category(item.CategoryID)
+	if !found {
+		return wanted, false, nil
+	}
+	wanted.owned = works.OwnedBelowCutoffOf(ctx, snapshot, videoQuality(snapshot, category), files, now)
 	return wanted, wanted.owned != nil, nil
 }
 
@@ -128,19 +135,19 @@ func (videoSpec) Queries(w videoWanted) [][]judge.Query {
 }
 
 // Read implements works.Spec: a release is the video when its name carries every word of the artist and of one of the
-// titles; a year in the name must be the video's give or take one.
+// titles and no word of another title; a year in the name must be the video's give or take one.
 func (videoSpec) Read(w videoWanted, raw indexer.RawItem, conn judge.Conn, _ time.Time) (works.Release, bool) {
 	info, ok := parsemovie.Parse(raw.Title)
 	if !ok {
 		return works.Release{}, false
 	}
-	named := wordsOf(info.Title)
-	if !containsAll(named, wordsOf(w.artist)) {
+	named, artist := wordsOf(info.Title), wordsOf(w.artist)
+	if !containsAll(named, artist) {
 		return works.Release{}, false
 	}
 	matched := false
 	for _, title := range append([]string{w.title}, w.aliases...) {
-		if words := wordsOf(title); len(words) > 0 && containsAll(named, words) {
+		if words := wordsOf(title); len(words) > 0 && containsAll(named, words) && namesNothingElse(named, slices.Concat(artist, words), w.concert) {
 			matched = true
 		}
 	}
@@ -154,6 +161,27 @@ func (videoSpec) Read(w videoWanted, raw indexer.RawItem, conn judge.Conn, _ tim
 // wordsOf is the lower-case letters and digits of a name, split into words.
 func wordsOf(name string) []string {
 	return strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+}
+
+// videoFillers are words a release adds to a video's name without naming another one; liveFillers only to a concert's.
+var (
+	videoFillers = []string{"official", "music", "video", "videoclip", "clip", "mv", "hd", "uhd", "remastered", "uncut", "uncensored", "explicit", "the", "a", "and"}
+	liveFillers  = []string{"live", "in", "at", "from", "concert", "tour", "show"}
+	guestMarkers = []string{"feat", "ft", "featuring", "with"}
+)
+
+// namesNothingElse says the words beyond the wanted ones are fillers, or guests named after "feat": "Long Way Home" is not "Home".
+func namesNothingElse(named, wanted []string, concert bool) bool {
+	for _, word := range named {
+		switch {
+		case slices.Contains(wanted, word), slices.Contains(videoFillers, word), concert && slices.Contains(liveFillers, word):
+		case slices.Contains(guestMarkers, word):
+			return true
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func containsAll(words, wanted []string) bool {

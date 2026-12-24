@@ -458,7 +458,7 @@ func (i Identity) WorkIdentityOf(ctx context.Context, workID int64) (WorkIdentit
 	if err != nil {
 		return WorkIdentity{}, fmt.Errorf("library: work %d: %w", workID, err)
 	}
-	return WorkIdentity{MediaType: work.MediaType, CanonicalTitle: work.CanonicalTitle, SortTitle: work.SortTitle}, nil
+	return WorkIdentity{MediaType: work.MediaType, CanonicalTitle: work.CanonicalTitle, SortTitle: work.SortTitle, Subtype: work.Subtype.String}, nil
 }
 
 // LinkExternalIDIfFree gives a work one more provider id; an id another work already holds stays with that work.

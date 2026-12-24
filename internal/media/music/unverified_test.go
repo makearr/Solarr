@@ -72,7 +72,7 @@ func TestCommitVideoUnit_PlacesAnUnverifiedVideoWorkUnderItsArtist(t *testing.T)
 	unit := testUnit("Rel", []inspect.File{{RelPath: "Rel/Katupoken - Sesoge (2011).mkv", SizeBytes: 5}})
 	probes := []mediatool.Probe{{Path: path.Join(commitSourceRoot, "Rel/Katupoken - Sesoge (2011).mkv"), Measured: mediatool.Measured{Duration: 4 * time.Minute}}}
 
-	placed, err := committer.CommitVideoUnit(t.Context(), commitSourceRoot, unit, probes, []*music.VideoIdentity{nil}, commitCategoryID, nil)
+	placed, err := committer.CommitVideoUnit(t.Context(), commitSourceRoot, unit, probes, []*music.VideoIdentity{nil}, commitCategoryID, nil, "")
 	if err != nil {
 		t.Fatalf("CommitVideoUnit: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestCommitVideoUnit_ANamedMusicVideoIsItsRecordingAndLinksItsAlbum(t *testi
 	probes := []mediatool.Probe{{Tags: mediatool.Tags{"artist": "Katupoken", "title": "Sesoge"}}}
 	named := &music.VideoIdentity{Provider: music.ProviderVideoRecording, ExternalID: "rec-1", Title: "Sesoge", ReleaseGroupMBID: "rg-1", Confidence: 0.97}
 
-	placed, err := committer.CommitVideoUnit(t.Context(), commitSourceRoot, unit, probes, []*music.VideoIdentity{named}, commitCategoryID, nil)
+	placed, err := committer.CommitVideoUnit(t.Context(), commitSourceRoot, unit, probes, []*music.VideoIdentity{named}, commitCategoryID, nil, "")
 	if err != nil {
 		t.Fatalf("CommitVideoUnit: %v", err)
 	}
@@ -150,7 +150,7 @@ func TestCommitVideoUnit_AGrabbedVideoCompletesTheWantedWork(t *testing.T) {
 	probes := []mediatool.Probe{{Tags: mediatool.Tags{"artist": "Katupoken", "title": "Sesoge"}}}
 	grabbed := &music.VideoIdentity{Provider: music.ProviderVideoRecording, ExternalID: "rec-1", Title: "Sesoge", Confidence: 1}
 
-	placed, err := committer.CommitVideoUnit(t.Context(), commitSourceRoot, unit, probes, []*music.VideoIdentity{grabbed}, commitCategoryID, nil)
+	placed, err := committer.CommitVideoUnit(t.Context(), commitSourceRoot, unit, probes, []*music.VideoIdentity{grabbed}, commitCategoryID, nil, "")
 	if err != nil {
 		t.Fatalf("CommitVideoUnit: %v", err)
 	}

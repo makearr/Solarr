@@ -85,6 +85,7 @@ func (p *process) importCommitter() music.Committer {
 		GroupID:          lookupGroupID,
 		People:           &people,
 		Snapshot:         p.cache.Snapshot,
+		VideoReader:      library.NewSeriesReader(p.library),
 		Logger:           p.logger,
 	})
 }
@@ -237,8 +238,9 @@ func (c pushingCommitter) CommitMatchedUnit(
 
 func (c pushingCommitter) CommitVideoUnit(
 	ctx context.Context, sourceRoot string, unit inspect.Unit, probes []mediatool.Probe, identities []*music.VideoIdentity, categoryID int64, ladder []string,
+	releaseTitle string,
 ) (music.Placed, error) {
-	placed, err := c.inner.CommitVideoUnit(ctx, sourceRoot, unit, probes, identities, categoryID, ladder)
+	placed, err := c.inner.CommitVideoUnit(ctx, sourceRoot, unit, probes, identities, categoryID, ladder, releaseTitle)
 	if err == nil {
 		c.push(ctx, categoryID, placed.WorkID)
 	}

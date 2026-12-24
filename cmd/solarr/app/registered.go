@@ -119,6 +119,7 @@ func (p *process) musicModule() music.Module {
 		// The user's own default when they haven't configured one for the
 		// category yet -- ensureDefaultQualityProfile seeded it at startup.
 		DefaultProfileID: p.defaultQualityProfileID,
+		VideoProfile:     func() int64 { return music.VideoProfileFor(p.cache.Snapshot()) },
 		OtherTypes:       p.otherTypeReadings,
 	})
 	rename := music.RenameConfig{Works: library.NewWorks(p.library)}
@@ -127,6 +128,7 @@ func (p *process) musicModule() music.Module {
 	}
 	check := music.CutoffJob{
 		Desired: library.NewDesired(p.library), Settings: p.cache, Recycle: p.recycleSuperseded,
+		Identity: library.NewIdentity(p.library), Reader: library.NewSeriesReader(p.library),
 		Clock: clock.NewSystem(), Logger: p.logger,
 	}
 	lidarrListing := &arrlink.LidarrListing{Cache: p.cache, Lidarr: p.arrClientFactory(), Clock: clock.NewSystem(), Logger: p.logger}

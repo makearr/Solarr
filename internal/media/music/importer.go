@@ -479,7 +479,7 @@ func (i Importer) commitVideoUnit(
 	for at, file := range unit.Media {
 		unitProbes[at] = byPath[file.RelPath]
 	}
-	return committer.CommitVideoUnit(ctx, request.SourcePath, unit, unitProbes, identities, request.CategoryID, request.Ladder)
+	return committer.CommitVideoUnit(ctx, request.SourcePath, unit, unitProbes, identities, request.CategoryID, request.Ladder, cmp.Or(request.ReleaseTitle, request.FolderName()))
 }
 
 // CommitHeld implements batch.HeldCommitter: the album a person named, or the unit's own top candidate. A unit

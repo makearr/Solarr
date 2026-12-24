@@ -57,6 +57,7 @@ type Consumer struct {
 	people           *library.People
 	categories       Categories
 	defaultProfileID int64
+	videoProfile     func() int64
 }
 
 // ConsumerConfig is required except Attempts, Videos, Logger and the Desired/Categories/DefaultProfileID trio, which are omitted together to disable discovery.
@@ -81,6 +82,8 @@ type ConsumerConfig struct {
 	// People credits an unverified album's artist (D6); optional.
 	People           *library.People
 	DefaultProfileID int64
+	// VideoProfile is the quality profile of the library's videos, zero for none; nil gives them the library's own.
+	VideoProfile func() int64
 	// OtherTypes reads a folder as other media types would, listed beside the files a scan holds; nil lists none.
 	OtherTypes batch.Readings
 }
@@ -103,11 +106,15 @@ func NewConsumer(config ConsumerConfig) Consumer {
 		category, _ := config.Categories.Category(categoryID)
 		return category.Kind
 	}
+	videoProfile := config.VideoProfile
+	if videoProfile == nil {
+		videoProfile = func() int64 { return 0 }
+	}
 	c := Consumer{
 		fsys: config.FS, physical: config.Physical, identity: config.Identity,
 		unidentified: config.Unidentified, matcher: matcher, videos: config.Videos,
 		clock: config.Clock, logger: logger,
-		desired: config.Desired, categories: config.Categories, defaultProfileID: config.DefaultProfileID,
+		desired: config.Desired, categories: config.Categories, defaultProfileID: config.DefaultProfileID, videoProfile: videoProfile,
 		people: config.People,
 	}
 	identity := config.Identity

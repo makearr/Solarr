@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/acquiring/cutoff"
 	"github.com/makearr/Solarr/internal/acquiring/judge"
@@ -12,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/quality"
 	"github.com/makearr/Solarr/internal/identify/score"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
@@ -23,14 +25,22 @@ type CutoffJob struct {
 	// Recycle moves a file to the recycle bin; replaced is true for an owned file an upgrade superseded,
 	// false for a download that measured no better. Nil leaves every file in place.
 	Recycle func(ctx context.Context, mediaObjectID, categoryID, keeperID int64, replaced bool) error
-	Clock   clock.Clock
-	Logger  *slog.Logger
+	// Identity and Reader tell a music video from an album and read its files; without them every item is an album.
+	Identity library.Identity
+	Reader   library.SeriesReader
+	Clock    clock.Clock
+	Logger   *slog.Logger
 }
 
 // CheckCutoff implements cutoff.Check: an album with all its tracks is settled and judged; one with gaps is left.
 func (j CutoffJob) CheckCutoff(ctx context.Context, snapshot *settings.Snapshot, item library.CutoffItem) (cutoff.Outcome, error) {
 	if item.State != ItemStateComplete && item.State != ItemStateUpgradable {
 		return cutoff.Outcome{}, nil
+	}
+	if video, err := j.isVideo(ctx, item); err != nil {
+		return cutoff.Outcome{}, err
+	} else if video {
+		return j.videos().CheckCutoff(ctx, snapshot, item)
 	}
 	settled, err := j.replaceSuperseded(ctx, snapshot, item)
 	if err != nil {
@@ -53,7 +63,30 @@ func (j CutoffJob) StateUnder(ctx context.Context, snapshot *settings.Snapshot, 
 	if item.State != ItemStateComplete && item.State != ItemStateUpgradable {
 		return "", false, nil
 	}
+	if video, err := j.isVideo(ctx, item); err != nil {
+		return "", false, err
+	} else if video {
+		return j.videos().StateUnder(ctx, snapshot, category, item)
+	}
 	return j.stateFor(ctx, snapshot, category, item)
+}
+
+func (j CutoffJob) isVideo(ctx context.Context, item library.CutoffItem) (bool, error) {
+	if j.Reader == (library.SeriesReader{}) {
+		return false, nil
+	}
+	work, err := j.Identity.WorkIdentityOf(ctx, item.WorkID)
+	if err != nil {
+		return false, fmt.Errorf("music: cutoff check item %d: %w", item.ID, err)
+	}
+	return slices.Contains(VideoSubtypes(), work.Subtype), nil
+}
+
+// videos judges a video by its picture: one work with versions, as a film is.
+func (j CutoffJob) videos() works.Cutoff {
+	check := works.VersionedCutoff(string(MediaType), j.Desired, j.Reader, j.Recycle)
+	check.Quality = videoQuality
+	return check
 }
 
 // CutoffPage implements cutoff.Check: a page of albums to check, or the one album workID names.
