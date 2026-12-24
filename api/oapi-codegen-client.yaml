@@ -1,0 +1,11 @@
+# The Go client one Solarr uses to talk to another: only the node and federation calls.
+package: gen
+output: internal/api/apiclient/gen/api.gen.go
+generate:
+  models: true
+  client: true
+  embedded-spec: false
+compatibility:
+  always-prefix-enum-values: true
+output-options:
+  include-tags: [node, federation]

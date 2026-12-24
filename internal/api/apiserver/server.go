@@ -78,6 +78,8 @@ type Config struct {
 	// Timezone is the zone name TZ resolved to. time.Location reports "Local"
 	// once time.Local is replaced, which tells a reader nothing.
 	Timezone string
+	// HostName is what an instance is called until a person names it.
+	HostName string
 	// Egress reports the public address. Optional.
 	Egress EgressReporter
 	// Works lists the library. Optional: without it, ListWorks answers 503.
@@ -428,6 +430,7 @@ type Server struct {
 
 	librarySize             LibrarySize
 	timezone                string
+	hostName                string
 	egress                  EgressReporter
 	works                   WorksReader
 	workDetail              WorkDetailReader
@@ -622,6 +625,7 @@ func New(config Config) (*Server, error) {
 
 		librarySize:          config.LibrarySize,
 		timezone:             config.Timezone,
+		hostName:             config.HostName,
 		egress:               config.Egress,
 		works:                config.Works,
 		workDetail:           config.WorkDetail,
@@ -828,6 +832,9 @@ func New(config Config) (*Server, error) {
 			secured.Get("/dashboard", server.GetDashboard)
 			secured.Get("/library/health", server.GetLibraryHealth)
 			secured.Get("/system/health", server.GetSystemHealth)
+			secured.Get("/system/instance", server.GetSystemInstance)
+			secured.Patch("/system/instance", server.UpdateSystemInstance)
+			secured.Get("/federation/hello", server.GetFederationHello)
 			secured.Get("/calendar", server.routeListCalendar)
 			secured.Get("/calendar/dates", server.routeListCalendarDates)
 			secured.Get("/system/logs", server.routeListLogs)

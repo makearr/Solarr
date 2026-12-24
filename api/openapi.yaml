@@ -27,6 +27,10 @@ tags:
     description: The server-sent event stream.
   - name: scoring
     description: ADR-40's quality/language interpreter.
+  - name: node
+    description: What a worker node asks of the instance it works for.
+  - name: federation
+    description: What one Solarr instance asks of another.
 
 paths:
   /health:
@@ -597,6 +601,54 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
+
+  /system/instance:
+    get:
+      operationId: getSystemInstance
+      tags: [system]
+      summary: Who this installation is towards worker nodes and other instances.
+      responses:
+        "200":
+          description: The identity.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Instance" }
+        "401": { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateSystemInstance
+      tags: [system]
+      summary: Rename this instance. Administrator only; an empty name goes back to the host's.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 80 }
+      responses:
+        "200":
+          description: The identity as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Instance" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /federation/hello:
+    get:
+      operationId: getFederationHello
+      tags: [federation]
+      summary: Who answers, and which wire version it speaks. The first call of a node or another instance.
+      responses:
+        "200":
+          description: The instance.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationHello" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
 
   /system/health:
     get:
@@ -15117,6 +15169,28 @@ components:
           format: date-time
           nullable: true
           description: When the key stops working; null is never. An expired key is refused like an unknown one.
+
+    Instance:
+      type: object
+      required: [id, name, default_name, version, protocol, role]
+      properties:
+        id: { type: string, description: Made at first start and never changed. }
+        name: { type: string, description: The chosen name, or the host's. }
+        default_name: { type: string, description: The host's name, used while none is chosen. }
+        version: { type: string }
+        protocol: { type: integer, description: The wire version of the node and federation calls. }
+        role: { type: string, enum: [main, node] }
+
+    FederationHello:
+      type: object
+      required: [id, name, version, protocol, time, accept_changes]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: string }
+        protocol: { type: integer }
+        time: { type: string, format: date-time, description: The answering clock, to notice two that disagree. }
+        accept_changes: { type: boolean, description: False for an instance other instances may not change. }
 
     APIKeyState:
       type: string

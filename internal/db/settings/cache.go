@@ -315,6 +315,13 @@ func (c *Cache) build(ctx context.Context) (*Snapshot, error) {
 	snapshot.targetProfiles = convertTargetProfiles(targetProfiles)
 	snapshot.defaultLanguages = defaultLanguages
 	snapshot.blockedTagsByUser = blockedByUser
+	nodeRows, err := c.queries.ListNodes(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("settings: list nodes: %w", err)
+	}
+	if snapshot.nodes, err = convertNodes(nodeRows); err != nil {
+		return nil, err
+	}
 	snapshot.localSources = localSources
 	snapshot.librarySettings = savedLibrarySettings
 	return snapshot, nil

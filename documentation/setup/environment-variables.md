@@ -107,6 +107,8 @@ Indexer and download-client credentials belong to individual entries and are set
 | `SOLARR_MODE` | `mode` | `normal` | `normal`, `read_only` (no writes into a library), `pause_downloads`, `observe` (read-only, no searches, no downloads) or `arr_companion` (observe, plus monitoring sent back to the *Arrs). Sets Settings, General, Solarr mode at every start |
 | `SOLARR_SAFE_MODE` | `safe_mode` | `false` | `true` forces transcoding, the automatic search, the RSS sync, the cutoff check and sending monitoring to an *Arr off, whatever their settings say ([safe-mode.md](safe-mode.md)) |
 
+`SOLARR_MODE` (or `MODE`) set to `node` starts a worker node instead of an instance; node mode is not available in this build yet.
+
 ## Every other `config.yml` setting
 
 Any other key is `SOLARR_` plus its path in upper case, dots replaced by underscores: `database.busy_timeout` is

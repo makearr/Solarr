@@ -21,7 +21,7 @@ var openHandlers = []string{
 	"ListArrInstanceIndexers", "ListArrInstanceDownloadClients", "GetArrInstancePull", "SetArrInstancePull", "GetOrganisation",
 	"GetAuthPolicy", "SetAuthPolicy", "GetTransportKey", "GetHealth", "GetReady", "GetAbout", "GetAboutLicense",
 	"GetAboutAttribution", "GetFilePlayback", "GetFilePages", "GetFilePage", "GetReadingPosition", "SetReadingPosition", "GetFileSubtitle",
-	"ListWorkCandidates", "GetGeneralSettings", "GetWorkSubtitles",
+	"ListWorkCandidates", "GetGeneralSettings", "GetWorkSubtitles", "GetSystemInstance", "GetFederationHello",
 }
 
 func TestHandlersCheckAccessOrAreListedAsOpen(t *testing.T) {

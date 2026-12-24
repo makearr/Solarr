@@ -12,12 +12,12 @@ import (
 
 // A node key reaches the node protocol only and a federation key the federation one, by the matched route.
 func TestPurposeAllows_ByTheMatchedRoute(t *testing.T) {
-	routes := []string{"/node/poll", "/federation/offer", "/system/status", "/settings/node"}
+	routes := []string{"/node/poll", "/federation/offer", "/system/status", "/settings/node", "/federation/hello"}
 	want := map[settings.KeyPurpose][]bool{
-		settings.KeyFull:        {true, true, true, true},
-		settings.KeyNode:        {true, false, false, false},
-		settings.KeyFederation:  {false, true, false, false},
-		settings.KeyPurpose(""): {false, false, false, false},
+		settings.KeyFull:        {true, true, true, true, true},
+		settings.KeyNode:        {true, false, false, false, true},
+		settings.KeyFederation:  {false, true, false, false, true},
+		settings.KeyPurpose(""): {false, false, false, false, false},
 	}
 	for purpose, allowed := range want {
 		var got []bool

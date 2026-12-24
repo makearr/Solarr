@@ -247,7 +247,40 @@ export function GeneralSettings() {
         {generate.isError && <Failed error={generate.error} className="text-sm text-danger">{t("settings.unreadable.refused")}</Failed>}
         {generate.isSuccess && <p className="text-sm text-ok">{t("settings.startedInTheBackground")}</p>}
       </Card>
+      <InstanceCard />
     </SettingsPage>
+  );
+}
+
+/** The name worker nodes and other instances show for this one. */
+function InstanceCard() {
+  const queryClient = useQueryClient();
+  const instance = useQuery({ queryKey: ["system-instance"], queryFn: () => ok(api.GET("/system/instance")) });
+  const rename = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: (name: string) => ok(api.PATCH("/system/instance", { body: { name } })),
+    onSuccess: (data) => queryClient.setQueryData(["system-instance"], data),
+  });
+  const data = instance.data;
+  const chosen = data && data.name !== data.default_name ? data.name : "";
+  return (
+    <Card title={t("settings.instance.title")} help={t("settings.instance.help")}>
+      <label className="flex flex-col gap-1 text-xs text-ink-muted">
+        {t("settings.instance.name")}
+        <input
+          className="max-w-xs rounded-md border border-border-subtle bg-surface px-2 py-1 text-sm text-ink"
+          maxLength={80}
+          disabled={!data || rename.isPending}
+          key={chosen}
+          defaultValue={chosen}
+          placeholder={data?.default_name}
+          onBlur={(event) => {
+            if (event.target.value.trim() !== chosen) rename.mutate(event.target.value);
+          }}
+        />
+      </label>
+      {rename.isError && <Failed error={rename.error} className="text-sm text-danger">{t("common.saveFailed")}</Failed>}
+    </Card>
   );
 }
 

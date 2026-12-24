@@ -354,6 +354,25 @@ type NamingProfile struct {
 	RenameExisting           string
 }
 
+type Node struct {
+	ID             int64
+	InstanceID     string
+	Name           string
+	Builtin        int64
+	State          string
+	Paused         int64
+	Priority       int64
+	PrioritiesJson string
+	MaxParallel    int64
+	GroupsJson     string
+	LanesJson      string
+	AllowTransfer  int64
+	Version        sql.NullString
+	HardwareJson   sql.NullString
+	LastSeenAt     sql.NullInt64
+	CreatedAt      int64
+}
+
 type PlacementAffinity struct {
 	CategoryID   int64
 	AffinityKey  string

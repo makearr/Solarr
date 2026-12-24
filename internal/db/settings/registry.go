@@ -188,6 +188,10 @@ func NewDefaultRegistry() *Registry {
 		Default:  strconv.Itoa(DefaultVideoParallelFiles),
 	})
 	registry.MustRegister(SettingDef{
+		Key: KeyInstanceName, Kind: KindString, Tier: TierAdvanced, Name: "Instance name",
+		HelpText: "The name other instances and worker nodes show for this one; empty is the host's name.", Default: "",
+	})
+	registry.MustRegister(SettingDef{
 		Key: KeyFollowSweepBudget, Kind: KindInt, Tier: TierAdvanced,
 		Name:     "Follows read per sweep",
 		HelpText: "How many followed people, labels and studios one sweep reads for new titles, the longest unread first; the rest follow in the next sweeps. 0 reads every follow each time.",

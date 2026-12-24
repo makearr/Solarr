@@ -1,0 +1,160 @@
+package nodes
+
+import (
+	"cmp"
+	"slices"
+)
+
+// RootAccess is what a node can do with one root folder.
+type RootAccess struct {
+	Mapped   bool
+	Writable bool
+	// Local is a folder on the node's own disks, preferred over a network mount at equal priority.
+	Local bool
+}
+
+// Running is one errand a node holds.
+type Running struct {
+	ID    string
+	Group Group
+	Lane  string
+}
+
+// NodeState is what the broker knows of one node.
+type NodeState struct {
+	ID       int64
+	Priority int
+	// Priorities overrides Priority for the groups it names.
+	Priorities map[Group]int
+	Enabled    bool
+	Paused     bool
+	Online     bool
+	// Builtin is this instance: it has every root folder.
+	Builtin bool
+	Groups  map[Group]bool
+	// MaxParallel bounds the errands of every group but transcode together; zero is no bound of its own.
+	MaxParallel int
+	// Lanes bounds the transcodes per lane; a lane that is not named takes none, except on the built-in node.
+	Lanes         map[string]int
+	Running       []Running
+	Roots         map[int64]RootAccess
+	AllowTransfer bool
+	TempFreeBytes int64
+}
+
+// Assignment sends the waiting errand at Errand to a node.
+type Assignment struct {
+	Errand   int
+	Node     int64
+	Transfer bool
+}
+
+// PriorityFor is the node's priority for a group.
+func (n NodeState) PriorityFor(group Group) int {
+	if priority, found := n.Priorities[group]; found {
+		return priority
+	}
+	return n.Priority
+}
+
+func (n NodeState) access(root int64) RootAccess {
+	if n.Builtin {
+		return RootAccess{Mapped: true, Writable: true, Local: true}
+	}
+	return n.Roots[root]
+}
+
+// could says whether the node takes the errand at all, leaving aside whether it is free or here now.
+func could(node NodeState, errand Errand) (transfer, ok bool) {
+	if !node.Enabled || !node.Groups[errand.Group] {
+		return false, false
+	}
+	access := node.access(errand.Root)
+	if access.Mapped && (!errand.NeedsWrite || access.Writable) {
+		return false, true
+	}
+	if errand.Transferable && node.AllowTransfer {
+		return true, true
+	}
+	return false, false
+}
+
+func free(node NodeState, errand Errand) bool {
+	if errand.Group == GroupTranscode {
+		limit, named := node.Lanes[errand.Lane]
+		if !named {
+			// The built-in node's lanes are held by the transcoder's own slots.
+			return node.Builtin
+		}
+		running := 0
+		for _, one := range node.Running {
+			if one.Group == GroupTranscode && one.Lane == errand.Lane {
+				running++
+			}
+		}
+		return running < limit
+	}
+	if node.MaxParallel <= 0 {
+		return true
+	}
+	running := 0
+	for _, one := range node.Running {
+		if one.Group != GroupTranscode {
+			running++
+		}
+	}
+	return running < node.MaxParallel
+}
+
+// Assign sends each waiting errand to the best node free to take it; errands of higher priority choose first, then the earlier.
+func Assign(waiting []Errand, nodes []NodeState) []Assignment {
+	order := make([]int, len(waiting))
+	for index := range order {
+		order[index] = index
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(waiting[b].Priority, waiting[a].Priority) })
+
+	held := slices.Clone(nodes)
+	for index := range held {
+		held[index].Running = slices.Clone(held[index].Running)
+	}
+	var assigned []Assignment
+	for _, at := range order {
+		errand := waiting[at]
+		best, bestTransfer := -1, false
+		for index := range held {
+			node := held[index]
+			transfer, ok := could(node, errand)
+			if !ok || node.Paused || !node.Online || (transfer && node.TempFreeBytes < 2*errand.SizeBytes) || !free(node, errand) {
+				continue
+			}
+			if best < 0 || better(errand, node, transfer, held[best], bestTransfer) {
+				best, bestTransfer = index, transfer
+			}
+		}
+		if best < 0 {
+			continue
+		}
+		held[best].Running = append(held[best].Running, Running{ID: errand.ID, Group: errand.Group, Lane: errand.Lane})
+		assigned = append(assigned, Assignment{Errand: at, Node: held[best].ID, Transfer: bestTransfer})
+	}
+	return assigned
+}
+
+// better ranks two nodes for one errand: priority, the preferred node, the folder before a transfer, a local disk, the least busy, the id.
+func better(errand Errand, a NodeState, aTransfer bool, b NodeState, bTransfer bool) bool {
+	truth := func(value bool) int {
+		if value {
+			return 1
+		}
+		return 0
+	}
+	return cmp.Or(
+		cmp.Compare(a.PriorityFor(errand.Group), b.PriorityFor(errand.Group)),
+		cmp.Compare(truth(errand.PreferNode == a.ID), truth(errand.PreferNode == b.ID)),
+		cmp.Compare(truth(bTransfer), truth(aTransfer)),
+		cmp.Compare(truth(a.access(errand.Root).Local), truth(b.access(errand.Root).Local)),
+		cmp.Compare(len(b.Running), len(a.Running)),
+		cmp.Compare(b.ID, a.ID),
+	) > 0
+}

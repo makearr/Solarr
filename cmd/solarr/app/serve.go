@@ -256,6 +256,11 @@ func Serve(ctx context.Context, configPath string, out io.Writer, build Build) e
 	measured := &timings{rec: measure.New(clock.NewSystem())}
 	fsys := fsx.FS(fsx.NewMetered(fsx.NewGuarded(fsx.NewOS(), guard.deny), clock.NewSystem(), measured))
 
+	// A node has no database and no web interface, so it is told apart before any of that is read.
+	if config.RoleFrom(os.LookupEnv) == config.RoleNode {
+		return errors.New("node mode is not available in this build")
+	}
+
 	// Before anything logs a timestamp or reads a directory.
 	timezone := privilege.ApplyTimezone(os.LookupEnv, out)
 
@@ -316,6 +321,9 @@ func Serve(ctx context.Context, configPath string, out io.Writer, build Build) e
 		return err
 	}
 	guard.cache.Store(running.cache)
+	if err := running.ensureIdentity(ctx); err != nil {
+		return err
+	}
 	if err := running.applyModeEnv(ctx); err != nil {
 		return err
 	}
@@ -1206,6 +1214,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		NamingSchemes:  storage.NamingSchemes{Registry: p.media},
 		// time.Local.String() reports "Local"; the name the operator set is the useful one.
 		Timezone: p.timezone,
+		HostName: hostName(),
 		Egress:   connect.Egress{Prober: prober},
 	})
 }

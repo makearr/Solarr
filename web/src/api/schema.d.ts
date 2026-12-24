@@ -501,6 +501,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/instance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who this installation is towards worker nodes and other instances. */
+        get: operations["getSystemInstance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename this instance. Administrator only; an empty name goes back to the host's. */
+        patch: operations["updateSystemInstance"];
+        trace?: never;
+    };
+    "/federation/hello": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who answers, and which wire version it speaks. The first call of a node or another instance. */
+        get: operations["getFederationHello"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/health": {
         parameters: {
             query?: never;
@@ -10668,6 +10703,32 @@ export interface components {
              */
             expires_at?: string | null;
         };
+        Instance: {
+            /** @description Made at first start and never changed. */
+            id: string;
+            /** @description The chosen name */
+            name: string;
+            /** @description The host's name */
+            default_name: string;
+            version: string;
+            /** @description The wire version of the node and federation calls. */
+            protocol: number;
+            /** @enum {string} */
+            role: "main" | "node";
+        };
+        FederationHello: {
+            id: string;
+            name: string;
+            version: string;
+            protocol: number;
+            /**
+             * Format: date-time
+             * @description The answering clock
+             */
+            time: string;
+            /** @description False for an instance other instances may not change. */
+            accept_changes: boolean;
+        };
         /** @enum {string} */
         APIKeyState: "active" | "disabled" | "expired";
         /**
@@ -17795,6 +17856,77 @@ export interface operations {
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+        };
+    };
+    getSystemInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The identity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instance"];
+                };
+            };
+            401: components["responses"]["Problem"];
+        };
+    };
+    updateSystemInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The identity as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instance"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getFederationHello: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The instance. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationHello"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     getSystemHealth: {

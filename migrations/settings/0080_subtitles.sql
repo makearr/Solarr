@@ -131,3 +131,23 @@ CREATE TABLE rule (
 ALTER TABLE api_key ADD COLUMN disabled_at INTEGER;
 ALTER TABLE api_key ADD COLUMN purpose TEXT NOT NULL DEFAULT 'full' CHECK (purpose IN ('full', 'node', 'federation'));
 ALTER TABLE api_key ADD COLUMN created_by INTEGER;
+
+-- Worker nodes: who does delegable work and what each may take; the built-in row is this instance.
+CREATE TABLE node (
+  id            INTEGER PRIMARY KEY,
+  instance_id   TEXT    NOT NULL UNIQUE,
+  name          TEXT    NOT NULL,
+  builtin       INTEGER NOT NULL DEFAULT 0 CHECK (builtin IN (0, 1)),
+  state         TEXT    NOT NULL CHECK (state IN ('pending', 'enabled', 'disabled')),
+  paused        INTEGER NOT NULL DEFAULT 0 CHECK (paused IN (0, 1)),
+  priority      INTEGER NOT NULL DEFAULT 0,
+  priorities_json TEXT  NOT NULL DEFAULT '{}',
+  max_parallel  INTEGER NOT NULL DEFAULT 1,
+  groups_json   TEXT    NOT NULL,
+  lanes_json    TEXT    NOT NULL,
+  allow_transfer INTEGER NOT NULL DEFAULT 0 CHECK (allow_transfer IN (0, 1)),
+  version       TEXT,
+  hardware_json TEXT,
+  last_seen_at  INTEGER,
+  created_at    INTEGER NOT NULL
+);

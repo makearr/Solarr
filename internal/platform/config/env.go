@@ -65,6 +65,9 @@ func applyEnv(config *Config, lookup Lookup) Problems {
 			canonicalValue, canonical = aliasValue, alias
 		}
 
+		if leaf.path == "mode" && Role(canonicalValue) == RoleMain {
+			continue
+		}
 		field := fieldByPath(settings, leaf.index)
 		if err := setField(field, canonicalValue); err != nil {
 			detail := fmt.Sprintf("set by %s: %v", canonical, err)

@@ -191,11 +191,12 @@ sqlc-check: ## Fail if generated SQL code is stale
 
 api: cache-init  ## Regenerate Go server + TS client from api/openapi.yaml
 	@test -f api/openapi.yaml || { echo "api: no spec yet, skipping"; exit 0; }
-	@mkdir -p internal/api/apiserver/gen web/src/api
+	@mkdir -p internal/api/apiserver/gen internal/api/apiclient/gen web/src/api
 	$(RUN_GO) go run $(OAPI_CODEGEN) -config api/oapi-codegen.yaml api/openapi.yaml
 	$(RUN_NODE_ROOT) npx --yes openapi-typescript@$(OPENAPI_TS_VERSION) \
 	  api/openapi.yaml -o web/src/api/schema.d.ts
-	$(RUN_GO) gofmt -w internal/api/apiserver/gen
+	$(RUN_GO) go run $(OAPI_CODEGEN) -config api/oapi-codegen-client.yaml api/openapi.yaml
+	$(RUN_GO) gofmt -w internal/api/apiserver/gen internal/api/apiclient/gen
 
 ## ---- web ----
 ## Old bundles are cleared first: vite keeps the folder (for its .gitkeep), and go:embed takes everything in it.

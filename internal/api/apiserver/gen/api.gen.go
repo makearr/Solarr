@@ -1939,6 +1939,24 @@ func (e IndexerKindProtocol) Valid() bool {
 	}
 }
 
+// Defines values for InstanceRole.
+const (
+	InstanceRoleMain InstanceRole = "main"
+	InstanceRoleNode InstanceRole = "node"
+)
+
+// Valid indicates whether the value is a known member of the InstanceRole enum.
+func (e InstanceRole) Valid() bool {
+	switch e {
+	case InstanceRoleMain:
+		return true
+	case InstanceRoleNode:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for JobPool.
 const (
 	JobPoolAcquire      JobPool = "acquire"
@@ -8594,6 +8612,19 @@ type FacetKind string
 // FavoriteSubject What a heart can be on; work_part is a song or an episode, organisation a studio or a network.
 type FavoriteSubject string
 
+// FederationHello defines model for FederationHello.
+type FederationHello struct {
+	// AcceptChanges False for an instance other instances may not change.
+	AcceptChanges bool   `json:"accept_changes"`
+	Id            string `json:"id"`
+	Name          string `json:"name"`
+	Protocol      int    `json:"protocol"`
+
+	// Time The answering clock
+	Time    time.Time `json:"time"`
+	Version string    `json:"version"`
+}
+
 // FileManagement Sonarr's File Management and Permissions for one library. The recycling bin is Solarr's recycle bin: nothing is deleted directly, so only how long it keeps what this library removes is set here.
 type FileManagement struct {
 	ChangeFileDate FileManagementChangeFileDate `json:"change_file_date"`
@@ -10025,6 +10056,26 @@ type IndexerSource struct {
 	// UpstreamBaseUrl The site behind the Prowlarr indexer
 	UpstreamBaseUrl *string `json:"upstream_base_url,omitempty"`
 }
+
+// Instance defines model for Instance.
+type Instance struct {
+	// DefaultName The host's name
+	DefaultName string `json:"default_name"`
+
+	// Id Made at first start and never changed.
+	Id string `json:"id"`
+
+	// Name The chosen name
+	Name string `json:"name"`
+
+	// Protocol The wire version of the node and federation calls.
+	Protocol int          `json:"protocol"`
+	Role     InstanceRole `json:"role"`
+	Version  string       `json:"version"`
+}
+
+// InstanceRole defines model for Instance.Role.
+type InstanceRole string
 
 // Job The job's payload is deliberately absent. It can carry paths and provider identifiers, and a listing is not the place to hand that out.
 type Job struct {
@@ -16828,6 +16879,11 @@ type BuildDiagnosticsJSONBody struct {
 	HidePaths bool `json:"hide_paths"`
 }
 
+// UpdateSystemInstanceJSONBody defines body for UpdateSystemInstance for application/json ContentType.
+type UpdateSystemInstanceJSONBody struct {
+	Name string `json:"name"`
+}
+
 // ListLogsParams defines parameters for ListLogs.
 type ListLogsParams struct {
 	// Level Drop anything below this level. Defaults to everything captured.
@@ -18016,6 +18072,9 @@ type UpdateStreamingJSONRequestBody = StreamingSettings
 // BuildDiagnosticsJSONRequestBody defines body for BuildDiagnostics for application/json ContentType.
 type BuildDiagnosticsJSONRequestBody BuildDiagnosticsJSONBody
 
+// UpdateSystemInstanceJSONRequestBody defines body for UpdateSystemInstance for application/json ContentType.
+type UpdateSystemInstanceJSONRequestBody UpdateSystemInstanceJSONBody
+
 // ReportClientErrorJSONRequestBody defines body for ReportClientError for application/json ContentType.
 type ReportClientErrorJSONRequestBody = ClientError
 
@@ -18558,6 +18617,9 @@ type ServerInterface interface {
 	// AddFavorite Heart something. Hearting twice changes nothing.
 	// (PUT /favorites/{subjectType}/{id})
 	AddFavorite(w http.ResponseWriter, r *http.Request, subjectType FavoriteSubject, id int64)
+	// GetFederationHello Who answers, and which wire version it speaks. The first call of a node or another instance.
+	// (GET /federation/hello)
+	GetFederationHello(w http.ResponseWriter, r *http.Request)
 	// GetFilePages How many pages a comic file (cbz, cbr, cb7, cbt) has, for the built-in reader.
 	// (GET /files/{mediaObjectId}/pages)
 	GetFilePages(w http.ResponseWriter, r *http.Request, mediaObjectId int64)
@@ -19521,6 +19583,12 @@ type ServerInterface interface {
 	// GetSystemHealth Configuration and operational problems with this instance (Lidarr's System health).
 	// (GET /system/health)
 	GetSystemHealth(w http.ResponseWriter, r *http.Request)
+	// GetSystemInstance Who this installation is towards worker nodes and other instances.
+	// (GET /system/instance)
+	GetSystemInstance(w http.ResponseWriter, r *http.Request)
+	// UpdateSystemInstance Rename this instance. Administrator only; an empty name goes back to the host's.
+	// (PATCH /system/instance)
+	UpdateSystemInstance(w http.ResponseWriter, r *http.Request)
 	// ListLogs The most recent log records, newest first.
 	// (GET /system/logs)
 	ListLogs(w http.ResponseWriter, r *http.Request, params ListLogsParams)
@@ -20699,6 +20767,12 @@ func (_ Unimplemented) RemoveFavorite(w http.ResponseWriter, r *http.Request, su
 // AddFavorite Heart something. Hearting twice changes nothing.
 // (PUT /favorites/{subjectType}/{id})
 func (_ Unimplemented) AddFavorite(w http.ResponseWriter, r *http.Request, subjectType FavoriteSubject, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFederationHello Who answers, and which wire version it speaks. The first call of a node or another instance.
+// (GET /federation/hello)
+func (_ Unimplemented) GetFederationHello(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22625,6 +22699,18 @@ func (_ Unimplemented) GetEgress(w http.ResponseWriter, r *http.Request) {
 // GetSystemHealth Configuration and operational problems with this instance (Lidarr's System health).
 // (GET /system/health)
 func (_ Unimplemented) GetSystemHealth(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSystemInstance Who this installation is towards worker nodes and other instances.
+// (GET /system/instance)
+func (_ Unimplemented) GetSystemInstance(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateSystemInstance Rename this instance. Administrator only; an empty name goes back to the host's.
+// (PATCH /system/instance)
+func (_ Unimplemented) UpdateSystemInstance(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26998,6 +27084,20 @@ func (siw *ServerInterfaceWrapper) AddFavorite(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AddFavorite(w, r, subjectType, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFederationHello operation middleware
+func (siw *ServerInterfaceWrapper) GetFederationHello(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFederationHello(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35746,6 +35846,34 @@ func (siw *ServerInterfaceWrapper) GetSystemHealth(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetSystemInstance operation middleware
+func (siw *ServerInterfaceWrapper) GetSystemInstance(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSystemInstance(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateSystemInstance operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSystemInstance(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSystemInstance(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListLogs operation middleware
 func (siw *ServerInterfaceWrapper) ListLogs(w http.ResponseWriter, r *http.Request) {
 
@@ -39733,6 +39861,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/system/restore/check", wrapper.CheckRestore)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/system/instance", wrapper.GetSystemInstance)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/system/instance", wrapper.UpdateSystemInstance)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/hello", wrapper.GetFederationHello)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/system/health", wrapper.GetSystemHealth)

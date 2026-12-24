@@ -89,7 +89,8 @@ func purposeAllows(purpose settings.KeyPurpose, route string) bool {
 	case settings.KeyFull:
 		return true
 	case settings.KeyNode:
-		return strings.HasPrefix(route, "/node/")
+		// Hello is how a node learns who it is talking to before it registers.
+		return strings.HasPrefix(route, "/node/") || route == "/federation/hello"
 	case settings.KeyFederation:
 		return strings.HasPrefix(route, "/federation/")
 	}

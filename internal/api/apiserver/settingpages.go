@@ -26,6 +26,7 @@ var settingPagePrefixes = []struct{ prefix, page string }{
 	{"history.", "/settings/general"},
 	{"images.", "/settings/database"},
 	{"import.", "/files?page=import"},
+	{"instance.", "/settings/general"},
 	{"library.type_defaults", "/settings/metadata"},
 	{"metadata.", "/settings/metadata"},
 	{"network.request_share.", "/settings/libraries?page=priority"},

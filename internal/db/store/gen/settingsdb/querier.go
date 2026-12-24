@@ -126,6 +126,7 @@ type Querier interface {
 	GetUserByUsername(ctx context.Context, username string) (AppUser, error)
 	GetWebhook(ctx context.Context, id int64) (Webhook, error)
 	GetWebhookInbound(ctx context.Context, id int64) (WebhookInbound, error)
+	InsertBuiltinNode(ctx context.Context, arg InsertBuiltinNodeParams) error
 	InsertCategoryMetadataSource(ctx context.Context, arg InsertCategoryMetadataSourceParams) error
 	InsertNamingFormat(ctx context.Context, arg InsertNamingFormatParams) error
 	InsertRule(ctx context.Context, arg InsertRuleParams) (int64, error)
@@ -171,6 +172,8 @@ type Querier interface {
 	ListNamingFormats(ctx context.Context) ([]NamingFormat, error)
 	// One naming profile per library (category.naming_profile_id), its templates per slot.
 	ListNamingProfiles(ctx context.Context) ([]NamingProfile, error)
+	// The machines that take delegable work.
+	ListNodes(ctx context.Context) ([]Node, error)
 	ListPreferencesForUser(ctx context.Context, userID int64) ([]UserPreference, error)
 	// What a person set about a provider definition file. Column lists follow table order.
 	ListProviderDefinitionStates(ctx context.Context) ([]ProviderDefinitionState, error)
