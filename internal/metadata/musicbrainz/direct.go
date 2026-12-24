@@ -30,7 +30,26 @@ type direct struct {
 
 // NewDirect builds the direct source. client's Provider must be DirectName.
 func NewDirect(client *httpx.Client, baseURL string) Source {
-	return direct{client: client, baseURL: baseURL, name: DirectName}
+	return website{direct{client: client, baseURL: baseURL, name: DirectName}}
+}
+
+// website is musicbrainz.org itself, which answers lookups its mirrors do not.
+type website struct{ direct }
+
+// ISRC implements ISRCLookup: the recordings an ISRC names, with the release groups they are on.
+func (w website) ISRC(ctx context.Context, isrc string) ([]RecordingMatch, error) {
+	var parsed struct {
+		Recordings []directRecording `json:"recordings"`
+	}
+	requestURL := fmt.Sprintf("%s/isrc/%s?inc=releases+release-groups+artist-credits&fmt=json", w.baseURL, url.PathEscape(isrc))
+	if err := getJSON(ctx, w.client, requestURL, &parsed); err != nil {
+		return nil, fmt.Errorf("musicbrainz: isrc %s: %w", isrc, err)
+	}
+	matches := make([]RecordingMatch, 0, len(parsed.Recordings))
+	for _, recording := range parsed.Recordings {
+		matches = append(matches, recording.toMatch())
+	}
+	return matches, nil
 }
 
 // NewBrainzMash builds the BrainzMash source: a read-only ws/2 mirror pool, so it is

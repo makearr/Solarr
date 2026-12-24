@@ -138,7 +138,7 @@ func (p *process) comicImporter() comic.Importer {
 // musicImporter is Lidarr's import: tags, MusicBrainz search, album matching and fingerprints, placed by importCommitter.
 func (p *process) musicImporter() music.Importer {
 	return music.NewImporter(music.ImporterConfig{
-		Tool: p.mediaTool(), Search: p.musicBrainzProvider(), Albums: p.musicBrainzProvider(), AcoustID: p.acoustIDLookup(), Videos: p.musicBrainzProvider(), WantedVideo: p.acquisitionVideo, Kinds: p.libraryKind,
+		Tool: p.mediaTool(), Search: p.musicBrainzProvider(), Albums: p.albumLookup(), AcoustID: p.acoustIDLookup(), Videos: p.musicBrainzProvider(), WantedVideo: p.acquisitionVideo, Kinds: p.libraryKind,
 		Committer: pushingCommitter{inner: p.importCommitter(), push: p.afterPlacing}, Provenance: p.acquisitionReleaseGroups, Profile: p.musicProfileGate(), Logger: p.logger,
 		Spoken:    music.BrainzSpoken{Provider: p.musicBrainzProvider()},
 		Threshold: p.acceptThreshold, Categories: settingsview.Categories{Cache: p.cache},

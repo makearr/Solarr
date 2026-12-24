@@ -185,7 +185,9 @@ When code is incorporated, record it as:
     live-title exception, the words that mark a tribute, cover or karaoke act, and the length shares of another
     recording (over 15 % and 10 s short, over 25 % and 30 s long).
   - `core/matching_engine.py`: the Traditional to Simplified Chinese character pairs, the Cyrillic lookalike letter.
-- Files: `internal/identify/match/recording.go`, `internal/identify/match/derivative.go`,
+  - `core/imports/exact_id_discovery.py`: at most five id lookups per folder, and the 0.6 share a release group must
+    hold to be recalled.
+- Files: `internal/media/music/exact_id.go`, `internal/identify/match/recording.go`, `internal/identify/match/derivative.go`,
   `internal/identify/match/chinese.go`, `internal/identify/match/script.go`.
 
 ---

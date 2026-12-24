@@ -135,6 +135,14 @@ sharing a release are one: it is scored once, under the id a lookup of the later
 The artist is compared against both the credited name and the artists' own names, from search
 and lookup alike ("Tupac" credits 2Ibe, "Gohudo" credits Gohudo Cosicatebi).
 
+## Exact ids
+
+Files that carry an ISRC tag, or a Spotify track link in their comment or URL tags, recall by id as well as by name.
+Up to five files of a folder are resolved: an ISRC at musicbrainz.org (mirrors do not answer ISRCs, so the rung is
+silent when it is not a source), a Spotify link through the owner's Spotify credential to the track's ISRC and the
+album's barcode. The release groups holding the most resolved files, at least 60 % of them, are scored like every other
+candidate; an id never settles an album by itself, and a single holding one code of twelve loses to the album.
+
 ## Scoring
 
 The method is Lidarr's distance as DroppedNeedle adapted it. A distance is the weighted mean of

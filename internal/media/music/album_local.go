@@ -45,6 +45,8 @@ func ReadLocalTrack(tags mediatool.Tags, measured mediatool.Measured, relPath st
 		Barcode:       barcodeDigits(tags.First("barcode", "upc")),
 		CatalogNumber: strings.TrimSpace(tags.First("catalognumber", "catalog", "labelno")),
 		TrackTotal:    trackTotal(tags.First("tracknumber", "track"), tags.First("tracktotal", "totaltracks")),
+		ISRC:          isrcCode(tags.First("isrc", "tsrc")),
+		SpotifyTrack:  spotifyTrack(tags),
 	}
 	if local.Track == 0 {
 		local.Disc, local.Track = stemDisc, stemTrack

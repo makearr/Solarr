@@ -35,6 +35,7 @@ const (
 	RecallAlbumTags       = "album_tags"
 	RecallRecordingSearch = "recording_search"
 	RecallBarcode         = "barcode"
+	RecallExactID         = "exact_id"
 )
 
 // AlbumLookup is what album identification asks the metadata sources; musicbrainz.Provider implements it.
@@ -222,6 +223,12 @@ func recallAlbums(
 	for _, seed := range seeds.Siblings {
 		add(recalled{group: musicbrainz.ReleaseGroup{MBID: seed}, recall: RecallSibling})
 	}
+	before := len(groups)
+	for _, group := range exactIDRecall(ctx, lookup, priority, locals) {
+		add(group)
+	}
+	// What the ids named does not stand in for what the tags should recall.
+	exact := len(groups) - before
 
 	artist := consensusClaim(locals, func(t LocalTrack) Claim { return t.Artist })
 	album := consensusClaim(locals, func(t LocalTrack) Claim { return t.Album })
@@ -291,7 +298,7 @@ func recallAlbums(
 		addAnswer(answers[len(queries)], RecallAlbumTags)
 	}
 
-	tagsRecalledEnough := artist.present() && album.present() && len(groups)-seeds.count() >= 2
+	tagsRecalledEnough := artist.present() && album.present() && len(groups)-seeds.count()-exact >= 2
 	if !tagsRecalledEnough {
 		sample := recordingSampleLimit
 		if artist.present() && album.present() {

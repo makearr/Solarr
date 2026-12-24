@@ -68,6 +68,7 @@ const (
 	cacheKindArtistSearch = "musicbrainz:artist-search"
 	// cacheKindReleaseGroupOf is the release group a release belongs to, keyed on the release's MBID.
 	cacheKindReleaseGroupOf = "musicbrainz:release-group-of"
+	cacheKindISRC           = "musicbrainz:isrc"
 )
 
 // Provider is ADR-29 end to end: sources in priority order with fall-through (ADR-13's breaker skips a down source) and a permanent cache in front.
@@ -362,6 +363,22 @@ func (p Provider) Recording(ctx context.Context, priority Priority, mbid string)
 	return through(ctx, p, priority, call, func(ctx context.Context, source RecordingLookup) (RecordingMatch, error) {
 		return source.Recording(ctx, mbid)
 	})
+}
+
+// ISRC answers the recordings an ISRC names, cache first; only musicbrainz.org is asked, so ErrNoCapableSource
+// when a library has it switched off.
+func (p Provider) ISRC(ctx context.Context, priority Priority, isrc string) ([]RecordingMatch, error) {
+	call := lookup{
+		kind: cacheKindISRC, key: isrc, what: "isrc " + isrc, notFoundWhenAll404: true,
+		noSource: fmt.Errorf("%w: isrc %s needs musicbrainz.org", ErrNoCapableSource, isrc),
+	}
+	matches, err := through(ctx, p, priority, call, func(ctx context.Context, source ISRCLookup) ([]RecordingMatch, error) {
+		return source.ISRC(ctx, isrc)
+	})
+	if errors.Is(err, ErrNoCapableSource) {
+		p.logger.Debug("isrc not looked up, musicbrainz.org is not a source here", slog.String("isrc", isrc))
+	}
+	return matches, err
 }
 
 // ReleaseGroupOf answers the release group a release belongs to, cache first; ErrNotFound when no source knows the release.

@@ -105,7 +105,7 @@ func (p *process) musicModule() music.Module {
 		Unidentified: library.NewUnidentified(p.library),
 		Attempts:     &attempts,
 		Matcher: music.NewMatcher(music.MatcherConfig{
-			Search: provider, Servers: musicServerAsker{asker: p.localMetadata()}, Albums: provider,
+			Search: provider, Servers: musicServerAsker{asker: p.localMetadata()}, Albums: p.albumLookup(),
 			Fingerprints: p.tool, AcoustID: p.acoustIDLookup(), Tracks: provider, Logger: p.logger,
 			// One identification threshold for scan and import (2026-09-24).
 			Threshold: p.acceptThreshold, Categories: settingsview.Categories{Cache: p.cache},

@@ -156,6 +156,11 @@ type ReleaseGroupMatch struct {
 	ArtistNames string
 }
 
+// ISRCLookup is an optional Source capability: only musicbrainz.org answers by ISRC.
+type ISRCLookup interface {
+	ISRC(ctx context.Context, isrc string) ([]RecordingMatch, error)
+}
+
 // Searcher is an optional Source capability (text search, not MBID lookup); the proxy's search shape is unverified (only direct MusicBrainz is confirmed), so Provider.Search tries only sources asserting it.
 type Searcher interface {
 	SearchReleaseGroups(ctx context.Context, artist, title string, limit int) ([]ReleaseGroupMatch, error)

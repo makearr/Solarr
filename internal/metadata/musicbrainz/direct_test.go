@@ -808,3 +808,27 @@ func TestDirect_ArtistVideosListsRecordingsAndLiveGroupsWithAVideoRelease(t *tes
 		t.Errorf("concerts = %+v, want %+v", got.Concerts, want)
 	}
 }
+
+// An ISRC names recordings and their release groups; musicbrainz.org alone answers it.
+func TestDirect_ISRC(t *testing.T) {
+	transport := &fakeTransport{responses: map[string]fakeResponse{
+		"https://musicbrainz.invalid/isrc/AABBB2400001?inc=releases+release-groups+artist-credits&fmt=json": {
+			status: http.StatusOK,
+			body: `{"isrc":"AABBB2400001","recordings":[{"id":"rec","title":"Vakor","length":1000,"releases":[
+				{"date":"2001","release-group":{"id":"rg","title":"Nebo","primary-type":"Album"},"artist-credit":[{"name":"Tora","artist":{"id":"a","name":"Tora"}}]}]}]}`,
+		},
+	}}
+	client := newTestClient(t, transport, musicbrainz.DirectName)
+
+	source, ok := musicbrainz.NewDirect(client, "https://musicbrainz.invalid").(musicbrainz.ISRCLookup)
+	if !ok {
+		t.Fatal("musicbrainz.org does not answer ISRCs")
+	}
+	found, err := source.ISRC(t.Context(), "AABBB2400001")
+	if err != nil || len(found) != 1 || found[0].RecordingMBID != "rec" || len(found[0].ReleaseGroups) != 1 || found[0].ReleaseGroups[0].MBID != "rg" {
+		t.Errorf("ISRC = %+v, %v", found, err)
+	}
+	if _, mirrored := musicbrainz.NewBrainzMash(client, "https://musicbrainz.invalid").(musicbrainz.ISRCLookup); mirrored {
+		t.Error("the mirror claims to answer ISRCs")
+	}
+}
