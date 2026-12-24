@@ -57,6 +57,8 @@ export function Backups() {
   });
 
   const groups = groupByDatabase(files.data ?? []);
+  // Only a complete backup is downloaded, never one database's own copy.
+  const downloadable = groups.some((group) => group.database === "");
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
@@ -65,10 +67,10 @@ export function Backups() {
         <Button variant="primary" busy={runNow.isPending} busyLabel={t("backups.backingUp")} onClick={() => runNow.mutate()}>
           {t("backups.backupNow")}
         </Button>
-        <Button variant="secondary" busy={download.isPending} busyLabel="Preparing…" disabled={(files.data?.length ?? 0) === 0} onClick={() => download.mutate(true)}>
+        <Button variant="secondary" busy={download.isPending} busyLabel="Preparing…" disabled={!downloadable} onClick={() => download.mutate(true)}>
           {t("backups.download")}
         </Button>
-        <Button variant="secondary" disabled={download.isPending || (files.data?.length ?? 0) === 0} onClick={() => download.mutate(false)}>
+        <Button variant="secondary" disabled={download.isPending || !downloadable} onClick={() => download.mutate(false)}>
           {t("backups.downloadWithoutKey")}
         </Button>
         <Button variant="danger" disabled={(files.data?.length ?? 0) < 2} onClick={() => setConfirmingClear(true)}>
@@ -115,7 +117,7 @@ type BackupFile = components["schemas"]["BackupFile"];
 function groupByDatabase(files: readonly BackupFile[]): { database: string; files: BackupFile[] }[] {
   const groups = new Map<string, BackupFile[]>();
   for (const file of files) {
-    const database = file.name.includes(".db") ? file.name.slice(0, file.name.indexOf(".db")) : "other";
+    const database = file.name.includes(".db") ? file.name.slice(0, file.name.indexOf(".db")) : "";
     groups.set(database, [...(groups.get(database) ?? []), file]);
   }
   return [...groups.entries()].map(([database, grouped]) => ({ database, files: grouped }));
@@ -129,7 +131,7 @@ function BackupGroup({ group }: { group: { database: string; files: BackupFile[]
   return (
     <div className="flex flex-col gap-1.5 border-t border-border-subtle pt-3 first:border-t-0 first:pt-0">
       <div className="flex items-baseline gap-2">
-        <h3 className="text-sm font-medium">{group.database}</h3>
+        <h3 className="text-sm font-medium">{group.database || t("backups.complete")}</h3>
         <span className="text-xs text-ink-muted">
           {t("backups.newest", { count: group.files.length, value2: new Date(group.files[0]!.taken_at).toLocaleString() })}
         </span>

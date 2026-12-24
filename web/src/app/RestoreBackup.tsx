@@ -94,7 +94,14 @@ export function RestoreBackup() {
           <Button onClick={() => cancel.mutate()} className="self-start">{t("restore.cancel")}</Button>
         </div>
       )}
-      {preview && status.data?.pending === false && (
+      {preview && status.data?.pending === false && preview.databases.length === 0 && (
+        <div className="flex flex-col gap-2 text-sm">
+          <p className="text-danger">{t("restore.notABackup")}</p>
+          {preview.problems.map((problem) => <p key={problem} className="text-xs text-ink-muted">{problem}</p>)}
+          <Button variant="ghost" onClick={() => cancel.mutate()} className="self-start">{t("restore.discard")}</Button>
+        </div>
+      )}
+      {preview && status.data?.pending === false && preview.databases.length > 0 && (
         <div className="flex flex-col gap-2 text-sm">
           <p>
             {preview.taken_at
