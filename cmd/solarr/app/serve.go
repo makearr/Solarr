@@ -1041,7 +1041,11 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			Unidentified: library.NewUnidentified(p.library), Identity: library.NewIdentity(p.library), Attempts: library.NewAttempts(p.library), Cache: p.cache,
 			PlacingFiles: workcatalog.MediaTypes{Registry: p.media}.PlacingFilesOf, Clock: clock.NewSystem(),
 			Rematching: workcatalog.MediaTypes{Registry: p.media}.RematchingOf,
-			Moves:      p.renameEngine(), FS: p.fsys, Objects: library.NewPhysical(p.library),
+			Moves:      p.renameEngine(), FS: p.fsys, Objects: library.NewPhysical(p.library), Desired: library.NewDesired(p.library),
+			Monitor: func(ctx context.Context, workID int64) error {
+				_, err := p.worksMonitor().MonitorWork(ctx, workID, apiserver.MonitorScope{Monitored: true})
+				return err
+			},
 		},
 		Artwork: persons.Artwork{Artworks: library.NewArtworks(p.library), Works: library.NewWorks(p.library)},
 		ArtworkChoices: persons.ArtworkChoices{

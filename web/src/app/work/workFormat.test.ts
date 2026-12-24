@@ -24,9 +24,11 @@ test("a part is on disk, missing once it is out, not out yet before, or not want
     partState(part({ file }), now),
     partState(part({ available_at: "2026-10-01T20:00:00Z" }), now),
     partState(part({ available_at: "2026-10-20T20:00:00Z" }), now),
+    partState(part({ available_basis: "unannounced" }), now),
     partState(part({}), now),
+    partState(part({}), now, "2026-10-20T00:00:00Z"),
     partState(part({ monitored: false, date: "2020-01-01" }), now),
-  ]).toEqual(["present", "missing", "upcoming", "upcoming", "unmonitored"]);
+  ]).toEqual(["present", "missing", "upcoming", "upcoming", "missing", "upcoming", "unmonitored"]);
 });
 
 test("a video's chips name its picture and sound; an audio file's its format", () => {

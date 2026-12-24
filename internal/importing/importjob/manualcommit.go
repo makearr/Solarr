@@ -30,6 +30,14 @@ type ManualCommitter struct {
 	releases releaseNotes
 	// guessFloor is the least confidence "Commit anyway" places a library's best guess at; nil takes any.
 	guessFloor func(categoryID int64) float64
+	// committed is told of each unit placed, as the walk's Config.OnCommitted is; nil is told nothing.
+	committed func(ctx context.Context)
+}
+
+// WithCommitted has what follows an import (tracklists, probing, counts) follow a unit placed by hand too.
+func (m ManualCommitter) WithCommitted(committed func(ctx context.Context)) ManualCommitter {
+	m.committed = committed
+	return m
 }
 
 // WithGuessFloor makes "Commit anyway" refuse a guess below its library's type's floor, one rule for every type.
@@ -261,6 +269,9 @@ func (m ManualCommitter) placeHeld(
 		if err := m.packs.ResolveItem(ctx, unit.ID, placement.WorkID, placement.EditionID); err != nil {
 			return library.Placement{}, fmt.Errorf("importjob: resolve pack item for unit %d: %w", unit.ID, err)
 		}
+	}
+	if m.committed != nil {
+		m.committed(ctx)
 	}
 	return placement, nil
 }

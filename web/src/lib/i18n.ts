@@ -4592,7 +4592,7 @@ const catalogue = {
   "identifyAs.fromTheName": "from the name",
   "identifyAs.fromTheNameOr3Or": "from the name, or 3 or 3-4",
   "identifyAs.placeItAs": "Place it as {title}",
-  "identifyAs.chooseA": "Choose a {work}",
+  "identifyAs.chooseA": "Choose one above",
   "importInspectForm.downloadsIncomingArtistAlbum": "/downloads/incoming/Artist - Album",
   "importRules.nearCertain": "Near-certain",
   "importRules.use": "Use {id}",

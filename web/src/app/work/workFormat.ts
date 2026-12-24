@@ -82,13 +82,12 @@ export function sceneNumber(part: Pick<Part, "media_ref" | "alt_numbers">): stri
   return match ? `S${match[1]}E${match[2]}` : undefined;
 }
 
-/** Where a part stands: on disk, wanted and missing, not out yet, or not wanted. */
-export function partState(part: Part, now = Date.now()): PartState {
+/** Where a part stands: on disk, wanted and missing, not out yet, or not wanted. One without a date of its own (a track) is out with its work. */
+export function partState(part: Part, now = Date.now(), workOut?: string): PartState {
   if (part.file) return "present";
   if (!part.monitored) return "unmonitored";
-  const out = part.available_at ? Date.parse(part.available_at) : part.date ? Date.parse(part.date) : undefined;
-  if (out === undefined || Number.isNaN(out) || out > now) return "upcoming";
-  return "missing";
+  const out = part.available_at ? Date.parse(part.available_at) : part.date ? Date.parse(part.date) : part.available_basis ? NaN : workOut ? Date.parse(workOut) : 0;
+  return Number.isNaN(out) || out > now ? "upcoming" : "missing";
 }
 
 // A provider's page for an id, where it has one people browse.

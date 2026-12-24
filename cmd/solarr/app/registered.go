@@ -338,6 +338,7 @@ func (p *process) musicFiles() adapters.MusicFiles {
 			desired := library.NewDesired(p.library)
 			return music.AlignClaimedFiles(ctx, &desired, clock.NewSystem(), workID)
 		},
+		Enrich: func(ctx context.Context) { _, _ = p.enrichmentPass(ctx, false) },
 	}
 }
 

@@ -418,6 +418,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Fixed: Similar videos suggests the largest file when no quality target decides, and changing the choice cancels a pending delete.
 - Fixed: free space no longer counts folders that are offline, and a mixed library's figures include all its types.
 - Changed: accounts that may add see the Add button for people too; removing a provider definition and making a new webhook token ask first.
+- Fixed: missing tracks of an album that is out read "Not out yet", and music placed by hand from the import page stayed without cover and artist details until the next refresh.
 
 ## 2026.12.2.1926 — 2026-12-15
 

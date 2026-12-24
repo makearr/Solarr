@@ -215,6 +215,7 @@ export function PartTable({
   words,
   actions,
   focusRef,
+  workOut,
 }: {
   parts: readonly Part[];
   group: Group | undefined;
@@ -223,6 +224,8 @@ export function PartTable({
   words: Vocabulary;
   actions: PartActions;
   focusRef?: string;
+  /** When the work is out, for parts without a date of their own. */
+  workOut?: string;
 }) {
   if (parts.length === 0) return <p className="px-3 py-2 text-xs text-ink-muted">{t("work.noParts", words)}</p>;
   const sections = [...new Set(parts.map((part) => part.section ?? ""))];
@@ -248,7 +251,7 @@ export function PartTable({
                   </tr>
                 )}
                 {actions.rowsAround?.(part, "before")}
-                <PartRow part={part} group={group} categoryId={categoryId} info={info} actions={actions} focused={focusRef === part.media_ref} />
+                <PartRow part={part} group={group} categoryId={categoryId} info={info} actions={actions} focused={focusRef === part.media_ref} workOut={workOut} />
                 {actions.rowsAround?.(part, "after")}
               </Fragment>
             ))}
@@ -265,6 +268,7 @@ function PartRow({
   info,
   actions,
   focused,
+  workOut,
 }: {
   part: Part;
   group: Group | undefined;
@@ -272,6 +276,7 @@ function PartRow({
   info: MediaTypeInfo | undefined;
   actions: PartActions;
   focused: boolean;
+  workOut: string | undefined;
 }) {
   const { hidden } = usePartColumns();
   const rowRef = useRef<HTMLTableRowElement>(null);
@@ -281,7 +286,7 @@ function PartRow({
   const unsearched = useUnsearched(info, categoryId);
   const [removing, setRemoving] = useState(false);
   const [deleteFiles, setDeleteFiles] = useState(false);
-  const state = STATE[partState(part)];
+  const state = STATE[partState(part, undefined, workOut)];
   const title = part.preferred_title ?? part.title ?? part.media_ref;
   const out = part.available_at
     ? new Date(part.available_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
