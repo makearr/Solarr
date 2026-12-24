@@ -992,6 +992,7 @@ paths:
               properties:
                 path: { type: string, minLength: 1 }
                 label: { type: string }
+                read_only: { type: boolean, description: "Start the root read only, as for a folder taken over from an *Arr that still runs." }
       responses:
         "201":
           description: Added.
@@ -1002,6 +1003,21 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+
+  /rootfolders/check:
+    get:
+      operationId: checkRootFolder
+      tags: [setup]
+      summary: What is wrong or doubtful about a folder before it is made a library root. Adds nothing.
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The refusal, if any, else warnings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RootFolderCheck" }
+        "403": { $ref: "#/components/responses/Problem" }
 
   /rootfolders/{id}:
     parameters:
@@ -2249,6 +2265,19 @@ paths:
                 properties:
                   providers: { type: array, items: { $ref: "#/components/schemas/MetadataProviderInfo" } }
         "401": { $ref: "#/components/responses/Problem" }
+
+  /metadata/providers/{key}/resume:
+    post:
+      operationId: resumeMetadataProvider
+      tags: [settings]
+      summary: Ask a failing provider again now.
+      description: The next request is the probe; a provider still down pauses again. A pause the provider itself asked for (429) stays.
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Resumed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
 
   /metadata/providers/{key}/apikey:
     parameters:
@@ -13821,8 +13850,9 @@ components:
 
     MetadataProviderInfo:
       type: object
-      required: [key, label, carries, needs_key, enabled, can_disable, media_types, also_for, key_stored, per_minute, default_per_minute, max_per_minute, published, status]
+      required: [key, label, carries, needs_key, enabled, can_disable, media_types, also_for, key_stored, per_minute, default_per_minute, max_per_minute, published, status, calls]
       properties:
+        calls: { type: array, items: { type: integer, format: int64 }, description: "Requests sent in each of the last 24 hours, this hour last." }
         status:
           type: string
           enum: [answering, failing, key_rejected, paused]
@@ -15588,6 +15618,22 @@ components:
       properties:
         name: { type: string }
         text: { type: string }
+
+    RootFolderCheck:
+      type: object
+      required: [warnings]
+      properties:
+        problem: { type: string, description: "Why the folder would be refused." }
+        warnings:
+          type: array
+          items: { $ref: "#/components/schemas/RootFolderWarning" }
+
+    RootFolderWarning:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, enum: [inside_root, holds_root, overlaps_download, container_layer] }
+        path: { type: string, description: "The other folder concerned." }
 
     ClientError:
       type: object

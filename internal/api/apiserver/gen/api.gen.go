@@ -3310,6 +3310,30 @@ func (e RootFolderDrainState) Valid() bool {
 	}
 }
 
+// Defines values for RootFolderWarningCode.
+const (
+	RootFolderWarningCodeContainerLayer   RootFolderWarningCode = "container_layer"
+	RootFolderWarningCodeHoldsRoot        RootFolderWarningCode = "holds_root"
+	RootFolderWarningCodeInsideRoot       RootFolderWarningCode = "inside_root"
+	RootFolderWarningCodeOverlapsDownload RootFolderWarningCode = "overlaps_download"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderWarningCode enum.
+func (e RootFolderWarningCode) Valid() bool {
+	switch e {
+	case RootFolderWarningCodeContainerLayer:
+		return true
+	case RootFolderWarningCodeHoldsRoot:
+		return true
+	case RootFolderWarningCodeInsideRoot:
+		return true
+	case RootFolderWarningCodeOverlapsDownload:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RuleConditionField.
 const (
 	RuleConditionFieldAnilist  RuleConditionField = "anilist"
@@ -10681,6 +10705,9 @@ type MetadataProviderInfo struct {
 	// AlsoFor The libraries it serves outside their order.
 	AlsoFor []string `json:"also_for"`
 
+	// Calls Requests sent in each of the last 24 hours, this hour last.
+	Calls []int64 `json:"calls"`
+
 	// CanDisable False for the last music source switched on
 	CanDisable bool `json:"can_disable"`
 
@@ -12369,6 +12396,24 @@ type RootFolderCategory struct {
 	// Weight Its share of new items under the weighted strategy.
 	Weight int64 `json:"weight"`
 }
+
+// RootFolderCheck defines model for RootFolderCheck.
+type RootFolderCheck struct {
+	// Problem Why the folder would be refused.
+	Problem  *string             `json:"problem,omitempty"`
+	Warnings []RootFolderWarning `json:"warnings"`
+}
+
+// RootFolderWarning defines model for RootFolderWarning.
+type RootFolderWarning struct {
+	Code RootFolderWarningCode `json:"code"`
+
+	// Path The other folder concerned.
+	Path *string `json:"path,omitempty"`
+}
+
+// RootFolderWarningCode defines model for RootFolderWarning.Code.
+type RootFolderWarningCode string
 
 // RootNearReserve defines model for RootNearReserve.
 type RootNearReserve struct {
@@ -15880,6 +15925,14 @@ type DeclineRequestJSONBody struct {
 type AddRootFolderJSONBody struct {
 	Label *string `json:"label,omitempty"`
 	Path  string  `json:"path"`
+
+	// ReadOnly Start the root read only, as for a folder taken over from an *Arr that still runs.
+	ReadOnly *bool `json:"read_only,omitempty"`
+}
+
+// CheckRootFolderParams defines parameters for CheckRootFolder.
+type CheckRootFolderParams struct {
+	Path string `form:"path" json:"path"`
 }
 
 // UpdateRootFolderPolicyJSONBody defines body for UpdateRootFolderPolicy for application/json ContentType.
@@ -18056,6 +18109,9 @@ type ServerInterface interface {
 	// SetMetadataProviderPace Set how many requests a minute go to a provider, up to max_per_minute; 0 returns it to the shipped pace. Applies at the next request. Administrator only.
 	// (PUT /metadata/providers/{key}/pace)
 	SetMetadataProviderPace(w http.ResponseWriter, r *http.Request, key string)
+	// ResumeMetadataProvider Ask a failing provider again now.
+	// (POST /metadata/providers/{key}/resume)
+	ResumeMetadataProvider(w http.ResponseWriter, r *http.Request, key string)
 	// GetMetadataSettings The metadata providers' own settings.
 	// (GET /metadata/settings)
 	GetMetadataSettings(w http.ResponseWriter, r *http.Request)
@@ -18323,6 +18379,9 @@ type ServerInterface interface {
 	// AddRootFolder Add a library root.
 	// (POST /rootfolders)
 	AddRootFolder(w http.ResponseWriter, r *http.Request)
+	// CheckRootFolder What is wrong or doubtful about a folder before it is made a library root. Adds nothing.
+	// (GET /rootfolders/check)
+	CheckRootFolder(w http.ResponseWriter, r *http.Request, params CheckRootFolderParams)
 	// DeleteRootFolder Remove a root folder. Administrator only. Refused, with the categories that still attach it, while any category does (settings.ErrInUse) -- detach it from every category first.
 	// (DELETE /rootfolders/{id})
 	DeleteRootFolder(w http.ResponseWriter, r *http.Request, id int64)
@@ -20494,6 +20553,12 @@ func (_ Unimplemented) SetMetadataProviderPace(w http.ResponseWriter, r *http.Re
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ResumeMetadataProvider Ask a failing provider again now.
+// (POST /metadata/providers/{key}/resume)
+func (_ Unimplemented) ResumeMetadataProvider(w http.ResponseWriter, r *http.Request, key string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetMetadataSettings The metadata providers' own settings.
 // (GET /metadata/settings)
 func (_ Unimplemented) GetMetadataSettings(w http.ResponseWriter, r *http.Request) {
@@ -21025,6 +21090,12 @@ func (_ Unimplemented) ListRootFolders(w http.ResponseWriter, r *http.Request) {
 // AddRootFolder Add a library root.
 // (POST /rootfolders)
 func (_ Unimplemented) AddRootFolder(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CheckRootFolder What is wrong or doubtful about a folder before it is made a library root. Adds nothing.
+// (GET /rootfolders/check)
+func (_ Unimplemented) CheckRootFolder(w http.ResponseWriter, r *http.Request, params CheckRootFolderParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29730,6 +29801,32 @@ func (siw *ServerInterfaceWrapper) SetMetadataProviderPace(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// ResumeMetadataProvider operation middleware
+func (siw *ServerInterfaceWrapper) ResumeMetadataProvider(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", chi.URLParam(r, "key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeMetadataProvider(w, r, key)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMetadataSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetMetadataSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -32442,6 +32539,39 @@ func (siw *ServerInterfaceWrapper) AddRootFolder(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AddRootFolder(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckRootFolder operation middleware
+func (siw *ServerInterfaceWrapper) CheckRootFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CheckRootFolderParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckRootFolder(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37582,6 +37712,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/rootfolders", wrapper.AddRootFolder)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/rootfolders/check", wrapper.CheckRootFolder)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/rootfolders/{id}", wrapper.DeleteRootFolder)
 	})
 	r.Group(func(r chi.Router) {
@@ -37754,6 +37887,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/metadata/providers", wrapper.ListMetadataProviders)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/metadata/providers/{key}/resume", wrapper.ResumeMetadataProvider)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/metadata/providers/{key}/apikey", wrapper.SetMetadataProviderKey)

@@ -5,6 +5,11 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The "Finish setting up" card also covers a media server, a notification, a first backup and your *Arr apps, and each step can be hidden on its own.
+- A library's File management page offers recommended defaults: every switch it would set is listed, and only the ticked ones are saved.
+- Folders taken over from an *Arr can start read only (on by default while running beside it); each has its own switch under Storage.
+- Adding a library folder now says what is doubtful about it: inside or around another root folder, overlapping a download folder, or on no mapped volume of the container. A Windows path is refused with what to do.
+- Settings > Metadata shows each provider's requests of the last 24 hours, and a **Resume** button asks a failing one again at once.
 - Logs has a **Diagnostics** tab: a bundle for bug reports (version, settings, health, databases, tasks, log) with secrets struck out, shown line by line before you download it. Nothing is uploaded.
 - Logs has a **Problems** tab: warnings and errors grouped by kind with how often and when, the lines of the job or request behind one, and "Mark reviewed" until it happens again. Faults of the web interface show up there too.
 - Music libraries check their audio files: every file is decoded once, when nothing else uses its disk, to find damaged, cut-short and mostly silent files, lossless files made from lossy ones and FLAC checksum mismatches (Settings > Libraries > Quality > Audio checks, on by default). After updating, this reads the whole existing music library once, one file at a time.

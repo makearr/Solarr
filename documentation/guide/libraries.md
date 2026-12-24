@@ -84,3 +84,17 @@ filter restores the whole view.
 | File and folder names | [naming.md](../reference/naming.md) |
 | Recycle bin, file dates, permissions, importing extra files | [file-management.md](../reference/file-management.md) |
 | Lists that add series by themselves | [import-lists.md](../reference/import-lists.md) |
+
+## Checks on a library folder
+
+While you type a folder, Solarr says what would go wrong with it. A Windows path (`C:\...`, `\\server\share`) is
+refused: the container cannot open it. A folder inside another library folder, around one, or overlapping a download
+folder is accepted with a warning, and so is a folder on no mapped volume, whose files are lost when the container is
+recreated.
+
+## Recommended defaults
+
+A library's **File management** page offers the switches it would set that differ from the recommendation: provider
+ids in tags, checking the audio and its import gates, lyrics files, and, unticked, writing metadata into tags, which
+replaces values already in your files. Only the ticked ones are saved, and each stays an ordinary setting. The box is
+not shown when the library already matches.

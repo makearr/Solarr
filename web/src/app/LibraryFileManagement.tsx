@@ -11,12 +11,14 @@ import { useLibrary } from "@/lib/useLibrary";
 import { useMediaType } from "@/lib/useMediaTypes";
 
 import { useTier } from "@/lib/useTier";
+import { pendingDefaults } from "@/lib/recommendedDefaults";
 import { Button } from "@/ui/Button";
 import { inputStyle } from "@/ui/form";
 
 import { LibrarySettingControl } from "./LibrarySettingControl";
 import { SaveBar, SettingRow } from "./SettingsCard";
 import { cardsOf, changedValues, shownSettings, type Definition, type Values } from "./librarySettingsForm";
+import { RecommendedDefaults } from "./RecommendedDefaults";
 import { PageMessage } from "@/ui/Message";
 
 /** The cards of the page in order; a card with nothing to show is left out. */
@@ -93,6 +95,12 @@ export function LibraryFileManagement() {
           {t("libraryFileManagement.whatSolarrDoesWithThis")}
         </p>
       </header>
+
+      <RecommendedDefaults
+        key={id}
+        categoryId={id}
+        pending={pendingDefaults(settings.data.settings, moduleSettings.some((entry) => entry.key === "lyrics") ? savedOptions["lyrics"] ?? "off" : undefined)}
+      />
 
       {CARDS.filter(([card]) => card !== "permissions").map(([card, title]) => (
         <RegistryCard key={card} title={t(title)} definitions={cards.get(card)} draft={draft} set={set} />

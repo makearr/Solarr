@@ -56,6 +56,9 @@ export function ArrSyncOptions({
   const [albums, setAlbums] = useState<"all" | "missing" | "complete">("all");
   const [rewrites, setRewrites] = useState<Rewrite[]>([]);
   const [importFolders, setImportFolders] = useState(false);
+  const general = useQuery({ queryKey: ["general-settings"], queryFn: () => ok(api.GET("/settings/general")) });
+  const [readOnlyChoice, setReadOnlyChoice] = useState<boolean>();
+  const readOnlyRoots = readOnlyChoice ?? general.data?.solarr_mode === "arr_companion";
   const [libraryId, setLibraryId] = useState<number | undefined>(instance.category_id ?? undefined);
   const [notes, setNotes] = useState<string[]>([]);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -119,7 +122,7 @@ export function ArrSyncOptions({
         let known: { id: number; path: string }[] | undefined;
         for (const folder of folders.data ?? []) {
           const path = rewrite(folder.path);
-          const { data: added, error } = await api.POST("/rootfolders", { body: { path } });
+          const { data: added, error } = await api.POST("/rootfolders", { body: { path, read_only: readOnlyRoots } });
           let rootId = added?.id;
           // A folder already added (the usual case on a second import) is attached as it is.
           if (rootId === undefined) {
@@ -209,6 +212,12 @@ export function ArrSyncOptions({
       </label>
       {importFolders && (folders.data ?? []).length > 0 && (
         <p className="pl-6 font-mono text-ink-muted">{(folders.data ?? []).map((folder) => rewrite(folder.path)).join(" · ")}</p>
+      )}
+      {importFolders && (
+        <label className="flex items-center gap-1.5 pl-6">
+          <input type="checkbox" checked={readOnlyRoots} onChange={(event) => setReadOnlyChoice(event.target.checked)} />
+          {t("arrSyncOptions.startReadOnly")}
+        </label>
       )}
       <label className="flex items-center gap-2">
         {t("arrSyncOptions.tryFirst")}

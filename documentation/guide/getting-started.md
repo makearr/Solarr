@@ -163,3 +163,9 @@ blocklisted and the item searched again. How and when: [guide/automation.md](aut
 | Set everything from compose | [environment-variables.md](../setup/environment-variables.md) |
 | Import a messy folder | [guide/importing.md](importing.md) |
 | Hack on Solarr | [codebase-map.md](../contributing/codebase-map.md), [coding-standards.md](../contributing/coding-standards.md) |
+
+## Finish setting up
+
+The dashboard lists what is still not connected: library folder, metadata source, indexer, download client, media
+server, notification, first backup and your \*Arr apps. A step ticks itself wherever you do it. Hide a step you do
+not want with its cross, or the whole card with the one at the top.

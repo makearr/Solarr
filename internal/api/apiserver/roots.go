@@ -7,14 +7,19 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"regexp"
 	"syscall"
 
+	"github.com/makearr/Solarr/internal/platform/disktopo"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/privilege"
 )
 
 // ErrReadOnlyFilesystem is a root whose filesystem is mounted read only: no policy to set, the mount decides.
 var ErrReadOnlyFilesystem = errors.New("apiserver: the filesystem is read only")
+
+// windowsPath is a drive letter or a share name.
+var windowsPath = regexp.MustCompile(`^([A-Za-z]:([\\/]|$)|\\\\)`)
 
 // FilesystemRoots checks a candidate library root against a real filesystem.
 // See documentation/setup/container-runtime.md.
@@ -26,6 +31,10 @@ type FilesystemRoots struct {
 func (r FilesystemRoots) Validate(path string) error {
 	if path == "" {
 		return errors.New("a path is required")
+	}
+	if windowsPath.MatchString(path) {
+		return fmt.Errorf("%q is a Windows path, but Solarr runs on Linux here: mount that folder or share into the "+
+			"container and give the path it has inside, such as /media/music", path)
 	}
 	if !filepath.IsAbs(path) {
 		return fmt.Errorf("%q is not an absolute path", path)
@@ -86,6 +95,9 @@ func (r FilesystemRoots) Readable(path string) error {
 	_, err := r.FS.ReadDir(path)
 	return err
 }
+
+// Temporary is whether path is lost when the container is made again.
+func (r FilesystemRoots) Temporary(path string) bool { return disktopo.InContainerLayer(r.FS, path) }
 
 // Usage reports the filesystem's total and free bytes, the same numbers the capacity sweep records.
 func (r FilesystemRoots) Usage(path string) (totalBytes, freeBytes int64, err error) {

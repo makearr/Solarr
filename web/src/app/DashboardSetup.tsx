@@ -3,24 +3,20 @@ import { Link } from "@tanstack/react-router";
 import { Check, Circle, X } from "lucide-react";
 
 import { api, ok } from "@/api/client";
-import { t, type MessageKey } from "@/lib/i18n";
-import { useSetupDismissed } from "@/lib/interfacePreferences";
+import { t } from "@/lib/i18n";
+import { useSetupDismissed, useSetupHidden } from "@/lib/interfacePreferences";
 import { useLibraries, useRootFolders } from "@/lib/resources";
+import { setupSteps, shownSteps } from "@/lib/setupSteps";
 
-interface Step {
-  readonly key: string;
-  readonly label: MessageKey;
-  readonly to: string;
-  readonly done: boolean;
-}
-
-/** What an administrator still has to connect before Solarr does its job; gone once all is done, or when dismissed. */
+/** What an administrator still has to connect before Solarr does its job; each step goes by being done or hidden. */
 export function SetupChecklist() {
   const [dismissed, setDismissed] = useSetupDismissed();
+  const [hidden, setHidden] = useSetupHidden();
+  const enabled = !dismissed;
   const libraries = useLibraries();
   const rootFolders = useRootFolders();
-  const indexers = useQuery({ queryKey: ["indexers"], queryFn: () => ok(api.GET("/indexers")), enabled: !dismissed });
-  const downloaders = useQuery({ queryKey: ["downloaders"], queryFn: () => ok(api.GET("/downloaders")), enabled: !dismissed });
+  const indexers = useQuery({ queryKey: ["indexers"], queryFn: () => ok(api.GET("/indexers")), enabled });
+  const downloaders = useQuery({ queryKey: ["downloaders"], queryFn: () => ok(api.GET("/downloaders")), enabled });
   const providers = useQuery({
     queryKey: ["metadata-providers"],
     queryFn: async () => {
@@ -28,17 +24,20 @@ export function SetupChecklist() {
       if (error) throw error;
       return data.providers;
     },
-    enabled: !dismissed,
+    enabled,
   });
+  const mediaServers = useQuery({ queryKey: ["media-servers"], queryFn: () => ok(api.GET("/media-servers")), enabled });
+  const webhooks = useQuery({ queryKey: ["webhooks"], queryFn: () => ok(api.GET("/webhooks")), enabled });
+  const backups = useQuery({ queryKey: ["backups"], queryFn: () => ok(api.GET("/system/backups")), enabled });
+  const arrApps = useQuery({ queryKey: ["arr-instances"], queryFn: () => ok(api.GET("/arr/instances")), enabled });
   if (dismissed || !libraries.data || !rootFolders.data || !indexers.data || !downloaders.data || !providers.data) return null;
+  if (!mediaServers.data || !webhooks.data || !backups.data || !arrApps.data) return null;
 
-  const steps: Step[] = [
-    { key: "library", label: "setup.library", to: "/settings/libraries", done: libraries.data.length > 0 && rootFolders.data.length > 0 },
-    { key: "indexer", label: "setup.indexer", to: "/connections/indexers", done: indexers.data.length > 0 },
-    { key: "downloader", label: "setup.downloader", to: "/connections/downloaders", done: downloaders.data.length > 0 },
-    { key: "metadata", label: "setup.metadata", to: "/settings/metadata", done: !providers.data.some((provider) => provider.enabled && provider.needs_key) },
-  ];
-  if (steps.every((step) => step.done)) return null;
+  const steps = shownSteps(setupSteps({
+    libraries: libraries.data.length, rootFolders: rootFolders.data.length, indexers: indexers.data.length, downloaders: downloaders.data.length,
+    providers: providers.data, mediaServers: mediaServers.data.length, notifications: webhooks.data.length, backups: backups.data.length, arrApps: arrApps.data.length,
+  }), hidden);
+  if (steps.length === 0) return null;
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between">
@@ -55,10 +54,10 @@ export function SetupChecklist() {
       </div>
       <ol className="flex flex-col gap-1">
         {steps.map((step) => (
-          <li key={step.key}>
+          <li key={step.key} className="flex items-center gap-1">
             <Link
               to={step.to}
-              className="flex items-center gap-2 rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm hover:border-accent
+              className="flex flex-1 items-center gap-2 rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm hover:border-accent
                          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               {step.done
@@ -66,6 +65,15 @@ export function SetupChecklist() {
                 : <Circle aria-hidden className="size-4 shrink-0 text-ink-muted" />}
               <span className={step.done ? "text-ink-muted line-through" : ""}>{t(step.label)}</span>
             </Link>
+            <button
+              type="button"
+              onClick={() => setHidden([...hidden, step.key])}
+              aria-label={t("setup.hideStep", { step: t(step.label) })}
+              title={t("setup.hideStep", { step: t(step.label) })}
+              className="rounded-md p-1 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <X aria-hidden className="size-4" />
+            </button>
           </li>
         ))}
       </ol>

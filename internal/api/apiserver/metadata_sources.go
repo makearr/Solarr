@@ -45,6 +45,8 @@ const (
 type MetadataProviderStatus struct {
 	State string
 	Until time.Time
+	// Calls are the requests of each of the last 24 hours, this hour last.
+	Calls []int64
 }
 
 func (s *Server) providerInfo(snapshot *settings.Snapshot, provider settings.MetadataProvider) gen.MetadataProviderInfo {
@@ -62,7 +64,7 @@ func (s *Server) providerInfo(snapshot *settings.Snapshot, provider settings.Met
 		until = &status.Until
 	}
 	return gen.MetadataProviderInfo{
-		Status: gen.MetadataProviderInfoStatus(status.State), StatusUntil: until,
+		Status: gen.MetadataProviderInfoStatus(status.State), StatusUntil: until, Calls: nonNil(status.Calls),
 		Key: provider.Key, Label: provider.Label, Carries: nonNil(provider.Carries), NeedsKey: provider.NeedsKey && !keyStored(snapshot, provider.Key),
 		Enabled: snapshot.ProviderEnabled(provider.Key), CanDisable: snapshot.ProviderCanBeSwitchedOff(provider.Key),
 		KeyStored:  snapshot.ProviderKeyStored(provider.Key),
@@ -165,6 +167,19 @@ func (s *Server) ListMetadataProviders(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.logger, http.StatusOK, struct {
 		Providers []gen.MetadataProviderInfo `json:"providers"`
 	}{providers})
+}
+
+// ResumeMetadataProvider ends a failing provider's wait.
+func (s *Server) ResumeMetadataProvider(w http.ResponseWriter, r *http.Request, key string) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if _, known := settings.MetadataProviderByKey(key); !known || s.resumeProvider == nil {
+		s.notFound(w, "no such provider")
+		return
+	}
+	s.resumeProvider(key)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // SetMetadataProviderEnabled switches a provider on or off for every library.

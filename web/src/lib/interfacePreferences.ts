@@ -70,6 +70,12 @@ export function useSetupDismissed(): [boolean, (value: boolean) => void] {
   return [dismissed, set];
 }
 
+/** The checklist steps the administrator hid one by one. */
+export function useSetupHidden(): [readonly string[], (value: string[]) => void] {
+  const [hidden, set] = usePreference<string[]>("ui.setup_hidden", []);
+  return [Array.isArray(hidden) ? hidden : [], set];
+}
+
 /** The attention items the administrator hid; the box returns when an item arrives that is not among them. */
 export function useAttentionDismissed(): [readonly string[], (value: string[]) => void] {
   const [dismissed, set] = usePreference<string[]>("ui.attention_dismissed", []);

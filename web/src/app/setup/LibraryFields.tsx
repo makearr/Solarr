@@ -7,6 +7,7 @@ import { useMediaTypes } from "@/lib/useMediaTypes";
 
 import { KindSelect } from "../LibraryKindSelect";
 import { PathPicker } from "../PathPicker";
+import { PathWarnings } from "../PathWarnings";
 import { useDebouncedValue } from "../useDebouncedValue";
 import { Field, Verdict, inputStyle, quietButtonStyle } from "./ui";
 import type { WizardLibrary } from "./wizardState";
@@ -94,6 +95,8 @@ export function FolderField({ value, onChange, label, onRemove }: { value: strin
         )}
       </div>
       <FolderCheck path={value} />
+      {/* FolderCheck already says a path inside the container is missing. */}
+      <PathWarnings path={value} hideProblem={value.trim().startsWith("/")} />
     </div>
   );
 }

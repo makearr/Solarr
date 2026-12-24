@@ -81,9 +81,15 @@ export interface WizardState {
   features?: Feature[];
   /** Run Solarr beside the *Arrs it was connected to (they keep downloading, monitoring follows them) instead of replacing them; chosen unless said otherwise. */
   companion?: boolean;
+  /** Start the folders taken over from an *Arr read only; follows the companion choice unless said otherwise. */
+  adoptReadOnly?: boolean;
   /** The work items of the Finish step already done, so a retry does only what is left. */
   done: string[];
   finished: boolean;
+}
+
+export function adoptsReadOnly(state: WizardState): boolean {
+  return state.adoptReadOnly ?? state.companion !== false;
 }
 
 export const EMPTY_WIZARD: WizardState = { v: 1, step: "start", connections: [], libraries: [], done: [], finished: false };

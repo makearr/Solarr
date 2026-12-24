@@ -208,6 +208,8 @@ type Config struct {
 	ImportInspector ImportInspector
 	// MetadataProviderStatus says how a provider stands. Optional: without it every provider reads as answering.
 	MetadataProviderStatus func(key string) MetadataProviderStatus
+	// ResumeMetadataProvider asks a paused provider again now. Optional.
+	ResumeMetadataProvider func(key string)
 	// LibraryIdentifier asks again about a library's waiting files; nil answers 503.
 	LibraryIdentifier LibraryIdentifier
 	// Scans reports the library scans under way; nil answers 503.
@@ -423,6 +425,7 @@ type Server struct {
 	workEditor              WorkEditor
 	search                  SearchReader
 	providerStatus          func(key string) MetadataProviderStatus
+	resumeProvider          func(key string)
 	libraryIdentifier       LibraryIdentifier
 	scans                   ScanReader
 	unidentified            UnidentifiedReader
@@ -610,6 +613,7 @@ func New(config Config) (*Server, error) {
 		workEditor:              config.WorkEditor,
 		search:                  config.Search,
 		providerStatus:          config.MetadataProviderStatus,
+		resumeProvider:          config.ResumeMetadataProvider,
 		libraryIdentifier:       config.LibraryIdentifier,
 		scans:                   config.Scans,
 		unidentified:            config.Unidentified,
@@ -1274,8 +1278,12 @@ func New(config Config) (*Server, error) {
 				server.GetRequestPriority(w, r, gen.GetRequestPriorityParams{CategoryId: id})
 			})
 			secured.Get("/downloaders/speeds", server.ListDownloaderSpeeds)
+			secured.Get("/rootfolders/check", server.routeCheckRootFolder)
 			secured.Get("/metadata/providers", server.ListMetadataProviders)
 			secured.Put("/metadata/providers/acoustid/userkey", server.SetAcoustidUserKey)
+			secured.Post("/metadata/providers/{key}/resume", func(w http.ResponseWriter, r *http.Request) {
+				server.ResumeMetadataProvider(w, r, chi.URLParam(r, "key"))
+			})
 			secured.Put("/metadata/providers/{key}/apikey", func(w http.ResponseWriter, r *http.Request) {
 				server.SetMetadataProviderKey(w, r, chi.URLParam(r, "key"))
 			})

@@ -9,7 +9,7 @@ import { foldersOf, libraryIdOf, syncOptions } from "./runSetup";
 import { StepFrame } from "./StepFrame";
 import { Verdict } from "./ui";
 import { NamingChanges } from "../ArrImportPreview";
-import { replaceLibrary, type Starter, type WizardConnection, type WizardState } from "./wizardState";
+import { replaceLibrary, type Starter, type WizardConnection, type WizardState, adoptsReadOnly } from "./wizardState";
 
 function starterLabel(starter: Starter, app?: string): string {
   switch (starter) {
@@ -64,6 +64,12 @@ export function ReviewStep({ state, update, onBack, onFinish }: { state: WizardS
           <p>{t("setup.review.prowlarrDoes")}</p>
         </Section>
       ))}
+      {content.length > 0 && (
+        <label className="flex items-center gap-1.5 text-xs">
+          <input type="checkbox" checked={adoptsReadOnly(state)} onChange={(event) => update({ ...state, adoptReadOnly: event.target.checked })} />
+          {t("arrSyncOptions.startReadOnly")}
+        </label>
+      )}
       {content.length > 0 && <p className="text-xs text-ink-muted">{t("setup.review.later")}</p>}
     </StepFrame>
   );
