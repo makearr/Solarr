@@ -9,6 +9,8 @@ import { Dialog } from "@/ui/Dialog";
 import { ReadFailed } from "@/ui/Failed";
 import { labelStyle } from "@/ui/form";
 
+import { RenamePlanner } from "../RenamePlanner";
+
 type Plan = components["schemas"]["NumberingPlan"];
 
 /** The lists a work can be numbered by, when it has more than one; nothing otherwise. */
@@ -24,8 +26,8 @@ export function useNumberingChoices(workId: number, enabled: boolean) {
   });
 }
 
-/** Sonarr's and Medusa's DVD order, as SickGear switches a show's list: preview every episode that moves, then apply. */
-export function NumberingDialog({ workId, title, onClose }: { workId: number; title: string; onClose: () => void }) {
+/** Sonarr's and Medusa's DVD order, as SickGear switches a show's list: preview every episode that moves, apply, then the files whose names no longer fit. */
+export function NumberingDialog({ workId, categoryId, title, onClose }: { workId: number; categoryId: number; title: string; onClose: () => void }) {
   const queryClient = useQueryClient();
   const numbering = useNumberingChoices(workId, true);
   const [basis, setBasis] = useState<string>();
@@ -63,7 +65,12 @@ export function NumberingDialog({ workId, title, onClose }: { workId: number; ti
             </select>
           </label>
           {preview && <PlanView plan={preview} />}
-          {applied && <p className="text-ok">{t("numbering.applied")}</p>}
+          {applied && (
+            <>
+              <p className="text-ok">{t("numbering.applied")}</p>
+              <RenamePlanner categoryId={categoryId} workId={workId} previewAtOnce />
+            </>
+          )}
           {change.isError && <p className="text-danger">{(change.error as { detail?: string }).detail ?? t("numbering.failed")}</p>}
           <div className="flex gap-2">
             <Button busy={change.isPending && change.variables === true} onClick={() => change.mutate(true)} disabled={chosen === numbering.data.current}>
