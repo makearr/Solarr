@@ -20,10 +20,12 @@ import { Dialog } from "@/ui/Dialog";
 import { EmptyState } from "@/ui/EmptyState";
 import { PageHeader } from "@/ui/PageHeader";
 import { inputStyle } from "@/ui/form";
+import { useConfirm } from "@/ui/useConfirm";
 
 import { useLibrary } from "@/lib/useLibrary";
 
 import { ReadingListImport } from "./ReadingListImport";
+import { useDebouncedValue } from "./useDebouncedValue";
 import { VirtualWall } from "./VirtualWall";
 import { AddToLibrary } from "./work/AddToSolarr";
 
@@ -239,6 +241,7 @@ function MemberList({ event, categoryId, onRemove }: { event: Pick<Crossover, "m
 
 /** One crossover event in watch order, monitored as a whole if wanted. */
 export function CrossoverPage() {
+  const { ask, dialog } = useConfirm();
   const { id } = useParams({ strict: false }) as { id: string };
   const administrator = useIsAdministrator();
   const queryClient = useQueryClient();
@@ -277,6 +280,7 @@ export function CrossoverPage() {
   const crossover = event.data;
   return (
     <div className="h-full overflow-y-auto">
+      {dialog}
       <div className="mx-auto flex max-w-4xl flex-col gap-4 p-4">
         <PageHeader
           title={crossover.name}
@@ -287,7 +291,7 @@ export function CrossoverPage() {
                 <Button busy={monitor.isPending} onClick={() => monitor.mutate(!crossover.monitored)}>
                   {crossover.monitored ? t("crossover.unmonitorAll") : t("crossover.monitorAll")}
                 </Button>
-                <Button variant="danger" busy={remove.isPending} onClick={() => remove.mutate()}>
+                <Button variant="danger" busy={remove.isPending} onClick={() => ask({ title: t("crossover.deleteTitle", { name: crossover.name }), consequence: t("crossover.deleteHelp"), confirmLabel: t("crossover.delete"), run: () => remove.mutate() })}>
                   {t("crossover.delete")}
                 </Button>
               </>
@@ -409,11 +413,12 @@ export function CrossoverDialog({ part, categoryId, onClose }: { part: { id: num
   const [seriesId, setSeriesId] = useState<number>();
   const [otherPart, setOtherPart] = useState<number>();
   const events = useCrossovers(categoryId);
+  const searched = useDebouncedValue(query.trim(), 250);
   const series = useQuery({
-    queryKey: ["crossover-series", categoryId, query],
-    enabled: query.trim().length >= 2,
+    queryKey: ["crossover-series", categoryId, searched],
+    enabled: searched.length >= 2,
     queryFn: async () => {
-      const where = JSON.stringify([{ field: "title", op: "contains", value: query.trim() }]);
+      const where = JSON.stringify([{ field: "title", op: "contains", value: searched }]);
       return ok(api.GET("/works", { params: { query: { category_id: Number(categoryId), where, limit: 20 } } }));
     },
   });

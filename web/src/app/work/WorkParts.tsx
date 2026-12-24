@@ -22,7 +22,8 @@ import { ReadButton } from "../reader/ReadButton";
 import { useUnsearched } from "@/lib/useUnsearched";
 import { TargetChip } from "./TargetChip";
 import { ExpertFileInfo } from "./FileExpert";
-import { fileTagChips, formatDuration, formatMinutes, partState, sceneNumber, type PartState } from "./workFormat";
+import { fileTagChips, formatMinutes, partState, sceneNumber, type PartState } from "./workFormat";
+import { formatPlaytime } from "@/lib/format";
 
 type Part = components["schemas"]["WorkPart"];
 type Group = components["schemas"]["WorkGroup"];
@@ -325,7 +326,7 @@ function PartRow({
         </div>
       </td>
       <td className={`${hidden.has("runtime") ? "hidden" : "hidden sm:table-cell"} whitespace-nowrap py-1.5 pr-3 text-xs text-ink-muted`}>
-        {part.runtime_ms ? (part.runtime_ms >= 10 * 60_000 ? formatMinutes(part.runtime_ms) : formatDuration(part.runtime_ms)) : ""}
+        {part.runtime_ms ? (part.runtime_ms >= 10 * 60_000 ? formatMinutes(part.runtime_ms) : formatPlaytime(part.runtime_ms)) : ""}
         {part.rating ? <span className="ml-2" title={part.votes ? t("work.partVotes", { votes: part.votes }) : undefined}>★ {part.rating.toFixed(1)}</span> : null}
       </td>
       <td className={`${hidden.has("aired") ? "hidden" : "hidden md:table-cell"} whitespace-nowrap py-1.5 pr-3 text-xs text-ink-muted`} title={outNote(part)}>

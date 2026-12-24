@@ -1,32 +1,15 @@
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 import type { ChipTone } from "@/ui/Chip";
+import { formatBytes } from "@/lib/format";
 
 type Part = components["schemas"]["WorkPart"];
 type PartFile = components["schemas"]["PartFile"];
 type ExternalID = components["schemas"]["ExternalID"];
 
-/** "3:07" from milliseconds. */
-export function formatDuration(ms: number): string {
-  const totalSeconds = Math.round(ms / 1000);
-  return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;
-}
-
 /** "55 min" from milliseconds, for a work's running time. */
 export function formatMinutes(ms: number): string {
   return `${Math.round(ms / 60_000)} min`;
-}
-
-/** "1.2 GB" from bytes. */
-export function formatSize(bytes: number): string {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1000 && unit < units.length - 1) {
-    value /= 1000;
-    unit++;
-  }
-  return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
 }
 
 /** "3 hours ago" or "in 5 hours", from Unix seconds against now (milliseconds). */
@@ -84,7 +67,7 @@ export function fileTagChips(file: PartFile): FileChip[] {
     : file.pages
       ? [plain("quality", file.extension?.toUpperCase()), plain("quality", `${file.pages} pages`), plain("quality", file.page_long && file.page_short ? `${file.page_short} x ${file.page_long} px` : undefined), plain("codec", file.image_format)]
       : [fitted("codec", "audio_codec", file.extension?.toUpperCase() ?? audio), plain("quality", file.lossless ? "lossless" : file.bitrate_kbps > 0 ? `${file.bitrate_kbps} kbps` : undefined)];
-  return [...chips, plain("group", file.release_group), plain("size", file.size_bytes ? formatSize(file.size_bytes) : undefined)].filter((chip): chip is FileChip => chip !== undefined && chip.text !== "");
+  return [...chips, plain("group", file.release_group), plain("size", file.size_bytes ? formatBytes(file.size_bytes) : undefined)].filter((chip): chip is FileChip => chip !== undefined && chip.text !== "");
 }
 
 /** The same chips as plain text. */

@@ -14,9 +14,10 @@ import { useTier } from "@/lib/useTier";
 import { Button } from "@/ui/Button";
 import { inputStyle } from "@/ui/form";
 
-import { Message, Toggle } from "./LibraryNaming";
+import { Toggle } from "./LibraryNaming";
 import { SaveBar, SettingRow } from "./SettingsCard";
 import { cardsOf, changedValues, shownSettings, type Definition, type Values } from "./librarySettingsForm";
+import { PageMessage } from "@/ui/Message";
 
 /** The cards of the page in order; a card with nothing to show is left out. */
 const CARDS: readonly (readonly [string, MessageKey])[] = [
@@ -77,9 +78,9 @@ export function LibraryFileManagement() {
     },
   });
 
-  if (id === undefined) return <Message>{t("libraryFiles.noLibrary")}</Message>;
-  if (settings.isLoading || files.isLoading) return <Message>{t("mediaServers.loading")}</Message>;
-  if (settings.error !== null || !settings.data || files.error !== null || !files.data) return <Message>{t("libraryFileManagement.thisLibraryAposSFile")}</Message>;
+  if (id === undefined) return <PageMessage>{t("libraryFiles.noLibrary")}</PageMessage>;
+  if (settings.isLoading || files.isLoading) return <PageMessage>{t("mediaServers.loading")}</PageMessage>;
+  if (settings.error !== null || !settings.data || files.error !== null || !files.data) return <PageMessage>{t("libraryFileManagement.thisLibraryAposSFile")}</PageMessage>;
 
   const cards = cardsOf(shownSettings(definitions, draft, tier));
   const set = (key: string, value: unknown) => setDraft({ ...draft, [key]: value });

@@ -12,6 +12,7 @@ import { t } from "@/lib/i18n";
 import { Dialog } from "@/ui/Dialog";
 
 import { ReplacementHistory } from "./work/ReplacementHistory";
+import { PageMessage } from "@/ui/Message";
 
 const columns = (why: (entry: HistoryEntry) => void): readonly Column<HistoryEntry>[] => [
   { key: "at", header: t("history.when"), width: "11rem", render: historyWhen },
@@ -83,8 +84,8 @@ export function History() {
       {/* The section tab already names the page on screen. */}
       <h1 className="sr-only">{t("import.historyLegend")}</h1>
       <div className="min-h-0 flex-1">
-        {list.isLoading && <Message>{t("history.loadingHistory")}</Message>}
-        {list.error !== null && <Message>{t("history.readFailed")}</Message>}
+        {list.isLoading && <PageMessage>{t("history.loadingHistory")}</PageMessage>}
+        {list.error !== null && <PageMessage>{t("history.readFailed")}</PageMessage>}
         {!list.isLoading && list.error === null && list.items.length === 0 && (
           <EmptyState icon={<HistoryIcon aria-hidden className="size-6" />} title={t("history.empty")} />
         )}
@@ -99,6 +100,3 @@ export function History() {
   );
 }
 
-function Message({ children }: { children: React.ReactNode }) {
-  return <p className="p-6 text-sm text-ink-muted">{children}</p>;
-}

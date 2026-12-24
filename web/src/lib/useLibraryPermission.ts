@@ -1,7 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-
-import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
+import { useLibraries } from "@/lib/resources";
 
 type Library = components["schemas"]["Library"];
 
@@ -12,11 +10,8 @@ export function canAddIn(libraries: readonly Library[], which: (library: Library
   );
 }
 
-/** canAddIn over the shared ["libraries"] query; open while it loads -- the server refuses anyway. */
+/** canAddIn over every library and further media type of one; open while it loads -- the server refuses anyway. */
 export function useCanAdd(which: (library: Library) => boolean): boolean {
-  const libraries = useQuery({
-    queryKey: ["libraries"],
-    queryFn: () => ok(api.GET("/libraries")),
-  });
+  const libraries = useLibraries();
   return libraries.data === undefined || canAddIn(libraries.data, which);
 }

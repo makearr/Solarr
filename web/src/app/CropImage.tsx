@@ -71,7 +71,7 @@ export function CropImage({ url, aspect, round = false, subject, title, onClose,
   const finish = async () => {
     // The new versions first, then every query that holds a picture's address renders it again.
     await refreshImageVersions(queryClient);
-    await queryClient.invalidateQueries();
+    void queryClient.invalidateQueries();
     onSaved?.();
     onClose();
   };

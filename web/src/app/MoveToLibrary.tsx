@@ -4,8 +4,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
+import { formatBytes } from "@/lib/format";
 
-import { formatSize } from "./work/workFormat";
 
 type Move = components["schemas"]["UnidentifiedMove"];
 
@@ -80,7 +80,7 @@ export function MoveToLibrary({ mediaObjectId, libraries, suggested, onMoved }: 
           ) : (
             <>
               <p className="text-ink-muted">
-                {formatSize(plan.size_bytes)} · {t(plan.instant ? "moveToLibrary.instant" : "moveToLibrary.copied")}
+                {formatBytes(plan.size_bytes)} · {t(plan.instant ? "moveToLibrary.instant" : "moveToLibrary.copied")}
                 {plan.companions > 0 && <> · {t("moveToLibrary.companions", { count: plan.companions })}</>}
               </p>
               <button

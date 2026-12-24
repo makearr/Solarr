@@ -1,3 +1,4 @@
+import { copyText } from "@/lib/copyText";
 import { t } from "@/lib/i18n";
 import { useNow } from "@/lib/useNow";
 import { PageHeader } from "@/ui/PageHeader";
@@ -376,7 +377,7 @@ function CopyKeyButton({ value }: { value: string }) {
       type="button"
       aria-label={t("users.copyKey")}
       onClick={() => {
-        navigator.clipboard?.writeText(value).catch(() => {});
+        void copyText(value);
       }}
       className="shrink-0 rounded-md border border-border-subtle p-1.5 text-ink-muted
                  hover:text-ink"

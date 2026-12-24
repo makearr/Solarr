@@ -124,7 +124,8 @@ export function MonthView({ anchor, today }: { anchor: Date; today: string }) {
   const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
   const gridStart = weekStart(first);
   const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
-  const weeks = Math.ceil(((weekStart(last).getTime() - gridStart.getTime()) / 86_400_000 + 7) / 7);
+  // Rounded, as the week the clocks change is an hour longer or shorter.
+  const weeks = Math.round((weekStart(last).getTime() - gridStart.getTime()) / (7 * 86_400_000)) + 1;
   const gridEnd = addDays(gridStart, weeks * 7 - 1);
   const releases = useReleases(isoDate(gridStart), isoDate(gridEnd));
   const grouped = byDate(releases.data);
@@ -227,6 +228,7 @@ export function DayView({ date, today }: { date: Date; today: string }) {
     <section className="flex max-w-2xl flex-col gap-2">
       <h3 className="text-sm font-medium">{date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h3>
       {releases.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
+      {releases.error !== null && <p className="text-sm text-danger">{t("calendarViews.theCalendarCouldNot")}</p>}
       {releases.data && releases.data.length === 0 && <p className="text-sm text-ink-muted">{t("calendarViews.noReleasesOnThis")}</p>}
       {(releases.data ?? []).map((entry) => (
         <ReleaseCard key={entryKey(entry)} entry={entry} today={today} />

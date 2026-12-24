@@ -14,8 +14,8 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { inputStyle, labelStyle } from "@/ui/form";
 
-import { formatSize } from "./work/workFormat";
 import { useConfirm } from "@/ui/useConfirm";
+import { formatBytes } from "@/lib/format";
 
 type Item = components["schemas"]["TranscodeItem"];
 type StreamPlan = { index: number; type: string; action: string; reason?: string; codec?: string; language?: string };
@@ -129,7 +129,7 @@ export function TranscodeFiles() {
       sortable: true,
       width: "11rem",
       render: (item) =>
-        item.state === "done" ? `${formatSize(item.original_size_bytes ?? 0)} → ${formatSize(item.result_size_bytes ?? 0)}` : formatSize(item.original_size_bytes ?? 0),
+        item.state === "done" ? `${formatBytes(item.original_size_bytes ?? 0)} → ${formatBytes(item.result_size_bytes ?? 0)}` : formatBytes(item.original_size_bytes ?? 0),
     },
     { key: "attempts", header: t("transcode.files.attempts"), sortable: true, width: "4rem", render: (item) => (item.attempts > 0 ? item.attempts : item.pass > 1 ? item.pass : "") },
     { key: "error", header: t("transcode.files.error"), render: (item) => <span className="block truncate text-danger" title={lastErrorText(item.last_error || item.failure_code || "")}>{lastErrorText(item.last_error || item.failure_code || "")}</span> },

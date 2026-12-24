@@ -29,11 +29,7 @@ function librariesOfApp(app: ArrApp, mediaType: string): boolean {
 
 const APPS: readonly ArrApp[] = ["lidarr", "prowlarr", "sonarr", "radarr", "readarr", "whisparr", "kapowarr", "mylar3"];
 
-/** Todo 4.13, ADR-52: import from the *Arr applications over their own REST
- *  API. Only Lidarr has a real sync so far -- a monitored artist becomes a
- *  person + subscription, a monitored album becomes a desired_item, each
- *  matched by its own MusicBrainz id. The other four apps can still be
- *  connected, ready for when their own stage ships. */
+/** The *Arr connections (ADR-52): each imports over the app's own REST API, matching items by their provider ids. */
 export function ArrImport() {
   const queryClient = useQueryClient();
   const [expanded, setExpanded] = useState<number | null>(null);
@@ -360,7 +356,7 @@ function RunSummary({ run }: { run: ArrImportRun }) {
     );
   }
   return (
-    <p className="rounded-md bg-canvas px-2 py-1.5 text-xs text-ink-muted">
+    <div className="rounded-md bg-canvas px-2 py-1.5 text-xs text-ink-muted">
       {run.state === "DONE" && (run.app === "sonarr" || run.app === "radarr" || run.app === "readarr" || run.app === "whisparr" || run.app === "kapowarr" || run.app === "mylar3") ? (
         <>
           {t("arrImport.added", { count: run.artists_created, what: t(`arrImport.added.${run.app}`), matched: run.artists_matched })}
@@ -375,7 +371,7 @@ function RunSummary({ run }: { run: ArrImportRun }) {
       )}
       {run.error && <span className="block text-danger">{run.error}</span>}
       {run.notes && run.notes.length > 0 && <RunNotes notes={run.notes} />}
-    </p>
+    </div>
   );
 }
 
@@ -485,7 +481,11 @@ function AddInstance({
     >
       <label className={labelStyle}>
         {t("arrImport.app")}
-        <select className={inputStyle} value={app} onChange={(event) => setApp(event.target.value as ArrApp)}>
+        <select className={inputStyle} value={app} onChange={(event) => {
+          setApp(event.target.value as ArrApp);
+          // The library chosen for the other app is not offered for this one.
+          setCategoryId("");
+        }}>
           {APPS.map((value) => (
             <option key={value} value={value}>
               {value}
@@ -546,7 +546,7 @@ function AddInstance({
         {create.isPending ? t("indexers.connecting") : t("indexers.connect")}
       </Button>
       {create.isError && (
-        <p className="w-full text-xs text-danger">{t("arrImport.thatConnectionCouldNot2")}</p>
+        <p className="w-full text-xs text-danger">{(create.error as { detail?: string }).detail ?? t("arrImport.thatConnectionCouldNot2")}</p>
       )}
     </form>
   );

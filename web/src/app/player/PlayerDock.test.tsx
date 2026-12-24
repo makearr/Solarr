@@ -17,8 +17,10 @@ function mount() {
   const rootRoute = createRootRoute({ component: Watcher });
   const routes = ["/a", "/b"].map((path) => createRoute({ getParentRoute: () => rootRoute, path, component: () => null }));
   const router = createRouter({ routeTree: rootRoute.addChildren(routes), history: createMemoryHistory({ initialEntries: ["/a"] }) });
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(["me", "preferences"], {});
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <PlayerProvider>
         {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
         <RouterProvider router={router as any} />

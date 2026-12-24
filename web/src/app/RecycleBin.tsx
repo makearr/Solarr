@@ -7,9 +7,9 @@ import { t } from "@/lib/i18n";
 import { api, ok } from "@/api/client";
 import { inputStyle } from "@/ui/form";
 
-import { formatBytes } from "./Queue";
 import { SaveBar } from "./SettingsCard";
 import { useConfirm } from "@/ui/useConfirm";
+import { formatBytes } from "@/lib/format";
 
 const GB = 1024 * 1024 * 1024;
 

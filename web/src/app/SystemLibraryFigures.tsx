@@ -5,8 +5,8 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 import { useCategories, useLibraryTree } from "@/lib/resources";
+import { formatBytes } from "@/lib/format";
 
-import { formatBytes } from "./Queue";
 
 type Bin = components["schemas"]["TargetSizeBin"]["key"];
 

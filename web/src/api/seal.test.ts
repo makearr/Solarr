@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fromBase64, sealSecrets, sealWith } from "./seal";
+import { fromBase64, hasSecret, sealSecrets, sealWith } from "./seal";
 
 // The vector internal/api/auth/transport_test.go opens: the browser and the server agree byte for byte.
 const vectorPublicKey = "16eh9YxjRWIIP4Hj/YvbagfDZOl7AhAMVRbtMuIdcFY=";
@@ -55,5 +55,20 @@ describe("a proxy URL that names a user", () => {
       egress_proxy_url: "http://proxy:3128",
       other: { proxy_url: "sealed(http://u:p@h:1)" },
     });
+  });
+});
+
+describe("hasSecret", () => {
+  it("finds a secret at any depth, by its name or by a user in an address, and nothing else", () => {
+    expect([
+      { egress_proxy_url: "http://u:p@h:1" },
+      { url: "socks5://u:p@h:1" },
+      { servers: [{ credential: "k" }] },
+      { name: "hook", secret: "s" },
+      { password: "" },
+      { proxy_url: "http://h:1", note: "me@example.org" },
+      ["password"],
+      null,
+    ].map(hasSecret)).toEqual([true, true, true, true, false, false, false, false]);
   });
 });

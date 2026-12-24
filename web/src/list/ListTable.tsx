@@ -1,8 +1,8 @@
 import { t } from "@/lib/i18n";
-import { Fragment, useRef, useState } from "react";
+import { Fragment } from "react";
 import { useLocation } from "@tanstack/react-router";
 
-import { usePreference } from "@/lib/usePreference";
+import { useColumnWidths } from "@/ui/useColumnWidths";
 
 import type { LibraryList } from "./useLibraryList";
 import type { Id } from "./selection";
@@ -16,9 +16,6 @@ export interface Column<T> {
   readonly sortable?: boolean;
   readonly width?: string;
 }
-
-/** The narrowest a dragged column may get. */
-const MIN_COLUMN_PX = 48;
 
 /** A short stable key of the column set, so each table of a page keeps its own widths. */
 function columnsKey(columns: readonly { key: string }[]): string {
@@ -38,33 +35,9 @@ export function ListTable<T>({
   idOf: (item: T) => Id;
 }) {
   const pathname = useLocation({ select: (location) => location.pathname });
-  const [stored, storeWidths] = usePreference<Record<string, number>>(`table.widths${pathname.replaceAll("/", ".")}.${columnsKey(columns)}`, {});
-  // While a column is dragged its width follows the pointer without a save per movement.
-  const [dragging, setDragging] = useState<Record<string, number> | null>(null);
-  const widths = dragging ?? stored;
-  const headerCells = useRef<Record<string, HTMLDivElement | null>>({});
+  const { widths, header, startResize } = useColumnWidths(`table.widths${pathname.replaceAll("/", ".")}.${columnsKey(columns)}`);
   const template = columns.map((column) => (widths[column.key] ? `${widths[column.key]}px` : (column.width ?? "1fr"))).join(" ");
   const narrow = useNarrow();
-
-  const startResize = (key: string, event: React.PointerEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const startX = event.clientX;
-    const startWidth = headerCells.current[key]?.getBoundingClientRect().width ?? MIN_COLUMN_PX;
-    let latest = { ...stored };
-    const move = (moved: PointerEvent) => {
-      latest = { ...stored, [key]: Math.max(MIN_COLUMN_PX, Math.round(startWidth + moved.clientX - startX)) };
-      setDragging(latest);
-    };
-    const finish = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", finish);
-      setDragging(null);
-      storeWidths(latest);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", finish);
-  };
 
   // Density is the point of this view and cannot survive the width, so below the
   // breakpoint the same rows are rendered as cards (section 21.8).
@@ -86,9 +59,7 @@ export function ListTable<T>({
         {columns.map((column) => (
           <div
             key={column.key}
-            ref={(element) => {
-              headerCells.current[column.key] = element;
-            }}
+            ref={header(column.key)}
             role="columnheader"
             aria-sort={list.query.sort === column.key ? (list.query.direction === "asc" ? "ascending" : "descending") : undefined}
             className="relative flex min-w-0 items-center"
@@ -197,11 +168,19 @@ function CardList<T>({
           const id = idOf(item);
           const selected = list.isSelected(id);
           return (
-            <button
+            // Not a button: a cell may hold a link, which a button swallows in some browsers.
+            <div
               key={id}
-              type="button"
+              role="button"
+              tabIndex={0}
               aria-pressed={selected}
               onClick={() => list.toggle(id)}
+              onKeyDown={(event) => {
+                if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                  event.preventDefault();
+                  list.toggle(id);
+                }
+              }}
               className={`absolute inset-x-0 block rounded-md border p-3 text-left text-sm ${
                 selected ? "border-accent bg-accent/10" : "border-border-subtle bg-surface"
               }`}
@@ -218,7 +197,7 @@ function CardList<T>({
                   </Fragment>
                 ))}
               </dl>
-            </button>
+            </div>
           );
         })}
       </div>

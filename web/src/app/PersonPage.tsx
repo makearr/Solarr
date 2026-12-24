@@ -35,6 +35,8 @@ import { Zoomable } from "@/ui/Lightbox";
 import { IgnoreHeldButton } from "@/ui/IgnoreButton";
 import { HeartButton } from "@/ui/HeartButton";
 import { inputStyle, labelStyle } from "@/ui/form";
+import { PageMessage } from "@/ui/Message";
+import { formatPlaytime } from "@/lib/format";
 
 type PersonWork = components["schemas"]["PersonWork"];
 type Credit = components["schemas"]["WorkCredit"];
@@ -127,9 +129,9 @@ export function PersonPage() {
     },
   });
 
-  if (!Number.isFinite(id)) return <Message>{t("personPage.noPersonIdIn")}</Message>;
-  if (detail.isLoading) return <Message>{t("mediaServers.loading")}</Message>;
-  if (detail.error !== null || !detail.data) return <Message>{t("personPage.thisPersonCouldNot")}</Message>;
+  if (!Number.isFinite(id)) return <PageMessage>{t("personPage.noPersonIdIn")}</PageMessage>;
+  if (detail.isLoading) return <PageMessage>{t("mediaServers.loading")}</PageMessage>;
+  if (detail.error !== null || !detail.data) return <PageMessage>{t("personPage.thisPersonCouldNot")}</PageMessage>;
 
   const person = detail.data;
   const typeOf = (library: Library | undefined) => types.find((type) => type.key === library?.media_type);
@@ -922,7 +924,7 @@ function AlbumRow({ work }: { work: PersonWork }) {
                   </span>
                   <span className="min-w-0 flex-1 truncate">{part.title ?? part.media_ref}</span>
                   {part.runtime_ms != null && (
-                    <span className="shrink-0 font-mono text-ink-muted">{formatDuration(part.runtime_ms)}</span>
+                    <span className="shrink-0 font-mono text-ink-muted">{formatPlaytime(part.runtime_ms)}</span>
                   )}
                 </li>
               ))}
@@ -954,13 +956,3 @@ function AvailabilityBadge({ work }: { work: PersonWork }) {
   );
 }
 
-function formatDuration(ms: number): string {
-  const totalSeconds = Math.round(ms / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${String(seconds).padStart(2, "0")}`;
-}
-
-function Message({ children }: { children: React.ReactNode }) {
-  return <p className="p-6 text-sm text-ink-muted">{children}</p>;
-}

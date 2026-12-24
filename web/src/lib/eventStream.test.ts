@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 const opened: FakeEventSource[] = [];
 
 class FakeEventSource {
+  static readonly CLOSED = 2;
+  readyState = 1;
   closed = false;
   onopen: (() => void) | null = null;
   onerror: (() => void) | null = null;
@@ -142,4 +144,51 @@ test("the leader reads one stream for every tab's topics and relays what it read
   expect(opened.at(-1)?.url).toBe("/api/v1/events?topics=job,queue");
   opened.at(-1)?.emit("update", frame("queue"));
   expect(posted).toContainEqual({ kind: "frame", events: [{ topic: "queue", entity: "e:0" }] });
+});
+
+// A tab opened later than the stream would otherwise wait for a connection it never sees made.
+test("the leader answers a new tab with the connection it has", async () => {
+  posted.length = 0;
+  vi.stubGlobal("BroadcastChannel", FakeChannel);
+  vi.stubGlobal("navigator", { locks: { request: (_name: string, grant: () => Promise<void>) => void grant() } });
+  const { subscribe } = await import("./eventStream");
+  subscribe({ topics: [] });
+  await vi.advanceTimersByTimeAsync(250);
+  opened[0]?.onopen?.();
+  posted.length = 0;
+  deliver({ kind: "topics", tab: "other-tab", topics: "" });
+  expect(posted).toEqual([{ kind: "connection", value: "live" }]);
+});
+
+// A proxy's 502 while the server restarts ends an EventSource for good: it never asks again by itself.
+test("a refused stream is opened again, later each time, and what was missed is read again", async () => {
+  const { subscribe } = await import("./eventStream");
+  const resynced = vi.fn();
+  const leave = subscribe({ topics: [], onResync: resynced });
+  vi.advanceTimersByTime(0);
+  const refuse = () => {
+    const source = opened.at(-1)!;
+    source.readyState = 2;
+    source.onerror?.();
+  };
+  opened[0]?.onerror?.();
+  vi.advanceTimersByTime(60_000);
+  expect(opened).toHaveLength(1);
+
+  refuse();
+  vi.advanceTimersByTime(2_000);
+  expect(opened).toHaveLength(2);
+  refuse();
+  vi.advanceTimersByTime(2_000);
+  expect(opened).toHaveLength(2);
+  vi.advanceTimersByTime(2_000);
+  expect(opened).toHaveLength(3);
+  expect(resynced).not.toHaveBeenCalled();
+  opened[2]?.onopen?.();
+  expect(resynced).toHaveBeenCalledTimes(1);
+
+  refuse();
+  leave();
+  vi.advanceTimersByTime(60_000);
+  expect(opened).toHaveLength(3);
 });

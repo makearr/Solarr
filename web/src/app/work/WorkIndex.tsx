@@ -36,7 +36,6 @@ import {
   DEFAULT_POSTER_OPTIONS, IndexPoster, IndexViewToggle, OVERVIEW_ROW_HEIGHT, OverviewList, POSTER_GAP, POSTER_PADDING,
   POSTER_WIDTHS, PosterOptionsMenu, RowActions, posterRowHeight, workEntry, type IndexView, type PosterOptions,
 } from "../IndexViews";
-import { formatBytes } from "../Queue";
 import { STATUS_PRESETS } from "@/lib/statusPresets";
 import { TagChips } from "../TagChips";
 import { WatchBadge } from "../WatchBadge";
@@ -46,6 +45,7 @@ import { LibraryMoveDialog } from "./LibraryMoveDialog";
 import { formatMinutes } from "./workFormat";
 import { bulkSelection, SECTION_PREFIX, worksFilter, type BulkSelection } from "./worksFilter";
 import { VirtualWall } from "../VirtualWall";
+import { formatBytes } from "@/lib/format";
 
 type Work = components["schemas"]["Work"];
 

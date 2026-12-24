@@ -15,6 +15,7 @@ import type { components } from "@/api/schema";
 import { PageHeader } from "@/ui/PageHeader";
 import { CheckCircle2 } from "lucide-react";
 import { EmptyState } from "@/ui/EmptyState";
+import { PageMessage } from "@/ui/Message";
 
 type UnidentifiedFile = components["schemas"]["UnidentifiedFile"];
 
@@ -146,8 +147,8 @@ export function Unidentified() {
       <HeldImports categoryId={categoryId === undefined ? undefined : Number(categoryId)} />
 
       <div className="min-h-0 flex-1">
-        {list.isLoading && <Message>{t("unidentified.loadingTheQueue")}</Message>}
-        {list.error !== null && <Message>{t("unidentified.theQueueCouldNot")}</Message>}
+        {list.isLoading && <PageMessage>{t("unidentified.loadingTheQueue")}</PageMessage>}
+        {list.error !== null && <PageMessage>{t("unidentified.theQueueCouldNot")}</PageMessage>}
         {!list.isLoading && list.error === null && list.items.length === 0 && (
           <EmptyState icon={<CheckCircle2 aria-hidden className="size-6" />} title={t("unidentified.nothingHereEveryScanned")} />
         )}
@@ -255,6 +256,3 @@ function describeBest(file: UnidentifiedFile): string {
   return `${best.provider ?? best.strategy} (${confidence}%)`;
 }
 
-function Message({ children }: { children: React.ReactNode }) {
-  return <p className="p-6 text-sm text-ink-muted">{children}</p>;
-}

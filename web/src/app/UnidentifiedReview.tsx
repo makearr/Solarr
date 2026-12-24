@@ -16,6 +16,7 @@ import { remoteImage } from "@/lib/remoteImage";
 import { IdentifyAs, type IdentityChoice, queryFromPath } from "./IdentifyAs";
 import { MoveToLibrary } from "./MoveToLibrary";
 import { PageHeader } from "@/ui/PageHeader";
+import { PageMessage } from "@/ui/Message";
 
 type IdentificationAttempt = components["schemas"]["IdentificationAttempt"];
 
@@ -92,9 +93,9 @@ export function UnidentifiedReview() {
     },
   });
 
-  if (review.isLoading) return <Message>{t("mediaServers.loading")}</Message>;
+  if (review.isLoading) return <PageMessage>{t("mediaServers.loading")}</PageMessage>;
   if (review.error !== null || !review.data) {
-    return <Message>{t("unidentifiedReview.thisFileIsNot")}</Message>;
+    return <PageMessage>{t("unidentifiedReview.thisFileIsNot")}</PageMessage>;
   }
 
   const [latest, ...older] = review.data.items;
@@ -291,6 +292,3 @@ function Attempt({
   );
 }
 
-function Message({ children }: { children: React.ReactNode }) {
-  return <p className="p-6 text-sm text-ink-muted">{children}</p>;
-}

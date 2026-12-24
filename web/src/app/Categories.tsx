@@ -181,7 +181,7 @@ export function Categories() {
         </>
       ) : (
         <p className="rounded-lg border border-border-subtle bg-surface p-3 text-xs text-ink-muted">
-          {t("categories.noCategoryIsConfigured")}
+          {categories.data ? t("categories.noCategoryIsConfigured") : t("mediaServers.loading")}
         </p>
       )}
 
@@ -210,12 +210,12 @@ function libraryGroups(categories: readonly Category[]): LibraryGroup[] {
     .map((head) => ({ head, members: [head, ...categories.filter((category) => category.library_id === head.id)] }));
 }
 
-/** A library's one-line header: name, kinds, root folders and a health dot; the whole line opens and closes it. */
 /** A section is named by its kind (Scenes, JAV) when it has one, else by its media type. */
 function sectionLabel(info: MediaTypeInfo | undefined, category: Category): string {
   return info?.kinds?.find((kind) => kind.key === category.kind)?.label ?? mediaTypeName(category.media_type);
 }
 
+/** A library's one-line header: name, kinds, root folders and a health dot; the whole line opens and closes it. */
 function LibraryHeader({
   group,
   roots,
@@ -396,6 +396,8 @@ export function EditCategoryForm({
   const detail = useQuery({
     queryKey: ["category", categoryId],
     queryFn: () => ok(api.GET("/categories/{id}", { params: { path: { id: categoryId } } })),
+    // The form keeps what it opens with, so it never opens on an answer from before another control changed the library.
+    gcTime: 0,
   });
   const qualityProfiles = useQualityProfiles();
   const languageProfiles = useLanguageProfiles();

@@ -11,8 +11,8 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 
 import { Companions } from "../Moves";
-import { formatBytes } from "../Queue";
 import type { BulkSelection } from "./worksFilter";
+import { formatBytes } from "@/lib/format";
 
 type LibraryMovePlan = components["schemas"]["LibraryMovePlan"];
 type BulkLibraryMove = components["schemas"]["BulkLibraryMove"];

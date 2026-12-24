@@ -8,6 +8,8 @@ import type { components } from "@/api/schema";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
+import { PanelMessage } from "@/ui/Message";
+import { formatBytes } from "@/lib/format";
 
 type RootFolder = components["schemas"]["RootFolder"];
 type DrainPlan = components["schemas"]["DrainPlan"];
@@ -281,9 +283,9 @@ export function MoveJobList() {
   return (
     <div className="rounded-lg border border-border-subtle bg-surface">
       <h3 className="border-b border-border-subtle px-3 py-2 text-xs font-medium text-ink-muted">{t("moves.moveJobs")}</h3>
-      {jobs.isLoading && <Message>{t("moves.loadingMoveJobs")}</Message>}
-      {jobs.error !== null && <Message>{t("moves.moveJobsCouldNot")}</Message>}
-      {jobs.data && jobs.data.length === 0 && <Message>{t("moves.noMoveHasRun")}</Message>}
+      {jobs.isLoading && <PanelMessage>{t("moves.loadingMoveJobs")}</PanelMessage>}
+      {jobs.error !== null && <PanelMessage>{t("moves.moveJobsCouldNot")}</PanelMessage>}
+      {jobs.data && jobs.data.length === 0 && <PanelMessage>{t("moves.noMoveHasRun")}</PanelMessage>}
       {jobs.data && jobs.data.length > 0 && (
         <ul className="divide-y divide-border-subtle">
           {jobs.data.map((job) => (
@@ -416,18 +418,3 @@ function MoveJobStateBadge({ state }: { state: MoveJob["state"] }) {
   );
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let value = bytes / 1024;
-  let unitIndex = 0;
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024;
-    unitIndex += 1;
-  }
-  return `${value.toFixed(1)} ${units[unitIndex]}`;
-}
-
-function Message({ children }: { children: React.ReactNode }) {
-  return <p className="p-3 text-xs text-ink-muted">{children}</p>;
-}

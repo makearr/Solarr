@@ -2,7 +2,8 @@ import { expect, test } from "vitest";
 
 import type { components } from "@/api/schema";
 
-import { externalLinks, fileChips, fileTagChips, formatSize, partState, sceneNumber } from "./workFormat";
+import { externalLinks, fileChips, fileTagChips, partState, sceneNumber } from "./workFormat";
+import { formatBytes } from "@/lib/format";
 
 type Part = components["schemas"]["WorkPart"];
 
@@ -34,22 +35,22 @@ test("a video's chips name its picture and sound; an audio file's its format", (
       media_object_id: 1, bitrate_kbps: 0, lossless: false, video_codec: "hevc", resolution: "1080p", hdr: "hdr10",
       audio_codec: "eac3", audio_channels: "5.1", audio_languages: ["en", "und"], subtitles: ["und"], size_bytes: 1_200_000_000,
     }),
-  ).toEqual(["1080p", "HEVC", "HDR10", "EAC3 5.1", "audio: en", "subs", "1.2 GB"]);
+  ).toEqual(["1080p", "HEVC", "HDR10", "EAC3 5.1", "audio: en", "subs", "1.1 GB"]);
   expect(fileChips({ media_object_id: 3, bitrate_kbps: 0, lossless: false, extension: "cbz", size_bytes: 40_000_000, pages: 22, page_short: 1988, page_long: 3056, image_format: "jpg" })).toEqual([
-    "CBZ", "22 pages", "1988 x 3056 px", "jpg", "40 MB",
+    "CBZ", "22 pages", "1988 x 3056 px", "jpg", "38 MB",
   ]);
-  expect(fileChips({ media_object_id: 2, bitrate_kbps: 320, lossless: false, extension: "mp3", size_bytes: 9_000_000 })).toEqual(["MP3", "320 kbps", "9.0 MB"]);
-  expect(formatSize(950)).toBe("950 B");
+  expect(fileChips({ media_object_id: 2, bitrate_kbps: 320, lossless: false, extension: "mp3", size_bytes: 9_000_000 })).toEqual(["MP3", "320 kbps", "8.6 MB"]);
+  expect(formatBytes(950)).toBe("950 B");
 });
 
 test("a work links each provider's page once, and leaves out ids nobody browses", () => {
   expect(
     externalLinks([
-      { provider: "tvdb", external_id: "81189" },
+      { provider: "tvdb", external_id: "40404" },
       { provider: "tvdb", external_id: "99" },
       { provider: "local:folder", external_id: "x" },
     ]),
-  ).toEqual([{ label: "TheTVDB", href: "https://thetvdb.com/dereferrer/series/81189" }]);
+  ).toEqual([{ label: "TheTVDB", href: "https://thetvdb.com/dereferrer/series/40404" }]);
 });
 
 test("a work with a Wikidata item links its English Wikipedia article", () => {

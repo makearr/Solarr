@@ -325,6 +325,14 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Wanted no longer lists an episode, book or issue whose date is only a year that has not begun.
 - Large libraries: refreshing a series, finding crossover episodes and storing credits no longer read whole tables. Schema: library 0149 gains two indexes and drops two unused ones (edited in place, a dev library database needs recreating).
 - Merging two libraries keeps the media server mapping, and webhooks limited to the merged library follow it to the new one.
+- Live updates come back by themselves after a restart behind a reverse proxy; a page no longer stays frozen until it is reloaded.
+- A restart of Solarr no longer shows the login page to people who are signed in.
+- Copy buttons (calendar link, API key, webhook token) work over plain HTTP too.
+- Passwords inside proxy addresses, media server and webhook settings are sealed on their way to the server like other secrets.
+- Saving a video profile keeps its further targets, and saving a library's settings never puts back an older profile.
+- Sizes read the same on every page (binary units), and the blocklist shows more than its first 100 entries.
+- Calendar: no empty extra week in the month the clocks change. Command palette: the chosen entry stays in view.
+- Deleting a crossover event asks first.
 
 ## 2026.12.2.1926 — 2026-12-15
 

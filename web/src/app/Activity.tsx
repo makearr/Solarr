@@ -12,6 +12,7 @@ import { useNarrow } from "@/list/useNarrow";
 import type { components } from "@/api/schema";
 import { t, type MessageKey } from "@/lib/i18n";
 import { PageHeader } from "@/ui/PageHeader";
+import { PageMessage } from "@/ui/Message";
 
 type Job = components["schemas"]["Job"];
 
@@ -104,8 +105,8 @@ export function Activity() {
       </div>
 
       <div className="min-h-0 flex-1">
-        {list.isLoading && <Message>{t("activity.loadingJobs")}</Message>}
-        {list.error !== null && <Message>{t("activity.readFailed")}</Message>}
+        {list.isLoading && <PageMessage>{t("activity.loadingJobs")}</PageMessage>}
+        {list.error !== null && <PageMessage>{t("activity.readFailed")}</PageMessage>}
         {!list.isLoading && list.error === null && list.items.length === 0 && (
           <EmptyState icon={<Briefcase aria-hidden className="size-6" />} title={t("activity.empty")} />
         )}
@@ -153,10 +154,6 @@ function State({ job }: { job: Job }) {
           ? "text-accent"
           : "text-ink-muted";
   return <span className={tone}>{t(JOB_STATE_LABEL[job.state])}</span>;
-}
-
-function Message({ children }: { children: React.ReactNode }) {
-  return <p className="p-6 text-sm text-ink-muted">{children}</p>;
 }
 
 const quietButton =

@@ -14,10 +14,10 @@ import { useLibrary } from "@/lib/useLibrary";
 import { useMediaTypes } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
 
-import { formatBytes } from "./Queue";
 import { SimilarVideos } from "./SimilarVideos";
 import { Copy } from "lucide-react";
 import { EmptyState } from "@/ui/EmptyState";
+import { formatBytes, formatPlaytime } from "@/lib/format";
 
 const skipReasons: Record<string, string> = {
   missing: "not found on disk",
@@ -158,7 +158,7 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
               <span className="rounded-full border border-border-subtle px-1.5 uppercase">{copy.audio_codec || "?"}</span>
               <span>{copy.lossless ? t("duplicates.lossless") : copy.bitrate_kbps > 0 ? t("duplicates.kbit", { bitrate_kbps: copy.bitrate_kbps }) : t("duplicates.bitrateUnknown")}</span>
               <span className="text-ink-muted">{formatBytes(copy.size_bytes)}</span>
-              <span className="text-ink-muted">{formatDuration(copy.duration_ms)}</span>
+              <span className="text-ink-muted">{formatPlaytime(copy.duration_ms)}</span>
               <span className="text-ink-muted">{t("duplicates.on", { album: copy.album })}</span>
               {index !== keepIndex && (
                 <label className="ml-auto flex items-center gap-1.5 text-ink-muted">
@@ -350,7 +350,3 @@ export function DuplicatesBody({ categoryId, embedded = false }: { categoryId?: 
   );
 }
 
-function formatDuration(ms: number): string {
-  const seconds = Math.round(ms / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}

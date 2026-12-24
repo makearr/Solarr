@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { clientCannotUseItsDisk, formatBytes, formatDuration, statusLabel } from "./Queue";
+import { clientCannotUseItsDisk, formatDuration, statusLabel } from "./Queue";
+import { formatBytes } from "@/lib/format";
 
 const item = { id: 1, client_disabled: false, release_title: "Heka-Zanuvode", client: "SABnzbd", added_at: "2026-09-29T00:00:00Z" };
 

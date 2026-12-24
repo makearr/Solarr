@@ -28,8 +28,7 @@ import { defaultLevelKey } from "./Sidebar";
 type LibraryEntry = components["schemas"]["Library"];
 
 // Seerr's own landing shape, asked for 2026-09-13: find something or add
-// something, then what has just arrived. Ten is what fits one poster row on a
-// wide screen without a second query.
+// something, then what has just arrived: one row of posters.
 const RECENT_LIMIT = 5;
 
 // A scan moves in batches; a slower poll than the status bar is enough for a figure this coarse.

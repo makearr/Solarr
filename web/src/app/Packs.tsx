@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { PageHeader } from "@/ui/PageHeader";
+import { PanelMessage } from "@/ui/Message";
 
 type Pack = components["schemas"]["Pack"];
 type PackItem = components["schemas"]["PackItem"];
@@ -29,8 +30,8 @@ export function Packs() {
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4">
       <PageHeader title={t("packs.packs")} subtitle={t("packs.oneSourceManyWorks")} />
 
-      {packs.isLoading && <Message>{t("packs.loadingPacks")}</Message>}
-      {packs.error !== null && <Message>{t("packs.packsCouldNotBe")}</Message>}
+      {packs.isLoading && <PanelMessage>{t("packs.loadingPacks")}</PanelMessage>}
+      {packs.error !== null && <PanelMessage>{t("packs.packsCouldNotBe")}</PanelMessage>}
       {packs.data && packs.data.length === 0 && (
         <EmptyState icon={<PackageOpen aria-hidden className="size-6" />} title={t("packs.none")} />
       )}
@@ -82,8 +83,8 @@ function PackItems({ packId }: { packId: number }) {
 
   return (
     <div className="border-t border-border-subtle">
-      {detail.isLoading && <Message>{t("packs.loadingMembers")}</Message>}
-      {detail.error !== null && <Message>{t("packs.membersCouldNotBe")}</Message>}
+      {detail.isLoading && <PanelMessage>{t("packs.loadingMembers")}</PanelMessage>}
+      {detail.error !== null && <PanelMessage>{t("packs.membersCouldNotBe")}</PanelMessage>}
       {detail.data && (
         <ul className="divide-y divide-border-subtle">
           {detail.data.items.map((item) => (
@@ -138,6 +139,3 @@ function StateBadge({ state }: { state: PackItem["state"] }) {
   );
 }
 
-function Message({ children }: { children: React.ReactNode }) {
-  return <p className="p-3 text-xs text-ink-muted">{children}</p>;
-}

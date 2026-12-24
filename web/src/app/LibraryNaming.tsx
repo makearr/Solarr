@@ -13,6 +13,7 @@ import { inputStyle } from "@/ui/form";
 import { useDebouncedValue } from "./useDebouncedValue";
 import { RenamePlanner } from "./RenamePlanner";
 import { SaveBar, SettingRow, Switch } from "./SettingsCard";
+import { PageMessage } from "@/ui/Message";
 
 type NamingSettings = components["schemas"]["NamingSettings"];
 type Tagging = components["schemas"]["Tagging"];
@@ -111,9 +112,9 @@ export function LibraryNaming() {
   const [builderSlot, setBuilderSlot] = useState<string | undefined>();
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
 
-  if (id === undefined) return <Message>{t("libraryFiles.noLibrary")}</Message>;
-  if (naming.isLoading || !draft) return <Message>{t("mediaServers.loading")}</Message>;
-  if (naming.error !== null || !naming.data) return <Message>{t("libraryNaming.thisLibrarySNaming")}</Message>;
+  if (id === undefined) return <PageMessage>{t("libraryFiles.noLibrary")}</PageMessage>;
+  if (naming.isLoading || !draft) return <PageMessage>{t("mediaServers.loading")}</PageMessage>;
+  if (naming.error !== null || !naming.data) return <PageMessage>{t("libraryNaming.thisLibrarySNaming")}</PageMessage>;
 
   const scheme = naming.data.scheme;
   const isTV = scheme.slots.some((slot) => slot.key === "standard_episode");
@@ -558,6 +559,3 @@ function ApplyToLibrary({ categoryId, unsaved }: { categoryId: number; unsaved: 
   );
 }
 
-export function Message({ children }: { children: React.ReactNode }) {
-  return <p className="p-6 text-sm text-ink-muted">{children}</p>;
-}

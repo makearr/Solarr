@@ -26,9 +26,9 @@ export const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
       staleTime: 30_000,
       retry: (failureCount, error) => {
-        // These never succeed on retry.
-        const status = (error as { status?: number }).status;
-        if (status === 401 || status === 403 || status === 404) return false;
+        // A request the server refuses never succeeds on retry; a timeout or a full queue may.
+        const status = (error as { status?: number }).status ?? 0;
+        if (status >= 400 && status < 500 && status !== 408 && status !== 429) return false;
         return failureCount < 2;
       },
     },

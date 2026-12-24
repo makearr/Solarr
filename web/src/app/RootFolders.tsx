@@ -17,6 +17,7 @@ import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { inputStyle, addFormStyle } from "@/ui/form";
 import { NewLibraryFields, useNewLibrary } from "./NewLibrary";
 import { RootMoveControls } from "./Moves";
+import { formatBytes } from "@/lib/format";
 
 type RootFolder = components["schemas"]["RootFolder"];
 type LibraryCategory = components["schemas"]["LibraryCategory"];
@@ -656,10 +657,3 @@ function Badge({ tone, title, children }: { tone: "ok" | "warn"; title?: string;
   );
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const exponent = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-  const value = bytes / 1024 ** exponent;
-  return `${value >= 10 || exponent === 0 ? Math.round(value) : value.toFixed(1)} ${units[exponent]}`;
-}

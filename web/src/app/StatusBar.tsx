@@ -14,7 +14,8 @@ import { describe, historyNotification, useNotifications, type Connection } from
 
 import { useRunningConversions } from "@/lib/runningConversions";
 
-import { formatBytes, queueQuery } from "./Queue";
+import { queueQuery } from "./Queue";
+import { formatBytes } from "@/lib/format";
 
 /** The bottom bar: what just happened on the left, the chosen items on the right (Settings -> Web UI).
  *  Persistent rather than transient -- covering content with a toast is one of

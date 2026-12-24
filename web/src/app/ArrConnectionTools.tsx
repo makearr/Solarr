@@ -428,10 +428,10 @@ function ArrPull({ instanceId, app }: { instanceId: number; app: ArrApp }) {
         {rewrites.map((entry, index) => (
           <div key={`${index}-${entry.from}-${entry.to}`} className="flex items-center gap-1">
             <input className={input} defaultValue={entry.from} aria-label={t("arrConnectionTools.pathInTheArr")}
-              onBlur={(event) => change({ path_rewrites: rewrites.map((old, i) => (i === index ? { ...old, from: event.target.value } : old)) })} />
+              onBlur={(event) => event.target.value !== entry.from && change({ path_rewrites: rewrites.map((old, i) => (i === index ? { ...old, from: event.target.value } : old)) })} />
             <span className="text-ink-muted">→</span>
             <input className={input} defaultValue={entry.to} aria-label={t("arrConnectionTools.pathHere")}
-              onBlur={(event) => change({ path_rewrites: rewrites.map((old, i) => (i === index ? { ...old, to: event.target.value } : old)) })} />
+              onBlur={(event) => event.target.value !== entry.to && change({ path_rewrites: rewrites.map((old, i) => (i === index ? { ...old, to: event.target.value } : old)) })} />
             <button type="button" className={button} onClick={() => change({ path_rewrites: rewrites.filter((_, i) => i !== index) })}>{t("mediaServers.removePair")}</button>
           </div>
         ))}
@@ -445,7 +445,7 @@ function ArrPull({ instanceId, app }: { instanceId: number; app: ArrApp }) {
         {rootLibraries.map((entry, index) => (
           <div key={`${index}-${entry.root}`} className="flex items-center gap-1">
             <input className={input} defaultValue={entry.root} aria-label={t("arrConnectionTools.rootInTheArr")}
-              onBlur={(event) => change({ root_libraries: rootLibraries.map((old, i) => (i === index ? { ...old, root: event.target.value } : old)) })} />
+              onBlur={(event) => event.target.value !== entry.root && change({ root_libraries: rootLibraries.map((old, i) => (i === index ? { ...old, root: event.target.value } : old)) })} />
             <span className="text-ink-muted">→</span>
             <select
               className={input}

@@ -1,8 +1,9 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
-import { usePreference } from "@/lib/usePreference";
 import { t } from "@/lib/i18n";
+
+import { useColumnWidths } from "./useColumnWidths";
 
 export interface DataColumn<T> {
   readonly key: string;
@@ -14,8 +15,6 @@ export interface DataColumn<T> {
   /** The width in pixels before a person drags it; absent shares what is left. */
   readonly width?: number;
 }
-
-const MIN_COLUMN_PX = 48;
 
 /** The rows ordered by one column, ascending or descending; no column or no sort value keeps the order given. */
 export function sortRows<T>(rows: readonly T[], column: DataColumn<T> | undefined, direction: "asc" | "desc"): readonly T[] {
@@ -65,10 +64,7 @@ export function DataTable<T>({
     [rows, columns, sortKey, direction],
   );
 
-  const [stored, storeWidths] = usePreference<Record<string, number>>(`table.widths.${name}`, {});
-  const [dragging, setDragging] = useState<Record<string, number> | null>(null);
-  const widths = dragging ?? stored;
-  const headers = useRef<Record<string, HTMLTableCellElement | null>>({});
+  const { widths, header, startResize } = useColumnWidths(`table.widths.${name}`);
 
   const sortBy = (key: string) => {
     const next = sortKey !== key ? { sort: key, dir: undefined } : direction === "asc" ? { sort: key, dir: "desc" } : { sort: undefined, dir: undefined };
@@ -77,26 +73,6 @@ export function DataTable<T>({
       replace: true,
       search: ((previous: Record<string, unknown>) => ({ ...previous, [`${searchPrefix}sort`]: next.sort, [`${searchPrefix}dir`]: next.dir })) as never,
     });
-  };
-
-  const startResize = (key: string, event: React.PointerEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const startX = event.clientX;
-    const startWidth = headers.current[key]?.getBoundingClientRect().width ?? MIN_COLUMN_PX;
-    let latest = { ...stored };
-    const move = (moved: PointerEvent) => {
-      latest = { ...stored, [key]: Math.max(MIN_COLUMN_PX, Math.round(startWidth + moved.clientX - startX)) };
-      setDragging(latest);
-    };
-    const finish = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", finish);
-      setDragging(null);
-      storeWidths(latest);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", finish);
   };
 
   return (
@@ -114,9 +90,7 @@ export function DataTable<T>({
             {columns.map((column) => (
               <th
                 key={column.key}
-                ref={(element) => {
-                  headers.current[column.key] = element;
-                }}
+                ref={header(column.key)}
                 scope="col"
                 aria-sort={sortKey === column.key ? (direction === "asc" ? "ascending" : "descending") : undefined}
                 className={`relative px-2 py-1 font-normal ${column.align === "right" ? "text-right" : ""}`}

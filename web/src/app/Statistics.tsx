@@ -9,8 +9,8 @@ import { sizeText, sizeTone } from "@/lib/targetCloseness";
 import { useLibrary } from "@/lib/useLibrary";
 import { Chip } from "@/ui/Chip";
 import { useMediaTypes } from "@/lib/useMediaTypes";
+import { formatBytes } from "@/lib/format";
 
-import { formatBytes } from "./Queue";
 
 const OUTCOME_LABELS: Record<string, string> = {
   ACCEPT: t("statistics.acceptable"),

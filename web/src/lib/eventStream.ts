@@ -18,6 +18,10 @@ export interface Subscriber<E extends StreamEvent = StreamEvent> {
   readonly onConnection?: (connection: Connection) => void;
 }
 
+/** How long after a refused connection the stream is opened again; doubled at each further refusal up to the longest. */
+const REOPEN_MS = 2_000;
+const REOPEN_LONGEST_MS = 60_000;
+
 /** Long enough that a screen change, which unsubscribes and resubscribes in one tick, keeps its connection. */
 const RECONCILE_DELAY_MS = 250;
 
@@ -26,6 +30,8 @@ let source: EventSource | undefined;
 let openTopics: string | undefined;
 let connection: Connection = "connecting";
 let timer: ReturnType<typeof setTimeout> | undefined;
+let reopenTimer: ReturnType<typeof setTimeout> | undefined;
+let refusals = 0;
 
 // Browsers allow six connections per origin over HTTP/1.1, and every image and API call shares them: one stream per
 // browser, not per tab. The tab holding the "leader" lock reads the stream and relays its frames to the other tabs of
@@ -33,7 +39,8 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 const LEADER_LOCK = "solarr-event-stream-leader";
 const CHANNEL_NAME = "solarr-event-stream";
 const HEARTBEAT_MS = 10_000;
-const FOLLOWER_EXPIRES_MS = 30_000;
+// Browsers run a hidden tab's timers once a minute, so its heartbeat may be that late.
+const FOLLOWER_EXPIRES_MS = 150_000;
 const tabId = Math.random().toString(36).slice(2);
 
 type Relay =
@@ -70,7 +77,7 @@ function onRelay(relay: Relay) {
       if (!leader) dispatch(relay.events);
       break;
     case "resync":
-      if (!leader) for (const subscriber of [...subscribers]) subscriber.onResync?.();
+      if (!leader) resync();
       break;
     case "connection":
       if (!leader) setConnection(relay.value);
@@ -82,6 +89,8 @@ function onRelay(relay: Relay) {
       if (!leader) break;
       if (relay.topics === null) followers.delete(relay.tab);
       else followers.set(relay.tab, { topics: relay.topics, seen: Date.now() });
+      // A tab opened after the stream never saw it connect.
+      channel?.postMessage({ kind: "connection", value: connection } satisfies Relay);
       schedule();
       break;
   }
@@ -108,6 +117,11 @@ function tick() {
     return;
   }
   announceTopics();
+}
+
+function resync() {
+  for (const subscriber of [...subscribers]) subscriber.onResync?.();
+  if (leader) channel?.postMessage({ kind: "resync" } satisfies Relay);
 }
 
 function dispatch(events: readonly StreamEvent[]) {
@@ -162,6 +176,7 @@ function reconcile() {
   const wanted = wantedTopics();
   if (wanted === openTopics) return;
   source?.close();
+  clearTimeout(reopenTimer);
   source = undefined;
   openTopics = wanted;
   if (wanted === undefined) {
@@ -177,8 +192,22 @@ function open(topics: string) {
   });
   source = opened;
   setConnection("connecting");
-  opened.onopen = () => setConnection("live");
-  opened.onerror = () => setConnection("dropped");
+  opened.onopen = () => {
+    setConnection("live");
+    // What happened while no stream was open is not replayed to a new one.
+    if (refusals > 0) resync();
+    refusals = 0;
+  };
+  opened.onerror = () => {
+    setConnection("dropped");
+    // The browser reconnects a broken stream itself, but gives up for good on an answer that is no stream (a proxy's 502).
+    if (opened.readyState !== EventSource.CLOSED || source !== opened) return;
+    clearTimeout(reopenTimer);
+    reopenTimer = setTimeout(() => {
+      if (source === opened) open(topics);
+    }, Math.min(REOPEN_LONGEST_MS, REOPEN_MS * 2 ** refusals));
+    refusals++;
+  };
   // The server names every frame "update" and coalesces several events into one (architecture section 13.4).
   opened.addEventListener("update", (message) => {
     let events: readonly StreamEvent[];
@@ -191,10 +220,7 @@ function open(topics: string) {
     dispatch(events);
     if (leader) channel?.postMessage({ kind: "frame", events: [...events] } satisfies Relay);
   });
-  opened.addEventListener("resync", () => {
-    for (const subscriber of [...subscribers]) subscriber.onResync?.();
-    if (leader) channel?.postMessage({ kind: "resync" } satisfies Relay);
-  });
+  opened.addEventListener("resync", resync);
 }
 
 function setConnection(next: Connection) {

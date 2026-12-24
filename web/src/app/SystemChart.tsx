@@ -5,8 +5,8 @@ import { useState } from "react";
 import { api, ok } from "@/api/client";
 import { bucketSeconds, fillSeries } from "@/lib/fillSeries";
 import { t } from "@/lib/i18n";
+import { formatBytes } from "@/lib/format";
 
-import { formatBytes } from "./Queue";
 
 export type Format = "number" | "bytes" | "rate" | "ms" | "percent";
 export const RANGES = ["hour", "6hours", "day", "week", "month"] as const;

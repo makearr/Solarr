@@ -115,7 +115,7 @@ export function IgnoreHeldButton({ item }: { item: HeldIgnorable }) {
       const body = { category_id: item.categoryId, subject: item.subject, id: item.id, everyone: forAll };
       return ok(ignored ? api.POST("/ignores/held", { body }) : api.DELETE("/ignores/held", { body }));
     },
-    onSuccess: () => refreshIgnores(queryClient, item.id),
+    onSuccess: () => refreshIgnores(queryClient, item.subject === "work" ? item.id : undefined),
   });
   if (ignored) return <IgnoredNote everyone={ignored.everyone} busy={change.isPending} onStop={() => change.mutate({ ignored: false, forAll: ignored.everyone })} />;
   return (

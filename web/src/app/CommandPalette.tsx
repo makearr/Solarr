@@ -2,7 +2,7 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { api, ok } from "@/api/client";
 import { memberLabel } from "@/lib/libraryLabel";
@@ -147,6 +147,10 @@ function Palette() {
   ];
   const shown = GROUPS.flatMap((group) => entries.filter((entry) => entry.group === group && (entry.group === "items" || entry.group === "people" || matches(entry, query))));
   const at = Math.min(chosen, Math.max(shown.length - 1, 0));
+  const chosenId = shown[at]?.id;
+  useEffect(() => {
+    if (chosenId) document.getElementById(`palette-${chosenId}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [chosenId]);
 
   return (
     <RadixDialog.Root open onOpenChange={(open) => !open && close()}>
@@ -170,7 +174,7 @@ function Palette() {
               placeholder={t("palette.placeholder")}
               onChange={(event) => { setQuery(event.target.value); setChosen(0); }}
               onKeyDown={(event) => {
-                if (event.key === "ArrowDown") { event.preventDefault(); setChosen(Math.min(at + 1, shown.length - 1)); }
+                if (event.key === "ArrowDown") { event.preventDefault(); setChosen(Math.max(0, Math.min(at + 1, shown.length - 1))); }
                 else if (event.key === "ArrowUp") { event.preventDefault(); setChosen(Math.max(at - 1, 0)); }
                 else if (event.key === "Enter") { event.preventDefault(); shown[at]?.run(); }
               }}

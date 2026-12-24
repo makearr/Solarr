@@ -24,13 +24,15 @@ export function usePreference<T>(key: string, fallback: T): [T, (value: T) => vo
   const save = useMutation({
     // One key's writes go out in order, so an earlier one cannot land last and win.
     scope: { id: `preference.${key}` },
-    mutationFn: async ({ value }: { value: T; token: number }) => {
+    mutationFn: async ({ value }: { value: T; token: number; unread: boolean }) => {
       await ok(api.PUT("/me/preferences/{key}", {
         params: { path: { key } },
         body: { value: JSON.stringify(value) },
       }));
     },
     // Success keeps the optimistic value: a refetch after one save could land after the next and undo it (2026-10-23).
+    // One set before the preferences were read has none in the cache, so they are read again.
+    onSuccess: (_data, variables) => (variables.unread ? queryClient.invalidateQueries({ queryKey: KEY }) : undefined),
     onError: (_error, variables) => {
       setJustSet((current) => (current?.token === variables.token ? undefined : current));
       void queryClient.invalidateQueries({ queryKey: KEY });
@@ -54,12 +56,13 @@ export function usePreference<T>(key: string, fallback: T): [T, (value: T) => vo
     (next: T) => {
       const token = ++optimisticID.current;
       setJustSet({ value: next, over: raw, token });
-      void queryClient.cancelQueries({ queryKey: KEY });
-      queryClient.setQueryData(KEY, (current: Record<string, string> | undefined) => ({
-        ...(current ?? {}),
-        [key]: JSON.stringify(next),
-      }));
-      save.mutate({ value: next, token });
+      // Before the first read the cache stays empty: holding this one key alone, every other preference would read as unset.
+      const unread = queryClient.getQueryData(KEY) === undefined;
+      if (!unread) {
+        void queryClient.cancelQueries({ queryKey: KEY });
+        queryClient.setQueryData(KEY, (current: Record<string, string> | undefined) => ({ ...current, [key]: JSON.stringify(next) }));
+      }
+      save.mutate({ value: next, token, unread });
     },
     [key, queryClient, save, raw],
   );

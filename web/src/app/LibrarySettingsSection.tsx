@@ -33,7 +33,7 @@ export function LibrarySettingsSection({ libraryId, section, title }: { libraryI
     mutationFn: () => ok(api.PATCH("/libraries/{id}/settings", { params: { path: { id: libraryId } }, body: { values: Object.fromEntries(changed.map((one) => [one.key, draft[one.key]])) } })),
     onSuccess: (data) => {
       queryClient.setQueryData(["librarySettings", libraryId], data);
-      void queryClient.invalidateQueries({ queryKey: ["category", String(libraryId)] });
+      void queryClient.invalidateQueries({ queryKey: ["category", Number(libraryId)] });
     },
   });
 

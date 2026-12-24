@@ -7,7 +7,8 @@ import { t } from "@/lib/i18n";
 import { appendSample, ownSpeed, sparkPath, type SpeedSample } from "@/lib/speedHistory";
 import { labelStyle } from "@/ui/form";
 
-import { formatBytes, formatDuration, ProgressBar, statusLabel, useQueue, GLANCE_REFRESH_MS } from "./Queue";
+import { formatDuration, ProgressBar, statusLabel, useQueue, GLANCE_REFRESH_MS } from "./Queue";
+import { formatBytes } from "@/lib/format";
 
 /** How many downloads the dashboard lists before "All downloads". */
 const SHOWN = 6;

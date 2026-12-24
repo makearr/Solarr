@@ -17,6 +17,7 @@ import { IdentificationCandidates } from "./IdentificationCandidates";
 import { IdentifyAs, type IdentityChoice, queryFromPath } from "./IdentifyAs";
 import type { TransferMethod } from "./ImportRules";
 import { useConfirm } from "@/ui/useConfirm";
+import { PanelMessage } from "@/ui/Message";
 
 type ImportSession = components["schemas"]["ImportSession"];
 type ImportUnit = components["schemas"]["ImportUnit"];
@@ -133,10 +134,10 @@ export function SessionList({
           {dismissFinished.isSuccess && <span className="text-xs text-ok">{t("import.dismissedCount", { count: dismissFinished.data.count })}</span>}
         </div>
       )}
-      {sessions.isLoading && <Message>{t("importSessions.loadingSessions")}</Message>}
-      {sessions.error !== null && <Message>{t("import.sessionsCouldNotBe")}</Message>}
+      {sessions.isLoading && <PanelMessage>{t("importSessions.loadingSessions")}</PanelMessage>}
+      {sessions.error !== null && <PanelMessage>{t("import.sessionsCouldNotBe")}</PanelMessage>}
       {sessions.data && rows.length === 0 && (
-        <Message>{attention ? t("importSessions.nothingNeedsYou") : t("importSessions.noImportHasRunYet")}</Message>
+        <PanelMessage>{attention ? t("importSessions.nothingNeedsYou") : t("importSessions.noImportHasRunYet")}</PanelMessage>
       )}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
         <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
@@ -482,9 +483,9 @@ export function UnitList({ sessionId }: { sessionId: number }) {
           </button>
         </div>
       )}
-      {units.isLoading && <Message>{t("importSessions.loadingUnits")}</Message>}
-      {units.error !== null && <Message>{t("import.unitsCouldNotBe")}</Message>}
-      {units.data && units.data.length === 0 && <Message>{t("import.nothingFoundUnderThis")}</Message>}
+      {units.isLoading && <PanelMessage>{t("importSessions.loadingUnits")}</PanelMessage>}
+      {units.error !== null && <PanelMessage>{t("import.unitsCouldNotBe")}</PanelMessage>}
+      {units.data && units.data.length === 0 && <PanelMessage>{t("import.nothingFoundUnderThis")}</PanelMessage>}
       {units.data && units.data.length > 0 && (
         <ul className="divide-y divide-border-subtle">
           {units.data.map((unit) => (
@@ -785,9 +786,5 @@ function DecisionBadge({ decision, identifying, waiting }: { decision: ImportUni
       {identifying ? t("import.identifying") : waiting ? t("import.waitingBadge") : decision}
     </span>
   );
-}
-
-function Message({ children }: { children: React.ReactNode }) {
-  return <p className="p-3 text-xs text-ink-muted">{children}</p>;
 }
 

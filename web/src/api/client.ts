@@ -3,7 +3,7 @@ import { showToast } from "@/lib/toast";
 import createClient from "openapi-fetch";
 import type { paths } from "./schema";
 import { queryClient } from "./queryClient";
-import { fromBase64, sealSecrets, sealWith } from "./seal";
+import { fromBase64, hasSecret, sealSecrets, sealWith } from "./seal";
 
 /** Every versioned endpoint lives under this prefix, and the paths in
  *  schema.d.ts are relative to it. Kept in step with `servers` in
@@ -48,8 +48,6 @@ function serverTransportKey(): Promise<Uint8Array | null> {
     });
   return transportKey;
 }
-
-const SECRET_FIELD = /"(password|api_key|credentials|[a-z]+_api_key)"\s*:\s*"(?:[^"\\]|\\.)*"/;
 
 // A failure with no body (a proxy's 502 while the server restarts) parses to an error of "", which every `if (error)`
 // reads as success: it is given a problem body here, once, for every call.
@@ -108,10 +106,12 @@ api.use({
       return undefined;
     }
     const text = await request.clone().text();
-    if (!SECRET_FIELD.test(text)) return undefined;
+    if (text === "") return undefined;
+    const body: unknown = JSON.parse(text);
+    if (!hasSecret(body)) return undefined;
     const key = await serverTransportKey();
     if (key === null) return undefined;
-    const sealed = sealSecrets(JSON.parse(text), (plain) => sealWith(key, plain));
+    const sealed = sealSecrets(body, (plain) => sealWith(key, plain));
     return new Request(request, { body: JSON.stringify(sealed) });
   },
 });

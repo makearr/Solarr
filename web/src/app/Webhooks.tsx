@@ -5,6 +5,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import { API_PREFIX, api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
+import { copyText } from "@/lib/copyText";
 import { t, tOr } from "@/lib/i18n";
 import { useCategories } from "@/lib/resources";
 import { Button } from "@/ui/Button";
@@ -451,7 +452,7 @@ function CopyLine({ label, value }: { label: string; value: string }) {
       <span className="text-xs text-ink-muted">{label}</span>
       <div className="flex items-center gap-2">
         <input readOnly value={value} aria-label={label} onFocus={(event) => event.target.select()} className="min-w-0 flex-1 rounded-md border border-border-subtle bg-canvas px-2 py-1 font-mono text-[0.6875rem]" />
-        <Button onClick={() => void navigator.clipboard?.writeText(value).then(() => setCopied(true))}>{copied ? t("webhooks.copied") : t("webhooks.copy")}</Button>
+        <Button onClick={() => void copyText(value).then(setCopied)}>{copied ? t("webhooks.copied") : t("webhooks.copy")}</Button>
       </div>
     </div>
   );

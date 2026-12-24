@@ -64,21 +64,17 @@ export function App() {
   // Said out loud rather than fallen through. Treating an unreadable setup
   // state as "configured" is what hid a broken API base URL: the wizard never
   // ran and every list rendered empty, with nothing on screen to say why.
-  if (setup.error !== null || !setup.data) {
-    return (
-      <Splash>
-        {tr("app.serverUnreachable", { path: <code className="font-mono">/api/v1</code> })}
-      </Splash>
-    );
-  }
+  if (!setup.data) return <Unreachable />;
 
   // Not skippable: with no account there is nobody to authenticate as, so the
   // rest of the interface cannot load at all.
   if (setup.data.needs_administrator) return <Setup onDone={() => setSkipped(true)} />;
 
   if (me.isLoading || (me.isSuccess && imageVersions.isLoading)) return <Splash>{t("renamePlanner.starting")}</Splash>;
-  // An account exists but this caller has no session.
-  if (me.error !== null) return <Login />;
+  // An account exists but this caller has no session; any other failure (a restart) says nothing about the session.
+  const status = (me.error as { status?: number } | null)?.status;
+  if (status === 401 || status === 403) return <Login />;
+  if (!me.data) return <Unreachable />;
 
   // Skippable: without a root folder the library stays empty, but everything
   // else works and the dashboard says what is missing.
@@ -92,6 +88,10 @@ export function App() {
       <RouterProvider router={router} />
     </ErrorBoundary>
   );
+}
+
+function Unreachable() {
+  return <Splash>{tr("app.serverUnreachable", { path: <code className="font-mono">/api/v1</code> })}</Splash>;
 }
 
 function Splash({ children }: { children: React.ReactNode }) {

@@ -10,6 +10,8 @@ import type { components } from "@/api/schema";
 import { Download } from "lucide-react";
 import { DataTable, type DataColumn } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
+import { Message } from "@/ui/Message";
+import { formatBytes } from "@/lib/format";
 
 type QueueItem = components["schemas"]["QueueItem"];
 type QueueClient = components["schemas"]["QueueClient"];
@@ -325,17 +327,6 @@ export function statusLabel(item: QueueItem): string {
   }
 }
 
-export function formatBytes(bytes: number): string {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return `${value < 10 && unit > 0 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
-}
-
 export function formatDuration(seconds: number): string {
   if (seconds < 60) return "under a minute";
   const minutes = Math.round(seconds / 60);
@@ -343,6 +334,3 @@ export function formatDuration(seconds: number): string {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
-function Message({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-ink-muted">{children}</p>;
-}

@@ -13,7 +13,7 @@ import { inputStyle, labelStyle } from "@/ui/form";
 
 import { SafeModeBanner } from "./SafeModeBanner";
 import { Card, Toggle } from "./SettingsCard";
-import { formatSize } from "./work/workFormat";
+import { formatBytes } from "@/lib/format";
 
 type Global = components["schemas"]["TranscodeGlobalSettings"];
 type Library = components["schemas"]["TranscodeLibrary"];
@@ -209,9 +209,9 @@ function Statistics({ summary }: { summary: components["schemas"]["TranscodeSumm
         columns={[
           { key: "name", header: "", width: 180, sortValue: (row) => row.name, render: (row) => row.name },
           { key: "files", header: t("transcode.files"), align: "right", sortValue: (row) => row.savings.files, render: (row) => row.savings.files.toLocaleString() },
-          { key: "original", header: t("transcode.original"), align: "right", sortValue: (row) => row.savings.original_bytes, render: (row) => formatSize(row.savings.original_bytes) },
-          { key: "result", header: t("transcode.result"), align: "right", sortValue: (row) => row.savings.result_bytes, render: (row) => formatSize(row.savings.result_bytes) },
-          { key: "saved", header: t("transcode.saved"), align: "right", sortValue: (row) => row.savings.saved_bytes, render: (row) => `${formatSize(row.savings.saved_bytes)} (${row.savings.saved_pct} %)` },
+          { key: "original", header: t("transcode.original"), align: "right", sortValue: (row) => row.savings.original_bytes, render: (row) => formatBytes(row.savings.original_bytes) },
+          { key: "result", header: t("transcode.result"), align: "right", sortValue: (row) => row.savings.result_bytes, render: (row) => formatBytes(row.savings.result_bytes) },
+          { key: "saved", header: t("transcode.saved"), align: "right", sortValue: (row) => row.savings.saved_bytes, render: (row) => `${formatBytes(row.savings.saved_bytes)} (${row.savings.saved_pct} %)` },
         ]}
       />
     </Card>
@@ -370,7 +370,7 @@ function OriginalsCard({ global, held, count, nextExpiry, onSave, busy }: { glob
     setCap(String(global.originals_cap_gb));
   });
   return (
-    <Card title={t("transcode.originals")} help={[t("transcode.originalsHelp", { size: formatSize(held) }), nextExpiry ? t("transcode.originalsNext", { count, date: new Date(nextExpiry).toLocaleDateString() }) : ""].filter(Boolean).join(" ")}>
+    <Card title={t("transcode.originals")} help={[t("transcode.originalsHelp", { size: formatBytes(held) }), nextExpiry ? t("transcode.originalsNext", { count, date: new Date(nextExpiry).toLocaleDateString() }) : ""].filter(Boolean).join(" ")}>
       <div className="flex flex-wrap items-end gap-4">
         <label className={labelStyle}>
           {t("transcode.retainDays")}

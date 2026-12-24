@@ -22,6 +22,7 @@ import { usePreference } from "@/lib/usePreference";
 import { PageHeader } from "@/ui/PageHeader";
 import { SearchingLink } from "./SearchingLink";
 import { EmptyState } from "@/ui/EmptyState";
+import { PageMessage } from "@/ui/Message";
 
 type Work = components["schemas"]["Work"];
 type Sort = "title" | "artist" | "year" | "searched";
@@ -206,7 +207,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
 
       {layout !== "list" && (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {works.isLoading && <Message>{t("mediaServers.loading")}</Message>}
+          {works.isLoading && <PageMessage>{t("mediaServers.loading")}</PageMessage>}
           {works.isSuccess && items.length === 0 && page === 0 && (
             <EmptyState icon={<Search aria-hidden className="size-6" />} title={t("workWanted.nothingWanted", { work: words.work ?? "" })} />
           )}
@@ -237,8 +238,8 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
           <span />
         </div>
 
-        {works.isLoading && <Message>{t("mediaServers.loading")}</Message>}
-        {works.isError && <Message>{t("workWanted.wantedItemsCouldNot")}</Message>}
+        {works.isLoading && <PageMessage>{t("mediaServers.loading")}</PageMessage>}
+        {works.isError && <PageMessage>{t("workWanted.wantedItemsCouldNot")}</PageMessage>}
         {works.isSuccess && items.length === 0 && page === 0 && (
           <EmptyState icon={<Search aria-hidden className="size-6" />} title={t("workWanted.nothingWanted", { work: words.work ?? "" })} />
         )}
@@ -342,10 +343,6 @@ function StateBadge({ state }: { state?: string }) {
       {STATE_LABEL[state] ?? state}
     </span>
   );
-}
-
-function Message({ children }: { children: React.ReactNode }) {
-  return <p className="p-6 text-sm text-ink-muted">{children}</p>;
 }
 
 const toolbarButton =

@@ -19,8 +19,8 @@ export function SetupChecklist() {
   const [dismissed, setDismissed] = useSetupDismissed();
   const libraries = useLibraries();
   const rootFolders = useRootFolders();
-  const indexers = useQuery({ queryKey: ["indexers"], queryFn: () => ok(api.GET("/indexers")) });
-  const downloaders = useQuery({ queryKey: ["downloaders"], queryFn: () => ok(api.GET("/downloaders")) });
+  const indexers = useQuery({ queryKey: ["indexers"], queryFn: () => ok(api.GET("/indexers")), enabled: !dismissed });
+  const downloaders = useQuery({ queryKey: ["downloaders"], queryFn: () => ok(api.GET("/downloaders")), enabled: !dismissed });
   const providers = useQuery({
     queryKey: ["metadata-providers"],
     queryFn: async () => {
@@ -28,6 +28,7 @@ export function SetupChecklist() {
       if (error) throw error;
       return data.providers;
     },
+    enabled: !dismissed,
   });
   if (dismissed || !libraries.data || !rootFolders.data || !indexers.data || !downloaders.data || !providers.data) return null;
 

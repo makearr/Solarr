@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
+import { formatBytes } from "@/lib/format";
 
 type UnprobedFile = components["schemas"]["UnprobedFile"];
 type IncompleteWork = components["schemas"]["IncompleteWork"];
@@ -178,17 +179,6 @@ function BlockedList({ entries }: { entries: BlockedPresent[] }) {
       ))}
     </ul>
   );
-}
-
-function formatBytes(bytes: number): string {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toFixed(1)} ${units[unit]}`;
 }
 
 function Section({

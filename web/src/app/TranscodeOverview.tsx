@@ -7,8 +7,8 @@ import { t, type MessageKey } from "@/lib/i18n";
 import { lastErrorText } from "@/lib/transcodeReason";
 import { Button } from "@/ui/Button";
 import { DataTable, type DataColumn } from "@/ui/DataTable";
+import { formatBytes } from "@/lib/format";
 
-import { formatSize } from "./work/workFormat";
 
 type Item = components["schemas"]["TranscodeItem"];
 
@@ -36,7 +36,7 @@ export function TranscodeQueue() {
               {item.path}
               {item.waiting && <span className="ml-2 text-warn">{t(`transcode.waiting.${item.waiting}` as MessageKey)}</span>}
             </span>
-            <span className="shrink-0 tabular-nums text-ink-muted">{formatSize(item.original_size_bytes ?? 0)}</span>
+            <span className="shrink-0 tabular-nums text-ink-muted">{formatBytes(item.original_size_bytes ?? 0)}</span>
           </li>
         ))}
       </ol>
@@ -70,7 +70,7 @@ const HISTORY_COLUMNS: readonly DataColumn<Item>[] = [
     header: t("transcode.history.ratio"),
     align: "right",
     sortValue: (item) => item.result_ratio_pct,
-    render: (item) => <span title={`${formatSize(item.original_size_bytes ?? 0)} → ${formatSize(item.result_size_bytes ?? 0)}`}>{item.result_ratio_pct != null ? `${item.result_ratio_pct}%` : "-"}</span>,
+    render: (item) => <span title={`${formatBytes(item.original_size_bytes ?? 0)} → ${formatBytes(item.result_size_bytes ?? 0)}`}>{item.result_ratio_pct != null ? `${item.result_ratio_pct}%` : "-"}</span>,
   },
   { key: "engine", header: t("transcode.history.engine"), sortValue: (item) => item.engine, render: (item) => item.engine ?? "-" },
   { key: "duration", header: t("transcode.history.duration"), align: "right", sortValue: (item) => item.encode_seconds, render: (item) => seconds(item.encode_seconds) },

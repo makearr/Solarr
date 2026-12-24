@@ -34,7 +34,7 @@ export function ListGrid<T>({
               aria-pressed={selected}
               onClick={(event) => list.toggle(id, event.shiftKey)}
               onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
+                if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
                   event.preventDefault();
                   list.toggle(id, event.shiftKey);
                 }

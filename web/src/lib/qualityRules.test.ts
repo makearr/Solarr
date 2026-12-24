@@ -205,3 +205,20 @@ describe("size limits per quality", () => {
     expect(JSON.parse(buildVideoRules(withWeight, "x", { ...parseVideoRules(withWeight), freeleech: "0" })).freeleech_score).toBe(0);
   });
 });
+
+describe("targets the form does not show", () => {
+  it("keeps each codec's own target and a size limit in another unit", () => {
+    const h264 = { when: { video_codec: "h264", resolution: "1080p" }, ideal: "8000kbps", max: "12000kbps" };
+    const h265 = { when: { video_codec: "h265", resolution: "1080p" }, ideal: "4000kbps" };
+    const whole = { ideal: "9000kbps", max: "20000kbps" };
+    const json = JSON.stringify({ compare: ["overall_bitrate_distance", "video_bitrate_distance", "score"], require: { size: "reject_outside_range" }, targets: { video_bitrate: [h264, h265], overall_bitrate: [whole] } });
+    const rules = parseVideoRules(json);
+    expect(rules.sizes).toEqual([]);
+    rules.sizes = [{ resolution: "720p", min: "", preferred: "", max: "" }];
+    expect(JSON.parse(buildVideoRules(json, "Mine", rules))).toMatchObject({
+      compare: ["overall_bitrate_distance", "video_bitrate_distance", "score"],
+      require: { size: "reject_outside_range" },
+      targets: { video_bitrate: [h264, h265], overall_bitrate: [whole] },
+    });
+  });
+});

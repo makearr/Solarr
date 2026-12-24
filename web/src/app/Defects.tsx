@@ -13,8 +13,8 @@ import { Chip } from "@/ui/Chip";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { EmptyState } from "@/ui/EmptyState";
 
-import { formatSize } from "./work/workFormat";
 import { PageHeader } from "@/ui/PageHeader";
+import { formatBytes } from "@/lib/format";
 
 type Defect = components["schemas"]["DefectItem"];
 type Action = "delete" | "rerequest";
@@ -109,7 +109,7 @@ export function DefectsBody({ categoryId, embedded = false }: { categoryId?: str
                   <span className="block truncate font-mono text-[0.6875rem] text-ink-muted" title={row.detail || row.path}>{row.path}{row.detail ? ` - ${row.detail}` : ""}</span>
                 </span>
                 <Chip tone={row.reason === "decode_error" ? "caution" : "danger"}>{t(`defects.reason.${row.reason}` as MessageKey)}</Chip>
-                <span className="w-20 text-right text-xs tabular-nums text-ink-muted">{formatSize(row.size_bytes)}</span>
+                <span className="w-20 text-right text-xs tabular-nums text-ink-muted">{formatBytes(row.size_bytes)}</span>
               </label>
             );
           })}

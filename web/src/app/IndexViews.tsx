@@ -18,7 +18,7 @@ import { CoverArt } from "./CoverArt";
 import { ActionButtons, MonitorToggle, useItemActions } from "./LevelItemActions";
 import { ArtistCoverMark, Poster } from "./Poster";
 import { WatchBadge } from "./WatchBadge";
-import { formatBytes } from "./Queue";
+import { formatBytes } from "@/lib/format";
 
 /** One album or artist as Radarr's index views show it (asked 2026-09-30), whichever list it came from. */
 export interface IndexEntry {

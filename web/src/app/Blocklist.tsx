@@ -1,11 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
 import { t } from "@/lib/i18n";
 
 import { Card } from "./SettingsCard";
 import { Ban } from "lucide-react";
+import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/EmptyState";
+import { Message } from "@/ui/Message";
 
 /** The engine's reason codes in words; a code this build does not know is shown as it is. */
 const REASON_LABELS: Record<string, string> = {
@@ -25,10 +27,13 @@ const REASON_LABELS: Record<string, string> = {
 export function Blocklist() {
   const queryClient = useQueryClient();
 
-  const entries = useQuery({
+  const entries = useInfiniteQuery({
     queryKey: ["blocklist"],
-    queryFn: () => ok(api.GET("/blocklist", { params: { query: { limit: 100 } } })),
+    initialPageParam: undefined as number | undefined,
+    queryFn: ({ pageParam }) => ok(api.GET("/blocklist", { params: { query: { limit: 100, after: pageParam } } })),
+    getNextPageParam: (last) => last.next_cursor,
   });
+  const blocked = entries.data?.pages.flatMap((page) => page.items) ?? [];
 
   const remove = useMutation({
     meta: { handlesErrors: true },
@@ -45,13 +50,13 @@ export function Blocklist() {
     >
       {entries.isLoading && <Message>{t("mediaServers.loading")}</Message>}
       {entries.error !== null && <Message>{t("blocklist.theBlocklistCouldNot")}</Message>}
-      {entries.data && entries.data.items.length === 0 && (
+      {entries.data && blocked.length === 0 && (
         <EmptyState icon={<Ban aria-hidden className="size-6" />} title={t("blocklist.nothingIsBlockedFailed")} />
       )}
 
-      {entries.data && entries.data.items.length > 0 && (
+      {blocked.length > 0 && (
         <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
-          {entries.data.items.map((entry) => (
+          {blocked.map((entry) => (
             <li
               key={entry.id}
               className="flex items-center gap-3 rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm"
@@ -76,6 +81,11 @@ export function Blocklist() {
               </button>
             </li>
           ))}
+          {entries.hasNextPage && (
+            <li className="self-center">
+              <Button busy={entries.isFetchingNextPage} onClick={() => void entries.fetchNextPage()}>{t("discover.more")}</Button>
+            </li>
+          )}
         </ul>
       )}
 
@@ -88,6 +98,3 @@ function formatDate(value: string): string {
   return new Date(value).toLocaleDateString();
 }
 
-function Message({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-ink-muted">{children}</p>;
-}

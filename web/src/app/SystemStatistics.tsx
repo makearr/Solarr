@@ -11,8 +11,8 @@ import { PageHeader } from "@/ui/PageHeader";
 import { SchedulerOverview } from "./Scheduler";
 import { SystemLibraryFigures } from "./SystemLibraryFigures";
 import { ConvertingNow, clock } from "./ConvertingNow";
-import { formatBytes } from "./Queue";
 import { Gauge, MetricChart, RANGES, SPAN_SECONDS, formatValue, useLatest, type Format, type Line, type RangeKey } from "./SystemChart";
+import { formatBytes } from "@/lib/format";
 
 const TABS = ["overview", "libraries", "activity", "process", "disks", "network", "cache", "transcodes", "scheduler"] as const;
 type TabKey = (typeof TABS)[number];

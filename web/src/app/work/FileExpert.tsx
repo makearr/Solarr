@@ -10,8 +10,8 @@ import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
 import { problemText } from "@/lib/useNotifications";
 import { useConfirm } from "@/ui/useConfirm";
+import { formatBytes } from "@/lib/format";
 
-import { formatSize } from "./workFormat";
 
 /** What an expert sees beside a work's file: every path and how it was placed, whether renaming would name it
  *  differently, and whether other files may duplicate it. Nothing for lower tiers. */
@@ -100,7 +100,7 @@ export function TranscodedLine({ mediaObjectId }: { mediaObjectId: number }) {
   const when = data.finished_at ? ` ${new Date(data.finished_at).toLocaleDateString()}` : "";
   return (
     <span className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-      {t("transcode.line.converted", { when, original: formatSize(data.original_size_bytes ?? 0), result: formatSize(data.result_size_bytes ?? 0) })}
+      {t("transcode.line.converted", { when, original: formatBytes(data.original_size_bytes ?? 0), result: formatBytes(data.result_size_bytes ?? 0) })}
       {data.restorable ? (
         <>
           {data.restorable_until && t("transcode.line.until", { date: new Date(data.restorable_until).toLocaleDateString() })}

@@ -11,8 +11,8 @@ import { useIsAdministrator } from "@/lib/useAdministrator";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 
-import { formatBytes } from "../Queue";
 import { PageHeader } from "@/ui/PageHeader";
+import { formatBytes } from "@/lib/format";
 
 type Row = components["schemas"]["WatchedWork"];
 

@@ -25,8 +25,9 @@ import {
   DEFAULT_POSTER_OPTIONS, IndexPoster, IndexViewToggle, OVERVIEW_ROW_HEIGHT, OverviewList, POSTER_GAP, POSTER_PADDING,
   POSTER_WIDTHS, PosterOptionsMenu, RowActions, posterRowHeight, type IndexEntry, type IndexView, type PosterOptions,
 } from "./IndexViews";
-import { formatBytes } from "./Queue";
 import { EmptyState } from "@/ui/EmptyState";
+import { PageMessage } from "@/ui/Message";
+import { formatBytes } from "@/lib/format";
 
 type LevelItem = components["schemas"]["LibraryLevelItem"];
 
@@ -229,9 +230,9 @@ export function LibraryLevelList() {
         {categoryId && <ToolbarAdd categoryId={categoryId} />}
       </Toolbar>
 
-      {list.isLoading && <Message>{t("mediaServers.loading")}</Message>}
+      {list.isLoading && <PageMessage>{t("mediaServers.loading")}</PageMessage>}
       {list.error !== null && (
-        <Message>{(list.error as { detail?: string }).detail ?? t("libraryLevelList.thisViewCouldNotBe")}</Message>
+        <PageMessage>{(list.error as { detail?: string }).detail ?? t("libraryLevelList.thisViewCouldNotBe")}</PageMessage>
       )}
       {!list.isLoading && list.error === null && list.items.length === 0 && <EmptyState icon={<Inbox aria-hidden className="size-6" />} title={t("levelList.empty")} />}
 
@@ -472,6 +473,3 @@ function cellFor(column: OptionalColumn, item: LevelItem, level?: string): React
   }
 }
 
-function Message({ children }: { children: React.ReactNode }) {
-  return <p className="p-6 text-sm text-ink-muted">{children}</p>;
-}

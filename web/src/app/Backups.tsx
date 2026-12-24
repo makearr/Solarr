@@ -12,6 +12,8 @@ import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 
 import { Card } from "./SettingsCard";
+import { Message } from "@/ui/Message";
+import { formatBytes } from "@/lib/format";
 
 type ImportWarning = components["schemas"]["SettingsImportWarning"];
 
@@ -130,7 +132,7 @@ function BackupGroup({ group }: { group: { database: string; files: BackupFile[]
           <li key={file.name} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md border border-border-subtle px-3 py-1.5 text-xs sm:flex-nowrap">
             <span className="w-full min-w-0 truncate font-mono sm:w-auto sm:flex-1">{file.name}</span>
             {file.pre_migration === true && <span className="shrink-0 text-ink-muted">{t("backups.beforeAMigration")}</span>}
-            <span className="shrink-0 text-ink-muted">{formatSize(file.size_bytes)}</span>
+            <span className="shrink-0 text-ink-muted">{formatBytes(file.size_bytes)}</span>
             <span className="shrink-0 text-ink-muted">{new Date(file.taken_at).toLocaleString()}</span>
           </li>
         ))}
@@ -164,7 +166,7 @@ function SettingsDocument() {
     meta: { handlesErrors: true },
     mutationFn: async (file: File): Promise<ImportWarning[]> => {
       const response = await fetchRaw("/settings/import", {
-        method: t("backups.post"),
+        method: "POST",
         headers: { "Content-Type": "application/yaml" },
         body: await file.text(),
       });
@@ -243,18 +245,3 @@ function SettingsDocument() {
   );
 }
 
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toFixed(1)} ${units[unit]}`;
-}
-
-function Message({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-ink-muted">{children}</p>;
-}

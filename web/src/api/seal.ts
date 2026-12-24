@@ -21,10 +21,22 @@ export function sealWith(
   return `${SEALED_PREFIX}${base64(x25519.getPublicKey(ephemeral))}:${base64(nonce)}:${base64(ciphertext)}`;
 }
 
-/** isSecretField names the request fields that carry a password, an API key or client credentials; a proxy URL is one once it names a user. */
-function isSecretField(name: string, value?: string): boolean {
-  if (name === "proxy_url" || name === "egress_proxy_url") return value?.includes("@") ?? false;
-  return name === "password" || name === "api_key" || name === "credentials" || name.endsWith("_api_key");
+const SECRET_NAMES: ReadonlySet<string> = new Set(["password", "api_key", "credential", "credentials", "secret"]);
+
+/** An address that names a user, as a proxy's does: it carries their password. */
+const URL_WITH_USER = /^[a-z][a-z0-9+.-]*:\/\/[^/?#\s]*@/i;
+
+/** isSecret tells the values that carry a password, an API key or client credentials, by their field's name or as an address with a user. */
+function isSecret(name: string, value: unknown): value is string {
+  if (typeof value !== "string" || value === "" || value.startsWith(SEALED_PREFIX)) return false;
+  return SECRET_NAMES.has(name) || name.endsWith("_api_key") || URL_WITH_USER.test(value);
+}
+
+/** hasSecret says whether a body holds anything to seal, so the key is only fetched for one that does. */
+export function hasSecret(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(hasSecret);
+  if (typeof value !== "object" || value === null) return false;
+  return Object.entries(value).some(([name, item]) => isSecret(name, item) || hasSecret(item));
 }
 
 /** sealSecrets returns the value with every non-empty secret field sealed, at any depth. */
@@ -32,12 +44,7 @@ export function sealSecrets(value: unknown, seal: (plain: string) => string): un
   if (Array.isArray(value)) return value.map((item) => sealSecrets(item, seal));
   if (typeof value !== "object" || value === null) return value;
   return Object.fromEntries(
-    Object.entries(value).map(([name, item]) => [
-      name,
-      isSecretField(name, typeof item === "string" ? item : undefined) && typeof item === "string" && item !== "" && !item.startsWith(SEALED_PREFIX)
-        ? seal(item)
-        : sealSecrets(item, seal),
-    ]),
+    Object.entries(value).map(([name, item]) => [name, isSecret(name, item) ? seal(item) : sealSecrets(item, seal)]),
   );
 }
 

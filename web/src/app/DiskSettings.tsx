@@ -12,8 +12,8 @@ import type { components } from "@/api/schema";
 import { DataTable } from "@/ui/DataTable";
 import { Button } from "@/ui/Button";
 
-import { formatBytes } from "./Queue";
 import { Card } from "./SettingsCard";
+import { formatBytes } from "@/lib/format";
 
 type DiskReport = components["schemas"]["DiskReport"];
 

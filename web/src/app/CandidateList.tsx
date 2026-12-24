@@ -2,6 +2,7 @@ import { t } from "@/lib/i18n";
 import type { components } from "@/api/schema";
 
 import { candidateSummary, describeDeferral } from "./candidateSummary";
+import { formatBytes } from "@/lib/format";
 
 /** The kinds of claim a media type's reader names, worded here. */
 const CLAIM_LABELS: Record<string, () => string> = {
@@ -168,17 +169,5 @@ function OutcomeBadge({ outcome }: { outcome: CandidateDecision["outcome"] }) {
   return (
     <span className={`rounded-full border px-1.5 py-px text-[0.6875rem] ${tone}`}>{outcome}</span>
   );
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let value = bytes / 1024;
-  let unitIndex = 0;
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024;
-    unitIndex += 1;
-  }
-  return `${value.toFixed(1)} ${units[unitIndex]}`;
 }
 

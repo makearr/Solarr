@@ -14,9 +14,9 @@ import { inputStyle } from "@/ui/form";
 
 import { FileThumb } from "./FileThumb";
 import { PlayButton } from "./player/PlayButton";
-import { formatBytes } from "./Queue";
 import { TargetChip } from "./work/TargetChip";
 import { fileTagChips, relativeTime } from "./work/workFormat";
+import { formatBytes } from "@/lib/format";
 
 type Group = components["schemas"]["SimilarVideoReport"]["groups"][number];
 type Video = Group["videos"][number];

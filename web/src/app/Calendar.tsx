@@ -10,7 +10,9 @@ import { useNarrow } from "@/list/useNarrow";
 import { useLibraries } from "@/lib/resources";
 import { addDays, DayView, DaysView, entryKey, entryTarget, isoDate, MonthView, parseIso, weekStart, wednesdayStart } from "./CalendarViews";
 import { PageHeader } from "@/ui/PageHeader";
+import { copyText } from "@/lib/copyText";
 import { useConfirm } from "@/ui/useConfirm";
+import { Message } from "@/ui/Message";
 
 type CalendarEntry = components["schemas"]["CalendarEntry"];
 
@@ -198,7 +200,7 @@ function FeedPanel() {
           <button
             type="button"
             onClick={() => {
-              void navigator.clipboard?.writeText(link).then(() => setCopied(true));
+              void copyText(link).then(setCopied);
             }}
             className="rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink"
           >
@@ -529,6 +531,3 @@ function windowDates(back: number, forward: number): { from: string; to: string 
   return { from: isoDate(start), to: isoDate(end) };
 }
 
-function Message({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-ink-muted">{children}</p>;
-}

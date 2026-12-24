@@ -155,8 +155,14 @@ function toTarget(values: Range, unit: string, previous?: Target): Target {
   const target: Target = { ideal: values.ideal + unit };
   if (values.min) target.min = values.min + unit;
   if (values.max) target.max = values.max + unit;
+  if (previous?.when) target.when = previous.when;
   if (previous?.weights) target.weights = previous.weights;
   return target;
+}
+
+// The form shows the first target of a dimension; further ones (each for its codec or resolution) stay.
+function replaceFirst(held: Target[] | undefined, value: Range, unit: string): Target[] {
+  return [toTarget(value, unit, held?.[0]), ...(held ?? []).slice(1)];
 }
 
 /** The rules document with the form's parts replaced and everything else as it was. */
@@ -183,7 +189,7 @@ export function buildAudioRules(json: string, name: string, rules: AudioRules): 
   } else delete targets.bitrate;
   for (const [key, dimension] of [["sampleRate", "sample_rate"], ["bitDepth", "bit_depth"]] as const) {
     const value = rules[key];
-    if (value) targets[dimension] = [toTarget(value, "", targets[dimension]?.[0])];
+    if (value) targets[dimension] = replaceFirst(targets[dimension], value, "");
     else delete targets[dimension];
   }
   setOrDrop(doc, "targets", targets);
@@ -298,14 +304,20 @@ export const SUGGESTED_SIZES: readonly SizeRange[] = [
 const MB_PER_MIN = /^(\d+(?:\.\d+)?)\s*mb\/min$/i;
 const perMinute = (value: string | undefined): string => MB_PER_MIN.exec(value ?? "")?.[1] ?? "";
 
+/** A target the size table can show: one resolution, in MB a minute. Any other is kept as it was. */
+function isSizeTarget(target: Target): boolean {
+  return Object.keys(target.when ?? {}).join() === "resolution" && MB_PER_MIN.test(target.ideal);
+}
+
 function parseSizes(doc: Document): SizeRange[] {
   return (doc.targets?.overall_bitrate ?? [])
-    .filter((target) => target.when?.resolution)
+    .filter(isSizeTarget)
     .map((target) => ({ resolution: target.when!.resolution!, min: perMinute(target.min), preferred: perMinute(target.ideal), max: perMinute(target.max) }));
 }
 
+// A row with no number yet limits nothing.
 function sizeTargets(sizes: SizeRange[]): Target[] {
-  return sizes.map((size) => ({
+  return sizes.filter((size) => size.min || size.preferred || size.max).map((size) => ({
     when: { resolution: size.resolution },
     ...(size.min ? { min: `${size.min}MB/min` } : {}),
     ideal: `${size.preferred || size.max || size.min}MB/min`,
@@ -375,16 +387,19 @@ export function buildVideoRules(json: string, name: string, rules: VideoRules): 
   const targets = { ...(doc.targets ?? {}) };
   for (const [key, dimension, unit] of VIDEO_TARGETS) {
     const value = rules[key] as Range | null;
-    if (value) targets[dimension] = [toTarget(value, unit, targets[dimension]?.[0])];
+    if (value) targets[dimension] = replaceFirst(targets[dimension], value, unit);
     else delete targets[dimension];
   }
-  if (rules.sizes.length > 0) targets.overall_bitrate = sizeTargets(rules.sizes);
+  const limits = sizeTargets(rules.sizes);
+  const bySize = [...limits, ...(targets.overall_bitrate ?? []).filter((target) => !isSizeTarget(target))];
+  const sized = bySize.length > 0;
+  if (sized) targets.overall_bitrate = bySize;
   else delete targets.overall_bitrate;
   setOrDrop(doc, "targets", targets);
 
   const require = { ...(doc.require ?? {}) };
-  if (rules.sizes.length > 0) require.size = "reject_outside_range";
-  else delete require.size;
+  if (limits.length > 0) require.size = "reject_outside_range";
+  else if (!sized) delete require.size;
   if (rules.rejectCodecs.length > 0) require.reject_codecs = rules.rejectCodecs;
   else delete require.reject_codecs;
   if (rules.minResolution && rules.maxResolution) require.resolution = { min: rules.minResolution, max: rules.maxResolution };
@@ -396,7 +411,7 @@ export function buildVideoRules(json: string, name: string, rules: VideoRules): 
   let compare = (doc.compare ?? []).filter((entry) => {
     const owner = VIDEO_TIERS.find(([, owned]) => owned === entry);
     const target = VIDEO_TARGETS.find(([, dimension]) => `${dimension}_distance` === entry);
-    if (entry === "overall_bitrate_distance") return rules.rankBySize && rules.sizes.length > 0;
+    if (entry === "overall_bitrate_distance") return rules.rankBySize && sized;
     if (target) return rules[target[0]] !== null;
     return !owner || (rules[owner[0]] as string[][]).length > 0;
   });
@@ -410,7 +425,7 @@ export function buildVideoRules(json: string, name: string, rules: VideoRules): 
       compare = compare.filter((existing) => existing !== "score").concat(`${dimension}_distance`);
     }
   }
-  if (rules.rankBySize && rules.sizes.length > 0 && !compare.includes("overall_bitrate_distance")) {
+  if (rules.rankBySize && sized && !compare.includes("overall_bitrate_distance")) {
     compare = compare.filter((existing) => existing !== "score").concat("overall_bitrate_distance");
   }
   doc.compare = compare.filter((entry) => entry !== "score").concat("score");
