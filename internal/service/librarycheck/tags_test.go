@@ -113,3 +113,39 @@ func TestFix_AnAlbumWithoutACoverIsAskedForAgain(t *testing.T) {
 		t.Fatalf("outcome = %+v, refreshed %v", outcome, refreshed)
 	}
 }
+
+// A block a cut-off run left behind is the next fix's: taken over when the file still fails, lifted when it passes.
+func TestFix_TakesOverOrLiftsTheBlockACutOffRunLeft(t *testing.T) {
+	for _, passes := range []bool{false, true} {
+		f := newFixture(t)
+		if _, err := f.engine.Blocks.Create(t.Context(), library.NewBlock{
+			QuickHash: "quick", SizeBytes: 5, Reason: library.BlockReasonCorrupt, Note: string(findings.AudioTruncated),
+			Source: library.BlockSourceUser, CreatedAt: f.clock.Now().Unix(),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if passes {
+			f.meter.seconds = 200
+		}
+		f.fixSafe(t)
+		blocks, err := f.engine.Blocks.List(t.Context(), 0, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if passes {
+			if len(blocks) != 0 {
+				t.Errorf("a file that passes keeps %d blocks", len(blocks))
+			}
+			continue
+		}
+		if len(blocks) != 1 {
+			t.Fatalf("blocks = %+v, want the earlier one only", blocks)
+		}
+		if _, err := f.engine.Undo(t.Context(), "batch", 0); err != nil {
+			t.Fatal(err)
+		}
+		if blocks, err = f.engine.Blocks.List(t.Context(), 0, 10); err != nil || len(blocks) != 0 {
+			t.Errorf("after undo blocks = %+v (%v), want none", blocks, err)
+		}
+	}
+}

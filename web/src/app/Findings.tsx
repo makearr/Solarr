@@ -34,9 +34,11 @@ const evidence = (finding: Finding) =>
 /** The checks whose fix adds to what is there and removes no file. */
 const ADDING: ReadonlySet<string> = new Set(["tags_empty", "cover_missing", "metadata_gaps"]);
 
+const removes = (checks: readonly { check: string }[] | undefined) => (checks ?? []).some((one) => !ADDING.has(one.check));
+
 /** What confirming does, said for the kinds of fix among the chosen checks. */
 const consequence = (checks: readonly string[]) =>
-  [checks.some((check) => !ADDING.has(check)) && t("findings.confirmConsequence"),
+  [removes(checks.map((check) => ({ check }))) && t("findings.confirmConsequence"),
     checks.includes("tags_empty") && t("findings.confirmTags"),
     checks.some((check) => check === "cover_missing" || check === "metadata_gaps") && t("findings.confirmRefresh")].filter(Boolean).join(" ");
 
@@ -270,8 +272,8 @@ export function Findings() {
         <ConfirmDialog
           title={t("findings.confirmTitle", { count: preview.data?.total ?? 0 })}
           consequence={preview.data && preview.data.total === 0 ? t("findings.nothingToDo") : consequence(preview.data?.checks.map((one) => one.check) ?? [])}
-          confirmLabel={t("findings.confirm")}
-          danger
+          confirmLabel={removes(preview.data?.checks) ? t("findings.confirm") : t("findings.confirmAdd")}
+          danger={removes(preview.data?.checks)}
           busy={fix.isPending}
           disabled={!preview.data || preview.data.total === 0}
           onConfirm={() => fix.mutate(asking)}

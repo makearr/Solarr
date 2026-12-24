@@ -178,6 +178,14 @@ func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Fin
 	if err := e.confirm(ctx, root, finding, places); err != nil {
 		var kept keptError
 		if errors.As(err, &kept) {
+			// A run cut off between blocking and removing left a block nothing else would ever lift.
+			if kept.reason == KeptPasses {
+				orphan, findErr := e.cutOffBlock(ctx, finding)
+				if findErr != nil {
+					return "", findErr
+				}
+				e.unblock(ctx, resolution{BlockID: orphan})
+			}
 			return kept.reason, nil
 		}
 		return "", err
@@ -193,6 +201,12 @@ func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Fin
 		BlockReason: library.BlockReasonCorrupt, BlockNote: string(finding.Check), BlockTitle: path.Base(finding.Label),
 		BlockSource: library.BlockSourceUser, At: e.Clock.Now().Unix(),
 	}
+	earlier, err := e.cutOffBlock(ctx, finding)
+	if err != nil {
+		return "", err
+	}
+	// It is this fix's block to undo, not a second one to add.
+	request.Block = request.Block && earlier == 0
 	release, known, err := e.Findings.Release(ctx, finding.SubjectID)
 	if err != nil {
 		return "", err
@@ -218,7 +232,7 @@ func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Fin
 		return KeptNotOpen, nil
 	}
 	result, err := e.Remover.Do(ctx, request)
-	done := resolution{By: byFix}
+	done := resolution{By: byFix, BlockID: earlier}
 	for _, entry := range result.RecycledPaths {
 		done.Recycled = append(done.Recycled, entry.ID)
 	}
@@ -299,6 +313,24 @@ func (e *Engine) apply(ctx context.Context, batchID string, finding library.Find
 	}
 	_, err = e.Findings.Move(record, finding.ID, findings.Fixed, findings.Fixed, encode(done), batchID)
 	return "", err
+}
+
+// cutOffBlock is the block an earlier fix of this check wrote for this file's bytes and never reported; 0 when none.
+func (e *Engine) cutOffBlock(ctx context.Context, finding library.Finding) (int64, error) {
+	hashes, err := e.Findings.Hashes(ctx, finding.SubjectID)
+	if err != nil {
+		return 0, err
+	}
+	blocks, err := e.Blocks.FindByHash(ctx, hashes.OSHash, hashes.QuickHash, e.Clock.Now().Unix())
+	if err != nil {
+		return 0, err
+	}
+	for _, block := range blocks {
+		if block.Reason == library.BlockReasonCorrupt && block.Note == string(finding.Check) && block.Source == library.BlockSourceUser {
+			return block.ID, nil
+		}
+	}
+	return 0, nil
 }
 
 type keptError struct{ reason string }

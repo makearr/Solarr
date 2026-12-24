@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The album list can be filtered by an open finding (no cover, empty tags, damaged audio and so on).
 - A video under 30 MB is no longer ignored outright: it is imported when its running time fits the known length of the film or episode.
 - Findings now also report albums without a cover or with missing details, empty tags (filled with one click, undoable), and tags that disagree across an album or name another one.
 - An album can be retagged to another release (deluxe to standard, a remaster): every change is previewed per file, tracks are never matched by number alone, and it can be undone.
