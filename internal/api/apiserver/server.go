@@ -167,6 +167,10 @@ type Config struct {
 	FileDefects FileDefects
 	// Findings reads and acts on the library problems the checks found. Optional.
 	Findings LibraryFindings
+	// TagChanges is what the tag writer changed, and putting it back.
+	TagChanges TagChanges
+	// Retag moves an album's files to another of its releases.
+	Retag Retag
 	// Links previews and queues the linking of a library's identical copies. Optional: nil answers 503.
 	Links LinkManager
 
@@ -315,6 +319,10 @@ type Config struct {
 	Blocklist Blocklist
 	// History reads what happened to downloads: grabbed, imported, failed.
 	History History
+	// Timeline reads what happened to one work, from every record of it.
+	Timeline Timeline
+	// Orphans previews the clean-up of unclaimed downloads.
+	Orphans OrphanPreviewer
 	// Queue is optional: nil answers the queue as unavailable.
 	Queue Queue
 
@@ -449,6 +457,8 @@ type Server struct {
 	duplicateResolver       DuplicateResolver
 	fileDefects             FileDefects
 	findings                LibraryFindings
+	tagChanges              TagChanges
+	retag                   Retag
 	ignores                 IgnoreStore
 	links                   LinkManager
 	incompleteDiscographies IncompleteDiscographies
@@ -519,6 +529,8 @@ type Server struct {
 	systemHealth            SystemHealthSource
 	blocklist               Blocklist
 	history                 History
+	timeline                Timeline
+	orphans                 OrphanPreviewer
 	queue                   Queue
 	backups                 Backups
 	logReader               LogReader
@@ -585,52 +597,53 @@ func New(config Config) (*Server, error) {
 		webui:   config.WebUI,
 		roots:   config.Roots,
 
-		librarySize:             config.LibrarySize,
-		timezone:                config.Timezone,
-		egress:                  config.Egress,
-		works:                   config.Works,
-		workDetail:              config.WorkDetail,
-		subtitles:               config.Subtitles,
-		bazarr:                  config.Bazarr,
-		worksMonitor:            config.WorksMonitor,
-		workEditor:              config.WorkEditor,
-		search:                  config.Search,
-		providerStatus:          config.MetadataProviderStatus,
-		libraryIdentifier:       config.LibraryIdentifier,
-		scans:                   config.Scans,
-		unidentified:            config.Unidentified,
-		unidentifiedResolver:    config.UnidentifiedResolver,
-		artwork:                 config.Artwork,
-		fsys:                    config.FS,
-		imagesDir:               config.ImagesDir,
-		mediaCoverDir:           config.MediaCoverDir,
-		previewsDir:             config.PreviewsDir,
-		videoPictures:           config.VideoPictures,
-		discoverRefresher:       config.DiscoverRefresher,
-		discoverPreviewer:       config.DiscoverAutoAddPreviewer,
-		discoverPool:            config.DiscoverPool,
-		unreadableFiles:         config.UnreadableFiles,
-		configPath:              config.ConfigPath,
-		people:                  config.People,
-		organisations:           config.Organisations,
-		personRemover:           config.PersonRemover,
-		personEditor:            config.PersonEditor,
-		follower:                config.Follower,
-		artistActions:           config.ArtistActions,
-		artworkChoices:          config.ArtworkChoices,
-		statistics:              config.Statistics,
-		indexerUsage:            config.IndexerUsage,
-		fileRates:               config.FileRates,
-		qualityPreview:          config.QualityPreview,
-		huntBudget:              config.HuntBudget,
-		downloaderSpeeds:        config.DownloaderSpeeds,
-		importDecisions:         config.ImportDecisions,
-		duplicates:              config.Duplicates,
-		similarVideos:           config.SimilarVideos,
-		recycleContents:         config.RecycleBinContents,
-		duplicateResolver:       config.DuplicateResolver,
-		fileDefects:             config.FileDefects,
-		findings:                config.Findings,
+		librarySize:          config.LibrarySize,
+		timezone:             config.Timezone,
+		egress:               config.Egress,
+		works:                config.Works,
+		workDetail:           config.WorkDetail,
+		subtitles:            config.Subtitles,
+		bazarr:               config.Bazarr,
+		worksMonitor:         config.WorksMonitor,
+		workEditor:           config.WorkEditor,
+		search:               config.Search,
+		providerStatus:       config.MetadataProviderStatus,
+		libraryIdentifier:    config.LibraryIdentifier,
+		scans:                config.Scans,
+		unidentified:         config.Unidentified,
+		unidentifiedResolver: config.UnidentifiedResolver,
+		artwork:              config.Artwork,
+		fsys:                 config.FS,
+		imagesDir:            config.ImagesDir,
+		mediaCoverDir:        config.MediaCoverDir,
+		previewsDir:          config.PreviewsDir,
+		videoPictures:        config.VideoPictures,
+		discoverRefresher:    config.DiscoverRefresher,
+		discoverPreviewer:    config.DiscoverAutoAddPreviewer,
+		discoverPool:         config.DiscoverPool,
+		unreadableFiles:      config.UnreadableFiles,
+		configPath:           config.ConfigPath,
+		people:               config.People,
+		organisations:        config.Organisations,
+		personRemover:        config.PersonRemover,
+		personEditor:         config.PersonEditor,
+		follower:             config.Follower,
+		artistActions:        config.ArtistActions,
+		artworkChoices:       config.ArtworkChoices,
+		statistics:           config.Statistics,
+		indexerUsage:         config.IndexerUsage,
+		fileRates:            config.FileRates,
+		qualityPreview:       config.QualityPreview,
+		huntBudget:           config.HuntBudget,
+		downloaderSpeeds:     config.DownloaderSpeeds,
+		importDecisions:      config.ImportDecisions,
+		duplicates:           config.Duplicates,
+		similarVideos:        config.SimilarVideos,
+		recycleContents:      config.RecycleBinContents,
+		duplicateResolver:    config.DuplicateResolver,
+		fileDefects:          config.FileDefects,
+		findings:             config.Findings,
+		tagChanges:           config.TagChanges, retag: config.Retag,
 		ignores:                 config.Ignores,
 		links:                   config.Links,
 		incompleteDiscographies: config.IncompleteDiscographies,
@@ -699,6 +712,8 @@ func New(config Config) (*Server, error) {
 		systemHealth:            config.SystemHealth,
 		blocklist:               config.Blocklist,
 		history:                 config.History,
+		timeline:                config.Timeline,
+		orphans:                 config.Orphans,
 		queue:                   config.Queue,
 		backups:                 config.Backups,
 		logReader:               config.LogReader,
@@ -904,6 +919,8 @@ func New(config Config) (*Server, error) {
 			secured.Post("/works/{id}/request-search", wrapped.RequestWorkSearch)
 			secured.Post("/works/{id}/refresh", wrapped.RefreshWork)
 			secured.Get("/wanted/parts", server.routeListWantedParts)
+			secured.Get("/wanted/causes", wrapped.ListWantedCauses)
+			secured.Get("/works/{id}/timeline", wrapped.ListWorkTimeline)
 			secured.Get("/images/remote", server.routeGetRemoteImage)
 			secured.Get("/requests", server.routeListRequests)
 			secured.Post("/requests/{id}/approve", server.routeRequestDecision(server.ApproveRequest))
@@ -1045,6 +1062,12 @@ func New(config Config) (*Server, error) {
 			secured.Post("/library/findings/dismiss", server.DismissFindings)
 			secured.Post("/library/findings/undo", server.UndoFindings)
 			secured.Get("/library/findings/runs/{batchId}", wrapped.GetFindingsRun)
+			secured.Get("/library/tags/changes", wrapped.ListTagRuns)
+			secured.Get("/library/tags/changes/{runId}", wrapped.ListTagWrites)
+			secured.Post("/library/tags/changes/{runId}/restore", wrapped.RestoreTags)
+			secured.Get("/works/{id}/retag/releases", wrapped.ListRetagReleases)
+			secured.Get("/works/{id}/retag", wrapped.PreviewRetag)
+			secured.Post("/works/{id}/retag", wrapped.RetagWork)
 			secured.Get("/categories/{id}/defects", wrapped.ListCategoryDefects)
 			secured.Post("/categories/{id}/defects/resolve", wrapped.ResolveCategoryDefects)
 			secured.Get("/categories/{id}/similar-videos", server.routeGetCategorySimilarVideos)
@@ -1088,6 +1111,9 @@ func New(config Config) (*Server, error) {
 			secured.Post("/settings/general/unreadable-files/retry", server.RetryUnreadableFiles)
 			secured.Get("/settings/video-hashing", server.GetVideoHashing)
 			secured.Put("/settings/video-hashing", server.SetVideoHashing)
+			secured.Get("/settings/orphan-cleanup", server.GetOrphanCleanup)
+			secured.Put("/settings/orphan-cleanup", server.SetOrphanCleanup)
+			secured.Get("/settings/orphan-cleanup/preview", server.PreviewOrphanCleanup)
 			secured.Get("/settings/import-duplicates", server.GetImportDuplicates)
 			secured.Put("/settings/import-duplicates", server.SetImportDuplicates)
 			secured.Get("/categories/{id}/links", wrapped.GetCategoryLinks)
@@ -1622,6 +1648,15 @@ func (s *Server) routeListWorks(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("above_rating"); raw != "" {
 		above := raw == "true"
 		params.AboveRating = &above
+	}
+
+	if raw := query.Get("cause"); raw != "" {
+		cause := gen.ListWorksParamsCause(raw)
+		if !cause.Valid() {
+			s.badRequest(w, "cause is not one of the reasons")
+			return
+		}
+		params.Cause = &cause
 	}
 
 	status, ok := s.readListStatus(w, r)

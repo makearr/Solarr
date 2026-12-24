@@ -2,7 +2,7 @@ import { ReplacementHistory } from "./ReplacementHistory";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FilePen, Filter, Layers, Library, ListChecks, ListOrdered, Pencil, RefreshCw, Search, Trash2, UserRound, FolderInput } from "lucide-react";
+import { Disc3, FilePen, Filter, Layers, Library, ListChecks, ListOrdered, Pencil, RefreshCw, Search, Trash2, UserRound, FolderInput } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -35,6 +35,7 @@ import { statusLabel, useQueue, GLANCE_REFRESH_MS } from "../Queue";
 import { CrossoverBadges, CrossoverDialog, CrossoverGuestRows, useWorkCrossovers } from "../Crossovers";
 import { useLibrary } from "@/lib/useLibrary";
 import { EditWork } from "./EditWork";
+import { RetagDialog } from "./RetagDialog";
 import { NumberingDialog, useNumberingChoices } from "./NumberingDialog";
 import { CoverageDialog } from "./CoverageDialog";
 import { ReleaseFiltersDialog } from "./ReleaseFiltersDialog";
@@ -57,6 +58,7 @@ import { ReadButton } from "../reader/ReadButton";
 import { useUnsearched } from "@/lib/useUnsearched";
 import { WorkPlayer } from "./WorkPlayer";
 import { AlbumVideos } from "./VideoRows";
+import { WorkTimeline } from "./WorkTimeline";
 import { Failed, ReadFailed } from "@/ui/Failed";
 
 type Work = components["schemas"]["WorkDetail"];
@@ -244,6 +246,7 @@ function WorkHeader({
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [retagging, setRetagging] = useState(false);
   const [movingLibrary, setMovingLibrary] = useState(false);
   const [collecting, setCollecting] = useState(false);
   const library = useLibrary(categoryId ?? "");
@@ -515,6 +518,11 @@ function WorkHeader({
                 {t("action.renamePreview")}
               </Button>
             )}
+            {administrator && info?.retags_releases && (
+              <Button icon={<Disc3 aria-hidden className="size-4" />} onClick={() => setRetagging(true)}>
+                {t("retag.title")}
+              </Button>
+            )}
             {administrator && categoryId !== undefined && (
               <Button icon={<FolderInput aria-hidden className="size-4" />} onClick={() => setMovingLibrary(true)}>
                 {t("workIndex.moveToLibrary")}
@@ -558,6 +566,7 @@ function WorkHeader({
           <RenamePlanner categoryId={Number(categoryId)} workId={work.id} previewAtOnce />
         </Dialog>
       )}
+      {retagging && <RetagDialog workId={work.id} title={work.title} onClose={() => setRetagging(false)} />}
       {movingLibrary && categoryId !== undefined && (
         <LibraryMoveDialog
           subject={{ workId: work.id, title: work.title }}
@@ -915,6 +924,23 @@ function WholeFiles({ work, categoryId, expert, unsearched }: { work: Work; cate
 
 /** The work's own download history, as Lidarr's and Sonarr's History tabs show it. */
 function HistoryTab({ workId }: { workId: number }) {
+  const [view, setView] = useState<"history" | "timeline">("history");
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex gap-1" role="group" aria-label={t("tab.history")}>
+        {(["history", "timeline"] as const).map((key) => (
+          <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}
+            className={`rounded-md border px-2 py-1 text-xs ${view === key ? "border-accent bg-accent text-accent-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}>
+            {key === "history" ? t("tab.history") : t("timeline.title")}
+          </button>
+        ))}
+      </div>
+      {view === "history" ? <DownloadHistory workId={workId} /> : <WorkTimeline workId={workId} />}
+    </div>
+  );
+}
+
+function DownloadHistory({ workId }: { workId: number }) {
   const history = useQuery({
     queryKey: ["history", "work", workId],
     queryFn: async () => {

@@ -130,6 +130,15 @@ type File struct {
 	SizeBytes int64
 	ModTime   time.Time
 	Class     Class
+	// Small marks a video below VideoSizeFloorBytes, which the import screen takes only against a known running time.
+	Small bool
+}
+
+// VideoSizeFloorBytes is smaller than most real episodes and films.
+const VideoSizeFloorBytes = 30 << 20
+
+func smallVideo(relPath string, sizeBytes int64) bool {
+	return sizeBytes < VideoSizeFloorBytes && filekind.Of(relPath) == filekind.Video
 }
 
 // Narrow is unit as a walk with floor and books would have classified its media; a file no longer media moves to Other.

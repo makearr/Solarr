@@ -106,6 +106,8 @@ type WorksFilter struct {
 	WatchPairs []WatchPair
 	// Where is the custom filter as the JSON the request carried; malformed answers ErrInvalidChoice.
 	Where string
+	// Cause keeps the wanted works with an item missing for this reason, "" any.
+	Cause string
 }
 
 // WorksCursor is a position in the list. Only the field matching the active
@@ -244,6 +246,7 @@ func (s *Server) ListWorks(w http.ResponseWriter, r *http.Request, params gen.Li
 			Fresh: derefOr(params.Fresh, false), Wanted: derefOr(params.Wanted, false), CutoffUnmet: derefOr(params.CutoffUnmet, false), Status: enumString(params.Status),
 			Where: derefOr(params.Where, ""), TagIDs: carry, ExcludedTagIDs: append(without, blockedTagIDs(access)...), AboveRating: derefOr(params.AboveRating, false), OwnProfile: derefOr(params.OwnProfile, false),
 			MediaType: derefOr(params.MediaType, ""),
+			Cause:     enumString(params.Cause),
 			PersonID:  derefOr(params.PersonId, 0),
 			Linked:    parseLinkedIDs(derefOr(params.Linked, "")),
 			Subtypes:  levelSubtypes.keep, ExceptSubtypes: levelSubtypes.leaveOut,

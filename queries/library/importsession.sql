@@ -333,3 +333,10 @@ DELETE FROM move_job WHERE id IN (
 
 -- name: ListProvisionalImportUnits :many
 SELECT id, rel_path FROM import_unit WHERE session_id = ? AND decision = 'QUEUE' AND reason = 'IDENTIFYING' ORDER BY id;
+
+-- The folders of imports that may still be read: unfinished, failed and not dismissed, or with units waiting in Review.
+-- name: ListPendingImportSources :many
+SELECT DISTINCT source_path FROM import_session
+WHERE state IN ('INSPECTING', 'IMPORTING')
+   OR (dismissed_at IS NULL AND (state = 'FAILED'
+       OR EXISTS (SELECT 1 FROM import_unit WHERE import_unit.session_id = import_session.id AND import_unit.decision = 'QUEUE')));

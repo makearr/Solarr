@@ -51,7 +51,7 @@ type UnidentifiedResolver struct {
 	Cache        *settings.Cache
 	PlacingFiles func(mediaType string) (media.PlacingFiles, bool)
 	Clock        clock.Clock
-	Rematchers   map[string]media.Rematching
+	Rematching   func(mediaType string) (media.Rematching, bool)
 	// Moves, FS and Objects carry a file into a library its folder does not serve.
 	Moves   renamejob.Engine
 	FS      fsx.FS
@@ -113,7 +113,7 @@ func (a UnidentifiedResolver) RematchWork(ctx context.Context, workID, categoryI
 	if !found {
 		return 0, fmt.Errorf("%w: category %d", settings.ErrNotFound, categoryID)
 	}
-	rematcher, ok := a.Rematchers[category.MediaType]
+	rematcher, ok := a.Rematching(category.MediaType)
 	if !ok {
 		return 0, apiserver.ErrNotBuiltForMediaType
 	}
@@ -132,6 +132,8 @@ func (a UnidentifiedResolver) RematchWork(ctx context.Context, workID, categoryI
 	}
 	target, err := rematcher.Rematch(ctx, categoryID, workID, media.Placement{Provider: provider, ExternalID: externalID})
 	switch {
+	case errors.Is(err, media.ErrNotWired):
+		return 0, apiserver.ErrNotBuiltForMediaType
 	case errors.Is(err, library.ErrSameWork):
 		return 0, fmt.Errorf("%w: these files are that album already", apiserver.ErrInvalidChoice)
 	case errors.Is(err, media.ErrRefused):

@@ -61,6 +61,11 @@ type AcquisitionStall struct {
 	ImportingFinished int64
 }
 
+type AllowedRelease struct {
+	IndexerID int64
+	Guid      string
+}
+
 type AltNumbering struct {
 	PartID   int64
 	Scheme   string
@@ -440,6 +445,7 @@ type Finding struct {
 	ResolvedAt   int64
 	Resolution   string
 	BatchID      string
+	AskedAt      int64
 }
 
 type FollowCatalogueSince struct {
@@ -622,6 +628,22 @@ type ImportUnitMedium struct {
 	UnitID    int64
 	RelPath   string
 	SizeBytes int64
+}
+
+type ItemSearch struct {
+	ID            int64
+	DesiredItemID int64
+	At            int64
+	Result        string
+	Refusal       string
+	Releases      int64
+}
+
+type ItemSearchLatest struct {
+	DesiredItemID int64
+	At            int64
+	Result        string
+	Refusal       string
 }
 
 type LibraryPath struct {
@@ -1200,6 +1222,14 @@ type TagClosure struct {
 	Depth        int64
 }
 
+type TagFact struct {
+	MediaObjectID    int64
+	AlbumKey         string
+	AlbumArtistKey   string
+	Missing          string
+	ReleaseGroupMbid string
+}
+
 type TagIndexer struct {
 	TagID     int64
 	IndexerID int64
@@ -1213,6 +1243,32 @@ type TagProfile struct {
 type TagWebhook struct {
 	TagID     int64
 	WebhookID int64
+}
+
+type TagWriteLog struct {
+	ID            int64
+	RunID         string
+	MediaObjectID int64
+	RootFolderID  int64
+	RelPath       string
+	Field         string
+	Before        string
+	After         string
+	At            int64
+	UndoneAt      int64
+	Audio         string
+	Replaced      int64
+}
+
+type TagWriteRun struct {
+	ID           int64
+	RunID        string
+	RootFolderID int64
+	Kind         string
+	Files        int64
+	Fields       int64
+	Undone       int64
+	At           int64
 }
 
 type TagWriteback struct {

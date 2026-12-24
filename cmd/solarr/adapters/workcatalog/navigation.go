@@ -174,6 +174,11 @@ func (m MediaTypes) PlacingFilesOf(mediaType string) (media.PlacingFiles, bool) 
 	return media.Capability[media.PlacingFiles](m.Registry, media.Key(mediaType))
 }
 
+// RematchingOf answers a media type's moving of a work's files onto another.
+func (m MediaTypes) RematchingOf(mediaType string) (media.Rematching, bool) {
+	return media.Capability[media.Rematching](m.Registry, media.Key(mediaType))
+}
+
 // PicturingOf answers a media type's choice of a work's picture.
 func (m MediaTypes) PicturingOf(mediaType string) (media.Picturing, bool) {
 	return media.Capability[media.Picturing](m.Registry, media.Key(mediaType))
@@ -238,6 +243,7 @@ func (m MediaTypes) List() []apiserver.MediaTypeInfo {
 		info.CommitsHeldImports = descriptor.CommitsHeldImports
 		info.PairsHeldImports = descriptor.PairsHeldImports
 		info.DuplicatesByName = descriptor.DuplicatesByName
+		info.RetagsReleases = descriptor.RetagsReleases
 		info.VideoFiles = descriptor.VideoFiles
 		info.AdoptsVideoWorks = descriptor.AdoptsVideoWorks
 		info.ExtraFiles = settings.ExtraFiles{Import: &descriptor.ExtraFiles.Import, Extensions: descriptor.ExtraFiles.Extensions}

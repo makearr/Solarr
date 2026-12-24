@@ -48,6 +48,7 @@ type Querier interface {
 	AddTagClosure(ctx context.Context, arg AddTagClosureParams) error
 	AddTagIndexer(ctx context.Context, arg AddTagIndexerParams) error
 	AddTagProfile(ctx context.Context, arg AddTagProfileParams) error
+	AddTagRun(ctx context.Context, arg AddTagRunParams) error
 	// Every tag is its own ancestor at depth zero, so a root tag still matches.
 	AddTagSelfClosure(ctx context.Context, arg AddTagSelfClosureParams) error
 	AddTagWebhook(ctx context.Context, arg AddTagWebhookParams) error
@@ -85,6 +86,8 @@ type Querier interface {
 	AggregateSizePerHour(ctx context.Context) ([]AggregateSizePerHourRow, error)
 	// Files still waiting in the manual identification queue, per root folder.
 	AggregateUnidentifiedByRoot(ctx context.Context) ([]AggregateUnidentifiedByRootRow, error)
+	// Taking such an entry off is the person's word that the release may be taken as it is.
+	AllowRefusedRelease(ctx context.Context, id int64) error
 	// Whether any unverified work exists (only local ids, D6), so a scan skips the per-file check on a library with none.
 	// The range is every 'local:' provider over the key, which a LIKE would scan.
 	AnyUnverifiedWork(ctx context.Context) (int64, error)
@@ -98,6 +101,8 @@ type Querier interface {
 	// already holds something -- a backfill for people resolved before a field
 	// had a source, not a refresh (a manual override must always win, ADR-8).
 	BackfillPersonDetails(ctx context.Context, arg BackfillPersonDetailsParams) error
+	// A second refusal of one listing refreshes its entry.
+	BlockRefusedFileList(ctx context.Context, arg BlockRefusedFileListParams) error
 	BlockSubtitle(ctx context.Context, arg BlockSubtitleParams) error
 	BlockTagSlug(ctx context.Context, arg BlockTagSlugParams) error
 	// Which of a result list's guids an indexer has blocklisted: one read for the list.
@@ -141,6 +146,7 @@ type Querier interface {
 	// A copy in another library starts unmonitored: it holds what exists, acquisition stays with the original.
 	CopyWorkItemsToCategory(ctx context.Context, arg CopyWorkItemsToCategoryParams) (int64, error)
 	CountAllWorks(ctx context.Context) (int64, error)
+	CountAllowedReleases(ctx context.Context, arg CountAllowedReleasesParams) (int64, error)
 	// The "artists" count for one category (ADR-54's person-entity navigation levels,
 	// e.g. music's Artists): distinct persons credited with role 'artist' on a work
 	// visible to the category. Hard-codes the 'artist' role, the same way
@@ -231,8 +237,10 @@ type Querier interface {
 	CountRunningArrImports(ctx context.Context, instanceID int64) (int64, error)
 	CountStaleProbes(ctx context.Context, arg CountStaleProbesParams) (int64, error)
 	CountStaleVideoProbes(ctx context.Context, arg CountStaleVideoProbesParams) (int64, error)
+	CountTagRunUndone(ctx context.Context, arg CountTagRunUndoneParams) error
 	// The truth the kept counts of one library are reconciled against.
 	CountTagWorksInCategory(ctx context.Context, categoryID int64) ([]CountTagWorksInCategoryRow, error)
+	CountTagWritesOfRunFile(ctx context.Context, arg CountTagWritesOfRunFileParams) (int64, error)
 	CountTagsOnProfile(ctx context.Context, qualityProfileID int64) (int64, error)
 	// The truth a counter is corrected against.
 	CountTranscodeItemsByState(ctx context.Context, categoryID int64) ([]CountTranscodeItemsByStateRow, error)
@@ -322,6 +330,7 @@ type Querier interface {
 	CreateWork(ctx context.Context, arg CreateWorkParams) (Work, error)
 	CreateWorkPart(ctx context.Context, arg CreateWorkPartParams) (WorkPart, error)
 	CreateWorkReleaseFilter(ctx context.Context, arg CreateWorkReleaseFilterParams) error
+	CurrentPathOfTagWrite(ctx context.Context, arg CurrentPathOfTagWriteParams) (string, error)
 	// Moving a subtree: first cut every path from outside the subtree into it, then join it under the new parent.
 	CutTagSubtree(ctx context.Context, tagID int64) error
 	// Guarded on the current state so approving (or declining) twice -- a race between
@@ -427,6 +436,10 @@ type Querier interface {
 	// Subtitle tracks of a video file and the subtitles a person rejected.
 	DeleteSubtitleTracks(ctx context.Context, mediaObjectID int64) error
 	DeleteTag(ctx context.Context, id int64) (int64, error)
+	DeleteTagFacts(ctx context.Context, mediaObjectID int64) error
+	// A path whose modification time moved was written by somebody: an edit inside the tag padding keeps the size.
+	DeleteTagFactsOfRewrittenPath(ctx context.Context, arg DeleteTagFactsOfRewrittenPathParams) error
+	DeleteTagWritesOfRunFile(ctx context.Context, arg DeleteTagWritesOfRunFileParams) error
 	DeleteTagsOfIndexer(ctx context.Context, indexerID int64) error
 	DeleteTagsOfWebhook(ctx context.Context, webhookID int64) error
 	DeleteTranscodeCopy(ctx context.Context, originalID int64) error
@@ -642,6 +655,7 @@ type Querier interface {
 	// The tag tree: genre trees, aliases, moving and merging tags (plan 10-libraries L1). Column lists follow table order.
 	GetTag(ctx context.Context, id int64) (Tag, error)
 	GetTagBySlug(ctx context.Context, slug string) (Tag, error)
+	GetTimelineAdded(ctx context.Context, id int64) (int64, error)
 	GetTranscodeCopyPath(ctx context.Context, originalID int64) (GetTranscodeCopyPathRow, error)
 	GetTranscodeHealth(ctx context.Context, kind string) (TranscodeHealth, error)
 	GetTranscodeItem(ctx context.Context, mediaObjectID int64) (TranscodeItem, error)
@@ -695,6 +709,8 @@ type Querier interface {
 	// (which path this unit's own placement created, when it can be known).
 	InsertImportUnitFile(ctx context.Context, arg InsertImportUnitFileParams) error
 	InsertImportUnitMedia(ctx context.Context, arg InsertImportUnitMediaParams) error
+	// Searches of a wanted item and the sources of an item's timeline: every one is read by an index, newest first, below a cursor.
+	InsertItemSearch(ctx context.Context, arg InsertItemSearchParams) error
 	// One row per call, looped inside one transaction by the caller (the same
 	// shape ImportSessions.AddUnits already uses) -- modernc's sqlite driver
 	// does not support :copyfrom (pgx/mysql only).
@@ -702,6 +718,7 @@ type Querier interface {
 	InsertMoveItemCompanion(ctx context.Context, arg InsertMoveItemCompanionParams) error
 	InsertPackItem(ctx context.Context, arg InsertPackItemParams) error
 	InsertSubtitleTrack(ctx context.Context, arg InsertSubtitleTrackParams) error
+	InsertTagWrite(ctx context.Context, arg InsertTagWriteParams) error
 	InsertTranscodeCopy(ctx context.Context, arg InsertTranscodeCopyParams) error
 	// Physical files. Column lists follow table order, or sqlc stops reusing models.
 	InternAttributes(ctx context.Context, arg InternAttributesParams) (MediaAttribute, error)
@@ -752,6 +769,8 @@ type Querier interface {
 	ListActiveRecycleBinOldestFirst(ctx context.Context, limit int64) ([]RecycleBin, error)
 	// M1d's cutoff check walks every monitored album that has all its tracks, by id.
 	ListAlbumItemsForCutoff(ctx context.Context, arg ListAlbumItemsForCutoffParams) ([]ListAlbumItemsForCutoffRow, error)
+	// The music albums with a file on the roots, by id, with what the checks of a whole album read.
+	ListAlbumSubjects(ctx context.Context, arg ListAlbumSubjectsParams) ([]ListAlbumSubjectsRow, error)
 	ListAliasesForPeople(ctx context.Context, personIds []int64) ([]ListAliasesForPeopleRow, error)
 	// The person detail page's own need: every alias this person is known by.
 	ListAliasesForPerson(ctx context.Context, personID int64) ([]string, error)
@@ -1120,6 +1139,8 @@ type Querier interface {
 	// A vanished path is MISSING, not deleted, until the root is confirmed online
 	// (section 10.4), so the scan lists a root rather than removing from it.
 	ListPathsInRoot(ctx context.Context, arg ListPathsInRootParams) ([]LibraryPath, error)
+	// The folders of imports that may still be read: unfinished, failed and not dismissed, or with units waiting in Review.
+	ListPendingImportSources(ctx context.Context) ([]string, error)
 	// The people known by one provider and not yet by another, not asked since the time: the readers of that provider can
 	// give them the missing id. Never asked first, then the stalest.
 	ListPeopleLackingProviderID(ctx context.Context, arg ListPeopleLackingProviderIDParams) ([]int64, error)
@@ -1242,11 +1263,15 @@ type Querier interface {
 	ListTagIndexerLinks(ctx context.Context) ([]TagIndexer, error)
 	ListTagNamesForSubjectBySource(ctx context.Context, arg ListTagNamesForSubjectBySourceParams) ([]ListTagNamesForSubjectBySourceRow, error)
 	ListTagProfileLinks(ctx context.Context) ([]TagProfile, error)
+	ListTagRuns(ctx context.Context, arg ListTagRunsParams) ([]TagWriteRun, error)
 	ListTagTree(ctx context.Context, genreTree any) ([]ListTagTreeRow, error)
 	ListTagWebhookLinks(ctx context.Context) ([]TagWebhook, error)
 	// Identified files under the given roots with everything their tags could take and the digest
 	// of what was last written. Providers are arguments: the query knows no media type.
 	ListTagWritebackCandidates(ctx context.Context, arg ListTagWritebackCandidatesParams) ([]ListTagWritebackCandidatesRow, error)
+	// What was written to a file before, by its id or by the place it sits, oldest first.
+	ListTagWritesOfFile(ctx context.Context, arg ListTagWritesOfFileParams) ([]ListTagWritesOfFileRow, error)
+	ListTagWritesOfRun(ctx context.Context, arg ListTagWritesOfRunParams) ([]TagWriteLog, error)
 	// The tags of one genre tree an alias names; one alias may name several ("Action & Adventure").
 	ListTagsByAlias(ctx context.Context, arg ListTagsByAliasParams) ([]int64, error)
 	// The tags an alias names, in any tree: a merged-away tag's name lives on as an alias of the tag it became.
@@ -1257,6 +1282,12 @@ type Querier interface {
 	// What the tags of a work say: the tags it carries, then those of who it comes from, each with every tag above it.
 	ListTagsInEffectOnWork(ctx context.Context, workID int64) ([]ListTagsInEffectOnWorkRow, error)
 	ListTagsOfGenreTree(ctx context.Context, genreTree string) ([]Tag, error)
+	ListTimelineBlocks(ctx context.Context, arg ListTimelineBlocksParams) ([]ListTimelineBlocksRow, error)
+	ListTimelineDownloads(ctx context.Context, arg ListTimelineDownloadsParams) ([]ListTimelineDownloadsRow, error)
+	ListTimelineImportChecks(ctx context.Context, arg ListTimelineImportChecksParams) ([]ListTimelineImportChecksRow, error)
+	ListTimelineItems(ctx context.Context, workID int64) ([]ListTimelineItemsRow, error)
+	ListTimelineRequests(ctx context.Context, arg ListTimelineRequestsParams) ([]ListTimelineRequestsRow, error)
+	ListTimelineSearches(ctx context.Context, arg ListTimelineSearchesParams) ([]ItemSearch, error)
 	// The genres of the most works in a library.
 	ListTopGenresOfCategory(ctx context.Context, arg ListTopGenresOfCategoryParams) ([]ListTopGenresOfCategoryRow, error)
 	// The artists with the most works held in a library, which seed the music feeds that follow its taste.
@@ -1405,6 +1436,8 @@ type Querier interface {
 	ListWorkReleaseFilters(ctx context.Context, workID int64) ([]WorkReleaseFilter, error)
 	ListWorkReleaseMBIDs(ctx context.Context, workID int64) ([]string, error)
 	ListWorkSubtitleTracks(ctx context.Context, workID int64) ([]SubtitleTrack, error)
+	// The present files of one work, for the retag preview.
+	ListWorkTagFiles(ctx context.Context, workID int64) ([]ListWorkTagFilesRow, error)
 	ListWorkTitles(ctx context.Context, workID int64) ([]WorkTitle, error)
 	ListWorkTitlesForPush(ctx context.Context, ids any) ([]ListWorkTitlesForPushRow, error)
 	// The facts a library's rules read of each of its works (plan 10-libraries L5).
@@ -1549,6 +1582,8 @@ type Querier interface {
 	MoveSubscriptionsToCategory(ctx context.Context, arg MoveSubscriptionsToCategoryParams) error
 	MoveTagAliases(ctx context.Context, arg MoveTagAliasesParams) error
 	MoveTagAssignments(ctx context.Context, arg MoveTagAssignmentsParams) error
+	// A scan moved this path to an object of its own, such as a tagged copy split off a download: its history goes along.
+	MoveTagWritesToObject(ctx context.Context, arg MoveTagWritesToObjectParams) error
 	// A file that covers an episode is identified, whoever placed it and whenever. Types placing by part only (episodes): an unverified album's files
 	// are attached to it and still await identification (D6).
 	MoveUnidentifiedWithPath(ctx context.Context, arg MoveUnidentifiedWithPathParams) error
@@ -1600,6 +1635,7 @@ type Querier interface {
 	PromoteOriginalRoles(ctx context.Context, mediaObjectID int64) error
 	// Keeps only the newest keep attempts for one file.
 	PruneIdentificationAttempts(ctx context.Context, arg PruneIdentificationAttemptsParams) error
+	PruneItemSearches(ctx context.Context, arg PruneItemSearchesParams) error
 	// Manual blocks never expire (section 10.8); auto entries may, matching
 	// section 10.11's existing blocklisted_release rule.
 	PurgeExpiredBlockedContent(ctx context.Context, expiresAt sql.NullInt64) error
@@ -1757,6 +1793,8 @@ type Querier interface {
 	SetEditionAdvisory(ctx context.Context, arg SetEditionAdvisoryParams) error
 	SetEditionDetail(ctx context.Context, arg SetEditionDetailParams) error
 	SetFindingState(ctx context.Context, arg SetFindingStateParams) (int64, error)
+	// One ask covers every open problem of the album it fixes by asking.
+	SetFindingsAsked(ctx context.Context, arg SetFindingsAskedParams) error
 	SetGenreTreeSeed(ctx context.Context, arg SetGenreTreeSeedParams) error
 	SetGroupReputation(ctx context.Context, arg SetGroupReputationParams) error
 	SetHuntEligibleAfter(ctx context.Context, arg SetHuntEligibleAfterParams) error
@@ -1833,6 +1871,8 @@ type Querier interface {
 	SetSweepCursor(ctx context.Context, arg SetSweepCursorParams) error
 	SetTagName(ctx context.Context, arg SetTagNameParams) error
 	SetTagParentColumn(ctx context.Context, arg SetTagParentColumnParams) error
+	SetTagWriteReplaced(ctx context.Context, id int64) error
+	SetTagWriteUndone(ctx context.Context, arg SetTagWriteUndoneParams) (int64, error)
 	SetTranscodeItemJournal(ctx context.Context, arg SetTranscodeItemJournalParams) error
 	// The reasons, plan and warnings a conversion's own analysis or check found, for the item the dispatcher judged coarsely.
 	SetTranscodeItemJudgement(ctx context.Context, arg SetTranscodeItemJudgementParams) error
@@ -1869,8 +1909,11 @@ type Querier interface {
 	// The global counterpart to RecycledBytesForRoot, for the config.max_bytes
 	// guard (section 10.8) -- a budget across every root, not one at a time.
 	SumRecycledBytes(ctx context.Context) (int64, error)
+	SumTagWritesSince(ctx context.Context, arg SumTagWritesSinceParams) (SumTagWritesSinceRow, error)
 	// The originals kept in the recycle bin after a conversion, for the size cap.
 	SumTranscodeOriginals(ctx context.Context) (int64, error)
+	// One file less, for a write that never reached the library; the run keeps its time.
+	TakeBackTagRunFile(ctx context.Context, arg TakeBackTagRunFileParams) error
 	// Re-observing a known path proves it is still present, and clears any earlier
 	// missing mark (section 10.4): a file coming back is exactly the case this exists
 	// for.
@@ -1926,6 +1969,7 @@ type Querier interface {
 	UpsertRecommendation(ctx context.Context, arg UpsertRecommendationParams) (int64, error)
 	UpsertRecommendationFeedItem(ctx context.Context, arg UpsertRecommendationFeedItemParams) error
 	UpsertSimilarReport(ctx context.Context, arg UpsertSimilarReportParams) error
+	UpsertTagFacts(ctx context.Context, arg UpsertTagFactsParams) error
 	UpsertTranscodeHealth(ctx context.Context, arg UpsertTranscodeHealthParams) error
 	// Transcoding: what was judged per file, how each kind is doing, and the picks the dispatcher makes. Column lists follow table order.
 	// A judged row keeps its attempts, pass and result; a running one is not touched.

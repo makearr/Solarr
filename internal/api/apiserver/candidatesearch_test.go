@@ -541,3 +541,17 @@ func TestSearchWork_SearchesStoppedByTheModeSaysSoNotNoIndexers(t *testing.T) {
 		t.Errorf("status = %d, body = %s; want 409 naming the mode", recorder.Code, recorder.Body)
 	}
 }
+
+// A grab by hand names what was found and where the block is lifted.
+func TestSendCandidate_ARefusedFileListSaysWhatAndWhereToLiftIt(t *testing.T) {
+	fixture, cookies := searchableWorkFixture(t, settings.PermissionManage)
+	for program, found := range map[bool]string{true: "a program or script", false: "audio is lossy"} {
+		fixture.candidateSearcher.sendErr = &apiserver.PayloadRefusedError{Program: program, File: "setup.bin"}
+		recorder := fixture.do(authedPost(t, cookies, "/api/v1/works/42/candidates/7/send", ""))
+		body := recorder.Body.String()
+		if recorder.Code != http.StatusConflict || !strings.Contains(body, "setup.bin") || !strings.Contains(body, found) ||
+			!strings.Contains(body, "Settings, Blocklists") {
+			t.Errorf("program %v: %d %s", program, recorder.Code, body)
+		}
+	}
+}

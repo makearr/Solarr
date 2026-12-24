@@ -3,6 +3,10 @@ import { t } from "@/lib/i18n";
 
 export const STATUS_CHOICES: readonly (readonly [string, string])[] = [["MISSING", "Missing"], ["PARTIAL", "Partial"], ["COMPLETE", "Complete"], ["UPGRADABLE", "Upgradable"]];
 
+const CHECKS = ["audio_corrupt", "audio_truncated", "audio_silence_padded", "audio_shorter_than_listed", "audio_fake_lossless",
+  "audio_flac_md5", "tag_write_audio_changed", "tags_empty", "tags_disagree", "tags_other_album", "cover_missing", "metadata_gaps"] as const;
+const CHECK_CHOICES: readonly (readonly [string, string])[] = CHECKS.map((check) => [check, t(`finding.${check}.label`)]);
+
 /** What a custom filter may name at each level; the server owns the meaning of every field. */
 export const LEVEL_FILTER_FIELDS: Record<string, readonly FilterField[]> = {
   artists: [
@@ -24,6 +28,7 @@ export const LEVEL_FILTER_FIELDS: Record<string, readonly FilterField[]> = {
     { key: "verified", label: t("filterFields.identified"), kind: "bool" },
     { key: "catalogue_only", label: t("filterFields.notInMusicbrainz"), kind: "bool" },
     { key: "size_mb", label: t("filterFields.sizeOnDiskMb"), kind: "number" },
+    { key: "finding", label: t("filterFields.finding"), kind: "enum", choices: CHECK_CHOICES },
   ],
   tracks: [
     { key: "title", label: t("filterFields.title"), kind: "text" },

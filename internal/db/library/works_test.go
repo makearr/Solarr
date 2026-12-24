@@ -12,6 +12,8 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/findings"
+	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/listfilter"
 )
 
@@ -954,11 +956,27 @@ func TestWorksList_CustomFilterConditions(t *testing.T) {
 		if spec.Valid != nil {
 			value = "1"
 		}
+		if field == "finding" {
+			value = string(findings.CoverMissing)
+		}
 		op := map[listfilter.Kind]string{listfilter.Text: "contains", listfilter.Number: "ge", listfilter.Bool: "is", listfilter.Enum: "is"}[spec.Kind]
 		titles(`[{"field":"` + field + `","op":"` + op + `","value":"` + value + `"}]`)
 		if spec.Kind == listfilter.Text {
 			titles(`[{"field":"` + field + `","op":"not_contains","value":"x"}]`)
 		}
+	}
+
+	err := library.NewFindings(opened, clock.NewFakeAtEpoch()).Record(t.Context(), []findings.Observation{{
+		Check: findings.CoverMissing, Kind: findings.SubjectWork, SubjectID: 2, WorkID: 2, Label: "Beta", Failing: true,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := titles(`[{"field":"finding","op":"is","value":"cover_missing"}]`); len(got) != 1 || got[0] != "Beta" {
+		t.Errorf("albums with an open cover finding = %v, want Beta", got)
+	}
+	if got := titles(`[{"field":"finding","op":"is_not","value":"cover_missing"}]`); len(got) != 2 {
+		t.Errorf("albums without one = %v, want the other two", got)
 	}
 }
 

@@ -22,7 +22,7 @@ func TestRematchWork_OnlyByALibraryThatHoldsTheFiles(t *testing.T) {
 	env := newMoveEnv(t)
 	calls := &rematchCalls{}
 	env.resolver.Identity = library.NewIdentity(env.store)
-	env.resolver.Rematchers = map[string]media.Rematching{"movie": calls, "tv": calls}
+	env.resolver.Rematching = func(string) (media.Rematching, bool) { return calls, true }
 	workIn := func(id string, root int64) int64 {
 		t.Helper()
 		registered, err := library.NewPhysical(env.store).RegisterBatch(t.Context(), root, []library.PhysicalFile{{RelPath: id + "/a.mkv", SizeBytes: 1, QuickHash: id}})

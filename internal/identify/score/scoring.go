@@ -39,6 +39,22 @@ func evaluateFreeleech(profile Profile, facts Facts) []model.ScoreComponent {
 	return []model.ScoreComponent{{Rule: FreeleechRule, Label: FreeleechRule, Delta: delta}}
 }
 
+// FastPeerRule names the component of a release whose peer sends fast enough not to drag.
+const FastPeerRule = "fast_peer"
+
+// A fast peer breaks ties and no more: less than a language or group preference.
+const (
+	healthyPeerBytesPerSec = 500_000
+	fastPeerScore          = 1
+)
+
+func evaluateFastPeer(facts Facts) []model.ScoreComponent {
+	if facts.Release.PeerBytesPerSec < healthyPeerBytesPerSec {
+		return nil
+	}
+	return []model.ScoreComponent{{Rule: FastPeerRule, Label: "fast peer", Delta: fastPeerScore}}
+}
+
 // scoringRuleMatches follows the *Arr Custom Format model: every required spec
 // must match, and at least one non-required spec must too if any exist.
 func scoringRuleMatches(rule ScoringRule, facts Facts, preferred []string) bool {

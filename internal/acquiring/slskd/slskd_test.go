@@ -24,6 +24,9 @@ func driver(t *testing.T, server *clienttest.Server) download.Driver {
 		if _, held := server.Routes[request.Path]; !held && request.Path == "/api/v0/transfers/downloads" {
 			return clienttest.Route{Body: "[]"}, true
 		}
+		if _, held := server.Routes[request.Path]; !held && request.Path == "/api/v0/server" {
+			return clienttest.Route{Body: `{"isConnected":true,"isLoggedIn":true}`}, true
+		}
 		return clienttest.Route{}, false
 	}
 	return download.NewDirect(slskd.Downloader{Client: slskd.NewClient(httpClient(t, server), "http://slskd:5030", "key")})

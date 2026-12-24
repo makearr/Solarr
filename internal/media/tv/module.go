@@ -241,6 +241,7 @@ func (Module) PlacementKey(subject media.PlacementSubject) string { return Place
 
 func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
+		RefusedPayload:  media.ProgramExtensions,
 		Key:             media.Key(MediaType),
 		TargetFamily:    "video",
 		MetadataSources: settings.DefaultSeriesSources,

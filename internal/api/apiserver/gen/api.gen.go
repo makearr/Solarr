@@ -1021,6 +1021,30 @@ func (e FilePlaybackKind) Valid() bool {
 	}
 }
 
+// Defines values for FindingAction.
+const (
+	FindingActionEmpty    FindingAction = ""
+	FindingActionFillTags FindingAction = "fill_tags"
+	FindingActionRefresh  FindingAction = "refresh"
+	FindingActionReplace  FindingAction = "replace"
+)
+
+// Valid indicates whether the value is a known member of the FindingAction enum.
+func (e FindingAction) Valid() bool {
+	switch e {
+	case FindingActionEmpty:
+		return true
+	case FindingActionFillTags:
+		return true
+	case FindingActionRefresh:
+		return true
+	case FindingActionReplace:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FindingNature.
 const (
 	FindingNatureDestructive FindingNature = "destructive"
@@ -2611,6 +2635,69 @@ func (e NamingSettingsRenameExisting) Valid() bool {
 	}
 }
 
+// Defines values for OrphanPreviewBlocked.
+const (
+	OrphanPreviewBlockedClientListsNothing OrphanPreviewBlocked = "client_lists_nothing"
+	OrphanPreviewBlockedClientUnanswered   OrphanPreviewBlocked = "client_unanswered"
+	OrphanPreviewBlockedMappingUnavailable OrphanPreviewBlocked = "mapping_unavailable"
+)
+
+// Valid indicates whether the value is a known member of the OrphanPreviewBlocked enum.
+func (e OrphanPreviewBlocked) Valid() bool {
+	switch e {
+	case OrphanPreviewBlockedClientListsNothing:
+		return true
+	case OrphanPreviewBlockedClientUnanswered:
+		return true
+	case OrphanPreviewBlockedMappingUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrphanPreviewSkippedReason.
+const (
+	OrphanPreviewSkippedReasonClientUnsupported OrphanPreviewSkippedReason = "client_unsupported"
+	OrphanPreviewSkippedReasonDefaultFolder     OrphanPreviewSkippedReason = "default_folder"
+	OrphanPreviewSkippedReasonLibraryFolder     OrphanPreviewSkippedReason = "library_folder"
+	OrphanPreviewSkippedReasonLink              OrphanPreviewSkippedReason = "link"
+	OrphanPreviewSkippedReasonManualFolder      OrphanPreviewSkippedReason = "manual_folder"
+	OrphanPreviewSkippedReasonMissing           OrphanPreviewSkippedReason = "missing"
+	OrphanPreviewSkippedReasonNoFolder          OrphanPreviewSkippedReason = "no_folder"
+	OrphanPreviewSkippedReasonSharedFolder      OrphanPreviewSkippedReason = "shared_folder"
+	OrphanPreviewSkippedReasonSharedName        OrphanPreviewSkippedReason = "shared_name"
+	OrphanPreviewSkippedReasonUnmapped          OrphanPreviewSkippedReason = "unmapped"
+)
+
+// Valid indicates whether the value is a known member of the OrphanPreviewSkippedReason enum.
+func (e OrphanPreviewSkippedReason) Valid() bool {
+	switch e {
+	case OrphanPreviewSkippedReasonClientUnsupported:
+		return true
+	case OrphanPreviewSkippedReasonDefaultFolder:
+		return true
+	case OrphanPreviewSkippedReasonLibraryFolder:
+		return true
+	case OrphanPreviewSkippedReasonLink:
+		return true
+	case OrphanPreviewSkippedReasonManualFolder:
+		return true
+	case OrphanPreviewSkippedReasonMissing:
+		return true
+	case OrphanPreviewSkippedReasonNoFolder:
+		return true
+	case OrphanPreviewSkippedReasonSharedFolder:
+		return true
+	case OrphanPreviewSkippedReasonSharedName:
+		return true
+	case OrphanPreviewSkippedReasonUnmapped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PackDetectedFrom.
 const (
 	PackDetectedFromStructure        PackDetectedFrom = "structure"
@@ -3202,6 +3289,33 @@ func (e RequestState) Valid() bool {
 	}
 }
 
+// Defines values for RetagFileSkip.
+const (
+	RetagFileSkipEmpty      RetagFileSkip = ""
+	RetagFileSkipLinked     RetagFileSkip = "linked"
+	RetagFileSkipReadOnly   RetagFileSkip = "read_only"
+	RetagFileSkipUnplaced   RetagFileSkip = "unplaced"
+	RetagFileSkipUnreadable RetagFileSkip = "unreadable"
+)
+
+// Valid indicates whether the value is a known member of the RetagFileSkip enum.
+func (e RetagFileSkip) Valid() bool {
+	switch e {
+	case RetagFileSkipEmpty:
+		return true
+	case RetagFileSkipLinked:
+		return true
+	case RetagFileSkipReadOnly:
+		return true
+	case RetagFileSkipUnplaced:
+		return true
+	case RetagFileSkipUnreadable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	RoleAdmin    Role = "admin"
@@ -3694,6 +3808,27 @@ func (e TVProviderTestId) Valid() bool {
 	}
 }
 
+// Defines values for TagRunKind.
+const (
+	TagRunKindFix   TagRunKind = "fix"
+	TagRunKindRetag TagRunKind = "retag"
+	TagRunKindWrite TagRunKind = "write"
+)
+
+// Valid indicates whether the value is a known member of the TagRunKind enum.
+func (e TagRunKind) Valid() bool {
+	switch e {
+	case TagRunKindFix:
+		return true
+	case TagRunKindRetag:
+		return true
+	case TagRunKindWrite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TargetSizeBinKey.
 const (
 	TargetSizeBinKeyN120To200 TargetSizeBinKey = "120_to_200"
@@ -3757,6 +3892,42 @@ func (e Tier) Valid() bool {
 	case TierExpert:
 		return true
 	case TierNormal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimelineEventKind.
+const (
+	TimelineEventKindAdded       TimelineEventKind = "added"
+	TimelineEventKindBlocked     TimelineEventKind = "blocked"
+	TimelineEventKindDownload    TimelineEventKind = "download"
+	TimelineEventKindHistory     TimelineEventKind = "history"
+	TimelineEventKindImportCheck TimelineEventKind = "import_check"
+	TimelineEventKindRelease     TimelineEventKind = "release"
+	TimelineEventKindRequest     TimelineEventKind = "request"
+	TimelineEventKindSearch      TimelineEventKind = "search"
+)
+
+// Valid indicates whether the value is a known member of the TimelineEventKind enum.
+func (e TimelineEventKind) Valid() bool {
+	switch e {
+	case TimelineEventKindAdded:
+		return true
+	case TimelineEventKindBlocked:
+		return true
+	case TimelineEventKindDownload:
+		return true
+	case TimelineEventKindHistory:
+		return true
+	case TimelineEventKindImportCheck:
+		return true
+	case TimelineEventKindRelease:
+		return true
+	case TimelineEventKindRequest:
+		return true
+	case TimelineEventKindSearch:
 		return true
 	default:
 		return false
@@ -4633,6 +4804,54 @@ func (e WantedState) Valid() bool {
 	case WantedStatePARTIAL:
 		return true
 	case WantedStateUPGRADABLE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WantedCausesItemsCause.
+const (
+	WantedCausesItemsCauseBrokenAudio    WantedCausesItemsCause = "broken_audio"
+	WantedCausesItemsCauseDownloadFailed WantedCausesItemsCause = "download_failed"
+	WantedCausesItemsCauseDownloading    WantedCausesItemsCause = "downloading"
+	WantedCausesItemsCauseLossyAudio     WantedCausesItemsCause = "lossy_audio"
+	WantedCausesItemsCauseNotReleased    WantedCausesItemsCause = "not_released"
+	WantedCausesItemsCauseNotSearched    WantedCausesItemsCause = "not_searched"
+	WantedCausesItemsCauseNothingFound   WantedCausesItemsCause = "nothing_found"
+	WantedCausesItemsCauseProgramFiles   WantedCausesItemsCause = "program_files"
+	WantedCausesItemsCauseRefused        WantedCausesItemsCause = "refused"
+	WantedCausesItemsCauseSearchFailed   WantedCausesItemsCause = "search_failed"
+	WantedCausesItemsCauseWaiting        WantedCausesItemsCause = "waiting"
+	WantedCausesItemsCauseWrongContent   WantedCausesItemsCause = "wrong_content"
+)
+
+// Valid indicates whether the value is a known member of the WantedCausesItemsCause enum.
+func (e WantedCausesItemsCause) Valid() bool {
+	switch e {
+	case WantedCausesItemsCauseBrokenAudio:
+		return true
+	case WantedCausesItemsCauseDownloadFailed:
+		return true
+	case WantedCausesItemsCauseDownloading:
+		return true
+	case WantedCausesItemsCauseLossyAudio:
+		return true
+	case WantedCausesItemsCauseNotReleased:
+		return true
+	case WantedCausesItemsCauseNotSearched:
+		return true
+	case WantedCausesItemsCauseNothingFound:
+		return true
+	case WantedCausesItemsCauseProgramFiles:
+		return true
+	case WantedCausesItemsCauseRefused:
+		return true
+	case WantedCausesItemsCauseSearchFailed:
+		return true
+	case WantedCausesItemsCauseWaiting:
+		return true
+	case WantedCausesItemsCauseWrongContent:
 		return true
 	default:
 		return false
@@ -5611,6 +5830,54 @@ func (e ListWorksParamsDir) Valid() bool {
 	case ListWorksParamsDirAsc:
 		return true
 	case ListWorksParamsDirDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWorksParamsCause.
+const (
+	ListWorksParamsCauseBrokenAudio    ListWorksParamsCause = "broken_audio"
+	ListWorksParamsCauseDownloadFailed ListWorksParamsCause = "download_failed"
+	ListWorksParamsCauseDownloading    ListWorksParamsCause = "downloading"
+	ListWorksParamsCauseLossyAudio     ListWorksParamsCause = "lossy_audio"
+	ListWorksParamsCauseNotReleased    ListWorksParamsCause = "not_released"
+	ListWorksParamsCauseNotSearched    ListWorksParamsCause = "not_searched"
+	ListWorksParamsCauseNothingFound   ListWorksParamsCause = "nothing_found"
+	ListWorksParamsCauseProgramFiles   ListWorksParamsCause = "program_files"
+	ListWorksParamsCauseRefused        ListWorksParamsCause = "refused"
+	ListWorksParamsCauseSearchFailed   ListWorksParamsCause = "search_failed"
+	ListWorksParamsCauseWaiting        ListWorksParamsCause = "waiting"
+	ListWorksParamsCauseWrongContent   ListWorksParamsCause = "wrong_content"
+)
+
+// Valid indicates whether the value is a known member of the ListWorksParamsCause enum.
+func (e ListWorksParamsCause) Valid() bool {
+	switch e {
+	case ListWorksParamsCauseBrokenAudio:
+		return true
+	case ListWorksParamsCauseDownloadFailed:
+		return true
+	case ListWorksParamsCauseDownloading:
+		return true
+	case ListWorksParamsCauseLossyAudio:
+		return true
+	case ListWorksParamsCauseNotReleased:
+		return true
+	case ListWorksParamsCauseNotSearched:
+		return true
+	case ListWorksParamsCauseNothingFound:
+		return true
+	case ListWorksParamsCauseProgramFiles:
+		return true
+	case ListWorksParamsCauseRefused:
+		return true
+	case ListWorksParamsCauseSearchFailed:
+		return true
+	case ListWorksParamsCauseWaiting:
+		return true
+	case ListWorksParamsCauseWrongContent:
 		return true
 	default:
 		return false
@@ -8167,6 +8434,12 @@ type FilesCounts struct {
 
 // Finding defines model for Finding.
 type Finding struct {
+	// Action What a fix of it does.
+	Action FindingAction `json:"action"`
+
+	// AskedAt When a fix last asked the providers about it.
+	AskedAt *int64 `json:"asked_at,omitempty"`
+
 	// BatchId The fix run that closed it; what undo takes.
 	BatchId    *string       `json:"batch_id,omitempty"`
 	CategoryId *int64        `json:"category_id,omitempty"`
@@ -8188,6 +8461,9 @@ type Finding struct {
 	State      FindingState `json:"state"`
 	WorkId     *int64       `json:"work_id,omitempty"`
 }
+
+// FindingAction What a fix of it does.
+type FindingAction string
 
 // FindingCheck defines model for FindingCheck.
 type FindingCheck struct {
@@ -8262,6 +8538,8 @@ type FindingsKept struct {
 
 // FindingsRun defines model for FindingsRun.
 type FindingsRun struct {
+	// Asked Albums the providers were asked about again; their findings stay open until a check passes.
+	Asked    int            `json:"asked"`
 	Done     int            `json:"done"`
 	Finished bool           `json:"finished"`
 	Kept     []FindingsKept `json:"kept"`
@@ -10403,7 +10681,10 @@ type MediaTypeInfo struct {
 	Ratings bool `json:"ratings"`
 
 	// ReleaseFilters A work can carry release filters (GET /works/{id}/release-filters).
-	ReleaseFilters bool        `json:"release_filters"`
+	ReleaseFilters bool `json:"release_filters"`
+
+	// RetagsReleases An album's files can be moved to another release's numbering and details.
+	RetagsReleases bool        `json:"retags_releases"`
 	Roles          []MediaRole `json:"roles"`
 
 	// ScanMonitor What a scan monitors of a work it finds, and the library setting that holds it.
@@ -10892,6 +11173,41 @@ type OrganisationPage struct {
 	Items      []OrganisationEntry `json:"items"`
 	NextCursor *string             `json:"next_cursor,omitempty"`
 }
+
+// OrphanCleanup defines model for OrphanCleanup.
+type OrphanCleanup struct {
+	Enabled bool `json:"enabled"`
+
+	// Ignored Name pieces, category names or torrent hashes left alone.
+	Ignored []string `json:"ignored"`
+}
+
+// OrphanPreview defines model for OrphanPreview.
+type OrphanPreview struct {
+	Blocked       *OrphanPreviewBlocked `json:"blocked,omitempty"`
+	BlockedClient *string               `json:"blocked_client,omitempty"`
+
+	// Checked Category folders looked at; with none, a clean-up can do nothing.
+	Checked int `json:"checked"`
+	Entries []struct {
+		Bytes    int64  `json:"bytes"`
+		Category string `json:"category"`
+		Client   string `json:"client"`
+		Path     string `json:"path"`
+	} `json:"entries"`
+	Skipped []struct {
+		Category string                     `json:"category"`
+		Client   string                     `json:"client"`
+		Folder   string                     `json:"folder"`
+		Reason   OrphanPreviewSkippedReason `json:"reason"`
+	} `json:"skipped"`
+}
+
+// OrphanPreviewBlocked defines model for OrphanPreview.Blocked.
+type OrphanPreviewBlocked string
+
+// OrphanPreviewSkippedReason defines model for OrphanPreview.Skipped.Reason.
+type OrphanPreviewSkippedReason string
 
 // Pack One source, many works (ADR-50, todo 4.11) -- a provenance fact, not an identity tier.
 type Pack struct {
@@ -12091,6 +12407,48 @@ type RequestView struct {
 	WorkId *int64 `json:"work_id,omitempty"`
 }
 
+// RetagFile defines model for RetagFile.
+type RetagFile struct {
+	Changes []struct {
+		After  string `json:"after"`
+		Before string `json:"before"`
+		Field  string `json:"field"`
+	} `json:"changes"`
+	MediaObjectId int64         `json:"media_object_id"`
+	RelPath       string        `json:"rel_path"`
+	RootFolderId  int64         `json:"root_folder_id"`
+	Skip          RetagFileSkip `json:"skip"`
+	Token         string        `json:"token"`
+}
+
+// RetagFileSkip defines model for RetagFile.Skip.
+type RetagFileSkip string
+
+// RetagRelease defines model for RetagRelease.
+type RetagRelease struct {
+	Barcode         string `json:"barcode"`
+	CatalogueNumber string `json:"catalogue_number"`
+	Country         string `json:"country"`
+	Date            string `json:"date"`
+	Disambiguation  string `json:"disambiguation"`
+	Discs           int    `json:"discs"`
+	Label           string `json:"label"`
+	Mbid            string `json:"mbid"`
+	Status          string `json:"status"`
+	Title           string `json:"title"`
+	Tracks          int    `json:"tracks"`
+}
+
+// RetagRequest defines model for RetagRequest.
+type RetagRequest struct {
+	Files []struct {
+		MediaObjectId int64  `json:"media_object_id"`
+		RootFolderId  int64  `json:"root_folder_id"`
+		Token         string `json:"token"`
+	} `json:"files"`
+	Release string `json:"release"`
+}
+
 // Role defines model for Role.
 type Role string
 
@@ -12964,6 +13322,64 @@ type TagRef struct {
 	Name string `json:"name"`
 }
 
+// TagRestoreRequest defines model for TagRestoreRequest.
+type TagRestoreRequest struct {
+	// MediaObjectIds Only these files; absent means every file of the run.
+	MediaObjectIds *[]int64 `json:"media_object_ids,omitempty"`
+	Redo           *bool    `json:"redo,omitempty"`
+	RootFolderId   int64    `json:"root_folder_id"`
+}
+
+// TagRun defines model for TagRun.
+type TagRun struct {
+	At           int64      `json:"at"`
+	Fields       int64      `json:"fields"`
+	Files        int64      `json:"files"`
+	Id           int64      `json:"id"`
+	Kind         TagRunKind `json:"kind"`
+	RootFolder   string     `json:"root_folder"`
+	RootFolderId int64      `json:"root_folder_id"`
+	RunId        string     `json:"run_id"`
+	Undone       int64      `json:"undone"`
+}
+
+// TagRunKind defines model for TagRun.Kind.
+type TagRunKind string
+
+// TagRunPage defines model for TagRunPage.
+type TagRunPage struct {
+	Items      []TagRun `json:"items"`
+	NextCursor *string  `json:"next_cursor,omitempty"`
+
+	// WeekFields Values changed in the last seven days and not undone.
+	WeekFields int64 `json:"week_fields"`
+	WeekFiles  int64 `json:"week_files"`
+}
+
+// TagWrite defines model for TagWrite.
+type TagWrite struct {
+	After string `json:"after"`
+
+	// Before Empty when the file had no such value.
+	Before string `json:"before"`
+
+	// Field A tag name
+	Field         string `json:"field"`
+	Id            int64  `json:"id"`
+	MediaObjectId int64  `json:"media_object_id"`
+	Path          string `json:"path"`
+
+	// Replaced An undo found another file
+	Replaced bool `json:"replaced"`
+	Undone   bool `json:"undone"`
+}
+
+// TagWritePage defines model for TagWritePage.
+type TagWritePage struct {
+	Items      []TagWrite `json:"items"`
+	NextCursor *string    `json:"next_cursor,omitempty"`
+}
+
 // Tagging What the tag writer puts into this library's files once enrichment has identified them (revision D3, widened 2026-09-29). Only the library's own root folders are written, never a read-only one and never a download folder.
 type Tagging struct {
 	// CopyLinkedFiles A file a download (a torrent being seeded) still links to is never rewritten in place. Off, it waits until the download is removed; on, a separate copy is tagged and swapped in, which costs the file's size twice while the download exists.
@@ -12971,6 +13387,9 @@ type Tagging struct {
 
 	// EmbedCover Embed the fetched cover into files that carry no picture.
 	EmbedCover bool `json:"embed_cover"`
+
+	// FillEmpty Write the album, artist, title, numbering, date and genre only where a file has none; on unless switched off. Absent in a change keeps what the library has.
+	FillEmpty *bool `json:"fill_empty,omitempty"`
 
 	// Navidrome Navidrome's profile: also fill the track artist's tags and MusicBrainz id, and put a cover.jpg in each album folder that has no cover file. Nothing a file or folder already has is replaced.
 	Navidrome bool `json:"navidrome"`
@@ -13142,6 +13561,35 @@ type TierValue struct {
 
 	// Rank Lower is better.
 	Rank int `json:"rank"`
+}
+
+// TimelineEvent defines model for TimelineEvent.
+type TimelineEvent struct {
+	// At Unix seconds.
+	At int64 `json:"at"`
+
+	// Code By kind: the history event, the check's outcome, the block reason, the download state, the decision (ACCEPT, REJECT, DEFER), the search result (unanswered, nothing, refused, found) or the request state.
+	Code *string `json:"code,omitempty"`
+
+	// Detail By kind: the rules that refused or deferred a release (comma separated), the check's or block's code, the rule that refused most of a search, or a download's or history entry's own message.
+	Detail  *string           `json:"detail,omitempty"`
+	Indexer *string           `json:"indexer,omitempty"`
+	Kind    TimelineEventKind `json:"kind"`
+
+	// Releases How many releases a search judged.
+	Releases *int64 `json:"releases,omitempty"`
+
+	// Title The release's name.
+	Title *string `json:"title,omitempty"`
+}
+
+// TimelineEventKind defines model for TimelineEvent.Kind.
+type TimelineEventKind string
+
+// TimelinePage defines model for TimelinePage.
+type TimelinePage struct {
+	Items      []TimelineEvent `json:"items"`
+	NextCursor *string         `json:"next_cursor,omitempty"`
 }
 
 // TranscodeAudioFilters defines model for TranscodeAudioFilters.
@@ -13974,8 +14422,11 @@ type Wanted struct {
 	PresentCount int64  `json:"present_count"`
 
 	// RequiredCount Null until a tracklist has been enriched -- never a guessed zero.
-	RequiredCount *int64      `json:"required_count"`
-	State         WantedState `json:"state"`
+	RequiredCount *int64 `json:"required_count"`
+
+	// SearchCount Searches answered so far, which the wait before the next one grows with.
+	SearchCount *int64      `json:"search_count,omitempty"`
+	State       WantedState `json:"state"`
 }
 
 // WantedAutomaticSearch Why the album is or is not searched on its own (F2), for an album only: the first of downloading, held (found, waiting for room in the client), no_indexer, off (no searches per hour), no_room (library below its free-space reserve), not_planned (just added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it is unmonitored or complete.
@@ -13983,6 +14434,20 @@ type WantedAutomaticSearch string
 
 // WantedState defines model for Wanted.State.
 type WantedState string
+
+// WantedCauses defines model for WantedCauses.
+type WantedCauses struct {
+	Items []struct {
+		Cause WantedCausesItemsCause `json:"cause"`
+
+		// Refusal For refused, the rule that refused most releases.
+		Refusal *string `json:"refusal,omitempty"`
+		Works   int64   `json:"works"`
+	} `json:"items"`
+}
+
+// WantedCausesItemsCause defines model for WantedCauses.Items.Cause.
+type WantedCausesItemsCause string
 
 // WantedPart defines model for WantedPart.
 type WantedPart struct {
@@ -15329,6 +15794,18 @@ type GetFindingsSummaryParams struct {
 	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
 }
 
+// ListTagRunsParams defines parameters for ListTagRuns.
+type ListTagRunsParams struct {
+	CategoryId *int64  `form:"category_id,omitempty" json:"category_id,omitempty"`
+	Cursor     *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListTagWritesParams defines parameters for ListTagWrites.
+type ListTagWritesParams struct {
+	RootFolderId int64   `form:"root_folder_id" json:"root_folder_id"`
+	Cursor       *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListUnidentifiedParams defines parameters for ListUnidentified.
 type ListUnidentifiedParams struct {
 	// Cursor From `next_cursor` of the previous page. Absent on the first page. There is no offset parameter and there will not be one.
@@ -15902,6 +16379,11 @@ type CreateUserAPIKeyJSONBody struct {
 	Name string `json:"name"`
 }
 
+// ListWantedCausesParams defines parameters for ListWantedCauses.
+type ListWantedCausesParams struct {
+	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
+}
+
 // ListWantedPartsParams defines parameters for ListWantedParts.
 type ListWantedPartsParams struct {
 	CategoryId *int64                     `form:"category_id,omitempty" json:"category_id,omitempty"`
@@ -15947,6 +16429,9 @@ type ListWorksParams struct {
 	// CutoffUnmet Only works whose monitored album has every track but a file below the library's cutoff (UPGRADABLE; Lidarr's Wanted -> Cutoff Unmet). Wanted, by contrast, is MISSING or PARTIAL.
 	CutoffUnmet *bool `form:"cutoff_unmet,omitempty" json:"cutoff_unmet,omitempty"`
 
+	// Cause With wanted, only works with an item missing for this reason (GET /wanted/causes counts them).
+	Cause *ListWorksParamsCause `form:"cause,omitempty" json:"cause,omitempty"`
+
 	// Status The availability shown on each row: present (everything is here), wanted (something is missing and nothing is on its way), downloading, or upcoming (not released yet and not here); or a preset: missing (nothing on disk), incomplete (some parts here, some missing), unmonitored, needs_transcode (a file is judged to need converting). Wanted is monitored and missing. Unset lists every work.
 	Status *ListWorksParamsStatus `form:"status,omitempty" json:"status,omitempty"`
 
@@ -15989,6 +16474,9 @@ type ListWorksParams struct {
 
 // ListWorksParamsDir defines parameters for ListWorks.
 type ListWorksParamsDir string
+
+// ListWorksParamsCause defines parameters for ListWorks.
+type ListWorksParamsCause string
 
 // ListWorksParamsStatus defines parameters for ListWorks.
 type ListWorksParamsStatus string
@@ -16364,6 +16852,11 @@ type RemoveWorkJSONBody struct {
 	Exclude *bool `json:"exclude,omitempty"`
 }
 
+// PreviewRetagParams defines parameters for PreviewRetag.
+type PreviewRetagParams struct {
+	Release string `form:"release" json:"release"`
+}
+
 // SearchWorkJSONBody defines body for SearchWork for application/json ContentType.
 type SearchWorkJSONBody map[string]string
 
@@ -16388,6 +16881,12 @@ type SearchSubtitlesParams struct {
 
 // SearchSubtitlesParamsHearingImpaired defines parameters for SearchSubtitles.
 type SearchSubtitlesParamsHearingImpaired string
+
+// ListWorkTimelineParams defines parameters for ListWorkTimeline.
+type ListWorkTimelineParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // AddArrInstanceJSONRequestBody defines body for AddArrInstance for application/json ContentType.
 type AddArrInstanceJSONRequestBody = AddArrInstanceRequest
@@ -16659,6 +17158,9 @@ type FixFindingsJSONRequestBody = FindingsFixRequest
 // UndoFindingsJSONRequestBody defines body for UndoFindings for application/json ContentType.
 type UndoFindingsJSONRequestBody = FindingsUndoRequest
 
+// RestoreTagsJSONRequestBody defines body for RestoreTags for application/json ContentType.
+type RestoreTagsJSONRequestBody = TagRestoreRequest
+
 // MoveUnidentifiedJSONRequestBody defines body for MoveUnidentified for application/json ContentType.
 type MoveUnidentifiedJSONRequestBody MoveUnidentifiedJSONBody
 
@@ -16848,6 +17350,9 @@ type PatchGeneralSettingsJSONRequestBody = GeneralSettings
 // SetImportDuplicatesJSONRequestBody defines body for SetImportDuplicates for application/json ContentType.
 type SetImportDuplicatesJSONRequestBody = ImportDuplicates
 
+// SetOrphanCleanupJSONRequestBody defines body for SetOrphanCleanup for application/json ContentType.
+type SetOrphanCleanupJSONRequestBody = OrphanCleanup
+
 // SetLibrarySearchingJSONRequestBody defines body for SetLibrarySearching for application/json ContentType.
 type SetLibrarySearchingJSONRequestBody = SearchingLibraryChoices
 
@@ -16979,6 +17484,9 @@ type RematchWorkJSONRequestBody RematchWorkJSONBody
 
 // RemoveWorkJSONRequestBody defines body for RemoveWork for application/json ContentType.
 type RemoveWorkJSONRequestBody RemoveWorkJSONBody
+
+// RetagWorkJSONRequestBody defines body for RetagWork for application/json ContentType.
+type RetagWorkJSONRequestBody = RetagRequest
 
 // SearchWorkJSONRequestBody defines body for SearchWork for application/json ContentType.
 type SearchWorkJSONRequestBody SearchWorkJSONBody
@@ -17711,6 +18219,15 @@ type ServerInterface interface {
 	// GetLibraryHealth Probe coverage, unmatched files, incomplete works, roots near reserve and blocked hashes still in the library (todo 4.8).
 	// (GET /library/health)
 	GetLibraryHealth(w http.ResponseWriter, r *http.Request)
+	// ListTagRuns What the tag writer changed, run by run, newest first, with the last week's totals.
+	// (GET /library/tags/changes)
+	ListTagRuns(w http.ResponseWriter, r *http.Request, params ListTagRunsParams)
+	// ListTagWrites Every value one run changed under one root folder, before and after.
+	// (GET /library/tags/changes/{runId})
+	ListTagWrites(w http.ResponseWriter, r *http.Request, runId string, params ListTagWritesParams)
+	// RestoreTags Put a run's earlier values back, or with redo write them again; a value the file no longer holds is left alone (manage access).
+	// (POST /library/tags/changes/{runId}/restore)
+	RestoreTags(w http.ResponseWriter, r *http.Request, runId string)
 	// ListUnidentified Files a scan recorded that the ADR-24 chain could not confidently resolve (F29's manual identification queue).
 	// (GET /library/unidentified)
 	ListUnidentified(w http.ResponseWriter, r *http.Request, params ListUnidentifiedParams)
@@ -18200,6 +18717,15 @@ type ServerInterface interface {
 	// SetImportDuplicates Set the import's duplicate check and whether such releases are blocklisted. Administrator only.
 	// (PUT /settings/import-duplicates)
 	SetImportDuplicates(w http.ResponseWriter, r *http.Request)
+	// GetOrphanCleanup Whether unclaimed downloads in Solarr's own categories are recycled. Administrator only.
+	// (GET /settings/orphan-cleanup)
+	GetOrphanCleanup(w http.ResponseWriter, r *http.Request)
+	// SetOrphanCleanup Turn the clean-up on or off and set what it leaves alone. Administrator only.
+	// (PUT /settings/orphan-cleanup)
+	SetOrphanCleanup(w http.ResponseWriter, r *http.Request)
+	// PreviewOrphanCleanup What the clean-up would recycle now. Changes nothing. Administrator only.
+	// (GET /settings/orphan-cleanup/preview)
+	PreviewOrphanCleanup(w http.ResponseWriter, r *http.Request)
 	// ListSettingDefinitions Every registered scalar setting (ADR-26) -- its tier, kind, default and help text.
 	// (GET /settings/registry)
 	ListSettingDefinitions(w http.ResponseWriter, r *http.Request)
@@ -18410,6 +18936,9 @@ type ServerInterface interface {
 	// DeleteUserAPIKey Revoke one key of one account. Administrator only.
 	// (DELETE /users/{id}/apikeys/{key_id})
 	DeleteUserAPIKey(w http.ResponseWriter, r *http.Request, id int64, keyId int64)
+	// ListWantedCauses Why the wanted works are missing, counted by cause.
+	// (GET /wanted/causes)
+	ListWantedCauses(w http.ResponseWriter, r *http.Request, params ListWantedCausesParams)
 	// ListWantedParts Wanted at the grain of a part (Sonarr's episodes) for a library whose type declares it: missing (monitored, out, no file; newest first) or cutoff (held, measured, and below the library's target or cutoff). Without a library it spans every library the caller can read whose type is wanted by part.
 	// (GET /wanted/parts)
 	ListWantedParts(w http.ResponseWriter, r *http.Request, params ListWantedPartsParams)
@@ -18566,6 +19095,15 @@ type ServerInterface interface {
 	// RequestWorkSearch Ask for an automatic search of a work already in the library; an administrator approves, which runs the search.
 	// (POST /works/{id}/request-search)
 	RequestWorkSearch(w http.ResponseWriter, r *http.Request, id int64)
+	// PreviewRetag Per file, what retagging to the release would change, or why the file is left alone (manage access).
+	// (GET /works/{id}/retag)
+	PreviewRetag(w http.ResponseWriter, r *http.Request, id int64, params PreviewRetagParams)
+	// RetagWork Write the previewed changes of the listed files; a file or release that no longer matches its token is left alone (manage access).
+	// (POST /works/{id}/retag)
+	RetagWork(w http.ResponseWriter, r *http.Request, id int64)
+	// ListRetagReleases The releases an album's files can be retagged to, as the metadata provider lists them (manage access).
+	// (GET /works/{id}/retag/releases)
+	ListRetagReleases(w http.ResponseWriter, r *http.Request, id int64)
 	// SearchWork Interactive search: ask every enabled indexer for what the scope names (the work's own item, one group, or one part of a group) and record a decision per release. Nothing is sent. With a body, searches those terms instead, keyed by the media type's search_terms; a release matching them counts as matching the work.
 	// (POST /works/{id}/search)
 	SearchWork(w http.ResponseWriter, r *http.Request, id int64, params SearchWorkParams)
@@ -18584,6 +19122,9 @@ type ServerInterface interface {
 	// GetWorkTagEffects What the tags of an item do to it, the deciding one first. Administrator only.
 	// (GET /works/{id}/tag-effects)
 	GetWorkTagEffects(w http.ResponseWriter, r *http.Request, id int64)
+	// ListWorkTimeline What happened to one work, newest first - searches, releases and why refused, downloads, import checks.
+	// (GET /works/{id}/timeline)
+	ListWorkTimeline(w http.ResponseWriter, r *http.Request, id int64, params ListWorkTimelineParams)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -20029,6 +20570,24 @@ func (_ Unimplemented) GetLibraryHealth(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListTagRuns What the tag writer changed, run by run, newest first, with the last week's totals.
+// (GET /library/tags/changes)
+func (_ Unimplemented) ListTagRuns(w http.ResponseWriter, r *http.Request, params ListTagRunsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListTagWrites Every value one run changed under one root folder, before and after.
+// (GET /library/tags/changes/{runId})
+func (_ Unimplemented) ListTagWrites(w http.ResponseWriter, r *http.Request, runId string, params ListTagWritesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RestoreTags Put a run's earlier values back, or with redo write them again; a value the file no longer holds is left alone (manage access).
+// (POST /library/tags/changes/{runId}/restore)
+func (_ Unimplemented) RestoreTags(w http.ResponseWriter, r *http.Request, runId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListUnidentified Files a scan recorded that the ADR-24 chain could not confidently resolve (F29's manual identification queue).
 // (GET /library/unidentified)
 func (_ Unimplemented) ListUnidentified(w http.ResponseWriter, r *http.Request, params ListUnidentifiedParams) {
@@ -21007,6 +21566,24 @@ func (_ Unimplemented) SetImportDuplicates(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetOrphanCleanup Whether unclaimed downloads in Solarr's own categories are recycled. Administrator only.
+// (GET /settings/orphan-cleanup)
+func (_ Unimplemented) GetOrphanCleanup(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetOrphanCleanup Turn the clean-up on or off and set what it leaves alone. Administrator only.
+// (PUT /settings/orphan-cleanup)
+func (_ Unimplemented) SetOrphanCleanup(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewOrphanCleanup What the clean-up would recycle now. Changes nothing. Administrator only.
+// (GET /settings/orphan-cleanup/preview)
+func (_ Unimplemented) PreviewOrphanCleanup(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListSettingDefinitions Every registered scalar setting (ADR-26) -- its tier, kind, default and help text.
 // (GET /settings/registry)
 func (_ Unimplemented) ListSettingDefinitions(w http.ResponseWriter, r *http.Request) {
@@ -21427,6 +22004,12 @@ func (_ Unimplemented) DeleteUserAPIKey(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListWantedCauses Why the wanted works are missing, counted by cause.
+// (GET /wanted/causes)
+func (_ Unimplemented) ListWantedCauses(w http.ResponseWriter, r *http.Request, params ListWantedCausesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListWantedParts Wanted at the grain of a part (Sonarr's episodes) for a library whose type declares it: missing (monitored, out, no file; newest first) or cutoff (held, measured, and below the library's target or cutoff). Without a library it spans every library the caller can read whose type is wanted by part.
 // (GET /wanted/parts)
 func (_ Unimplemented) ListWantedParts(w http.ResponseWriter, r *http.Request, params ListWantedPartsParams) {
@@ -21739,6 +22322,24 @@ func (_ Unimplemented) RequestWorkSearch(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// PreviewRetag Per file, what retagging to the release would change, or why the file is left alone (manage access).
+// (GET /works/{id}/retag)
+func (_ Unimplemented) PreviewRetag(w http.ResponseWriter, r *http.Request, id int64, params PreviewRetagParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RetagWork Write the previewed changes of the listed files; a file or release that no longer matches its token is left alone (manage access).
+// (POST /works/{id}/retag)
+func (_ Unimplemented) RetagWork(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListRetagReleases The releases an album's files can be retagged to, as the metadata provider lists them (manage access).
+// (GET /works/{id}/retag/releases)
+func (_ Unimplemented) ListRetagReleases(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // SearchWork Interactive search: ask every enabled indexer for what the scope names (the work's own item, one group, or one part of a group) and record a decision per release. Nothing is sent. With a body, searches those terms instead, keyed by the media type's search_terms; a release matching them counts as matching the work.
 // (POST /works/{id}/search)
 func (_ Unimplemented) SearchWork(w http.ResponseWriter, r *http.Request, id int64, params SearchWorkParams) {
@@ -21772,6 +22373,12 @@ func (_ Unimplemented) SearchSubtitles(w http.ResponseWriter, r *http.Request, i
 // GetWorkTagEffects What the tags of an item do to it, the deciding one first. Administrator only.
 // (GET /works/{id}/tag-effects)
 func (_ Unimplemented) GetWorkTagEffects(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWorkTimeline What happened to one work, newest first - searches, releases and why refused, downloads, import checks.
+// (GET /works/{id}/timeline)
+func (_ Unimplemented) ListWorkTimeline(w http.ResponseWriter, r *http.Request, id int64, params ListWorkTimelineParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28740,6 +29347,133 @@ func (siw *ServerInterfaceWrapper) GetLibraryHealth(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListTagRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListTagRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTagRunsParams
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTagRuns(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTagWrites operation middleware
+func (siw *ServerInterfaceWrapper) ListTagWrites(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTagWritesParams
+
+	// ------------- Required query parameter "root_folder_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "root_folder_id", r.URL.Query(), &params.RootFolderId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "root_folder_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "root_folder_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTagWrites(w, r, runId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreTags operation middleware
+func (siw *ServerInterfaceWrapper) RestoreTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreTags(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUnidentified operation middleware
 func (siw *ServerInterfaceWrapper) ListUnidentified(w http.ResponseWriter, r *http.Request) {
 
@@ -32951,6 +33685,48 @@ func (siw *ServerInterfaceWrapper) SetImportDuplicates(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetOrphanCleanup operation middleware
+func (siw *ServerInterfaceWrapper) GetOrphanCleanup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOrphanCleanup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetOrphanCleanup operation middleware
+func (siw *ServerInterfaceWrapper) SetOrphanCleanup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetOrphanCleanup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewOrphanCleanup operation middleware
+func (siw *ServerInterfaceWrapper) PreviewOrphanCleanup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewOrphanCleanup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSettingDefinitions operation middleware
 func (siw *ServerInterfaceWrapper) ListSettingDefinitions(w http.ResponseWriter, r *http.Request) {
 
@@ -34623,6 +35399,39 @@ func (siw *ServerInterfaceWrapper) DeleteUserAPIKey(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListWantedCauses operation middleware
+func (siw *ServerInterfaceWrapper) ListWantedCauses(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWantedCausesParams
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWantedCauses(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWantedParts operation middleware
 func (siw *ServerInterfaceWrapper) ListWantedParts(w http.ResponseWriter, r *http.Request) {
 
@@ -34989,6 +35798,19 @@ func (siw *ServerInterfaceWrapper) ListWorks(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cutoff_unmet"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cutoff_unmet", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cause" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cause", r.URL.Query(), &params.Cause, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cause"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cause", Err: err})
 		}
 		return
 	}
@@ -36636,6 +37458,100 @@ func (siw *ServerInterfaceWrapper) RequestWorkSearch(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// PreviewRetag operation middleware
+func (siw *ServerInterfaceWrapper) PreviewRetag(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewRetagParams
+
+	// ------------- Required query parameter "release" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "release", r.URL.Query(), &params.Release, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "release"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "release", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewRetag(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetagWork operation middleware
+func (siw *ServerInterfaceWrapper) RetagWork(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetagWork(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRetagReleases operation middleware
+func (siw *ServerInterfaceWrapper) ListRetagReleases(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRetagReleases(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SearchWork operation middleware
 func (siw *ServerInterfaceWrapper) SearchWork(w http.ResponseWriter, r *http.Request) {
 
@@ -36867,6 +37783,61 @@ func (siw *ServerInterfaceWrapper) GetWorkTagEffects(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetWorkTagEffects(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWorkTimeline operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkTimeline(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWorkTimelineParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkTimeline(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37675,6 +38646,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/arr/imports/{id}/revert", wrapper.RevertArrImport)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/wanted/causes", wrapper.ListWantedCauses)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/works/{id}/timeline", wrapper.ListWorkTimeline)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/wanted/parts", wrapper.ListWantedParts)
 	})
 	r.Group(func(r chi.Router) {
@@ -38248,6 +39225,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/settings/import-duplicates", wrapper.SetImportDuplicates)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/settings/orphan-cleanup", wrapper.GetOrphanCleanup)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/settings/orphan-cleanup", wrapper.SetOrphanCleanup)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/settings/orphan-cleanup/preview", wrapper.PreviewOrphanCleanup)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/categories/{id}/defects", wrapper.ListCategoryDefects)
 	})
 	r.Group(func(r chi.Router) {
@@ -38261,6 +39247,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/library/findings/fix", wrapper.FixFindings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/library/tags/changes", wrapper.ListTagRuns)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/library/tags/changes/{runId}", wrapper.ListTagWrites)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/library/tags/changes/{runId}/restore", wrapper.RestoreTags)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/works/{id}/retag/releases", wrapper.ListRetagReleases)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/works/{id}/retag", wrapper.PreviewRetag)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/works/{id}/retag", wrapper.RetagWork)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/library/findings/dismiss", wrapper.DismissFindings)

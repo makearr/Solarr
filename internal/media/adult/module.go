@@ -139,6 +139,7 @@ func (Module) PlacementKey(subject media.PlacementSubject) string { return Place
 
 func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
+		RefusedPayload:      media.ProgramExtensions,
 		TargetFamily:        "video",
 		MetadataSources:     settings.DefaultAdultSources,
 		Providers:           []string{settings.SourceWikidata, settings.AdultSourceWhisparr, settings.AdultSourceStashDB, settings.AdultSourceThePornDB, settings.AdultSourceFansDB, settings.LocalSource("stash")},

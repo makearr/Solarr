@@ -89,6 +89,14 @@ type SampleFacts struct {
 // skipsRuntime are the files whose runtime says nothing: streams, disc images and transport streams.
 var skipsRuntime = map[string]bool{".flv": true, ".strm": true, ".iso": true, ".img": true, ".m2ts": true}
 
+// Stub refuses a small video nothing can clear: no length known, none measured, or a kind no runtime judges.
+func Stub(filePath string, knownMinutes int, probed bool) *model.Rejection {
+	if probed && knownMinutes > 0 && !skipsRuntime[strings.ToLower(path.Ext(filePath))] {
+		return nil
+	}
+	return reject(RuleSample, "size", "30 MB, or a known running time to judge it by", "a small file")
+}
+
 // Sample says whether a file is a sample by its runtime against the shortest a real one runs (Radarr's and Sonarr's
 // tiers): 15 s for a three-minute short, 90 s for a webisode, 5 min for half an hour, else 10 min. Zero length is a
 // sample; no runtime at all is unknown.

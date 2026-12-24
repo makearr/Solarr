@@ -37,6 +37,8 @@ type DownloadClientDeps struct {
 	Clock clock.Clock
 	// Blackholes remembers what a blackhole's settled downloads measured, across the polls that rebuild the client.
 	Blackholes *BlackholeMemo
+	// Peers is how fast Soulseek peers ran, shared with the search that ranks them.
+	Peers *download.PeerSpeeds
 }
 
 // BlackholeMemo is what a blackhole's settled downloads measured, kept by the process across polls.
@@ -119,7 +121,9 @@ func compiledDownloadClientKinds() []downloadClientKind {
 			return download.NewTorrent(blackhole.Torrent{Folders: folders(deps, connection), SaveMagnetFiles: connection.SaveMagnetFiles})
 		}},
 		{slskd.Definition(), func(deps DownloadClientDeps, connection download.Connection) download.Driver {
-			return download.NewDirect(slskd.Downloader{Client: slskd.NewClient(deps.HTTP, connection.BaseURL, connection.Credentials)})
+			return download.NewDirect(slskd.Downloader{
+				Client: slskd.NewClient(deps.HTTP, connection.BaseURL, connection.Credentials), Peers: deps.Peers, Clock: deps.Clock,
+			})
 		}},
 	}
 }

@@ -6,11 +6,14 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
+	"regexp"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/findings"
+	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -53,6 +56,11 @@ type Engine struct {
 	Rescan func(ctx context.Context, rootFolderID int64) error
 	// TagFailure is what the tag writer records when a write changed the audio.
 	TagFailure string
+	// Tagger fills and restores tags for the tag findings; FillsTags says a root's writer fills them anyway. Both optional.
+	Tagger    Tagger
+	FillsTags func(rootFolderID int64) bool
+	// Refresh asks the providers about an album again; optional.
+	Refresh func(ctx context.Context, workID int64) error
 	// Retain is how long the recycle bin keeps what a fix removes: the person's own setting.
 	Retain func() time.Duration
 
@@ -120,25 +128,59 @@ func (e *Engine) MeasureFile(ctx context.Context, file library.UnmeasuredFile) e
 	if !found || !rooted || !root.Online {
 		return nil
 	}
-	facts, err := e.Measurer.Measure(ctx, path.Join(root.Path, file.RelPath), mediatool.Measured{
-		Duration: time.Duration(probed.DurationMs) * time.Millisecond, AudioCodec: probed.AudioCodec,
-		SampleRate: probed.SampleRate, BitDepth: probed.BitDepth,
-	})
-	if err != nil {
-		return err
+	filePath := path.Join(root.Path, file.RelPath)
+	if !probed.Measured {
+		facts, err := e.Measurer.Measure(ctx, filePath, mediatool.Measured{
+			Duration: time.Duration(probed.DurationMs) * time.Millisecond, AudioCodec: probed.AudioCodec,
+			SampleRate: probed.SampleRate, BitDepth: probed.BitDepth,
+		})
+		if err != nil {
+			return err
+		}
+		if err := e.Facts.Store(ctx, file.MediaObjectID, file.SizeBytes, facts, e.Clock.Now().Unix()); err != nil {
+			return err
+		}
 	}
-	if err := e.Facts.Store(ctx, file.MediaObjectID, file.SizeBytes, facts, e.Clock.Now().Unix()); err != nil {
+	if err := e.readTags(ctx, file.MediaObjectID, filePath); err != nil {
 		return err
 	}
 	subject, found, err := e.Facts.Subject(ctx, []int64{root.ID}, e.TagFailure, file.MediaObjectID)
 	if err != nil || !found {
 		return err
 	}
-	return e.Findings.Record(ctx, observe(subject))
+	return e.Findings.Record(ctx, e.observe(subject))
 }
 
-func observe(subject library.AudioSubject) []findings.Observation {
+var discSuffix = regexp.MustCompile(`(?i)\s*[\[(]?\s*\b(disc|disk|cd)\s*\d+\s*[\])]?\s*$`)
+
+func nameKey(name string) string {
+	return titlekey.Fold(discSuffix.ReplaceAllString(name, ""), titlekey.Options{})
+}
+
+// readTags keeps what the tag checks read; a file that cannot be read keeps nothing and is asked again.
+func (e *Engine) readTags(ctx context.Context, mediaObjectID int64, filePath string) error {
+	probes, err := e.Probe.ReadTags(ctx, []string{filePath})
+	if err != nil || len(probes) != 1 || probes[0].Err != nil {
+		return nil //nolint:nilerr // unknown raises nothing; the audio facts of the same file stay
+	}
+	tags := probes[0].Tags
+	var missing []string
+	for _, field := range [][]string{{"album"}, {"albumartist", "album_artist"}, {"title"}, {"tracknumber", "track"}, {"date", "year"}} {
+		if tags.First(field...) == "" {
+			missing = append(missing, field[0])
+		}
+	}
+	return e.Facts.StoreTags(ctx, mediaObjectID, library.TagFacts{
+		AlbumKey: nameKey(tags.First("album")), AlbumArtistKey: nameKey(tags.First("albumartist", "album_artist")),
+		Missing: strings.Join(missing, " "), ReleaseGroupMBID: tags.First("musicbrainz_releasegroupid", "musicbrainz release group id"),
+	})
+}
+
+// observe judges one file: its audio, and its tags.
+func (e *Engine) observe(subject library.AudioSubject) []findings.Observation {
 	verdicts := findings.EvaluateAudio(findings.AudioFile{Facts: subject.Facts, KnownMs: subject.KnownMs, TagAudioChanged: subject.TagAudioChanged})
+	fills := e.FillsTags == nil || e.FillsTags(subject.RootFolderID)
+	verdicts = append(verdicts, findings.EmptyTags(subject.TagsMissing, fills), findings.OtherAlbum(subject.OtherReleaseGroup))
 	out := make([]findings.Observation, len(verdicts))
 	for index, verdict := range verdicts {
 		out[index] = findings.Observation{
@@ -147,6 +189,43 @@ func observe(subject library.AudioSubject) []findings.Observation {
 		}
 	}
 	return out
+}
+
+func observeAlbum(album library.AlbumSubject) []findings.Observation {
+	verdicts := findings.EvaluateAlbum(findings.AlbumFacts{
+		Year: album.Year, HasTracks: album.HasTracks, HasCover: album.HasCover, Albums: album.Albums, AlbumArtists: album.AlbumArtists,
+	})
+	out := make([]findings.Observation, len(verdicts))
+	for index, verdict := range verdicts {
+		out[index] = findings.Observation{
+			Check: verdict.Check, Kind: findings.SubjectWork, SubjectID: album.WorkID, RootFolderID: album.RootFolderID,
+			WorkID: album.WorkID, Label: album.Title, Failing: verdict.Failing, Evidence: verdict.Evidence,
+		}
+	}
+	return out
+}
+
+// evaluateAlbums judges every album on the roots; it is a small pass over the files' tags, not over the files.
+func (e *Engine) evaluateAlbums(ctx context.Context, rootIDs []int64, progress func(int)) error {
+	var afterID int64
+	for {
+		albums, err := e.Facts.Albums(ctx, rootIDs, afterID, 0, chunk)
+		if err != nil {
+			return err
+		}
+		var observations []findings.Observation
+		for _, album := range albums {
+			observations = append(observations, observeAlbum(album)...)
+		}
+		if err := e.Findings.Record(ctx, observations); err != nil {
+			return err
+		}
+		progress(len(albums))
+		if len(albums) < chunk {
+			return nil
+		}
+		afterID = albums[len(albums)-1].WorkID
+	}
 }
 
 // Evaluate judges every measured file on the online roots again; progress is told how many files each chunk held.
@@ -166,13 +245,16 @@ func (e *Engine) Evaluate(ctx context.Context, afterID int64, progress func(int)
 		}
 		var observations []findings.Observation
 		for _, subject := range subjects {
-			observations = append(observations, observe(subject)...)
+			observations = append(observations, e.observe(subject)...)
 		}
 		if err := e.Findings.Record(ctx, observations); err != nil {
 			return afterID, fmt.Errorf("librarycheck: %w", err)
 		}
 		progress(len(subjects))
 		if len(subjects) < chunk {
+			if err := e.evaluateAlbums(ctx, ids, progress); err != nil {
+				return afterID, fmt.Errorf("librarycheck: %w", err)
+			}
 			return 0, nil
 		}
 		afterID = subjects[len(subjects)-1].MediaObjectID

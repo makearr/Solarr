@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/identify/findings"
 	"github.com/makearr/Solarr/internal/platform/listfilter"
 )
 
@@ -21,6 +22,11 @@ var WorkFields = map[string]listfilter.Field{
 	"verified":  {Kind: listfilter.Bool},
 	// catalogue_only is a release MusicBrainz does not list.
 	"catalogue_only": {Kind: listfilter.Bool},
+	// finding is a library check with an open finding about the work or one of its files.
+	"finding": {Kind: listfilter.Enum, Valid: func(value string) bool {
+		_, known := findings.Lookup(findings.Key(value))
+		return known
+	}},
 	// profile is a quality profile's id: the work has an item that follows it.
 	"profile": {Kind: listfilter.Enum, Valid: func(value string) bool {
 		id, err := strconv.ParseInt(value, 10, 64)
@@ -87,6 +93,8 @@ func addWorkConditions(predicates *store.Predicates, conditions []listfilter.Con
 			fragment, arguments = condition.SQL(listfilter.Bool, "NOT "+unverifiedColumn)
 		case "catalogue_only":
 			fragment, arguments = condition.SQL(listfilter.Bool, catalogueOnlyColumn)
+		case "finding":
+			fragment, arguments = existsText(condition, "FROM finding f WHERE f.work_id = work.id AND f.work_id <> 0 AND f.state = 'open'", "f.check_key")
 		case "profile":
 			id, _ := strconv.ParseInt(condition.Value, 10, 64)
 			fragment, arguments = "EXISTS (SELECT 1 FROM desired_item pd WHERE pd.work_id = work.id AND pd.profile_id = ?)", []any{id}

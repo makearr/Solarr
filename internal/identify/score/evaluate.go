@@ -14,6 +14,7 @@ func Evaluate(profile Profile, facts Facts, preferred []string) model.Decision {
 	if len(facts.File.LossyOrigin) > 0 {
 		components = append(components, model.ScoreComponent{Rule: model.ScoreLossyOrigin, Label: "Made from a lossy file", Levels: facts.File.LossyOrigin})
 	}
+	components = append(components, evaluateFastPeer(facts)...)
 
 	return model.Decision{
 		Outcome:    outcome,

@@ -26,6 +26,7 @@ import (
 	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/storage"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
+	"github.com/makearr/Solarr/internal/acquiring/download"
 	"github.com/makearr/Solarr/internal/acquiring/indexer/spec"
 	"github.com/makearr/Solarr/internal/acquiring/plan"
 	"github.com/makearr/Solarr/internal/acquiring/poll"
@@ -43,7 +44,6 @@ import (
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/jobs/cachebudget"
 	"github.com/makearr/Solarr/internal/media"
-	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/metadata/acoustid"
 	"github.com/makearr/Solarr/internal/metadata/anilist"
 	"github.com/makearr/Solarr/internal/metadata/imdbdata"
@@ -104,6 +104,8 @@ type process struct {
 	backfillOnce sync.Once
 	// blackholes keeps what blackhole downloads measured, because every poll builds its clients anew.
 	blackholes connect.BlackholeMemo
+	// peers is how fast Soulseek peers ran, learnt by the slskd client and read by its search.
+	peers download.PeerSpeeds
 	// transports keeps the sockets of each download client and indexer between the calls that rebuild their clients.
 	transports httpx.Transports
 	// extraMedia are media types a test registers beside the built-in ones (revision 2's R1.9 proof).
@@ -723,7 +725,7 @@ func (p *process) startJobs(ctx context.Context) error {
 		p.registerDownloadWatchJob, p.registerFollowJob, p.registerFranchiseExpandJob, p.registerArrPushJob,
 		p.registerArrPullJob, p.registerProwlarrSyncJob, p.registerImportListJob, p.registerDiscoverJob,
 		p.registerTranscodeJobs, p.registerImportJob, p.registerLinkJob, p.registerMoverJob,
-		p.registerPeopleJobs, p.registerOrganisationLogoJob, p.registerSubtitleJob, p.registerCoverJobs,
+		p.registerPeopleJobs, p.registerOrganisationLogoJob, p.registerOrphanJob, p.registerSubtitleJob, p.registerCoverJobs,
 		p.registerPlanJobs, p.registerCutoffJob, p.registerCacheJob, p.registerLibraryCheckJobs,
 	} {
 		if err := register(registry, executor); err != nil {
@@ -945,6 +947,10 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		SystemHealth:           p.systemHealth(),
 		Blocklist:              acquire.Blocklist{Store: library.NewBlocklistStore(p.library)},
 		History:                acquire.History{History: statistics.NewHistory(p.statistics)},
+		Timeline: acquire.Timeline{
+			Library: library.NewTimeline(library.NewDesired(p.library)), Statistics: statistics.NewTimeline(p.statistics),
+		},
+		Orphans: acquire.Orphans{Finder: p.orphanFinder()},
 		Queue: acquire.Queue{
 			Poll: p.pollJob(), Ready: library.NewReadyQueue(p.library),
 			Describer: p.newDescriber, WorkOf: p.newWorkLookup, Clock: clock.NewSystem(), Memo: &acquire.SnapshotMemo{},
@@ -1021,7 +1027,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		UnidentifiedResolver: review.UnidentifiedResolver{
 			Unidentified: library.NewUnidentified(p.library), Identity: library.NewIdentity(p.library), Attempts: library.NewAttempts(p.library), Cache: p.cache,
 			PlacingFiles: workcatalog.MediaTypes{Registry: p.media}.PlacingFilesOf, Clock: clock.NewSystem(),
-			Rematchers: map[string]media.Rematching{string(music.MediaType): p.musicFiles()},
+			Rematching: workcatalog.MediaTypes{Registry: p.media}.RematchingOf,
 			Moves:      p.renameEngine(), FS: p.fsys, Objects: library.NewPhysical(p.library),
 		},
 		Artwork: persons.Artwork{Artworks: library.NewArtworks(p.library), Works: library.NewWorks(p.library)},
@@ -1061,6 +1067,8 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		Ignores:     review.Ignores{Store: library.NewRecommendations(p.library)},
 		FileDefects: review.FileDefects{Defects: library.NewFileDefects(p.library), Desired: library.NewDesired(p.library), Recycler: p.fileRemover()},
 		Findings:    p.findingsAPI(),
+		TagChanges:  p.tagChangesAPI(),
+		Retag:       p.retagAPI(),
 		IncompleteDiscographies: monitoring.IncompleteDiscographies{
 			Coverage: statistics.NewRollup(p.statistics), People: library.NewPeople(p.library),
 		},

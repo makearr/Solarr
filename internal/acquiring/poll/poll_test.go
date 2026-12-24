@@ -3,6 +3,7 @@ package poll_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -42,6 +43,14 @@ type fakeClient struct {
 	leaves bool
 	// removeErr fails every removal.
 	removeErr error
+	// retried and retryErr are what Retry was asked and answers.
+	retried  []string
+	retryErr error
+}
+
+func (f *fakeClient) Retry(_ context.Context, clientRef string) error {
+	f.retried = append(f.retried, clientRef)
+	return f.retryErr
 }
 
 func (f *fakeClient) LeavesFilesOnRemove() bool { return f.leaves }
@@ -1321,6 +1330,52 @@ func TestPoll_ALocalClientErrorKeepsTheDownloadWaiting(t *testing.T) {
 	}
 }
 
+// What fails after a sign-out is asked for again once, from the same peer, and only a refusal fails the release.
+func TestPoll_AFailureAfterASignOutIsAskedForAgain(t *testing.T) {
+	offline := download.Download{ClientRef: "nzo-1", Name: "x", State: download.StateFailed, Error: download.OfflineError, LocalError: true}
+	failed := download.Download{ClientRef: "nzo-1", Name: "x", State: download.StateFailed, Error: "Completed, Errored"}
+	for name, tc := range map[string]struct {
+		answer  error
+		state   string
+		message string
+		retries int
+	}{
+		"the peer takes it":           {nil, poll.StateDownloading, "", 1},
+		"the client is not reachable": {errors.New("timeout"), poll.StateDownloading, download.OfflineError, 1},
+		"the peer refuses":            {download.ErrRefused, poll.StateFailed, "Completed, Errored", 1},
+	} {
+		e := newEnv(t)
+		sent := e.send(t, "nzo-1")
+		e.client.retryErr = tc.answer
+		e.client.downloads = []download.Download{offline}
+		e.run(t)
+		e.client.downloads = []download.Download{failed}
+		_ = e.job().Run(t.Context(), jobs.Job{Type: poll.JobType}) // the unreachable client is the run's error
+		got := e.state(t, sent.ID)
+		if got.State != tc.state || got.LastError != tc.message || len(e.client.retried) != tc.retries {
+			t.Errorf("%s: %s %q, retried %v", name, got.State, got.LastError, e.client.retried)
+		}
+	}
+}
+
+func TestPoll_ASignOutLeavesNoMessageAndNoStallClock(t *testing.T) {
+	e := newEnv(t)
+	sent := e.send(t, "nzo-1")
+	if err := e.acquisitions.SetStall(t.Context(), sent.ID, library.StallState{LeftBytes: 5, ProgressAt: 1, CheckedAt: 1}); err != nil {
+		t.Fatal(err)
+	}
+	e.client.downloads = []download.Download{{ClientRef: "nzo-1", Name: "x", State: download.StateFailed, Error: download.OfflineError, LocalError: true}}
+	e.run(t)
+	if _, found, err := e.acquisitions.Stall(t.Context(), sent.ID); err != nil || found {
+		t.Errorf("stall clock kept: %v %v", found, err)
+	}
+	e.client.downloads = []download.Download{{ClientRef: "nzo-1", Name: "x", State: download.StateQueued}}
+	e.run(t)
+	if got := e.state(t, sent.ID); got.State != poll.StateDownloading || got.LastError != "" || len(e.client.retried) != 0 {
+		t.Errorf("= %s %q, retried %v", got.State, got.LastError, e.client.retried)
+	}
+}
+
 // A client whose folder is shared between downloads names the files this one brought, and only those are imported.
 func TestPoll_ADownloadInASharedFolderImportsOnlyItsOwnFiles(t *testing.T) {
 	e := newEnv(t)
@@ -1393,5 +1448,23 @@ func TestPoll_AVanishedDownloadWithItsFilesStillThereWaits(t *testing.T) {
 		if !stillThere && got.State != poll.StateFailed {
 			t.Errorf("files gone: %s, want FAILED", got.State)
 		}
+	}
+}
+
+func TestPoll_NothingIsAskedForAgainWhileNothingMayBeSent(t *testing.T) {
+	e := newEnv(t)
+	sent := e.send(t, "nzo-1")
+	held := e.jobWith(func(config *poll.Config) { config.MayRetry = func() bool { return false } })
+	for _, entry := range []download.Download{
+		{ClientRef: "nzo-1", Name: "x", State: download.StateFailed, Error: download.OfflineError, LocalError: true},
+		{ClientRef: "nzo-1", Name: "x", State: download.StateFailed, Error: "Completed, Errored"},
+	} {
+		e.client.downloads = []download.Download{entry}
+		if err := held.Run(t.Context(), jobs.Job{Type: poll.JobType}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := e.state(t, sent.ID); got.State == poll.StateFailed || got.LastError != download.OfflineError || len(e.client.retried) != 0 {
+		t.Errorf("%s %q, retried %v; want it left waiting", got.State, got.LastError, e.client.retried)
 	}
 }

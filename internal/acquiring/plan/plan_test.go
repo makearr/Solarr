@@ -22,7 +22,7 @@ func TestDecideMissingGapIsEligibleNow(t *testing.T) {
 	release := time.Date(2019, time.May, 3, 0, 0, 0, 0, time.UTC).Unix()
 	want := Entry{
 		ItemID: 7, Class: ClassMissing, Priority: 20*1000 - 100, ReleaseDate: &release,
-		EligibleAfter: release + int64(releaseGrace/time.Second), QueuedSince: testNow.Unix(),
+		EligibleAfter: release + int64(ReleaseGrace/time.Second), QueuedSince: testNow.Unix(),
 	}
 	assertEntry(t, got, want)
 }

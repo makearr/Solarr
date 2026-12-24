@@ -326,6 +326,7 @@ func readDirectory(
 		file := File{
 			RelPath: childRelative, SizeBytes: info.Size, ModTime: info.ModTime,
 			Class: classify(childRelative, info.Size, opts.MediaSizeFloorBytes, opts.Books),
+			Small: smallVideo(childRelative, info.Size),
 		}
 		if file.Class == ClassMedia {
 			media = append(media, file)
@@ -431,7 +432,7 @@ func (w *walkerRun) subtitlesBelow(relative string, depth int) []File {
 			continue
 		}
 		if class := classify(childRelative, info.Size, w.opts.MediaSizeFloorBytes, w.opts.Books); class == ClassSubtitle {
-			files = append(files, File{RelPath: childRelative, SizeBytes: info.Size, ModTime: info.ModTime, Class: class})
+			files = append(files, File{RelPath: childRelative, SizeBytes: info.Size, ModTime: info.ModTime, Class: class, Small: smallVideo(childRelative, info.Size)})
 		}
 	}
 	return files

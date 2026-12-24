@@ -63,6 +63,13 @@ var episodic = regexp.MustCompile(`(?i)\bS\d{1,2}(E\d{1,4})?\b|\b\d{1,2}x\d{2}\b
 type Indexer struct {
 	indexer.Base
 	clock clock.Clock
+	peers *download.PeerSpeeds
+}
+
+// WithPeers answers the indexer ranking each peer by the speed its transfers were seen to run at.
+func (i Indexer) WithPeers(peers *download.PeerSpeeds) Indexer {
+	i.peers = peers
+	return i
 }
 
 var _ indexer.Driver = Indexer{}
@@ -98,7 +105,9 @@ type response struct {
 	Username          string `json:"username"`
 	HasFreeUploadSlot bool   `json:"hasFreeUploadSlot"`
 	QueueLength       int    `json:"queueLength"`
-	Files             []file `json:"files"`
+	// UploadSpeed is the peer's own average in bytes a second, as the network reports it.
+	UploadSpeed int64  `json:"uploadSpeed"`
+	Files       []file `json:"files"`
 }
 
 type file struct {
@@ -149,7 +158,13 @@ func (i Indexer) Search(ctx context.Context, request indexer.SearchRequest) ([]i
 	if err := i.GetJSON(ctx, i.BaseURL+"/api/v0/searches/"+id+"/responses", &responses); err != nil {
 		return nil, fmt.Errorf("soulseek: search responses: %w", err)
 	}
-	return indexer.Keep(request, Releases(responses, text, i.clock.Now())), nil
+	now := i.clock.Now()
+	for n, peer := range responses {
+		if seen, ok := i.peers.Of(peer.Username, now); ok {
+			responses[n].UploadSpeed = seen
+		}
+	}
+	return indexer.Keep(request, Releases(responses, text, now)), nil
 }
 
 // forget deletes the finished search from slskd, so its searches page does not fill up; a failure is only clutter.
@@ -334,7 +349,7 @@ func release(peer response, found group, at time.Time) (indexer.RawItem, bool) {
 	}
 	return indexer.RawItem{
 		Title: found.title, GUID: guid, Link: linkScheme + base64.RawURLEncoding.EncodeToString(encoded),
-		Categories: found.categories, SizeBytes: size, PublishedAt: at, Seeders: seeders, Peers: seeders + peer.QueueLength,
+		Categories: found.categories, SizeBytes: size, PublishedAt: at, Seeders: seeders, Peers: seeders + peer.QueueLength, PeerBytesPerSec: peer.UploadSpeed,
 	}, true
 }
 
