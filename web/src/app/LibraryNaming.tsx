@@ -328,6 +328,12 @@ export function LibraryNaming() {
             onChange={(checked) => setTaggingDraft({ ...taggingDraft, copy_linked_files: checked })}
           />
           <Toggle
+            label={t("libraryNaming.fillEmptyTags")}
+            help={t("libraryNaming.fillEmptyTagsHelp")}
+            checked={taggingDraft.fill_empty ?? true}
+            onChange={(checked) => setTaggingDraft({ ...taggingDraft, fill_empty: checked })}
+          />
+          <Toggle
             label={t("libraryNaming.checkTheAudioAfterTagging")}
             help={t("libraryNaming.tagsACopyAndKeepsIt")}
             checked={taggingDraft.verify_audio ?? true}

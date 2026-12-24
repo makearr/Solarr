@@ -56,6 +56,7 @@ export function pushClientError(text: string) {
 /** What a problem body says to a person: its detail, else its title. */
 export function problemText(error: unknown): string {
   const problem = error as { detail?: unknown; title?: unknown; type?: unknown } | null | undefined;
+  if (problem?.type === "safe-mode") return t("safeMode.refused");
   if (problem?.type === "spoken-word") return t("problem.spokenWord");
   const transcode: Record<string, MessageKey | undefined> = {
     "transcode-read-only": "transcode.now.readOnly",

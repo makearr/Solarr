@@ -57,6 +57,8 @@ type MediaTypeInfo struct {
 	DuplicatesByName bool
 	// VideoFiles says the type's files are video, so the similar-videos report applies.
 	VideoFiles bool
+	// RetagsReleases says an album can be retagged to another of its releases.
+	RetagsReleases bool
 	// AdoptsVideoWorks says a library of the type takes another video type's work moved into it, as its own.
 	AdoptsVideoWorks bool
 	// ExtraFiles is the type's "Import Extra Files" for a library that has not chosen; both fields are set.
@@ -194,7 +196,7 @@ func (s *Server) ListMediaTypes(w http.ResponseWriter, _ *http.Request) {
 				MonitorOptions: choiceViews(info.MonitorOptions), SearchTerms: choiceViews(info.SearchTerms),
 				WorkImage: gen.MediaTypeInfoWorkImage(info.WorkImage), WantedGrain: gen.MediaTypeInfoWantedGrain(info.WantedGrain),
 				AddKinds: choiceViews(info.AddKinds), CommitsHeldImports: info.CommitsHeldImports, CommitGuessFloor: &info.GuessFloor,
-				DuplicatesByName: info.DuplicatesByName, VideoFiles: info.VideoFiles, AdoptsVideoWorks: info.AdoptsVideoWorks, Kinds: kindViews(info.Kinds),
+				DuplicatesByName: info.DuplicatesByName, VideoFiles: info.VideoFiles, RetagsReleases: info.RetagsReleases, AdoptsVideoWorks: info.AdoptsVideoWorks, Kinds: kindViews(info.Kinds),
 				FileSettings: fileSettingViews(info.FileSettings), ScanMonitor: scanMonitorView(info.ScanMonitor),
 				UnidentifiedRetry: strPtr(info.UnidentifiedRetry), SearchesLibrary: info.SearchesLibrary,
 				CoverSources: info.CoverSources, ReleaseFilters: info.ReleaseFilters, PartCoverage: info.PartCoverage, PreviewableSettings: nonNil(info.PreviewableSettings),

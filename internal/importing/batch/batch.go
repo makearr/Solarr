@@ -56,9 +56,6 @@ func WaitToPlace(decision library.UnitDecision, workID int64, err error) library
 	return decision
 }
 
-// VideoSizeFloorBytes keeps a sample or a stub out of a video import: smaller than any real episode or film.
-const VideoSizeFloorBytes = 30 << 20
-
 // Request is one walked batch of units a media type identifies and places in its own way.
 type Request struct {
 	SessionID int64

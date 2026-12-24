@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/makearr/Solarr/cmd/solarr/adapters/persons"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -46,6 +48,13 @@ func (p *process) libraryChecks() *librarycheck.Engine {
 		TagFailure: library.TagWriteAudioChanged,
 		Rescan:     p.rescanRoot,
 		Retain:     func() time.Duration { return p.cache.Snapshot().RecycleBinLimits().MaxAge() },
+		Tagger:     findingTagger{p},
+		FillsTags:  p.writerFillsTags,
+		Refresh: func(ctx context.Context, workID int64) error {
+			refresher := persons.WorkRefresher{Works: library.NewWorks(p.library), Refreshing: workcatalog.MediaTypes{Registry: p.media}.RefreshingOf}
+			_, err := refresher.RefreshWork(ctx, workID)
+			return err
+		},
 	}
 	return p.checks
 }
@@ -117,7 +126,7 @@ func findingRow(one library.Finding) apiserver.FindingRow {
 	return apiserver.FindingRow{
 		ID: one.ID, SubjectID: one.SubjectID, RootFolderID: one.RootFolderID, WorkID: one.WorkID, CreatedAt: one.CreatedAt,
 		ResolvedAt: one.ResolvedAt, Check: one.Check, Kind: one.Kind, State: one.State, Path: one.Label, BatchID: one.BatchID,
-		Evidence: one.Evidence,
+		Evidence: one.Evidence, AskedAt: one.AskedAt,
 	}
 }
 
@@ -186,7 +195,7 @@ func (l libraryFindings) FindingsRun(ctx context.Context, batchID string, undo b
 		return apiserver.FindingsRunReport{}, err
 	}
 	state, err := l.engine.RunState(ctx, batchID, undo, findingID, active)
-	return apiserver.FindingsRunReport{Finished: state.Finished, Lost: state.Lost, Done: state.Outcome.Done, Kept: state.Outcome.Kept}, err
+	return apiserver.FindingsRunReport{Finished: state.Finished, Lost: state.Lost, Done: state.Outcome.Done, Asked: state.Outcome.Asked, Kept: state.Outcome.Kept}, err
 }
 
 // openFindings is how many library problems are open anywhere.

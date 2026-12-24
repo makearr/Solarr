@@ -27,6 +27,8 @@ type UnmeasuredAudio struct {
 	AudioCodec    string
 	SampleRate    int
 	BitDepth      int
+	// Measured says the audio is known and only the tags are still to be read.
+	Measured bool
 }
 
 // ListUnmeasured pages through the files of the roots never measured, or changed since, by id.
@@ -46,6 +48,7 @@ func (a AudioFacts) ListUnmeasured(ctx context.Context, rootFolderIDs []int64, a
 		files[index] = UnmeasuredAudio{
 			MediaObjectID: row.ID, SizeBytes: row.SizeBytes, RootFolderID: row.RootFolderID, RelPath: row.RelPath,
 			DurationMs: row.DurationMs, AudioCodec: row.AudioCodec, SampleRate: int(row.SampleRate), BitDepth: int(row.BitDepth),
+			Measured: row.Measured != 0,
 		}
 	}
 	return files, nil
@@ -87,6 +90,10 @@ type AudioSubject struct {
 	KnownMs         int64
 	TagAudioChanged bool
 	Facts           audiotruth.Facts
+	// TagsMissing names the basic fields the file leaves empty, space separated.
+	TagsMissing string
+	// OtherReleaseGroup says the file's release group id is not one its album is known by.
+	OtherReleaseGroup bool
 }
 
 // Subjects pages through the measured files of the roots by id; tagFailure is what the tag writer records when the
@@ -110,7 +117,7 @@ func (a AudioFacts) subjects(ctx context.Context, rootFolderIDs []int64, tagFail
 		return nil, err
 	}
 	rows, err := librarydb.New(a.store.Read()).ListAudioFacts(ctx, librarydb.ListAudioFactsParams{
-		TagFailure: nullString(tagFailure), AfterID: afterID, RootFolderIds: string(roots), OnlyID: onlyID, PageSize: int64(limit),
+		TagFailure: nullString(tagFailure), GroupProvider: releaseGroupProvider, AfterID: afterID, RootFolderIds: string(roots), OnlyID: onlyID, PageSize: int64(limit),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("library: list audio facts: %w", err)
@@ -120,6 +127,7 @@ func (a AudioFacts) subjects(ctx context.Context, rootFolderIDs []int64, tagFail
 		subject := AudioSubject{
 			MediaObjectID: row.MediaObjectID, RootFolderID: row.RootFolderID, RelPath: row.RelPath, WorkID: row.WorkID,
 			KnownMs: row.KnownMs, TagAudioChanged: row.TagAudioChanged != 0,
+			TagsMissing: row.TagsMissing, OtherReleaseGroup: row.OtherReleaseGroup != 0,
 			Facts: audiotruth.Facts{
 				ContainerMs: row.ContainerMs, Lossless: row.Lossless != 0, DSD: row.Dsd != 0, Decoded: row.Decoded != 0,
 				DecodedMs: row.DecodedMs, SilenceMs: row.SilenceMs, DecodeErrors: row.DecodeErrors,
@@ -130,6 +138,58 @@ func (a AudioFacts) subjects(ctx context.Context, rootFolderIDs []int64, tagFail
 			return nil, fmt.Errorf("library: audio facts %d: %w", row.MediaObjectID, err)
 		}
 		out[index] = subject
+	}
+	return out, nil
+}
+
+// releaseGroupProvider names a music work's release group id.
+const releaseGroupProvider = "musicbrainz:release-group"
+
+// TagFacts is what one file's tags say, as the tag checks read them.
+type TagFacts struct{ AlbumKey, AlbumArtistKey, Missing, ReleaseGroupMBID string }
+
+// StoreTags keeps what a file's tags say.
+func (a AudioFacts) StoreTags(ctx context.Context, mediaObjectID int64, facts TagFacts) error {
+	err := a.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).UpsertTagFacts(ctx, librarydb.UpsertTagFactsParams{
+			MediaObjectID: mediaObjectID, AlbumKey: facts.AlbumKey, AlbumArtistKey: facts.AlbumArtistKey,
+			Missing: facts.Missing, ReleaseGroupMbid: facts.ReleaseGroupMBID,
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("library: store tag facts %d: %w", mediaObjectID, err)
+	}
+	return nil
+}
+
+// AlbumSubject is one music album with what the checks of a whole album read.
+type AlbumSubject struct {
+	WorkID, RootFolderID int64
+	Title                string
+	Year                 int64
+	HasTracks, HasCover  bool
+	// Albums and AlbumArtists count the different names its files carry.
+	Albums, AlbumArtists int64
+}
+
+// Albums pages through the music albums with a file on the roots, by work id; onlyID narrows to one.
+func (a AudioFacts) Albums(ctx context.Context, rootFolderIDs []int64, afterID, onlyID int64, limit int) ([]AlbumSubject, error) {
+	roots, err := json.Marshal(rootFolderIDs)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := librarydb.New(a.store.Read()).ListAlbumSubjects(ctx, librarydb.ListAlbumSubjectsParams{
+		AfterID: afterID, OnlyID: onlyID, RootFolderIds: string(roots), PageSize: int64(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: list album subjects: %w", err)
+	}
+	out := make([]AlbumSubject, len(rows))
+	for index, row := range rows {
+		out[index] = AlbumSubject{
+			WorkID: row.WorkID, RootFolderID: row.RootFolderID, Title: row.CanonicalTitle, Year: row.Year,
+			HasTracks: row.HasTracks != 0, HasCover: row.HasCover != 0, Albums: row.Albums, AlbumArtists: row.AlbumArtists,
+		}
 	}
 	return out, nil
 }

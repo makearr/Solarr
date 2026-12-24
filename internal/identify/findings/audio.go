@@ -17,22 +17,22 @@ type AudioFile struct {
 	TagAudioChanged bool
 }
 
-// AudioVerdict is one check's answer for a file.
-type AudioVerdict struct {
+// Verdict is one check's answer for a file.
+type Verdict struct {
 	Check    Key
 	Failing  bool
 	Evidence []Fact
 }
 
 // EvaluateAudio answers every audio check that can tell; a check whose fact is unknown is left out.
-func EvaluateAudio(file AudioFile) []AudioVerdict {
+func EvaluateAudio(file AudioFile) []Verdict {
 	facts := file.Facts
-	var out []AudioVerdict
+	var out []Verdict
 	add := func(check Key, failing bool, evidence ...Fact) {
 		if !failing {
 			evidence = nil
 		}
-		out = append(out, AudioVerdict{Check: check, Failing: failing, Evidence: evidence})
+		out = append(out, Verdict{Check: check, Failing: failing, Evidence: evidence})
 	}
 	if facts.Decoded {
 		add(AudioCorrupt, facts.Corrupt(), Fact{"decode_errors", strconv.FormatInt(facts.DecodeErrors, 10)})

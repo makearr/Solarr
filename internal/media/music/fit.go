@@ -17,7 +17,7 @@ var _ batch.Fitter = Importer{}
 func (Importer) Fit(unit inspect.Unit) float64 {
 	if isVideoUnit(unit) {
 		// A clip too small for a film or an episode is a stub or a short scene, not a concert film another type passed over.
-		if !slices.ContainsFunc(unit.Media, func(file inspect.File) bool { return file.SizeBytes >= batch.VideoSizeFloorBytes }) {
+		if !slices.ContainsFunc(unit.Media, func(file inspect.File) bool { return file.SizeBytes >= inspect.VideoSizeFloorBytes }) {
 			return 0
 		}
 		return batch.FitFallback

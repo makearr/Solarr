@@ -6694,6 +6694,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/tags/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the tag writer changed, run by run, newest first, with the last week's totals. */
+        get: operations["listTagRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/tags/changes/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        /** Every value one run changed under one root folder, before and after. */
+        get: operations["listTagWrites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/tags/changes/{runId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a run's earlier values back, or with redo write them again; a value the file no longer holds is left alone (manage access). */
+        post: operations["restoreTags"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/works/{id}/retag/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** The releases an album's files can be retagged to, as the metadata provider lists them (manage access). */
+        get: operations["listRetagReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/works/{id}/retag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** Per file, what retagging to the release would change, or why the file is left alone (manage access). */
+        get: operations["previewRetag"];
+        put?: never;
+        /** Write the previewed changes of the listed files; a file or release that no longer matches its token is left alone (manage access). */
+        post: operations["retagWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/findings/dismiss": {
         parameters: {
             query?: never;
@@ -10258,6 +10352,8 @@ export interface components {
             duplicates_by_name: boolean;
             /** @description The type's files are video, so the similar-videos report applies to its libraries. */
             video_files: boolean;
+            /** @description An album's files can be moved to another release's numbering and details. */
+            retags_releases: boolean;
             /** @description A library of the type takes a work of another video type moved into it: the work leaves its type, its files are identified again there, and the move job can move it back. */
             adopts_video_works: boolean;
             /** @description The File Management settings that mean something for the type, one left out is not offered. The rest of File Management is the same for every type. */
@@ -14142,6 +14238,8 @@ export interface components {
             navidrome: boolean;
             /** @description A file a download (a torrent being seeded) still links to is never rewritten in place. Off, it waits until the download is removed; on, a separate copy is tagged and swapped in, which costs the file's size twice while the download exists. */
             copy_linked_files: boolean;
+            /** @description Write the album, artist, title, numbering, date and genre only where a file has none; on unless switched off. Absent in a change keeps what the library has. */
+            fill_empty?: boolean;
             /** @description Tag a copy and keep it only when its audio packets equal the original's; on unless switched off. Absent in a change keeps what the library has. */
             verify_audio?: boolean;
         };
@@ -15736,6 +15834,11 @@ export interface components {
             id: number;
             check: string;
             nature: components["schemas"]["FindingNature"];
+            /**
+             * @description What a fix of it does.
+             * @enum {string}
+             */
+            action: "" | "replace" | "fill_tags" | "refresh";
             fixable: boolean;
             state: components["schemas"]["FindingState"];
             /** Format: int64 */
@@ -15754,6 +15857,11 @@ export interface components {
             created_at: number;
             /** Format: int64 */
             resolved_at?: number;
+            /**
+             * Format: int64
+             * @description When a fix last asked the providers about it.
+             */
+            asked_at?: number;
             /** @description The fix run that closed it; what undo takes. */
             batch_id?: string;
         };
@@ -15807,6 +15915,99 @@ export interface components {
             /** Format: int64 */
             finding_id?: number;
         };
+        TagRun: {
+            /** Format: int64 */
+            id: number;
+            run_id: string;
+            /** Format: int64 */
+            root_folder_id: number;
+            root_folder: string;
+            /** @enum {string} */
+            kind: "write" | "retag" | "fix";
+            /** Format: int64 */
+            files: number;
+            /** Format: int64 */
+            fields: number;
+            /** Format: int64 */
+            undone: number;
+            /** Format: int64 */
+            at: number;
+        };
+        TagRunPage: {
+            items: components["schemas"]["TagRun"][];
+            next_cursor?: string;
+            /**
+             * Format: int64
+             * @description Values changed in the last seven days and not undone.
+             */
+            week_fields: number;
+            /** Format: int64 */
+            week_files: number;
+        };
+        TagWrite: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            media_object_id: number;
+            path: string;
+            /** @description A tag name */
+            field: string;
+            /** @description Empty when the file had no such value. */
+            before: string;
+            after: string;
+            undone: boolean;
+            /** @description An undo found another file */
+            replaced: boolean;
+        };
+        TagWritePage: {
+            items: components["schemas"]["TagWrite"][];
+            next_cursor?: string;
+        };
+        RetagRelease: {
+            mbid: string;
+            title: string;
+            disambiguation: string;
+            status: string;
+            date: string;
+            country: string;
+            label: string;
+            catalogue_number: string;
+            barcode: string;
+            discs: number;
+            tracks: number;
+        };
+        RetagFile: {
+            /** Format: int64 */
+            media_object_id: number;
+            /** Format: int64 */
+            root_folder_id: number;
+            rel_path: string;
+            changes: {
+                field: string;
+                before: string;
+                after: string;
+            }[];
+            /** @enum {string} */
+            skip: "" | "unplaced" | "read_only" | "linked" | "unreadable";
+            token: string;
+        };
+        RetagRequest: {
+            release: string;
+            files: {
+                /** Format: int64 */
+                media_object_id: number;
+                /** Format: int64 */
+                root_folder_id: number;
+                token: string;
+            }[];
+        };
+        TagRestoreRequest: {
+            /** Format: int64 */
+            root_folder_id: number;
+            /** @description Only these files; absent means every file of the run. */
+            media_object_ids?: number[];
+            redo?: boolean;
+        };
         FindingsKept: {
             reason: string;
             count: number;
@@ -15816,6 +16017,8 @@ export interface components {
             /** @description The run's report went with a restart; done counts what of it can still be undone. */
             lost: boolean;
             done: number;
+            /** @description Albums the providers were asked about again; their findings stay open until a check passes. */
+            asked: number;
             kept: components["schemas"]["FindingsKept"][];
         };
         DefectPage: {
@@ -28084,6 +28287,167 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listTagRuns: {
+        parameters: {
+            query?: {
+                category_id?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagRunPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listTagWrites: {
+        parameters: {
+            query: {
+                root_folder_id: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagWritePage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    restoreTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagRestoreRequest"];
+            };
+        };
+        responses: {
+            /** @description The restore is queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listRetagReleases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The releases; none when the work has no release group. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetagRelease"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    previewRetag: {
+        parameters: {
+            query: {
+                release: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per file of the work. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetagFile"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    retagWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetagRequest"];
+            };
+        };
+        responses: {
+            /** @description The retag is queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     dismissFindings: {
@@ -28138,6 +28502,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     getFindingsRun: {

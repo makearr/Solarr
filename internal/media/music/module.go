@@ -193,6 +193,7 @@ func (Module) Descriptor() media.Descriptor {
 		Kinds:              libraryKinds,
 		CommitsHeldImports: true,
 		DuplicatesByName:   true,
+		RetagsReleases:     true,
 		// Lidarr's: off, and when on lyrics, cue sheets, rip logs and release notes.
 		ExtraFiles:        media.ExtraFilesDefault{Extensions: []string{"lrc", "cue", "log", "nfo"}},
 		FileSettings:      fileSettings,

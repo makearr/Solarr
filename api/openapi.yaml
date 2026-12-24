@@ -10096,6 +10096,115 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /library/tags/changes:
+    get:
+      operationId: listTagRuns
+      tags: [library]
+      summary: What the tag writer changed, run by run, newest first, with the last week's totals.
+      parameters:
+        - { name: category_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: A page of runs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TagRunPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /library/tags/changes/{runId}:
+    parameters:
+      - { name: runId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listTagWrites
+      tags: [library]
+      summary: Every value one run changed under one root folder, before and after.
+      parameters:
+        - { name: root_folder_id, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: A page of changes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TagWritePage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /library/tags/changes/{runId}/restore:
+    parameters:
+      - { name: runId, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: restoreTags
+      tags: [library]
+      summary: >-
+        Put a run's earlier values back, or with redo write them again; a value the file no longer holds is left alone
+        (manage access).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TagRestoreRequest" }
+      responses:
+        "202": { description: The restore is queued. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /works/{id}/retag/releases:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: listRetagReleases
+      tags: [library]
+      summary: "The releases an album's files can be retagged to, as the metadata provider lists them (manage access)."
+      responses:
+        "200":
+          description: The releases; none when the work has no release group.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/RetagRelease" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /works/{id}/retag:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: previewRetag
+      tags: [library]
+      summary: "Per file, what retagging to the release would change, or why the file is left alone (manage access)."
+      parameters:
+        - { name: release, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: One entry per file of the work.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/RetagFile" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: retagWork
+      tags: [library]
+      summary: "Write the previewed changes of the listed files; a file or release that no longer matches its token is left alone (manage access)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RetagRequest" }
+      responses:
+        "202": { description: The retag is queued. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
 
   /library/findings/dismiss:
     post:
@@ -10136,6 +10245,7 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
 
   /library/findings/runs/{batchId}:
     parameters:
@@ -14435,7 +14545,7 @@ components:
 
     MediaTypeInfo:
       type: object
-      required: [key, label, genre_tree, ratings, work, part, group, lead_people, organisation, roles, follow_options, facets, monitor_options, search_terms, work_image, wanted_grain, add_kinds, commits_held_imports, duplicates_by_name, video_files, adopts_video_works, file_settings, scan_monitor, searches_library, cover_sources, release_filters, part_coverage, previewable_settings]
+      required: [key, label, genre_tree, ratings, work, part, group, lead_people, organisation, roles, follow_options, facets, monitor_options, search_terms, work_image, wanted_grain, add_kinds, commits_held_imports, duplicates_by_name, video_files, retags_releases, adopts_video_works, file_settings, scan_monitor, searches_library, cover_sources, release_filters, part_coverage, previewable_settings]
       properties:
         key: { $ref: "#/components/schemas/MediaType" }
         label: { type: string, description: Also the default name of a library of this type. }
@@ -14507,6 +14617,7 @@ components:
           description: The least confidence "Commit anyway" places a held unit's best guess at; below it the unit is named with Identify as. 0 takes any.
         duplicates_by_name: { type: boolean, description: "A duplicate is one recording under any work, matched by artist, title and length (music); otherwise two files covering one part." }
         video_files: { type: boolean, description: "The type's files are video, so the similar-videos report applies to its libraries." }
+        retags_releases: { type: boolean, description: "An album's files can be moved to another release's numbering and details." }
         adopts_video_works: { type: boolean, description: "A library of the type takes a work of another video type moved into it: the work leaves its type, its files are identified again there, and the move job can move it back." }
         file_settings:
           type: array
@@ -18771,6 +18882,11 @@ components:
             A file a download (a torrent being seeded) still links to is never rewritten in place. Off, it waits until
             the download is removed; on, a separate copy is tagged and swapped in, which costs the file's size twice
             while the download exists.
+        fill_empty:
+          type: boolean
+          description: >-
+            Write the album, artist, title, numbering, date and genre only where a file has none; on unless switched
+            off. Absent in a change keeps what the library has.
         verify_audio:
           type: boolean
           description: >-
@@ -20516,11 +20632,12 @@ components:
 
     Finding:
       type: object
-      required: [id, check, nature, fixable, state, path, evidence, created_at]
+      required: [id, check, nature, action, fixable, state, path, evidence, created_at]
       properties:
         id: { type: integer, format: int64 }
         check: { type: string }
         nature: { $ref: "#/components/schemas/FindingNature" }
+        action: { type: string, enum: ["", replace, fill_tags, refresh], description: "What a fix of it does." }
         fixable: { type: boolean }
         state: { $ref: "#/components/schemas/FindingState" }
         category_id: { type: integer, format: int64 }
@@ -20530,6 +20647,7 @@ components:
         evidence: { type: array, items: { $ref: "#/components/schemas/FindingFact" } }
         created_at: { type: integer, format: int64 }
         resolved_at: { type: integer, format: int64 }
+        asked_at: { type: integer, format: int64, description: When a fix last asked the providers about it. }
         batch_id: { type: string, description: The fix run that closed it; what undo takes. }
 
     FindingPage:
@@ -20602,6 +20720,110 @@ components:
         batch_id: { type: string }
         finding_id: { type: integer, format: int64 }
 
+    TagRun:
+      type: object
+      required: [id, run_id, root_folder_id, root_folder, kind, files, fields, undone, at]
+      properties:
+        id: { type: integer, format: int64 }
+        run_id: { type: string }
+        root_folder_id: { type: integer, format: int64 }
+        root_folder: { type: string }
+        kind: { type: string, enum: [write, retag, fix] }
+        files: { type: integer, format: int64 }
+        fields: { type: integer, format: int64 }
+        undone: { type: integer, format: int64 }
+        at: { type: integer, format: int64 }
+
+    TagRunPage:
+      type: object
+      required: [items, week_fields, week_files]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/TagRun" } }
+        next_cursor: { type: string }
+        week_fields: { type: integer, format: int64, description: Values changed in the last seven days and not undone. }
+        week_files: { type: integer, format: int64 }
+
+    TagWrite:
+      type: object
+      required: [id, media_object_id, path, field, before, after, undone, replaced]
+      properties:
+        id: { type: integer, format: int64 }
+        media_object_id: { type: integer, format: int64 }
+        path: { type: string }
+        field: { type: string, description: A tag name, or cover. }
+        before: { type: string, description: Empty when the file had no such value. }
+        after: { type: string }
+        undone: { type: boolean }
+        replaced: { type: boolean, description: An undo found another file, or none, where the written one was. }
+
+    TagWritePage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/TagWrite" } }
+        next_cursor: { type: string }
+
+    RetagRelease:
+      type: object
+      required: [mbid, title, disambiguation, status, date, country, label, catalogue_number, barcode, discs, tracks]
+      properties:
+        mbid: { type: string }
+        title: { type: string }
+        disambiguation: { type: string }
+        status: { type: string }
+        date: { type: string }
+        country: { type: string }
+        label: { type: string }
+        catalogue_number: { type: string }
+        barcode: { type: string }
+        discs: { type: integer }
+        tracks: { type: integer }
+
+    RetagFile:
+      type: object
+      required: [media_object_id, root_folder_id, rel_path, changes, skip, token]
+      properties:
+        media_object_id: { type: integer, format: int64 }
+        root_folder_id: { type: integer, format: int64 }
+        rel_path: { type: string }
+        changes:
+          type: array
+          items:
+            type: object
+            required: [field, before, after]
+            properties:
+              field: { type: string }
+              before: { type: string }
+              after: { type: string }
+        skip: { type: string, enum: ["", unplaced, read_only, linked, unreadable] }
+        token: { type: string }
+
+    RetagRequest:
+      type: object
+      required: [release, files]
+      properties:
+        release: { type: string }
+        files:
+          type: array
+          items:
+            type: object
+            required: [media_object_id, root_folder_id, token]
+            properties:
+              media_object_id: { type: integer, format: int64 }
+              root_folder_id: { type: integer, format: int64 }
+              token: { type: string }
+
+    TagRestoreRequest:
+      type: object
+      required: [root_folder_id]
+      properties:
+        root_folder_id: { type: integer, format: int64 }
+        media_object_ids:
+          type: array
+          items: { type: integer, format: int64 }
+          description: Only these files; absent means every file of the run.
+        redo: { type: boolean }
+
     FindingsKept:
       type: object
       required: [reason, count]
@@ -20611,11 +20833,12 @@ components:
 
     FindingsRun:
       type: object
-      required: [finished, lost, done, kept]
+      required: [finished, lost, done, asked, kept]
       properties:
         finished: { type: boolean }
         lost: { type: boolean, description: The run's report went with a restart; done counts what of it can still be undone. }
         done: { type: integer }
+        asked: { type: integer, description: Albums the providers were asked about again; their findings stay open until a check passes. }
         kept: { type: array, items: { $ref: "#/components/schemas/FindingsKept" } }
 
     DefectPage:

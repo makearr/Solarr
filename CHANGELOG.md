@@ -5,6 +5,12 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The album list can be filtered by an open finding (no cover, empty tags, damaged audio and so on).
+- A video under 30 MB is no longer ignored outright: it is imported when its running time fits the known length of the film or episode. A small clip beside the full-size video is left alone.
+- Findings now also report albums without a cover or with missing details, empty tags (filled with one click, undoable), and tags that disagree across an album or name another one. A missing cover or missing details is asked for again (a bulk fix asks an album once in 30 days) and stays listed until it is there.
+- An album can be retagged to another release (deluxe to standard, a remaster): every change is previewed per file, tracks are never matched by number alone, and it can be undone. Only the files' tags change.
+- Music files that lack an album, artist, title, track or disc number, date or genre get them written (Settings > Libraries > Naming and tags > Fill empty tags, on by default). A value your files already have is kept, and so is one you changed or removed afterwards.
+- Manage > Files > Tag changes lists every value written into your files, before and after, and puts them back per run or per file. A file replaced by another one is left alone. In safe mode no tag is written, put back or retagged, and a click says so.
 - The "Finish setting up" card also covers a media server, a notification, a first backup and your *Arr apps, and each step can be hidden on its own.
 - A library's File management page offers recommended defaults: every switch it would set is listed, and only the ticked ones are saved.
 - Folders taken over from an *Arr can start read only (on by default while running beside it); each has its own switch under Storage.

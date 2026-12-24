@@ -60,13 +60,9 @@ func NewImporter(config ImporterConfig) Importer {
 	})}
 }
 
-// MediaSizeFloorBytes implements batch.SizeFloor.
-func (Importer) MediaSizeFloorBytes() int64 { return batch.VideoSizeFloorBytes }
-
 var (
 	_ batch.Importer      = Importer{}
 	_ batch.HeldCommitter = Importer{}
-	_ batch.SizeFloor     = Importer{}
 )
 
 // ResolveNamed implements works.UnitPlacer: a film's id adds the film, a scene's finds the scene.

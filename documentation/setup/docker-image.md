@@ -91,7 +91,7 @@ The ones people actually set:
 | `TZ` | `UTC` | Time zone for air dates and log timestamps |
 | `SOLARR_BASE_URL` | `/` | Path prefix behind a reverse proxy, e.g. `/solarr` |
 | `SOLARR_MODE` | `normal` | `normal`, `read_only`, `pause_downloads`, `observe` or `arr_companion` ([Solarr mode](solarr-mode.md)) |
-| `SOLARR_SAFE_MODE` | `false` | Keeps transcoding, automatic search, RSS, cutoff and \*Arr push off ([safe mode](safe-mode.md)) |
+| `SOLARR_SAFE_MODE` | `false` | Keeps transcoding, tag writing, automatic search, RSS, cutoff and \*Arr push off ([safe mode](safe-mode.md)) |
 | `SOLARR_TMDB_API_KEY` | unset | Your TMDB key; TV and movies work on less data without it |
 | `SOLARR_ACOUSTID_API_KEY` | unset | Your AcoustID key, for files with no tags at all |
 | `SOLARR_DATABASE_CACHE_SIZE_KB` | `393216` | One ceiling for the database page caches; raise it for a large library |

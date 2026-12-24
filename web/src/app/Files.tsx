@@ -8,8 +8,9 @@ import { FilesBelongsElsewhere, FilesDefective, FilesDuplicates, FilesUnidentifi
 import { Findings } from "./Findings";
 import { Import } from "./Import";
 import { RecycleBin } from "./RecycleBin";
+import { TagChanges } from "./TagChanges";
 
-export const FILES_PAGES = ["import", "unidentified", "duplicates", "defective", "findings", "belongs-elsewhere", "recycle-bin"] as const;
+export const FILES_PAGES = ["import", "unidentified", "duplicates", "defective", "findings", "tag-changes", "belongs-elsewhere", "recycle-bin"] as const;
 export type FilesPage = (typeof FILES_PAGES)[number];
 
 /** Manage > Files: what waits to be placed (imports, unidentified files), what the libraries hold wrongly (duplicates, defective files, files that belong elsewhere) and what was deleted (the recycle bin); the tab lives in the address (`?page=`), the library filter of the checks beside it (`category_id`). */
@@ -63,6 +64,7 @@ export function Files() {
         {active === "duplicates" && <FilesDuplicates />}
         {active === "defective" && <FilesDefective />}
         {active === "findings" && <Findings />}
+        {active === "tag-changes" && <TagChanges />}
         {active === "belongs-elsewhere" && <FilesBelongsElsewhere />}
         {active === "recycle-bin" && <RecycleBin />}
       </div>

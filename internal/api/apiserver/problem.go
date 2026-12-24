@@ -38,6 +38,8 @@ const (
 	TypeConflict  = "conflict"
 	// TypeSpokenWord tells the interface to word the refusal itself.
 	TypeSpokenWord = "spoken-word"
+	// TypeSafeMode is a click whose job would do nothing on this instance.
+	TypeSafeMode = "safe-mode"
 	// The transcode refusals the interface words itself.
 	TypeTranscodeReadOnly     = "transcode-read-only"
 	TypeTranscodeSafeMode     = "transcode-safe-mode"
@@ -271,4 +273,12 @@ func writeJSON(w http.ResponseWriter, logger *slog.Logger, status int, body any)
 	if err := json.NewEncoder(w).Encode(body); err != nil {
 		logger.Warn("could not write response", slog.Any("error", err))
 	}
+}
+
+// refusedInSafeMode answers a request to change files on an instance in safe mode, whose job would silently do nothing.
+func (s *Server) refusedInSafeMode(w http.ResponseWriter) bool {
+	if s.auth.SafeMode {
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeSafeMode, "Safe mode", "safe mode is on")
+	}
+	return s.auth.SafeMode
 }

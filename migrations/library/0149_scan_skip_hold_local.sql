@@ -292,6 +292,8 @@ CREATE TABLE finding (
   -- What closed it, as JSON: what a fix recycled and blocked, which undo reads.
   resolution     TEXT    NOT NULL DEFAULT '',
   batch_id       TEXT    NOT NULL DEFAULT '',
+  -- When a fix last asked the providers about it; it stays open until a check passes.
+  asked_at       INTEGER NOT NULL DEFAULT 0,
   UNIQUE (check_key, subject_kind, subject_id)
 );
 CREATE INDEX finding_by_state ON finding(state, id);
@@ -367,3 +369,57 @@ CREATE TABLE allowed_release (
   guid       TEXT    NOT NULL,
   PRIMARY KEY (indexer_id, guid)
 ) WITHOUT ROWID;
+
+-- SoulSync parity, ss-audio:
+-- Every value the tag writer changed, so it can be shown and put back. No key to media_object: a file that is renamed or
+-- split off a download copy keeps its history.
+CREATE TABLE tag_write_log (
+  id              INTEGER PRIMARY KEY,
+  run_id          TEXT    NOT NULL,
+  media_object_id INTEGER NOT NULL,
+  root_folder_id  INTEGER NOT NULL,
+  rel_path        TEXT    NOT NULL,
+  -- A tag name, or 'cover'; before and after are what the file said, '' for nothing (a cover's after is its SHA-256).
+  field           TEXT    NOT NULL,
+  before          TEXT    NOT NULL,
+  after           TEXT    NOT NULL,
+  at              INTEGER NOT NULL,
+  undone_at       INTEGER NOT NULL DEFAULT 0,
+  -- The written file's audio stream MD5, '' unknown: the history ends where other audio takes its place.
+  audio           TEXT    NOT NULL DEFAULT '',
+  -- Set by an undo that found another file, or none, where the written one was.
+  replaced        INTEGER NOT NULL DEFAULT 0 CHECK (replaced IN (0, 1))
+);
+CREATE INDEX tag_write_log_by_object ON tag_write_log(media_object_id);
+CREATE INDEX tag_write_log_by_path ON tag_write_log(root_folder_id, rel_path);
+CREATE INDEX tag_write_log_by_run ON tag_write_log(run_id, root_folder_id, id);
+
+-- One row per run and root folder, so a page never counts the log.
+CREATE TABLE tag_write_run (
+  id             INTEGER PRIMARY KEY,
+  run_id         TEXT    NOT NULL,
+  root_folder_id INTEGER NOT NULL,
+  -- 'write' is the tag writer, 'retag' an edition switch, 'fix' a library finding.
+  kind           TEXT    NOT NULL CHECK (kind IN ('write', 'retag', 'fix')),
+  files          INTEGER NOT NULL DEFAULT 0,
+  fields         INTEGER NOT NULL DEFAULT 0,
+  undone         INTEGER NOT NULL DEFAULT 0,
+  at             INTEGER NOT NULL,
+  UNIQUE (run_id, root_folder_id)
+);
+
+-- What a checked audio file's tags say, for the tag checks; a tag write drops the row so it is read again.
+CREATE TABLE tag_facts (
+  media_object_id    INTEGER PRIMARY KEY REFERENCES media_object(id) ON DELETE CASCADE,
+  -- Folded, so two spellings of one album do not count as two.
+  album_key          TEXT NOT NULL,
+  album_artist_key   TEXT NOT NULL,
+  -- The names of the basic fields the file leaves empty, space separated; '' when none is.
+  missing            TEXT NOT NULL,
+  release_group_mbid TEXT NOT NULL
+) WITHOUT ROWID;
+
+-- A work that is gone has nothing left to decide.
+CREATE TRIGGER finding_work_gone AFTER DELETE ON work BEGIN
+  DELETE FROM finding WHERE subject_kind = 'work' AND subject_id = OLD.id AND state <> 'fixed';
+END;

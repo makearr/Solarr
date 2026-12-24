@@ -60,3 +60,14 @@ Music's automatic import measures arriving files before placing them. Cut short,
 (each switchable per library) queue the unit for review; a download that brought nothing else is failed, its release
 blocklisted and the client is not told to remove it. The first such release of an item is searched again at once; from
 the second the item waits, longer each time, as for a download that turned out to be something else. A person committing the held unit is not gated.
+
+## Tag and album checks
+
+`tags_empty` (safe; only where the tag writer does not fill the fields itself), `tags_disagree` and
+`tags_other_album` (review), `cover_missing` and `metadata_gaps` (safe; the album is refreshed). They run on the roots
+the audio checks run on, for music; the tags are read into `tag_facts`, dropped again by any tag write and by a scan that sees the file changed (size, content or modification time). `tags_empty`
+is fixed by filling, logged under the finding's batch, and its undo puts exactly those fields back.
+
+A refresh fix only asks: the finding stays open, shows when it was asked (`finding.asked_at`) and closes when a check
+passes. A run over a filter ("Fix all safe") leaves an album asked about in the last 30 days alone; findings chosen by
+hand are always asked. The run report counts these as "asked again", never as fixed.
