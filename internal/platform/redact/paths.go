@@ -10,6 +10,8 @@ const pathMark = "<path>"
 // opensPath are the characters a path may follow.
 const opensPath = " \t\"'`=([{<>,:|"
 
+var shares = []string{"smb://", "file://", "nfs://"}
+
 // hide strikes out every path of a line. A path holds spaces, so it runs to a boundary rather than to the next one:
 // to the end of the line in a structured value, else as free text says.
 func (r Redactor) hide(line string, structured bool) string {
@@ -56,6 +58,9 @@ func (r Redactor) startsPath(line string, i int) bool {
 		return false
 	}
 	switch {
+	// A share's address is a path and holds spaces like one.
+	case slices.ContainsFunc(shares, func(scheme string) bool { return strings.HasPrefix(rest, scheme) }):
+		return true
 	case strings.HasPrefix(rest, "/"):
 		// "a / b" is no path, and "://" belongs to an address.
 		return len(rest) > 1 && rest[1] != ' ' && (before(line, i) != ':' || rest[1] != '/')

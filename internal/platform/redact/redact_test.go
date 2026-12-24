@@ -69,6 +69,7 @@ func TestPathsInFreeText(t *testing.T) {
 		`open C:\Users\A Person\x.flac: denied`:                            "open <path>: denied",
 		`open D:\Films\A Film: denied`:                                     "open <path>: denied",
 		`open \\nas\share name\x: denied`:                                  "open <path>: denied",
+		"list smb://nas.lan/music/An Artist/x y: denied":                   "list <path>: denied",
 		"3/4 of them, a / b and/or c":                                      "3/4 of them, a / b and/or c",
 		"get https://host.invalid/a then stop":                             "get https://host.invalid/<redacted> then stop",
 		"goroutine 1:\n\t/m/An Artist/x.go:12 +0x1d\nmain.run()\n":         "goroutine 1:\n\t<path>\nmain.run()\n",
