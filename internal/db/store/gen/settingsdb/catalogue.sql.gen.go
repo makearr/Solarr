@@ -62,6 +62,39 @@ func (q *Queries) CountCategoriesUsingRootFolder(ctx context.Context, rootFolder
 	return count, err
 }
 
+const countPlacements = `-- name: CountPlacements :many
+SELECT root_folder_id, COUNT(*) AS placements FROM placement_affinity WHERE category_id = ? GROUP BY root_folder_id
+`
+
+type CountPlacementsRow struct {
+	RootFolderID int64
+	Placements   int64
+}
+
+// How many placements of a library each root folder holds: what round robin evens out.
+func (q *Queries) CountPlacements(ctx context.Context, categoryID int64) ([]CountPlacementsRow, error) {
+	rows, err := q.db.QueryContext(ctx, countPlacements, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountPlacementsRow{}
+	for rows.Next() {
+		var i CountPlacementsRow
+		if err := rows.Scan(&i.RootFolderID, &i.Placements); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countRootFoldersInCategory = `-- name: CountRootFoldersInCategory :one
 SELECT count(*) FROM category_root_folder WHERE category_id = ?
 `
@@ -349,7 +382,7 @@ func (q *Queries) ListCategories(ctx context.Context) ([]Category, error) {
 
 const listCategoryRootFolders = `-- name: ListCategoryRootFolders :many
 SELECT category_id, root_folder_id, ord, weight, accepts_new
-FROM category_root_folder ORDER BY category_id, ord
+FROM category_root_folder ORDER BY category_id, ord, root_folder_id
 `
 
 func (q *Queries) ListCategoryRootFolders(ctx context.Context) ([]CategoryRootFolder, error) {
@@ -431,6 +464,30 @@ func (q *Queries) ListRootFolders(ctx context.Context) ([]RootFolder, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const orderCategoryRootFolder = `-- name: OrderCategoryRootFolder :execrows
+UPDATE category_root_folder SET ord = ?, weight = ? WHERE category_id = ? AND root_folder_id = ?
+`
+
+type OrderCategoryRootFolderParams struct {
+	Ord          int64
+	Weight       int64
+	CategoryID   int64
+	RootFolderID int64
+}
+
+func (q *Queries) OrderCategoryRootFolder(ctx context.Context, arg OrderCategoryRootFolderParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, orderCategoryRootFolder,
+		arg.Ord,
+		arg.Weight,
+		arg.CategoryID,
+		arg.RootFolderID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setCategoryKind = `-- name: SetCategoryKind :exec

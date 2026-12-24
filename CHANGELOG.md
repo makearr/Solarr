@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A library with several root folders can choose where new items go: most free space, largest free share, in your order, evenly in turn, or by shares (Settings > Libraries > Folders).
 - A single file lying directly in a watched download folder is imported on its own, with the subtitles named after it, and so is a download that is one file without a folder; both failed before with "the source is a file, not a folder".
 - File names of movies and episodes can hold the audio and subtitle languages (`{MediaInfo AudioLanguages}`, `{MediaInfo SubtitleLanguages}`, written `[EN+DE]` as in Sonarr and Radarr); a codec or resolution the release name does not state is taken from the file, at an import as at a rename.
 - More results: RSS finds a wanted album however the release spells its artist (accents, "The", punctuation, a guest), and also albums that are only below their cutoff and wanted music videos.

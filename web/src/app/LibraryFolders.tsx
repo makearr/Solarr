@@ -1,19 +1,23 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 import { useRootFolders } from "@/lib/resources";
 import { samePath } from "@/lib/paths";
+import { settingHelp, settingName } from "@/lib/settingWords";
+import { moveItem } from "@/lib/typeDefaults";
 import { problemText } from "@/lib/useNotifications";
 import { useMediaTypes } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
+import { ReadFailed } from "@/ui/Failed";
 import { RemoveButton } from "@/ui/RemoveButton";
 import { addFormStyle, inputStyle, labelStyle } from "@/ui/form";
 
 import { KindSelect } from "./LibraryKindSelect";
+import { LibrarySettingControl } from "./LibrarySettingControl";
 import { PathPicker } from "./PathPicker";
 
 type Category = components["schemas"]["LibraryCategory"];
@@ -74,6 +78,49 @@ function FolderChoice({
   );
 }
 
+type RootFolder = components["schemas"]["RootFolder"];
+
+const placeIn = (root: RootFolder, categoryId: number) => (root.categories ?? []).find((entry) => entry.id === categoryId);
+
+/** A category's root folders in the order "fill in order" takes them. */
+export function foldersOf(roots: readonly RootFolder[], categoryId: number): RootFolder[] {
+  return roots
+    .filter((root) => placeIn(root, categoryId) !== undefined)
+    .sort((a, b) => (placeIn(a, categoryId)?.order ?? 0) - (placeIn(b, categoryId)?.order ?? 0) || a.id - b.id);
+}
+
+function useRootStrategy(categoryId: number, enabled: boolean) {
+  const settings = useQuery({
+    queryKey: ["librarySettings", categoryId],
+    queryFn: () => ok(api.GET("/libraries/{id}/settings", { params: { path: { id: categoryId } } })),
+    enabled,
+  });
+  return { definition: settings.data?.settings.find((one) => one.key === "storage.root_strategy"), error: settings.error };
+}
+
+/** Which of several root folders a new item goes to. */
+function RootStrategy({ categoryId }: { categoryId: number }) {
+  const queryClient = useQueryClient();
+  const { definition, error } = useRootStrategy(categoryId, true);
+  const save = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: (value: unknown) => ok(api.PATCH("/libraries/{id}/settings", { params: { path: { id: categoryId } }, body: { values: { "storage.root_strategy": value } } })),
+    onSuccess: (data) => queryClient.setQueryData(["librarySettings", categoryId], data),
+  });
+  if (error) return <ReadFailed error={error} />;
+  if (!definition) return null;
+  return (
+    <div className="flex flex-col gap-1 text-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{settingName(definition)}</span>
+        <LibrarySettingControl definition={definition} value={save.isPending ? save.variables : definition.value} onChange={(value) => save.mutate(value)} />
+      </div>
+      <span className="text-ink-muted">{settingHelp(definition)}</span>
+      {save.isError && <span className="text-danger">{problemText(save.error)}</span>}
+    </div>
+  );
+}
+
 /** A library category's folders, each removable, and a form to add another (administrators; the server checks too). */
 export function LibraryFolders({ category }: { category: Category }) {
   const roots = useRootFolders().data ?? [];
@@ -81,7 +128,15 @@ export function LibraryFolders({ category }: { category: Category }) {
   const queryClient = useQueryClient();
   const [existing, setExisting] = useState(NEW_FOLDER);
   const [path, setPath] = useState("");
-  const mine = roots.filter((root) => (root.categories ?? []).some((entry) => entry.id === category.id));
+  const mine = foldersOf(roots, category.id);
+
+  const strategy = useRootStrategy(category.id, mine.length > 1).definition?.value;
+  const shares = mine.map((root) => ({ root_folder_id: root.id, weight: placeIn(root, category.id)?.weight ?? 1 }));
+  const order = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: (folders: typeof shares) => ok(api.PATCH("/categories/{id}/rootfolders", { params: { path: { id: category.id } }, body: { folders } })),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["rootfolders"] }),
+  });
 
   const add = useMutation({
     meta: { handlesErrors: true },
@@ -107,9 +162,40 @@ export function LibraryFolders({ category }: { category: Category }) {
       {mine.length === 0 ? (
         <p className="text-xs text-ink-muted">{t("libraryFolders.none")}</p>
       ) : (
+        <>
+        {mine.length > 1 && <RootStrategy categoryId={category.id} />}
         <ul className="flex flex-col gap-1">
-          {mine.map((root) => (
+          {mine.map((root, index) => (
             <li key={root.id} className="flex items-center gap-2 text-xs">
+              {strategy === "fill_order" && (
+                <>
+                  <Button variant="icon" aria-label={t("libraryFolders.moveUp", { path: root.path })} disabled={index === 0 || order.isPending} onClick={() => order.mutate(moveItem(shares, index, -1))}>
+                    <ArrowUp aria-hidden className="size-4" />
+                  </Button>
+                  <Button variant="icon" aria-label={t("libraryFolders.moveDown", { path: root.path })} disabled={index === mine.length - 1 || order.isPending} onClick={() => order.mutate(moveItem(shares, index, 1))}>
+                    <ArrowDown aria-hidden className="size-4" />
+                  </Button>
+                </>
+              )}
+              {strategy === "weighted" && (
+                <label className="flex items-center gap-1 text-ink-muted">
+                  {t("libraryFolders.share")}
+                  <input
+                    key={shares[index]?.weight}
+                    type="number"
+                    min={1}
+                    max={1000}
+                    aria-label={t("libraryFolders.shareOf", { path: root.path })}
+                    defaultValue={shares[index]?.weight}
+                    className={`${inputStyle} w-20`}
+                    onBlur={(event) => {
+                      const weight = Math.min(1000, Math.max(1, Math.trunc(Number(event.target.value)) || 1));
+                      event.target.value = String(weight);
+                      if (weight !== shares[index]?.weight) order.mutate(shares.map((share, at) => (at === index ? { ...share, weight } : share)));
+                    }}
+                  />
+                </label>
+              )}
               <code className="min-w-0 flex-1 truncate font-mono">{root.path}</code>
               {root.read_only && <span className="text-ink-muted">{t("libraryFolders.readOnly")}</span>}
               <RemoveButton
@@ -121,7 +207,9 @@ export function LibraryFolders({ category }: { category: Category }) {
             </li>
           ))}
         </ul>
+        </>
       )}
+      {order.isError && <p className="text-xs text-danger">{problemText(order.error)}</p>}
       <form
         className={addFormStyle}
         onSubmit={(event) => {

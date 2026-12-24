@@ -9984,6 +9984,34 @@ paths:
           $ref: "#/components/responses/Problem"
           description: The category or the root folder does not exist.
 
+    patch:
+      operationId: orderCategoryRootFolders
+      tags: [settings]
+      summary: Set the order and shares of a category's root folders. Administrator only.
+      description: The order counts for the library setting storage.root_strategy "fill_order", the weight for "weighted".
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [folders]
+              properties:
+                folders:
+                  type: array
+                  description: Every root folder of the category once, in the wanted order.
+                  items:
+                    type: object
+                    required: [root_folder_id, weight]
+                    properties:
+                      root_folder_id: { type: integer, format: int64 }
+                      weight: { type: integer, format: int64, minimum: 1, maximum: 1000 }
+      responses:
+        "204": { description: Saved. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /categories/{id}/rootfolders/{rootFolderId}:
     parameters:
       - name: id
@@ -12447,10 +12475,12 @@ components:
 
     RootFolderCategory:
       type: object
-      required: [id, name]
+      required: [id, name, order, weight]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
+        order: { type: integer, format: int64, description: Where the root stands among the category's roots, lowest first. }
+        weight: { type: integer, format: int64, description: Its share of new items under the weighted strategy. }
 
     DownloadFolder:
       type: object

@@ -3,7 +3,9 @@ package placement
 
 import (
 	"fmt"
+	"hash/fnv"
 	"sort"
+	"strconv"
 
 	"github.com/makearr/Solarr/internal/db/settings"
 )
@@ -12,14 +14,13 @@ import (
 // per category by the user.
 type Strategy string
 
-// The six strategies section 11.7's own table names.
+// The strategies of section 11.7 a library can choose.
 const (
-	StrategyMostFreeSpace   Strategy = "most_free_space"
-	StrategyMostFreePercent Strategy = "most_free_percent"
-	StrategyFillOrder       Strategy = "fill_order"
-	StrategyRoundRobin      Strategy = "round_robin"
-	StrategyWeighted        Strategy = "weighted"
-	StrategyManual          Strategy = "manual"
+	StrategyMostFreeSpace   Strategy = settings.RootStrategyMostFreeSpace
+	StrategyMostFreePercent Strategy = settings.RootStrategyMostFreePercent
+	StrategyFillOrder       Strategy = settings.RootStrategyFillOrder
+	StrategyRoundRobin      Strategy = settings.RootStrategyRoundRobin
+	StrategyWeighted        Strategy = settings.RootStrategyWeighted
 )
 
 // RootCandidate is one root's state as the caller last read it; Resolve trusts it, and refreshing a stale reading is the caller's job (section 11.7).
@@ -66,13 +67,6 @@ type Request struct {
 	// SourceFSID is the download's own filesystem id, for the tiebreak that
 	// prefers a root reflink/hardlink can reach instead of a copy (ADR-11).
 	SourceFSID string
-	// Manual is the user's own pre-chosen root for StrategyManual. Nil means
-	// an automatic addition, which falls back to most_free_space.
-	Manual *int64
-	// Random answers a float64 in [0,1) for StrategyWeighted's proportional
-	// pick -- injected rather than a package-global math/rand source, so a
-	// test can pin the outcome instead of asserting only "some candidate".
-	Random func() float64
 }
 
 // Outcome is what Resolve decided.
@@ -189,18 +183,7 @@ func rank(req Request, candidates []RootCandidate) []RootCandidate {
 	case StrategyRoundRobin:
 		sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].PlacementCount < ranked[j].PlacementCount })
 	case StrategyWeighted:
-		return []RootCandidate{weightedPick(ranked, req.Random)}
-	case StrategyManual:
-		if req.Manual != nil {
-			for _, candidate := range ranked {
-				if candidate.RootFolderID == *req.Manual {
-					return []RootCandidate{candidate}
-				}
-			}
-		}
-		// An automatic addition with no user present: falls back to
-		// most_free_space (section 11.7's own stated default).
-		sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].FreeBytes > ranked[j].FreeBytes })
+		return []RootCandidate{weightedPick(ranked, req)}
 	default: // StrategyMostFreeSpace, and the fallback for an unrecognised value
 		sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].FreeBytes > ranked[j].FreeBytes })
 	}
@@ -214,22 +197,25 @@ func freePercent(c RootCandidate) float64 {
 	return float64(c.FreeBytes) / float64(c.TotalBytes)
 }
 
-// weightedPick chooses proportionally to Weight -- a zero total (every
-// candidate weighted 0) falls back to the first candidate rather than
-// dividing by zero.
-func weightedPick(candidates []RootCandidate, random func() float64) RootCandidate {
+// weightedPick gives each candidate the share of keys its weight is of all weights. The draw is the item's own key hashed,
+// so asking again answers the same root; without any weight the first candidate takes all.
+func weightedPick(candidates []RootCandidate, req Request) RootCandidate {
 	var total int64
 	for _, candidate := range candidates {
 		total += candidate.Weight
 	}
-	if total <= 0 || random == nil {
+	if total <= 0 {
 		return candidates[0]
 	}
-	target := random() * float64(total)
-	var cumulative float64
+	key := req.AffinityKey
+	if key == "" {
+		key = strconv.FormatInt(req.SizeBytes, 10)
+	}
+	draw := fnv.New32a()
+	_, _ = draw.Write([]byte(key))
+	target := int64(draw.Sum32()) % total
 	for _, candidate := range candidates {
-		cumulative += float64(candidate.Weight)
-		if target < cumulative {
+		if target -= candidate.Weight; target < 0 {
 			return candidate
 		}
 	}

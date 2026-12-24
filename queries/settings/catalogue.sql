@@ -108,6 +108,10 @@ DELETE FROM placement_affinity WHERE root_folder_id = ?;
 -- name: GetPlacementAffinity :one
 SELECT root_folder_id FROM placement_affinity WHERE category_id = ? AND affinity_key = ?;
 
+-- How many placements of a library each root folder holds: what round robin evens out.
+-- name: CountPlacements :many
+SELECT root_folder_id, COUNT(*) AS placements FROM placement_affinity WHERE category_id = ? GROUP BY root_folder_id;
+
 -- name: SetPlacementAffinity :exec
 INSERT INTO placement_affinity (category_id, affinity_key, root_folder_id, updated_at)
 VALUES (?, ?, ?, ?)
@@ -116,7 +120,10 @@ ON CONFLICT (category_id, affinity_key) DO UPDATE
 
 -- name: ListCategoryRootFolders :many
 SELECT category_id, root_folder_id, ord, weight, accepts_new
-FROM category_root_folder ORDER BY category_id, ord;
+FROM category_root_folder ORDER BY category_id, ord, root_folder_id;
+
+-- name: OrderCategoryRootFolder :execrows
+UPDATE category_root_folder SET ord = ?, weight = ? WHERE category_id = ? AND root_folder_id = ?;
 
 -- name: AttachRootFolderToCategory :exec
 INSERT INTO category_root_folder (category_id, root_folder_id, ord, weight, accepts_new)

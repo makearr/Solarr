@@ -104,6 +104,21 @@ var ClearLeadKey = NewLibraryKey(LibrarySettingDef{
 	Key: "identification.clear_lead", Tier: TierNormal, Section: "identification",
 }, true)
 
+// How a library with several root folders picks one for a new item (section 11.7).
+const (
+	RootStrategyMostFreeSpace   = "most_free_space"
+	RootStrategyMostFreePercent = "most_free_percent"
+	RootStrategyFillOrder       = "fill_order"
+	RootStrategyRoundRobin      = "round_robin"
+	RootStrategyWeighted        = "weighted"
+)
+
+// RootStrategyKey is that choice.
+var RootStrategyKey = NewLibraryKey(LibrarySettingDef{
+	Key: "storage.root_strategy", Tier: TierNormal, Section: "storage",
+	Choices: []string{RootStrategyMostFreeSpace, RootStrategyMostFreePercent, RootStrategyFillOrder, RootStrategyRoundRobin, RootStrategyWeighted},
+}, RootStrategyMostFreeSpace)
+
 // SeriesDefaultTypeKey is the type a series added to the library takes when the providers say standard; "" follows the
 // library's kind.
 var SeriesDefaultTypeKey = NewLibraryKey(LibrarySettingDef{
@@ -135,7 +150,7 @@ var (
 
 // libraryKeyDefs is every per-library setting; a new key is added here and nowhere else.
 var libraryKeyDefs = []LibrarySettingDef{
-	PreferredProtocolKey.def, ProtocolDelayMinutesKey.def, QualityUpgradesKey.def, ClearLeadKey.def, SeriesDefaultTypeKey.def,
+	PreferredProtocolKey.def, ProtocolDelayMinutesKey.def, QualityUpgradesKey.def, ClearLeadKey.def, RootStrategyKey.def, SeriesDefaultTypeKey.def,
 	MonitorDiscoveredKey.def, MonitorReleaseTypesKey.def, TVMonitorKey.def, SearchShareKey.def, MaxAgeKey.def, AllowUnratedKey.def,
 	PropersRepacksKey.def, RescanAfterRefreshKey.def, ChangeFileDateKey.def, DeleteEmptyFoldersKey.def,
 	CreateEmptyArtistFoldersKey.def, UnmonitorDeletedKey.def, SetPermissionsKey.def, ChmodFolderKey.def, ChownGroupKey.def,

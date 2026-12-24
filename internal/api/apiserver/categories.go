@@ -451,9 +451,9 @@ func (s *Server) AttachRootFolderToCategory(w http.ResponseWriter, r *http.Reque
 		acceptsNew = *body.AcceptsNew
 	}
 
-	err := s.auth.Settings.AttachRootFolder(r.Context(), settings.CategoryRoot{
-		CategoryID: id, RootFolderID: body.RootFolderId, Weight: 1, AcceptsNew: acceptsNew,
-	})
+	attachment := attachmentFor(s.auth.Settings.Snapshot().CategoryRoots(), id, body.RootFolderId)
+	attachment.AcceptsNew = acceptsNew
+	err := s.auth.Settings.AttachRootFolder(r.Context(), attachment)
 	if err != nil {
 		if errors.Is(err, settings.ErrNotFound) {
 			s.notFound(w, "the category or the root folder does not exist")
@@ -470,6 +470,41 @@ func (s *Server) AttachRootFolderToCategory(w http.ResponseWriter, r *http.Reque
 	}
 	s.scanAttachedRoot(r.Context(), body.RootFolderId)
 	writeJSON(w, s.logger, http.StatusOK, s.rootFolderView(folder))
+}
+
+// attachmentFor is a root folder's place in a category: the one it has, else the last with an even share.
+func attachmentFor(attachments []settings.CategoryRoot, categoryID, rootFolderID int64) settings.CategoryRoot {
+	attachment := settings.CategoryRoot{CategoryID: categoryID, RootFolderID: rootFolderID, Weight: 1}
+	for _, existing := range attachments {
+		if existing.CategoryID != categoryID {
+			continue
+		}
+		if existing.RootFolderID == rootFolderID {
+			return existing
+		}
+		attachment.Order = max(attachment.Order, existing.Order+1)
+	}
+	return attachment
+}
+
+// OrderCategoryRootFolders sets the order and shares of a category's root folders. Administrator only.
+func (s *Server) OrderCategoryRootFolders(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	var body gen.OrderCategoryRootFoldersJSONRequestBody
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with folders") {
+		return
+	}
+	shares := make([]settings.RootShare, len(body.Folders))
+	for index, folder := range body.Folders {
+		shares[index] = settings.RootShare{RootFolderID: folder.RootFolderId, Weight: folder.Weight}
+	}
+	if err := s.auth.Settings.OrderRootFolders(r.Context(), id, shares); err != nil {
+		s.writeSettingsProblem(w, err, "The order has problems", "the root folders", "Nothing was changed.")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // scanTaskKey is the library scan's key in the scheduler (cmd/solarr/app/scheduler.go).

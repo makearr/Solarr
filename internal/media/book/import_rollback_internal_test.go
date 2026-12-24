@@ -20,6 +20,7 @@ type rollbackRoot struct{ root settings.RootFolder }
 func (o rollbackRoot) RootFolder(id int64) (settings.RootFolder, bool) {
 	return o.root, id == o.root.ID
 }
+func (rollbackRoot) RootStrategy(int64) string { return settings.RootStrategyMostFreeSpace }
 func (o rollbackRoot) CategoryRoots() []settings.CategoryRoot {
 	return []settings.CategoryRoot{{CategoryID: 3, RootFolderID: o.root.ID, AcceptsNew: true}}
 }
@@ -31,6 +32,9 @@ func (m rollbackAffinity) PlacementAffinity(_ context.Context, _ int64, key stri
 	return id, ok, nil
 }
 
+func (rollbackAffinity) PlacementCounts(context.Context, int64) (map[int64]int64, error) {
+	return nil, nil
+}
 func (m rollbackAffinity) SetPlacementAffinity(_ context.Context, _ int64, key string, root, _ int64) error {
 	m[key] = root
 	return nil

@@ -65,7 +65,7 @@ func librarySettingPage(key, section string) string {
 		return "config/naming"
 	case section == "quality", section == "identification", section == "upgrades", section == "profiles":
 		return "config/quality"
-	case section == "monitoring", section == "access":
+	case section == "monitoring", section == "access", section == "storage":
 		return "/settings/libraries"
 	case section == "search":
 		return "/settings/searching"

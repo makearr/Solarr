@@ -1,6 +1,7 @@
 package placement_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -89,68 +90,24 @@ func TestResolve_RoundRobinPicksFewestPlacementsSoFar(t *testing.T) {
 	}
 }
 
+// Weights are shares of the items, and one item always gets the same root.
 func TestResolve_WeightedIsProportionalToWeight(t *testing.T) {
-	light := baseCandidate(1)
-	light.Weight = 1
-	heavy := baseCandidate(2)
-	heavy.Weight = 4
-	candidates := []placement.RootCandidate{light, heavy}
-
-	// weight 1 vs weight 4 out of a total of 5: a random draw of 0.1 (i.e.
-	// 0.5 out of 5) falls inside light's [0,1) slice.
-	chosen, _, err := placement.Resolve(placement.Request{
-		SizeBytes: 100, Strategy: placement.StrategyWeighted, Random: func() float64 { return 0.1 },
-	}, candidates)
-	if err != nil {
-		t.Fatalf("Resolve: %v", err)
+	light, heavy, none := baseCandidate(1), baseCandidate(2), baseCandidate(3)
+	light.Weight, heavy.Weight = 1, 4
+	picks := map[int64]int{}
+	for item := range 2000 {
+		request := placement.Request{SizeBytes: 100, Strategy: placement.StrategyWeighted, AffinityEnabled: true, AffinityKey: fmt.Sprintf("artist:%d", item)}
+		chosen, _, err := placement.Resolve(request, []placement.RootCandidate{light, heavy, none})
+		if err != nil {
+			t.Fatalf("Resolve: %v", err)
+		}
+		if again, _, _ := placement.Resolve(request, []placement.RootCandidate{light, heavy, none}); again.RootFolderID != chosen.RootFolderID {
+			t.Fatalf("item %d went to root %d, then %d", item, chosen.RootFolderID, again.RootFolderID)
+		}
+		picks[chosen.RootFolderID]++
 	}
-	if chosen.RootFolderID != 1 {
-		t.Errorf("chosen = %d, want 1 (draw 0.1*5=0.5 falls in weight-1's [0,1) slice)", chosen.RootFolderID)
-	}
-
-	// A draw of 0.5 (2.5 out of 5) falls past light's slice, into heavy's.
-	chosen, _, err = placement.Resolve(placement.Request{
-		SizeBytes: 100, Strategy: placement.StrategyWeighted, Random: func() float64 { return 0.5 },
-	}, candidates)
-	if err != nil {
-		t.Fatalf("Resolve: %v", err)
-	}
-	if chosen.RootFolderID != 2 {
-		t.Errorf("chosen = %d, want 2 (draw 0.5*5=2.5 falls in weight-4's [1,5) slice)", chosen.RootFolderID)
-	}
-}
-
-func TestResolve_ManualUsesTheUsersOwnChoice(t *testing.T) {
-	first := baseCandidate(1)
-	second := baseCandidate(2)
-	second.FreeBytes = 999_999 // would win most_free_space, but manual overrides it
-	chosenID := int64(1)
-
-	chosen, _, err := placement.Resolve(placement.Request{
-		SizeBytes: 100, Strategy: placement.StrategyManual, Manual: &chosenID,
-	}, []placement.RootCandidate{first, second})
-	if err != nil {
-		t.Fatalf("Resolve: %v", err)
-	}
-	if chosen.RootFolderID != 1 {
-		t.Errorf("chosen = %d, want 1 (the user's own manual pick)", chosen.RootFolderID)
-	}
-}
-
-func TestResolve_ManualWithNoChoiceFallsBackToMostFreeSpace(t *testing.T) {
-	small := baseCandidate(1)
-	small.FreeBytes = 10_000
-	large := baseCandidate(2)
-	large.FreeBytes = 90_000
-
-	chosen, _, err := placement.Resolve(placement.Request{
-		SizeBytes: 100, Strategy: placement.StrategyManual, Manual: nil,
-	}, []placement.RootCandidate{small, large})
-	if err != nil {
-		t.Fatalf("Resolve: %v", err)
-	}
-	if chosen.RootFolderID != 2 {
-		t.Errorf("chosen = %d, want 2 (automatic addition falls back to most_free_space)", chosen.RootFolderID)
+	if picks[3] != 0 || picks[1] < 300 || picks[1] > 500 {
+		t.Errorf("picks = %v, want about a fifth on root 1, the rest on root 2, none on the weightless root", picks)
 	}
 }
 

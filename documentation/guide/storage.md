@@ -4,6 +4,11 @@
 
 ## Root folders (🟡)
 
+A library with several root folders decides where a new item goes under **Settings → Libraries → Folders → New items go
+to**: the folder with most free space (the default) or with the largest free share, the first with room in your order, the
+folder that got the fewest so far, or each folder by a share you give it. Folders that are full, offline, read-only or
+draining are passed over, and an item that already has files stays on its folder.
+
 **Storage → Folders** holds the root folders, grouped under their library (a root folder belongs to at most
 one), and the download folders. Each root's card carries:
 

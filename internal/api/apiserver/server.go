@@ -1101,6 +1101,7 @@ func New(config Config) (*Server, error) {
 			secured.Delete("/categories/{id}", wrapped.DeleteCategory)
 			secured.Post("/categories/{id}/merge", wrapped.MergeCategory)
 			secured.Post("/categories/{id}/rootfolders", wrapped.AttachRootFolderToCategory)
+			secured.Patch("/categories/{id}/rootfolders", wrapped.OrderCategoryRootFolders)
 			secured.Delete("/categories/{id}/rootfolders/{rootFolderId}", wrapped.DetachRootFolderFromCategory)
 			secured.Get("/people", server.routeListPeople)
 			server.mountFollows(secured)

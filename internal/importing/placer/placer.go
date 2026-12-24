@@ -27,12 +27,15 @@ import (
 type Roots interface {
 	RootFolder(id int64) (settings.RootFolder, bool)
 	CategoryRoots() []settings.CategoryRoot
+	// RootStrategy is how the library picks a root for a new item.
+	RootStrategy(categoryID int64) string
 }
 
 // Affinity keeps a work on one root once placed (section 11.7).
 type Affinity interface {
 	PlacementAffinity(ctx context.Context, categoryID int64, affinityKey string) (int64, bool, error)
 	SetPlacementAffinity(ctx context.Context, categoryID int64, affinityKey string, rootFolderID, updatedAt int64) error
+	PlacementCounts(ctx context.Context, categoryID int64) (map[int64]int64, error)
 }
 
 // Blocked is the ADR-53 hash gate: bytes that failed before never enter the library.
@@ -160,19 +163,9 @@ func (p Placer) ChooseRoot(ctx context.Context, categoryID, workID int64, affini
 		rootID := roots[0].RootFolderID
 		existing = &rootID
 	}
-	if existing == nil && affinityKey != "" {
-		if rootID, found, err := p.config.Affinity.PlacementAffinity(ctx, categoryID, affinityKey); err != nil {
-			return settings.RootFolder{}, err
-		} else if found {
-			existing = &rootID
-		}
-	}
-	root, decision, err := placement.Resolve(placement.Request{
-		CategoryID: categoryID, SizeBytes: bytes, Strategy: placement.StrategyMostFreeSpace,
-		AffinityEnabled: affinityKey != "", AffinityKey: affinityKey, ExistingAffinityRoot: existing,
-	}, p.rootCandidates(categoryID))
+	root, decision, err := ResolveRoot(ctx, p.config.Roots, p.config.Affinity, categoryID, affinityKey, existing, bytes)
 	if err != nil {
-		return settings.RootFolder{}, fmt.Errorf("resolve placement: %w", err)
+		return settings.RootFolder{}, err
 	}
 	if decision.Outcome != placement.OutcomePlaced {
 		return settings.RootFolder{}, fmt.Errorf("%w: %s", ErrNoRoot, decision.Reason)
@@ -190,21 +183,49 @@ func (p Placer) ChooseRoot(ctx context.Context, categoryID, workID int64, affini
 	return destRoot, nil
 }
 
-func (p Placer) rootCandidates(categoryID int64) []placement.RootCandidate {
-	return RootCandidates(p.config.Roots, categoryID)
+// ResolveRoot asks placement for the root an item goes to: existing when it is on one already, else the one its key was
+// placed on before, else the library's strategy.
+func ResolveRoot(
+	ctx context.Context, roots Roots, affinity Affinity, categoryID int64, affinityKey string, existing *int64, bytes int64,
+) (placement.RootCandidate, placement.Decision, error) {
+	if existing == nil && affinityKey != "" {
+		if rootID, found, err := affinity.PlacementAffinity(ctx, categoryID, affinityKey); err != nil {
+			return placement.RootCandidate{}, placement.Decision{}, err
+		} else if found {
+			existing = &rootID
+		}
+	}
+	candidates, strategy := RootCandidates(roots, categoryID), placement.Strategy(roots.RootStrategy(categoryID))
+	if strategy == placement.StrategyRoundRobin {
+		counts, err := affinity.PlacementCounts(ctx, categoryID)
+		if err != nil {
+			return placement.RootCandidate{}, placement.Decision{}, err
+		}
+		for index := range candidates {
+			candidates[index].PlacementCount = counts[candidates[index].RootFolderID]
+		}
+	}
+	root, decision, err := placement.Resolve(placement.Request{
+		CategoryID: categoryID, SizeBytes: bytes, Strategy: strategy,
+		AffinityEnabled: affinityKey != "", AffinityKey: affinityKey, ExistingAffinityRoot: existing,
+	}, candidates)
+	if err != nil {
+		return placement.RootCandidate{}, placement.Decision{}, fmt.Errorf("resolve placement: %w", err)
+	}
+	return root, decision, nil
 }
 
 // RootCandidates are a library's roots in placement form, in attachment order, each reserving what its settings keep free.
 func RootCandidates(roots Roots, categoryID int64) []placement.RootCandidate {
 	acceptsNew := map[int64]bool{}
 	var order []int64
-	seen := map[int64]bool{}
+	seen := map[int64]settings.CategoryRoot{}
 	for _, attachment := range roots.CategoryRoots() {
 		if attachment.CategoryID != categoryID {
 			continue
 		}
-		if !seen[attachment.RootFolderID] {
-			seen[attachment.RootFolderID] = true
+		if _, known := seen[attachment.RootFolderID]; !known {
+			seen[attachment.RootFolderID] = attachment
 			order = append(order, attachment.RootFolderID)
 		}
 		if attachment.AcceptsNew {
@@ -214,7 +235,9 @@ func RootCandidates(roots Roots, categoryID int64) []placement.RootCandidate {
 	candidates := make([]placement.RootCandidate, 0, len(order))
 	for _, id := range order {
 		if root, ok := roots.RootFolder(id); ok {
-			candidates = append(candidates, placement.CandidateOf(root, acceptsNew[id]))
+			candidate := placement.CandidateOf(root, acceptsNew[id])
+			candidate.Ord, candidate.Weight = seen[id].Order, seen[id].Weight
+			candidates = append(candidates, candidate)
 		}
 	}
 	return candidates

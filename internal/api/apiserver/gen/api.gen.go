@@ -11861,6 +11861,12 @@ type RootFolderDrainState string
 type RootFolderCategory struct {
 	Id   int64  `json:"id"`
 	Name string `json:"name"`
+
+	// Order Where the root stands among the category's roots
+	Order int64 `json:"order"`
+
+	// Weight Its share of new items under the weighted strategy.
+	Weight int64 `json:"weight"`
 }
 
 // RootNearReserve defines model for RootNearReserve.
@@ -14482,6 +14488,15 @@ type RenameLibraryJSONBody struct {
 	WorkId *int64 `json:"work_id,omitempty"`
 }
 
+// OrderCategoryRootFoldersJSONBody defines body for OrderCategoryRootFolders for application/json ContentType.
+type OrderCategoryRootFoldersJSONBody struct {
+	// Folders Every root folder of the category once, in the wanted order.
+	Folders []struct {
+		RootFolderId int64 `json:"root_folder_id"`
+		Weight       int64 `json:"weight"`
+	} `json:"folders"`
+}
+
 // AttachRootFolderToCategoryJSONBody defines body for AttachRootFolderToCategory for application/json ContentType.
 type AttachRootFolderToCategoryJSONBody struct {
 	AcceptsNew   *bool `json:"accepts_new,omitempty"`
@@ -16087,6 +16102,9 @@ type SetLibraryReleaseTypesJSONRequestBody = LibraryReleaseTypes
 // RenameLibraryJSONRequestBody defines body for RenameLibrary for application/json ContentType.
 type RenameLibraryJSONRequestBody RenameLibraryJSONBody
 
+// OrderCategoryRootFoldersJSONRequestBody defines body for OrderCategoryRootFolders for application/json ContentType.
+type OrderCategoryRootFoldersJSONRequestBody OrderCategoryRootFoldersJSONBody
+
 // AttachRootFolderToCategoryJSONRequestBody defines body for AttachRootFolderToCategory for application/json ContentType.
 type AttachRootFolderToCategoryJSONRequestBody AttachRootFolderToCategoryJSONBody
 
@@ -16800,6 +16818,9 @@ type ServerInterface interface {
 	// RenameLibrary Preview or apply the library's naming to its files, on every root it uses. Administrator only.
 	// (POST /categories/{id}/rename)
 	RenameLibrary(w http.ResponseWriter, r *http.Request, id int64)
+	// OrderCategoryRootFolders Set the order and shares of a category's root folders. Administrator only.
+	// (PATCH /categories/{id}/rootfolders)
+	OrderCategoryRootFolders(w http.ResponseWriter, r *http.Request, id int64)
 	// AttachRootFolderToCategory Put a root folder into a category. Administrator only.
 	// (POST /categories/{id}/rootfolders)
 	AttachRootFolderToCategory(w http.ResponseWriter, r *http.Request, id int64)
@@ -18584,6 +18605,12 @@ func (_ Unimplemented) SetLibraryReleaseTypes(w http.ResponseWriter, r *http.Req
 // RenameLibrary Preview or apply the library's naming to its files, on every root it uses. Administrator only.
 // (POST /categories/{id}/rename)
 func (_ Unimplemented) RenameLibrary(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// OrderCategoryRootFolders Set the order and shares of a category's root folders. Administrator only.
+// (PATCH /categories/{id}/rootfolders)
+func (_ Unimplemented) OrderCategoryRootFolders(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23209,6 +23236,32 @@ func (siw *ServerInterfaceWrapper) RenameLibrary(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RenameLibrary(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OrderCategoryRootFolders operation middleware
+func (siw *ServerInterfaceWrapper) OrderCategoryRootFolders(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OrderCategoryRootFolders(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37372,6 +37425,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/categories/{id}/target-size", wrapper.GetCategoryTargetSize)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/categories/{id}/rootfolders", wrapper.OrderCategoryRootFolders)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/categories/{id}/rootfolders", wrapper.AttachRootFolderToCategory)

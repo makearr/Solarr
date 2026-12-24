@@ -24,17 +24,11 @@ import (
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
-// PlacementRoots is the narrow settings-side view placement needs (ADR-25), without accepts_new or drain_state.
-type PlacementRoots interface {
-	RootFolder(id int64) (settings.RootFolder, bool)
-	CategoryRoots() []settings.CategoryRoot
-}
+// PlacementRoots is what choosing a root folder needs of the libraries.
+type PlacementRoots = placer.Roots
 
-// PlacementAffinity reads and writes placement_affinity (section 11.7); *settings.Cache satisfies it directly.
-type PlacementAffinity interface {
-	PlacementAffinity(ctx context.Context, categoryID int64, affinityKey string) (int64, bool, error)
-	SetPlacementAffinity(ctx context.Context, categoryID int64, affinityKey string, rootFolderID, updatedAt int64) error
-}
+// PlacementAffinity is what keeping an artist's albums in one root folder needs of the settings.
+type PlacementAffinity = placer.Affinity
 
 // Committer is ADR-48's COMMIT: place each decided file, register it, resolve its work/edition and attach it to uncovered parts; it trusts the Identification given.
 type Committer struct {

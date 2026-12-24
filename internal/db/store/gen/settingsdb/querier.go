@@ -31,6 +31,8 @@ type Querier interface {
 	CountDownloadFoldersForCategory(ctx context.Context, categoryID sql.NullInt64) (int64, error)
 	CountImportListsForCategory(ctx context.Context, categoryID int64) (int64, error)
 	CountImportListsUsingQualityProfile(ctx context.Context, qualityProfileID sql.NullInt64) (int64, error)
+	// How many placements of a library each root folder holds: what round robin evens out.
+	CountPlacements(ctx context.Context, categoryID int64) ([]CountPlacementsRow, error)
 	CountPreferencesForUser(ctx context.Context, userID int64) (int64, error)
 	CountRootFoldersInCategory(ctx context.Context, categoryID int64) (int64, error)
 	CountUsersWithCategoryAccess(ctx context.Context, categoryID int64) (int64, error)
@@ -191,6 +193,7 @@ type Querier interface {
 	MoveWebhookInboundLibraries(ctx context.Context, arg MoveWebhookInboundLibrariesParams) error
 	// A webhook limited to the library that goes is limited to the one it went into, or it would never fire again.
 	MoveWebhookLibraries(ctx context.Context, arg MoveWebhookLibrariesParams) error
+	OrderCategoryRootFolder(ctx context.Context, arg OrderCategoryRootFolderParams) (int64, error)
 	RenameLeftoverImportLists(ctx context.Context, arg RenameLeftoverImportListsParams) error
 	RepointImportListsQualityProfile(ctx context.Context, arg RepointImportListsQualityProfileParams) error
 	RevokeCategoryAccess(ctx context.Context, arg RevokeCategoryAccessParams) error

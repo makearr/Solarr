@@ -245,6 +245,12 @@ func (s *Snapshot) CategoriesForRootFolder(rootFolderID int64) []int64 {
 	return categoryIDs
 }
 
+// RootStrategy is how a library picks a root folder for a new item.
+func (s *Snapshot) RootStrategy(categoryID int64) string {
+	category, _ := s.Category(categoryID)
+	return GetCategory(category, RootStrategyKey)
+}
+
 // CategoryIDsOf returns the ids of the categories (libraries) of one media type, in the order Categories lists them.
 func (s *Snapshot) CategoryIDsOf(mediaType string) []int64 {
 	var ids []int64

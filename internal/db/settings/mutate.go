@@ -1235,6 +1235,19 @@ func (c *Cache) PlacementAffinity(ctx context.Context, categoryID int64, affinit
 	return rootFolderID, true, nil
 }
 
+// PlacementCounts answers how many placements of a library each root folder holds.
+func (c *Cache) PlacementCounts(ctx context.Context, categoryID int64) (map[int64]int64, error) {
+	rows, err := c.queries.CountPlacements(ctx, categoryID)
+	if err != nil {
+		return nil, fmt.Errorf("settings: placements of category %d: %w", categoryID, err)
+	}
+	counts := make(map[int64]int64, len(rows))
+	for _, row := range rows {
+		counts[row.RootFolderID] = row.Placements
+	}
+	return counts, nil
+}
+
 // SetPlacementAffinity commits Resolve's choice for an affinity key, so the
 // next item sharing it lands on the same root.
 func (c *Cache) SetPlacementAffinity(ctx context.Context, categoryID int64, affinityKey string, rootFolderID, updatedAt int64) error {
@@ -1340,6 +1353,48 @@ func (c *Cache) AttachRootFolder(ctx context.Context, attachment CategoryRoot) e
 
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		return attachRoot(ctx, queries, attachment)
+	})
+}
+
+// RootShare is one root folder of a library and its share of new items under the weighted strategy.
+type RootShare struct{ RootFolderID, Weight int64 }
+
+// maxRootWeight bounds a root folder's share.
+const maxRootWeight = 1000
+
+// OrderRootFolders sets the order of a library's root folders, as given, and their weights. Every one must be named once.
+func (c *Cache) OrderRootFolders(ctx context.Context, categoryID int64, shares []RootShare) error {
+	attached := map[int64]bool{}
+	for _, attachment := range c.Snapshot().CategoryRoots() {
+		if attachment.CategoryID == categoryID {
+			attached[attachment.RootFolderID] = true
+		}
+	}
+	var problems config.Problems
+	for _, share := range shares {
+		if !attached[share.RootFolderID] {
+			problems = append(problems, config.Problem{Path: "folders", Value: strconv.FormatInt(share.RootFolderID, 10), Expectation: "a root folder of the library, named once"})
+		}
+		delete(attached, share.RootFolderID)
+		if share.Weight < 1 || share.Weight > maxRootWeight {
+			problems = append(problems, config.Problem{Path: "folders.weight", Value: strconv.FormatInt(share.Weight, 10), Expectation: "between 1 and " + strconv.Itoa(maxRootWeight)})
+		}
+	}
+	if len(attached) > 0 {
+		problems = append(problems, config.Problem{Path: "folders", Expectation: "every root folder of the library"})
+	}
+	if len(problems) > 0 {
+		return problems
+	}
+	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		for index, share := range shares {
+			if _, err := queries.OrderCategoryRootFolder(ctx, settingsdb.OrderCategoryRootFolderParams{
+				Ord: int64(index), Weight: share.Weight, CategoryID: categoryID, RootFolderID: share.RootFolderID,
+			}); err != nil {
+				return fmt.Errorf("settings: order root folder %d of category %d: %w", share.RootFolderID, categoryID, err)
+			}
+		}
+		return nil
 	})
 }
 

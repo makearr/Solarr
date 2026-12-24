@@ -265,7 +265,8 @@ func (s *Server) rootFolderView(folder settings.RootFolder) gen.RootFolder {
 	var categories []gen.RootFolderCategory
 	for _, categoryID := range snapshot.CategoriesForRootFolder(folder.ID) {
 		if category, found := snapshot.Category(categoryID); found {
-			categories = append(categories, gen.RootFolderCategory{Id: category.ID, Name: category.Name})
+			attachment := attachmentFor(snapshot.CategoryRoots(), categoryID, folder.ID)
+			categories = append(categories, gen.RootFolderCategory{Id: category.ID, Name: category.Name, Order: attachment.Order, Weight: attachment.Weight})
 		}
 	}
 	if categories != nil {

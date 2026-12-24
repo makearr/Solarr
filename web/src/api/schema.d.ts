@@ -6579,7 +6579,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set the order and shares of a category's root folders. Administrator only.
+         * @description The order counts for the library setting storage.root_strategy "fill_order", the weight for "weighted".
+         */
+        patch: operations["orderCategoryRootFolders"];
         trace?: never;
     };
     "/categories/{id}/rootfolders/{rootFolderId}": {
@@ -8151,6 +8155,16 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+            /**
+             * Format: int64
+             * @description Where the root stands among the category's roots
+             */
+            order: number;
+            /**
+             * Format: int64
+             * @description Its share of new items under the weighted strategy.
+             */
+            weight: number;
         };
         /** @description One upstream-download destination (todo 4.18). Watched: each entry is imported once it has settled, once only. */
         DownloadFolder: {
@@ -27324,6 +27338,41 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description The category or the root folder does not exist. */
             404: components["responses"]["Problem"];
+        };
+    };
+    orderCategoryRootFolders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Every root folder of the category once, in the wanted order. */
+                    folders: {
+                        /** Format: int64 */
+                        root_folder_id: number;
+                        /** Format: int64 */
+                        weight: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     detachRootFolderFromCategory: {

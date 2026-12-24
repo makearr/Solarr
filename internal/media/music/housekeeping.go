@@ -129,7 +129,7 @@ func (h Housekeeping) createArtistFolders(ctx context.Context, root settings.Roo
 		if err != nil || folder == "" || h.folderExists(candidates, folder) {
 			continue
 		}
-		chosen, err := h.chooseRoot(ctx, category.ID, person.Name, candidates)
+		chosen, err := h.chooseRoot(ctx, category.ID, person.Name)
 		if err != nil || chosen != root.ID {
 			continue
 		}
@@ -152,20 +152,8 @@ func (h Housekeeping) folderExists(candidates []placement.RootCandidate, folder 
 }
 
 // chooseRoot is the root an import of this artist would be placed on: affinity, then strategy.
-func (h Housekeeping) chooseRoot(
-	ctx context.Context, categoryID int64, artist string, candidates []placement.RootCandidate,
-) (int64, error) {
-	key := artistAffinityKey(artist)
-	var existing *int64
-	if rootFolderID, found, err := h.affinity.PlacementAffinity(ctx, categoryID, key); err != nil {
-		return 0, err
-	} else if found {
-		existing = &rootFolderID
-	}
-	chosen, decision, err := placement.Resolve(placement.Request{
-		CategoryID: categoryID, Strategy: placement.StrategyMostFreeSpace,
-		AffinityEnabled: true, AffinityKey: key, ExistingAffinityRoot: existing,
-	}, candidates)
+func (h Housekeeping) chooseRoot(ctx context.Context, categoryID int64, artist string) (int64, error) {
+	chosen, decision, err := placer.ResolveRoot(ctx, h.roots, h.affinity, categoryID, artistAffinityKey(artist), nil, 0)
 	if err != nil || decision.Outcome != placement.OutcomePlaced {
 		return 0, err
 	}

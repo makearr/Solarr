@@ -88,6 +88,11 @@ func (a DrainRoots) CategoryRoots() []settings.CategoryRoot {
 	return a.Cache.Snapshot().CategoryRoots()
 }
 
+// RootStrategy is how a library picks a root for a new item.
+func (a DrainRoots) RootStrategy(categoryID int64) string {
+	return a.Cache.Snapshot().RootStrategy(categoryID)
+}
+
 func (a DrainRoots) SetAcceptsNewForRootFolder(ctx context.Context, rootFolderID int64, acceptsNew bool) error {
 	return a.Cache.SetAcceptsNewForRootFolder(ctx, rootFolderID, acceptsNew)
 }

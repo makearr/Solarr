@@ -541,6 +541,53 @@ func TestAttachRootFolderToCategory_PutsTheRootIntoTheCategory(t *testing.T) {
 	}
 }
 
+// The order and shares of a library's root folders are saved as given, a new folder goes last, and a list that leaves one out is refused.
+func TestOrderCategoryRootFolders(t *testing.T) {
+	fixture := newWorksFixture(t)
+	category, err := fixture.cache.CreateCategory(t.Context(), "music", "Music", 1)
+	if err != nil {
+		t.Fatalf("CreateCategory: %v", err)
+	}
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	target := fmt.Sprintf("/api/v1/categories/%d/rootfolders", category.ID)
+	var ids []int64
+	attach := func(path string) {
+		root, err := fixture.cache.CreateRootFolder(t.Context(), path, "")
+		if err != nil {
+			t.Fatalf("CreateRootFolder: %v", err)
+		}
+		ids = append(ids, root.ID)
+		if recorder := fixture.do(authedPost(t, cookies, target, fmt.Sprintf(`{"root_folder_id":%d}`, root.ID))); recorder.Code != http.StatusOK {
+			t.Fatalf("attach = %d, %s", recorder.Code, recorder.Body)
+		}
+	}
+	attach("/media/one")
+	attach("/media/two")
+	order := func(body string) int { return fixture.do(authedPatch(t, cookies, target, body)).Code }
+	if code := order(fmt.Sprintf(`{"folders":[{"root_folder_id":%d,"weight":3},{"root_folder_id":%d,"weight":1}]}`, ids[1], ids[0])); code != http.StatusNoContent {
+		t.Fatalf("order = %d", code)
+	}
+	for _, bad := range []string{
+		fmt.Sprintf(`{"folders":[{"root_folder_id":%d,"weight":1}]}`, ids[0]),
+		fmt.Sprintf(`{"folders":[{"root_folder_id":%d,"weight":1},{"root_folder_id":%d,"weight":1}]}`, ids[0], ids[0]),
+		fmt.Sprintf(`{"folders":[{"root_folder_id":%d,"weight":0},{"root_folder_id":%d,"weight":1}]}`, ids[0], ids[1]),
+	} {
+		if code := order(bad); code != http.StatusBadRequest && code != http.StatusUnprocessableEntity {
+			t.Errorf("order %s = %d, want it refused", bad, code)
+		}
+	}
+	attach("/media/three")
+	want := []settings.CategoryRoot{
+		{CategoryID: category.ID, RootFolderID: ids[1], Order: 0, Weight: 3, AcceptsNew: true},
+		{CategoryID: category.ID, RootFolderID: ids[0], Order: 1, Weight: 1, AcceptsNew: true},
+		{CategoryID: category.ID, RootFolderID: ids[2], Order: 2, Weight: 1, AcceptsNew: true},
+	}
+	if got := fixture.cache.Snapshot().CategoryRoots(); !reflect.DeepEqual(got, want) {
+		t.Errorf("roots = %+v\nwant %+v", got, want)
+	}
+}
+
 // A folder attached to a library is scanned at once, not at the next six-hourly scan: the setup
 // wizard's library showed nothing for hours (found 2026-09-28).
 func TestAttachRootFolderToCategory_StartsTheLibraryScan(t *testing.T) {

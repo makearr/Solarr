@@ -25,6 +25,7 @@ import (
 type oneRoot struct{ root settings.RootFolder }
 
 func (o oneRoot) RootFolder(id int64) (settings.RootFolder, bool) { return o.root, id == o.root.ID }
+func (oneRoot) RootStrategy(int64) string                         { return settings.RootStrategyMostFreeSpace }
 func (o oneRoot) CategoryRoots() []settings.CategoryRoot {
 	return []settings.CategoryRoot{{CategoryID: 3, RootFolderID: o.root.ID, AcceptsNew: true}}
 }
@@ -34,6 +35,9 @@ type memoryAffinity map[string]int64
 func (m memoryAffinity) PlacementAffinity(_ context.Context, _ int64, key string) (int64, bool, error) {
 	id, ok := m[key]
 	return id, ok, nil
+}
+func (memoryAffinity) PlacementCounts(context.Context, int64) (map[int64]int64, error) {
+	return nil, nil
 }
 func (m memoryAffinity) SetPlacementAffinity(_ context.Context, _ int64, key string, root, _ int64) error {
 	m[key] = root

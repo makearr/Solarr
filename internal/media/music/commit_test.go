@@ -49,6 +49,7 @@ func (f *fakePlacementRoots) RootFolder(id int64) (settings.RootFolder, bool) {
 	return root, found
 }
 
+func (*fakePlacementRoots) RootStrategy(int64) string                { return settings.RootStrategyMostFreeSpace }
 func (f *fakePlacementRoots) CategoryRoots() []settings.CategoryRoot { return f.categoryRoots }
 
 // fakePlacementAffinity is music.PlacementAffinity over an in-memory map,
@@ -67,6 +68,9 @@ func (f *fakePlacementAffinity) PlacementAffinity(_ context.Context, categoryID 
 	return id, found, nil
 }
 
+func (*fakePlacementAffinity) PlacementCounts(context.Context, int64) (map[int64]int64, error) {
+	return nil, nil
+}
 func (f *fakePlacementAffinity) SetPlacementAffinity(_ context.Context, categoryID int64, affinityKey string, rootFolderID, _ int64) error {
 	f.byKey[fmt.Sprintf("%d/%s", categoryID, affinityKey)] = rootFolderID
 	return nil
