@@ -65,7 +65,9 @@ jobs:
       - name: sqlc up to date
         run: |
           [ -f sqlc.yaml ] || { echo "no sqlc.yaml yet, skipping"; exit 0; }
-          go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 diff
+          # The version the committed code names, so a newer sqlc in the Makefile cannot fail the build here.
+          version=$(sed -n 's|^//   sqlc \(v[0-9.]*\)$|\1|p' internal/db/store/gen/settingsdb/db.go)
+          go run "github.com/sqlc-dev/sqlc/cmd/sqlc@${version:?}" diff
 
       # Non-blocking until a week of runs is clean; then drop continue-on-error.
       - name: Release scripts
