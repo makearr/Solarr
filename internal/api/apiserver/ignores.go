@@ -25,9 +25,6 @@ type IgnoreStore interface {
 	IgnoredKeys(ctx context.Context, userID int64, mediaType string) (map[string]bool, error)
 }
 
-// IgnoreAnyKind is the kind an ignore made from a list carries; Discover's own dismissals name the recommendation's kind.
-const IgnoreAnyKind = "any"
-
 // everyoneID is the ignore owner that stands for every account.
 const everyoneID int64 = 0
 

@@ -9,17 +9,6 @@ import (
 	"context"
 )
 
-const countImdbRatings = `-- name: CountImdbRatings :one
-SELECT CAST(COUNT(*) AS INTEGER) FROM imdb_rating
-`
-
-func (q *Queries) CountImdbRatings(ctx context.Context) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countImdbRatings)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const getImdbRating = `-- name: GetImdbRating :one
 SELECT tconst, rating, votes FROM imdb_rating WHERE tconst = ?
 `

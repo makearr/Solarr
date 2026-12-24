@@ -175,15 +175,6 @@ func (c Client) LookupTVDB(ctx context.Context, tvdbID int64) (Show, error) {
 	return show, nil
 }
 
-// LookupIMDb finds the show TVmaze holds for an IMDb id such as "tt0000000".
-func (c Client) LookupIMDb(ctx context.Context, imdbID string) (Show, error) {
-	var show Show
-	if err := c.get(ctx, "/lookup/shows?imdb="+url.QueryEscape(imdbID), &show); err != nil {
-		return Show{}, err
-	}
-	return show, nil
-}
-
 // Episodes lists every episode, specials included, in aired order.
 func (c Client) Episodes(ctx context.Context, id int64) ([]Episode, error) {
 	var episodes []Episode

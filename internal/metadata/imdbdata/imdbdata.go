@@ -33,7 +33,6 @@ type Doer interface {
 type Store interface {
 	SetImdbRatings(ctx context.Context, ratings map[string]metacache.ImdbRating) error
 	ImdbRatingOf(ctx context.Context, title string) (metacache.ImdbRating, error)
-	ImdbRatingCount(ctx context.Context) (int64, error)
 }
 
 // Client downloads the dataset and answers ratings from what it stored.
@@ -55,12 +54,6 @@ func (c Client) Rating(ctx context.Context, title string) (score float64, votes 
 		return 0, 0, ErrNotFound
 	}
 	return found.Rating, found.Votes, err
-}
-
-// Loaded says the dataset was downloaded at least once.
-func (c Client) Loaded(ctx context.Context) bool {
-	count, err := c.store.ImdbRatingCount(ctx)
-	return err == nil && count > 0
 }
 
 // Sync downloads the dataset and stores every row; it answers how many titles were stored.

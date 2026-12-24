@@ -506,11 +506,6 @@ func (s *Snapshot) LocalSourceInUse(key string) bool {
 	return false
 }
 
-// LocalSourcesOf lists the local providers a library is mapped to.
-func (s *Snapshot) LocalSourcesOf(categoryID int64) []string {
-	return slices.Clone(s.localSources[categoryID])
-}
-
 // MusicSourceOrder is the order a music library's lookups are asked in; a lookup made for no music library (categoryID 0,
 // or another type's) takes the first music library's.
 func (s *Snapshot) MusicSourceOrder(categoryID int64) []string {

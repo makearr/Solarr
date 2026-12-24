@@ -288,10 +288,6 @@ WHERE class = sqlc.arg(class) AND eligible_after <= sqlc.arg(now)
 ORDER BY priority DESC, release_date DESC
 LIMIT sqlc.arg(page_size);
 
--- The composite priority a held release goes out in (ADR-36).
--- name: GetHuntPriority :one
-SELECT priority FROM hunt_queue WHERE desired_item_id = ?;
-
 -- Aged decision detail (section 5.7, Part VI Q5).
 
 -- After a restore the planner has to re-evaluate everything (ADR-15). Batched so no

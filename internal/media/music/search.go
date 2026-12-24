@@ -44,9 +44,6 @@ const maxAliasSearchTerms = 5
 // candidateSearchResultLimit bounds one indexer's answer to one query, the ceiling SearchIdentifier uses too.
 const candidateSearchResultLimit = 20
 
-// IndexerSearcher is an indexer's search as the pipeline needs it: the shared type under music's older name.
-type IndexerSearcher = judge.Searcher
-
 // IndexerConn is one configured, enabled indexer ready to search: the shared type under music's older name.
 type IndexerConn = judge.Conn
 

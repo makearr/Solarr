@@ -34,11 +34,6 @@ func (g Grab) SearchAndSend(ctx context.Context, itemID int64, conns []judge.Con
 	return g.shared().SearchAndSend(ctx, itemID, conns, origin, at)
 }
 
-// SearchEpisodeAndSend is SearchAndSend for one episode of the season; zero is what the season is missing.
-func (g Grab) SearchEpisodeAndSend(ctx context.Context, itemID int64, episode int, conns []judge.Conn, origin dispatch.GrabOrigin, at time.Time) (GrabResult, error) {
-	return g.shared().SearchPartAndSend(ctx, itemID, episode, conns, origin, at)
-}
-
 // JudgeFeedAndSend is the RSS sync's grab: a feed's releases are judged against a wanted season and the best accepted
 // one is sent as an RSS grab. Nothing is searched.
 func (g Grab) JudgeFeedAndSend(ctx context.Context, itemID int64, conn judge.Conn, raws []indexer.RawItem, at time.Time) (GrabResult, error) {

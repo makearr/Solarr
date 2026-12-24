@@ -24,9 +24,6 @@ const (
 	LaneJav    Lane = "jav"
 )
 
-// Lanes in the order a page shows them.
-var Lanes = []Lane{LaneScenes, LaneMovies, LaneJav}
-
 // CatalogEntry is one title of a performer's or studio's catalog, merged from every source that lists it.
 type CatalogEntry struct {
 	Lane  Lane

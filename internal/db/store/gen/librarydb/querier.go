@@ -567,8 +567,6 @@ type Querier interface {
 	GetHeldWorkByExternalID(ctx context.Context, arg GetHeldWorkByExternalIDParams) (GetHeldWorkByExternalIDRow, error)
 	// An album's page says when it is next searched, and why not (F2).
 	GetHuntEntry(ctx context.Context, desiredItemID int64) (HuntQueue, error)
-	// The composite priority a held release goes out in (ADR-36).
-	GetHuntPriority(ctx context.Context, desiredItemID int64) (int64, error)
 	// The crop of a picture, by its address.
 	GetImageCrop(ctx context.Context, address string) (ImageCrop, error)
 	GetImportListState(ctx context.Context, listID int64) (ImportListState, error)

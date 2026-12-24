@@ -5,5 +5,3 @@ ON CONFLICT (tconst) DO UPDATE SET rating = excluded.rating, votes = excluded.vo
 -- name: GetImdbRating :one
 SELECT tconst, rating, votes FROM imdb_rating WHERE tconst = ?;
 
--- name: CountImdbRatings :one
-SELECT CAST(COUNT(*) AS INTEGER) FROM imdb_rating;

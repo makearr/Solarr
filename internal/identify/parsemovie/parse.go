@@ -222,11 +222,8 @@ func parsePathNames(rel string, thisYear int) (Info, bool) {
 	return info, ok
 }
 
-// ParseFolderOf reads the name of the folder a path sits in, for a file named differently from its folder: the folder is
+// ParseFolderAt reads the name of the folder a path sits in, for a file named differently from its folder: the folder is
 // then the second opinion on which film it is.
-func ParseFolderOf(rel string) (Info, bool) { return ParseFolderAt(rel, 0) }
-
-// ParseFolderAt is ParseFolderOf for a caller that knows the year.
 func ParseFolderAt(rel string, thisYear int) (Info, bool) {
 	dir, _ := path.Split(strings.ReplaceAll(rel, "\\", "/"))
 	folder := path.Base(strings.TrimSuffix(dir, "/"))

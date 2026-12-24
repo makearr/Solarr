@@ -11,7 +11,6 @@ import (
 type Querier interface {
 	// The manual "always safe" clear (Invariant 5).
 	ClearMetadataCache(ctx context.Context) error
-	CountImdbRatings(ctx context.Context) (int64, error)
 	CountMetadataCache(ctx context.Context) (int64, error)
 	// ADR-60's max_age: a per-entry ceiling, enforced regardless of budget.
 	// A chunk at a time, oldest first, so no transaction holds the writer for long.

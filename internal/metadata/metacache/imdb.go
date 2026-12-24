@@ -40,12 +40,3 @@ func (c Cache) ImdbRatingOf(ctx context.Context, title string) (ImdbRating, erro
 	}
 	return ImdbRating{Rating: row.Rating, Votes: row.Votes}, nil
 }
-
-// ImdbRatingCount says how many titles the dataset holds; zero means it was never downloaded.
-func (c Cache) ImdbRatingCount(ctx context.Context) (int64, error) {
-	count, err := metadatadb.New(c.store.Read()).CountImdbRatings(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("metacache: count imdb ratings: %w", err)
-	}
-	return count, nil
-}

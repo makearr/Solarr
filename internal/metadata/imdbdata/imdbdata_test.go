@@ -37,8 +37,6 @@ func (m *memoryStore) ImdbRatingOf(_ context.Context, title string) (metacache.I
 	return metacache.ImdbRating{}, metacache.ErrNotFound
 }
 
-func (m *memoryStore) ImdbRatingCount(context.Context) (int64, error) { return int64(len(m.rows)), nil }
-
 type fakeDoer struct{ body []byte }
 
 func (f fakeDoer) Get(context.Context, string) (*http.Response, error) {

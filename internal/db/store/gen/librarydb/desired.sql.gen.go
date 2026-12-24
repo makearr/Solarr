@@ -510,18 +510,6 @@ func (q *Queries) GetHuntEntry(ctx context.Context, desiredItemID int64) (HuntQu
 	return i, err
 }
 
-const getHuntPriority = `-- name: GetHuntPriority :one
-SELECT priority FROM hunt_queue WHERE desired_item_id = ?
-`
-
-// The composite priority a held release goes out in (ADR-36).
-func (q *Queries) GetHuntPriority(ctx context.Context, desiredItemID int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, getHuntPriority, desiredItemID)
-	var priority int64
-	err := row.Scan(&priority)
-	return priority, err
-}
-
 const getItemRating = `-- name: GetItemRating :one
 SELECT di.category_id,
        CAST(COALESCE((SELECT MAX(wc.age) FROM work_certification wc WHERE wc.work_id = di.work_id AND wc.age >= 0), -1) AS INTEGER) AS rating_age

@@ -30,10 +30,6 @@ export async function ok<T>(call: Promise<{ data?: T; error?: unknown; response?
   return data as T;
 }
 
-// The stable part of the RFC 7807 contract: callers branch on this.
-export type ProblemType =
-  paths["/me"]["get"]["responses"][401]["content"]["application/problem+json"]["type"];
-
 let transportKey: Promise<Uint8Array | null> | undefined;
 
 /** serverTransportKey fetches the key secrets are sealed with, once; without one they go as they are. */

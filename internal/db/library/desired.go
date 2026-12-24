@@ -562,15 +562,6 @@ func (d Desired) TrackClaimsForWork(ctx context.Context, workID int64) ([]TrackC
 	return claims, nil
 }
 
-// WantedIn reports whether a library has any wanted item of the work, monitored or not.
-func (d Desired) WantedIn(ctx context.Context, workID, categoryID int64) (bool, error) {
-	items, err := librarydb.New(d.store.Read()).CountDesiredItemsInCategory(ctx, librarydb.CountDesiredItemsInCategoryParams{WorkID: workID, CategoryID: categoryID})
-	if err != nil {
-		return false, fmt.Errorf("library: items of work %d in library %d: %w", workID, categoryID, err)
-	}
-	return items > 0, nil
-}
-
 // WantedAmong answers which of the works the library has an item for, one read per chunk.
 func (d Desired) WantedAmong(ctx context.Context, workIDs []int64, categoryID int64) (map[int64]bool, error) {
 	wanted := map[int64]bool{}
@@ -673,15 +664,6 @@ func (d Desired) IdentityForFile(ctx context.Context, mediaObjectID int64) (File
 		return identity, true, nil
 	}
 	return FileIdentity{}, false, nil
-}
-
-// HuntPriority is an item's composite priority (ADR-36); an item not in the hunt queue has 0.
-func (d Desired) HuntPriority(ctx context.Context, itemID int64) (int64, error) {
-	priority, err := librarydb.New(d.store.Read()).GetHuntPriority(ctx, itemID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
-	}
-	return priority, err
 }
 
 // ReleaseDate is an item's street date as work_date holds it ("2024-03-01", "2024"), empty when unknown.

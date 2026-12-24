@@ -24,9 +24,6 @@ const (
 	minPopularity = 5000
 )
 
-// WesternNote says what the feeds leave out: AniList knows manga, not Western comics.
-const WesternNote = "AniList covers manga; Western comics have no free popularity chart"
-
 // Feeds recommends manga from AniList, added by the id AniList gives it.
 type Feeds struct {
 	Charts Charts
