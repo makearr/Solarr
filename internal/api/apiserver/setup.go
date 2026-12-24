@@ -13,7 +13,6 @@ import (
 	"github.com/makearr/Solarr/internal/api/auth"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/platform/config"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
@@ -70,20 +69,13 @@ func (s *Server) CreateFirstAdministrator(w http.ResponseWriter, r *http.Request
 
 	username := strings.TrimSpace(request.Username)
 	if username == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "a username is required")
+		s.badRequest(w, "a username is required")
 		return
 	}
 	// Empty is refused: an account nobody can fail to authenticate as is auth_mode none, a deliberate file-level
 	// decision, not an empty form field. A short one is refused too, with no composition rule (SEC-6).
 	if problem := s.passwordProblem(request.Password); problem != "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problem)
-		return
-	}
-
-	hashed, err := auth.HashPassword(request.Password)
-	if err != nil {
-		writeError(w, s.logger, err)
+		s.badRequest(w, problem)
 		return
 	}
 
@@ -93,6 +85,12 @@ func (s *Server) CreateFirstAdministrator(w http.ResponseWriter, r *http.Request
 		subtle.ConstantTimeCompare([]byte(strings.TrimSpace(derefOr(request.SetupCode, ""))), []byte(s.setupCode)) != 1 {
 		writeProblem(w, s.logger, http.StatusForbidden, TypeSetupCodeRequired, "Setup code required",
 			"this request comes from outside your network: enter the setup code printed in the container log (docker logs solarr)")
+		return
+	}
+	// Hashed under the lock and after the code: it costs memory, and anyone may call this.
+	hashed, err := auth.HashPassword(request.Password)
+	if err != nil {
+		writeError(w, s.logger, err)
 		return
 	}
 	// Checked again in the transaction that writes the account: a concurrent second claim loses there, rather than
@@ -162,13 +160,12 @@ func (s *Server) AddRootFolder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var request gen.AddRootFolderJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &request, "expected a JSON object with a path") {
+	if !s.decodeBody(w, r, maxUserBody, &request, "expected a JSON object with a path") {
 		return
 	}
 
 	if s.roots == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", ErrNoRootChecker.Error())
+		s.unavailable(w, ErrNoRootChecker.Error())
 		return
 	}
 
@@ -285,28 +282,22 @@ func (s *Server) UpdateRootFolderPolicy(w http.ResponseWriter, r *http.Request, 
 	}
 
 	var body gen.UpdateRootFolderPolicyJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected read_only, allow_rename and min_free_bytes") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected read_only, allow_rename and min_free_bytes") {
 		return
 	}
 
 	if err := s.auth.Settings.SetRootFolderPolicy(r.Context(), id, body.ReadOnly, body.AllowRename, body.MinFreeBytes, derefOr(body.MinFreePercent, 5)); err != nil {
 		if errors.Is(err, settings.ErrNotFound) {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such root folder")
+			s.notFound(w, "no such root folder")
 			return
 		}
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The policy has problems", problems.Report("the root folder", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The policy has problems", "the root folder", "Nothing was changed.")
 		return
 	}
 
 	folder, found := s.auth.Settings.Snapshot().RootFolder(id)
 	if !found {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such root folder")
+		s.notFound(w, "no such root folder")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, s.rootFolderView(folder))
@@ -334,13 +325,13 @@ func (s *Server) SetRootFolderOnline(w http.ResponseWriter, r *http.Request, id 
 	}
 
 	var body gen.SetRootFolderOnlineJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected an online flag") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected an online flag") {
 		return
 	}
 
 	if err := s.auth.Settings.SetRootFolderOnline(r.Context(), id, body.Online); err != nil {
 		if errors.Is(err, settings.ErrNotFound) {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such root folder")
+			s.notFound(w, "no such root folder")
 			return
 		}
 		writeError(w, s.logger, err)
@@ -349,7 +340,7 @@ func (s *Server) SetRootFolderOnline(w http.ResponseWriter, r *http.Request, id 
 
 	folder, found := s.auth.Settings.Snapshot().RootFolder(id)
 	if !found {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such root folder")
+		s.notFound(w, "no such root folder")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, s.rootFolderView(folder))

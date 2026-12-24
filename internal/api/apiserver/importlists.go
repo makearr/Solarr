@@ -133,7 +133,7 @@ func (s *Server) ListImportListTypes(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	if s.importLists == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "import lists are not available")
+		s.unavailable(w, "import lists are not available")
 		return
 	}
 	types, err := s.importLists.Types(id)
@@ -214,7 +214,7 @@ func (s *Server) writeImportListError(w http.ResponseWriter, err error, missing,
 	case errors.As(err, &problems):
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "The import list has problems", problems.Report("the import list", closing))
 	case errors.Is(err, settings.ErrNotFound):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", missing)
+		s.notFound(w, missing)
 	case errors.Is(err, ErrImportListNotSupported):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Not supported", "This library does not take this kind of list.")
 	case errors.Is(err, ErrImportListUnreadable):
@@ -285,7 +285,7 @@ func (s *Server) PreviewImportList(w http.ResponseWriter, r *http.Request, id in
 		return
 	}
 	if s.importLists == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "import lists are not available")
+		s.unavailable(w, "import lists are not available")
 		return
 	}
 	if _, err := s.auth.Settings.ImportList(r.Context(), id); err != nil {
@@ -320,7 +320,7 @@ func (s *Server) RunImportList(w http.ResponseWriter, r *http.Request, id int64)
 		return
 	}
 	if s.importLists == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "import lists are not available")
+		s.unavailable(w, "import lists are not available")
 		return
 	}
 	list, err := s.auth.Settings.ImportList(r.Context(), id)

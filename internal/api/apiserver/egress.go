@@ -32,7 +32,7 @@ func (s *Server) GetEgress(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if s.egress == nil {
-		writeJSON(w, s.logger, http.StatusOK, gen.Egress{Enabled: boolPtr(false)})
+		writeJSON(w, s.logger, http.StatusOK, gen.Egress{Enabled: new(false)})
 		return
 	}
 
@@ -53,5 +53,3 @@ func (s *Server) GetEgress(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, s.logger, http.StatusOK, view)
 }
-
-func boolPtr(value bool) *bool { return &value }

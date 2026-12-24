@@ -13,7 +13,7 @@ import (
 // ListTags answers the tag tree, one genre tree's when asked for one.
 func (s *Server) ListTags(w http.ResponseWriter, r *http.Request, params gen.ListTagsParams) {
 	if s.workEditor == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "tags are not available")
+		s.unavailable(w, "tags are not available")
 		return
 	}
 	rows, err := s.workEditor.TagTree(r.Context(), derefOr(params.GenreTree, "*"))
@@ -112,7 +112,7 @@ func (s *Server) withTagID(handler func(http.ResponseWriter, *http.Request, int6
 // tagNamed refuses a blank tag name with 400.
 func (s *Server) tagNamed(w http.ResponseWriter, name string) bool {
 	if strings.TrimSpace(name) == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a tag needs a name")
+		s.badRequest(w, "a tag needs a name")
 		return false
 	}
 	return true
@@ -120,7 +120,7 @@ func (s *Server) tagNamed(w http.ResponseWriter, name string) bool {
 
 func (s *Server) tagsAvailable(w http.ResponseWriter) bool {
 	if s.workEditor == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "tags are not available")
+		s.unavailable(w, "tags are not available")
 		return false
 	}
 	return true

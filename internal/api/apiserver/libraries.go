@@ -106,8 +106,7 @@ func (s *Server) SetLibraryLastLevel(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	if !s.libraryDeclaresLevel(category, body.Level) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound,
-			"Not found", "this library declares no such level")
+		s.notFound(w, "this library declares no such level")
 		return
 	}
 
@@ -117,8 +116,7 @@ func (s *Server) SetLibraryLastLevel(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	if s.auth.Settings == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "preferences are not available")
+		s.unavailable(w, "preferences are not available")
 		return
 	}
 	if err := s.auth.Settings.SetPreference(r.Context(), access.UserID(), lastLevelPreferenceKey(id), string(encoded)); err != nil {
@@ -427,10 +425,8 @@ func (c levelCursor) field(index int) string {
 
 // routeListLibraryLevel parses path and query by hand, mirroring routeListWorks, because routes are registered directly for middleware control.
 func (s *Server) routeListLibraryLevel(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, err := parsePathID(w, s, r, "id", "a library id must be a number")
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "a library id must be a number")
 		return
 	}
 	level := chi.URLParam(r, "level")
@@ -443,8 +439,7 @@ func (s *Server) routeListLibraryLevel(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -500,14 +495,13 @@ func (s *Server) ListLibraryLevel(w http.ResponseWriter, r *http.Request, id int
 	}
 	found, ok := s.findLevel(category.MediaType, level)
 	if !ok {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound,
-			"Not found", "this library declares no such level")
+		s.notFound(w, "this library declares no such level")
 		return
 	}
 
 	cursor, err := decodeLevelCursor(derefOr(params.Cursor, ""))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		s.badRequest(w, err.Error())
 		return
 	}
 	limit := paginate.ClampLimit(derefOr(params.Limit, 0))
@@ -541,8 +535,7 @@ func (s *Server) ListLibraryLevel(w http.ResponseWriter, r *http.Request, id int
 		}
 		s.listLibraryLevelArtists(w, r, found.Role, derefOr(params.Q, ""), rootFolderIDs, categoryIDs, cursor, limit, direction == SortDescending, params.Monitored, derefOr(params.Where, ""), favoriteUser, enumString(params.Status))
 	default:
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "this level has no reader wired up yet")
+		s.unavailable(w, "this level has no reader wired up yet")
 	}
 }
 
@@ -593,13 +586,12 @@ func (s *Server) listLibraryLevelWorks(
 	cursor levelCursor, limit int, sort WorkSort, direction SortDirection, where string, favoriteUser int64, status string, fresh bool,
 ) {
 	if s.works == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the library is not available")
+		s.unavailable(w, "the library is not available")
 		return
 	}
 	workCursor, err := levelWorksCursor(sort, cursor)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		s.badRequest(w, err.Error())
 		return
 	}
 	var viewerAge *ViewerAge
@@ -650,8 +642,7 @@ func (s *Server) listLibraryLevelWorks(
 // LibraryTracksReader.
 func (s *Server) listLibraryLevelTracks(w http.ResponseWriter, r *http.Request, filter TracksFilter, cursor levelCursor, limit int) {
 	if s.libraryTracks == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the library is not available")
+		s.unavailable(w, "the library is not available")
 		return
 	}
 	rows, next, hasMore, err := s.libraryTracks.ListLibraryTracks(r.Context(), filter,
@@ -686,8 +677,7 @@ func (s *Server) listLibraryLevelArtists(
 	descending bool, monitored *bool, where string, favoriteUser int64, status string,
 ) {
 	if s.libraryArtists == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the library is not available")
+		s.unavailable(w, "the library is not available")
 		return
 	}
 	rows, err := s.libraryArtists.ListLibraryArtists(r.Context(),

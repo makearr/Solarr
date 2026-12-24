@@ -2,14 +2,12 @@ package apiserver
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"slices"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 // LibrarySuggestion is the library a work belongs in by the libraries' rules, and why (plan 10-libraries L5).
@@ -90,12 +88,7 @@ func (s *Server) SetLibraryRules(w http.ResponseWriter, r *http.Request, id int6
 	}
 	library := s.auth.Settings.Snapshot().LibraryOf(id)
 	if _, err := s.auth.Settings.SetCategoryRules(r.Context(), library, rules); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "The rules have problems", problems.Report("the rules", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The rules have problems", "the rules", "Nothing was changed.")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, s.libraryRulesView(id))
@@ -143,7 +136,7 @@ func (s *Server) CheckLibrary(w http.ResponseWriter, r *http.Request, id int64, 
 		return
 	}
 	if s.librarySuggester == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "checking a library is not available")
+		s.unavailable(w, "checking a library is not available")
 		return
 	}
 	answer := s.libraryChecks.Get(id, derefOr(params.Refresh, false))
@@ -155,7 +148,8 @@ func (s *Server) CheckLibrary(w http.ResponseWriter, r *http.Request, id int64, 
 	if answer.Failed {
 		view.Failed = &answer.Failed
 	}
-	for _, work := range check.Misplaced {
+	misplaced := onlyViewable(r.Context(), s, access, check.Misplaced, func(work MisplacedWork) int64 { return work.WorkID })
+	for _, work := range misplaced {
 		if _, err := access.Category(work.Suggestion.CategoryID, settings.PermissionRequest); err != nil {
 			continue
 		}
@@ -180,7 +174,7 @@ func (s *Server) KeepWorkInLibrary(w http.ResponseWriter, r *http.Request, id in
 		return
 	}
 	if s.librarySuggester == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "checking a library is not available")
+		s.unavailable(w, "checking a library is not available")
 		return
 	}
 	if err := s.librarySuggester.Keep(r.Context(), id, body.WorkId); err != nil {
@@ -203,7 +197,7 @@ func (s *Server) SuggestLibraryTypes(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	if s.librarySuggester == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "suggesting library types is not available")
+		s.unavailable(w, "suggesting library types is not available")
 		return
 	}
 	suggestions, err := s.librarySuggester.SuggestTypes(r.Context(), id)

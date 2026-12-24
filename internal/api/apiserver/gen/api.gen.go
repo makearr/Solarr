@@ -5584,6 +5584,60 @@ func (e ListWorksParamsWatched) Valid() bool {
 	}
 }
 
+// Defines values for BulkEditWorksJSONBodySort.
+const (
+	BulkEditWorksJSONBodySortArtist BulkEditWorksJSONBodySort = "artist"
+	BulkEditWorksJSONBodySortTitle  BulkEditWorksJSONBodySort = "title"
+)
+
+// Valid indicates whether the value is a known member of the BulkEditWorksJSONBodySort enum.
+func (e BulkEditWorksJSONBodySort) Valid() bool {
+	switch e {
+	case BulkEditWorksJSONBodySortArtist:
+		return true
+	case BulkEditWorksJSONBodySortTitle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BulkEditWorksJSONBodyStatus.
+const (
+	BulkEditWorksJSONBodyStatusDownloading    BulkEditWorksJSONBodyStatus = "downloading"
+	BulkEditWorksJSONBodyStatusIncomplete     BulkEditWorksJSONBodyStatus = "incomplete"
+	BulkEditWorksJSONBodyStatusMissing        BulkEditWorksJSONBodyStatus = "missing"
+	BulkEditWorksJSONBodyStatusNeedsTranscode BulkEditWorksJSONBodyStatus = "needs_transcode"
+	BulkEditWorksJSONBodyStatusPresent        BulkEditWorksJSONBodyStatus = "present"
+	BulkEditWorksJSONBodyStatusUnmonitored    BulkEditWorksJSONBodyStatus = "unmonitored"
+	BulkEditWorksJSONBodyStatusUpcoming       BulkEditWorksJSONBodyStatus = "upcoming"
+	BulkEditWorksJSONBodyStatusWanted         BulkEditWorksJSONBodyStatus = "wanted"
+)
+
+// Valid indicates whether the value is a known member of the BulkEditWorksJSONBodyStatus enum.
+func (e BulkEditWorksJSONBodyStatus) Valid() bool {
+	switch e {
+	case BulkEditWorksJSONBodyStatusDownloading:
+		return true
+	case BulkEditWorksJSONBodyStatusIncomplete:
+		return true
+	case BulkEditWorksJSONBodyStatusMissing:
+		return true
+	case BulkEditWorksJSONBodyStatusNeedsTranscode:
+		return true
+	case BulkEditWorksJSONBodyStatusPresent:
+		return true
+	case BulkEditWorksJSONBodyStatusUnmonitored:
+		return true
+	case BulkEditWorksJSONBodyStatusUpcoming:
+		return true
+	case BulkEditWorksJSONBodyStatusWanted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BulkEditWorksJSONBodyWatched.
 const (
 	BulkEditWorksJSONBodyWatchedInProgress BulkEditWorksJSONBodyWatched = "in_progress"
@@ -5605,6 +5659,60 @@ func (e BulkEditWorksJSONBodyWatched) Valid() bool {
 	}
 }
 
+// Defines values for BulkMoveWorksToLibraryJSONBodySort.
+const (
+	BulkMoveWorksToLibraryJSONBodySortArtist BulkMoveWorksToLibraryJSONBodySort = "artist"
+	BulkMoveWorksToLibraryJSONBodySortTitle  BulkMoveWorksToLibraryJSONBodySort = "title"
+)
+
+// Valid indicates whether the value is a known member of the BulkMoveWorksToLibraryJSONBodySort enum.
+func (e BulkMoveWorksToLibraryJSONBodySort) Valid() bool {
+	switch e {
+	case BulkMoveWorksToLibraryJSONBodySortArtist:
+		return true
+	case BulkMoveWorksToLibraryJSONBodySortTitle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BulkMoveWorksToLibraryJSONBodyStatus.
+const (
+	BulkMoveWorksToLibraryJSONBodyStatusDownloading    BulkMoveWorksToLibraryJSONBodyStatus = "downloading"
+	BulkMoveWorksToLibraryJSONBodyStatusIncomplete     BulkMoveWorksToLibraryJSONBodyStatus = "incomplete"
+	BulkMoveWorksToLibraryJSONBodyStatusMissing        BulkMoveWorksToLibraryJSONBodyStatus = "missing"
+	BulkMoveWorksToLibraryJSONBodyStatusNeedsTranscode BulkMoveWorksToLibraryJSONBodyStatus = "needs_transcode"
+	BulkMoveWorksToLibraryJSONBodyStatusPresent        BulkMoveWorksToLibraryJSONBodyStatus = "present"
+	BulkMoveWorksToLibraryJSONBodyStatusUnmonitored    BulkMoveWorksToLibraryJSONBodyStatus = "unmonitored"
+	BulkMoveWorksToLibraryJSONBodyStatusUpcoming       BulkMoveWorksToLibraryJSONBodyStatus = "upcoming"
+	BulkMoveWorksToLibraryJSONBodyStatusWanted         BulkMoveWorksToLibraryJSONBodyStatus = "wanted"
+)
+
+// Valid indicates whether the value is a known member of the BulkMoveWorksToLibraryJSONBodyStatus enum.
+func (e BulkMoveWorksToLibraryJSONBodyStatus) Valid() bool {
+	switch e {
+	case BulkMoveWorksToLibraryJSONBodyStatusDownloading:
+		return true
+	case BulkMoveWorksToLibraryJSONBodyStatusIncomplete:
+		return true
+	case BulkMoveWorksToLibraryJSONBodyStatusMissing:
+		return true
+	case BulkMoveWorksToLibraryJSONBodyStatusNeedsTranscode:
+		return true
+	case BulkMoveWorksToLibraryJSONBodyStatusPresent:
+		return true
+	case BulkMoveWorksToLibraryJSONBodyStatusUnmonitored:
+		return true
+	case BulkMoveWorksToLibraryJSONBodyStatusUpcoming:
+		return true
+	case BulkMoveWorksToLibraryJSONBodyStatusWanted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BulkMoveWorksToLibraryJSONBodyWatched.
 const (
 	BulkMoveWorksToLibraryJSONBodyWatchedInProgress BulkMoveWorksToLibraryJSONBodyWatched = "in_progress"
@@ -5620,6 +5728,60 @@ func (e BulkMoveWorksToLibraryJSONBodyWatched) Valid() bool {
 	case BulkMoveWorksToLibraryJSONBodyWatchedNo:
 		return true
 	case BulkMoveWorksToLibraryJSONBodyWatchedYes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BulkSetWorkMonitoredJSONBodySort.
+const (
+	BulkSetWorkMonitoredJSONBodySortArtist BulkSetWorkMonitoredJSONBodySort = "artist"
+	BulkSetWorkMonitoredJSONBodySortTitle  BulkSetWorkMonitoredJSONBodySort = "title"
+)
+
+// Valid indicates whether the value is a known member of the BulkSetWorkMonitoredJSONBodySort enum.
+func (e BulkSetWorkMonitoredJSONBodySort) Valid() bool {
+	switch e {
+	case BulkSetWorkMonitoredJSONBodySortArtist:
+		return true
+	case BulkSetWorkMonitoredJSONBodySortTitle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BulkSetWorkMonitoredJSONBodyStatus.
+const (
+	BulkSetWorkMonitoredJSONBodyStatusDownloading    BulkSetWorkMonitoredJSONBodyStatus = "downloading"
+	BulkSetWorkMonitoredJSONBodyStatusIncomplete     BulkSetWorkMonitoredJSONBodyStatus = "incomplete"
+	BulkSetWorkMonitoredJSONBodyStatusMissing        BulkSetWorkMonitoredJSONBodyStatus = "missing"
+	BulkSetWorkMonitoredJSONBodyStatusNeedsTranscode BulkSetWorkMonitoredJSONBodyStatus = "needs_transcode"
+	BulkSetWorkMonitoredJSONBodyStatusPresent        BulkSetWorkMonitoredJSONBodyStatus = "present"
+	BulkSetWorkMonitoredJSONBodyStatusUnmonitored    BulkSetWorkMonitoredJSONBodyStatus = "unmonitored"
+	BulkSetWorkMonitoredJSONBodyStatusUpcoming       BulkSetWorkMonitoredJSONBodyStatus = "upcoming"
+	BulkSetWorkMonitoredJSONBodyStatusWanted         BulkSetWorkMonitoredJSONBodyStatus = "wanted"
+)
+
+// Valid indicates whether the value is a known member of the BulkSetWorkMonitoredJSONBodyStatus enum.
+func (e BulkSetWorkMonitoredJSONBodyStatus) Valid() bool {
+	switch e {
+	case BulkSetWorkMonitoredJSONBodyStatusDownloading:
+		return true
+	case BulkSetWorkMonitoredJSONBodyStatusIncomplete:
+		return true
+	case BulkSetWorkMonitoredJSONBodyStatusMissing:
+		return true
+	case BulkSetWorkMonitoredJSONBodyStatusNeedsTranscode:
+		return true
+	case BulkSetWorkMonitoredJSONBodyStatusPresent:
+		return true
+	case BulkSetWorkMonitoredJSONBodyStatusUnmonitored:
+		return true
+	case BulkSetWorkMonitoredJSONBodyStatusUpcoming:
+		return true
+	case BulkSetWorkMonitoredJSONBodyStatusWanted:
 		return true
 	default:
 		return false
@@ -15467,10 +15629,16 @@ type BulkEditWorksJSONBody struct {
 	Favorite *bool `json:"favorite,omitempty"`
 
 	// Fields The type's editable facets to set, by key ("" returns one to its sources).
-	Fields    *map[string]string `json:"fields,omitempty"`
-	Fresh     *bool              `json:"fresh,omitempty"`
-	Ids       *[]int64           `json:"ids,omitempty"`
-	MediaType *string            `json:"media_type,omitempty"`
+	Fields *map[string]string `json:"fields,omitempty"`
+	Fresh  *bool              `json:"fresh,omitempty"`
+
+	// From The letter the list was started at; needs sort.
+	From *string  `json:"from,omitempty"`
+	Ids  *[]int64 `json:"ids,omitempty"`
+
+	// Level The library level the list was of, which may show only some kinds of work.
+	Level     *string `json:"level,omitempty"`
+	MediaType *string `json:"media_type,omitempty"`
 
 	// MonitorOption One of the type's monitor options, applied after the rest.
 	MonitorOption *string `json:"monitor_option,omitempty"`
@@ -15490,16 +15658,28 @@ type BulkEditWorksJSONBody struct {
 	// SectionId The All list's section chip.
 	SectionId *int64 `json:"section_id,omitempty"`
 
+	// Sort With from, the ordering the letter is of.
+	Sort *BulkEditWorksJSONBodySort `json:"sort,omitempty"`
+
 	// Specials With monitor_option
-	Specials *bool   `json:"specials,omitempty"`
-	Tags     *string `json:"tags,omitempty"`
-	Wanted   *bool   `json:"wanted,omitempty"`
+	Specials *bool `json:"specials,omitempty"`
+
+	// Status The list's status filter.
+	Status *BulkEditWorksJSONBodyStatus `json:"status,omitempty"`
+	Tags   *string                      `json:"tags,omitempty"`
+	Wanted *bool                        `json:"wanted,omitempty"`
 
 	// Watched The list's watch-status filter as the caller sees it.
 	Watched      *BulkEditWorksJSONBodyWatched `json:"watched,omitempty"`
 	Where        *string                       `json:"where,omitempty"`
 	WholeLibrary *bool                         `json:"whole_library,omitempty"`
 }
+
+// BulkEditWorksJSONBodySort defines model for BulkEditWorksJSONBody.Sort.
+type BulkEditWorksJSONBodySort string
+
+// BulkEditWorksJSONBodyStatus defines model for BulkEditWorksJSONBody.Status.
+type BulkEditWorksJSONBodyStatus string
 
 // BulkEditWorksJSONBodyWatched defines model for BulkEditWorksJSONBody.Watched.
 type BulkEditWorksJSONBodyWatched string
@@ -15515,9 +15695,15 @@ type BulkMoveWorksToLibraryJSONBody struct {
 	ExcludedIds *[]int64 `json:"excluded_ids,omitempty"`
 
 	// Favorite The list's favorites-only filter.
-	Favorite *bool    `json:"favorite,omitempty"`
-	Fresh    *bool    `json:"fresh,omitempty"`
-	Ids      *[]int64 `json:"ids,omitempty"`
+	Favorite *bool `json:"favorite,omitempty"`
+	Fresh    *bool `json:"fresh,omitempty"`
+
+	// From The letter the list was started at; needs sort.
+	From *string  `json:"from,omitempty"`
+	Ids  *[]int64 `json:"ids,omitempty"`
+
+	// Level The library level the list was of, which may show only some kinds of work.
+	Level *string `json:"level,omitempty"`
 
 	// LibraryId The library the selection was made in.
 	LibraryId *int64  `json:"library_id,omitempty"`
@@ -15531,15 +15717,27 @@ type BulkMoveWorksToLibraryJSONBody struct {
 	Preview  *bool  `json:"preview,omitempty"`
 
 	// SectionId The All list's section chip.
-	SectionId *int64  `json:"section_id,omitempty"`
-	Tags      *string `json:"tags,omitempty"`
-	Wanted    *bool   `json:"wanted,omitempty"`
+	SectionId *int64 `json:"section_id,omitempty"`
+
+	// Sort With from, the ordering the letter is of.
+	Sort *BulkMoveWorksToLibraryJSONBodySort `json:"sort,omitempty"`
+
+	// Status The list's status filter.
+	Status *BulkMoveWorksToLibraryJSONBodyStatus `json:"status,omitempty"`
+	Tags   *string                               `json:"tags,omitempty"`
+	Wanted *bool                                 `json:"wanted,omitempty"`
 
 	// Watched The list's watch-status filter as the caller sees it.
 	Watched      *BulkMoveWorksToLibraryJSONBodyWatched `json:"watched,omitempty"`
 	Where        *string                                `json:"where,omitempty"`
 	WholeLibrary *bool                                  `json:"whole_library,omitempty"`
 }
+
+// BulkMoveWorksToLibraryJSONBodySort defines model for BulkMoveWorksToLibraryJSONBody.Sort.
+type BulkMoveWorksToLibraryJSONBodySort string
+
+// BulkMoveWorksToLibraryJSONBodyStatus defines model for BulkMoveWorksToLibraryJSONBody.Status.
+type BulkMoveWorksToLibraryJSONBodyStatus string
 
 // BulkMoveWorksToLibraryJSONBodyWatched defines model for BulkMoveWorksToLibraryJSONBody.Watched.
 type BulkMoveWorksToLibraryJSONBodyWatched string
@@ -15560,8 +15758,14 @@ type BulkSetWorkMonitoredJSONBody struct {
 	// Fresh The list's Fresh filter
 	Fresh *bool `json:"fresh,omitempty"`
 
+	// From The letter the list was started at; needs sort.
+	From *string `json:"from,omitempty"`
+
 	// Ids Explicit ids ("select all matching" was never used). Takes precedence over category_id/excluded_ids when non-empty.
 	Ids *[]int64 `json:"ids,omitempty"`
+
+	// Level The library level the list was of, which may show only some kinds of work.
+	Level *string `json:"level,omitempty"`
 
 	// MediaType The All list's type chip.
 	MediaType *string `json:"media_type,omitempty"`
@@ -15576,6 +15780,12 @@ type BulkSetWorkMonitoredJSONBody struct {
 
 	// SectionId The All list's section chip
 	SectionId *int64 `json:"section_id,omitempty"`
+
+	// Sort With from, the ordering the letter is of.
+	Sort *BulkSetWorkMonitoredJSONBodySort `json:"sort,omitempty"`
+
+	// Status The list's status filter.
+	Status *BulkSetWorkMonitoredJSONBodyStatus `json:"status,omitempty"`
 
 	// Tags The list's tag chips
 	Tags *string `json:"tags,omitempty"`
@@ -15592,6 +15802,12 @@ type BulkSetWorkMonitoredJSONBody struct {
 	// WholeLibrary The selection is of the library's All list.
 	WholeLibrary *bool `json:"whole_library,omitempty"`
 }
+
+// BulkSetWorkMonitoredJSONBodySort defines model for BulkSetWorkMonitoredJSONBody.Sort.
+type BulkSetWorkMonitoredJSONBodySort string
+
+// BulkSetWorkMonitoredJSONBodyStatus defines model for BulkSetWorkMonitoredJSONBody.Status.
+type BulkSetWorkMonitoredJSONBodyStatus string
 
 // BulkSetWorkMonitoredJSONBodyWatched defines model for BulkSetWorkMonitoredJSONBody.Watched.
 type BulkSetWorkMonitoredJSONBodyWatched string

@@ -2,7 +2,6 @@ package apiserver
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"slices"
 	"time"
@@ -11,7 +10,6 @@ import (
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/clock"
-	"github.com/makearr/Solarr/internal/platform/config"
 	"github.com/makearr/Solarr/internal/platform/secrets"
 )
 
@@ -20,8 +18,8 @@ func (s *Server) metadataSourcesView(category settings.Category) gen.LibraryMeta
 	current, _ := snapshot.Category(category.ID)
 	defaults := snapshot.TypeMetadataSources(category.MediaType, category.Kind)
 	view := gen.LibraryMetadataSources{
-		Sources: snapshot.MetadataSourcesFor(current), Custom: boolPtr(len(current.MetadataSources) > 0 && !slices.Equal(current.MetadataSources, defaults)),
-		Default: defaults, IncludeBootlegOnly: boolPtr(current.IncludeBootlegOnly), MusicVideos: boolPtr(current.MusicVideos),
+		Sources: snapshot.MetadataSourcesFor(current), Custom: new(len(current.MetadataSources) > 0 && !slices.Equal(current.MetadataSources, defaults)),
+		Default: defaults, IncludeBootlegOnly: new(current.IncludeBootlegOnly), MusicVideos: new(current.MusicVideos),
 		Available: []gen.MetadataProviderInfo{},
 	}
 	for _, provider := range settings.MetadataProvidersFor(category.MediaType) {
@@ -63,11 +61,11 @@ func (s *Server) providerInfo(snapshot *settings.Snapshot, provider settings.Met
 	}
 	return gen.MetadataProviderInfo{
 		Status: gen.MetadataProviderInfoStatus(status.State), StatusUntil: until,
-		Key: provider.Key, Label: provider.Label, Carries: orEmpty(provider.Carries), NeedsKey: provider.NeedsKey && !keyStored(snapshot, provider.Key),
+		Key: provider.Key, Label: provider.Label, Carries: nonNil(provider.Carries), NeedsKey: provider.NeedsKey && !keyStored(snapshot, provider.Key),
 		Enabled: snapshot.ProviderEnabled(provider.Key), CanDisable: snapshot.ProviderCanBeSwitchedOff(provider.Key),
 		KeyStored:  snapshot.ProviderKeyStored(provider.Key),
-		MediaTypes: orEmpty(provider.MediaTypes), AlsoFor: orEmpty(provider.AlsoFor),
-		Provisional: boolPtr(provider.Provisional), Custom: boolPtr(provider.Custom),
+		MediaTypes: nonNil(provider.MediaTypes), AlsoFor: nonNil(provider.AlsoFor),
+		Provisional: new(provider.Provisional), Custom: new(provider.Custom),
 		PerMinute: pace, DefaultPerMinute: provider.PerMinute, MaxPerMinute: ceiling, Published: provider.Published,
 	}
 }
@@ -78,7 +76,7 @@ func (s *Server) SetMetadataProviderPace(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	var body gen.SetMetadataProviderPaceJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected per_minute") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected per_minute") {
 		return
 	}
 	if err := s.auth.Registry.LookupAll(settings.KeyMetadataProviderPaces); err != nil {
@@ -86,12 +84,7 @@ func (s *Server) SetMetadataProviderPace(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	if err := s.auth.Settings.SetProviderPace(r.Context(), s.wall, key, body.PerMinute); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report("the provider", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "Bad request", "the provider", "Nothing was changed.")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -104,7 +97,7 @@ func keyStored(snapshot *settings.Snapshot, key string) bool { return snapshot.P
 func (s *Server) SetMetadataProviderKey(w http.ResponseWriter, r *http.Request, key string) {
 	setting, takesKey := settings.ProviderKeySetting(key)
 	if !takesKey {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "that provider takes no key")
+		s.notFound(w, "that provider takes no key")
 		return
 	}
 	if err := s.auth.Registry.LookupAll(setting); err != nil {
@@ -135,13 +128,6 @@ func (s *Server) retryFingerprintSkipped(ctx context.Context) {
 	}
 }
 
-func orEmpty(values []string) []string {
-	if values == nil {
-		return []string{}
-	}
-	return values
-}
-
 // ListMetadataProviders answers every provider, what it serves and whether it is on.
 func (s *Server) ListMetadataProviders(w http.ResponseWriter, r *http.Request) {
 	if _, err := authz.FromContext(r.Context()); err != nil {
@@ -168,7 +154,7 @@ func (s *Server) SetMetadataProviderEnabled(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	var body gen.SetMetadataProviderEnabledJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected enabled") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected enabled") {
 		return
 	}
 	if err := s.auth.Registry.LookupAll(settings.KeyMetadataDisabledProviders, settings.KeyMetadataWikidata, settings.KeyMetadataTheAudioDB, settings.KeyMetadataAcoustID); err != nil {
@@ -176,12 +162,7 @@ func (s *Server) SetMetadataProviderEnabled(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if err := s.auth.Settings.SetProviderEnabled(r.Context(), s.wall, key, body.Enabled); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report("the provider", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "Bad request", "the provider", "Nothing was changed.")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -215,7 +196,7 @@ func (s *Server) SetLibraryMetadataSources(w http.ResponseWriter, r *http.Reques
 		IncludeBootlegOnly *bool     `json:"include_bootleg_only"`
 		MusicVideos        *bool     `json:"music_videos"`
 	}
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected sources or include_bootleg_only") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected sources or include_bootleg_only") {
 		return
 	}
 	if body.Sources != nil {
@@ -228,12 +209,7 @@ func (s *Server) SetLibraryMetadataSources(w http.ResponseWriter, r *http.Reques
 		err = s.auth.Settings.SetCategoryMusicVideos(r.Context(), id, *body.MusicVideos)
 	}
 	if err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "The providers have problems", problems.Report("the providers", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The providers have problems", "the providers", "Nothing was changed.")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, s.metadataSourcesView(category))
@@ -262,16 +238,11 @@ func (s *Server) SetLibraryReleaseTypes(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	var body gen.LibraryReleaseTypes
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected types") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected types") {
 		return
 	}
 	if err := s.auth.Settings.SetCategoryMonitorReleaseTypes(r.Context(), id, body.Types); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "The release types have problems", problems.Report("the release types", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The release types have problems", "the release types", "Nothing was changed.")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, gen.LibraryReleaseTypes{Types: body.Types})

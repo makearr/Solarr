@@ -2,6 +2,7 @@ package apiserver
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -122,7 +123,7 @@ func (s *Server) playbackFile(w http.ResponseWriter, r *http.Request) (PlaybackF
 	}
 	kind := playbackKind(file)
 	if kind == "" {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "this file is neither audio nor video")
+		s.notFound(w, "this file is neither audio nor video")
 		return PlaybackFile{}, "", false
 	}
 	return file, kind, true
@@ -137,16 +138,16 @@ func (s *Server) visibleFile(w http.ResponseWriter, r *http.Request) (PlaybackFi
 	}
 	mediaObjectID, err := strconv.ParseInt(chi.URLParam(r, "mediaObjectId"), 10, 64)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a media object id must be a number")
+		s.badRequest(w, "a media object id must be a number")
 		return PlaybackFile{}, false
 	}
 	if s.playback == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the player is not available")
+		s.unavailable(w, "the player is not available")
 		return PlaybackFile{}, false
 	}
 	files, err := s.playback.LocatePlayback(r.Context(), mediaObjectID)
 	if errors.Is(err, ErrNoSuchFile) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such file")
+		s.notFound(w, "no such file")
 		return PlaybackFile{}, false
 	}
 	if err != nil {
@@ -157,12 +158,12 @@ func (s *Server) visibleFile(w http.ResponseWriter, r *http.Request) (PlaybackFi
 	visibleRoots, _ := s.visibleAt(access, settings.PermissionRead)
 	index := slices.IndexFunc(files, func(file PlaybackFile) bool { return slices.Contains(visibleRoots, file.RootFolderID) })
 	if index < 0 {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such file")
+		s.notFound(w, "no such file")
 		return PlaybackFile{}, false
 	}
 	file := files[index]
 	if s.fileKeptFrom(r.Context(), access, mediaObjectID) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such file")
+		s.notFound(w, "no such file")
 		return PlaybackFile{}, false
 	}
 	return file, true
@@ -190,16 +191,9 @@ func (s *Server) withProbedFacts(ctx context.Context, file PlaybackFile) Playbac
 	if file.DurationMs == 0 {
 		file.DurationMs = source.DurationMs
 	}
-	file.VideoCodec = cmpOr(file.VideoCodec, source.VideoCodec)
-	file.AudioCodec = cmpOr(file.AudioCodec, source.AudioCodec)
+	file.VideoCodec = cmp.Or(file.VideoCodec, source.VideoCodec)
+	file.AudioCodec = cmp.Or(file.AudioCodec, source.AudioCodec)
 	return file
-}
-
-func cmpOr(value, fallback string) string {
-	if value != "" {
-		return value
-	}
-	return fallback
 }
 
 func (s *Server) transcodeAvailable() bool {
@@ -226,12 +220,12 @@ func (s *Server) GetFileSubtitle(w http.ResponseWriter, r *http.Request, _ int64
 func (s *Server) routeSubtitleRequest(w http.ResponseWriter, r *http.Request) {
 	track, err := strconv.Atoi(chi.URLParam(r, "track"))
 	if err != nil || track < 0 {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a subtitle id must be a number")
+		s.badRequest(w, "a subtitle id must be a number")
 		return
 	}
 	start, err := parseStart(r.URL.Query().Get("start"))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "start must be a number of seconds")
+		s.badRequest(w, "start must be a number of seconds")
 		return
 	}
 	s.routeGetFileSubtitle(w, r, track, start)
@@ -244,13 +238,13 @@ func (s *Server) routeGetFileSubtitle(w http.ResponseWriter, r *http.Request, tr
 		return
 	}
 	if s.transcoder == nil || !s.transcoder.Available() {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "ffmpeg is not installed")
+		s.unavailable(w, "ffmpeg is not installed")
 		return
 	}
 	var text bytes.Buffer
 	switch err := s.transcoder.SubtitleVTT(r.Context(), &text, file.AbsolutePath, track, start); {
 	case errors.Is(err, transcode.ErrNoSuchTrack):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such subtitle")
+		s.notFound(w, "no such subtitle")
 		return
 	case err != nil:
 		s.logger.Warn("subtitle conversion failed", "file", file.AbsolutePath, "track", track, "error", err)
@@ -285,9 +279,9 @@ func (s *Server) routeGetFilePlayback(w http.ResponseWriter, r *http.Request) {
 	if file.VideoKbps > 0 {
 		view.VideoBitrateKbps = &file.VideoKbps
 	}
-	view.Container = nonEmpty(file.Container)
-	view.VideoCodec = nonEmpty(file.VideoCodec)
-	view.AudioCodec = nonEmpty(file.AudioCodec)
+	view.Container = strPtr(file.Container)
+	view.VideoCodec = strPtr(file.VideoCodec)
+	view.AudioCodec = strPtr(file.AudioCodec)
 	view.Subtitles = s.subtitleTracks(r.Context(), file, kind)
 	view.AudioTracks = s.audioTracks(r.Context(), file, kind)
 	writeJSON(w, s.logger, http.StatusOK, view)
@@ -304,7 +298,7 @@ func (s *Server) subtitleTracks(ctx context.Context, file PlaybackFile, kind str
 	}
 	view := make([]gen.FilePlaybackSubtitle, len(tracks))
 	for index, track := range tracks {
-		view[index] = gen.FilePlaybackSubtitle{Id: track.ID, Language: nonEmpty(track.Language), Title: nonEmpty(track.Title), Codec: track.Codec, Default: track.Default}
+		view[index] = gen.FilePlaybackSubtitle{Id: track.ID, Language: strPtr(track.Language), Title: strPtr(track.Title), Codec: track.Codec, Default: track.Default}
 	}
 	return &view
 }
@@ -321,17 +315,10 @@ func (s *Server) audioTracks(ctx context.Context, file PlaybackFile, kind string
 	view := make([]gen.FilePlaybackAudioTrack, len(tracks))
 	for index, track := range tracks {
 		view[index] = gen.FilePlaybackAudioTrack{
-			Id: track.ID, Language: nonEmpty(track.Language), Title: nonEmpty(track.Title), Codec: track.Codec, Channels: track.Channels, Default: track.Default,
+			Id: track.ID, Language: strPtr(track.Language), Title: strPtr(track.Title), Codec: track.Codec, Channels: track.Channels, Default: track.Default,
 		}
 	}
 	return &view
-}
-
-func nonEmpty(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
 }
 
 // routeStreamFile serves the bytes with Range support, which is all a browser needs to seek.
@@ -341,18 +328,18 @@ func (s *Server) routeStreamFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if playbackKind(file) == "" && !readableDocument(file.AbsolutePath) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "this file is neither audio, video nor a document the reader opens")
+		s.notFound(w, "this file is neither audio, video nor a document the reader opens")
 		return
 	}
 	opened, err := s.fsys.Open(file.AbsolutePath)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "the file is not on disk")
+		s.notFound(w, "the file is not on disk")
 		return
 	}
 	defer func() { _ = opened.Close() }()
 	info, err := s.fsys.Stat(file.AbsolutePath)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "the file is not on disk")
+		s.notFound(w, "the file is not on disk")
 		return
 	}
 	s.clearWriteDeadline(w)
@@ -371,25 +358,24 @@ func (s *Server) routeTranscodeFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.transcodeAvailable() {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable",
-			"transcoding is off or ffmpeg is not installed")
+		s.unavailable(w, "transcoding is off or ffmpeg is not installed")
 		return
 	}
 	start, err := parseStart(r.URL.Query().Get("start"))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "start must be a number of seconds")
+		s.badRequest(w, "start must be a number of seconds")
 		return
 	}
 
 	audioTrack, err := parseAudioTrack(r.URL.Query().Get("audio_track"))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "audio_track must be a whole number from 0")
+		s.badRequest(w, "audio_track must be a whole number from 0")
 		return
 	}
 	policy := s.auth.Settings.Snapshot().StreamingSettings()
 	quality := r.URL.Query().Get("quality")
 	if quality != "" && !slices.Contains(qualityNames, quality) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "quality must be one of original, 1080p, 720p, 480p")
+		s.badRequest(w, "quality must be one of original, 1080p, 720p, 480p")
 		return
 	}
 	if kind == "video" && file.VideoKbps == 0 {
@@ -414,21 +400,21 @@ func (s *Server) routeRemuxFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if kind != "video" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "only a video has audio tracks to choose from")
+		s.badRequest(w, "only a video has audio tracks to choose from")
 		return
 	}
 	if s.transcoder == nil || !s.transcoder.Available() {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "ffmpeg is not installed")
+		s.unavailable(w, "ffmpeg is not installed")
 		return
 	}
 	start, err := parseStart(r.URL.Query().Get("start"))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "start must be a number of seconds")
+		s.badRequest(w, "start must be a number of seconds")
 		return
 	}
 	audioTrack, err := parseAudioTrack(r.URL.Query().Get("audio_track"))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "audio_track must be a whole number from 0")
+		s.badRequest(w, "audio_track must be a whole number from 0")
 		return
 	}
 	copyAudio := false
@@ -457,7 +443,7 @@ func (s *Server) pipeStream(w http.ResponseWriter, r *http.Request, file Playbac
 	case errors.Is(err, transcode.ErrBusy) && !flushing.started:
 		writeProblem(w, s.logger, http.StatusTooManyRequests, TypeUnavailable, "Busy", "every conversion slot is in use")
 	case errors.Is(err, transcode.ErrUnavailable) && !flushing.started:
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "ffmpeg is not installed")
+		s.unavailable(w, "ffmpeg is not installed")
 	case !flushing.started:
 		s.logger.Warn("transcode failed", "file", file.AbsolutePath, "error", err)
 		writeProblem(w, s.logger, http.StatusBadGateway, TypeUnavailable, "Conversion failed", "ffmpeg could not convert this file")
@@ -545,7 +531,7 @@ func (s *Server) streamingReport() gen.StreamingReport {
 		Settings: gen.StreamingSettings{
 			TranscodeEnabled: policy.TranscodeEnabled, Hardware: gen.StreamingSettingsHardware(policy.Hardware),
 			MaxHeight: policy.MaxHeight, VideoKbps: policy.VideoKbps, MaxSessions: policy.MaxSessions,
-			Device: nonEmpty(policy.Device),
+			Device: strPtr(policy.Device),
 		},
 		Detected: []gen.StreamingEncoder{},
 	}
@@ -557,14 +543,14 @@ func (s *Server) streamingReport() gen.StreamingReport {
 	report.ActiveSessions = s.transcoder.Active()
 	for _, capability := range s.transcoder.Capabilities() {
 		report.Detected = append(report.Detected, gen.StreamingEncoder{
-			Accel: gen.StreamingEncoderAccel(capability.Accel), Device: nonEmpty(capability.Device),
-			Name: nonEmpty(capability.Name), Working: capability.Working, Detail: nonEmpty(capability.Detail),
+			Accel: gen.StreamingEncoderAccel(capability.Accel), Device: strPtr(capability.Device),
+			Name: strPtr(capability.Name), Working: capability.Working, Detail: strPtr(capability.Detail),
 		})
 	}
 	resolution := s.transcoder.Resolve(policy.Hardware, policy.Device)
 	report.Effective.Accel = gen.StreamingReportEffectiveAccel(resolution.Accel)
-	report.Effective.Device = nonEmpty(resolution.Device)
-	report.Effective.Note = nonEmpty(resolution.Note)
+	report.Effective.Device = strPtr(resolution.Device)
+	report.Effective.Note = strPtr(resolution.Note)
 	return report
 }
 
@@ -583,7 +569,7 @@ func (s *Server) UpdateStreaming(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body gen.UpdateStreamingJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "the streaming settings could not be read") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "the streaming settings could not be read") {
 		return
 	}
 	if err := s.auth.Registry.LookupAll(settings.KeyStreamingTranscodeEnabled, settings.KeyStreamingHardware,

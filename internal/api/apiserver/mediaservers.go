@@ -73,7 +73,7 @@ func (s *Server) AddMediaServer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body gen.AddMediaServerJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with kind, name, base_url and credential") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with kind, name, base_url and credential") {
 		return
 	}
 	if _, found := mediaserver.KindOf(body.Kind); !found {
@@ -94,12 +94,12 @@ func (s *Server) UpdateMediaServer(w http.ResponseWriter, r *http.Request, id in
 		return
 	}
 	var body gen.UpdateMediaServerJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with name and base_url") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with name and base_url") {
 		return
 	}
 	existing, err := s.auth.Settings.GetMediaServer(r.Context(), id)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such media server")
+		writeError(w, s.logger, err)
 		return
 	}
 	body.Kind = existing.Kind
@@ -138,11 +138,11 @@ func (s *Server) TestMediaServer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.mediaServerClients == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "media server connections are not wired in this build")
+		s.unavailable(w, "media server connections are not wired in this build")
 		return
 	}
 	var body gen.TestMediaServerJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with id or connection") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with id or connection") {
 		return
 	}
 	var kind, baseURL, username string
@@ -151,7 +151,7 @@ func (s *Server) TestMediaServer(w http.ResponseWriter, r *http.Request) {
 	if body.Id != nil {
 		existing, err := s.auth.Settings.GetMediaServer(r.Context(), *body.Id)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such media server")
+			writeError(w, s.logger, err)
 			return
 		}
 		stored = &existing
@@ -215,7 +215,7 @@ func (s *Server) probeMediaServer(ctx context.Context, client mediaserver.Server
 		return err
 	}
 	for _, library := range libraries {
-		result.Libraries = append(result.Libraries, gen.MediaServerRemoteLibrary{Id: library.ID, Name: library.Name, Type: library.Type, Paths: orEmpty(library.Paths)})
+		result.Libraries = append(result.Libraries, gen.MediaServerRemoteLibrary{Id: library.ID, Name: library.Name, Type: library.Type, Paths: nonNil(library.Paths)})
 	}
 	if lister, ok := client.(mediaserver.UserLister); ok {
 		users, err := lister.Users(ctx)
@@ -246,12 +246,12 @@ func (s *Server) ListMediaServerLibraries(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if s.mediaServerClients == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "media server connections are not wired in this build")
+		s.unavailable(w, "media server connections are not wired in this build")
 		return
 	}
 	existing, err := s.auth.Settings.GetMediaServer(r.Context(), id)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such media server")
+		writeError(w, s.logger, err)
 		return
 	}
 	credential, err := s.auth.Settings.DecryptedMediaServerCredential(r.Context(), id)
@@ -265,7 +265,7 @@ func (s *Server) ListMediaServerLibraries(w http.ResponseWriter, r *http.Request
 		if libraries, err = client.Libraries(r.Context()); err == nil {
 			views := make([]gen.MediaServerRemoteLibrary, len(libraries))
 			for index, library := range libraries {
-				views[index] = gen.MediaServerRemoteLibrary{Id: library.ID, Name: library.Name, Type: library.Type, Paths: orEmpty(library.Paths)}
+				views[index] = gen.MediaServerRemoteLibrary{Id: library.ID, Name: library.Name, Type: library.Type, Paths: nonNil(library.Paths)}
 			}
 			writeJSON(w, s.logger, http.StatusOK, views)
 			return
@@ -280,12 +280,12 @@ func (s *Server) SetMediaServerLibraries(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	var body gen.SetMediaServerLibrariesJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON array of category_id and server_library_id") {
+	if !s.decodeBody(w, r, maxImportBody, &body, "expected a JSON array of category_id and server_library_id") {
 		return
 	}
 	existing, err := s.auth.Settings.GetMediaServer(r.Context(), id)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such media server")
+		writeError(w, s.logger, err)
 		return
 	}
 	access, err := authz.FromContext(r.Context())
@@ -298,7 +298,7 @@ func (s *Server) SetMediaServerLibraries(w http.ResponseWriter, r *http.Request,
 	for index, item := range body {
 		category, err := access.Category(item.CategoryId, settings.PermissionRead)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", fmt.Sprintf("no library %d", item.CategoryId))
+			s.notFound(w, fmt.Sprintf("no library %d", item.CategoryId))
 			return
 		}
 		if !kind.Takes(category.MediaType) {
@@ -321,11 +321,11 @@ func (s *Server) SetMediaServerPaths(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	var body gen.SetMediaServerPathsJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON array of solarr_prefix and server_prefix") {
+	if !s.decodeBody(w, r, maxImportBody, &body, "expected a JSON array of solarr_prefix and server_prefix") {
 		return
 	}
 	if _, err := s.auth.Settings.GetMediaServer(r.Context(), id); err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such media server")
+		writeError(w, s.logger, err)
 		return
 	}
 	paths := make([]settings.MediaServerPath, len(body))
@@ -349,11 +349,11 @@ func (s *Server) SetMediaServerUsers(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	var body gen.SetMediaServerUsersJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON array of server_user_id, name and counted") {
+	if !s.decodeBody(w, r, maxImportBody, &body, "expected a JSON array of server_user_id, name and counted") {
 		return
 	}
 	if _, err := s.auth.Settings.GetMediaServer(r.Context(), id); err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such media server")
+		writeError(w, s.logger, err)
 		return
 	}
 	users := make([]settings.MediaServerUser, len(body))
@@ -370,7 +370,7 @@ func (s *Server) SetMediaServerUsers(w http.ResponseWriter, r *http.Request, id 
 func (s *Server) writeMediaServer(w http.ResponseWriter, r *http.Request, id int64, status int) {
 	server, err := s.auth.Settings.GetMediaServer(r.Context(), id)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such media server")
+		writeError(w, s.logger, err)
 		return
 	}
 	view, err := s.mediaServerView(r.Context(), server)

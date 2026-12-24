@@ -46,7 +46,7 @@ type ImageCrops interface {
 
 func (s *Server) imageCrops(w http.ResponseWriter) (ImageCrops, bool) {
 	if s.imageCropper == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "cropping images is not available")
+		s.unavailable(w, "cropping images is not available")
 		return nil, false
 	}
 	return s.imageCropper, true
@@ -58,11 +58,11 @@ func (s *Server) cropProblem(w http.ResponseWriter, err error) bool {
 	case err == nil:
 		return false
 	case errors.Is(err, ErrBadImageCrop):
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the crop must lie inside the picture and keep a meaningful part of it")
+		s.badRequest(w, "the crop must lie inside the picture and keep a meaningful part of it")
 	case errors.Is(err, ErrImageNotAllowed):
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "that is not an image address Solarr serves")
+		s.badRequest(w, "that is not an image address Solarr serves")
 	case errors.Is(err, ErrImageUnavailable):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "the picture is not available")
+		s.notFound(w, "the picture is not available")
 	default:
 		writeError(w, s.logger, err)
 	}
@@ -99,7 +99,7 @@ func (s *Server) SetImageCrop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body gen.ImageCropRequest
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with url and crop") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with url and crop") {
 		return
 	}
 	subject := ImageSubject{}

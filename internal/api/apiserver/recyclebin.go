@@ -2,13 +2,11 @@ package apiserver
 
 import (
 	"context"
-	"errors"
 	"net/http"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 // GetRecycleBinLimits answers the recycle bin's space bound.
@@ -26,7 +24,7 @@ func (s *Server) UpdateRecycleBinLimits(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var body gen.RecycleBinLimits
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected max_bytes and max_percent_of_root") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected max_bytes and max_percent_of_root") {
 		return
 	}
 	if err := s.auth.Registry.LookupAll(settings.KeyRecycleBinMaxBytes, settings.KeyRecycleBinMaxPercentOfRoot, settings.KeyRecycleBinMaxAgeDays); err != nil {
@@ -40,13 +38,7 @@ func (s *Server) UpdateRecycleBinLimits(w http.ResponseWriter, r *http.Request) 
 		MaxAgeDays: derefOr(body.MaxAgeDays, stored.MaxAgeDays),
 	}
 	if err := s.auth.Settings.SetRecycleBinLimits(r.Context(), s.auth.Clock, limits); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The recycle bin limits have problems", problems.Report("the recycle bin limits", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The recycle bin limits have problems", "the recycle bin limits", "Nothing was changed.")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, recycleBinLimitsView(limits))
@@ -78,7 +70,7 @@ func (s *Server) ListRecycleBinEntries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.recycleContents == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the recycle bin is not available")
+		s.unavailable(w, "the recycle bin is not available")
 		return
 	}
 	entries, totalEntries, totalBytes, err := s.recycleContents.List(r.Context())
@@ -102,7 +94,7 @@ func (s *Server) EmptyRecycleBin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.recycleContents == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the recycle bin is not available")
+		s.unavailable(w, "the recycle bin is not available")
 		return
 	}
 	removed, freed, failed, err := s.recycleContents.Empty(r.Context())

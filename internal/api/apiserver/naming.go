@@ -87,7 +87,7 @@ func (s *Server) PreviewLibraryNaming(w http.ResponseWriter, r *http.Request, id
 	}
 	examples, problems := s.namingSchemes.Examples(category.MediaType, profile)
 	writeJSON(w, s.logger, http.StatusOK, gen.NamingPreview{
-		Examples: namingExamplesView(examples), Problems: nonNilStrings(problems),
+		Examples: namingExamplesView(examples), Problems: nonNil(problems),
 	})
 }
 
@@ -97,8 +97,7 @@ func (s *Server) RenameLibrary(w http.ResponseWriter, r *http.Request, id int64)
 		return
 	}
 	if s.renameStarter == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "renaming is not available")
+		s.unavailable(w, "renaming is not available")
 		return
 	}
 	if _, err := s.libraryFor(r, id); err != nil {
@@ -136,8 +135,7 @@ func (s *Server) namingContext(
 		return settings.Category{}, NamingScheme{}, false
 	}
 	if s.namingSchemes == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "naming is not available")
+		s.unavailable(w, "naming is not available")
 		return settings.Category{}, NamingScheme{}, false
 	}
 	category, err := s.libraryFor(r, id)
@@ -147,8 +145,7 @@ func (s *Server) namingContext(
 	}
 	scheme, found := s.namingSchemes.Scheme(category.MediaType)
 	if !found {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound,
-			"Not found", category.MediaType+" has no naming scheme yet")
+		s.notFound(w, category.MediaType+" has no naming scheme yet")
 		return settings.Category{}, NamingScheme{}, false
 	}
 	return category, scheme, true
@@ -229,11 +226,4 @@ func namingExamplesView(examples []NamingExample) []gen.NamingExample {
 		view[i] = gen.NamingExample{Label: example.Label, Path: example.Path}
 	}
 	return view
-}
-
-func nonNilStrings(values []string) []string {
-	if values == nil {
-		return []string{}
-	}
-	return values
 }

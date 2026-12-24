@@ -70,12 +70,7 @@ func (s *Server) PatchGeneralSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.FollowSweepBudget != nil {
 		if err := s.auth.Settings.SetFollowSweepBudget(r.Context(), s.auth.Clock, int64(*body.FollowSweepBudget)); err != nil {
-			var problems config.Problems
-			if errors.As(err, &problems) {
-				writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report("the follow sweep budget", "Nothing was changed."))
-				return
-			}
-			writeError(w, s.logger, err)
+			s.writeSettingsProblem(w, err, "Bad request", "the follow sweep budget", "Nothing was changed.")
 			return
 		}
 	}
@@ -117,7 +112,7 @@ func (s *Server) PatchGeneralSettings(w http.ResponseWriter, r *http.Request) {
 		err := s.auth.Settings.SetSolarrMode(r.Context(), s.auth.Clock, settings.SolarrMode(*body.SolarrMode))
 		var problems config.Problems
 		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report("the mode", "Nothing was changed."))
+			s.badRequest(w, problems.Report("the mode", "Nothing was changed."))
 			return
 		}
 		if err != nil {
@@ -148,7 +143,7 @@ func (s *Server) generateVideoPictures(w http.ResponseWriter, r *http.Request, w
 		return
 	}
 	if s.videoPictures == nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "video pictures are not available here")
+		s.notFound(w, "video pictures are not available here")
 		return
 	}
 	if err := s.videoPictures.Generate(r.Context(), withPreviews); err != nil {
@@ -170,7 +165,7 @@ func (s *Server) RetryUnreadableFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.unreadableFiles == nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "reading files again is not available here")
+		s.notFound(w, "reading files again is not available here")
 		return
 	}
 	count, err := s.unreadableFiles.Retry(r.Context())
@@ -186,7 +181,7 @@ func (s *Server) setGeneralTuning(w http.ResponseWriter, r *http.Request, what s
 	err := set(r.Context(), s.auth.Clock, value)
 	var problems config.Problems
 	if errors.As(err, &problems) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report(what, "Nothing was changed."))
+		s.badRequest(w, problems.Report(what, "Nothing was changed."))
 		return false
 	}
 	if err != nil {

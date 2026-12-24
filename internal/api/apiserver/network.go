@@ -1,7 +1,6 @@
 package apiserver
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -67,7 +66,7 @@ func (s *Server) UpdateNetworkSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body gen.UpdateNetworkSettingsJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected port, proxy_bypass and allow_cidrs") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected port, proxy_bypass and allow_cidrs") {
 		return
 	}
 
@@ -120,13 +119,7 @@ func (s *Server) UpdateNetworkSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) writeNetworkSettingsError(w http.ResponseWriter, err error) {
-	var problems config.Problems
-	if errors.As(err, &problems) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"The network settings have problems", problems.Report("the network settings", "Nothing was changed."))
-		return
-	}
-	writeError(w, s.logger, err)
+	s.writeSettingsProblem(w, err, "The network settings have problems", "the network settings", "Nothing was changed.")
 }
 
 // writeConfigServerPort surgically patches server.port into config.yml on

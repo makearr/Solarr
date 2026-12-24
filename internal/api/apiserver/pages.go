@@ -11,7 +11,7 @@ import (
 func (s *Server) pageRequest(w http.ResponseWriter, cursor *string, limit *int) (paginate.TextCursor, int, bool) {
 	after, err := paginate.DecodeText(derefOr(cursor, ""))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the cursor is not valid")
+		s.badRequest(w, "the cursor is not valid")
 		return paginate.TextCursor{}, 0, false
 	}
 	return after, paginate.ClampLimit(derefOr(limit, 0)), true

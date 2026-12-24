@@ -4,13 +4,11 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strconv"
 	"time"
-
-	"github.com/go-chi/chi/v5"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
+	"github.com/makearr/Solarr/internal/db/settings"
 )
 
 // maxDrainBody bounds what a caller can make the server read for a drain request.
@@ -141,8 +139,7 @@ func (s *Server) DrainRootFolder(w http.ResponseWriter, r *http.Request, id int6
 		return
 	}
 	if s.drainStarter == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "draining is not available")
+		s.unavailable(w, "draining is not available")
 		return
 	}
 
@@ -168,7 +165,7 @@ func (s *Server) MoveWork(w http.ResponseWriter, r *http.Request, id int64) {
 		return
 	}
 	if s.workMover == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "moving a work is not available")
+		s.unavailable(w, "moving a work is not available")
 		return
 	}
 	var body gen.MoveWorkJSONRequestBody
@@ -176,7 +173,7 @@ func (s *Server) MoveWork(w http.ResponseWriter, r *http.Request, id int64) {
 		return
 	}
 	if body.RootFolderId == 0 {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "name the root folder to move to")
+		s.badRequest(w, "name the root folder to move to")
 		return
 	}
 	result, err := s.workMover.StartWorkMove(r.Context(), id, body.RootFolderId, body.Preview != nil && *body.Preview)
@@ -195,8 +192,7 @@ func (s *Server) RenameRootFolder(w http.ResponseWriter, r *http.Request, id int
 		return
 	}
 	if s.renameStarter == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "renaming is not available")
+		s.unavailable(w, "renaming is not available")
 		return
 	}
 
@@ -223,8 +219,7 @@ func (s *Server) StopDrainingRootFolder(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	if s.drainStarter == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "draining is not available")
+		s.unavailable(w, "draining is not available")
 		return
 	}
 	if err := s.drainStarter.StopDrain(r.Context(), id); err != nil {
@@ -252,13 +247,13 @@ func (s *Server) routeListMoveJobs(w http.ResponseWriter, r *http.Request) {
 
 // ListMoveJobs lists move jobs newest first, filtered by reason and state; any authenticated caller, since jobs carry no per-category visibility.
 func (s *Server) ListMoveJobs(w http.ResponseWriter, r *http.Request, params gen.ListMoveJobsParams) {
-	if _, err := authz.FromContext(r.Context()); err != nil {
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
 	if s.moveJobs == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "move jobs are not available")
+		s.unavailable(w, "move jobs are not available")
 		return
 	}
 
@@ -277,6 +272,10 @@ func (s *Server) ListMoveJobs(w http.ResponseWriter, r *http.Request, params gen
 	views := make([]gen.MoveJob, len(rows))
 	for i, row := range rows {
 		views[i] = moveJobView(row)
+		if access.Role() != settings.RoleAdmin {
+			// A title or a path can be of a library this account does not see.
+			views[i].TypeChange, views[i].Error = nil, nil
+		}
 	}
 	writeJSON(w, s.logger, http.StatusOK, views)
 }
@@ -360,12 +359,11 @@ func (s *Server) moveJobAction(w http.ResponseWriter, r *http.Request, act func(
 		return
 	}
 	if s.moveJobs == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "move jobs are not available")
+		s.unavailable(w, "move jobs are not available")
 		return
 	}
-	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, err := parsePathID(w, s, r, "id", "a move job id must be a number")
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a move job id must be a number")
 		return
 	}
 	if err := act(s.moveJobs, r.Context(), id); err != nil {

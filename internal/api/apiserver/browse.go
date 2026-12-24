@@ -24,8 +24,7 @@ func (s *Server) BrowsePath(w http.ResponseWriter, r *http.Request, params gen.B
 		return
 	}
 	if s.fsys == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "browsing is not available")
+		s.unavailable(w, "browsing is not available")
 		return
 	}
 
@@ -34,8 +33,7 @@ func (s *Server) BrowsePath(w http.ResponseWriter, r *http.Request, params gen.B
 		asked = path.Clean(strings.TrimSpace(*params.Path))
 	}
 	if !path.IsAbs(asked) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "a path must be absolute")
+		s.badRequest(w, "a path must be absolute")
 		return
 	}
 
@@ -43,8 +41,7 @@ func (s *Server) BrowsePath(w http.ResponseWriter, r *http.Request, params gen.B
 	entries, err := s.fsys.ReadDir(directory)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound,
-				"Not found", "no such directory")
+			s.notFound(w, "no such directory")
 			return
 		}
 		writeError(w, s.logger, err)

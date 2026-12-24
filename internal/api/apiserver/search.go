@@ -64,8 +64,7 @@ func (s *Server) Search(w http.ResponseWriter, r *http.Request, params gen.Searc
 	}
 
 	if s.search == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "search is not available")
+		s.unavailable(w, "search is not available")
 		return
 	}
 

@@ -1,11 +1,13 @@
 package apiserver
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -38,14 +40,13 @@ func (s *Server) StreamEvents(w http.ResponseWriter, r *http.Request, params gen
 		return
 	}
 	if s.events == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the event stream is not running")
+		s.unavailable(w, "the event stream is not running")
 		return
 	}
 
 	topics, err := topicsFrom(params.Topics)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		s.badRequest(w, err.Error())
 		return
 	}
 
@@ -202,6 +203,7 @@ func (e *eventStream) flush(pending map[string]events.Event) bool {
 			highest = event.ID
 		}
 	}
+	slices.SortFunc(batch, func(a, b events.Event) int { return cmp.Compare(a.ID, b.ID) })
 	return e.send(sseUpdate, highest, map[string]any{"events": batch})
 }
 

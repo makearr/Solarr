@@ -34,7 +34,7 @@ const everyoneID int64 = 0
 // CreateIgnore ignores an item for the caller, or for everyone when an administrator asks.
 func (s *Server) CreateIgnore(w http.ResponseWriter, r *http.Request) {
 	var body gen.CreateIgnoreJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected category_id, kind, provider, external_id and title") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected category_id, kind, provider, external_id and title") {
 		return
 	}
 	access, err := authz.FromContext(r.Context())
@@ -52,7 +52,7 @@ func (s *Server) CreateIgnore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.ignores == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "ignoring is not available")
+		s.unavailable(w, "ignoring is not available")
 		return
 	}
 	if err := s.ignores.Ignore(r.Context(), owner, category.MediaType, body.Kind, body.Provider, body.ExternalId, body.Title, s.auth.Clock.Now()); err != nil {
@@ -102,7 +102,7 @@ func (s *Server) DeleteIgnore(w http.ResponseWriter, r *http.Request, params gen
 		return
 	}
 	if s.ignores == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "ignoring is not available")
+		s.unavailable(w, "ignoring is not available")
 		return
 	}
 	if err := s.ignores.Unignore(r.Context(), owner, params.Kind, params.Provider, params.ExternalId); err != nil {
@@ -146,7 +146,7 @@ func ignoredKey(provider, externalID string) string { return provider + ":" + ex
 // work is also left unmonitored when the caller may change that, so no list offers it as missing.
 func (s *Server) IgnoreHeld(w http.ResponseWriter, r *http.Request) {
 	var body gen.IgnoreHeldRequest
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected category_id, subject and id") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected category_id, subject and id") {
 		return
 	}
 	s.changeHeldIgnore(w, r, body, true)
@@ -155,7 +155,7 @@ func (s *Server) IgnoreHeld(w http.ResponseWriter, r *http.Request) {
 // UnignoreHeld undoes IgnoreHeld; the work stays unmonitored until someone monitors it.
 func (s *Server) UnignoreHeld(w http.ResponseWriter, r *http.Request) {
 	var body gen.IgnoreHeldRequest
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected category_id, subject and id") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected category_id, subject and id") {
 		return
 	}
 	s.changeHeldIgnore(w, r, body, false)
@@ -181,7 +181,7 @@ func (s *Server) changeHeldIgnore(w http.ResponseWriter, r *http.Request, body g
 		return
 	}
 	if s.ignores == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "ignoring is not available")
+		s.unavailable(w, "ignoring is not available")
 		return
 	}
 	person := body.Subject == gen.IgnoreHeldRequestSubjectPerson

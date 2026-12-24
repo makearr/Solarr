@@ -7,10 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
-
-	"github.com/go-chi/chi/v5"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
@@ -48,7 +45,7 @@ func (s *Server) AddDownloader(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body gen.AddDownloaderJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with name, impl, base_url and protocol") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with name, impl, base_url and protocol") {
 		return
 	}
 
@@ -97,9 +94,8 @@ func (s *Server) registerFinishedFolder(ctx context.Context, created settings.Do
 
 // routeUpdateDownloader parses the id path parameter.
 func (s *Server) routeUpdateDownloader(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, err := parsePathID(w, s, r, "id", "a downloader id must be a number")
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a downloader id must be a number")
 		return
 	}
 	confirmMoved := r.URL.Query().Get("confirm_moved") == "true"
@@ -114,7 +110,7 @@ func (s *Server) UpdateDownloader(w http.ResponseWriter, r *http.Request, id int
 	}
 
 	var body gen.UpdateDownloaderJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with name, impl, base_url and protocol") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with name, impl, base_url and protocol") {
 		return
 	}
 
@@ -154,7 +150,7 @@ func (s *Server) DeleteDownloader(w http.ResponseWriter, r *http.Request, id int
 		return
 	}
 	if _, err := s.auth.Settings.GetDownloader(r.Context(), id); err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such downloader")
+		writeError(w, s.logger, err)
 		return
 	}
 	if err := s.auth.Settings.DeleteDownloader(r.Context(), id); err != nil {
@@ -172,7 +168,7 @@ func (s *Server) SetDownloaderCredentials(w http.ResponseWriter, r *http.Request
 	}
 
 	var body gen.SetDownloaderCredentialsJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object") {
 		return
 	}
 	if err := s.auth.Settings.SetDownloaderCredentials(r.Context(), id, secrets.Secret(derefOr(body.Credentials, "")), s.wall.Now().Unix()); err != nil {
@@ -198,7 +194,7 @@ func (s *Server) TestDownloader(w http.ResponseWriter, r *http.Request, id int64
 		return
 	}
 	if s.downloaderTester == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "download client tests are not available")
+		s.unavailable(w, "download client tests are not available")
 		return
 	}
 	result, err := s.downloaderTester.TestDownloader(r.Context(), id)
@@ -215,14 +211,18 @@ func (s *Server) TestDownloaderConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body gen.TestDownloaderConfigJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected impl and base_url") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected impl and base_url") {
 		return
 	}
 	if body.Impl == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "expected impl and base_url")
+		s.badRequest(w, "expected impl and base_url")
 		return
 	}
 	if !s.validKind(w, body.Impl, body.BaseUrl, "", body.Options) {
+		return
+	}
+	if s.downloaderTester == nil {
+		s.unavailable(w, "testing a connection is not available")
 		return
 	}
 	var options settings.DownloaderOptions
@@ -277,12 +277,11 @@ func writeDownloaderError(w http.ResponseWriter, s *Server, err error, title, cl
 	case errors.As(err, &problems):
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, title, problems.Report("the connection", closing))
 	case errors.Is(err, settings.ErrNotFound):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such downloader")
+		s.notFound(w, "no such downloader")
 	case errors.Is(err, settings.ErrMovedUnconfirmed):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Same client at a new address?", err.Error())
 	case errors.Is(err, settings.ErrSecretsUnavailable):
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "no encryption key is configured; credentials cannot be stored")
+		s.unavailable(w, "no encryption key is configured; credentials cannot be stored")
 	default:
 		writeError(w, s.logger, err)
 	}
@@ -336,22 +335,19 @@ func positiveInt(value *int) *int {
 // validOptions refuses a queue depth that would hold everything or nothing (ADR-44: on write).
 func (s *Server) validOptions(w http.ResponseWriter, options *gen.DownloaderOptions) bool {
 	if options != nil && ((options.SeedRatio != nil && *options.SeedRatio < 0) || (options.SeedMinutes != nil && *options.SeedMinutes < 0) || (options.MaxSeedMinutes != nil && *options.MaxSeedMinutes < 0)) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "seed_ratio, seed_minutes and max_seed_minutes cannot be negative")
+		s.badRequest(w, "seed_ratio, seed_minutes and max_seed_minutes cannot be negative")
 		return false
 	}
 	if options != nil && options.StallCleanup != nil && !validStallCleanup(*options.StallCleanup) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request",
-			"stall cleanup: strikes 1-50, check_minutes 1-1440, no_progress_hours 1-168, ignore_above_gb 0-100000")
+		s.badRequest(w, "stall cleanup: strikes 1-50, check_minutes 1-1440, no_progress_hours 1-168, ignore_above_gb 0-100000")
 		return false
 	}
 	if options != nil && options.Priority != nil && (*options.Priority < 1 || *options.Priority > 50) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "priority must be between 1 and 50")
+		s.badRequest(w, "priority must be between 1 and 50")
 		return false
 	}
 	if options != nil && options.MaxQueued != nil && (*options.MaxQueued < 1 || *options.MaxQueued > 1000) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "max_queued must be between 1 and 1000")
+		s.badRequest(w, "max_queued must be between 1 and 1000")
 		return false
 	}
 	return true
@@ -422,7 +418,7 @@ func downloaderKindView(kind DownloaderKind) gen.DownloaderKind {
 // blackhole's folders. protocol "" is not checked (a test names none). Without the kinds only the address is checked.
 func (s *Server) validKind(w http.ResponseWriter, impl, baseURL, protocol string, options *gen.DownloaderOptions) bool {
 	refuse := func(detail string) bool {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", detail)
+		s.badRequest(w, detail)
 		return false
 	}
 	if s.downloaderKinds == nil {

@@ -40,13 +40,13 @@ func (s *Server) SetLibrarySearching(w http.ResponseWriter, r *http.Request, cat
 		return
 	}
 	var body gen.SearchingLibraryChoices
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected enabled, share, split, use_default and upgrades_below_target") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected enabled, share, split, use_default and upgrades_below_target") {
 		return
 	}
 	snapshot := s.auth.Settings.Snapshot()
 	category, found := snapshot.Category(categoryID)
 	if !found || category.LibraryID != 0 {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such library")
+		s.notFound(w, "no such library")
 		return
 	}
 	// The share is checked first, so a refused share changes nothing.

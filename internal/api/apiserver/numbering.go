@@ -57,21 +57,21 @@ func (s *Server) SetWorkNumbering(w http.ResponseWriter, r *http.Request, id int
 		return
 	}
 	if s.workNumbering == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "renumbering is not available")
+		s.unavailable(w, "renumbering is not available")
 		return
 	}
 	var body gen.SetWorkNumberingJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a basis") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a basis") {
 		return
 	}
 	if body.Basis == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "expected a basis")
+		s.badRequest(w, "expected a basis")
 		return
 	}
 	preview := body.Preview != nil && *body.Preview
 	plan, err := s.workNumbering.Renumber(r.Context(), id, body.Basis, preview)
 	if errors.Is(err, ErrNoNumbering) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", err.Error())
+		s.notFound(w, err.Error())
 		return
 	}
 	if err != nil {

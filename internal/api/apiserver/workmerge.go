@@ -5,9 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
-	"strconv"
-
-	"github.com/go-chi/chi/v5"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 )
@@ -29,9 +26,8 @@ type WorkMerger interface {
 var ErrMergeRefused = errors.New("apiserver: a work merges only into another work of its type")
 
 func (s *Server) routeWorkID(w http.ResponseWriter, r *http.Request, handle func(http.ResponseWriter, *http.Request, int64)) {
-	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, err := parsePathID(w, s, r, "id", "a work id must be a number")
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a work id must be a number")
 		return
 	}
 	handle(w, r, id)
@@ -64,18 +60,18 @@ func (s *Server) MergeWork(w http.ResponseWriter, r *http.Request, id int64) {
 		return
 	}
 	if s.workMerger == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "merging is not available")
+		s.unavailable(w, "merging is not available")
 		return
 	}
 	var body gen.MergeWorkJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected the work to merge into") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected the work to merge into") {
 		return
 	}
 	preview := body.Preview != nil && *body.Preview
 	merged, err := s.workMerger.Merge(r.Context(), id, body.Into, preview)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
+		s.notFound(w, "no such work")
 	case errors.Is(err, ErrMergeRefused):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Cannot merge", err.Error())
 	case err != nil:
@@ -111,7 +107,7 @@ func (s *Server) UndoWorkMerge(w http.ResponseWriter, r *http.Request, id, merge
 		return
 	}
 	if s.workMerger == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "merging is not available")
+		s.unavailable(w, "merging is not available")
 		return
 	}
 	err := s.workMerger.Undo(r.Context(), id, mergeID)
@@ -127,9 +123,8 @@ func (s *Server) UndoWorkMerge(w http.ResponseWriter, r *http.Request, id, merge
 }
 
 func (s *Server) routeUndoWorkMerge(w http.ResponseWriter, r *http.Request) {
-	mergeID, err := strconv.ParseInt(chi.URLParam(r, "merge_id"), 10, 64)
+	mergeID, err := parsePathID(w, s, r, "merge_id", "a merge id must be a number")
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a merge id must be a number")
 		return
 	}
 	s.routeWorkID(w, r, func(w http.ResponseWriter, r *http.Request, id int64) { s.UndoWorkMerge(w, r, id, mergeID) })

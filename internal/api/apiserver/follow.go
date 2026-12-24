@@ -41,11 +41,11 @@ type Follower interface {
 func (s *Server) followCaller(w http.ResponseWriter, r *http.Request) (int64, authz.Access, []int64, bool) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "id must be a number")
+		s.badRequest(w, "id must be a number")
 		return 0, authz.Access{}, nil, false
 	}
 	if s.follower == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "following is not available")
+		s.unavailable(w, "following is not available")
 		return 0, authz.Access{}, nil, false
 	}
 	access, err := authz.FromContext(r.Context())
@@ -74,13 +74,13 @@ func (s *Server) followBody(w http.ResponseWriter, r *http.Request, access authz
 func (s *Server) writeFollowError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrTagNotFound):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such tag")
+		s.notFound(w, "no such tag")
 	case errors.Is(err, ErrWorkUnknown):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such item")
+		s.notFound(w, "no such item")
 	case errors.Is(err, ErrPersonNotFound), errors.Is(err, ErrOrganisationNotFound):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such person or organisation")
+		s.notFound(w, "no such person or organisation")
 	case errors.Is(err, ErrNotFollowable), errors.Is(err, ErrInvalidChoice):
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		s.badRequest(w, err.Error())
 	case errors.Is(err, ErrFollowSourceMissing):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Cannot follow yet", err.Error())
 	case errors.Is(err, ErrFollowRunNotQueued):
@@ -128,7 +128,7 @@ func (s *Server) deleteFollow(w http.ResponseWriter, r *http.Request, subjectTyp
 	}
 	categoryID, err := strconv.ParseInt(r.URL.Query().Get("category_id"), 10, 64)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category_id must be a number")
+		s.badRequest(w, "category_id must be a number")
 		return
 	}
 	if _, err := access.Category(categoryID, actionLevels[actionFollow]); err != nil {

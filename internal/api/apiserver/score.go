@@ -22,16 +22,14 @@ func (s *Server) SimulateScore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if request.Title == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "title must not be empty")
+		s.badRequest(w, "title must not be empty")
 		return
 	}
 
 	snapshot := s.auth.Settings.Snapshot()
 	qualityProfile, found := snapshot.QualityProfile(request.QualityProfileId)
 	if !found {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound,
-			"Not found", "quality_profile_id does not exist")
+		s.notFound(w, "quality_profile_id does not exist")
 		return
 	}
 	rules, err := score.Parse([]byte(qualityProfile.RulesJSON))
@@ -47,8 +45,7 @@ func (s *Server) SimulateScore(w http.ResponseWriter, r *http.Request) {
 	if request.LanguageProfileId != nil {
 		languageProfile, found := snapshot.LanguageProfile(*request.LanguageProfileId)
 		if !found {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound,
-				"Not found", "language_profile_id does not exist")
+			s.notFound(w, "language_profile_id does not exist")
 			return
 		}
 		languagePolicy = score.LanguagePolicy{

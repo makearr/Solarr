@@ -53,8 +53,7 @@ func (s *Server) RemoveAndBlockFile(w http.ResponseWriter, r *http.Request, medi
 		return
 	}
 	if s.removeAndBlocker == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "remove and block is not available")
+		s.unavailable(w, "remove and block is not available")
 		return
 	}
 
@@ -66,7 +65,7 @@ func (s *Server) RemoveAndBlockFile(w http.ResponseWriter, r *http.Request, medi
 	result, err := s.removeAndBlocker.RemoveAndBlockFile(r.Context(), mediaObjectID, removeAndBlockInputFromBody(body))
 	if err != nil {
 		if errors.Is(err, ErrNoSuchFile) || errors.Is(err, sql.ErrNoRows) {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such file")
+			s.notFound(w, "no such file")
 			return
 		}
 		writeError(w, s.logger, err)

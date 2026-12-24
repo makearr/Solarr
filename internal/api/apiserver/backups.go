@@ -11,7 +11,6 @@ import (
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 // BackupFileRow is one backup on disk.
@@ -49,12 +48,12 @@ func (s *Server) DownloadLatestBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.backups == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "backups are not available")
+		s.unavailable(w, "backups are not available")
 		return
 	}
 	download, err := s.backups.Latest(r.Context())
 	if errors.Is(err, ErrNoBackup) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "there is no backup yet")
+		s.notFound(w, "there is no backup yet")
 		return
 	}
 	if err != nil {
@@ -76,8 +75,7 @@ func (s *Server) ListBackups(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.backups == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "backups are not available")
+		s.unavailable(w, "backups are not available")
 		return
 	}
 	rows, err := s.backups.List(r.Context())
@@ -95,8 +93,7 @@ func (s *Server) RunBackupNow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.backups == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "backups are not available")
+		s.unavailable(w, "backups are not available")
 		return
 	}
 	rows, err := s.backups.RunNow(r.Context())
@@ -148,13 +145,7 @@ func (s *Server) SetBackupRetention(w http.ResponseWriter, r *http.Request) {
 		Mode: settings.BackupRetentionMode(request.Mode), KeepCount: request.KeepCount, KeepDays: request.KeepDays,
 	}
 	if err := s.auth.Settings.SetBackupRetention(r.Context(), s.auth.Clock, retention); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The retention has problems", problems.Report("the backup retention", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The retention has problems", "the backup retention", "Nothing was changed.")
 		return
 	}
 	s.GetBackupRetention(w, r)

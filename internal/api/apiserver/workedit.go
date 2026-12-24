@@ -107,7 +107,7 @@ type BulkEditChange struct {
 func (s *Server) workIDParam(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a work id must be a number")
+		s.badRequest(w, "a work id must be a number")
 		return 0, false
 	}
 	return id, true
@@ -121,7 +121,7 @@ func (s *Server) GetWorkEdit(w http.ResponseWriter, r *http.Request, id int64) {
 		return
 	}
 	if s.workDetail == nil || s.workEditor == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "editing is not available")
+		s.unavailable(w, "editing is not available")
 		return
 	}
 	if !s.workPermitted(w, r, access, id, settings.PermissionRead) {
@@ -151,7 +151,7 @@ func (s *Server) SaveWorkEdit(w http.ResponseWriter, r *http.Request, id int64) 
 		return
 	}
 	if s.workDetail == nil || s.workEditor == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "editing is not available")
+		s.unavailable(w, "editing is not available")
 		return
 	}
 	var body gen.SaveWorkEditJSONRequestBody
@@ -172,7 +172,7 @@ func (s *Server) SaveWorkEdit(w http.ResponseWriter, r *http.Request, id int64) 
 func (s *Server) writeWorkEditError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrInvalidWorkEdit):
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		s.badRequest(w, err.Error())
 	case errors.Is(err, ErrTagNameTaken):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Conflict", "another tag already has that name")
 	case errors.Is(err, ErrTagBlocked):
@@ -180,7 +180,7 @@ func (s *Server) writeWorkEditError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrTagMove):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Conflict", "a tag moves only within its genre tree, never under itself")
 	case errors.Is(err, sql.ErrNoRows):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
+		s.notFound(w, "no such work")
 	default:
 		writeError(w, s.logger, err)
 	}
@@ -194,7 +194,7 @@ func (s *Server) BulkEditWorks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.workEditor == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "editing is not available")
+		s.unavailable(w, "editing is not available")
 		return
 	}
 	var body gen.BulkEditWorksJSONBody
@@ -207,14 +207,18 @@ func (s *Server) BulkEditWorks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	selection := BulkSelection{
-		RootFolderIDs: rootFolderIDs, CategoryIDs: categoryIDs, IDs: derefOr(body.Ids, nil), ExcludedIDs: derefOr(body.ExcludedIds, nil),
-		Fresh: derefOr(body.Fresh, false), Wanted: derefOr(body.Wanted, false), CutoffUnmet: derefOr(body.CutoffUnmet, false),
-		Where: derefOr(body.Where, ""), AboveRating: derefOr(body.AboveRating, false), OwnProfile: derefOr(body.OwnProfile, false), MediaType: derefOr(body.MediaType, ""),
-		PersonID: derefOr(body.PersonId, 0), FavoriteUserID: favoriteViewer(body.Favorite, access),
+		WorksFilter: WorksFilter{
+			RootFolderIDs: rootFolderIDs, CategoryIDs: categoryIDs,
+			Fresh: derefOr(body.Fresh, false), Wanted: derefOr(body.Wanted, false), CutoffUnmet: derefOr(body.CutoffUnmet, false),
+			Where: derefOr(body.Where, ""), AboveRating: derefOr(body.AboveRating, false), OwnProfile: derefOr(body.OwnProfile, false),
+			MediaType: derefOr(body.MediaType, ""), PersonID: derefOr(body.PersonId, 0), FavoriteUserID: favoriteViewer(body.Favorite, access),
+		},
+		IDs: derefOr(body.Ids, nil), ExcludedIDs: derefOr(body.ExcludedIds, nil), From: derefOr(body.From, ""),
 	}
-	selection.Watched, selection.WatchPairs = s.watchFilterOf(r.Context(), access, enumString(body.Watched))
-	if selection.TagIDs, selection.ExcludedTagIDs, err = parseTagChips(derefOr(body.Tags, "")); err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "tags must be tag ids, a negative one to leave out")
+	if !s.completeSelection(w, r, access, &selection, selectionQuery{
+		libraryID: body.CategoryId, whole: derefOr(body.WholeLibrary, false), tags: derefOr(body.Tags, ""), level: derefOr(body.Level, ""),
+		status: enumString(body.Status), watched: enumString(body.Watched), sort: enumString(body.Sort),
+	}) {
 		return
 	}
 	change := BulkEditChange{

@@ -27,7 +27,7 @@ func (s *Server) GetWorkReleaseFilters(w http.ResponseWriter, r *http.Request, i
 		return
 	}
 	if s.workReleaseFilters == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "release filters are not available")
+		s.unavailable(w, "release filters are not available")
 		return
 	}
 	filters, err := s.workReleaseFilters.List(r.Context(), id)
@@ -44,11 +44,11 @@ func (s *Server) SetWorkReleaseFilters(w http.ResponseWriter, r *http.Request, i
 		return
 	}
 	if s.workReleaseFilters == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "release filters are not available")
+		s.unavailable(w, "release filters are not available")
 		return
 	}
 	var body gen.SetWorkReleaseFiltersJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a list of rules") {
+	if !s.decodeBody(w, r, maxImportBody, &body, "expected a list of rules") {
 		return
 	}
 	if err := s.workReleaseFilters.Replace(r.Context(), id, body); err != nil {
@@ -117,7 +117,7 @@ func (s *Server) SetOrganisationReleaseFilters(w http.ResponseWriter, r *http.Re
 
 func (s *Server) getSubjectFilters(w http.ResponseWriter, r *http.Request, subject string, id int64) {
 	if s.workReleaseFilters == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "release filters are not available")
+		s.unavailable(w, "release filters are not available")
 		return
 	}
 	filters, err := s.workReleaseFilters.ListOfSubject(r.Context(), subject, id)
@@ -130,11 +130,11 @@ func (s *Server) getSubjectFilters(w http.ResponseWriter, r *http.Request, subje
 
 func (s *Server) setSubjectFilters(w http.ResponseWriter, r *http.Request, subject string, id int64) {
 	if s.workReleaseFilters == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "release filters are not available")
+		s.unavailable(w, "release filters are not available")
 		return
 	}
 	var body []gen.ReleaseFilter
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a list of rules") {
+	if !s.decodeBody(w, r, maxImportBody, &body, "expected a list of rules") {
 		return
 	}
 	if err := s.workReleaseFilters.ReplaceOfSubject(r.Context(), subject, id, body); err != nil {

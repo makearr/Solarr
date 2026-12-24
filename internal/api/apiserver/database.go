@@ -46,7 +46,7 @@ func (s *Server) GetDatabaseUsage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.databaseAdmin == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the database page is not available")
+		s.unavailable(w, "the database page is not available")
 		return
 	}
 	usage, err := s.databaseAdmin.Usage(r.Context())
@@ -66,7 +66,7 @@ func (s *Server) ClearOldBackups(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.databaseAdmin == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the database page is not available")
+		s.unavailable(w, "the database page is not available")
 		return
 	}
 	removed, kept, err := s.databaseAdmin.ClearOldBackups(r.Context())
@@ -139,7 +139,7 @@ func (s *Server) RecompressImages(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) databaseAvailable(w http.ResponseWriter) bool {
 	if s.databaseAdmin == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the database page is not available")
+		s.unavailable(w, "the database page is not available")
 		return false
 	}
 	return true

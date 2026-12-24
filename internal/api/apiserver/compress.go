@@ -2,12 +2,17 @@ package apiserver
 
 import (
 	"compress/gzip"
+	"io"
 	"net/http"
 	"strings"
+	"sync"
 )
 
 // compressMinBytes is the first-write size under which gzip costs more than it saves.
 const compressMinBytes = 1024
+
+// gzipWriters are reused between answers: a new one takes most of a megabyte.
+var gzipWriters = sync.Pool{New: func() any { return gzip.NewWriter(io.Discard) }}
 
 // compress gzips JSON answers whose first write is large; streams, images and already-encoded answers pass untouched.
 func (s *Server) compress(next http.Handler) http.Handler {
@@ -63,7 +68,8 @@ func (g *gzipWriter) Write(data []byte) (int, error) {
 			header.Del("Content-Length")
 			header.Set("Content-Encoding", "gzip")
 			header.Add("Vary", "Accept-Encoding")
-			g.gzip = gzip.NewWriter(g.ResponseWriter)
+			g.gzip = gzipWriters.Get().(*gzip.Writer)
+			g.gzip.Reset(g.ResponseWriter)
 		}
 		g.sendHeader()
 	}
@@ -90,6 +96,9 @@ func (g *gzipWriter) finish() {
 	g.sendHeader()
 	if g.gzip != nil {
 		_ = g.gzip.Close()
+		g.gzip.Reset(io.Discard)
+		gzipWriters.Put(g.gzip)
+		g.gzip = nil
 	}
 }
 

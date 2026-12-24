@@ -12,12 +12,13 @@ import { Dialog } from "@/ui/Dialog";
 
 import { Companions } from "../Moves";
 import { formatBytes } from "../Queue";
+import type { BulkSelection } from "./worksFilter";
 
 type LibraryMovePlan = components["schemas"]["LibraryMovePlan"];
 type BulkLibraryMove = components["schemas"]["BulkLibraryMove"];
 
 /** What goes: one work, or a list's selection as the bulk endpoints take it. */
-export type MoveSubject = { workId: number; title: string } | { selection: Record<string, unknown>; count: number };
+export type MoveSubject = { workId: number; title: string } | { selection: BulkSelection; count: number };
 
 /** Move or copy to another library of the same media type, or move into a library of a type that adopts the work (a film
  *  into the adult library: it leaves its own library, its files are identified there, and Moves can move it back). */

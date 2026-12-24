@@ -183,7 +183,7 @@ func (s *Server) AddInboundWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body gen.InboundWebhookWrite
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with name and actions") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with name and actions") {
 		return
 	}
 	created, err := hooks.Save(r.Context(), 0, inboundInput(body))
@@ -204,7 +204,7 @@ func (s *Server) UpdateInboundWebhook(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	var body gen.InboundWebhookWrite
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with name and actions") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with name and actions") {
 		return
 	}
 	saved, err := hooks.Save(r.Context(), id, inboundInput(body))
@@ -250,20 +250,21 @@ func (s *Server) RotateInboundWebhookToken(w http.ResponseWriter, r *http.Reques
 
 // RunInboundWebhook is the one public route of the API besides the feeds: the token is the credential.
 func (s *Server) RunInboundWebhook(w http.ResponseWriter, r *http.Request, id int64) {
-	notFound := func() { writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such webhook") }
+	notFound := func() { s.notFound(w, "no such webhook") }
 	hooks := s.inbound
 	if hooks == nil {
 		notFound()
 		return
 	}
-	if allowed, wait := s.inboundLimit.allow(id, inboundPerMinute); !allowed {
-		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Round(time.Second).Seconds())+1))
-		writeProblem(w, s.logger, http.StatusTooManyRequests, TypeTooManyRequests, "Too many requests", "this webhook may be called 60 times a minute")
-		return
-	}
 	hook, found := hooks.Authenticate(r.Context(), id, presentedToken(r))
 	if !found {
 		notFound()
+		return
+	}
+	// Counted once the token is right: a stranger cannot spend a webhook's calls, nor fill the counter with made-up ids.
+	if allowed, wait := s.inboundLimit.allow(id, inboundPerMinute); !allowed {
+		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Round(time.Second).Seconds())+1))
+		writeProblem(w, s.logger, http.StatusTooManyRequests, TypeTooManyRequests, "Too many requests", "this webhook may be called 60 times a minute")
 		return
 	}
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, inboundBodyLimit))
@@ -272,9 +273,13 @@ func (s *Server) RunInboundWebhook(w http.ResponseWriter, r *http.Request, id in
 		writeProblem(w, s.logger, http.StatusRequestEntityTooLarge, TypePayloadTooLarge, "Request too large", "the body may be 64 KiB at most")
 		return
 	}
+	if err != nil {
+		s.badRequest(w, "the request body could not be read")
+		return
+	}
 	request, err := inboundRequestOf(raw)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the body must be a JSON object")
+		s.badRequest(w, "the body must be a JSON object")
 		return
 	}
 	if request.Action == "" {
@@ -320,7 +325,7 @@ func inboundRequestOf(raw []byte) (InboundRequest, error) {
 func (s *Server) routeRunInboundWebhook(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such webhook")
+		s.notFound(w, "no such webhook")
 		return
 	}
 	s.RunInboundWebhook(w, r, id)

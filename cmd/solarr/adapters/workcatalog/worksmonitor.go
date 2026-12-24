@@ -15,7 +15,6 @@ import (
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
-	"github.com/makearr/Solarr/internal/platform/listfilter"
 )
 
 // CategoryFinder resolves a library's category by id, or the one a media type's works belong in when none is named.
@@ -26,13 +25,11 @@ type CategoryFinder interface {
 
 // WorksMonitor satisfies apiserver.WorksMonitor over library.Desired, resolving category and profile as the subscription expansion job does, since a work page has no root folder to derive one from.
 type WorksMonitor struct {
-	// WantedVideos answers the video works the Wanted list includes; nil includes none.
-	WantedVideos func() library.WantedVideos
-	// RatingLimit answers a library's maximum rating, for a selection made under Above rating; nil filters nothing.
-	RatingLimit func(categoryID int64) (library.RatingLimit, bool)
-	Works       library.Works
-	Identity    library.Identity
-	Desired     library.Desired
+	// List is the library list a bulk selection is made in.
+	List     Works
+	Works    library.Works
+	Identity library.Identity
+	Desired  library.Desired
 	// Remover recycles the files of an album being deleted with them.
 	Remover    FileRemover
 	Categories CategoryFinder
@@ -49,10 +46,8 @@ type WorksMonitor struct {
 	Exclusions library.Exclusions
 	// ScanHonoursExclusions says a media type's scan leaves an excluded work out; nil says none does.
 	ScanHonoursExclusions func(mediaType string) bool
-	// Clock resolves the Fresh filter of a bulk selection.
-	Clock  clock.Clock
-	Fresh  FreshWindow
-	Logger *slog.Logger
+	Clock                 clock.Clock
+	Logger                *slog.Logger
 }
 
 // FileRemover puts one file into the recycle bin. Narrow on purpose: deleting an
@@ -229,11 +224,6 @@ func (a WorksMonitor) SetTrackWanted(
 	return row, nil
 }
 
-// bulkPageSize bounds one library.Works.List call while enumerating a
-// selection's matching ids -- ADR-3's "bulk work chunks to 200 rows",
-// applied to a read pass here rather than a write transaction.
-const bulkPageSize = 200
-
 // BulkSetMonitored resolves the selection to work ids and, unless preview, calls MonitorWork per work to keep its Invariant 71 logic; one failure is logged and skipped, not fatal. Changed lists the works whose monitored state differed before and after.
 func (a WorksMonitor) BulkSetMonitored(
 	ctx context.Context, selection apiserver.BulkSelection, monitored, preview bool,
@@ -292,66 +282,9 @@ func groupsMonitored(groups []apiserver.GroupRow) bool {
 	return false
 }
 
-// matchingWorkIDs turns a selection into ids: explicit ids are filtered to visible (ADR-27) and not excluded, else every visible work not excluded, paged to bound memory.
+// MatchingWorkIDs resolves a selection through the list it was made in.
 func (a WorksMonitor) MatchingWorkIDs(ctx context.Context, selection apiserver.BulkSelection) ([]int64, error) {
-	rootFolderIDs, categoryIDs := selection.RootFolderIDs, selection.CategoryIDs
-	excluded := make(map[int64]bool, len(selection.ExcludedIDs))
-	for _, id := range selection.ExcludedIDs {
-		excluded[id] = true
-	}
-
-	if len(selection.IDs) > 0 {
-		matched := make([]int64, 0, len(selection.IDs))
-		for _, id := range selection.IDs {
-			if excluded[id] {
-				continue
-			}
-			detail, err := a.Works.Detail(ctx, id)
-			if errors.Is(err, sql.ErrNoRows) {
-				continue
-			}
-			if err != nil {
-				return nil, err
-			}
-			if idVisible(rootFolderIDs, detail.RootFolderIDs) || idVisible(categoryIDs, detail.CategoryIDs) {
-				matched = append(matched, id)
-			}
-		}
-		return matched, nil
-	}
-
-	where, err := listfilter.Parse(selection.Where, library.WorkFields)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
-	}
-	filter := library.WorkFilter{
-		RootFolderIDs: rootFolderIDs, CategoryIDs: categoryIDs, WantedOnly: selection.Wanted, WantedVideos: a.wantedVideoWorks(), CutoffUnmetOnly: selection.CutoffUnmet,
-		Where: where, TagIDs: selection.TagIDs, ExcludedTagIDs: selection.ExcludedTagIDs,
-		AboveRating: aboveRating(selection.AboveRating, categoryIDs, a.RatingLimit), MediaType: selection.MediaType, OwnProfileOnly: selection.OwnProfile,
-		PersonID: selection.PersonID, FavoriteUserID: selection.FavoriteUserID,
-		Watched: selection.Watched, WatchPairs: libraryPairs(selection.WatchPairs),
-	}
-	if selection.Fresh {
-		filter.FreshSince, filter.FreshRSSSince = a.Fresh.Cutoffs(a.Clock)
-	}
-	var matched []int64
-	cursor := library.WorkCursor{}
-	for {
-		rows, err := a.Works.List(ctx, filter, cursor, bulkPageSize)
-		if err != nil {
-			return nil, err
-		}
-		for _, row := range rows {
-			if !excluded[row.ID] {
-				matched = append(matched, row.ID)
-			}
-		}
-		if len(rows) < bulkPageSize {
-			return matched, nil
-		}
-		last := rows[len(rows)-1]
-		cursor = library.WorkCursor{SortTitle: last.SortTitle, ID: last.ID}
-	}
+	return a.List.MatchingWorkIDs(ctx, selection)
 }
 
 // idVisible reports whether any of a work's ids is among the caller's visible ones (ADR-27), duplicated because apiserver's helpers are unexported by design.
@@ -472,11 +405,4 @@ func (a WorksMonitor) RemovePart(
 		result.FilesRecycled = 1
 	}
 	return result, nil
-}
-
-func (a WorksMonitor) wantedVideoWorks() library.WantedVideos {
-	if a.WantedVideos == nil {
-		return library.WantedVideos{}
-	}
-	return a.WantedVideos()
 }

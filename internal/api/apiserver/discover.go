@@ -118,7 +118,7 @@ func (s *Server) routeLookupWorks(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	categoryID, err := strconv.ParseInt(query.Get("category_id"), 10, 64)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category_id is required and must be a number")
+		s.badRequest(w, "category_id is required and must be a number")
 		return
 	}
 	params := gen.LookupWorksParams{CategoryId: categoryID, Q: query.Get("q")}
@@ -128,7 +128,7 @@ func (s *Server) routeLookupWorks(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -149,7 +149,7 @@ func (s *Server) LookupWorks(w http.ResponseWriter, r *http.Request, params gen.
 		return
 	}
 	if s.workAdder == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "adding is not available")
+		s.unavailable(w, "adding is not available")
 		return
 	}
 	limit := min(derefOr(params.Limit, 20), 100)
@@ -199,7 +199,7 @@ func (s *Server) routeDescribeWork(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	categoryID, err := strconv.ParseInt(query.Get("category_id"), 10, 64)
 	if err != nil || query.Get("provider") == "" || query.Get("external_id") == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category_id, provider and external_id are required")
+		s.badRequest(w, "category_id, provider and external_id are required")
 		return
 	}
 	params := gen.DescribeWorkParams{CategoryId: categoryID, Provider: query.Get("provider"), ExternalId: query.Get("external_id")}
@@ -221,7 +221,7 @@ func (s *Server) DescribeWork(w http.ResponseWriter, r *http.Request, params gen
 		return
 	}
 	if s.workAdder == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "adding is not available")
+		s.unavailable(w, "adding is not available")
 		return
 	}
 	row, err := s.workAdder.Describe(r.Context(), params.CategoryId, derefOr(params.Kind, ""), params.Provider, params.ExternalId)
@@ -279,12 +279,12 @@ func (s *Server) AddWork(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.Provider == "" || body.ExternalId == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "provider and external_id are required")
+		s.badRequest(w, "provider and external_id are required")
 		return
 	}
 	if body.QualityProfileId != nil {
 		if _, found := s.auth.Settings.Snapshot().QualityProfile(*body.QualityProfileId); !found {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "quality_profile_id does not exist")
+			s.badRequest(w, "quality_profile_id does not exist")
 			return
 		}
 	}
@@ -297,7 +297,7 @@ func (s *Server) AddWork(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.workAdder == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "adding is not available")
+		s.unavailable(w, "adding is not available")
 		return
 	}
 	result, err := s.performAdd(r.Context(), access.UserID(), body)

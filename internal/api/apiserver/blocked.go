@@ -39,8 +39,7 @@ func (s *Server) routeListBlockedContent(w http.ResponseWriter, r *http.Request)
 	if raw := query.Get("after_id"); raw != "" {
 		afterID, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "after_id must be a number")
+			s.badRequest(w, "after_id must be a number")
 			return
 		}
 		params.AfterId = &afterID
@@ -48,8 +47,7 @@ func (s *Server) routeListBlockedContent(w http.ResponseWriter, r *http.Request)
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -64,8 +62,7 @@ func (s *Server) ListBlockedContent(w http.ResponseWriter, r *http.Request, para
 		return
 	}
 	if s.blockedContent == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "blocked content is not available")
+		s.unavailable(w, "blocked content is not available")
 		return
 	}
 
@@ -100,8 +97,7 @@ func (s *Server) RemoveBlockedContent(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	if s.blockedContent == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "blocked content is not available")
+		s.unavailable(w, "blocked content is not available")
 		return
 	}
 	if err := s.blockedContent.RemoveBlockedContent(r.Context(), id); err != nil {

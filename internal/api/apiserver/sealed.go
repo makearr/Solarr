@@ -35,7 +35,7 @@ func (s *Server) openSealed(next http.Handler) http.Handler {
 		}
 		head, err := io.ReadAll(io.LimitReader(r.Body, sealedBodyLimit+1))
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the request body could not be read")
+			s.badRequest(w, "the request body could not be read")
 			return
 		}
 		if len(head) > sealedBodyLimit || !bytes.Contains(head, []byte(auth.SealedPrefix)) {

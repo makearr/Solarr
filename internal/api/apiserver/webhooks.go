@@ -79,7 +79,7 @@ func (s *Server) webhooksOf(w http.ResponseWriter) Webhooks {
 func webhookView(info WebhookInfo) gen.Webhook {
 	view := gen.Webhook{
 		Id: info.ID, Name: info.Name, Enabled: info.Enabled, Preset: info.Preset, AddressHint: info.AddressHint, HasSecret: info.HasSecret,
-		Events: orEmpty(info.Events), CategoryIds: append([]int64{}, info.CategoryIDs...), IncludePaths: info.IncludePaths, IncludeAdult: info.IncludeAdult,
+		Events: nonNil(info.Events), CategoryIds: append([]int64{}, info.CategoryIDs...), IncludePaths: info.IncludePaths, IncludeAdult: info.IncludeAdult,
 		LastError: info.LastError, Pending: info.Pending,
 	}
 	if !info.LastAt.IsZero() {
@@ -126,7 +126,7 @@ func (s *Server) saveWebhook(w http.ResponseWriter, r *http.Request, id int64, s
 		return
 	}
 	var body gen.WebhookWrite
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with name, preset and events") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with name, preset and events") {
 		return
 	}
 	saved, err := webhooks.Save(r.Context(), id, webhookInput(body))

@@ -105,9 +105,9 @@ func (s *Server) writeTranscodeProblem(w http.ResponseWriter, err error) bool {
 	case err == nil:
 		return false
 	case errors.As(err, &problems):
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report("the transcode settings", "Nothing was changed."))
+		s.badRequest(w, problems.Report("the transcode settings", "Nothing was changed."))
 	case errors.Is(err, settings.ErrNotFound):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such library or quality target")
+		s.notFound(w, "no such library or quality target")
 	default:
 		writeError(w, s.logger, err)
 	}
@@ -135,7 +135,7 @@ func (s *Server) SetTranscodeLibrary(w http.ResponseWriter, r *http.Request, cat
 		}
 	}
 	if current == nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such library")
+		s.notFound(w, "no such library")
 		return
 	}
 	if !current.Supported() {
@@ -158,7 +158,7 @@ func (s *Server) SetTranscodeLibrary(w http.ResponseWriter, r *http.Request, cat
 			return
 		}
 	}
-	writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such library")
+	s.notFound(w, "no such library")
 }
 
 // transcodeSetupState answers a target's setup as the API shape; the typed document goes through JSON, whose names both sides share.
@@ -218,7 +218,7 @@ func (s *Server) SetTranscodeSetup(w http.ResponseWriter, r *http.Request, targe
 	}
 	target, found := s.auth.Settings.Snapshot().QualityTarget(targetID)
 	if !found {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such quality target")
+		s.notFound(w, "no such quality target")
 		return
 	}
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxUserBody))
@@ -228,7 +228,7 @@ func (s *Server) SetTranscodeSetup(w http.ResponseWriter, r *http.Request, targe
 	}
 	setup, err := settings.ParseTranscodeSetup(raw, target)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "expected a transcode setup document: "+err.Error())
+		s.badRequest(w, "expected a transcode setup document: "+err.Error())
 		return
 	}
 	if s.writeTranscodeProblem(w, s.auth.Settings.SetTranscodeSetup(r.Context(), s.auth.Clock, targetID, setup)) {

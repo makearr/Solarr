@@ -1,12 +1,10 @@
 package apiserver
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 // GetPoolSizes answers the worker count each sizable pool will run with at the next start.
@@ -32,13 +30,7 @@ func (s *Server) SetPoolSize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.auth.Settings.SetPoolSize(r.Context(), s.auth.Clock, request.Pool, request.Size); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The pool size has problems", problems.Report("the pool size", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The pool size has problems", "the pool size", "Nothing was changed.")
 		return
 	}
 	s.GetPoolSizes(w, r)

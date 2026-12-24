@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -43,13 +44,7 @@ func readableDocument(absolute string) bool {
 }
 
 func isComicFile(absolute string) bool {
-	extension := strings.ToLower(path.Ext(absolute))
-	for _, one := range comicExtensions {
-		if extension == one {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(comicExtensions, strings.ToLower(path.Ext(absolute)))
 }
 
 // routeGetFilePages answers how many pages a comic file has.
@@ -70,12 +65,12 @@ func (s *Server) routeGetFilePage(w http.ResponseWriter, r *http.Request) {
 	}
 	index, err := strconv.Atoi(chi.URLParam(r, "index"))
 	if err != nil || index < 0 || index >= len(names) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such page")
+		s.notFound(w, "no such page")
 		return
 	}
 	data, contentType, err := s.comicPages.ReadPage(r.Context(), file.AbsolutePath, names[index])
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "the page could not be read")
+		s.notFound(w, "the page could not be read")
 		return
 	}
 	w.Header().Set("Content-Type", contentType)
@@ -86,7 +81,7 @@ func (s *Server) routeGetFilePage(w http.ResponseWriter, r *http.Request) {
 // comicFile finds the file for the caller and lists its pages, or writes the problem.
 func (s *Server) comicFile(w http.ResponseWriter, r *http.Request) (PlaybackFile, []string, bool) {
 	if s.comicPages == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the comic reader is not available")
+		s.unavailable(w, "the comic reader is not available")
 		return PlaybackFile{}, nil, false
 	}
 	file, ok := s.visibleFile(w, r)
@@ -94,12 +89,12 @@ func (s *Server) comicFile(w http.ResponseWriter, r *http.Request) (PlaybackFile
 		return PlaybackFile{}, nil, false
 	}
 	if !isComicFile(file.AbsolutePath) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "this file is not a comic archive")
+		s.notFound(w, "this file is not a comic archive")
 		return PlaybackFile{}, nil, false
 	}
 	names, err := s.comicPages.PageNames(r.Context(), file.AbsolutePath)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "the comic could not be opened")
+		s.notFound(w, "the comic could not be opened")
 		return PlaybackFile{}, nil, false
 	}
 	return file, names, true
@@ -140,7 +135,7 @@ func (s *Server) routeSetReadingPosition(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if body.Position == "" || len(body.Position) > 2048 || body.Progress < 0 || body.Progress > 1 {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the position must be a short text and the progress between 0 and 1")
+		s.badRequest(w, "the position must be a short text and the progress between 0 and 1")
 		return
 	}
 	err := s.readingPlaces.Set(r.Context(), userID, file.MediaObjectID, ReadingPlace{Position: body.Position, Progress: body.Progress, UpdatedAt: s.auth.Clock.Now().Unix()})
@@ -153,7 +148,7 @@ func (s *Server) routeSetReadingPosition(w http.ResponseWriter, r *http.Request)
 
 func (s *Server) readingContext(w http.ResponseWriter, r *http.Request) (int64, PlaybackFile, bool) {
 	if s.readingPlaces == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "reading positions are not available")
+		s.unavailable(w, "reading positions are not available")
 		return 0, PlaybackFile{}, false
 	}
 	access, err := authz.FromContext(r.Context())

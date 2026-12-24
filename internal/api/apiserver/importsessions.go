@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/platform/paginate"
 )
@@ -217,8 +215,7 @@ func (s *Server) InspectImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.importInspector == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "import inspection is not available")
+		s.unavailable(w, "import inspection is not available")
 		return
 	}
 
@@ -227,8 +224,7 @@ func (s *Server) InspectImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.SourcePath == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "source_path is required")
+		s.badRequest(w, "source_path is required")
 		return
 	}
 	origin := "manual"
@@ -236,15 +232,13 @@ func (s *Server) InspectImport(w http.ResponseWriter, r *http.Request) {
 		origin = string(*body.Origin)
 	}
 	if !slices.Contains(importOrigins, origin) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "origin must be one of "+strings.Join(importOrigins, ", "))
+		s.badRequest(w, "origin must be one of "+strings.Join(importOrigins, ", "))
 		return
 	}
 	// Cleaned here, so the job and its action key see one spelling of the folder.
 	source := path.Clean(body.SourcePath)
 	if !path.IsAbs(source) || source == "/" || slices.Contains(strings.Split(body.SourcePath, "/"), "..") {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "source_path must be an absolute folder path, not the root of the file system and without '..'")
+		s.badRequest(w, "source_path must be an absolute folder path, not the root of the file system and without '..'")
 		return
 	}
 	body.SourcePath = source
@@ -278,7 +272,7 @@ func (s *Server) routeListImportSessions(w http.ResponseWriter, r *http.Request)
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil || limit < 1 {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "limit must be a positive number")
+			s.badRequest(w, "limit must be a positive number")
 			return
 		}
 		params.Limit = &limit
@@ -287,7 +281,7 @@ func (s *Server) routeListImportSessions(w http.ResponseWriter, r *http.Request)
 		beforeID, err := strconv.ParseInt(raw, 10, 64)
 		beforeStarted, errStarted := strconv.ParseInt(query.Get("before_started_at"), 10, 64)
 		if err != nil || errStarted != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "before_id needs before_started_at")
+			s.badRequest(w, "before_id needs before_started_at")
 			return
 		}
 		params.BeforeId, params.BeforeStartedAt = &beforeID, &beforeStarted
@@ -298,10 +292,8 @@ func (s *Server) routeListImportSessions(w http.ResponseWriter, r *http.Request)
 // routeListImportUnits parses the id path parameter and the decision/
 // after_id/limit query parameters, mirroring routeListBlockedContent.
 func (s *Server) routeListImportUnits(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, err := parsePathID(w, s, r, "id", "a session id must be a number")
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "a session id must be a number")
 		return
 	}
 
@@ -314,8 +306,7 @@ func (s *Server) routeListImportUnits(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("after_id"); raw != "" {
 		afterID, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "after_id must be a number")
+			s.badRequest(w, "after_id must be a number")
 			return
 		}
 		params.AfterId = &afterID
@@ -323,8 +314,7 @@ func (s *Server) routeListImportUnits(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -343,8 +333,7 @@ func (s *Server) ListImportSessions(w http.ResponseWriter, r *http.Request, para
 		return
 	}
 	if s.importSessions == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "import sessions are not available")
+		s.unavailable(w, "import sessions are not available")
 		return
 	}
 
@@ -381,14 +370,13 @@ func (s *Server) GetImportSession(w http.ResponseWriter, r *http.Request, id int
 		return
 	}
 	if s.importSessions == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "import sessions are not available")
+		s.unavailable(w, "import sessions are not available")
 		return
 	}
 
 	row, err := s.importSessions.GetImportSession(r.Context(), id)
 	if errors.Is(err, sql.ErrNoRows) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such import session")
+		s.notFound(w, "no such import session")
 		return
 	}
 	if err != nil {
@@ -405,15 +393,14 @@ func (s *Server) CancelImportSession(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	if s.importSessions == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "import sessions are not available")
+		s.unavailable(w, "import sessions are not available")
 		return
 	}
 
 	err := s.importSessions.CancelImportSession(r.Context(), id)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such import session")
+		s.notFound(w, "no such import session")
 	case errors.Is(err, ErrImportSessionNotRunning):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Not running", "this session is not currently running")
 	case err != nil:
@@ -430,15 +417,14 @@ func (s *Server) DismissImportSession(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	if s.importSessions == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "import sessions are not available")
+		s.unavailable(w, "import sessions are not available")
 		return
 	}
 
 	err := s.importSessions.DismissImportSession(r.Context(), id)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such import session")
+		s.notFound(w, "no such import session")
 	case errors.Is(err, ErrImportSessionNotFinished):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict,
 			"Still running", "a session is dismissed once it has finished")
@@ -456,8 +442,7 @@ func (s *Server) DismissFinishedImportSessions(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if s.importSessions == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "import sessions are not available")
+		s.unavailable(w, "import sessions are not available")
 		return
 	}
 	count, err := s.importSessions.DismissFinishedImportSessions(r.Context())
@@ -475,8 +460,7 @@ func (s *Server) RevertImportSession(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	if s.importSessions == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "import sessions are not available")
+		s.unavailable(w, "import sessions are not available")
 		return
 	}
 
@@ -492,7 +476,7 @@ func (s *Server) RevertImportSession(w http.ResponseWriter, r *http.Request, id 
 	result, err := s.importSessions.RevertImportSession(r.Context(), id, retainHours)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such import session")
+		s.notFound(w, "no such import session")
 	case errors.Is(err, ErrImportSessionPlacing):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict,
 			"Still placing", "files of this session are still being placed; revert it when that has finished")
@@ -514,8 +498,7 @@ func (s *Server) AssignImportSessionCategory(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if s.importSessions == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "import sessions are not available")
+		s.unavailable(w, "import sessions are not available")
 		return
 	}
 
@@ -527,7 +510,7 @@ func (s *Server) AssignImportSessionCategory(w http.ResponseWriter, r *http.Requ
 	result, err := s.importSessions.AssignImportCategory(r.Context(), id, body.CategoryId)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such import session")
+		s.notFound(w, "no such import session")
 	case errors.Is(err, ErrImportSessionCategoryAlreadySet):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict,
 			"Already has a category", "this session already has a category")
@@ -549,8 +532,7 @@ func (s *Server) CommitHeldImportUnits(w http.ResponseWriter, r *http.Request, i
 		return
 	}
 	if s.importSessions == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "import sessions are not available")
+		s.unavailable(w, "import sessions are not available")
 		return
 	}
 
@@ -558,8 +540,7 @@ func (s *Server) CommitHeldImportUnits(w http.ResponseWriter, r *http.Request, i
 	var body gen.CommitHeldImportUnitsJSONRequestBody
 	if r.Body != nil {
 		if err := decodeOptionalJSONBody(w, r, &body, maxImportBody); err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "the request body could not be read")
+			s.badRequest(w, "the request body could not be read")
 			return
 		}
 	}
@@ -571,7 +552,7 @@ func (s *Server) CommitHeldImportUnits(w http.ResponseWriter, r *http.Request, i
 	result, err := s.importSessions.CommitHeldImportUnits(r.Context(), id, unitIDs)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such import session")
+		s.notFound(w, "no such import session")
 	case errors.Is(err, ErrImportSessionHasNoCategory):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict,
 			"No category", "this session has no category yet; assign one before committing")
@@ -593,8 +574,7 @@ func (s *Server) CommitImportUnit(w http.ResponseWriter, r *http.Request, id, un
 		return
 	}
 	if s.importSessions == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "import sessions are not available")
+		s.unavailable(w, "import sessions are not available")
 		return
 	}
 
@@ -602,11 +582,11 @@ func (s *Server) CommitImportUnit(w http.ResponseWriter, r *http.Request, id, un
 	var body gen.CommitImportUnitJSONRequestBody
 	switch err := decodeOptionalJSONBody(w, r, &body, maxImportBody); {
 	case err != nil:
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the request body could not be read")
+		s.badRequest(w, "the request body could not be read")
 		return
 	case body.Provider == "" && body.ExternalId == "": // no body: the unit's own top candidate
 	case body.Provider == "" || body.ExternalId == "":
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "provider and external_id are both needed")
+		s.badRequest(w, "provider and external_id are both needed")
 		return
 	default:
 		as = &ImportIdentity{Provider: body.Provider, ExternalID: body.ExternalId}
@@ -622,8 +602,7 @@ func (s *Server) MoveImportUnit(w http.ResponseWriter, r *http.Request, id, unit
 		return
 	}
 	if s.importSessions == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "import sessions are not available")
+		s.unavailable(w, "import sessions are not available")
 		return
 	}
 	var body gen.MoveImportUnitJSONRequestBody
@@ -631,7 +610,7 @@ func (s *Server) MoveImportUnit(w http.ResponseWriter, r *http.Request, id, unit
 		return
 	}
 	if body.CategoryId <= 0 {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category_id is required")
+		s.badRequest(w, "category_id is required")
 		return
 	}
 	row, err := s.importSessions.MoveImportUnit(r.Context(), id, unitID, body.CategoryId)
@@ -655,7 +634,7 @@ func (s *Server) writeImportUnit(w http.ResponseWriter, row ImportUnitRow, err e
 			"this reads best as %s%s; send it to a library of that type and confirm it there, or use Identify as",
 			other.MediaType, quoted(other.Title)))
 	case errors.Is(err, sql.ErrNoRows):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such import session or unit")
+		s.notFound(w, "no such import session or unit")
 	case errors.Is(err, ErrImportUnitNotQueued):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict,
 			"Not queued", "this unit is not currently queued for review")
@@ -703,13 +682,12 @@ func (s *Server) ListImportUnits(w http.ResponseWriter, r *http.Request, id int6
 		return
 	}
 	if s.importSessions == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "import sessions are not available")
+		s.unavailable(w, "import sessions are not available")
 		return
 	}
 
 	if _, err := s.importSessions.GetImportSession(r.Context(), id); errors.Is(err, sql.ErrNoRows) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such import session")
+		s.notFound(w, "no such import session")
 		return
 	} else if err != nil {
 		writeError(w, s.logger, err)

@@ -130,7 +130,7 @@ type TranscodePipeline interface {
 // transcodePipeline answers the pipeline, or writes the 503 and answers false; the caller has checked the administrator.
 func (s *Server) transcodePipeline(w http.ResponseWriter) (TranscodePipeline, bool) {
 	if s.transcodeItems == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "conversion is not available")
+		s.unavailable(w, "conversion is not available")
 		return nil, false
 	}
 	return s.transcodeItems, true
@@ -300,7 +300,7 @@ func (s *Server) ListTranscodeItems(w http.ResponseWriter, r *http.Request, para
 	if params.Cursor != nil && *params.Cursor != "" {
 		after, err := strconv.ParseInt(*params.Cursor, 10, 64)
 		if err != nil || after < 0 {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the cursor is not one this list gave")
+			s.badRequest(w, "the cursor is not one this list gave")
 			return
 		}
 		query.AfterID = after
@@ -379,7 +379,7 @@ func (s *Server) GetTranscodeItem(w http.ResponseWriter, r *http.Request, mediaO
 		return
 	}
 	if !found {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such file among the judged ones")
+		s.notFound(w, "no such file among the judged ones")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, transcodeItem(view))
@@ -436,7 +436,7 @@ func (s *Server) RetryTranscodeItems(w http.ResponseWriter, r *http.Request) {
 	}
 	count, err := pipeline.Retry(r.Context(), query)
 	if errors.Is(err, ErrTranscodeBadRetry) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the retry settings are not valid: quality and bitrate cannot be negative, and the preset and engine must be known names")
+		s.badRequest(w, "the retry settings are not valid: quality and bitrate cannot be negative, and the preset and engine must be known names")
 		return
 	}
 	if err != nil {
@@ -458,7 +458,7 @@ func (s *Server) RestoreTranscodeItem(w http.ResponseWriter, r *http.Request, me
 	err := pipeline.Restore(r.Context(), mediaObjectID)
 	switch {
 	case errors.Is(err, ErrTranscodeNoItem):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such file among the judged ones")
+		s.notFound(w, "no such file among the judged ones")
 		return
 	case errors.Is(err, ErrTranscodeOriginalGone):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Original no longer kept", "the original was removed from the recycle bin, so it cannot come back")
@@ -470,15 +470,19 @@ func (s *Server) RestoreTranscodeItem(w http.ResponseWriter, r *http.Request, me
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Path taken", "another file sits where the original was; move it away first")
 		return
 	case errors.Is(err, ErrTranscodeFolder):
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the library's folder is not reachable or not writable")
+		s.unavailable(w, "the library's folder is not reachable or not writable")
 		return
 	case err != nil:
 		writeError(w, s.logger, err)
 		return
 	}
 	view, found, err := pipeline.Item(r.Context(), mediaObjectID)
-	if err != nil || !found {
+	if err != nil {
 		writeError(w, s.logger, err)
+		return
+	}
+	if !found {
+		s.notFound(w, "no such file among the judged ones")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, transcodeItem(view))
@@ -521,8 +525,12 @@ func (s *Server) RunTranscodeItem(w http.ResponseWriter, r *http.Request, mediaO
 		return
 	}
 	view, found, err := pipeline.Item(r.Context(), mediaObjectID)
-	if err != nil || !found {
+	if err != nil {
 		writeError(w, s.logger, err)
+		return
+	}
+	if !found {
+		s.notFound(w, "no such file among the judged ones")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, transcodeItem(view))
@@ -538,7 +546,7 @@ func (s *Server) ResumeTranscodeKind(w http.ResponseWriter, r *http.Request, kin
 		return
 	}
 	if kind != gen.ResumeTranscodeKindParamsKindVideo && kind != gen.ResumeTranscodeKindParamsKindAudio && kind != gen.ResumeTranscodeKindParamsKindComic && kind != gen.ResumeTranscodeKindParamsKindEbook {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the kind is video, audio or comic")
+		s.badRequest(w, "the kind is video, audio, comic or ebook")
 		return
 	}
 	if err := pipeline.ResumeHealth(r.Context(), string(kind)); err != nil {
@@ -623,7 +631,7 @@ func (s *Server) GetTranscodeFigures(w http.ResponseWriter, r *http.Request, par
 		return
 	}
 	if params.To <= params.From {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "to must be after from")
+		s.badRequest(w, "to must be after from")
 		return
 	}
 	figures, err := pipeline.Figures(r.Context(), params.From, params.To)

@@ -1,7 +1,6 @@
 package apiserver
 
 import (
-	"errors"
 	"io"
 	"net/http"
 	"reflect"
@@ -63,8 +62,7 @@ func (s *Server) ImportSettings(w http.ResponseWriter, r *http.Request) {
 
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImportBody))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "the document could not be read, or is too large")
+		s.badRequest(w, "the document could not be read, or is too large")
 		return
 	}
 
@@ -91,14 +89,7 @@ func (s *Server) ImportSettings(w http.ResponseWriter, r *http.Request) {
 	caller := s.resolvedClientAddress(r)
 	if err := s.auth.Settings.Import(r.Context(), s.wall, caller, document); err != nil {
 		// The whole list is what makes the response useful.
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The document has problems",
-				problems.Report("the document", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The document has problems", "the document", "Nothing was changed.")
 		return
 	}
 
@@ -107,12 +98,7 @@ func (s *Server) ImportSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.auth.Settings.ImportTranscode(r.Context(), s.wall, document); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "The document has problems", problems.Report("the document", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The document has problems", "the document", "Nothing was changed.")
 		return
 	}
 	if s.configExtras != nil {

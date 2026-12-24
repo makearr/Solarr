@@ -5,6 +5,9 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Fixed: "Select all matching" under a status, level or letter filter changed, edited or moved more works than the list showed, up to the whole library; bulk actions now follow every filter of the list, and one that names no selection is refused.
+- Security: works of libraries, or with tags, that a user may not see no longer appear to them in the calendar feed, the queue, missing subtitles, statistics, wanted parts, similar videos, scans and moves. The blocklist is for administrators. A request whose body stalls is ended after a minute.
+- Fixed: an indexer's figures could fall on another indexer; saving an indexer could lose settings when it could not be read first; a removed connection, title or conversion answered with an error instead of "not found"; long lists could not be saved; an unknown folder whose name contains two dots could not be handled.
 - Security: a redirect to another host, or from https to http, no longer carries any service's API key; nested XML from an indexer and RAR files asking for gigabytes of memory are refused; a link inside a library that points outside it is refused even when its target does not exist yet; a masked password shows less of itself.
 - Fixed: a slow disk could mark a good video as damaged at its end; a file whose name is near the length limit could not be written; repacking a comic could drop a page when two pages differed only in their format; the public address check waited six hours after one failure.
 - Fixed: a subtitle file or an audio or subtitle track in Ukrainian, Hebrew, Arabic, Romanian, Turkish, Czech, Hungarian, Greek and a dozen more languages was not recognised as that language, so a language profile judged the file wrong and its subtitles were fetched again. Files read before are read once more in the background.

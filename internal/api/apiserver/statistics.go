@@ -64,7 +64,7 @@ func (s *Server) GetCategoryStatistics(w http.ResponseWriter, r *http.Request, i
 		return
 	}
 	if s.statistics == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "statistics are not available")
+		s.unavailable(w, "statistics are not available")
 		return
 	}
 	view, err := s.statistics.CategoryStatistics(r.Context(), id)
@@ -108,13 +108,16 @@ func (s *Server) GetCategoryStatistics(w http.ResponseWriter, r *http.Request, i
 		}
 		out.QualityVsTarget = &targets
 	}
-	out.WorstFiles = worstFiles(view.WorstFiles)
+	out.WorstFiles = viewableRows(r.Context(), s, access, worstFiles(view.WorstFiles), func(file gen.StatisticsWorstFile) int64 { return file.WorkId })
 	out.FilesByVideoCodec, out.FilesByResolution = files(view.FilesByVideoCodec), files(view.FilesByResolution)
 	out.FilesBySize = files(view.FilesBySize)
 	out.FilesByHdr, out.FilesByAudio = files(view.FilesByHDR), files(view.FilesByAudio)
-	out.SeriesBySize, out.SeriesGaps = seriesFigures(view.SeriesSize, false), seriesFigures(view.SeriesGaps, true)
+	seriesID := func(series gen.StatisticsSeries) int64 { return series.SeriesId }
+	out.SeriesBySize = viewableRows(r.Context(), s, access, seriesFigures(view.SeriesSize, false), seriesID)
+	out.SeriesGaps = viewableRows(r.Context(), s, access, seriesFigures(view.SeriesGaps, true), seriesID)
 	out.SizePerHour = pictureFigures(view.SizePerHour, view.VideoBitrate)
-	out.Searches, out.MostSearched = searchFigures(view.Searches), mostSearched(view.MostSearched)
+	out.Searches = searchFigures(view.Searches)
+	out.MostSearched = viewableRows(r.Context(), s, access, mostSearched(view.MostSearched), func(item gen.StatisticsSearchedItem) int64 { return item.WorkId })
 	out.Indexers = indexerFigures(view.Indexers)
 	for _, figure := range view.Unidentified {
 		out.FilesUnidentified = &figure.Count
@@ -123,6 +126,18 @@ func (s *Server) GetCategoryStatistics(w http.ResponseWriter, r *http.Request, i
 		out.ComputedAt = &view.ComputedAt
 	}
 	writeJSON(w, s.logger, http.StatusOK, out)
+}
+
+// viewableRows is onlyViewable for an optional list: absent stays absent, and so does one with nothing left to show.
+func viewableRows[T any](ctx context.Context, s *Server, access authz.Access, rows *[]T, workID func(T) int64) *[]T {
+	if rows == nil {
+		return nil
+	}
+	kept := onlyViewable(ctx, s, access, *rows, workID)
+	if len(kept) == 0 {
+		return nil
+	}
+	return &kept
 }
 
 func counts(figures []StatisticsFigure) []gen.StatisticsCount {
@@ -148,9 +163,9 @@ func seriesFigures(figures []StatisticsFigure, gaps bool) *[]gen.StatisticsSerie
 		}
 		row := gen.StatisticsSeries{SeriesId: workID, Title: title}
 		if gaps {
-			row.Missing, row.Unaired = int64Ptr(int64(figure.Value)), int64Ptr(figure.Count)
+			row.Missing, row.Unaired = new(int64(figure.Value)), new(figure.Count)
 		} else {
-			row.Bytes, row.Files = int64Ptr(int64(figure.Value)), int64Ptr(figure.Count)
+			row.Bytes, row.Files = new(int64(figure.Value)), new(figure.Count)
 		}
 		out = append(out, row)
 	}
@@ -162,8 +177,6 @@ func seriesFigures(figures []StatisticsFigure, gaps bool) *[]gen.StatisticsSerie
 	})
 	return &out
 }
-
-func int64Ptr(value int64) *int64 { return &value }
 
 // pictureFigures joins bytes per hour with the average video bitrate of the same resolution and codec.
 func pictureFigures(perHour, bitrate []StatisticsFigure) *[]gen.StatisticsPicture {
@@ -201,19 +214,20 @@ func searchFigures(figures []StatisticsFigure) *gen.StatisticsSearches {
 
 // indexerFigures reads "<indexer>|<kind>" keys into one row per indexer, the busiest first.
 func indexerFigures(figures []StatisticsFigure) *[]gen.StatisticsIndexer {
-	byName := map[string]*gen.StatisticsIndexer{}
+	byName := map[string]int{}
 	var out []gen.StatisticsIndexer
 	for _, figure := range figures {
 		name, kind, found := strings.Cut(figure.Key, "|")
 		if !found {
 			continue
 		}
-		row := byName[name]
-		if row == nil {
+		index, known := byName[name]
+		if !known {
+			index = len(out)
+			byName[name] = index
 			out = append(out, gen.StatisticsIndexer{Name: name})
-			row = &out[len(out)-1]
-			byName[name] = row
 		}
+		row := &out[index]
 		switch kind {
 		case "grabbed":
 			row.Grabbed = figure.Count

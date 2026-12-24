@@ -30,7 +30,7 @@ func (s *Server) ListProwlarrIndexers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.prowlarr == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "Prowlarr is not wired up")
+		s.unavailable(w, "Prowlarr is not wired up")
 		return
 	}
 	var body gen.ListProwlarrIndexersJSONRequestBody
@@ -38,7 +38,7 @@ func (s *Server) ListProwlarrIndexers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(body.BaseUrl) == "" || strings.TrimSpace(body.ApiKey) == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "Prowlarr's address and API key are both needed")
+		s.badRequest(w, "Prowlarr's address and API key are both needed")
 		return
 	}
 	rows, err := s.prowlarr.ListProwlarr(r.Context(), strings.TrimSpace(body.BaseUrl), strings.TrimSpace(body.ApiKey))

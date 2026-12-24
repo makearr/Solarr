@@ -34,8 +34,7 @@ func (s *Server) routeListLogs(w http.ResponseWriter, r *http.Request) {
 			gen.ListLogsParamsLevelWarn, gen.ListLogsParamsLevelError:
 			params.Level = &level
 		default:
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "level must be debug, info, warn or error")
+			s.badRequest(w, "level must be debug, info, warn or error")
 			return
 		}
 	}
@@ -45,7 +44,7 @@ func (s *Server) routeListLogs(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -60,8 +59,7 @@ func (s *Server) ListLogs(w http.ResponseWriter, r *http.Request, params gen.Lis
 		return
 	}
 	if s.logReader == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "logs are not available")
+		s.unavailable(w, "logs are not available")
 		return
 	}
 

@@ -43,8 +43,7 @@ func (s *Server) routeListPacks(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("after_id"); raw != "" {
 		afterID, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "after_id must be a number")
+			s.badRequest(w, "after_id must be a number")
 			return
 		}
 		params.AfterId = &afterID
@@ -52,8 +51,7 @@ func (s *Server) routeListPacks(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -67,7 +65,7 @@ func (s *Server) ListPacks(w http.ResponseWriter, r *http.Request, params gen.Li
 		return
 	}
 	if s.packs == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "packs are not available")
+		s.unavailable(w, "packs are not available")
 		return
 	}
 
@@ -101,13 +99,13 @@ func (s *Server) GetPack(w http.ResponseWriter, r *http.Request, id int64) {
 		return
 	}
 	if s.packs == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "packs are not available")
+		s.unavailable(w, "packs are not available")
 		return
 	}
 
 	row, items, err := s.packs.GetPack(r.Context(), id)
 	if errors.Is(err, sql.ErrNoRows) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such pack")
+		s.notFound(w, "no such pack")
 		return
 	}
 	if err != nil {

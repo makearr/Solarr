@@ -108,12 +108,12 @@ func (s *Server) visibleWork(w http.ResponseWriter, r *http.Request, id int64) b
 		return false
 	}
 	if s.workDetail == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the library is not available")
+		s.unavailable(w, "the library is not available")
 		return false
 	}
 	roots, categories, err := s.workDetail.WorkPlaces(r.Context(), id)
 	if errors.Is(err, sql.ErrNoRows) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
+		s.notFound(w, "no such work")
 		return false
 	}
 	if err != nil {
@@ -126,7 +126,7 @@ func (s *Server) visibleWork(w http.ResponseWriter, r *http.Request, id int64) b
 		return false
 	}
 	if !workDetailVisible(visibleRoots, visibleCategories, WorkDetailRow{RootFolderIDs: roots, CategoryIDs: categories}) || s.keptFromWork(r.Context(), access, id) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
+		s.notFound(w, "no such work")
 		return false
 	}
 	return true
@@ -143,7 +143,7 @@ func (s *Server) routeGetWorkSubtitles(w http.ResponseWriter, r *http.Request) {
 // GetWorkSubtitles answers the subtitles of each of a work's video files, embedded and beside the file.
 func (s *Server) GetWorkSubtitles(w http.ResponseWriter, r *http.Request, id int64) {
 	if s.subtitles == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "subtitles are not available")
+		s.unavailable(w, "subtitles are not available")
 		return
 	}
 	if !s.visibleWork(w, r, id) {
@@ -167,14 +167,17 @@ func (s *Server) GetWorkSubtitles(w http.ResponseWriter, r *http.Request, id int
 				source = gen.SubtitleTrackSourceSidecar
 			}
 			tracks[at] = gen.SubtitleTrack{
-				Source: source, FileName: nonEmpty(track.FileName), Language: nonEmpty(track.Language),
-				Forced: track.Forced, HearingImpaired: track.HearingImpaired, Format: nonEmpty(track.Format), SyncOffsetMs: track.SyncOffsetMs,
+				Source: source, FileName: strPtr(track.FileName), Language: strPtr(track.Language),
+				Forced: track.Forced, HearingImpaired: track.HearingImpaired, Format: strPtr(track.Format), SyncOffsetMs: track.SyncOffsetMs,
 			}
 		}
 		files[index] = gen.FileSubtitles{MediaObjectId: row.MediaObjectID, Path: path.Join(rootPath[row.RootFolderID], row.RelPath), Tracks: tracks}
 	}
 	writeJSON(w, s.logger, http.StatusOK, gen.WorkSubtitles{Files: files})
 }
+
+// missingSubtitlesMax bounds one page of videos without a wanted subtitle.
+const missingSubtitlesMax = 200
 
 // GetMissingSubtitles lists a library's videos lacking a wanted subtitle, a page at a time.
 func (s *Server) GetMissingSubtitles(w http.ResponseWriter, r *http.Request, id int64, params gen.GetMissingSubtitlesParams) {
@@ -188,21 +191,16 @@ func (s *Server) GetMissingSubtitles(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	if s.subtitles == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "subtitles are not available")
+		s.unavailable(w, "subtitles are not available")
 		return
 	}
-	limit, after := 50, int64(0)
-	if params.Limit != nil {
-		limit = *params.Limit
-	}
-	if params.After != nil {
-		after = *params.After
-	}
-	rows, next, err := s.subtitles.Missing(r.Context(), id, after, limit)
+	limit := min(max(derefOr(params.Limit, 50), 1), missingSubtitlesMax)
+	rows, next, err := s.subtitles.Missing(r.Context(), id, derefOr(params.After, 0), limit)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
+	rows = onlyViewable(r.Context(), s, access, rows, func(row MissingSubtitleRow) int64 { return row.WorkID })
 	rootPath := map[int64]string{}
 	for _, folder := range s.auth.Settings.Snapshot().RootFolders() {
 		rootPath[folder.ID] = folder.Path
@@ -253,7 +251,7 @@ func subtitleProviderView(state settings.SubtitleProviderState) gen.SubtitleProv
 	for _, provider := range settings.SubtitleProviders {
 		if provider.Key == state.Provider {
 			view.Label, view.TvOnly = provider.Label, provider.TVOnly
-			view.Account = nonEmpty(provider.Account)
+			view.Account = strPtr(provider.Account)
 		}
 	}
 	return view
@@ -274,11 +272,11 @@ func (s *Server) writeSubtitleProblem(w http.ResponseWriter, err error) bool {
 	case err == nil:
 		return false
 	case errors.As(err, &problems):
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report("the subtitle settings", "Nothing was changed."))
+		s.badRequest(w, problems.Report("the subtitle settings", "Nothing was changed."))
 	case errors.Is(err, settings.ErrNotFound):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such library or provider")
+		s.notFound(w, "no such library or provider")
 	case errors.Is(err, settings.ErrSecretsUnavailable):
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "no encryption key is configured; an account cannot be stored")
+		s.unavailable(w, "no encryption key is configured; an account cannot be stored")
 	default:
 		writeError(w, s.logger, err)
 	}
@@ -326,7 +324,7 @@ func (s *Server) SetSubtitleProvider(w http.ResponseWriter, r *http.Request, pro
 			return
 		}
 	}
-	writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such provider")
+	s.notFound(w, "no such provider")
 }
 
 // SetSubtitleLibrary saves one video library's profile. Administrator only.
@@ -345,7 +343,7 @@ func (s *Server) SetSubtitleLibrary(w http.ResponseWriter, r *http.Request, cate
 	}
 	at := slices.IndexFunc(libraries, func(library settings.SubtitleLibrary) bool { return library.CategoryID == categoryID })
 	if at < 0 {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such library")
+		s.notFound(w, "no such library")
 		return
 	}
 	library := libraries[at]
@@ -365,7 +363,7 @@ func (s *Server) SetSubtitleLibrary(w http.ResponseWriter, r *http.Request, cate
 
 func (s *Server) subtitleWriteAllowed(w http.ResponseWriter, r *http.Request, id int64) bool {
 	if s.subtitles == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "subtitles are not available")
+		s.unavailable(w, "subtitles are not available")
 		return false
 	}
 	access, err := authz.FromContext(r.Context())
@@ -374,7 +372,7 @@ func (s *Server) subtitleWriteAllowed(w http.ResponseWriter, r *http.Request, id
 		return false
 	}
 	if s.workDetail == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the library is not available")
+		s.unavailable(w, "the library is not available")
 		return false
 	}
 	return s.workPermitted(w, r, access, id, actionLevels[actionFetchSubtitles])
@@ -383,7 +381,7 @@ func (s *Server) subtitleWriteAllowed(w http.ResponseWriter, r *http.Request, id
 func (s *Server) writeSubtitleServiceError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrNoSuchSubtitleFile):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such video file in this work")
+		s.notFound(w, "no such video file in this work")
 	case errors.Is(err, ErrSubtitleTaken):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Already there", "a subtitle file of that name already lies beside the video")
 	case errors.Is(err, ErrSubtitleReadOnly):
@@ -403,7 +401,7 @@ func (s *Server) SearchSubtitles(w http.ResponseWriter, r *http.Request, id int6
 		return
 	}
 	if !subtitleLanguage.MatchString(params.Language) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "language must be a two-letter code")
+		s.badRequest(w, "language must be a two-letter code")
 		return
 	}
 	override := ""
@@ -419,7 +417,7 @@ func (s *Server) SearchSubtitles(w http.ResponseWriter, r *http.Request, id int6
 	for index, row := range rows {
 		candidate := gen.SubtitleCandidate{
 			Provider: row.Provider, Id: row.ID, Language: row.Language, Forced: row.Forced, HearingImpaired: row.HearingImpaired, HashMatch: row.HashMatch,
-			Release: nonEmpty(row.Release), Downloads: row.Downloads, Score: row.Score,
+			Release: strPtr(row.Release), Downloads: row.Downloads, Score: row.Score,
 		}
 		if row.Rejected != "" {
 			rejected := gen.SubtitleCandidateRejected(row.Rejected)
@@ -448,7 +446,7 @@ func (s *Server) readSubtitleChoice(w http.ResponseWriter, r *http.Request) (Sub
 		return SubtitleChoiceRow{}, false
 	}
 	if !subtitleLanguage.MatchString(body.Language) || body.Provider == "" || body.Id == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a subtitle needs a provider, an id and a two-letter language")
+		s.badRequest(w, "a subtitle needs a provider, an id and a two-letter language")
 		return SubtitleChoiceRow{}, false
 	}
 	return SubtitleChoiceRow{
@@ -472,8 +470,8 @@ func (s *Server) DownloadSubtitle(w http.ResponseWriter, r *http.Request, id int
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, gen.SubtitleTrack{
-		Source: gen.SubtitleTrackSourceSidecar, FileName: nonEmpty(track.FileName), Language: nonEmpty(track.Language),
-		Forced: track.Forced, HearingImpaired: track.HearingImpaired, Format: nonEmpty(track.Format), SyncOffsetMs: track.SyncOffsetMs,
+		Source: gen.SubtitleTrackSourceSidecar, FileName: strPtr(track.FileName), Language: strPtr(track.Language),
+		Forced: track.Forced, HearingImpaired: track.HearingImpaired, Format: strPtr(track.Format), SyncOffsetMs: track.SyncOffsetMs,
 	})
 }
 

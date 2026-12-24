@@ -1,13 +1,11 @@
 package apiserver
 
 import (
-	"errors"
 	"net/http"
 	"slices"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 func (s *Server) libraryTypeDefaultsView(snapshot *settings.Snapshot, mediaType string) gen.LibraryTypeDefaults {
@@ -15,7 +13,7 @@ func (s *Server) libraryTypeDefaultsView(snapshot *settings.Snapshot, mediaType 
 	view := gen.LibraryTypeDefaults{
 		MediaType: mediaType, MetadataSources: snapshot.TypeMetadataSources(mediaType, ""), MetadataCustom: len(defaults.MetadataSources) > 0,
 		MetadataDefault:   &[]string{},
-		MetadataAvailable: []gen.MetadataProviderInfo{}, QualityProfileIds: orEmptyIDs(defaults.QualityProfileIDs), TargetAuto: defaults.TargetAuto,
+		MetadataAvailable: []gen.MetadataProviderInfo{}, QualityProfileIds: nonNil(defaults.QualityProfileIDs), TargetAuto: defaults.TargetAuto,
 		TargetId: defaults.TargetID, LanguageProfileId: defaults.LanguageProfileID,
 		AvailableProfiles: []gen.QualityProfileRef{}, AvailableTargets: []gen.QualityProfileRef{}, AvailableLanguages: []gen.QualityProfileRef{},
 	}
@@ -43,13 +41,6 @@ func (s *Server) libraryTypeDefaultsView(snapshot *settings.Snapshot, mediaType 
 	return view
 }
 
-func orEmptyIDs(ids []int64) []int64 {
-	if ids == nil {
-		return []int64{}
-	}
-	return ids
-}
-
 // ListLibraryTypeDefaults answers, per media type, what its libraries start with.
 func (s *Server) ListLibraryTypeDefaults(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAdministrator(w, r) {
@@ -73,11 +64,11 @@ func (s *Server) SetLibraryTypeDefaults(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	if _, known := s.mediaTypeInfo(mediaType); !known {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such media type")
+		s.notFound(w, "no such media type")
 		return
 	}
 	var body gen.LibraryTypeDefaultsWrite
-	if !s.decodeBody(w, r, maxSetupBody, &body, "the request body could not be read") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "the request body could not be read") {
 		return
 	}
 	if err := s.auth.Registry.LookupAll(settings.KeyLibraryTypeDefaults); err != nil {
@@ -111,12 +102,7 @@ func (s *Server) SetLibraryTypeDefaults(w http.ResponseWriter, r *http.Request, 
 		}
 	}
 	if err := s.auth.Settings.SetTypeDefaults(r.Context(), s.wall, mediaType, defaults); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report("the type's defaults", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "Bad request", "the type's defaults", "Nothing was changed.")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, s.libraryTypeDefaultsView(s.auth.Settings.Snapshot(), mediaType))

@@ -57,7 +57,7 @@ func CanReadLibrary(ctx context.Context, categoryID int64) bool {
 func (s *Server) writeFranchiseError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrNoFranchise):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such collection")
+		s.notFound(w, "no such collection")
 	case errors.Is(err, ErrFranchiseNotEditable):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Conflict", "only a collection made by hand can be changed")
 	default:
@@ -78,7 +78,7 @@ func (s *Server) franchiseCategory(w http.ResponseWriter, r *http.Request, categ
 		return settings.Category{}, false
 	}
 	if s.franchises == nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "this library has no collections")
+		s.notFound(w, "this library has no collections")
 		return settings.Category{}, false
 	}
 	return category, true
@@ -152,7 +152,7 @@ func (s *Server) ListWorkFranchises(w http.ResponseWriter, r *http.Request, id i
 		return
 	}
 	if s.keptFromWork(r.Context(), access, id) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
+		s.notFound(w, "no such work")
 		return
 	}
 	franchises, err := s.franchises.OfWork(r.Context(), category.ID, id)
@@ -213,11 +213,11 @@ func (s *Server) GetFranchise(w http.ResponseWriter, r *http.Request, id int64, 
 // CreateFranchise makes an empty collection by hand.
 func (s *Server) CreateFranchise(w http.ResponseWriter, r *http.Request) {
 	var body gen.CreateFranchiseJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected category_id and a name") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected category_id and a name") {
 		return
 	}
 	if strings.TrimSpace(body.Name) == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "expected category_id and a name")
+		s.badRequest(w, "expected category_id and a name")
 		return
 	}
 	category, ok := s.franchiseCategory(w, r, body.CategoryId, settings.PermissionManage)
@@ -235,11 +235,11 @@ func (s *Server) CreateFranchise(w http.ResponseWriter, r *http.Request) {
 // RenameFranchise renames a collection made by hand.
 func (s *Server) RenameFranchise(w http.ResponseWriter, r *http.Request, id int64, params gen.RenameFranchiseParams) {
 	var body gen.RenameFranchiseJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a name") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a name") {
 		return
 	}
 	if strings.TrimSpace(body.Name) == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "expected a name")
+		s.badRequest(w, "expected a name")
 		return
 	}
 	category, ok := s.franchiseCategory(w, r, params.CategoryId, settings.PermissionManage)
@@ -304,7 +304,7 @@ func (s *Server) RemoveFranchiseMember(w http.ResponseWriter, r *http.Request, i
 // MonitorFranchise follows or stops following a franchise; the person needs to manage the library.
 func (s *Server) MonitorFranchise(w http.ResponseWriter, r *http.Request, id int64) {
 	var body gen.MonitorFranchiseJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected category_id and monitored") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected category_id and monitored") {
 		return
 	}
 	category, ok := s.franchiseCategory(w, r, body.CategoryId, settings.PermissionManage)
@@ -338,7 +338,7 @@ func (s *Server) franchiseRoute(handle func(w http.ResponseWriter, r *http.Reque
 		ids, ok := parseFranchiseIDs(r, "id")
 		category, err := strconv.ParseInt(r.URL.Query().Get("category_id"), 10, 64)
 		if !ok || err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the id and category_id must be numbers")
+			s.badRequest(w, "the id and category_id must be numbers")
 			return
 		}
 		handle(w, r, ids[0], category)
@@ -348,7 +348,7 @@ func (s *Server) franchiseRoute(handle func(w http.ResponseWriter, r *http.Reque
 func (s *Server) routeListFranchises(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.URL.Query().Get("category_id"), 10, 64)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category_id must be a number")
+		s.badRequest(w, "category_id must be a number")
 		return
 	}
 	cursor, limit := pageParams(r)
@@ -384,7 +384,7 @@ func (s *Server) routeFranchiseMember(add bool) http.HandlerFunc {
 		ids, ok := parseFranchiseIDs(r, "id", "workId")
 		category, err := strconv.ParseInt(r.URL.Query().Get("category_id"), 10, 64)
 		if !ok || err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the ids and category_id must be numbers")
+			s.badRequest(w, "the ids and category_id must be numbers")
 			return
 		}
 		if add {
@@ -398,7 +398,7 @@ func (s *Server) routeFranchiseMember(add bool) http.HandlerFunc {
 func (s *Server) routeMonitorFranchise(w http.ResponseWriter, r *http.Request) {
 	ids, ok := parseFranchiseIDs(r, "id")
 	if !ok {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "an id must be a number")
+		s.badRequest(w, "an id must be a number")
 		return
 	}
 	s.MonitorFranchise(w, r, ids[0])
@@ -407,7 +407,7 @@ func (s *Server) routeMonitorFranchise(w http.ResponseWriter, r *http.Request) {
 // LinkFranchise links a collection with one of another library.
 func (s *Server) LinkFranchise(w http.ResponseWriter, r *http.Request, id int64) {
 	var body gen.LinkFranchiseJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected category_id, other_id and other_category_id") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected category_id, other_id and other_category_id") {
 		return
 	}
 	category, ok := s.franchiseCategory(w, r, body.CategoryId, settings.PermissionManage)
@@ -441,7 +441,7 @@ func (s *Server) UnlinkFranchise(w http.ResponseWriter, r *http.Request, id int6
 // MergeDuplicateFranchises lists a library's duplicate collections and, when asked, merges each group.
 func (s *Server) MergeDuplicateFranchises(w http.ResponseWriter, r *http.Request) {
 	var body gen.MergeDuplicateFranchisesJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected category_id and apply") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected category_id and apply") {
 		return
 	}
 	category, ok := s.franchiseCategory(w, r, body.CategoryId, settings.PermissionManage)
@@ -470,7 +470,7 @@ func (s *Server) routeUnlinkFranchise(w http.ResponseWriter, r *http.Request) {
 	category, categoryErr := strconv.ParseInt(r.URL.Query().Get("category_id"), 10, 64)
 	other, otherErr := strconv.ParseInt(r.URL.Query().Get("other_id"), 10, 64)
 	if !ok || categoryErr != nil || otherErr != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the id, category_id and other_id must be numbers")
+		s.badRequest(w, "the id, category_id and other_id must be numbers")
 		return
 	}
 	s.UnlinkFranchise(w, r, ids[0], gen.UnlinkFranchiseParams{CategoryId: category, OtherId: other})

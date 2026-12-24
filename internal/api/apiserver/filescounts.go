@@ -27,7 +27,7 @@ func (s *Server) GetFilesCounts(w http.ResponseWriter, r *http.Request, params g
 		return
 	}
 	if s.filesCounters == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the counts are not available")
+		s.unavailable(w, "the counts are not available")
 		return
 	}
 	_, categoryIDs, err := s.libraryVisibility(access, params.CategoryId, true, settings.PermissionRead)

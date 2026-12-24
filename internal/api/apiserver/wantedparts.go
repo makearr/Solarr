@@ -40,7 +40,7 @@ func (s *Server) routeListWantedParts(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("category_id"); raw != "" {
 		categoryID, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category_id must be a number")
+			s.badRequest(w, "category_id must be a number")
 			return
 		}
 		params.CategoryId = &categoryID
@@ -62,7 +62,7 @@ func (s *Server) routeListWantedParts(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -83,12 +83,12 @@ func (s *Server) ListWantedParts(w http.ResponseWriter, r *http.Request, params 
 		return
 	}
 	if s.wantedParts == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "wanted parts are not available")
+		s.unavailable(w, "wanted parts are not available")
 		return
 	}
 	cursor, err := paginate.DecodeText(derefOr(params.Cursor, ""))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		s.badRequest(w, err.Error())
 		return
 	}
 	limit := paginate.ClampLimit(derefOr(params.Limit, 0))
@@ -108,6 +108,7 @@ func (s *Server) ListWantedParts(w http.ResponseWriter, r *http.Request, params 
 				writeError(w, s.logger, err)
 				return
 			}
+			held = onlyViewable(r.Context(), s, access, held, func(row WantedPartRow) int64 { return row.WorkID })
 			for _, row := range held {
 				if !strings.Contains(strings.ToLower(row.WorkTitle+" "+row.Title), strings.ToLower(derefOr(params.Q, ""))) {
 					continue
@@ -149,15 +150,13 @@ func (s *Server) ListWantedParts(w http.ResponseWriter, r *http.Request, params 
 		writeError(w, s.logger, err)
 		return
 	}
-	page := gen.WantedPartPage{Items: make([]gen.WantedPart, 0, len(rows))}
-	for _, row := range rows {
-		page.Items = append(page.Items, wantedPartView(row))
-	}
-	if len(rows) > limit {
-		page.Items = page.Items[:limit]
-		last := rows[limit-1]
-		next := paginate.TextCursor{Sort: last.Date, ID: last.PartID}.Encode()
-		page.NextCursor = &next
+	rows, next := cutPage(rows, limit, func(row WantedPartRow) paginate.TextCursor {
+		return paginate.TextCursor{Sort: row.Date, ID: row.PartID}
+	})
+	rows = onlyViewable(r.Context(), s, access, rows, func(row WantedPartRow) int64 { return row.WorkID })
+	page := gen.WantedPartPage{Items: make([]gen.WantedPart, len(rows)), NextCursor: next}
+	for index, row := range rows {
+		page.Items[index] = wantedPartView(row)
 	}
 	writeJSON(w, s.logger, http.StatusOK, page)
 }

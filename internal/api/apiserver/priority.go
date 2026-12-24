@@ -1,14 +1,12 @@
 package apiserver
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/priority"
-	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 // GetPrioritySettings answers ADR-36's own trigger weights and ADR-55's
@@ -31,7 +29,7 @@ func (s *Server) UpdatePrioritySettings(w http.ResponseWriter, r *http.Request) 
 	}
 
 	var body gen.UpdatePrioritySettingsJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected the four weights and new_release_days") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected the four weights and new_release_days") {
 		return
 	}
 
@@ -69,13 +67,7 @@ func (s *Server) UpdatePrioritySettings(w http.ResponseWriter, r *http.Request) 
 				err = s.auth.Settings.SyncLibrary(r.Context(), share.LibraryId)
 			}
 			if err != nil {
-				var problems config.Problems
-				if errors.As(err, &problems) {
-					writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-						"A library's search share has problems", problems.Report("the search shares", "Later libraries were not changed."))
-					return
-				}
-				writeError(w, s.logger, err)
+				s.writeSettingsProblem(w, err, "A library's search share has problems", "the search shares", "Later libraries were not changed.")
 				return
 			}
 		}
@@ -88,13 +80,7 @@ func (s *Server) UpdatePrioritySettings(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *Server) writePriorityProblems(w http.ResponseWriter, err error) {
-	var problems config.Problems
-	if errors.As(err, &problems) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"The priority settings have problems", problems.Report("the priority settings", "Nothing was changed."))
-		return
-	}
-	writeError(w, s.logger, err)
+	s.writeSettingsProblem(w, err, "The priority settings have problems", "the priority settings", "Nothing was changed.")
 }
 
 func (s *Server) prioritySettingsView() gen.PrioritySettings {
@@ -132,7 +118,7 @@ func (s *Server) GetHuntBudget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.huntBudget == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the hunt is not running")
+		s.unavailable(w, "the hunt is not running")
 		return
 	}
 	view, err := s.huntBudget(r.Context())
@@ -155,7 +141,7 @@ func (s *Server) ListDownloaderSpeeds(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.downloaderSpeeds == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "download speeds are not recorded")
+		s.unavailable(w, "download speeds are not recorded")
 		return
 	}
 	views, err := s.downloaderSpeeds(r.Context())
@@ -172,16 +158,17 @@ func (s *Server) ListDownloaderSpeeds(w http.ResponseWriter, r *http.Request) {
 
 // GetRequestPriority answers what a user request in a library would rank at, against the best an automatic search reaches.
 func (s *Server) GetRequestPriority(w http.ResponseWriter, r *http.Request, params gen.GetRequestPriorityParams) {
-	if _, err := authz.FromContext(r.Context()); err != nil {
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	category, err := access.Category(params.CategoryId, settings.PermissionRead)
+	if err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
 	snapshot := s.auth.Settings.Snapshot()
-	category, found := snapshot.Category(params.CategoryId)
-	if !found {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such library")
-		return
-	}
 	stored := snapshot.PrioritySettings()
 	weights := priority.Weights{
 		UserRequest: stored.UserRequestWeight, RSS: priority.DefaultWeights().RSS, NewRelease: stored.NewReleaseWeight,

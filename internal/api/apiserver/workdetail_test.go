@@ -290,6 +290,9 @@ type fakeSubtitleService struct {
 	downloaded []apiserver.SubtitleChoiceRow
 	blocked    []apiserver.SubtitleChoiceRow
 	asked      string
+
+	missing      []apiserver.MissingSubtitleRow
+	missingLimit int
 }
 
 func (f *fakeSubtitleService) SearchSubtitles(_ context.Context, _, _ int64, language string, forced bool, hearingImpaired string) ([]apiserver.SubtitleCandidateRow, []string, string, error) {
@@ -313,8 +316,9 @@ func (f *fakeSubtitleService) BlockSubtitle(_ context.Context, _ int64, choice a
 	return nil
 }
 
-func (f *fakeSubtitleService) Missing(context.Context, int64, int64, int) ([]apiserver.MissingSubtitleRow, int64, error) {
-	return nil, 0, nil
+func (f *fakeSubtitleService) Missing(_ context.Context, _, _ int64, limit int) ([]apiserver.MissingSubtitleRow, int64, error) {
+	f.missingLimit = limit
+	return f.missing, 0, nil
 }
 
 // Every fixture library is "music", so the fake counts it as video.

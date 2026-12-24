@@ -41,7 +41,7 @@ func (s *Server) GetTagPolicy(w http.ResponseWriter, r *http.Request, id int64) 
 		return
 	}
 	if s.tagPolicies == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "tag policies are not available")
+		s.unavailable(w, "tag policies are not available")
 		return
 	}
 	s.writeTagPolicy(w, r, id)
@@ -53,11 +53,11 @@ func (s *Server) SetTagPolicy(w http.ResponseWriter, r *http.Request, id int64) 
 		return
 	}
 	if s.tagPolicies == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "tag policies are not available")
+		s.unavailable(w, "tag policies are not available")
 		return
 	}
 	var body gen.TagPolicy
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a tag policy") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a tag policy") {
 		return
 	}
 	if err := s.tagPolicies.Set(r.Context(), id, body); err != nil {
@@ -82,7 +82,7 @@ func (s *Server) GetWorkTagEffects(w http.ResponseWriter, r *http.Request, id in
 		return
 	}
 	if s.tagPolicies == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "tag policies are not available")
+		s.unavailable(w, "tag policies are not available")
 		return
 	}
 	effects, err := s.tagPolicies.Effects(r.Context(), id)
@@ -96,12 +96,12 @@ func (s *Server) GetWorkTagEffects(w http.ResponseWriter, r *http.Request, id in
 // subjectTags reads, after writing when asked, the tags of a person or organisation.
 func (s *Server) subjectTags(w http.ResponseWriter, r *http.Request, subject string, id int64, write bool) {
 	if s.tagPolicies == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "tag policies are not available")
+		s.unavailable(w, "tag policies are not available")
 		return
 	}
 	if write {
 		var names []string
-		if !s.decodeBody(w, r, maxSetupBody, &names, "expected a list of tag names") {
+		if !s.decodeBody(w, r, maxImportBody, &names, "expected a list of tag names") {
 			return
 		}
 		if err := s.tagPolicies.SetSubjectTags(r.Context(), subject, id, names); err != nil {

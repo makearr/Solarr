@@ -74,8 +74,7 @@ func (s *Server) GetLibraryHealth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.libraryHealth == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "library health is not available")
+		s.unavailable(w, "library health is not available")
 		return
 	}
 

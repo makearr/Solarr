@@ -65,14 +65,14 @@ func (s *Server) ListDefects(w http.ResponseWriter, r *http.Request, params gen.
 // serveDefects pages the defective files on the roots; each names the first library its root belongs to.
 func (s *Server) serveDefects(w http.ResponseWriter, r *http.Request, roots []int64, cursor *string, requested *int) {
 	if s.fileDefects == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "defective files are not available")
+		s.unavailable(w, "defective files are not available")
 		return
 	}
 	var after int64
 	if cursor != nil && *cursor != "" {
 		parsed, err := strconv.ParseInt(*cursor, 10, 64)
 		if err != nil || parsed < 0 {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "cursor is not one this server gave")
+			s.badRequest(w, "cursor is not one this server gave")
 			return
 		}
 		after = parsed
@@ -120,7 +120,7 @@ func (s *Server) ResolveCategoryDefects(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	if s.fileDefects == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "defective files are not available")
+		s.unavailable(w, "defective files are not available")
 		return
 	}
 	var body gen.ResolveCategoryDefectsJSONRequestBody
@@ -132,7 +132,7 @@ func (s *Server) ResolveCategoryDefects(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	if len(body.Ids) == 0 {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "at least one file is required")
+		s.badRequest(w, "at least one file is required")
 		return
 	}
 	outcome, err := s.fileDefects.ResolveDefects(r.Context(), s.categoryRootIDs(id), distinctIDs(body.Ids))

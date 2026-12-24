@@ -3,9 +3,11 @@ package apiserver
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
+	"github.com/makearr/Solarr/internal/db/settings"
 )
 
 // LibraryIdentifier asks the providers again about a library's waiting files, answering the folders queued.
@@ -24,7 +26,7 @@ func (s *Server) IdentifyLibraryAgain(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	if s.libraryIdentifier == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "identifying files is not available")
+		s.unavailable(w, "identifying files is not available")
 		return
 	}
 	folders, err := s.libraryIdentifier.IdentifyLibraryAgain(r.Context(), id)
@@ -39,12 +41,13 @@ func (s *Server) IdentifyLibraryAgain(w http.ResponseWriter, r *http.Request, id
 
 // ListScans answers each library scan under way.
 func (s *Server) ListScans(w http.ResponseWriter, r *http.Request) {
-	if _, err := authz.FromContext(r.Context()); err != nil {
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
 	if s.scans == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "scan progress is not available")
+		s.unavailable(w, "scan progress is not available")
 		return
 	}
 	scans, err := s.scans.RunningScans(r.Context())
@@ -52,6 +55,8 @@ func (s *Server) ListScans(w http.ResponseWriter, r *http.Request) {
 		writeError(w, s.logger, err)
 		return
 	}
+	visibleRoots, _ := s.visibleAt(access, settings.PermissionRead)
+	scans = slices.DeleteFunc(scans, func(scan gen.ScanRun) bool { return !slices.Contains(visibleRoots, scan.RootFolderId) })
 	writeJSON(w, s.logger, http.StatusOK, struct {
 		Scans []gen.ScanRun `json:"scans"`
 	}{scans})

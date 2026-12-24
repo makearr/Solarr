@@ -2,7 +2,6 @@ package apiserver
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -12,7 +11,6 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
-	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 // Scheduler exposes ADR-59's task registry, settings, run state and manual trigger; implemented in cmd/solarr over jobs and settings.Cache.
@@ -59,8 +57,7 @@ func (s *Server) ListSchedules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.scheduler == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the scheduler is not available")
+		s.unavailable(w, "the scheduler is not available")
 		return
 	}
 
@@ -90,31 +87,24 @@ func (s *Server) UpdateSchedule(w http.ResponseWriter, r *http.Request, key stri
 		return
 	}
 	if s.scheduler == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the scheduler is not available")
+		s.unavailable(w, "the scheduler is not available")
 		return
 	}
 
 	var body gen.UpdateScheduleJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with cadences, enabled and/or paused") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with cadences, enabled and/or paused") {
 		return
 	}
 
 	task := s.findTask(key)
 	if task.Key == "" {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such task")
+		s.notFound(w, "no such task")
 		return
 	}
 
 	if body.Cadences != nil {
 		if err := s.scheduler.SetCadences(r.Context(), key, *body.Cadences); err != nil {
-			var problems config.Problems
-			if errors.As(err, &problems) {
-				writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-					"The schedule has problems", problems.Report("the schedule", "Nothing was changed."))
-				return
-			}
-			writeError(w, s.logger, err)
+			s.writeSettingsProblem(w, err, "The schedule has problems", "the schedule", "Nothing was changed.")
 			return
 		}
 	}
@@ -155,8 +145,7 @@ func (s *Server) routeRunSchedule(w http.ResponseWriter, r *http.Request) {
 	if raw := r.URL.Query().Get("full"); raw != "" {
 		full, err := strconv.ParseBool(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "full must be true or false")
+			s.badRequest(w, "full must be true or false")
 			return
 		}
 		params.Full = &full
@@ -170,8 +159,7 @@ func (s *Server) RunSchedule(w http.ResponseWriter, r *http.Request, key string,
 		return
 	}
 	if s.scheduler == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the scheduler is not available")
+		s.unavailable(w, "the scheduler is not available")
 		return
 	}
 
@@ -189,12 +177,11 @@ func (s *Server) SetAllSchedulesPaused(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.scheduler == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the scheduler is not available")
+		s.unavailable(w, "the scheduler is not available")
 		return
 	}
 	var body gen.SetAllSchedulesPausedJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with paused") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with paused") {
 		return
 	}
 	pause := s.scheduler.Resume

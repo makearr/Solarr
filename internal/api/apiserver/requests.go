@@ -54,7 +54,7 @@ type Requests interface {
 // is recorded as fulfilled, anyone else's waits for an administrator.
 func (s *Server) fileRequest(w http.ResponseWriter, r *http.Request, access authz.Access, body gen.AddWorkRequest) {
 	if s.requests == nil || s.workAdder == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "requests are not available")
+		s.unavailable(w, "requests are not available")
 		return
 	}
 	category, err := access.Category(body.CategoryId, settings.PermissionRequest)
@@ -88,7 +88,12 @@ func (s *Server) fileRequest(w http.ResponseWriter, r *http.Request, access auth
 		writeJSON(w, s.logger, http.StatusOK, addWorkView(result))
 		return
 	}
-	pending, err := s.requests.List(r.Context(), access.UserID(), requestPending, 0, maxPendingRequests+1)
+	s.filePending(w, r, filed)
+}
+
+// filePending records a request for an administrator to decide; one already waiting for the same thing is answered instead.
+func (s *Server) filePending(w http.ResponseWriter, r *http.Request, filed NewRequestRecord) {
+	pending, err := s.requests.List(r.Context(), filed.UserID, requestPending, 0, maxPendingRequests+1)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -128,7 +133,7 @@ func (s *Server) requestWorkSearch(w http.ResponseWriter, r *http.Request, id in
 		return
 	}
 	if s.requests == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "requests are not available")
+		s.unavailable(w, "requests are not available")
 		return
 	}
 	if !s.workPermitted(w, r, access, id, settings.PermissionRequest) {
@@ -161,28 +166,7 @@ func (s *Server) requestWorkSearch(w http.ResponseWriter, r *http.Request, id in
 		UserID: access.UserID(), CategoryID: categoryID, WorkID: id, ExternalRef: "work:" + strconv.FormatInt(id, 10),
 		MediaType: row.MediaType, ScopeJSON: string(scope), State: requestPending,
 	}
-	pending, err := s.requests.List(r.Context(), access.UserID(), requestPending, 0, maxPendingRequests+1)
-	if err != nil {
-		writeError(w, s.logger, err)
-		return
-	}
-	for _, earlier := range pending {
-		if earlier.ExternalRef == filed.ExternalRef {
-			writeJSON(w, s.logger, http.StatusOK, gen.AddWorkResult{Kind: "request", RequestId: &earlier.ID})
-			return
-		}
-	}
-	if len(pending) >= maxPendingRequests {
-		writeProblem(w, s.logger, http.StatusTooManyRequests, TypeTooManyRequests, "Too many requests",
-			fmt.Sprintf("you have %d requests waiting; ask again once an administrator has decided some", maxPendingRequests))
-		return
-	}
-	record, err := s.requests.File(r.Context(), filed)
-	if err != nil {
-		writeError(w, s.logger, err)
-		return
-	}
-	writeJSON(w, s.logger, http.StatusOK, gen.AddWorkResult{Kind: "request", RequestId: &record.ID})
+	s.filePending(w, r, filed)
 }
 
 // maxPendingRequests is how many requests one account may have waiting.
@@ -237,7 +221,7 @@ func (s *Server) ListRequests(w http.ResponseWriter, r *http.Request, params gen
 		return
 	}
 	if s.requests == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "requests are not available")
+		s.unavailable(w, "requests are not available")
 		return
 	}
 	userID := access.UserID()
@@ -289,7 +273,7 @@ func (s *Server) decidable(w http.ResponseWriter, r *http.Request) (RequestRecor
 		return RequestRecord{}, access, false
 	}
 	if s.requests == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "requests are not available")
+		s.unavailable(w, "requests are not available")
 		return RequestRecord{}, access, false
 	}
 	id, err := parsePathID(w, s, r, "id", "an id must be a number")
@@ -315,7 +299,7 @@ func (s *Server) decidable(w http.ResponseWriter, r *http.Request) (RequestRecor
 func (s *Server) writeRequestError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrRequestNotFound):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", err.Error())
+		s.notFound(w, err.Error())
 	case errors.Is(err, ErrRequestDecided):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Already decided", err.Error())
 	default:
@@ -336,6 +320,10 @@ func (s *Server) ApproveRequest(w http.ResponseWriter, r *http.Request, _ int64)
 	}
 	workID := record.WorkID
 	if derefOr(scope.Kind, "") == requestKindSearch {
+		if s.candidateSearcher == nil {
+			s.unavailable(w, "searching is not available")
+			return
+		}
 		if _, err := s.candidateSearcher.GrabWork(r.Context(), workID, SearchScope{}); err != nil {
 			writeCandidateSearchError(w, s, err)
 			return
@@ -370,7 +358,7 @@ func (s *Server) DeclineRequest(w http.ResponseWriter, r *http.Request, _ int64)
 		Reason string `json:"reason"`
 	}
 	if err := decodeOptionalJSONBody(w, r, &body, 1<<16); err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the request body could not be read")
+		s.badRequest(w, "the request body could not be read")
 		return
 	}
 	changed, err := s.requests.Decline(r.Context(), record.ID, access.UserID(), body.Reason)

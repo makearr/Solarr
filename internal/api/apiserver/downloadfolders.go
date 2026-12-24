@@ -45,7 +45,7 @@ func (s *Server) AddDownloadFolder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body gen.AddDownloadFolderJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with a path") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with a path") {
 		return
 	}
 
@@ -84,7 +84,7 @@ func (s *Server) AddDownloadFolder(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if errors.Is(err, settings.ErrNotFound) {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such category")
+			s.notFound(w, "no such category")
 			return
 		}
 		writeError(w, s.logger, err)
@@ -99,7 +99,7 @@ func (s *Server) UpdateDownloadFolder(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	var body gen.UpdateDownloadFolderJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "the request body could not be read") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "the request body could not be read") {
 		return
 	}
 	update := settings.DownloadFolderUpdate{CategoryID: body.CategoryId, Watch: body.Watch}
@@ -117,7 +117,7 @@ func (s *Server) UpdateDownloadFolder(w http.ResponseWriter, r *http.Request, id
 			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
 				"The download folder has problems", problems.Report("the download folder", "Nothing was changed."))
 		case errors.Is(err, sql.ErrNoRows), errors.Is(err, settings.ErrNotFound):
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such download folder or library")
+			s.notFound(w, "no such download folder or library")
 		default:
 			writeError(w, s.logger, err)
 		}
@@ -146,14 +146,13 @@ func (s *Server) ListDownloadFolderContents(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if s.fsys == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "download folder contents are not available")
+		s.unavailable(w, "download folder contents are not available")
 		return
 	}
 
 	folder, err := s.auth.Settings.GetDownloadFolder(r.Context(), id)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such download folder")
+		writeError(w, s.logger, err)
 		return
 	}
 

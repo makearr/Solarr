@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -144,7 +142,7 @@ func (s *Server) routeListPeople(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("category"); raw != "" {
 		category, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category must be a number")
+			s.badRequest(w, "category must be a number")
 			return
 		}
 		params.Category = &category
@@ -152,7 +150,7 @@ func (s *Server) routeListPeople(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -160,7 +158,7 @@ func (s *Server) routeListPeople(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("monitored"); raw != "" {
 		monitored, err := strconv.ParseBool(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "monitored must be true or false")
+			s.badRequest(w, "monitored must be true or false")
 			return
 		}
 		params.Monitored = &monitored
@@ -197,12 +195,12 @@ func (s *Server) routeListPeople(w http.ResponseWriter, r *http.Request) {
 // when a library the caller may read credits or follows them, and not otherwise (2026-10-04).
 func (s *Server) ListPeople(w http.ResponseWriter, r *http.Request, params gen.ListPeopleParams) {
 	if s.people == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "people are not available")
+		s.unavailable(w, "people are not available")
 		return
 	}
 	cursor, err := paginate.DecodeText(derefOr(params.Cursor, ""))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		s.badRequest(w, err.Error())
 		return
 	}
 	limit := paginate.ClampLimit(derefOr(params.Limit, 0))
@@ -227,7 +225,7 @@ func (s *Server) ListPeople(w http.ResponseWriter, r *http.Request, params gen.L
 		}
 	}
 	if query.Category != 0 && !slices.Contains(visible, query.Category) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such library")
+		s.notFound(w, "no such library")
 		return
 	}
 	query.Visible, query.Category = s.spanSections(query.Visible, query.Category)
@@ -266,8 +264,7 @@ func personSortValue(entry gen.PersonEntry, sort string) string {
 // GetPerson answers one person with their credits in every library the caller may read.
 func (s *Server) GetPerson(w http.ResponseWriter, r *http.Request, id int64) {
 	if s.people == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "people are not available")
+		s.unavailable(w, "people are not available")
 		return
 	}
 	visible, ok := s.personVisibility(w, r)
@@ -276,7 +273,7 @@ func (s *Server) GetPerson(w http.ResponseWriter, r *http.Request, id int64) {
 	}
 	detail, err := s.people.GetPersonDetail(r.Context(), id, visible)
 	if errors.Is(err, ErrPersonNotFound) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such person")
+		s.notFound(w, "no such person")
 		return
 	}
 	if err != nil {
@@ -310,7 +307,7 @@ func (s *Server) GetPerson(w http.ResponseWriter, r *http.Request, id int64) {
 // ListPersonCredits answers the next page of a person's credits.
 func (s *Server) ListPersonCredits(w http.ResponseWriter, r *http.Request, id int64, params gen.ListPersonCreditsParams) {
 	if s.people == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "people are not available")
+		s.unavailable(w, "people are not available")
 		return
 	}
 	visible, ok := s.personVisibility(w, r)
@@ -394,7 +391,7 @@ func (s *Server) subtypeHasOwnLevel(mediaType, subtype string) bool {
 // ListPersonKnownFor answers what one library's providers know a person for.
 func (s *Server) ListPersonKnownFor(w http.ResponseWriter, r *http.Request, id int64, params gen.ListPersonKnownForParams) {
 	if s.people == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "people are not available")
+		s.unavailable(w, "people are not available")
 		return
 	}
 	access, err := authz.FromContext(r.Context())
@@ -412,7 +409,7 @@ func (s *Server) ListPersonKnownFor(w http.ResponseWriter, r *http.Request, id i
 	}
 	titles, err := s.people.KnownFor(r.Context(), id, params.Category, visible)
 	if errors.Is(err, ErrPersonNotFound) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such person")
+		s.notFound(w, "no such person")
 		return
 	}
 	if err != nil {
@@ -431,7 +428,7 @@ type OrganisationKnownForReader interface {
 func (s *Server) ListOrganisationKnownFor(w http.ResponseWriter, r *http.Request, id int64, params gen.ListOrganisationKnownForParams) {
 	reader, ok := s.people.(OrganisationKnownForReader)
 	if !ok {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "organisations are not available")
+		s.unavailable(w, "organisations are not available")
 		return
 	}
 	access, err := authz.FromContext(r.Context())
@@ -456,28 +453,26 @@ func (s *Server) ListOrganisationKnownFor(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) routeListOrganisationKnownFor(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, err := parsePathID(w, s, r, "id", "an organisation id must be a number")
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "an organisation id must be a number")
 		return
 	}
 	category, err := strconv.ParseInt(r.URL.Query().Get("category"), 10, 64)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category must be a number")
+		s.badRequest(w, "category must be a number")
 		return
 	}
 	s.ListOrganisationKnownFor(w, r, id, gen.ListOrganisationKnownForParams{Category: category})
 }
 
 func (s *Server) routeListPersonKnownFor(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, err := parsePathID(w, s, r, "id", "a person id must be a number")
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a person id must be a number")
 		return
 	}
 	category, err := strconv.ParseInt(r.URL.Query().Get("category"), 10, 64)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category must be a number")
+		s.badRequest(w, "category must be a number")
 		return
 	}
 	s.ListPersonKnownFor(w, r, id, gen.ListPersonKnownForParams{Category: category})
@@ -529,13 +524,12 @@ func (s *Server) RemovePerson(w http.ResponseWriter, r *http.Request, id int64) 
 		return
 	}
 	if s.personRemover == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "people are not available")
+		s.unavailable(w, "people are not available")
 		return
 	}
 	if err := s.personRemover.Remove(r.Context(), id, access.UserID()); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such person")
+			s.notFound(w, "no such person")
 			return
 		}
 		writeError(w, s.logger, err)
@@ -564,15 +558,15 @@ func (s *Server) EditPerson(w http.ResponseWriter, r *http.Request, id int64) {
 		return
 	}
 	var body gen.PersonEdit
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a name and the attributes") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a name and the attributes") {
 		return
 	}
 	if strings.TrimSpace(body.Name) == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "expected a name and the attributes")
+		s.badRequest(w, "expected a name and the attributes")
 		return
 	}
 	if s.personEditor == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "people are not available")
+		s.unavailable(w, "people are not available")
 		return
 	}
 	if err := s.personEditor.Edit(r.Context(), id, body); err != nil {
@@ -590,15 +584,15 @@ func (s *Server) MergePerson(w http.ResponseWriter, r *http.Request, id int64) {
 	var body struct {
 		IntoID int64 `json:"into_id"`
 	}
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected into_id, another person") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected into_id, another person") {
 		return
 	}
 	if body.IntoID <= 0 || body.IntoID == id {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "expected into_id, another person")
+		s.badRequest(w, "expected into_id, another person")
 		return
 	}
 	if s.personEditor == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "people are not available")
+		s.unavailable(w, "people are not available")
 		return
 	}
 	if err := s.personEditor.Merge(r.Context(), id, body.IntoID); err != nil {
@@ -610,7 +604,7 @@ func (s *Server) MergePerson(w http.ResponseWriter, r *http.Request, id int64) {
 
 func (s *Server) writePersonError(w http.ResponseWriter, err error) {
 	if errors.Is(err, ErrPersonNotFound) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such person")
+		s.notFound(w, "no such person")
 		return
 	}
 	writeError(w, s.logger, err)

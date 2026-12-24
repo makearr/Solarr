@@ -2,7 +2,6 @@ package apiserver
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -76,8 +75,7 @@ func (s *Server) GetCache(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.cacheManager == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the cache is not available")
+		s.unavailable(w, "the cache is not available")
 		return
 	}
 
@@ -95,13 +93,12 @@ func (s *Server) UpdateCacheBudget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.cacheManager == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the cache is not available")
+		s.unavailable(w, "the cache is not available")
 		return
 	}
 
 	var body gen.UpdateCacheBudgetJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected max_bytes, max_age_days, images_share_percent and metadata_share_percent") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected max_bytes, max_age_days, images_share_percent and metadata_share_percent") {
 		return
 	}
 
@@ -111,13 +108,7 @@ func (s *Server) UpdateCacheBudget(w http.ResponseWriter, r *http.Request) {
 		MinFreePercent: body.MinFreePercent,
 	}
 	if err := s.cacheManager.SetBudget(r.Context(), budget); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The budget has problems", problems.Report("the cache budget", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The budget has problems", "the cache budget", "Nothing was changed.")
 		return
 	}
 
@@ -136,8 +127,7 @@ func (s *Server) ClearCache(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.cacheManager == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the cache is not available")
+		s.unavailable(w, "the cache is not available")
 		return
 	}
 
@@ -160,8 +150,7 @@ func (s *Server) ShrinkCache(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.cacheManager == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the cache is not available")
+		s.unavailable(w, "the cache is not available")
 		return
 	}
 	if err := s.cacheManager.Shrink(r.Context(), cacheShrinkUnused); err != nil {
@@ -203,12 +192,11 @@ func (s *Server) SetDatabaseMemory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body gen.SetDatabaseMemoryJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected cache_size_kb") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected cache_size_kb") {
 		return
 	}
 	if body.CacheSizeKb < minCacheSizeKB || body.CacheSizeKb > maxCacheSizeKB {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request",
-			fmt.Sprintf("cache_size_kb must be between %d and %d", minCacheSizeKB, maxCacheSizeKB))
+		s.badRequest(w, fmt.Sprintf("cache_size_kb must be between %d and %d", minCacheSizeKB, maxCacheSizeKB))
 		return
 	}
 	if err := s.patchConfig(func(data []byte) ([]byte, error) {

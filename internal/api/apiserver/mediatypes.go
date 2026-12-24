@@ -190,14 +190,14 @@ func (s *Server) ListMediaTypes(w http.ResponseWriter, _ *http.Request) {
 				GenreTree: gen.GenreTree{Key: info.GenreTreeKey, Label: info.GenreTreeLabel}, Ratings: info.Ratings,
 				Work: termView(info.Work), Part: termView(info.Part), Group: termView(info.Group),
 				LeadPeople: termView(info.LeadPeople), Organisation: termView(info.Organisation),
-				FollowOptions: nonNilOptions(info.FollowOptions), Facets: nonNilFacets(info.Facets),
+				FollowOptions: nonNil(info.FollowOptions), Facets: nonNil(info.Facets),
 				MonitorOptions: choiceViews(info.MonitorOptions), SearchTerms: choiceViews(info.SearchTerms),
 				WorkImage: gen.MediaTypeInfoWorkImage(info.WorkImage), WantedGrain: gen.MediaTypeInfoWantedGrain(info.WantedGrain),
 				AddKinds: choiceViews(info.AddKinds), CommitsHeldImports: info.CommitsHeldImports, CommitGuessFloor: &info.GuessFloor,
 				DuplicatesByName: info.DuplicatesByName, VideoFiles: info.VideoFiles, AdoptsVideoWorks: info.AdoptsVideoWorks, Kinds: kindViews(info.Kinds),
 				FileSettings: fileSettingViews(info.FileSettings), ScanMonitor: scanMonitorView(info.ScanMonitor),
 				UnidentifiedRetry: strPtr(info.UnidentifiedRetry), SearchesLibrary: info.SearchesLibrary,
-				CoverSources: info.CoverSources, ReleaseFilters: info.ReleaseFilters, PartCoverage: info.PartCoverage, PreviewableSettings: nonNilStrings(info.PreviewableSettings),
+				CoverSources: info.CoverSources, ReleaseFilters: info.ReleaseFilters, PartCoverage: info.PartCoverage, PreviewableSettings: nonNil(info.PreviewableSettings),
 			})
 		}
 	}
@@ -246,21 +246,7 @@ func scanMonitorView(monitor ScanMonitor) struct {
 		Options []string                            `json:"options"`
 		Setting gen.MediaTypeInfoScanMonitorSetting `json:"setting"`
 		Text    string                              `json:"text"`
-	}{Text: monitor.Text, Options: nonNilStrings(monitor.Options), Setting: gen.MediaTypeInfoScanMonitorSetting(monitor.Setting)}
-}
-
-func nonNilFacets(facets []gen.Facet) []gen.Facet {
-	if facets == nil {
-		return []gen.Facet{}
-	}
-	return facets
-}
-
-func nonNilOptions(options []gen.FollowOption) []gen.FollowOption {
-	if options == nil {
-		return []gen.FollowOption{}
-	}
-	return options
+	}{Text: monitor.Text, Options: nonNil(monitor.Options), Setting: gen.MediaTypeInfoScanMonitorSetting(monitor.Setting)}
 }
 
 func termView(term MediaTerm) gen.MediaTerm { return gen.MediaTerm{One: term.One, Many: term.Many} }

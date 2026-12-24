@@ -710,3 +710,62 @@ func TestRemoveWork_CancelDownloadsTakesOnlyThatWorksDownloadsOutOfTheirClients(
 		}
 	}
 }
+
+// "Select all matching" must reach only what the list showed: its status, its level's kinds, its letter, its types, and
+// nothing the account is kept from.
+func TestBulkActions_CarryEveryFilterOfTheListAndTheAccountsLimits(t *testing.T) {
+	fixture, cookies := visibleWorksFixture(t)
+	blockTag(t, fixture, 5)
+	selection := `{"category_id":1,"status":"missing","from":"m","sort":"artist","tags":"4,-7","monitored":true}`
+	for _, target := range []string{"/api/v1/works/bulk/monitor", "/api/v1/works/bulk/edit"} {
+		if recorder := fixture.do(authedPost(t, cookies, target, selection)); recorder.Code != http.StatusOK {
+			t.Fatalf("%s = %d %s", target, recorder.Code, recorder.Body)
+		}
+		got := fixture.worksMonitor.lastBulkSelection
+		if strings.HasSuffix(target, "edit") {
+			got = fixture.workEditor.bulkSelection
+		}
+		want := apiserver.BulkSelection{WorksFilter: apiserver.WorksFilter{
+			RootFolderIDs: got.RootFolderIDs, CategoryIDs: []int64{1}, Sort: apiserver.WorkSortArtist, Status: "missing",
+			TagIDs: []int64{4}, ExcludedTagIDs: []int64{7, 1}, MediaTypes: []string{"music"},
+		}, From: "m"}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s selected %+v, want %+v", target, got, want)
+		}
+	}
+	if recorder := fixture.do(authedPost(t, cookies, "/api/v1/works/bulk/monitor", `{"ids":[4,5],"monitored":true}`)); recorder.Code != http.StatusOK {
+		t.Fatalf("by id = %d %s", recorder.Code, recorder.Body)
+	}
+	if got := fixture.worksMonitor.lastBulkSelection.ExcludedIDs; !slices.Equal(got, []int64{5}) {
+		t.Errorf("by id excluded %v, want the work the account is kept from", got)
+	}
+	// Nobody's watch state is known here, so the filter would fall away and leave every work.
+	for _, body := range []string{`{"monitored":true}`, `{"watched":"yes","monitored":true}`, `{"section_id":1,"monitored":true}`} {
+		if recorder := fixture.do(authedPost(t, cookies, "/api/v1/works/bulk/edit", body)); recorder.Code != http.StatusBadRequest {
+			t.Errorf("edit %s = %d, want 400", body, recorder.Code)
+		}
+	}
+}
+
+// A library's level shows some kinds of work only, and an account's age limit hides others: a bulk action keeps both cuts.
+func TestBulkActions_KeepTheLevelAndTheAgeLimit(t *testing.T) {
+	fixture := newWorksFixtureWithLibrarySizeAndNavigation(t, nil, fakeNavigation{"music": {{Key: "videos", Subtypes: []string{"video"}, ExceptSubtypes: []string{"live"}}}})
+	category, _ := fixture.createCategoryWithRoot(t, "Music", "/media/music")
+	user := fixture.createUser(t, "listener", settings.RoleReadonly)
+	if err := fixture.cache.SetCategoryAccess(t.Context(), user.ID, category.ID, settings.PermissionManage); err != nil {
+		t.Fatal(err)
+	}
+	age := int64(12)
+	user.Limits.MaxAge = &age
+	if err := fixture.cache.SetUserLimits(t.Context(), user.ID, user.Limits); err != nil {
+		t.Fatal(err)
+	}
+	body := fmt.Sprintf(`{"category_id":%d,"level":"videos","monitored":true}`, category.ID)
+	if recorder := fixture.do(authedPost(t, fixture.signIn(t, "listener"), "/api/v1/works/bulk/monitor", body)); recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body)
+	}
+	got := fixture.worksMonitor.lastBulkSelection.WorksFilter
+	if !slices.Equal(got.Subtypes, []string{"video"}) || !slices.Equal(got.ExceptSubtypes, []string{"live"}) || got.ViewerAge == nil || got.ViewerAge.MaxAge != 12 {
+		t.Errorf("selected %+v, want the level's kinds and works up to 12", got)
+	}
+}

@@ -3,6 +3,7 @@ package apiserver
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -14,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 // problemContentType is RFC 7807's media type.
@@ -75,8 +77,28 @@ func (s *Server) decodeBody(w http.ResponseWriter, r *http.Request, limit int64,
 		writeProblem(w, s.logger, http.StatusRequestEntityTooLarge, TypePayloadTooLarge, "Request too large", "the request body is larger than this endpoint accepts")
 		return false
 	}
-	writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", detail)
+	s.badRequest(w, detail)
 	return false
+}
+
+// decodeOptionalJSONBody permits an empty body while requiring any supplied body to contain
+// exactly one JSON value. A second decode also forces the byte limit across trailing whitespace.
+func decodeOptionalJSONBody(w http.ResponseWriter, r *http.Request, into any, limit int64) error {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
+	if err := decoder.Decode(into); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		return err
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
+		if err == nil {
+			return errors.New("multiple JSON values")
+		}
+		return err
+	}
+	return nil
 }
 
 // oneOf says value is one of the allowed enum values; a request field the spec restricts is checked with it before any
@@ -85,8 +107,7 @@ func oneOf[T ~string](value T, allowed ...T) bool { return slices.Contains(allow
 
 // writeBadEnum answers 400 for a field outside its allowed values.
 func (s *Server) writeBadEnum(w http.ResponseWriter, field string, allowed ...string) {
-	writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request",
-		field+" must be one of: "+strings.Join(allowed, ", "))
+	s.badRequest(w, field+" must be one of: "+strings.Join(allowed, ", "))
 }
 
 // distinctIDs drops repeats from an explicit id set, keeping the first of each, so a count and an apply agree.
@@ -127,6 +148,9 @@ func writeError(w http.ResponseWriter, logger *slog.Logger, err error) {
 	case errors.Is(err, authz.ErrNotVisible), errors.Is(err, settings.ErrNotFound),
 		errors.Is(err, jobs.ErrNotFound), errors.Is(err, jobs.ErrUnknownTask):
 		writeProblem(w, logger, http.StatusNotFound, TypeNotFound, "Not found", err.Error())
+
+	case errors.Is(err, sql.ErrNoRows):
+		writeProblem(w, logger, http.StatusNotFound, TypeNotFound, "Not found", "there is no such item")
 
 	case errors.Is(err, ErrNotBuiltForMediaType):
 		writeProblem(w, logger, http.StatusConflict, TypeConflict, "Not available yet", err.Error())
@@ -213,6 +237,31 @@ func writeError(w http.ResponseWriter, logger *slog.Logger, err error) {
 		writeProblem(w, logger, http.StatusInternalServerError, TypeInternal,
 			"Internal error", "the request could not be completed")
 	}
+}
+
+// unavailable answers 503 for a part of the instance that is not wired, or not reachable right now.
+func (s *Server) unavailable(w http.ResponseWriter, detail string) {
+	writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", detail)
+}
+
+// badRequest answers 400 with what was wrong with it.
+func (s *Server) badRequest(w http.ResponseWriter, detail string) {
+	writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", detail)
+}
+
+// notFound answers 404, which is also what something the caller may not see answers (Invariant 37).
+func (s *Server) notFound(w http.ResponseWriter, detail string) {
+	writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", detail)
+}
+
+// writeSettingsProblem lists what a settings store refused as a 400; any other error answers as writeError has it.
+func (s *Server) writeSettingsProblem(w http.ResponseWriter, err error, title, subject, consequence string) {
+	var problems config.Problems
+	if errors.As(err, &problems) {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, title, problems.Report(subject, consequence))
+		return
+	}
+	writeError(w, s.logger, err)
 }
 
 // writeJSON renders a successful response.

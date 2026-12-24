@@ -36,7 +36,7 @@ func (s *Server) ListTVProviders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.tvProviders == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "TV metadata is not wired")
+		s.unavailable(w, "TV metadata is not wired")
 		return
 	}
 	listed := s.tvProviders.List()
@@ -55,12 +55,12 @@ func (s *Server) TestTVProvider(w http.ResponseWriter, r *http.Request, id strin
 		return
 	}
 	if s.tvProviders == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "TV metadata is not wired")
+		s.unavailable(w, "TV metadata is not wired")
 		return
 	}
 	result, found := s.tvProviders.Test(r.Context(), id)
 	if !found {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "there is no such series provider")
+		s.notFound(w, "there is no such series provider")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, gen.TVProviderTest{

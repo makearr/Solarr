@@ -57,7 +57,7 @@ func (s *Server) SetMemoryCopies(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.memoryCopies == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "RAM copies are not available")
+		s.unavailable(w, "RAM copies are not available")
 		return
 	}
 	var body gen.MemoryCopySettings
@@ -84,7 +84,7 @@ func (s *Server) SetMemoryCopies(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) writeMemoryCopies(w http.ResponseWriter, r *http.Request) {
 	if s.memoryCopies == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "RAM copies are not available")
+		s.unavailable(w, "RAM copies are not available")
 		return
 	}
 	status, err := s.memoryCopies.Status(r.Context())

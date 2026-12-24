@@ -39,7 +39,7 @@ func (s *Server) routeListOrganisations(w http.ResponseWriter, r *http.Request) 
 	if raw := query.Get("category"); raw != "" {
 		category, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category must be a number")
+			s.badRequest(w, "category must be a number")
 			return
 		}
 		params.Category = &category
@@ -47,7 +47,7 @@ func (s *Server) routeListOrganisations(w http.ResponseWriter, r *http.Request) 
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -55,7 +55,7 @@ func (s *Server) routeListOrganisations(w http.ResponseWriter, r *http.Request) 
 	if raw := query.Get("monitored"); raw != "" {
 		monitored, err := strconv.ParseBool(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "monitored must be true or false")
+			s.badRequest(w, "monitored must be true or false")
 			return
 		}
 		params.Monitored = &monitored
@@ -91,12 +91,12 @@ func (s *Server) routeListOrganisations(w http.ResponseWriter, r *http.Request) 
 // ListOrganisations answers a page of organisations of one library, or of every library the caller may read.
 func (s *Server) ListOrganisations(w http.ResponseWriter, r *http.Request, params gen.ListOrganisationsParams) {
 	if s.organisations == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "organisations are not available")
+		s.unavailable(w, "organisations are not available")
 		return
 	}
 	cursor, err := paginate.DecodeText(derefOr(params.Cursor, ""))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		s.badRequest(w, err.Error())
 		return
 	}
 	limit := paginate.ClampLimit(derefOr(params.Limit, 0))
@@ -121,7 +121,7 @@ func (s *Server) ListOrganisations(w http.ResponseWriter, r *http.Request, param
 		}
 	}
 	if query.Category != 0 && !slices.Contains(visible, query.Category) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such library")
+		s.notFound(w, "no such library")
 		return
 	}
 	query.Visible, query.Category = s.spanSections(query.Visible, query.Category)
@@ -153,7 +153,7 @@ func (s *Server) ListOrganisations(w http.ResponseWriter, r *http.Request, param
 // GetOrganisation answers one organisation with its works in every library the caller may read.
 func (s *Server) GetOrganisation(w http.ResponseWriter, r *http.Request, id int64) {
 	if s.organisations == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "organisations are not available")
+		s.unavailable(w, "organisations are not available")
 		return
 	}
 	visible, ok := s.personVisibility(w, r)
@@ -162,7 +162,7 @@ func (s *Server) GetOrganisation(w http.ResponseWriter, r *http.Request, id int6
 	}
 	detail, err := s.organisations.GetOrganisation(r.Context(), id, visible)
 	if errors.Is(err, ErrOrganisationNotFound) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such organisation")
+		s.notFound(w, "no such organisation")
 		return
 	}
 	if err != nil {
@@ -191,7 +191,7 @@ func (s *Server) GetOrganisation(w http.ResponseWriter, r *http.Request, id int6
 // ListOrganisationCredits answers the next page of an organisation's works.
 func (s *Server) ListOrganisationCredits(w http.ResponseWriter, r *http.Request, id int64, params gen.ListOrganisationCreditsParams) {
 	if s.organisations == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "organisations are not available")
+		s.unavailable(w, "organisations are not available")
 		return
 	}
 	visible, ok := s.personVisibility(w, r)

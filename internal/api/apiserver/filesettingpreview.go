@@ -19,7 +19,7 @@ func (s *Server) PreviewLibraryFileSetting(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if s.fileSettingPreviews == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "previews are not available")
+		s.unavailable(w, "previews are not available")
 		return
 	}
 	if _, err := s.libraryFor(r, id); err != nil {

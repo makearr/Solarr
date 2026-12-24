@@ -2,11 +2,9 @@ package apiserver
 
 import (
 	"context"
-	"errors"
 	"net/http"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
-	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 // DiskPath is where one path lives and which disk group it was placed in.
@@ -89,7 +87,7 @@ type DiskManager interface {
 
 func (s *Server) diskManagerOrProblem(w http.ResponseWriter) (DiskManager, bool) {
 	if s.diskManager == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "disk settings are not available")
+		s.unavailable(w, "disk settings are not available")
 		return nil, false
 	}
 	return s.diskManager, true
@@ -130,12 +128,7 @@ func (s *Server) SetDiskOverrides(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := manager.SetOverrides(r.Context(), body.Groups); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report("the disk groups", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "Bad request", "the disk groups", "Nothing was changed.")
 		return
 	}
 	s.writeDiskReport(w, r, manager)
@@ -192,12 +185,7 @@ func (s *Server) SetDiskScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := manager.SetScanInterval(r.Context(), body.IntervalHours); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report("the scan interval", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "Bad request", "the scan interval", "Nothing was changed.")
 		return
 	}
 	s.writeDiskReport(w, r, manager)

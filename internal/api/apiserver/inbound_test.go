@@ -127,3 +127,17 @@ func TestInboundWebhook_ATokenThatMayDoOneThingNeedsNoActionAndSixtyCallsAMinute
 		t.Fatalf("call 61 = %d (Retry-After %q), want 429", recorder.Code, recorder.Header().Get("Retry-After"))
 	}
 }
+
+// Someone who only knows the address can neither spend a webhook's calls nor be told apart by the limit.
+func TestInboundWebhook_AWrongTokenDoesNotSpendTheCalls(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.inbound.actions = []string{"playback"}
+	for call := 1; call <= 70; call++ {
+		if recorder := fixture.do(hookCall("/api/v1/hooks/1", "wrong", `{}`)); recorder.Code != http.StatusNotFound {
+			t.Fatalf("wrong token, call %d = %d, want 404", call, recorder.Code)
+		}
+	}
+	if recorder := fixture.do(hookCall("/api/v1/hooks/1", "good-token", `{"ItemId":"x","Id":7}`)); recorder.Code != http.StatusAccepted {
+		t.Errorf("the real caller afterwards = %d, want 202", recorder.Code)
+	}
+}

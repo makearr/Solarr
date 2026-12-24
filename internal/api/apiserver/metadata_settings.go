@@ -10,7 +10,6 @@ import (
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/clock"
-	"github.com/makearr/Solarr/internal/platform/config"
 	"github.com/makearr/Solarr/internal/platform/secrets"
 )
 
@@ -30,7 +29,7 @@ func (s *Server) UpdateMetadataSettings(w http.ResponseWriter, r *http.Request) 
 	}
 
 	var body gen.UpdateMetadataSettingsJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected brainzmash_user_agent") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected brainzmash_user_agent") {
 		return
 	}
 
@@ -79,13 +78,7 @@ func (s *Server) UpdateMetadataSettings(w http.ResponseWriter, r *http.Request) 
 		wanted.SourceOrder = order
 	}
 	if err := s.auth.Settings.SetMetadataSettings(r.Context(), s.auth.Clock, wanted); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The metadata settings have problems", problems.Report("the metadata settings", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The metadata settings have problems", "the metadata settings", "Nothing was changed.")
 		return
 	}
 	// A new wait counts at once: the re-count stamps it on every part.
@@ -161,7 +154,7 @@ func (s *Server) setProviderKey(
 	var body struct {
 		APIKey *string `json:"api_key"`
 	}
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object") {
 		return
 	}
 	if err := s.auth.Registry.LookupAll(settingKey); err != nil {
@@ -171,8 +164,7 @@ func (s *Server) setProviderKey(
 	key := secrets.Secret(strings.TrimSpace(derefOr(body.APIKey, "")))
 	if err := store(r.Context(), s.auth.Clock, key); err != nil {
 		if errors.Is(err, settings.ErrSecretsUnavailable) {
-			writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-				"Unavailable", "no encryption key is configured; an api key cannot be stored")
+			s.unavailable(w, "no encryption key is configured; an api key cannot be stored")
 			return
 		}
 		writeError(w, s.logger, err)

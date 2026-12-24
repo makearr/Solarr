@@ -121,8 +121,7 @@ func (s *Server) validIndexerKind(w http.ResponseWriter, impl string) bool {
 		return true
 	}
 	if _, found := s.indexerKind("", impl); !found {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request",
-			fmt.Sprintf("%q is not an indexer Solarr can search; /indexers/schema lists them", impl))
+		s.badRequest(w, fmt.Sprintf("%q is not an indexer Solarr can search; /indexers/schema lists them", impl))
 		return false
 	}
 	return true
@@ -134,15 +133,15 @@ func (s *Server) TestIndexerConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body gen.TestIndexerConfigJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected impl and base_url") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected impl and base_url") {
 		return
 	}
 	if body.Impl == "" || body.BaseUrl == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "expected impl and base_url")
+		s.badRequest(w, "expected impl and base_url")
 		return
 	}
 	if s.indexerTester == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "indexer tests are not available")
+		s.unavailable(w, "indexer tests are not available")
 		return
 	}
 	if !s.validIndexerKind(w, body.Impl) {
@@ -169,7 +168,7 @@ func (s *Server) AddIndexerCompanion(w http.ResponseWriter, r *http.Request, id 
 	kind, known := s.indexerKind(found.Definition(), found.Impl)
 	client, clientKnown := s.downloaderKindOf(kind.CompanionDownloader)
 	if !known || kind.CompanionDownloader == "" || !clientKnown {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "this indexer needs no download client of its own")
+		s.badRequest(w, "this indexer needs no download client of its own")
 		return
 	}
 	key, err := s.auth.Settings.DecryptedIndexerAPIKey(r.Context(), id)
@@ -201,7 +200,7 @@ func (s *Server) AddDownloaderCompanion(w http.ResponseWriter, r *http.Request, 
 	client, known := s.downloaderKindOf(found.Impl)
 	kind, kindKnown := s.indexerKind(client.CompanionIndexer, "")
 	if !known || client.CompanionIndexer == "" || !kindKnown {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "this download client has no indexer of its own")
+		s.badRequest(w, "this download client has no indexer of its own")
 		return
 	}
 	key, err := s.auth.Settings.DecryptedDownloaderCredentials(r.Context(), id)

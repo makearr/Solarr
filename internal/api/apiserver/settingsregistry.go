@@ -14,8 +14,7 @@ func (s *Server) ListSettingDefinitions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if s.auth.Registry == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the settings registry is not available")
+		s.unavailable(w, "the settings registry is not available")
 		return
 	}
 

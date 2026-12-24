@@ -25,7 +25,7 @@ func (s *Server) RefreshWork(w http.ResponseWriter, r *http.Request, id int64) {
 		return
 	}
 	if s.workRefresher == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "refresh is not available")
+		s.unavailable(w, "refresh is not available")
 		return
 	}
 	if !s.workPermitted(w, r, access, id, actionLevels[actionRefreshWork]) {

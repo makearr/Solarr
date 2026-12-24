@@ -3,10 +3,7 @@ package apiserver
 import (
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
-
-	"github.com/go-chi/chi/v5"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/auth"
@@ -50,18 +47,16 @@ func (s *Server) CreateUser(w http.ResponseWriter, r *http.Request) {
 
 	username := strings.TrimSpace(request.Username)
 	if username == "" || request.Password == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "a username and password are required")
+		s.badRequest(w, "a username and password are required")
 		return
 	}
 	if problem := s.passwordProblem(request.Password); problem != "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problem)
+		s.badRequest(w, problem)
 		return
 	}
 	role, ok := parseRole(request.Role)
 	if !ok {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "role must be admin, user or readonly")
+		s.badRequest(w, "role must be admin, user or readonly")
 		return
 	}
 
@@ -118,7 +113,7 @@ func (s *Server) UpdateUser(w http.ResponseWriter, r *http.Request, id int64) {
 	// Every refusal comes before the first write, so a 400 changes nothing.
 	if request.Password != nil {
 		if problem := s.passwordProblem(*request.Password); problem != "" {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problem)
+			s.badRequest(w, problem)
 			return
 		}
 	}
@@ -127,8 +122,7 @@ func (s *Server) UpdateUser(w http.ResponseWriter, r *http.Request, id int64) {
 	if request.Role != nil {
 		role, ok := parseRole(*request.Role)
 		if !ok {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "role must be admin, user or readonly")
+			s.badRequest(w, "role must be admin, user or readonly")
 			return
 		}
 		patch.Role = &role
@@ -159,7 +153,7 @@ func (s *Server) UpdateUser(w http.ResponseWriter, r *http.Request, id int64) {
 
 	user, found := s.auth.Settings.Snapshot().User(id)
 	if !found {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such account")
+		s.notFound(w, "no such account")
 		return
 	}
 	if request.Password != nil {
@@ -195,8 +189,7 @@ func (s *Server) SetUserAccess(w http.ResponseWriter, r *http.Request, id int64)
 
 	permission, ok := parsePermission(request.Permission)
 	if !ok {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "permission must be none, read, request or manage")
+		s.badRequest(w, "permission must be none, read, request or manage")
 		return
 	}
 
@@ -215,7 +208,7 @@ func (s *Server) SetUserAccess(w http.ResponseWriter, r *http.Request, id int64)
 
 	user, found := s.auth.Settings.Snapshot().User(id)
 	if !found {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such account")
+		s.notFound(w, "no such account")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, s.userView(user))
@@ -235,7 +228,7 @@ func (s *Server) writeUserError(w http.ResponseWriter, err error) {
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
 			"That would leave no administrator", err.Error())
 	case errors.Is(err, settings.ErrNotFound):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", err.Error())
+		s.notFound(w, err.Error())
 	default:
 		writeError(w, s.logger, err)
 	}
@@ -276,7 +269,7 @@ func (s *Server) blockedTagsOf(w http.ResponseWriter, r *http.Request, ids []int
 		return nil, true
 	}
 	if s.workEditor == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "tags are not available")
+		s.unavailable(w, "tags are not available")
 		return nil, false
 	}
 	rows, err := s.workEditor.TagTree(r.Context(), "*")
@@ -292,7 +285,7 @@ func (s *Server) blockedTagsOf(w http.ResponseWriter, r *http.Request, ids []int
 	for _, id := range ids {
 		name, known := names[id]
 		if !known {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "no such tag")
+			s.badRequest(w, "no such tag")
 			return nil, false
 		}
 		tags = append(tags, settings.UserBlockedTag{TagID: id, Name: name})
@@ -361,9 +354,8 @@ func parsePermission(value string) (settings.Permission, bool) {
 // already typed and a malformed one answers the same way everywhere.
 func (s *Server) routeUser(handler func(http.ResponseWriter, *http.Request, int64)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+		id, err := parsePathID(w, s, r, "id", "an account id must be a number")
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "an account id must be a number")
 			return
 		}
 		handler(w, r, id)

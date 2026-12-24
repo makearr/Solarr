@@ -14,10 +14,10 @@ import (
 )
 
 // fakeWantedParts answers canned held parts.
-type fakeWantedParts struct{ held []apiserver.WantedPartRow }
+type fakeWantedParts struct{ held, missing []apiserver.WantedPartRow }
 
 func (f *fakeWantedParts) Missing(context.Context, []int64, paginate.TextCursor, string, bool, int) ([]apiserver.WantedPartRow, error) {
-	return nil, nil
+	return f.missing, nil
 }
 
 func (f *fakeWantedParts) Held(context.Context, int64) ([]apiserver.WantedPartRow, error) {

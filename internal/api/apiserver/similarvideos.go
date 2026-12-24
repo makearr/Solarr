@@ -2,7 +2,6 @@ package apiserver
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"path"
@@ -10,7 +9,6 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 // SimilarVideoRow is one video of a group that looks alike.
@@ -70,7 +68,7 @@ func (s *Server) routeGetCategorySimilarVideos(w http.ResponseWriter, r *http.Re
 	}
 	level, valid := similarLevelOf(r)
 	if !valid {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "level must be exact, high, medium, low or lowest")
+		s.badRequest(w, "level must be exact, high, medium, low or lowest")
 		return
 	}
 	l := gen.GetCategorySimilarVideosParamsLevel(level)
@@ -80,7 +78,7 @@ func (s *Server) routeGetCategorySimilarVideos(w http.ResponseWriter, r *http.Re
 func (s *Server) routeGetSimilarVideos(w http.ResponseWriter, r *http.Request) {
 	level, valid := similarLevelOf(r)
 	if !valid {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "level must be exact, high, medium, low or lowest")
+		s.badRequest(w, "level must be exact, high, medium, low or lowest")
 		return
 	}
 	l := gen.GetSimilarVideosParamsLevel(level)
@@ -119,7 +117,7 @@ func (s *Server) GetSimilarVideos(w http.ResponseWriter, r *http.Request, params
 
 func (s *Server) writeSimilarReport(w http.ResponseWriter, r *http.Request, folders []settings.RootFolder, level string) {
 	if s.similarVideos == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "similar videos are not available")
+		s.unavailable(w, "similar videos are not available")
 		return
 	}
 	access, err := authz.FromContext(r.Context())
@@ -173,11 +171,12 @@ func (s *Server) writeSimilarReport(w http.ResponseWriter, r *http.Request, fold
 		Groups         []groupView `json:"groups"`
 	}{ComputedAt: stored.ComputedAt, HashingEnabled: snapshot.VideoPerceptualHash(), Groups: make([]groupView, 0, len(groups)), Limited: len(groups) >= similarVideoGroupLimit}
 	for _, group := range groups {
-		view := groupView{MaxDistance: group.MaxDistance, Videos: make([]videoView, 0, len(group.Videos))}
-		for _, video := range group.Videos {
-			if video.WorkID != 0 && s.keptFromWork(r.Context(), access, video.WorkID) {
-				continue
-			}
+		videos := onlyViewable(r.Context(), s, access, group.Videos, func(video SimilarVideoRow) int64 { return video.WorkID })
+		if len(videos) < 2 {
+			continue
+		}
+		view := groupView{MaxDistance: group.MaxDistance, Videos: make([]videoView, 0, len(videos))}
+		for _, video := range videos {
 			file := partFileView(video.File)
 			annotateFiles(access, []int64{rootCategory[video.RootFolderID]}, nil, []*gen.PartFile{file})
 			view.Videos = append(view.Videos, videoView{
@@ -197,7 +196,7 @@ func (s *Server) RefreshSimilarVideos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.similarVideos == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "similar videos are not available")
+		s.unavailable(w, "similar videos are not available")
 		return
 	}
 	if err := s.similarVideos.RefreshSimilarVideos(r.Context()); err != nil {
@@ -214,7 +213,7 @@ func (s *Server) ResolveSimilarVideos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.duplicateResolver == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "duplicates cannot be resolved here")
+		s.unavailable(w, "duplicates cannot be resolved here")
 		return
 	}
 	var body gen.ResolveSimilarVideosJSONRequestBody
@@ -223,7 +222,7 @@ func (s *Server) ResolveSimilarVideos(w http.ResponseWriter, r *http.Request) {
 	}
 	keepID, drops, valid := duplicateChoice(body)
 	if !valid {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "at least one copy to drop is required, and merging needs a copy to keep")
+		s.badRequest(w, "at least one copy to drop is required, and merging needs a copy to keep")
 		return
 	}
 	outcome, err := s.duplicateResolver.ResolveDuplicatesEverywhere(r.Context(), keepID, drops)
@@ -260,12 +259,7 @@ func (s *Server) SetVideoHashing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.auth.Settings.SetVideoHashingTuning(r.Context(), s.auth.Clock, request.ParallelFiles); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report("the video hashing settings", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "Bad request", "the video hashing settings", "Nothing was changed.")
 		return
 	}
 	if err := s.auth.Settings.SetVideoPerceptualHash(r.Context(), s.auth.Clock, request.Enabled); err != nil {

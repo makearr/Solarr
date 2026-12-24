@@ -1,12 +1,10 @@
 package apiserver
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 // GetReadyQueueLimit answers how many releases are held while the download clients are full.
@@ -31,13 +29,7 @@ func (s *Server) SetReadyQueueLimit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.auth.Settings.SetReadyQueueLimit(r.Context(), s.auth.Clock, int64(request.Limit)); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The limit has problems", problems.Report("the held-release limit", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The limit has problems", "the held-release limit", "Nothing was changed.")
 		return
 	}
 	s.GetReadyQueueLimit(w, r)

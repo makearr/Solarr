@@ -61,12 +61,12 @@ func (s *Server) bazarrRead(w http.ResponseWriter, r *http.Request, baseURL, api
 		return BazarrSettings{}, false
 	}
 	if s.bazarr == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "reading a Bazarr is not available")
+		s.unavailable(w, "reading a Bazarr is not available")
 		return BazarrSettings{}, false
 	}
 	parsed, err := url.Parse(strings.TrimSpace(baseURL))
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || strings.TrimSpace(apiKey) == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "base_url must be an http or https address and api_key is required")
+		s.badRequest(w, "base_url must be an http or https address and api_key is required")
 		return BazarrSettings{}, false
 	}
 	found, err := s.bazarr.Read(r.Context(), baseURL, apiKey)
@@ -160,7 +160,7 @@ func (s *Server) ApplyBazarr(w http.ResponseWriter, r *http.Request) {
 		at := slices.IndexFunc(found.Profiles, func(profile BazarrProfile) bool { return profile.ID == chosen.ProfileId })
 		held := slices.IndexFunc(libraries, func(library settings.SubtitleLibrary) bool { return library.CategoryID == chosen.CategoryId })
 		if at < 0 || held < 0 || s.subtitles == nil || !s.subtitles.VideoLibrary(libraries[held].MediaType) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a chosen profile or library does not exist, or the library holds no video")
+			s.badRequest(w, "a chosen profile or library does not exist, or the library holds no video")
 			return
 		}
 	}

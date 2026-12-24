@@ -79,7 +79,7 @@ func (s *Server) MonitorPersonAll(w http.ResponseWriter, r *http.Request, id int
 
 func (s *Server) artistActionsAvailable(w http.ResponseWriter) bool {
 	if s.artistActions == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "artist actions are not available")
+		s.unavailable(w, "artist actions are not available")
 		return false
 	}
 	return true
@@ -87,7 +87,7 @@ func (s *Server) artistActionsAvailable(w http.ResponseWriter) bool {
 
 func (s *Server) writeArtistActionError(w http.ResponseWriter, err error) {
 	if errors.Is(err, sql.ErrNoRows) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such person")
+		s.notFound(w, "no such person")
 		return
 	}
 	writeError(w, s.logger, err)

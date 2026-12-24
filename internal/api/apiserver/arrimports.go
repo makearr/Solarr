@@ -224,7 +224,7 @@ func (s *Server) PushArrMonitoring(w http.ResponseWriter, r *http.Request, id in
 		return
 	}
 	if s.arrSync == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "*Arr import is not available")
+		s.unavailable(w, "*Arr import is not available")
 		return
 	}
 	result, err := s.arrSync.PushMonitoring(r.Context(), id)
@@ -245,7 +245,7 @@ func (s *Server) SyncArrInstance(w http.ResponseWriter, r *http.Request, id int6
 		return
 	}
 	if s.arrSync == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "*Arr import is not available")
+		s.unavailable(w, "*Arr import is not available")
 		return
 	}
 
@@ -319,7 +319,7 @@ func (s *Server) PreviewArrImport(w http.ResponseWriter, r *http.Request, id int
 		return
 	}
 	if s.arrSync == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "*Arr import is not available")
+		s.unavailable(w, "*Arr import is not available")
 		return
 	}
 	options, ok := s.readArrSyncOptions(w, r)
@@ -419,7 +419,7 @@ func (s *Server) ListArrInstanceRootFolders(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if s.arrSync == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "*Arr import is not available")
+		s.unavailable(w, "*Arr import is not available")
 		return
 	}
 
@@ -444,8 +444,7 @@ func (s *Server) ListArrInstanceRootFolders(w http.ResponseWriter, r *http.Reque
 func (s *Server) routeListArrImports(w http.ResponseWriter, r *http.Request) {
 	instanceID, err := strconv.ParseInt(r.URL.Query().Get("instance_id"), 10, 64)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "instance_id is required and must be a number")
+		s.badRequest(w, "instance_id is required and must be a number")
 		return
 	}
 	s.ListArrImports(w, r, gen.ListArrImportsParams{InstanceId: instanceID})
@@ -457,7 +456,7 @@ func (s *Server) ListArrImports(w http.ResponseWriter, r *http.Request, params g
 		return
 	}
 	if s.arrSync == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "*Arr import is not available")
+		s.unavailable(w, "*Arr import is not available")
 		return
 	}
 
@@ -479,7 +478,7 @@ func (s *Server) GetArrImport(w http.ResponseWriter, r *http.Request, id int64, 
 		return
 	}
 	if s.arrSync == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "*Arr import is not available")
+		s.unavailable(w, "*Arr import is not available")
 		return
 	}
 
@@ -506,7 +505,7 @@ func (s *Server) RevertArrImport(w http.ResponseWriter, r *http.Request, id int6
 		return
 	}
 	if s.arrSync == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "*Arr import is not available")
+		s.unavailable(w, "*Arr import is not available")
 		return
 	}
 
@@ -607,7 +606,7 @@ func (s *Server) routeArrInstanceSync(w http.ResponseWriter, r *http.Request) {
 func (s *Server) GetArrInstanceSyncOptions(w http.ResponseWriter, r *http.Request, id int64) {
 	instance, err := s.auth.Settings.GetArrInstance(r.Context(), id)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such connection")
+		writeError(w, s.logger, err)
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, syncOptionsView(instance.Sync()))
@@ -616,7 +615,7 @@ func (s *Server) GetArrInstanceSyncOptions(w http.ResponseWriter, r *http.Reques
 // SetArrInstanceSyncOptions stores what a Prowlarr connection keeps in step.
 func (s *Server) SetArrInstanceSyncOptions(w http.ResponseWriter, r *http.Request, id int64) {
 	var body gen.SetArrInstanceSyncOptionsJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected the sync options") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected the sync options") {
 		return
 	}
 	options := settings.ProwlarrSync{
@@ -625,7 +624,7 @@ func (s *Server) SetArrInstanceSyncOptions(w http.ResponseWriter, r *http.Reques
 		ProwlarrAsIndexer: derefOr(body.ProwlarrAsIndexer, false), FlareSolverrURL: strings.TrimSpace(derefOr(body.FlaresolverrUrl, "")),
 	}
 	if _, err := s.auth.Settings.GetArrInstance(r.Context(), id); err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such connection")
+		writeError(w, s.logger, err)
 		return
 	}
 	if err := s.auth.Settings.SetArrInstanceSyncOptions(r.Context(), id, options, s.wall.Now().Unix()); err != nil {
@@ -638,7 +637,7 @@ func (s *Server) SetArrInstanceSyncOptions(w http.ResponseWriter, r *http.Reques
 // SyncArrInstanceIndexers syncs a Prowlarr connection's indexers now.
 func (s *Server) SyncArrInstanceIndexers(w http.ResponseWriter, r *http.Request, id int64) {
 	if s.arrConnections == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "*Arr connections are not available")
+		s.unavailable(w, "*Arr connections are not available")
 		return
 	}
 	result, err := s.arrConnections.SyncIndexers(r.Context(), id)
@@ -658,7 +657,7 @@ func (s *Server) arrConnectionsReady(w http.ResponseWriter, r *http.Request) boo
 		return false
 	}
 	if s.arrConnections == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "*Arr connections are not available")
+		s.unavailable(w, "*Arr connections are not available")
 		return false
 	}
 	return true
@@ -792,7 +791,7 @@ func (s *Server) routeArrInstancePull(w http.ResponseWriter, r *http.Request) {
 func (s *Server) GetArrInstancePull(w http.ResponseWriter, r *http.Request, id int64) {
 	instance, err := s.auth.Settings.GetArrInstance(r.Context(), id)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such connection")
+		writeError(w, s.logger, err)
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, pullOptionsView(instance.PullIn(s.auth.Settings.Snapshot().SolarrMode())))
@@ -801,7 +800,7 @@ func (s *Server) GetArrInstancePull(w http.ResponseWriter, r *http.Request, id i
 // SetArrInstancePull stores what a content connection brings in.
 func (s *Server) SetArrInstancePull(w http.ResponseWriter, r *http.Request, id int64) {
 	var body gen.SetArrInstancePullJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected the pull options") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected the pull options") {
 		return
 	}
 	if body.Albums != nil && !oneOf(*body.Albums, gen.ArrPullOptionsAlbumsAll, gen.ArrPullOptionsAlbumsMissing, gen.ArrPullOptionsAlbumsComplete) {
@@ -828,7 +827,7 @@ func (s *Server) SetArrInstancePull(w http.ResponseWriter, r *http.Request, id i
 	}
 	instance, err := s.auth.Settings.GetArrInstance(r.Context(), id)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such connection")
+		writeError(w, s.logger, err)
 		return
 	}
 	if (pull.RootFolders || pull.ImportLists) && pull.LibraryID == 0 && instance.CategoryID == nil {
@@ -845,7 +844,7 @@ func (s *Server) SetArrInstancePull(w http.ResponseWriter, r *http.Request, id i
 // PullArrInstance pulls from the *Arr now, by the stored options.
 func (s *Server) PullArrInstance(w http.ResponseWriter, r *http.Request, id int64) {
 	if s.arrSync == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "*Arr import is not available")
+		s.unavailable(w, "*Arr import is not available")
 		return
 	}
 	run, err := s.arrSync.Pull(r.Context(), id)
@@ -867,7 +866,7 @@ func (s *Server) TestArrConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.arrSync == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "*Arr import is not available")
+		s.unavailable(w, "*Arr import is not available")
 		return
 	}
 	var body gen.TestArrConnectionJSONRequestBody
@@ -875,7 +874,7 @@ func (s *Server) TestArrConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(body.BaseUrl) == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "base_url is required")
+		s.badRequest(w, "base_url is required")
 		return
 	}
 	result := s.arrSync.TestConnection(r.Context(), settings.ArrApp(body.App), body.BaseUrl, body.ApiKey)
@@ -898,7 +897,7 @@ func (s *Server) DiscoverArrServices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.arrSync == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "*Arr import is not available")
+		s.unavailable(w, "*Arr import is not available")
 		return
 	}
 	found := s.arrSync.Discover(r.Context())

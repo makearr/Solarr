@@ -26,7 +26,7 @@ type IncompleteDiscographies interface {
 func (s *Server) routeListIncompleteDiscographies(w http.ResponseWriter, r *http.Request) {
 	categoryID, err := strconv.ParseInt(r.URL.Query().Get("category_id"), 10, 64)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category_id must be a number")
+		s.badRequest(w, "category_id must be a number")
 		return
 	}
 	params := gen.ListIncompleteDiscographiesParams{CategoryId: categoryID}
@@ -49,7 +49,7 @@ func (s *Server) ListIncompleteDiscographies(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if s.incompleteDiscographies == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "discovery is not available")
+		s.unavailable(w, "discovery is not available")
 		return
 	}
 	rows, err := s.incompleteDiscographies.IncompleteDiscographies(r.Context(), categoryID, limit)

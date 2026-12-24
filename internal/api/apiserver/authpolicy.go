@@ -46,8 +46,7 @@ func (s *Server) SetAuthPolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if request.AuthRequired == nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "auth_required is required")
+		s.badRequest(w, "auth_required is required")
 		return
 	}
 
@@ -66,7 +65,7 @@ func (s *Server) SetAuthPolicy(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if problem := s.passwordProblem(request.Password); problem != "" {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problem)
+			s.badRequest(w, problem)
 			return
 		}
 		if err := s.giveCredential(r, request.Username, request.Password); err != nil {
@@ -116,6 +115,10 @@ func (s *Server) authPolicyView() gen.AuthPolicy {
 		ConfiguredMode:       gen.AuthPolicyConfiguredMode(configured),
 		CanSignIn:            s.someoneCanSignIn(),
 		AllowUnsafePasswords: s.auth.Settings.Snapshot().AllowUnsafePasswords(),
+	}
+	// Anyone may read this: where a login is asked for, it does not give half of one away.
+	if view.AuthRequired {
+		return view
 	}
 	for _, user := range s.auth.Settings.Snapshot().Users() {
 		if user.Role == settings.RoleAdmin {

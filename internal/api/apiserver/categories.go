@@ -10,7 +10,6 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 // ListCategories returns every category the caller may read (ADR-27), for
@@ -76,13 +75,7 @@ func (s *Server) CreateCategory(w http.ResponseWriter, r *http.Request) {
 
 	created, err := s.auth.Settings.CreateCategory(r.Context(), body.MediaType, body.Name, *priorityRank)
 	if err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The category has problems", problems.Report("the category", "Nothing was created."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The category has problems", "the category", "Nothing was created.")
 		return
 	}
 
@@ -246,13 +239,7 @@ func (s *Server) UpdateCategory(w http.ResponseWriter, r *http.Request, id int64
 		updated = categoryOf(s.auth.Settings.Snapshot().LibraryCategories(id), id, updated)
 	}
 	if err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The category has problems", problems.Report("the category", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The category has problems", "the category", "Nothing was changed.")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, categorySettingsView(updated))
@@ -274,8 +261,7 @@ func (s *Server) AddLibraryType(w http.ResponseWriter, r *http.Request, id int64
 	info, _ := s.mediaTypeInfo(body.MediaType)
 	if body.Kind != nil && *body.Kind != "" {
 		if _, known := info.kindOf(*body.Kind); !known {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request",
-				fmt.Sprintf("a %s library has no kind %q", body.MediaType, *body.Kind))
+			s.badRequest(w, fmt.Sprintf("a %s library has no kind %q", body.MediaType, *body.Kind))
 			return
 		}
 	}
@@ -300,13 +286,7 @@ func (s *Server) AddLibraryType(w http.ResponseWriter, r *http.Request, id int64
 		member, err = s.applyKindLanguage(r.Context(), member, LibraryKind{})
 	}
 	if err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The library cannot hold that", problems.Report("the media type", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The library cannot hold that", "the media type", "Nothing was changed.")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, categorySettingsView(member))
@@ -462,7 +442,7 @@ func (s *Server) AttachRootFolderToCategory(w http.ResponseWriter, r *http.Reque
 	}
 
 	var body gen.AttachRootFolderToCategoryJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with root_folder_id") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with root_folder_id") {
 		return
 	}
 
@@ -476,8 +456,7 @@ func (s *Server) AttachRootFolderToCategory(w http.ResponseWriter, r *http.Reque
 	})
 	if err != nil {
 		if errors.Is(err, settings.ErrNotFound) {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound,
-				"Not found", "the category or the root folder does not exist")
+			s.notFound(w, "the category or the root folder does not exist")
 			return
 		}
 		writeError(w, s.logger, err)
@@ -486,7 +465,7 @@ func (s *Server) AttachRootFolderToCategory(w http.ResponseWriter, r *http.Reque
 
 	folder, found := s.auth.Settings.Snapshot().RootFolder(body.RootFolderId)
 	if !found {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such root folder")
+		s.notFound(w, "no such root folder")
 		return
 	}
 	s.scanAttachedRoot(r.Context(), body.RootFolderId)
@@ -568,12 +547,12 @@ func (s *Server) MergeCategory(w http.ResponseWriter, r *http.Request, id int64)
 		return
 	}
 	if body.Into == 0 {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "into_category_id names the library to merge into")
+		s.badRequest(w, "into_category_id names the library to merge into")
 		return
 	}
 	into := body.Into
 	if s.categoryMerger == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "merging libraries is not available")
+		s.unavailable(w, "merging libraries is not available")
 		return
 	}
 	if err := s.auth.Settings.CheckMergeCategory(r.Context(), id, into); err != nil {

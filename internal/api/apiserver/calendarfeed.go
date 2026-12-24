@@ -88,8 +88,7 @@ func (s *Server) routeCalendarFeedICS(w http.ResponseWriter, r *http.Request) {
 		if raw := query.Get(name); raw != "" {
 			days, err := strconv.Atoi(raw)
 			if err != nil || days < 0 || days > 3650 {
-				writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-					"Bad request", name+" must be a number of days from 0 to 3650")
+				s.badRequest(w, name+" must be a number of days from 0 to 3650")
 				return
 			}
 			*target = &days
@@ -102,7 +101,7 @@ func (s *Server) routeCalendarFeedICS(w http.ResponseWriter, r *http.Request) {
 func (s *Server) GetCalendarFeedICS(w http.ResponseWriter, r *http.Request, params gen.GetCalendarFeedICSParams) {
 	// An unknown or revoked token answers the same 404 as a malformed one: nothing to probe.
 	notFound := func() {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such calendar feed")
+		s.notFound(w, "no such calendar feed")
 	}
 	if !auth.LooksLikeCalendarToken(params.Token) {
 		notFound()
@@ -118,8 +117,7 @@ func (s *Server) GetCalendarFeedICS(w http.ResponseWriter, r *http.Request, para
 		return
 	}
 	if s.calendar == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the calendar is not available")
+		s.unavailable(w, "the calendar is not available")
 		return
 	}
 
@@ -134,6 +132,7 @@ func (s *Server) GetCalendarFeedICS(w http.ResponseWriter, r *http.Request, para
 		writeError(w, s.logger, err)
 		return
 	}
+	rows = onlyViewable(r.Context(), s, access, rows, func(row CalendarRow) int64 { return row.WorkID })
 
 	w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
 	w.Header().Set("Content-Disposition", `inline; filename="solarr.ics"`)

@@ -3,10 +3,8 @@ package apiserver
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"math"
 	"net/http"
@@ -14,8 +12,6 @@ import (
 	"slices"
 	"strconv"
 	"time"
-
-	"github.com/go-chi/chi/v5"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
@@ -224,29 +220,55 @@ type WorkOrganisationRow struct {
 	Name, Role string
 }
 
-// BulkSelection is a selection as a query (section 21.7): every work visible under RootFolderIDs or CategoryIDs
-// (ADR-27's two halves) that passes the list's own filters and whose id is in IDs (when non-empty) or is not in
-// ExcludedIDs otherwise.
+// BulkSelection is a selection as a query (section 21.7): what the list showed under the same filter, or the works of IDs
+// alone when it is non-empty, in both cases without ExcludedIDs and never a work the caller may not see.
 type BulkSelection struct {
-	RootFolderIDs, CategoryIDs, IDs, ExcludedIDs []int64
-	Fresh, Wanted, CutoffUnmet                   bool
-	// Where is the list's custom filter as the JSON it carried; malformed answers ErrInvalidChoice.
-	Where string
-	// TagIDs and ExcludedTagIDs are the list's tag chips.
-	TagIDs, ExcludedTagIDs []int64
-	// AboveRating is the list's Above rating filter.
-	AboveRating bool
-	// OwnProfile is the list's own quality profile filter.
-	OwnProfile bool
-	// MediaType is the All list's type chip, "" for every type.
-	MediaType string
-	// PersonID is the list's person filter, 0 for none.
-	PersonID int64
-	// FavoriteUserID is the list's favorites-only filter as the viewer's id, 0 for none.
-	FavoriteUserID int64
-	// Watched and WatchPairs are the list's watch-status filter as the viewer sees it.
-	Watched    string
-	WatchPairs []WatchPair
+	WorksFilter
+	IDs, ExcludedIDs []int64
+	// From is the letter a title or artist ordering was started at, "" for the whole list.
+	From string
+}
+
+// narrows reports whether anything but a library or its visibility limits the selection.
+func (b BulkSelection) narrows() bool {
+	return len(b.IDs) > 0 || b.Fresh || b.Wanted || b.CutoffUnmet || b.AboveRating || b.OwnProfile || b.FavoriteUserID != 0 ||
+		b.Watched != "" || b.Status != "" || b.Where != "" || b.MediaType != "" || b.PersonID != 0 || len(b.TagIDs)+len(b.ExcludedTagIDs) > 0
+}
+
+// selectionQuery is what the three bulk bodies say beyond the plain filters, as completeSelection reads it.
+type selectionQuery struct {
+	libraryID           *int64
+	whole               bool
+	tags, level, status string
+	watched, sort       string
+}
+
+// completeSelection fills in what a list's filter resolves on the server, so a selection matches exactly the rows its list
+// showed, and holds back what the account may not see. It refuses a selection that names nothing: that is every work.
+func (s *Server) completeSelection(w http.ResponseWriter, r *http.Request, access authz.Access, selection *BulkSelection, query selectionQuery) bool {
+	var err error
+	if selection.TagIDs, selection.ExcludedTagIDs, err = parseTagChips(query.tags); err != nil {
+		s.badRequest(w, "tags must be tag ids, a negative one to leave out")
+		return false
+	}
+	selection.Watched, selection.WatchPairs = s.watchFilterOf(r.Context(), access, query.watched)
+	selection.Status = query.status
+	if query.sort == string(WorkSortArtist) {
+		selection.Sort = WorkSortArtist
+	}
+	if query.libraryID == nil && !query.whole && !selection.narrows() {
+		s.badRequest(w, "the selection is empty: give ids, a library, filters or whole_library")
+		return false
+	}
+	subtypes := s.levelSubtypes(query.libraryID, query.level)
+	selection.Subtypes, selection.ExceptSubtypes = subtypes.keep, subtypes.leaveOut
+	selection.MediaTypes = s.libraryMediaTypes(query.libraryID, query.whole)
+	selection.ExcludedTagIDs = append(selection.ExcludedTagIDs, blockedTagIDs(access)...)
+	selection.ViewerAge = viewerAgeOf(access)
+	for id := range s.keptWorks(r.Context(), access, selection.IDs) {
+		selection.ExcludedIDs = append(selection.ExcludedIDs, id)
+	}
+	return true
 }
 
 // WorksMonitor toggles monitored state at the album and part level (section
@@ -301,14 +323,13 @@ func (s *Server) GetWork(w http.ResponseWriter, r *http.Request, id int64) {
 	}
 
 	if s.workDetail == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the library is not available")
+		s.unavailable(w, "the library is not available")
 		return
 	}
 
 	row, err := s.workDetail.GetWorkDetail(r.Context(), id)
 	if errors.Is(err, sql.ErrNoRows) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
+		s.notFound(w, "no such work")
 		return
 	}
 	if err != nil {
@@ -322,7 +343,7 @@ func (s *Server) GetWork(w http.ResponseWriter, r *http.Request, id int64) {
 		return
 	}
 	if !workDetailVisible(rootFolderIDs, categoryIDs, row) || s.keptFromWork(r.Context(), access, id) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
+		s.notFound(w, "no such work")
 		return
 	}
 
@@ -489,8 +510,7 @@ func (s *Server) SetWorkMonitored(w http.ResponseWriter, r *http.Request, id int
 		return
 	}
 	if s.workDetail == nil || s.worksMonitor == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "monitoring is not available")
+		s.unavailable(w, "monitoring is not available")
 		return
 	}
 
@@ -505,7 +525,7 @@ func (s *Server) SetWorkMonitored(w http.ResponseWriter, r *http.Request, id int
 	}
 
 	if body.Option == nil && body.Monitored == nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "monitored is required without an option")
+		s.badRequest(w, "monitored is required without an option")
 		return
 	}
 	scope := MonitorScope{
@@ -535,7 +555,7 @@ func (s *Server) searchNowMonitored(r *http.Request, id int64) {
 	if s.candidateSearcher == nil {
 		return
 	}
-	detail, err := s.workDetail.GetWorkDetail(r.Context(), id)
+	detail, err := s.workPlaces(r.Context(), id)
 	if err != nil || len(detail.CategoryIDs) == 0 {
 		return
 	}
@@ -554,8 +574,7 @@ func (s *Server) SetTrackWanted(w http.ResponseWriter, r *http.Request, id, part
 		return
 	}
 	if s.workDetail == nil || s.worksMonitor == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "monitoring is not available")
+		s.unavailable(w, "monitoring is not available")
 		return
 	}
 
@@ -572,7 +591,7 @@ func (s *Server) SetTrackWanted(w http.ResponseWriter, r *http.Request, id, part
 	wanted, err := s.worksMonitor.SetTrackWanted(r.Context(), id, partID, body.Wanted)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such part")
+			s.notFound(w, "no such part")
 			return
 		}
 		writeError(w, s.logger, err)
@@ -589,19 +608,12 @@ func (s *Server) BulkSetWorkMonitored(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.worksMonitor == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "monitoring is not available")
+		s.unavailable(w, "monitoring is not available")
 		return
 	}
 
 	var body gen.BulkSetWorkMonitoredJSONRequestBody
 	if !s.decodeBody(w, r, maxImportBody, &body, "the request body could not be read") {
-		return
-	}
-
-	if !bulkSelectionNamed(body) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request",
-			"the selection is empty: give ids, a category_id, filters or whole_library")
 		return
 	}
 
@@ -617,14 +629,18 @@ func (s *Server) BulkSetWorkMonitored(w http.ResponseWriter, r *http.Request) {
 	}
 
 	selection := BulkSelection{
-		RootFolderIDs: rootFolderIDs, CategoryIDs: categoryIDs, IDs: derefOr(body.Ids, nil), ExcludedIDs: derefOr(body.ExcludedIds, nil),
-		Fresh: derefOr(body.Fresh, false), Wanted: derefOr(body.Wanted, false), CutoffUnmet: derefOr(body.CutoffUnmet, false),
-		Where: derefOr(body.Where, ""), AboveRating: derefOr(body.AboveRating, false), OwnProfile: derefOr(body.OwnProfile, false), MediaType: derefOr(body.MediaType, ""),
-		PersonID: derefOr(body.PersonId, 0), FavoriteUserID: favoriteViewer(body.Favorite, access),
+		WorksFilter: WorksFilter{
+			RootFolderIDs: rootFolderIDs, CategoryIDs: categoryIDs,
+			Fresh: derefOr(body.Fresh, false), Wanted: derefOr(body.Wanted, false), CutoffUnmet: derefOr(body.CutoffUnmet, false),
+			Where: derefOr(body.Where, ""), AboveRating: derefOr(body.AboveRating, false), OwnProfile: derefOr(body.OwnProfile, false),
+			MediaType: derefOr(body.MediaType, ""), PersonID: derefOr(body.PersonId, 0), FavoriteUserID: favoriteViewer(body.Favorite, access),
+		},
+		IDs: derefOr(body.Ids, nil), ExcludedIDs: derefOr(body.ExcludedIds, nil), From: derefOr(body.From, ""),
 	}
-	selection.Watched, selection.WatchPairs = s.watchFilterOf(r.Context(), access, enumString(body.Watched))
-	if selection.TagIDs, selection.ExcludedTagIDs, err = parseTagChips(derefOr(body.Tags, "")); err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "tags must be tag ids, a negative one to leave out")
+	if !s.completeSelection(w, r, access, &selection, selectionQuery{
+		libraryID: body.CategoryId, whole: derefOr(body.WholeLibrary, false), tags: derefOr(body.Tags, ""), level: derefOr(body.Level, ""),
+		status: enumString(body.Status), watched: enumString(body.Watched), sort: enumString(body.Sort),
+	}) {
 		return
 	}
 	ctx, operation := r.Context(), (*jobs.Operation)(nil)
@@ -657,21 +673,11 @@ type BulkMonitorOutcome struct {
 	Changed []int64
 }
 
-// bulkSelectionNamed refuses a body that selects nothing: without it an empty selection means every visible work.
-func bulkSelectionNamed(body gen.BulkSetWorkMonitoredJSONRequestBody) bool {
-	return len(derefOr(body.Ids, nil)) > 0 || body.CategoryId != nil || derefOr(body.WholeLibrary, false) ||
-		derefOr(body.Fresh, false) || derefOr(body.Wanted, false) || derefOr(body.CutoffUnmet, false) ||
-		derefOr(body.AboveRating, false) || derefOr(body.OwnProfile, false) || derefOr(body.Favorite, false) || body.Watched != nil || derefOr(body.Where, "") != "" ||
-		derefOr(body.Tags, "") != "" || derefOr(body.MediaType, "") != "" || body.SectionId != nil || derefOr(body.PersonId, 0) != 0
-}
-
 // workVisible runs GetWork's ADR-27 check and writes 404 (Invariant 37) so no mutation reaches a work the caller cannot read.
 func (s *Server) workVisible(w http.ResponseWriter, r *http.Request, access authz.Access, id int64) bool {
 	return s.workPermitted(w, r, access, id, settings.PermissionRead)
 }
 
-// workPermitted is workVisible for an action needing more than read: a work the caller can read
-// but not act on answers 403, one they cannot read 404. The work's libraries decide, not the login.
 // blockedTagIDs are the tags an administrator keeps this account from.
 func blockedTagIDs(access authz.Access) []int64 {
 	if access.Snapshot() == nil {
@@ -779,12 +785,14 @@ func onlyViewable[T any](ctx context.Context, s *Server, access authz.Access, it
 	return kept
 }
 
+// workPermitted is workVisible for an action needing more than read: a work the caller can read
+// but not act on answers 403, one they cannot read 404. The work's libraries decide, not the login.
 func (s *Server) workPermitted(
 	w http.ResponseWriter, r *http.Request, access authz.Access, id int64, required settings.Permission,
 ) bool {
-	row, err := s.workDetail.GetWorkDetail(r.Context(), id)
+	row, err := s.workPlaces(r.Context(), id)
 	if errors.Is(err, sql.ErrNoRows) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
+		s.notFound(w, "no such work")
 		return false
 	}
 	if err != nil {
@@ -793,11 +801,11 @@ func (s *Server) workPermitted(
 	}
 	rootFolderIDs, categoryIDs := s.visibleAt(access, settings.PermissionRead)
 	if !workDetailVisible(rootFolderIDs, categoryIDs, row) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
+		s.notFound(w, "no such work")
 		return false
 	}
 	if s.keptFromWork(r.Context(), access, id) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
+		s.notFound(w, "no such work")
 		return false
 	}
 	if required == settings.PermissionRead {
@@ -809,6 +817,12 @@ func (s *Server) workPermitted(
 		return false
 	}
 	return true
+}
+
+// workPlaces is where a work lies as workDetailVisible reads it, without the work's whole page.
+func (s *Server) workPlaces(ctx context.Context, id int64) (WorkDetailRow, error) {
+	roots, categories, err := s.workDetail.WorkPlaces(ctx, id)
+	return WorkDetailRow{RootFolderIDs: roots, CategoryIDs: categories}, err
 }
 
 func buildWantedView(row WantedRow) gen.Wanted {
@@ -859,7 +873,7 @@ func buildWorkDetailView(row WorkDetailRow) gen.WorkDetail {
 		PartCount:   row.PartCount,
 		Credits:     buildCreditViews(row.Credits),
 		Genres:      row.Genres,
-		Provisional: boolPtr(row.Provisional),
+		Provisional: new(row.Provisional),
 	}
 	if len(row.Tags) > 0 {
 		tags := make([]gen.TagRef, len(row.Tags))
@@ -933,31 +947,15 @@ func (s *Server) ListWorkParts(w http.ResponseWriter, r *http.Request, id int64,
 		return
 	}
 	if s.workDetail == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the library is not available")
+		s.unavailable(w, "the library is not available")
 		return
 	}
 	cursor, err := paginate.DecodeText(derefOr(params.Cursor, ""))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		s.badRequest(w, err.Error())
 		return
 	}
-	roots, categories, err := s.workDetail.WorkPlaces(r.Context(), id)
-	if errors.Is(err, sql.ErrNoRows) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
-		return
-	}
-	if err != nil {
-		writeError(w, s.logger, err)
-		return
-	}
-	visibleRoots, visibleCategories, err := s.visibility(access, nil)
-	if err != nil {
-		writeError(w, s.logger, err)
-		return
-	}
-	if !workDetailVisible(visibleRoots, visibleCategories, WorkDetailRow{RootFolderIDs: roots, CategoryIDs: categories}) ||
-		s.keptFromWork(r.Context(), access, id) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
+	if !s.workVisible(w, r, access, id) {
 		return
 	}
 	limit := paginate.ClampLimit(derefOr(params.Limit, 0))
@@ -974,14 +972,18 @@ func (s *Server) ListWorkParts(w http.ResponseWriter, r *http.Request, id int64,
 		rows = rows[:limit]
 	}
 	page.Items = buildPartViews(rows)
-	annotateFileQuality(access, categories, s.ownTarget(r.Context(), access, id), page.Items)
+	places, err := s.workPlaces(r.Context(), id)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	annotateFileQuality(access, places.CategoryIDs, s.ownTarget(r.Context(), access, id), page.Items)
 	writeJSON(w, s.logger, http.StatusOK, page)
 }
 
 func (s *Server) routeListWorkParts(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, err := parsePathID(w, s, r, "id", "a work id must be a number")
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a work id must be a number")
 		return
 	}
 	query := r.URL.Query()
@@ -995,7 +997,7 @@ func (s *Server) routeListWorkParts(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -1140,8 +1142,7 @@ func (s *Server) RemoveWork(w http.ResponseWriter, r *http.Request, id int64) {
 		return
 	}
 	if s.worksMonitor == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "works are not available")
+		s.unavailable(w, "works are not available")
 		return
 	}
 	// An absent body means "stop wanting it, keep the files" -- what this
@@ -1152,8 +1153,8 @@ func (s *Server) RemoveWork(w http.ResponseWriter, r *http.Request, id int64) {
 		CancelDownloads bool `json:"cancel_downloads"`
 	}
 	if r.Body != nil {
-		if err := decodeOptionalJSONBody(w, r, &body, maxSetupBody); err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the request body must be valid JSON")
+		if err := decodeOptionalJSONBody(w, r, &body, maxUserBody); err != nil {
+			s.badRequest(w, "the request body must be valid JSON")
 			return
 		}
 	}
@@ -1168,7 +1169,7 @@ func (s *Server) RemoveWork(w http.ResponseWriter, r *http.Request, id int64) {
 	result, err := s.worksMonitor.RemoveWork(r.Context(), id, body.DeleteFiles, body.Exclude)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
+			s.notFound(w, "no such work")
 			return
 		}
 		writeError(w, s.logger, err)
@@ -1186,15 +1187,14 @@ func (s *Server) RemovePart(w http.ResponseWriter, r *http.Request, id, partID i
 		return
 	}
 	if s.worksMonitor == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "works are not available")
+		s.unavailable(w, "works are not available")
 		return
 	}
 	// An absent body keeps the file, matching RemoveWork.
 	var body gen.RemovePartJSONRequestBody
 	if r.Body != nil {
-		if err := decodeOptionalJSONBody(w, r, &body, maxSetupBody); err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the request body must be valid JSON")
+		if err := decodeOptionalJSONBody(w, r, &body, maxUserBody); err != nil {
+			s.badRequest(w, "the request body must be valid JSON")
 			return
 		}
 	}
@@ -1203,33 +1203,13 @@ func (s *Server) RemovePart(w http.ResponseWriter, r *http.Request, id, partID i
 	result, err := s.worksMonitor.RemovePart(r.Context(), id, partID, deleteFiles)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such track")
+			s.notFound(w, "no such track")
 			return
 		}
 		writeError(w, s.logger, err)
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, gen.RemovePartResult{FilesRecycled: result.FilesRecycled})
-}
-
-// decodeOptionalJSONBody permits an empty body while requiring any supplied body to contain
-// exactly one JSON value. A second decode also forces the byte limit across trailing whitespace.
-func decodeOptionalJSONBody(w http.ResponseWriter, r *http.Request, into any, limit int64) error {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
-	if err := decoder.Decode(into); err != nil {
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		return err
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
-		if err == nil {
-			return errors.New("multiple JSON values")
-		}
-		return err
-	}
-	return nil
 }
 
 func groupView(group GroupRow) gen.WorkGroup {
@@ -1279,26 +1259,10 @@ func (s *Server) GetWorkFileDetails(w http.ResponseWriter, r *http.Request, id i
 		return
 	}
 	if s.workDetail == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the library is not available")
+		s.unavailable(w, "the library is not available")
 		return
 	}
-	roots, categories, err := s.workDetail.WorkPlaces(r.Context(), id)
-	if errors.Is(err, sql.ErrNoRows) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
-		return
-	}
-	if err != nil {
-		writeError(w, s.logger, err)
-		return
-	}
-	visibleRoots, visibleCategories, err := s.visibility(access, nil)
-	if err != nil {
-		writeError(w, s.logger, err)
-		return
-	}
-	if !workDetailVisible(visibleRoots, visibleCategories, WorkDetailRow{RootFolderIDs: roots, CategoryIDs: categories}) ||
-		s.keptFromWork(r.Context(), access, id) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
+	if !s.workVisible(w, r, access, id) {
 		return
 	}
 	details, err := s.workDetail.WorkFileDetails(r.Context(), id)

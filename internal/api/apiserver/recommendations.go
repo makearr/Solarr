@@ -95,7 +95,7 @@ func (s *Server) discoverReady(w http.ResponseWriter, r *http.Request) (authz.Ac
 		return authz.Access{}, false
 	}
 	if !s.auth.Settings.Snapshot().DiscoverGlobal().Enabled || s.discoverPool == nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "recommendations are switched off")
+		s.notFound(w, "recommendations are switched off")
 		return authz.Access{}, false
 	}
 	return access, true
@@ -190,7 +190,7 @@ func (s *Server) ListRecommendations(w http.ResponseWriter, r *http.Request, par
 	if params.Cursor != nil && *params.Cursor != "" {
 		cursor, valid := decodeDiscoverCursor(*params.Cursor)
 		if !valid {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "cursor is not one this server gave")
+			s.badRequest(w, "cursor is not one this server gave")
 			return
 		}
 		query.HasCursor, query.AfterRank, query.AfterID = true, cursor.Rank, cursor.ID
@@ -331,7 +331,7 @@ func (s *Server) DismissRecommendation(w http.ResponseWriter, r *http.Request, i
 	}
 	category, err := access.Category(item.CategoryID, settings.PermissionRead)
 	if !found || err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such recommendation")
+		s.notFound(w, "no such recommendation")
 		return
 	}
 	if err := s.discoverPool.Dismiss(r.Context(), access.UserID(), category.MediaType, item); err != nil {
@@ -387,7 +387,7 @@ func (s *Server) LoadMoreRecommendations(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if s.discoverRefresher == nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "recommendations cannot be read further")
+		s.notFound(w, "recommendations cannot be read further")
 		return
 	}
 	listType := ""

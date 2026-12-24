@@ -2,6 +2,8 @@ package workcatalog
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -65,9 +67,8 @@ func (a Works) facetsFor(categoryIDs []int64) []library.WorkFacet {
 	return a.Facets("")
 }
 
-func (a Works) ListWorks(
-	ctx context.Context, filter apiserver.WorksFilter, cursor apiserver.WorksCursor, pageSize int,
-) ([]apiserver.WorkRow, error) {
+// filterOf is the one reading of a list filter, shared by the list and by a selection made in it so they cannot differ.
+func (a Works) filterOf(filter apiserver.WorksFilter) (library.WorkFilter, error) {
 	var freshSince string
 	var freshRSSSince int64
 	if filter.Fresh {
@@ -76,47 +77,56 @@ func (a Works) ListWorks(
 	facets := a.facetsFor(filter.CategoryIDs)
 	where, err := listfilter.Parse(filter.Where, library.FacetFields(library.WorkFields, facets))
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
+		return library.WorkFilter{}, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
 	}
 	sort, sortFacet := library.WorkSort(filter.Sort), library.WorkFacet{}
 	if key := filter.Sort.Facet(); key != "" {
 		index := slices.IndexFunc(facets, func(facet library.WorkFacet) bool { return facet.Key == key && facet.Sortable })
 		if index < 0 {
-			return nil, fmt.Errorf("%w: %s cannot order this list", apiserver.ErrInvalidChoice, key)
+			return library.WorkFilter{}, fmt.Errorf("%w: %s cannot order this list", apiserver.ErrInvalidChoice, key)
 		}
 		sort, sortFacet = library.WorkSortFacet, facets[index]
 	}
-	rows, err := a.Works.List(ctx,
-		library.WorkFilter{
-			Where:           where,
-			Facets:          facets,
-			SortFacet:       sortFacet,
-			RootFolderIDs:   filter.RootFolderIDs,
-			CategoryIDs:     filter.CategoryIDs,
-			Sort:            sort,
-			Direction:       library.SortDirection(filter.Direction),
-			FreshSince:      freshSince,
-			FreshRSSSince:   freshRSSSince,
-			WantedOnly:      filter.Wanted,
-			WantedVideos:    a.wantedVideos(),
-			CutoffUnmetOnly: filter.CutoffUnmet,
-			Status:          filter.Status,
-			Now:             a.Clock.Now().Unix(),
-			TagIDs:          filter.TagIDs,
-			ExcludedTagIDs:  filter.ExcludedTagIDs,
-			AboveRating:     aboveRating(filter.AboveRating, filter.CategoryIDs, a.RatingLimit),
-			HeldFromViewer:  viewerAge(filter.ViewerAge),
-			OwnProfileOnly:  filter.OwnProfile,
-			MediaType:       filter.MediaType,
-			MediaTypes:      filter.MediaTypes,
-			Subtypes:        filter.Subtypes,
-			ExceptSubtypes:  filter.ExceptSubtypes,
-			PersonID:        filter.PersonID,
-			Linked:          linkedIDs(filter.Linked),
-			FavoriteUserID:  filter.FavoriteUserID,
-			Watched:         filter.Watched,
-			WatchPairs:      libraryPairs(filter.WatchPairs),
-		},
+	return library.WorkFilter{
+		Where:           where,
+		Facets:          facets,
+		SortFacet:       sortFacet,
+		RootFolderIDs:   filter.RootFolderIDs,
+		CategoryIDs:     filter.CategoryIDs,
+		Sort:            sort,
+		Direction:       library.SortDirection(filter.Direction),
+		FreshSince:      freshSince,
+		FreshRSSSince:   freshRSSSince,
+		WantedOnly:      filter.Wanted,
+		WantedVideos:    a.wantedVideos(),
+		CutoffUnmetOnly: filter.CutoffUnmet,
+		Status:          filter.Status,
+		Now:             a.Clock.Now().Unix(),
+		TagIDs:          filter.TagIDs,
+		ExcludedTagIDs:  filter.ExcludedTagIDs,
+		AboveRating:     aboveRating(filter.AboveRating, filter.CategoryIDs, a.RatingLimit),
+		HeldFromViewer:  viewerAge(filter.ViewerAge),
+		OwnProfileOnly:  filter.OwnProfile,
+		MediaType:       filter.MediaType,
+		MediaTypes:      filter.MediaTypes,
+		Subtypes:        filter.Subtypes,
+		ExceptSubtypes:  filter.ExceptSubtypes,
+		PersonID:        filter.PersonID,
+		Linked:          linkedIDs(filter.Linked),
+		FavoriteUserID:  filter.FavoriteUserID,
+		Watched:         filter.Watched,
+		WatchPairs:      libraryPairs(filter.WatchPairs),
+	}, nil
+}
+
+func (a Works) ListWorks(
+	ctx context.Context, filter apiserver.WorksFilter, cursor apiserver.WorksCursor, pageSize int,
+) ([]apiserver.WorkRow, error) {
+	query, err := a.filterOf(filter)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := a.Works.List(ctx, query,
 		library.WorkCursor{
 			SortTitle: cursor.SortTitle, SortYear: cursor.SortYear, SortAdded: cursor.SortAdded,
 			SortArtist: cursor.SortArtist, SortSearched: cursor.SortSearched, SortImported: cursor.SortImported,
@@ -172,6 +182,75 @@ func (a Works) ListWorks(
 		views[index] = view
 	}
 	return views, a.fillTypeFields(ctx, views)
+}
+
+// bulkPageSize bounds one read while a selection's ids are gathered (ADR-3).
+const bulkPageSize = 200
+
+// MatchingWorkIDs turns a selection into ids: explicit ids filtered to visible (ADR-27), else every work the filter lists,
+// paged to bound memory; either without the excluded ones.
+func (a Works) MatchingWorkIDs(ctx context.Context, selection apiserver.BulkSelection) ([]int64, error) {
+	excluded := make(map[int64]bool, len(selection.ExcludedIDs))
+	for _, id := range selection.ExcludedIDs {
+		excluded[id] = true
+	}
+	if len(selection.IDs) > 0 {
+		return a.visibleOf(ctx, selection, excluded)
+	}
+	filter, err := a.filterOf(selection.WorksFilter)
+	if err != nil {
+		return nil, err
+	}
+	// The loop below pages by name only; any other order would never advance its cursor.
+	filter.Direction = library.SortAscending
+	if filter.Sort != library.WorkSortArtist {
+		filter.Sort, filter.SortFacet = library.WorkSortTitle, library.WorkFacet{}
+	}
+	cursor := library.WorkCursor{}
+	if selection.From != "" {
+		cursor = library.WorkCursor{SortTitle: selection.From, ID: -1}
+		if filter.Sort == library.WorkSortArtist {
+			cursor = library.WorkCursor{SortArtist: selection.From, ID: -1}
+		}
+	}
+	var matched []int64
+	for {
+		rows, err := a.Works.List(ctx, filter, cursor, bulkPageSize)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			if !excluded[row.ID] {
+				matched = append(matched, row.ID)
+			}
+		}
+		if len(rows) < bulkPageSize {
+			return matched, nil
+		}
+		last := rows[len(rows)-1]
+		cursor = library.WorkCursor{SortArtist: last.ArtistSortName, SortTitle: last.SortTitle, ID: last.ID}
+	}
+}
+
+// visibleOf keeps the selection's explicit ids that exist, are not excluded and lie where the caller may act.
+func (a Works) visibleOf(ctx context.Context, selection apiserver.BulkSelection, excluded map[int64]bool) ([]int64, error) {
+	matched := make([]int64, 0, len(selection.IDs))
+	for _, id := range selection.IDs {
+		if excluded[id] {
+			continue
+		}
+		roots, categories, err := a.Works.Places(ctx, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if idVisible(selection.RootFolderIDs, roots) || idVisible(selection.CategoryIDs, categories) {
+			matched = append(matched, id)
+		}
+	}
+	return matched, nil
 }
 
 // fillTypeFields reads each row's poster and its facets, by the facets of its own media type.

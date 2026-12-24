@@ -49,7 +49,7 @@ func (s *Server) GetCategoryLinks(w http.ResponseWriter, r *http.Request, id int
 		return
 	}
 	if s.links == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "linking is not available")
+		s.unavailable(w, "linking is not available")
 		return
 	}
 	preview, err := s.links.PreviewLinks(r.Context(), id)
@@ -98,7 +98,7 @@ func (s *Server) LinkCategoryCopies(w http.ResponseWriter, r *http.Request, id i
 		return
 	}
 	if s.links == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "linking is not available")
+		s.unavailable(w, "linking is not available")
 		return
 	}
 	if err := s.links.StartLinks(r.Context(), id); err != nil {

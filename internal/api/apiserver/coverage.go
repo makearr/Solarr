@@ -21,7 +21,7 @@ func (s *Server) GetWorkCoverage(w http.ResponseWriter, r *http.Request, id int6
 		return
 	}
 	if s.workCoverage == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "coverage is not available")
+		s.unavailable(w, "coverage is not available")
 		return
 	}
 	view, err := s.workCoverage.Get(r.Context(), id)
@@ -38,11 +38,11 @@ func (s *Server) SetWorkCoverage(w http.ResponseWriter, r *http.Request, id int6
 		return
 	}
 	if s.workCoverage == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "coverage is not available")
+		s.unavailable(w, "coverage is not available")
 		return
 	}
 	var body gen.SetWorkCoverageJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected an edition part and the parts it covers") {
+	if !s.decodeBody(w, r, maxImportBody, &body, "expected an edition part and the parts it covers") {
 		return
 	}
 	skipped, err := s.workCoverage.Replace(r.Context(), id, body.EditionRef, body.Covered)

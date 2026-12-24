@@ -77,6 +77,8 @@ type worksFixture struct {
 	workEditor           *fakeWorkEditor
 	discoverRefresher    *fakeDiscoverRefresher
 	wantedParts          *fakeWantedParts
+	scans                *fakeScans
+	statistics           *fakeStatistics
 	search               *fakeSearchReader
 	unidentified         *fakeUnidentifiedReader
 	unidentifiedResolver *fakeUnidentifiedResolver
@@ -310,6 +312,8 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 	downloaderTester := &fakeConnectionTester{}
 	candidateSearcher := &fakeCandidateSearcher{}
 	wantedParts := &fakeWantedParts{}
+	scans := &fakeScans{}
+	statistics := &fakeStatistics{}
 	crossovers := &fakeCrossovers{}
 	similarVideos := &fakeSimilarVideos{}
 	duplicates := &fakeDuplicates{}
@@ -323,6 +327,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		Works:                works,
 		WorkDetail:           workDetail,
 		Subtitles:            subtitles,
+		FileRates:            func(context.Context, int64) ([]apiserver.FileRateView, error) { return statistics.fileRates, nil },
 		Bazarr:               fakeBazarr{},
 		WorksMonitor:         worksMonitor,
 		WorkEditor:           workEditor,
@@ -387,6 +392,8 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		InboundWebhooks:      inbound,
 		CandidateSearcher:    candidateSearcher,
 		WantedParts:          wantedParts,
+		Scans:                scans,
+		Statistics:           statistics,
 		Crossovers:           crossovers,
 		ImportLists:          importLists,
 		ImagesDir:            testImagesDir,
@@ -411,6 +418,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 	return worksFixture{
 		hidden: hidden, tuned: tuned, definitions: definitions, webhooks: webhooks, inbound: inbound,
 		server: server, running: running, jobRegistry: jobRegistry, cache: cache, works: works, workDetail: workDetail, subtitles: subtitles, worksMonitor: worksMonitor, workEditor: workEditor, discoverRefresher: discoverRefresher,
+		scans: scans, statistics: statistics,
 		wantedParts: wantedParts, crossovers: crossovers, similarVideos: similarVideos, duplicates: duplicates, importLists: importLists,
 		defects: defects, filesCounters: filesCounters, search: search, unidentified: unidentified, unidentifiedResolver: unidentifiedResolver,
 		artwork: artwork, playback: playback, remoteImages: remoteImages, people: people, organisations: organisations, subscriber: subscriber, artistActions: artistActions,

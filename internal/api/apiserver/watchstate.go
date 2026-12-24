@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"strconv"
-	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
@@ -213,6 +212,9 @@ func (s *Server) cleanupPairs(ctx context.Context, categoryID int64) ([]WatchPai
 	return pairs, nil
 }
 
+// maxWatchedDays bounds the "not played for" of the cleanup list; a negative one would mean files played just now.
+const maxWatchedDays = 36500
+
 func (s *Server) watchedSelection(w http.ResponseWriter, r *http.Request, categoryID int64, days int) (WatchedSelection, bool) {
 	access, err := authz.FromContext(r.Context())
 	if err != nil {
@@ -220,12 +222,16 @@ func (s *Server) watchedSelection(w http.ResponseWriter, r *http.Request, catego
 		return WatchedSelection{}, false
 	}
 	if s.watchState == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "watch state is not available")
+		s.unavailable(w, "watch state is not available")
 		return WatchedSelection{}, false
 	}
 	roots, categories, err := s.visibilityAt(access, &categoryID, settings.PermissionRead)
 	if err != nil {
 		writeError(w, s.logger, err)
+		return WatchedSelection{}, false
+	}
+	if days < 0 || days > maxWatchedDays {
+		s.badRequest(w, "days must be between 0 and 36500")
 		return WatchedSelection{}, false
 	}
 	pairs, err := s.cleanupPairs(r.Context(), categoryID)
@@ -235,7 +241,7 @@ func (s *Server) watchedSelection(w http.ResponseWriter, r *http.Request, catego
 	}
 	return WatchedSelection{
 		RootFolderIDs: roots, CategoryIDs: categories, MediaTypes: s.libraryMediaTypes(&categoryID, false), Pairs: pairs,
-		LastPlayedBefore: s.wall.Now().Add(-time.Duration(days) * 24 * time.Hour).Unix(),
+		LastPlayedBefore: s.wall.Now().AddDate(0, 0, -days).Unix(),
 	}, true
 }
 
@@ -252,7 +258,7 @@ func (s *Server) ListWatchedWorks(w http.ResponseWriter, r *http.Request, id int
 	if after := derefOr(params.Cursor, ""); after != "" {
 		parsed, err := strconv.ParseInt(after, 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the cursor is not one this list gave")
+			s.badRequest(w, "the cursor is not one this list gave")
 			return
 		}
 		selection.After = parsed
@@ -289,7 +295,7 @@ func (s *Server) ListWatchedWorks(w http.ResponseWriter, r *http.Request, id int
 // RecycleWatchedWorks moves the files of the chosen works that are still on the cleanup list to the recycle bin.
 func (s *Server) RecycleWatchedWorks(w http.ResponseWriter, r *http.Request, id int64) {
 	var body gen.RecycleWatchedWorksJSONRequestBody
-	if !s.requireAdministrator(w, r) || !s.decodeBody(w, r, maxSetupBody, &body, "expected work_ids") {
+	if !s.requireAdministrator(w, r) || !s.decodeBody(w, r, maxImportBody, &body, "expected work_ids") {
 		return
 	}
 	selection, ok := s.watchedSelection(w, r, id, derefOr(body.Days, 30))
@@ -297,7 +303,7 @@ func (s *Server) RecycleWatchedWorks(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	if len(body.WorkIds) == 0 {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "no works chosen")
+		s.badRequest(w, "no works chosen")
 		return
 	}
 	selection.IDs, selection.Limit = body.WorkIds, len(body.WorkIds)
@@ -308,7 +314,7 @@ func (s *Server) RecycleWatchedWorks(w http.ResponseWriter, r *http.Request, id 
 	}
 	preview := derefOr(body.Preview, false)
 	if !preview && (s.removeAndBlocker == nil || derefOr(body.Unmonitor, false) && s.worksMonitor == nil) {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "recycling files is not available")
+		s.unavailable(w, "recycling files is not available")
 		return
 	}
 	result := gen.RecycleWatchedResult{}
@@ -348,11 +354,11 @@ func (s *Server) SyncMediaServerPlayback(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	if _, err := s.auth.Settings.GetMediaServer(r.Context(), id); err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such media server")
+		writeError(w, s.logger, err)
 		return
 	}
 	if s.syncMediaServerPlayback == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "watch state is not available")
+		s.unavailable(w, "watch state is not available")
 		return
 	}
 	if err := s.syncMediaServerPlayback(r.Context(), id); err != nil {

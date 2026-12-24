@@ -967,11 +967,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		PlaybackTurns:  p.diskTurns.PlaybackTurns(),
 		DatabaseMemory: monitoring.DatabaseMemory{Stores: []*store.Store{p.library, p.settings, p.jobs, p.statistics, p.metadata}},
 		LibrarySize:    library.NewCounters(p.library),
-		Works: workcatalog.Works{
-			Works: library.NewWorks(p.library), Clock: clock.NewSystem(), Fresh: p.freshWindow,
-			Facets: workcatalog.MediaTypes{Registry: p.media}.WorkFacets, MediaTypeOf: settingsview.Categories{Cache: p.cache}.MediaTypeOf,
-			RatingLimit: p.ratingLimit, WantedVideos: p.wantedVideos,
-		},
+		Works:          p.worksList(),
 		WorkDetail: workcatalog.WorkDetail{
 			Works: library.NewWorks(p.library), SearchStatus: p.searchStatus,
 			Facets: workcatalog.MediaTypes{Registry: p.media}.WorkFacets, GroupLabel: workcatalog.MediaTypes{Registry: p.media}.GroupLabel,
@@ -1314,17 +1310,26 @@ func (p *process) reportRootFolders() {
 	}
 }
 
+// worksList is the library list, shared with the bulk actions so a selection matches what the list showed.
+func (p *process) worksList() workcatalog.Works {
+	return workcatalog.Works{
+		Works: library.NewWorks(p.library), Clock: clock.NewSystem(), Fresh: p.freshWindow,
+		Facets: workcatalog.MediaTypes{Registry: p.media}.WorkFacets, MediaTypeOf: settingsview.Categories{Cache: p.cache}.MediaTypeOf,
+		RatingLimit: p.ratingLimit, WantedVideos: p.wantedVideos,
+	}
+}
+
 // worksMonitor is the album- and track-level monitoring surface, shared by
 // the API and by the track search that has to want a track before it can
 // look for one.
 func (p *process) worksMonitor() workcatalog.WorksMonitor {
 	return workcatalog.WorksMonitor{
-		RatingLimit: p.ratingLimit, WantedVideos: p.wantedVideos,
+		List:     p.worksList(),
 		Identity: library.NewIdentity(p.library), Works: library.NewWorks(p.library),
 		Desired: library.NewDesired(p.library), Categories: settingsview.Categories{Cache: p.cache},
 		Libraries: settingsview.Categories{Cache: p.cache}, Remover: p.fileRemover(),
 		DefaultProfileID: p.defaultQualityProfileID, ProfileFor: settingsview.Categories{Cache: p.cache}.ProfileFor,
-		Clock: clock.NewSystem(), Fresh: p.freshWindow, Logger: p.logger,
+		Clock: clock.NewSystem(), Logger: p.logger,
 		Monitoring: workcatalog.MediaTypes{Registry: p.media}.MonitoringOf, GroupLabel: workcatalog.MediaTypes{Registry: p.media}.GroupLabel,
 		Exclusions: library.NewExclusions(p.library), ScanHonoursExclusions: workcatalog.MediaTypes{Registry: p.media}.ScanHonoursExclusions,
 	}

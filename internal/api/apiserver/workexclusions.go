@@ -30,7 +30,7 @@ func (s *Server) ListWorkExclusions(w http.ResponseWriter, r *http.Request, para
 		return
 	}
 	if s.workExclusions == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "exclusions are not available")
+		s.unavailable(w, "exclusions are not available")
 		return
 	}
 	after, limit, ok := s.pageRequest(w, params.Cursor, params.Limit)
@@ -74,8 +74,12 @@ func (s *Server) RemoveWorkExclusion(w http.ResponseWriter, r *http.Request, par
 	if !s.requireAdministrator(w, r) {
 		return
 	}
-	if s.workExclusions == nil || params.MediaType == "" || params.Provider == "" || params.ExternalId == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "media_type, provider and external_id are required")
+	if s.workExclusions == nil {
+		s.unavailable(w, "exclusions are not available")
+		return
+	}
+	if params.MediaType == "" || params.Provider == "" || params.ExternalId == "" {
+		s.badRequest(w, "media_type, provider and external_id are required")
 		return
 	}
 	if err := s.workExclusions.Allow(r.Context(), params.MediaType, params.Provider, params.ExternalId); err != nil {

@@ -2,7 +2,6 @@ package apiserver
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strconv"
 
@@ -83,13 +82,7 @@ func (s *Server) SetLibraryFileManagement(w http.ResponseWriter, r *http.Request
 		wanted.ModuleOptions = options
 	}
 	if err := s.auth.Settings.SetCategoryFileManagement(r.Context(), id, wanted); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The file management has problems", problems.Report("file management", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The file management has problems", "file management", "Nothing was changed.")
 		return
 	}
 	if len(moduleKeys) > 0 {

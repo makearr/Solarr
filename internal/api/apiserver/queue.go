@@ -89,7 +89,7 @@ func (s *Server) routeListQueue(w http.ResponseWriter, r *http.Request) {
 	if raw := r.URL.Query().Get("work_id"); raw != "" {
 		workID, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "work_id must be a number")
+			s.badRequest(w, "work_id must be a number")
 			return
 		}
 		params.WorkId = &workID
@@ -105,7 +105,7 @@ func (s *Server) ListQueue(w http.ResponseWriter, r *http.Request, params gen.Li
 		return
 	}
 	if s.queue == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the queue is not available")
+		s.unavailable(w, "the queue is not available")
 		return
 	}
 	snapshot, err := s.queue.List(r.Context(), params.WorkId)
@@ -113,7 +113,9 @@ func (s *Server) ListQueue(w http.ResponseWriter, r *http.Request, params gen.Li
 		writeError(w, s.logger, err)
 		return
 	}
-	rows, clients := snapshot.Rows, snapshot.Clients
+	clients := snapshot.Clients
+	rows := onlyViewable(r.Context(), s, access, snapshot.Rows, func(row QueueRow) int64 { return derefOr(row.WorkID, 0) })
+	snapshot.Held = onlyViewable(r.Context(), s, access, snapshot.Held, func(held HeldRow) int64 { return derefOr(held.WorkID, 0) })
 
 	body := gen.Queue{Clients: make([]gen.QueueClient, len(clients)), Items: []gen.QueueItem{}, Held: []gen.HeldRelease{}}
 	for _, held := range snapshot.Held {
@@ -167,7 +169,7 @@ func (s *Server) routeSetQueueClientPaused(w http.ResponseWriter, r *http.Reques
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	action := gen.SetQueueClientPausedParamsAction(chi.URLParam(r, "action"))
 	if err != nil || (action != gen.SetQueueClientPausedParamsActionPause && action != gen.SetQueueClientPausedParamsActionResume) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such client action")
+		s.notFound(w, "no such client action")
 		return
 	}
 	s.SetQueueClientPaused(w, r, id, action)
@@ -181,7 +183,7 @@ func (s *Server) SetQueueClientPaused(
 		return
 	}
 	if s.queue == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the queue is not available")
+		s.unavailable(w, "the queue is not available")
 		return
 	}
 	if err := s.queue.SetClientPaused(r.Context(), id, action == gen.SetQueueClientPausedParamsActionPause); err != nil {
@@ -192,16 +194,15 @@ func (s *Server) SetQueueClientPaused(
 }
 
 func (s *Server) routeRemoveQueueItem(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, err := parsePathID(w, s, r, "id", "a queue id must be a number")
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a queue id must be a number")
 		return
 	}
 	params := gen.RemoveQueueItemParams{}
 	if raw := r.URL.Query().Get("blocklist"); raw != "" {
 		blocklist, err := strconv.ParseBool(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "blocklist must be true or false")
+			s.badRequest(w, "blocklist must be true or false")
 			return
 		}
 		params.Blocklist = &blocklist
@@ -217,7 +218,7 @@ func (s *Server) RemoveQueueItem(w http.ResponseWriter, r *http.Request, id int6
 		return
 	}
 	if s.queue == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the queue is not available")
+		s.unavailable(w, "the queue is not available")
 		return
 	}
 	snapshot, err := s.queue.List(r.Context(), nil)
@@ -233,7 +234,7 @@ func (s *Server) RemoveQueueItem(w http.ResponseWriter, r *http.Request, id int6
 		}
 	}
 	if found == nil || !canReadHistory(access, found.CategoryID) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", ErrQueueItemNotFound.Error())
+		s.notFound(w, ErrQueueItemNotFound.Error())
 		return
 	}
 	if found.CategoryID == 0 {

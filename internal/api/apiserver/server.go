@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -729,7 +730,7 @@ func New(config Config) (*Server, error) {
 	}
 
 	router := chi.NewRouter()
-	router.Use(server.recoverPanic, server.logRequest, server.ipAllowlist, server.securityHeaders, server.crossOrigin, server.userPriority, server.compress)
+	router.Use(server.recoverPanic, server.logRequest, server.boundBody(requestBodyTimeout), server.ipAllowlist, server.securityHeaders, server.crossOrigin, server.userPriority, server.compress)
 	// chi's defaults answer in plain text; section 13.1 says every error is problem+json with a
 	// stable slug, and "every" includes the ones a client reaches by mistake.
 	router.NotFound(server.handleNotFound)
@@ -1354,8 +1355,11 @@ func (s *Server) recoverPanic(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if recovered := recover(); recovered != nil {
+				if err, isError := recovered.(error); isError && errors.Is(err, http.ErrAbortHandler) {
+					panic(recovered)
+				}
 				s.logger.Error("handler panicked",
-					slog.String("path", r.URL.Path), slog.Any("panic", recovered))
+					slog.String("path", r.URL.Path), slog.Any("panic", recovered), slog.String("stack", string(debug.Stack())))
 				writeProblem(w, s.logger, http.StatusInternalServerError, TypeInternal,
 					"Internal error", "the request could not be completed")
 			}
@@ -1429,8 +1433,7 @@ func (r *statusRecorder) WriteHeader(status int) {
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 func (s *Server) handleNotFound(w http.ResponseWriter, r *http.Request) {
-	writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound,
-		"Not found", fmt.Sprintf("no route for %s %s", r.Method, r.URL.Path))
+	s.notFound(w, fmt.Sprintf("no route for %s %s", r.Method, r.URL.Path))
 }
 
 func (s *Server) handleMethodNotAllowed(w http.ResponseWriter, r *http.Request) {
@@ -1458,8 +1461,7 @@ func (s *Server) routeListJobs(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -1482,7 +1484,7 @@ var listStatuses = []string{"present", "wanted", "downloading", "upcoming", "mis
 func (s *Server) readListStatus(w http.ResponseWriter, r *http.Request) (status string, ok bool) {
 	raw := r.URL.Query().Get("status")
 	if raw != "" && !slices.Contains(listStatuses, raw) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "status must be one of "+strings.Join(listStatuses, ", "))
+		s.badRequest(w, "status must be one of "+strings.Join(listStatuses, ", "))
 		return "", false
 	}
 	return raw, true
@@ -1498,8 +1500,7 @@ func (s *Server) routeListWorks(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -1510,16 +1511,14 @@ func (s *Server) routeListWorks(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("category_id"); raw != "" {
 		categoryID, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "category_id must be a number")
+			s.badRequest(w, "category_id must be a number")
 			return
 		}
 		params.CategoryId = &categoryID
 	}
 	if raw := query.Get("sort"); raw != "" {
 		if !worksSortPattern.MatchString(raw) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request",
-				"sort must be title, year, added, artist, searched, imported, size, profile, status, genre, tag or facet:<key>")
+			s.badRequest(w, "sort must be title, year, added, artist, searched, imported, size, profile, status, genre, tag or facet:<key>")
 			return
 		}
 		params.Sort = &raw
@@ -1530,16 +1529,14 @@ func (s *Server) routeListWorks(w http.ResponseWriter, r *http.Request) {
 			dir := gen.ListWorksParamsDir(raw)
 			params.Dir = &dir
 		default:
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "dir must be asc or desc")
+			s.badRequest(w, "dir must be asc or desc")
 			return
 		}
 	}
 	if raw := query.Get("fresh"); raw != "" {
 		fresh, err := strconv.ParseBool(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "fresh must be a boolean")
+			s.badRequest(w, "fresh must be a boolean")
 			return
 		}
 		params.Fresh = &fresh
@@ -1547,8 +1544,7 @@ func (s *Server) routeListWorks(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("wanted"); raw != "" {
 		wanted, err := strconv.ParseBool(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "wanted must be a boolean")
+			s.badRequest(w, "wanted must be a boolean")
 			return
 		}
 		params.Wanted = &wanted
@@ -1556,8 +1552,7 @@ func (s *Server) routeListWorks(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("cutoff_unmet"); raw != "" {
 		cutoffUnmet, err := strconv.ParseBool(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "cutoff_unmet must be a boolean")
+			s.badRequest(w, "cutoff_unmet must be a boolean")
 			return
 		}
 		params.CutoffUnmet = &cutoffUnmet
@@ -1592,7 +1587,7 @@ func (s *Server) routeListWorks(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("person_id"); raw != "" {
 		person, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "person_id must be a number")
+			s.badRequest(w, "person_id must be a number")
 			return
 		}
 		params.PersonId = &person
@@ -1600,7 +1595,7 @@ func (s *Server) routeListWorks(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("section_id"); raw != "" {
 		section, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "section_id must be a number")
+			s.badRequest(w, "section_id must be a number")
 			return
 		}
 		params.SectionId = &section
@@ -1636,8 +1631,7 @@ func (s *Server) routeListUnidentified(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -1645,8 +1639,7 @@ func (s *Server) routeListUnidentified(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("category_id"); raw != "" {
 		categoryID, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "category_id must be a number")
+			s.badRequest(w, "category_id must be a number")
 			return
 		}
 		params.CategoryId = &categoryID
@@ -1665,8 +1658,7 @@ func (s *Server) routeSearch(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -1700,7 +1692,15 @@ func derefOr[T any](value *T, fallback T) T {
 	return *value
 }
 
+// nonNil is a list that must reach the client as [] rather than null.
+func nonNil[T any](values []T) []T {
+	if values == nil {
+		return []T{}
+	}
+	return values
+}
+
 // badParameter answers a path or query parameter the generated wrapper could not read.
 func (s *Server) badParameter(w http.ResponseWriter, _ *http.Request, err error) {
-	writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+	s.badRequest(w, err.Error())
 }

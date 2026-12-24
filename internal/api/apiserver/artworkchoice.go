@@ -100,7 +100,7 @@ func (s *Server) ChooseOrganisationArtwork(w http.ResponseWriter, r *http.Reques
 
 func (s *Server) artworkChoicesAvailable(w http.ResponseWriter) bool {
 	if s.artworkChoices == nil || s.artwork == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "choosing images is not available")
+		s.unavailable(w, "choosing images is not available")
 		return false
 	}
 	return true
@@ -128,7 +128,7 @@ func (s *Server) workArtworkVisible(w http.ResponseWriter, r *http.Request, id i
 	}
 	if (!sharesAnID(rootFolderIDs, row.RootFolderIDs) && !sharesAnID(categoryIDs, row.CategoryIDs)) ||
 		s.keptFromWork(r.Context(), access, id) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
+		s.notFound(w, "no such work")
 		return false
 	}
 	return true
@@ -140,7 +140,7 @@ func (s *Server) decodeImagePick(w http.ResponseWriter, r *http.Request) (string
 		return "", false
 	}
 	if body.Url == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "expected the url of an offered image")
+		s.badRequest(w, "expected the url of an offered image")
 		return "", false
 	}
 	return body.Url, true
@@ -155,7 +155,7 @@ func (s *Server) writeImageOptions(w http.ResponseWriter, options []ImageOptionR
 		writeProblem(w, s.logger, http.StatusBadGateway, TypeUnavailable, "The providers could not be read", err.Error())
 		return
 	}
-	view := gen.ImageOptions{Options: make([]gen.ImageOption, len(options)), CurrentUrl: nonEmpty(current)}
+	view := gen.ImageOptions{Options: make([]gen.ImageOption, len(options)), CurrentUrl: strPtr(current)}
 	for index, option := range options {
 		view.Options[index] = gen.ImageOption{Url: option.URL, ThumbUrl: option.ThumbURL, Source: option.Source, Label: option.Label, Kind: imageKindOf(option.Label)}
 	}
@@ -169,7 +169,7 @@ func (s *Server) writeImagePicked(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrNotBuiltForMediaType):
 		writeError(w, s.logger, err)
 	case errors.Is(err, ErrImageNotOffered):
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "that image is not one the providers offer")
+		s.badRequest(w, "that image is not one the providers offer")
 	default:
 		writeProblem(w, s.logger, http.StatusBadGateway, TypeUnavailable, "The image could not be fetched", err.Error())
 	}

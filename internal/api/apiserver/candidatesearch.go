@@ -159,7 +159,7 @@ func (s *Server) searchScope(w http.ResponseWriter, r *http.Request) (SearchScop
 	if query.Has("part") {
 		part, err := strconv.ParseInt(query.Get("part"), 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "part must be a part id")
+			s.badRequest(w, "part must be a part id")
 			return SearchScope{}, false
 		}
 		scope.Part = &part
@@ -351,7 +351,7 @@ func (s *Server) SearchCategory(w http.ResponseWriter, r *http.Request, id int64
 			return
 		}
 		if body.WorkIds != nil && len(*body.WorkIds) > maxPageSearch {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "work_ids must be a list of at most 200 album ids")
+			s.badRequest(w, "work_ids must be a list of at most 200 album ids")
 			return
 		}
 	}
@@ -418,7 +418,7 @@ func (s *Server) grabWork(w http.ResponseWriter, r *http.Request, id int64, scop
 func parsePathID(w http.ResponseWriter, s *Server, r *http.Request, param, message string) (int64, error) {
 	id, err := strconv.ParseInt(chi.URLParam(r, param), 10, 64)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", message)
+		s.badRequest(w, message)
 		return 0, err
 	}
 	return id, nil
@@ -431,7 +431,7 @@ func writeCandidateSearchError(w http.ResponseWriter, s *Server, err error) {
 	case errors.Is(err, ErrWholeItemOnly):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Whole items only", "this media type searches whole items, not one part")
 	case errors.Is(err, ErrInvalidSearchTerms):
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		s.badRequest(w, err.Error())
 	case errors.Is(err, ErrNoIndexersConfigured):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict,
 			"No indexers", "no indexer is configured and enabled")
@@ -460,11 +460,11 @@ func writeCandidateSearchError(w http.ResponseWriter, s *Server, err error) {
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Refused by the download client",
 			strings.TrimPrefix(err.Error(), ErrDownloadClientRefused.Error()+": "))
 	case errors.Is(err, ErrPartNotFound):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such part of this work")
+		s.notFound(w, "no such part of this work")
 	case errors.Is(err, ErrCandidateDecisionNotFound):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such decision")
+		s.notFound(w, "no such decision")
 	case errors.Is(err, sql.ErrNoRows):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such work")
+		s.notFound(w, "no such work")
 	default:
 		writeError(w, s.logger, err)
 	}
@@ -575,7 +575,7 @@ func (s *Server) ListWorkImportDecisions(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	if s.importDecisions == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "import decisions are not recorded")
+		s.unavailable(w, "import decisions are not recorded")
 		return
 	}
 	decisions, err := s.importDecisions(r.Context(), id)

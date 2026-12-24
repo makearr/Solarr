@@ -156,7 +156,7 @@ func (s *Server) GetCategoryDuplicates(w http.ResponseWriter, r *http.Request, i
 		return
 	}
 	if s.duplicates == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "duplicates are not available")
+		s.unavailable(w, "duplicates are not available")
 		return
 	}
 	after, limit, ok := s.pageRequest(w, params.Cursor, params.Limit)
@@ -261,7 +261,7 @@ func (s *Server) ResolveCategoryDuplicates(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if s.duplicateResolver == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "duplicates cannot be resolved here")
+		s.unavailable(w, "duplicates cannot be resolved here")
 		return
 	}
 	var body gen.ResolveCategoryDuplicatesJSONRequestBody
@@ -270,7 +270,7 @@ func (s *Server) ResolveCategoryDuplicates(w http.ResponseWriter, r *http.Reques
 	}
 	keepID, drops, valid := duplicateChoice(body)
 	if !valid {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "at least one copy to drop is required, and merging needs a copy to keep")
+		s.badRequest(w, "at least one copy to drop is required, and merging needs a copy to keep")
 		return
 	}
 	outcome, err := s.duplicateResolver.ResolveDuplicates(r.Context(), id, keepID, drops)

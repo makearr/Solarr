@@ -41,7 +41,7 @@ func (s *Server) UnblockTag(w http.ResponseWriter, r *http.Request, params gen.U
 		return
 	}
 	if params.Name == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "name is required")
+		s.badRequest(w, "name is required")
 		return
 	}
 	if err := s.workEditor.UnblockTag(r.Context(), params.Name, derefOr(params.GenreTree, "")); err != nil {

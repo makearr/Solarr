@@ -112,7 +112,7 @@ func (s *Server) ListProviderDefinitions(w http.ResponseWriter, r *http.Request,
 		view := gen.ProviderDefinition{
 			Kind: gen.ProviderDefinitionKind(one.Kind), Key: one.Key, Name: one.Name, Description: one.Description,
 			Engine: gen.ProviderDefinitionEngine(one.Engine), Origin: gen.ProviderDefinitionOrigin(one.Origin), State: gen.ProviderDefinitionState(one.State),
-			Hosts: orEmpty(one.Hosts), MediaTypes: orEmpty(one.MediaTypes), Problems: problemViews(one.Problems), Settings: []gen.ProviderDefinitionSetting{},
+			Hosts: nonNil(one.Hosts), MediaTypes: nonNil(one.MediaTypes), Problems: problemViews(one.Problems), Settings: []gen.ProviderDefinitionSetting{},
 		}
 		for _, setting := range one.Settings {
 			view.Settings = append(view.Settings, gen.ProviderDefinitionSetting{Name: setting.Name, Label: setting.Label, Type: setting.Type, Required: setting.Required, IsSet: setting.IsSet})
@@ -218,7 +218,7 @@ func (s *Server) PutProviderDefinitionSettings(w http.ResponseWriter, r *http.Re
 		return
 	}
 	var body gen.ProviderDefinitionSettingsWrite
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with values") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with values") {
 		return
 	}
 	if err := definitions.SetSettings(r.Context(), string(kind), key, body.Values); err != nil {
@@ -238,7 +238,7 @@ func (s *Server) TestProviderDefinition(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	var body gen.ProviderDefinitionTestRequest
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with title") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with title") {
 		return
 	}
 	result, err := definitions.Test(r.Context(), string(kind), key, body.Title, derefOr(body.Year, 0))

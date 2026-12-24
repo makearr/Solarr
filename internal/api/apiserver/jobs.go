@@ -21,21 +21,20 @@ func (s *Server) ListJobs(w http.ResponseWriter, r *http.Request, params gen.Lis
 	}
 	cursor, err := paginate.Decode(derefOr(params.Cursor, ""))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		s.badRequest(w, err.Error())
 		return
 	}
 	limit := derefOr(params.Limit, 0)
 	state, err := parseState(string(derefOr(params.State, "")))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		s.badRequest(w, err.Error())
 		return
 	}
 
 	// Validated before availability: a malformed cursor is a bad request whether
 	// or not the queue is running, and 503 would send the client looking elsewhere.
 	if s.jobs == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the job queue is not running")
+		s.unavailable(w, "the job queue is not running")
 		return
 	}
 

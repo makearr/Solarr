@@ -40,7 +40,7 @@ func (s *Server) routeListHistory(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("after"); raw != "" {
 		after, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "after must be a number")
+			s.badRequest(w, "after must be a number")
 			return
 		}
 		params.After = &after
@@ -48,7 +48,7 @@ func (s *Server) routeListHistory(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("work_id"); raw != "" {
 		workID, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "work_id must be a number")
+			s.badRequest(w, "work_id must be a number")
 			return
 		}
 		params.WorkId = &workID
@@ -56,7 +56,7 @@ func (s *Server) routeListHistory(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -72,7 +72,7 @@ func (s *Server) ListHistory(w http.ResponseWriter, r *http.Request, params gen.
 		return
 	}
 	if s.history == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "history is not available")
+		s.unavailable(w, "history is not available")
 		return
 	}
 

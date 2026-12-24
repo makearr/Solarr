@@ -59,14 +59,13 @@ func (s *Server) ListUnidentified(w http.ResponseWriter, r *http.Request, params
 	}
 	cursor, err := paginate.Decode(derefOr(params.Cursor, ""))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		s.badRequest(w, err.Error())
 		return
 	}
 	limit := paginate.ClampLimit(derefOr(params.Limit, 0))
 
 	if s.unidentified == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the library is not available")
+		s.unavailable(w, "the library is not available")
 		return
 	}
 
@@ -237,7 +236,7 @@ func (s *Server) ResolveUnidentified(w http.ResponseWriter, r *http.Request, med
 	workID, resolved, err := s.unidentifiedResolver.ResolveUnidentified(r.Context(), mediaObjectID, body.CategoryId, placement, wholeFolder)
 	if err != nil {
 		if errors.Is(err, ErrUnsupportedProvider) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+			s.badRequest(w, err.Error())
 			return
 		}
 		writeError(w, s.logger, err)
@@ -270,13 +269,12 @@ func (s *Server) queuedFile(
 		return access, UnidentifiedRow{}, false
 	}
 	if s.unidentifiedResolver == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "manual resolution is not available")
+		s.unavailable(w, "manual resolution is not available")
 		return access, UnidentifiedRow{}, false
 	}
 	entry, err := s.unidentifiedResolver.GetUnidentified(r.Context(), mediaObjectID)
 	if errors.Is(err, sql.ErrNoRows) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such queued file")
+		s.notFound(w, "no such queued file")
 		return access, UnidentifiedRow{}, false
 	}
 	if err != nil {
@@ -289,7 +287,7 @@ func (s *Server) queuedFile(
 		return access, UnidentifiedRow{}, false
 	}
 	if !sharesAnID(rootFolderIDs, []int64{entry.RootFolderID}) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such queued file")
+		s.notFound(w, "no such queued file")
 		return access, UnidentifiedRow{}, false
 	}
 	return access, entry, true
@@ -369,35 +367,10 @@ func toCandidateViews(from []UnidentifiedCandidate) []gen.UnidentifiedCandidate 
 // ListIdentificationAttempts answers how identification of a queued file went. A file under a
 // root folder the caller cannot read answers 404, the same as missing (Invariant 37).
 func (s *Server) ListIdentificationAttempts(w http.ResponseWriter, r *http.Request, mediaObjectID int64) {
-	access, err := authz.FromContext(r.Context())
-	if err != nil {
-		writeError(w, s.logger, err)
+	_, entry, ok := s.queuedFile(w, r, mediaObjectID)
+	if !ok {
 		return
 	}
-	if s.unidentifiedResolver == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "identification history is not available")
-		return
-	}
-	entry, err := s.unidentifiedResolver.GetUnidentified(r.Context(), mediaObjectID)
-	if errors.Is(err, sql.ErrNoRows) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such queued file")
-		return
-	}
-	if err != nil {
-		writeError(w, s.logger, err)
-		return
-	}
-	rootFolderIDs, _, err := s.visibility(access, nil)
-	if err != nil {
-		writeError(w, s.logger, err)
-		return
-	}
-	if !sharesAnID(rootFolderIDs, []int64{entry.RootFolderID}) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such queued file")
-		return
-	}
-
 	attempts, err := s.unidentifiedResolver.IdentificationAttempts(r.Context(), mediaObjectID)
 	if err != nil {
 		writeError(w, s.logger, err)
@@ -459,7 +432,7 @@ func (s *Server) UnmatchFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.unidentifiedResolver == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "manual resolution is not available")
+		s.unavailable(w, "manual resolution is not available")
 		return
 	}
 	var body gen.UnmatchFolderJSONRequestBody
@@ -467,8 +440,8 @@ func (s *Server) UnmatchFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	directory := strings.Trim(path.Clean("/"+body.Directory), "/")
-	if strings.Contains(body.Directory, "..") {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the folder must lie below the root folder")
+	if slices.Contains(strings.Split(body.Directory, "/"), "..") {
+		s.badRequest(w, "the folder must lie below the root folder")
 		return
 	}
 	rootFolderIDs, _, err := s.visibility(access, nil)
@@ -477,7 +450,7 @@ func (s *Server) UnmatchFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !slices.Contains(rootFolderIDs, body.RootFolderId) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such root folder")
+		s.notFound(w, "no such root folder")
 		return
 	}
 	if !s.managesAnyLibraryOf(w, access, body.RootFolderId) {

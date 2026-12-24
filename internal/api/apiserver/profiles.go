@@ -1,13 +1,11 @@
 package apiserver
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 // ListQualityProfiles returns every ADR-40 quality profile. Unlike works or
@@ -41,13 +39,7 @@ func (s *Server) CreateQualityProfile(w http.ResponseWriter, r *http.Request) {
 	created, err := s.auth.Settings.CreateQualityProfileFor(r.Context(), derefOr(body.MediaType, settings.UnstatedProfileMediaType),
 		body.Name, body.Rules, body.Upgrade)
 	if err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The profile has problems", problems.Report("the profile", "Nothing was created."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The profile has problems", "the profile", "Nothing was created.")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusCreated, qualityProfileView(created))
@@ -86,19 +78,13 @@ func (s *Server) UpdateQualityProfile(w http.ResponseWriter, r *http.Request, id
 	}
 
 	if err := s.auth.Settings.UpdateQualityProfile(r.Context(), id, body.Name, body.Rules, body.Upgrade); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The profile has problems", problems.Report("the profile", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The profile has problems", "the profile", "Nothing was changed.")
 		return
 	}
 
 	updated, ok := s.auth.Settings.Snapshot().QualityProfile(id)
 	if !ok {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such quality profile")
+		s.notFound(w, "no such quality profile")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, qualityProfileView(updated))
@@ -152,13 +138,7 @@ func (s *Server) CreateLanguageProfile(w http.ResponseWriter, r *http.Request) {
 
 	created, err := s.auth.Settings.CreateLanguageProfile(r.Context(), languageProfileFromWrite(body))
 	if err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The profile has problems", problems.Report("the profile", "Nothing was created."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The profile has problems", "the profile", "Nothing was created.")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusCreated, languageProfileView(created))
@@ -176,19 +156,13 @@ func (s *Server) UpdateLanguageProfile(w http.ResponseWriter, r *http.Request, i
 	}
 
 	if err := s.auth.Settings.UpdateLanguageProfile(r.Context(), id, languageProfileFromWrite(body)); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The profile has problems", problems.Report("the profile", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The profile has problems", "the profile", "Nothing was changed.")
 		return
 	}
 
 	updated, ok := s.auth.Settings.Snapshot().LanguageProfile(id)
 	if !ok {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such language profile")
+		s.notFound(w, "no such language profile")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, languageProfileView(updated))
@@ -226,14 +200,4 @@ func languageProfileFromWrite(body gen.LanguageProfileWrite) settings.LanguagePr
 		PreferOriginalAudio: derefOr(body.PreferOriginalAudio, false),
 		RejectDubbed:        derefOr(body.RejectDubbed, false),
 	}
-}
-
-// nonNil turns a nil slice into an empty one -- required array fields in the
-// OpenAPI schema must serialize as [], never JSON null (PersonDetail's own
-// Genres/Aliases lesson, 2026-09-12).
-func nonNil(values []string) []string {
-	if values == nil {
-		return []string{}
-	}
-	return values
 }

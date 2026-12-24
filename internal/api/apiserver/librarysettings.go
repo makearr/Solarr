@@ -2,12 +2,10 @@ package apiserver
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 // GetLibrarySettings answers the registered per-library settings that apply to a library, with their values.
@@ -42,13 +40,7 @@ func (s *Server) PatchLibrarySettings(w http.ResponseWriter, r *http.Request, id
 		changes[key], _ = json.Marshal(value)
 	}
 	if err := s.auth.Settings.SetLibrarySettings(r.Context(), id, changes); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The library settings have problems", problems.Report("the library settings", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The library settings have problems", "the library settings", "Nothing was changed.")
 		return
 	}
 	s.afterLibrarySettings(r, category, id)

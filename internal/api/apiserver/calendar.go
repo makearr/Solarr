@@ -68,15 +68,14 @@ func (s *Server) routeListCalendar(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	from, to := query.Get("from"), query.Get("to")
 	if !isoDate(from) || !isoDate(to) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "from and to must be ISO dates: 2024, 2024-03 or 2024-03-01")
+		s.badRequest(w, "from and to must be ISO dates: 2024, 2024-03 or 2024-03-01")
 		return
 	}
 	params := gen.ListCalendarParams{From: from, To: to}
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -92,8 +91,7 @@ func (s *Server) ListCalendar(w http.ResponseWriter, r *http.Request, params gen
 		return
 	}
 	if s.calendar == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the calendar is not available")
+		s.unavailable(w, "the calendar is not available")
 		return
 	}
 
@@ -134,8 +132,7 @@ func (s *Server) routeListCalendarDates(w http.ResponseWriter, r *http.Request) 
 	query := r.URL.Query()
 	from, to := query.Get("from"), query.Get("to")
 	if !isoDate(from) || !isoDate(to) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "from and to must be ISO dates: 2024, 2024-03 or 2024-03-01")
+		s.badRequest(w, "from and to must be ISO dates: 2024, 2024-03 or 2024-03-01")
 		return
 	}
 	s.ListCalendarDates(w, r, gen.ListCalendarDatesParams{From: from, To: to})
@@ -149,8 +146,7 @@ func (s *Server) ListCalendarDates(w http.ResponseWriter, r *http.Request, param
 		return
 	}
 	if s.calendar == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the calendar is not available")
+		s.unavailable(w, "the calendar is not available")
 		return
 	}
 	dates, err := s.calendar.Dates(r.Context(), params.From, params.To, access.VisibleCategoryIDs(settings.PermissionRead))

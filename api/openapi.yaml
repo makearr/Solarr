@@ -2507,6 +2507,10 @@ paths:
                 person_id: { type: integer, format: int64, description: The list's person filter. }
                 favorite: { type: boolean, default: false, description: The list's favorites-only filter. }
                 watched: { type: string, enum: [yes, no, in_progress], description: The list's watch-status filter as the caller sees it. }
+                status: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode], description: The list's status filter. }
+                level: { type: string, description: 'The library level the list was of, which may show only some kinds of work.' }
+                from: { type: string, pattern: '^[a-z]$', description: The letter the list was started at; needs sort. }
+                sort: { type: string, enum: [title, artist], description: 'With from, the ordering the letter is of.' }
                 whole_library: { type: boolean, default: false }
                 section_id: { type: integer, format: int64, description: The All list's section chip. }
                 media_type: { type: string }
@@ -5934,6 +5938,10 @@ paths:
                 person_id: { type: integer, format: int64, description: The list's person filter. }
                 favorite: { type: boolean, default: false, description: The list's favorites-only filter. }
                 watched: { type: string, enum: [yes, no, in_progress], description: The list's watch-status filter as the caller sees it. }
+                status: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode], description: The list's status filter. }
+                level: { type: string, description: 'The library level the list was of, which may show only some kinds of work.' }
+                from: { type: string, pattern: '^[a-z]$', description: The letter the list was started at; needs sort. }
+                sort: { type: string, enum: [title, artist], description: 'With from, the ordering the letter is of.' }
                 whole_library: { type: boolean, default: false, description: The selection is of the library's All list. }
                 section_id: { type: integer, format: int64, description: The All list's section chip, as listWorks takes it. }
                 media_type: { type: string, description: The All list's type chip. }
@@ -5985,6 +5993,10 @@ paths:
                 person_id: { type: integer, format: int64, description: The list's person filter. }
                 favorite: { type: boolean, default: false, description: The list's favorites-only filter. }
                 watched: { type: string, enum: [yes, no, in_progress], description: The list's watch-status filter as the caller sees it. }
+                status: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode], description: The list's status filter. }
+                level: { type: string, description: 'The library level the list was of, which may show only some kinds of work.' }
+                from: { type: string, pattern: '^[a-z]$', description: The letter the list was started at; needs sort. }
+                sort: { type: string, enum: [title, artist], description: 'With from, the ordering the letter is of.' }
                 whole_library: { type: boolean, default: false }
                 section_id: { type: integer, format: int64, description: The All list's section chip. }
                 media_type: { type: string }

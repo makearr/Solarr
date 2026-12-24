@@ -54,7 +54,7 @@ func (s *Server) AddIndexer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body gen.AddIndexerJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with name, impl and base_url") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with name, impl and base_url") {
 		return
 	}
 
@@ -82,7 +82,7 @@ func (s *Server) UpdateIndexer(w http.ResponseWriter, r *http.Request, id int64)
 	}
 
 	var body gen.UpdateIndexerJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with name, impl and base_url") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with name, impl and base_url") {
 		return
 	}
 
@@ -90,33 +90,25 @@ func (s *Server) UpdateIndexer(w http.ResponseWriter, r *http.Request, id int64)
 		return
 	}
 	// No definition in the request keeps the stored one: editing an indexer must not forget where it came from.
-	definition := derefOr(body.Definition, "")
-	enabled, priority := derefOr(body.Enabled, true), derefOr(body.Priority, 25)
-	var source *settings.IndexerSource
-	proxyID, clientID, queries := body.ProxyId, body.DownloadClientId, body.QueriesPerHour
-	if existing, err := s.auth.Settings.GetIndexer(r.Context(), id); err == nil {
-		source = existing.Source()
-		enabled, priority = derefOr(body.Enabled, existing.Enabled), derefOr(body.Priority, existing.Priority)
-		// Absent keeps the stored proxy; 0 takes it off.
-		if proxyID == nil {
-			proxyID = existing.ProxyID()
-		}
-		if clientID == nil {
-			clientID = existing.DownloadClientID()
-		}
-		if queries == nil {
-			stored := existing.QueriesPerHour()
-			queries = &stored
-		}
-		if body.Definition == nil {
-			definition = existing.Definition()
-		}
+	proxyID, clientID := body.ProxyId, body.DownloadClientId
+	existing, err := s.auth.Settings.GetIndexer(r.Context(), id)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	// Absent keeps the stored proxy; 0 takes it off.
+	if proxyID == nil {
+		proxyID = existing.ProxyID()
+	}
+	if clientID == nil {
+		clientID = existing.DownloadClientID()
 	}
 	updated, err := s.auth.Settings.UpdateIndexer(r.Context(), id, settings.IndexerRequest{
 		Name: body.Name, Impl: body.Impl, BaseURL: body.BaseUrl,
-		Enabled: enabled, Priority: priority,
+		Enabled: derefOr(body.Enabled, existing.Enabled), Priority: derefOr(body.Priority, existing.Priority),
 		EgressProxyURL: derefOr(body.EgressProxyUrl, ""), MusicCategories: derefOr(body.MusicCategories, nil),
-		Definition: definition, Source: source, ProxyID: proxyFromRequest(proxyID), DownloadClientID: proxyFromRequest(clientID), QueriesPerHour: derefOr(queries, 0),
+		Definition: derefOr(body.Definition, existing.Definition()), Source: existing.Source(), ProxyID: proxyFromRequest(proxyID),
+		DownloadClientID: proxyFromRequest(clientID), QueriesPerHour: derefOr(body.QueriesPerHour, existing.QueriesPerHour()),
 	}, s.wall.Now().Unix())
 	if err != nil {
 		writeIndexerError(w, s, err, "The connection has problems", "Nothing was changed.")
@@ -131,7 +123,7 @@ func (s *Server) UseIndexerUpstream(w http.ResponseWriter, r *http.Request, id i
 		return
 	}
 	var body gen.UseIndexerUpstreamJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected the api_key") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected the api_key") {
 		return
 	}
 	existing, err := s.auth.Settings.GetIndexer(r.Context(), id)
@@ -141,7 +133,7 @@ func (s *Server) UseIndexerUpstream(w http.ResponseWriter, r *http.Request, id i
 	}
 	source := existing.Source()
 	if source == nil || source.Upstream == nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "Prowlarr does not say which site this indexer searches")
+		s.badRequest(w, "Prowlarr does not say which site this indexer searches")
 		return
 	}
 	others, err := s.auth.Settings.Indexers(r.Context())
@@ -180,7 +172,7 @@ func (s *Server) DeleteIndexer(w http.ResponseWriter, r *http.Request, id int64)
 		return
 	}
 	if _, err := s.auth.Settings.GetIndexer(r.Context(), id); err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such indexer")
+		writeError(w, s.logger, err)
 		return
 	}
 	if err := s.auth.Settings.DeleteIndexer(r.Context(), id); err != nil {
@@ -199,7 +191,7 @@ func (s *Server) SetIndexerAPIKey(w http.ResponseWriter, r *http.Request, id int
 	}
 
 	var body gen.SetIndexerAPIKeyJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object") {
 		return
 	}
 	if err := s.auth.Settings.SetIndexerAPIKey(r.Context(), id, secrets.Secret(derefOr(body.ApiKey, "")), s.wall.Now().Unix()); err != nil {
@@ -238,7 +230,7 @@ func (s *Server) TestIndexer(w http.ResponseWriter, r *http.Request, id int64) {
 		return
 	}
 	if s.indexerTester == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "indexer tests are not available")
+		s.unavailable(w, "indexer tests are not available")
 		return
 	}
 	result, err := s.indexerTester.TestIndexer(r.Context(), id)
@@ -260,10 +252,9 @@ func writeIndexerError(w http.ResponseWriter, s *Server, err error, title, closi
 	case errors.As(err, &problems):
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, title, problems.Report("the connection", closing))
 	case errors.Is(err, settings.ErrNotFound):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such indexer")
+		s.notFound(w, "no such indexer")
 	case errors.Is(err, settings.ErrSecretsUnavailable):
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "no encryption key is configured; an api key cannot be stored")
+		s.unavailable(w, "no encryption key is configured; an api key cannot be stored")
 	default:
 		writeError(w, s.logger, err)
 	}

@@ -92,6 +92,8 @@ type fakeSimilarVideos struct {
 	// notComputed answers a report that no comparison has produced yet.
 	notComputed bool
 	refreshes   int
+	// groups replaces the one group the fake answers by itself.
+	groups []apiserver.SimilarVideoGroupRow
 }
 
 func (f *fakeSimilarVideos) RefreshSimilarVideos(context.Context) error {
@@ -103,6 +105,9 @@ func (f *fakeSimilarVideos) RefreshSimilarVideos(context.Context) error {
 func (f *fakeSimilarVideos) SimilarVideos(_ context.Context, roots []int64, level string, _ int) (apiserver.SimilarVideoReportRow, error) {
 	if len(roots) == 0 || f.notComputed {
 		return apiserver.SimilarVideoReportRow{}, nil
+	}
+	if f.groups != nil {
+		return apiserver.SimilarVideoReportRow{ComputedAt: 1_700_000_000, Groups: f.groups}, nil
 	}
 	distance := map[string]int{"exact": 0, "high": 4, "medium": 8, "low": 10}[level]
 	return apiserver.SimilarVideoReportRow{ComputedAt: 1_700_000_000, Groups: []apiserver.SimilarVideoGroupRow{{MaxDistance: distance, Videos: []apiserver.SimilarVideoRow{

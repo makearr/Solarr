@@ -1,7 +1,6 @@
 package apiserver
 
 import (
-	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -74,13 +73,7 @@ func (s *Server) SetLibraryQuality(w http.ResponseWriter, r *http.Request, id in
 		err = s.auth.Settings.SetCategoryTargetAuto(r.Context(), id, true)
 	}
 	if err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The quality settings have problems", problems.Report("the quality settings", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The quality settings have problems", "the quality settings", "Nothing was changed.")
 		return
 	}
 	if body.LanguageProfileId != nil {
@@ -109,13 +102,7 @@ func (s *Server) SetLibraryQuality(w http.ResponseWriter, r *http.Request, id in
 	}
 	if body.PreferredProtocol != nil || body.ProtocolDelayMinutes != nil {
 		if err := s.auth.Settings.SetCategoryProtocolDelay(r.Context(), id, protocol, minutes); err != nil {
-			var problems config.Problems
-			if errors.As(err, &problems) {
-				writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-					"The delay profile has problems", problems.Report("the delay profile", "Nothing was changed."))
-				return
-			}
-			writeError(w, s.logger, err)
+			s.writeSettingsProblem(w, err, "The delay profile has problems", "the delay profile", "Nothing was changed.")
 			return
 		}
 		category.PreferredProtocol, category.ProtocolDelayMinutes = protocol, minutes
@@ -453,11 +440,5 @@ func (s *Server) DeleteQualityTarget(w http.ResponseWriter, r *http.Request, id 
 }
 
 func (s *Server) writeTargetError(w http.ResponseWriter, err error) {
-	var problems config.Problems
-	if errors.As(err, &problems) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"The quality target has problems", problems.Report("the quality target", "Nothing was changed."))
-		return
-	}
-	writeError(w, s.logger, err)
+	s.writeSettingsProblem(w, err, "The quality target has problems", "the quality target", "Nothing was changed.")
 }

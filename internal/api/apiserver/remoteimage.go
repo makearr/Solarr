@@ -70,7 +70,7 @@ func (s *Server) routeGetRemoteImage(w http.ResponseWriter, r *http.Request) {
 	params := gen.GetRemoteImageParams{Url: query.Get("url")}
 	if raw := query.Get("size"); raw != "" {
 		if !validArtworkSizes[raw] {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "size must be one of thumb, small, full, original")
+			s.badRequest(w, "size must be one of thumb, small, full, original")
 			return
 		}
 		size := gen.GetRemoteImageParamsSize(raw)
@@ -87,25 +87,25 @@ func (s *Server) GetRemoteImage(w http.ResponseWriter, r *http.Request, params g
 		return
 	}
 	if s.remoteImages == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "images are not available")
+		s.unavailable(w, "images are not available")
 		return
 	}
 	if params.Size != nil && *params.Size == gen.GetRemoteImageParamsSizeOriginal {
 		switch err := s.serveOriginal(w, r, params.Url); {
 		case errors.Is(err, remoteimage.ErrNotAllowed):
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "that is not an image address Solarr serves")
+			s.badRequest(w, "that is not an image address Solarr serves")
 		case err != nil:
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "the picture is not available")
+			s.notFound(w, "the picture is not available")
 		}
 		return
 	}
 	key, err := s.remoteImages.Ensure(r.Context(), params.Url)
 	switch {
 	case errors.Is(err, remoteimage.ErrNotAllowed):
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "that is not an image address Solarr serves")
+		s.badRequest(w, "that is not an image address Solarr serves")
 		return
 	case err != nil:
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "the picture is not available")
+		s.notFound(w, "the picture is not available")
 		return
 	}
 	var size *string
@@ -115,7 +115,7 @@ func (s *Server) GetRemoteImage(w http.ResponseWriter, r *http.Request, params g
 	}
 	file, contentType, err := s.openImage(key, artworkSizeSuffix(size))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "the picture is not available")
+		s.notFound(w, "the picture is not available")
 		return
 	}
 	defer func() { _ = file.Close() }()

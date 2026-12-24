@@ -38,7 +38,7 @@ func (s *Server) AddArrInstance(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body gen.AddArrInstanceJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with app, name, base_url and api_key") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with app, name, base_url and api_key") {
 		return
 	}
 
@@ -61,13 +61,13 @@ func (s *Server) UpdateArrInstance(w http.ResponseWriter, r *http.Request, id in
 	}
 
 	var body gen.UpdateArrInstanceJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with name and base_url") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with name and base_url") {
 		return
 	}
 
 	existing, err := s.auth.Settings.GetArrInstance(r.Context(), id)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such instance")
+		writeError(w, s.logger, err)
 		return
 	}
 	updated, err := s.auth.Settings.UpdateArrInstance(r.Context(), id, settings.ArrInstanceRequest{
@@ -106,7 +106,7 @@ func (s *Server) SetArrInstanceKey(w http.ResponseWriter, r *http.Request, id in
 	}
 
 	var body gen.SetArrInstanceKeyJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with api_key") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with api_key") {
 		return
 	}
 	if err := s.auth.Settings.SetArrInstanceAPIKey(r.Context(), id, secrets.Secret(body.ApiKey), s.wall.Now().Unix()); err != nil {
@@ -123,10 +123,9 @@ func writeArrInstanceError(w http.ResponseWriter, s *Server, err error, title, c
 	case errors.As(err, &problems):
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, title, problems.Report("the connection", closing))
 	case errors.Is(err, settings.ErrNotFound):
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such category")
+		s.notFound(w, "no such category")
 	case errors.Is(err, settings.ErrSecretsUnavailable):
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "no encryption key is configured; an api key cannot be stored")
+		s.unavailable(w, "no encryption key is configured; an api key cannot be stored")
 	default:
 		writeError(w, s.logger, err)
 	}

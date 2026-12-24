@@ -71,7 +71,7 @@ func (s *Server) StopActivity(w http.ResponseWriter, r *http.Request, jobID int6
 		userID = 0
 	}
 	if !s.running.Stop(jobID, userID) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such running action of yours")
+		s.notFound(w, "no such running action of yours")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

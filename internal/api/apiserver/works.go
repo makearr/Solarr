@@ -191,7 +191,7 @@ func (s *Server) ListWorks(w http.ResponseWriter, r *http.Request, params gen.Li
 	}
 	cursor, err := paginate.DecodeText(derefOr(params.Cursor, ""))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		s.badRequest(w, err.Error())
 		return
 	}
 	limit := paginate.ClampLimit(derefOr(params.Limit, 0))
@@ -200,8 +200,7 @@ func (s *Server) ListWorks(w http.ResponseWriter, r *http.Request, params gen.Li
 	}
 
 	if s.works == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the library is not available")
+		s.unavailable(w, "the library is not available")
 		return
 	}
 
@@ -225,12 +224,12 @@ func (s *Server) ListWorks(w http.ResponseWriter, r *http.Request, params gen.Li
 
 	carry, without, err := parseTagChips(derefOr(params.Tags, ""))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "tags must be tag ids, a negative one to leave out")
+		s.badRequest(w, "tags must be tag ids, a negative one to leave out")
 		return
 	}
 	workCursor, err := worksCursorFor(sort, cursor)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		s.badRequest(w, err.Error())
 		return
 	}
 	scope := s.watchScopeOf(r.Context(), access)

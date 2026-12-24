@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
-	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
@@ -40,7 +39,7 @@ func (s *Server) routeListBlocklist(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("after"); raw != "" {
 		after, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "after must be a number")
+			s.badRequest(w, "after must be a number")
 			return
 		}
 		params.After = &after
@@ -48,7 +47,7 @@ func (s *Server) routeListBlocklist(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "limit must be a number")
+			s.badRequest(w, "limit must be a number")
 			return
 		}
 		params.Limit = &limit
@@ -58,13 +57,11 @@ func (s *Server) routeListBlocklist(w http.ResponseWriter, r *http.Request) {
 
 // ListBlocklist answers one page of blocked releases, newest first.
 func (s *Server) ListBlocklist(w http.ResponseWriter, r *http.Request, params gen.ListBlocklistParams) {
-	if _, err := authz.FromContext(r.Context()); err != nil {
-		writeError(w, s.logger, err)
+	if !s.requireAdministrator(w, r) {
 		return
 	}
 	if s.blocklist == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the blocklist is not available")
+		s.unavailable(w, "the blocklist is not available")
 		return
 	}
 
@@ -104,13 +101,12 @@ func (s *Server) RemoveBlocklistEntry(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	if s.blocklist == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "the blocklist is not available")
+		s.unavailable(w, "the blocklist is not available")
 		return
 	}
 	if err := s.blocklist.Remove(r.Context(), id); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such blocklist entry")
+			s.notFound(w, "no such blocklist entry")
 			return
 		}
 		writeError(w, s.logger, err)

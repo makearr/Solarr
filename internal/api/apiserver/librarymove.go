@@ -48,7 +48,7 @@ func (s *Server) MoveWorkToLibrary(w http.ResponseWriter, r *http.Request, id in
 		return
 	}
 	if body.CategoryId == 0 {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "name the library it goes to")
+		s.badRequest(w, "name the library it goes to")
 		return
 	}
 	result, refusal, err := s.libraryMover.MoveWorkToLibrary(r.Context(), LibraryMoveRequest{
@@ -81,7 +81,7 @@ func (s *Server) BulkMoveWorksToLibrary(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if body.CategoryId == 0 {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "name the library they go to")
+		s.badRequest(w, "name the library they go to")
 		return
 	}
 	rootFolderIDs, categoryIDs, err := s.sectionVisibility(access, body.LibraryId, derefOr(body.WholeLibrary, false), body.SectionId, settings.PermissionRead)
@@ -90,14 +90,18 @@ func (s *Server) BulkMoveWorksToLibrary(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	selection := BulkSelection{
-		RootFolderIDs: rootFolderIDs, CategoryIDs: categoryIDs, IDs: derefOr(body.Ids, nil), ExcludedIDs: derefOr(body.ExcludedIds, nil),
-		Fresh: derefOr(body.Fresh, false), Wanted: derefOr(body.Wanted, false), CutoffUnmet: derefOr(body.CutoffUnmet, false),
-		Where: derefOr(body.Where, ""), AboveRating: derefOr(body.AboveRating, false), OwnProfile: derefOr(body.OwnProfile, false), MediaType: derefOr(body.MediaType, ""),
-		PersonID: derefOr(body.PersonId, 0), FavoriteUserID: favoriteViewer(body.Favorite, access),
+		WorksFilter: WorksFilter{
+			RootFolderIDs: rootFolderIDs, CategoryIDs: categoryIDs,
+			Fresh: derefOr(body.Fresh, false), Wanted: derefOr(body.Wanted, false), CutoffUnmet: derefOr(body.CutoffUnmet, false),
+			Where: derefOr(body.Where, ""), AboveRating: derefOr(body.AboveRating, false), OwnProfile: derefOr(body.OwnProfile, false),
+			MediaType: derefOr(body.MediaType, ""), PersonID: derefOr(body.PersonId, 0), FavoriteUserID: favoriteViewer(body.Favorite, access),
+		},
+		IDs: derefOr(body.Ids, nil), ExcludedIDs: derefOr(body.ExcludedIds, nil), From: derefOr(body.From, ""),
 	}
-	selection.Watched, selection.WatchPairs = s.watchFilterOf(r.Context(), access, enumString(body.Watched))
-	if selection.TagIDs, selection.ExcludedTagIDs, err = parseTagChips(derefOr(body.Tags, "")); err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "tags must be tag ids, a negative one to leave out")
+	if !s.completeSelection(w, r, access, &selection, selectionQuery{
+		libraryID: body.LibraryId, whole: derefOr(body.WholeLibrary, false), tags: derefOr(body.Tags, ""), level: derefOr(body.Level, ""),
+		status: enumString(body.Status), watched: enumString(body.Watched), sort: enumString(body.Sort),
+	}) {
 		return
 	}
 	result, err := s.libraryMover.MoveSelectionToLibrary(r.Context(), selection, LibraryMoveRequest{
@@ -135,7 +139,7 @@ func (s *Server) MoveJobBack(w http.ResponseWriter, r *http.Request, id int64) {
 
 func (s *Server) libraryMoverAvailable(w http.ResponseWriter) bool {
 	if s.libraryMover == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "moving between libraries is not available")
+		s.unavailable(w, "moving between libraries is not available")
 		return false
 	}
 	return true

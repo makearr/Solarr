@@ -41,13 +41,7 @@ func (s *Server) CreateExclusionPattern(w http.ResponseWriter, r *http.Request) 
 
 	created, err := s.auth.Settings.CreateExclusionPattern(r.Context(), exclusionPatternFromWrite(body))
 	if err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The pattern has problems", problems.Report("the pattern", "Nothing was created."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The pattern has problems", "the pattern", "Nothing was created.")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusCreated, exclusionPatternView(created))
@@ -72,7 +66,7 @@ func (s *Server) UpdateExclusionPattern(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 		if errors.Is(err, settings.ErrNotFound) {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such pattern")
+			s.notFound(w, "no such pattern")
 			return
 		}
 		writeError(w, s.logger, err)
@@ -81,7 +75,7 @@ func (s *Server) UpdateExclusionPattern(w http.ResponseWriter, r *http.Request, 
 
 	updated, ok := s.auth.Settings.Snapshot().ExclusionPattern(id)
 	if !ok {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such pattern")
+		s.notFound(w, "no such pattern")
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, exclusionPatternView(updated))
@@ -95,7 +89,7 @@ func (s *Server) DeleteExclusionPattern(w http.ResponseWriter, r *http.Request, 
 	}
 	if err := s.auth.Settings.DeleteExclusionPattern(r.Context(), id); err != nil {
 		if errors.Is(err, settings.ErrNotFound) {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such pattern")
+			s.notFound(w, "no such pattern")
 			return
 		}
 		writeError(w, s.logger, err)

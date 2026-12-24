@@ -15,10 +15,9 @@ import { useMediaTypes, type MediaTypeInfo } from "@/lib/useMediaTypes";
 import { usePreference } from "@/lib/usePreference";
 import { LetterRail } from "@/ui/LetterRail";
 import { NarrowedViewChip } from "@/ui/NarrowedViewChip";
-import { whereWithTitle, type FilterField } from "@/list/customFilter";
+import type { FilterField } from "@/list/customFilter";
 import { ListTable, type Column } from "@/list/ListTable";
 import { PosterGrid } from "@/list/PosterGrid";
-import type { SelectionRequest } from "@/list/selection";
 import { useGridMetrics } from "@/list/useGridMetrics";
 import { useLibraryList } from "@/list/useLibraryList";
 import { useNarrow } from "@/list/useNarrow";
@@ -38,13 +37,14 @@ import {
   POSTER_WIDTHS, PosterOptionsMenu, RowActions, posterRowHeight, workEntry, type IndexView, type PosterOptions,
 } from "../IndexViews";
 import { formatBytes } from "../Queue";
-import { STATUS_PRESETS, statusFilter } from "@/lib/statusPresets";
+import { STATUS_PRESETS } from "@/lib/statusPresets";
 import { TagChips } from "../TagChips";
 import { WatchBadge } from "../WatchBadge";
 import { PersonFilter } from "../PersonFilter";
 import { BulkEditWork } from "./EditWork";
 import { LibraryMoveDialog } from "./LibraryMoveDialog";
 import { formatMinutes } from "./workFormat";
+import { bulkSelection, SECTION_PREFIX, worksFilter, type BulkSelection } from "./worksFilter";
 import { VirtualWall } from "../VirtualWall";
 
 type Work = components["schemas"]["Work"];
@@ -105,36 +105,8 @@ function sortChoicesOf(info: MediaTypeInfo | undefined): [string, string][] {
 }
 
 
-function watchedFilter(value: string | undefined): "yes" | "no" | "in_progress" | undefined {
-  return value === "yes" || value === "no" || value === "in_progress" ? value : undefined;
-}
-
 /** The most changed works the server lists for an Undo (apiserver.MaxUndoIDs); above it no Undo is offered. */
 const MAX_UNDO_WORKS = 5000;
-
-// Selection is a query, never a fetched list of ids (section 21.7).
-function selectionBody(request: SelectionRequest) {
-  if (request.kind === "ids") return { ids: request.ids };
-  const categoryId = request.filters.category_id;
-  return {
-    category_id: categoryId ? Number(categoryId) : undefined,
-    excluded_ids: request.excluded,
-    fresh: request.filters.fresh === "1" ? true : undefined,
-    where: whereWithTitle(request.filters.where, request.filters.q),
-    tags: request.filters.tags || undefined,
-    person_id: request.filters.person ? Number(request.filters.person) : undefined,
-    favorite: request.filters.favorite === "only" ? true : undefined,
-    watched: watchedFilter(request.filters.watched),
-    status: statusFilter(request.filters.status),
-    above_rating: String(request.filters.above_rating) === "1" ? true : undefined,
-    own_profile: String(request.filters.own_profile) === "1" ? true : undefined,
-    whole_library: request.filters.whole_library === "1" ? true : undefined,
-    media_type: request.filters.type?.startsWith(SECTION_PREFIX) ? undefined : request.filters.type || undefined,
-    section_id: request.filters.type?.startsWith(SECTION_PREFIX) ? Number(request.filters.type.slice(SECTION_PREFIX.length)) : undefined,
-  };
-}
-
-const SECTION_PREFIX = "section:";
 
 /** A type chip's key and name: the type's, or the section's kind where the library holds several sections of the type. */
 function typeChoice(entry: { id: number; media_type: string; kind?: string }, types: readonly { media_type: string }[], info: MediaTypeInfo | undefined): { key: string; label: string } {
@@ -220,22 +192,9 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
         params: {
           query: {
             cursor, limit: 100, category_id: Number(categoryId),
-            fresh: query.filters.fresh === "1" ? true : undefined,
-            where: whereWithTitle(query.filters.where, query.filters.q),
             sort: query.sort ?? defaultSort,
             dir: query.direction === "desc" ? "desc" : undefined,
-            from: query.filters.from || undefined,
-            tags: query.filters.tags || undefined,
-            person_id: query.filters.person ? Number(query.filters.person) : undefined,
-            favorite: query.filters.favorite === "only" ? true : undefined,
-            watched: watchedFilter(query.filters.watched),
-            status: statusFilter(query.filters.status),
-            above_rating: String(query.filters.above_rating) === "1" ? true : undefined,
-            own_profile: String(query.filters.own_profile) === "1" ? true : undefined,
-            whole_library: wholeLibrary || undefined,
-            media_type: chosenType || undefined,
-            section_id: chosenSection,
-            level: query.filters.level || undefined,
+            ...worksFilter(query.filters),
           },
         },
         signal,
@@ -350,7 +309,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
       </Toolbar>
       {!list.selectionIsEmpty && list.selectionRequest && library?.permission === "manage" && (
         <BulkBar
-          request={list.selectionRequest}
+          selection={bulkSelection(list.selectionRequest, listView.query)}
           count={list.selectionCount}
           info={info}
           libraryId={Number(categoryId)}
@@ -449,14 +408,14 @@ function buildColumns(info: MediaTypeInfo | undefined, categoryId: string, hidde
 
 /** Sonarr's and Radarr's editor for the selection: monitor, edit, and for chosen works a monitor option or removal. */
 function BulkBar({
-  request,
+  selection,
   count,
   info,
   libraryId,
   explicitIds,
   onDone,
 }: {
-  request: SelectionRequest;
+  selection: BulkSelection;
   count: number | null;
   info: MediaTypeInfo | undefined;
   libraryId: number;
@@ -485,7 +444,7 @@ function BulkBar({
   // works that really changed, never the original selection. Past what the server lists the change asks first.
   const applyMonitored = useMutation({
     mutationFn: async (monitored: boolean) => {
-      const { data, error } = await api.POST("/works/bulk/monitor", { body: { ...selectionBody(request), monitored } });
+      const { data, error } = await api.POST("/works/bulk/monitor", { body: { ...selection, monitored } });
       if (error) throw error;
       return { monitored, stopped: data.stopped === true, matched: data.count, changedIds: data.changed_ids, undoable: !data.changed_ids_omitted && data.changed_ids.length > 0 };
     },
@@ -507,7 +466,7 @@ function BulkBar({
   });
   const setMonitored = useMutation({
     mutationFn: async (monitored: boolean) => {
-      const { data, error } = await api.POST("/works/bulk/monitor", { body: { ...selectionBody(request), monitored, preview: true } });
+      const { data, error } = await api.POST("/works/bulk/monitor", { body: { ...selection, monitored, preview: true } });
       if (error) throw error;
       if (data.count <= MAX_UNDO_WORKS) {
         applyMonitored.mutate(monitored);
@@ -525,7 +484,7 @@ function BulkBar({
   // A monitor option goes through the bulk edit, so "select all matching" reaches every work, counted first.
   const optionPreview = useMutation({
     mutationFn: async () => {
-      const { data, error } = await api.POST("/works/bulk/edit", { body: { ...selectionBody(request), monitor_option: option, preview: true } });
+      const { data, error } = await api.POST("/works/bulk/edit", { body: { ...selection, monitor_option: option, preview: true } });
       if (error) throw error;
       return data.count;
     },
@@ -534,7 +493,7 @@ function BulkBar({
   const apply = useMutation({
     mutationFn: async () => {
       if (confirm?.kind === "option") {
-        const { data, error } = await api.POST("/works/bulk/edit", { body: { ...selectionBody(request), monitor_option: confirm.option } });
+        const { data, error } = await api.POST("/works/bulk/edit", { body: { ...selection, monitor_option: confirm.option } });
         if (error) throw error;
         if (data.stopped) showToast({ message: t("workIndex.stoppedAfter", { count: data.count }) });
         return;
@@ -595,7 +554,7 @@ function BulkBar({
       {progress && <span className="text-ink-muted">{progress}</span>}
       {movingLibrary && info && (
         <LibraryMoveDialog
-          subject={{ selection: selectionBody(request), count: count ?? explicitIds.length }}
+          subject={{ selection, count: count ?? explicitIds.length }}
           mediaType={info.key}
           fromLibraryId={libraryId}
           onClose={() => setMovingLibrary(false)}
@@ -607,7 +566,7 @@ function BulkBar({
       )}
       {editing && (
         <BulkEditWork
-          selection={selectionBody(request)}
+          selection={selection}
           info={info}
           onClose={() => setEditing(false)}
           onDone={() => {

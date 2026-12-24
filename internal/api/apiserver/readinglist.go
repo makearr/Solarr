@@ -23,7 +23,7 @@ func (s *Server) PreviewReadingList(w http.ResponseWriter, r *http.Request, id i
 		return
 	}
 	if s.readingLists == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "reading lists are not available")
+		s.unavailable(w, "reading lists are not available")
 		return
 	}
 	if _, err := s.libraryFor(r, id); err != nil {

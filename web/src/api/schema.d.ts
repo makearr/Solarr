@@ -18609,6 +18609,20 @@ export interface operations {
                      * @enum {string}
                      */
                     watched?: "yes" | "no" | "in_progress";
+                    /**
+                     * @description The list's status filter.
+                     * @enum {string}
+                     */
+                    status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
+                    /** @description The library level the list was of, which may show only some kinds of work. */
+                    level?: string;
+                    /** @description The letter the list was started at; needs sort. */
+                    from?: string;
+                    /**
+                     * @description With from, the ordering the letter is of.
+                     * @enum {string}
+                     */
+                    sort?: "title" | "artist";
                     /** @default false */
                     whole_library?: boolean;
                     /**
@@ -22615,6 +22629,20 @@ export interface operations {
                      */
                     watched?: "yes" | "no" | "in_progress";
                     /**
+                     * @description The list's status filter.
+                     * @enum {string}
+                     */
+                    status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
+                    /** @description The library level the list was of, which may show only some kinds of work. */
+                    level?: string;
+                    /** @description The letter the list was started at; needs sort. */
+                    from?: string;
+                    /**
+                     * @description With from, the ordering the letter is of.
+                     * @enum {string}
+                     */
+                    sort?: "title" | "artist";
+                    /**
                      * @description The selection is of the library's All list.
                      * @default false
                      */
@@ -22697,6 +22725,20 @@ export interface operations {
                      * @enum {string}
                      */
                     watched?: "yes" | "no" | "in_progress";
+                    /**
+                     * @description The list's status filter.
+                     * @enum {string}
+                     */
+                    status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
+                    /** @description The library level the list was of, which may show only some kinds of work. */
+                    level?: string;
+                    /** @description The letter the list was started at; needs sort. */
+                    from?: string;
+                    /**
+                     * @description With from, the ordering the letter is of.
+                     * @enum {string}
+                     */
+                    sort?: "title" | "artist";
                     /** @default false */
                     whole_library?: boolean;
                     /**

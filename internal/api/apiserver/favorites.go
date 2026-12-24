@@ -24,11 +24,11 @@ var favoriteSubjects = map[gen.FavoriteSubject]bool{
 // favoriteCaller answers the caller's user id; false means the answer was written.
 func (s *Server) favoriteCaller(w http.ResponseWriter, r *http.Request, subjectType gen.FavoriteSubject) (int64, bool) {
 	if s.favorites == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "favorites are not available")
+		s.unavailable(w, "favorites are not available")
 		return 0, false
 	}
 	if !favoriteSubjects[subjectType] {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "this kind of thing cannot be a favorite")
+		s.badRequest(w, "this kind of thing cannot be a favorite")
 		return 0, false
 	}
 	access, err := authz.FromContext(r.Context())

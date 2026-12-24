@@ -19,7 +19,7 @@ func (s *Server) GetFilePreview(w http.ResponseWriter, r *http.Request, _ int64,
 func (s *Server) routeGetFilePreview(w http.ResponseWriter, r *http.Request) {
 	kind := chi.URLParam(r, "kind")
 	if kind != previewstore.Frame && kind != previewstore.Sheet {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a preview is frame or sheet")
+		s.badRequest(w, "a preview is frame or sheet")
 		return
 	}
 	// Any file the caller may read: a document or an audio file simply has no picture (204), like a video not yet previewed.

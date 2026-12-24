@@ -37,7 +37,7 @@ func (s *Server) PreviewLibraryQuality(w http.ResponseWriter, r *http.Request, i
 		return
 	}
 	if s.qualityPreview == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the quality preview is not available")
+		s.unavailable(w, "the quality preview is not available")
 		return
 	}
 	var body gen.LibraryQualityWrite

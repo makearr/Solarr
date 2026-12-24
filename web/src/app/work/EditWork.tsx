@@ -16,6 +16,7 @@ import { Dialog } from "@/ui/Dialog";
 
 import { useLibraryQuality } from "../LibraryTargetSelect";
 import { TagPicker } from "../TagChips";
+import type { BulkSelection } from "./worksFilter";
 
 type Work = components["schemas"]["WorkDetail"];
 
@@ -269,15 +270,6 @@ function EditLoadedWork({ id, onClose }: { id: number; onClose: () => void }) {
   const info = useMediaTypes().find((entry) => entry.key === work.data?.media_type);
   if (!work.data) return null;
   return <EditWork work={work.data} info={info} onClose={onClose} />;
-}
-
-/** A selection as POST /works/bulk/edit takes it. */
-export interface BulkSelection {
-  ids?: number[];
-  category_id?: number;
-  excluded_ids?: number[];
-  fresh?: boolean;
-  where?: string;
 }
 
 /** Radarr's and Sonarr's Edit selected: what the dialog sets is applied to every work of the selection after the count

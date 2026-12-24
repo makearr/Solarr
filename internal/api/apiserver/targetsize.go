@@ -56,7 +56,7 @@ func (s *Server) GetCategoryTargetSize(w http.ResponseWriter, r *http.Request, i
 		return
 	}
 	if s.fileRates == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "file sizes are not available")
+		s.unavailable(w, "file sizes are not available")
 		return
 	}
 	out := gen.CategoryTargetSize{FurthestBelow: []gen.TargetSizeFile{}, FurthestAbove: []gen.TargetSizeFile{}, SizeDistribution: []gen.TargetSizeBin{}}
@@ -76,6 +76,7 @@ func (s *Server) GetCategoryTargetSize(w http.ResponseWriter, r *http.Request, i
 		writeError(w, s.logger, err)
 		return
 	}
+	rows = onlyViewable(r.Context(), s, access, rows, func(row FileRateView) int64 { return row.WorkID })
 	type judged struct {
 		row   FileRateView
 		ratio float64

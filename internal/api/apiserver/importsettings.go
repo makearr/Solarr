@@ -2,14 +2,12 @@ package apiserver
 
 import (
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 // GetImportSettings answers ADR-48's commit threshold, a scalar policy read directly from settings.Cache like GetNetworkSettings.
@@ -28,14 +26,14 @@ func (s *Server) UpdateImportSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxSetupBody))
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxUserBody))
 	var body gen.UpdateImportSettingsJSONRequestBody
 	// The threshold decodes to 0 when absent, which would commit everything: its presence is read apart.
 	var sent struct {
 		AutoCommitConfidence *float64 `json:"auto_commit_confidence"`
 	}
 	if err != nil || json.Unmarshal(raw, &body) != nil || json.Unmarshal(raw, &sent) != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the import settings could not be read")
+		s.badRequest(w, "the import settings could not be read")
 		return
 	}
 
@@ -66,13 +64,7 @@ func (s *Server) UpdateImportSettings(w http.ResponseWriter, r *http.Request) {
 // writeImportSettingsError reports ADR-44 validation problems as a 400 and
 // anything else as itself.
 func (s *Server) writeImportSettingsError(w http.ResponseWriter, err error) {
-	var problems config.Problems
-	if errors.As(err, &problems) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"The import settings have problems", problems.Report("the import settings", "Nothing was changed."))
-		return
-	}
-	writeError(w, s.logger, err)
+	s.writeSettingsProblem(w, err, "The import settings have problems", "the import settings", "Nothing was changed.")
 }
 
 func (s *Server) importSettingsView() gen.ImportSettings {

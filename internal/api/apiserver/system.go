@@ -2,7 +2,6 @@ package apiserver
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -12,7 +11,6 @@ import (
 	"github.com/makearr/Solarr/internal/api/auth"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/platform/config"
 )
 
 // BuildInfo is what the About endpoint reports (section 13).
@@ -149,18 +147,12 @@ func (s *Server) SetMyTier(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Tier string `json:"tier"`
 	}
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with tier") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with tier") {
 		return
 	}
 
 	if err := s.auth.Settings.SetUserTier(r.Context(), access.UserID(), settings.Tier(body.Tier)); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The tier has problems", problems.Report("the tier", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The tier has problems", "the tier", "Nothing was changed.")
 		return
 	}
 
@@ -176,7 +168,7 @@ func (s *Server) SetMyTier(w http.ResponseWriter, r *http.Request) {
 	snapshot := s.auth.Settings.Snapshot()
 	user, ok := snapshot.User(access.UserID())
 	if !ok {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such user")
+		s.notFound(w, "no such user")
 		return
 	}
 	// The whole Me, as GET /me answers it.
@@ -245,19 +237,19 @@ func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request, userID int
 		Name      string     `json:"name"`
 		ExpiresAt *time.Time `json:"expires_at"`
 	}
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with name") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with name") {
 		return
 	}
 	name := strings.TrimSpace(body.Name)
 	if name == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a name is required")
+		s.badRequest(w, "a name is required")
 		return
 	}
 	var expires time.Time
 	if body.ExpiresAt != nil {
 		expires = *body.ExpiresAt
 		if !expires.After(s.wall.Now()) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "expires_at must be in the future; leave it out for a key that never expires")
+			s.badRequest(w, "expires_at must be in the future; leave it out for a key that never expires")
 			return
 		}
 	}
@@ -380,18 +372,12 @@ func (s *Server) SetMyPreference(w http.ResponseWriter, r *http.Request, key str
 	var body struct {
 		Value string `json:"value"`
 	}
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with value") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with value") {
 		return
 	}
 
 	if err := s.auth.Settings.SetUserPreference(r.Context(), access.UserID(), key, body.Value); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"The preference has problems", problems.Report("the preference", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "The preference has problems", "the preference", "Nothing was changed.")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

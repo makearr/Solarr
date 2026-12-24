@@ -108,12 +108,7 @@ func (s *Server) SetDiscoverSettings(w http.ResponseWriter, r *http.Request) {
 		ClassicAgeYears: int64(body.ClassicAgeYears), MinRating: body.MinRating, MinVotes: body.MinVotes, AutoAddPerDay: int64(body.AutoAddPerDay), AutoAddSearch: body.AutoAddSearch,
 	}
 	if err := s.auth.Settings.SetDiscoverGlobal(r.Context(), s.auth.Clock, global); err != nil {
-		var problems config.Problems
-		if errors.As(err, &problems) {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report("the Discover settings", "Nothing was changed."))
-			return
-		}
-		writeError(w, s.logger, err)
+		s.writeSettingsProblem(w, err, "Bad request", "the Discover settings", "Nothing was changed.")
 		return
 	}
 	if global.Enabled && !s.queueDiscoverRefresh(w, r, 0) {
@@ -155,11 +150,11 @@ func (s *Server) SetLibraryDiscoverSettings(w http.ResponseWriter, r *http.Reque
 	err := s.auth.Settings.SetLibraryDiscover(r.Context(), one)
 	var problems config.Problems
 	if errors.As(err, &problems) {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report("the Discover settings", "Nothing was changed."))
+		s.badRequest(w, problems.Report("the Discover settings", "Nothing was changed."))
 		return
 	}
 	if errors.Is(err, settings.ErrNotFound) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such library")
+		s.notFound(w, "no such library")
 		return
 	}
 	if err != nil {
@@ -200,7 +195,7 @@ func (s *Server) PreviewLibraryDiscoverAutoAdd(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if _, err := s.auth.Settings.LibraryDiscover(r.Context(), categoryID); errors.Is(err, settings.ErrNotFound) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such library")
+		s.notFound(w, "no such library")
 		return
 	} else if err != nil {
 		writeError(w, s.logger, err)
@@ -208,11 +203,11 @@ func (s *Server) PreviewLibraryDiscoverAutoAdd(w http.ResponseWriter, r *http.Re
 	}
 	one := libraryDiscoverOf(categoryID, body, s.auth.Settings.Snapshot().DiscoverGlobal())
 	if problems := settings.ValidateLibraryDiscover(one); len(problems) > 0 {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report("the Discover settings", "Nothing was changed."))
+		s.badRequest(w, problems.Report("the Discover settings", "Nothing was changed."))
 		return
 	}
 	if s.discoverPreviewer == nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "auto-add preview is not available")
+		s.notFound(w, "auto-add preview is not available")
 		return
 	}
 	items, err := s.discoverPreviewer.PreviewDiscoverAutoAdd(r.Context(), one)

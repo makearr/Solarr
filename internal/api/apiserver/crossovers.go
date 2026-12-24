@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/go-chi/chi/v5"
-
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -35,7 +33,7 @@ var ErrNoCrossover = errors.New("apiserver: no such crossover")
 
 func (s *Server) crossoversAvailable(w http.ResponseWriter) bool {
 	if s.crossovers == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "crossovers are not available")
+		s.unavailable(w, "crossovers are not available")
 		return false
 	}
 	return true
@@ -43,7 +41,7 @@ func (s *Server) crossoversAvailable(w http.ResponseWriter) bool {
 
 func (s *Server) writeCrossoverError(w http.ResponseWriter, err error) {
 	if errors.Is(err, ErrNoCrossover) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such crossover")
+		s.notFound(w, "no such crossover")
 		return
 	}
 	writeError(w, s.logger, err)
@@ -97,11 +95,11 @@ func (s *Server) CreateCrossover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body gen.CrossoverWrite
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a name, a library and its episodes") {
+	if !s.decodeBody(w, r, maxImportBody, &body, "expected a name, a library and its episodes") {
 		return
 	}
 	if body.Name == "" || body.CategoryId == nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "expected a name, a library and its episodes")
+		s.badRequest(w, "expected a name, a library and its episodes")
 		return
 	}
 	access, err := authz.FromContext(r.Context())
@@ -185,11 +183,11 @@ func (s *Server) UpdateCrossover(w http.ResponseWriter, r *http.Request, id int6
 		return
 	}
 	var body gen.CrossoverWrite
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a name and the episodes") {
+	if !s.decodeBody(w, r, maxImportBody, &body, "expected a name and the episodes") {
 		return
 	}
 	if body.Name == "" {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "expected a name and the episodes")
+		s.badRequest(w, "expected a name and the episodes")
 		return
 	}
 	event, err := s.crossovers.Update(r.Context(), id, body.Name, body.PartIds)
@@ -218,7 +216,7 @@ func (s *Server) MonitorCrossover(w http.ResponseWriter, r *http.Request, id int
 		return
 	}
 	var body gen.MonitorCrossoverJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected monitored") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected monitored") {
 		return
 	}
 	event, err := s.crossovers.Monitor(r.Context(), id, body.Monitored)
@@ -256,11 +254,11 @@ func (s *Server) LinkSameContent(w http.ResponseWriter, r *http.Request, id int6
 		return
 	}
 	var body gen.LinkSameContentJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected another episode") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected another episode") {
 		return
 	}
 	if body.PartId == id {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "expected another episode")
+		s.badRequest(w, "expected another episode")
 		return
 	}
 	if err := s.crossovers.Link(r.Context(), id, body.PartId); err != nil {
@@ -288,11 +286,11 @@ func (s *Server) MarkNotSameContent(w http.ResponseWriter, r *http.Request, id i
 		return
 	}
 	var body gen.MarkNotSameContentJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected another episode") {
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected another episode") {
 		return
 	}
 	if body.PartId == id {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "expected another episode")
+		s.badRequest(w, "expected another episode")
 		return
 	}
 	if err := s.crossovers.NotSame(r.Context(), id, body.PartId); err != nil {
@@ -303,9 +301,8 @@ func (s *Server) MarkNotSameContent(w http.ResponseWriter, r *http.Request, id i
 }
 
 func (s *Server) routeCrossoverID(w http.ResponseWriter, r *http.Request, handle func(http.ResponseWriter, *http.Request, int64)) {
-	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, err := parsePathID(w, s, r, "id", "an id must be a number")
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "an id must be a number")
 		return
 	}
 	handle(w, r, id)
@@ -314,7 +311,7 @@ func (s *Server) routeCrossoverID(w http.ResponseWriter, r *http.Request, handle
 func (s *Server) routeListCrossovers(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.URL.Query().Get("category_id"), 10, 64)
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category_id must be a number")
+		s.badRequest(w, "category_id must be a number")
 		return
 	}
 	cursor, limit := pageParams(r)
@@ -325,7 +322,7 @@ func (s *Server) routeUnlinkSameContent(w http.ResponseWriter, r *http.Request) 
 	s.routeCrossoverID(w, r, func(w http.ResponseWriter, r *http.Request, id int64) {
 		other, err := strconv.ParseInt(r.URL.Query().Get("part_id"), 10, 64)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "part_id must be a number")
+			s.badRequest(w, "part_id must be a number")
 			return
 		}
 		s.UnlinkSameContent(w, r, id, gen.UnlinkSameContentParams{PartId: other})

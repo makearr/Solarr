@@ -4,10 +4,7 @@ import (
 	"cmp"
 	"context"
 	"net/http"
-	"strconv"
 	"time"
-
-	"github.com/go-chi/chi/v5"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
@@ -56,18 +53,15 @@ func artworkSizeSuffix(size *string) string {
 var validArtworkSizes = map[string]bool{"thumb": true, "small": true, "full": true, "original": true}
 
 func (s *Server) routeGetWorkArtwork(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, err := parsePathID(w, s, r, "id", "a work id must be a number")
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "a work id must be a number")
 		return
 	}
 
 	var params gen.GetWorkArtworkParams
 	if raw := r.URL.Query().Get("size"); raw != "" {
 		if !validArtworkSizes[raw] {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "size must be one of thumb, small, full, original")
+			s.badRequest(w, "size must be one of thumb, small, full, original")
 			return
 		}
 		size := gen.GetWorkArtworkParamsSize(raw)
@@ -86,8 +80,7 @@ func (s *Server) GetWorkArtwork(w http.ResponseWriter, r *http.Request, id int64
 	}
 
 	if s.artwork == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "artwork is not available")
+		s.unavailable(w, "artwork is not available")
 		return
 	}
 
@@ -106,7 +99,7 @@ func (s *Server) GetWorkArtwork(w http.ResponseWriter, r *http.Request, id int64
 	}
 	if (!sharesAnID(rootFolderIDs, row.RootFolderIDs) && !sharesAnID(categoryIDs, row.CategoryIDs)) ||
 		s.keptFromWork(r.Context(), access, id) {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no cover art for this work")
+		s.notFound(w, "no cover art for this work")
 		return
 	}
 
@@ -118,7 +111,7 @@ func (s *Server) GetWorkArtwork(w http.ResponseWriter, r *http.Request, id int64
 	}
 	if !row.Found {
 		if row.LeadPersonID == nil {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no cover art for this work")
+			s.notFound(w, "no cover art for this work")
 			return
 		}
 		person, err := s.artwork.GetPersonArtwork(r.Context(), *row.LeadPersonID)
@@ -127,13 +120,13 @@ func (s *Server) GetWorkArtwork(w http.ResponseWriter, r *http.Request, id int64
 			return
 		}
 		if !person.Found {
-			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no cover art for this work")
+			s.notFound(w, "no cover art for this work")
 			return
 		}
 		cacheKey = person.CacheKey
 	}
 
-	size := s.artworkSize(w, r, sizeParam(params.Size), firstOf(row.SourceURL, row.PosterURL))
+	size := s.artworkSize(w, r, sizeParam(params.Size), cmp.Or(row.SourceURL, row.PosterURL))
 	if size == nil {
 		return
 	}
@@ -142,7 +135,7 @@ func (s *Server) GetWorkArtwork(w http.ResponseWriter, r *http.Request, id int64
 		// The DB row exists but the cache file does not -- a cache wipe between
 		// Record and now, not a caller error. Same 404 either way: the image is
 		// not available right now, and a future sweep is what fixes it.
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no cover art for this work")
+		s.notFound(w, "no cover art for this work")
 		return
 	}
 	defer func() { _ = file.Close() }()
@@ -153,18 +146,15 @@ func (s *Server) GetWorkArtwork(w http.ResponseWriter, r *http.Request, id int64
 }
 
 func (s *Server) routeGetPersonArtwork(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, err := parsePathID(w, s, r, "id", "a person id must be a number")
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-			"Bad request", "a person id must be a number")
 		return
 	}
 
 	var params gen.GetPersonArtworkParams
 	if raw := r.URL.Query().Get("size"); raw != "" {
 		if !validArtworkSizes[raw] {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "size must be one of thumb, small, full, original")
+			s.badRequest(w, "size must be one of thumb, small, full, original")
 			return
 		}
 		size := gen.GetPersonArtworkParamsSize(raw)
@@ -181,8 +171,7 @@ func (s *Server) GetPersonArtwork(w http.ResponseWriter, r *http.Request, id int
 		return
 	}
 	if s.artwork == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-			"Unavailable", "artwork is not available")
+		s.unavailable(w, "artwork is not available")
 		return
 	}
 
@@ -192,7 +181,7 @@ func (s *Server) GetPersonArtwork(w http.ResponseWriter, r *http.Request, id int
 		return
 	}
 	if !row.Found {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no image for this person")
+		s.notFound(w, "no image for this person")
 		return
 	}
 
@@ -202,7 +191,7 @@ func (s *Server) GetPersonArtwork(w http.ResponseWriter, r *http.Request, id int
 	}
 	file, contentType, err := s.openLibraryImage(row.CacheKey, artworkSizeSuffix(size))
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no image for this person")
+		s.notFound(w, "no image for this person")
 		return
 	}
 	defer func() { _ = file.Close() }()
@@ -225,13 +214,6 @@ func sizeParam[T ~string](asked *T) string {
 		return ""
 	}
 	return string(*asked)
-}
-
-func firstOf(first, second string) string {
-	if first != "" {
-		return first
-	}
-	return second
 }
 
 // artworkSize is the stored size to serve; at size original the provider's own picture is streamed when there is one and the stored full size answers otherwise, nil once the original was served.

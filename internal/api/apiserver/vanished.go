@@ -24,12 +24,12 @@ func (s *Server) AcceptVanishedFiles(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	if s.vanishedFiles == nil {
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "scans are not available")
+		s.unavailable(w, "scans are not available")
 		return
 	}
 	folder, found := s.auth.Settings.Snapshot().RootFolder(id)
 	if !found {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such root folder")
+		s.notFound(w, "no such root folder")
 		return
 	}
 	marked, err := s.vanishedFiles.Accept(r.Context(), id)
