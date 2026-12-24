@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/moving/mover"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
@@ -114,15 +115,10 @@ func (r TagRestoreJob) restoreFile(ctx context.Context, run *tagRun, payload Tag
 		return err
 	}
 	file.RelPath = relPath
-	filePath, err := mover.RootRelativePath(j.config.FS, root.Path, relPath)
-	if err != nil {
+	filePath, info, lookErr := j.locate(root.Path, relPath)
+	if lookErr != nil {
 		run.failed++
-		return nil
-	}
-	info, statErr := j.config.FS.Lstat(filePath)
-	if statErr != nil {
-		run.failed++
-		j.config.Logger.WarnContext(ctx, "tags not restored: the file is not there", slog.Int64("media_object_id", file.MediaObjectID), slog.Any("error", statErr))
+		j.config.Logger.WarnContext(ctx, "tags not restored: the file is not there", slog.Int64("media_object_id", file.MediaObjectID), slog.Any("error", lookErr))
 		return nil
 	}
 	edit := mediatool.TagEdit{Change: map[string]mediatool.TagChange{}}
@@ -136,14 +132,14 @@ func (r TagRestoreJob) restoreFile(ctx context.Context, run *tagRun, payload Tag
 			edit.Change[one.Field] = mediatool.TagChange{Expect: one.After, To: one.Before}
 		}
 	}
-	planned, ready := j.prepare(ctx, run, file, filePath, root.Options, edit, info, statErr)
+	planned, ready := j.prepare(ctx, run, file, filePath, root.Options, edit, info, nil)
 	if !ready {
 		return nil
 	}
 	return j.commit(ctx, run, "", []plannedWrite{planned}, func(_ int, result mediatool.TagResult, _ bool) error {
 		if result.Err != nil {
 			j.config.Logger.WarnContext(ctx, "tags not restored", slog.Int64("media_object_id", file.MediaObjectID), slog.Any("error", result.Err))
-			return nil
+			return nil //nolint:nilerr // commit counted it; one file must not stop the run
 		}
 		var done []int64
 		for _, one := range writes {
@@ -157,4 +153,14 @@ func (r TagRestoreJob) restoreFile(ctx context.Context, run *tagRun, payload Tag
 		}
 		return j.config.Log.SetUndone(ctx, payload.RunID, payload.RootFolderID, done, at)
 	})
+}
+
+// locate is the file a logged write points at, or why it cannot be read.
+func (j *TagWritebackJob) locate(rootPath, relPath string) (string, fsx.FileInfo, error) {
+	filePath, err := mover.RootRelativePath(j.config.FS, rootPath, relPath)
+	if err != nil {
+		return "", fsx.FileInfo{}, err
+	}
+	info, err := j.config.FS.Lstat(filePath)
+	return filePath, info, err
 }

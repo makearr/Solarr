@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
-	"github.com/makearr/Solarr/internal/api/apiserver"
 	"log/slog"
 	"path/filepath"
 	"time"
 
+	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
