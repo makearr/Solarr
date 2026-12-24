@@ -1,3 +1,4 @@
+import { underBase } from "@/lib/base";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp } from "lucide-react";
@@ -122,7 +123,7 @@ export function GeneralSettings() {
         </fieldset>
       </Card>
       <Card title={t("settings.assistant")} help={t("settings.assistantHelp")}>
-        <a href="/setup" className="inline-block rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink hover:border-accent">
+        <a href={underBase("/setup")} className="inline-block rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink hover:border-accent">
           {t("settings.assistantRun")}
         </a>
       </Card>

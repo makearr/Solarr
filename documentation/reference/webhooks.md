@@ -41,7 +41,8 @@ API: `/api/v1/webhooks` (list, add), `/webhooks/{id}` (replace, delete), `/webho
 Connections > Rules (administrators, advanced tier). A rule names one event, optional conditions (library, media type, tag, reason)
 and one webhook. It sends what the webhook does not already subscribe to; the webhook's own limits still apply (switched off, library
 list, adult libraries, tag limits). A webhook may subscribe to nothing and be used by rules alone. A webhook a rule sends to cannot
-be deleted.
+be deleted. A rule whose library or tag has been deleted or merged away is marked in the list as never matching; rules
+follow a library that is merged into another.
 
 - **Bounds**: at most 50 rules; each sends at most 30 messages an hour. There is no script action.
 - **No loops**: a rule only queues a delivery, and a delivery records no event. A receiver that calls an incoming webhook back can

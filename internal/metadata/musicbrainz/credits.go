@@ -27,6 +27,8 @@ const (
 	RoleMixer     = "mixer"
 	RoleDJMixer   = "djmixer"
 	RoleRemixer   = "remixer"
+	// RoleOriginalDate is no person: its Name is when the recording first came out, which on a compilation is not the release's date.
+	RoleOriginalDate = "originaldate"
 )
 
 // creditRoles maps MusicBrainz's relationship types; a writer is a composer, as Navidrome reads the writer tag.
@@ -54,8 +56,9 @@ type creditRelease struct {
 	Media     []struct {
 		Tracks []struct {
 			Recording struct {
-				ID        string           `json:"id"`
-				Relations []creditRelation `json:"relations"`
+				ID               string           `json:"id"`
+				FirstReleaseDate string           `json:"first-release-date"`
+				Relations        []creditRelation `json:"relations"`
 			} `json:"recording"`
 		} `json:"tracks"`
 	} `json:"media"`
@@ -92,6 +95,11 @@ func (d direct) ReleaseCredits(ctx context.Context, releaseMBID string) ([]Credi
 	for _, medium := range parsed.Media {
 		for _, track := range medium.Tracks {
 			collect(track.Recording.ID, track.Recording.Relations)
+			date := Credit{Recording: track.Recording.ID, Role: RoleOriginalDate, Name: track.Recording.FirstReleaseDate}
+			if date.Name != "" && !seen[date] {
+				seen[date] = true
+				credits = append(credits, date)
+			}
 		}
 	}
 	return credits, nil

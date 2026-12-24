@@ -1076,6 +1076,11 @@ type RecordingCreditAsked struct {
 	AskedAt   int64
 }
 
+type RecycleActor struct {
+	RecycleID int64
+	Actor     string
+}
+
 type RecycleBin struct {
 	ID                      int64
 	OriginalPath            string

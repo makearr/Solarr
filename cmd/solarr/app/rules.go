@@ -62,6 +62,15 @@ func (a ruleAdmin) check(ctx context.Context, rule settings.Rule) (config.Proble
 			bad("category_id", strconv.FormatInt(rule.CategoryID, 10), "a library")
 		}
 	}
+	if rule.TagID != 0 && !health {
+		_, found, err := library.NewPeople(a.p.library).TagName(ctx, rule.TagID)
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			bad("tag_id", strconv.FormatInt(rule.TagID, 10), "a tag")
+		}
+	}
 	if rule.MediaType != "" {
 		known := false
 		for _, descriptor := range a.p.media.Descriptors() {
@@ -90,8 +99,31 @@ func (a ruleAdmin) List(ctx context.Context) ([]apiserver.RuleInfo, error) {
 	out := make([]apiserver.RuleInfo, len(rules))
 	for index, rule := range rules {
 		out[index] = ruleInfo(rule)
+		if out[index].Broken, err = a.broken(ctx, rule); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
+}
+
+// broken names the conditions whose library or tag was deleted or merged away since the rule was saved.
+func (a ruleAdmin) broken(ctx context.Context, rule settings.Rule) ([]string, error) {
+	var gone []string
+	if rule.CategoryID != 0 {
+		if _, found := a.p.cache.Snapshot().Category(rule.CategoryID); !found {
+			gone = append(gone, "library")
+		}
+	}
+	if rule.TagID != 0 {
+		_, found, err := library.NewPeople(a.p.library).TagName(ctx, rule.TagID)
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			gone = append(gone, "tag")
+		}
+	}
+	return gone, nil
 }
 
 // Save implements apiserver.Rules.

@@ -9798,6 +9798,8 @@ export interface components {
             entries: components["schemas"]["RecycleBinEntry"][];
         };
         RecycleBinEntry: {
+            /** @description The job or user that recycled it, empty when not recorded. */
+            by: string;
             /** Format: int64 */
             id: number;
             original_path: string;
@@ -9962,6 +9964,21 @@ export interface components {
             /** Format: int64 */
             uploaded_bytes: number;
             preview?: components["schemas"]["RestorePreview"];
+            last?: components["schemas"]["RestoreDone"];
+        };
+        /** @description The newest restore that went through. */
+        RestoreDone: {
+            /** Format: date-time */
+            at: string;
+            /**
+             * Format: date-time
+             * @description When the backup was made; absent when it does not say.
+             */
+            taken_at?: string;
+            /** @description The folder holding the replaced databases. */
+            kept: string;
+            /** @description Searching waits until every library has been scanned again. */
+            search_held: boolean;
         };
         MetadataProviderInfo: {
             /** @description Requests sent in each of the last 24 hours, this hour last. */
@@ -12076,6 +12093,8 @@ export interface components {
             reason: string;
             /** Format: int64 */
             webhook_id: number;
+            /** @description Conditions naming something that is gone, so the rule can never match. */
+            readonly broken?: ("library" | "tag")[];
         };
         RuleRun: {
             /** Format: date-time */

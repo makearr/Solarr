@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -142,12 +143,42 @@ func TestRestore_PutsABackupIntoAFreshDataDirectory(t *testing.T) {
 				t.Errorf("%s.%s differs:\n%s\nwant\n%s", name, table, got[table], rows)
 			}
 		}
-		if _, err := os.Stat(reports[0].CorruptPath); err != nil {
+		if _, err := os.Stat(reports[0].ReplacedPath); err != nil {
 			t.Errorf("the replaced database was not kept: %v", err)
 		}
 	}
 	if pending, err := store.Pending(fsx.NewOS(), filepath.Join(paths.DBDir, store.RestoreDirName)); err != nil || pending != nil {
 		t.Errorf("still pending: %v %v", pending, err)
+	}
+	status, err := restorer{p: target.process}.Status(t.Context())
+	if err != nil || status.Last == nil || status.Last.Kept != filepath.Dir(reports[0].ReplacedPath) || status.Last.TakenAt.IsZero() || status.Last.SearchHeld {
+		t.Errorf("status = %+v, %v", status.Last, err)
+	}
+}
+
+func TestApplyRestore_RefusesTheStartWhenHalfDoneAndDamaged(t *testing.T) {
+	root := t.TempDir()
+	directory := filepath.Join(root, store.RestoreDirName)
+	staged := filepath.Join(directory, "staged")
+	err := errors.Join(os.MkdirAll(staged, 0o700), os.WriteFile(filepath.Join(root, "library.db"), []byte("new library"), 0o600),
+		os.WriteFile(filepath.Join(staged, "jobs.db"), []byte("tampered"), 0o600))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending := store.PendingRestore{Kept: filepath.Join(root, "kept"), Databases: []store.ManifestDatabase{
+		{Name: "library", SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte("new library")))}, {Name: "jobs", SHA256: "00"},
+	}}
+	if err := store.ScheduleRestore(fsx.NewOS(), directory, pending); err != nil {
+		t.Fatal(err)
+	}
+	loaded := config.Config{}
+	loaded.Paths.DBDir = root
+	_, _, err = applyRestore(fsx.NewOS(), loaded, "", clock.NewSystem(), slog.New(slog.DiscardHandler))
+	if err == nil || !strings.Contains(err.Error(), "move the files in "+pending.Kept+" back into "+root) {
+		t.Fatalf("err = %v", err)
+	}
+	if left, err := store.Pending(fsx.NewOS(), directory); err != nil || left == nil {
+		t.Errorf("the restore was forgotten: %v %v", left, err)
 	}
 }
 

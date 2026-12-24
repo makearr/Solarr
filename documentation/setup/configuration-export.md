@@ -37,12 +37,17 @@ A backup bundle (`solarr-backup.<when>.tar.zst`) holds the settings, jobs, libra
 the encryption key, or **without the key**: then restoring on another install means entering passwords and keys again.
 
 **Restore a backup** uploads a bundle in pieces and checks it before anything changes: the checksums, an integrity
-check of every database, and that none is newer than this build. It shows what would be replaced and whether stored
+check of every database, and that every migration it records is one this build can open (a newer build's, or another
+development build's, is refused). It shows what would be replaced and whether stored
 passwords will be readable. Confirming backs up the current databases and schedules the swap for the **next start**;
 restart Solarr to finish. The replaced files are moved to `replaced-<when>/` beside the databases and never deleted by
 Solarr. After the swap searching waits until the libraries have been scanned again, as after any recovery. If the
 backup was made with another key and carries it, that key is written into `config.yml`, unless
 `SOLARR_ENCRYPTION_KEY` sets it.
+
+The same card says afterwards when the restore ran and where the replaced databases are. A swap cut short is finished at
+the next start. If a staged file was damaged in between and some databases are already replaced, Solarr refuses to start
+and names the folder to move back.
 
 A further kind of a library's own type (a section) is keyed `<media_type>/<name>/<kind>`. A further media type of a library carries `library_of: <media_type>/<name>` of the library it belongs to; import
 links it again. A category's `naming` block is present only once the library's naming has been saved; absent,

@@ -19,7 +19,7 @@ func (c RecycleBinContents) List(ctx context.Context) ([]apiserver.RecycleBinEnt
 	for i, entry := range entries {
 		rows[i] = apiserver.RecycleBinEntryRow{
 			ID: entry.ID, OriginalPath: entry.OriginalPath, Reason: string(entry.Reason), SizeBytes: entry.SizeBytes,
-			RecycledAt: entry.RecycledAt, ExpiresAt: entry.ExpiresAt,
+			RecycledAt: entry.RecycledAt, ExpiresAt: entry.ExpiresAt, By: entry.Actor,
 		}
 	}
 	return rows, totalEntries, totalBytes, nil

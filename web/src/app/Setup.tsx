@@ -1,3 +1,4 @@
+import { underBase } from "@/lib/base";
 import { useQuery } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
@@ -56,7 +57,7 @@ export function Setup({ onDone, rerun = false }: { onDone: () => void; rerun?: b
     <Centered>
       <div className="w-full max-w-2xl space-y-6">
         <header className="space-y-1">
-          <img src="/favicon.svg" alt="" className="mb-3 size-12" />
+          <img src={underBase("/favicon.svg")} alt="" className="mb-3 size-12" />
           <h1 className="text-lg font-semibold tracking-tight">{t("setup.setUpSolarr")}</h1>
           <p className="text-sm text-ink-muted">{rerun ? t("setup.rerunIntro") : t("setup.intro")}</p>
         </header>

@@ -913,7 +913,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		Events:        p.bus,
 		Clock:         clock.NewSystem(),
 		Logger:        p.logger,
-		WebUI:         webui.Handler(),
+		WebUI:         webui.Handler(p.config.Server.BaseURL),
 		Roots:         apiserver.FilesystemRoots{FS: p.fsys},
 		DownloadRoots: apiserver.FilesystemRoots{FS: p.fsys},
 		Scheduler: monitoring.Schedule{

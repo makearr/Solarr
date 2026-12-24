@@ -3,7 +3,9 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -58,4 +60,52 @@ func TestRules_SaveDryRunSendAndRemove(t *testing.T) {
 		t.Errorf("runs of a removed rule = %+v, %v", kept, err)
 	}
 	send(http.MethodDelete, "/webhooks/1", "", 204)
+}
+
+func TestRules_ShowsARuleWhoseLibraryOrTagIsGone(t *testing.T) {
+	server := newGoldenServer(t)
+	ctx := context.Background()
+	send := func(method, target, body string, want int) []byte {
+		t.Helper()
+		code, reply := server.send(t, method, target, body)
+		if code != want {
+			t.Fatalf("%s %s = %d %s, want %d", method, target, code, reply, want)
+		}
+		return []byte(reply)
+	}
+	var made struct {
+		ID int64 `json:"id"`
+	}
+	send(http.MethodPost, "/webhooks", `{"name":"Chat","preset":"generic","address":"https://hooks.example.org/x","events":[]}`, 201)
+	if err := json.Unmarshal(send(http.MethodPost, "/categories", `{"media_type":"music","name":"Spare"}`, 201), &made); err != nil {
+		t.Fatal(err)
+	}
+	tags := library.NewPeople(server.process.library)
+	tag, err := tags.CreateTag(ctx, "made up", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := fmt.Sprintf(`{"name":"x","event":"imported","webhook_id":1,"category_id":%d,"tag_id":%d}`, made.ID, tag)
+	send(http.MethodPost, "/rules", rule, 201)
+	send(http.MethodPost, "/rules", `{"name":"y","event":"imported","webhook_id":1,"tag_id":9999}`, 400)
+
+	broken := func() []string {
+		var rules []struct {
+			Broken []string `json:"broken"`
+		}
+		if err := json.Unmarshal(send(http.MethodGet, "/rules", "", 200), &rules); err != nil || len(rules) != 1 {
+			t.Fatalf("rules = %+v, %v", rules, err)
+		}
+		return rules[0].Broken
+	}
+	if got := broken(); len(got) != 0 {
+		t.Fatalf("a whole rule is broken: %q", got)
+	}
+	if err := tags.DeleteTag(ctx, tag); err != nil {
+		t.Fatal(err)
+	}
+	send(http.MethodDelete, fmt.Sprintf("/categories/%d", made.ID), "", 204)
+	if got := broken(); !slices.Equal(got, []string{"library", "tag"}) {
+		t.Errorf("broken = %q", got)
+	}
 }

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/platform/logthrottle"
+	"github.com/makearr/Solarr/internal/platform/origin"
 )
 
 // TransactionReport describes a transaction that ran longer than its budget (Invariant 2,
@@ -241,6 +242,7 @@ func (s *Store) reportDuration(op *writeOp, duration, queueWait time.Duration) {
 		s.logger.Warn("write transaction over its warning budget",
 			slog.Any("throttle", logthrottle.Key(s.config.Name)),
 			slog.String("priority", report.Priority.String()),
+			slog.String("for", origin.From(op.ctx)),
 			slog.Duration("duration", report.Duration),
 			slog.Duration("budget", report.Budget),
 			slog.Duration("queue_wait", report.QueueWait))
@@ -250,6 +252,7 @@ func (s *Store) reportDuration(op *writeOp, duration, queueWait time.Duration) {
 	report.Budget = s.config.WriteHard
 	s.logger.Error("write transaction over its hard budget (Invariant 2)",
 		slog.String("priority", report.Priority.String()),
+		slog.String("for", origin.From(op.ctx)),
 		slog.Duration("duration", report.Duration),
 		slog.Duration("budget", report.Budget),
 		slog.Duration("queue_wait", report.QueueWait))

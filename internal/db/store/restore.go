@@ -97,6 +97,22 @@ func SchemaVersion(ctx context.Context, path string) (int, error) {
 	return version, nil
 }
 
+// checkMigrations refuses what the next start would: a newer schema, or a migration that is not the one this build carries.
+func checkMigrations(ctx context.Context, path string, owner Owner) error {
+	db, err := sql.Open(driverName, fileURI(path))
+	if err != nil {
+		return err
+	}
+	db.SetMaxOpenConns(1)
+	defer func() { _ = db.Close() }()
+	applied, err := readChecksums(ctx, db)
+	if err != nil {
+		return err
+	}
+	_, err = planMigrations(applied, []Owner{owner})
+	return err
+}
+
 func fileSum(fsys fsx.FS, path string) (string, error) {
 	file, err := fsys.Open(path)
 	if err != nil {
@@ -161,9 +177,9 @@ type StagedBundle struct {
 	Problems []string
 }
 
-// Stage unpacks a bundle read from source into directory/staged and checks it. newest is the last schema this build knows,
-// by database.
-func Stage(ctx context.Context, fsys fsx.FS, source io.Reader, directory string, newest map[string]int) (StagedBundle, error) {
+// Stage unpacks a bundle read from source into directory/staged and checks it against known, this build's migrations by
+// database.
+func Stage(ctx context.Context, fsys fsx.FS, source io.Reader, directory string, known map[string]Owner) (StagedBundle, error) {
 	staged := filepath.Join(directory, stagedDirName)
 	var found StagedBundle
 	if err := discardStaged(fsys, directory); err != nil {
@@ -230,8 +246,10 @@ func Stage(ctx context.Context, fsys fsx.FS, source io.Reader, directory string,
 			problem("%s.db is not a Solarr database: %v", name, err)
 			continue
 		}
-		if schema == 0 || schema > newest[name] {
-			problem("%s.db is at schema %d, this build knows up to %d", name, schema, newest[name])
+		if schema == 0 {
+			problem("%s.db records no schema", name)
+		} else if err := checkMigrations(ctx, path, known[name]); err != nil {
+			problem("%s.db cannot be opened by this build: %v", name, err)
 		}
 		found.Databases = append(found.Databases, ManifestDatabase{Name: name, Schema: schema, SHA256: sum})
 	}
@@ -278,6 +296,44 @@ func Pending(fsys fsx.FS, directory string) (*PendingRestore, error) {
 	return &pending, nil
 }
 
+const lastName = "last.json"
+
+// LastRestore is the newest restore that went through, for the web interface to say so.
+type LastRestore struct {
+	At      time.Time `json:"at"`
+	TakenAt time.Time `json:"taken_at"`
+	Kept    string    `json:"kept"`
+}
+
+// RecordRestore leaves what LastRestored answers.
+func RecordRestore(fsys fsx.FS, directory string, last LastRestore) error {
+	encoded, err := json.Marshal(last)
+	if err != nil {
+		return err
+	}
+	return fsx.WriteAtomicSecret(fsys, filepath.Join(directory, lastName), func(w io.Writer) error {
+		_, err := w.Write(encoded)
+		return err
+	})
+}
+
+// LastRestored answers the newest restore, nil for none.
+func LastRestored(fsys fsx.FS, directory string) (*LastRestore, error) {
+	file, err := fsys.Open(filepath.Join(directory, lastName))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = file.Close() }()
+	var last LastRestore
+	if err := json.NewDecoder(io.LimitReader(file, 1<<20)).Decode(&last); err != nil {
+		return nil, fmt.Errorf("store: read the last restore: %w", err)
+	}
+	return &last, nil
+}
+
 // CancelRestore forgets a waiting restore and what was unpacked for it.
 func CancelRestore(fsys fsx.FS, directory string) error {
 	if err := fsys.Remove(filepath.Join(directory, pendingName)); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -304,8 +360,11 @@ func discardStaged(fsys fsx.FS, directory string) error {
 	return nil
 }
 
+// ErrRestoreHalfDone says a swap was cut short and cannot be finished: some databases are already the restored ones.
+var ErrRestoreHalfDone = errors.New("store: the restore is half done")
+
 // Swap moves the current database files into pending.Kept and the staged ones into their place; run again after being cut
-// short it does the rest. Nothing is deleted. The staged files are checked first, so a damaged one replaces nothing.
+// short it does the rest. Nothing is deleted. The staged files are checked first, so a damaged one moves nothing more.
 func Swap(fsys fsx.FS, dbDirectory, directory string, pending PendingRestore) error {
 	staged := filepath.Join(directory, stagedDirName)
 	exists := func(path string) (bool, error) {
@@ -316,23 +375,55 @@ func Swap(fsys fsx.FS, dbDirectory, directory string, pending PendingRestore) er
 		return err == nil, err
 	}
 	var waiting []ManifestDatabase
+	var damaged error
+	moved := false
 	for _, database := range pending.Databases {
-		path := filepath.Join(staged, database.Name+".db")
+		path, current := filepath.Join(staged, database.Name+".db"), filepath.Join(dbDirectory, database.Name+".db")
+		for _, suffix := range []string{"-wal", "-shm", ""} {
+			found, err := exists(filepath.Join(pending.Kept, database.Name+".db"+suffix))
+			if err != nil {
+				return err
+			}
+			moved = moved || found
+		}
 		found, err := exists(path)
 		if err != nil {
 			return err
 		}
-		if !found {
+		if found {
+			sum, err := fileSum(fsys, path)
+			if err != nil {
+				return err
+			}
+			if sum != database.SHA256 {
+				damaged = fmt.Errorf("the staged %s.db changed since it was checked", database.Name)
+				continue
+			}
+			waiting = append(waiting, database)
 			continue
 		}
-		sum, err := fileSum(fsys, path)
+		// Nothing opens a database until the swap is over, so one already swapped still has its checked sum.
+		placed, err := exists(current)
 		if err != nil {
 			return err
 		}
-		if sum != database.SHA256 {
-			return fmt.Errorf("%w: the staged %s.db changed since it was checked", ErrInvalidBundle, database.Name)
+		sum := ""
+		if placed {
+			if sum, err = fileSum(fsys, current); err != nil {
+				return err
+			}
 		}
-		waiting = append(waiting, database)
+		if sum != database.SHA256 {
+			damaged = fmt.Errorf("the staged %s.db is gone", database.Name)
+			continue
+		}
+		moved = true
+	}
+	if damaged != nil {
+		if moved {
+			return fmt.Errorf("%w: %w", ErrRestoreHalfDone, damaged)
+		}
+		return fmt.Errorf("%w: %w", ErrInvalidBundle, damaged)
 	}
 	if err := fsys.MkdirAll(pending.Kept, 0o700); err != nil {
 		return err

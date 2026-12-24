@@ -28,7 +28,7 @@ func TestWebClientPrefixMatchesTheSpec(t *testing.T) {
 	if declared == nil {
 		t.Fatal("openapi.yaml declares no servers[0].url, so there is nothing to agree with")
 	}
-	used := regexp.MustCompile(`(?m)^export const API_PREFIX = "([^"]*)";`).FindSubmatch(client)
+	used := regexp.MustCompile(`(?m)^export const API_PREFIX = underBase\("([^"]*)"\);`).FindSubmatch(client)
 	if used == nil {
 		t.Fatal("client.ts no longer exports API_PREFIX; the base URL is now unguarded")
 	}

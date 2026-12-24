@@ -53,6 +53,7 @@ export function RestoreBackup() {
   const cancel = useMutation({ mutationFn: () => ok(api.DELETE("/system/restore", {})), onSettled: () => void refresh() });
 
   const preview = status.data?.preview;
+  const last = status.data?.last;
   const unreadable = preview !== undefined && (preview.key === "different" || preview.key === "unknown");
   return (
     <Card title={t("restore.title")} help={t("restore.help")}>
@@ -76,6 +77,17 @@ export function RestoreBackup() {
         {upload.isError && <Failed error={upload.error} inline>{t("restore.uploadFailed")}</Failed>}
         {schedule.isError && <Failed error={schedule.error} inline>{t("restore.scheduleFailed")}</Failed>}
       </p>
+      {last && status.data?.pending === false && !preview && (
+        <div className="flex flex-col gap-1 text-sm">
+          <p>
+            {last.taken_at
+              ? t("restore.done", { at: new Date(last.at).toLocaleString(), when: new Date(last.taken_at).toLocaleString() })
+              : t("restore.doneUnknown", { at: new Date(last.at).toLocaleString() })}
+          </p>
+          <p className="text-xs text-ink-muted">{t("restore.kept", { folder: last.kept })}</p>
+          {last.search_held && <p className="text-xs text-warn">{t("restore.held")}</p>}
+        </div>
+      )}
       {status.data?.pending === true && (
         <div className="flex flex-col gap-2 text-sm">
           <p className="text-warn">{t("restore.pending")}</p>

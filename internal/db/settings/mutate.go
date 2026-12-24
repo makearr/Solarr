@@ -1855,6 +1855,9 @@ func (c *Cache) MergeCategory(ctx context.Context, from, into int64) error {
 				return queries.MoveWebhookLibraries(ctx, settingsdb.MoveWebhookLibrariesParams{IntoCategoryID: into, FromCategoryID: from})
 			},
 			func() error {
+				return queries.MoveRuleLibraries(ctx, settingsdb.MoveRuleLibrariesParams{IntoCategoryID: into, FromCategoryID: from})
+			},
+			func() error {
 				return queries.MoveWebhookInboundLibraries(ctx, settingsdb.MoveWebhookInboundLibrariesParams{IntoCategoryID: into, FromCategoryID: from})
 			},
 		}

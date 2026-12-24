@@ -40,8 +40,17 @@ func packed(t *testing.T, members map[string][]byte) []byte {
 	return out.Bytes()
 }
 
+func knownAt(version int) map[string]store.Owner {
+	owner := store.Owner{Name: store.CoreOwner, Migrations: []store.Migration{{Version: version, Up: "CREATE TABLE t (i INTEGER);"}}}
+	return map[string]store.Owner{"settings": owner, "jobs": owner, "library": owner, "statistics": owner}
+}
+
 // schemaDatabase is a database file that records one core migration.
 func schemaDatabase(t *testing.T, version int) []byte {
+	return migratedDatabase(t, version, "CREATE TABLE t (i INTEGER);")
+}
+
+func migratedDatabase(t *testing.T, version int, up string) []byte {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "one.db")
 	opened, err := store.Open(t.Context(), clock.NewSystem(), store.Config{Name: "one", Path: path})
@@ -49,7 +58,7 @@ func schemaDatabase(t *testing.T, version int) []byte {
 		t.Fatal(err)
 	}
 	err = store.Migrate(t.Context(), opened, t.TempDir(), store.Owner{Name: store.CoreOwner, Migrations: []store.Migration{
-		{Version: version, Up: "CREATE TABLE t (i INTEGER);"},
+		{Version: version, Up: up},
 	}})
 	if err := errors.Join(err, opened.Close()); err != nil {
 		t.Fatal(err)
@@ -63,7 +72,8 @@ func schemaDatabase(t *testing.T, version int) []byte {
 
 func TestStage_SaysWhyABundleCannotBeRestored(t *testing.T) {
 	good, newer := schemaDatabase(t, 3), schemaDatabase(t, 9)
-	newest := map[string]int{"settings": 3, "jobs": 3, "library": 3, "statistics": 3}
+	changed := migratedDatabase(t, 3, "CREATE TABLE t (i INTEGER, j INTEGER);")
+	known := knownAt(3)
 	whole := func() map[string][]byte {
 		return map[string][]byte{"config.yml": []byte("security:\n"), "settings.db": good, "jobs.db": good, "library.db": good, "statistics.db": good}
 	}
@@ -76,7 +86,8 @@ func TestStage_SaysWhyABundleCannotBeRestored(t *testing.T) {
 		want   []string
 	}{
 		"whole":        {func(map[string][]byte) {}, nil},
-		"newer":        {func(m map[string][]byte) { m["library.db"] = newer }, []string{"library.db is at schema 9, this build knows up to 3"}},
+		"newer":        {func(m map[string][]byte) { m["library.db"] = newer }, []string{"library.db cannot be opened by this build: store: database was migrated by a newer build"}},
+		"other build":  {func(m map[string][]byte) { m["jobs.db"] = changed }, []string{"jobs.db cannot be opened by this build: store: applied migration"}},
 		"short":        {func(m map[string][]byte) { delete(m, "jobs.db") }, []string{"it holds no jobs.db"}},
 		"no config":    {func(m map[string][]byte) { delete(m, "config.yml") }, []string{"it holds no config.yml"}},
 		"not ours":     {func(m map[string][]byte) { m["library.db"] = []byte(strings.Repeat("x", 4096)) }, []string{"library.db fails its check"}},
@@ -85,7 +96,7 @@ func TestStage_SaysWhyABundleCannotBeRestored(t *testing.T) {
 	} {
 		members := whole()
 		test.change(members)
-		found, err := store.Stage(t.Context(), fsx.NewOS(), bytes.NewReader(packed(t, members)), t.TempDir(), newest)
+		found, err := store.Stage(t.Context(), fsx.NewOS(), bytes.NewReader(packed(t, members)), t.TempDir(), known)
 		if name == "extra member" {
 			if !errors.Is(err, store.ErrInvalidBundle) {
 				t.Errorf("%s: err = %v", name, err)
@@ -152,5 +163,54 @@ func TestSwap_ChecksFirstKeepsWhatItReplacesAndResumes(t *testing.T) {
 	}
 	if want := []string{"new library", "", "new jobs", "old library", "old log", "old jobs"}; !slices.Equal(got, want) {
 		t.Errorf("files = %q, want %q", got, want)
+	}
+}
+
+func TestSwap_CutShortAndThenDamagedSaysSoInsteadOfDroppingIt(t *testing.T) {
+	root := t.TempDir()
+	directory, kept := filepath.Join(root, "restore"), filepath.Join(root, "kept")
+	write := func(path, text string) {
+		t.Helper()
+		if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o700), os.WriteFile(path, []byte(text), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sum := func(text string) string {
+		path := filepath.Join(t.TempDir(), "s")
+		write(path, text)
+		return store.FileSum(fsx.NewOS(), path)
+	}
+	pending := store.PendingRestore{Kept: kept, Databases: []store.ManifestDatabase{
+		{Name: "library", SHA256: sum("new library")}, {Name: "jobs", SHA256: sum("new jobs")},
+	}}
+	staged := filepath.Join(directory, "staged", "jobs.db")
+	for name, test := range map[string]struct {
+		leave func()
+		want  error
+	}{
+		"nothing moved yet, the other gone": {func() {
+			write(filepath.Join(root, "library.db"), "old library")
+			write(filepath.Join(directory, "staged", "library.db"), "new library")
+		}, store.ErrInvalidBundle},
+		"one already swapped, the other damaged": {func() {
+			write(filepath.Join(root, "library.db"), "new library")
+			write(staged, "tampered")
+		}, store.ErrRestoreHalfDone},
+		"one already swapped, the other gone": {func() { write(filepath.Join(root, "library.db"), "new library") }, store.ErrRestoreHalfDone},
+		"only the old log moved, then damaged": {func() {
+			write(filepath.Join(root, "library.db"), "old library")
+			write(filepath.Join(directory, "staged", "library.db"), "new library")
+			write(filepath.Join(kept, "library.db-wal"), "old log")
+			write(staged, "tampered")
+		}, store.ErrRestoreHalfDone},
+	} {
+		if err := errors.Join(os.RemoveAll(directory), os.RemoveAll(kept), os.RemoveAll(filepath.Join(root, "library.db"))); err != nil {
+			t.Fatal(err)
+		}
+		test.leave()
+		err := store.Swap(fsx.NewOS(), root, directory, pending)
+		if !errors.Is(err, test.want) {
+			t.Errorf("%s: err = %v, want %v", name, err, test.want)
+		}
 	}
 }

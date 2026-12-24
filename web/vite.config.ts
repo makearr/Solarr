@@ -23,6 +23,9 @@ export default defineConfig({
     // a running instance, so vitest must not try to collect it.
     exclude: ["node_modules/**", "e2e/**"],
   },
+  // Chunks and styles name each other relatively, so they load under a proxy's base path; the page's own references
+  // are prefixed by the server.
+  experimental: { renderBuiltUrl: (_file, { hostType }) => (hostType === "html" ? undefined : { relative: true }) },
   build: {
     outDir: "../internal/api/webui/dist",
     emptyOutDir: false,

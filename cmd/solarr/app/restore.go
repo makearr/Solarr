@@ -33,6 +33,10 @@ func applyRestore(fsys fsx.FS, loaded config.Config, configPath string, wall clo
 		return nil, loaded, err
 	}
 	if err := store.Swap(fsys, loaded.Paths.DBDir, directory, *pending); err != nil {
+		if errors.Is(err, store.ErrRestoreHalfDone) {
+			return nil, loaded, fmt.Errorf("restore: %w; to start on the databases as they were, move the files in %s back into %s and delete %s",
+				err, pending.Kept, loaded.Paths.DBDir, filepath.Join(directory, "pending.json"))
+		}
 		if !errors.Is(err, store.ErrInvalidBundle) {
 			return nil, loaded, fmt.Errorf("restore: %w (start again to finish it, the replaced files are in %s)", err, pending.Kept)
 		}
@@ -51,8 +55,12 @@ func applyRestore(fsys fsx.FS, loaded config.Config, configPath string, wall clo
 	for i, database := range pending.Databases {
 		reports[i] = store.RecoveryReport{
 			Database: database.Name, Recovered: true, From: restoredFrom, BackupAt: pending.TakenAt,
-			CorruptPath: filepath.Join(pending.Kept, database.Name+".db"),
+			ReplacedPath: filepath.Join(pending.Kept, database.Name+".db"),
 		}
+	}
+	// Only the notice is lost when this fails.
+	if err := store.RecordRestore(fsys, directory, store.LastRestore{At: wall.Now(), TakenAt: pending.TakenAt, Kept: pending.Kept}); err != nil {
+		logger.Warn("the restore was not noted for the web interface", slog.Any("error", err))
 	}
 	logger.Warn("databases restored from an uploaded backup", slog.String("replaced_files_kept_in", pending.Kept),
 		slog.Time("backup_taken_at", pending.TakenAt), slog.Time("at", wall.Now()))
@@ -220,9 +228,9 @@ func (r restorer) Upload(_ context.Context, offset int64, chunk []byte) (int64, 
 	return size + int64(len(chunk)), err
 }
 
-// newestSchemas is the last migration this build knows of each database.
-func newestSchemas() (map[string]int, error) {
-	newest := map[string]int{}
+// knownSchemas are this build's migrations of each database a bundle restores.
+func knownSchemas() (map[string]store.Owner, error) {
+	known := map[string]store.Owner{}
 	for name, load := range map[string]func() (store.Owner, error){
 		"settings": migrations.Settings, "jobs": migrations.Jobs, "library": migrations.Library, "statistics": migrations.Statistics,
 	} {
@@ -230,11 +238,9 @@ func newestSchemas() (map[string]int, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, migration := range owner.Migrations {
-			newest[name] = max(newest[name], migration.Version)
-		}
+		known[name] = owner
 	}
-	return newest, nil
+	return known, nil
 }
 
 // Check unpacks the upload and says whether it can be restored. Nothing current is touched.
@@ -254,13 +260,13 @@ func (r restorer) Check(ctx context.Context) (apiserver.RestorePreview, error) {
 	if size == 0 {
 		return apiserver.RestorePreview{}, apiserver.ErrNoUpload
 	}
-	newest, err := newestSchemas()
+	known, err := knownSchemas()
 	if err != nil {
 		return apiserver.RestorePreview{}, err
 	}
 	source := &partsReader{fs: fsys, paths: paths}
 	defer source.Close()
-	staged, err := store.Stage(ctx, fsys, source, directory, newest)
+	staged, err := store.Stage(ctx, fsys, source, directory, known)
 	if errors.Is(err, store.ErrInvalidBundle) {
 		staged.Problems, err = append(staged.Problems, err.Error()), nil
 	}
@@ -355,6 +361,14 @@ func (r restorer) Status(context.Context) (apiserver.RestoreStatus, error) {
 		return apiserver.RestoreStatus{}, err
 	}
 	status := apiserver.RestoreStatus{Pending: pending != nil, UploadedBytes: size}
+	last, err := store.LastRestored(r.p.fsys, r.directory())
+	if err != nil {
+		return apiserver.RestoreStatus{}, err
+	}
+	if last != nil {
+		_, gate := r.p.fsys.Stat(r.p.restoreGatePath())
+		status.Last = &apiserver.RestoreDone{At: last.At, TakenAt: last.TakenAt, Kept: last.Kept, SearchHeld: gate == nil}
+	}
 	if r.p.restore.checked != nil {
 		preview := r.preview(*r.p.restore.checked)
 		status.Preview = &preview

@@ -3,9 +3,11 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -46,6 +48,9 @@ func (s *Store) Maintain(ctx context.Context) (MaintenanceReport, error) {
 	err := s.writeExclusive(ctx, PrioBulk, true, func(ctx context.Context, db *sql.DB) error {
 		if err := optimizeAll(ctx, db); err != nil {
 			return fmt.Errorf("store %s: optimize: %w", s.config.Name, err)
+		}
+		if err := optimizeSearch(ctx, db); err != nil {
+			return fmt.Errorf("store %s: optimize the search index: %w", s.config.Name, err)
 		}
 		if err := s.vacuumIfWorthIt(ctx, db, &report); err != nil {
 			return err
@@ -117,6 +122,37 @@ func optimizeAll(ctx context.Context, db *sql.DB) error {
 	}
 	_, err := db.ExecContext(ctx, "PRAGMA optimize(0x10002)")
 	return err
+}
+
+// optimizeSearch merges every FTS5 index into one segment; writes leave many small ones, and a search reads them all.
+func optimizeSearch(ctx context.Context, db *sql.DB) error {
+	tables, err := searchTables(ctx, db)
+	if err != nil {
+		return err
+	}
+	for _, table := range tables {
+		if _, err := db.ExecContext(ctx, "INSERT INTO "+table+"("+table+") VALUES ('optimize')"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// searchTables lists the FTS5 tables, quoted for use as identifiers.
+func searchTables(ctx context.Context, db *sql.DB) (tables []string, err error) {
+	rows, err := db.QueryContext(ctx, "SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL TABLE%USING fts5%'")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		tables = append(tables, `"`+strings.ReplaceAll(name, `"`, `""`)+`"`)
+	}
+	return tables, rows.Err()
 }
 
 // truncateTheLog moves every frame into the database and empties the log file, holding the

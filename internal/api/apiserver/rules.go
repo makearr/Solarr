@@ -19,6 +19,8 @@ type RuleInfo struct {
 	Enabled                      bool
 	CategoryID, TagID, WebhookID int64
 	Reason                       string
+	// Broken names conditions whose library or tag is gone.
+	Broken []string
 }
 
 // RuleRunInfo is what a rule did, or would do, with one event.
@@ -46,10 +48,18 @@ func (s *Server) rulesOf(w http.ResponseWriter) Rules {
 }
 
 func ruleView(rule RuleInfo) gen.Rule {
-	return gen.Rule{
+	view := gen.Rule{
 		Id: rule.ID, Name: rule.Name, Enabled: rule.Enabled, Event: rule.Event, CategoryId: rule.CategoryID,
 		MediaType: rule.MediaType, TagId: rule.TagID, Reason: rule.Reason, WebhookId: rule.WebhookID,
 	}
+	if len(rule.Broken) > 0 {
+		broken := make([]gen.RuleBroken, len(rule.Broken))
+		for index, what := range rule.Broken {
+			broken[index] = gen.RuleBroken(what)
+		}
+		view.Broken = &broken
+	}
+	return view
 }
 
 func (s *Server) ruleBody(w http.ResponseWriter, r *http.Request, id int64) (RuleInfo, bool) {

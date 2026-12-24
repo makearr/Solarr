@@ -144,7 +144,7 @@ func (l LidarrImport) adoptArtist(ctx context.Context, run arrmap.Run, categoryI
 	// An unmonitored artist arrives as an artist in the library, not one followed for new albums.
 	var subscription *int64
 	// Lidarr's "monitor new items: none" keeps the artist's albums as they are and follows nothing.
-	if artist.Monitored && artist.MonitorNewItems != "none" {
+	if artist.Monitored && artist.MonitorNewItems != "none" && hasDiscography(artist.ForeignArtistID) {
 		filtersJSON, err := l.followFilters(categoryID, profileFilters[artist.MetadataProfileID])
 		if err != nil {
 			return 0, false, err

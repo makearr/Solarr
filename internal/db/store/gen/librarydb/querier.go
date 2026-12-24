@@ -42,6 +42,8 @@ type Querier interface {
 	AddPlacedByPartType(ctx context.Context, mediaType string) error
 	AddRecommendationCredit(ctx context.Context, arg AddRecommendationCreditParams) error
 	AddRecommendationGenre(ctx context.Context, arg AddRecommendationGenreParams) error
+	// Who recycled what. Column lists follow table order.
+	AddRecycleActor(ctx context.Context, arg AddRecycleActorParams) error
 	AddRelationship(ctx context.Context, arg AddRelationshipParams) error
 	// What rules saw and did. Column lists follow table order.
 	AddRuleEvent(ctx context.Context, arg AddRuleEventParams) error
@@ -1200,6 +1202,8 @@ type Querier interface {
 	ListRecommendations(ctx context.Context, arg ListRecommendationsParams) ([]ListRecommendationsRow, error)
 	// A recording's credits and the whole release's, in the provider's order.
 	ListRecordingCredits(ctx context.Context, arg ListRecordingCreditsParams) ([]ListRecordingCreditsRow, error)
+	// The same window as ListActiveRecycleBinNewestFirst.
+	ListRecycleActors(ctx context.Context, limit int64) ([]RecycleActor, error)
 	// What an upgrade displaced in favour of this file and the bin still holds.
 	ListRecycledInFavourOf(ctx context.Context, replacedByMediaObjectID sql.NullInt64) ([]RecycleBin, error)
 	// Pairs of works a provider says are related (an anime's sequel, its spin-off).

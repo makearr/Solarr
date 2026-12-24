@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"embed"
 	"errors"
+	"html"
 	"io/fs"
 	"net/http"
 	"path"
@@ -29,8 +30,10 @@ func Built() bool {
 }
 
 // Handler serves the bundle, falling back to index.html. Must be mounted after
-// the API: it answers everything. See documentation/contributing/web-interface.md.
-func Handler() http.Handler {
+// the API: it answers everything. base is the path a proxy serves Solarr under, "" or "/" for none.
+// See documentation/contributing/web-interface.md.
+func Handler(base string) http.Handler {
+	base = strings.TrimSuffix(base, "/")
 	assets, err := fs.Sub(dist, "dist")
 	if err != nil {
 		// Only reachable if the embed directive stopped matching.
@@ -41,12 +44,23 @@ func Handler() http.Handler {
 		return http.HandlerFunc(explainMissingBundle)
 	}
 
+	document, err := fs.ReadFile(assets, "index.html")
+	if err != nil {
+		panic("webui: embedded bundle has no document: " + err.Error())
+	}
+	document = underBase(document, base)
+
 	files := http.FileServer(http.FS(assets))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A proxy may pass the base on or strip it; both arrive at the same files.
+		if rest, found := strings.CutPrefix(r.URL.Path, base); base != "" && found && (rest == "" || rest[0] == '/') {
+			r = r.Clone(r.Context())
+			r.URL.Path, r.URL.RawPath = rest, ""
+		}
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 
 		if name == "" || name == "." {
-			serveIndex(w, r, assets)
+			serveIndex(w, r, document)
 			return
 		}
 
@@ -57,7 +71,7 @@ func Handler() http.Handler {
 		}
 		if err != nil || info.IsDir() {
 			// A client-side route, not a missing file; a directory must not answer its listing.
-			serveIndex(w, r, assets)
+			serveIndex(w, r, document)
 			return
 		}
 
@@ -69,13 +83,19 @@ func Handler() http.Handler {
 	})
 }
 
-func serveIndex(w http.ResponseWriter, r *http.Request, assets fs.FS) {
-	document, err := fs.ReadFile(assets, "index.html")
-	if err != nil {
-		http.Error(w, "the interface is not available", http.StatusInternalServerError)
-		return
+// underBase prefixes the document's own references with base and tells the interface what it is.
+func underBase(document []byte, base string) []byte {
+	if base == "" {
+		return document
 	}
+	escaped := html.EscapeString(base)
+	for _, attribute := range []string{`href="/`, `src="/`} {
+		document = bytes.ReplaceAll(document, []byte(attribute), []byte(strings.TrimSuffix(attribute, "/")+escaped+"/"))
+	}
+	return bytes.Replace(document, []byte("<head>"), []byte(`<head><meta name="solarr-base" content="`+escaped+`">`), 1)
+}
 
+func serveIndex(w http.ResponseWriter, r *http.Request, document []byte) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	// A stale copy points at hashed assets that no longer exist.
 	w.Header().Set("Cache-Control", "no-cache")

@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
-import { t, tOr } from "@/lib/i18n";
+import { t, tOr, type MessageKey } from "@/lib/i18n";
 import { useCategories, useTagTree } from "@/lib/resources";
 import { DOWNLOAD_REASONS, hasReason, isHealthEvent, ruleBody, type RuleForm } from "@/lib/ruleBody";
 import { Button } from "@/ui/Button";
@@ -15,6 +15,9 @@ import { inputStyle, labelStyle } from "@/ui/form";
 const RULES_KEY = ["rules"];
 
 type Run = components["schemas"]["RuleRun"];
+type Broken = NonNullable<components["schemas"]["Rule"]["broken"]>[number];
+
+const BROKEN_WORDS: Record<Broken, MessageKey> = { library: "rules.broken.library", tag: "rules.broken.tag" };
 
 /** Connections > Rules: send one event, when it meets conditions, to one webhook. */
 export function Rules() {
@@ -51,6 +54,9 @@ export function Rules() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{rule.name}</span>
               {!rule.enabled && <span className="rounded-full border border-warn px-1.5 py-px text-[0.6875rem] text-warn">{t("webhooks.off")}</span>}
+              {rule.broken?.map((what) => (
+                <span key={what} className="rounded-full border border-danger px-1.5 py-px text-[0.6875rem] text-danger">{t(BROKEN_WORDS[what])}</span>
+              ))}
               <span className="text-xs text-ink-muted">
                 {t("rules.summary", { event: tOr(`webhooks.event.${rule.event}`, rule.event), webhook: hookName(rule.webhook_id) })}
               </span>
@@ -167,6 +173,7 @@ function RuleEditor({ rule, hooks, onDone, onCancel }: {
           <select className={inputStyle} disabled={isHealthEvent(form.event)} value={form.category_id} onChange={(event) => set({ category_id: Number(event.target.value) })}>
             <option value={0}>{t("rules.any")}</option>
             {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+            {form.category_id !== 0 && !categories.some((category) => category.id === form.category_id) && <option value={form.category_id}>{t("rules.gone")}</option>}
           </select>
         </label>
         <label className={labelStyle}>
@@ -181,6 +188,7 @@ function RuleEditor({ rule, hooks, onDone, onCancel }: {
           <select className={inputStyle} disabled={isHealthEvent(form.event)} value={form.tag_id} onChange={(event) => set({ tag_id: Number(event.target.value) })}>
             <option value={0}>{t("rules.any")}</option>
             {tags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
+            {form.tag_id !== 0 && !tags.some((tag) => tag.id === form.tag_id) && <option value={form.tag_id}>{t("rules.gone")}</option>}
           </select>
         </label>
         <label className={labelStyle}>

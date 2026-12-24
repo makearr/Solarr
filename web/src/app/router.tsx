@@ -1,3 +1,4 @@
+import { BASE, underBase } from "@/lib/base";
 import { RouteError } from "./ErrorBoundary";
 import {
   createRootRoute,
@@ -384,7 +385,7 @@ const routes = [
     path: "/settings/about",
     // Hovering a link preloads its route; only opening it may leave the page.
     beforeLoad: ({ preload }) => {
-      if (!preload) window.location.replace("/about");
+      if (!preload) window.location.replace(underBase("/about"));
     },
     component: () => null,
   }),
@@ -429,6 +430,7 @@ const routes = [
 
 export const router = createRouter({
   routeTree: rootRoute.addChildren(routes),
+  basepath: BASE || "/",
   defaultPreload: "intent",
   defaultErrorComponent: RouteError,
 });

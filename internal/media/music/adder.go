@@ -257,6 +257,9 @@ func (a Adder) addArtist(ctx context.Context, category settings.Category, reques
 	if err := checkMBID(request.ExternalID); err != nil {
 		return media.AddResult{}, err
 	}
+	if request.Monitored && !hasDiscography(request.ExternalID) {
+		return media.AddResult{}, ErrNoDiscography
+	}
 	artist, err := a.Provider.Artist(ctx, musicbrainz.PriorityInteractive, request.ExternalID)
 	if errors.Is(err, musicbrainz.ErrNotFound) {
 		return media.AddResult{}, fmt.Errorf("%w: artist %s", media.ErrUnknownCandidate, request.ExternalID)

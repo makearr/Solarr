@@ -195,6 +195,20 @@ func (q *Queries) MovePlacementAffinity(ctx context.Context, arg MovePlacementAf
 	return err
 }
 
+const moveRuleLibraries = `-- name: MoveRuleLibraries :exec
+UPDATE rule SET category_id = ?1 WHERE category_id = ?2
+`
+
+type MoveRuleLibrariesParams struct {
+	IntoCategoryID int64
+	FromCategoryID int64
+}
+
+func (q *Queries) MoveRuleLibraries(ctx context.Context, arg MoveRuleLibrariesParams) error {
+	_, err := q.db.ExecContext(ctx, moveRuleLibraries, arg.IntoCategoryID, arg.FromCategoryID)
+	return err
+}
+
 const moveWebhookInboundLibraries = `-- name: MoveWebhookInboundLibraries :exec
 UPDATE webhook_inbound SET category_ids = (
   SELECT json_group_array(DISTINCT CASE j.value WHEN CAST(?1 AS INTEGER) THEN CAST(?2 AS INTEGER) ELSE j.value END) FROM json_each(webhook_inbound.category_ids) j)

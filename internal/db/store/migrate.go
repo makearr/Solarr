@@ -190,7 +190,15 @@ func (s *Store) pendingMigrations(ctx context.Context, owners []Owner, backupDir
 	if err != nil {
 		return nil, err
 	}
+	pending, err := planMigrations(applied, owners)
+	if errors.Is(err, ErrDatabaseNewer) {
+		return nil, fmt.Errorf("%w; start the newer build again%s", err, s.restoreHint(backupDirectory))
+	}
+	return pending, err
+}
 
+// planMigrations is what a database with the applied checksums still lacks, or why these owners cannot open it.
+func planMigrations(applied map[migrationKey]string, owners []Owner) ([]pendingMigration, error) {
 	var pending []pendingMigration
 	for _, owner := range owners {
 		sorted := append([]Migration(nil), owner.Migrations...)
@@ -215,8 +223,8 @@ func (s *Store) pendingMigrations(ctx context.Context, owners []Owner, backupDir
 			}
 		}
 		if newest := highestAppliedAbove(applied, owner.Name, sorted); newest > 0 {
-			return nil, fmt.Errorf("%w: %s is at version %d, this build knows up to %d; start the newer build again%s",
-				ErrDatabaseNewer, owner.Name, newest, sorted[len(sorted)-1].Version, s.restoreHint(backupDirectory))
+			return nil, fmt.Errorf("%w: %s is at version %d, this build knows up to %d",
+				ErrDatabaseNewer, owner.Name, newest, sorted[len(sorted)-1].Version)
 		}
 	}
 	return pending, nil
@@ -269,9 +277,17 @@ type migrationKey struct {
 }
 
 func (s *Store) appliedChecksums(ctx context.Context) (map[migrationKey]string, error) {
-	rows, err := s.read.QueryContext(ctx, "SELECT owner, version, checksum FROM schema_migration")
+	applied, err := readChecksums(ctx, s.read)
 	if err != nil {
-		return nil, fmt.Errorf("store %s: read schema_migration: %w", s.config.Name, err)
+		return nil, fmt.Errorf("store %s: %w", s.config.Name, err)
+	}
+	return applied, nil
+}
+
+func readChecksums(ctx context.Context, db *sql.DB) (map[migrationKey]string, error) {
+	rows, err := db.QueryContext(ctx, "SELECT owner, version, checksum FROM schema_migration")
+	if err != nil {
+		return nil, fmt.Errorf("read schema_migration: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -280,12 +296,12 @@ func (s *Store) appliedChecksums(ctx context.Context) (map[migrationKey]string, 
 		var key migrationKey
 		var checksum string
 		if err := rows.Scan(&key.owner, &key.version, &checksum); err != nil {
-			return nil, fmt.Errorf("store %s: scan schema_migration: %w", s.config.Name, err)
+			return nil, fmt.Errorf("scan schema_migration: %w", err)
 		}
 		applied[key] = checksum
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("store %s: iterate schema_migration: %w", s.config.Name, err)
+		return nil, fmt.Errorf("iterate schema_migration: %w", err)
 	}
 	return applied, nil
 }

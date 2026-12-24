@@ -124,6 +124,8 @@ takes new files (Storage -> Folders; measured by the capacity task every 6 hours
 library's downloads already on their way will take. A root's reserve is the larger of its absolute reserve and its percentage (default 5%) of the folder's size (`RootFolder.ReserveBytes`); every placement, move and conversion reads it there. A library
 with no headroom is skipped by the hunt without spending its budget, and the dashboard says
 automatic downloads are paused. Your own grabs are never gated.
+The download folders (with remote paths as mapped) are measured at the time of the grab too: a release larger than the roomiest
+of them has free is not sent.
 
 Every search asks all enabled indexers at once and waits at most **20 seconds** for them (ADR-37):
 a dead or slow indexer bounds a search instead of adding to it. The album page and Interactive

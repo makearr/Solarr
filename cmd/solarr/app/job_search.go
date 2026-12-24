@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
 // indexerConns are the indexers a music search asks, in the categories stored for music when an indexer has some.
@@ -173,11 +174,32 @@ func (p *process) dispatchFor(mediaType string) dispatch.Dispatch {
 		Downloaders: func(ctx context.Context) ([]dispatch.DownloaderConn, error) {
 			return p.downloaderConnsFor(ctx, mediaType)
 		},
-		BoundClient: p.boundClient,
-		Fetch:       p.fetchRelease, History: p.recordDownloadHistory, Ready: &ready, Blocklist: &blocklist,
+		BoundClient: p.boundClient, DownloadRoom: p.downloadRoom,
+		Fetch: p.fetchRelease, History: p.recordDownloadHistory, Ready: &ready, Blocklist: &blocklist,
 		ReadyLimit: func() int64 { return p.cache.Snapshot().ReadyQueueLimit() }, Admits: p.ratingAdmits,
 		Paused: func() bool { return p.solarrMode().DownloadsPaused() }, Locks: &p.sendLocks,
 	}
+}
+
+// downloadRoom is the most free space on any download folder, remote paths as mapped. Which client a release goes
+// to is not yet known, so only a grab no folder has room for is held.
+func (p *process) downloadRoom(ctx context.Context) (free int64, measured bool) {
+	folders, err := p.pollDownloadFolders(ctx)
+	if err != nil {
+		p.logger.Warn("could not list the download folders for their free space", "error", err)
+		return 0, false
+	}
+	return mostFree(p.fsys, folders)
+}
+
+// mostFree is the largest free space among the folders that can be measured.
+func mostFree(fsys fsx.FS, folders []string) (free int64, measured bool) {
+	for _, folder := range folders {
+		if _, room, err := fsys.DiskUsage(folder); err == nil && (!measured || room > free) {
+			free, measured = room, true
+		}
+	}
+	return free, measured
 }
 
 // payloadRules is what the media type refuses in a release's file list.

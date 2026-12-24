@@ -136,7 +136,7 @@ export function RecycleBin() {
             {contents.data.entries.map((entry) => (
               <li key={entry.id} className="flex flex-wrap items-baseline gap-x-3 py-1.5">
                 <span className="min-w-0 flex-1 break-all" title={entry.original_path}>{entry.original_path}</span>
-                <span className="text-ink-muted">{entry.reason.replace("_", " ")}</span>
+                <span className="text-ink-muted">{entry.reason.replace("_", " ")}{entry.by && ` · ${entry.by}`}</span>
                 <span className="w-20 text-right tabular-nums">{formatBytes(entry.size_bytes)}</span>
                 <span className="w-44 text-right text-ink-muted">
                   {t("recycleBin.removedForGood", { value: new Date(entry.expires_at * 1000).toLocaleDateString() })}

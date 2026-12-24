@@ -46,6 +46,16 @@ type RestoreStatus struct {
 	Pending       bool
 	UploadedBytes int64
 	Preview       *RestorePreview
+	Last          *RestoreDone
+}
+
+// RestoreDone is the newest restore that went through.
+type RestoreDone struct {
+	At, TakenAt time.Time
+	// Kept is the folder holding the replaced databases.
+	Kept string
+	// SearchHeld says searching still waits for the libraries to be scanned again.
+	SearchHeld bool
 }
 
 // Restores takes a backup from the web interface and swaps it in at the next start.
@@ -156,6 +166,12 @@ func (s *Server) GetRestore(w http.ResponseWriter, r *http.Request) {
 	view := gen.RestoreStatus{Pending: status.Pending, UploadedBytes: status.UploadedBytes}
 	if status.Preview != nil {
 		view.Preview = new(restorePreview(*status.Preview))
+	}
+	if last := status.Last; last != nil {
+		view.Last = &gen.RestoreDone{At: last.At, Kept: last.Kept, SearchHeld: last.SearchHeld}
+		if !last.TakenAt.IsZero() {
+			view.Last.TakenAt = &last.TakenAt
+		}
 	}
 	writeJSON(w, s.logger, http.StatusOK, view)
 }

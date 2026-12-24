@@ -444,3 +444,10 @@ CREATE TABLE rule_run (
   outcome TEXT    NOT NULL
 );
 CREATE INDEX rule_run_by_rule ON rule_run (rule_id, id);
+
+-- SoulSync parity, ss-system:
+-- The job or user that put an entry in the recycle bin.
+CREATE TABLE recycle_actor (
+  recycle_id INTEGER PRIMARY KEY REFERENCES recycle_bin(id) ON DELETE CASCADE,
+  actor      TEXT    NOT NULL
+);

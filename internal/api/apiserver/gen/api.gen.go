@@ -3409,6 +3409,24 @@ func (e RootFolderWarningCode) Valid() bool {
 	}
 }
 
+// Defines values for RuleBroken.
+const (
+	RuleBrokenLibrary RuleBroken = "library"
+	RuleBrokenTag     RuleBroken = "tag"
+)
+
+// Valid indicates whether the value is a known member of the RuleBroken enum.
+func (e RuleBroken) Valid() bool {
+	switch e {
+	case RuleBrokenLibrary:
+		return true
+	case RuleBrokenTag:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RuleConditionField.
 const (
 	RuleConditionFieldAnilist   RuleConditionField = "anilist"
@@ -12337,6 +12355,9 @@ type RecycleBinEmptied struct {
 
 // RecycleBinEntry defines model for RecycleBinEntry.
 type RecycleBinEntry struct {
+	// By The job or user that recycled it, empty when not recorded.
+	By string `json:"by"`
+
 	// ExpiresAt Unix seconds.
 	ExpiresAt    int64  `json:"expires_at"`
 	Id           int64  `json:"id"`
@@ -12547,6 +12568,20 @@ type RestoreDatabase struct {
 	Schema int    `json:"schema"`
 }
 
+// RestoreDone The newest restore that went through.
+type RestoreDone struct {
+	At time.Time `json:"at"`
+
+	// Kept The folder holding the replaced databases.
+	Kept string `json:"kept"`
+
+	// SearchHeld Searching waits until every library has been scanned again.
+	SearchHeld bool `json:"search_held"`
+
+	// TakenAt When the backup was made; absent when it does not say.
+	TakenAt *time.Time `json:"taken_at,omitempty"`
+}
+
 // RestorePreview defines model for RestorePreview.
 type RestorePreview struct {
 	Databases []RestoreDatabase `json:"databases"`
@@ -12565,6 +12600,9 @@ type RestorePreviewKey string
 
 // RestoreStatus defines model for RestoreStatus.
 type RestoreStatus struct {
+	// Last The newest restore that went through.
+	Last *RestoreDone `json:"last,omitempty"`
+
 	// Pending A restore waits for the next start.
 	Pending       bool            `json:"pending"`
 	Preview       *RestorePreview `json:"preview,omitempty"`
@@ -12731,16 +12769,21 @@ type RootRenamePlan struct {
 
 // Rule defines model for Rule.
 type Rule struct {
-	CategoryId int64  `json:"category_id"`
-	Enabled    bool   `json:"enabled"`
-	Event      string `json:"event"`
-	Id         int64  `json:"id"`
-	MediaType  string `json:"media_type"`
-	Name       string `json:"name"`
-	Reason     string `json:"reason"`
-	TagId      int64  `json:"tag_id"`
-	WebhookId  int64  `json:"webhook_id"`
+	// Broken Conditions naming something that is gone, so the rule can never match.
+	Broken     *[]RuleBroken `json:"broken,omitempty"`
+	CategoryId int64         `json:"category_id"`
+	Enabled    bool          `json:"enabled"`
+	Event      string        `json:"event"`
+	Id         int64         `json:"id"`
+	MediaType  string        `json:"media_type"`
+	Name       string        `json:"name"`
+	Reason     string        `json:"reason"`
+	TagId      int64         `json:"tag_id"`
+	WebhookId  int64         `json:"webhook_id"`
 }
+
+// RuleBroken defines model for Rule.Broken.
+type RuleBroken string
 
 // RuleCondition defines model for RuleCondition.
 type RuleCondition struct {

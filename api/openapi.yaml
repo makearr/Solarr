@@ -14177,8 +14177,9 @@ components:
           items: { $ref: "#/components/schemas/RecycleBinEntry" }
     RecycleBinEntry:
       type: object
-      required: [id, original_path, reason, size_bytes, recycled_at, expires_at]
+      required: [id, original_path, reason, size_bytes, recycled_at, expires_at, by]
       properties:
+        by: { type: string, description: "The job or user that recycled it, empty when not recorded." }
         id: { type: integer, format: int64 }
         original_path: { type: string }
         reason: { type: string, description: "replaced, rejected_worse, junk, user_delete, failed_import or imported (a source archive whose contents are in the library)." }
@@ -14307,6 +14308,17 @@ components:
         pending: { type: boolean, description: A restore waits for the next start. }
         uploaded_bytes: { type: integer, format: int64 }
         preview: { $ref: "#/components/schemas/RestorePreview" }
+        last: { $ref: "#/components/schemas/RestoreDone" }
+
+    RestoreDone:
+      type: object
+      description: The newest restore that went through.
+      required: [at, kept, search_held]
+      properties:
+        at: { type: string, format: date-time }
+        taken_at: { type: string, format: date-time, description: When the backup was made; absent when it does not say. }
+        kept: { type: string, description: The folder holding the replaced databases. }
+        search_held: { type: boolean, description: Searching waits until every library has been scanned again. }
 
     MetadataProviderInfo:
       type: object
@@ -16554,6 +16566,11 @@ components:
         tag_id: { type: integer, format: int64 }
         reason: { type: string }
         webhook_id: { type: integer, format: int64 }
+        broken:
+          type: array
+          readOnly: true
+          description: Conditions naming something that is gone, so the rule can never match.
+          items: { type: string, enum: [library, tag] }
     RuleRun:
       type: object
       required: [at, subject, outcome]
