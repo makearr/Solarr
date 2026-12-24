@@ -25,7 +25,7 @@ var allowedInternalImports = map[string][]string{
 	},
 	"cmd/solarr/app": {"internal/service/librarycheck", "internal/scanning/audiofacts", "internal/identify/findings", "internal/acquiring/releasefacts", "internal/acquiring/judge", "internal/metadata/podcast", "internal/platform/procstat", "internal/platform/measure", "internal/service/orglogos", "internal/platform/comicrepack", "internal/service/discover", "internal/service/transcoder", "internal/media/anifeeds", "internal/media/lastfmfeeds", "internal/media/mangafeeds", "internal/media/olfeeds", "internal/media/audiblefeeds", "internal/media/lbfeeds", "internal/media/deezerfeeds", "internal/media/hcfeeds", "internal/media/adultfeeds", "internal/media/tmdbfeeds", "internal/metadata/bookbrainz", "internal/metadata/lrclib", "internal/metadata/animeids", "internal/metadata/itunes", "internal/mediaserver/komga", "internal/acquiring/specclient", "internal/service/webhook", "internal/providerdef", "internal/metadata/specprovider", "internal/metadata/myanimelist", "internal/metadata/anidb", "internal/metadata/lastfm", "internal/metadata/discogs", "internal/metadata/spotify", "internal/metadata/listenbrainz", "internal/metadata/deezer", "internal/metadata/imdbdata", "internal/metadata/comicvine", "internal/metadata/gcd", "internal/metadata/mangadex", "internal/metadata/mangaupdates", "internal/metadata/metron", "internal/identify/titlekey", "internal/service/serverpush", "internal/service/playback", "internal/identify/model", "internal/importing/inspect", "internal/mediaserver", "internal/mediaserver/jellyfin", "internal/mediaserver/navidrome", "internal/mediaserver/audiobookshelf", "internal/mediaserver/kavita", "internal/mediaserver/calibre", "internal/mediaserver/stash", "internal/media/works", "internal/platform/iogate", "internal/platform/fswatch", "internal/scanning/watch", "internal/platform/disklatency", "internal/acquiring/indexer/flaresolverr", "internal/acquiring/indexer/spec", "internal/service/franchisewatch", "internal/service/franchisefacts", "internal/service/franchiselink", "internal/importing/arrmap", "internal/platform/hitcount", "internal/media/adult", "internal/media/book", "internal/media/comic", "internal/metadata/openlibrary", "internal/metadata/googlebooks", "internal/metadata/itunes", "internal/metadata/fantlab", "internal/metadata/hardcover", "internal/metadata/stashbox", "internal/metadata/theporndb", "internal/metadata/whisparr", "internal/metadata/audible", "internal/media/housekeeping", "internal/metadata/mdblist", "internal/metadata/omdb", "internal/metadata/kitsu", "internal/metadata/internetarchive", "internal/metadata/fanart", "internal/media/knownfor", "internal/media/movie", "internal/moving/sidecar", "internal/moving/placement", "internal/importing/placer", "internal/platform/keyedlock", "internal/metadata/radarrmeta", "internal/acquiring/cutoff", "internal/acquiring/rss", "internal/service/follow", "internal/service/importlist", "internal/service/subtitles", "internal/metadata/subtitleprovider", "internal/metadata/bazarr",
 		"internal/media", "internal/platform/remoteimage", "cmd/solarr/adapters", "cmd/solarr/adapters/acquire", "cmd/solarr/adapters/arrlink", "cmd/solarr/adapters/connect", "cmd/solarr/adapters/monitoring", "cmd/solarr/adapters/persons", "cmd/solarr/adapters/review", "cmd/solarr/adapters/settingsview", "cmd/solarr/adapters/storage", "cmd/solarr/adapters/workcatalog", "internal/acquiring/download", "internal/acquiring/indexer", "internal/acquiring/plan",
-		"internal/acquiring/poll", "internal/acquiring/qbittorrent", "internal/acquiring/sabnzbd",
+		"internal/acquiring/orphans", "internal/acquiring/poll", "internal/acquiring/qbittorrent", "internal/acquiring/sabnzbd",
 		"internal/api/apiserver", "internal/api/auth", "internal/api/health",
 		"internal/api/webui", "internal/db/library", "internal/db/recovery", "internal/db/settings", "internal/db/statistics",
 		"internal/db/store", "internal/identify/priority", "internal/identify/score", "internal/importing/unpack", "internal/importing/arrimport",
@@ -46,7 +46,7 @@ var allowedInternalImports = map[string][]string{
 	},
 	"cmd/solarr/adapters/acquire": {
 		"cmd/solarr/adapters/settingsview", "internal/acquiring/dispatch", "internal/acquiring/download",
-		"internal/acquiring/judge", "internal/acquiring/poll", "internal/api/apiserver", "internal/api/apiserver/gen",
+		"internal/acquiring/judge", "internal/acquiring/orphans", "internal/acquiring/poll", "internal/api/apiserver", "internal/api/apiserver/gen",
 		"internal/db/library", "internal/db/settings", "internal/db/statistics", "internal/db/store",
 		"internal/identify/model", "internal/jobs", "internal/media", "internal/platform/clock",
 		"internal/platform/paginate", "internal/service/importlist",
@@ -107,6 +107,7 @@ var allowedInternalImports = map[string][]string{
 		"internal/service/transcoder",
 	},
 	"cmd/solarr/adapters/workcatalog": {
+		"internal/acquiring/plan",
 		"internal/platform/language",
 		"cmd/solarr/adapters/settingsview", "internal/api/apiserver", "internal/api/apiserver/gen", "internal/db/library",
 		"internal/db/settings", "internal/db/statistics", "internal/db/store", "internal/identify/model",
@@ -305,6 +306,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/acquiring/download": {},
 	// Follows sent downloads to imported and cleaned (section 10.9); importing and searching are
 	// supplied by the caller, so no media type is imported here.
+	"internal/acquiring/orphans": {"internal/acquiring/download", "internal/jobs", "internal/platform/clock", "internal/platform/fsx"},
 	"internal/acquiring/poll": {
 		"internal/acquiring/download", "internal/db/library", "internal/identify/model", "internal/jobs", "internal/platform/clock",
 		"internal/platform/filekind", "internal/platform/fsx", "internal/platform/parallel",
@@ -320,7 +322,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/acquiring/flood":        {"internal/platform/httpx", "internal/acquiring/download"},
 	"internal/acquiring/rtorrent":     {"internal/platform/httpx", "internal/acquiring/download"},
 	"internal/acquiring/transmission": {"internal/platform/httpx", "internal/acquiring/download"},
-	"internal/acquiring/slskd":        {"internal/platform/httpx", "internal/acquiring/download"},
+	"internal/acquiring/slskd":        {"internal/platform/clock", "internal/platform/httpx", "internal/acquiring/download"},
 	// Sonarr's Torrent and Usenet Blackhole: folders, not an API, so the filesystem seam instead of httpx.
 	"internal/acquiring/blackhole": {"internal/acquiring/download", "internal/platform/clock", "internal/platform/fsx"},
 	// The fake server and release files the download clients' tests share.
@@ -371,7 +373,7 @@ var allowedInternalImports = map[string][]string{
 	// The cutoff check of every media type: paging, state writes and counting once, each type judging its own.
 	"internal/acquiring/cutoff":   {"internal/db/library", "internal/db/settings", "internal/jobs"},
 	"internal/acquiring/dispatch": {"internal/db/statistics", "internal/acquiring/download", "internal/db/library", "internal/identify/model", "internal/identify/priority", "internal/platform/keyedlock", "internal/platform/httpx"},
-	"internal/media/music": {"internal/identify/audiotruth", "internal/identify/titlekey", "internal/identify/spokenword", "internal/metadata/lrclib", "internal/moving/sidecar", "internal/metadata/specprovider", "internal/mediaserver", "internal/platform/iogate", "internal/platform/httpx", "internal/platform/filekind", "internal/importing/arrmap", "internal/importing/arrimport", "internal/db/statistics", "internal/acquiring/cutoff", "internal/acquiring/rss", "internal/acquiring/judge", "internal/platform/parallel",
+	"internal/media/music": {"internal/identify/audiotruth", "internal/identify/spokenword", "internal/identify/titlekey", "internal/metadata/deezer", "internal/metadata/lrclib", "internal/moving/sidecar", "internal/metadata/specprovider", "internal/mediaserver", "internal/platform/iogate", "internal/platform/httpx", "internal/platform/filekind", "internal/importing/arrmap", "internal/importing/arrimport", "internal/db/statistics", "internal/acquiring/cutoff", "internal/acquiring/rss", "internal/acquiring/judge", "internal/platform/parallel",
 		"internal/media", "internal/media/works", "internal/acquiring/releasefacts", "internal/identify/parsemovie", "internal/acquiring/plan", "internal/acquiring/dispatch",
 		"internal/acquiring/indexer", "internal/acquiring/download", "internal/identify/priority",
 		"internal/platform/artwork", "internal/platform/clock", "internal/platform/fsx",

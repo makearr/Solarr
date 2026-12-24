@@ -26,6 +26,7 @@ import (
 	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/storage"
 	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
+	"github.com/makearr/Solarr/internal/acquiring/download"
 	"github.com/makearr/Solarr/internal/acquiring/indexer/spec"
 	"github.com/makearr/Solarr/internal/acquiring/plan"
 	"github.com/makearr/Solarr/internal/acquiring/poll"
@@ -103,6 +104,8 @@ type process struct {
 	backfillOnce sync.Once
 	// blackholes keeps what blackhole downloads measured, because every poll builds its clients anew.
 	blackholes connect.BlackholeMemo
+	// peers is how fast Soulseek peers ran, learnt by the slskd client and read by its search.
+	peers download.PeerSpeeds
 	// transports keeps the sockets of each download client and indexer between the calls that rebuild their clients.
 	transports httpx.Transports
 	// extraMedia are media types a test registers beside the built-in ones (revision 2's R1.9 proof).
@@ -722,7 +725,7 @@ func (p *process) startJobs(ctx context.Context) error {
 		p.registerDownloadWatchJob, p.registerFollowJob, p.registerFranchiseExpandJob, p.registerArrPushJob,
 		p.registerArrPullJob, p.registerProwlarrSyncJob, p.registerImportListJob, p.registerDiscoverJob,
 		p.registerTranscodeJobs, p.registerImportJob, p.registerLinkJob, p.registerMoverJob,
-		p.registerPeopleJobs, p.registerOrganisationLogoJob, p.registerSubtitleJob, p.registerCoverJobs,
+		p.registerPeopleJobs, p.registerOrganisationLogoJob, p.registerOrphanJob, p.registerSubtitleJob, p.registerCoverJobs,
 		p.registerPlanJobs, p.registerCutoffJob, p.registerCacheJob, p.registerLibraryCheckJobs,
 	} {
 		if err := register(registry, executor); err != nil {
@@ -944,6 +947,10 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		SystemHealth:           p.systemHealth(),
 		Blocklist:              acquire.Blocklist{Store: library.NewBlocklistStore(p.library)},
 		History:                acquire.History{History: statistics.NewHistory(p.statistics)},
+		Timeline: acquire.Timeline{
+			Library: library.NewTimeline(library.NewDesired(p.library)), Statistics: statistics.NewTimeline(p.statistics),
+		},
+		Orphans: acquire.Orphans{Finder: p.orphanFinder()},
 		Queue: acquire.Queue{
 			Poll: p.pollJob(), Ready: library.NewReadyQueue(p.library),
 			Describer: p.newDescriber, WorkOf: p.newWorkLookup, Clock: clock.NewSystem(), Memo: &acquire.SnapshotMemo{},

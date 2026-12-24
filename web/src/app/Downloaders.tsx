@@ -8,6 +8,7 @@ import { api, ok } from "@/api/client";
 import { fieldOptions, fieldValues, kindSecret, missingFields, newLabel, type FieldValues } from "@/lib/downloaderKinds";
 import { missingIndexer } from "@/lib/indexerCatalog";
 import { useDownloaderKinds, useDownloadFolders, useIndexerKinds } from "@/lib/resources";
+import { OrphanCleanup } from "./OrphanCleanup";
 import { samePath } from "@/lib/paths";
 import { problemText } from "@/lib/useNotifications";
 import { usePreference } from "@/lib/usePreference";
@@ -213,6 +214,7 @@ export function Downloaders() {
 
       {kinds.isError && <p className="text-xs text-danger">{t("downloaders.theKindsOfDownload")}</p>}
       {kinds.data && kinds.data.length > 0 && <AddDownloader kinds={kinds.data} onAdded={invalidate} />}
+      {downloaders.data && downloaders.data.length > 0 && <OrphanCleanup />}
     </div>
   );
 }

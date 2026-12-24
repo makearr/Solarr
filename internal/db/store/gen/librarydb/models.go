@@ -61,6 +61,11 @@ type AcquisitionStall struct {
 	ImportingFinished int64
 }
 
+type AllowedRelease struct {
+	IndexerID int64
+	Guid      string
+}
+
 type AltNumbering struct {
 	PartID   int64
 	Scheme   string
@@ -382,6 +387,11 @@ type Edition struct {
 	IsDefault       int64
 }
 
+type EditionAdvisory struct {
+	EditionID int64
+	Advisory  string
+}
+
 type EditionDetail struct {
 	EditionID      int64
 	Disambiguation string
@@ -435,6 +445,11 @@ type Finding struct {
 	ResolvedAt   int64
 	Resolution   string
 	BatchID      string
+}
+
+type FollowCatalogueSince struct {
+	SubscriptionID int64
+	Since          int64
 }
 
 type GenreTree struct {
@@ -612,6 +627,22 @@ type ImportUnitMedium struct {
 	UnitID    int64
 	RelPath   string
 	SizeBytes int64
+}
+
+type ItemSearch struct {
+	ID            int64
+	DesiredItemID int64
+	At            int64
+	Result        string
+	Refusal       string
+	Releases      int64
+}
+
+type ItemSearchLatest struct {
+	DesiredItemID int64
+	At            int64
+	Result        string
+	Refusal       string
 }
 
 type LibraryPath struct {

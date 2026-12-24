@@ -93,6 +93,11 @@ func WithBootlegOnlyGroups(ctx context.Context) context.Context {
 	return context.WithValue(ctx, bootlegOnlyKey{}, true)
 }
 
+// WithoutBootlegOnlyGroups asks them to leave those out, whatever the library's switch says.
+func WithoutBootlegOnlyGroups(ctx context.Context) context.Context {
+	return context.WithValue(ctx, bootlegOnlyKey{}, false)
+}
+
 // IncludesBootlegOnlyGroups says the discography under ctx also lists release groups whose releases are all bootlegs,
 // promos or pseudo-releases.
 func IncludesBootlegOnlyGroups(ctx context.Context) bool {
@@ -356,6 +361,17 @@ func (p Provider) SearchReleases(ctx context.Context, priority Priority, query R
 	})
 }
 
+// ReleasesByBarcode is SearchReleases for a caller to whom "none" is proof: with no source able to search, it fails.
+func (p Provider) ReleasesByBarcode(ctx context.Context, priority Priority, barcode string, limit int) ([]ReleaseGroupMatch, error) {
+	call := lookup{
+		kind: cacheKindReleaseSearch, key: searchCacheKey(barcode, "", limit), what: "releases of barcode " + barcode,
+		noSource: ErrNoCapableSource,
+	}
+	return through(ctx, p, priority, call, func(ctx context.Context, searcher ReleaseSearcher) ([]ReleaseGroupMatch, error) {
+		return searcher.SearchReleases(ctx, ReleaseQuery{Barcode: barcode}, limit)
+	})
+}
+
 // Recording answers one recording and the release groups it is on, cache first; ErrNotFound when
 // every source that can look recordings up answered 404. Only RecordingLookup sources are tried.
 func (p Provider) Recording(ctx context.Context, priority Priority, mbid string) (RecordingMatch, error) {
@@ -408,9 +424,12 @@ func (p Provider) Artist(ctx context.Context, priority Priority, mbid string) (A
 // Artist.
 func (p Provider) ArtistReleaseGroups(ctx context.Context, priority Priority, artistMBID string) ([]ReleaseGroup, error) {
 	key := artistMBID
-	if p.liveBootlegs != nil && p.liveBootlegs(LibraryOf(ctx)) {
-		// The library's switch names the cache entry: the same artist lists differently with and without bootleg-only groups.
-		ctx, key = WithBootlegOnlyGroups(ctx), artistMBID+bootlegOnlyKeySuffix
+	if _, asked := ctx.Value(bootlegOnlyKey{}).(bool); !asked && p.liveBootlegs != nil && p.liveBootlegs(LibraryOf(ctx)) {
+		ctx = WithBootlegOnlyGroups(ctx)
+	}
+	// The switch names the cache entry: the same artist lists differently with and without bootleg-only groups.
+	if IncludesBootlegOnlyGroups(ctx) {
+		key = artistMBID + bootlegOnlyKeySuffix
 	}
 	call := lookup{
 		kind: cacheKindDiscography, key: key, what: "discography " + artistMBID, notFoundWhenAll404: true,
@@ -418,6 +437,18 @@ func (p Provider) ArtistReleaseGroups(ctx context.Context, priority Priority, ar
 	}
 	return through(ctx, p, priority, call, func(ctx context.Context, discography Discography) ([]ReleaseGroup, error) {
 		return discography.ArtistReleaseGroups(ctx, artistMBID)
+	})
+}
+
+// ArtistReleaseGroupsByStatus answers the release groups of an artist that hold a release of one status
+// ("promotion", "bootleg", "pseudo-release"), cache first.
+func (p Provider) ArtistReleaseGroupsByStatus(ctx context.Context, priority Priority, artistMBID, status string) ([]ReleaseGroup, error) {
+	call := lookup{
+		kind: cacheKindDiscography, key: artistMBID + "+status:" + status, what: status + " releases of " + artistMBID, notFoundWhenAll404: true,
+		noSource: fmt.Errorf("%w: browse releases by status (artist %s)", ErrNoCapableSource, artistMBID),
+	}
+	return through(ctx, p, priority, call, func(ctx context.Context, lister StatusDiscography) ([]ReleaseGroup, error) {
+		return lister.ArtistReleaseGroupsByStatus(ctx, artistMBID, status)
 	})
 }
 

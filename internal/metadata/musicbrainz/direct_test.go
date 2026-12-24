@@ -839,3 +839,23 @@ func TestDirect_ISRC(t *testing.T) {
 		t.Errorf("a recording on no release is an answer: %+v", found)
 	}
 }
+
+func TestDirect_ArtistReleaseGroupsByStatusListsEachGroupOnce(t *testing.T) {
+	// The shape of a live release browse with inc=release-groups, seen 2026-12-24; names invented.
+	transport := &fakeTransport{responses: map[string]fakeResponse{
+		"https://musicbrainz.invalid/release?artist=artist-1&status=bootleg&inc=release-groups&limit=100&offset=0&fmt=json": {
+			status: http.StatusOK, body: `{"release-offset": 0, "release-count": 2, "releases": [
+			{"id": "rel-1", "status": "Bootleg", "release-group": {"id": "rg-tape", "title": "Nebo Tape", "primary-type": "Album", "secondary-types": ["Live"], "first-release-date": "2011-07"}},
+			{"id": "rel-2", "status": "Bootleg", "release-group": {"id": "rg-tape", "title": "Nebo Tape", "primary-type": "Album", "secondary-types": ["Live"], "first-release-date": "2011-07"}}]}`,
+		},
+	}}
+	source, ok := musicbrainz.NewDirect(newTestClient(t, transport, musicbrainz.DirectName), "https://musicbrainz.invalid").(musicbrainz.StatusDiscography)
+	if !ok {
+		t.Fatal("direct does not implement StatusDiscography")
+	}
+	got, err := source.ArtistReleaseGroupsByStatus(t.Context(), "artist-1", "bootleg")
+	want := []musicbrainz.ReleaseGroup{{MBID: "rg-tape", Title: "Nebo Tape", PrimaryType: "Album", SecondaryTypes: []string{"Live"}, FirstReleaseDate: "2011-07"}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("= %+v, %v; want %+v", got, err, want)
+	}
+}

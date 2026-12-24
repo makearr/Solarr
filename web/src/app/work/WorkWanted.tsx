@@ -14,6 +14,7 @@ import { useLibraries } from "@/lib/resources";
 
 import { InteractiveSearch } from "../InteractiveSearch";
 import { grabNote } from "./grabNote";
+import { causeTotals, useWantedCauses, WantedCauses, type Cause } from "./WantedCauses";
 import {
   DEFAULT_POSTER_OPTIONS, IndexViewToggle, OverviewRows, PosterOptionsMenu, PosterWall, workEntry, type IndexView,
   type PosterOptions,
@@ -65,6 +66,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
     size?: number;
     view?: "missing" | "cutoff";
     layout?: IndexView;
+    cause?: Cause;
   };
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -75,12 +77,14 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
   const view = search.view === "cutoff" ? "cutoff" : "missing";
   // Radarr's three views here too (asked 2026-09-30); the table stays the default, as Lidarr's Wanted.
   const layout: IndexView = search.layout === "poster" || search.layout === "overview" ? search.layout : "list";
+  const cause = view === "missing" ? search.cause : undefined;
+  const causes = useWantedCauses(categoryId);
   const [storedOptions, setOptions] = usePreference<PosterOptions>("posters.options", DEFAULT_POSTER_OPTIONS);
   const posterOptions = { ...DEFAULT_POSTER_OPTIONS, ...storedOptions };
 
   // Cursor paging (never OFFSET): the cursor that opened each page seen so far.
   // Kept per view, so the first fetch after a sort or view change already starts over rather than sending the old cursor.
-  const pagingKey = [categoryId, sort, dir, size, view].join("|");
+  const pagingKey = [categoryId, sort, dir, size, view, cause].join("|");
   const [paging, setPaging] = useState<{ key: string; cursors: (string | undefined)[] }>({ key: pagingKey, cursors: [undefined] });
   const cursors = paging.key === pagingKey ? paging.cursors : [undefined];
   const setCursors = (next: (held: (string | undefined)[]) => (string | undefined)[]) =>
@@ -88,12 +92,12 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
   const page = cursors.length - 1;
 
   const works = useQuery({
-    queryKey: ["wanted", categoryId, view, sort, dir, size, cursors[page]],
+    queryKey: ["wanted", categoryId, view, sort, dir, size, cause, cursors[page]],
     queryFn: () => ok(api.GET("/works", {
       params: {
         query: {
           cursor: cursors[page], limit: size, sort, dir,
-          wanted: view === "missing", cutoff_unmet: view === "cutoff",
+          wanted: view === "missing", cutoff_unmet: view === "cutoff", cause,
           category_id: categoryId ? Number(categoryId) : undefined,
         },
       },
@@ -102,8 +106,9 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
 
   // The total comes from the library's counter, as every count does (section 21.12).
   const libraries = useLibraries();
-  const total =
-    view === "missing" ? libraries.data?.find((library) => String(library.id) === categoryId)?.wanted : undefined;
+  const total = cause
+    ? causeTotals(causes.data?.items ?? []).find((entry) => entry.cause === cause)?.works
+    : view === "missing" ? libraries.data?.find((library) => String(library.id) === categoryId)?.wanted : undefined;
   const pages = total === undefined ? undefined : Math.max(1, Math.ceil(total / size));
 
   const canAdd = useCanAdd((library) => all || String(library.id) === categoryId);
@@ -112,7 +117,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
   const searchesLibrary = searchable && !all;
 
   const setView = (next: {
-    sort?: Sort; dir?: "asc" | "desc"; size?: number; view?: "missing" | "cutoff"; layout?: IndexView;
+    sort?: Sort; dir?: "asc" | "desc"; size?: number; view?: "missing" | "cutoff"; layout?: IndexView; cause?: Cause;
   }) => void navigate({ to: ".", search: (held: Record<string, unknown>) => ({ ...held, sort, dir, size, view, layout, ...next }), replace: true });
 
   const [rowResult, setRowResult] = useState<Record<number, string>>({});
@@ -205,6 +210,8 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
         }
       />
       </div>
+
+      {view === "missing" && <WantedCauses categoryId={categoryId} selected={cause} onSelect={(next) => setView({ cause: next })} />}
 
       {layout !== "list" && (
         <div className="min-h-0 flex-1 overflow-y-auto">

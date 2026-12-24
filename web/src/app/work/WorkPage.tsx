@@ -47,7 +47,7 @@ import { ExpertFileInfo, type ExpertFiles, useExpertFiles } from "./FileExpert";
 import { FileThumb } from "../FileThumb";
 import { TargetChip } from "./TargetChip";
 import { ageLabel, shownAge } from "@/lib/ageBadge";
-import { externalLinks, fileTagChips, formatMinutes, isUnverified } from "./workFormat";
+import { externalLinks, fileTagChips, formatMinutes, isOnlyInCatalogue, isUnverified } from "./workFormat";
 import { GroupSection, MonitorToggle, PartColumnsMenu, PartTable, PersonLink, useAllParts, type PartActions } from "./WorkParts";
 import { useShowCollections } from "@/lib/useShowCollections";
 import { WorkCollections } from "./WorkCollections";
@@ -57,6 +57,7 @@ import { ReadButton } from "../reader/ReadButton";
 import { useUnsearched } from "@/lib/useUnsearched";
 import { WorkPlayer } from "./WorkPlayer";
 import { AlbumVideos } from "./VideoRows";
+import { WorkTimeline } from "./WorkTimeline";
 import { Failed, ReadFailed } from "@/ui/Failed";
 
 type Work = components["schemas"]["WorkDetail"];
@@ -379,6 +380,11 @@ function WorkHeader({
               {isUnverified(work.external_ids) && (
                 <Chip tone="warn" title={t("workPage.namedFromItsOwnTags")}>
                   {t("workPage.unverified")}
+                </Chip>
+              )}
+              {isOnlyInCatalogue(work.external_ids) && (
+                <Chip tone="caution" title={t("workPage.onlyOnDeezerHint")}>
+                  {t("workPage.onlyOnDeezer")}
                 </Chip>
               )}
               {work.provisional && (
@@ -916,6 +922,23 @@ function WholeFiles({ work, categoryId, expert, unsearched }: { work: Work; cate
 
 /** The work's own download history, as Lidarr's and Sonarr's History tabs show it. */
 function HistoryTab({ workId }: { workId: number }) {
+  const [view, setView] = useState<"history" | "timeline">("history");
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex gap-1" role="group" aria-label={t("tab.history")}>
+        {(["history", "timeline"] as const).map((key) => (
+          <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}
+            className={`rounded-md border px-2 py-1 text-xs ${view === key ? "border-accent bg-accent text-accent-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}>
+            {key === "history" ? t("tab.history") : t("timeline.title")}
+          </button>
+        ))}
+      </div>
+      {view === "history" ? <DownloadHistory workId={workId} /> : <WorkTimeline workId={workId} />}
+    </div>
+  );
+}
+
+function DownloadHistory({ workId }: { workId: number }) {
   const history = useQuery({
     queryKey: ["history", "work", workId],
     queryFn: async () => {

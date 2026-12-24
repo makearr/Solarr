@@ -103,3 +103,10 @@ INSERT INTO library_setting (category_id, key, value_json)
 SELECT id, 'quality.language_profile', CAST(language_profile_id AS TEXT) FROM category WHERE language_profile_id IS NOT NULL;
 UPDATE category SET quality_profile_id = NULL, quality_cutoff_profile_id = NULL, language_profile_id = NULL;
 DELETE FROM category_quality_profile;
+
+-- SoulSync parity, ss-match:
+-- Which of an explicit and a clean edition a music library ranks first; no row is no preference.
+CREATE TABLE category_advisory (
+  category_id INTEGER PRIMARY KEY REFERENCES category(id) ON DELETE CASCADE,
+  prefer      TEXT    NOT NULL CHECK (prefer IN ('explicit', 'clean'))
+);

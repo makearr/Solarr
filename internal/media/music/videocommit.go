@@ -202,7 +202,7 @@ func (c Committer) videoProfile() int64 {
 // videoRelPath is "Artist/Artist - Title (year).ext" under the library's artist folder format; the name is what a
 // later scan reads the claim back from.
 func videoRelPath(names Naming, claim VideoClaim, sourceRelPath string) (string, error) {
-	folder, err := names.RenderArtistFolder(claim.Artist)
+	folder, err := names.RenderArtistFolder(claim.Artist, "")
 	if err != nil {
 		return "", fmt.Errorf("render artist folder: %w", err)
 	}

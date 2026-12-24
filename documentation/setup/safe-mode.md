@@ -10,6 +10,8 @@ While it is set these never run, whatever their stored settings say (nothing is 
 | The automatic search (hunt) | its budget is zero (`searchesPerHour`) |
 | The RSS sync | the job does nothing (`unlessSafe`) |
 | The cutoff check | the job does nothing (`unlessSafe`) |
+| Cleaning up unclaimed downloads | the job does nothing (`unlessSafe`) |
+| Asking Soulseek for a failed transfer again | the download poll leaves it waiting, also while the mode pauses downloads |
 | Sending monitoring to an *Arr | the scheduled push, "Send now", and the companion add (`ArrSync.SafeMode`) |
 
 `GET /settings/general` reports `safe_mode`; the Transcode, Priority, Scheduler and *Arr connection pages show a banner. Safe mode is independent of [Solarr mode](solarr-mode.md): both apply.

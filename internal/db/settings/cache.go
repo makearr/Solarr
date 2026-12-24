@@ -242,6 +242,11 @@ func (c *Cache) build(ctx context.Context) (*Snapshot, error) {
 		return nil, fmt.Errorf("settings: list bootleg-only libraries: %w", err)
 	}
 
+	advisories, err := c.queries.ListCategoryAdvisory(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("settings: list advisory preferences: %w", err)
+	}
+
 	musicVideos, err := c.queries.ListCategoryMusicVideos(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("settings: list music video choices: %w", err)
@@ -291,8 +296,8 @@ func (c *Cache) build(ctx context.Context) (*Snapshot, error) {
 	snapshot := newSnapshot(
 		convertUsers(users),
 		withTypeDefaults(
-			withMetadataSources(withLibrarySettings(withHunt(withMusicVideos(withBootlegOnly(withFileManagement(withQuality(withProfileRefs(convertCategories(categories, convertNamingProfiles(namingProfiles, namingFormats)), savedLibrarySettings),
-				convertQualityTargets(qualityTargets), categoryTargets, automaticTargets, convertQualityProfiles(qualityProfiles)), fileManagement, savedLibrarySettings), bootlegOnly), musicVideos), huntChoices), savedLibrarySettings), metadataSources),
+			withAdvisory(withMetadataSources(withLibrarySettings(withHunt(withMusicVideos(withBootlegOnly(withFileManagement(withQuality(withProfileRefs(convertCategories(categories, convertNamingProfiles(namingProfiles, namingFormats)), savedLibrarySettings),
+				convertQualityTargets(qualityTargets), categoryTargets, automaticTargets, convertQualityProfiles(qualityProfiles)), fileManagement, savedLibrarySettings), bootlegOnly), musicVideos), huntChoices), savedLibrarySettings), metadataSources), advisories),
 			policy, convertQualityTargets(qualityTargets), convertQualityProfiles(qualityProfiles), convertedLanguageProfiles),
 		convertRootFolders(rootFolders),
 		convertAttachments(attachments),
@@ -600,6 +605,16 @@ func (c *Cache) backupNow(ctx context.Context) {
 	if _, err := c.store.PruneBackups(ctx, policy.dir, policy.keep); err != nil {
 		c.logger.Error("settings backup rotation failed", slog.Any("error", err))
 	}
+}
+
+// withAdvisory hands each library its stored preference.
+func withAdvisory(categories []Category, choices []settingsdb.CategoryAdvisory) []Category {
+	for _, choice := range choices {
+		if i := slices.IndexFunc(categories, func(category Category) bool { return category.ID == choice.CategoryID }); i >= 0 {
+			categories[i].PreferAdvisory = Advisory(choice.Prefer)
+		}
+	}
+	return categories
 }
 
 // withBootlegOnly marks the libraries that list bootleg-only release groups.

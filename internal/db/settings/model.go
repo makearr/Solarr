@@ -143,6 +143,8 @@ type Category struct {
 	MetadataSources []string
 	// IncludeBootlegOnly lists the release groups that only exist as bootlegs, promos or pseudo-releases; off by default.
 	IncludeBootlegOnly bool
+	// PreferAdvisory ranks the explicit or the clean edition of a music library first; empty prefers neither.
+	PreferAdvisory Advisory
 	// HuntEnabled is whether the automatic search serves the library at all; on unless the library says otherwise.
 	HuntEnabled bool
 	// HuntOldMissing is the library's own choice on searching missing items released before the freshness window; nil follows the general switch.
@@ -456,3 +458,12 @@ func (r RootFolder) ReserveBytes() int64 {
 	}
 	return max(r.MinFreeBytes, total/100*r.MinFreePercent)
 }
+
+// Advisory is whether a release is marked explicit or clean; empty is neither or unknown.
+type Advisory string
+
+// The advisories an edition can carry.
+const (
+	AdvisoryExplicit Advisory = "explicit"
+	AdvisoryClean    Advisory = "clean"
+)

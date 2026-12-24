@@ -389,3 +389,44 @@ func TestFollowing_AnAlbumLidarrListsIsAdmittedWhateverTheFilterSays(t *testing.
 func (twoCategories) ProfileFor(_ settings.Category, fallback int64) int64 { return fallback }
 
 func (fixedCategory) ProfileFor(_ settings.Category, fallback int64) int64 { return fallback }
+
+// statusSource lists bootleg-only groups only when asked, and answers each status's groups.
+type statusSource struct {
+	fakeDiscographySource
+}
+
+func (s *statusSource) ArtistReleaseGroups(ctx context.Context, _ string) ([]musicbrainz.ReleaseGroup, error) {
+	groups := []musicbrainz.ReleaseGroup{{MBID: "rg-official", Title: "Nebo", PrimaryType: "Album"}}
+	if musicbrainz.IncludesBootlegOnlyGroups(ctx) {
+		groups = append(groups, musicbrainz.ReleaseGroup{MBID: "rg-bootleg", Title: "Nebo Live Tape", PrimaryType: "Album"},
+			musicbrainz.ReleaseGroup{MBID: "rg-promo", Title: "Nebo Sampler", PrimaryType: "Album"})
+	}
+	return groups, nil
+}
+
+func (s *statusSource) ArtistReleaseGroupsByStatus(_ context.Context, _, status string) ([]musicbrainz.ReleaseGroup, error) {
+	return []musicbrainz.ReleaseGroup{{MBID: "rg-" + map[string]string{"promotion": "promo", "bootleg": "bootleg"}[status], PrimaryType: "Album"}}, nil
+}
+
+func TestFollowing_ReleaseStatusIsOfficialUnlessTheFollowOrTheLibrarySaysOtherwise(t *testing.T) {
+	for name, test := range map[string]struct {
+		bootlegLibrary bool
+		filters        string
+		want           []string
+	}{
+		"a group with only a bootleg is not wanted": {want: []string{"rg-official"}},
+		"a library listing bootleg-only releases":   {bootlegLibrary: true, want: []string{"rg-official", "rg-bootleg", "rg-promo"}},
+		"the follow's own choice beats the library": {bootlegLibrary: true, filters: `{"release_statuses":["official"]}`, want: []string{"rg-official"}},
+		"official and promotion":                    {filters: `{"release_statuses":["official","promotion"]}`, want: []string{"rg-official", "rg-promo"}},
+		"bootlegs alone":                            {filters: `{"release_statuses":["bootleg"]}`, want: []string{"rg-bootleg"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			following, opened := newFollowing(t, &statusSource{}, fixedCategory{ID: 1, MediaType: "music", IncludeBootlegOnly: test.bootlegLibrary})
+			follow := media.Follow{SubjectType: "person", SubjectID: artistWithID(t, opened, "artist-1"), CategoryID: 1, FiltersJSON: test.filters}
+			candidates, err := following.FollowCandidates(t.Context(), follow)
+			if got := candidateIDs(candidates); err != nil || !slices.Equal(got, test.want) {
+				t.Errorf("admitted %v, %v; want %v", got, err, test.want)
+			}
+		})
+	}
+}

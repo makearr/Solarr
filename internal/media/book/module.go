@@ -185,6 +185,8 @@ func (m Module) Descriptor() media.Descriptor {
 		providers = []string{settings.SourceWikidata, settings.SourceMusicBrainz, settings.BookSourceOpenLibrary, settings.BookSourceGoogleBooks, settings.BookSourceAudible, settings.BookSourceHardcover, settings.BookSourceITunes, settings.BookSourceFantLab, settings.LocalSource("audiobookshelf")}
 	}
 	return media.Descriptor{
+		// An e-book may carry scripts and old phone editions, so only what a desktop runs is refused.
+		RefusedPayload:        []string{".exe", ".lnk", ".scr", ".bat", ".cmd", ".msi", ".com", ".pif", ".vbs", ".ps1"},
 		TargetFamily:          family,
 		MetadataSources:       sources,
 		Providers:             providers,

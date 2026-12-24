@@ -189,3 +189,14 @@ func TestEvaluate_AFreeleechReleaseHasTheWholeDecisionAsData(t *testing.T) {
 		t.Errorf("decision = %+v, want %+v", got, want)
 	}
 }
+
+func TestEvaluate_AFastPeerBreaksATie(t *testing.T) {
+	profile := Profile{Compare: []string{"score"}}
+	for speed, want := range map[int64][]model.ScoreComponent{
+		0: nil, 499_999: nil, 500_000: {{Rule: "fast_peer", Label: "fast peer", Delta: 1}},
+	} {
+		if got := Evaluate(profile, Facts{Release: ReleaseFacts{PeerBytesPerSec: speed}}, nil); !reflect.DeepEqual(got.Components, want) {
+			t.Errorf("%d: components = %+v, want %+v", speed, got.Components, want)
+		}
+	}
+}

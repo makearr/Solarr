@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -29,6 +30,25 @@ var ErrDecisionNotAccepted = errors.New("apiserver: decision is not ACCEPT")
 
 // ErrContentBlocklisted is a release whose content failed before under another listing.
 var ErrContentBlocklisted = errors.New("apiserver: the same content failed before")
+
+// PayloadRefusedError is a release whose own file list shows it is not what it is listed as: File is what shows it.
+type PayloadRefusedError struct {
+	Program bool
+	File    string
+}
+
+func (e *PayloadRefusedError) Error() string {
+	return "apiserver: the release's file list was refused: " + e.File
+}
+
+// detail names what was found and where the block is lifted.
+func (e *PayloadRefusedError) detail() string {
+	found := fmt.Sprintf("Its name says lossless, but its audio is lossy (%q).", e.File)
+	if e.Program {
+		found = fmt.Sprintf("It holds %q, a program or script.", e.File)
+	}
+	return found + " It is now on the blocklist. To take it anyway, remove it under Settings, Blocklists, and grab it again."
+}
 
 // ErrReleaseNotFetched is a release its indexer did not hand over (gone, or an error answer); the wrapped text says what.
 var ErrReleaseNotFetched = errors.New("apiserver: the release could not be fetched from its indexer")
@@ -431,6 +451,7 @@ func parsePathID(w http.ResponseWriter, s *Server, r *http.Request, param, messa
 }
 
 func writeCandidateSearchError(w http.ResponseWriter, s *Server, err error) {
+	var refusedList *PayloadRefusedError
 	switch {
 	case errors.Is(err, ErrWorkNotWanted):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Not wanted", "nothing wanted covers what was asked for")
@@ -456,6 +477,8 @@ func writeCandidateSearchError(w http.ResponseWriter, s *Server, err error) {
 	case errors.Is(err, ErrAcquisitionAlreadyInFlight):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict,
 			"Already in flight", "this item already has an acquisition in flight")
+	case errors.As(err, &refusedList):
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Refused by its file list", refusedList.detail())
 	case errors.Is(err, ErrContentBlocklisted):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Blocklisted content",
 			"this release is the same download as one that failed before, listed again; pick another")

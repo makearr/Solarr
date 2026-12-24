@@ -320,6 +320,55 @@ CREATE TRIGGER finding_file_gone AFTER DELETE ON media_object BEGIN
   DELETE FROM finding WHERE subject_kind = 'file' AND subject_id = OLD.id AND state <> 'fixed';
 END;
 
+-- SoulSync parity, ss-match:
+-- A follow that existed before releases MusicBrainz lacks were listed takes only ones released from here on, so it
+-- wants no back catalogue nobody asked for.
+CREATE TABLE follow_catalogue_since (
+  subscription_id INTEGER PRIMARY KEY REFERENCES subscription(id) ON DELETE CASCADE,
+  since           INTEGER NOT NULL
+);
+INSERT INTO follow_catalogue_since (subscription_id, since) SELECT id, unixepoch() FROM subscription;
+
+-- Whether an edition is the explicit or the clean one, where a provider says.
+CREATE TABLE edition_advisory (
+  edition_id INTEGER PRIMARY KEY REFERENCES edition(id) ON DELETE CASCADE,
+  advisory   TEXT    NOT NULL CHECK (advisory IN ('explicit', 'clean'))
+) WITHOUT ROWID;
+
+-- SoulSync parity, ss-system:
+-- What the last searches of one wanted item came to: why it is still wanted, and its timeline.
+CREATE TABLE item_search (
+  id              INTEGER PRIMARY KEY,
+  desired_item_id INTEGER NOT NULL REFERENCES desired_item(id) ON DELETE CASCADE,
+  at              INTEGER NOT NULL,
+  result          TEXT    NOT NULL CHECK (result IN ('unanswered', 'nothing', 'refused', 'found')),
+  -- The rule that refused most releases, empty unless result is refused.
+  refusal         TEXT    NOT NULL DEFAULT '',
+  releases        INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX item_search_by_item ON item_search(desired_item_id, at DESC, id DESC);
+
+-- The newest of each item's searches, so counting causes over every wanted item probes one row by rowid.
+CREATE TABLE item_search_latest (
+  desired_item_id INTEGER PRIMARY KEY REFERENCES desired_item(id) ON DELETE CASCADE,
+  at              INTEGER NOT NULL,
+  result          TEXT    NOT NULL,
+  refusal         TEXT    NOT NULL
+);
+CREATE TRIGGER item_search_keeps_latest AFTER INSERT ON item_search BEGIN
+  INSERT INTO item_search_latest (desired_item_id, at, result, refusal) VALUES (new.desired_item_id, new.at, new.result, new.refusal)
+  ON CONFLICT (desired_item_id) DO UPDATE SET at = excluded.at, result = excluded.result, refusal = excluded.refusal
+  WHERE excluded.at >= item_search_latest.at;
+END;
+
+-- A release refused by its own file list that a person then took off the blocklist: from then on it is taken as it is.
+CREATE TABLE allowed_release (
+  indexer_id INTEGER NOT NULL,
+  guid       TEXT    NOT NULL,
+  PRIMARY KEY (indexer_id, guid)
+) WITHOUT ROWID;
+
+-- SoulSync parity, ss-audio:
 -- Every value the tag writer changed, so it can be shown and put back. No key to media_object: a file that is renamed or
 -- split off a download copy keeps its history.
 CREATE TABLE tag_write_log (

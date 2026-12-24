@@ -13,6 +13,12 @@
 | **Library → Statistics** | See [music.md](music.md#statistics-) and [tv.md](tv.md) |
 | **Calendar** | Month, week, a seven-day forecast, one day, an agenda and a year view of the releases of artists you follow and albums you have asked for. Green has it, blue is wanted and not out yet, red wanted and out |
 
+Under **Missing** the reasons are listed with their counts and filter the list: a download on its way, not released yet, wrong content downloaded,
+broken or cut-short audio downloaded, releases that held programs, releases lossless in name only,
+waiting before another try, the last download failed, no indexer answered, nothing listed, every release refused (with the rule that refused most),
+or never searched. The reason is read from the last search of each item, so items searched before this existed show as not searched until searched again.
+A work's **History > Timeline** lists its searches, the releases judged and why they were refused, downloads and import checks.
+
 ### Every work has one page
 
 An album, a series: the same action row (Monitor, Search, Refresh, Edit, Remove) and tabs:
@@ -41,6 +47,11 @@ Settings → Scheduler. You do not need to press anything.
 Your own grabs always go to the download client. Automatic ones wait ("held") when its queue is full, and stop
 when the library's root folders have no space above their reserve.
 
+Before a release goes to the client, its own file list is read from the NZB or torrent. One holding a program or
+script (`.exe`, `.scr`, `.lnk` and the like; books also allow `.js` and `.jar`), or one named lossless that holds only
+MP3 or other lossy music, is blocked and the next release is taken. This applies to your own grabs too; remove the
+entry under **Settings → Blocklists** to allow it. A magnet link lists no files and passes.
+
 ## Tuning the search (🟡)
 
 - **RSS freshness window** (Settings → Libraries → Priority; default 48 hours): an album an RSS feed first
@@ -62,6 +73,24 @@ when the library's root folders have no space above their reserve.
   had three imports in a week.
 
 Why queues hold and in what order: [downloads.md](../reference/downloads.md).
+
+## Unclaimed downloads (🔴, off by default)
+
+**Connections → Download clients → Clean up unclaimed downloads** moves to the recycle bin what is left in Solarr's own
+categories: files and folders no configured client lists, no download or waiting import uses, unchanged for two days.
+**Preview** shows the list first. The switch adds a nightly run (also **Run now** under Settings → Scheduler).
+
+- Only a category whose name starts with `solarr` and has a folder of its own, at SABnzbd or qBittorrent. Set the
+  category's folder in the client (SABnzbd: **Config → Categories → Folder/Path**; qBittorrent: the category's save
+  path). Without one there is nothing Solarr may look at, and the preview says so and why each category is passed over.
+- Nothing at all happens while any configured client, disabled ones included, does not answer, or a remote path
+  mapping points to a folder that is not there. It also stops when a client that owns one of the folders lists no
+  download at all while the folder holds something: a new or reset client looks like that.
+- Each entry is looked at again just before it is moved, and the clients are asked again as the run goes on.
+- SABnzbd keeps jobs removed from its history in an archive that its normal listing leaves out. Such a job no longer
+  claims its files here, although SABnzbd's archive view still shows it.
+- It never runs in [safe mode](../setup/safe-mode.md).
+- **Leave alone** takes one entry per line: part of a name, a category name, or a torrent hash.
 
 ## Tasks that refresh things (🟡)
 

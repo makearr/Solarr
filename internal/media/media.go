@@ -68,6 +68,9 @@ type FollowOption struct {
 	Default []string
 }
 
+// ProgramExtensions are files that run: in a release of pictures, sound or video they are never what was asked for.
+var ProgramExtensions = []string{".exe", ".lnk", ".scr", ".bat", ".cmd", ".msi", ".com", ".pif", ".vbs", ".js", ".jar", ".ps1"}
+
 // Descriptor is everything about a media type that is data: sent to the web interface as it is.
 type Descriptor struct {
 	Key   Key
@@ -79,6 +82,10 @@ type Descriptor struct {
 	TargetFamily string
 	// PageArchives says the type's files are archives of page images, which only CBZ targets fit.
 	PageArchives bool
+	// RefusedPayload are the extensions no release of the type may list; nil refuses none.
+	RefusedPayload []string `json:"-"`
+	// LossyAudio are the extensions that cannot be lossless: a release named lossless listing only such audio is refused.
+	LossyAudio []string `json:"-"`
 	// TargetLabel tags the shipped target a new library starts with; empty is the preferred one.
 	TargetLabel string
 	// MetadataSources is the provider order a library of the type starts with.
@@ -750,6 +757,10 @@ type Follow struct {
 	Roles         []string
 	FiltersJSON   string
 	BackCatalogue bool
+	// CatalogueSince limits releases a type's main source lacks to ones from about then on; zero takes every one.
+	CatalogueSince int64
+	// Preview is a look at what a follow would add: nothing may be changed by it.
+	Preview bool
 	// CreatedAt is when the follow was made, Unix seconds: what counts as new for it.
 	CreatedAt int64
 }

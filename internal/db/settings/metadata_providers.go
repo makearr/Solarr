@@ -587,6 +587,19 @@ func (c *Cache) SetCategoryIncludeBootlegOnly(ctx context.Context, id int64, inc
 	})
 }
 
+// SetCategoryPreferAdvisory stores which edition a library ranks first; empty clears the preference.
+func (c *Cache) SetCategoryPreferAdvisory(ctx context.Context, id int64, prefer Advisory) error {
+	if _, found := c.Snapshot().Category(id); !found {
+		return fmt.Errorf("%w: category %d", ErrNotFound, id)
+	}
+	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		if prefer == "" {
+			return queries.ClearCategoryAdvisory(ctx, id)
+		}
+		return queries.SetCategoryAdvisory(ctx, settingsdb.SetCategoryAdvisoryParams{CategoryID: id, Prefer: string(prefer)})
+	})
+}
+
 // CategoryHunt is a library's own hunting choices.
 type CategoryHunt struct {
 	Enabled bool

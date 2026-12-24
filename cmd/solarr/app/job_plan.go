@@ -254,7 +254,7 @@ func (p *process) searchStatus(ctx context.Context, itemID int64) (apiserver.Wan
 		InFlight: inFlight, Held: held, Indexers: enabled, PerHour: int(*snapshot.PrioritySettings().SearchesPerHour),
 		NoRoom: measured && room <= 0, Planned: planned && entry.EligibleAfter != plan.Never, ReleaseDate: entry.ReleaseDate,
 	}, now)
-	status := apiserver.WantedRow{LastSearchedAt: entry.LastSearchedAt, AutomaticSearch: string(why)}
+	status := apiserver.WantedRow{LastSearchedAt: entry.LastSearchedAt, SearchCount: entry.SearchCount, AutomaticSearch: string(why)}
 	if why == plan.WhyScheduled || why == plan.WhyWaitingForRelease {
 		// A search the planner has not replanned since still counts toward the backoff.
 		status.NextSearchAt = max(entry.EligibleAfter, plan.RetryAfter(entry.LastSearchedAt, entry.SearchCount, entry.AfterFailure), now.Unix())

@@ -83,6 +83,15 @@ func (c Client) Version(ctx context.Context) (string, error) {
 	return application.Version.Full, nil
 }
 
+// LoggedIn answers whether slskd is signed in to the Soulseek network; an answer that does not say counts as yes.
+func (c Client) LoggedIn(ctx context.Context) (bool, error) {
+	var server struct {
+		IsLoggedIn *bool `json:"isLoggedIn"`
+	}
+	err := c.call(ctx, http.MethodGet, "/server", nil, &server)
+	return server.IsLoggedIn == nil || *server.IsLoggedIn, err
+}
+
 // DownloadsDirectory answers where slskd saves finished downloads.
 func (c Client) DownloadsDirectory(ctx context.Context) (string, error) {
 	var options struct {

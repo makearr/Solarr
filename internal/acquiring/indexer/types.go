@@ -21,6 +21,8 @@ type RawItem struct {
 	// (usenet) result, which has no such concept.
 	Seeders int
 	Peers   int
+	// PeerBytesPerSec is how fast the one peer offering it sends, for a peer-to-peer source; 0 when not known.
+	PeerBytesPerSec int64
 	// InfoHash is Torznab only, empty for Newznab.
 	InfoHash string
 	// IDs are the ids the indexer says the release is for, by provider ("tvdb", "tvmaze", "imdb" as "tt1234567", "tmdb");

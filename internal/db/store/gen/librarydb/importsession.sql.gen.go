@@ -1036,6 +1036,37 @@ func (q *Queries) ListImportUnitsPage(ctx context.Context, arg ListImportUnitsPa
 	return items, nil
 }
 
+const listPendingImportSources = `-- name: ListPendingImportSources :many
+SELECT DISTINCT source_path FROM import_session
+WHERE state IN ('INSPECTING', 'IMPORTING')
+   OR (dismissed_at IS NULL AND (state = 'FAILED'
+       OR EXISTS (SELECT 1 FROM import_unit WHERE import_unit.session_id = import_session.id AND import_unit.decision = 'QUEUE')))
+`
+
+// The folders of imports that may still be read: unfinished, failed and not dismissed, or with units waiting in Review.
+func (q *Queries) ListPendingImportSources(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listPendingImportSources)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var source_path string
+		if err := rows.Scan(&source_path); err != nil {
+			return nil, err
+		}
+		items = append(items, source_path)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProvisionalImportUnits = `-- name: ListProvisionalImportUnits :many
 SELECT id, rel_path FROM import_unit WHERE session_id = ? AND decision = 'QUEUE' AND reason = 'IDENTIFYING' ORDER BY id
 `

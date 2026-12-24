@@ -3,7 +3,9 @@ package soulseek_test
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -235,5 +237,35 @@ func TestReleases_AFilesNameKeepsItsLastPart(t *testing.T) {
 	}
 	if len(got) != 2 || got[0].Title != "Show.101" || got[1].Title != "Show.102" || got[0].SizeBytes != 4 || got[1].SizeBytes != 4 {
 		t.Errorf("releases = %+v, want each episode by its whole name with its subtitle", got)
+	}
+}
+
+// A peer's speed is the one its transfers were seen to run at, and the network's own figure until then.
+func TestSearch_CarriesEachPeersSpeed(t *testing.T) {
+	server := &clienttest.Server{Routes: map[string]clienttest.Route{
+		"POST /api/v0/searches": {Body: `{"id":"x","isComplete":true}`},
+	}}
+	server.Answer = func(request clienttest.Request) (clienttest.Route, bool) {
+		if strings.HasSuffix(request.Path, "/responses") {
+			return clienttest.Route{Body: `[
+				{"username":"seen","uploadSpeed":100,"files":[{"filename":"m\\Heka\\Zanuvode\\01.flac","size":1,"extension":"flac"}]},
+				{"username":"new","uploadSpeed":900,"files":[{"filename":"m\\Heka\\Zanuvode\\01.flac","size":1,"extension":"flac"}]}]`}, true
+		}
+		return clienttest.Route{}, request.Method == http.MethodDelete
+	}
+	fake := clock.NewFakeAtEpoch()
+	peers := &download.PeerSpeeds{}
+	peers.Observe("seen", 700, fake.Now())
+	searcher := soulseek.New(httpClient(t, server), fake, "http://slskd:5030", "key").WithPeers(peers)
+	found, err := searcher.Search(t.Context(), indexer.SearchRequest{Query: "Heka Zanuvode"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var speeds []int64
+	for _, item := range found {
+		speeds = append(speeds, item.PeerBytesPerSec)
+	}
+	if !slices.Equal(speeds, []int64{700, 900}) {
+		t.Errorf("speeds %v", speeds)
 	}
 }

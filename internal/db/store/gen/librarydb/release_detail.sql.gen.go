@@ -10,6 +10,15 @@ import (
 	"strings"
 )
 
+const clearEditionAdvisory = `-- name: ClearEditionAdvisory :exec
+DELETE FROM edition_advisory WHERE edition_id = ?
+`
+
+func (q *Queries) ClearEditionAdvisory(ctx context.Context, editionID int64) error {
+	_, err := q.db.ExecContext(ctx, clearEditionAdvisory, editionID)
+	return err
+}
+
 const getWorkPartDetail = `-- name: GetWorkPartDetail :one
 SELECT part_id, medium_title, artist_credit
 FROM work_part_detail WHERE part_id = ?
@@ -20,6 +29,35 @@ func (q *Queries) GetWorkPartDetail(ctx context.Context, partID int64) (WorkPart
 	var i WorkPartDetail
 	err := row.Scan(&i.PartID, &i.MediumTitle, &i.ArtistCredit)
 	return i, err
+}
+
+const listEditionAdvisoriesOfWork = `-- name: ListEditionAdvisoriesOfWork :many
+SELECT a.edition_id, a.advisory
+FROM edition e JOIN edition_advisory a ON a.edition_id = e.id
+WHERE e.work_id = ?
+`
+
+func (q *Queries) ListEditionAdvisoriesOfWork(ctx context.Context, workID int64) ([]EditionAdvisory, error) {
+	rows, err := q.db.QueryContext(ctx, listEditionAdvisoriesOfWork, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EditionAdvisory{}
+	for rows.Next() {
+		var i EditionAdvisory
+		if err := rows.Scan(&i.EditionID, &i.Advisory); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listEditionDetailsOfWork = `-- name: ListEditionDetailsOfWork :many
@@ -95,6 +133,22 @@ func (q *Queries) ListWorkPartDetails(ctx context.Context, partIds []int64) ([]W
 		return nil, err
 	}
 	return items, nil
+}
+
+const setEditionAdvisory = `-- name: SetEditionAdvisory :exec
+INSERT INTO edition_advisory (edition_id, advisory)
+VALUES (?, ?)
+ON CONFLICT (edition_id) DO UPDATE SET advisory = excluded.advisory
+`
+
+type SetEditionAdvisoryParams struct {
+	EditionID int64
+	Advisory  string
+}
+
+func (q *Queries) SetEditionAdvisory(ctx context.Context, arg SetEditionAdvisoryParams) error {
+	_, err := q.db.ExecContext(ctx, setEditionAdvisory, arg.EditionID, arg.Advisory)
+	return err
 }
 
 const setEditionDetail = `-- name: SetEditionDetail :exec

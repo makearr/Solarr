@@ -112,7 +112,7 @@ func (s Search[W]) SearchPart(ctx context.Context, itemID int64, part int, conns
 		return judge.Result{}, err
 	}
 	if !needed {
-		return judge.Result{}, s.recordSearched(ctx, itemID, at, true)
+		return judge.Result{}, s.recordSearched(ctx, itemID, at, nil)
 	}
 	measure, err := s.yardstick(ctx, item, wanted)
 	if err != nil {
@@ -122,7 +122,7 @@ func (s Search[W]) SearchPart(ctx context.Context, itemID int64, part int, conns
 	if err != nil {
 		return result, fmt.Errorf("%s: search item %d: %w", s.Name, itemID, err)
 	}
-	return result, s.recordSearched(ctx, itemID, at, result.Answered > 0)
+	return result, s.recordSearched(ctx, itemID, at, &result)
 }
 
 // firstSeen is the delay profile's lookup of when the candidate store first saw a release; a store that fails knows none.
@@ -137,12 +137,16 @@ func (s Search[W]) firstSeen(ctx context.Context) func(int64, []string) map[stri
 }
 
 // recordSearched keeps the item's retry pace for a search that was answered, and brings an unanswered one back soon.
-func (s Search[W]) recordSearched(ctx context.Context, itemID int64, at time.Time, answered bool) error {
+// A nil result is an item that needed no search.
+func (s Search[W]) recordSearched(ctx context.Context, itemID int64, at time.Time, result *judge.Result) error {
 	var err error
-	if answered {
+	if result == nil || result.Answered > 0 {
 		err = s.Desired.RecordSearched(ctx, itemID, at.Unix())
 	} else {
 		err = s.Desired.RecordSearchUnanswered(ctx, itemID, at.Unix(), plan.RetryDelay, plan.UnansweredRetry)
+	}
+	if err == nil && result != nil {
+		err = s.Desired.NoteSearch(ctx, itemID, at.Unix(), result.Note())
 	}
 	if err != nil {
 		return fmt.Errorf("%s: search item %d: %w", s.Name, itemID, err)

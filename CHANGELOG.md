@@ -15,11 +15,20 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - A lossless file made from an MP3 of about 128 kbps is ranked as that: it never meets a lossless target, and a real MP3 320 beats it.
 - A download that is cut short, mostly silence or a damaged lossless file waits in review, its release is not taken again and another is searched for (at once the first time, later after a growing wait); each of the three holds can be switched off per library.
 - Manage > Files > Findings lists these problems with what was measured. "Fix all safe" replaces damaged and cut-short files (every copy measured again first; to the recycle bin, kept as long as your recycle bin setting says; blocked and wanted again); other findings, such as a file much shorter than listed, are fixed only when you choose them; findings can be dismissed and a fix undone. Keys: j/k to move, f to fix, d to dismiss.
+- A music library can prefer **explicit** or **clean** releases; new naming tokens `{Explicit}` and `{Artist Disambiguation}` keep editions and same-named artists apart.
+- **Soulseek**: downloads wait while slskd is signed out, and are asked for again from the same peer afterwards; faster
+  peers are preferred between equal releases.
+- **Clean up unclaimed downloads** (off by default, Connections → Download clients): what no client lists any more in
+  Solarr's own SABnzbd and qBittorrent categories goes to the recycle bin, after a preview.
 - Folders whose album tags say little are identified by the ISRC codes (and Spotify links, with your Spotify credential) their files carry.
 - A music download that turns out to be another album is still imported, but the release is blocklisted and the wanted album is searched again (after a second such download only later); History says what it turned out to be.
+- Following an artist also brings releases MusicBrainz does not list, from Deezer, marked **Deezer only**. A follow you already have takes only ones released from now on; a release MusicBrainz adds later is joined to the one you have. Each follow can leave them out (**Releases MusicBrainz lacks**).
+- Following an artist has a **Release status** choice: official releases only by default (every status in a library that lists bootleg-only releases), with promotion, bootleg and pseudo-release to tick.
 - Searching for music to add lists tributes, karaoke and re-recordings below the originals, unless you search for them.
 - Names in other writing systems no longer count against a match: a Japanese, Chinese or Russian spelling beside a Latin one is treated as unknown, artist aliases are used when judging releases, and fullwidth, Traditional Chinese and kana spellings are recognised.
 - Matching tells recordings apart better: an instrumental, karaoke, remix or other mix is no longer taken for the song (nor a tribute or karaoke act for the artist, or "Vol. 3" for "Vol. 2"), while remasters, dash-written versions ("Song - Live") and live albums are still recognised.
+- A release whose torrent or NZB file list holds a program, or only lossy music although it is named lossless, is not sent to the download client; it is blocked and the next one is tried. To take it anyway, remove it from the blocklist and grab it again.
+- Wanted says why each album is still missing (nothing found, every release refused and by which rule, search failed, not released, wrong content, broken audio, releases that held programs or lossy files under a lossless name, download failed, ...) with counts to filter by, and a work's History tab has a Timeline of its searches, refused releases, downloads and import checks.
 - A folder that loses most of more than 100 files in a full scan, such as a mount inside a root folder that went away, is held for you to accept instead of being marked missing.
 - Backups are checked: a copy of a damaged database is kept apart as `.damaged` and reported under health, and the newest sound backup is never rotated out.
 - A damaged library database that no backup can replace is rebuilt at start from what can still be read, keeping the damaged files in `db/recovery/`; `solarr salvage` does the same by hand.

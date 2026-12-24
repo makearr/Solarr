@@ -98,6 +98,7 @@ const LINKS: Record<string, { label: string; url: (id: string) => string }> = {
   imdb: { label: "IMDb", url: (id) => `https://www.imdb.com/title/${id}/` },
   tmdb: { label: "TMDB", url: (id) => `https://www.themoviedb.org/tv/${id}` },
   "tmdb:movie": { label: "TMDB", url: (id) => `https://www.themoviedb.org/movie/${id}` },
+  "catalogue:album": { label: t("workFormat.deezer"), url: (id) => `https://www.deezer.com/album/${id.replace("deezer:", "")}` },
   "musicbrainz:release-group": { label: "MusicBrainz", url: (id) => `https://musicbrainz.org/release-group/${id}` },
   openlibrary: { label: t("workFormat.openLibrary"), url: (id) => `https://openlibrary.org/works/${id}` },
   "openlibrary:audiobook": { label: t("workFormat.openLibrary"), url: (id) => `https://openlibrary.org/works/${id}` },
@@ -130,6 +131,11 @@ export function externalLinks(ids: readonly ExternalID[]): { label: string; href
     }
   }
   return links;
+}
+
+/** A release another catalogue lists and MusicBrainz has not been seen to hold. */
+export function isOnlyInCatalogue(ids: readonly ExternalID[]): boolean {
+  return ids.some((id) => id.provider === "catalogue:album") && !ids.some((id) => id.provider === "musicbrainz:release-group");
 }
 
 /** A work known only by its own tags or folder carries nothing but local ids (D6). */

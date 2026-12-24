@@ -33,7 +33,7 @@ func TestChooseRelease_PrefersTheTracklistClosestToTheFilesPresent(t *testing.T)
 		release("standard", "official", "2017-10-13", "Kebilegev Bibihi", "Semidos", "Kuselobi You Pato"),
 	}
 
-	chosen, ok := chooseRelease(trauma, releases, files("Kebilegev Bibihi", "Semidos", "Kuselobi You Pato"))
+	chosen, ok := chooseRelease(trauma, releases, files("Kebilegev Bibihi", "Semidos", "Kuselobi You Pato"), "")
 	if want := (editionChoice{Release: releases[1], Fits: true}); !ok || !reflect.DeepEqual(chosen, want) {
 		t.Errorf("chose %+v (ok=%v), want the standard edition", chosen, ok)
 	}
@@ -46,7 +46,7 @@ func TestChooseRelease_MostFilesAlignedWins(t *testing.T) {
 		release("right", "official", "1991", "Detisisu Binip", "Covabapoz Fofu", "Pugabup", "Lafi of Moze", "Kusupus"),
 	}
 
-	chosen, ok := chooseRelease(trauma, releases, files("Detisisu Binip", "Covabapoz Fofu", "Pugabup"))
+	chosen, ok := chooseRelease(trauma, releases, files("Detisisu Binip", "Covabapoz Fofu", "Pugabup"), "")
 	if want := (editionChoice{Release: releases[1], Fits: true}); !ok || !reflect.DeepEqual(chosen, want) {
 		t.Errorf("chose %+v (ok=%v), want the release all three files fit", chosen, ok)
 	}
@@ -59,7 +59,7 @@ func TestChooseRelease_PrefersAnOfficialReleaseAndThenTheEarliest(t *testing.T) 
 		release("original", "official", "1988", "Pihudoc Zaze"),
 	}
 
-	chosen, ok := chooseRelease(trauma, releases, files("Pihudoc Zaze"))
+	chosen, ok := chooseRelease(trauma, releases, files("Pihudoc Zaze"), "")
 	if want := (editionChoice{Release: releases[2], Fits: true}); !ok || !reflect.DeepEqual(chosen, want) {
 		t.Errorf("chose %+v (ok=%v), want the earliest official release", chosen, ok)
 	}
@@ -73,7 +73,7 @@ func TestChooseRelease_BestRankedWhenNoFileFits(t *testing.T) {
 		release("official", "official", "2001", "Completely Different"),
 	}
 
-	chosen, ok := chooseRelease(trauma, releases, files("Detisisu Binip"))
+	chosen, ok := chooseRelease(trauma, releases, files("Detisisu Binip"), "")
 	if want := (editionChoice{Release: releases[1]}); !ok || !reflect.DeepEqual(chosen, want) {
 		t.Errorf("chose %+v (ok=%v), want the official release, not fitting", chosen, ok)
 	}
@@ -82,7 +82,7 @@ func TestChooseRelease_BestRankedWhenNoFileFits(t *testing.T) {
 func TestChooseRelease_NothingWithoutATracklist(t *testing.T) {
 	releases := []musicbrainz.Release{{MBID: "empty", Status: "official"}}
 
-	if chosen, ok := chooseRelease(trauma, releases, files("Detisisu Binip")); ok {
+	if chosen, ok := chooseRelease(trauma, releases, files("Detisisu Binip"), ""); ok {
 		t.Errorf("chose %+v, want no choice when no release has tracks", chosen)
 	}
 }

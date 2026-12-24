@@ -25,6 +25,8 @@ type EditionDetail struct {
 	Packaging      string
 	Language       string
 	Script         string
+	// Advisory is "explicit", "clean" or empty where no provider said.
+	Advisory string
 }
 
 // PartDetail is one work_part with the external ids recorded against it.
@@ -95,6 +97,8 @@ type Credit struct {
 	Character  string
 	// ImageURL is the person's photo at its provider, empty without one.
 	ImageURL string
+	// Disambiguation tells same-named people apart: the provider's comment, else the country.
+	Disambiguation string
 }
 
 // DesiredItemStatus is one desired_item's own status -- the work's
@@ -194,7 +198,7 @@ func (w Works) Headline(ctx context.Context, id int64) (WorkHeadline, error) {
 	}
 	credits := make([]Credit, len(rows))
 	for index, row := range rows {
-		credits[index] = Credit{PersonID: row.PersonID, PersonName: row.PersonName, Role: row.Role, Character: row.Character, ImageURL: row.ImageUrl}
+		credits[index] = Credit{PersonID: row.PersonID, PersonName: row.PersonName, Role: row.Role, Character: row.Character, ImageURL: row.ImageUrl, Disambiguation: row.Disambiguation}
 	}
 	return WorkHeadline{Work: work, Credits: credits}, nil
 }
@@ -234,11 +238,19 @@ func (w Works) Detail(ctx context.Context, id int64) (WorkDetail, error) {
 	for _, row := range detailRows {
 		detailOf[row.EditionID] = row
 	}
+	advisoryRows, err := queries.ListEditionAdvisoriesOfWork(ctx, id)
+	if err != nil {
+		return WorkDetail{}, fmt.Errorf("library: work detail: edition advisories: %w", err)
+	}
+	advisoryOf := make(map[int64]string, len(advisoryRows))
+	for _, row := range advisoryRows {
+		advisoryOf[row.EditionID] = row.Advisory
+	}
 	editionDetails := make([]EditionDetail, len(editions))
 	for index, edition := range editions {
 		detail := detailOf[edition.ID]
 		editionDetails[index] = EditionDetail{
-			Edition: edition, ExternalIDs: editionExternalIDsOf[edition.ID], Disambiguation: detail.Disambiguation,
+			Edition: edition, ExternalIDs: editionExternalIDsOf[edition.ID], Disambiguation: detail.Disambiguation, Advisory: advisoryOf[edition.ID],
 			Packaging: detail.Packaging, Language: detail.Language, Script: detail.Script,
 		}
 	}
@@ -271,7 +283,7 @@ func (w Works) Detail(ctx context.Context, id int64) (WorkDetail, error) {
 	}
 	credits := make([]Credit, len(creditRows))
 	for index, row := range creditRows {
-		credits[index] = Credit{PersonID: row.PersonID, PersonName: row.PersonName, Role: row.Role, Character: row.Character, ImageURL: row.ImageUrl}
+		credits[index] = Credit{PersonID: row.PersonID, PersonName: row.PersonName, Role: row.Role, Character: row.Character, ImageURL: row.ImageUrl, Disambiguation: row.Disambiguation}
 	}
 
 	tagRows, err := queries.ListTagsForSubjectWithName(ctx, librarydb.ListTagsForSubjectWithNameParams{
