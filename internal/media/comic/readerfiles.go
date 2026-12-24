@@ -105,7 +105,20 @@ func (w ReaderFiles) series(ctx context.Context, categoryID, workID int64, mode 
 	manga := isMangaKind(w.KindOf(categoryID))
 	written := 0
 	folders := map[string]bool{}
+	refs := map[int64][]string{}
 	for _, file := range paths {
+		if !slices.Contains(refs[file.MediaObjectID], file.MediaRef) {
+			refs[file.MediaObjectID] = append(refs[file.MediaObjectID], file.MediaRef)
+		}
+	}
+	done := map[string]bool{}
+	for _, file := range paths {
+		// A file of several issues is listed once for each: it is described once, by all of them.
+		where := fmt.Sprintf("%d/%s", file.RootFolderID, file.RelPath)
+		if done[where] {
+			continue
+		}
+		done[where] = true
 		root, found := w.Roots.RootFolder(file.RootFolderID)
 		if !found || !sidecar.WritableRoot(root) {
 			continue
@@ -114,7 +127,7 @@ func (w ReaderFiles) series(ctx context.Context, categoryID, workID int64, mode 
 		if !strings.EqualFold(path.Ext(file.RelPath), ".cbz") {
 			continue
 		}
-		changed, err := w.rewrite(ctx, categoryID, root, path.Join(root.Path, file.RelPath), issueInfo(detail, file, manga), mode, dry)
+		changed, err := w.rewrite(ctx, categoryID, root, path.Join(root.Path, file.RelPath), issueInfo(detail, file, refs[file.MediaObjectID], manga), mode, dry)
 		if err != nil {
 			w.Logger.Warn("comicinfo not written", slog.Int64("work_id", workID), slog.Any("error", err))
 			continue
@@ -187,9 +200,14 @@ func (w ReaderFiles) read(target string) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(file, 1<<20))
 }
 
-// issueInfo is what Solarr knows of one issue, in ComicInfo's terms.
-func issueInfo(detail library.SeriesDetailRow, file library.PartPath, manga bool) comicinfo.Info {
+// issueInfo is what Solarr knows of a file's issue, in ComicInfo's terms: a file of several (refs, in order) has their
+// range for a number, the first one's date and no title of its own.
+func issueInfo(detail library.SeriesDetailRow, file library.PartPath, refs []string, manga bool) comicinfo.Info {
 	kind, number, _ := strings.Cut(file.MediaRef, ":")
+	if len(refs) > 1 {
+		_, last, _ := strings.Cut(refs[len(refs)-1], ":")
+		number, file.Title = number+"-"+last, ""
+	}
 	info := comicinfo.Info{
 		Series: detail.Summary.Title, Number: number, Title: file.Title, Publisher: detail.Summary.Fields["publisher"], Summary: "",
 		Genre: strings.Join(detail.Summary.Genres, ", "), Credits: map[string][]string{},
@@ -198,7 +216,7 @@ func issueInfo(detail library.SeriesDetailRow, file library.PartPath, manga bool
 	switch {
 	case kind == PartVolume:
 		info.Number = ""
-		info.Volume, _ = strconv.Atoi(number)
+		info.Volume, _ = splitNumber(number)
 	case detail.Summary.Year > 0:
 		info.Volume = int(detail.Summary.Year)
 	}

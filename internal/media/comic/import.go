@@ -21,6 +21,7 @@ import (
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/moving/mover"
+	"github.com/makearr/Solarr/internal/platform/natsort"
 )
 
 // GuessFloor is the least confidence a held folder's guessed series is placed at by "Commit anyway".
@@ -65,40 +66,8 @@ func comicFiles(unit inspect.Unit) []inspect.File {
 			files = append(files, file)
 		}
 	}
-	slices.SortStableFunc(files, func(a, b inspect.File) int { return naturalCompare(a.RelPath, b.RelPath) })
+	slices.SortStableFunc(files, func(a, b inspect.File) int { return natsort.Compare(a.RelPath, b.RelPath) })
 	return files
-}
-
-// naturalCompare orders names as a person numbers them: "2" before "10".
-func naturalCompare(a, b string) int {
-	for a != "" && b != "" {
-		da, db := leadingDigits(a), leadingDigits(b)
-		if da != "" && db != "" {
-			na, _ := strconv.ParseInt(da, 10, 64)
-			nb, _ := strconv.ParseInt(db, 10, 64)
-			if na != nb {
-				if na < nb {
-					return -1
-				}
-				return 1
-			}
-			a, b = a[len(da):], b[len(db):]
-			continue
-		}
-		if a[0] != b[0] {
-			return strings.Compare(strings.ToLower(a[:1]), strings.ToLower(b[:1]))
-		}
-		a, b = a[1:], b[1:]
-	}
-	return strings.Compare(a, b)
-}
-
-func leadingDigits(text string) string {
-	end := 0
-	for end < len(text) && end < 18 && text[end] >= '0' && text[end] <= '9' {
-		end++
-	}
-	return text[:end]
 }
 
 // downloadClaims are what the download's own folder name says, the weakest evidence of a file.
@@ -111,7 +80,7 @@ func downloadClaims(sourcePath string) []parsecomic.Claim {
 
 // ResolveNamed implements works.UnitPlacer: an id of the type's providers a person named.
 func (p placing) ResolveNamed(ctx context.Context, categoryID int64, named batch.Named) (int64, error) {
-	if !slices.Contains(allProviders, named.Provider) {
+	if !p.config.Resolver.Service.namesSeries(named.Provider) {
 		return 0, fmt.Errorf("%w: %s %q is not a comic provider id", media.ErrInvalidAdd, named.Provider, named.ExternalID)
 	}
 	if p.config.Exclusions != nil {
@@ -160,9 +129,18 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 		if rejection := rules.Unpacking(absolute, false); rejection != nil {
 			return nil, &batch.RejectedError{MediaType: MediaType, Rejections: []model.Rejection{*rejection}}
 		}
-		facts, _ := Probe(ctx, p.config.FS, absolute)
+		facts, err := Probe(ctx, p.config.FS, absolute)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if rejection := rules.Readable(err); rejection != nil && pageArchives[strings.ToLower(path.Ext(file.RelPath))] {
+			return nil, &batch.RejectedError{MediaType: MediaType, Rejections: []model.Rejection{*rejection}}
+		}
 		claims := append(claimsOfPath(file.RelPath, facts), downloadClaims(request.SourcePath)...)
 		keys := PartKeys(claims, manga)
+		if len(keys) == 0 && len(files) == 1 {
+			keys = p.config.Resolver.Service.onlyPart(ctx, workID)
+		}
 		if len(keys) == 0 {
 			continue
 		}
@@ -306,7 +284,15 @@ func namingOf(detail library.SeriesDetailRow, each importFile) (string, FileNami
 		Format: detail.Summary.Fields[FieldFormat], ComicVineID: detail.IDs[ProviderComicVine], MetronID: detail.IDs[ProviderMetron],
 		OriginalFilename: strings.TrimSuffix(path.Base(each.file.RelPath), path.Ext(each.file.RelPath)),
 	}
-	if info := embedded(each.facts); info != nil && info.Year > 0 {
+	named.Quality = strings.ToUpper(strings.TrimPrefix(path.Ext(each.file.RelPath), "."))
+	if part := partOf(detail, each.keys[0].MediaRef); part != nil {
+		// A part without a title of its own is stored under its number, which the name already has.
+		if len(each.keys) == 1 && part.Title != partTitle(part.MediaRef) {
+			named.IssueTitle = part.Title
+		}
+		named.ReleaseYear, _ = strconv.Atoi(part.Date[:min(4, len(part.Date))])
+	}
+	if info := embedded(each.facts); info != nil && named.ReleaseYear == 0 {
 		named.ReleaseYear = info.Year
 	}
 	claims := claimsOfPath(each.file.RelPath, each.facts)
@@ -343,6 +329,21 @@ func namingOf(detail library.SeriesDetailRow, each importFile) (string, FileNami
 	return SlotIssueFile, named
 }
 
+// partOf is the series' part of a reference, nil when it has none.
+func partOf(detail library.SeriesDetailRow, ref string) *library.SeriesEpisode {
+	for index := range detail.Episodes {
+		if detail.Episodes[index].MediaRef == ref {
+			return &detail.Episodes[index]
+		}
+	}
+	return nil
+}
+
+func partTitle(ref string) string {
+	kind, number, _ := strings.Cut(ref, ":")
+	return Part{Kind: kind, Number: number}.defaultTitle()
+}
+
 // recordPageFacts stores the page facts of a placed file where the quality step reads them.
 func recordPageFacts(ctx context.Context, physical library.Physical, mediaObjectID int64, extension string, facts Facts, at int64) {
 	pages := facts.Pages
@@ -350,9 +351,6 @@ func recordPageFacts(ctx context.Context, physical library.Physical, mediaObject
 	scalars := library.MeasuredScalars{Width: pages.MedianShort, Height: pages.MedianLong, ProbeVersion: 1}
 	_ = physical.RecordMeasured(ctx, mediaObjectID, claim, scalars, "", at)
 }
-
-// allProviders are the series ids a person may name for a file.
-var allProviders = []string{ProviderComicVine, ProviderMetron, ProviderGCD, ProviderAniListManga, ProviderMAL, ProviderMangaUpdates, ProviderMangaDex}
 
 var (
 	_ batch.SizeFloor = Importer{}

@@ -40,7 +40,7 @@ func TestAFileIsNamedByItsFirstPartAndASlotOfItsKind(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			slot, got := namingOf(detail, importFile{file: inspect.File{RelPath: "night.cbz"}, keys: c.keys})
-			want := FileNaming{Series: "Night Harbor", Year: 2019, Publisher: "Acme Press", Issue: c.issue, Volume: c.volume, Chapter: c.chapter, Format: c.format, OriginalFilename: "night"}
+			want := FileNaming{Series: "Night Harbor", Year: 2019, Publisher: "Acme Press", Issue: c.issue, Volume: c.volume, Chapter: c.chapter, Format: c.format, Quality: "CBZ", OriginalFilename: "night"}
 			if slot != c.slot || !reflect.DeepEqual(got, want) {
 				t.Fatalf("namingOf = %q %+v, want %q %+v", slot, got, c.slot, want)
 			}

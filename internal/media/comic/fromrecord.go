@@ -48,20 +48,17 @@ func idsOfRecord(key string, provider RecordProvider, record specprovider.Record
 	return ids
 }
 
-func (s Sources) searchRecords(ctx context.Context, key, query string) []Candidate {
+func (s Sources) searchRecords(ctx context.Context, key, query string) ([]Candidate, error) {
 	provider := s.recordProvider(key)
 	if provider == nil {
-		return nil
+		return nil, nil
 	}
 	found, err := provider.Search(ctx, specprovider.Query{Title: query})
-	if err != nil {
-		s.warn(key, query, err)
-	}
 	var out []Candidate
 	for _, record := range found {
 		out = append(out, candidateFromRecord(key, provider, record))
 	}
-	return out
+	return out, err
 }
 
 // askRecords reads the series from a definition: by its own id when the series has one, else the first search result whose
@@ -141,7 +138,7 @@ func (s *Series) fromRecord(key string, provider RecordProvider, record specprov
 		s.OriginalLanguage = record.Language
 	}
 	if s.Status == "" {
-		s.Status = record.Status
+		s.Status = seriesStatus(record.Status)
 	}
 	for _, person := range record.People {
 		s.Credits = append(s.Credits, Credit{Name: person.Name, Role: person.Role, Order: len(s.Credits)})

@@ -358,8 +358,8 @@ type LeadWork struct {
 }
 
 // LeadWorks pages the works of a media type that have a lead person, in id order.
-func (i Identity) LeadWorks(ctx context.Context, mediaType, provider string, afterID int64, limit int64) ([]LeadWork, error) {
-	rows, err := librarydb.New(i.store.Read()).ListLeadWorks(ctx, librarydb.ListLeadWorksParams{Provider: provider, MediaType: mediaType, AfterID: afterID, PageSize: limit})
+func (i Identity) LeadWorks(ctx context.Context, mediaType, provider string, afterID int64, limit int) ([]LeadWork, error) {
+	rows, err := librarydb.New(i.store.Read()).ListLeadWorks(ctx, librarydb.ListLeadWorksParams{Provider: provider, MediaType: mediaType, AfterID: afterID, PageSize: int64(limit)})
 	if err != nil {
 		return nil, fmt.Errorf("library: lead works: %w", err)
 	}

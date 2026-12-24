@@ -60,9 +60,9 @@ func TestADefinitionSearchStoresItsOwnIDUnderTheDefinitionKey(t *testing.T) {
 	sources := Sources{Records: func(string) RecordProvider {
 		return fakeRecords{found: []specprovider.Record{{IDs: map[string]string{"gallerysite": "5"}, Title: "Found", Year: 2021}}}
 	}}
-	got := sources.searchRecords(context.Background(), "mysite", "found")
+	got, err := sources.searchRecords(context.Background(), "mysite", "found")
 	want := []Candidate{{Title: "Found", Year: 2021, IDs: map[string]string{"mysite": "5"}}}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("candidates = %+v want %+v", got, want)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("candidates = %+v, %v want %+v", got, err, want)
 	}
 }

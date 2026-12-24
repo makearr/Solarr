@@ -20,6 +20,7 @@ type scriptedShows struct {
 	feeds       int
 	searchErrs  int
 	feedErrs    int
+	episodes    []podcast.Episode
 	noSuchShows bool
 }
 
@@ -56,7 +57,7 @@ func (s *scriptedShows) ReadFeed(context.Context, string) (podcast.Feed, error) 
 		s.feedErrs--
 		return podcast.Feed{}, errors.New("feed down")
 	}
-	return podcast.Feed{Title: "t", Episodes: []podcast.Episode{{GUID: "g", Title: "One", Date: "2024-01-01"}}}, nil
+	return podcast.Feed{Title: "t", Episodes: append([]podcast.Episode{{GUID: "g", Title: "One", Date: "2024-01-01"}}, s.episodes...)}, nil
 }
 
 func newScripted() *scriptedShows {
@@ -178,5 +179,32 @@ func TestShowCache_ACancelledLookupIsNotCached(t *testing.T) {
 	cache.For(t.Context(), "pod")
 	if source.searches["pod"] != 2 {
 		t.Errorf("searches %d, want the cancelled one and a fresh one", source.searches["pod"])
+	}
+}
+
+// A show's feed gains an episode a week: what the cache knows of it is read again after a day, without another search,
+// and a feed that is down then leaves what it said before.
+func TestShowCache_AKnownShowsFeedIsReadAgainAfterADay(t *testing.T) {
+	source := newScripted()
+	now := time.Unix(1_700_000_000, 0)
+	cache := &book.ShowCache{Source: source, Now: func() time.Time { return now }}
+	numbered := func(title string) string {
+		return book.EpisodeOfFile(book.EpisodeInfo{Show: "pod", Title: title, TitleUnique: true}, cache.For(t.Context(), "pod")).GUID
+	}
+	if got := numbered("One"); got != "g" {
+		t.Fatalf("the feed's first episode = %q", got)
+	}
+	source.episodes = []podcast.Episode{{GUID: "g2", Title: "Two", Date: "2024-01-08"}}
+	if got := numbered("Two"); got != "" || source.feeds != 1 {
+		t.Fatalf("the feed was read %d times within the day, guid %q", source.feeds, got)
+	}
+	now = now.Add(25 * time.Hour)
+	if got := numbered("Two"); got != "g2" || source.feeds != 2 || source.searches["pod"] != 1 {
+		t.Errorf("after a day: guid %q, %d feed reads, %d searches; want the new episode, 2 and 1", got, source.feeds, source.searches["pod"])
+	}
+	now = now.Add(25 * time.Hour)
+	source.feedErrs = 1
+	if got := numbered("Two"); got != "g2" || source.feeds != 3 {
+		t.Errorf("while the feed is down: guid %q after %d reads, want what it said before", got, source.feeds)
 	}
 }

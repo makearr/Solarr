@@ -2,7 +2,7 @@ package book
 
 import "strings"
 
-// isbnGroupLanguages maps an ISBN-13 registration group (the digits after 978 or 979) to the language of its area.
+// isbnGroupLanguages maps an ISBN-13 registration group (the digits after 978) to the language of its area.
 // A group says where a book was registered, not what it is written in, so it only backs up a title match.
 var isbnGroupLanguages = map[string]string{
 	"0": "en", "1": "en", "2": "fr", "3": "de", "4": "ja", "5": "ru", "7": "zh", "80": "cs", "81": "hi", "82": "no", "83": "pl",
@@ -15,15 +15,27 @@ var isbnGroupLanguages = map[string]string{
 	"609": "lt", "612": "", "613": "", "614": "", "615": "hu", "616": "th", "617": "", "618": "el", "619": "", "620": "",
 }
 
+// isbn979Languages are the groups after 979, which numbers its areas anew: 979-8 is the United States, not Spain.
+var isbn979Languages = map[string]string{"8": "en", "10": "fr", "11": "ko", "12": "it", "13": "es"}
+
 // isbnLanguage is the language of an ISBN-13's registration group; empty when it is not one or the group names none.
 func isbnLanguage(isbn string) string {
 	digits := strings.NewReplacer("-", "", " ", "").Replace(isbn)
-	if len(digits) != 13 || (!strings.HasPrefix(digits, "978") && !strings.HasPrefix(digits, "979")) {
+	if len(digits) != 13 {
+		return ""
+	}
+	var groups map[string]string
+	switch digits[:3] {
+	case "978":
+		groups = isbnGroupLanguages
+	case "979":
+		groups = isbn979Languages
+	default:
 		return ""
 	}
 	rest := digits[3:]
 	for length := 1; length <= 3; length++ {
-		if language, found := isbnGroupLanguages[rest[:length]]; found {
+		if language, found := groups[rest[:length]]; found {
 			return language
 		}
 	}

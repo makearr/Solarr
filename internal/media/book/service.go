@@ -177,21 +177,33 @@ func (s Service) FetchFor(ctx context.Context, categoryID int64, ids IDs, hint H
 	ids = s.bridgeIDs(ctx, s.completeIDs(ctx, ids, hint), order)
 	// A provider early in the order may lack the id a later one answers with (Google Books' from Open Library's ISBNs):
 	// it is asked again once the first round has taught the ids it needs.
+	type question struct {
+		ids  IDs
+		hint Hint
+	}
+	asked := map[string]question{}
 	for round := 0; round < 2; round++ {
 		before := ids
 		for _, name := range order {
-			if _, asked := answers[name]; asked {
+			if _, answered := answers[name]; answered {
 				continue
 			}
+			with := question{ids: ids, hint: hintFrom(hint, answers, order)}
+			if earlier, before := asked[name]; before && earlier == with {
+				continue
+			}
+			asked[name] = with
+			// Asked anew, it failed only if it fails again.
+			failed = slices.DeleteFunc(failed, func(one string) bool { return one == name })
 			var answer Book
 			var ok bool
 			switch {
 			case strings.HasPrefix(name, settings.LocalSourcePrefix):
-				answer, ok = s.askLocal(ctx, categoryID, name, ids, hintFrom(hint, answers, order))
+				answer, ok = s.askLocal(ctx, categoryID, name, ids, with.hint)
 			case s.recordProvider(name) != nil:
-				answer, ok = s.askRecord(ctx, name, hintFrom(hint, answers, order), &failed)
+				answer, ok = s.askRecord(ctx, name, with.hint, &failed)
 			default:
-				answer, ok = s.ask(ctx, name, ids, hintFrom(hint, answers, order), &failed)
+				answer, ok = s.ask(ctx, name, ids, with.hint, &failed)
 			}
 			if ok {
 				answers[name] = answer
@@ -821,7 +833,7 @@ func (s Service) Refresh(ctx context.Context, categoryID, workID int64) (Book, e
 	}
 	stored := s.Format.idsOf(provider)
 	if stored.Podcast != "" {
-		show, err := s.refreshShow(ctx, workID, stored, now)
+		show, err := s.refreshShow(ctx, workID, stored, hint, now)
 		if errors.Is(err, library.ErrWorkGone) {
 			return Book{}, nil
 		}

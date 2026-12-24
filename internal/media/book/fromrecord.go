@@ -55,7 +55,9 @@ func FromRecord(key string, record specprovider.Record) Book {
 		book.Images = append(book.Images, Image{Kind: kind, URL: image.URL, Source: key})
 	}
 	for _, person := range record.People {
-		book.Credits = append(book.Credits, Credit{Name: person.Name, Role: roleOfRecord(person.Role), Order: len(book.Credits)})
+		if role := roleOfRecord(person.Role); role != "" {
+			book.Credits = append(book.Credits, Credit{Name: person.Name, Role: role, Order: len(book.Credits)})
+		}
 	}
 	if record.Rating.Votes > 0 || record.Rating.Value > 0 {
 		book.Ratings = []Rating{{Provider: key, Score: record.Rating.Value, Votes: int64(record.Rating.Votes)}}
@@ -63,16 +65,18 @@ func FromRecord(key string, record specprovider.Record) Book {
 	return book
 }
 
-// roleOfRecord maps the generic record's person role to a book credit role; a role the book type has no word for is an author.
+// roleOfRecord maps the generic record's person role to a book credit role; "" is a role the book type has no word for, an
+// illustrator's or an editor's, who did not write the book.
 func roleOfRecord(role string) string {
-	switch strings.ToLower(role) {
+	switch strings.ToLower(strings.TrimSpace(role)) {
+	case "", "author", "writer", "creator":
+		return RoleAuthor
 	case "narrator":
 		return RoleNarrator
 	case "translator":
 		return RoleTranslator
-	default:
-		return RoleAuthor
 	}
+	return ""
 }
 
 // askRecord reads a book from a definition by title and author: the first search result whose title matches.

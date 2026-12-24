@@ -12,7 +12,6 @@ import (
 	"io"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 
 	webp "github.com/mayahiro/go-webp"
@@ -20,6 +19,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/archive"
 	"github.com/makearr/Solarr/internal/platform/artwork"
 	"github.com/makearr/Solarr/internal/platform/fsx"
+	"github.com/makearr/Solarr/internal/platform/natsort"
 	"github.com/makearr/Solarr/internal/platform/zipbest"
 )
 
@@ -83,7 +83,7 @@ func Repack(ctx context.Context, fsys fsx.FS, source, output, scratch string, ai
 	if err != nil {
 		return Result{}, err
 	}
-	slices.SortStableFunc(files, func(a, b entry) int { return naturalCompare(strings.ToLower(a.rel), strings.ToLower(b.rel)) })
+	slices.SortStableFunc(files, func(a, b entry) int { return natsort.Compare(a.rel, b.rel) })
 	var result Result
 	// Every name the archive already has is taken, so a converted page never lands on a later page's name.
 	used := make(map[string]bool, len(files))
@@ -274,36 +274,4 @@ func readAll(fsys fsx.FS, abs string) ([]byte, error) {
 	}
 	defer func() { _ = file.Close() }()
 	return io.ReadAll(file)
-}
-
-// naturalCompare orders names as a person numbers them: "2" before "10".
-func naturalCompare(a, b string) int {
-	for a != "" && b != "" {
-		da, db := digits(a), digits(b)
-		if da != "" && db != "" {
-			na, _ := strconv.ParseInt(da, 10, 64)
-			nb, _ := strconv.ParseInt(db, 10, 64)
-			if na != nb {
-				if na < nb {
-					return -1
-				}
-				return 1
-			}
-			a, b = a[len(da):], b[len(db):]
-			continue
-		}
-		if a[0] != b[0] {
-			return strings.Compare(a[:1], b[:1])
-		}
-		a, b = a[1:], b[1:]
-	}
-	return strings.Compare(a, b)
-}
-
-func digits(text string) string {
-	end := 0
-	for end < len(text) && end < 18 && text[end] >= '0' && text[end] <= '9' {
-		end++
-	}
-	return text[:end]
 }

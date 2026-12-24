@@ -3,8 +3,8 @@ package comic
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -72,6 +72,8 @@ type wanted struct {
 	// pack, not alone.
 	missing map[int]string
 	names   map[string]bool
+	// single says the series has one issue or volume and no other, so a release of it need not state a number.
+	single bool
 }
 
 type comicSpec struct{ search Search }
@@ -98,7 +100,11 @@ func (c comicSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, only 
 		}
 	}
 	editionsSatisfy := s.OptionOf != nil && s.OptionOf(item.CategoryID, string(media.FileEditionSatisfies), EditionOff) == EditionOn
+	listed := 0
 	for _, part := range detail.Episodes {
+		if kind, _, _ := strings.Cut(part.MediaRef, ":"); kind != PartChapter {
+			listed++
+		}
 		if standsInEdition(editionsSatisfy, part) {
 			continue
 		}
@@ -117,6 +123,7 @@ func (c comicSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, only 
 			w.missing[whole] = number
 		}
 	}
+	w.single = listed == 1
 	return w, len(w.missing) > 0, nil
 }
 
@@ -135,11 +142,7 @@ func (comicSpec) Queries(w wanted) [][]judge.Query {
 	if title == "" {
 		return nil
 	}
-	numbers := make([]int, 0, len(w.missing))
-	for number := range w.missing {
-		numbers = append(numbers, number)
-	}
-	slices.Sort(numbers)
+	numbers := wantedNumbers(w)
 	numbers = numbers[:min(len(numbers), maxSearchedPerQuery)]
 	var plain, marked, dated []judge.Query
 	for _, number := range numbers {
@@ -186,7 +189,8 @@ func (comicSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Tim
 		return works.Release{}, false
 	}
 	held := heldNumbers(w, claim)
-	if claim.Complete && len(held) == 0 {
+	pack := claim.Complete && len(held) == 0
+	if pack || (w.single && len(held) == 0 && claim.IssueNumber == "" && claim.Volume == 0 && claim.Chapter == "" && claim.Format != "annual") {
 		held = wantedNumbers(w)
 	}
 	var parts []int
@@ -199,15 +203,15 @@ func (comicSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Tim
 		return works.Release{}, false
 	}
 	return works.Release{
-		Plausible: func(decision *model.Decision) { requirePlausibleArchiveSize(decision, raw.SizeBytes, len(held)) },
+		Plausible: func(decision *model.Decision) { requirePlausibleArchiveSize(decision, raw.SizeBytes, len(held), pack) },
 		Facts:     ReleaseFacts(claim, raw, conn.Impl), ReleaseGroup: claim.Group, Revised: claim.Edition == "repack" || claim.Edition == "proper" || claim.Edition == "fixed",
 		Parts: parts, Held: len(held), Share: float64(len(parts)) / float64(len(w.missing)),
 	}, true
 }
 
 // requirePlausibleArchiveSize rejects an accepted release whose size cannot be its named parts: a stub per part, or a
-// single issue the size of a bundle.
-func requirePlausibleArchiveSize(decision *model.Decision, sizeBytes int64, parts int) {
+// single issue the size of a bundle; a pack of the complete series holds more than the parts wanted of it.
+func requirePlausibleArchiveSize(decision *model.Decision, sizeBytes int64, parts int, pack bool) {
 	if sizeBytes <= 0 || parts <= 0 || decision.Outcome != model.OutcomeAccept {
 		return
 	}
@@ -217,7 +221,7 @@ func requirePlausibleArchiveSize(decision *model.Decision, sizeBytes int64, part
 		decision.Outcome = model.OutcomeReject
 		decision.Rejections = append(decision.Rejections, model.Rejection{Rule: works.RuleImplausibleSize, Field: "size",
 			Wanted: fmt.Sprintf("at least %d bytes a part", releaseFloorBytes), Got: fmt.Sprintf("about %d bytes a part", perPart)})
-	case parts == 1 && sizeBytes > singleCeilingBytes:
+	case parts == 1 && !pack && sizeBytes > singleCeilingBytes:
 		decision.Outcome = model.OutcomeReject
 		decision.Rejections = append(decision.Rejections, model.Rejection{Rule: works.RuleImplausibleSize, Field: "size",
 			Wanted: fmt.Sprintf("at most %d bytes for one part", singleCeilingBytes), Got: fmt.Sprintf("%d bytes", sizeBytes)})
@@ -225,14 +229,7 @@ func requirePlausibleArchiveSize(decision *model.Decision, sizeBytes int64, part
 }
 
 // wantedNumbers are the wanted parts' whole numbers in order: what a pack of the complete series brings.
-func wantedNumbers(w wanted) []int {
-	numbers := make([]int, 0, len(w.missing))
-	for number := range w.missing {
-		numbers = append(numbers, number)
-	}
-	sort.Ints(numbers)
-	return numbers
-}
+func wantedNumbers(w wanted) []int { return slices.Sorted(maps.Keys(w.missing)) }
 
 // heldNumbers are the whole numbers of the wanted kind a release names.
 func heldNumbers(w wanted, claim parsecomic.Claim) []int {

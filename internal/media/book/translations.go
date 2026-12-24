@@ -49,11 +49,19 @@ func (t TranslationFolds) Run(ctx context.Context) (int, error) {
 	return folded + more, err
 }
 
+// runByEdition folds a work whose own edition says it is a translation.
 func (t TranslationFolds) runByEdition(ctx context.Context) (int, error) {
 	if t.Source == nil {
 		return 0, nil
 	}
-	scope := "book.translations:" + t.Format.MediaType
+	return sweepTranslations(ctx, t, "book.translations:", t.Identity.WorksWithProviderID, func(one library.WorkWithProviderID) int64 { return one.WorkID }, t.fold)
+}
+
+// sweepTranslations asks about up to translationChecksPerRun of the works page lists that are not waiting under scope.
+func sweepTranslations[T any](ctx context.Context, t TranslationFolds, scope string,
+	page func(ctx context.Context, mediaType, provider string, after int64, limit int) ([]T, error), workOf func(T) int64, fold func(context.Context, T) (bool, error),
+) (int, error) {
+	scope += t.Format.MediaType
 	waiting, err := t.Patience.Waiting(ctx, scope)
 	if err != nil {
 		return 0, err
@@ -61,28 +69,32 @@ func (t TranslationFolds) runByEdition(ctx context.Context) (int, error) {
 	var after int64
 	asked, folded := 0, 0
 	for asked < translationChecksPerRun {
-		page, err := t.Identity.WorksWithProviderID(ctx, t.Format.MediaType, t.Format.Provider(ProviderISBN), after, translationPageSize)
+		candidates, err := page(ctx, t.Format.MediaType, t.Format.Provider(ProviderISBN), after, translationPageSize)
 		if err != nil {
 			return folded, err
 		}
-		for _, candidate := range page {
-			after = candidate.WorkID
-			if _, wait := waiting[strconv.FormatInt(candidate.WorkID, 10)]; wait || asked >= translationChecksPerRun {
+		for _, candidate := range candidates {
+			after = workOf(candidate)
+			key := strconv.FormatInt(after, 10)
+			if _, wait := waiting[key]; wait {
 				continue
 			}
 			asked++
-			done, err := t.fold(ctx, candidate)
+			done, err := fold(ctx, candidate)
 			if err != nil {
-				t.Logger.Warn("translation check failed", slog.Int64("work_id", candidate.WorkID), slog.Any("error", err))
+				t.Logger.Warn("translation check failed", slog.Int64("work_id", after), slog.Any("error", err))
 			}
 			if done {
 				folded++
 			}
-			if err := t.Patience.Failed(ctx, scope, []string{strconv.FormatInt(candidate.WorkID, 10)}); err != nil {
+			if err := t.Patience.Failed(ctx, scope, []string{key}); err != nil {
 				return folded, err
 			}
+			if asked >= translationChecksPerRun {
+				break
+			}
 		}
-		if len(page) < translationPageSize {
+		if len(candidates) < translationPageSize {
 			break
 		}
 	}
@@ -125,40 +137,7 @@ func (t TranslationFolds) runByProviderEditions(ctx context.Context) (int, error
 	if t.Editions == nil {
 		return 0, nil
 	}
-	scope := "book.translation_editions:" + t.Format.MediaType
-	waiting, err := t.Patience.Waiting(ctx, scope)
-	if err != nil {
-		return 0, err
-	}
-	var after int64
-	asked, folded := 0, 0
-	for asked < translationChecksPerRun {
-		page, err := t.Identity.LeadWorks(ctx, t.Format.MediaType, t.Format.Provider(ProviderISBN), after, translationPageSize)
-		if err != nil {
-			return folded, err
-		}
-		for _, candidate := range page {
-			after = candidate.WorkID
-			if _, wait := waiting[strconv.FormatInt(candidate.WorkID, 10)]; wait || asked >= translationChecksPerRun {
-				continue
-			}
-			asked++
-			done, err := t.foldByEditions(ctx, candidate)
-			if err != nil {
-				t.Logger.Warn("translation check failed", slog.Int64("work_id", candidate.WorkID), slog.Any("error", err))
-			}
-			if done {
-				folded++
-			}
-			if err := t.Patience.Failed(ctx, scope, []string{strconv.FormatInt(candidate.WorkID, 10)}); err != nil {
-				return folded, err
-			}
-		}
-		if len(page) < translationPageSize {
-			break
-		}
-	}
-	return folded, nil
+	return sweepTranslations(ctx, t, "book.translation_editions:", t.Identity.LeadWorks, func(one library.LeadWork) int64 { return one.WorkID }, t.foldByEditions)
 }
 
 func (t TranslationFolds) foldByEditions(ctx context.Context, candidate library.LeadWork) (bool, error) {

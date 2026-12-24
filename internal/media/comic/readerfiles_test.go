@@ -107,11 +107,15 @@ func TestAFileWhoseOldBytesCannotBeRecycledIsLeftAsItWas(t *testing.T) {
 
 func TestAMangaVolumeIsDescribedByItsVolumeAndReadsRightToLeft(t *testing.T) {
 	detail := library.SeriesDetailRow{Summary: library.SeriesSummary{Title: "Night Harbor", Year: 2019, Fields: map[string]string{"publisher": "Acme Press"}}}
-	info := issueInfo(detail, library.PartPath{MediaRef: "volume:3", Date: "2020-05-06"}, true)
+	info := issueInfo(detail, library.PartPath{MediaRef: "volume:3", Date: "2020-05-06"}, []string{"volume:3"}, true)
 	if info.Volume != 3 || info.Number != "" || info.Manga != "YesAndRightToLeft" || info.Year != 2020 || info.Month != 5 || info.Day != 6 || info.Publisher != "Acme Press" {
 		t.Fatalf("manga info = %+v", info)
 	}
-	if issue := issueInfo(detail, library.PartPath{MediaRef: "issue:7"}, false); issue.Number != "7" || issue.Volume != 2019 || issue.Manga != "" {
+	if issue := issueInfo(detail, library.PartPath{MediaRef: "issue:7", Title: "Tides"}, []string{"issue:7"}, false); issue.Number != "7" || issue.Title != "Tides" || issue.Volume != 2019 || issue.Manga != "" {
 		t.Fatalf("issue info = %+v", issue)
+	}
+	several := issueInfo(detail, library.PartPath{MediaRef: "issue:7", Title: "Tides"}, []string{"issue:7", "issue:8", "issue:9"}, false)
+	if several.Number != "7-9" || several.Title != "" {
+		t.Fatalf("info of a file of three issues = %+v", several)
 	}
 }

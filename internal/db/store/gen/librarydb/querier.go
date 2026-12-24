@@ -1162,6 +1162,7 @@ type Querier interface {
 	// Every series with the ids Wikidata is asked by.
 	ListSeriesProviderIDs(ctx context.Context, mediaType string) ([]ListSeriesProviderIDsRow, error)
 	// Every title a library's series answers to, canonical and alias, for matching folder names (ADR-41).
+	// A work only files name (unverified) is left out: a file matched to it by title would verify it by itself.
 	ListSeriesTitles(ctx context.Context, arg ListSeriesTitlesParams) ([]ListSeriesTitlesRow, error)
 	// The sessions holding a unit their library could not take yet, for the import retry: only those that finished
 	// and have a library to place into, their own or the unit's; a reverted or cancelled session places nothing again.

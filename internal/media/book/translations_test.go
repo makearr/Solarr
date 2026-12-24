@@ -191,7 +191,7 @@ func TestAWorkNoRecordExplainsIsFoldedByTheEditionsAnotherProviderLists(t *testi
 }
 
 func TestAnISBNRegistrationGroupHintsTheLanguageOfItsArea(t *testing.T) {
-	for isbn, want := range map[string]string{"9786150000007": "hu", "978-0-00-000001-9": "en", "9780000000019": "en", "9783000000000": "de", "9788000000000": "cs", "123": ""} {
+	for isbn, want := range map[string]string{"9786150000007": "hu", "978-0-00-000001-9": "en", "9780000000019": "en", "9783000000000": "de", "9788000000000": "cs", "9798000000000": "en", "9791000000000": "fr", "9791100000000": "ko", "9780": "", "123": ""} {
 		if got := isbnLanguage(isbn); got != want {
 			t.Errorf("isbnLanguage(%q) = %q, want %q", isbn, got, want)
 		}

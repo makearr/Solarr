@@ -15,7 +15,7 @@ func (f *fakeRecords) Search(_ context.Context, query specprovider.Query) ([]spe
 	return []specprovider.Record{{
 		IDs: map[string]string{"own": "77", "isbn13": "9780000000002"}, Title: "The Lantern Keeper", Year: 2019, Overview: "A keeper of lanterns.",
 		Language: "en", PageCount: 320, Genres: []string{"Fantasy"}, Date: "2019-05-01T00:00:00Z",
-		People:        []specprovider.Person{{Name: "Mara Quell", Role: "author"}, {Name: "Ines Vale", Role: "narrator"}},
+		People:        []specprovider.Person{{Name: "Mara Quell", Role: "author"}, {Name: "Ines Vale", Role: "narrator"}, {Name: "Odo Pell", Role: "Illustrator"}},
 		Organisations: []specprovider.Organisation{{Name: "Lantern House", Role: "publisher"}},
 		Images:        []specprovider.Image{{Kind: "cover", URL: "https://img.example.org/c.jpg"}},
 		Rating:        specprovider.Rating{Value: 7.5, Votes: 12},

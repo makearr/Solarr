@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -49,17 +50,29 @@ func (s catalogSource) Lookup(ctx context.Context, lookup media.AddLookup) ([]me
 	if info, ok := parsebook.Parse(query); ok && info.Author != "" && (strings.Contains(query, " by ") || strings.Contains(query, " - ")) {
 		title, author = info.Title, info.Author
 	}
-	found, err := s.service.Search(ctx, lookup.CategoryID, title, author, lookup.Limit)
+	// The first source that lists the words asked for answers; one with only other books does not hide the next.
+	wanted := foldTitle(title)
+	listed := func(hits []Candidate) bool {
+		return slices.ContainsFunc(hits, func(hit Candidate) bool { return strings.Contains(foldTitle(hit.Title), wanted) })
+	}
+	found, err := s.service.SearchUntil(ctx, lookup.CategoryID, title, author, lookup.Limit, listed)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", media.ErrSourceUnavailable, err)
 	}
 	format := s.service.Format
 	candidates := make([]media.AddCandidate, 0, len(found))
+	seen := map[[2]string]string{}
 	for _, book := range found {
 		provider, externalID := format.CandidateID(book.IDs)
 		if externalID == "" {
 			continue
 		}
+		// The same book from a later source is one entry; two of one source are two books to choose between.
+		key := [2]string{foldTitle(book.Title), PersonKey(book.Author)}
+		if first, listed := seen[key]; listed && first != provider {
+			continue
+		}
+		seen[key] = provider
 		candidates = append(candidates, media.AddCandidate{
 			Kind: format.MediaType, Provider: provider, ExternalID: externalID, Title: book.Title, Subtitle: book.Author,
 			Overview: book.Overview, PosterURL: book.Cover, Year: int64(book.Year), Traits: book.Traits,

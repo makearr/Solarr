@@ -150,6 +150,10 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 		var leftover []observedFile
 		for _, file := range group {
 			matched := match.Files[file.File.RelPath]
+			if series > 0 && len(group) == 1 && len(matched.Parts) == 0 {
+				matched.Parts = c.config.Service.onlyPart(ctx, series)
+				matched.Unplaced = len(matched.Parts) == 0
+			}
 			if series <= 0 || matched.Unplaced {
 				leftover = append(leftover, file)
 				continue

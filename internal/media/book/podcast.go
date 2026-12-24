@@ -19,6 +19,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/parsebook"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/podcast"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
@@ -153,7 +154,9 @@ func dayOfTags(tags mediatool.Tags) string {
 var (
 	rfcDay   = regexp.MustCompile(`(?i)\b([0-3]?[0-9]) (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* ((?:19|20)[0-9]{2})\b`)
 	slashDay = regexp.MustCompile(`^((?:19|20)[0-9]{2})[/.]([01]?[0-9])[/.]([0-3]?[0-9])`)
-	months   = map[string]string{"jan": "01", "feb": "02", "mar": "03", "apr": "04", "may": "05", "jun": "06", "jul": "07", "aug": "08", "sep": "09", "oct": "10", "nov": "11", "dec": "12"}
+	// leadingYear is a year of recorded sound: an ID3 TDAT tag ("2512") is a day and a month, not the year 2512.
+	leadingYear = regexp.MustCompile(`^(?:19|20)[0-9]{2}`)
+	months      = map[string]string{"jan": "01", "feb": "02", "mar": "03", "apr": "04", "may": "05", "jun": "06", "jul": "07", "aug": "08", "sep": "09", "oct": "10", "nov": "11", "dec": "12"}
 )
 
 // dayOf keeps the date's year, month and day when the tag has them (ISO, a timestamp, RFC 1123 or 822, slashes or dots),
@@ -169,12 +172,7 @@ func dayOf(text string) string {
 	if match := slashDay.FindStringSubmatch(text); match != nil {
 		return calendarDay(match[1], match[2], match[3])
 	}
-	if len(text) >= 4 {
-		if _, err := strconv.Atoi(text[:4]); err == nil {
-			return text[:4]
-		}
-	}
-	return ""
+	return leadingYear.FindString(text)
 }
 
 // calendarDay is the ISO day of a year, month and day that exist on the calendar (leap years included), else "": a
@@ -194,11 +192,13 @@ func calendarDay(year, month, day string) string {
 
 // showKnowledge is what the directory and the feed said of one show, or that they said nothing.
 type showKnowledge struct {
-	// asked is when the directory was asked; a show it did not know is asked again after retryAfter.
-	asked    time.Time
-	show     *podcast.Show
-	feed     *podcast.Feed
-	episodes map[string]podcast.Episode
+	// asked is when the directory or the feed was asked.
+	asked time.Time
+	// unanswered says one of them could not be asked, so what is missing here is not known to be missing.
+	unanswered bool
+	show       *podcast.Show
+	feed       *podcast.Feed
+	episodes   map[string]podcast.Episode
 	// byGUID and byDate find an episode by what is stable in it; titles counts how often each title occurs in the feed.
 	byGUID map[string]podcast.Episode
 	byDate map[string][]podcast.Episode
@@ -229,10 +229,10 @@ func (k *showKnowledge) facts() *ShowFacts {
 	return facts
 }
 
-// maxKnownShows bounds what a long scan remembers of shows; a show the directory did not know is asked again after
-// retryAfter, and a lookup that failed after errorBackoff.
+// maxKnownShows bounds what a long scan remembers of shows, each feed holding up to thousands of episodes; an answer is
+// asked again after retryAfter, for the episodes published since, and a lookup that failed after errorBackoff.
 const (
-	maxKnownShows = 500
+	maxKnownShows = 64
 	retryAfter    = 24 * time.Hour
 	errorBackoff  = time.Minute
 )
@@ -272,8 +272,6 @@ func (c *ShowCache) settled(e *cacheEntry, now time.Time) bool {
 		return false
 	case e.failed:
 		return c.Now == nil || now.Sub(e.failedAt) < errorBackoff
-	case e.knowledge.show != nil:
-		return true
 	default:
 		return c.Now == nil || now.Sub(e.knowledge.asked) < retryAfter
 	}
@@ -316,7 +314,7 @@ func (c *ShowCache) For(ctx context.Context, title string) *showKnowledge { //no
 			}
 		}
 		var previous *showKnowledge
-		if entry != nil && entry.failed && !entry.abandoned {
+		if entry != nil && !entry.abandoned {
 			previous = entry.knowledge
 		}
 		fresh := &cacheEntry{ready: make(chan struct{})}
@@ -365,10 +363,11 @@ func (c *ShowCache) evictLeastRecentlyUsed() {
 	}
 }
 
-// lookup asks the directory (unless a failed earlier attempt already found the show) and then the feed. failed says
-// one of them could not be asked, as opposed to answering that there is nothing.
+// lookup asks the directory (unless an earlier lookup already found the show) and then the feed; a feed that cannot be
+// read leaves what it said before. failed says one of them could not be asked, as opposed to answering nothing.
 func (c *ShowCache) lookup(ctx context.Context, title string, now time.Time, previous *showKnowledge) (known *showKnowledge, failed bool) {
 	known = &showKnowledge{asked: now}
+	defer func() { known.unanswered = failed }()
 	if previous != nil && previous.show != nil {
 		known.show = previous.show
 	} else {
@@ -388,6 +387,11 @@ func (c *ShowCache) lookup(ctx context.Context, title string, now time.Time, pre
 	}
 	feed, err := c.Source.ReadFeed(ctx, known.show.FeedURL)
 	if err != nil {
+		if previous != nil && previous.feed != nil {
+			kept := *previous
+			kept.asked = now
+			known = &kept
+		}
 		return known, true
 	}
 	known.feed = &feed
@@ -543,21 +547,16 @@ func episodeKey(info EpisodeInfo, matched podcast.Episode) string {
 	return key
 }
 
-// KeyOf is the key an episode file gets, for the scan to tell duplicates from episodes.
-func (r Resolver) KeyOf(ctx context.Context, info EpisodeInfo) string {
+// keyOf is the key an episode file gets, for the scan to tell duplicates from episodes.
+func (r Resolver) keyOf(ctx context.Context, info EpisodeInfo) string {
 	known := r.Service.Shows.For(ctx, info.Show)
 	matched, _ := known.episodeOf(info)
 	return episodeKey(info, matched)
 }
 
-// PlaceShow is the show work the episode files of one show belong to, stored with its episodes as parts and one group
+// placeShow is the show work the episode files of one show belong to, stored with its episodes as parts and one group
 // per season or year, and the part ref of each file in order. 0 when it cannot be stored or the files are that show less
 // surely than floor (0 takes any), Excluded when it was removed.
-func (r Resolver) PlaceShow(ctx context.Context, categoryID int64, infos []EpisodeInfo, floor float64) (int64, []string) {
-	workID, refs, _ := r.placeShow(ctx, categoryID, infos, floor)
-	return workID, refs
-}
-
 func (r Resolver) placeShow(ctx context.Context, categoryID int64, infos []EpisodeInfo, floor float64) (int64, []string, *HeldShow) {
 	refs := make([]string, len(infos))
 	if len(infos) == 0 || strings.TrimSpace(infos[0].Show) == "" {
@@ -659,12 +658,12 @@ func isEpisodeLibrary(category settings.Category) bool {
 
 // refreshShow reads a show the library holds again: the directory and the feed are asked once and what they say is laid
 // over the show's own words. No episode is added, since only the files on disk are its parts.
-func (s Service) refreshShow(ctx context.Context, workID int64, stored IDs, now time.Time) (Book, error) {
-	basics, err := s.Reader.Basics(ctx, workID)
-	if err != nil {
-		return Book{}, err
+func (s Service) refreshShow(ctx context.Context, workID int64, stored IDs, hint Hint, now time.Time) (Book, error) {
+	known := s.Shows.For(ctx, hint.Title)
+	if known != nil && known.unanswered {
+		return Book{}, fmt.Errorf("book %d: refresh skipped, the podcast directory or the show's feed did not answer: %w", workID, media.ErrSourceUnavailable)
 	}
-	book := ShowBook(basics.Title, "", s.Shows.For(ctx, basics.Title), nil)
+	book := ShowBook(hint.Title, hint.Author, known, nil)
 	// The work keeps the id it was stored under, whatever the feed now calls the show.
 	book.IDs.Podcast = stored.Podcast
 	write := ToWrite(s.Format, book, now)
@@ -703,26 +702,25 @@ type HeldShow struct {
 func (r Resolver) PlaceEpisodes(ctx context.Context, categoryID int64, observed []EpisodeFile, floor float64, knownTitles func(ctx context.Context, folder string) (map[string]string, error)) []EpisodePlacement {
 	now := r.Service.Clock.Now()
 	placements := make([]EpisodePlacement, len(observed))
+	infos := make([]EpisodeInfo, len(observed))
 	albums := make(map[string]string, len(observed))
-	for _, file := range observed {
+	for i, file := range observed {
 		if file.Readable {
-			albums[file.RelPath] = EpisodeOf(file.RelPath, file.Tags, now).Show
+			infos[i] = EpisodeOf(file.RelPath, file.Tags, now)
+			albums[file.RelPath] = infos[i].Show
 		}
 	}
 	shows := ShowsByFolder(albums)
-	infos := make([]EpisodeInfo, len(observed))
 	titles := map[string]int{}
 	for i, file := range observed {
 		if !file.Readable {
 			continue
 		}
-		info := EpisodeOf(file.RelPath, file.Tags, now)
 		if show := shows[path.Dir(file.RelPath)]; show != "" {
-			info.Show = show
+			infos[i].Show = show
 		}
-		info.Seconds = file.Seconds
-		infos[i] = info
-		titles[path.Dir(file.RelPath)+"|"+parsebook.CleanTitle(info.Title)]++
+		infos[i].Seconds = file.Seconds
+		titles[path.Dir(file.RelPath)+"|"+parsebook.CleanTitle(infos[i].Title)]++
 	}
 	// A title is shared when a file the library already holds in the folder has it too, whichever files this batch carries.
 	inBatch := map[string]bool{}
@@ -751,7 +749,7 @@ func (r Resolver) PlaceEpisodes(ctx context.Context, categoryID int64, observed 
 			continue
 		}
 		infos[i].TitleUnique = titles[path.Dir(file.RelPath)+"|"+parsebook.CleanTitle(infos[i].Title)] == 1
-		key := path.Dir(file.RelPath) + "|" + r.KeyOf(ctx, infos[i])
+		key := path.Dir(file.RelPath) + "|" + r.keyOf(ctx, infos[i])
 		clusters[key] = append(clusters[key], i)
 	}
 	for _, members := range clusters {

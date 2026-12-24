@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/moving/renamejob"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/natsort"
 )
 
 const (
@@ -114,11 +115,12 @@ func (cfg RenameConfig) NameFiles(ctx context.Context, category settings.Categor
 	}
 	names := cfg.Format.NamingForLibrary(category.Naming, category.Kind)
 	ordered := slices.Clone(files)
-	slices.SortStableFunc(ordered, func(a, b renamejob.File) int { return NaturalCompare(a.RelPath, b.RelPath) })
+	slices.SortStableFunc(ordered, func(a, b renamejob.File) int { return natsort.Compare(a.RelPath, b.RelPath) })
 	named := make([]renamejob.Named, 0, len(ordered))
 	taken := map[string]bool{}
 	for index, file := range ordered {
 		facts := facts
+		facts.ReleaseGroup = releaseGroupOf(file.RelPath)
 		if cfg.Format.ByFolder {
 			facts.PartNumber, facts.PartCount = index+1, len(ordered)
 		}

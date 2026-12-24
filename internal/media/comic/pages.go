@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/platform/fsx"
+	"github.com/makearr/Solarr/internal/platform/natsort"
 )
 
 // MinPages is the fewest page images that make a folder an issue: a cover and a back are art, not a comic.
@@ -160,7 +161,7 @@ func pageOrder(a, b string) int {
 	case coverB && !coverA:
 		return 1
 	}
-	return naturalCompare(a, b)
+	return natsort.Compare(a, b)
 }
 
 func isCoverName(name string) bool {

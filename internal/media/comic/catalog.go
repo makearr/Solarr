@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -91,7 +90,7 @@ func (s catalogSource) Held(ctx context.Context, provider, externalID string) (i
 // HeldWorks implements works.HeldAmong: one read per provider for the whole page.
 func (s catalogSource) HeldWorks(ctx context.Context, candidates []media.AddCandidate) (map[int]int64, error) {
 	keys := func(candidate media.AddCandidate) []works.Key {
-		if !slices.Contains(heldProviders, candidate.Provider) || candidate.ExternalID == "" {
+		if candidate.ExternalID == "" {
 			return nil
 		}
 		return []works.Key{{Provider: candidate.Provider, ExternalID: candidate.ExternalID}}

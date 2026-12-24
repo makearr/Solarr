@@ -33,10 +33,11 @@ func TestAnImplausibleArchiveSizeIsRejectedWithItsReason(t *testing.T) {
 		name  string
 		size  int64
 		parts int
+		pack  bool
 		field bool
-	}{{"stub", 4 << 10, 1, true}, {"bundle", 3 << 30, 1, true}, {"range of stubs", 5 << 20, 10, true}, {"normal", 40 << 20, 1, false}, {"unknown size", 0, 1, false}} {
+	}{{"stub", 4 << 10, 1, false, true}, {"bundle", 3 << 30, 1, false, true}, {"complete pack with one wanted part", 3 << 30, 1, true, false}, {"range of stubs", 5 << 20, 10, false, true}, {"normal", 40 << 20, 1, false, false}, {"unknown size", 0, 1, false, false}} {
 		decision := model.Decision{Outcome: model.OutcomeAccept}
-		requirePlausibleArchiveSize(&decision, c.size, c.parts)
+		requirePlausibleArchiveSize(&decision, c.size, c.parts, c.pack)
 		if rejected := decision.Outcome == model.OutcomeReject; rejected != c.field || rejected && decision.Rejections[0].Rule != works.RuleImplausibleSize {
 			t.Errorf("%s: outcome %v, rejections %+v", c.name, decision.Outcome, decision.Rejections)
 		}

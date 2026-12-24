@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -205,9 +204,7 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 			named.PartNumber, named.PartCount = 0, 1
 		}
 		named.OriginalFilename = strings.TrimSuffix(path.Base(file.RelPath), path.Ext(file.RelPath))
-		if info, ok := parsebook.Parse(path.Base(file.RelPath)); ok {
-			named.ReleaseGroup = info.ReleaseGroup
-		}
+		named.ReleaseGroup = releaseGroupOf(file.RelPath)
 		destRel, _, err := names.RenderBook(named, file.RelPath)
 		if err != nil {
 			return undo(fmt.Errorf("name %q: %w", file.RelPath, err))
@@ -312,33 +309,10 @@ func NamingFacts(ctx context.Context, reader library.SeriesReader, format Format
 	return facts, nil
 }
 
-// NaturalCompare orders names as a person numbers chapters: "Part 2" before "Part 10".
-func NaturalCompare(a, b string) int {
-	for a != "" && b != "" {
-		da, db := leadingDigits(a), leadingDigits(b)
-		if da != "" && db != "" {
-			na, _ := strconv.ParseInt(da, 10, 64)
-			nb, _ := strconv.ParseInt(db, 10, 64)
-			if na != nb {
-				return cmp.Compare(na, nb)
-			}
-			a, b = a[len(da):], b[len(db):]
-			continue
-		}
-		if a[0] != b[0] {
-			return cmp.Compare(strings.ToLower(a[:1]), strings.ToLower(b[:1]))
-		}
-		a, b = a[1:], b[1:]
-	}
-	return cmp.Compare(len(a), len(b))
-}
-
-func leadingDigits(text string) string {
-	end := 0
-	for end < len(text) && end < 18 && text[end] >= '0' && text[end] <= '9' {
-		end++
-	}
-	return text[:end]
+// releaseGroupOf is the release group a file's name credits.
+func releaseGroupOf(relPath string) string {
+	info, _ := parsebook.Parse(path.Base(relPath))
+	return info.ReleaseGroup
 }
 
 func (p placing) isEpisodeLibrary(categoryID int64) bool {

@@ -25,6 +25,7 @@ const (
 	RuleFullSeason       = "full-season-in-one-file"
 	RuleSplitEpisode     = "split-episode"
 	RuleNotInRelease     = "not-in-grabbed-release"
+	RuleUnreadable       = "unreadable-archive"
 )
 
 func reject(rule, field, wanted, got string) *model.Rejection {
@@ -145,6 +146,14 @@ func HasAudio(probed bool, audioStreams int) *model.Rejection {
 		return reject(RuleNoAudio, "audio", "an audio track", "none")
 	}
 	return nil
+}
+
+// Readable says no to an archive that could not be opened: a broken file must not take a good one's place.
+func Readable(openErr error) *model.Rejection {
+	if openErr == nil {
+		return nil
+	}
+	return reject(RuleUnreadable, "archive", "a readable archive", openErr.Error())
 }
 
 // multiPart finds the "cd1", "disc 2", "part a" tokens Radarr takes for a movie split over files. It must not be at the

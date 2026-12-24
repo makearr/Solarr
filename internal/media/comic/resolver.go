@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -205,14 +206,14 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (w
 // inLibrary finds the held series whose title or alias is the evidence's, with a year that agrees; two held series of one
 // title and no year to tell them apart are not guessed between.
 func (r Resolver) inLibrary(ctx context.Context, categoryID int64, ev Evidence) (int64, bool) {
-	titles, err := r.Service.Reader.TitlesOf(ctx, MediaType, categoryID)
+	titles, err := r.Service.Reader.TitlesMatching(ctx, MediaType, categoryID, titleKey, []string{titleKey(ev.Series)})
 	if err != nil {
 		r.warn("titles", ev.Series, err)
 		return 0, false
 	}
 	var matches []int64
 	for _, held := range titles {
-		if sameTitle(held.Title, ev.Series) && yearsAgree(ev.Year, int(held.Year)) && !containsID(matches, held.WorkID) {
+		if sameTitle(held.Title, ev.Series) && yearsAgree(ev.Year, int(held.Year)) && !slices.Contains(matches, held.WorkID) {
 			matches = append(matches, held.WorkID)
 		}
 	}
@@ -220,15 +221,6 @@ func (r Resolver) inLibrary(ctx context.Context, categoryID int64, ev Evidence) 
 		return matches[0], true
 	}
 	return 0, false
-}
-
-func containsID(ids []int64, id int64) bool {
-	for _, held := range ids {
-		if held == id {
-			return true
-		}
-	}
-	return false
 }
 
 // yearsAgree: a series that began a year either side of the named year is the same run (cover and store dates differ).
@@ -260,13 +252,38 @@ func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float6
 	if ev.Publisher != "" && sameTitle(best.Publisher, ev.Publisher) {
 		confidence += publisherBonus
 	}
-	if len(same) > 1 {
+	if severalRuns(same) {
 		confidence -= ambiguousPenalty
 	}
 	if edition.Foreign(best.Language, ev.Language, preferred) {
 		confidence -= foreignPenalty
 	}
 	return best, confidence, true
+}
+
+// severalRuns says the candidates of one title are not all one series: a provider lists two of them, or their years or
+// publishers differ. Two providers each naming one are the same series, seen twice.
+func severalRuns(same []Candidate) bool {
+	ids := map[string]string{}
+	for index, candidate := range same {
+		named := maps.Clone(candidate.IDs)
+		if named == nil {
+			named = map[string]string{}
+		}
+		named[candidate.Provider] = candidate.ID
+		for provider, id := range named {
+			if held, listed := ids[provider]; listed && held != id {
+				return true
+			}
+			ids[provider] = id
+		}
+		for _, other := range same[:index] {
+			if !yearsAgree(candidate.Year, other.Year) || (candidate.Publisher != "" && other.Publisher != "" && !sameTitle(candidate.Publisher, other.Publisher)) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // pickOnlyRun answers the one series of the written title in a wanted edition when the claimed year fits none of them: a
@@ -279,7 +296,7 @@ func pickOnlyRun(found []Candidate, ev Evidence, preferred []string) (Candidate,
 		}
 	}
 	titled = edition.ExactSpelling(titled, func(c Candidate) string { return c.Title }, ev.Series)
-	if len(titled) != 1 {
+	if len(titled) == 0 || severalRuns(titled) {
 		return Candidate{}, 0, false
 	}
 	return titled[0], widenedConfidence(titled[0], ev), true
@@ -435,7 +452,7 @@ func (r Resolver) seriesByIDs(ctx context.Context, ids map[string]string, hint H
 	if r.Service.IsExcluded(ctx, ids) {
 		return works.Excluded, nil
 	}
-	for _, provider := range allProviders {
+	for _, provider := range append(slices.Clone(seriesProviders), r.Service.definitionsOf(ids)...) {
 		if id := ids[provider]; id != "" {
 			external := model.ExternalID{Provider: provider, ExternalID: id, Confidence: confidence, Title: hint.Title}
 			if hint.Year > 0 {
@@ -477,6 +494,7 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 		r.warn("add", named.hint.Title, err)
 		return 0, false, err
 	}
+	r.Service.Reader.ForgetTitles(MediaType, categoryID)
 	return result.WorkID, result.Created, nil
 }
 

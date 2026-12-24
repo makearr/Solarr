@@ -114,10 +114,14 @@ func (s Sources) fetch(ctx context.Context, categoryID int64, kind string, order
 	} else {
 		s.fetchComic(ctx, categoryID, &series, order, hint)
 	}
-	if len(series.Sources) == 0 {
+	// A source that names no title (Wikidata) does not know a series the others could not be asked about.
+	if len(series.Sources) == 0 || series.Title == "" {
 		return Series{}, ErrNoSource
 	}
-	if series.Status == "" {
+	switch {
+	case series.Status == "" && series.EndYear > 0:
+		series.Status = "ended"
+	case series.Status == "":
 		series.Status = "continuing"
 	}
 	return series, nil
@@ -242,7 +246,7 @@ func (s Sources) askMetron(ctx context.Context, series *Series, hint Hint) {
 		series.Format = metronFormat(held.Type)
 	}
 	if series.Status == "" {
-		series.Status = strings.ToLower(held.Status)
+		series.Status = seriesStatus(held.Status)
 	}
 	series.Sources = append(series.Sources, settings.ComicSourceMetron)
 	var parts []Part
@@ -447,14 +451,14 @@ func (s Sources) askAniList(ctx context.Context, series *Series, hint Hint) (ani
 	series.fill(title, stripMarkup(manga.Description), "", manga.CoverImage.ExtraLarge, manga.StartDate.Year, 0)
 	series.addAliases(manga.Titles()...)
 	series.addGenres(manga.Genres...)
-	for index, person := range manga.People() {
-		series.Credits = append(series.Credits, Credit{Name: person.Name, Role: mangaRole(person.Role), Order: index})
+	for _, person := range manga.People() {
+		series.addMangaCredit(person.Name, person.Role)
 	}
 	if series.Format == "" && manga.Format == "ONE_SHOT" {
 		series.Format = FormatOneShot
 	}
 	if series.Status == "" {
-		series.Status = aniListStatus(manga.Status)
+		series.Status = seriesStatus(manga.Status)
 	}
 	if series.OriginalLanguage == "" && manga.CountryOfOrigin == "JP" {
 		series.OriginalLanguage = "ja"
@@ -504,8 +508,8 @@ func (s Sources) askMangaUpdates(ctx context.Context, series *Series, hint Hint)
 	series.addAliases(held.Associated...)
 	series.addGenres(held.Genres...)
 	if len(series.Credits) == 0 {
-		for index, author := range held.Authors {
-			series.Credits = append(series.Credits, Credit{Name: author.Name, Role: mangaRole(author.Type), Order: index})
+		for _, author := range held.Authors {
+			series.addMangaCredit(author.Name, author.Type)
 		}
 	}
 	if series.Status == "" && held.Completed {
@@ -552,14 +556,9 @@ func (s Sources) askMangaDex(ctx context.Context, series *Series, hint Hint) (ma
 		return mangadex.Manga{}, nil, false
 	}
 	series.IDs[ProviderMangaDex] = dex.ID
-	for key, provider := range map[string]string{"al": ProviderAniListManga, "mu": "", "mal": ProviderMAL} {
-		if provider != "" && series.IDs[provider] == "" && dex.Links[key] != "" {
-			series.IDs[provider] = dex.Links[key]
-		}
-	}
-	if code := dex.Links["mu"]; code != "" && series.IDs[ProviderMangaUpdates] == "" {
-		if numeric, ok := mangaupdates.IDFromCode(code); ok {
-			series.IDs[ProviderMangaUpdates] = strconv.FormatInt(numeric, 10)
+	for provider, id := range idsOfMangaDex(dex) {
+		if series.IDs[provider] == "" {
+			series.IDs[provider] = id
 		}
 	}
 	series.fill(dex.Title, stripMarkup(dex.Description), "", "", dex.Year, 0)
@@ -570,7 +569,7 @@ func (s Sources) askMangaDex(ctx context.Context, series *Series, hint Hint) (ma
 	}
 	series.Adult = series.Adult || dex.ContentRating == "pornographic"
 	if series.Status == "" {
-		series.Status = dex.Status
+		series.Status = seriesStatus(dex.Status)
 	}
 	series.Sources = append(series.Sources, settings.ComicSourceMangaDex)
 	volumes, err := s.MangaDex.Aggregate(ctx, dex.ID, "en")
@@ -579,6 +578,21 @@ func (s Sources) askMangaDex(ctx context.Context, series *Series, hint Hint) (ma
 		return dex, nil, true
 	}
 	return dex, volumes, true
+}
+
+// idsOfMangaDex are the ids a MangaDex entry names: its own and those its links carry.
+func idsOfMangaDex(manga mangadex.Manga) map[string]string {
+	ids := map[string]string{ProviderMangaDex: manga.ID}
+	if id := manga.Links["al"]; id != "" {
+		ids[ProviderAniListManga] = id
+	}
+	if id := manga.Links["mal"]; id != "" {
+		ids[ProviderMAL] = id
+	}
+	if id, ok := mangaupdates.IDFromCode(manga.Links["mu"]); ok {
+		ids[ProviderMangaUpdates] = strconv.FormatInt(id, 10)
+	}
+	return ids
 }
 
 // mangaParts lists the volumes of a manga: the aggregate's when MangaDex gave one, else 1..N from the largest count any
@@ -656,24 +670,27 @@ func (s *Series) mergeParts(parts []Part) {
 		s.Parts = parts
 		return
 	}
+	byRef := make(map[string]int, len(s.Parts))
+	for i, held := range s.Parts {
+		byRef[held.Ref()] = i
+	}
 	for _, later := range parts {
-		for i := range s.Parts {
-			held := &s.Parts[i]
-			if held.Ref() != later.Ref() {
-				continue
+		at, listed := byRef[later.Ref()]
+		if !listed {
+			continue
+		}
+		held := &s.Parts[at]
+		held.Title = firstNonEmpty(held.Title, later.Title)
+		held.CoverDate = firstNonEmpty(held.CoverDate, later.CoverDate)
+		held.Store = firstNonEmpty(held.Store, later.Store)
+		held.Cover = firstNonEmpty(held.Cover, later.Cover)
+		held.Rating = firstNonEmpty(held.Rating, later.Rating)
+		held.Pages = firstInt(held.Pages, later.Pages)
+		for provider, id := range later.IDs {
+			if held.IDs == nil {
+				held.IDs = map[string]string{}
 			}
-			held.Title = firstNonEmpty(held.Title, later.Title)
-			held.CoverDate = firstNonEmpty(held.CoverDate, later.CoverDate)
-			held.Store = firstNonEmpty(held.Store, later.Store)
-			held.Cover = firstNonEmpty(held.Cover, later.Cover)
-			held.Rating = firstNonEmpty(held.Rating, later.Rating)
-			held.Pages = firstInt(held.Pages, later.Pages)
-			for provider, id := range later.IDs {
-				if held.IDs == nil {
-					held.IDs = map[string]string{}
-				}
-				held.IDs[provider] = id
-			}
+			held.IDs[provider] = id
 		}
 	}
 }
@@ -710,27 +727,50 @@ func metronFormat(kind string) string {
 	return FormatSeries
 }
 
-func aniListStatus(status string) string {
-	switch status {
-	case "FINISHED":
+// seriesStatus is a provider's word for a series' state as Solarr stores it; "" for none, so the next provider is heard.
+func seriesStatus(status string) string {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "":
+		return ""
+	case "finished", "completed", "complete", "ended":
 		return "ended"
-	case "CANCELLED":
+	case "cancelled", "canceled":
 		return "cancelled"
-	case "HIATUS":
+	case "hiatus":
 		return "hiatus"
 	}
 	return "continuing"
 }
 
+// mangaRole is the credit role of a provider's words for a person's part; "" for those a comic does not credit, the
+// translators and assistants of an edition.
 func mangaRole(role string) string {
 	lower := strings.ToLower(role)
+	named := func(words ...string) bool {
+		return slices.ContainsFunc(words, func(word string) bool { return strings.Contains(lower, word) })
+	}
 	switch {
-	case strings.Contains(lower, "story") || strings.Contains(lower, "author"):
+	case lower == "":
 		return RoleWriter
-	case strings.Contains(lower, "art"):
+	case named("translat", "assist"):
+		return ""
+	case named("letter"):
+		return RoleLetterer
+	case named("edit"):
+		return RoleEditor
+	case named("story", "author", "creator", "writ", "script"):
+		return RoleWriter
+	case named("art", "illustrat"):
 		return RolePenciller
 	}
-	return RoleWriter
+	return ""
+}
+
+// addMangaCredit adds a person under the role their provider's words mean, when a comic credits it.
+func (s *Series) addMangaCredit(name, words string) {
+	if role := mangaRole(words); role != "" {
+		s.Credits = append(s.Credits, Credit{Name: name, Role: role, Order: len(s.Credits)})
+	}
 }
 
 var markup = regexp.MustCompile(`<[^>]*>`)
@@ -795,7 +835,7 @@ func (s Sources) askWikidata(ctx context.Context, series *Series) {
 	}
 	for _, maker := range found.Makers {
 		if !slices.ContainsFunc(series.Credits, func(held Credit) bool { return sameTitle(held.Name, maker) }) {
-			series.Credits = append(series.Credits, Credit{Name: maker, Role: "creator", Order: len(series.Credits)})
+			series.Credits = append(series.Credits, Credit{Name: maker, Role: RoleWriter, Order: len(series.Credits)})
 		}
 	}
 	series.Sources = append(series.Sources, settings.SourceWikidata)

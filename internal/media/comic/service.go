@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
@@ -77,27 +80,19 @@ type Candidate struct {
 func (s Service) Search(ctx context.Context, categoryID int64, query string, limit int) ([]Candidate, error) {
 	kind := s.kind(categoryID)
 	var found []Candidate
-	add := func(candidate Candidate) {
-		for i := range found {
-			if joins(found[i].IDs, candidate.IDs) {
-				for provider, id := range candidate.IDs {
-					if found[i].IDs[provider] == "" {
-						found[i].IDs[provider] = id
-					}
-				}
-				found[i].Overview = firstNonEmpty(found[i].Overview, candidate.Overview)
-				found[i].Cover = firstNonEmpty(found[i].Cover, candidate.Cover)
-				found[i].Adult = found[i].Adult || candidate.Adult
-				found[i].Language = firstNonEmpty(found[i].Language, candidate.Language)
-				return
-			}
-		}
-		found = append(found, candidate)
-	}
+	var failure error
 	for _, key := range s.order(categoryID) {
-		for _, candidate := range s.searchOne(ctx, key, kind, query) {
-			add(candidate)
+		candidates, err := s.searchOne(ctx, key, kind, query)
+		if err != nil {
+			s.warn(key, query, err)
+			failure = err
 		}
+		for _, candidate := range candidates {
+			found = joinCandidate(found, candidate)
+		}
+	}
+	if len(found) == 0 && failure != nil {
+		return nil, fmt.Errorf("%w: %w", ErrNoSource, failure)
 	}
 	var out []Candidate
 	for _, candidate := range found {
@@ -110,7 +105,7 @@ func (s Service) Search(ctx context.Context, categoryID int64, query string, lim
 		}
 		out = append(out, candidate)
 	}
-	if len(out) == 0 && len(found) == 0 && !s.anyAnswered(ctx, categoryID) {
+	if len(found) == 0 && !s.anyUsable(categoryID) {
 		return nil, ErrNoSource
 	}
 	if limit > 0 && len(out) > limit {
@@ -119,8 +114,41 @@ func (s Service) Search(ctx context.Context, categoryID int64, query string, lim
 	return out, nil
 }
 
-// anyAnswered says a provider of the order is switched on and wired, so an empty search is "nothing found", not "no source".
-func (s Service) anyAnswered(_ context.Context, categoryID int64) bool {
+// joinCandidate adds a provider's candidate to those found: to each it shares an id with, which are then one, else as another.
+func joinCandidate(found []Candidate, candidate Candidate) []Candidate {
+	into := -1
+	for i := 0; i < len(found); i++ {
+		switch {
+		case into < 0 && joins(found[i].IDs, candidate.IDs):
+			found[i].fillFrom(candidate)
+			into = i
+		case into >= 0 && joins(found[into].IDs, found[i].IDs):
+			found[into].fillFrom(found[i])
+			found = slices.Delete(found, i, i+1)
+			i--
+		}
+	}
+	if into < 0 {
+		found = append(found, candidate)
+	}
+	return found
+}
+
+// fillFrom takes what the candidate lacks from another provider's answer for the same series.
+func (c *Candidate) fillFrom(other Candidate) {
+	for provider, id := range other.IDs {
+		if c.IDs[provider] == "" {
+			c.IDs[provider] = id
+		}
+	}
+	c.Overview, c.Cover = firstNonEmpty(c.Overview, other.Overview), firstNonEmpty(c.Cover, other.Cover)
+	c.Publisher, c.Language = firstNonEmpty(c.Publisher, other.Publisher), firstNonEmpty(c.Language, other.Language)
+	c.Year, c.Count = firstInt(c.Year, other.Year), firstInt(c.Count, other.Count)
+	c.Adult = c.Adult || other.Adult
+}
+
+// anyUsable says a provider of the order is switched on and wired, so an empty search is "nothing found", not "no source".
+func (s Service) anyUsable(categoryID int64) bool {
 	for _, key := range s.order(categoryID) {
 		switch {
 		case key == settings.ComicSourceComicVine && s.ComicVine != nil && s.ComicVine.Configured(),
@@ -146,45 +174,54 @@ func joins(held, other map[string]string) bool {
 }
 
 func firstID(ids map[string]string, order []string) (provider, id string) {
-	keys := map[string]string{
-		settings.ComicSourceComicVine: ProviderComicVine, settings.ComicSourceMetron: ProviderMetron, settings.ComicSourceGCD: ProviderGCD,
-		settings.TVSourceAniList: ProviderAniListManga, settings.ComicSourceMangaUpdates: ProviderMangaUpdates, settings.ComicSourceMangaDex: ProviderMangaDex,
-	}
 	for _, key := range order {
-		name, compiled := keys[key]
-		if !compiled {
-			name = key
-		}
-		if ids[name] != "" {
+		if name := idKey(key); ids[name] != "" {
 			return name, ids[name]
 		}
 	}
 	return "", ""
 }
 
-func (s Service) searchOne(ctx context.Context, key, kind, query string) []Candidate {
+// idKey is the key a source's ids are stored under.
+func idKey(source string) string {
+	if key, compiled := idKeyOfSource[source]; compiled {
+		return key
+	}
+	return source
+}
+
+// namesSeries says ids of the provider name a series: one Solarr has a client for, or a definition in use.
+func (s Service) namesSeries(provider string) bool {
+	return slices.Contains(seriesProviders, provider) || s.recordProvider(provider) != nil
+}
+
+// definitionsOf are the definitions in use among the ids, in the order of their keys.
+func (s Service) definitionsOf(ids map[string]string) []string {
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(ids)), func(key string) bool {
+		return slices.Contains(seriesProviders, key) || s.recordProvider(key) == nil
+	})
+}
+
+func (s Service) searchOne(ctx context.Context, key, kind, query string) ([]Candidate, error) {
 	var out []Candidate
+	var failure error
 	switch key {
 	case settings.ComicSourceComicVine:
 		if s.ComicVine == nil || !s.ComicVine.Configured() || isMangaKind(kind) {
-			return nil
+			return nil, nil
 		}
 		found, err := s.ComicVine.SearchSeries(ctx, query, 0)
-		if err != nil {
-			s.warn(key, query, err)
-		}
+		failure = err
 		for _, one := range found {
 			out = append(out, Candidate{Title: one.Name, Publisher: one.Publisher, Overview: stripMarkup(one.Description), Cover: one.CoverURL, Year: one.StartYear, Count: one.IssueCount,
 				IDs: map[string]string{ProviderComicVine: strconv.Itoa(one.ID)}})
 		}
 	case settings.ComicSourceMetron:
 		if s.Metron == nil || !s.Metron.Configured() || isMangaKind(kind) {
-			return nil
+			return nil, nil
 		}
 		found, err := s.Metron.SearchSeries(ctx, query, 0)
-		if err != nil {
-			s.warn(key, query, err)
-		}
+		failure = err
 		for _, one := range found {
 			ids := map[string]string{ProviderMetron: strconv.Itoa(one.ID)}
 			if one.ComicVineID > 0 {
@@ -197,23 +234,19 @@ func (s Service) searchOne(ctx context.Context, key, kind, query string) []Candi
 		}
 	case settings.ComicSourceGCD:
 		if s.GCD == nil || isMangaKind(kind) {
-			return nil
+			return nil, nil
 		}
 		found, err := s.searchGCD(ctx, query, nil)
-		if err != nil {
-			s.warn(key, query, err)
-		}
+		failure = err
 		for _, one := range found {
 			out = append(out, Candidate{Title: one.Name, Year: one.YearBegan, Language: strings.ToLower(strings.TrimSpace(one.Language)), IDs: map[string]string{ProviderGCD: strconv.Itoa(one.ID)}})
 		}
 	case settings.TVSourceAniList:
 		if s.AniList == nil || !isMangaKind(kind) {
-			return nil
+			return nil, nil
 		}
 		found, _, err := s.AniList.SearchManga(ctx, query, 1)
-		if err != nil {
-			s.warn(key, query, err)
-		}
+		failure = err
 		for _, one := range found {
 			ids := map[string]string{ProviderAniListManga: strconv.FormatInt(one.ID, 10)}
 			if one.IDMal > 0 {
@@ -224,43 +257,33 @@ func (s Service) searchOne(ctx context.Context, key, kind, query string) []Candi
 		}
 	case settings.ComicSourceMangaUpdates:
 		if s.MangaUpdates == nil || !isMangaKind(kind) {
-			return nil
+			return nil, nil
 		}
 		found, _, err := s.MangaUpdates.SearchSeries(ctx, query, 1)
-		if err != nil {
-			s.warn(key, query, err)
-		}
+		failure = err
 		for _, one := range found {
 			out = append(out, Candidate{Title: one.Title, Overview: stripMarkup(one.Description), Cover: one.CoverURL, Year: one.Year, Count: one.Volumes,
 				IDs: map[string]string{ProviderMangaUpdates: strconv.FormatInt(one.ID, 10)}})
 		}
 	case settings.ComicSourceMangaDex:
 		if s.MangaDex == nil || !isMangaKind(kind) {
-			return nil
+			return nil, nil
 		}
 		ratings := mangaDexRatings.safe
 		if isAdultKind(kind) {
 			ratings = mangaDexRatings.adult
 		}
 		found, _, err := s.MangaDex.SearchManga(ctx, query, 1, ratings)
-		if err != nil {
-			s.warn(key, query, err)
-		}
+		failure = err
 		for _, one := range found {
-			ids := map[string]string{ProviderMangaDex: one.ID}
-			if one.Links["al"] != "" {
-				ids[ProviderAniListManga] = one.Links["al"]
-			}
-			if one.Links["mal"] != "" {
-				ids[ProviderMAL] = one.Links["mal"]
-			}
+			ids := idsOfMangaDex(one)
 			out = append(out, Candidate{Title: one.Title, Overview: stripMarkup(one.Description), Year: one.Year, Count: one.LastVolume,
 				Adult: one.ContentRating == "pornographic", IDs: ids})
 		}
 	default:
-		out = s.searchRecords(ctx, key, query)
+		return s.searchRecords(ctx, key, query)
 	}
-	return out
+	return out, failure
 }
 
 // AddRequest is one add.
@@ -309,6 +332,11 @@ func (s Service) Add(ctx context.Context, request AddRequest) (AddResult, error)
 	}
 	if err := s.ensureItems(ctx, stored.WorkID, request.CategoryID, request.ProfileID, request.AddedBy, series.primaryKind(), series.Parts, Monitored(series.Parts, monitor, now), monitor != MonitorNone); err != nil {
 		return AddResult{}, err
+	}
+	if monitor == MonitorFuture {
+		if err := s.awaitNewParts(ctx, stored.WorkID); err != nil {
+			return AddResult{}, err
+		}
 	}
 	return AddResult{WorkID: stored.WorkID, Created: stored.Created, Series: series}, nil
 }
@@ -393,25 +421,32 @@ func (s Service) Refresh(ctx context.Context, categoryID, workID int64) (Series,
 	return series, nil
 }
 
-func holdsID(ids map[string]string, source string) bool {
-	switch source {
-	case settings.ComicSourceComicVine:
-		return ids[ProviderComicVine] != ""
-	case settings.ComicSourceMetron:
-		return ids[ProviderMetron] != ""
-	case settings.ComicSourceGCD:
-		return ids[ProviderGCD] != ""
-	case settings.TVSourceAniList:
-		return ids[ProviderAniListManga] != ""
-	case settings.ComicSourceMangaUpdates:
-		return ids[ProviderMangaUpdates] != ""
-	case settings.ComicSourceMangaDex:
-		return ids[ProviderMangaDex] != ""
+func holdsID(ids map[string]string, source string) bool { return ids[idKey(source)] != "" }
+
+// awaitNewParts keeps the series' main item monitored while none of its parts is: Future on a series whose listed issues
+// are all out still wants the next one.
+func (s Service) awaitNewParts(ctx context.Context, workID int64) error {
+	items, err := s.Desired.AlbumItemsForWork(ctx, workID)
+	if err != nil {
+		return err
 	}
-	return false
+	for _, item := range items {
+		if item.MediaRef == PartIssue || item.MediaRef == PartVolume {
+			return s.Desired.SetItemMonitored(ctx, item.ID, true)
+		}
+	}
+	return nil
 }
 
+// monitoredNow says something of the series is monitored: an item, or a part of one.
 func (s Service) monitoredNow(ctx context.Context, workID int64) (bool, error) {
+	items, err := s.Desired.AlbumItemsForWork(ctx, workID)
+	if err != nil {
+		return false, err
+	}
+	if slices.ContainsFunc(items, func(item librarydb.DesiredItem) bool { return item.Monitored != 0 }) {
+		return true, nil
+	}
 	parts, err := s.Desired.AllParts(ctx, workID)
 	if err != nil {
 		return false, err
@@ -446,7 +481,10 @@ func (s Service) ApplyMonitor(ctx context.Context, workID int64, option MonitorO
 	for i, part := range parts {
 		byPart[part.ID] = wants[held[i].Ref()]
 	}
-	return s.Desired.ApplyPartMonitoring(ctx, workID, byPart)
+	if err := s.Desired.ApplyPartMonitoring(ctx, workID, byPart); err != nil || option != MonitorFuture {
+		return err
+	}
+	return s.awaitNewParts(ctx, workID)
 }
 
 // WorkByIDs finds the held series any of the provider ids names.
@@ -455,12 +493,9 @@ func (s Service) WorkByIDs(ctx context.Context, ids map[string]string) (int64, b
 	return id, held
 }
 
-// heldProviders are the providers whose ids name a series the library holds.
-var heldProviders = []string{ProviderComicVine, ProviderMetron, ProviderGCD, ProviderAniListManga, ProviderMangaUpdates, ProviderMangaDex, ProviderMAL}
-
 // HeldByIDs is WorkByIDs that says a failed read instead of answering "not held".
 func (s Service) HeldByIDs(ctx context.Context, ids map[string]string) (int64, bool, error) {
-	for _, provider := range heldProviders {
+	for _, provider := range append(slices.Clone(seriesProviders), s.definitionsOf(ids)...) {
 		if ids[provider] == "" {
 			continue
 		}
@@ -477,12 +512,36 @@ func (s Service) HeldByIDs(ctx context.Context, ids map[string]string) (int64, b
 
 // IsExcluded says a person removed a series by one of these ids and asked not to see it again.
 func (s Service) IsExcluded(ctx context.Context, ids map[string]string) bool {
-	excluded, err := s.Exclusions.Excluded(ctx, idWrites(ids))
+	writes := idWrites(ids)
+	for _, key := range s.definitionsOf(ids) {
+		writes = append(writes, library.ExternalIDWrite{Provider: key, ExternalID: ids[key]})
+	}
+	excluded, err := s.Exclusions.Excluded(ctx, writes)
 	if err != nil {
 		s.warn("exclusions", "", err)
 		return false
 	}
 	return excluded
+}
+
+// onlyPart is the one issue or volume of a series that has no other, which a file without a number is: a graphic novel's
+// or a one-shot's name states none. Nil for a series of several, or none.
+func (s Service) onlyPart(ctx context.Context, workID int64) []library.PartKey {
+	parts, err := s.Desired.AllParts(ctx, workID)
+	if err != nil {
+		s.warn("parts", strconv.FormatInt(workID, 10), err)
+		return nil
+	}
+	var only []library.PartKey
+	for _, part := range parts {
+		if kind, _, _ := strings.Cut(part.MediaRef, ":"); kind != PartChapter {
+			only = append(only, library.PartKey{MediaRef: part.MediaRef})
+		}
+	}
+	if len(only) != 1 {
+		return nil
+	}
+	return only
 }
 
 // EnsureParts makes the parts a file names that no provider listed: a volume of a series whose count is unknown, a
@@ -510,7 +569,7 @@ func (s Service) EnsureParts(ctx context.Context, categoryID, workID int64, keys
 	if err != nil {
 		return
 	}
-	write := library.SeriesWrite{Work: library.WorkIdentity{MediaType: MediaType, CanonicalTitle: basics.Title, SortTitle: library.SortTitle(basics.Title)}, IDs: idWrites(ids), CertificationAge: -1}
+	write := library.SeriesWrite{Work: library.WorkIdentity{MediaType: MediaType, CanonicalTitle: basics.Title, SortTitle: library.SortTitle(basics.Title)}, RefreshOf: workID, IDs: idWrites(ids), CertificationAge: -1}
 	for _, part := range missing {
 		made := partWrite(part, false, s.coverDates(categoryID))
 		made.Local = true

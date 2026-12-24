@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -261,7 +262,7 @@ type directArtistSearchResponse struct {
 // seen. Results come back in MusicBrainz's own relevance order, which is kept.
 func (d direct) SearchArtists(ctx context.Context, query string, limit int) ([]ArtistMatch, error) {
 	requestURL := fmt.Sprintf("%s/artist/?query=%s&fmt=json&limit=%d",
-		d.baseURL, url.QueryEscape(query), limit)
+		d.baseURL, url.QueryEscape(luceneEscaped(query)), limit)
 
 	var parsed directArtistSearchResponse
 	if err := getJSON(ctx, d.client, requestURL, &parsed); err != nil {
@@ -285,7 +286,7 @@ func (d direct) SearchArtists(ctx context.Context, query string, limit int) ([]A
 
 // SearchReleaseGroupsByQuery is QuerySearcher's free-text Lucene search over the release group document (todo 4.17), since a Discover box has nothing to split a raw string into.
 func (d direct) SearchReleaseGroupsByQuery(ctx context.Context, query string, limit int) ([]ReleaseGroupMatch, error) {
-	matches, err := d.searchReleaseGroups(ctx, query, limit)
+	matches, err := d.searchReleaseGroups(ctx, luceneEscaped(query), limit)
 	if err != nil {
 		return nil, fmt.Errorf("musicbrainz: search release-group %q: %w", query, err)
 	}
@@ -732,6 +733,13 @@ func luceneQuoted(value string) string {
 	escaped := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(value)
 	return `"` + escaped + `"`
 }
+
+// luceneEscaped is what a person typed as plain words: "AC/DC" or "Who?" is a name, not a broken query.
+func luceneEscaped(words string) string {
+	return luceneSpecial.ReplaceAllString(words, `\$0`)
+}
+
+var luceneSpecial = regexp.MustCompile(`[+\-&|!(){}\[\]^"~*?:\\/]`)
 
 // directRelease is musicbrainz.org's release JSON with inc=recordings+artist-credits+isrcs+labels+media.
 // Field names are hyphenated -- MusicBrainz's own convention, not a typo.

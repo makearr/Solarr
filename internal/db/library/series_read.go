@@ -419,6 +419,21 @@ func (r SeriesReader) TitlesOf(ctx context.Context, mediaType string, categoryID
 	return titles, nil
 }
 
+// CreditedNames are the people credited on the work itself in the role, in credit order.
+func (r SeriesReader) CreditedNames(ctx context.Context, workID int64, role string) ([]string, error) {
+	rows, err := librarydb.New(r.store.Read()).ListCreditsForWorkWithPerson(ctx, workID)
+	if err != nil {
+		return nil, fmt.Errorf("library: credits of work %d: %w", workID, err)
+	}
+	var names []string
+	for _, row := range rows {
+		if row.Role == role {
+			names = append(names, row.PersonName)
+		}
+	}
+	return names, nil
+}
+
 // TitlesMatching is TitlesOf for the few works whose normalised title (key, one normaliser per media type) is one of
 // wanted, from titles read once per category: what matching a folder to the library asks for every file of a scan.
 func (r SeriesReader) TitlesMatching(ctx context.Context, mediaType string, categoryID int64, key func(string) string, wanted []string) ([]SeriesTitle, error) {

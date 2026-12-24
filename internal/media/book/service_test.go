@@ -2,6 +2,7 @@ package book
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -205,14 +206,6 @@ func TestReleaseFacts_StandsTheClaimedFormatInForTheFile(t *testing.T) {
 	}
 	if Ebook.Claims(info) {
 		t.Error("an M4B release is no ebook")
-	}
-}
-
-func TestNaturalCompare_NumbersChaptersAsAPersonDoes(t *testing.T) {
-	names := []string{"Part 10.mp3", "Part 2.mp3", "Part 1.mp3", "intro.mp3"}
-	slices.SortFunc(names, NaturalCompare)
-	if want := []string{"intro.mp3", "Part 1.mp3", "Part 2.mp3", "Part 10.mp3"}; !reflect.DeepEqual(names, want) {
-		t.Errorf("sorted %v, want %v", names, want)
 	}
 }
 
@@ -563,5 +556,67 @@ func TestFetchFor_AnAddSkipsWikidataAndTheEnrichingFetchAsksIt(t *testing.T) {
 	enriched, err := service.FetchFor(t.Context(), 0, IDs{OpenLibrary: "OL1001W"}, Hint{})
 	if err != nil || bridge.asked != 1 || enriched.IDs.Wikidata != "Q500" || enriched.Overview != "Wikipedia's lead." {
 		t.Errorf("enrich: asked %d, ids %+v, overview %q, %v", bridge.asked, enriched.IDs, enriched.Overview, err)
+	}
+}
+
+// firstDownGoogle fails its first lookup by ISBN and answers by the volume id it is asked with later.
+type firstDownGoogle struct {
+	fakeGoogle
+	asked *[]string
+}
+
+func (g firstDownGoogle) ByISBN(_ context.Context, isbn string) (googlebooks.Volume, error) {
+	*g.asked = append(*g.asked, "isbn:"+isbn)
+	return googlebooks.Volume{}, errors.New("timeout")
+}
+
+func (g firstDownGoogle) Volume(ctx context.Context, id string) (googlebooks.Volume, error) {
+	*g.asked = append(*g.asked, "id:"+id)
+	return g.fakeGoogle.Volume(ctx, id)
+}
+
+// A source asked again with an id the first round taught is no longer a failed one, and one that would be asked the very
+// same question again is not.
+func TestFetchFor_ASecondAnswerClearsTheFirstFailureAndNoQuestionIsRepeated(t *testing.T) {
+	var asked []string
+	service := Service{Format: Ebook, OpenLibrary: teachingOpenLibrary{&fakeOpenLibrary{}}, GoogleBooks: firstDownGoogle{asked: &asked}, Wikidata: fakeWikidata{},
+		PriorityFor: func(int64) []string { return []string{"googlebooks", "openlibrary"} }}
+	got, err := service.FetchFor(t.Context(), 7, IDs{OpenLibrary: "OL1001W", ISBN: "9780000000002"}, Hint{Title: "The Lantern Keeper", Author: "Mara Quell"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"isbn:9780000000002", "id:gb9"}; !slices.Equal(asked, want) || len(got.Failed) != 0 {
+		t.Errorf("asked %v, failed %v; want %v and none", asked, got.Failed, want)
+	}
+	asked = nil
+	service.OpenLibrary = &fakeOpenLibrary{}
+	got, err = service.FetchFor(t.Context(), 7, IDs{OpenLibrary: "OL1001W", ISBN: "9780000000002"}, Hint{Title: "The Lantern Keeper", Author: "Mara Quell"})
+	if err != nil || len(asked) > 2 || !slices.Equal(got.Failed, []string{"googlebooks"}) {
+		t.Errorf("asked %v, failed %v, %v; want the failure kept", asked, got.Failed, err)
+	}
+}
+
+// teachingOpenLibrary names the book's Google Books volume.
+type teachingOpenLibrary struct{ *fakeOpenLibrary }
+
+func (o teachingOpenLibrary) Doc(ctx context.Context, workID string) (openlibrary.Doc, error) {
+	doc, err := o.fakeOpenLibrary.Doc(ctx, workID)
+	doc.Google = []string{"gb9"}
+	return doc, err
+}
+
+func TestFromOpenLibrary_AnAuthorsPhotoComesFromTheListTheNameIsIn(t *testing.T) {
+	doc := openlibrary.Doc{Key: "/works/OL1W", Title: "A", AuthorNames: []string{"Mara Quell", "Ines Vale"}, AuthorKeys: []string{"OL1A", "OL2A"}}
+	var work openlibrary.Work
+	if err := json.Unmarshal([]byte(`{"key":"/works/OL1W","title":"A","authors":[{"author":{"key":"/authors/OL2A"}},{"author":{"key":"/authors/OL1A"}}]}`), &work); err != nil {
+		t.Fatal(err)
+	}
+	got := FromOpenLibrary(work, doc)
+	if len(got.Credits) != 2 || got.Credits[0].Image != openlibrary.AuthorPhotoURL("OL1A") || got.Credits[1].Image != openlibrary.AuthorPhotoURL("OL2A") {
+		t.Errorf("credits = %+v, want each name with its own photo", got.Credits)
+	}
+	doc.AuthorKeys, doc.AuthorNames = nil, []string{"Mara Quell"}
+	if got := FromOpenLibrary(work, doc); got.Credits[0].Image != "" {
+		t.Errorf("photo %q of a list as long as another", got.Credits[0].Image)
 	}
 }

@@ -95,7 +95,7 @@ func (f Feed) matcher(ctx context.Context) (works.Matcher, error) {
 				return nil, err
 			}
 			for _, title := range titles {
-				if key := titleKey(title.Title); len(key) >= 4 {
+				if key := titleKey(title.Title); key != "" {
 					held[key] = append(held[key], title.WorkID)
 				}
 			}

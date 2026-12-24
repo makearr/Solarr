@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
+	"github.com/makearr/Solarr/internal/platform/natsort"
 	"github.com/makearr/Solarr/internal/scanning/scan"
 )
 
@@ -185,6 +186,6 @@ func bookFilesOf(format Format, unit inspect.Unit) []inspect.File {
 			files = append(files, file)
 		}
 	}
-	slices.SortStableFunc(files, func(a, b inspect.File) int { return NaturalCompare(a.RelPath, b.RelPath) })
+	slices.SortStableFunc(files, func(a, b inspect.File) int { return natsort.Compare(a.RelPath, b.RelPath) })
 	return files
 }

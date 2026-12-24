@@ -290,6 +290,26 @@ func TestDirect_SearchReleaseGroupsEscapesLuceneSpecialCharacters(t *testing.T) 
 	}
 }
 
+// What a person types is words, never a query: "AC/DC" would open a regular expression, "Night: One" name a field.
+func TestDirect_AFreeTextSearchTakesEveryCharacterAsItIs(t *testing.T) {
+	escaped := url.QueryEscape(`Fak\/Your\: Begogiro\?`)
+	transport := &fakeTransport{responses: map[string]fakeResponse{
+		"https://musicbrainz.invalid/release-group/?query=" + escaped + "&fmt=json&limit=5": {status: http.StatusOK, body: `{"release-groups":[]}`},
+		"https://musicbrainz.invalid/artist/?query=" + escaped + "&fmt=json&limit=5":        {status: http.StatusOK, body: `{"artists":[]}`},
+	}}
+	source := musicbrainz.NewDirect(newTestClient(t, transport, musicbrainz.DirectName), "https://musicbrainz.invalid")
+	if _, err := querySearcherFor(t, source).SearchReleaseGroupsByQuery(t.Context(), "Fak/Your: Begogiro?", 5); err != nil {
+		t.Errorf("albums: %v", err)
+	}
+	artists, ok := source.(musicbrainz.ArtistSearcher)
+	if !ok {
+		t.Fatalf("%T does not search artists", source)
+	}
+	if _, err := artists.SearchArtists(t.Context(), "Fak/Your: Begogiro?", 5); err != nil {
+		t.Errorf("artists: %v", err)
+	}
+}
+
 // searcherFor asserts a Source also implements Searcher -- direct.go's own
 // capability, not part of the Source interface itself.
 func searcherFor(t *testing.T, source musicbrainz.Source) musicbrainz.Searcher {

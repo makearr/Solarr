@@ -653,12 +653,16 @@ SELECT w.id AS work_id, w.canonical_title AS title, w.year AS year, CAST(1 AS IN
 FROM work w
 WHERE w.media_type = ?1
   AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = ?2)
+  AND (NOT EXISTS (SELECT 1 FROM work_external_id lx WHERE lx.work_id = w.id AND lx.provider LIKE 'local:%')
+       OR EXISTS (SELECT 1 FROM work_external_id vx WHERE vx.work_id = w.id AND vx.provider NOT LIKE 'local:%'))
 UNION ALL
 SELECT t.work_id, t.title, w.year, CAST(0 AS INTEGER) AS canonical
 FROM work_title t
 JOIN work w ON w.id = t.work_id
 WHERE w.media_type = ?1
   AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = ?2)
+  AND (NOT EXISTS (SELECT 1 FROM work_external_id lx WHERE lx.work_id = w.id AND lx.provider LIKE 'local:%')
+       OR EXISTS (SELECT 1 FROM work_external_id vx WHERE vx.work_id = w.id AND vx.provider NOT LIKE 'local:%'))
 `
 
 type ListSeriesTitlesParams struct {
@@ -674,6 +678,7 @@ type ListSeriesTitlesRow struct {
 }
 
 // Every title a library's series answers to, canonical and alias, for matching folder names (ADR-41).
+// A work only files name (unverified) is left out: a file matched to it by title would verify it by itself.
 func (q *Queries) ListSeriesTitles(ctx context.Context, arg ListSeriesTitlesParams) ([]ListSeriesTitlesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listSeriesTitles, arg.MediaType, arg.CategoryID)
 	if err != nil {

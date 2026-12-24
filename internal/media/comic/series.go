@@ -22,6 +22,15 @@ const (
 	ProviderMangaDex     = "mangadex"
 )
 
+// seriesProviders are the providers whose ids name a series, the one it is named by first.
+var seriesProviders = []string{ProviderComicVine, ProviderMetron, ProviderGCD, ProviderAniListManga, ProviderMAL, ProviderMangaUpdates, ProviderMangaDex}
+
+// idKeyOfSource is the key each source Solarr has a client for stores its ids under; a definition's is its own key.
+var idKeyOfSource = map[string]string{
+	settings.ComicSourceComicVine: ProviderComicVine, settings.ComicSourceMetron: ProviderMetron, settings.ComicSourceGCD: ProviderGCD,
+	settings.TVSourceAniList: ProviderAniListManga, settings.ComicSourceMangaUpdates: ProviderMangaUpdates, settings.ComicSourceMangaDex: ProviderMangaDex,
+}
+
 // Part kinds, the first half of a part's media_ref.
 const (
 	PartIssue   = "issue"
@@ -196,7 +205,8 @@ func (o MonitorOption) Valid() bool {
 	return false
 }
 
-// Monitored picks the parts an option wants. A chapter not yet in a volume is never wanted.
+// Monitored picks the parts an option wants. A chapter not yet in a volume is never wanted. An undated issue may be yet to
+// come; a volume never has a date and is listed once it is out, so it is no future one.
 func Monitored(parts []Part, option MonitorOption, now time.Time) map[string]bool {
 	wanted := make(map[string]bool, len(parts))
 	var first, latest string
@@ -228,7 +238,7 @@ func Monitored(parts []Part, option MonitorOption, now time.Time) map[string]boo
 			wanted[ref] = key == latest
 		case option == MonitorFuture:
 			day, _ := part.Date()
-			wanted[ref] = day == "" || day >= now.UTC().Format("2006-01-02")
+			wanted[ref] = (day == "" && part.Kind != PartVolume) || day >= now.UTC().Format("2006-01-02")
 		default:
 			wanted[ref] = false
 		}
@@ -263,7 +273,7 @@ func ToWrite(series Series, options WriteOptions) library.SeriesWrite {
 		Year:             yearPtr,
 		OriginalLanguage: series.OriginalLanguage,
 		Description:      series.Overview,
-		IDs:              idWrites(series.IDs),
+		IDs:              seriesIDWrites(series),
 		Aliases:          series.Aliases,
 		AliasSource:      "comic-merge",
 		Genres:           series.Genres,
@@ -331,9 +341,21 @@ func partWrite(part Part, monitored, coverDate bool) library.SeriesPartWrite {
 
 func idWrites(ids map[string]string) []library.ExternalIDWrite {
 	var writes []library.ExternalIDWrite
-	for _, provider := range []string{ProviderComicVine, ProviderMetron, ProviderGCD, ProviderAniListManga, ProviderMAL, ProviderMangaUpdates, ProviderMangaDex} {
+	for _, provider := range seriesProviders {
 		if id := ids[provider]; id != "" {
 			writes = append(writes, library.ExternalIDWrite{Provider: provider, ExternalID: id})
+		}
+	}
+	return writes
+}
+
+// seriesIDWrites are the ids a merged series is stored under: the providers' and those of the definitions that answered,
+// without which a series only a definition knows would be added anew each time.
+func seriesIDWrites(series Series) []library.ExternalIDWrite {
+	writes := idWrites(series.IDs)
+	for _, source := range series.Sources {
+		if _, compiled := idKeyOfSource[source]; !compiled && series.IDs[source] != "" {
+			writes = append(writes, library.ExternalIDWrite{Provider: source, ExternalID: series.IDs[source]})
 		}
 	}
 	return writes

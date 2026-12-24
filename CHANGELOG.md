@@ -302,6 +302,14 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - After restoring a backup, tasks you had paused stay paused.
 - Moving many works to another library goes on when one of them cannot be moved, and lists it with the reason; the preview counts the works before it against the free space.
 - Duplicates: when linking a duplicate fails at the last step, the original files are put back.
+- Books: a book is no longer filed under another author's book of the same title, illustrators and editors are credited as such, and "Add" finds books further down a provider's list.
+- Podcasts: episodes published after Solarr started are recognised; a show's feed is read again after a day.
+- Searching MusicBrainz for a name with "/", "?" or ":" works.
+- Comics: when a provider does not answer, a scan waits for it instead of filing the series as unknown. A series two providers list is matched without asking, and one only a custom provider knows is no longer added twice.
+- Comics: one-shots and graphic novels are found, imported and scanned without an issue number in the name, short titles are picked up from RSS, and a complete pack is accepted when only one issue is missing.
+- Comics: "Future" no longer monitors a manga's whole back catalogue, and does monitor the next issue of a series whose issues are all out. Finished series are no longer refreshed every day.
+- Comics: a damaged archive is refused at import instead of replacing a good file; file names can use the quality, the issue's title and its year; ComicInfo of a file with several issues is written once, with their range.
+- A book or comic no provider knows stays marked as unverified when its folder is scanned again.
 
 ## 2026.12.2.1926 — 2026-12-15
 

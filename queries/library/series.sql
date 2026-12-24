@@ -112,17 +112,22 @@ WHERE d.work_id = ? AND f.role = 'primary' AND f.media_ref <> ''
 UPDATE work_part SET monitored = sqlc.arg(monitored) WHERE work_id = sqlc.arg(work_id) AND media_ref LIKE sqlc.arg(scope);
 
 -- Every title a library's series answers to, canonical and alias, for matching folder names (ADR-41).
+-- A work only files name (unverified) is left out: a file matched to it by title would verify it by itself.
 -- name: ListSeriesTitles :many
 SELECT w.id AS work_id, w.canonical_title AS title, w.year AS year, CAST(1 AS INTEGER) AS canonical
 FROM work w
 WHERE w.media_type = sqlc.arg(media_type)
   AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = sqlc.arg(category_id))
+  AND (NOT EXISTS (SELECT 1 FROM work_external_id lx WHERE lx.work_id = w.id AND lx.provider LIKE 'local:%')
+       OR EXISTS (SELECT 1 FROM work_external_id vx WHERE vx.work_id = w.id AND vx.provider NOT LIKE 'local:%'))
 UNION ALL
 SELECT t.work_id, t.title, w.year, CAST(0 AS INTEGER) AS canonical
 FROM work_title t
 JOIN work w ON w.id = t.work_id
 WHERE w.media_type = sqlc.arg(media_type)
-  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = sqlc.arg(category_id));
+  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = sqlc.arg(category_id))
+  AND (NOT EXISTS (SELECT 1 FROM work_external_id lx WHERE lx.work_id = w.id AND lx.provider LIKE 'local:%')
+       OR EXISTS (SELECT 1 FROM work_external_id vx WHERE vx.work_id = w.id AND vx.provider NOT LIKE 'local:%'));
 
 -- A provider's picture of a person is kept in fields_json and never replaces one already there.
 -- name: SetPersonImageURL :exec

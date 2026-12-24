@@ -91,16 +91,16 @@ func (s Service) searchOrderFor(categoryID int64, title string) []string {
 
 // spokenReleases lists the spoken release groups that match a title (and author), as books; a release group the verdict
 // calls music is not one.
-func (s Service) spokenReleases(ctx context.Context, title, author string, limit int) ([]Book, error) {
+func (s Service) spokenReleases(ctx context.Context, priority musicbrainz.Priority, title, author string, limit int) ([]Book, error) {
 	if s.MusicBrainz == nil || !s.Format.ByFolder {
 		return nil, nil
 	}
 	var matches []musicbrainz.ReleaseGroupMatch
 	var err error
 	if author != "" {
-		matches, err = s.MusicBrainz.Search(ctx, musicbrainz.PriorityInteractive, author, title, limit)
+		matches, err = s.MusicBrainz.Search(ctx, priority, author, title, limit)
 	} else {
-		matches, err = s.MusicBrainz.SearchByQuery(ctx, musicbrainz.PriorityInteractive, title, limit)
+		matches, err = s.MusicBrainz.SearchByQuery(ctx, priority, title, limit)
 	}
 	if err != nil {
 		return nil, err
@@ -116,7 +116,7 @@ func (s Service) spokenReleases(ctx context.Context, title, author string, limit
 
 // searchMusicBrainz is spokenReleases as search candidates.
 func (s Service) searchMusicBrainz(ctx context.Context, title, author string, limit int) ([]Candidate, error) {
-	books, err := s.spokenReleases(ctx, title, author, limit)
+	books, err := s.spokenReleases(ctx, musicbrainz.PriorityInteractive, title, author, limit)
 	var candidates []Candidate
 	for _, found := range books {
 		candidates = append(candidates, Candidate{IDs: found.IDs, Title: found.Title, Author: first(found.Authors()), Year: found.Year,
@@ -141,7 +141,7 @@ func (s Service) askMusicBrainz(ctx context.Context, ids IDs, hint Hint, report 
 	if hint.Title == "" {
 		return Book{}, false
 	}
-	hits, err := s.spokenReleases(ctx, hint.Title, hint.Author, 10)
+	hits, err := s.spokenReleases(ctx, musicbrainz.PriorityEnrich, hint.Title, hint.Author, 10)
 	if !report(hint.Title, err, nil) {
 		return Book{}, false
 	}

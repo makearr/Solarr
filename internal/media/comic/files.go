@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"path"
-	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/media"
@@ -32,7 +31,7 @@ var _ media.PlacingFiles = Files{}
 
 // PlaceFile implements media.PlacingFiles.
 func (f Files) PlaceFile(ctx context.Context, categoryID, mediaObjectID int64, placement media.Placement, wholeFolder bool) (int64, int64, error) {
-	if !slices.Contains(allProviders, placement.Provider) {
+	if !f.Resolver.Service.namesSeries(placement.Provider) {
 		return 0, 0, fmt.Errorf("%w: %s %q is not a comic provider id", media.ErrInvalidAdd, placement.Provider, placement.ExternalID)
 	}
 	if f.AllowAgain != nil {
@@ -64,6 +63,9 @@ func (f Files) PlaceFile(ctx context.Context, categoryID, mediaObjectID int64, p
 		}
 		facts, _ := Probe(ctx, f.FS, path.Join(f.rootPathOf(waiting.RootFolderID), waiting.RelPath))
 		keys := PartKeys(claimsOfPath(waiting.RelPath, facts), manga)
+		if len(keys) == 0 && len(files) == 1 {
+			keys = f.Resolver.Service.onlyPart(ctx, workID)
+		}
 		if len(keys) == 0 {
 			continue
 		}

@@ -31,7 +31,7 @@ func TestWikidataFillsAComicSeriesFoundByItsComicVineVolumeAndKeepsWhatIsHeld(t 
 	}
 	want := &Series{
 		Title: "Lantern Wardens", Overview: "Held overview", Year: 1963, Genres: []string{"Superhero"}, OriginalLanguage: "en",
-		Credits: []Credit{{Name: "Ada Quill", Role: "creator"}}, Sources: []string{settings.SourceWikidata}, IDs: map[string]string{ProviderComicVine: "7"},
+		Credits: []Credit{{Name: "Ada Quill", Role: RoleWriter}}, Sources: []string{settings.SourceWikidata}, IDs: map[string]string{ProviderComicVine: "7"},
 	}
 	if !reflect.DeepEqual(series, want) {
 		t.Errorf("series = %+v, want %+v", series, want)

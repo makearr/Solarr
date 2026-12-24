@@ -94,13 +94,14 @@ func FromOpenLibrary(work openlibrary.Work, doc openlibrary.Doc) Book {
 			book.Images = append(book.Images, Image{Kind: "poster", URL: url, Source: sourceOpenLibrary})
 		}
 	}
-	keys := work.AuthorIDs()
-	if len(keys) == 0 {
-		keys = doc.AuthorKeys
+	// The names are the document's, so an id is an author's only from a list as long as theirs.
+	keys := doc.AuthorKeys
+	if len(keys) != len(doc.AuthorNames) {
+		keys = work.AuthorIDs()
 	}
 	for index, name := range doc.AuthorNames {
 		credit := Credit{Name: name, Role: RoleAuthor, Order: index}
-		if index < len(keys) {
+		if len(keys) == len(doc.AuthorNames) {
 			credit.Image = openlibrary.AuthorPhotoURL(keys[index])
 		}
 		if len(doc.AuthorKeys) == len(doc.AuthorNames) {

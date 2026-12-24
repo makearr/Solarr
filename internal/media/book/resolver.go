@@ -98,8 +98,9 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsebook.
 	if strings.TrimSpace(info.Title) == "" {
 		return 0, nil, nil, true
 	}
-	if id, found := r.inLibrary(ctx, categoryID, info); found {
-		return id, nil, nil, true
+	held, byAuthor := r.inLibrary(ctx, categoryID, info)
+	if held != 0 && byAuthor {
+		return held, nil, nil, true
 	}
 	found := r.find(ctx, categoryID, info)
 	if found.failed {
@@ -109,6 +110,9 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsebook.
 		if id, named := r.bookByIDs(ctx, found.picked.IDs, Hint{Title: found.picked.Title, Author: found.picked.Author}, confidence); id != 0 || named != nil {
 			return id, named, nil, true
 		}
+	}
+	if held != 0 {
+		return held, nil, nil, true
 	}
 	return 0, nil, r.fitted(found, info, ids), true
 }
@@ -231,7 +235,11 @@ func (r Resolver) find(ctx context.Context, categoryID int64, info parsebook.Inf
 	}
 	if len(candidates) == 0 && info.Author != "" {
 		// A folder above a book is often its series, not its author.
-		candidates, _ = r.Service.Search(ctx, categoryID, info.Title, "", searchLimit)
+		if candidates, err = r.Service.Search(ctx, categoryID, info.Title, "", searchLimit); err != nil {
+			r.warn("book lookup failed", info.Title, err)
+			out.failed = true
+			return out
+		}
 	}
 	candidates = r.editionsOf(candidates, categoryID, info)
 	out.candidates = candidates
@@ -351,8 +359,9 @@ func (f Format) primaryID(ids IDs) (model.ExternalID, bool) {
 }
 
 // inLibrary finds the one book the library holds under this title or an alias of it, in a year that agrees when both
-// are known.
-func (r Resolver) inLibrary(ctx context.Context, categoryID int64, info parsebook.Info) (int64, bool) {
+// are known, 0 for none. byAuthor is false when the name gives an author the held book is not credited to: another
+// author's book of the same title, or a folder named after something else, which only the providers can tell.
+func (r Resolver) inLibrary(ctx context.Context, categoryID int64, info parsebook.Info) (workID int64, byAuthor bool) {
 	wanted := map[string]bool{}
 	for _, title := range append([]string{info.Title}, info.Titles...) {
 		wanted[parsebook.CleanTitle(title)] = true
@@ -373,10 +382,14 @@ func (r Resolver) inLibrary(ctx context.Context, categoryID int64, info parseboo
 			found = append(found, held.WorkID)
 		}
 	}
-	if len(found) == 1 {
+	if len(found) != 1 {
+		return 0, false
+	}
+	if info.Author == "" {
 		return found[0], true
 	}
-	return 0, false
+	authors, err := r.Service.Reader.CreditedNames(ctx, found[0], RoleAuthor)
+	return found[0], err != nil || len(authors) == 0 || sameAuthor(authors, info.Author)
 }
 
 // yearsAgree compares an ebook's year within one year (a reprint at the turn of a year); an audiobook's year is its
