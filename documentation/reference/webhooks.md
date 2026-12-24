@@ -36,6 +36,24 @@ the body.
 
 API: `/api/v1/webhooks` (list, add), `/webhooks/{id}` (replace, delete), `/webhooks/{id}/test`, `/webhooks/events`.
 
+## Rules
+
+Connections > Rules (administrators, advanced tier). A rule names one event, optional conditions (library, media type, tag, reason)
+and one webhook. It sends what the webhook does not already subscribe to; the webhook's own limits still apply (switched off, library
+list, adult libraries, tag limits). A webhook may subscribe to nothing and be used by rules alone. A webhook a rule sends to cannot
+be deleted.
+
+- **Bounds**: at most 50 rules; each sends at most 30 messages an hour. There is no script action.
+- **No loops**: a rule only queues a delivery, and a delivery records no event. A receiver that calls an incoming webhook back can
+  cause new events; the hourly limit ends that.
+- **History**: per rule, the last 100 events it judged, each with *sent* or why not. **Dry run**: judges an unsaved rule against the
+  last 20 events of that kind and sends nothing. The kept events hold titles and ids, never paths or addresses.
+- **Reason**: a failure's blocklist reason (`DOWNLOAD_FAILED`, `STALLED`, ...) or a health check's id.
+- Rules travel on the same outbox and delivery job as webhooks, so dry-run mode holds them back the same way. They are part of a
+  backup, not of the configuration export.
+
+API: `/api/v1/rules` (list, add), `/rules/{id}` (replace, delete), `/rules/{id}/runs`, `/rules/preview`.
+
 ## Incoming
 
 Connections > Webhooks > Incoming makes a token for another tool. The token (32 random bytes, base64url) is shown once; only its

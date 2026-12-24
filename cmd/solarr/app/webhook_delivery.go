@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -46,8 +47,21 @@ func (p *process) webhookService() webhook.Service {
 	return webhook.Service{
 		Hooks: p.cache, Outbox: library.NewWebhookPending(p.library), Doer: webhookDoer{p}, Clock: clock.NewSystem(),
 		Instance: webhook.Instance{Name: "Solarr", Version: p.build.Version}, Logger: p.logger,
-		Tags: library.NewTagPolicies(p.library),
+		Tags: library.NewTagPolicies(p.library), Rules: p.cache, RuleLog: library.NewRuleLog(p.library), TagsOf: p.tagIDsOf,
 	}
+}
+
+// tagIDsOf answers the tags in effect on a work.
+func (p *process) tagIDsOf(ctx context.Context, workID int64) ([]int64, error) {
+	tags, err := library.TagsInEffect(ctx, p.library, workID)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, len(tags))
+	for index, tag := range tags {
+		ids[index] = tag.ID
+	}
+	return ids, nil
 }
 
 // webhookDoer sends through the guard of the owner's own address: the one host, LAN allowed, and no redirect followed (MaxRedirects 1 allows no hop).
@@ -222,6 +236,15 @@ func (a webhookAdmin) Save(ctx context.Context, id int64, input apiserver.Webhoo
 func (a webhookAdmin) Delete(ctx context.Context, id int64) error {
 	if _, err := a.p.cache.WebhookByID(ctx, id); err != nil {
 		return err
+	}
+	rules, err := a.p.cache.Rules(ctx)
+	if err != nil {
+		return err
+	}
+	for _, rule := range rules {
+		if rule.WebhookID == id {
+			return fmt.Errorf("%w: the rule %q sends to this webhook", settings.ErrInUse, rule.Name)
+		}
 	}
 	if err := a.p.cache.DeleteWebhook(ctx, id); err != nil {
 		return err

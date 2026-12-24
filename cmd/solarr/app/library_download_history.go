@@ -32,7 +32,7 @@ func (p *process) recordDownloadHistory(
 			slog.Int64("acquisition_id", acquisition.ID), slog.Any("error", err))
 	}
 	if kind == download.HistoryGrabbed {
-		p.recordWebhookDownload(ctx, webhook.EventGrabbed, acquisition, detail)
+		p.recordWebhookDownload(ctx, webhook.EventGrabbed, acquisition, detail, "")
 	}
 	p.bus.Publish(events.Event{
 		Topic: events.TopicAcquisition, Entity: fmt.Sprintf("work:%d", workID), CategoryID: data.CategoryID,

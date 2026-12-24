@@ -385,6 +385,8 @@ type Config struct {
 	ProviderDefinitions ProviderDefinitions
 	// Webhooks administers the outgoing webhooks; optional.
 	Webhooks Webhooks
+	// Rules administers the rules; optional.
+	Rules Rules
 	// InboundWebhooks administers and runs the incoming ones; optional.
 	InboundWebhooks InboundWebhooks
 	// ConfigExtras adds webhooks and definition files to the configuration export and import; optional.
@@ -561,6 +563,7 @@ type Server struct {
 	providerTuned           func(kind, key string) ProviderTune
 	providerDefinitions     ProviderDefinitions
 	webhooks                Webhooks
+	rules                   Rules
 	inbound                 InboundWebhooks
 	configExtras            ConfigExtras
 	inboundLimit            *windowLimiter
@@ -748,6 +751,7 @@ func New(config Config) (*Server, error) {
 		providerTuned:           config.ProviderTuned,
 		providerDefinitions:     config.ProviderDefinitions,
 		webhooks:                config.Webhooks,
+		rules:                   config.Rules,
 		inbound:                 config.InboundWebhooks,
 		configExtras:            config.ConfigExtras,
 		inboundLimit:            newWindowLimiter(),
@@ -973,6 +977,12 @@ func New(config Config) (*Server, error) {
 			secured.Delete("/webhooks/{id}", wrapped.DeleteWebhook)
 			secured.Post("/webhooks/{id}/test", wrapped.TestWebhook)
 			secured.Get("/webhooks/{id}/pending", wrapped.ListWebhookPending)
+			secured.Get("/rules", server.ListRules)
+			secured.Post("/rules", server.AddRule)
+			secured.Post("/rules/preview", server.PreviewRule)
+			secured.Put("/rules/{id}", wrapped.UpdateRule)
+			secured.Delete("/rules/{id}", wrapped.DeleteRule)
+			secured.Get("/rules/{id}/runs", wrapped.ListRuleRuns)
 			secured.Get("/incoming-webhooks", server.ListInboundWebhooks)
 			secured.Post("/incoming-webhooks", server.AddInboundWebhook)
 			secured.Put("/incoming-webhooks/{id}", wrapped.UpdateInboundWebhook)

@@ -1120,6 +1120,22 @@ type RssSighting struct {
 	SeenAt        int64
 }
 
+type RuleEvent struct {
+	ID    int64
+	Event string
+	At    int64
+	Facts string
+}
+
+type RuleRun struct {
+	ID      int64
+	RuleID  int64
+	At      int64
+	Event   string
+	Subject string
+	Outcome string
+}
+
 type ScanState struct {
 	RootFolderID    int64
 	SweptThrough    int64

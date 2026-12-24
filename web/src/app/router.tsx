@@ -343,6 +343,7 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/downloaders", component: lazyRouteComponent(() => import("./Downloaders"), "Downloaders") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/import-lists", component: lazyRouteComponent(() => import("./ConnectionImportLists"), "ConnectionImportLists") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/webhooks", component: lazyRouteComponent(() => import("./Webhooks"), "Webhooks") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/connections/rules", component: lazyRouteComponent(() => import("./Rules"), "Rules") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/media-servers", component: lazyRouteComponent(() => import("./MediaServers"), "MediaServers") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/arr", component: lazyRouteComponent(() => import("./ArrImport"), "ArrImport") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/quality-profiles", component: lazyRouteComponent(() => import("./QualityProfileEditor"), "QualityProfilesPage") }),

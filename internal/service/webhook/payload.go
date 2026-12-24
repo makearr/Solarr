@@ -63,6 +63,9 @@ type Occurrence struct {
 	Message       string
 	// Withheld are the webhooks tag limits keep out, for a work whose tags are gone by the time it is told.
 	Withheld map[int64]bool
+	// Reason and TagIDs are what rule conditions look at; neither is sent. TagIDs is set only for a work about to go.
+	Reason string
+	TagIDs []int64
 }
 
 // Payload is the JSON body of schema 1; it never holds a secret, a user name or another service's address.

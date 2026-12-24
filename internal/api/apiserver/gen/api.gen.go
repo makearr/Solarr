@@ -3439,6 +3439,54 @@ func (e RuleConditionField) Valid() bool {
 	}
 }
 
+// Defines values for RuleRunOutcome.
+const (
+	RuleRunOutcomeAdultLibrary      RuleRunOutcome = "adult_library"
+	RuleRunOutcomeAlreadySent       RuleRunOutcome = "already_sent"
+	RuleRunOutcomeConnectionGone    RuleRunOutcome = "connection_gone"
+	RuleRunOutcomeConnectionLibrary RuleRunOutcome = "connection_library"
+	RuleRunOutcomeConnectionOff     RuleRunOutcome = "connection_off"
+	RuleRunOutcomeLibrary           RuleRunOutcome = "library"
+	RuleRunOutcomeLimited           RuleRunOutcome = "limited"
+	RuleRunOutcomeMediaType         RuleRunOutcome = "media_type"
+	RuleRunOutcomeReason            RuleRunOutcome = "reason"
+	RuleRunOutcomeSent              RuleRunOutcome = "sent"
+	RuleRunOutcomeTag               RuleRunOutcome = "tag"
+	RuleRunOutcomeTagLimit          RuleRunOutcome = "tag_limit"
+)
+
+// Valid indicates whether the value is a known member of the RuleRunOutcome enum.
+func (e RuleRunOutcome) Valid() bool {
+	switch e {
+	case RuleRunOutcomeAdultLibrary:
+		return true
+	case RuleRunOutcomeAlreadySent:
+		return true
+	case RuleRunOutcomeConnectionGone:
+		return true
+	case RuleRunOutcomeConnectionLibrary:
+		return true
+	case RuleRunOutcomeConnectionOff:
+		return true
+	case RuleRunOutcomeLibrary:
+		return true
+	case RuleRunOutcomeLimited:
+		return true
+	case RuleRunOutcomeMediaType:
+		return true
+	case RuleRunOutcomeReason:
+		return true
+	case RuleRunOutcomeSent:
+		return true
+	case RuleRunOutcomeTag:
+		return true
+	case RuleRunOutcomeTagLimit:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ScheduleCategory.
 const (
 	ScheduleCategoryDownloads   ScheduleCategory = "downloads"
@@ -12681,6 +12729,19 @@ type RootRenamePlan struct {
 	RootFolderId int64     `json:"root_folder_id"`
 }
 
+// Rule defines model for Rule.
+type Rule struct {
+	CategoryId int64  `json:"category_id"`
+	Enabled    bool   `json:"enabled"`
+	Event      string `json:"event"`
+	Id         int64  `json:"id"`
+	MediaType  string `json:"media_type"`
+	Name       string `json:"name"`
+	Reason     string `json:"reason"`
+	TagId      int64  `json:"tag_id"`
+	WebhookId  int64  `json:"webhook_id"`
+}
+
 // RuleCondition defines model for RuleCondition.
 type RuleCondition struct {
 	Field RuleConditionField `json:"field"`
@@ -12691,6 +12752,35 @@ type RuleCondition struct {
 
 // RuleConditionField defines model for RuleCondition.Field.
 type RuleConditionField string
+
+// RuleRun defines model for RuleRun.
+type RuleRun struct {
+	At      time.Time      `json:"at"`
+	Outcome RuleRunOutcome `json:"outcome"`
+	Subject string         `json:"subject"`
+}
+
+// RuleRunOutcome defines model for RuleRun.Outcome.
+type RuleRunOutcome string
+
+// RuleWrite defines model for RuleWrite.
+type RuleWrite struct {
+	// CategoryId Only this library; 0 is any.
+	CategoryId *int64 `json:"category_id,omitempty"`
+	Enabled    *bool  `json:"enabled,omitempty"`
+	Event      string `json:"event"`
+
+	// MediaType Only this media type; empty is any.
+	MediaType *string `json:"media_type,omitempty"`
+	Name      string  `json:"name"`
+
+	// Reason Only this reason code of a failure or health check; empty is any.
+	Reason *string `json:"reason,omitempty"`
+
+	// TagId Only items with this tag in effect; 0 is any.
+	TagId     *int64 `json:"tag_id,omitempty"`
+	WebhookId int64  `json:"webhook_id"`
+}
 
 // RunningConversion defines model for RunningConversion.
 type RunningConversion struct {
@@ -17476,6 +17566,15 @@ type SetRootFolderOnlineJSONRequestBody SetRootFolderOnlineJSONBody
 // RenameRootFolderJSONRequestBody defines body for RenameRootFolder for application/json ContentType.
 type RenameRootFolderJSONRequestBody RenameRootFolderJSONBody
 
+// AddRuleJSONRequestBody defines body for AddRule for application/json ContentType.
+type AddRuleJSONRequestBody = RuleWrite
+
+// PreviewRuleJSONRequestBody defines body for PreviewRule for application/json ContentType.
+type PreviewRuleJSONRequestBody = RuleWrite
+
+// UpdateRuleJSONRequestBody defines body for UpdateRule for application/json ContentType.
+type UpdateRuleJSONRequestBody = RuleWrite
+
 // SetPoolSizeJSONRequestBody defines body for SetPoolSize for application/json ContentType.
 type SetPoolSizeJSONRequestBody = PoolSize
 
@@ -18801,6 +18900,24 @@ type ServerInterface interface {
 	// AcceptVanishedFiles Accept the files a full scan found gone as deleted (section 10.4). Administrator only.
 	// (POST /rootfolders/{id}/vanished/accept)
 	AcceptVanishedFiles(w http.ResponseWriter, r *http.Request, id int64)
+	// ListRules Every rule. Administrator only.
+	// (GET /rules)
+	ListRules(w http.ResponseWriter, r *http.Request)
+	// AddRule Add a rule (an event with conditions, sent to one webhook). Administrator only.
+	// (POST /rules)
+	AddRule(w http.ResponseWriter, r *http.Request)
+	// PreviewRule What an unsaved rule would have done with the latest 20 events of its kind. Sends nothing. Administrator only.
+	// (POST /rules/preview)
+	PreviewRule(w http.ResponseWriter, r *http.Request)
+	// DeleteRule Remove a rule and its history. Administrator only.
+	// (DELETE /rules/{id})
+	DeleteRule(w http.ResponseWriter, r *http.Request, id int64)
+	// UpdateRule Replace a rule. Administrator only.
+	// (PUT /rules/{id})
+	UpdateRule(w http.ResponseWriter, r *http.Request, id int64)
+	// ListRuleRuns What a rule did with its latest events and why it did nothing, newest first, at most 100. Administrator only.
+	// (GET /rules/{id}/runs)
+	ListRuleRuns(w http.ResponseWriter, r *http.Request, id int64)
 	// ListScans Each library scan under way, with how far it has come.
 	// (GET /scans)
 	ListScans(w http.ResponseWriter, r *http.Request)
@@ -21596,6 +21713,42 @@ func (_ Unimplemented) RenameRootFolder(w http.ResponseWriter, r *http.Request, 
 // AcceptVanishedFiles Accept the files a full scan found gone as deleted (section 10.4). Administrator only.
 // (POST /rootfolders/{id}/vanished/accept)
 func (_ Unimplemented) AcceptVanishedFiles(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListRules Every rule. Administrator only.
+// (GET /rules)
+func (_ Unimplemented) ListRules(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddRule Add a rule (an event with conditions, sent to one webhook). Administrator only.
+// (POST /rules)
+func (_ Unimplemented) AddRule(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewRule What an unsaved rule would have done with the latest 20 events of its kind. Sends nothing. Administrator only.
+// (POST /rules/preview)
+func (_ Unimplemented) PreviewRule(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteRule Remove a rule and its history. Administrator only.
+// (DELETE /rules/{id})
+func (_ Unimplemented) DeleteRule(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateRule Replace a rule. Administrator only.
+// (PUT /rules/{id})
+func (_ Unimplemented) UpdateRule(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListRuleRuns What a rule did with its latest events and why it did nothing, newest first, at most 100. Administrator only.
+// (GET /rules/{id}/runs)
+func (_ Unimplemented) ListRuleRuns(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33478,6 +33631,126 @@ func (siw *ServerInterfaceWrapper) AcceptVanishedFiles(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListRules operation middleware
+func (siw *ServerInterfaceWrapper) ListRules(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRules(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddRule operation middleware
+func (siw *ServerInterfaceWrapper) AddRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewRule operation middleware
+func (siw *ServerInterfaceWrapper) PreviewRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRule(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateRule operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateRule(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRuleRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListRuleRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRuleRuns(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListScans operation middleware
 func (siw *ServerInterfaceWrapper) ListScans(w http.ResponseWriter, r *http.Request) {
 
@@ -39023,6 +39296,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/webhooks/{id}/pending", wrapper.ListWebhookPending)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/rules", wrapper.ListRules)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/rules", wrapper.AddRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/rules/preview", wrapper.PreviewRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/rules/{id}", wrapper.DeleteRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/rules/{id}", wrapper.UpdateRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/rules/{id}/runs", wrapper.ListRuleRuns)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/incoming-webhooks", wrapper.ListInboundWebhooks)

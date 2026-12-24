@@ -92,6 +92,7 @@ type Querier interface {
 	DeleteQualityProfile(ctx context.Context, id int64) error
 	DeleteQualityTarget(ctx context.Context, id int64) error
 	DeleteRootFolder(ctx context.Context, id int64) error
+	DeleteRule(ctx context.Context, id int64) (int64, error)
 	DeleteTargetProfile(ctx context.Context, id int64) error
 	DeleteUser(ctx context.Context, id int64) error
 	DeleteUserBlockedTags(ctx context.Context, userID int64) error
@@ -127,6 +128,7 @@ type Querier interface {
 	GetWebhookInbound(ctx context.Context, id int64) (WebhookInbound, error)
 	InsertCategoryMetadataSource(ctx context.Context, arg InsertCategoryMetadataSourceParams) error
 	InsertNamingFormat(ctx context.Context, arg InsertNamingFormatParams) error
+	InsertRule(ctx context.Context, arg InsertRuleParams) (int64, error)
 	InsertUserBlockedTag(ctx context.Context, arg InsertUserBlockedTagParams) error
 	InsertWebhook(ctx context.Context, arg InsertWebhookParams) (int64, error)
 	InsertWebhookInbound(ctx context.Context, arg InsertWebhookInboundParams) (int64, error)
@@ -177,6 +179,8 @@ type Querier interface {
 	ListQualityProfiles(ctx context.Context) ([]QualityProfile, error)
 	ListQualityTargets(ctx context.Context) ([]QualityTarget, error)
 	ListRootFolders(ctx context.Context) ([]RootFolder, error)
+	// Rules. Column lists follow table order.
+	ListRules(ctx context.Context) ([]Rule, error)
 	ListSubtitleProviders(ctx context.Context) ([]SubtitleProvider, error)
 	ListTargetProfiles(ctx context.Context) ([]TargetProfile, error)
 	ListTranscodeSetups(ctx context.Context) ([]TranscodeSetup, error)
@@ -274,6 +278,7 @@ type Querier interface {
 	UpdateProxy(ctx context.Context, arg UpdateProxyParams) error
 	UpdateQualityProfile(ctx context.Context, arg UpdateQualityProfileParams) error
 	UpdateQualityTarget(ctx context.Context, arg UpdateQualityTargetParams) error
+	UpdateRule(ctx context.Context, arg UpdateRuleParams) (int64, error)
 	UpdateTargetProfile(ctx context.Context, arg UpdateTargetProfileParams) error
 	UpdateWebhook(ctx context.Context, arg UpdateWebhookParams) error
 	UpdateWebhookInbound(ctx context.Context, arg UpdateWebhookInboundParams) error

@@ -2712,6 +2712,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every rule. Administrator only. */
+        get: operations["listRules"];
+        put?: never;
+        /** Add a rule (an event with conditions, sent to one webhook). Administrator only. */
+        post: operations["addRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What an unsaved rule would have done with the latest 20 events of its kind. Sends nothing. Administrator only. */
+        post: operations["previewRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a rule. Administrator only. */
+        put: operations["updateRule"];
+        post?: never;
+        /** Remove a rule and its history. Administrator only. */
+        delete: operations["deleteRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** What a rule did with its latest events and why it did nothing, newest first, at most 100. Administrator only. */
+        get: operations["listRuleRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/incoming-webhooks": {
         parameters: {
             query?: never;
@@ -11966,6 +12040,50 @@ export interface components {
             records: components["schemas"]["ProviderDefinitionTestRecord"][];
             requests: components["schemas"]["ProviderDefinitionTestRequestMade"][];
         };
+        RuleWrite: {
+            name: string;
+            /** @default true */
+            enabled: boolean;
+            event: string;
+            /**
+             * Format: int64
+             * @description Only this library; 0 is any.
+             */
+            category_id?: number;
+            /** @description Only this media type; empty is any. */
+            media_type?: string;
+            /**
+             * Format: int64
+             * @description Only items with this tag in effect; 0 is any.
+             */
+            tag_id?: number;
+            /** @description Only this reason code of a failure or health check; empty is any. */
+            reason?: string;
+            /** Format: int64 */
+            webhook_id: number;
+        };
+        Rule: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            enabled: boolean;
+            event: string;
+            /** Format: int64 */
+            category_id: number;
+            media_type: string;
+            /** Format: int64 */
+            tag_id: number;
+            reason: string;
+            /** Format: int64 */
+            webhook_id: number;
+        };
+        RuleRun: {
+            /** Format: date-time */
+            at: string;
+            subject: string;
+            /** @enum {string} */
+            outcome: "sent" | "library" | "media_type" | "tag" | "reason" | "connection_gone" | "connection_off" | "connection_library" | "adult_library" | "tag_limit" | "already_sent" | "limited";
+        };
         Webhook: {
             /** Format: int64 */
             id: number;
@@ -21162,6 +21280,160 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookPendingDelivery"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    addRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleWrite"];
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    previewRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleWrite"];
+            };
+        };
+        responses: {
+            /** @description Newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRun"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    updateRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleWrite"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listRuleRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRun"][];
                 };
             };
             401: components["responses"]["Problem"];
