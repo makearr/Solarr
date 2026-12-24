@@ -389,6 +389,8 @@ type Placement struct {
 	Extras []UnitExtra
 	// Release is what was known of the release the files came in, kept with each file; nil when nothing was.
 	Release *ReleaseOrigin
+	// ByHand is a placement a person named the work of: no scan matches these files elsewhere by their tags.
+	ByHand bool
 }
 
 // ReleaseOrigin is what Solarr knew of a release when it grabbed it (QUAL-1): the library file's own name may say none of it.
@@ -420,6 +422,13 @@ func (s ImportSessions) RecordPlacement(ctx context.Context, unitID int64, place
 			return fmt.Errorf("set unit %d placement: %w", unitID, err)
 		}
 		for index, mediaObjectID := range placement.MediaObjectIDs {
+			if placement.ByHand {
+				if err := queries.RecordManualIdentification(ctx, librarydb.RecordManualIdentificationParams{
+					MediaObjectID: mediaObjectID, WorkID: placement.WorkID, DecidedAt: s.store.Now().Unix(),
+				}); err != nil {
+					return fmt.Errorf("record the person's choice for file %d: %w", mediaObjectID, err)
+				}
+			}
 			var libraryPathID *int64
 			if index < len(placement.LibraryPathIDs) {
 				libraryPathID = &placement.LibraryPathIDs[index]

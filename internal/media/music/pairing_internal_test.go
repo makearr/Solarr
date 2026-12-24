@@ -103,11 +103,23 @@ func TestRefinementFor_APregapBecomesAnOptionalPartAndAddsNoRuntime(t *testing.T
 // pairedAlbum is one album of one release with two tracks.
 type pairedAlbum struct{ namedAlbumLookup }
 
-func (pairedAlbum) Album(_ context.Context, _ musicbrainz.Priority, rg, _ string) (musicbrainz.ReleaseGroup, musicbrainz.Release, error) {
-	return musicbrainz.ReleaseGroup{MBID: rg, Title: "Tora Vakor", ArtistCredit: []musicbrainz.ArtistCredit{{Name: "Nebo"}}},
-		musicbrainz.Release{MBID: "rel-1", Date: "2004-03-01", Media: []musicbrainz.Medium{{Position: 1, Tracks: []musicbrainz.Track{
-			{Position: 1, Title: "Katupo", DurationMs: 100000, RecordingMBID: "rec-1"}, {Position: 2, Title: "Binip", DurationMs: 200000},
-		}}}}, nil
+// Album answers no release when none is named, as MusicBrainz does.
+func (pairedAlbum) Album(_ context.Context, _ musicbrainz.Priority, rg, release string) (musicbrainz.ReleaseGroup, musicbrainz.Release, error) {
+	group := musicbrainz.ReleaseGroup{MBID: rg, Title: "Tora Vakor", ArtistCredit: []musicbrainz.ArtistCredit{{Name: "Nebo"}}}
+	if release == "" {
+		return group, musicbrainz.Release{}, nil
+	}
+	return group, pairedRelease(), nil
+}
+
+func (pairedAlbum) Releases(context.Context, musicbrainz.Priority, string) ([]musicbrainz.Release, error) {
+	return []musicbrainz.Release{{MBID: "rel-0"}, pairedRelease()}, nil
+}
+
+func pairedRelease() musicbrainz.Release {
+	return musicbrainz.Release{MBID: "rel-1", Date: "2004-03-01", Media: []musicbrainz.Medium{{Position: 1, Tracks: []musicbrainz.Track{
+		{Position: 1, Title: "Katupo", DurationMs: 100000, RecordingMBID: "rec-1"}, {Position: 2, Title: "Binip", DurationMs: 200000},
+	}}}}
 }
 
 type pairingTool struct{ mediatool.Tool }
@@ -161,22 +173,25 @@ func TestPairedPlacement_RefusesWhatTheReleaseDoesNotBear(t *testing.T) {
 	}
 }
 
+// Files that match some other album still get the tracks of the album named, whether or not its release is known.
 func TestPairing_ShowsTheFilesMeasuredBesideTheReleasesTracks(t *testing.T) {
 	importer := Importer{config: ImporterConfig{Albums: pairedAlbum{}, Tool: pairingTool{}}, logger: slog.Default()}
-	request := pairingRequest()
-	request.Unit.Media = request.Unit.Media[:2]
-	pairing, err := importer.Pairing(t.Context(), request, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if pairing.ReleaseID != "rel-1" || pairing.Artist != "Nebo" || pairing.As != *request.As {
-		t.Errorf("pairing of %+v: release %q by %q", pairing.As, pairing.ReleaseID, pairing.Artist)
-	}
-	if want := []batch.PairTrack{{Disc: 1, Position: 1, Title: "Katupo", DurationMs: 100000}, {Disc: 1, Position: 2, Title: "Binip", DurationMs: 200000}}; !reflect.DeepEqual(pairing.Tracks, want) {
-		t.Errorf("tracks = %+v", pairing.Tracks)
-	}
-	if len(pairing.Files) != 2 || pairing.Files[1].DurationMs != 200000 || pairing.Files[1].Codec != "flac" || pairing.Files[1].BitrateKbps != 900 || pairing.Files[1].Title != "y.flac" {
-		t.Errorf("files = %+v", pairing.Files)
+	for _, release := range []string{"", "rel-1"} {
+		request := pairingRequest()
+		request.Unit.Media, request.ReleaseID = request.Unit.Media[:2], release
+		pairing, err := importer.Pairing(t.Context(), request, false)
+		if err != nil {
+			t.Fatalf("release %q: %v", release, err)
+		}
+		if pairing.ReleaseID != "rel-1" || pairing.Artist != "Nebo" || pairing.As != *request.As {
+			t.Errorf("release %q: pairing of %+v: release %q by %q", release, pairing.As, pairing.ReleaseID, pairing.Artist)
+		}
+		if want := []batch.PairTrack{{Disc: 1, Position: 1, Title: "Katupo", DurationMs: 100000}, {Disc: 1, Position: 2, Title: "Binip", DurationMs: 200000}}; !reflect.DeepEqual(pairing.Tracks, want) {
+			t.Errorf("release %q: tracks = %+v", release, pairing.Tracks)
+		}
+		if len(pairing.Files) != 2 || pairing.Files[1].DurationMs != 200000 || pairing.Files[1].Codec != "flac" || pairing.Files[1].BitrateKbps != 900 || pairing.Files[1].Title != "y.flac" {
+			t.Errorf("release %q: files = %+v", release, pairing.Files)
+		}
 	}
 }
 

@@ -104,7 +104,8 @@ function History({ id }: { id: number }) {
   return <Runs runs={runs.data} empty={t("rules.noRuns")} />;
 }
 
-function Runs({ runs, empty }: { runs: Run[]; empty: string }) {
+/** A rule's past runs, or with `dry` what a dry run found, which sent nothing. */
+function Runs({ runs, empty, dry }: { runs: Run[]; empty: string; dry?: boolean }) {
   if (runs.length === 0) return <p className="text-xs text-ink-muted">{empty}</p>;
   return (
     <ul className="max-h-64 overflow-y-auto text-xs">
@@ -112,7 +113,7 @@ function Runs({ runs, empty }: { runs: Run[]; empty: string }) {
         <li key={index} className="flex gap-2 border-t border-border-subtle py-1">
           <span className="shrink-0 text-ink-muted">{new Date(run.at).toLocaleString()}</span>
           <span className="min-w-0 flex-1 truncate">{run.subject}</span>
-          <span className={run.outcome === "sent" ? "text-ok" : "text-ink-muted"}>{tOr(`rules.outcome.${run.outcome}`, run.outcome)}</span>
+          <span className={run.outcome === "sent" ? "text-ok" : "text-ink-muted"}>{dry && run.outcome === "sent" ? t("rules.wouldSend") : tOr(`rules.outcome.${run.outcome}`, run.outcome)}</span>
         </li>
       ))}
     </ul>
@@ -227,7 +228,7 @@ function RuleEditor({ rule, hooks, onDone, onCancel }: {
         <Button variant="ghost" onClick={onCancel}>{t("webhooks.cancel")}</Button>
       </div>
       <p className="text-xs text-ink-muted">{t("rules.dryRunNote")}</p>
-      {preview.data && <Runs runs={preview.data} empty={t("rules.noEvents")} />}
+      {preview.data && <Runs dry runs={preview.data} empty={t("rules.noEvents")} />}
     </section>
   );
 }

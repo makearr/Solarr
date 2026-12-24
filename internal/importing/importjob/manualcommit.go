@@ -261,6 +261,7 @@ func (m ManualCommitter) placeHeld(
 			return library.Placement{}, fmt.Errorf("importjob: record decision override for unit %d: %w", unit.ID, err)
 		}
 	}
+	placement.ByHand = named != nil
 	placement.Release = m.releases.originOf(ctx, importer, session.AcquisitionID, nameOfSource(session.SourcePath, own != nil))
 	if err := m.sessions.RecordPlacement(ctx, unit.ID, placement); err != nil {
 		return library.Placement{}, fmt.Errorf("importjob: record placement for unit %d: %w", unit.ID, err)

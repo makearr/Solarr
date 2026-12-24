@@ -109,7 +109,7 @@ func TestUseFile_ALibraryFileIsCopiedOntoTheTrack(t *testing.T) {
 	manual := importjob.NewManualCommitter(env.fsys, sessions, packs, func(int64) batch.Importer { return importer })
 	named := batch.Named{Provider: music.ProviderReleaseGroup, ExternalID: "rg-meridian"}
 
-	preview, err := manual.PreviewFile(t.Context(), env.item.CategoryID, source, named, 1, 1)
+	preview, err := manual.PreviewFile(t.Context(), env.item.CategoryID, source, importjob.UseFile{Provider: named.Provider, ExternalID: named.ExternalID, Disc: 1, Track: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,6 +241,15 @@ func TestImport_AFolderBelowARootStillMoves(t *testing.T) {
 	}
 	if _, err := env.fsys.Stat(source); err == nil {
 		t.Errorf("library files = %v; the folder's file was copied, not moved", env.libraryFiles(t))
+	}
+	byUnit, err := sessions.UnitFiles(t.Context(), done[0].ID)
+	files := byUnit[units[0].ID]
+	if err != nil || len(files) != 1 {
+		t.Fatalf("placed files = %+v, %v", files, err)
+	}
+	named, err := library.NewUnidentified(env.search.library).ManuallyIdentified(t.Context(), []int64{files[0].MediaObjectID})
+	if err != nil || !named[files[0].MediaObjectID] {
+		t.Errorf("named by hand = %v, %v; a scan would match the file by its own tags again", named, err)
 	}
 }
 

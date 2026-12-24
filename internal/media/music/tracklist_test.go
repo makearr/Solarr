@@ -422,3 +422,40 @@ func TestAlign_VersionWords(t *testing.T) {
 		}
 	}
 }
+
+// A release may write "(radio edit)" where the file does not; that fills the part only where nothing else could be meant.
+func TestAlign_TheOnlyFileOfASongFillsItsNamedCut(t *testing.T) {
+	plain := music.TrackFile{MediaObjectID: 1, Disc: 1, Track: 9, Title: "Song"}
+	second := part("disc1:track3", "Song", "")
+	twice := part("disc1:track2", "Song (radio edit)", "")
+	twice.OtherCut = true
+	for name, one := range map[string]struct {
+		parts []music.Part
+		files []music.TrackFile
+		want  bool
+	}{
+		"the song's only part and file":      {[]music.Part{part("disc1:track2", "Song (radio edit)", "")}, []music.TrackFile{plain}, true},
+		"the release has the plain song too": {[]music.Part{part("disc1:track2", "Song (radio edit)", ""), second}, []music.TrackFile{plain}, false},
+		"the plain song is on another part":  {[]music.Part{twice}, []music.TrackFile{plain}, false},
+		"two files of the song":              {[]music.Part{part("disc1:track2", "Song (radio edit)", "")}, []music.TrackFile{plain, {MediaObjectID: 2, Track: 8, Disc: 1, Title: "Song"}}, false},
+		"another recording, not a cut":       {[]music.Part{part("disc1:track2", "Song (instrumental)", "")}, []music.TrackFile{plain}, false},
+	} {
+		if got := music.Align(one.parts, one.files).Parts[0].File != nil; got != one.want {
+			t.Errorf("%s: filled = %t, want %t", name, got, one.want)
+		}
+	}
+}
+
+// Two files tagged with one recording: each goes to the track its title names.
+func TestAlign_OneRecordingOnTwoFilesGoesByTitle(t *testing.T) {
+	parts := []music.Part{part("disc1:track1", "Song (Nebo remix)", "rec-1"), part("disc1:track2", "Song (radio mix)", "rec-2")}
+	result := music.Align(parts, []music.TrackFile{
+		{MediaObjectID: 1, Disc: 1, Track: 1, Title: "Song (Radio Mix)", RecordingMBID: "rec-1"},
+		{MediaObjectID: 2, Disc: 1, Track: 2, Title: "Song (Nebo Remix)", RecordingMBID: "rec-1"},
+	})
+	for index, want := range []int64{2, 1} {
+		if file := result.Parts[index].File; file == nil || file.MediaObjectID != want {
+			t.Errorf("part %d holds %+v, want file %d", index+1, file, want)
+		}
+	}
+}

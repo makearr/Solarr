@@ -174,9 +174,7 @@ func writeError(w http.ResponseWriter, logger *slog.Logger, err error) {
 	case errors.Is(err, ErrFileMismatch):
 		writeProblem(w, logger, http.StatusConflict, TypeConflict, "May be another track", err.Error())
 	case errors.Is(err, ErrInvalidChoice):
-		// The reason is for a person; the marker in front of it is not.
-		reason := strings.TrimPrefix(err.Error(), ErrInvalidChoice.Error()+": ")
-		writeProblem(w, logger, http.StatusBadRequest, TypeBadRequest, "Bad request", reason)
+		writeProblem(w, logger, http.StatusBadRequest, TypeBadRequest, "Bad request", reasonAfter(ErrInvalidChoice, err))
 
 	case errors.Is(err, ErrFollowSourceMissing):
 		writeProblem(w, logger, http.StatusConflict, TypeConflict, "Cannot follow yet", err.Error())
@@ -204,7 +202,7 @@ func writeError(w http.ResponseWriter, logger *slog.Logger, err error) {
 		writeProblem(w, logger, http.StatusConflict, TypeConflict, "Setup is closed", err.Error())
 
 	case errors.Is(err, settings.ErrInUse):
-		writeProblem(w, logger, http.StatusConflict, TypeConflict, "Still in use", err.Error())
+		writeProblem(w, logger, http.StatusConflict, TypeConflict, "Still in use", reasonAfter(settings.ErrInUse, err))
 
 	case errors.Is(err, settings.ErrNotRevealable):
 		writeProblem(w, logger, http.StatusConflict, TypeConflict, "Cannot be shown", err.Error())
@@ -287,4 +285,9 @@ func (s *Server) refusedInSafeMode(w http.ResponseWriter) bool {
 		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeSafeMode, "Safe mode", "safe mode is on")
 	}
 	return s.auth.SafeMode
+}
+
+// reasonAfter is the reason an error gives a person, without the marker the code tells it by.
+func reasonAfter(marker, err error) string {
+	return strings.TrimPrefix(err.Error(), marker.Error()+": ")
 }

@@ -3,6 +3,7 @@ package music
 import (
 	"context"
 	"errors"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -79,6 +80,21 @@ const (
 // releaseKey is a title without its pressing's qualifiers, for telling one release from another.
 func releaseKey(title string) string { return titlekey.Fold(match.PressingCore(title), titlekey.Words) }
 
+// editionOnly is a title's bracketed edition, or the cut of a single: the same release to another catalogue.
+var editionOnly = regexp.MustCompile(`(?i)\s*[(\[](?:[^)\]]*\bedition|(?:single|radio|album|original|(?:7|12)\W*(?:inch)?)\s*(?:version|edit|mix))[)\]]\s*$`)
+
+// catalogueKey is releaseKey without an edition's name either.
+func catalogueKey(title string) string { return releaseKey(editionOnly.ReplaceAllString(title, "")) }
+
+// knownKeys are the keys a MusicBrainz title goes by elsewhere: whole, and without the subtitle other catalogues drop.
+func knownKeys(title string) []string {
+	keys := []string{catalogueKey(title)}
+	if main, _, found := strings.Cut(title, ": "); found && catalogueKey(main) != "" {
+		keys = append(keys, catalogueKey(main))
+	}
+	return keys
+}
+
 func isSingle(primaryType string) bool { return strings.EqualFold(primaryType, "single") }
 
 // Lacking are the entries MusicBrainz's discography holds nothing like. One sharing a title is left out whatever its
@@ -86,14 +102,15 @@ func isSingle(primaryType string) bool { return strings.EqualFold(primaryType, "
 func Lacking(known []musicbrainz.ReleaseGroup, entries []deezer.Entry) []deezer.Entry {
 	held := map[string][]bool{}
 	for _, group := range known {
-		key := releaseKey(group.Title)
-		held[key] = append(held[key], isSingle(group.PrimaryType))
+		for _, key := range knownKeys(group.Title) {
+			held[key] = append(held[key], isSingle(group.PrimaryType))
+		}
 	}
 	var lacking []deezer.Entry
 	taken := map[string]bool{}
 	for _, entry := range entries {
 		single := isSingle(entry.RecordType)
-		key := releaseKey(entry.Title)
+		key := catalogueKey(entry.Title)
 		// A title that folds to nothing cannot be compared.
 		unsure := key == "" || slices.ContainsFunc(held[key], func(heldSingle bool) bool { return couldBeSame(heldSingle, entry.RecordType) })
 		pressing := key + "|" + strconv.FormatBool(single)

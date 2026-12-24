@@ -43,8 +43,8 @@ type FileUse struct {
 // TrackNaming is what a media type knows of a part a file may be used for.
 type TrackNaming interface {
 	MediaType() string
-	// Place is where a part is on its release, as that release's source names it.
-	Place(detail library.WorkDetail, part library.PartDetail) (provider, externalID string, disc, track int, err error)
+	// Place is where a part is on the release the album has, as that release's source names it.
+	Place(detail library.WorkDetail, part library.PartDetail) (importjob.UseFile, error)
 }
 
 // UseFile implements apiserver.FileUser.
@@ -68,33 +68,33 @@ func (a FileUse) UseFile(ctx context.Context, workID, partID int64, request gen.
 	if detail.Parts[at].File != nil {
 		return gen.UseFilePreview{}, fmt.Errorf("%w: that track has a file already", apiserver.ErrInvalidChoice)
 	}
-	provider, externalID, disc, track, err := a.Track.Place(detail, detail.Parts[at])
+	use, err := a.Track.Place(detail, detail.Parts[at])
 	if err != nil {
 		return gen.UseFilePreview{}, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
 	}
-	named := batch.Named{Provider: provider, ExternalID: externalID}
+	use.WorkID, use.PartID = workID, partID
 	file, err := a.chosen(ctx, snapshot, request)
 	if err != nil {
 		return gen.UseFilePreview{}, err
 	}
-	preview, err := a.preview(ctx, category.ID, file, named, disc, track)
+	preview, err := a.preview(ctx, category.ID, file, use)
 	switch {
 	case errors.Is(err, importjob.ErrNotOneFile), errors.Is(err, batch.ErrNoPairing), errors.Is(err, batch.ErrPairNotOnRelease):
 		return gen.UseFilePreview{}, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
 	case err != nil:
 		return gen.UseFilePreview{}, err
 	}
-	view := useFileView(file, preview, disc, track)
+	view := useFileView(file, preview, use.Disc, use.Track)
 	if request.Apply == nil || !*request.Apply {
 		return view, nil
 	}
 	if len(view.Mismatches) > 0 && (request.Anyway == nil || !*request.Anyway) {
 		return gen.UseFilePreview{}, apiserver.ErrFileMismatch
 	}
+	use.ReleaseID = preview.Pairing.ReleaseID
 	if _, err := importjob.Enqueue(ctx, a.Queue, importjob.Payload{
 		SourcePath: file, Origin: library.ImportOriginManual, CategoryID: &category.ID, Preview: true,
-		Use: &importjob.UseFile{Provider: named.Provider, ExternalID: named.ExternalID, ReleaseID: preview.Pairing.ReleaseID, Disc: disc, Track: track,
-			WorkID: workID, PartID: partID},
+		Use: &use,
 	}); err != nil {
 		return gen.UseFilePreview{}, err
 	}
@@ -103,10 +103,10 @@ func (a FileUse) UseFile(ctx context.Context, workID, partID int64, request gen.
 }
 
 // preview reads and recognises the file within useFileReadLimit.
-func (a FileUse) preview(ctx context.Context, categoryID int64, file string, named batch.Named, disc, track int) (importjob.FilePreview, error) {
+func (a FileUse) preview(ctx context.Context, categoryID int64, file string, use importjob.UseFile) (importjob.FilePreview, error) {
 	bounded, cancel := context.WithTimeout(ctx, cmp.Or(a.ReadLimit, useFileReadLimit))
 	defer cancel()
-	preview, err := a.Manual.PreviewFile(bounded, categoryID, file, named, disc, track)
+	preview, err := a.Manual.PreviewFile(bounded, categoryID, file, use)
 	if errors.Is(bounded.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
 		return importjob.FilePreview{}, apiserver.ErrFileUnread
 	}
