@@ -41,7 +41,7 @@ func TestNext(t *testing.T) {
 // A check that cannot tell says nothing: unknown facts must neither raise a finding nor close one.
 func TestEvaluateAudio_LeavesOutWhatIsUnknown(t *testing.T) {
 	got := EvaluateAudio(AudioFile{Facts: audiotruth.Facts{LossyOrigin: audiotruth.OriginUnknown, FlacMD5: audiotruth.MD5Unset}})
-	if want := []AudioVerdict{{Check: TagWriteAudioChanged}}; !reflect.DeepEqual(got, want) {
+	if want := []Verdict{{Check: TagWriteAudioChanged}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("verdicts = %+v, want %+v", got, want)
 	}
 }
@@ -50,7 +50,7 @@ func TestEvaluateAudio_NamesTheMeasuredValues(t *testing.T) {
 	got := EvaluateAudio(AudioFile{KnownMs: 252_000, Facts: audiotruth.Facts{
 		ContainerMs: 29_000, Lossless: true, Decoded: true, DecodedMs: 29_000, LossyOrigin: audiotruth.OriginNone, FlacMD5: audiotruth.MD5Mismatch,
 	}})
-	want := []AudioVerdict{
+	want := []Verdict{
 		{Check: AudioCorrupt},
 		{Check: AudioTruncated},
 		{Check: AudioShorterThanListed, Failing: true, Evidence: []Fact{{"decoded", "0:29"}, {"known", "4:12"}}},
@@ -64,14 +64,51 @@ func TestEvaluateAudio_NamesTheMeasuredValues(t *testing.T) {
 	}
 }
 
-func TestChecks_OnlyDamageAndCutsAreSafeToFix(t *testing.T) {
+// Safe fixes remove only damaged files; the rest of them add what is missing.
+func TestChecks_SafeFixesRemoveOnlyDamageAndOtherwiseOnlyAdd(t *testing.T) {
 	var safe []Key
 	for _, check := range Checks() {
+		if check.Nature == Safe && check.Action == Replace && check.Key != AudioCorrupt && check.Key != AudioTruncated {
+			t.Errorf("%s removes files and is safe", check.Key)
+		}
 		if check.Nature == Safe {
 			safe = append(safe, check.Key)
 		}
 	}
-	if want := []Key{AudioCorrupt, AudioTruncated}; !reflect.DeepEqual(safe, want) {
+	if want := []Key{AudioCorrupt, AudioTruncated, TagsEmpty, CoverMissing, MetadataGaps}; !reflect.DeepEqual(safe, want) {
 		t.Errorf("safe = %v, want %v", safe, want)
+	}
+}
+
+func TestTagAndAlbumChecks(t *testing.T) {
+	if EmptyTags("album", true).Failing || !EmptyTags("album", false).Failing || EmptyTags("", false).Failing {
+		t.Error("empty tags must fail only for a file with a gap the writer does not fill itself")
+	}
+	failing := func(album AlbumFacts) []Key {
+		var out []Key
+		for _, verdict := range EvaluateAlbum(album) {
+			if verdict.Failing {
+				out = append(out, verdict.Check)
+			}
+		}
+		return out
+	}
+	whole := AlbumFacts{Year: 2001, HasTracks: true, HasCover: true, Albums: 1, AlbumArtists: 1}
+	if got := failing(whole); got != nil {
+		t.Errorf("a whole album fails %v", got)
+	}
+	for _, tc := range []struct {
+		album AlbumFacts
+		want  Key
+	}{
+		{AlbumFacts{HasTracks: true, HasCover: true}, MetadataGaps},
+		{AlbumFacts{Year: 2001, HasCover: true}, MetadataGaps},
+		{AlbumFacts{Year: 2001, HasTracks: true}, CoverMissing},
+		{AlbumFacts{Year: 2001, HasTracks: true, HasCover: true, Albums: 2}, TagsDisagree},
+		{AlbumFacts{Year: 2001, HasTracks: true, HasCover: true, AlbumArtists: 2}, TagsDisagree},
+	} {
+		if got := failing(tc.album); !reflect.DeepEqual(got, []Key{tc.want}) {
+			t.Errorf("%+v fails %v, want %s", tc.album, got, tc.want)
+		}
 	}
 }

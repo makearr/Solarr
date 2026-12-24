@@ -119,7 +119,7 @@ func (q *Queries) GetFileRelease(ctx context.Context, mediaObjectID sql.NullInt6
 }
 
 const getFinding = `-- name: GetFinding :one
-SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id
+SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id, asked_at
 FROM finding WHERE id = ?
 `
 
@@ -141,12 +141,13 @@ func (q *Queries) GetFinding(ctx context.Context, id int64) (Finding, error) {
 		&i.ResolvedAt,
 		&i.Resolution,
 		&i.BatchID,
+		&i.AskedAt,
 	)
 	return i, err
 }
 
 const getFindingFor = `-- name: GetFindingFor :one
-SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id
+SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id, asked_at
 FROM finding WHERE check_key = ? AND subject_kind = ? AND subject_id = ?
 `
 
@@ -174,6 +175,7 @@ func (q *Queries) GetFindingFor(ctx context.Context, arg GetFindingForParams) (F
 		&i.ResolvedAt,
 		&i.Resolution,
 		&i.BatchID,
+		&i.AskedAt,
 	)
 	return i, err
 }
@@ -209,7 +211,7 @@ func (q *Queries) InsertFinding(ctx context.Context, arg InsertFindingParams) er
 }
 
 const listFindings = `-- name: ListFindings :many
-SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id
+SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id, asked_at
 FROM finding
 WHERE state = ?1 AND id < ?2
   AND check_key IN (SELECT value FROM json_each(?3))
@@ -260,6 +262,7 @@ func (q *Queries) ListFindings(ctx context.Context, arg ListFindingsParams) ([]F
 			&i.ResolvedAt,
 			&i.Resolution,
 			&i.BatchID,
+			&i.AskedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -275,7 +278,7 @@ func (q *Queries) ListFindings(ctx context.Context, arg ListFindingsParams) ([]F
 }
 
 const listFindingsByBatch = `-- name: ListFindingsByBatch :many
-SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id
+SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id, asked_at
 FROM finding WHERE batch_id = ?1 AND batch_id <> '' AND state = 'fixed' AND id > ?2
 ORDER BY id
 LIMIT ?3
@@ -311,6 +314,7 @@ func (q *Queries) ListFindingsByBatch(ctx context.Context, arg ListFindingsByBat
 			&i.ResolvedAt,
 			&i.Resolution,
 			&i.BatchID,
+			&i.AskedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -354,6 +358,22 @@ func (q *Queries) SetFindingState(ctx context.Context, arg SetFindingStateParams
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setFindingsAsked = `-- name: SetFindingsAsked :exec
+UPDATE finding SET asked_at = ?1
+WHERE subject_kind = 'work' AND subject_id = ?2 AND state = 'open'
+`
+
+type SetFindingsAskedParams struct {
+	AskedAt   int64
+	SubjectID int64
+}
+
+// One ask covers every open problem of the album it fixes by asking.
+func (q *Queries) SetFindingsAsked(ctx context.Context, arg SetFindingsAskedParams) error {
+	_, err := q.db.ExecContext(ctx, setFindingsAsked, arg.AskedAt, arg.SubjectID)
+	return err
 }
 
 const updateFindingSeen = `-- name: UpdateFindingSeen :exec

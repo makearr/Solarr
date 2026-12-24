@@ -64,7 +64,7 @@ func PlaceSingleFile(
 	for _, other := range unit.Media {
 		siblings = append(siblings, path.Join(request.SourcePath, other.RelPath))
 	}
-	if rejection := ScreenVideo(ctx, kind.Probe, sourceAbs, siblings, int(basics.RuntimeMs/60_000), kind.DefaultMinutes); rejection != nil {
+	if rejection := ScreenVideo(ctx, kind.Probe, sourceAbs, file.Small, siblings, int(basics.RuntimeMs/60_000), kind.DefaultMinutes); rejection != nil {
 		return nil, &batch.RejectedError{MediaType: kind.MediaType, Rejections: []model.Rejection{*rejection}}
 	}
 	if len(roots) > 0 && kind.Probe != nil {

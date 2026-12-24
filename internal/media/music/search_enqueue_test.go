@@ -34,6 +34,8 @@ func newSearchQueue(t *testing.T) *jobs.Queue {
 	}
 	registry := jobs.NewRegistry()
 	registry.MustRegister(music.SearchCategoryDefinition)
+	registry.MustRegister(music.TagRestoreDefinition)
+	registry.MustRegister(music.TagRetagDefinition)
 	return jobs.NewQueue(opened, fake, registry, jobs.NoJitter)
 }
 

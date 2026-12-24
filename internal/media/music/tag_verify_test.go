@@ -6,9 +6,11 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media/music"
@@ -107,6 +109,7 @@ func recordOf(t *testing.T, fixture *tagWritebackFixture) tagRecord {
 
 func runVerify(t *testing.T, fixture *tagWritebackFixture) error {
 	t.Helper()
+	fixture.clock.Advance(time.Hour) // past the quiet time of a file just written
 	return fixture.job.Run(t.Context(), jobs.Job{Type: music.TagWritebackJobType})
 }
 
@@ -186,12 +189,13 @@ func TestTagWriteback_ACopyThatCannotBeHashedIsNotTakenAndIsTriedAgain(t *testin
 	noCopyLeft(t, fixture)
 }
 
-func TestTagWriteback_WithoutTheCheckNothingIsHashed(t *testing.T) {
+// Without the check the file is written in place; its audio is read once afterwards, so its history can tell it apart.
+func TestTagWriteback_WithoutTheCheckTheFileIsWrittenInPlace(t *testing.T) {
 	fixture, tool := newVerifyFixture(t, idsOnly)
 	if err := runVerify(t, fixture); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if got := readFile(t, fixture.fs, verifiedTrack); got != "audio|tags" || len(tool.hashed) != 0 {
-		t.Errorf("file = %q, hashed %v, want it written in place", got, tool.hashed)
+	if got := readFile(t, fixture.fs, verifiedTrack); got != "audio|tags" || !reflect.DeepEqual(tool.hashed, []string{verifiedTrack}) {
+		t.Errorf("file = %q, hashed %v, want it written in place and hashed once", got, tool.hashed)
 	}
 }

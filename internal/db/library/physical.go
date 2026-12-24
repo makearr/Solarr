@@ -237,6 +237,11 @@ func remeasured(ctx context.Context, queries *librarydb.Queries, existing librar
 	if err := queries.SetLibraryPathObject(ctx, librarydb.SetLibraryPathObjectParams{MediaObjectID: detached, ID: existing.ID}); err != nil {
 		return RegisteredFile{}, fmt.Errorf("move path to its own object: %w", err)
 	}
+	if err := queries.MoveTagWritesToObject(ctx, librarydb.MoveTagWritesToObjectParams{
+		MediaObjectID: detached, PreviousObjectID: existing.MediaObjectID, RootFolderID: existing.RootFolderID, RelPath: existing.RelPath,
+	}); err != nil {
+		return RegisteredFile{}, fmt.Errorf("move its tag history: %w", err)
+	}
 	return RegisteredFile{MediaObjectID: detached, LibraryPathID: existing.ID, ContentChanged: true}, nil
 }
 
@@ -1182,6 +1187,10 @@ func (p Physical) PlaybackFacts(ctx context.Context, mediaObjectID int64) (Playb
 // resetObjectContent gives an object new bytes and drops what was derived from the old ones, its fingerprint included.
 func resetObjectContent(ctx context.Context, queries *librarydb.Queries, content librarydb.SetMediaObjectContentParams) error {
 	if err := queries.SetMediaObjectContent(ctx, content); err != nil {
+		return err
+	}
+	// What the old bytes' tags said is read again by the next check.
+	if err := queries.DeleteTagFacts(ctx, content.ID); err != nil {
 		return err
 	}
 	return queries.DeleteAudioFingerprint(ctx, content.ID)

@@ -130,9 +130,13 @@ func (s *Subprocess) Fingerprint(ctx context.Context, paths []string) ([]Fingerp
 const maxTagBatch = 200
 
 type tagResult struct {
-	Path    string   `json:"path"`
-	Changed []string `json:"changed"`
-	Error   string   `json:"error,omitempty"`
+	Path     string   `json:"path"`
+	Changed  []string `json:"changed"`
+	Held     []string `json:"held"`
+	Before   Tags     `json:"before"`
+	After    Tags     `json:"after"`
+	CoverSHA string   `json:"cover_sha"`
+	Error    string   `json:"error,omitempty"`
 }
 
 // WriteTags sets tags through the helper, maxTagBatch files per run.
@@ -157,10 +161,15 @@ func (s *Subprocess) WriteTags(ctx context.Context, edits []TagEdit) ([]TagResul
 
 func (s *Subprocess) writeBatch(ctx context.Context, edits []TagEdit) ([]TagResult, error) {
 	type edit struct {
-		Path  string `json:"path"`
-		Fill  Tags   `json:"fill,omitempty"`
-		Set   Tags   `json:"set,omitempty"`
-		Cover string `json:"cover,omitempty"`
+		Path    string               `json:"path"`
+		Fill    Tags                 `json:"fill,omitempty"`
+		Set     Tags                 `json:"set,omitempty"`
+		Cover   string               `json:"cover,omitempty"`
+		Wrote   Tags                 `json:"wrote,omitempty"`
+		Change  map[string]TagChange `json:"change,omitempty"`
+		Uncover string               `json:"uncover,omitempty"`
+		Replace Tags                 `json:"replace,omitempty"`
+		Dry     bool                 `json:"dry,omitempty"`
 	}
 	payload := make([]edit, len(edits))
 	for i, one := range edits {
@@ -188,7 +197,8 @@ func (s *Subprocess) writeBatch(ctx context.Context, edits []TagEdit) ([]TagResu
 	}
 	outcomes := make([]TagResult, len(edits))
 	for i, result := range results {
-		outcomes[i].Changed = result.Changed
+		outcomes[i].Changed, outcomes[i].Held, outcomes[i].CoverSHA = result.Changed, result.Held, result.CoverSHA
+		outcomes[i].Before, outcomes[i].After = result.Before, result.After
 		if result.Error != "" {
 			outcomes[i].Err = fmt.Errorf("mediatool: write tags to %s: %s", result.Path, result.Error)
 		}

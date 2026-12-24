@@ -20,6 +20,7 @@ type FindingRow struct {
 	State                                                      findings.State
 	Path, BatchID                                              string
 	Evidence                                                   []findings.Fact
+	AskedAt                                                    int64
 }
 
 // FindingQuery narrows a list of findings.
@@ -42,7 +43,7 @@ type FindingsRunRequest struct {
 type FindingsRunReport struct {
 	// Lost says the report went with a restart; Done then counts what can still be undone.
 	Finished, Lost bool
-	Done           int
+	Done, Asked    int
 	Kept           map[string]int
 }
 
@@ -138,7 +139,7 @@ func (s *Server) ListFindings(w http.ResponseWriter, r *http.Request, params gen
 	for _, row := range rows {
 		check, _ := findings.Lookup(row.Check)
 		item := gen.Finding{
-			Id: row.ID, Check: string(row.Check), Nature: gen.FindingNature(check.Nature), Fixable: check.Action != findings.NoAction,
+			Id: row.ID, Check: string(row.Check), Nature: gen.FindingNature(check.Nature), Fixable: check.Action != findings.NoAction, Action: gen.FindingAction(check.Action),
 			State: gen.FindingState(row.State), Path: row.Path, CreatedAt: row.CreatedAt, Evidence: []gen.FindingFact{},
 		}
 		for _, fact := range row.Evidence {
@@ -152,6 +153,9 @@ func (s *Server) ListFindings(w http.ResponseWriter, r *http.Request, params gen
 		}
 		if row.ResolvedAt != 0 {
 			item.ResolvedAt = &row.ResolvedAt
+		}
+		if row.AskedAt != 0 {
+			item.AskedAt = &row.AskedAt
 		}
 		if row.BatchID != "" {
 			item.BatchId = &row.BatchID
@@ -190,6 +194,9 @@ func (s *Server) GetFindingsSummary(w http.ResponseWriter, r *http.Request, para
 func (s *Server) FixFindings(w http.ResponseWriter, r *http.Request) {
 	var body gen.FindingsFixRequest
 	if !s.decodeBody(w, r, maxImportBody, &body, "the findings or a filter are required") {
+		return
+	}
+	if !derefOr(body.Preview, false) && s.refusedInSafeMode(w) {
 		return
 	}
 	roots, ok := s.findingsAccess(w, r, body.CategoryId, settings.PermissionManage)
@@ -302,6 +309,9 @@ func (s *Server) UndoFindings(w http.ResponseWriter, r *http.Request) {
 	if !s.decodeBody(w, r, maxImportBody, &body, "a batch or a finding is required") {
 		return
 	}
+	if s.refusedInSafeMode(w) {
+		return
+	}
 	roots, ok := s.findingsAccess(w, r, nil, settings.PermissionManage)
 	if !ok {
 		return
@@ -346,7 +356,7 @@ func (s *Server) GetFindingsRun(w http.ResponseWriter, r *http.Request, batchID 
 		writeError(w, s.logger, err)
 		return
 	}
-	run := gen.FindingsRun{Finished: report.Finished, Lost: report.Lost, Done: report.Done, Kept: []gen.FindingsKept{}}
+	run := gen.FindingsRun{Finished: report.Finished, Lost: report.Lost, Done: report.Done, Asked: report.Asked, Kept: []gen.FindingsKept{}}
 	reasons := make([]string, 0, len(report.Kept))
 	for reason := range report.Kept {
 		reasons = append(reasons, reason)

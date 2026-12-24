@@ -31,8 +31,8 @@ const (
 var jobClasses = map[jobs.Type]iogate.Class{
 	"import.run": iogate.ClassImport, "import.inspect": iogate.ClassImport,
 	"import.place_unplaced": iogate.ClassImport, "import.download_watch": iogate.ClassImport,
-	"music.tag_writeback": iogate.ClassTagWriteback,
-	"move.apply":          iogate.ClassDrain, "link.identical": iogate.ClassProbe,
+	"music.tag_writeback": iogate.ClassTagWriteback, "music.tag_restore": iogate.ClassTagWriteback, "music.tag_retag": iogate.ClassTagWriteback,
+	"move.apply": iogate.ClassDrain, "link.identical": iogate.ClassProbe,
 	"library.scan": iogate.ClassScan, "library.rescan": iogate.ClassScan,
 	"library.probe":               iogate.ClassProbe,
 	"library.recycle_bin_cleanup": iogate.ClassRecycleBin,

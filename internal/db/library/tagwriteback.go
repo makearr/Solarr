@@ -76,6 +76,9 @@ func (t TagWriteback) Rehash(ctx context.Context, mediaObjectID, sizeBytes int64
 		if err := queries.ResizeAudioFacts(ctx, librarydb.ResizeAudioFactsParams{SizeBytes: sizeBytes, MediaObjectID: mediaObjectID}); err != nil {
 			return err
 		}
+		if err := queries.DeleteTagFacts(ctx, mediaObjectID); err != nil {
+			return err
+		}
 		return queries.SetMediaObjectBytes(ctx, librarydb.SetMediaObjectBytesParams{
 			SizeBytes: sizeBytes, QuickHash: quickHash, ID: mediaObjectID,
 		})

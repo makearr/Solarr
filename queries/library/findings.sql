@@ -1,9 +1,9 @@
 -- name: GetFindingFor :one
-SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id
+SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id, asked_at
 FROM finding WHERE check_key = ? AND subject_kind = ? AND subject_id = ?;
 
 -- name: GetFinding :one
-SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id
+SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id, asked_at
 FROM finding WHERE id = ?;
 
 -- name: InsertFinding :exec
@@ -15,13 +15,18 @@ UPDATE finding SET root_folder_id = sqlc.arg(root_folder_id), subject_label = sq
   resolved_at = sqlc.arg(resolved_at), resolution = sqlc.arg(resolution), batch_id = sqlc.arg(batch_id)
 WHERE id = sqlc.arg(id);
 
+-- One ask covers every open problem of the album it fixes by asking.
+-- name: SetFindingsAsked :exec
+UPDATE finding SET asked_at = sqlc.arg(asked_at)
+WHERE subject_kind = 'work' AND subject_id = sqlc.arg(subject_id) AND state = 'open';
+
 -- name: SetFindingState :execrows
 UPDATE finding SET state = sqlc.arg(state), resolved_at = sqlc.arg(resolved_at), resolution = sqlc.arg(resolution), batch_id = sqlc.arg(batch_id), evaluated_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND state = sqlc.arg(was);
 
 -- A page of findings, newest first; check_keys and root_folder_ids are JSON lists, both required.
 -- name: ListFindings :many
-SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id
+SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id, asked_at
 FROM finding
 WHERE state = sqlc.arg(state) AND id < sqlc.arg(before_id)
   AND check_key IN (SELECT value FROM json_each(sqlc.arg(check_keys)))
@@ -31,7 +36,7 @@ ORDER BY id DESC
 LIMIT sqlc.arg(page_size);
 
 -- name: ListFindingsByBatch :many
-SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id
+SELECT id, check_key, subject_kind, subject_id, root_folder_id, subject_label, work_id, state, evidence_json, created_at, evaluated_at, resolved_at, resolution, batch_id, asked_at
 FROM finding WHERE batch_id = sqlc.arg(batch_id) AND batch_id <> '' AND state = 'fixed' AND id > sqlc.arg(after_id)
 ORDER BY id
 LIMIT sqlc.arg(page_size);

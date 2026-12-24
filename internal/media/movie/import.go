@@ -52,13 +52,9 @@ func NewImporter(config ImporterConfig) Importer {
 	})}
 }
 
-// MediaSizeFloorBytes implements batch.SizeFloor: a sample or a stub is no film to import.
-func (Importer) MediaSizeFloorBytes() int64 { return batch.VideoSizeFloorBytes }
-
 var (
 	_ batch.Importer      = Importer{}
 	_ batch.HeldCommitter = Importer{}
-	_ batch.SizeFloor     = Importer{}
 )
 
 // ResolveNamed implements works.UnitPlacer: a TMDB or IMDb id a person named.

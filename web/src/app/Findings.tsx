@@ -8,12 +8,15 @@ import type { components } from "@/api/schema";
 import { t, type MessageKey } from "@/lib/i18n";
 import { isTyping } from "@/lib/shortcuts";
 import { showToast } from "@/lib/toast";
+import { problemText } from "@/lib/useNotifications";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { EmptyState } from "@/ui/EmptyState";
 import { inputStyle, labelStyle } from "@/ui/form";
+
+import { SafeModeBanner } from "./SafeModeBanner";
 
 type Finding = components["schemas"]["Finding"];
 type Nature = components["schemas"]["FindingNature"];
@@ -30,6 +33,17 @@ const RUN_POLL_MS = 1500;
 const label = (check: string) => t(`finding.${check}.label` as MessageKey);
 const evidence = (finding: Finding) =>
   finding.evidence.map((fact) => t(`finding.fact.${fact.key}` as MessageKey, { value: fact.value })).join(", ");
+
+/** The checks whose fix adds to what is there and removes no file. */
+const ADDING: ReadonlySet<string> = new Set(["tags_empty", "cover_missing", "metadata_gaps"]);
+
+const removes = (checks: readonly { check: string }[] | undefined) => (checks ?? []).some((one) => !ADDING.has(one.check));
+
+/** What confirming does, said for the kinds of fix among the chosen checks. */
+const consequence = (checks: readonly string[]) =>
+  [removes(checks.map((check) => ({ check }))) && t("findings.confirmConsequence"),
+    checks.includes("tags_empty") && t("findings.confirmTags"),
+    checks.some((check) => check === "cover_missing" || check === "metadata_gaps") && t("findings.confirmRefresh")].filter(Boolean).join(" ");
 
 /** What is selected: chosen rows, or every safe finding of the filter but the excluded ones, so a selection covers rows not loaded. */
 interface Selection {
@@ -77,7 +91,7 @@ export function Findings() {
     void queryClient.invalidateQueries({ queryKey: ["findings"] });
     void queryClient.invalidateQueries({ queryKey: ["files-counts"] });
   };
-  const failed = () => showToast({ tone: "error", message: t("findings.actionFailed") });
+  const failed = (error: unknown) => showToast({ tone: "error", message: t("findings.actionFailed"), detail: problemText(error) });
 
   const preview = useQuery({
     queryKey: ["findings", "preview", asking],
@@ -126,9 +140,13 @@ export function Findings() {
     const kept = report.data.kept.map((one) => t(`findings.kept.${one.reason}` as MessageKey, { count: one.count })).join(", ");
     const done = run.undo ? "findings.undone" : "findings.done";
     const lost = run.undo ? "findings.lostUndo" : "findings.lost";
+    const asked = report.data.asked > 0 ? t("findings.asked", { count: report.data.asked }) : "";
+    // A run that only asked has fixed nothing, and says that instead of "Fixed 0".
+    const onlyAsked = !report.data.lost && asked !== "" && report.data.done === 0;
+    const leftAlone = kept ? t("findings.kept", { reasons: kept }) : "";
     showToast({
-      message: t(report.data.lost ? lost : done, { count: report.data.done }),
-      detail: kept ? t("findings.kept", { reasons: kept }) : undefined,
+      message: onlyAsked ? asked : t(report.data.lost ? lost : done, { count: report.data.done }),
+      detail: [onlyAsked ? "" : asked, leftAlone].filter(Boolean).join(" ") || undefined,
       action: !run.undo && administrator && report.data.done > 0 ? { label: t("findings.undoRun"), run: () => undo.mutate({ batch_id: run.batch }) } : undefined,
     });
     setRun(undefined);
@@ -167,6 +185,7 @@ export function Findings() {
 
   return (
     <div className="flex flex-col gap-3 p-3">
+      <SafeModeBanner />
       <p className="text-xs text-ink-muted">{t("findings.intro")}</p>
       <p className="flex flex-wrap gap-x-3 text-xs text-ink-muted">
         {t("findings.intro.links")}
@@ -245,10 +264,12 @@ export function Findings() {
                   <span className="block truncate font-mono text-xs" title={finding.path}>
                     {finding.work_id ? <Link to="/works/$id" params={{ id: String(finding.work_id) }} className="hover:underline">{finding.path}</Link> : finding.path}
                   </span>
-                  <span className="block truncate text-xs text-ink-muted" title={evidence(finding)}>{evidence(finding)}</span>
+                  <span className="block truncate text-xs text-ink-muted" title={evidence(finding)}>
+                    {[evidence(finding), finding.asked_at ? t("findings.askedAt", { date: new Date(finding.asked_at * 1000).toLocaleDateString() }) : ""].filter(Boolean).join(" · ")}
+                  </span>
                 </span>
                 <Chip tone={finding.nature === "safe" ? "danger" : finding.nature === "destructive" ? "caution" : "neutral"}>{label(finding.check)}</Chip>
-                {finding.state === "open" && finding.fixable && <Button variant="ghost" onClick={() => setAsking({ ids: [finding.id] })}>{t("finding.verb")}</Button>}
+                {finding.state === "open" && finding.fixable && <Button variant="ghost" onClick={() => setAsking({ ids: [finding.id] })}>{t(`finding.verb.${finding.action || "replace"}`)}</Button>}
                 {finding.state === "open" && <Button variant="ghost" onClick={() => dismiss.mutate({ ids: [finding.id] })}>{t("findings.dismiss")}</Button>}
                 {finding.state === "dismissed" && <Button variant="ghost" onClick={() => dismiss.mutate({ ids: [finding.id], reopen: true })}>{t("findings.reopen")}</Button>}
                 {finding.state === "fixed" && finding.batch_id && <Button variant="ghost" onClick={() => undo.mutate({ finding_id: finding.id })}>{t("findings.undo")}</Button>}
@@ -260,9 +281,9 @@ export function Findings() {
       {asking && (
         <ConfirmDialog
           title={t("findings.confirmTitle", { count: preview.data?.total ?? 0 })}
-          consequence={preview.data && preview.data.total === 0 ? t("findings.nothingToDo") : t("findings.confirmConsequence")}
-          confirmLabel={t("findings.confirm")}
-          danger
+          consequence={preview.data && preview.data.total === 0 ? t("findings.nothingToDo") : consequence(preview.data?.checks.map((one) => one.check) ?? [])}
+          confirmLabel={removes(preview.data?.checks) ? t("findings.confirm") : t("findings.confirmAdd")}
+          danger={removes(preview.data?.checks)}
           busy={fix.isPending}
           disabled={!preview.data || preview.data.total === 0}
           onConfirm={() => fix.mutate(asking)}

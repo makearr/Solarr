@@ -26,7 +26,7 @@ does both correctly for about 57 MB of image; `kid3-cli` would have cost 542 MB.
 
 `solarr-tag`
 (`internal/platform/mediatool/solarr-tag`, ~110 lines of Python) takes a JSON list of
-`{path, fill, set, cover}` as its one argument: `fill` keys are written only where the file has
+`{path, fill, set, cover, wrote, change, uncover}` as its one argument: `fill` keys are written only where the file has
 no value, `set` keys wherever the value differs -- a track or disc number is compared without its total,
 a date by the year asked for, a genre ignoring case, so a file never loses detail it has -- and `cover` (a JPEG path) is embedded only when
 the file carries no picture (FLAC picture block, ID3 `APIC`, MP4 `covr`, Ogg
@@ -36,7 +36,24 @@ lacks the release group and release track ids, which the helper registers under 
 freeform names. Because the helper reads through mutagen, it sees an MP3's recording id (a UFID
 frame ffprobe does not show). Verified 2026-09-29 on FLAC, MP3, M4A and Opus: a second run
 changes nothing. A pure-Go writer per format can replace the helper later behind the same
-interface.
+interface. It answers each changed field's value before and after, read back from the file.
+
+## Empty tags, the log and undo
+
+"Fill empty tags" (on by default) writes album, album artist, title, numbering, date and genre only where a file has
+none; "Write metadata to tags" also replaces what differs. A file changed in the last 10 minutes is left for a later run.
+Every changed value is logged (`tag_write_log`, one row per field) before the tagged copy replaces the file, and shown
+under Files > Tag changes. The log is what keeps a person's edit: a field Solarr wrote and somebody changed or removed
+since is not written again, and nor is one that was undone, and a picture is embedded once only. Undo and "write again"
+send `change` pairs: a value is written only while the file still says what is expected. A removed picture cannot be
+written again, the log holding only its checksum. With the audio check off and no copy needed, a file is saved in place
+and logged right after.
+
+The history belongs to a file, not to a path. Each row keeps the written file's audio MD5 (one more read of a written
+file when the audio check is off), so a renamed file and a tagged copy split off a download keep their history (the scan
+moves the rows to the new object), an outside tag edit keeps it too, and another file at the same place starts without
+one: it gets its cover and its empty fields, and an undo of an old run leaves it alone and marks the change "the file was
+replaced". Where either hash is unknown, only the same object counts.
 
 ## The audio is left alone
 
@@ -110,3 +127,16 @@ Library conversion runs `ffmpeg` under `nice -n 19` and `ionice -c 3` in its own
 ## Defective files
 
 The probe marks a file defective when it is empty, when ffprobe cannot read it on two attempts, or when the last eight seconds of a video or audio file do not decode (a download cut short; `ffmpeg -xerror`, skipped under 30 seconds and when Settings, General, "Check the end of each file" is off). A later good probe clears the mark. `file_defect` holds the reason and the tool's message; a library's Files, Defective page lists them and offers Re-request (recycle bin, the items they satisfied are wanted again, the works are searched where searching is allowed) and Delete (recycle bin). Both use the one recycle engine, so nothing is lost. Comic archives (cbz, cbr, cb7, cbt) are checked by the comic module's own probe at scan time: an unreadable archive is "unreadable", one with no page image "empty".
+
+### Retag to a release
+
+An album's page offers its releases; the preview asks the helper for a dry run (`replace` with `dry`) over every
+file and lists the changes to disc and track numbers, totals, date, release id, label, barcode and catalogue number.
+
+- A file is placed by its recording id, else by disc, number and title together, never by the number alone; two
+  files on one track place neither. Unplaced, read-only, unreadable and download-linked files are listed and left.
+- What the release does not say stays in the file.
+- Applying previews again and writes only files whose token (path, size, mtime, changes) is unchanged, guarded by
+  the value each field held. The writes are in the tag log as a retag, so each can be undone, and the automatic
+  writer no longer overwrites those fields.
+- The album in Solarr stays matched as before: tracklist and wanted state do not move to the chosen release.

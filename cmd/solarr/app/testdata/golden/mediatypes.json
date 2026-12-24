@@ -338,6 +338,7 @@
     "previewable_settings": [],
     "ratings": false,
     "release_filters": true,
+    "retags_releases": true,
     "roles": [
       {
         "character": false,
@@ -880,6 +881,7 @@
     "previewable_settings": [],
     "ratings": true,
     "release_filters": true,
+    "retags_releases": false,
     "roles": [
       {
         "character": true,
@@ -1191,6 +1193,7 @@
     "previewable_settings": [],
     "ratings": true,
     "release_filters": true,
+    "retags_releases": false,
     "roles": [
       {
         "character": true,
@@ -1482,6 +1485,7 @@
     "previewable_settings": [],
     "ratings": false,
     "release_filters": true,
+    "retags_releases": false,
     "roles": [
       {
         "character": false,
@@ -1721,6 +1725,7 @@
     ],
     "ratings": false,
     "release_filters": false,
+    "retags_releases": false,
     "roles": [
       {
         "character": false,
@@ -2000,6 +2005,7 @@
     "previewable_settings": [],
     "ratings": false,
     "release_filters": true,
+    "retags_releases": false,
     "roles": [
       {
         "character": false,
@@ -2257,6 +2263,7 @@
     "previewable_settings": [],
     "ratings": false,
     "release_filters": true,
+    "retags_releases": false,
     "roles": [
       {
         "character": false,

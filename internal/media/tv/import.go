@@ -122,9 +122,6 @@ func NewImporter(config ImporterConfig) Importer {
 	})}
 }
 
-// MediaSizeFloorBytes implements batch.SizeFloor: a sample or a stub is no episode to import.
-func (Importer) MediaSizeFloorBytes() int64 { return batch.VideoSizeFloorBytes }
-
 var _ batch.Importer = Importer{}
 
 // MatchUnits implements batch.Matcher: the type's own, the one its library scan asks in place.
@@ -391,19 +388,28 @@ func (i Importer) settle(
 
 // screen holds one downloaded file against the checks Sonarr makes before it imports: still being unpacked, a whole
 // season or one piece of an episode in a single file, a sample by its runtime, no audio track. nil lets it through.
-func (i Importer) screen(ctx context.Context, sourceAbs string, info parsetv.Info, parts []library.ResolvedPart, runtimes map[string]int64) *model.Rejection {
+func (i Importer) screen(ctx context.Context, sourceAbs string, small bool, info parsetv.Info, parts []library.ResolvedPart, runtimes map[string]int64) *model.Rejection {
 	for _, rejection := range []*model.Rejection{rules.Unpacking(sourceAbs, false), rules.FullSeason(info.FullSeason), rules.SplitEpisode(info.SplitEpisode)} {
 		if rejection != nil {
 			return rejection
 		}
 	}
-	if i.config.Probe == nil {
-		return nil
-	}
-	measured, ok := i.config.Probe(ctx, sourceAbs)
 	expected := 0
 	for _, part := range parts {
 		expected += int(runtimes[part.MediaRef] / 60_000)
+	}
+	var measured mediatool.Measured
+	ok := false
+	if i.config.Probe != nil {
+		measured, ok = i.config.Probe(ctx, sourceAbs)
+	}
+	if small {
+		if rejection := rules.Stub(sourceAbs, expected, ok); rejection != nil {
+			return rejection
+		}
+	}
+	if i.config.Probe == nil {
+		return nil
 	}
 	known := expected
 	if expected == 0 {
@@ -483,12 +489,24 @@ type fileEpisodes struct {
 	hash *uint64
 }
 
+// btoi orders the full-sized videos first.
+func btoi(small bool) int {
+	if small {
+		return 1
+	}
+	return 0
+}
+
+// countVideos counts the unit's videos; small ones beside a full-sized one are samples and do not count.
 func countVideos(unit inspect.Unit) int {
 	videos := 0
 	for _, media := range unit.Media {
-		if media.SizeBytes >= batch.VideoSizeFloorBytes {
+		if !media.Small {
 			videos++
 		}
+	}
+	if videos == 0 {
+		return len(unit.Media)
 	}
 	return videos
 }
@@ -539,7 +557,13 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 	// season pack of obfuscated files nothing can be inferred.
 	single := countVideos(unit) == 1 || len(unit.Media) == 1
 	checks := i.prepareHeldChecks(ctx, request.SourcePath, workID, unit, single, now)
-	for _, media := range unit.Media {
+	// A small video beside a full-sized one is its clip unless it names an episode no full-sized file does.
+	ordered := slices.Clone(unit.Media)
+	slices.SortStableFunc(ordered, func(a, b inspect.File) int { return cmp.Compare(btoi(a.Small), btoi(b.Small)) })
+	hasFull := len(ordered) > 0 && !ordered[0].Small
+	named := map[string]bool{}
+	for _, media := range ordered {
+		clip := hasFull && media.Small
 		info, ok := parsetv.ParsePath(media.RelPath, now)
 		if !ok && single {
 			info, ok = i.nameFromRelease(request, media, now)
@@ -564,6 +588,14 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 		parts, _, err := i.config.Series.ResolveParts(ctx, workID, keys)
 		if err != nil {
 			return nil, err
+		}
+		if clip && !slices.ContainsFunc(parts, func(part library.ResolvedPart) bool { return !named[part.MediaRef] }) {
+			continue
+		}
+		if !media.Small {
+			for _, part := range parts {
+				named[part.MediaRef] = true
+			}
 		}
 		sourceAbs := path.Join(request.SourcePath, media.RelPath)
 		replaceableHere := replaceable
@@ -605,7 +637,7 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 				continue
 			}
 		}
-		if rejection := i.screen(ctx, sourceAbs, info, fresh, runtimes); rejection != nil {
+		if rejection := i.screen(ctx, sourceAbs, media.Small, info, fresh, runtimes); rejection != nil {
 			rejections = append(rejections, *rejection)
 			continue
 		}

@@ -65,6 +65,9 @@ var (
 	WriteMetadataToTagsKey = NewLibraryKey(LibrarySettingDef{
 		Key: "tagging.write_metadata_to_tags", Tier: TierAdvanced, Section: "tagging", OwnYAML: true,
 	}, false)
+	FillEmptyTagsKey = NewLibraryKey(LibrarySettingDef{
+		Key: "tagging.fill_empty_tags", Tier: TierAdvanced, Section: "tagging", OwnYAML: true,
+	}, true)
 	EmbedCoverInTagsKey = NewLibraryKey(LibrarySettingDef{
 		Key: "tagging.embed_cover_in_tags", Tier: TierAdvanced, Section: "tagging", OwnYAML: true,
 	}, false)
@@ -101,6 +104,7 @@ func fileManagementFromLibrarySettings(base FileManagement, snapshot *Snapshot, 
 	base.Tagging.ReplaceIDs = GetLibrary(snapshot, id, ReplaceIDsInTagsKey)
 	base.Tagging.WriteMetadata = GetLibrary(snapshot, id, WriteMetadataToTagsKey)
 	base.Tagging.EmbedCover = GetLibrary(snapshot, id, EmbedCoverInTagsKey)
+	base.Tagging.FillEmpty = GetLibrary(snapshot, id, FillEmptyTagsKey)
 	base.MergeArtistAliases = GetLibrary(snapshot, id, MergeArtistAliasesKey)
 	base.Tagging.Navidrome = GetLibrary(snapshot, id, NavidromeProfileKey)
 	base.Tagging.CopyLinkedFiles = GetLibrary(snapshot, id, TagCopyLinkedFilesKey)
@@ -122,7 +126,7 @@ func storeFileKeys(ctx context.Context, queries *settingsdb.Queries, categoryID 
 		ImportExtraFilesKey.def.Key: f.ExtraFiles.Import, ExtraFileExtensionsKey.def.Key: f.ExtraFiles.Extensions,
 		WriteIDsToTagsKey.def.Key: f.Tagging.WriteIDs, ReplaceIDsInTagsKey.def.Key: f.Tagging.ReplaceIDs,
 		WriteMetadataToTagsKey.def.Key: f.Tagging.WriteMetadata, EmbedCoverInTagsKey.def.Key: f.Tagging.EmbedCover,
-		MergeArtistAliasesKey.def.Key: f.MergeArtistAliases, NavidromeProfileKey.def.Key: f.Tagging.Navidrome,
+		FillEmptyTagsKey.def.Key: f.Tagging.FillEmpty, MergeArtistAliasesKey.def.Key: f.MergeArtistAliases, NavidromeProfileKey.def.Key: f.Tagging.Navidrome,
 		TagCopyLinkedFilesKey.def.Key: f.Tagging.CopyLinkedFiles, TagVerifyAudioKey.def.Key: f.Tagging.VerifyAudio,
 		MediaServerFilesKey.def.Key: f.MediaServerFiles, SharedFileFallbackKey.def.Key: string(fallback),
 	} {

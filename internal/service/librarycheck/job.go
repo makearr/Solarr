@@ -81,7 +81,7 @@ func (e *Engine) Run(ctx context.Context, request jobs.Job) error {
 		outcome, err = e.Fix(ctx, payload.BatchID, payload.Selection, func(n int) { request.Progress.Add(int64(n)) })
 	}
 	e.keepOutcome(payload, outcome)
-	e.Logger.Info("library problems run", slog.String("batch_id", payload.BatchID), slog.Bool("undo", payload.Undo), slog.Int("done", outcome.Done), slog.Any("kept", outcome.Kept))
+	e.Logger.Info("library problems run", slog.String("batch_id", payload.BatchID), slog.Bool("undo", payload.Undo), slog.Int("done", outcome.Done), slog.Int("asked", outcome.Asked), slog.Any("kept", outcome.Kept))
 	if errors.Is(err, context.Canceled) {
 		return jobs.Retryablef("findings.context", string(FixJobType), err)
 	}
