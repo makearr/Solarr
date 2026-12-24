@@ -122,6 +122,25 @@ func (q *Queries) CountHeldFromIndexer(ctx context.Context, indexerID int64) (in
 	return column_1, err
 }
 
+const countIdentityMismatches = `-- name: CountIdentityMismatches :one
+SELECT CAST(COUNT(*) AS INTEGER) AS mismatches FROM blocklisted_release
+WHERE desired_item_id = ?1 AND (expires_at IS NULL OR expires_at > ?2)
+  AND detail_json LIKE '%"identity_mismatch"%'
+`
+
+type CountIdentityMismatchesParams struct {
+	DesiredItemID sql.NullInt64
+	Now           sql.NullInt64
+}
+
+// How often a wanted item's downloads turned out to be something else, which is what its next search waits on.
+func (q *Queries) CountIdentityMismatches(ctx context.Context, arg CountIdentityMismatchesParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countIdentityMismatches, arg.DesiredItemID, arg.Now)
+	var mismatches int64
+	err := row.Scan(&mismatches)
+	return mismatches, err
+}
+
 const countOpenFromIndexer = `-- name: CountOpenFromIndexer :one
 SELECT CAST(COUNT(*) AS INTEGER) FROM acquisition
 WHERE indexer_id = ? AND state NOT IN ('IMPORTED', 'CLEANED', 'FAILED', 'CANCELLED')

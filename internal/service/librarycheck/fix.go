@@ -267,6 +267,23 @@ func encode(done resolution) string {
 	return string(encoded)
 }
 
+// undoable answers what a fix did to a finding it can still take back.
+func undoable(finding library.Finding) (resolution, bool) {
+	var done resolution
+	ok := finding.State == findings.Fixed && json.Unmarshal([]byte(finding.Resolution), &done) == nil && done.By == byFix && len(done.Recycled) > 0
+	return done, ok
+}
+
+func (e *Engine) restore(ctx context.Context, findingID int64, entries []int64) bool {
+	for _, entry := range entries {
+		if _, err := e.Bin.Restore(ctx, entry); err != nil && !errors.Is(err, library.ErrAlreadyRestored) {
+			e.Logger.WarnContext(ctx, "restore a fixed file", slog.Int64("finding_id", findingID), slog.Any("error", err))
+			return false
+		}
+	}
+	return true
+}
+
 func (e *Engine) unblock(ctx context.Context, done resolution) {
 	if done.BlockID != 0 {
 		if err := e.Blocks.Remove(ctx, done.BlockID); err != nil {
@@ -286,17 +303,14 @@ func (e *Engine) Undo(ctx context.Context, batchID string, findingID int64) (Out
 	var outcome Outcome
 	rescan := map[int64]bool{}
 	one := func(finding library.Finding) error {
-		var done resolution
-		if finding.State != findings.Fixed || json.Unmarshal([]byte(finding.Resolution), &done) != nil || done.By != byFix || len(done.Recycled) == 0 {
+		done, ok := undoable(finding)
+		if !ok {
 			outcome.keep(KeptNotUndoable)
 			return nil
 		}
-		for _, entry := range done.Recycled {
-			if _, err := e.Bin.Restore(ctx, entry); err != nil && !errors.Is(err, library.ErrAlreadyRestored) {
-				e.Logger.WarnContext(ctx, "restore a fixed file", slog.Int64("finding_id", finding.ID), slog.Any("error", err))
-				outcome.keep(KeptNotRestored)
-				return nil
-			}
+		if !e.restore(ctx, finding.ID, done.Recycled) {
+			outcome.keep(KeptNotRestored)
+			return nil
 		}
 		e.unblock(ctx, done)
 		if _, err := e.Findings.Move(ctx, finding.ID, findings.Fixed, findings.Dismissed, "", ""); err != nil {

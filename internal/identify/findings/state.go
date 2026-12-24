@@ -5,6 +5,7 @@ import "time"
 // State is where a finding stands.
 type State string
 
+// The states.
 const (
 	Open      State = "open"
 	Fixed     State = "fixed"

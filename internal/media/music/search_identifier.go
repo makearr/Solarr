@@ -41,6 +41,9 @@ const tieBreakConfidence = 0.90
 // worth keeping (F29's manual queue shows them), just never worth guessing from.
 const candidateConfidence = 0.3
 
+// derivativeConfidence is a tribute or karaoke act's, offered but never taken.
+const derivativeConfidence = 0.01
+
 // DefaultSearchThresholds is section 10.2's two-gate acceptance: a clean match against one strong result resolves, anything ambiguous goes to the manual queue.
 var DefaultSearchThresholds = match.Thresholds{MaxDistance: 0.3, AmbiguityMargin: 0.08}
 
@@ -104,12 +107,20 @@ func (s SearchIdentifier) Identify(ctx context.Context, file model.FileRef) ([]m
 
 	// Year is left out of the comparison: a release group's date is the original year while a file's DATE is usually its pressing's, and year belongs to an edition (ADR-7).
 	claimed := match.Claimed{Identity: match.Identity{Title: combinedTitle(artist, album)}}
-	candidates := make([]match.Candidate, len(matches))
-	for index, one := range matches {
-		candidates[index] = match.Candidate{
-			ID:       one.MBID,
-			Identity: match.Identity{Title: combinedTitle(one.ArtistCredit, one.Title)},
+	var candidates, derivative []match.Candidate
+	for _, one := range matches {
+		// The search matched a credit in another writing system through an alias: the titles alone are compared.
+		credit := one.ArtistCredit
+		if match.Incomparable(artist, credit) {
+			credit = artist
 		}
+		candidate := match.Candidate{ID: one.MBID, Identity: match.Identity{Title: combinedTitle(credit, one.Title)}}
+		// A tribute or karaoke act never wins for the artist it plays, and stays a choice for a person.
+		if match.DerivativeAct(artist, one.ArtistCredit) {
+			derivative = append(derivative, candidate)
+			continue
+		}
+		candidates = append(candidates, candidate)
 	}
 
 	result := match.Rank(claimed, candidates, nil, s.thresholds)
@@ -118,6 +129,9 @@ func (s SearchIdentifier) Identify(ctx context.Context, file model.FileRef) ([]m
 		result.Best, tieStep = s.breakTie(result, matches, tags)
 	}
 	identifications := identificationsFor(result)
+	for _, candidate := range derivative {
+		identifications = append(identifications, derivativeIdentification(candidate.ID, match.Compute(claimed, candidate, nil)))
+	}
 	for i, identification := range identifications {
 		for _, one := range matches {
 			if one.MBID == identification.ExternalID.ExternalID {
@@ -220,6 +234,17 @@ func identificationsFor(result match.Result) []model.Identification {
 		})
 	}
 	return identifications
+}
+
+// derivativeIdentification lists an act playing the claimed artist's songs, below every real candidate.
+func derivativeIdentification(id string, distance match.Distance) model.Identification {
+	return model.Identification{
+		Strategy:   StrategyParse,
+		ExternalID: &model.ExternalID{Provider: ProviderReleaseGroup, ExternalID: id, Confidence: derivativeConfidence},
+		Precedence: model.PrecedenceSearched,
+		Confidence: derivativeConfidence,
+		Evidence:   evidenceForDistance(distance),
+	}
 }
 
 // evidenceForDistance renders match.Distance as structured evidence (ADR-10):

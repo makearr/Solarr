@@ -135,6 +135,17 @@ sharing a release are one: it is scored once, under the id a lookup of the later
 The artist is compared against both the credited name and the artists' own names, from search
 and lookup alike ("Tupac" credits 2Ibe, "Gohudo" credits Gohudo Cosicatebi).
 
+## Exact ids
+
+Files that carry an ISRC tag, or a Spotify track link in their comment or URL tags, recall by id as well as by name.
+Up to five files of a folder are resolved. An ISRC is asked of the recording search (`isrc:<code>`), whose answer
+lists every release of the recording with its release group; the `/isrc` resource answers none. Every source that
+searches recordings is asked in the library's provider order, and one that finds nothing passes the question on. A
+Spotify link goes through the owner's Spotify credential to the track's ISRC and the album's barcode. The release
+groups holding the most resolved files, at least 60 % of them, are scored like every other candidate; an id never
+settles an album by itself, and a single holding one code of twelve loses to the album. A lookup that fails for another
+reason than an unknown id is logged once per folder.
+
 ## Scoring
 
 The method is Lidarr's distance as DroppedNeedle adapted it. A distance is the weighted mean of
@@ -156,6 +167,31 @@ A value read from the path instead of a tag counts at half strength. The artist 
 tags, then the file name ("Artist - 03 - Title"), then the folders. A value that says nothing —
 a placeholder such as "Unknown Artist", or a Windows short name such as "DORA9E~V" — gives way
 to the next source, and abstains only when no source says more.
+
+## Recording identity
+
+One evaluator (`identify/match`, `AnotherRecording`) says whether two titles of one song name two recordings; the
+folder-sibling rule, the track search, the part alignment and the release search all ask it.
+
+- A qualifier in brackets, or after a dash or tilde when it reads as a version, names another recording when it holds a
+  version word (mix, live, instrumental, demo, edit, extended, sped up, "X's Version" and so on). The whole qualifier is
+  compared: two mixes or two live takes differ. Remaster, album version and credit qualifiers say nothing.
+- Titles whose numbers disagree ("Vol. 2", "Vol. 3") are two recordings. Years are ignored.
+- MusicBrainz often keeps the venue on the release, so where a fingerprint or the album vouches, a live named on one
+  side only is the same recording; where a length agrees too, so is an edit.
+- A part that names a version is never filled by a file without it; a file naming more than a plain part may fill it,
+  after the part's own recording.
+- A tribute, cover or karaoke act the files do not name is never taken for the artist.
+
+The add search applies the same words to order its results: a tribute, karaoke or re-recorded hit the query did not name is listed after the rest, never dropped.
+
+## Writing systems
+
+Fullwidth and halfwidth forms, Traditional and Simplified Chinese, letters spaced out one by one and a Cyrillic "Я"
+set into a Latin name read alike, and a title written in kana alone is compared in Latin letters. Where two writing
+systems meet and nothing bridges them, the comparison is **unknown**, never a mismatch: a title or album name is left
+out of the distance, and an artist passes the gate but ranks behind one that reads alike. Length, position and
+recording ids then speak alone, and a folder still needs two supporting tracks.
 
 ## Decision
 

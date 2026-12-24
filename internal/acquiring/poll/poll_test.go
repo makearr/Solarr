@@ -147,12 +147,14 @@ func newEnv(t *testing.T) *env {
 	}
 }
 
-func (e *env) job() *poll.Job {
+func (e *env) job() *poll.Job { return e.jobWith(func(*poll.Config) {}) }
+
+func (e *env) jobWith(change func(*poll.Config)) *poll.Job {
 	var driver download.Client = e.client
 	if e.driver != nil {
 		driver = e.driver
 	}
-	return poll.NewJob(poll.Config{
+	config := poll.Config{
 		Acquisitions: e.acquisitions, Sessions: e.sessions, Blocklist: e.blocklist, FS: e.fsys,
 		BlocklistDuplicates: func() bool { return e.blockDuplicates },
 		Physical:            library.NewPhysical(e.store), LibraryRoots: e.libraryRoots, Recycle: e.recycle,
@@ -180,7 +182,9 @@ func (e *env) job() *poll.Job {
 			e.speeds = append(e.speeds, fmt.Sprintf("%d:%d:%d", downloaderID, sizeBytes, seconds))
 		},
 		Clock: e.clock, Logger: cmpLogger(e.logger),
-	})
+	}
+	change(&config)
+	return poll.NewJob(config)
 }
 
 func cmpLogger(logger *slog.Logger) *slog.Logger {
@@ -810,6 +814,124 @@ func TestPoll_AUnitHeldWithItsWorkIsNotImported(t *testing.T) {
 	e.run(t)
 	if got := e.state(t, sent.ID); got.State != poll.StateImporting || got.LastError != poll.WaitingForReview || len(e.client.removed) != 0 {
 		t.Errorf("= %s %q, removed %v; want IMPORTING waiting for review, nothing removed", got.State, got.LastError, e.client.removed)
+	}
+}
+
+// A download that turns out to be another album is kept, never grabbed again, and the wanted album is searched again.
+func TestPoll_ADownloadThatIsAnotherAlbumIsBlocklistedAndSearchedAgain(t *testing.T) {
+	for name, test := range map[string]struct{ sameLevel, wanted, mismatch bool }{
+		"another album":    {sameLevel: true, mismatch: true},
+		"the wanted album": {sameLevel: true, wanted: true},
+		"a type that places below the wanted work": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			sent := e.send(t, "nzo-1")
+			sessionID, unitID := e.finishImport(t, sent, false, library.UnitCommit)
+			item, err := library.NewDesired(e.store).Get(t.Context(), *sent.DesiredItemID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			others, err := library.NewIdentity(e.store).ResolveWorks(t.Context(), e.clock.Now(), []library.WorkLink{{
+				Provider: "musicbrainz:release-group", ExternalID: "rg-other", Confidence: 1,
+				Work: library.WorkIdentity{MediaType: "music", CanonicalTitle: "Zanuvode Heka"},
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			other := others[0]
+			if test.wanted {
+				other = item.WorkID
+			}
+			if err := e.sessions.SetUnitDecisions(t.Context(), sessionID, []library.UnitDecision{{UnitID: unitID, Decision: library.UnitCommit, WorkID: &other}}); err != nil {
+				t.Fatal(err)
+			}
+			// An earlier failure of another kind is not an earlier mismatch.
+			if _, err := e.blocklist.Create(t.Context(), library.NewBlocklistEntry{
+				GUID: "guid-older", DesiredItemID: &item.ID, Reason: library.BlocklistImportFailed, Source: library.BlocklistSourceAuto, CreatedAt: 1,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			job := e.jobWith(func(config *poll.Config) {
+				config.Wanted = func(context.Context, int64) (int64, bool) { return item.WorkID, test.sameLevel }
+				config.Title = func(context.Context, int64) string { return "Zanuvode Heka" }
+			})
+			if err := job.Run(t.Context(), jobs.Job{Type: poll.JobType}); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			note, searched := "", []int64(nil)
+			if test.mismatch {
+				note, searched = poll.OtherWork+": Zanuvode Heka", []int64{*sent.DesiredItemID}
+			}
+			told := "download.imported nzo-1 " + note
+			if got := e.state(t, sent.ID); !slices.Equal(e.history, []string{told}) || !slices.Equal(e.searched, searched) {
+				t.Errorf("= %s, history %q, searched %v; want %q, searched %v", got.State, e.history, e.searched, told, searched)
+			}
+			indexerID := int64(3)
+			got, err := e.blocklist.IsBlocked(t.Context(), &indexerID, "guid-nzo-1", "", e.clock.Now().Unix())
+			if err != nil || got != test.mismatch {
+				t.Errorf("blocklisted = %v, %v; want %v", got, err, test.mismatch)
+			}
+		})
+	}
+}
+
+// Releases sharing a wrong name must not be imported one after another: from the second the item waits.
+func TestPoll_ASecondMismatchWaitsInsteadOfSearchingAtOnce(t *testing.T) {
+	e := newEnv(t)
+	first := e.send(t, "nzo-1")
+	item, err := library.NewDesired(e.store).Get(t.Context(), *first.DesiredItemID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	others, err := library.NewIdentity(e.store).ResolveWorks(t.Context(), e.clock.Now(), []library.WorkLink{{
+		Provider: "musicbrainz:release-group", ExternalID: "rg-other", Confidence: 1,
+		Work: library.WorkIdentity{MediaType: "music", CanonicalTitle: "Zanuvode Heka"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var postponed []string
+	job := e.jobWith(func(config *poll.Config) {
+		config.Wanted = func(context.Context, int64) (int64, bool) { return item.WorkID, true }
+		config.Postpone = func(_ context.Context, itemID, mismatches int64) error {
+			postponed = append(postponed, fmt.Sprintf("%d after %d", itemID, mismatches))
+			return nil
+		}
+	})
+	indexerID := int64(3)
+	for _, ref := range []string{"nzo-1", "nzo-2"} {
+		sent := first
+		if ref != first.DownloadClientRef {
+			sent, err = e.acquisitions.Create(t.Context(), library.NewAcquisition{
+				DesiredItemID: &item.ID, IndexerID: &indexerID, CandidateGUID: "guid-" + ref, CandidateTitle: "Heka - Zanuvode",
+				DownloaderID: 1, DownloadClientRef: ref, Protocol: "usenet", State: poll.StateQueued,
+				CreatedAt: 1, UpdatedAt: 1, ContentHash: "nzb:content-" + ref,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		sessionID, unitID := e.finishImport(t, sent, false, library.UnitCommit)
+		if err := e.sessions.SetUnitDecisions(t.Context(), sessionID, []library.UnitDecision{{UnitID: unitID, Decision: library.UnitCommit, WorkID: &others[0]}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := job.Run(t.Context(), jobs.Job{Type: poll.JobType}); err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+	}
+	if want := []int64{item.ID}; !slices.Equal(e.searched, want) {
+		t.Errorf("searched %v, want %v", e.searched, want)
+	}
+	entries, err := e.blocklist.List(t.Context(), 0, 10)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("blocklist = %+v, %v; want both releases", entries, err)
+	}
+	if want := fmt.Sprintf(`{"code":"identity_mismatch","wanted":%d,"identifiedAs":%d}`, item.WorkID, others[0]); entries[0].DetailJSON != want {
+		t.Errorf("record = %s, want %s", entries[0].DetailJSON, want)
+	}
+	if want := []string{fmt.Sprintf("%d after 2", item.ID)}; !slices.Equal(postponed, want) {
+		t.Errorf("postponed %v, want %v", postponed, want)
 	}
 }
 

@@ -169,7 +169,8 @@ func TestAdder_RefusesAnAudioDramaAndAnAudiobookButAddsAnAlbumOfSongs(t *testing
 
 type searchingSource struct {
 	fakeSource
-	found []musicbrainz.ReleaseGroupMatch
+	found   []musicbrainz.ReleaseGroupMatch
+	artists []musicbrainz.ArtistMatch
 }
 
 func (s *searchingSource) SearchReleaseGroupsByQuery(context.Context, string, int) ([]musicbrainz.ReleaseGroupMatch, error) {
@@ -193,5 +194,58 @@ func TestAdder_LookupMarksAnAudioDramaAndLeavesSongsUnmarked(t *testing.T) {
 	}
 	if want := []string{"", media.RefusalSpokenWord, media.RefusalSpokenWord}; !reflect.DeepEqual(refusals, want) {
 		t.Errorf("refusals = %q, want %q", refusals, want)
+	}
+}
+
+func TestAdder_LookupPutsStandInsBelowWhatWasAskedFor(t *testing.T) {
+	found := func(mbid, title, credit string) musicbrainz.ReleaseGroupMatch {
+		return musicbrainz.ReleaseGroupMatch{ReleaseGroup: musicbrainz.ReleaseGroup{MBID: mbid, Title: title}, ArtistCredit: credit}
+	}
+	source := &searchingSource{found: []musicbrainz.ReleaseGroupMatch{
+		found("rg-tribute", "Velvet Quarry", "The Fenwick Tribute Band"),
+		found("rg-karaoke", "Velvet Quarry (Karaoke)", "Various Artists"),
+		found("rg-again", "Velvet Quarry (Re-Recorded)", "Orla Fenwick"),
+		found("rg-studio", "Velvet Quarry", "Orla Fenwick"),
+		found("rg-covers", "Covers", "Orla Fenwick"),
+	}}
+	adder, _, _, _ := newAdder(t, source)
+	order := func(query string) []string {
+		got, err := adder.LookupWorks(t.Context(), media.AddLookup{CategoryID: addLibraryID, Kind: music.AddKindAlbum, Query: query, Limit: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, candidate := range got {
+			ids = append(ids, candidate.ExternalID)
+		}
+		return ids
+	}
+	for query, want := range map[string][]string{
+		"velvet quarry":         {"rg-studio", "rg-covers", "rg-tribute", "rg-karaoke", "rg-again"},
+		"velvet quarry tribute": {"rg-tribute", "rg-studio", "rg-covers", "rg-karaoke", "rg-again"},
+	} {
+		if got := order(query); !reflect.DeepEqual(got, want) {
+			t.Errorf("order for %q = %q, want %q", query, got, want)
+		}
+	}
+}
+
+func (s *searchingSource) SearchArtists(context.Context, string, int) ([]musicbrainz.ArtistMatch, error) {
+	return s.artists, nil
+}
+
+func TestAdder_LookupPutsATributeArtistBelowTheArtist(t *testing.T) {
+	source := &searchingSource{artists: []musicbrainz.ArtistMatch{
+		{Artist: musicbrainz.Artist{MBID: "a-tribute", Name: "The Fenwicks", Disambiguation: "tribute act"}},
+		{Artist: musicbrainz.Artist{MBID: "a-real", Name: "Orla Fenwick"}},
+	}}
+	adder, _, _, _ := newAdder(t, source)
+	got, err := adder.LookupWorks(t.Context(), media.AddLookup{CategoryID: addLibraryID, Kind: music.AddKindArtist, Query: "fenwick", Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{got[0].ExternalID, got[1].ExternalID}
+	if want := []string{"a-real", "a-tribute"}; !reflect.DeepEqual(ids, want) {
+		t.Errorf("order = %q, want %q", ids, want)
 	}
 }

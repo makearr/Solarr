@@ -435,3 +435,22 @@ func TestObserve_ATrackWhoseAlbumArtistFindsNothingIsSearchedByItsOwnArtist(t *t
 		t.Errorf("identified as %q, want rg-levels", got)
 	}
 }
+
+// An instrumental runs as long as the song: a title search never takes one for the other.
+func TestObserve_ASungRecordingIsNotTheFilesInstrumental(t *testing.T) {
+	rgOwn := musicbrainz.ReleaseGroup{MBID: "rg-own", Title: "Invented Record", PrimaryType: "Album", FirstReleaseDate: "2011-01-01"}
+	tracks := fakeTrackLookup{searches: map[string][]musicbrainz.RecordingMatch{
+		"Lefite/Invented Song": {{RecordingMBID: "rec-sung", Title: "Invented Song", ArtistCredit: "Lefite", DurationMs: 200000,
+			ReleaseGroups: []musicbrainz.ReleaseGroup{rgOwn}}},
+	}}
+	consumer, opened, fsys := newTrackConsumer(t, &fakeAlbumLookup{}, nil, tracks)
+	relPath := "Lefite/Loose/01.m4a"
+	file := untaggedTrack(t, fsys, relPath, "Lefite", "Loose", "Invented Song (Instrumental)", 200)
+
+	if err := consumer.Observe(t.Context(), settings.RootFolder{ID: 1, Path: testRoot, Online: true}, 0, []scan.Observed{file}); err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	if got := releaseGroupOf(t, opened, relPath); got != "" {
+		t.Errorf("identified as %q, want nothing", got)
+	}
+}

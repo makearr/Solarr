@@ -9,6 +9,11 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - A lossless file made from an MP3 of about 128 kbps is ranked as that: it never meets a lossless target, and a real MP3 320 beats it.
 - A download that is cut short, mostly silence or a damaged lossless file waits in review, its release is not taken again and another is searched for; each of the three holds can be switched off per library.
 - Manage > Files > Findings lists these problems with what was measured. "Fix all safe" replaces damaged and cut-short files (measured again first, to the recycle bin, blocked, wanted again); other findings are fixed only when you choose them; findings can be dismissed and a fix undone. Keys: j/k to move, f to fix, d to dismiss.
+- Folders whose album tags say little are identified by the ISRC codes (and Spotify links, with your Spotify credential) their files carry.
+- A music download that turns out to be another album is still imported, but the release is blocklisted and the wanted album is searched again (after a second such download only later); History says what it turned out to be.
+- Searching for music to add lists tributes, karaoke and re-recordings below the originals, unless you search for them.
+- Names in other writing systems no longer count against a match: a Japanese, Chinese or Russian spelling beside a Latin one is treated as unknown, artist aliases are used when judging releases, and fullwidth, Traditional Chinese and kana spellings are recognised.
+- Matching tells recordings apart better: an instrumental, karaoke, remix or other mix is no longer taken for the song (nor a tribute or karaoke act for the artist, or "Vol. 3" for "Vol. 2"), while remasters, dash-written versions ("Song - Live") and live albums are still recognised.
 - Tags are written to a copy that replaces the file only when its audio is unchanged (Settings > Libraries > Naming and tags, on by default). Without block cloning this writes each tagged file once more.
 - Fixed: tags could not be written into AIFF files at all.
 - Fixed: an episode whose file is gone from the library could not be imported again; the import took the missing file for a copy it still holds.

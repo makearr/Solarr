@@ -2,6 +2,7 @@ package music_test
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/media/music"
@@ -376,6 +377,48 @@ func TestStripDiscSuffix(t *testing.T) {
 		stripped, disc := music.StripDiscSuffix(title)
 		if stripped != want[0] || disc != want[1] {
 			t.Errorf("%q = %q, %d; want %v", title, stripped, disc, want)
+		}
+	}
+}
+
+// A part naming a version is never filled by a file without it; a file naming more than a plain part fills it,
+// after the part's own recording.
+func TestAlign_VersionWords(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		parts []string
+		files []music.TrackFile
+		want  []int64
+	}{
+		{"the plain song is not its instrumental", []string{"Invented Song (Instrumental)"},
+			[]music.TrackFile{{MediaObjectID: 1, Disc: 1, Track: 1, Title: "Invented Song"}}, []int64{0}},
+		{"nor by title alone", []string{"Invented Song (Instrumental)"},
+			[]music.TrackFile{{MediaObjectID: 1, Title: "Invented Song"}}, []int64{0}},
+		{"a tagged edit fills the plain part at its place", []string{"Invented Song"},
+			[]music.TrackFile{{MediaObjectID: 1, Disc: 1, Track: 1, Title: "Invented Song (Radio Edit)"}}, []int64{1}},
+		{"a live part takes the bare file", []string{"Invented Song (Live)"},
+			[]music.TrackFile{{MediaObjectID: 1, Disc: 1, Track: 1, Title: "Invented Song"}}, []int64{1}},
+		{"each version takes its own part", []string{"Invented Song (Instrumental)", "Invented Song"},
+			[]music.TrackFile{{MediaObjectID: 1, Title: "Invented Song"}, {MediaObjectID: 2, Title: "Invented Song (Instrumental)"}},
+			[]int64{2, 1}},
+		{"the part's own recording beats a closer spelling of another", []string{"Invented Song"},
+			[]music.TrackFile{{MediaObjectID: 1, Title: "Invented Song (Demo)"}, {MediaObjectID: 2, Title: "Inwented Sonk"}},
+			[]int64{2}},
+	} {
+		var parts []music.Part
+		for i, title := range test.parts {
+			parts = append(parts, part(fmt.Sprintf("disc1:track%d", i+1), title, ""))
+		}
+		var got []int64
+		for _, aligned := range music.Align(parts, test.files).Parts {
+			id := int64(0)
+			if aligned.File != nil {
+				id = aligned.File.MediaObjectID
+			}
+			got = append(got, id)
+		}
+		if !slices.Equal(got, test.want) {
+			t.Errorf("%s: parts took %v, want %v", test.name, got, test.want)
 		}
 	}
 }

@@ -188,6 +188,21 @@ When code is incorporated, record it as:
 - Files:  <where it lives in this repository>
 ```
 
+### Matching thresholds and word tables — from SoulSync (MIT)
+
+- Source: `github.com/Nezreka/SoulSync`, `main`, read 2026-12-24. Copyright (c) the SoulSync authors, MIT licence.
+- Taken, as data only, the code being written fresh in Go:
+  - `core/text/title_match.py`, `core/matching_engine.py`, `core/matching/version_mismatch.py`: the version words that
+    name another recording, the dash-tail rules (version word last, version words and padding only, a performance at a
+    venue), the padding and venue words, the Japanese, Chinese and Korean version words, the numbers-conflict rule, the
+    live-title exception, the words that mark a tribute, cover or karaoke act, and the length shares of another
+    recording (over 15 % and 10 s short, over 25 % and 30 s long).
+  - `core/matching_engine.py`: the Traditional to Simplified Chinese character pairs, the Cyrillic lookalike letter.
+  - `core/imports/exact_id_discovery.py`: at most five id lookups per folder, and the 0.6 share a release group must
+    hold to be recalled.
+- Files: `internal/media/music/exact_id.go`, `internal/identify/match/recording.go`, `internal/identify/match/derivative.go`,
+  `internal/identify/match/chinese.go`, `internal/identify/match/script.go`.
+
 ---
 
 ## Corpus data (not code)

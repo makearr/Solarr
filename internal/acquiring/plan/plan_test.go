@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -202,5 +203,12 @@ func TestDecideTheRSSWindowFollowsThePolicy(t *testing.T) {
 	item.RSSSeenAt = testNow.Add(-13 * time.Hour).Unix()
 	if got := Decide(item, narrow, testNow).Priority; got != gap {
 		t.Errorf("seen 13h ago with a 12h window: priority %d, want the gap's %d", got, gap)
+	}
+}
+
+func TestAfterFailureDelayDoublesUpToADay(t *testing.T) {
+	got := []time.Duration{AfterFailureDelay(1), AfterFailureDelay(2), AfterFailureDelay(3), AfterFailureDelay(9)}
+	if want := []time.Duration{6 * time.Hour, 12 * time.Hour, 24 * time.Hour, 24 * time.Hour}; !slices.Equal(got, want) {
+		t.Errorf("delays = %v, want %v", got, want)
 	}
 }

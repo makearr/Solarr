@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/makearr/Solarr/internal/identify/parse"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -44,6 +45,8 @@ func ReadLocalTrack(tags mediatool.Tags, measured mediatool.Measured, relPath st
 		Barcode:       barcodeDigits(tags.First("barcode", "upc")),
 		CatalogNumber: strings.TrimSpace(tags.First("catalognumber", "catalog", "labelno")),
 		TrackTotal:    trackTotal(tags.First("tracknumber", "track"), tags.First("tracktotal", "totaltracks")),
+		ISRC:          isrcCode(tags.First("isrc", "tsrc")),
+		SpotifyTrack:  spotifyTrack(tags),
 	}
 	if local.Track == 0 {
 		local.Disc, local.Track = stemDisc, stemTrack
@@ -163,4 +166,16 @@ func splitDiscTrack(number int) (disc, track int) {
 		return number / 100, number % 100
 	}
 	return 0, number
+}
+
+func isYear(word string) bool {
+	if len(word) != 4 || (!strings.HasPrefix(word, "19") && !strings.HasPrefix(word, "20")) {
+		return false
+	}
+	for _, r := range word {
+		if !unicode.IsDigit(r) {
+			return false
+		}
+	}
+	return true
 }

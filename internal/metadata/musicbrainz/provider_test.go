@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -1043,5 +1044,29 @@ func TestProvider_AnIDOneSourceLacksIsAskedOfASourceAddedLater(t *testing.T) {
 	order = []string{"direct", "proxy"}
 	if got, _, err := provider.Album(t.Context(), musicbrainz.PriorityEnrich, "kept", "kept-release"); err != nil || got.MBID != "kept" {
 		t.Errorf("Album with the second source = %+v, %v; want it found there", got, err)
+	}
+}
+
+func TestProvider_ISRCASourceWithoutTheCodePassesTheQuestionOn(t *testing.T) {
+	search := func(host, code string) string {
+		return "https://" + host + "/recording/?query=" + url.QueryEscape("isrc:"+code) + "&fmt=json&limit=25"
+	}
+	none := fakeResponse{status: http.StatusOK, body: `{"count": 0, "recordings": []}`}
+	transport := &fakeTransport{responses: map[string]fakeResponse{
+		search("mirror.invalid", "AABBB2400001"):      none,
+		search("musicbrainz.invalid", "AABBB2400001"): {status: http.StatusOK, body: directRecordingSearchBody},
+		search("mirror.invalid", "AABBB2400002"):      none,
+		search("musicbrainz.invalid", "AABBB2400002"): none,
+	}}
+	provider := newProvider(t,
+		musicbrainz.NewBrainzMash(newTestClient(t, transport, musicbrainz.BrainzMashName), "https://mirror.invalid"),
+		musicbrainz.NewDirect(newTestClient(t, transport, musicbrainz.DirectName), "https://musicbrainz.invalid"))
+
+	found, err := provider.ISRC(t.Context(), musicbrainz.PriorityIdentify, "AABBB2400001")
+	if err != nil || len(found) != 1 || found[0].RecordingMBID != "rec-tusa-behif-us" {
+		t.Errorf("ISRC = %+v, %v", found, err)
+	}
+	if _, err := provider.ISRC(t.Context(), musicbrainz.PriorityIdentify, "AABBB2400002"); !errors.Is(err, musicbrainz.ErrNotFound) {
+		t.Errorf("a code nowhere = %v, want ErrNotFound", err)
 	}
 }

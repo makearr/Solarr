@@ -10,6 +10,7 @@ import (
 // Key names a check; the web catalogue holds its words (finding.<key>.label and .verb).
 type Key string
 
+// The checks.
 const (
 	AudioCorrupt         Key = "audio_corrupt"
 	AudioTruncated       Key = "audio_truncated"
@@ -23,6 +24,7 @@ const (
 // confirmed, Review has nothing to do but look.
 type Nature string
 
+// The natures.
 const (
 	Safe        Nature = "safe"
 	Destructive Nature = "destructive"
@@ -32,6 +34,7 @@ const (
 // Action is what a fix does.
 type Action string
 
+// The actions.
 const (
 	NoAction Action = ""
 	// Replace recycles the file, blocks its bytes and its release and wants the item again.
@@ -41,6 +44,7 @@ const (
 // Category groups checks for the type filter.
 type Category string
 
+// The categories.
 const (
 	Audio Category = "audio"
 	Tags  Category = "tags"
@@ -79,6 +83,7 @@ func Lookup(key Key) (Check, bool) {
 // SubjectKind is what a finding is about.
 type SubjectKind string
 
+// The subjects.
 const (
 	SubjectFile       SubjectKind = "file"
 	SubjectWork       SubjectKind = "work"

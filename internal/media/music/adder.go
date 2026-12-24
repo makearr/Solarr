@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/spokenword"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
@@ -75,7 +77,24 @@ func (a Adder) LookupWorks(ctx context.Context, lookup media.AddLookup) ([]media
 	for i := range results {
 		results[i].LibraryID = held[results[i].ExternalID]
 	}
+	standInsLast(lookup.Query, results)
 	return results, nil
+}
+
+// standInsLast moves tributes, karaoke and re-recordings the query did not ask for below the rest; none is dropped.
+func standInsLast(query string, results []media.AddCandidate) {
+	rank := func(candidate media.AddCandidate) int {
+		title, credit := candidate.Title, candidate.Subtitle
+		if candidate.Kind == AddKindArtist {
+			// An artist's subtitle is a disambiguation, which describes the act rather than names it.
+			title, credit = "", candidate.Title+" "+candidate.Subtitle
+		}
+		if match.StandIn(query, title, credit) {
+			return 1
+		}
+		return 0
+	}
+	slices.SortStableFunc(results, func(a, b media.AddCandidate) int { return rank(a) - rank(b) })
 }
 
 // spokenGenreTraits are the genres an audiobook library's rules read a spoken recording by: audio dramas, and children's ones.
@@ -109,6 +128,7 @@ func (a Adder) searchArtists(ctx context.Context, query string, limit int) ([]me
 	for i := range results {
 		results[i].LibraryID = known[results[i].ExternalID]
 	}
+	standInsLast(query, results)
 	return results, nil
 }
 

@@ -101,26 +101,8 @@ func (m Matcher) trackPass(ctx context.Context, out *batchResult, files []pendin
 // "A Mobanif Finuv (You Rinu Me Nucu Like)" is its "(You Rinu Me Nucu Like) A Mobanif Finuv".
 func onAlbum(title Claim, albumTitles []string) bool {
 	return title.present() && slices.ContainsFunc(albumTitles, func(track string) bool {
-		return match.EditPenalty(title.Value, track) <= trackTitlePenalty ||
-			sameTrackTitle(title.Value, track) && versionOf(title.Value) == versionOf(track)
+		return sameTrackTitle(title.Value, track) && !match.AnotherRecording(title.Value, track, match.VouchAudio)
 	})
-}
-
-// versionWords mark a bracketed qualifier as another recording of the song, not a description of it.
-var versionWords = []string{"mix", "remix", "live", "instrumental", "acapella", "a cappella", "demo", "karaoke", "dub", "acoustic", "unplugged"}
-
-// versionOf is the version words a title's qualifiers carry, sorted, "" for the song itself.
-func versionOf(title string) string {
-	_, qualifiers := splitQualifiers(title)
-	qualifiers = strings.ToLower(qualifiers)
-	var found []string
-	for _, word := range versionWords {
-		if strings.Contains(qualifiers, word) && !slices.Contains(found, word) {
-			found = append(found, word)
-		}
-	}
-	slices.Sort(found)
-	return strings.Join(found, " ")
 }
 
 // albumTitles are the track titles of every release of the given release groups, from the cache
@@ -158,12 +140,14 @@ func (m Matcher) recordingsFor(ctx context.Context, file pendingFile, local Loca
 		recording, err := m.tracks.Recording(ctx, musicbrainz.PriorityIdentify, mbid)
 		// A fingerprint's link to a song of another title is a wrong link, not this file (a live
 		// "Zacami of Lupidegep" named for "Tusa I'fi Zoke", 2026-09-27).
-		if err == nil && len(recording.ReleaseGroups) > 0 && (!local.Title.present() || sameTrackTitle(local.Title.Value, recording.Title)) {
+		if err == nil && len(recording.ReleaseGroups) > 0 && (!local.Title.present() || sameTrackTitle(local.Title.Value, recording.Title) ||
+			match.Incomparable(local.Title.Value, recording.Title)) {
 			known = append(known, recording)
 		}
 	}
 	exact := slices.ContainsFunc(known, func(r musicbrainz.RecordingMatch) bool {
-		return !local.Title.present() || match.EditPenalty(local.Title.Value, r.Title) <= trackTitlePenalty
+		return !local.Title.present() || match.EditPenalty(local.Title.Value, r.Title) <= trackTitlePenalty &&
+			!match.AnotherRecording(local.Title.Value, r.Title, match.VouchAudio)
 	})
 	if exact {
 		return known, trackKnownConfidence, false
@@ -188,7 +172,7 @@ func (m Matcher) searchedRecordings(ctx context.Context, local LocalTrack) ([]mu
 	// The search only has to bring the candidate: the title without its qualifiers and the first credited artist, since
 	// the phrase must match MusicBrainz's own spelling. Every local check below still decides.
 	title := local.Title.Value
-	if core := titleCore(title); core != "" {
+	if core := match.SongCore(title); core != "" {
 		title = core
 	}
 	fitting, err := m.searchFitting(ctx, local, local.Artist.Value, title)
@@ -210,6 +194,8 @@ func (m Matcher) searchFitting(ctx context.Context, local LocalTrack, artist, ti
 		length := time.Duration(recording.DurationMs) * time.Millisecond
 		if recording.DurationMs > 0 && (length-local.Duration).Abs() <= trackLengthTolerance &&
 			sameTrackTitle(local.Title.Value, recording.Title) &&
+			// Titles and a length are all a search has: an instrumental runs as long as the song.
+			!match.AnotherRecording(local.Title.Value, recording.Title, match.VouchLength) &&
 			artistPenalty(artist, recording.ArtistCredit) <= maxArtistPenalty {
 			fitting = append(fitting, recording)
 		}
@@ -259,9 +245,13 @@ func homeGroup(
 		return 1
 	}
 	// A recording titled exactly as the file beats one matching only without its qualifiers:
-	// "Masosa All the Sece" is not its instrumental.
+	// "Masosa All the Sece" is not its instrumental. Nor is one of a length far off the file's.
 	qualified := func(recording musicbrainz.RecordingMatch) int {
-		if !local.Title.present() || match.EditPenalty(local.Title.Value, recording.Title) <= trackTitlePenalty {
+		if match.AnotherLength(local.Duration, time.Duration(recording.DurationMs)*time.Millisecond) {
+			return 2
+		}
+		if !local.Title.present() || match.EditPenalty(local.Title.Value, recording.Title) <= trackTitlePenalty &&
+			!match.AnotherRecording(local.Title.Value, recording.Title, match.VouchAudio) {
 			return 0
 		}
 		return 1
@@ -281,39 +271,7 @@ func homeGroup(
 
 // sameTrackTitle is one song's title however it is qualified: "Pimeku (radio edit)" is "Levels".
 func sameTrackTitle(a, b string) bool {
-	if match.EditPenalty(a, b) <= trackTitlePenalty {
-		return true
-	}
-	coreA, coreB := titleCore(a), titleCore(b)
-	return coreA != "" && coreB != "" && match.EditPenalty(coreA, coreB) <= trackTitlePenalty
-}
-
-// titleCore is a title without its bracketed qualifiers.
-func titleCore(title string) string {
-	core, _ := splitQualifiers(title)
-	return core
-}
-
-// splitQualifiers separates a title from the text inside its brackets.
-func splitQualifiers(title string) (core, qualifiers string) {
-	var outside, inside strings.Builder
-	depth := 0
-	for _, r := range title {
-		switch r {
-		case '(', '[', '{':
-			depth++
-			inside.WriteRune(' ')
-		case ')', ']', '}':
-			depth = max(0, depth-1)
-		default:
-			if depth == 0 {
-				outside.WriteRune(r)
-			} else {
-				inside.WriteRune(r)
-			}
-		}
-	}
-	return strings.TrimSpace(outside.String()), strings.TrimSpace(inside.String())
+	return match.SongPenalty(a, b) <= trackTitlePenalty
 }
 
 // compareDates orders partial dates earliest first, an unknown date last.

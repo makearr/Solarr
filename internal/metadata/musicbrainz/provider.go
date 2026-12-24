@@ -68,6 +68,7 @@ const (
 	cacheKindArtistSearch = "musicbrainz:artist-search"
 	// cacheKindReleaseGroupOf is the release group a release belongs to, keyed on the release's MBID.
 	cacheKindReleaseGroupOf = "musicbrainz:release-group-of"
+	cacheKindISRC           = "musicbrainz:isrc"
 )
 
 // Provider is ADR-29 end to end: sources in priority order with fall-through (ADR-13's breaker skips a down source) and a permanent cache in front.
@@ -258,10 +259,13 @@ func firstAnswer[C, T any](
 // release group and leaves the release out, where direct MusicBrainz answers 404.
 var errReleaseNotInGroup = errors.New("release not under its release group")
 
+// errNoISRC is a source holding no recording with a release under an ISRC.
+var errNoISRC = errors.New("no recording under the isrc")
+
 // notFound reports a source answering that the id itself does not exist.
 func notFound(err error) bool {
 	var statusErr *httpx.StatusError
-	return errors.As(err, &statusErr) && statusErr.Status == http.StatusNotFound || errors.Is(err, errReleaseNotInGroup)
+	return errors.As(err, &statusErr) && statusErr.Status == http.StatusNotFound || errors.Is(err, errReleaseNotInGroup) || errors.Is(err, errNoISRC)
 }
 
 // Search answers a release-group text search, cache first, trying only Searcher sources (ADR-29's proxy is not one), so it silently has fewer sources than Album.
@@ -361,6 +365,17 @@ func (p Provider) Recording(ctx context.Context, priority Priority, mbid string)
 	}
 	return through(ctx, p, priority, call, func(ctx context.Context, source RecordingLookup) (RecordingMatch, error) {
 		return source.Recording(ctx, mbid)
+	})
+}
+
+// ISRC answers the recordings an ISRC names with their release groups, cache first; ErrNotFound when no source holds it.
+func (p Provider) ISRC(ctx context.Context, priority Priority, isrc string) ([]RecordingMatch, error) {
+	call := lookup{
+		kind: cacheKindISRC, key: isrc, what: "isrc " + isrc, notFoundWhenAll404: true,
+		noSource: fmt.Errorf("%w: search recordings by isrc %s", ErrNoCapableSource, isrc),
+	}
+	return through(ctx, p, priority, call, func(ctx context.Context, source ISRCLookup) ([]RecordingMatch, error) {
+		return source.ISRC(ctx, isrc)
 	})
 }
 

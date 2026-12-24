@@ -808,3 +808,34 @@ func TestDirect_ArtistVideosListsRecordingsAndLiveGroupsWithAVideoRelease(t *tes
 		t.Errorf("concerts = %+v, want %+v", got.Concerts, want)
 	}
 }
+
+// An ISRC names recordings and their release groups; musicbrainz.org alone answers it.
+func TestDirect_ISRC(t *testing.T) {
+	search := func(code string) string {
+		return "https://musicbrainz.invalid/recording/?query=" + url.QueryEscape("isrc:"+code) + "&fmt=json&limit=25"
+	}
+	transport := &fakeTransport{responses: map[string]fakeResponse{
+		search("AABBB2400001"): {status: http.StatusOK, body: directRecordingSearchBody},
+		search("AABBB2400002"): {status: http.StatusOK, body: `{"count": 1, "recordings": [{"id": "rec-loose", "title": "Loose"}]}`},
+	}}
+	client := newTestClient(t, transport, musicbrainz.DirectName)
+	source, ok := musicbrainz.NewDirect(client, "https://musicbrainz.invalid").(musicbrainz.ISRCLookup)
+	if !ok {
+		t.Fatal("direct does not implement ISRCLookup")
+	}
+
+	found, err := source.ISRC(t.Context(), "AABBB2400001")
+	if err != nil || len(found) != 1 || found[0].RecordingMBID != "rec-tusa-behif-us" {
+		t.Fatalf("ISRC = %+v, %v", found, err)
+	}
+	var groups []string
+	for _, group := range found[0].ReleaseGroups {
+		groups = append(groups, group.MBID)
+	}
+	if want := []string{"rg-now", "rg-trauma"}; !slices.Equal(groups, want) {
+		t.Errorf("groups = %v, want %v", groups, want)
+	}
+	if found, err := source.ISRC(t.Context(), "AABBB2400002"); err == nil {
+		t.Errorf("a recording on no release is an answer: %+v", found)
+	}
+}

@@ -453,16 +453,39 @@ func (d direct) searchRecordings(ctx context.Context, artist, title, narrowing s
 	if artist != "" {
 		query += " AND artist:" + luceneQuoted(artist)
 	}
-	query += narrowing
-	requestURL := fmt.Sprintf("%s/recording/?query=%s&fmt=json&limit=%d", d.baseURL, url.QueryEscape(query), limit)
+	matches, err := d.recordingSearch(ctx, query+narrowing, limit)
+	if err != nil {
+		return nil, fmt.Errorf("musicbrainz: search recording %q/%q: %w", artist, title, err)
+	}
+	return matches, nil
+}
 
+func (d direct) recordingSearch(ctx context.Context, query string, limit int) ([]RecordingMatch, error) {
+	requestURL := fmt.Sprintf("%s/recording/?query=%s&fmt=json&limit=%d", d.baseURL, url.QueryEscape(query), limit)
 	var parsed directRecordingSearchResponse
 	if err := getJSON(ctx, d.client, requestURL, &parsed); err != nil {
-		return nil, fmt.Errorf("musicbrainz: search recording %q/%q: %w", artist, title, err)
+		return nil, err
 	}
 	matches := make([]RecordingMatch, len(parsed.Recordings))
 	for i, recording := range parsed.Recordings {
 		matches[i] = recording.toMatch()
+	}
+	return matches, nil
+}
+
+// isrcRecordings bounds the recordings read for one code, which names one in all but mistaken entries.
+const isrcRecordings = 25
+
+// ISRC implements ISRCLookup by the recording search: the /isrc resource answers no release groups.
+func (d direct) ISRC(ctx context.Context, isrc string) ([]RecordingMatch, error) {
+	matches, err := d.recordingSearch(ctx, "isrc:"+isrc, isrcRecordings)
+	if err != nil {
+		return nil, fmt.Errorf("musicbrainz: isrc %s: %w", isrc, err)
+	}
+	matches = slices.DeleteFunc(matches, func(match RecordingMatch) bool { return len(match.ReleaseGroups) == 0 })
+	if len(matches) == 0 {
+		// Not an answer: the next source is asked.
+		return nil, errNoISRC
 	}
 	return matches, nil
 }

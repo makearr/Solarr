@@ -84,6 +84,8 @@ type LocalTrack struct {
 	// as the file states it; each is empty or 0 when the file does not say.
 	Barcode, CatalogNumber string
 	TrackTotal             int
+	// ISRC names the recording; SpotifyTrack is the id of a Spotify link a tag carries.
+	ISRC, SpotifyTrack string
 	// FolderAlbum is the album the folder's name gives, searched and scored beside the tag's.
 	FolderAlbum string
 }
@@ -181,18 +183,22 @@ type pairScore struct {
 	costUntitled float64
 }
 
-// scorePair judges one file against one track; localCore and trackCore are their titles' neutralCore, worked out once per title.
+// scorePair judges one file against one track; localCore and trackCore are their titles' PressingCore, worked out once per title.
 func scorePair(local LocalTrack, track musicbrainz.Track, disc, absolute int, localCore, trackCore string) pairScore {
 	var d distance
 	score := pairScore{}
 	if local.Title.present() && track.Title != "" {
-		score.hasTitles = true
-		score.titlePenalty = match.EditPenalty(local.Title.Value, track.Title)
+		penalty, known := match.Compare(local.Title.Value, track.Title)
 		// "Song (2011 Remaster)" is "Song": a pressing's qualifier does not make another title.
 		if localCore != "" && trackCore != "" && (localCore != local.Title.Value || trackCore != track.Title) {
-			score.titlePenalty = min(score.titlePenalty, match.EditPenalty(localCore, trackCore))
+			corePenalty, coreKnown := match.Compare(localCore, trackCore)
+			penalty, known = min(penalty, corePenalty), known || coreKnown
 		}
-		d.add(dimensionTrackTitle, dampened(score.titlePenalty, local.Title.Provenance))
+		// Titles in two writing systems say nothing: length, place and recording speak alone.
+		if known {
+			score.hasTitles, score.titlePenalty = true, penalty
+			d.add(dimensionTrackTitle, dampened(penalty, local.Title.Provenance))
+		}
 	}
 	if local.Duration > 0 && track.DurationMs > 0 {
 		gap := (local.Duration - time.Duration(track.DurationMs)*time.Millisecond).Abs()
@@ -312,11 +318,11 @@ func fitTracklist(locals []LocalTrack, release musicbrainz.Release, ignoreTitles
 	}
 	localCores := make([]string, len(locals))
 	for i, local := range locals {
-		localCores[i] = neutralCore(local.Title.Value)
+		localCores[i] = match.PressingCore(local.Title.Value)
 	}
 	trackCores := make([]string, len(releaseTracks))
 	for j, track := range releaseTracks {
-		trackCores[j] = neutralCore(track.Title)
+		trackCores[j] = match.PressingCore(track.Title)
 	}
 	for i, local := range locals {
 		pairs[i] = make([]pairScore, len(tracks))
@@ -472,7 +478,7 @@ func playlistOnCompilation(locals []LocalTrack, facts folderFacts, score Release
 func addAlbumDimensions(d *distance, facts folderFacts, candidate AlbumCandidate) bool {
 	artistOK := true
 	if artist := facts.artist; artist.present() &&
-		!isVariousArtists(candidate) && candidate.ArtistCredit != "" {
+		!isVariousArtists(candidate) && candidate.ArtistCredit != "" && comparableArtist(artist.Value, candidate) {
 		penalty := artistPenalty(artist.Value, candidate.ArtistCredit)
 		if candidate.ArtistNames != "" {
 			penalty = min(penalty, artistPenalty(artist.Value, candidate.ArtistNames))
@@ -483,7 +489,7 @@ func addAlbumDimensions(d *distance, facts folderFacts, candidate AlbumCandidate
 		}
 		d.add(dimensionArtist, dampened(penalty, artist.Provenance))
 	}
-	if album := facts.album; album.present() {
+	if album := facts.album; album.present() && comparableAlbum(facts, candidate) {
 		d.add(dimensionAlbum, dampened(albumTitlePenalty(facts, candidate), album.Provenance))
 	}
 	// The files' date is compared with the pressing's. When they also carry a different original date, that is
@@ -517,9 +523,29 @@ func albumTitlePenalty(facts folderFacts, candidate AlbumCandidate) float64 {
 	return penalty
 }
 
+// comparableArtist says the artist the files give can be read against the candidate's credit or names.
+func comparableArtist(artist string, candidate AlbumCandidate) bool {
+	return !match.Incomparable(artist, candidate.ArtistCredit) || !match.Incomparable(artist, cmp.Or(candidate.ArtistNames, candidate.ArtistCredit))
+}
+
+// comparableAlbum says some title the files give can be read against the candidate's.
+func comparableAlbum(facts folderFacts, candidate AlbumCandidate) bool {
+	return slices.ContainsFunc(facts.albumTitles, func(title string) bool {
+		return title != "" && (!match.Incomparable(title, candidate.Release.Title) || !match.Incomparable(title, candidate.ReleaseGroup.Title))
+	})
+}
+
 // artistPenalty is the closest of the whole credit and each credited name, so "A & B"
 // still fits a folder tagged "A".
 func artistPenalty(local, credit string) float64 {
+	// A tribute or karaoke act is not the artist it is named after.
+	if match.DerivativeAct(local, credit) {
+		return 1
+	}
+	// A name in another writing system passes the gate and ranks below any that reads alike.
+	if match.Incomparable(local, credit) {
+		return maxArtistPenalty
+	}
 	best := match.EditPenalty(local, credit)
 	for _, name := range splitArtists(credit) {
 		best = min(best, match.EditPenalty(local, name))

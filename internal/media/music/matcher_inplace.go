@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media/works"
@@ -407,7 +408,7 @@ func sameAudio(recordings []acoustid.Recording, chosen acoustid.Recording) []str
 	for _, recording := range recordings {
 		if recording.MBID != chosen.MBID && !slices.Contains(mbids, recording.MBID) &&
 			strings.EqualFold(recording.Artist, chosen.Artist) && (recording.Duration-chosen.Duration).Abs() <= trackLengthTolerance &&
-			sameTrackTitle(recording.Title, chosen.Title) {
+			sameTrackTitle(recording.Title, chosen.Title) && !match.AnotherRecording(chosen.Title, recording.Title, match.VouchAudio) {
 			mbids = append(mbids, recording.MBID)
 		}
 	}

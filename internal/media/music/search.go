@@ -207,6 +207,8 @@ type yardstick struct {
 	cutoffMet bool
 	// delay is the library's delay profile: the other protocol's releases wait (D16); zero is none.
 	delay judge.ProtocolDelay
+	// artistAliases are the other names of the wanted artist, a release may be filed under one.
+	artistAliases []string
 	// filters are the release rules this album is held against.
 	filters []judge.ReleaseFilter
 }
@@ -259,6 +261,14 @@ func (s Search) yardstickFor(ctx context.Context, item librarydb.DesiredItem) (y
 		target: target, albumTarget: albumTarget, rules: rules,
 		languagePolicy: languagePolicy, preferPropers: judge.PreferPropers(snapshot, item.CategoryID), delay: delay,
 	}
+	for _, credit := range detail.Credits {
+		if credit.Role == CreditRoleArtist {
+			if built.artistAliases, err = s.Works.PersonAliases(ctx, credit.PersonID); err != nil {
+				return yardstick{}, err
+			}
+			break
+		}
+	}
 	if s.ReleaseFilters != nil {
 		if built.filters, err = judge.WorkFilters(ctx, *s.ReleaseFilters, item.WorkID); err != nil {
 			return yardstick{}, err
@@ -306,7 +316,7 @@ func (j yardstick) evaluate(raws []indexer.RawItem, conn IndexerConn) []judge.Fi
 }
 
 func (j yardstick) judged(raws []indexer.RawItem, conn IndexerConn) []judge.Find {
-	finds := evaluateRawItems(raws, conn, j.target, j.albumTarget, j.wantedArtist, j.rules, j.languagePolicy, j.preferPropers)
+	finds := evaluateRawItems(raws, conn, j.target, j.albumTarget, j.wantedArtist, j.artistAliases, j.rules, j.languagePolicy, j.preferPropers)
 	j.delay.Apply(finds)
 	if j.cutoffMet {
 		for index := range finds {
@@ -394,7 +404,7 @@ func (s Search) BlocklistRelease(ctx context.Context, itemID, decisionID int64, 
 
 // evaluateRawItems parses, matches and scores one indexer's results, keeping only those under maxCandidateMatchDistance; a release that is plainly not this album is noise and never persisted.
 func evaluateRawItems(
-	raws []indexer.RawItem, conn IndexerConn, target, albumTarget match.Candidate, wantedArtist string,
+	raws []indexer.RawItem, conn IndexerConn, target, albumTarget match.Candidate, wantedArtist string, artistAliases []string,
 	rules []judge.RankedProfile, languagePolicy *score.LanguagePolicy, preferPropers bool,
 ) []judge.Find {
 	var accepted []judge.Find
@@ -404,7 +414,8 @@ func evaluateRawItems(
 		if rest, found := afterWantedArtist(raw.Title, wantedArtist); found && !strings.EqualFold(parsed.Identity.Artist, wantedArtist) {
 			parsed = parse.AlbumText(wantedArtist, rest)
 		}
-		if !sameArtist(parsed.Identity.Artist, wantedArtist) || videoRelease(raw.Title) {
+		if !sameArtist(parsed.Identity.Artist, wantedArtist, artistAliases...) || videoRelease(raw.Title) ||
+			match.DerivativeRelease(wantedArtist+" "+albumTarget.Title, raw.Title) {
 			continue
 		}
 		// The artist is gated above; comparing "artist - album" whole let the shared artist carry
@@ -498,12 +509,18 @@ func videoRelease(title string) bool { return videoMarkerRe.MatchString(title) }
 const maxArtistTypo = 0.3
 
 // sameArtist: a release or album naming no artist passes, as does a compilation; otherwise a name part must match in any searched spelling, the names be a typo apart, or the wanted name be followed by "and the ..."; a shared substring is not a name ("Air" is not "Air Supply").
-func sameArtist(released, wanted string) bool {
+func sameArtist(released, wanted string, aliases ...string) bool {
 	if released == "" || wanted == "" || strings.EqualFold(strings.TrimSpace(wanted), "Various Artists") {
 		return true
 	}
-	if match.EditPenalty(withoutLeadingThe(released), withoutLeadingThe(wanted)) <= maxArtistTypo {
+	// Two writing systems say nothing about each other; the album's title still has to match.
+	if match.Incomparable(released, wanted) {
 		return true
+	}
+	for _, name := range append([]string{wanted}, aliases...) {
+		if match.EditPenalty(withoutLeadingThe(released), withoutLeadingThe(name)) <= maxArtistTypo {
+			return true
+		}
 	}
 	for _, credited := range splitArtists(released) {
 		for _, asked := range splitArtists(wanted) {

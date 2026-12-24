@@ -174,6 +174,32 @@ func (c Client) FindAlbum(ctx context.Context, artist, title string) (Album, err
 	return Album{}, ErrNotFound
 }
 
+// SpotifyTrack is the ISRC of one track and the UPC of the album Spotify files it under.
+func (c Client) SpotifyTrack(ctx context.Context, id string) (isrc, upc string, err error) {
+	var track struct {
+		ExternalIDs struct {
+			ISRC string `json:"isrc"`
+		} `json:"external_ids"`
+		Album struct {
+			ID string `json:"id"`
+		} `json:"album"`
+	}
+	if err := c.get(ctx, apiURL+"/tracks/"+url.PathEscape(id), &track); err != nil {
+		return "", "", wrap("track "+id, err)
+	}
+	var album struct {
+		ExternalIDs struct {
+			UPC string `json:"upc"`
+		} `json:"external_ids"`
+	}
+	if track.Album.ID != "" {
+		if err := c.get(ctx, apiURL+"/albums/"+url.PathEscape(track.Album.ID), &album); err != nil {
+			return "", "", wrap("album "+track.Album.ID, err)
+		}
+	}
+	return track.ExternalIDs.ISRC, album.ExternalIDs.UPC, nil
+}
+
 func wrap(what string, err error) error {
 	if errors.Is(err, ErrNoKey) {
 		return err
