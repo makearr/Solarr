@@ -3289,6 +3289,30 @@ func (e RequestState) Valid() bool {
 	}
 }
 
+// Defines values for RestorePreviewKey.
+const (
+	RestorePreviewKeyDifferent  RestorePreviewKey = "different"
+	RestorePreviewKeyFromBackup RestorePreviewKey = "from_backup"
+	RestorePreviewKeySame       RestorePreviewKey = "same"
+	RestorePreviewKeyUnknown    RestorePreviewKey = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the RestorePreviewKey enum.
+func (e RestorePreviewKey) Valid() bool {
+	switch e {
+	case RestorePreviewKeyDifferent:
+		return true
+	case RestorePreviewKeyFromBackup:
+		return true
+	case RestorePreviewKeySame:
+		return true
+	case RestorePreviewKeyUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RetagFileSkip.
 const (
 	RetagFileSkipEmpty      RetagFileSkip = ""
@@ -12469,6 +12493,41 @@ type RequestView struct {
 	WorkId *int64 `json:"work_id,omitempty"`
 }
 
+// RestoreDatabase defines model for RestoreDatabase.
+type RestoreDatabase struct {
+	Name   string `json:"name"`
+	Schema int    `json:"schema"`
+}
+
+// RestorePreview defines model for RestorePreview.
+type RestorePreview struct {
+	Databases []RestoreDatabase `json:"databases"`
+	Key       RestorePreviewKey `json:"key"`
+
+	// Problems Why it cannot be restored; none means it can.
+	Problems []string   `json:"problems"`
+	TakenAt  *time.Time `json:"taken_at,omitempty"`
+
+	// Version The build that made the backup; absent for an older bundle.
+	Version *string `json:"version,omitempty"`
+}
+
+// RestorePreviewKey defines model for RestorePreview.Key.
+type RestorePreviewKey string
+
+// RestoreStatus defines model for RestoreStatus.
+type RestoreStatus struct {
+	// Pending A restore waits for the next start.
+	Pending       bool            `json:"pending"`
+	Preview       *RestorePreview `json:"preview,omitempty"`
+	UploadedBytes int64           `json:"uploaded_bytes"`
+}
+
+// RestoreUpload defines model for RestoreUpload.
+type RestoreUpload struct {
+	UploadedBytes int64 `json:"uploaded_bytes"`
+}
+
 // RetagFile defines model for RetagFile.
 type RetagFile struct {
 	Changes []struct {
@@ -16347,6 +16406,18 @@ type ListLogsParams struct {
 // ListLogsParamsLevel defines parameters for ListLogs.
 type ListLogsParamsLevel string
 
+// ScheduleRestoreJSONBody defines body for ScheduleRestore for application/json ContentType.
+type ScheduleRestoreJSONBody struct {
+	// AcceptUnreadableSecrets Restore although stored passwords and keys cannot be read.
+	AcceptUnreadableSecrets *bool `json:"accept_unreadable_secrets,omitempty"`
+}
+
+// UploadRestoreParams defines parameters for UploadRestore.
+type UploadRestoreParams struct {
+	// Offset Bytes already held; 0 starts over.
+	Offset int64 `form:"offset" json:"offset"`
+}
+
 // ListTagsParams defines parameters for ListTags.
 type ListTagsParams struct {
 	GenreTree *string `form:"genre_tree,omitempty" json:"genre_tree,omitempty"`
@@ -17488,6 +17559,9 @@ type BuildDiagnosticsJSONRequestBody BuildDiagnosticsJSONBody
 
 // ReportClientErrorJSONRequestBody defines body for ReportClientError for application/json ContentType.
 type ReportClientErrorJSONRequestBody = ClientError
+
+// ScheduleRestoreJSONRequestBody defines body for ScheduleRestore for application/json ContentType.
+type ScheduleRestoreJSONRequestBody ScheduleRestoreJSONBody
 
 // CreateTagJSONRequestBody defines body for CreateTag for application/json ContentType.
 type CreateTagJSONRequestBody CreateTagJSONBody
@@ -18925,6 +18999,9 @@ type ServerInterface interface {
 	// DownloadLatestBackup Download the newest backup bundle. Administrator only.
 	// (GET /system/backups/latest)
 	DownloadLatestBackup(w http.ResponseWriter, r *http.Request)
+	// DownloadBackupWithoutKey Download the newest backup bundle with the encryption key removed. Administrator only.
+	// (GET /system/backups/latest-without-key)
+	DownloadBackupWithoutKey(w http.ResponseWriter, r *http.Request)
 	// BuildDiagnostics Gather a redacted diagnostics bundle to read before downloading. Nothing is sent anywhere.
 	// (POST /system/diagnostics)
 	BuildDiagnostics(w http.ResponseWriter, r *http.Request)
@@ -18949,6 +19026,21 @@ type ServerInterface interface {
 	// ReviewLogProblem Mark a problem seen until it happens again.
 	// (POST /system/logs/problems/{id}/reviewed)
 	ReviewLogProblem(w http.ResponseWriter, r *http.Request, id string)
+	// CancelRestore Drop the upload and a scheduled restore. Administrator only.
+	// (DELETE /system/restore)
+	CancelRestore(w http.ResponseWriter, r *http.Request)
+	// GetRestore Where a restore stands. Administrator only.
+	// (GET /system/restore)
+	GetRestore(w http.ResponseWriter, r *http.Request)
+	// ScheduleRestore Back up the current databases and restore the checked upload at the next start. Administrator only.
+	// (POST /system/restore)
+	ScheduleRestore(w http.ResponseWriter, r *http.Request)
+	// CheckRestore Unpack and check the upload; nothing current is touched. Administrator only.
+	// (POST /system/restore/check)
+	CheckRestore(w http.ResponseWriter, r *http.Request)
+	// UploadRestore Upload one chunk (at most 8 MiB) of a backup bundle. Administrator only.
+	// (PUT /system/restore/upload)
+	UploadRestore(w http.ResponseWriter, r *http.Request, params UploadRestoreParams)
 	// ListTags The tag tree, every genre tree's and the free labels, by name; genre tree narrows it to one ("" for the free labels).
 	// (GET /tags)
 	ListTags(w http.ResponseWriter, r *http.Request, params ListTagsParams)
@@ -21903,6 +21995,12 @@ func (_ Unimplemented) DownloadLatestBackup(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// DownloadBackupWithoutKey Download the newest backup bundle with the encryption key removed. Administrator only.
+// (GET /system/backups/latest-without-key)
+func (_ Unimplemented) DownloadBackupWithoutKey(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // BuildDiagnostics Gather a redacted diagnostics bundle to read before downloading. Nothing is sent anywhere.
 // (POST /system/diagnostics)
 func (_ Unimplemented) BuildDiagnostics(w http.ResponseWriter, r *http.Request) {
@@ -21948,6 +22046,36 @@ func (_ Unimplemented) ListLogProblems(w http.ResponseWriter, r *http.Request) {
 // ReviewLogProblem Mark a problem seen until it happens again.
 // (POST /system/logs/problems/{id}/reviewed)
 func (_ Unimplemented) ReviewLogProblem(w http.ResponseWriter, r *http.Request, id string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelRestore Drop the upload and a scheduled restore. Administrator only.
+// (DELETE /system/restore)
+func (_ Unimplemented) CancelRestore(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetRestore Where a restore stands. Administrator only.
+// (GET /system/restore)
+func (_ Unimplemented) GetRestore(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ScheduleRestore Back up the current databases and restore the checked upload at the next start. Administrator only.
+// (POST /system/restore)
+func (_ Unimplemented) ScheduleRestore(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CheckRestore Unpack and check the upload; nothing current is touched. Administrator only.
+// (POST /system/restore/check)
+func (_ Unimplemented) CheckRestore(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UploadRestore Upload one chunk (at most 8 MiB) of a backup bundle. Administrator only.
+// (PUT /system/restore/upload)
+func (_ Unimplemented) UploadRestore(w http.ResponseWriter, r *http.Request, params UploadRestoreParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -34556,6 +34684,20 @@ func (siw *ServerInterfaceWrapper) DownloadLatestBackup(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// DownloadBackupWithoutKey operation middleware
+func (siw *ServerInterfaceWrapper) DownloadBackupWithoutKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadBackupWithoutKey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // BuildDiagnostics operation middleware
 func (siw *ServerInterfaceWrapper) BuildDiagnostics(w http.ResponseWriter, r *http.Request) {
 
@@ -34728,6 +34870,95 @@ func (siw *ServerInterfaceWrapper) ReviewLogProblem(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReviewLogProblem(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelRestore operation middleware
+func (siw *ServerInterfaceWrapper) CancelRestore(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelRestore(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRestore operation middleware
+func (siw *ServerInterfaceWrapper) GetRestore(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRestore(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ScheduleRestore operation middleware
+func (siw *ServerInterfaceWrapper) ScheduleRestore(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ScheduleRestore(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckRestore operation middleware
+func (siw *ServerInterfaceWrapper) CheckRestore(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckRestore(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadRestore operation middleware
+func (siw *ServerInterfaceWrapper) UploadRestore(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UploadRestoreParams
+
+	// ------------- Required query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadRestore(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -38351,6 +38582,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/system/backups/latest", wrapper.DownloadLatestBackup)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/system/backups/latest-without-key", wrapper.DownloadBackupWithoutKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/system/restore", wrapper.CancelRestore)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/system/restore", wrapper.GetRestore)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/system/restore", wrapper.ScheduleRestore)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/system/restore/upload", wrapper.UploadRestore)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/system/restore/check", wrapper.CheckRestore)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/system/health", wrapper.GetSystemHealth)

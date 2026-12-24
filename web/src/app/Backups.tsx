@@ -11,6 +11,7 @@ import type { components } from "@/api/schema";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 
+import { RestoreBackup } from "./RestoreBackup";
 import { Card } from "./SettingsCard";
 import { Message } from "@/ui/Message";
 import { formatBytes } from "@/lib/format";
@@ -19,7 +20,7 @@ import { Failed } from "@/ui/Failed";
 type ImportWarning = components["schemas"]["SettingsImportWarning"];
 
 /** ADR-15's database backups, read from disk, and the settings document (F9) to download and
- *  restore. A database restore stays the documented offline procedure. */
+ *  restore, and a whole backup taken back in. */
 export function Backups() {
   const queryClient = useQueryClient();
 
@@ -48,8 +49,8 @@ export function Backups() {
   });
   const download = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: async () => {
-      const response = await fetchRaw("/system/backups/latest");
+    mutationFn: async (withKey: boolean) => {
+      const response = await fetchRaw(withKey ? "/system/backups/latest" : "/system/backups/latest-without-key");
       if (!response.ok) throw new Error(`download answered ${response.status}`);
       saveDownload(await response.blob(), /filename="?([^";]+)"?/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "solarr-backup.tar.zst");
     },
@@ -64,8 +65,11 @@ export function Backups() {
         <Button variant="primary" busy={runNow.isPending} busyLabel={t("backups.backingUp")} onClick={() => runNow.mutate()}>
           {t("backups.backupNow")}
         </Button>
-        <Button variant="secondary" busy={download.isPending} busyLabel="Preparing…" disabled={(files.data?.length ?? 0) === 0} onClick={() => download.mutate()}>
+        <Button variant="secondary" busy={download.isPending} busyLabel="Preparing…" disabled={(files.data?.length ?? 0) === 0} onClick={() => download.mutate(true)}>
           {t("backups.download")}
+        </Button>
+        <Button variant="secondary" disabled={download.isPending || (files.data?.length ?? 0) === 0} onClick={() => download.mutate(false)}>
+          {t("backups.downloadWithoutKey")}
         </Button>
         <Button variant="danger" disabled={(files.data?.length ?? 0) < 2} onClick={() => setConfirmingClear(true)}>
           {t("backups.deleteOld")}
@@ -85,7 +89,9 @@ export function Backups() {
           onCancel={() => setConfirmingClear(false)}
         />
       )}
+      <p className="text-xs text-ink-muted">{t("backups.keyWarning")}</p>
       <SettingsDocument />
+      <RestoreBackup />
 
       <Card
         title={t("backups.databaseBackups")}

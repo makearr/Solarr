@@ -338,6 +338,8 @@ type Config struct {
 	LogReader LogReader
 	// Databases answers the databases' facts for a diagnostics bundle. Optional.
 	Databases DatabaseInspector
+	// Restores takes a backup from the web interface.
+	Restores Restores
 	// ConfigSecrets are config.yml's own secrets, struck out of a diagnostics bundle with the stored ones.
 	ConfigSecrets []string
 
@@ -546,6 +548,7 @@ type Server struct {
 	logReader               LogReader
 	clientErrorLimit        *windowLimiter
 	databases               DatabaseInspector
+	restores                Restores
 	configSecrets           []string
 	diagnostics             diagnostics
 	calendar                CalendarReader
@@ -733,6 +736,7 @@ func New(config Config) (*Server, error) {
 		backups:                 config.Backups,
 		logReader:               config.LogReader,
 		databases:               config.Databases,
+		restores:                config.Restores,
 		configSecrets:           config.ConfigSecrets,
 		calendar:                config.Calendar,
 		indexerTester:           config.IndexerTester,
@@ -824,6 +828,12 @@ func New(config Config) (*Server, error) {
 			secured.Get("/system/backups", server.ListBackups)
 			secured.Post("/system/backups", server.RunBackupNow)
 			secured.Get("/system/backups/latest", server.DownloadLatestBackup)
+			secured.Get("/system/backups/latest-without-key", server.DownloadBackupWithoutKey)
+			secured.Get("/system/restore", server.GetRestore)
+			secured.Post("/system/restore", server.ScheduleRestore)
+			secured.Delete("/system/restore", server.CancelRestore)
+			secured.Put("/system/restore/upload", wrapped.UploadRestore)
+			secured.Post("/system/restore/check", server.CheckRestore)
 			secured.Get("/blocklist", server.routeListBlocklist)
 			secured.Get("/history", server.routeListHistory)
 			secured.Delete("/blocklist/{id}", wrapped.RemoveBlocklistEntry)

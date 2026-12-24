@@ -2,14 +2,17 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
 	"strings"
 	"sync"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/config"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
@@ -27,6 +30,8 @@ type bundleBackup struct {
 	ConfigPath string
 	Stores     []*store.Store
 	Clock      clock.Clock
+	// Version is the build the manifest names.
+	Version string
 	// Staging is held while the staging folder is in use: the schedule and "back up now" share the folder.
 	Staging *sync.Mutex
 }
@@ -55,8 +60,28 @@ func (b bundleBackup) Take(ctx context.Context) (string, error) {
 		}
 		members = append(members, store.BundleMember{Name: target.Name() + ".db", Path: copied})
 	}
-	members = append(members, store.BundleMember{Name: store.ConfigMember, Path: b.ConfigPath})
+	manifest, err := b.manifest(ctx, members, staging)
+	if err != nil {
+		return "", fmt.Errorf("backup: describe the bundle: %w", err)
+	}
+	members = append(members, store.BundleMember{Name: store.ConfigMember, Path: b.ConfigPath}, manifest)
 	return store.WriteBundle(b.FS, b.Directory, b.Clock.Now(), members)
+}
+
+// manifest writes the bundle's description into the staging folder.
+func (b bundleBackup) manifest(ctx context.Context, members []store.BundleMember, staging string) (store.BundleMember, error) {
+	// A config.yml hand-edited into nonsense since the start must not stop the backups: the key is then not named.
+	key := ""
+	if loaded, err := config.Load(b.FS, b.ConfigPath); err == nil {
+		key = loaded.Security.EncryptionKey
+	}
+	manifest, err := store.NewManifest(ctx, b.FS, members, b.Version, key, b.Clock.Now())
+	if err != nil {
+		return store.BundleMember{}, err
+	}
+	path := filepath.Join(staging, store.ManifestMember)
+	err = fsx.WriteAtomic(b.FS, path, func(w io.Writer) error { return json.NewEncoder(w).Encode(manifest) })
+	return store.BundleMember{Name: store.ManifestMember, Path: path}, err
 }
 
 func (b bundleBackup) clearStaging(staging string) {

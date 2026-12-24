@@ -30,6 +30,20 @@ or target the importing instance lacks is skipped; a setup that does not validat
 
 The Backups page downloads the document and restores one (2026-09-24).
 
+## Restoring a whole backup
+
+A backup bundle (`solarr-backup.<when>.tar.zst`) holds the settings, jobs, library and statistics databases,
+`config.yml` and a manifest (the build, each database's schema and checksum). **Download the newest** as it is, with
+the encryption key, or **without the key**: then restoring on another install means entering passwords and keys again.
+
+**Restore a backup** uploads a bundle in pieces and checks it before anything changes: the checksums, an integrity
+check of every database, and that none is newer than this build. It shows what would be replaced and whether stored
+passwords will be readable. Confirming backs up the current databases and schedules the swap for the **next start**;
+restart Solarr to finish. The replaced files are moved to `replaced-<when>/` beside the databases and never deleted by
+Solarr. After the swap searching waits until the libraries have been scanned again, as after any recovery. If the
+backup was made with another key and carries it, that key is written into `config.yml`, unless
+`SOLARR_ENCRYPTION_KEY` sets it.
+
 A further kind of a library's own type (a section) is keyed `<media_type>/<name>/<kind>`. A further media type of a library carries `library_of: <media_type>/<name>` of the library it belongs to; import
 links it again. A category's `naming` block is present only once the library's naming has been saved; absent,
 the library uses its media type's default. On import it is checked by the media type's own

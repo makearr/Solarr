@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- System > Backups can restore a whole backup: upload it, see what it holds and whether passwords stay readable, and it is swapped in at the next start with the replaced databases kept. A backup can also be downloaded without the encryption key.
 - **Match tracks** on a held music folder: its files beside the album's tracklist, re-paired by dragging or per file, optionally recognised by audio; only the paired files are placed, and the rest stay held until you place or dismiss them.
 - An artist's page files releases into live, compilation, soundtrack, remix and spoken-word sections too, with a completion bar per section (releases added earlier move there once their details are read again).
 - **Fix a wrong match** on an album's page: search or paste a MusicBrainz link or id, and that album's files (no others) become the one you name; nothing moves on disk. A pasted link or id works in every album search.

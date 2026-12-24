@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -80,4 +81,14 @@ func SetMemory(data []byte, m Memory) ([]byte, error) {
 		return nil, fmt.Errorf("config: memory section did not read back as written")
 	}
 	return []byte(patched), nil
+}
+
+var encryptionKeyLine = regexp.MustCompile(`(?m)^([ \t]+encryption_key:)[^\n]*$`)
+
+// SetEncryptionKey replaces security.encryption_key in config.yml, keeping every other byte; "" leaves it empty.
+func SetEncryptionKey(data []byte, key string) ([]byte, error) {
+	if !encryptionKeyLine.Match(data) {
+		return nil, fmt.Errorf("config: security.encryption_key not found in the document")
+	}
+	return encryptionKeyLine.ReplaceAll(data, []byte(`${1} "`+key+`"`)), nil
 }

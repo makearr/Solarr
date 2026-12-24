@@ -23,6 +23,8 @@ type backupSource struct {
 	Stores []*store.Store
 	// Staging is the lock bundleBackup takes.
 	Staging *sync.Mutex
+	// Version is the build a bundle's manifest names.
+	Version string
 }
 
 // List answers every backup file present, newest first.
@@ -55,7 +57,7 @@ func (a backupSource) List(context.Context) ([]apiserver.BackupFileRow, error) {
 // whole request: reporting a partial backup as a backup is how someone discovers at restore time that half is missing.
 func (a backupSource) RunNow(ctx context.Context) ([]apiserver.BackupFileRow, error) {
 	bundlePath, err := bundleBackup{
-		FS: a.FS, Directory: a.Directory, ConfigPath: a.ConfigPath, Stores: a.Stores, Clock: clock.NewSystem(), Staging: a.Staging,
+		FS: a.FS, Directory: a.Directory, ConfigPath: a.ConfigPath, Stores: a.Stores, Clock: clock.NewSystem(), Staging: a.Staging, Version: a.Version,
 	}.Take(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("adapters: back up: %w", err)

@@ -496,6 +496,108 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
 
+  /system/backups/latest-without-key:
+    get:
+      operationId: downloadBackupWithoutKey
+      tags: [system]
+      summary: Download the newest backup bundle with the encryption key removed. Administrator only.
+      responses:
+        "200":
+          description: The bundle.
+          content:
+            application/x-tar:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /system/restore:
+    get:
+      operationId: getRestore
+      tags: [system]
+      summary: Where a restore stands. Administrator only.
+      responses:
+        "200":
+          description: The upload, its check and whether a restore waits for the next start.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestoreStatus" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: scheduleRestore
+      tags: [system]
+      summary: Back up the current databases and restore the checked upload at the next start. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                accept_unreadable_secrets: { type: boolean, description: "Restore although stored passwords and keys cannot be read." }
+      responses:
+        "200":
+          description: Scheduled.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestoreStatus" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: cancelRestore
+      tags: [system]
+      summary: Drop the upload and a scheduled restore. Administrator only.
+      responses:
+        "204": { description: Dropped. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /system/restore/upload:
+    put:
+      operationId: uploadRestore
+      tags: [system]
+      summary: Upload one chunk (at most 8 MiB) of a backup bundle. Administrator only.
+      parameters:
+        - { name: offset, in: query, required: true, schema: { type: integer, format: int64, minimum: 0 }, description: "Bytes already held; 0 starts over." }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Taken.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestoreUpload" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /system/restore/check:
+    post:
+      operationId: checkRestore
+      tags: [system]
+      summary: Unpack and check the upload; nothing current is touched. Administrator only.
+      responses:
+        "200":
+          description: What the backup holds and why it could not be restored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestorePreview" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
   /system/health:
     get:
       operationId: getSystemHealth
@@ -14061,6 +14163,37 @@ components:
         files_seen: { type: integer, format: int64, description: Files committed so far. }
         files_expected: { type: integer, format: int64, description: "What the last scan that read everything found; 0 for an incremental scan, or when none has." }
         started_at: { type: string, format: date-time }
+
+    RestoreUpload:
+      type: object
+      required: [uploaded_bytes]
+      properties:
+        uploaded_bytes: { type: integer, format: int64 }
+
+    RestoreDatabase:
+      type: object
+      required: [name, schema]
+      properties:
+        name: { type: string }
+        schema: { type: integer }
+
+    RestorePreview:
+      type: object
+      required: [databases, key, problems]
+      properties:
+        version: { type: string, description: "The build that made the backup; absent for an older bundle." }
+        taken_at: { type: string, format: date-time }
+        databases: { type: array, items: { $ref: "#/components/schemas/RestoreDatabase" } }
+        key: { type: string, enum: [same, from_backup, different, unknown] }
+        problems: { type: array, items: { type: string }, description: Why it cannot be restored; none means it can. }
+
+    RestoreStatus:
+      type: object
+      required: [pending, uploaded_bytes]
+      properties:
+        pending: { type: boolean, description: A restore waits for the next start. }
+        uploaded_bytes: { type: integer, format: int64 }
+        preview: { $ref: "#/components/schemas/RestorePreview" }
 
     MetadataProviderInfo:
       type: object
