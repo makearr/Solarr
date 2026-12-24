@@ -652,3 +652,21 @@ func TestArtworkJob_AnAlbumWhoseLookupFailedWaitsADayBeforeItIsAskedAgain(t *tes
 		t.Errorf("the failing album was asked %d times a day later, want twice in all", coverArt.calls)
 	}
 }
+
+// A paused source has said nothing, so nothing is noted as having no cover.
+func TestArtworkJob_APausedSourceRecordsNoMiss(t *testing.T) {
+	server := testImageServer(t)
+	coverArt := &fakeCoverArt{failing: &httpx.OpenError{Provider: "coverartarchive"}}
+	job, opened, _ := newArtworkJob(t, coverArt, server.URL)
+	refineWithReleaseMBIDForArtworkJob(t, library.NewIdentity(opened), "rg-paused", "release-paused")
+
+	for range 2 {
+		if err := job.Run(t.Context(), jobs.Job{Type: music.ArtworkJobType}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Asked again at once: neither a miss nor a failure holds the album back.
+	if coverArt.calls != 2 {
+		t.Errorf("calls = %d, want the album asked on both runs", coverArt.calls)
+	}
+}

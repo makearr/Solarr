@@ -43,7 +43,7 @@ func (p *process) orphanTask() jobs.Task {
 
 func (p *process) orphanFinder() orphans.Finder {
 	return orphans.Finder{Config: orphans.Config{
-		Clients: p.orphanClients, DownloadFolders: p.manualDownloadFolders, References: p.orphanReferences,
+		Clients: p.orphanClients, DownloadFolders: p.manualDownloadFolders, References: p.orphanReferences, Pending: p.orphanPending,
 		LibraryRoots: func(context.Context) ([]string, error) {
 			var roots []string
 			for _, root := range p.cache.Snapshot().RootFolders() {
@@ -102,12 +102,31 @@ func (p *process) manualDownloadFolders(ctx context.Context) ([]string, error) {
 	return paths, nil
 }
 
+// orphanPending are the folders of downloads on their way and of imports not finished or waiting in Review.
+func (p *process) orphanPending(ctx context.Context) ([]string, error) {
+	pending, err := library.NewImportSessions(p.library).PendingSources(ctx)
+	if err != nil {
+		return nil, err
+	}
+	active, err := library.NewAcquisitions(p.library).ListActive(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, each := range active {
+		if each.DownloadDir != "" {
+			pending = append(pending, each.DownloadDir)
+		}
+	}
+	return pending, nil
+}
+
 func (p *process) orphanReferences(ctx context.Context) (orphans.References, error) {
 	references := orphans.References{Hashes: map[string]string{}}
-	pending, err := library.NewImportSessions(p.library).PendingSources(ctx)
+	pending, err := p.orphanPending(ctx)
 	if err != nil {
 		return references, err
 	}
+	references.Pending = pending
 	acquisitions := library.NewAcquisitions(p.library)
 	active, err := acquisitions.ListActive(ctx)
 	if err != nil {
@@ -117,17 +136,11 @@ func (p *process) orphanReferences(ctx context.Context) (orphans.References, err
 	if err != nil {
 		return references, err
 	}
-	for _, each := range active {
-		if each.DownloadDir != "" {
-			pending = append(pending, each.DownloadDir)
-		}
-	}
 	for _, each := range append(active, imported...) {
 		if each.DownloadDir != "" {
 			references.Hashes[each.DownloadDir] = each.DownloadClientRef
 		}
 	}
-	references.Pending = pending
 	return references, nil
 }
 

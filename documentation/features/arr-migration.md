@@ -73,3 +73,9 @@
 - **Measured:** about 4,000 films and 1,000 series came across in 29 to 38 minutes, paced by the metadata providers.
 
 Further reading: [arr-import](../reference/arr-import.md), [Solarr mode](../setup/solarr-mode.md), [configuration export](../setup/configuration-export.md).
+
+## Folders taken over
+
+An import that adds the \*Arr's root folders can start them **read only**, on by default while Solarr runs beside the
+\*Arr. Solarr then writes nothing into them, also after you leave companion mode, until you switch a folder under
+Storage. Folders Solarr already knew keep their own setting.

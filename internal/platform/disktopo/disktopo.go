@@ -159,6 +159,17 @@ func detectOne(fsys fsx.FS, mounts []Mount, path string) Layout {
 	return layout
 }
 
+// InContainerLayer is whether path lies on a container's own writable layer, which goes when the container is made
+// again. False where the mount table cannot be read.
+func InContainerLayer(fsys fsx.FS, path string) bool {
+	resolved, err := fsys.Resolve(path)
+	if err != nil {
+		resolved = filepath.Clean(path)
+	}
+	mount, found := owningMount(readMounts(fsys), resolved)
+	return found && mount.MountPoint == "/" && mount.FSType == "overlay"
+}
+
 // owningMount is the mount with the longest mount point that contains the path.
 func owningMount(mounts []Mount, path string) (Mount, bool) {
 	var best Mount

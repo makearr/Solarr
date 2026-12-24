@@ -280,6 +280,7 @@ function ProviderRow({
         <span className="min-w-0 flex-1 truncate text-xs text-ink-muted" title={provider.carries.join(", ")}>
           {provider.carries.join(", ")}
         </span>
+        <ProviderCalls calls={provider.calls} />
         <ProviderStatus provider={provider} />
         {provider.per_minute > 0 && (
           <span className="text-xs tabular-nums text-ink-muted" title={t("metadataSettings.published", { published: provider.published })}>
@@ -875,12 +876,40 @@ const inputStyle =
 const PROVIDER_STATUS_LABELS = { failing: t("metadataSettings.failing"), key_rejected: t("metadataSettings.keyRejected"), paused: t("metadataSettings.paused") } as const;
 
 function ProviderStatus({ provider }: { provider: Provider }) {
+  const queryClient = useQueryClient();
+  const resume = useMutation({
+    mutationFn: () => ok(api.POST("/metadata/providers/{key}/resume", { params: { path: { key: provider.key } } })),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["metadata-providers"] }),
+  });
   if (provider.status === "answering") return null;
   const label = PROVIDER_STATUS_LABELS[provider.status];
   const until = provider.status_until
     ? new Date(provider.status_until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     : null;
-  return <span className="rounded-md border border-danger px-1.5 text-xs text-danger">{until ? t("metadataSettings.until", { label, until }) : label}</span>;
+  return (
+    <span className="flex items-center gap-1">
+      <span className="rounded-md border border-danger px-1.5 text-xs text-danger">{until ? t("metadataSettings.until", { label, until }) : label}</span>
+      {/* A pause the provider asked for is waited out. */}
+      {provider.status !== "paused" && (
+        <Button busy={resume.isPending} onClick={() => resume.mutate()}>{t("metadataSettings.resume")}</Button>
+      )}
+    </span>
+  );
+}
+
+/** A bar for each of the last 24 hours' requests, nothing for a provider not asked in them. */
+function ProviderCalls({ calls }: { calls: number[] }) {
+  const most = Math.max(0, ...calls);
+  if (most === 0) return null;
+  const label = t("metadataSettings.calls", { count: calls.reduce((sum, each) => sum + each, 0) });
+  return (
+    <svg role="img" aria-label={label} viewBox={`0 0 ${calls.length * 3} 16`} className="h-4 w-18 shrink-0 fill-accent">
+      <title>{label}</title>
+      {calls.map((each, index) => (
+        <rect key={index} x={index * 3} width={2} y={16 - Math.ceil((each / most) * 16)} height={Math.ceil((each / most) * 16)} />
+      ))}
+    </svg>
+  );
 }
 
 /** The media servers used as a source of metadata: what they are, which libraries they answer for, and where to switch them. */

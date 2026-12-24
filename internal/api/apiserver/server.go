@@ -2,6 +2,8 @@ package apiserver
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -26,6 +28,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/iogate"
+	"github.com/makearr/Solarr/internal/platform/logbuffer"
 	"github.com/makearr/Solarr/internal/platform/transcode"
 )
 
@@ -209,6 +212,8 @@ type Config struct {
 	ImportInspector ImportInspector
 	// MetadataProviderStatus says how a provider stands. Optional: without it every provider reads as answering.
 	MetadataProviderStatus func(key string) MetadataProviderStatus
+	// ResumeMetadataProvider asks a paused provider again now. Optional.
+	ResumeMetadataProvider func(key string)
 	// LibraryIdentifier asks again about a library's waiting files; nil answers 503.
 	LibraryIdentifier LibraryIdentifier
 	// Scans reports the library scans under way; nil answers 503.
@@ -331,6 +336,10 @@ type Config struct {
 
 	// LogReader answers the most recent log records.
 	LogReader LogReader
+	// Databases answers the databases' facts for a diagnostics bundle. Optional.
+	Databases DatabaseInspector
+	// ConfigSecrets are config.yml's own secrets, struck out of a diagnostics bundle with the stored ones.
+	ConfigSecrets []string
 
 	// Calendar answers releases in a date window.
 	Calendar CalendarReader
@@ -422,6 +431,7 @@ type Server struct {
 	workEditor              WorkEditor
 	search                  SearchReader
 	providerStatus          func(key string) MetadataProviderStatus
+	resumeProvider          func(key string)
 	libraryIdentifier       LibraryIdentifier
 	scans                   ScanReader
 	unidentified            UnidentifiedReader
@@ -534,6 +544,10 @@ type Server struct {
 	queue                   Queue
 	backups                 Backups
 	logReader               LogReader
+	clientErrorLimit        *windowLimiter
+	databases               DatabaseInspector
+	configSecrets           []string
+	diagnostics             diagnostics
 	calendar                CalendarReader
 	indexerTester           IndexerTester
 	prowlarr                ProwlarrLister
@@ -608,6 +622,7 @@ func New(config Config) (*Server, error) {
 		workEditor:           config.WorkEditor,
 		search:               config.Search,
 		providerStatus:       config.MetadataProviderStatus,
+		resumeProvider:       config.ResumeMetadataProvider,
 		libraryIdentifier:    config.LibraryIdentifier,
 		scans:                config.Scans,
 		unidentified:         config.Unidentified,
@@ -717,6 +732,8 @@ func New(config Config) (*Server, error) {
 		queue:                   config.Queue,
 		backups:                 config.Backups,
 		logReader:               config.LogReader,
+		databases:               config.Databases,
+		configSecrets:           config.ConfigSecrets,
 		calendar:                config.Calendar,
 		indexerTester:           config.IndexerTester,
 		prowlarr:                config.Prowlarr,
@@ -730,6 +747,7 @@ func New(config Config) (*Server, error) {
 		inbound:                 config.InboundWebhooks,
 		configExtras:            config.ConfigExtras,
 		inboundLimit:            newWindowLimiter(),
+		clientErrorLimit:        newWindowLimiter(),
 		candidateSearcher:       config.CandidateSearcher,
 		tvProviders:             config.TVProviders,
 		remoteImages:            config.RemoteImages,
@@ -749,7 +767,7 @@ func New(config Config) (*Server, error) {
 	}
 
 	router := chi.NewRouter()
-	router.Use(server.recoverPanic, server.logRequest, server.boundBody(requestBodyTimeout), server.ipAllowlist, server.securityHeaders, server.crossOrigin, server.userPriority, server.compress)
+	router.Use(server.logRequest, server.recoverPanic, server.boundBody(requestBodyTimeout), server.ipAllowlist, server.securityHeaders, server.crossOrigin, server.userPriority, server.compress)
 	// chi's defaults answer in plain text; section 13.1 says every error is problem+json with a
 	// stable slug, and "every" includes the ones a client reaches by mistake.
 	router.NotFound(server.handleNotFound)
@@ -798,6 +816,11 @@ func New(config Config) (*Server, error) {
 			secured.Get("/calendar", server.routeListCalendar)
 			secured.Get("/calendar/dates", server.routeListCalendarDates)
 			secured.Get("/system/logs", server.routeListLogs)
+			secured.Get("/system/logs/problems", server.ListLogProblems)
+			secured.Post("/system/logs/problems/{id}/reviewed", server.routeReviewLogProblem)
+			secured.Post("/system/logs/client", server.ReportClientError)
+			secured.Post("/system/diagnostics", server.BuildDiagnostics)
+			secured.Get("/system/diagnostics/{id}", server.routeDownloadDiagnostics)
 			secured.Get("/system/backups", server.ListBackups)
 			secured.Post("/system/backups", server.RunBackupNow)
 			secured.Get("/system/backups/latest", server.DownloadLatestBackup)
@@ -1275,8 +1298,12 @@ func New(config Config) (*Server, error) {
 				server.GetRequestPriority(w, r, gen.GetRequestPriorityParams{CategoryId: id})
 			})
 			secured.Get("/downloaders/speeds", server.ListDownloaderSpeeds)
+			secured.Get("/rootfolders/check", server.routeCheckRootFolder)
 			secured.Get("/metadata/providers", server.ListMetadataProviders)
 			secured.Put("/metadata/providers/acoustid/userkey", server.SetAcoustidUserKey)
+			secured.Post("/metadata/providers/{key}/resume", func(w http.ResponseWriter, r *http.Request) {
+				server.ResumeMetadataProvider(w, r, chi.URLParam(r, "key"))
+			})
 			secured.Put("/metadata/providers/{key}/apikey", func(w http.ResponseWriter, r *http.Request) {
 				server.SetMetadataProviderKey(w, r, chi.URLParam(r, "key"))
 			})
@@ -1399,7 +1426,7 @@ func (s *Server) recoverPanic(next http.Handler) http.Handler {
 				if err, isError := recovered.(error); isError && errors.Is(err, http.ErrAbortHandler) {
 					panic(recovered)
 				}
-				s.logger.Error("handler panicked",
+				s.logger.ErrorContext(r.Context(), "handler panicked",
 					slog.String("path", r.URL.Path), slog.Any("panic", recovered), slog.String("stack", string(debug.Stack())))
 				writeProblem(w, s.logger, http.StatusInternalServerError, TypeInternal,
 					"Internal error", "the request could not be completed")
@@ -1443,17 +1470,27 @@ func (s *Server) crossOrigin(next http.Handler) http.Handler {
 // drowned in traffic but a diagnosis has it.
 func (s *Server) logRequest(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := requestID()
+		w.Header().Set("X-Request-ID", id)
+		r = r.WithContext(logbuffer.With(r.Context(), slog.String("request_id", id)))
 		recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(recorder, r)
 		if s.afterWrite != nil && recorder.status < http.StatusBadRequest &&
 			(r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodPatch || r.Method == http.MethodDelete) {
 			s.afterWrite()
 		}
-		s.logger.Debug("request",
+		s.logger.DebugContext(r.Context(), "request",
 			slog.String("method", r.Method),
 			slog.String("path", r.URL.Path),
 			slog.Int("status", recorder.status))
 	})
+}
+
+// requestID tells one request's lines apart; an inbound header is not trusted with it.
+func requestID() string {
+	var id [8]byte
+	_, _ = rand.Read(id[:])
+	return hex.EncodeToString(id[:])
 }
 
 type statusRecorder struct {

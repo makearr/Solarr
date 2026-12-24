@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
 import { copyText } from "@/lib/copyText";
+import { reportError } from "@/lib/reportError";
 import { t } from "@/lib/i18n";
 
 import { Button } from "@/ui/Button";
@@ -31,6 +32,7 @@ function Failure({ title, error, where, onRetry }: { title: string; error: unkno
 /** Router `defaultErrorComponent`: the shell around the route stays, only the page is replaced. */
 export function RouteError({ error }: { error: unknown }) {
   const router = useRouter();
+  useEffect(() => reportError(error), [error]);
   return (
     <Failure
       title={t("errorBoundary.title")}
@@ -56,6 +58,7 @@ export class ErrorBoundary extends Component<Props, { error?: { value: unknown }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
     console.error(`${this.props.name} failed`, error, info.componentStack);
+    reportError(error);
   }
 
   render() {

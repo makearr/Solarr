@@ -3,7 +3,7 @@ import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 
 import { detailOf } from "./ui";
-import { libraryOf, replaceConnection, replaceLibrary, type WizardConnection, type WizardLibrary, type WizardState } from "./wizardState";
+import { libraryOf, replaceConnection, replaceLibrary, type WizardConnection, type WizardLibrary, type WizardState, adoptsReadOnly } from "./wizardState";
 import { starterProfile } from "./QualityStep";
 
 type SyncOptions = components["schemas"]["ArrSyncOptions"];
@@ -129,13 +129,15 @@ async function makeLibrary({ state, commit }: TaskHooks, key: string): Promise<v
   for (const path of foldersOf(state(), library)) {
     let rootId = known.find((root) => root.path === path)?.id;
     if (rootId === undefined) {
-      const added = await api.POST("/rootfolders", { body: { path } });
+      const adopted = state().connections.some((one) => one.libraryKey === key);
+      const added = await api.POST("/rootfolders", { body: { path, read_only: adopted && adoptsReadOnly(state()) } });
       if (added.error || !added.data) throw new Error(`${path}: ${detailOf(added.error, t("setup.task.folderRefused"))}`);
       rootId = added.data.id;
     }
     const attached = await api.POST("/categories/{id}/rootfolders", { params: { path: { id } }, body: { root_folder_id: rootId } });
     // A folder the library already holds answers a conflict: that is the state wanted.
-    if (attached.error && attached.response?.status !== 409) throw new Error(`${path}: ${detailOf(attached.error, t("setup.task.folderNotAttached"))}`);
+    // A proxy's empty 502 parses to an error of "", so the status decides.
+    if (!attached.response.ok && attached.response.status !== 409) throw new Error(`${path}: ${detailOf(attached.error, t("setup.task.folderNotAttached"))}`);
   }
 }
 

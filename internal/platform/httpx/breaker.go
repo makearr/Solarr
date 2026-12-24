@@ -98,6 +98,53 @@ type breakerEntry struct {
 	probing bool
 	// rejected says the last failure was a refused key, not an outage.
 	rejected bool
+	// calls counts the requests let through in each of the last hours.
+	calls [CallHours]hourCount
+}
+
+// CallHours is how far back Calls answers.
+const CallHours = 24
+
+type hourCount struct {
+	hour, count int64
+}
+
+func (e *breakerEntry) count(now time.Time) {
+	hour := now.Unix() / 3600
+	slot := &e.calls[hour%CallHours]
+	if slot.hour != hour {
+		*slot = hourCount{hour: hour}
+	}
+	slot.count++
+}
+
+// Calls are the requests sent to provider in each of the last CallHours hours, oldest first, this hour last.
+func (b *Breaker) Calls(provider string) []int64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	entry := b.entryLocked(provider)
+	hour := b.clock.Now().Unix() / 3600
+	out := make([]int64, CallHours)
+	for i := range out {
+		at := hour - int64(CallHours-1-i)
+		if slot := entry.calls[at%CallHours]; slot.hour == at {
+			out[i] = slot.count
+		}
+	}
+	return out
+}
+
+// Resume ends a paused circuit's wait: the next request is its probe, so a provider still down pauses again and one
+// that answers is told to OnRecovered like any other. A closed circuit is left alone.
+func (b *Breaker) Resume(provider string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	entry := b.entryLocked(provider)
+	if entry.state == BreakerClosed {
+		return
+	}
+	entry.state, entry.probing, entry.rejected = BreakerHalfOpen, false, false
+	entry.cooldown = b.config.Cooldown
 }
 
 // NewBreaker returns a breaker. A zero config takes the defaults.
@@ -117,6 +164,14 @@ func (b *Breaker) Allow(provider string) error {
 	entry := b.entryLocked(provider)
 	now := b.clock.Now()
 
+	err := b.allowLocked(provider, entry, now)
+	if err == nil {
+		entry.count(now)
+	}
+	return err
+}
+
+func (b *Breaker) allowLocked(provider string, entry *breakerEntry, now time.Time) error {
 	switch entry.state {
 	case BreakerClosed:
 		return nil

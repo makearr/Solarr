@@ -198,7 +198,8 @@ func (s *Server) AddRootFolder(w http.ResponseWriter, r *http.Request) {
 
 	// A new root starts read only where the filesystem is, and may be renamed where Solarr is allowed to write at all.
 	renameAllowed := writable && !s.auth.Settings.Snapshot().SolarrMode().LibrariesReadOnly()
-	if err := s.auth.Settings.SetRootFolderPolicy(r.Context(), created.ID, readOnlyFilesystem, renameAllowed, created.MinFreeBytes, created.MinFreePercent); err != nil {
+	readOnly := readOnlyFilesystem || derefOr(request.ReadOnly, false)
+	if err := s.auth.Settings.SetRootFolderPolicy(r.Context(), created.ID, readOnly, renameAllowed, created.MinFreeBytes, created.MinFreePercent); err != nil {
 		s.logger.Warn("root folder default policy could not be recorded", "path", path, "error", err)
 	}
 	s.recordRootCapacity(r.Context(), created.ID, path, writable)
