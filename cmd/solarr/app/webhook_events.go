@@ -40,7 +40,20 @@ func (p *process) recordWebhookDownload(ctx context.Context, event webhook.Event
 	if workID != 0 {
 		occurrence.Work = &webhook.Work{ID: workID, Title: data.Album}
 	}
+	profileID, err := library.NewAcquisitions(p.library).QualityProfileOf(ctx, acquisition.ID)
+	if err != nil {
+		p.logger.Warn("could not read the grabbed quality", "acquisition_id", acquisition.ID, "error", err)
+	}
+	p.setQuality(&occurrence, profileID)
 	p.recordWebhookOccurrence(ctx, data.CategoryID, occurrence)
+}
+
+// setQuality puts what the release or file was judged to fit on the occurrence, with the profile's name when it is one.
+func (p *process) setQuality(occurrence *webhook.Occurrence, profileID int64) {
+	occurrence.QualityProfileID = profileID
+	if profile, found := p.cache.Snapshot().QualityProfile(profileID); found {
+		occurrence.QualityProfile = &webhook.QualityProfile{ID: profile.ID, Name: profile.Name}
+	}
 }
 
 // recordWebhookFailure tells import_failed for a download whose files the import could not use and download_failed for every other failure.

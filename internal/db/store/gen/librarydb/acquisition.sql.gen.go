@@ -431,6 +431,17 @@ func (q *Queries) GetAcquisitionMissingSince(ctx context.Context, acquisitionID 
 	return since, err
 }
 
+const getAcquisitionQuality = `-- name: GetAcquisitionQuality :one
+SELECT quality_profile_id FROM acquisition_quality WHERE acquisition_id = ?
+`
+
+func (q *Queries) GetAcquisitionQuality(ctx context.Context, acquisitionID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getAcquisitionQuality, acquisitionID)
+	var quality_profile_id int64
+	err := row.Scan(&quality_profile_id)
+	return quality_profile_id, err
+}
+
 const getAcquisitionStall = `-- name: GetAcquisitionStall :one
 
 SELECT acquisition_id, strikes, left_bytes, progress_at, checked_at, importing_finished FROM acquisition_stall WHERE acquisition_id = ?
@@ -1229,6 +1240,21 @@ func (q *Queries) RecordAcquiredFile(ctx context.Context, arg RecordAcquiredFile
 		&i.ImportedAt,
 	)
 	return i, err
+}
+
+const recordAcquisitionQuality = `-- name: RecordAcquisitionQuality :exec
+INSERT INTO acquisition_quality (acquisition_id, quality_profile_id) VALUES (?, ?)
+ON CONFLICT (acquisition_id) DO UPDATE SET quality_profile_id = excluded.quality_profile_id
+`
+
+type RecordAcquisitionQualityParams struct {
+	AcquisitionID    int64
+	QualityProfileID int64
+}
+
+func (q *Queries) RecordAcquisitionQuality(ctx context.Context, arg RecordAcquisitionQualityParams) error {
+	_, err := q.db.ExecContext(ctx, recordAcquisitionQuality, arg.AcquisitionID, arg.QualityProfileID)
+	return err
 }
 
 const recycleBin = `-- name: RecycleBin :one

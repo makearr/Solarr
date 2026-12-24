@@ -38,6 +38,7 @@ func (p *process) registerImportJob(registry *jobs.Registry, executor *jobs.Exec
 		Packs:      library.NewPacks(p.library),
 		Importers:  p.batchImporters(),
 		Unassigned: unassignedImportType,
+		Quality:    p.importQuality,
 		MediaTypeOf: func(categoryID int64) string {
 			if category, found := p.cache.Snapshot().Category(categoryID); found {
 				return category.MediaType

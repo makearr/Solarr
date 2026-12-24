@@ -14,6 +14,7 @@ import (
 	"maps"
 	"math"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -90,6 +91,7 @@ type Policy interface {
 
 // Job runs one import.inspect execution: walk, identify, shape, decide, record.
 type Job struct {
+	quality        func(ctx context.Context, acquisitionID, categoryID int64, path string) int64
 	tracked        func(ctx context.Context, sourcePath string) (int64, bool)
 	workspace      string
 	recycleArchive func(ctx context.Context, categoryID *int64, sourcePath, file string) error
@@ -144,6 +146,8 @@ type Config struct {
 	// Tracked answers the download a folder belongs to while that download is still being followed; the folder watcher
 	// leaves such a folder to the download's own import. Nil tracks nothing.
 	Tracked func(ctx context.Context, sourcePath string) (acquisitionID int64, tracked bool)
+	// Quality is optional: what a download's file is judged as before it is placed, for whoever tells of the import.
+	Quality func(ctx context.Context, acquisitionID, categoryID int64, path string) int64
 	// Acquisitions finds the download a session came in, whose release name is kept with the files; nil keeps none.
 	Acquisitions importbatch.AcquisitionSource
 	// RecycleArchive moves one archive file of an imported source to the recycle bin; nil keeps the archives in place.
@@ -173,7 +177,7 @@ func NewJob(config Config) *Job {
 		workspace: config.Workspace, recycleArchive: config.RecycleArchive, archiveLimits: config.ArchiveLimits, maxArchive: config.MaxArchiveBytes,
 		importers: config.Importers, mediaTypeOf: config.MediaTypeOf, unassigned: config.Unassigned, libraries: config.Libraries,
 		rules: config.Rules, tracked: config.Tracked, events: config.Events, onCommitted: config.OnCommitted, clock: config.Clock, logger: logger,
-		releases: releaseNotes{acquisitions: config.Acquisitions, clock: config.Clock}, workTitle: config.WorkTitle,
+		releases: releaseNotes{acquisitions: config.Acquisitions, clock: config.Clock}, workTitle: config.WorkTitle, quality: config.Quality,
 	}
 }
 
@@ -902,11 +906,12 @@ func (j *Job) commitCluster(
 		}
 		// A clear lead is final only after the other types were asked (settleHeld).
 		request.DeferLead = slices.ContainsFunc(j.routableLibraries(), func(library Library) bool { return library.MediaType != group.mediaType })
-		result, err := group.importer.ImportBatch(ctx, request)
+		placing := j.judged(ctx, request)
+		result, err := group.importer.ImportBatch(placing, request)
 		if err != nil {
 			return fmt.Errorf("importjob: import batch: %w", err)
 		}
-		j.settleHeld(ctx, request, group, ids, &result, bestMatch && session.CategoryID == nil)
+		j.settleHeld(placing, request, group, ids, &result, bestMatch && session.CategoryID == nil)
 		groupDecisions := make([]library.UnitDecision, len(group.members))
 		for k := range group.members {
 			groupDecisions[k] = result.Decisions[k]
@@ -948,6 +953,25 @@ func secondOpinionTakes(named library.UnitDecision, placed *library.Placement, f
 		return true
 	}
 	return (named.Decision == library.UnitCommit || named.WorkID != nil) && named.Confidence >= floor
+}
+
+// judged is ctx carrying the quality of a download's largest file, taken while it is still where the client left it.
+func (j *Job) judged(ctx context.Context, request importbatch.Request) context.Context {
+	if j.quality == nil || request.Preview || request.AcquisitionID == nil || request.CategoryID == 0 {
+		return ctx
+	}
+	var largest inspect.File
+	for _, unit := range request.Units {
+		for _, file := range unit.Media {
+			if file.SizeBytes > largest.SizeBytes {
+				largest = file
+			}
+		}
+	}
+	if largest.RelPath == "" {
+		return ctx
+	}
+	return model.WithQualityProfile(ctx, j.quality(ctx, *request.AcquisitionID, request.CategoryID, filepath.Join(request.SourcePath, largest.RelPath)))
 }
 
 // unitMedia are a unit's media files with paths relative to its own folder.

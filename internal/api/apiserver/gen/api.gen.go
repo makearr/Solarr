@@ -3412,6 +3412,7 @@ func (e RootFolderWarningCode) Valid() bool {
 // Defines values for RuleBroken.
 const (
 	RuleBrokenLibrary RuleBroken = "library"
+	RuleBrokenQuality RuleBroken = "quality"
 	RuleBrokenTag     RuleBroken = "tag"
 )
 
@@ -3419,6 +3420,8 @@ const (
 func (e RuleBroken) Valid() bool {
 	switch e {
 	case RuleBrokenLibrary:
+		return true
+	case RuleBrokenQuality:
 		return true
 	case RuleBrokenTag:
 		return true
@@ -3467,6 +3470,8 @@ const (
 	RuleRunOutcomeLibrary           RuleRunOutcome = "library"
 	RuleRunOutcomeLimited           RuleRunOutcome = "limited"
 	RuleRunOutcomeMediaType         RuleRunOutcome = "media_type"
+	RuleRunOutcomeQuality           RuleRunOutcome = "quality"
+	RuleRunOutcomeQualityUnknown    RuleRunOutcome = "quality_unknown"
 	RuleRunOutcomeReason            RuleRunOutcome = "reason"
 	RuleRunOutcomeSent              RuleRunOutcome = "sent"
 	RuleRunOutcomeTag               RuleRunOutcome = "tag"
@@ -3491,6 +3496,10 @@ func (e RuleRunOutcome) Valid() bool {
 	case RuleRunOutcomeLimited:
 		return true
 	case RuleRunOutcomeMediaType:
+		return true
+	case RuleRunOutcomeQuality:
+		return true
+	case RuleRunOutcomeQualityUnknown:
 		return true
 	case RuleRunOutcomeReason:
 		return true
@@ -12770,16 +12779,17 @@ type RootRenamePlan struct {
 // Rule defines model for Rule.
 type Rule struct {
 	// Broken Conditions naming something that is gone, so the rule can never match.
-	Broken     *[]RuleBroken `json:"broken,omitempty"`
-	CategoryId int64         `json:"category_id"`
-	Enabled    bool          `json:"enabled"`
-	Event      string        `json:"event"`
-	Id         int64         `json:"id"`
-	MediaType  string        `json:"media_type"`
-	Name       string        `json:"name"`
-	Reason     string        `json:"reason"`
-	TagId      int64         `json:"tag_id"`
-	WebhookId  int64         `json:"webhook_id"`
+	Broken           *[]RuleBroken `json:"broken,omitempty"`
+	CategoryId       int64         `json:"category_id"`
+	Enabled          bool          `json:"enabled"`
+	Event            string        `json:"event"`
+	Id               int64         `json:"id"`
+	MediaType        string        `json:"media_type"`
+	Name             string        `json:"name"`
+	QualityProfileId int64         `json:"quality_profile_id"`
+	Reason           string        `json:"reason"`
+	TagId            int64         `json:"tag_id"`
+	WebhookId        int64         `json:"webhook_id"`
 }
 
 // RuleBroken defines model for Rule.Broken.
@@ -12816,6 +12826,9 @@ type RuleWrite struct {
 	// MediaType Only this media type; empty is any.
 	MediaType *string `json:"media_type,omitempty"`
 	Name      string  `json:"name"`
+
+	// QualityProfileId Only what fits this quality profile; grab, download and import events only; 0 is any.
+	QualityProfileId *int64 `json:"quality_profile_id,omitempty"`
 
 	// Reason Only this reason code of a failure or health check; empty is any.
 	Reason *string `json:"reason,omitempty"`

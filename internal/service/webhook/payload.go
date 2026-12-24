@@ -50,6 +50,12 @@ type File struct {
 	Path    string `json:"path,omitempty"`
 }
 
+// QualityProfile is the library quality profile a grabbed release or an imported file fits.
+type QualityProfile struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
 // Occurrence is one thing that happened, as the code that saw it tells it.
 type Occurrence struct {
 	Event         Event
@@ -66,6 +72,9 @@ type Occurrence struct {
 	// Reason and TagIDs are what rule conditions look at; neither is sent. TagIDs is set only for a work about to go.
 	Reason string
 	TagIDs []int64
+	// QualityProfileID is what it was judged to fit: a profile, model.QualityProfileNone, or 0 for not judged.
+	QualityProfileID int64
+	QualityProfile   *QualityProfile
 }
 
 // Payload is the JSON body of schema 1; it never holds a secret, a user name or another service's address.
@@ -82,6 +91,8 @@ type Payload struct {
 	Files         []File   `json:"files,omitempty"`
 	PreviousFiles []File   `json:"previous_files,omitempty"`
 	Message       string   `json:"message,omitempty"`
+	// QualityProfile is present only where the release or file was judged to fit a profile.
+	QualityProfile *QualityProfile `json:"quality_profile,omitempty"`
 }
 
 // payloadOf builds the payload for one webhook: paths only when it asked for them.
@@ -100,6 +111,7 @@ func payloadOf(occurrence Occurrence, instance Instance, at int64, includePaths 
 	return Payload{
 		Schema: SchemaVersion, Event: occurrence.Event, At: at, Instance: instance, Library: occurrence.Library, Work: occurrence.Work, Parts: occurrence.Parts,
 		Release: occurrence.Release, Files: strip(occurrence.Files), PreviousFiles: strip(occurrence.PreviousFiles), Message: occurrence.Message,
+		QualityProfile: occurrence.QualityProfile,
 	}
 }
 

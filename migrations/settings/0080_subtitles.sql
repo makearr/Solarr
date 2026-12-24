@@ -122,6 +122,7 @@ CREATE TABLE rule (
   media_type  TEXT    NOT NULL DEFAULT '',
   tag_id      INTEGER NOT NULL DEFAULT 0,
   reason      TEXT    NOT NULL DEFAULT '',
+  quality_profile_id INTEGER NOT NULL DEFAULT 0,
   webhook_id  INTEGER NOT NULL,
   created_at  INTEGER NOT NULL
 );

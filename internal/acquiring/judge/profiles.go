@@ -21,6 +21,8 @@ var ErrNoQualityProfile = errors.New("judge: quality profile not found")
 
 // RankedProfile is one of a library's profiles, in its priority order.
 type RankedProfile struct {
+	// ID is the stored profile; 0 for a target without one.
+	ID    int64
 	Name  string
 	Rules score.Profile
 	// Target is the library's target quality, which a decision records its closeness to; nil when it has none.
@@ -165,7 +167,7 @@ func LibraryProfiles(
 		}
 		// A policy that does not parse is the zero policy, as it always was, not a reason to stop judging.
 		policy, _ := score.ParseUpgrade([]byte(profile.UpgradeJSON))
-		profiles = append(profiles, RankedProfile{Name: profile.Name, Rules: rules, Target: target, UpgradeRules: upgrade, Upgrade: policy})
+		profiles = append(profiles, RankedProfile{ID: id, Name: profile.Name, Rules: rules, Target: target, UpgradeRules: upgrade, Upgrade: policy})
 	}
 	return profiles, nil
 }
@@ -262,16 +264,20 @@ func evaluateInOrder(profiles []RankedProfile, facts score.Facts, languagePolicy
 		}
 		if fits, _ := score.Fits(profile.Rules, facts); fits {
 			if unmeasured := unmeasuredTier(profile.Rules, decision); unmeasured != "" {
-				return rankedBy(decision, index, profile.Name, "fits so far, "+unmeasured+" not stated")
+				return rankedBy(decision, index, profile.ID, profile.Name, "fits so far, "+unmeasured+" not stated")
 			}
-			return rankedBy(decision, index, profile.Name, "fits")
+			return rankedBy(decision, index, profile.ID, profile.Name, "fits")
 		}
 		if fallbackIndex < 0 {
 			fallback, fallbackIndex = decision, index
 		}
 	}
 	if fallbackIndex >= 0 {
-		return rankedBy(fallback, len(profiles)+fallbackIndex, profiles[fallbackIndex].Name, "accepted, fits none")
+		none := int64(0)
+		if profiles[fallbackIndex].ID != 0 {
+			none = model.QualityProfileNone
+		}
+		return rankedBy(fallback, len(profiles)+fallbackIndex, none, profiles[fallbackIndex].Name, "accepted, fits none")
 	}
 	return evaluate(profiles[0].Rules)
 }
@@ -290,11 +296,11 @@ func WithRevision(decision model.Decision, proper, prefer bool) model.Decision {
 	return decision
 }
 
-func rankedBy(decision model.Decision, rank int, name, how string) model.Decision {
+func rankedBy(decision model.Decision, rank int, profileID int64, name, how string) model.Decision {
 	tier := model.TierValue{Dimension: "profile_priority", Rank: rank, Label: name, Detail: fmt.Sprintf("%s (%s)", name, how)}
 	decision.Quality.Tiers = append([]model.TierValue{tier}, decision.Quality.Tiers...)
 	decision.Components = append(decision.Components, model.ScoreComponent{
-		Rule: "profile-priority", Label: fmt.Sprintf("Wanted by %s (%s)", name, how),
+		Rule: "profile-priority", Label: fmt.Sprintf("Wanted by %s (%s)", name, how), ProfileID: profileID,
 	})
 	return decision
 }

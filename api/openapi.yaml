@@ -16552,10 +16552,11 @@ components:
         media_type: { type: string, description: "Only this media type; empty is any." }
         tag_id: { type: integer, format: int64, description: "Only items with this tag in effect; 0 is any." }
         reason: { type: string, description: "Only this reason code of a failure or health check; empty is any." }
+        quality_profile_id: { type: integer, format: int64, description: "Only what fits this quality profile; grab, download and import events only; 0 is any." }
         webhook_id: { type: integer, format: int64 }
     Rule:
       type: object
-      required: [id, name, enabled, event, category_id, media_type, tag_id, reason, webhook_id]
+      required: [id, name, enabled, event, category_id, media_type, tag_id, reason, quality_profile_id, webhook_id]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
@@ -16565,12 +16566,13 @@ components:
         media_type: { type: string }
         tag_id: { type: integer, format: int64 }
         reason: { type: string }
+        quality_profile_id: { type: integer, format: int64 }
         webhook_id: { type: integer, format: int64 }
         broken:
           type: array
           readOnly: true
           description: Conditions naming something that is gone, so the rule can never match.
-          items: { type: string, enum: [library, tag] }
+          items: { type: string, enum: [library, tag, quality] }
     RuleRun:
       type: object
       required: [at, subject, outcome]
@@ -16579,7 +16581,7 @@ components:
         subject: { type: string }
         outcome:
           type: string
-          enum: [sent, library, media_type, tag, reason, connection_gone, connection_off, connection_library, adult_library, tag_limit, already_sent, limited]
+          enum: [sent, library, media_type, tag, reason, quality, quality_unknown, connection_gone, connection_off, connection_library, adult_library, tag_limit, already_sent, limited]
     Webhook:
       type: object
       required: [id, name, enabled, preset, address_hint, has_secret, events, category_ids, include_paths, include_adult, last_error, pending]

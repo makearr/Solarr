@@ -477,3 +477,25 @@ func TestAskEveryIndexer_ReadsNoPageThatHoldsNothingNew(t *testing.T) {
 		}
 	}
 }
+
+func TestEvaluateInOrderNamesTheProfileAReleaseFits(t *testing.T) {
+	ranked := profiles(t, webProfile, hdProfile)
+	ranked[0].ID, ranked[1].ID = 11, 12
+	profileOf := func(release score.Facts) int64 {
+		for _, component := range judge.EvaluateInOrder(ranked, release, nil).Components {
+			if component.ProfileID != 0 {
+				return component.ProfileID
+			}
+		}
+		return 0
+	}
+	// 720p web is accepted by a profile but is in neither one's first tiers.
+	got := []int64{profileOf(facts("1080p", "webdl")), profileOf(facts("1080p", "hdtv")), profileOf(facts("720p", "webdl")), profileOf(facts("480p", "dvd"))}
+	if want := []int64{11, 12, model.QualityProfileNone, 0}; !slices.Equal(got, want) {
+		t.Errorf("profiles = %v, want %v", got, want)
+	}
+	ranked[0].ID, ranked[1].ID = 0, 0
+	if got := profileOf(facts("720p", "webdl")); got != 0 {
+		t.Errorf("a target without a profile names %d", got)
+	}
+}

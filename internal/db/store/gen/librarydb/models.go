@@ -48,6 +48,11 @@ type AcquisitionMissing struct {
 	Since         int64
 }
 
+type AcquisitionQuality struct {
+	AcquisitionID    int64
+	QualityProfileID int64
+}
+
 type AcquisitionSeeding struct {
 	AcquisitionID int64
 }
@@ -966,21 +971,22 @@ type ReadingPosition struct {
 }
 
 type ReadyQueue struct {
-	CandidateID   int64
-	DesiredItemID int64
-	Priority      int64
-	QueuedAt      int64
-	ExpiresAt     int64
-	SizeBytes     sql.NullInt64
-	Origin        string
-	IndexerID     int64
-	Guid          string
-	Title         string
-	DownloadUrl   string
-	Protocol      string
-	Score         sql.NullFloat64
-	ItemState     string
-	MagnetUrl     string
+	CandidateID      int64
+	DesiredItemID    int64
+	Priority         int64
+	QueuedAt         int64
+	ExpiresAt        int64
+	SizeBytes        sql.NullInt64
+	Origin           string
+	IndexerID        int64
+	Guid             string
+	Title            string
+	DownloadUrl      string
+	Protocol         string
+	Score            sql.NullFloat64
+	ItemState        string
+	MagnetUrl        string
+	QualityProfileID int64
 }
 
 type Recommendation struct {

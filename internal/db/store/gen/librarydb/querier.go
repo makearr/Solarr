@@ -574,6 +574,7 @@ type Querier interface {
 	// The download a placed file came in with, nothing when a person imported it by hand.
 	GetAcquisitionIDOfMediaObject(ctx context.Context, mediaObjectID int64) (sql.NullInt64, error)
 	GetAcquisitionMissingSince(ctx context.Context, acquisitionID int64) (int64, error)
+	GetAcquisitionQuality(ctx context.Context, acquisitionID int64) (int64, error)
 	// Retention: decisions age into decision_rollup, then go; a candidate goes once nothing refers to it.
 	GetAcquisitionStall(ctx context.Context, acquisitionID int64) (AcquisitionStall, error)
 	GetArrImport(ctx context.Context, id int64) (ArrImport, error)
@@ -1668,6 +1669,7 @@ type Querier interface {
 	// a file on an optional part (a pregap) is not counted, or it would stand in for a track the album lacks.
 	RecomputePresentCount(ctx context.Context, id int64) error
 	RecordAcquiredFile(ctx context.Context, arg RecordAcquiredFileParams) (AcquisitionFile, error)
+	RecordAcquisitionQuality(ctx context.Context, arg RecordAcquisitionQualityParams) error
 	RecordArtworkMiss(ctx context.Context, arg RecordArtworkMissParams) error
 	RecordBlockedContentHit(ctx context.Context, arg RecordBlockedContentHitParams) error
 	// Only content-attributable outcomes count: a full disk is not the group's

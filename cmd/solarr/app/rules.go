@@ -15,6 +15,11 @@ import (
 	"github.com/makearr/Solarr/internal/service/webhook"
 )
 
+// qualityEvents are the ones that carry what a release or file was judged to fit.
+var qualityEvents = []webhook.Event{
+	webhook.EventGrabbed, webhook.EventDownloadFailed, webhook.EventImportFailed, webhook.EventImported, webhook.EventUpgraded,
+}
+
 // maxRules bounds what one event is judged against.
 const maxRules = 50
 
@@ -27,6 +32,7 @@ func ruleOf(info apiserver.RuleInfo) settings.Rule {
 	return settings.Rule{
 		ID: info.ID, Name: strings.TrimSpace(info.Name), Enabled: info.Enabled, Event: info.Event, CategoryID: info.CategoryID,
 		MediaType: info.MediaType, TagID: info.TagID, Reason: strings.TrimSpace(info.Reason), WebhookID: info.WebhookID,
+		QualityProfileID: info.QualityProfileID,
 	}
 }
 
@@ -34,6 +40,7 @@ func ruleInfo(rule settings.Rule) apiserver.RuleInfo {
 	return apiserver.RuleInfo{
 		ID: rule.ID, Name: rule.Name, Enabled: rule.Enabled, Event: rule.Event, CategoryID: rule.CategoryID,
 		MediaType: rule.MediaType, TagID: rule.TagID, Reason: rule.Reason, WebhookID: rule.WebhookID,
+		QualityProfileID: rule.QualityProfileID,
 	}
 }
 
@@ -56,6 +63,14 @@ func (a ruleAdmin) check(ctx context.Context, rule settings.Rule) (config.Proble
 	}
 	if rule.Reason != "" && !health && event != webhook.EventDownloadFailed && event != webhook.EventImportFailed {
 		bad("reason", rule.Reason, "empty: only failures and health checks have a reason")
+	}
+	if rule.QualityProfileID != 0 {
+		switch _, found := a.p.cache.Snapshot().QualityProfile(rule.QualityProfileID); {
+		case !slices.Contains(qualityEvents, event):
+			bad("quality_profile_id", strconv.FormatInt(rule.QualityProfileID, 10), "empty: only grabs, downloads and imports are judged")
+		case !found:
+			bad("quality_profile_id", strconv.FormatInt(rule.QualityProfileID, 10), "a quality profile")
+		}
 	}
 	if rule.CategoryID != 0 {
 		if _, found := a.p.cache.Snapshot().Category(rule.CategoryID); !found {
@@ -113,6 +128,9 @@ func (a ruleAdmin) broken(ctx context.Context, rule settings.Rule) ([]string, er
 		if _, found := a.p.cache.Snapshot().Category(rule.CategoryID); !found {
 			gone = append(gone, "library")
 		}
+	}
+	if _, found := a.p.cache.Snapshot().QualityProfile(rule.QualityProfileID); rule.QualityProfileID != 0 && !found {
+		gone = append(gone, "quality")
 	}
 	if rule.TagID != 0 {
 		_, found, err := library.NewPeople(a.p.library).TagName(ctx, rule.TagID)

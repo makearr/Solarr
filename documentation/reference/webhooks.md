@@ -28,7 +28,8 @@ printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$SECRET" | sed 's/^.* /sha256=
 ```
 
 Payload `schema: 1`: `schema`, `event`, `at`, `delivery`, `instance{name, version}`, `library{id, name, media_type, kind}`,
-`work{id, title, year, ids}`, `parts`, `release`, `files`, `previous_files`, `message`. Fields are only ever added.
+`work{id, title, year, ids}`, `parts`, `release`, `files`, `previous_files`, `message`, `quality_profile{id, name}`. Fields are only ever added.
+`quality_profile` is present on grab, download, import and upgrade events whose release or file fits a quality profile.
 
 Presets (Settings > Providers, Webhook presets): `generic` (the payload), `discord`, `slack`, `ntfy`, `gotify`, `apprise`. A
 preset is a method, headers, a content type and a body template; `json` quotes a value so a title with quotes cannot break
@@ -38,7 +39,7 @@ API: `/api/v1/webhooks` (list, add), `/webhooks/{id}` (replace, delete), `/webho
 
 ## Rules
 
-Connections > Rules (administrators, advanced tier). A rule names one event, optional conditions (library, media type, tag, reason)
+Connections > Rules (administrators, advanced tier). A rule names one event, optional conditions (library, media type, tag, reason, quality profile)
 and one webhook. It sends what the webhook does not already subscribe to; the webhook's own limits still apply (switched off, library
 list, adult libraries, tag limits). A webhook may subscribe to nothing and be used by rules alone. A webhook a rule sends to cannot
 be deleted. A rule whose library or tag has been deleted or merged away is marked in the list as never matching; rules
@@ -49,6 +50,11 @@ follow a library that is merged into another.
   cause new events; the hourly limit ends that.
 - **History**: per rule, the last 100 events it judged, each with *sent* or why not. **Dry run**: judges an unsaved rule against the
   last 20 events of that kind and sends nothing. The kept events hold titles and ids, never paths or addresses.
+- **Quality profile**: grab, download, import and upgrade events only. It is the profile of the library's list that the
+  release (at a grab) fits, that is, is in its first tiers. An import of a download is judged again on what the probe
+  measures of its largest file; where nothing can be measured (books) the grab's judgement stands. Imports Solarr did
+  not download, and manual commits of held files, are not judged, and a rule that asks for a profile records that. A
+  library with only a target quality has no profile to name. A file made lossless from a lossy one is not detected here.
 - **Reason**: a failure's blocklist reason (`DOWNLOAD_FAILED`, `STALLED`, ...) or a health check's id.
 - Rules travel on the same outbox and delivery job as webhooks, so dry-run mode holds them back the same way. They are part of a
   backup, not of the configuration export.

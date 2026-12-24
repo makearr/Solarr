@@ -12076,6 +12076,11 @@ export interface components {
             tag_id?: number;
             /** @description Only this reason code of a failure or health check; empty is any. */
             reason?: string;
+            /**
+             * Format: int64
+             * @description Only what fits this quality profile; grab, download and import events only; 0 is any.
+             */
+            quality_profile_id?: number;
             /** Format: int64 */
             webhook_id: number;
         };
@@ -12092,16 +12097,18 @@ export interface components {
             tag_id: number;
             reason: string;
             /** Format: int64 */
+            quality_profile_id: number;
+            /** Format: int64 */
             webhook_id: number;
             /** @description Conditions naming something that is gone, so the rule can never match. */
-            readonly broken?: ("library" | "tag")[];
+            readonly broken?: ("library" | "tag" | "quality")[];
         };
         RuleRun: {
             /** Format: date-time */
             at: string;
             subject: string;
             /** @enum {string} */
-            outcome: "sent" | "library" | "media_type" | "tag" | "reason" | "connection_gone" | "connection_off" | "connection_library" | "adult_library" | "tag_limit" | "already_sent" | "limited";
+            outcome: "sent" | "library" | "media_type" | "tag" | "reason" | "quality" | "quality_unknown" | "connection_gone" | "connection_off" | "connection_library" | "adult_library" | "tag_limit" | "already_sent" | "limited";
         };
         Webhook: {
             /** Format: int64 */

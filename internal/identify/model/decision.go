@@ -86,6 +86,8 @@ type ScoreComponent struct {
 	Delta float64
 	// Levels are the measured slices behind a lossy_origin_suspect component.
 	Levels []BandLevel `json:",omitempty"`
+	// ProfileID is the quality profile behind a profile-priority component, or QualityProfileNone.
+	ProfileID int64 `json:",omitempty"`
 }
 
 // Rejection is one failed gate, as data rather than a formatted string -- the UI

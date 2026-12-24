@@ -451,3 +451,10 @@ CREATE TABLE recycle_actor (
   recycle_id INTEGER PRIMARY KEY REFERENCES recycle_bin(id) ON DELETE CASCADE,
   actor      TEXT    NOT NULL
 );
+
+-- The quality profile a grabbed release fit when it was judged, -1 for none of them; no row where nothing judged it.
+CREATE TABLE acquisition_quality (
+  acquisition_id     INTEGER PRIMARY KEY REFERENCES acquisition(id) ON DELETE CASCADE,
+  quality_profile_id INTEGER NOT NULL
+);
+ALTER TABLE ready_queue ADD COLUMN quality_profile_id INTEGER NOT NULL DEFAULT 0;

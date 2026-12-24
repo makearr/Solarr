@@ -44,6 +44,8 @@ type Acquisition struct {
 // acquire.send). DDL-only fields (ddl_resolved_url and friends) have no
 // counterpart here yet -- usenet is the only protocol this pass dispatches.
 type NewAcquisition struct {
+	// QualityProfileID is what the release fit when it was judged; 0 when nothing judged it.
+	QualityProfileID  int64
 	DesiredItemID     *int64
 	CandidateID       *int64
 	IndexerID         *int64
@@ -129,7 +131,10 @@ func (a Acquisitions) Create(ctx context.Context, req NewAcquisition) (Acquisiti
 			SizeBytes: sql.NullInt64{Int64: req.SizeBytes, Valid: req.SizeBytes > 0}, PartsJson: string(parts),
 		})
 		row = created
-		return err
+		if err != nil || req.QualityProfileID == 0 {
+			return err
+		}
+		return queries.RecordAcquisitionQuality(ctx, librarydb.RecordAcquisitionQualityParams{AcquisitionID: created.ID, QualityProfileID: req.QualityProfileID})
 	})
 	if err != nil {
 		return Acquisition{}, fmt.Errorf("library: create acquisition: %w", err)
@@ -144,6 +149,18 @@ func (a Acquisitions) Get(ctx context.Context, id int64) (Acquisition, error) {
 		return Acquisition{}, fmt.Errorf("library: get acquisition %d: %w", id, err)
 	}
 	return acquisitionFromRow(row), nil
+}
+
+// QualityProfileOf is the profile the grabbed release fit, 0 when nothing judged it.
+func (a Acquisitions) QualityProfileOf(ctx context.Context, id int64) (int64, error) {
+	profileID, err := librarydb.New(a.store.Read()).GetAcquisitionQuality(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("library: quality of acquisition %d: %w", id, err)
+	}
+	return profileID, nil
 }
 
 // partsOf reads a stored parts list; an unreadable one is the whole item.
