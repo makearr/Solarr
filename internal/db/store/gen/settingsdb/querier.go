@@ -186,7 +186,11 @@ type Querier interface {
 	MoveDownloadFolders(ctx context.Context, arg MoveDownloadFoldersParams) error
 	MoveExclusionPatterns(ctx context.Context, arg MoveExclusionPatternsParams) error
 	MoveImportLists(ctx context.Context, arg MoveImportListsParams) error
+	MoveMediaServerLibraries(ctx context.Context, arg MoveMediaServerLibrariesParams) error
 	MovePlacementAffinity(ctx context.Context, arg MovePlacementAffinityParams) error
+	MoveWebhookInboundLibraries(ctx context.Context, arg MoveWebhookInboundLibrariesParams) error
+	// A webhook limited to the library that goes is limited to the one it went into, or it would never fire again.
+	MoveWebhookLibraries(ctx context.Context, arg MoveWebhookLibrariesParams) error
 	RenameLeftoverImportLists(ctx context.Context, arg RenameLeftoverImportListsParams) error
 	RepointImportListsQualityProfile(ctx context.Context, arg RepointImportListsQualityProfileParams) error
 	RevokeCategoryAccess(ctx context.Context, arg RevokeCategoryAccessParams) error

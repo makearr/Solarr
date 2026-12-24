@@ -139,12 +139,16 @@ func TestStatistics_BiggestWorksAreSixPerLibrary(t *testing.T) {
 	for index := range 22 {
 		work := createWork(t, opened, "music", fmt.Sprintf("Album %02d", index))
 		item := createDesiredInCategory(t, opened, work.ID, 1)
-		attach(t, opened, item.ID, createObject(t, opened, fmt.Sprintf("a%d", index), int64(100+index)).ID, "primary", "")
+		object := createObject(t, opened, fmt.Sprintf("a%d", index), int64(100+index))
+		addPath(t, opened, object.ID, 1, fmt.Sprintf("a%d", index))
+		attach(t, opened, item.ID, object.ID, "primary", "")
 	}
 	for index := range 25 {
 		work := createWork(t, opened, "tv", fmt.Sprintf("Series %02d", index))
 		item := createDesiredInCategory(t, opened, work.ID, 2)
-		attach(t, opened, item.ID, createObject(t, opened, fmt.Sprintf("s%d", index), int64(1_000_000+index)).ID, "primary", "")
+		object := createObject(t, opened, fmt.Sprintf("s%d", index), int64(1_000_000+index))
+		addPath(t, opened, object.ID, 2, fmt.Sprintf("s%d", index))
+		attach(t, opened, item.ID, object.ID, "primary", "")
 	}
 	for category, biggest := range map[int64]int64{1: 121, 2: 1_000_024} {
 		got := figuresOf(t, statistics, map[int64]int64{}, 5_000, library.StatSeriesSize, category)
@@ -271,5 +275,51 @@ func TestSeriesFranchise_KeepsTheShowsDescriptionAuthorAndIDs(t *testing.T) {
 	slices.Sort(after.ExternalIDs)
 	if after.Description != "Stories told by lamplight." || after.Author != "Mara Quell" || after.PosterURL != "https://img.example/a.jpg" || !slices.Equal(after.ExternalIDs, wantIDs) {
 		t.Errorf("series = description %q author %q poster %q ids %v, want the show's facts and ids %v", after.Description, after.Author, after.PosterURL, after.ExternalIDs, wantIDs)
+	}
+}
+
+// A file gone from disk is held by nothing, and a file on two paths is one file.
+func TestStatistics_CountOnlyTheFilesThatAreThere(t *testing.T) {
+	opened, _ := newLibrary(t)
+	statistics := library.NewStatistics(opened).WithGaps([]library.GapRule{{MediaType: "tv", SpecialsPattern: "s00%"}})
+	work := createWork(t, opened, "tv", "Example Show")
+	item := createDesiredInCategory(t, opened, work.ID, 1)
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		for index, optional := range []int64{0, 0, 1} {
+			ref := fmt.Sprintf("s01:e0%d", index+1)
+			if _, err := q.CreateWorkPart(ctx, librarydb.CreateWorkPartParams{
+				WorkID: work.ID, MediaRef: ref, SortKey: ref, Date: sql.NullString{String: "1970-01-01", Valid: true}, Monitored: 1, Optional: optional,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	held, lost := createObject(t, opened, "held", 5<<20), createObject(t, opened, "lost", 7<<20)
+	attach(t, opened, item.ID, held.ID, "primary", "s01:e01")
+	attach(t, opened, item.ID, lost.ID, "primary", "s01:e02")
+	addPath(t, opened, held.ID, 1, "e01.mkv")
+	gone := addPath(t, opened, lost.ID, 1, "e02.mkv")
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		if _, err := q.AddLibraryPath(ctx, librarydb.AddLibraryPathParams{
+			MediaObjectID: held.ID, RootFolderID: 1, RelPath: "linked.mkv", LinkKind: "hardlink", CreatedAt: 1, LastSeenAt: 1,
+		}); err != nil {
+			return err
+		}
+		_, err := q.MarkLibraryPathsMissingByID(ctx, librarydb.MarkLibraryPathsMissingByIDParams{
+			MissingSince: sql.NullInt64{Int64: 2, Valid: true}, Ids: []int64{gone},
+		})
+		return err
+	})
+	show := fmt.Sprintf("%d|Example Show", work.ID)
+	for metric, want := range map[string][]statFigure{
+		library.StatFilesBySize:  {{"under_10_mb", 5 << 20, 1}},
+		library.StatFilesByCodec: {{"unknown", 5 << 20, 1}},
+		library.StatSeriesSize:   {{show, 5 << 20, 1}},
+		library.StatSeriesGaps:   {{show, 1, 0}},
+	} {
+		if got := figuresOf(t, statistics, map[int64]int64{1: 1}, 200_000, metric, 1); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %+v, want %+v", metric, got, want)
+		}
 	}
 }

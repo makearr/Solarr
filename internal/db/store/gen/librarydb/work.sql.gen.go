@@ -533,9 +533,9 @@ func (q *Queries) DeleteWorkPart(ctx context.Context, id int64) error {
 
 const detachDesiredFilePairs = `-- name: DetachDesiredFilePairs :exec
 DELETE FROM desired_item_file
-WHERE EXISTS (SELECT 1 FROM json_each(?1) j
-              WHERE desired_item_file.media_object_id = json_extract(j.value, '$[1]')
-                AND desired_item_file.desired_item_id IN (SELECT d.id FROM desired_item d WHERE d.work_id = json_extract(j.value, '$[0]')))
+WHERE (desired_item_id, media_object_id) IN (
+  SELECT d.id, json_extract(j.value, '$[1]') FROM json_each(?1) j
+  JOIN desired_item d ON d.work_id = json_extract(j.value, '$[0]'))
 `
 
 func (q *Queries) DetachDesiredFilePairs(ctx context.Context, pairs any) error {
@@ -1579,7 +1579,7 @@ WHERE EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category
   AND ((p.available_at IS NOT NULL
         AND p.available_at + COALESCE(p.available_grace, CASE p.available_confidence WHEN 'high' THEN 7200 WHEN 'medium' THEN 43200 ELSE 129600 END) <= ?3)
        OR (p.available_at IS NULL AND p.date IS NOT NULL
-           AND CASE WHEN strftime('%s', p.date) IS NULL THEN p.date <= ?4
+           AND CASE WHEN LENGTH(p.date) < 10 OR strftime('%s', p.date) IS NULL THEN p.date <= ?4
                     ELSE CAST(strftime('%s', p.date) AS INTEGER)
                          + COALESCE(p.available_grace, CASE p.available_confidence WHEN 'high' THEN 7200 WHEN 'medium' THEN 43200 ELSE 129600 END) <= ?3 END))
   AND NOT EXISTS (SELECT 1 FROM desired_item_file f JOIN desired_item d2 ON d2.id = f.desired_item_id
@@ -2643,8 +2643,8 @@ func (q *Queries) SetWorkTitle(ctx context.Context, arg SetWorkTitleParams) erro
 
 const unlinkWorkFilePairs = `-- name: UnlinkWorkFilePairs :exec
 DELETE FROM work_file
-WHERE EXISTS (SELECT 1 FROM json_each(?1) j
-              WHERE work_file.work_id = json_extract(j.value, '$[0]') AND work_file.media_object_id = json_extract(j.value, '$[1]'))
+WHERE (work_id, media_object_id) IN (
+  SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]') FROM json_each(?1) j)
 `
 
 func (q *Queries) UnlinkWorkFilePairs(ctx context.Context, pairs any) error {

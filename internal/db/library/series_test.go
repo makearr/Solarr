@@ -383,6 +383,27 @@ func TestWantedPartsReadOldestFirstAndByTextAcrossPages(t *testing.T) {
 	}
 }
 
+// SQLite reads a bare "2027" as a day number long past; a part dated by its year alone is owed once that year begins.
+func TestWantedPartsWaitForAYearOnlyDate(t *testing.T) {
+	opened, _ := newLibrary(t)
+	write := sampleSeries()
+	write.Parts = []library.SeriesPartWrite{
+		{MediaRef: "s01:e01", SortKey: "a", Date: "2026", MonitoredIfNew: true},
+		{MediaRef: "s01:e02", SortKey: "b", Date: "2027", MonitoredIfNew: true},
+	}
+	result, err := library.NewSeries(opened).Upsert(t.Context(), seriesAt, write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.NewDesired(opened).EnsureSeasonItem(t.Context(), library.SeasonRequest{WorkID: result.WorkID, MediaRef: "s01", CategoryID: 4, ProfileID: 1, Monitored: true}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := library.NewWorks(opened).WantedParts(t.Context(), []int64{4}, library.WantedPartsCursor{}, 10, seriesAt)
+	if err != nil || len(got) != 1 || got[0].MediaRef != "s01:e01" {
+		t.Errorf("wanted = %+v, %v; want only the part of this year", got, err)
+	}
+}
+
 func TestCalendarListsMonitoredEpisodesAndCountsTheirDates(t *testing.T) {
 	opened, _ := newLibrary(t)
 	write := sampleSeries()

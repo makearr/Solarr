@@ -138,21 +138,71 @@ func (q *Queries) CountHistoryByKindBetween(ctx context.Context, arg CountHistor
 const listHistory = `-- name: ListHistory :many
 SELECT id, at, kind, category_id, work_id, acquisition_id, release_title, work_title, lead_name, indexer, client, detail, event_id
 FROM history
-WHERE (CAST(?1 AS INTEGER) = 0 OR work_id = ?1)
-  AND id < ?2
+WHERE id < ?1
 ORDER BY id DESC
-LIMIT ?3
+LIMIT ?2
 `
 
 type ListHistoryParams struct {
+	BeforeID int64
+	PageSize int64
+}
+
+// One page of history, newest first.
+func (q *Queries) ListHistory(ctx context.Context, arg ListHistoryParams) ([]History, error) {
+	rows, err := q.db.QueryContext(ctx, listHistory, arg.BeforeID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []History{}
+	for rows.Next() {
+		var i History
+		if err := rows.Scan(
+			&i.ID,
+			&i.At,
+			&i.Kind,
+			&i.CategoryID,
+			&i.WorkID,
+			&i.AcquisitionID,
+			&i.ReleaseTitle,
+			&i.WorkTitle,
+			&i.LeadName,
+			&i.Indexer,
+			&i.Client,
+			&i.Detail,
+			&i.EventID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHistoryOfWork = `-- name: ListHistoryOfWork :many
+SELECT id, at, kind, category_id, work_id, acquisition_id, release_title, work_title, lead_name, indexer, client, detail, event_id
+FROM history
+WHERE work_id = ?1 AND id < ?2
+ORDER BY +id DESC
+LIMIT ?3
+`
+
+type ListHistoryOfWorkParams struct {
 	WorkID   int64
 	BeforeID int64
 	PageSize int64
 }
 
-// One page of history, newest first, of one work or of every one with work_id 0.
-func (q *Queries) ListHistory(ctx context.Context, arg ListHistoryParams) ([]History, error) {
-	rows, err := q.db.QueryContext(ctx, listHistory, arg.WorkID, arg.BeforeID, arg.PageSize)
+// One page of one work's history, newest first: read from the index of its work, not by walking the whole history.
+func (q *Queries) ListHistoryOfWork(ctx context.Context, arg ListHistoryOfWorkParams) ([]History, error) {
+	rows, err := q.db.QueryContext(ctx, listHistoryOfWork, arg.WorkID, arg.BeforeID, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}

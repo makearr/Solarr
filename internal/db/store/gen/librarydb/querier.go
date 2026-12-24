@@ -68,7 +68,7 @@ type Querier interface {
 	// Files and bytes first seen per root folder and month: growth since Solarr began watching.
 	AggregateFilesAddedByRootAndMonth(ctx context.Context) ([]AggregateFilesAddedByRootAndMonthRow, error)
 	// What the statistics rollup measures (section 21.12): bounded aggregates, run by a background job and read back
-	// from stat_rollup, never live.
+	// from stat_rollup, never live. What the library holds is counted by the primary path of each file that is still there.
 	// Files and bytes per root folder and audio codec; a file with no measured codec yet is "unknown".
 	AggregateFilesByRootAndCodec(ctx context.Context) ([]AggregateFilesByRootAndCodecRow, error)
 	// Files and bytes by size bucket per root folder, whatever the media type: the plain size picture of a library with no bitrate target.

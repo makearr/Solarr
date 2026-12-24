@@ -3,13 +3,20 @@ INSERT INTO history (at, kind, category_id, work_id, acquisition_id, release_tit
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
--- One page of history, newest first, of one work or of every one with work_id 0.
+-- One page of history, newest first.
 -- name: ListHistory :many
 SELECT id, at, kind, category_id, work_id, acquisition_id, release_title, work_title, lead_name, indexer, client, detail, event_id
 FROM history
-WHERE (CAST(sqlc.arg(work_id) AS INTEGER) = 0 OR work_id = sqlc.arg(work_id))
-  AND id < sqlc.arg(before_id)
+WHERE id < sqlc.arg(before_id)
 ORDER BY id DESC
+LIMIT sqlc.arg(page_size);
+
+-- One page of one work's history, newest first: read from the index of its work, not by walking the whole history.
+-- name: ListHistoryOfWork :many
+SELECT id, at, kind, category_id, work_id, acquisition_id, release_title, work_title, lead_name, indexer, client, detail, event_id
+FROM history
+WHERE work_id = sqlc.arg(work_id) AND id < sqlc.arg(before_id)
+ORDER BY +id DESC
 LIMIT sqlc.arg(page_size);
 
 -- name: MoveHistoryToWork :exec

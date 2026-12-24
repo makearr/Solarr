@@ -79,6 +79,25 @@ func TestLetFilesGo_DeletesTheWorkLeftWithoutFilesAndKeepsOneAPersonAsked(t *tes
 	}
 }
 
+// Only the pairs named come apart: a file two works share stays with the work that did not give it up.
+func TestGiveUpFiles_KeepsASharedFileOnTheOtherWork(t *testing.T) {
+	opened, queries := newLibrary(t)
+	giving, files := workHolding(t, opened, "First Film", true, "double.mkv")
+	keeping, _ := workHolding(t, opened, "Second Film", true)
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		return q.LinkWorkFile(ctx, librarydb.LinkWorkFileParams{WorkID: keeping.ID, MediaObjectID: files[0], FirstSeenAt: 1})
+	})
+	if err := library.NewIdentity(opened).GiveUpFiles(t.Context(), giving.ID, files); err != nil {
+		t.Fatalf("GiveUpFiles: %v", err)
+	}
+	if left, err := queries.ListWorkFiles(t.Context(), giving.ID); err != nil || len(left) != 0 {
+		t.Errorf("the giving work keeps %v, %v", left, err)
+	}
+	if left, err := queries.ListWorkFiles(t.Context(), keeping.ID); err != nil || !slices.Equal(left, files) {
+		t.Errorf("the other work keeps %v, %v; want %v", left, err, files)
+	}
+}
+
 func TestMoveJobs_CreateStoresTheLibraryChangeWithTheJob(t *testing.T) {
 	opened, _ := newLibrary(t)
 	jobs := library.NewMoveJobs(opened)

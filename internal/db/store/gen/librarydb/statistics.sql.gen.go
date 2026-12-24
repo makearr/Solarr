@@ -143,6 +143,7 @@ SELECT lp.root_folder_id,
 FROM library_path lp
 JOIN media_object mo ON mo.id = lp.media_object_id
 LEFT JOIN media_attributes ma ON ma.id = mo.measured_attributes_id
+WHERE lp.is_primary = 1 AND lp.missing_since IS NULL
 GROUP BY lp.root_folder_id, codec
 ORDER BY lp.root_folder_id, codec
 `
@@ -155,7 +156,7 @@ type AggregateFilesByRootAndCodecRow struct {
 }
 
 // What the statistics rollup measures (section 21.12): bounded aggregates, run by a background job and read back
-// from stat_rollup, never live.
+// from stat_rollup, never live. What the library holds is counted by the primary path of each file that is still there.
 // Files and bytes per root folder and audio codec; a file with no measured codec yet is "unknown".
 func (q *Queries) AggregateFilesByRootAndCodec(ctx context.Context) ([]AggregateFilesByRootAndCodecRow, error) {
 	rows, err := q.db.QueryContext(ctx, aggregateFilesByRootAndCodec)
@@ -196,6 +197,7 @@ SELECT lp.root_folder_id,
        CAST(COALESCE(SUM(mo.size_bytes), 0) AS INTEGER) AS bytes
 FROM library_path lp
 JOIN media_object mo ON mo.id = lp.media_object_id
+WHERE lp.is_primary = 1 AND lp.missing_since IS NULL
 GROUP BY lp.root_folder_id, bucket
 `
 
@@ -247,7 +249,8 @@ SELECT lp.root_folder_id,
 FROM library_path lp
 JOIN media_object mo ON mo.id = lp.media_object_id
 LEFT JOIN media_attributes ma ON ma.id = mo.measured_attributes_id
-WHERE ma.video_codec IS NOT NULL AND ma.video_codec <> ''
+WHERE lp.is_primary = 1 AND lp.missing_since IS NULL
+  AND ma.video_codec IS NOT NULL AND ma.video_codec <> ''
 GROUP BY lp.root_folder_id, video_codec, resolution, hdr, audio_codec, audio_channels
 `
 
@@ -302,8 +305,9 @@ SELECT d.category_id, wp.work_id, w.canonical_title AS title,
 FROM work_part wp
 JOIN work w ON w.id = wp.work_id AND w.media_type = ?2
 JOIN (SELECT DISTINCT work_id, category_id FROM desired_item) d ON d.work_id = wp.work_id
-WHERE wp.monitored = 1 AND wp.media_ref NOT LIKE CAST(?3 AS TEXT)
+WHERE wp.monitored = 1 AND wp.optional = 0 AND wp.media_ref NOT LIKE CAST(?3 AS TEXT)
   AND NOT EXISTS (SELECT 1 FROM desired_item_file f JOIN desired_item di ON di.id = f.desired_item_id
+                  JOIN library_path lp ON lp.media_object_id = f.media_object_id AND lp.missing_since IS NULL
                   WHERE di.work_id = wp.work_id AND f.role = 'primary' AND f.media_ref = wp.media_ref)
 GROUP BY d.category_id, wp.work_id
 HAVING missing + unaired > 0
@@ -363,7 +367,8 @@ FROM (SELECT x.category_id, x.work_id, w.canonical_title AS title,
              ROW_NUMBER() OVER (PARTITION BY x.category_id ORDER BY COALESCE(SUM(mo.size_bytes), 0) DESC, x.work_id) AS place
       FROM (SELECT DISTINCT d.category_id, d.work_id, f.media_object_id
             FROM desired_item_file f JOIN desired_item d ON d.id = f.desired_item_id
-            WHERE f.role = 'primary') x
+            WHERE f.role = 'primary'
+              AND EXISTS (SELECT 1 FROM library_path lp WHERE lp.media_object_id = f.media_object_id AND lp.missing_since IS NULL)) x
       JOIN work w ON w.id = x.work_id
       JOIN media_object mo ON mo.id = x.media_object_id
       GROUP BY x.category_id, x.work_id)
@@ -420,7 +425,8 @@ SELECT lp.root_folder_id,
 FROM library_path lp
 JOIN media_object mo ON mo.id = lp.media_object_id
 JOIN media_attributes ma ON ma.id = mo.measured_attributes_id
-WHERE ma.video_codec IS NOT NULL AND ma.video_codec <> '' AND ma.resolution IS NOT NULL AND mo.duration_ms > 0
+WHERE lp.is_primary = 1 AND lp.missing_since IS NULL
+  AND ma.video_codec IS NOT NULL AND ma.video_codec <> '' AND ma.resolution IS NOT NULL AND mo.duration_ms > 0
 GROUP BY lp.root_folder_id, resolution, video_codec
 `
 

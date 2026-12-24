@@ -244,3 +244,10 @@ END;
 UPDATE work SET lead_person_sort_name = (SELECT p.sort_name FROM person p WHERE p.id = work.lead_person_id)
 WHERE lead_person_id IS NOT NULL
   AND lead_person_sort_name IS NOT (SELECT p.sort_name FROM person p WHERE p.id = work.lead_person_id);
+
+-- A credited person or studio without a provider id is looked up by name on every write, which read the whole table.
+CREATE INDEX person_alias_nocase ON person_alias(alias COLLATE NOCASE, person_id);
+CREATE INDEX organisation_name_nocase ON organisation(name COLLATE NOCASE, kind);
+-- No query reads them, and every episode or title written updated them.
+DROP INDEX work_part_available;
+DROP INDEX work_title_norm;

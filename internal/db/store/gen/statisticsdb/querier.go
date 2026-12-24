@@ -53,8 +53,10 @@ type Querier interface {
 	ListDecisionsForItemWithCandidate(ctx context.Context, arg ListDecisionsForItemWithCandidateParams) ([]ListDecisionsForItemWithCandidateRow, error)
 	// Ids rise with time, so the oldest page holds the oldest decisions; a page with none past the line ends the pass.
 	ListDecisionsToRetire(ctx context.Context, arg ListDecisionsToRetireParams) ([]ListDecisionsToRetireRow, error)
-	// One page of history, newest first, of one work or of every one with work_id 0.
+	// One page of history, newest first.
 	ListHistory(ctx context.Context, arg ListHistoryParams) ([]History, error)
+	// One page of one work's history, newest first: read from the index of its work, not by walking the whole history.
+	ListHistoryOfWork(ctx context.Context, arg ListHistoryOfWorkParams) ([]History, error)
 	ListMetricPoints(ctx context.Context, arg ListMetricPointsParams) ([]MetricPoint, error)
 	ListMetricScopes(ctx context.Context) ([]ListMetricScopesRow, error)
 	// One library's current figures of a metric.

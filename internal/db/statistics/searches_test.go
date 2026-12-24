@@ -74,3 +74,37 @@ func TestCandidates_HistoryByIndexer(t *testing.T) {
 		t.Errorf("history by indexer = %+v, want %+v", got, want)
 	}
 }
+
+// One work's history pages newest first by id, whatever other works wrote between.
+func TestHistory_ListsOneWorkOrAll(t *testing.T) {
+	history := statistics.NewHistory(openStatistics(t))
+	var ids []int64
+	for index, work := range []int64{1, 2, 1, 1} {
+		id, err := history.Append(t.Context(), statistics.HistoryEntry{At: int64(1_000 - index), Kind: "download.grabbed", WorkID: work})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	for _, want := range []struct {
+		work, before int64
+		limit        int
+		ids          []int64
+	}{
+		{0, 0, 10, []int64{ids[3], ids[2], ids[1], ids[0]}},
+		{1, 0, 2, []int64{ids[3], ids[2]}},
+		{1, ids[2], 2, []int64{ids[0]}},
+	} {
+		entries, err := history.List(t.Context(), want.work, want.before, want.limit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []int64
+		for _, entry := range entries {
+			got = append(got, entry.ID)
+		}
+		if !reflect.DeepEqual(got, want.ids) {
+			t.Errorf("work %d before %d = %v, want %v", want.work, want.before, got, want.ids)
+		}
+	}
+}

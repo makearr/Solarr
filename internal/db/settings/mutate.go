@@ -1793,6 +1793,15 @@ func (c *Cache) MergeCategory(ctx context.Context, from, into int64) error {
 				return queries.MovePlacementAffinity(ctx, settingsdb.MovePlacementAffinityParams{IntoCategoryID: into, FromCategoryID: from})
 			},
 			func() error { return queries.DropPlacementAffinity(ctx, from) },
+			func() error {
+				return queries.MoveMediaServerLibraries(ctx, settingsdb.MoveMediaServerLibrariesParams{IntoCategoryID: into, FromCategoryID: from})
+			},
+			func() error {
+				return queries.MoveWebhookLibraries(ctx, settingsdb.MoveWebhookLibrariesParams{IntoCategoryID: into, FromCategoryID: from})
+			},
+			func() error {
+				return queries.MoveWebhookInboundLibraries(ctx, settingsdb.MoveWebhookInboundLibrariesParams{IntoCategoryID: into, FromCategoryID: from})
+			},
 		}
 		for _, step := range steps {
 			if err := step(); err != nil {

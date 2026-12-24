@@ -45,3 +45,17 @@ UPDATE OR IGNORE placement_affinity SET category_id = sqlc.arg(into_category_id)
 
 -- name: DropPlacementAffinity :exec
 DELETE FROM placement_affinity WHERE category_id = ?;
+
+-- name: MoveMediaServerLibraries :exec
+UPDATE OR IGNORE media_server_library SET category_id = sqlc.arg(into_category_id) WHERE category_id = sqlc.arg(from_category_id);
+
+-- A webhook limited to the library that goes is limited to the one it went into, or it would never fire again.
+-- name: MoveWebhookLibraries :exec
+UPDATE webhook SET category_ids = (
+  SELECT json_group_array(DISTINCT CASE j.value WHEN CAST(sqlc.arg(from_category_id) AS INTEGER) THEN CAST(sqlc.arg(into_category_id) AS INTEGER) ELSE j.value END) FROM json_each(webhook.category_ids) j)
+WHERE EXISTS (SELECT 1 FROM json_each(webhook.category_ids) held WHERE held.value = CAST(sqlc.arg(from_category_id) AS INTEGER));
+
+-- name: MoveWebhookInboundLibraries :exec
+UPDATE webhook_inbound SET category_ids = (
+  SELECT json_group_array(DISTINCT CASE j.value WHEN CAST(sqlc.arg(from_category_id) AS INTEGER) THEN CAST(sqlc.arg(into_category_id) AS INTEGER) ELSE j.value END) FROM json_each(webhook_inbound.category_ids) j)
+WHERE EXISTS (SELECT 1 FROM json_each(webhook_inbound.category_ids) held WHERE held.value = CAST(sqlc.arg(from_category_id) AS INTEGER));

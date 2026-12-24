@@ -52,9 +52,14 @@ func (h History) List(ctx context.Context, workID, beforeID int64, limit int) ([
 	if beforeID == 0 {
 		beforeID = math.MaxInt64 // the newest page: a bound the id index can seek to
 	}
-	rows, err := statisticsdb.New(h.store.Read()).ListHistory(ctx, statisticsdb.ListHistoryParams{
-		WorkID: workID, BeforeID: beforeID, PageSize: int64(limit),
-	})
+	reader := statisticsdb.New(h.store.Read())
+	var rows []statisticsdb.History
+	var err error
+	if workID == 0 {
+		rows, err = reader.ListHistory(ctx, statisticsdb.ListHistoryParams{BeforeID: beforeID, PageSize: int64(limit)})
+	} else {
+		rows, err = reader.ListHistoryOfWork(ctx, statisticsdb.ListHistoryOfWorkParams{WorkID: workID, BeforeID: beforeID, PageSize: int64(limit)})
+	}
 	if err != nil {
 		return nil, fmt.Errorf("statistics: list history: %w", err)
 	}

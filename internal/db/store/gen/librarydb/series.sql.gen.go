@@ -614,7 +614,7 @@ SELECT p.id, p.media_ref FROM work_part p
 WHERE p.work_id = ?
   AND NOT EXISTS (SELECT 1 FROM desired_item_file f JOIN desired_item d ON d.id = f.desired_item_id
                   WHERE d.work_id = p.work_id AND f.media_ref = p.media_ref)
-  AND NOT EXISTS (SELECT 1 FROM collection_member m WHERE m.part_id = p.id)
+  AND NOT EXISTS (SELECT 1 FROM collection_member m WHERE m.work_id = p.work_id AND m.part_id = p.id)
   AND NOT EXISTS (SELECT 1 FROM relationship r
                   WHERE (r.from_type = 'part' AND r.from_id = p.id) OR (r.to_type = 'part' AND r.to_id = p.id))
 `

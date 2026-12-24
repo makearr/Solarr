@@ -323,7 +323,7 @@ WHERE a.date IS NOT NULL AND a.title IS NOT NULL AND LENGTH(a.title) > 3 AND wa.
   AND wb.media_type = wa.media_type
   AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = a.work_id AND d.category_id = sqlc.arg(category_id))
   AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = b.work_id AND d.category_id = sqlc.arg(category_id))
-  AND NOT EXISTS (SELECT 1 FROM relationship r WHERE r.kind IN ('same_content', 'different_content')
+  AND NOT EXISTS (SELECT 1 FROM relationship r WHERE r.from_type = 'part' AND r.to_type = 'part' AND r.kind IN ('same_content', 'different_content')
                   AND ((r.from_id = a.id AND r.to_id = b.id) OR (r.from_id = b.id AND r.to_id = a.id)))
   AND NOT EXISTS (SELECT 1 FROM crossover_not_same n WHERE n.low_work_id = a.work_id AND n.low_ref = a.media_ref
                   AND n.high_work_id = b.work_id AND n.high_ref = b.media_ref)
@@ -350,7 +350,7 @@ JOIN work_part a ON a.id = json_extract(p.value, '$[0]')
 JOIN work_part b ON b.id = json_extract(p.value, '$[1]')
 JOIN work wa ON wa.id = a.work_id
 JOIN work wb ON wb.id = b.work_id
-WHERE NOT EXISTS (SELECT 1 FROM relationship r WHERE r.kind IN ('same_content', 'different_content')
+WHERE NOT EXISTS (SELECT 1 FROM relationship r WHERE r.from_type = 'part' AND r.to_type = 'part' AND r.kind IN ('same_content', 'different_content')
                   AND ((r.from_id = a.id AND r.to_id = b.id) OR (r.from_id = b.id AND r.to_id = a.id)))
   AND NOT EXISTS (SELECT 1 FROM crossover_not_same n WHERE n.low_work_id = a.work_id AND n.low_ref = a.media_ref
                   AND n.high_work_id = b.work_id AND n.high_ref = b.media_ref)

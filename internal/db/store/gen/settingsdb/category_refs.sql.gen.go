@@ -167,6 +167,20 @@ func (q *Queries) MoveImportLists(ctx context.Context, arg MoveImportListsParams
 	return err
 }
 
+const moveMediaServerLibraries = `-- name: MoveMediaServerLibraries :exec
+UPDATE OR IGNORE media_server_library SET category_id = ?1 WHERE category_id = ?2
+`
+
+type MoveMediaServerLibrariesParams struct {
+	IntoCategoryID int64
+	FromCategoryID int64
+}
+
+func (q *Queries) MoveMediaServerLibraries(ctx context.Context, arg MoveMediaServerLibrariesParams) error {
+	_, err := q.db.ExecContext(ctx, moveMediaServerLibraries, arg.IntoCategoryID, arg.FromCategoryID)
+	return err
+}
+
 const movePlacementAffinity = `-- name: MovePlacementAffinity :exec
 UPDATE OR IGNORE placement_affinity SET category_id = ?1 WHERE category_id = ?2
 `
@@ -178,6 +192,39 @@ type MovePlacementAffinityParams struct {
 
 func (q *Queries) MovePlacementAffinity(ctx context.Context, arg MovePlacementAffinityParams) error {
 	_, err := q.db.ExecContext(ctx, movePlacementAffinity, arg.IntoCategoryID, arg.FromCategoryID)
+	return err
+}
+
+const moveWebhookInboundLibraries = `-- name: MoveWebhookInboundLibraries :exec
+UPDATE webhook_inbound SET category_ids = (
+  SELECT json_group_array(DISTINCT CASE j.value WHEN CAST(?1 AS INTEGER) THEN CAST(?2 AS INTEGER) ELSE j.value END) FROM json_each(webhook_inbound.category_ids) j)
+WHERE EXISTS (SELECT 1 FROM json_each(webhook_inbound.category_ids) held WHERE held.value = CAST(?1 AS INTEGER))
+`
+
+type MoveWebhookInboundLibrariesParams struct {
+	FromCategoryID int64
+	IntoCategoryID int64
+}
+
+func (q *Queries) MoveWebhookInboundLibraries(ctx context.Context, arg MoveWebhookInboundLibrariesParams) error {
+	_, err := q.db.ExecContext(ctx, moveWebhookInboundLibraries, arg.FromCategoryID, arg.IntoCategoryID)
+	return err
+}
+
+const moveWebhookLibraries = `-- name: MoveWebhookLibraries :exec
+UPDATE webhook SET category_ids = (
+  SELECT json_group_array(DISTINCT CASE j.value WHEN CAST(?1 AS INTEGER) THEN CAST(?2 AS INTEGER) ELSE j.value END) FROM json_each(webhook.category_ids) j)
+WHERE EXISTS (SELECT 1 FROM json_each(webhook.category_ids) held WHERE held.value = CAST(?1 AS INTEGER))
+`
+
+type MoveWebhookLibrariesParams struct {
+	FromCategoryID int64
+	IntoCategoryID int64
+}
+
+// A webhook limited to the library that goes is limited to the one it went into, or it would never fire again.
+func (q *Queries) MoveWebhookLibraries(ctx context.Context, arg MoveWebhookLibrariesParams) error {
+	_, err := q.db.ExecContext(ctx, moveWebhookLibraries, arg.FromCategoryID, arg.IntoCategoryID)
 	return err
 }
 
