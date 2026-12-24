@@ -138,7 +138,7 @@ func (s *Server) ListFindings(w http.ResponseWriter, r *http.Request, params gen
 	for _, row := range rows {
 		check, _ := findings.Lookup(row.Check)
 		item := gen.Finding{
-			Id: row.ID, Check: string(row.Check), Nature: gen.FindingNature(check.Nature), Fixable: check.Action != findings.NoAction,
+			Id: row.ID, Check: string(row.Check), Nature: gen.FindingNature(check.Nature), Fixable: check.Action != findings.NoAction, Action: gen.FindingAction(check.Action),
 			State: gen.FindingState(row.State), Path: row.Path, CreatedAt: row.CreatedAt, Evidence: []gen.FindingFact{},
 		}
 		for _, fact := range row.Evidence {

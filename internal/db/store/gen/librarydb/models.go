@@ -1190,6 +1190,14 @@ type TagClosure struct {
 	Depth        int64
 }
 
+type TagFact struct {
+	MediaObjectID    int64
+	AlbumKey         string
+	AlbumArtistKey   string
+	Missing          string
+	ReleaseGroupMbid string
+}
+
 type TagIndexer struct {
 	TagID     int64
 	IndexerID int64

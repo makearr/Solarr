@@ -429,6 +429,7 @@ type Querier interface {
 	// Subtitle tracks of a video file and the subtitles a person rejected.
 	DeleteSubtitleTracks(ctx context.Context, mediaObjectID int64) error
 	DeleteTag(ctx context.Context, id int64) (int64, error)
+	DeleteTagFacts(ctx context.Context, mediaObjectID int64) error
 	DeleteTagWritesOfRunFile(ctx context.Context, arg DeleteTagWritesOfRunFileParams) error
 	DeleteTagsOfIndexer(ctx context.Context, indexerID int64) error
 	DeleteTagsOfWebhook(ctx context.Context, webhookID int64) error
@@ -752,6 +753,8 @@ type Querier interface {
 	ListActiveRecycleBinOldestFirst(ctx context.Context, limit int64) ([]RecycleBin, error)
 	// M1d's cutoff check walks every monitored album that has all its tracks, by id.
 	ListAlbumItemsForCutoff(ctx context.Context, arg ListAlbumItemsForCutoffParams) ([]ListAlbumItemsForCutoffRow, error)
+	// The music albums with a file on the roots, by id, with what the checks of a whole album read.
+	ListAlbumSubjects(ctx context.Context, arg ListAlbumSubjectsParams) ([]ListAlbumSubjectsRow, error)
 	ListAliasesForPeople(ctx context.Context, personIds []int64) ([]ListAliasesForPeopleRow, error)
 	// The person detail page's own need: every alias this person is known by.
 	ListAliasesForPerson(ctx context.Context, personID int64) ([]string, error)
@@ -1924,6 +1927,7 @@ type Querier interface {
 	UpsertRecommendation(ctx context.Context, arg UpsertRecommendationParams) (int64, error)
 	UpsertRecommendationFeedItem(ctx context.Context, arg UpsertRecommendationFeedItemParams) error
 	UpsertSimilarReport(ctx context.Context, arg UpsertSimilarReportParams) error
+	UpsertTagFacts(ctx context.Context, arg UpsertTagFactsParams) error
 	UpsertTranscodeHealth(ctx context.Context, arg UpsertTranscodeHealthParams) error
 	// Transcoding: what was judged per file, how each kind is doing, and the picks the dispatcher makes. Column lists follow table order.
 	// A judged row keeps its attempts, pass and result; a running one is not touched.

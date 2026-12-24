@@ -1021,6 +1021,30 @@ func (e FilePlaybackKind) Valid() bool {
 	}
 }
 
+// Defines values for FindingAction.
+const (
+	FindingActionEmpty    FindingAction = ""
+	FindingActionFillTags FindingAction = "fill_tags"
+	FindingActionRefresh  FindingAction = "refresh"
+	FindingActionReplace  FindingAction = "replace"
+)
+
+// Valid indicates whether the value is a known member of the FindingAction enum.
+func (e FindingAction) Valid() bool {
+	switch e {
+	case FindingActionEmpty:
+		return true
+	case FindingActionFillTags:
+		return true
+	case FindingActionRefresh:
+		return true
+	case FindingActionReplace:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FindingNature.
 const (
 	FindingNatureDestructive FindingNature = "destructive"
@@ -8167,6 +8191,9 @@ type FilesCounts struct {
 
 // Finding defines model for Finding.
 type Finding struct {
+	// Action What a fix of it does.
+	Action FindingAction `json:"action"`
+
 	// BatchId The fix run that closed it; what undo takes.
 	BatchId    *string       `json:"batch_id,omitempty"`
 	CategoryId *int64        `json:"category_id,omitempty"`
@@ -8188,6 +8215,9 @@ type Finding struct {
 	State      FindingState `json:"state"`
 	WorkId     *int64       `json:"work_id,omitempty"`
 }
+
+// FindingAction What a fix of it does.
+type FindingAction string
 
 // FindingCheck defines model for FindingCheck.
 type FindingCheck struct {

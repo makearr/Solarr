@@ -10,6 +10,91 @@ import (
 	"database/sql"
 )
 
+const deleteTagFacts = `-- name: DeleteTagFacts :exec
+DELETE FROM tag_facts WHERE media_object_id = ?
+`
+
+func (q *Queries) DeleteTagFacts(ctx context.Context, mediaObjectID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteTagFacts, mediaObjectID)
+	return err
+}
+
+const listAlbumSubjects = `-- name: ListAlbumSubjects :many
+SELECT w.id AS work_id, w.canonical_title, CAST(MIN(lp.root_folder_id) AS INTEGER) AS root_folder_id,
+  CAST(COALESCE(w.year, (SELECT e.year FROM edition e WHERE e.work_id = w.id AND e.year IS NOT NULL ORDER BY e.id LIMIT 1), 0) AS INTEGER) AS year,
+  CAST(EXISTS (SELECT 1 FROM work_part p WHERE p.work_id = w.id) AS INTEGER) AS has_tracks,
+  CAST(EXISTS (SELECT 1 FROM artwork a WHERE a.subject_type = 'work' AND a.subject_id = w.id AND a.kind = 'cover') AS INTEGER) AS has_cover,
+  CAST(COUNT(DISTINCT NULLIF(t.album_key, '')) AS INTEGER) AS albums,
+  CAST(COUNT(DISTINCT NULLIF(t.album_artist_key, '')) AS INTEGER) AS album_artists
+FROM work w
+JOIN work_file wf ON wf.work_id = w.id
+JOIN library_path lp ON lp.media_object_id = wf.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+JOIN media_object o ON o.id = wf.media_object_id AND o.kind = 'audio'
+LEFT JOIN tag_facts t ON t.media_object_id = wf.media_object_id
+WHERE w.media_type = 'music' AND w.id > ?1
+  AND (?2 = 0 OR w.id = ?2)
+  AND lp.root_folder_id IN (SELECT value FROM json_each(?3))
+GROUP BY w.id
+ORDER BY w.id
+LIMIT ?4
+`
+
+type ListAlbumSubjectsParams struct {
+	AfterID       int64
+	OnlyID        any
+	RootFolderIds any
+	PageSize      int64
+}
+
+type ListAlbumSubjectsRow struct {
+	WorkID         int64
+	CanonicalTitle string
+	RootFolderID   int64
+	Year           int64
+	HasTracks      int64
+	HasCover       int64
+	Albums         int64
+	AlbumArtists   int64
+}
+
+// The music albums with a file on the roots, by id, with what the checks of a whole album read.
+func (q *Queries) ListAlbumSubjects(ctx context.Context, arg ListAlbumSubjectsParams) ([]ListAlbumSubjectsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAlbumSubjects,
+		arg.AfterID,
+		arg.OnlyID,
+		arg.RootFolderIds,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAlbumSubjectsRow{}
+	for rows.Next() {
+		var i ListAlbumSubjectsRow
+		if err := rows.Scan(
+			&i.WorkID,
+			&i.CanonicalTitle,
+			&i.RootFolderID,
+			&i.Year,
+			&i.HasTracks,
+			&i.HasCover,
+			&i.Albums,
+			&i.AlbumArtists,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAudioFacts = `-- name: ListAudioFacts :many
 SELECT f.media_object_id, f.algo_version, f.size_bytes, f.measured_at, f.container_ms, f.lossless, f.dsd, f.decoded, f.decoded_ms, f.silence_ms, f.decode_errors, f.lossy_origin, f.slices_json, f.flac_md5,
   lp.root_folder_id, lp.rel_path,
@@ -17,18 +102,27 @@ SELECT f.media_object_id, f.algo_version, f.size_bytes, f.measured_at, f.contain
   CAST(EXISTS (SELECT 1 FROM tag_writeback tw WHERE tw.media_object_id = f.media_object_id AND tw.error = ?1) AS INTEGER) AS tag_audio_changed,
   CAST(COALESCE((SELECT wp.runtime_ms FROM desired_item_file dif JOIN desired_item di ON di.id = dif.desired_item_id
     JOIN work_part wp ON wp.work_id = di.work_id AND wp.media_ref = dif.media_ref
-    WHERE dif.media_object_id = f.media_object_id LIMIT 1), 0) AS INTEGER) AS known_ms
+    WHERE dif.media_object_id = f.media_object_id LIMIT 1), 0) AS INTEGER) AS known_ms,
+  CAST(COALESCE(t.missing, '') AS TEXT) AS tags_missing,
+  -- 1 when the file names a release group and the music work it sits in is known by others only.
+  CAST(COALESCE(t.release_group_mbid, '') <> ''
+    AND EXISTS (SELECT 1 FROM work_file wf JOIN work_external_id x ON x.work_id = wf.work_id AND x.provider = ?2
+      WHERE wf.media_object_id = f.media_object_id)
+    AND NOT EXISTS (SELECT 1 FROM work_file wf JOIN work_external_id x ON x.work_id = wf.work_id AND x.provider = ?2
+      WHERE wf.media_object_id = f.media_object_id AND x.external_id = t.release_group_mbid) AS INTEGER) AS other_release_group
 FROM audio_facts f
+LEFT JOIN tag_facts t ON t.media_object_id = f.media_object_id
 JOIN media_object o ON o.id = f.media_object_id AND o.size_bytes = f.size_bytes
 JOIN library_path lp ON lp.media_object_id = f.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
-WHERE f.media_object_id > ?2 AND lp.root_folder_id IN (SELECT value FROM json_each(?3))
-  AND (?4 = 0 OR f.media_object_id = ?4)
+WHERE f.media_object_id > ?3 AND lp.root_folder_id IN (SELECT value FROM json_each(?4))
+  AND (?5 = 0 OR f.media_object_id = ?5)
 ORDER BY f.media_object_id
-LIMIT ?5
+LIMIT ?6
 `
 
 type ListAudioFactsParams struct {
 	TagFailure    sql.NullString
+	GroupProvider string
 	AfterID       int64
 	RootFolderIds any
 	OnlyID        any
@@ -36,25 +130,27 @@ type ListAudioFactsParams struct {
 }
 
 type ListAudioFactsRow struct {
-	MediaObjectID   int64
-	AlgoVersion     int64
-	SizeBytes       int64
-	MeasuredAt      int64
-	ContainerMs     int64
-	Lossless        int64
-	Dsd             int64
-	Decoded         int64
-	DecodedMs       int64
-	SilenceMs       int64
-	DecodeErrors    int64
-	LossyOrigin     string
-	SlicesJson      string
-	FlacMd5         string
-	RootFolderID    int64
-	RelPath         string
-	WorkID          int64
-	TagAudioChanged int64
-	KnownMs         int64
+	MediaObjectID     int64
+	AlgoVersion       int64
+	SizeBytes         int64
+	MeasuredAt        int64
+	ContainerMs       int64
+	Lossless          int64
+	Dsd               int64
+	Decoded           int64
+	DecodedMs         int64
+	SilenceMs         int64
+	DecodeErrors      int64
+	LossyOrigin       string
+	SlicesJson        string
+	FlacMd5           string
+	RootFolderID      int64
+	RelPath           string
+	WorkID            int64
+	TagAudioChanged   int64
+	KnownMs           int64
+	TagsMissing       string
+	OtherReleaseGroup int64
 }
 
 // The measured files of the roots with what a check needs to name and judge them; known_ms is the length the providers
@@ -62,6 +158,7 @@ type ListAudioFactsRow struct {
 func (q *Queries) ListAudioFacts(ctx context.Context, arg ListAudioFactsParams) ([]ListAudioFactsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listAudioFacts,
 		arg.TagFailure,
+		arg.GroupProvider,
 		arg.AfterID,
 		arg.RootFolderIds,
 		arg.OnlyID,
@@ -94,6 +191,8 @@ func (q *Queries) ListAudioFacts(ctx context.Context, arg ListAudioFactsParams) 
 			&i.WorkID,
 			&i.TagAudioChanged,
 			&i.KnownMs,
+			&i.TagsMissing,
+			&i.OtherReleaseGroup,
 		); err != nil {
 			return nil, err
 		}
@@ -111,21 +210,23 @@ func (q *Queries) ListAudioFacts(ctx context.Context, arg ListAudioFactsParams) 
 const listAudioWithoutFacts = `-- name: ListAudioWithoutFacts :many
 SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path,
   CAST(COALESCE(o.duration_ms, 0) AS INTEGER) AS duration_ms, CAST(COALESCE(a.audio_codec, '') AS TEXT) AS audio_codec,
-  CAST(COALESCE(a.sample_rate, 0) AS INTEGER) AS sample_rate, CAST(COALESCE(a.bit_depth, 0) AS INTEGER) AS bit_depth
+  CAST(COALESCE(a.sample_rate, 0) AS INTEGER) AS sample_rate, CAST(COALESCE(a.bit_depth, 0) AS INTEGER) AS bit_depth,
+  CAST(EXISTS (SELECT 1 FROM audio_facts f WHERE f.media_object_id = o.id AND f.algo_version = ?1 AND f.size_bytes = o.size_bytes) AS INTEGER) AS measured
 FROM media_object o
 JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
 JOIN media_attributes a ON a.id = o.measured_attributes_id
-WHERE o.kind = 'audio' AND o.id > ?1
-  AND lp.root_folder_id IN (SELECT value FROM json_each(?2))
-  AND NOT EXISTS (SELECT 1 FROM audio_facts f WHERE f.media_object_id = o.id AND f.algo_version = ?3 AND f.size_bytes = o.size_bytes)
+WHERE o.kind = 'audio' AND o.id > ?2
+  AND lp.root_folder_id IN (SELECT value FROM json_each(?3))
+  AND (NOT EXISTS (SELECT 1 FROM audio_facts f WHERE f.media_object_id = o.id AND f.algo_version = ?1 AND f.size_bytes = o.size_bytes)
+    OR NOT EXISTS (SELECT 1 FROM tag_facts t WHERE t.media_object_id = o.id))
 ORDER BY o.id
 LIMIT ?4
 `
 
 type ListAudioWithoutFactsParams struct {
+	AlgoVersion   int64
 	AfterID       int64
 	RootFolderIds any
-	AlgoVersion   int64
 	PageSize      int64
 }
 
@@ -138,14 +239,15 @@ type ListAudioWithoutFactsRow struct {
 	AudioCodec   string
 	SampleRate   int64
 	BitDepth     int64
+	Measured     int64
 }
 
 // Probed audio files of the roots never measured, or measured at another size or by an older measuring.
 func (q *Queries) ListAudioWithoutFacts(ctx context.Context, arg ListAudioWithoutFactsParams) ([]ListAudioWithoutFactsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listAudioWithoutFacts,
+		arg.AlgoVersion,
 		arg.AfterID,
 		arg.RootFolderIds,
-		arg.AlgoVersion,
 		arg.PageSize,
 	)
 	if err != nil {
@@ -164,6 +266,7 @@ func (q *Queries) ListAudioWithoutFacts(ctx context.Context, arg ListAudioWithou
 			&i.AudioCodec,
 			&i.SampleRate,
 			&i.BitDepth,
+			&i.Measured,
 		); err != nil {
 			return nil, err
 		}
@@ -232,6 +335,32 @@ func (q *Queries) UpsertAudioFacts(ctx context.Context, arg UpsertAudioFactsPara
 		arg.LossyOrigin,
 		arg.SlicesJson,
 		arg.FlacMd5,
+	)
+	return err
+}
+
+const upsertTagFacts = `-- name: UpsertTagFacts :exec
+INSERT INTO tag_facts (media_object_id, album_key, album_artist_key, missing, release_group_mbid)
+VALUES (?1, ?2, ?3, ?4, ?5)
+ON CONFLICT (media_object_id) DO UPDATE SET album_key = excluded.album_key, album_artist_key = excluded.album_artist_key,
+  missing = excluded.missing, release_group_mbid = excluded.release_group_mbid
+`
+
+type UpsertTagFactsParams struct {
+	MediaObjectID    int64
+	AlbumKey         string
+	AlbumArtistKey   string
+	Missing          string
+	ReleaseGroupMbid string
+}
+
+func (q *Queries) UpsertTagFacts(ctx context.Context, arg UpsertTagFactsParams) error {
+	_, err := q.db.ExecContext(ctx, upsertTagFacts,
+		arg.MediaObjectID,
+		arg.AlbumKey,
+		arg.AlbumArtistKey,
+		arg.Missing,
+		arg.ReleaseGroupMbid,
 	)
 	return err
 }

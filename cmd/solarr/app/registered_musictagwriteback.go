@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -16,6 +17,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
+	"github.com/makearr/Solarr/internal/service/librarycheck"
 )
 
 // tagWritebackJob is the tag writer: ids, metadata and covers into library files (revision D3).
@@ -218,4 +220,30 @@ func (a retagAPI) QueueRetag(ctx context.Context, workID int64, releaseMBID stri
 		payload.Files = append(payload.Files, music.RetagChoice(file))
 	}
 	return music.EnqueueTagRetag(ctx, a.queue, payload)
+}
+
+// writerFillsTags is true where no empty-tag finding is wanted: the writer fills the fields itself, or it is no root it writes.
+func (p *process) writerFillsTags(rootFolderID int64) bool {
+	roots, err := p.tagRoots(context.Background())
+	if err != nil {
+		return true
+	}
+	at := slices.IndexFunc(roots, func(root music.TagRoot) bool { return root.ID == rootFolderID })
+	return at < 0 || roots[at].Options.FillEmpty || roots[at].Options.WriteMetadata
+}
+
+// findingTagger is the tag writer behind the empty-tags fix.
+type findingTagger struct{ p *process }
+
+func (t findingTagger) Fill(ctx context.Context, runID string, rootFolderID, mediaObjectID int64) (string, error) {
+	result, err := t.p.tagWriter().FillFile(ctx, runID, rootFolderID, mediaObjectID)
+	reasons := map[music.FillResult]string{
+		music.FillDone: "", music.FillNothing: librarycheck.KeptNothing, music.FillLinked: librarycheck.KeptLinked,
+		music.FillRecent: librarycheck.KeptRecent, music.FillReadOnly: librarycheck.KeptReadOnly, music.FillUnreadable: librarycheck.KeptFailed,
+	}
+	return reasons[result], err
+}
+
+func (t findingTagger) Restore(ctx context.Context, runID string, rootFolderID, mediaObjectID int64) (bool, error) {
+	return t.p.tagWriter().RestoreFill(ctx, runID, rootFolderID, mediaObjectID)
 }

@@ -36,6 +36,10 @@ func (r *reportingTagger) WriteTags(_ context.Context, edits []mediatool.TagEdit
 				results[i].Before[key], results[i].After[key] = "", value
 			}
 		}
+		for key, change := range edit.Change {
+			results[i].Changed = append(results[i].Changed, key)
+			results[i].Before[key], results[i].After[key] = change.Expect, change.To
+		}
 	}
 	if r.meanwhile != nil {
 		r.meanwhile()
@@ -208,5 +212,43 @@ func TestTagRestore_PutsBackOnlyWhatTheFileStillHolds(t *testing.T) {
 	restore(t, fixture, tool, music.TagRestorePayload{RunID: "run", RootFolderID: 1, Redo: true})
 	if want := []mediatool.TagEdit{{Path: logged, Change: map[string]mediatool.TagChange{"album": {Expect: "Old", To: "New"}}}}; !reflect.DeepEqual(tool.edits, want) {
 		t.Errorf("redo = %+v, want %+v", tool.edits, want)
+	}
+}
+
+// A fix asked for by a person fills one file under the finding's batch and takes exactly that back.
+func TestFillFile_WritesTheEmptyFieldsOfOneFileAndRestoresThem(t *testing.T) {
+	fixture, tool := logFixture(t, music.TagOptions{})
+	files, err := library.NewTagWriteback(fixture.opened).Candidates(t.Context(), library.TagProviders{Work: music.ProviderReleaseGroup, Edition: "musicbrainz:release"}, []int64{1}, 0, 5)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("candidates = %+v %v", files, err)
+	}
+	object := files[0].MediaObjectID
+	job := fixture.jobWith(tool)
+	if result, err := job.FillFile(t.Context(), "batch", 1, object); err != nil || result != music.FillRecent || len(tool.edits) != 0 {
+		t.Fatalf("a file written minutes ago = %q %v", result, err)
+	}
+	fixture.clock.Advance(time.Hour)
+	if result, err := job.FillFile(t.Context(), "batch", 2, object); err != nil || result != music.FillReadOnly {
+		t.Fatalf("a root the writer does not touch = %q %v", result, err)
+	}
+	if result, err := job.FillFile(t.Context(), "batch", 1, object-1); err != nil || result != music.FillNothing {
+		t.Fatalf("an id that is no file must not fill the next one = %q %v", result, err)
+	}
+	if result, err := job.FillFile(t.Context(), "batch", 1, object); err != nil || result != music.FillDone {
+		t.Fatalf("FillFile = %q %v", result, err)
+	}
+	if len(tool.edits) != 1 || len(tool.edits[0].Set) != 0 || tool.edits[0].Fill["album"] == "" {
+		t.Fatalf("edits = %+v, want only a fill", tool.edits)
+	}
+	runs, err := library.NewTagLog(fixture.opened).Runs(t.Context(), []int64{1}, 0, 10)
+	if err != nil || len(runs) != 1 || runs[0].Kind != library.TagRunFix || runs[0].RunID != "batch" {
+		t.Fatalf("runs = %+v %v", runs, err)
+	}
+	restored, err := job.RestoreFill(t.Context(), "batch", 1, object)
+	if err != nil || !restored || tool.edits[1].Change["album"].To != "" || tool.edits[1].Change["album"].Expect == "" {
+		t.Fatalf("restore = %t %v, edits %+v", restored, err, tool.edits)
+	}
+	if again, err := job.RestoreFill(t.Context(), "batch", 1, object); err != nil || again {
+		t.Errorf("restored twice: %t %v", again, err)
 	}
 }

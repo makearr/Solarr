@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/makearr/Solarr/cmd/solarr/adapters/persons"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -46,6 +48,13 @@ func (p *process) libraryChecks() *librarycheck.Engine {
 		TagFailure: library.TagWriteAudioChanged,
 		Rescan:     p.rescanRoot,
 		Retain:     func() time.Duration { return p.cache.Snapshot().RecycleBinLimits().MaxAge() },
+		Tagger:     findingTagger{p},
+		FillsTags:  p.writerFillsTags,
+		Refresh: func(ctx context.Context, workID int64) error {
+			refresher := persons.WorkRefresher{Works: library.NewWorks(p.library), Refreshing: workcatalog.MediaTypes{Registry: p.media}.RefreshingOf}
+			_, err := refresher.RefreshWork(ctx, workID)
+			return err
+		},
 	}
 	return p.checks
 }

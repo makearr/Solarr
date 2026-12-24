@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A video under 30 MB is no longer ignored outright: it is imported when its running time fits the known length of the film or episode.
+- Findings now also report albums without a cover or with missing details, empty tags (filled with one click, undoable), and tags that disagree across an album or name another one.
 - An album can be retagged to another release (deluxe to standard, a remaster): every change is previewed per file, tracks are never matched by number alone, and it can be undone.
 - Music files that lack an album, artist, title, track or disc number, date or genre get them written (Settings > Libraries > Naming and tags > Fill empty tags, on by default). A value your files already have is kept, and so is one you changed or removed afterwards.
 - Manage > Files > Tag changes lists every value written into your files, before and after, and puts them back per run or per file.

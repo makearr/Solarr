@@ -1,0 +1,115 @@
+package librarycheck_test
+
+import (
+	"context"
+	"database/sql"
+	"testing"
+
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/identify/findings"
+	"github.com/makearr/Solarr/internal/service/librarycheck"
+)
+
+type tagger struct {
+	reason   string
+	filled   []string
+	restored []string
+}
+
+func (f *tagger) Fill(_ context.Context, runID string, _, _ int64) (string, error) {
+	f.filled = append(f.filled, runID)
+	return f.reason, nil
+}
+
+func (f *tagger) Restore(_ context.Context, runID string, _, _ int64) (bool, error) {
+	f.restored = append(f.restored, runID)
+	return true, nil
+}
+
+func (f *fixture) sql(t *testing.T, statement string, args ...any) {
+	t.Helper()
+	err := f.store.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, statement, args...)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (f *fixture) open(t *testing.T, check findings.Key) []library.Finding {
+	t.Helper()
+	found, err := f.engine.Findings.List(t.Context(), library.FindingFilter{State: findings.Open, Checks: []findings.Key{check}, RootFolderIDs: []int64{rootID}}, 0, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found
+}
+
+func (f *fixture) fix(t *testing.T, check findings.Key) librarycheck.Outcome {
+	t.Helper()
+	outcome, err := f.engine.Fix(t.Context(), "batch", librarycheck.Selection{Checks: []findings.Key{check}, Roots: []int64{rootID}}, func(int) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return outcome
+}
+
+// An empty tag is filled by the writer under the finding's batch, taken back by its undo, and stays open when nothing
+// was written.
+func TestFix_EmptyTagsAreFilledAndUndone(t *testing.T) {
+	f := newFixture(t)
+	writer := &tagger{reason: librarycheck.KeptNothing}
+	f.engine.Tagger, f.engine.FillsTags = writer, func(int64) bool { return false }
+	f.sql(t, "INSERT INTO tag_facts (media_object_id, album_key, album_artist_key, missing, release_group_mbid) VALUES (?, '', '', 'album', '')", f.object)
+	f.evaluate(t)
+	if len(f.open(t, findings.TagsEmpty)) != 1 {
+		t.Fatal("want the empty tag found")
+	}
+	if outcome := f.fix(t, findings.TagsEmpty); outcome.Done != 0 || outcome.Kept[librarycheck.KeptNothing] != 1 || len(f.open(t, findings.TagsEmpty)) != 1 {
+		t.Fatalf("outcome = %+v, want it kept and still open", outcome)
+	}
+	writer.reason = ""
+	if outcome := f.fix(t, findings.TagsEmpty); outcome.Done != 1 || len(f.open(t, findings.TagsEmpty)) != 0 {
+		t.Fatalf("outcome = %+v, want it done", outcome)
+	}
+	outcome, err := f.engine.Undo(t.Context(), "batch", 0)
+	if err != nil || outcome.Done != 1 || len(writer.restored) != 1 || writer.restored[0] != "batch" || !f.exists() {
+		t.Fatalf("undo = %+v (%v), restored %v", outcome, err, writer.restored)
+	}
+
+	f.root.ReadOnly = true
+	f.sql(t, "DELETE FROM finding")
+	f.evaluate(t)
+	if outcome := f.fix(t, findings.TagsEmpty); outcome.Kept[librarycheck.KeptReadOnly] != 1 || len(writer.filled) != 2 {
+		t.Fatalf("outcome = %+v, filled %v; want a read-only root left alone", outcome, writer.filled)
+	}
+}
+
+// An album with no cover is refreshed once, and not when it has one by the time of the fix.
+func TestFix_AnAlbumWithoutACoverIsAskedForAgain(t *testing.T) {
+	f := newFixture(t)
+	var refreshed []int64
+	f.engine.Refresh = func(_ context.Context, workID int64) error {
+		refreshed = append(refreshed, workID)
+		return nil
+	}
+	f.sql(t, "UPDATE media_object SET kind = 'audio' WHERE id = ?", f.object)
+	f.sql(t, "INSERT INTO work (id, media_type, canonical_title, sort_title, year, added_at, updated_at) VALUES (7, 'music', 'Heka', 'heka', 2001, 0, 0)")
+	f.sql(t, "INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (7, ?, 0)", f.object)
+	f.evaluate(t)
+	if found := f.open(t, findings.CoverMissing); len(found) != 1 || found[0].Label != "Heka" {
+		t.Fatalf("findings = %+v, want the album", found)
+	}
+	f.sql(t, "INSERT INTO artwork (subject_type, subject_id, kind, cache_key) VALUES ('work', 7, 'cover', 'k')")
+	if outcome := f.fix(t, findings.CoverMissing); outcome.Kept[librarycheck.KeptPasses] != 1 || len(refreshed) != 0 {
+		t.Fatalf("outcome = %+v, want nothing asked for an album that has its cover now", outcome)
+	}
+	f.sql(t, "DELETE FROM artwork")
+	f.sql(t, "DELETE FROM finding")
+	f.evaluate(t)
+	if outcome := f.fix(t, findings.CoverMissing); outcome.Done != 1 || len(refreshed) != 1 || refreshed[0] != 7 {
+		t.Fatalf("outcome = %+v, refreshed %v", outcome, refreshed)
+	}
+}

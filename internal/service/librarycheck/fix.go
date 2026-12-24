@@ -27,6 +27,9 @@ const (
 	KeptFailed      = "fix_failed"
 	KeptNotRestored = "not_restored"
 	KeptNotUndoable = "nothing_to_undo"
+	KeptNothing     = "nothing_to_fill"
+	KeptLinked      = "linked_to_download"
+	KeptRecent      = "changed_recently"
 )
 
 // Outcome is what a fix or an undo did.
@@ -49,6 +52,16 @@ type resolution struct {
 	Recycled    []int64 `json:"recycled,omitempty"`
 	BlockID     int64   `json:"block_id,omitempty"`
 	BlocklistID int64   `json:"blocklist_id,omitempty"`
+	// Tagged says the fix wrote tags, logged under the finding's batch.
+	Tagged bool `json:"tagged,omitempty"`
+}
+
+// Tagger writes the tag findings' fixes into one file and takes them back.
+type Tagger interface {
+	// Fill writes what is known into the empty fields, logged as runID; it answers why it wrote nothing, or "".
+	Fill(ctx context.Context, runID string, rootFolderID, mediaObjectID int64) (string, error)
+	// Restore puts back what Fill wrote; false when nothing could be.
+	Restore(ctx context.Context, runID string, rootFolderID, mediaObjectID int64) (bool, error)
 }
 
 const byFix = "fix"
@@ -134,7 +147,12 @@ func (e *Engine) Fix(ctx context.Context, batchID string, selection Selection, p
 // that fails twice goes to the recycle bin.
 func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Finding) (string, error) {
 	check, found := findings.Lookup(finding.Check)
-	if !found || check.Action != findings.Replace || finding.Kind != findings.SubjectFile {
+	switch {
+	case found && check.Action == findings.FillTags && finding.Kind == findings.SubjectFile:
+		return e.fillTags(ctx, batchID, finding)
+	case found && check.Action == findings.Refetch && finding.Kind == findings.SubjectWork:
+		return e.refreshAlbum(ctx, batchID, finding)
+	case !found || check.Action != findings.Replace || finding.Kind != findings.SubjectFile:
 		return KeptNotFixable, nil
 	}
 	// Every copy goes, so every copy has to be on a root that allows it.
@@ -221,6 +239,68 @@ func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Fin
 	return "", errors.Join(err, moveErr)
 }
 
+// fillTags fills one file's empty fields. The writer reads the file again itself and only ever fills.
+func (e *Engine) fillTags(ctx context.Context, batchID string, finding library.Finding) (string, error) {
+	if e.Tagger == nil {
+		return KeptNotFixable, nil
+	}
+	root, found := e.root(finding.RootFolderID)
+	switch {
+	case !found || !root.Online:
+		return KeptOffline, nil
+	case root.ReadOnly || !root.Writable:
+		return KeptReadOnly, nil
+	}
+	return e.apply(ctx, batchID, finding, resolution{By: byFix, Tagged: true}, func() (string, error) {
+		return e.Tagger.Fill(ctx, batchID, finding.RootFolderID, finding.SubjectID)
+	})
+}
+
+// refreshAlbum asks the providers again, for an album that still fails now.
+func (e *Engine) refreshAlbum(ctx context.Context, batchID string, finding library.Finding) (string, error) {
+	_, ids := e.onlineRoots()
+	if e.Refresh == nil {
+		return KeptNotFixable, nil
+	}
+	albums, err := e.Facts.Albums(ctx, ids, 0, finding.SubjectID, 1)
+	if err != nil {
+		return "", err
+	}
+	if len(albums) == 0 {
+		return KeptOffline, nil
+	}
+	for _, seen := range observeAlbum(albums[0]) {
+		if seen.Check == finding.Check && !seen.Failing {
+			if err := e.Findings.Record(ctx, []findings.Observation{seen}); err != nil {
+				return "", err
+			}
+			return KeptPasses, nil
+		}
+	}
+	return e.apply(ctx, batchID, finding, resolution{By: byFix}, func() (string, error) {
+		return "", e.Refresh(ctx, finding.SubjectID)
+	})
+}
+
+// apply takes the finding, does the work and hands it back when nothing was done.
+func (e *Engine) apply(ctx context.Context, batchID string, finding library.Finding, done resolution, work func() (string, error)) (string, error) {
+	moved, err := e.Findings.Move(ctx, finding.ID, findings.Open, findings.Fixed, findings.FixStarted, batchID)
+	if err != nil {
+		return "", err
+	}
+	if !moved {
+		return KeptNotOpen, nil
+	}
+	reason, err := work()
+	record := context.WithoutCancel(ctx)
+	if reason != "" || err != nil {
+		_, moveErr := e.Findings.Move(record, finding.ID, findings.Fixed, findings.Open, "", "")
+		return reason, errors.Join(err, moveErr)
+	}
+	_, err = e.Findings.Move(record, finding.ID, findings.Fixed, findings.Fixed, encode(done), batchID)
+	return "", err
+}
+
 type keptError struct{ reason string }
 
 func (k keptError) Error() string { return "kept: " + k.reason }
@@ -246,7 +326,7 @@ func (e *Engine) confirm(ctx context.Context, root Root, finding library.Finding
 		return keptError{KeptUnmeasured}
 	}
 	subject.Facts = facts
-	seen, judged := observed(subject, finding.Check)
+	seen, judged := e.observed(subject, finding.Check)
 	if !judged {
 		return keptError{KeptUnmeasured}
 	}
@@ -272,7 +352,7 @@ func (e *Engine) confirm(ctx context.Context, root Root, finding library.Finding
 			return keptError{KeptUnmeasured}
 		}
 		subject.Facts = facts
-		seen, judged := observed(subject, finding.Check)
+		seen, judged := e.observed(subject, finding.Check)
 		switch {
 		case !judged:
 			return keptError{KeptUnmeasured}
@@ -297,8 +377,8 @@ func (e *Engine) measureCopy(ctx context.Context, filePath string) (audiotruth.F
 	return facts, info.Size, err == nil
 }
 
-func observed(subject library.AudioSubject, check findings.Key) (findings.Observation, bool) {
-	for _, seen := range observe(subject) {
+func (e *Engine) observed(subject library.AudioSubject, check findings.Key) (findings.Observation, bool) {
+	for _, seen := range e.observe(subject) {
 		if seen.Check == check {
 			return seen, true
 		}
@@ -314,7 +394,7 @@ func encode(done resolution) string {
 // undoable answers what a fix did to a finding it can still take back.
 func undoable(finding library.Finding) (resolution, bool) {
 	var done resolution
-	ok := finding.State == findings.Fixed && json.Unmarshal([]byte(finding.Resolution), &done) == nil && done.By == byFix && len(done.Recycled) > 0
+	ok := finding.State == findings.Fixed && json.Unmarshal([]byte(finding.Resolution), &done) == nil && done.By == byFix && (len(done.Recycled) > 0 || done.Tagged)
 	return done, ok
 }
 
@@ -352,6 +432,16 @@ func (e *Engine) Undo(ctx context.Context, batchID string, findingID int64) (Out
 			outcome.keep(KeptNotUndoable)
 			return nil
 		}
+		if done.Tagged {
+			restored, err := e.restoreTags(ctx, finding)
+			if err != nil {
+				return err
+			}
+			if !restored {
+				outcome.keep(KeptNotRestored)
+				return nil
+			}
+		}
 		if !e.restore(ctx, finding.ID, done.Recycled) {
 			outcome.keep(KeptNotRestored)
 			return nil
@@ -360,7 +450,9 @@ func (e *Engine) Undo(ctx context.Context, batchID string, findingID int64) (Out
 		if _, err := e.Findings.Move(ctx, finding.ID, findings.Fixed, findings.Dismissed, "", ""); err != nil {
 			return err
 		}
-		rescan[finding.RootFolderID] = true
+		if len(done.Recycled) > 0 {
+			rescan[finding.RootFolderID] = true
+		}
 		outcome.Done++
 		return nil
 	}
@@ -398,4 +490,11 @@ func (e *Engine) Undo(ctx context.Context, batchID string, findingID int64) (Out
 		}
 	}
 	return outcome, nil
+}
+
+func (e *Engine) restoreTags(ctx context.Context, finding library.Finding) (bool, error) {
+	if e.Tagger == nil {
+		return false, nil
+	}
+	return e.Tagger.Restore(ctx, finding.BatchID, finding.RootFolderID, finding.SubjectID)
 }

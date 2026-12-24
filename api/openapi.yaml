@@ -20280,11 +20280,12 @@ components:
 
     Finding:
       type: object
-      required: [id, check, nature, fixable, state, path, evidence, created_at]
+      required: [id, check, nature, action, fixable, state, path, evidence, created_at]
       properties:
         id: { type: integer, format: int64 }
         check: { type: string }
         nature: { $ref: "#/components/schemas/FindingNature" }
+        action: { type: string, enum: ["", replace, fill_tags, refresh], description: "What a fix of it does." }
         fixable: { type: boolean }
         state: { $ref: "#/components/schemas/FindingState" }
         category_id: { type: integer, format: int64 }

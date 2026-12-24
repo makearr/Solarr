@@ -352,3 +352,19 @@ CREATE TABLE tag_write_run (
   at             INTEGER NOT NULL,
   UNIQUE (run_id, root_folder_id)
 );
+
+-- What a checked audio file's tags say, for the tag checks; a tag write drops the row so it is read again.
+CREATE TABLE tag_facts (
+  media_object_id    INTEGER PRIMARY KEY REFERENCES media_object(id) ON DELETE CASCADE,
+  -- Folded, so two spellings of one album do not count as two.
+  album_key          TEXT NOT NULL,
+  album_artist_key   TEXT NOT NULL,
+  -- The names of the basic fields the file leaves empty, space separated; '' when none is.
+  missing            TEXT NOT NULL,
+  release_group_mbid TEXT NOT NULL
+) WITHOUT ROWID;
+
+-- A work that is gone has nothing left to decide.
+CREATE TRIGGER finding_work_gone AFTER DELETE ON work BEGIN
+  DELETE FROM finding WHERE subject_kind = 'work' AND subject_id = OLD.id AND state <> 'fixed';
+END;

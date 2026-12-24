@@ -31,6 +31,15 @@ const label = (check: string) => t(`finding.${check}.label` as MessageKey);
 const evidence = (finding: Finding) =>
   finding.evidence.map((fact) => t(`finding.fact.${fact.key}` as MessageKey, { value: fact.value })).join(", ");
 
+/** The checks whose fix adds to what is there and removes no file. */
+const ADDING: ReadonlySet<string> = new Set(["tags_empty", "cover_missing", "metadata_gaps"]);
+
+/** What confirming does, said for the kinds of fix among the chosen checks. */
+const consequence = (checks: readonly string[]) =>
+  [checks.some((check) => !ADDING.has(check)) && t("findings.confirmConsequence"),
+    checks.includes("tags_empty") && t("findings.confirmTags"),
+    checks.some((check) => check === "cover_missing" || check === "metadata_gaps") && t("findings.confirmRefresh")].filter(Boolean).join(" ");
+
 /** What is selected: chosen rows, or every safe finding of the filter but the excluded ones, so a selection covers rows not loaded. */
 interface Selection {
   allSafe: boolean;
@@ -248,7 +257,7 @@ export function Findings() {
                   <span className="block truncate text-xs text-ink-muted" title={evidence(finding)}>{evidence(finding)}</span>
                 </span>
                 <Chip tone={finding.nature === "safe" ? "danger" : finding.nature === "destructive" ? "caution" : "neutral"}>{label(finding.check)}</Chip>
-                {finding.state === "open" && finding.fixable && <Button variant="ghost" onClick={() => setAsking({ ids: [finding.id] })}>{t("finding.verb")}</Button>}
+                {finding.state === "open" && finding.fixable && <Button variant="ghost" onClick={() => setAsking({ ids: [finding.id] })}>{t(`finding.verb.${finding.action || "replace"}`)}</Button>}
                 {finding.state === "open" && <Button variant="ghost" onClick={() => dismiss.mutate({ ids: [finding.id] })}>{t("findings.dismiss")}</Button>}
                 {finding.state === "dismissed" && <Button variant="ghost" onClick={() => dismiss.mutate({ ids: [finding.id], reopen: true })}>{t("findings.reopen")}</Button>}
                 {finding.state === "fixed" && finding.batch_id && <Button variant="ghost" onClick={() => undo.mutate({ finding_id: finding.id })}>{t("findings.undo")}</Button>}
@@ -260,7 +269,7 @@ export function Findings() {
       {asking && (
         <ConfirmDialog
           title={t("findings.confirmTitle", { count: preview.data?.total ?? 0 })}
-          consequence={preview.data && preview.data.total === 0 ? t("findings.nothingToDo") : t("findings.confirmConsequence")}
+          consequence={preview.data && preview.data.total === 0 ? t("findings.nothingToDo") : consequence(preview.data?.checks.map((one) => one.check) ?? [])}
           confirmLabel={t("findings.confirm")}
           danger
           busy={fix.isPending}
