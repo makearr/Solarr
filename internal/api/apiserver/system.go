@@ -2,6 +2,7 @@ package apiserver
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
@@ -212,7 +213,7 @@ func (s *Server) listAPIKeys(w http.ResponseWriter, r *http.Request, userID int6
 		writeError(w, s.logger, err)
 		return
 	}
-	writeJSON(w, s.logger, http.StatusOK, buildAPIKeyViews(keys))
+	writeJSON(w, s.logger, http.StatusOK, s.buildAPIKeyViews(keys))
 }
 
 // CreateMyAPIKey mints a key for the caller and returns its plaintext; RevealMyAPIKey shows it again.
@@ -233,9 +234,15 @@ func (s *Server) CreateUserAPIKey(w http.ResponseWriter, r *http.Request, id int
 }
 
 func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request, userID int64) {
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
 	var body struct {
-		Name      string     `json:"name"`
-		ExpiresAt *time.Time `json:"expires_at"`
+		Name      string              `json:"name"`
+		ExpiresAt *time.Time          `json:"expires_at"`
+		Purpose   settings.KeyPurpose `json:"purpose"`
 	}
 	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with name") {
 		return
@@ -243,6 +250,16 @@ func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request, userID int
 	name := strings.TrimSpace(body.Name)
 	if name == "" {
 		s.badRequest(w, "a name is required")
+		return
+	}
+	if body.Purpose == "" {
+		body.Purpose = settings.KeyFull
+	}
+	if !body.Purpose.Valid() {
+		s.badRequest(w, "purpose is full, node or federation")
+		return
+	}
+	if body.Purpose != settings.KeyFull && !s.requireAdministrator(w, r) {
 		return
 	}
 	var expires time.Time
@@ -259,17 +276,119 @@ func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request, userID int
 		writeError(w, s.logger, err)
 		return
 	}
-	created, err := s.auth.Settings.CreateAPIKey(r.Context(), s.wall, userID, name, hash, plaintext, expires)
+	stored := settings.NewAPIKey{UserID: userID, Name: name, Hash: hash, Key: plaintext, Expires: expires, Purpose: body.Purpose}
+	if access.UserID() != userID {
+		stored.CreatedBy = access.UserID()
+	}
+	created, err := s.auth.Settings.CreateAPIKey(r.Context(), s.wall, stored)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
 
-	view := buildAPIKeyView(created)
+	view := s.buildAPIKeyView(created)
 	writeJSON(w, s.logger, http.StatusCreated, gen.CreatedAPIKey{
-		Id: view.Id, Name: view.Name, CreatedAt: view.CreatedAt, LastUsedAt: view.LastUsedAt, ExpiresAt: view.ExpiresAt,
-		Revealable: view.Revealable, Key: string(plaintext),
+		Id: view.Id, UserId: view.UserId, Name: view.Name, CreatedAt: view.CreatedAt, LastUsedAt: view.LastUsedAt,
+		ExpiresAt: view.ExpiresAt, Revealable: view.Revealable, State: view.State, Purpose: view.Purpose,
+		CreatedBy: view.CreatedBy, DisabledAt: view.DisabledAt, Key: string(plaintext),
 	})
+}
+
+// UpdateMyAPIKey renames one of the caller's keys or moves its expiry.
+func (s *Server) UpdateMyAPIKey(w http.ResponseWriter, r *http.Request, id int64) {
+	if access, ok := s.ownAccess(w, r); ok {
+		s.updateAPIKey(w, r, access.UserID(), id)
+	}
+}
+
+// UpdateUserAPIKey is UpdateMyAPIKey for one account's key. Administrator only.
+func (s *Server) UpdateUserAPIKey(w http.ResponseWriter, r *http.Request, id, keyID int64) {
+	if s.requireAdministrator(w, r) {
+		s.updateAPIKey(w, r, id, keyID)
+	}
+}
+
+// DeactivateMyAPIKey switches one of the caller's keys off.
+func (s *Server) DeactivateMyAPIKey(w http.ResponseWriter, r *http.Request, id int64) {
+	if access, ok := s.ownAccess(w, r); ok {
+		s.setAPIKeyActive(w, r, access.UserID(), id, false)
+	}
+}
+
+// ReactivateMyAPIKey switches one of the caller's deactivated keys back on.
+func (s *Server) ReactivateMyAPIKey(w http.ResponseWriter, r *http.Request, id int64) {
+	if access, ok := s.ownAccess(w, r); ok {
+		s.setAPIKeyActive(w, r, access.UserID(), id, true)
+	}
+}
+
+// DeactivateUserAPIKey switches one key of one account off. Administrator only.
+func (s *Server) DeactivateUserAPIKey(w http.ResponseWriter, r *http.Request, id, keyID int64) {
+	if s.requireAdministrator(w, r) {
+		s.setAPIKeyActive(w, r, id, keyID, false)
+	}
+}
+
+// ReactivateUserAPIKey switches a deactivated key of one account back on. Administrator only.
+func (s *Server) ReactivateUserAPIKey(w http.ResponseWriter, r *http.Request, id, keyID int64) {
+	if s.requireAdministrator(w, r) {
+		s.setAPIKeyActive(w, r, id, keyID, true)
+	}
+}
+
+func (s *Server) ownAccess(w http.ResponseWriter, r *http.Request) (authz.Access, bool) {
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return access, false
+	}
+	return access, true
+}
+
+func (s *Server) updateAPIKey(w http.ResponseWriter, r *http.Request, userID, keyID int64) {
+	// expires_at is raw so that null (never) is told from absent (keep).
+	var body struct {
+		Name      *string         `json:"name"`
+		ExpiresAt json.RawMessage `json:"expires_at"`
+	}
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object with name or expires_at") {
+		return
+	}
+	var change settings.APIKeyChange
+	if body.Name != nil {
+		name := strings.TrimSpace(*body.Name)
+		if name == "" {
+			s.badRequest(w, "a name is required")
+			return
+		}
+		change.Name = &name
+	}
+	if len(body.ExpiresAt) > 0 {
+		var expires *time.Time
+		if err := json.Unmarshal(body.ExpiresAt, &expires); err != nil {
+			s.badRequest(w, "expires_at is a time or null")
+			return
+		}
+		if expires == nil {
+			expires = &time.Time{}
+		}
+		change.Expires = expires
+	}
+	key, err := s.auth.Settings.UpdateAPIKey(r.Context(), userID, keyID, change)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, s.buildAPIKeyView(key))
+}
+
+func (s *Server) setAPIKeyActive(w http.ResponseWriter, r *http.Request, userID, keyID int64, active bool) {
+	key, err := s.auth.Settings.SetAPIKeyActive(r.Context(), s.wall, userID, keyID, active)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, s.buildAPIKeyView(key))
 }
 
 // DeleteMyAPIKey revokes one of the caller's own keys. Refused (404, via
@@ -315,16 +434,19 @@ func (s *Server) RevealMyAPIKey(w http.ResponseWriter, r *http.Request, id int64
 	writeJSON(w, s.logger, http.StatusOK, map[string]string{"key": key.Reveal()})
 }
 
-func buildAPIKeyViews(keys []settings.APIKey) []gen.APIKey {
+func (s *Server) buildAPIKeyViews(keys []settings.APIKey) []gen.APIKey {
 	views := make([]gen.APIKey, len(keys))
 	for index, key := range keys {
-		views[index] = buildAPIKeyView(key)
+		views[index] = s.buildAPIKeyView(key)
 	}
 	return views
 }
 
-func buildAPIKeyView(key settings.APIKey) gen.APIKey {
-	view := gen.APIKey{Id: key.ID, Name: key.Name, CreatedAt: key.CreatedAt, Revealable: key.Revealable}
+func (s *Server) buildAPIKeyView(key settings.APIKey) gen.APIKey {
+	view := gen.APIKey{
+		Id: key.ID, UserId: key.UserID, Name: key.Name, CreatedAt: key.CreatedAt, Revealable: key.Revealable,
+		State: gen.APIKeyState(key.State(s.wall.Now())), Purpose: gen.APIKeyPurpose(key.Purpose),
+	}
 	if !key.LastUsedAt.IsZero() {
 		lastUsed := key.LastUsedAt
 		view.LastUsedAt = &lastUsed
@@ -332,6 +454,14 @@ func buildAPIKeyView(key settings.APIKey) gen.APIKey {
 	if !key.ExpiresAt.IsZero() {
 		expires := key.ExpiresAt
 		view.ExpiresAt = &expires
+	}
+	if !key.DisabledAt.IsZero() {
+		disabled := key.DisabledAt
+		view.DisabledAt = &disabled
+	}
+	if key.CreatedBy != 0 {
+		creator := key.CreatedBy
+		view.CreatedBy = &creator
 	}
 	return view
 }

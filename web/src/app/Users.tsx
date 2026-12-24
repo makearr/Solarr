@@ -10,12 +10,13 @@ import { Copy, Eye, EyeOff, ShieldAlert, ShieldCheck } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import { useAuthPolicy, useSetAuthRequired } from "@/lib/useAuthPolicy";
-import { useSetMyTier } from "@/lib/useTier";
+import { isTierVisible, useSetMyTier, useTier } from "@/lib/useTier";
 import type { components } from "@/api/schema";
 import { useCategories, useTagTree, useUserDefaults } from "@/lib/resources";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { RemoveButton } from "@/ui/RemoveButton";
+import { Chip } from "@/ui/Chip";
 import { inputStyle, labelStyle } from "@/ui/form";
 import { MAX_AGE_CHOICES } from "@/lib/ageBadge";
 
@@ -26,6 +27,7 @@ type UserAccount = components["schemas"]["UserAccount"];
 type Role = components["schemas"]["Role"];
 type Tier = components["schemas"]["Me"]["tier"];
 type APIKey = components["schemas"]["APIKey"];
+type KeyPurpose = components["schemas"]["APIKeyPurpose"];
 type Permission = components["schemas"]["Permission"];
 type UserLimits = components["schemas"]["UserLimits"];
 type CategoryGrant = components["schemas"]["CategoryGrant"];
@@ -146,6 +148,15 @@ const KEY_LIFETIMES = [
   { id: "never", label: t("users.unlimited"), days: 0 },
 ] as const;
 
+const KEY_PURPOSES: readonly { id: KeyPurpose; label: string; blurb: string }[] = [
+  { id: "full", label: t("users.purposeFull"), blurb: t("users.purposeFullBlurb") },
+  { id: "node", label: t("users.purposeNode"), blurb: t("users.purposeNodeBlurb") },
+  { id: "federation", label: t("users.purposeFederation"), blurb: t("users.purposeFederationBlurb") },
+];
+
+/** A key ending within this is marked in the list. */
+const EXPIRING_SOON_MS = 7 * 86_400_000;
+
 function expiryFor(lifetime: string, custom: string): string | undefined {
   const preset = KEY_LIFETIMES.find((option) => option.id === lifetime);
   if (!preset || preset.id === "never") return undefined;
@@ -172,11 +183,15 @@ function APIKeysPanel({ userId }: { userId?: number }) {
   const [name, setName] = useState("");
   const [lifetime, setLifetime] = useState("365");
   const [customDate, setCustomDate] = useState("");
+  const [purpose, setPurpose] = useState<KeyPurpose>("full");
+  const tier = useTier();
+  const me = useQuery({ queryKey: ["me"], queryFn: () => ok(api.GET("/me")) });
+  const mayChoosePurpose = me.data?.role === "admin" && isTierVisible(tier, "advanced");
 
   const create = useMutation({
     meta: { handlesErrors: true },
     mutationFn: () => {
-      const body = { name, expires_at: expiryFor(lifetime, customDate) };
+      const body = { name, expires_at: expiryFor(lifetime, customDate), purpose: mayChoosePurpose ? purpose : undefined };
       return userId === undefined
         ? ok(api.POST("/me/apikeys", { body }))
         : ok(api.POST("/users/{id}/apikeys", { params: { path: { id: userId } }, body }));
@@ -196,6 +211,33 @@ function APIKeysPanel({ userId }: { userId?: number }) {
     },
     onSuccess: invalidate,
   });
+
+  const switchKey = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: async ({ id, active }: { id: number; active: boolean }) => {
+      if (userId === undefined) {
+        const params = { path: { id } };
+        await ok(active ? api.POST("/me/apikeys/{id}/reactivate", { params }) : api.POST("/me/apikeys/{id}/deactivate", { params }));
+        return;
+      }
+      const params = { path: { id: userId, key_id: id } };
+      await ok(active
+        ? api.POST("/users/{id}/apikeys/{key_id}/reactivate", { params })
+        : api.POST("/users/{id}/apikeys/{key_id}/deactivate", { params }));
+    },
+    onSuccess: invalidate,
+  });
+
+  const change = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: async ({ id, body }: { id: number; body: components["schemas"]["APIKeyEdit"] }) => {
+      if (userId === undefined) await ok(api.PATCH("/me/apikeys/{id}", { params: { path: { id } }, body }));
+      else await ok(api.PATCH("/users/{id}/apikeys/{key_id}", { params: { path: { id: userId, key_id: id } }, body }));
+    },
+    onSuccess: invalidate,
+  });
+
+  const failed = create.error ?? revoke.error ?? switchKey.error ?? change.error;
 
   return (
     <div className="flex flex-col gap-3">
@@ -227,14 +269,17 @@ function APIKeysPanel({ userId }: { userId?: number }) {
               key={key.id}
               apiKey={key}
               canReveal={userId === undefined}
-              busy={revoke.isPending}
+              showPurpose={isTierVisible(tier, "advanced")}
+              busy={revoke.isPending || switchKey.isPending || change.isPending}
               onRevoke={() => revoke.mutate(key.id)}
+              onSwitch={(active) => switchKey.mutate({ id: key.id, active })}
+              onChange={(body) => change.mutate({ id: key.id, body })}
             />
           ))}
         </ul>
       )}
 
-      {(create.isError || revoke.isError) && <Failed error={create.error ?? revoke.error}>{t("common.saveFailed")}</Failed>}
+      {failed && <Failed error={failed}>{t("common.saveFailed")}</Failed>}
 
       <form
         className="flex flex-wrap items-end gap-2"
@@ -275,13 +320,26 @@ function APIKeysPanel({ userId }: { userId?: number }) {
             />
           </label>
         )}
+        {mayChoosePurpose && (
+          <label className="flex flex-col gap-1 text-xs text-ink-muted">
+            {t("users.apiKeyPurpose")}
+            <select className={inputStyle} value={purpose} onChange={(event) => setPurpose(event.target.value as KeyPurpose)}>
+              {KEY_PURPOSES.map((option) => (
+                <option key={option.id} value={option.id}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <Button
           variant="primary"
           type="submit"
           disabled={name.trim() === "" || (lifetime === "custom" && customDate === "") || create.isPending}
         >
-          {create.isPending ? t("setup.account.creating") : t("users.newKey")}
+          {create.isPending ? t("setup.account.creating") : userId === undefined ? t("users.newKey") : t("users.newKeyForThisUser")}
         </Button>
+        {mayChoosePurpose && (
+          <p className="basis-full text-xs text-ink-muted">{KEY_PURPOSES.find((option) => option.id === purpose)?.blurb}</p>
+        )}
       </form>
     </div>
   );
@@ -301,13 +359,19 @@ function APIKeysSection() {
 function APIKeyRow({
   apiKey,
   canReveal,
+  showPurpose,
   busy,
   onRevoke,
+  onSwitch,
+  onChange,
 }: {
   apiKey: APIKey;
   canReveal: boolean;
+  showPurpose: boolean;
   busy: boolean;
   onRevoke: () => void;
+  onSwitch: (active: boolean) => void;
+  onChange: (body: components["schemas"]["APIKeyEdit"]) => void;
 }) {
   const now = useNow();
   const [shown, setShown] = useState(false);
@@ -317,12 +381,34 @@ function APIKeyRow({
     enabled: shown && canReveal,
     staleTime: Infinity,
   });
-  const expired = apiKey.expires_at != null && new Date(apiKey.expires_at).getTime() <= now;
+  const ends = apiKey.expires_at != null ? new Date(apiKey.expires_at).getTime() : null;
+  const expired = ends !== null && ends <= now;
+  const [editing, setEditing] = useState<{ name: string; until: string } | null>(null);
+  const until = apiKey.expires_at ? new Date(apiKey.expires_at).toLocaleDateString("en-CA") : "";
+  const save = () => {
+    if (!editing || editing.name.trim() === "") return;
+    // The date is sent only when it was changed, so a rename does not move the end of the key to midnight.
+    const expiry = editing.until === until
+      ? {}
+      : { expires_at: editing.until ? new Date(`${editing.until}T23:59:59`).toISOString() : null };
+    onChange({ name: editing.name, ...expiry });
+    setEditing(null);
+  };
   return (
     <li className="flex flex-col gap-1.5 py-2 text-sm">
       <div className="flex items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-medium">{apiKey.name}</span>
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span className="truncate font-medium">{apiKey.name}</span>
+            {apiKey.state === "disabled" && <Chip tone="warn">{t("users.keyDeactivated")}</Chip>}
+            {apiKey.state === "expired" && <Chip tone="danger">{t("users.keyStateExpired")}</Chip>}
+            {apiKey.state === "active" && ends !== null && ends - now < EXPIRING_SOON_MS && (
+              <Chip tone="caution">{t("users.keyExpiresSoon")}</Chip>
+            )}
+            {showPurpose && apiKey.purpose !== "full" && (
+              <Chip>{KEY_PURPOSES.find((option) => option.id === apiKey.purpose)?.label}</Chip>
+            )}
+          </span>
           <span className="text-xs text-ink-muted">
             {t("users.created", { date: new Date(apiKey.created_at).toLocaleDateString() })}
             {apiKey.last_used_at
@@ -351,6 +437,17 @@ function APIKeyRow({
             {shown ? <EyeOff aria-hidden className="size-3.5" /> : <Eye aria-hidden className="size-3.5" />}
           </button>
         )}
+        <Button
+          variant="ghost"
+          aria-expanded={editing !== null}
+          disabled={busy}
+          onClick={() => setEditing(editing ? null : { name: apiKey.name, until })}
+        >
+          {t("users.editKey")}
+        </Button>
+        <Button variant="ghost" disabled={busy} onClick={() => onSwitch(apiKey.state === "disabled")}>
+          {apiKey.state === "disabled" ? t("users.reactivateKey") : t("users.deactivateKey")}
+        </Button>
         <RemoveButton
           aria-label={t("users.revoke", { name: apiKey.name })}
           confirm={{ title: t("users.revokeThisApiKey"), body: t("users.anythingUsingWillStopWorkingImmediately", { name: apiKey.name }) }}
@@ -359,6 +456,25 @@ function APIKeyRow({
           className="shrink-0"
         />
       </div>
+      {editing && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save();
+          }}
+        >
+          <label className="flex min-w-32 flex-1 flex-col gap-1 text-xs text-ink-muted">
+            {t("mediaServers.name")}
+            <input className={inputStyle} value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-ink-muted">
+            {t("users.apiKeyUntilOrNever")}
+            <input type="date" className={inputStyle} value={editing.until} onChange={(event) => setEditing({ ...editing, until: event.target.value })} />
+          </label>
+          <Button variant="primary" type="submit" disabled={busy || editing.name.trim() === ""}>{t("users.saveKey")}</Button>
+        </form>
+      )}
       {shown && canReveal && (
         <div className="flex items-center gap-1.5">
           <code className="min-w-0 flex-1 truncate rounded bg-canvas px-2 py-1 font-mono text-xs">

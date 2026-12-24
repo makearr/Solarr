@@ -18,9 +18,10 @@ import (
 type Authenticated struct {
 	User     User
 	APIKeyID int64
+	Purpose  KeyPurpose
 }
 
-// UserByAPIKeyHash resolves an API key to its owner; an expired key is not found.
+// UserByAPIKeyHash resolves an API key to its owner; a deactivated or expired key is not found.
 func (c *Cache) UserByAPIKeyHash(ctx context.Context, cl clock.Clock, keyHash string) (Authenticated, error) {
 	row, err := c.queries.GetUserByAPIKeyHash(ctx, settingsdb.GetUserByAPIKeyHashParams{
 		KeyHash: keyHash, Now: sql.NullInt64{Int64: cl.Now().Unix(), Valid: true},
@@ -36,41 +37,66 @@ func (c *Cache) UserByAPIKeyHash(ctx context.Context, cl clock.Clock, keyHash st
 		User: userFromRow(row.ID, row.Username, row.PasswordHash, row.Role, row.CreatedAt,
 			row.UiTier, row.UiTierDefault, row.UiTierMax, row.NewLibraryPermission, row.AutoApprove, row.MaxAge),
 		APIKeyID: row.KeyID,
+		Purpose:  KeyPurpose(row.KeyPurpose),
 	}, nil
 }
 
+// NewAPIKey is a key to be stored. A zero Expires never ends, an empty Purpose is KeyFull.
+type NewAPIKey struct {
+	UserID  int64
+	Name    string
+	Hash    string
+	Key     secrets.Secret
+	Expires time.Time
+	Purpose KeyPurpose
+	// CreatedBy is the administrator making it for somebody else; zero for the account's own.
+	CreatedBy int64
+}
+
 // CreateAPIKey stores a key's hash against a user, and the key itself sealed so it can be
-// shown again; a zero key, or no cipher, stores the hash alone. A zero expires is a key that never ends.
-func (c *Cache) CreateAPIKey(ctx context.Context, cl clock.Clock, userID int64,
-	name, keyHash string, key secrets.Secret, expires time.Time) (APIKey, error) {
-	if _, found := c.Snapshot().User(userID); !found {
-		return APIKey{}, fmt.Errorf("%w: user %d", ErrNotFound, userID)
+// shown again; a zero key, or no cipher, stores the hash alone.
+func (c *Cache) CreateAPIKey(ctx context.Context, cl clock.Clock, key NewAPIKey) (APIKey, error) {
+	if _, found := c.Snapshot().User(key.UserID); !found {
+		return APIKey{}, fmt.Errorf("%w: user %d", ErrNotFound, key.UserID)
+	}
+	if key.Purpose == "" {
+		key.Purpose = KeyFull
 	}
 	var sealed []byte
-	if !key.IsZero() && c.cipher != nil {
+	if !key.Key.IsZero() && c.cipher != nil {
 		var err error
-		if sealed, err = c.cipher.Seal(key); err != nil {
-			return APIKey{}, fmt.Errorf("settings: seal api key %q: %w", name, err)
+		if sealed, err = c.cipher.Seal(key.Key); err != nil {
+			return APIKey{}, fmt.Errorf("settings: seal api key %q: %w", key.Name, err)
 		}
 	}
 
 	var created settingsdb.ApiKey
 	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		row, err := queries.CreateAPIKey(ctx, settingsdb.CreateAPIKeyParams{
-			UserID: userID, Name: name, KeyHash: keyHash, CreatedAt: cl.Now().Unix(), KeySealed: sealed,
-			ExpiresAt: unixOrNull(expires),
+			UserID: key.UserID, Name: key.Name, KeyHash: key.Hash, CreatedAt: cl.Now().Unix(), KeySealed: sealed,
+			ExpiresAt: unixOrNull(key.Expires), Purpose: string(key.Purpose),
+			CreatedBy: sql.NullInt64{Int64: key.CreatedBy, Valid: key.CreatedBy != 0},
 		})
 		created = row
 		return err
 	})
 	if err != nil {
-		return APIKey{}, fmt.Errorf("settings: create api key %q: %w", name, err)
+		return APIKey{}, fmt.Errorf("settings: create api key %q: %w", key.Name, err)
 	}
+	return apiKeyFromRow(created), nil
+}
+
+func apiKeyFromRow(row settingsdb.ApiKey) APIKey {
 	return APIKey{
-		ID: created.ID, UserID: created.UserID, Name: created.Name,
-		CreatedAt: time.Unix(created.CreatedAt, 0).UTC(), Revealable: len(created.KeySealed) > 0,
-		ExpiresAt: unixOrZero(created.ExpiresAt),
-	}, nil
+		ID: row.ID, UserID: row.UserID, Name: row.Name,
+		CreatedAt:  time.Unix(row.CreatedAt, 0).UTC(),
+		LastUsedAt: unixOrZero(row.LastUsedAt),
+		ExpiresAt:  unixOrZero(row.ExpiresAt),
+		Revealable: len(row.KeySealed) > 0,
+		DisabledAt: unixOrZero(row.DisabledAt),
+		Purpose:    KeyPurpose(row.Purpose),
+		CreatedBy:  row.CreatedBy.Int64,
+	}
 }
 
 // apiKeyTouchEvery is how often one key's last use is written: a dashboard polling with a key costs a write every
@@ -127,15 +153,75 @@ func (c *Cache) ListAPIKeys(ctx context.Context, userID int64) ([]APIKey, error)
 	}
 	keys := make([]APIKey, 0, len(rows))
 	for _, row := range rows {
-		keys = append(keys, APIKey{
-			ID: row.ID, UserID: row.UserID, Name: row.Name,
-			CreatedAt:  time.Unix(row.CreatedAt, 0).UTC(),
-			LastUsedAt: unixOrZero(row.LastUsedAt),
-			ExpiresAt:  unixOrZero(row.ExpiresAt),
-			Revealable: len(row.KeySealed) > 0,
-		})
+		keys = append(keys, apiKeyFromRow(row))
 	}
 	return keys, nil
+}
+
+// apiKeyOf is one of userID's keys, ErrNotFound for anybody else's (ADR-27: hidden = 404).
+func (c *Cache) apiKeyOf(ctx context.Context, userID, keyID int64) (APIKey, error) {
+	keys, err := c.ListAPIKeys(ctx, userID)
+	if err != nil {
+		return APIKey{}, err
+	}
+	for _, key := range keys {
+		if key.ID == keyID {
+			return key, nil
+		}
+	}
+	return APIKey{}, fmt.Errorf("%w: api key %d", ErrNotFound, keyID)
+}
+
+// SetAPIKeyActive deactivates or reactivates one of userID's keys; reactivating a key that is not deactivated is ErrNotDeactivated.
+func (c *Cache) SetAPIKeyActive(ctx context.Context, cl clock.Clock, userID, keyID int64, active bool) (APIKey, error) {
+	key, err := c.apiKeyOf(ctx, userID, keyID)
+	if err != nil {
+		return APIKey{}, err
+	}
+	switch {
+	case active && key.DisabledAt.IsZero():
+		return APIKey{}, fmt.Errorf("%w: api key %d", ErrNotDeactivated, keyID)
+	case !active && !key.DisabledAt.IsZero():
+		return key, nil
+	}
+	var at time.Time
+	if !active {
+		at = cl.Now()
+	}
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.SetAPIKeyDisabled(ctx, settingsdb.SetAPIKeyDisabledParams{DisabledAt: unixOrNull(at), ID: keyID})
+	})
+	if err != nil {
+		return APIKey{}, fmt.Errorf("settings: switch api key %d: %w", keyID, err)
+	}
+	return c.apiKeyOf(ctx, userID, keyID)
+}
+
+// APIKeyChange is what an edit of a key sets; a nil field stays, a zero Expires is never.
+type APIKeyChange struct {
+	Name    *string
+	Expires *time.Time
+}
+
+// UpdateAPIKey renames one of userID's keys or moves its expiry.
+func (c *Cache) UpdateAPIKey(ctx context.Context, userID, keyID int64, change APIKeyChange) (APIKey, error) {
+	key, err := c.apiKeyOf(ctx, userID, keyID)
+	if err != nil {
+		return APIKey{}, err
+	}
+	if change.Name != nil {
+		key.Name = *change.Name
+	}
+	if change.Expires != nil {
+		key.ExpiresAt = *change.Expires
+	}
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.UpdateAPIKey(ctx, settingsdb.UpdateAPIKeyParams{Name: key.Name, ExpiresAt: unixOrNull(key.ExpiresAt), ID: keyID})
+	})
+	if err != nil {
+		return APIKey{}, fmt.Errorf("settings: update api key %d: %w", keyID, err)
+	}
+	return c.apiKeyOf(ctx, userID, keyID)
 }
 
 // RevealAPIKey answers one of userID's keys in plaintext: ErrNotFound for someone else's,
@@ -164,24 +250,12 @@ func (c *Cache) RevealAPIKey(ctx context.Context, userID, keyID int64) (secrets.
 	return "", fmt.Errorf("%w: api key %d", ErrNotFound, keyID)
 }
 
-// DeleteAPIKey refuses (ErrNotFound, ADR-27 hidden = 404) unless the key belongs to userID, because the query deletes by bare id.
+// DeleteAPIKey refuses (ErrNotFound) unless the key belongs to userID, because the query deletes by bare id.
 func (c *Cache) DeleteAPIKey(ctx context.Context, userID, keyID int64) error {
-	keys, err := c.ListAPIKeys(ctx, userID)
-	if err != nil {
+	if _, err := c.apiKeyOf(ctx, userID, keyID); err != nil {
 		return err
 	}
-	owned := false
-	for _, key := range keys {
-		if key.ID == keyID {
-			owned = true
-			break
-		}
-	}
-	if !owned {
-		return fmt.Errorf("%w: api key %d", ErrNotFound, keyID)
-	}
-
-	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		return queries.DeleteAPIKey(ctx, keyID)
 	})
 	if err != nil {

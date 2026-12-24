@@ -204,6 +204,7 @@ type Querier interface {
 	RenameLeftoverImportLists(ctx context.Context, arg RenameLeftoverImportListsParams) error
 	RepointImportListsQualityProfile(ctx context.Context, arg RepointImportListsQualityProfileParams) error
 	RevokeCategoryAccess(ctx context.Context, arg RevokeCategoryAccessParams) error
+	SetAPIKeyDisabled(ctx context.Context, arg SetAPIKeyDisabledParams) error
 	// A separate statement from UpdateArrInstance so a caller that is not
 	// changing the key never re-seals and rewrites it -- Seal generates a fresh
 	// nonce every call, so writing it back unconditionally would be silent,
@@ -266,6 +267,7 @@ type Querier interface {
 	SyncLibraryMembers(ctx context.Context, headID int64) error
 	TouchAPIKey(ctx context.Context, arg TouchAPIKeyParams) error
 	TouchWebhookInbound(ctx context.Context, arg TouchWebhookInboundParams) error
+	UpdateAPIKey(ctx context.Context, arg UpdateAPIKeyParams) error
 	UpdateArrInstance(ctx context.Context, arg UpdateArrInstanceParams) error
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) error
 	UpdateDownloadFolder(ctx context.Context, arg UpdateDownloadFolderParams) error

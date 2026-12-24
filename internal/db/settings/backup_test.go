@@ -159,7 +159,7 @@ func TestBackupOnChange_APIKeyTouchNeverBacksUp(t *testing.T) {
 	// matters here.
 	before := rotationBackups(t, opened, backups)
 
-	key, err := cache.CreateAPIKey(t.Context(), fake, user.ID, "test", "hash", "", time.Time{})
+	key, err := cache.CreateAPIKey(t.Context(), fake, settings.NewAPIKey{UserID: user.ID, Name: "test", Hash: "hash"})
 	if err != nil {
 		t.Fatalf("CreateAPIKey: %v", err)
 	}
@@ -182,7 +182,7 @@ func TestTouchAPIKey_AFailedWriteDoesNotSuppressTheNextTouch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := cache.CreateAPIKey(t.Context(), fake, user.ID, "test", "hash", "", time.Time{})
+	key, err := cache.CreateAPIKey(t.Context(), fake, settings.NewAPIKey{UserID: user.ID, Name: "test", Hash: "hash"})
 	if err != nil {
 		t.Fatal(err)
 	}

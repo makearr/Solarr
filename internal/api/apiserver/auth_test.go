@@ -217,7 +217,7 @@ func TestAuth_APIKeyAuthenticates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateAPIKey: %v", err)
 	}
-	if _, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, fixture.admin.ID, "scripts", hash, "", time.Time{}); err != nil {
+	if _, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, settings.NewAPIKey{UserID: fixture.admin.ID, Name: "scripts", Hash: hash}); err != nil {
 		t.Fatalf("CreateAPIKey: %v", err)
 	}
 
@@ -518,7 +518,7 @@ func TestListMyAPIKeys_NeverIncludesTheKeyOrHash(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateAPIKey: %v", err)
 	}
-	if _, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, fixture.admin.ID, "scripts", hash, "", time.Time{}); err != nil {
+	if _, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, settings.NewAPIKey{UserID: fixture.admin.ID, Name: "scripts", Hash: hash}); err != nil {
 		t.Fatalf("CreateAPIKey: %v", err)
 	}
 
@@ -551,7 +551,7 @@ func TestDeleteMyAPIKey_RemovesIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateAPIKey: %v", err)
 	}
-	created, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, fixture.admin.ID, "scripts", hash, "", time.Time{})
+	created, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, settings.NewAPIKey{UserID: fixture.admin.ID, Name: "scripts", Hash: hash})
 	if err != nil {
 		t.Fatalf("CreateAPIKey: %v", err)
 	}
@@ -581,7 +581,7 @@ func TestDeleteMyAPIKey_RefusesAnotherUsersKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateAPIKey: %v", err)
 	}
-	adminsKey, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, fixture.admin.ID, "admin-only", hash, "", time.Time{})
+	adminsKey, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, settings.NewAPIKey{UserID: fixture.admin.ID, Name: "admin-only", Hash: hash})
 	if err != nil {
 		t.Fatalf("CreateAPIKey: %v", err)
 	}

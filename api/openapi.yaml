@@ -888,6 +888,7 @@ paths:
               properties:
                 name: { type: string, example: "Prowlarr" }
                 expires_at: { type: string, format: date-time, nullable: true, description: "When the key stops working; absent or null is never. Must be in the future." }
+                purpose: { $ref: "#/components/schemas/APIKeyPurpose" }
       responses:
         "201":
           description: Created, with the key.
@@ -916,6 +917,71 @@ paths:
         "204": { description: Revoked. }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateUserAPIKey
+      tags: [settings]
+      summary: Rename one key of one account or move its expiry. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/APIKeyEdit" }
+      responses:
+        "200":
+          description: The key as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APIKey" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /users/{id}/apikeys/{key_id}/deactivate:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+      - name: key_id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: deactivateUserAPIKey
+      tags: [settings]
+      summary: Switch one key of one account off without losing it. Administrator only.
+      responses:
+        "200":
+          description: The key as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APIKey" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /users/{id}/apikeys/{key_id}/reactivate:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+      - name: key_id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: reactivateUserAPIKey
+      tags: [settings]
+      summary: Switch a deactivated key back on; 409 for a key that is not deactivated. Administrator only.
+      responses:
+        "200":
+          description: The key as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APIKey" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
 
   /users/{id}/access:
     parameters:
@@ -3066,6 +3132,7 @@ paths:
                   format: date-time
                   nullable: true
                   description: When the key stops working; absent or null is never. Must be in the future.
+                purpose: { $ref: "#/components/schemas/APIKeyPurpose" }
       responses:
         "201":
           description: Created, with the key.
@@ -3093,6 +3160,63 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateMyAPIKey
+      tags: [auth]
+      summary: Rename one of your keys or move its expiry.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/APIKeyEdit" }
+      responses:
+        "200":
+          description: The key as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APIKey" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /me/apikeys/{id}/deactivate:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: deactivateMyAPIKey
+      tags: [auth]
+      summary: Switch one of your keys off without losing it.
+      responses:
+        "200":
+          description: The key as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APIKey" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /me/apikeys/{id}/reactivate:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: reactivateMyAPIKey
+      tags: [auth]
+      summary: Switch a deactivated key back on; 409 for a key that is not deactivated.
+      responses:
+        "200":
+          description: The key as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APIKey" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
 
   /me/apikeys/{id}/key:
     parameters:
@@ -14962,7 +15086,7 @@ components:
       description: >-
         A non-interactive credential (X-Api-Key or Bearer), never the key
         itself or its hash -- GET /me/apikeys/{id}/key shows it again.
-      required: [id, name, created_at, revealable]
+      required: [id, user_id, name, created_at, revealable, state, purpose]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string, example: "Prowlarr" }
@@ -14970,6 +15094,19 @@ components:
         revealable:
           type: boolean
           description: The key is kept sealed and can be shown again; false for a key made before 2026-10-23.
+        user_id: { type: integer, format: int64, description: The account the key acts as. }
+        state: { $ref: "#/components/schemas/APIKeyState" }
+        purpose: { $ref: "#/components/schemas/APIKeyPurpose" }
+        created_by:
+          type: integer
+          format: int64
+          nullable: true
+          description: The administrator who made the key for this account; null when the account made it.
+        disabled_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the key was deactivated; null while it is not.
         last_used_at:
           type: string
           format: date-time
@@ -14980,6 +15117,27 @@ components:
           format: date-time
           nullable: true
           description: When the key stops working; null is never. An expired key is refused like an unknown one.
+
+    APIKeyState:
+      type: string
+      enum: [active, disabled, expired]
+
+    APIKeyPurpose:
+      type: string
+      description: >-
+        What the key reaches: full is everything its user may do, node only the worker-node protocol,
+        federation only the federation protocol. Only an administrator makes the last two.
+      enum: [full, node, federation]
+
+    APIKeyEdit:
+      type: object
+      properties:
+        name: { type: string }
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Absent leaves the expiry; null is never. A past time ends the key now.
 
     CreatedAPIKey:
       description: >-

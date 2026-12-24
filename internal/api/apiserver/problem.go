@@ -33,9 +33,11 @@ type Problem struct {
 // Problem type slugs. These are part of the API contract: renaming one breaks
 // clients that switch on it.
 const (
-	TypeNotFound  = "not-found"
-	TypeForbidden = "forbidden"
-	TypeConflict  = "conflict"
+	TypeNotFound       = "not-found"
+	TypeForbidden      = "forbidden"
+	TypeKeyPurpose     = "key-purpose"
+	TypeNotDeactivated = "not-deactivated"
+	TypeConflict       = "conflict"
 	// TypeSpokenWord tells the interface to word the refusal itself.
 	TypeSpokenWord = "spoken-word"
 	// TypeSafeMode is a click whose job would do nothing on this instance.
@@ -203,6 +205,9 @@ func writeError(w http.ResponseWriter, logger *slog.Logger, err error) {
 
 	case errors.Is(err, settings.ErrInUse):
 		writeProblem(w, logger, http.StatusConflict, TypeConflict, "Still in use", reasonAfter(settings.ErrInUse, err))
+
+	case errors.Is(err, settings.ErrNotDeactivated):
+		writeProblem(w, logger, http.StatusConflict, TypeNotDeactivated, "Not deactivated", err.Error())
 
 	case errors.Is(err, settings.ErrNotRevealable):
 		writeProblem(w, logger, http.StatusConflict, TypeConflict, "Cannot be shown", err.Error())

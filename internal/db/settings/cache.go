@@ -33,6 +33,9 @@ var ErrNotFound = errors.New("settings: not found")
 // ErrNotRevealable reports an API key stored as a hash alone, made before keys were sealed.
 var ErrNotRevealable = errors.New("settings: api key was stored as a hash only and cannot be shown")
 
+// ErrNotDeactivated refuses to reactivate a key that was never deactivated.
+var ErrNotDeactivated = errors.New("settings: api key is not deactivated")
+
 // Cache is the in-memory authority for reads.
 type Cache struct {
 	store   *store.Store

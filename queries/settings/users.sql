@@ -56,13 +56,19 @@ VALUES (?, ?, ?)
 ON CONFLICT (user_id, key) DO UPDATE SET value_json = excluded.value_json;
 
 -- name: ListAPIKeysForUser :many
-SELECT id, user_id, name, key_hash, created_at, last_used_at, key_sealed, expires_at
+SELECT id, user_id, name, key_hash, created_at, last_used_at, key_sealed, expires_at, disabled_at, purpose, created_by
 FROM api_key WHERE user_id = ? ORDER BY created_at;
 
 -- name: CreateAPIKey :one
-INSERT INTO api_key (user_id, name, key_hash, created_at, key_sealed, expires_at)
-VALUES (?, ?, ?, ?, ?, ?)
-RETURNING id, user_id, name, key_hash, created_at, last_used_at, key_sealed, expires_at;
+INSERT INTO api_key (user_id, name, key_hash, created_at, key_sealed, expires_at, purpose, created_by)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, user_id, name, key_hash, created_at, last_used_at, key_sealed, expires_at, disabled_at, purpose, created_by;
+
+-- name: SetAPIKeyDisabled :exec
+UPDATE api_key SET disabled_at = ? WHERE id = ?;
+
+-- name: UpdateAPIKey :exec
+UPDATE api_key SET name = ?, expires_at = ? WHERE id = ?;
 
 -- name: TouchAPIKey :exec
 UPDATE api_key SET last_used_at = ? WHERE id = ?;
@@ -72,9 +78,9 @@ DELETE FROM api_key WHERE id = ?;
 
 -- name: GetUserByAPIKeyHash :one
 SELECT u.id, u.username, u.password_hash, u.role, u.created_at, u.ui_tier, u.ui_tier_default,
-  u.ui_tier_max, u.new_library_permission, u.auto_approve, u.max_age, k.id AS key_id
+  u.ui_tier_max, u.new_library_permission, u.auto_approve, u.max_age, k.id AS key_id, k.purpose AS key_purpose
 FROM api_key k JOIN app_user u ON u.id = k.user_id
-WHERE k.key_hash = ? AND (k.expires_at IS NULL OR k.expires_at > sqlc.arg(now));
+WHERE k.key_hash = ? AND k.disabled_at IS NULL AND (k.expires_at IS NULL OR k.expires_at > sqlc.arg(now));
 
 -- name: ListAllUserBlockedTags :many
 SELECT user_id, tag_id, tag_name FROM user_blocked_tag ORDER BY user_id, tag_name COLLATE NOCASE;

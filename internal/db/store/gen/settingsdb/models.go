@@ -17,6 +17,9 @@ type ApiKey struct {
 	LastUsedAt sql.NullInt64
 	KeySealed  []byte
 	ExpiresAt  sql.NullInt64
+	DisabledAt sql.NullInt64
+	Purpose    string
+	CreatedBy  sql.NullInt64
 }
 
 type AppUser struct {

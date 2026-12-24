@@ -13,6 +13,48 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for APIKeyPurpose.
+const (
+	APIKeyPurposeFederation APIKeyPurpose = "federation"
+	APIKeyPurposeFull       APIKeyPurpose = "full"
+	APIKeyPurposeNode       APIKeyPurpose = "node"
+)
+
+// Valid indicates whether the value is a known member of the APIKeyPurpose enum.
+func (e APIKeyPurpose) Valid() bool {
+	switch e {
+	case APIKeyPurposeFederation:
+		return true
+	case APIKeyPurposeFull:
+		return true
+	case APIKeyPurposeNode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for APIKeyState.
+const (
+	APIKeyStateActive   APIKeyState = "active"
+	APIKeyStateDisabled APIKeyState = "disabled"
+	APIKeyStateExpired  APIKeyState = "expired"
+)
+
+// Valid indicates whether the value is a known member of the APIKeyState enum.
+func (e APIKeyState) Valid() bool {
+	switch e {
+	case APIKeyStateActive:
+		return true
+	case APIKeyStateDisabled:
+		return true
+	case APIKeyStateExpired:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AcquisitionProtocol.
 const (
 	AcquisitionProtocolDdl     AcquisitionProtocol = "ddl"
@@ -6422,6 +6464,12 @@ func (e SearchSubtitlesParamsHearingImpaired) Valid() bool {
 type APIKey struct {
 	CreatedAt time.Time `json:"created_at"`
 
+	// CreatedBy The administrator who made the key for this account; null when the account made it.
+	CreatedBy *int64 `json:"created_by"`
+
+	// DisabledAt When the key was deactivated; null while it is not.
+	DisabledAt *time.Time `json:"disabled_at"`
+
 	// ExpiresAt When the key stops working; null is never. An expired key is refused like an unknown one.
 	ExpiresAt *time.Time `json:"expires_at"`
 	Id        int64      `json:"id"`
@@ -6432,9 +6480,29 @@ type APIKey struct {
 	// Name Example: Prowlarr
 	Name string `json:"name"`
 
+	// Purpose What the key reaches: full is everything its user may do, node only the worker-node protocol, federation only the federation protocol. Only an administrator makes the last two.
+	Purpose APIKeyPurpose `json:"purpose"`
+
 	// Revealable The key is kept sealed and can be shown again; false for a key made before 2026-10-23.
-	Revealable bool `json:"revealable"`
+	Revealable bool        `json:"revealable"`
+	State      APIKeyState `json:"state"`
+
+	// UserId The account the key acts as.
+	UserId int64 `json:"user_id"`
 }
+
+// APIKeyEdit defines model for APIKeyEdit.
+type APIKeyEdit struct {
+	// ExpiresAt Absent leaves the expiry; null is never. A past time ends the key now.
+	ExpiresAt *time.Time `json:"expires_at"`
+	Name      *string    `json:"name,omitempty"`
+}
+
+// APIKeyPurpose What the key reaches: full is everything its user may do, node only the worker-node protocol, federation only the federation protocol. Only an administrator makes the last two.
+type APIKeyPurpose string
+
+// APIKeyState defines model for APIKeyState.
+type APIKeyState string
 
 // Acquisition One dispatch to a download client (ADR-57, section 12) -- denormalised from the candidate it came from, since a candidate can expire while this row must outlive it.
 type Acquisition struct {
@@ -7605,6 +7673,12 @@ type CoveredPartRef struct {
 type CreatedAPIKey struct {
 	CreatedAt time.Time `json:"created_at"`
 
+	// CreatedBy The administrator who made the key for this account; null when the account made it.
+	CreatedBy *int64 `json:"created_by"`
+
+	// DisabledAt When the key was deactivated; null while it is not.
+	DisabledAt *time.Time `json:"disabled_at"`
+
 	// ExpiresAt When the key stops working; null is never. An expired key is refused like an unknown one.
 	ExpiresAt *time.Time `json:"expires_at"`
 	Id        int64      `json:"id"`
@@ -7618,8 +7692,15 @@ type CreatedAPIKey struct {
 	// Name Example: Prowlarr
 	Name string `json:"name"`
 
+	// Purpose What the key reaches: full is everything its user may do, node only the worker-node protocol, federation only the federation protocol. Only an administrator makes the last two.
+	Purpose APIKeyPurpose `json:"purpose"`
+
 	// Revealable The key is kept sealed and can be shown again; false for a key made before 2026-10-23.
-	Revealable bool `json:"revealable"`
+	Revealable bool        `json:"revealable"`
+	State      APIKeyState `json:"state"`
+
+	// UserId The account the key acts as.
+	UserId int64 `json:"user_id"`
 }
 
 // Credit One work-level credit (ADR-32) -- the person's own name, so a client never needs a second round-trip just to display it.
@@ -16346,6 +16427,9 @@ type CreateMyAPIKeyJSONBody struct {
 
 	// Name Example: Prowlarr
 	Name string `json:"name"`
+
+	// Purpose What the key reaches: full is everything its user may do, node only the worker-node protocol, federation only the federation protocol. Only an administrator makes the last two.
+	Purpose *APIKeyPurpose `json:"purpose,omitempty"`
 }
 
 // SetMyPreferenceJSONBody defines body for SetMyPreference for application/json ContentType.
@@ -16893,6 +16977,9 @@ type CreateUserAPIKeyJSONBody struct {
 
 	// Name Example: Prowlarr
 	Name string `json:"name"`
+
+	// Purpose What the key reaches: full is everything its user may do, node only the worker-node protocol, federation only the federation protocol. Only an administrator makes the last two.
+	Purpose *APIKeyPurpose `json:"purpose,omitempty"`
 }
 
 // ListWantedCausesParams defines parameters for ListWantedCauses.
@@ -17692,6 +17779,9 @@ type UnmatchFolderJSONRequestBody UnmatchFolderJSONBody
 // CreateMyAPIKeyJSONRequestBody defines body for CreateMyAPIKey for application/json ContentType.
 type CreateMyAPIKeyJSONRequestBody CreateMyAPIKeyJSONBody
 
+// UpdateMyAPIKeyJSONRequestBody defines body for UpdateMyAPIKey for application/json ContentType.
+type UpdateMyAPIKeyJSONRequestBody = APIKeyEdit
+
 // SetMyPreferenceJSONRequestBody defines body for SetMyPreference for application/json ContentType.
 type SetMyPreferenceJSONRequestBody SetMyPreferenceJSONBody
 
@@ -17967,6 +18057,9 @@ type SetUserAccessJSONRequestBody SetUserAccessJSONBody
 
 // CreateUserAPIKeyJSONRequestBody defines body for CreateUserAPIKey for application/json ContentType.
 type CreateUserAPIKeyJSONRequestBody CreateUserAPIKeyJSONBody
+
+// UpdateUserAPIKeyJSONRequestBody defines body for UpdateUserAPIKey for application/json ContentType.
+type UpdateUserAPIKeyJSONRequestBody = APIKeyEdit
 
 // AddWebhookJSONRequestBody defines body for AddWebhook for application/json ContentType.
 type AddWebhookJSONRequestBody = WebhookWrite
@@ -18804,9 +18897,18 @@ type ServerInterface interface {
 	// DeleteMyAPIKey Revoke one of the caller's own keys. Refused (404, indistinguishable from missing, Invariant 37) for a key belonging to someone else -- never even reveals that a different user's key by that id exists.
 	// (DELETE /me/apikeys/{id})
 	DeleteMyAPIKey(w http.ResponseWriter, r *http.Request, id int64)
+	// UpdateMyAPIKey Rename one of your keys or move its expiry.
+	// (PATCH /me/apikeys/{id})
+	UpdateMyAPIKey(w http.ResponseWriter, r *http.Request, id int64)
+	// DeactivateMyAPIKey Switch one of your keys off without losing it.
+	// (POST /me/apikeys/{id}/deactivate)
+	DeactivateMyAPIKey(w http.ResponseWriter, r *http.Request, id int64)
 	// RevealMyAPIKey One of the caller's own keys, in plaintext. 404 for someone else's key; 409 for a key made before keys were kept sealed, which can only be revoked and made anew.
 	// (GET /me/apikeys/{id}/key)
 	RevealMyAPIKey(w http.ResponseWriter, r *http.Request, id int64)
+	// ReactivateMyAPIKey Switch a deactivated key back on; 409 for a key that is not deactivated.
+	// (POST /me/apikeys/{id}/reactivate)
+	ReactivateMyAPIKey(w http.ResponseWriter, r *http.Request, id int64)
 	// DeleteMyCalendarFeed Revoke the caller's calendar feed; the link stops working at once.
 	// (DELETE /me/calendar-feed)
 	DeleteMyCalendarFeed(w http.ResponseWriter, r *http.Request)
@@ -19554,6 +19656,15 @@ type ServerInterface interface {
 	// DeleteUserAPIKey Revoke one key of one account. Administrator only.
 	// (DELETE /users/{id}/apikeys/{key_id})
 	DeleteUserAPIKey(w http.ResponseWriter, r *http.Request, id int64, keyId int64)
+	// UpdateUserAPIKey Rename one key of one account or move its expiry. Administrator only.
+	// (PATCH /users/{id}/apikeys/{key_id})
+	UpdateUserAPIKey(w http.ResponseWriter, r *http.Request, id int64, keyId int64)
+	// DeactivateUserAPIKey Switch one key of one account off without losing it. Administrator only.
+	// (POST /users/{id}/apikeys/{key_id}/deactivate)
+	DeactivateUserAPIKey(w http.ResponseWriter, r *http.Request, id int64, keyId int64)
+	// ReactivateUserAPIKey Switch a deactivated key back on; 409 for a key that is not deactivated. Administrator only.
+	// (POST /users/{id}/apikeys/{key_id}/reactivate)
+	ReactivateUserAPIKey(w http.ResponseWriter, r *http.Request, id int64, keyId int64)
 	// ListWantedCauses Why the wanted works are missing, counted by cause.
 	// (GET /wanted/causes)
 	ListWantedCauses(w http.ResponseWriter, r *http.Request, params ListWantedCausesParams)
@@ -21269,9 +21380,27 @@ func (_ Unimplemented) DeleteMyAPIKey(w http.ResponseWriter, r *http.Request, id
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// UpdateMyAPIKey Rename one of your keys or move its expiry.
+// (PATCH /me/apikeys/{id})
+func (_ Unimplemented) UpdateMyAPIKey(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeactivateMyAPIKey Switch one of your keys off without losing it.
+// (POST /me/apikeys/{id}/deactivate)
+func (_ Unimplemented) DeactivateMyAPIKey(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // RevealMyAPIKey One of the caller's own keys, in plaintext. 404 for someone else's key; 409 for a key made before keys were kept sealed, which can only be revoked and made anew.
 // (GET /me/apikeys/{id}/key)
 func (_ Unimplemented) RevealMyAPIKey(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReactivateMyAPIKey Switch a deactivated key back on; 409 for a key that is not deactivated.
+// (POST /me/apikeys/{id}/reactivate)
+func (_ Unimplemented) ReactivateMyAPIKey(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22766,6 +22895,24 @@ func (_ Unimplemented) CreateUserAPIKey(w http.ResponseWriter, r *http.Request, 
 // DeleteUserAPIKey Revoke one key of one account. Administrator only.
 // (DELETE /users/{id}/apikeys/{key_id})
 func (_ Unimplemented) DeleteUserAPIKey(w http.ResponseWriter, r *http.Request, id int64, keyId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateUserAPIKey Rename one key of one account or move its expiry. Administrator only.
+// (PATCH /users/{id}/apikeys/{key_id})
+func (_ Unimplemented) UpdateUserAPIKey(w http.ResponseWriter, r *http.Request, id int64, keyId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeactivateUserAPIKey Switch one key of one account off without losing it. Administrator only.
+// (POST /users/{id}/apikeys/{key_id}/deactivate)
+func (_ Unimplemented) DeactivateUserAPIKey(w http.ResponseWriter, r *http.Request, id int64, keyId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReactivateUserAPIKey Switch a deactivated key back on; 409 for a key that is not deactivated. Administrator only.
+// (POST /users/{id}/apikeys/{key_id}/reactivate)
+func (_ Unimplemented) ReactivateUserAPIKey(w http.ResponseWriter, r *http.Request, id int64, keyId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -30490,6 +30637,58 @@ func (siw *ServerInterfaceWrapper) DeleteMyAPIKey(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// UpdateMyAPIKey operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMyAPIKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMyAPIKey(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeactivateMyAPIKey operation middleware
+func (siw *ServerInterfaceWrapper) DeactivateMyAPIKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeactivateMyAPIKey(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RevealMyAPIKey operation middleware
 func (siw *ServerInterfaceWrapper) RevealMyAPIKey(w http.ResponseWriter, r *http.Request) {
 
@@ -30507,6 +30706,32 @@ func (siw *ServerInterfaceWrapper) RevealMyAPIKey(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevealMyAPIKey(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReactivateMyAPIKey operation middleware
+func (siw *ServerInterfaceWrapper) ReactivateMyAPIKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReactivateMyAPIKey(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36701,6 +36926,111 @@ func (siw *ServerInterfaceWrapper) DeleteUserAPIKey(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// UpdateUserAPIKey operation middleware
+func (siw *ServerInterfaceWrapper) UpdateUserAPIKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "key_id" -------------
+	var keyId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key_id", chi.URLParam(r, "key_id"), &keyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateUserAPIKey(w, r, id, keyId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeactivateUserAPIKey operation middleware
+func (siw *ServerInterfaceWrapper) DeactivateUserAPIKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "key_id" -------------
+	var keyId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key_id", chi.URLParam(r, "key_id"), &keyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeactivateUserAPIKey(w, r, id, keyId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReactivateUserAPIKey operation middleware
+func (siw *ServerInterfaceWrapper) ReactivateUserAPIKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "key_id" -------------
+	var keyId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key_id", chi.URLParam(r, "key_id"), &keyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReactivateUserAPIKey(w, r, id, keyId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWantedCauses operation middleware
 func (siw *ServerInterfaceWrapper) ListWantedCauses(w http.ResponseWriter, r *http.Request) {
 
@@ -39444,6 +39774,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Delete(options.BaseURL+"/users/{id}/apikeys/{key_id}", wrapper.DeleteUserAPIKey)
 	})
 	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/users/{id}/apikeys/{key_id}", wrapper.UpdateUserAPIKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/{id}/apikeys/{key_id}/deactivate", wrapper.DeactivateUserAPIKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/{id}/apikeys/{key_id}/reactivate", wrapper.ReactivateUserAPIKey)
+	})
+	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/users/{id}/access", wrapper.SetUserAccess)
 	})
 	r.Group(func(r chi.Router) {
@@ -39739,6 +40078,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/me/apikeys/{id}", wrapper.DeleteMyAPIKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/me/apikeys/{id}", wrapper.UpdateMyAPIKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/apikeys/{id}/deactivate", wrapper.DeactivateMyAPIKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/apikeys/{id}/reactivate", wrapper.ReactivateMyAPIKey)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/apikeys/{id}/key", wrapper.RevealMyAPIKey)

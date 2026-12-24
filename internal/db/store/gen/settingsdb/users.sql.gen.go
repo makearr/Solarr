@@ -39,9 +39,9 @@ func (q *Queries) CountPreferencesForUser(ctx context.Context, userID int64) (in
 }
 
 const createAPIKey = `-- name: CreateAPIKey :one
-INSERT INTO api_key (user_id, name, key_hash, created_at, key_sealed, expires_at)
-VALUES (?, ?, ?, ?, ?, ?)
-RETURNING id, user_id, name, key_hash, created_at, last_used_at, key_sealed, expires_at
+INSERT INTO api_key (user_id, name, key_hash, created_at, key_sealed, expires_at, purpose, created_by)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, user_id, name, key_hash, created_at, last_used_at, key_sealed, expires_at, disabled_at, purpose, created_by
 `
 
 type CreateAPIKeyParams struct {
@@ -51,6 +51,8 @@ type CreateAPIKeyParams struct {
 	CreatedAt int64
 	KeySealed []byte
 	ExpiresAt sql.NullInt64
+	Purpose   string
+	CreatedBy sql.NullInt64
 }
 
 func (q *Queries) CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (ApiKey, error) {
@@ -61,6 +63,8 @@ func (q *Queries) CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (Api
 		arg.CreatedAt,
 		arg.KeySealed,
 		arg.ExpiresAt,
+		arg.Purpose,
+		arg.CreatedBy,
 	)
 	var i ApiKey
 	err := row.Scan(
@@ -72,6 +76,9 @@ func (q *Queries) CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (Api
 		&i.LastUsedAt,
 		&i.KeySealed,
 		&i.ExpiresAt,
+		&i.DisabledAt,
+		&i.Purpose,
+		&i.CreatedBy,
 	)
 	return i, err
 }
@@ -181,9 +188,9 @@ func (q *Queries) GetPreference(ctx context.Context, arg GetPreferenceParams) (U
 
 const getUserByAPIKeyHash = `-- name: GetUserByAPIKeyHash :one
 SELECT u.id, u.username, u.password_hash, u.role, u.created_at, u.ui_tier, u.ui_tier_default,
-  u.ui_tier_max, u.new_library_permission, u.auto_approve, u.max_age, k.id AS key_id
+  u.ui_tier_max, u.new_library_permission, u.auto_approve, u.max_age, k.id AS key_id, k.purpose AS key_purpose
 FROM api_key k JOIN app_user u ON u.id = k.user_id
-WHERE k.key_hash = ? AND (k.expires_at IS NULL OR k.expires_at > ?)
+WHERE k.key_hash = ? AND k.disabled_at IS NULL AND (k.expires_at IS NULL OR k.expires_at > ?)
 `
 
 type GetUserByAPIKeyHashParams struct {
@@ -204,6 +211,7 @@ type GetUserByAPIKeyHashRow struct {
 	AutoApprove          int64
 	MaxAge               sql.NullInt64
 	KeyID                int64
+	KeyPurpose           string
 }
 
 func (q *Queries) GetUserByAPIKeyHash(ctx context.Context, arg GetUserByAPIKeyHashParams) (GetUserByAPIKeyHashRow, error) {
@@ -222,6 +230,7 @@ func (q *Queries) GetUserByAPIKeyHash(ctx context.Context, arg GetUserByAPIKeyHa
 		&i.AutoApprove,
 		&i.MaxAge,
 		&i.KeyID,
+		&i.KeyPurpose,
 	)
 	return i, err
 }
@@ -270,7 +279,7 @@ func (q *Queries) InsertUserBlockedTag(ctx context.Context, arg InsertUserBlocke
 }
 
 const listAPIKeysForUser = `-- name: ListAPIKeysForUser :many
-SELECT id, user_id, name, key_hash, created_at, last_used_at, key_sealed, expires_at
+SELECT id, user_id, name, key_hash, created_at, last_used_at, key_sealed, expires_at, disabled_at, purpose, created_by
 FROM api_key WHERE user_id = ? ORDER BY created_at
 `
 
@@ -292,6 +301,9 @@ func (q *Queries) ListAPIKeysForUser(ctx context.Context, userID int64) ([]ApiKe
 			&i.LastUsedAt,
 			&i.KeySealed,
 			&i.ExpiresAt,
+			&i.DisabledAt,
+			&i.Purpose,
+			&i.CreatedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -442,6 +454,20 @@ func (q *Queries) RevokeCategoryAccess(ctx context.Context, arg RevokeCategoryAc
 	return err
 }
 
+const setAPIKeyDisabled = `-- name: SetAPIKeyDisabled :exec
+UPDATE api_key SET disabled_at = ? WHERE id = ?
+`
+
+type SetAPIKeyDisabledParams struct {
+	DisabledAt sql.NullInt64
+	ID         int64
+}
+
+func (q *Queries) SetAPIKeyDisabled(ctx context.Context, arg SetAPIKeyDisabledParams) error {
+	_, err := q.db.ExecContext(ctx, setAPIKeyDisabled, arg.DisabledAt, arg.ID)
+	return err
+}
+
 const setCategoryAccess = `-- name: SetCategoryAccess :exec
 INSERT INTO user_category_access (user_id, category_id, permission)
 VALUES (?, ?, ?)
@@ -554,5 +580,20 @@ type TouchAPIKeyParams struct {
 
 func (q *Queries) TouchAPIKey(ctx context.Context, arg TouchAPIKeyParams) error {
 	_, err := q.db.ExecContext(ctx, touchAPIKey, arg.LastUsedAt, arg.ID)
+	return err
+}
+
+const updateAPIKey = `-- name: UpdateAPIKey :exec
+UPDATE api_key SET name = ?, expires_at = ? WHERE id = ?
+`
+
+type UpdateAPIKeyParams struct {
+	Name      string
+	ExpiresAt sql.NullInt64
+	ID        int64
+}
+
+func (q *Queries) UpdateAPIKey(ctx context.Context, arg UpdateAPIKeyParams) error {
+	_, err := q.db.ExecContext(ctx, updateAPIKey, arg.Name, arg.ExpiresAt, arg.ID)
 	return err
 }

@@ -409,6 +409,48 @@ type APIKey struct {
 	ExpiresAt time.Time
 	// Revealable is true when a sealed copy is kept, so the key can be shown again.
 	Revealable bool
+	// DisabledAt is when the key was deactivated; zero is active.
+	DisabledAt time.Time
+	Purpose    KeyPurpose
+	// CreatedBy is the administrator who made the key for this account; zero is the account itself.
+	CreatedBy int64
+}
+
+// KeyPurpose limits what a key can reach.
+type KeyPurpose string
+
+// The purposes a key can have.
+const (
+	// KeyFull acts as its user everywhere.
+	KeyFull KeyPurpose = "full"
+	// KeyNode reaches the worker-node protocol only.
+	KeyNode KeyPurpose = "node"
+	// KeyFederation reaches the federation protocol only.
+	KeyFederation KeyPurpose = "federation"
+)
+
+// Valid says whether p is a purpose a key can be made with.
+func (p KeyPurpose) Valid() bool { return p == KeyFull || p == KeyNode || p == KeyFederation }
+
+// KeyState is whether a key can be used.
+type KeyState string
+
+// The states of a key.
+const (
+	KeyActive   KeyState = "active"
+	KeyDisabled KeyState = "disabled"
+	KeyExpired  KeyState = "expired"
+)
+
+// State is what the key is at now; deactivated wins over expired, because reactivating it is what a person can do first.
+func (k APIKey) State(now time.Time) KeyState {
+	switch {
+	case !k.DisabledAt.IsZero():
+		return KeyDisabled
+	case !k.ExpiresAt.IsZero() && !k.ExpiresAt.After(now):
+		return KeyExpired
+	}
+	return KeyActive
 }
 
 // AdmitsAge says whether a work admitting age (-1 when unrated) may be in the library under its maximum rating.

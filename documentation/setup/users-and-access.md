@@ -23,3 +23,21 @@ its library access: the items leave its lists and their pages answer 404. It is 
 **Edit** on the account, which shows the same fields as creation (role, libraries, interface levels, new-library grant,
 tags). Lists, work pages (with their files, tracks and cover), playback, search results and a person's credit list honour
 it; collection pages are not filtered by it yet. A file placed in several roots plays through any root the account may read.
+
+## API keys
+
+Settings > User lists your keys; Manage > Users shows each account's to an administrator. A key is sent as
+`X-Api-Key` or as a Bearer token and acts as its account.
+
+| What | Effect |
+|---|---|
+| Deactivate | The key is refused until it is reactivated. Nothing else about it changes. |
+| Reactivate | Only for a deactivated key. An expired key is not reactivated: edit its date. |
+| Edit | Name and end date; no date means it never ends. |
+| Revoke | The key is deleted and cannot come back. |
+
+A key can be limited to one purpose (administrators only, advanced view): **Worker node only** or
+**Another instance only**. Such a key reaches nothing else and is answered `403` (`key-purpose`) elsewhere.
+
+An administrator can list, deactivate, reactivate, edit and revoke any account's keys and create one for
+another account. The text of somebody else's key is never shown to an administrator after it was created.

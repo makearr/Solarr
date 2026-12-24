@@ -40,7 +40,7 @@ func TestSealedValues_FindsEveryKindOfSecret(t *testing.T) {
 	must(cache.SetSubtitleProvider(ctx, settings.SubtitleSubdl, true, &subtitle))
 	must(cache.SetProviderKey(ctx, fake, settings.SourceAcoustID, "provider-secret"))
 	must(cache.SetAcoustIDUserKey(ctx, fake, "userkey-secret"))
-	_, err = cache.CreateAPIKey(ctx, fake, user.ID, "k", "keyhash", "api-secret", fake.Now().AddDate(1, 0, 0))
+	_, err = cache.CreateAPIKey(ctx, fake, settings.NewAPIKey{UserID: user.ID, Name: "k", Hash: "keyhash", Key: "api-secret", Expires: fake.Now().AddDate(1, 0, 0)})
 	must(err)
 	must(cache.SetCalendarFeed(ctx, fake, user.ID, "feed-secret", "feedhash"))
 

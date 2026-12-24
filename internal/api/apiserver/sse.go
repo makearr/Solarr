@@ -92,11 +92,11 @@ func (s *Server) StreamEvents(w http.ResponseWriter, r *http.Request, params gen
 	}
 	// A stream outlives the request that opened it, so who may watch is asked again as it runs.
 	stream.reauthorize = func() bool {
-		user, err := s.identify(r)
+		who, err := s.identify(r)
 		if err != nil {
 			return false
 		}
-		current := authz.ForUser(s.auth.Settings.Snapshot(), user)
+		current := authz.ForUser(s.auth.Settings.Snapshot(), who.user).WithKey(who.keyID, who.purpose)
 		stream.access, stream.visible, stream.allowAll = current, visibleCategorySet(current), allowsSystemEvents(current)
 		return true
 	}

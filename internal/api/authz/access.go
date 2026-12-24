@@ -30,11 +30,32 @@ type Access struct {
 	// system marks internal work — the planner, the scanner, a scheduled job — which is not a user
 	// request and has no user to filter by.
 	system bool
+
+	// purpose and keyID are those of the API key that identified the request; empty for any other credential.
+	purpose settings.KeyPurpose
+	keyID   int64
 }
 
 // ForUser builds the access a request runs under.
 func ForUser(snapshot *settings.Snapshot, user settings.User) Access {
 	return Access{userID: user.ID, role: user.Role, tier: user.Tier, snapshot: snapshot}
+}
+
+// WithKey records which API key identified the request.
+func (a Access) WithKey(keyID int64, purpose settings.KeyPurpose) Access {
+	a.keyID, a.purpose = keyID, purpose
+	return a
+}
+
+// KeyID is the API key that identified the request, zero for a session or a proxy sign-in.
+func (a Access) KeyID() int64 { return a.keyID }
+
+// Purpose is what the credential may reach; a sign-in without a key is full.
+func (a Access) Purpose() settings.KeyPurpose {
+	if a.purpose == "" {
+		return settings.KeyFull
+	}
+	return a.purpose
 }
 
 // System builds the access background work runs under. Jobs act on the whole

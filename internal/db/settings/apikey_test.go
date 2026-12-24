@@ -21,7 +21,7 @@ func TestCreateAPIKey_RoundTripsAndMarksTheUserOwner(t *testing.T) {
 		t.Fatalf("CreateUser: %v", err)
 	}
 
-	created, err := cache.CreateAPIKey(t.Context(), fake, user.ID, "scripts", "keyhash", "", time.Time{})
+	created, err := cache.CreateAPIKey(t.Context(), fake, settings.NewAPIKey{UserID: user.ID, Name: "scripts", Hash: "keyhash"})
 	if err != nil {
 		t.Fatalf("CreateAPIKey: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestCreateAPIKey_RoundTripsAndMarksTheUserOwner(t *testing.T) {
 
 func TestCreateAPIKey_RefusesAMissingUser(t *testing.T) {
 	cache, fake := newCache(t)
-	if _, err := cache.CreateAPIKey(t.Context(), fake, 404, "scripts", "keyhash", "", time.Time{}); !errors.Is(err, settings.ErrNotFound) {
+	if _, err := cache.CreateAPIKey(t.Context(), fake, settings.NewAPIKey{UserID: 404, Name: "scripts", Hash: "keyhash"}); !errors.Is(err, settings.ErrNotFound) {
 		t.Fatalf("CreateAPIKey for a missing user = %v, want ErrNotFound", err)
 	}
 }
@@ -55,10 +55,10 @@ func TestListAPIKeys_OnlyTheOwnersOwn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateUser(other): %v", err)
 	}
-	if _, err := cache.CreateAPIKey(t.Context(), fake, owner.ID, "owner-key", "hash-a", "", time.Time{}); err != nil {
+	if _, err := cache.CreateAPIKey(t.Context(), fake, settings.NewAPIKey{UserID: owner.ID, Name: "owner-key", Hash: "hash-a"}); err != nil {
 		t.Fatalf("CreateAPIKey(owner): %v", err)
 	}
-	if _, err := cache.CreateAPIKey(t.Context(), fake, other.ID, "other-key", "hash-b", "", time.Time{}); err != nil {
+	if _, err := cache.CreateAPIKey(t.Context(), fake, settings.NewAPIKey{UserID: other.ID, Name: "other-key", Hash: "hash-b"}); err != nil {
 		t.Fatalf("CreateAPIKey(other): %v", err)
 	}
 
@@ -84,7 +84,7 @@ func TestDeleteAPIKey_RefusesAnotherUsersKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateUser(other): %v", err)
 	}
-	key, err := cache.CreateAPIKey(t.Context(), fake, owner.ID, "owner-key", "hash-a", "", time.Time{})
+	key, err := cache.CreateAPIKey(t.Context(), fake, settings.NewAPIKey{UserID: owner.ID, Name: "owner-key", Hash: "hash-a"})
 	if err != nil {
 		t.Fatalf("CreateAPIKey: %v", err)
 	}
@@ -108,7 +108,7 @@ func TestDeleteAPIKey_RemovesTheOwnersOwnKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}
-	key, err := cache.CreateAPIKey(t.Context(), fake, owner.ID, "owner-key", "hash-a", "", time.Time{})
+	key, err := cache.CreateAPIKey(t.Context(), fake, settings.NewAPIKey{UserID: owner.ID, Name: "owner-key", Hash: "hash-a"})
 	if err != nil {
 		t.Fatalf("CreateAPIKey: %v", err)
 	}
@@ -132,7 +132,7 @@ func TestTouchAPIKey_RecordsLastUsed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}
-	key, err := cache.CreateAPIKey(t.Context(), fake, owner.ID, "owner-key", "hash-a", "", time.Time{})
+	key, err := cache.CreateAPIKey(t.Context(), fake, settings.NewAPIKey{UserID: owner.ID, Name: "owner-key", Hash: "hash-a"})
 	if err != nil {
 		t.Fatalf("CreateAPIKey: %v", err)
 	}
@@ -176,11 +176,11 @@ func TestRevealAPIKey_ShowsTheOwnersSealedKeyOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateUser(other): %v", err)
 	}
-	sealed, err := cache.CreateAPIKey(t.Context(), fake, owner.ID, "sealed", "hash-a", "mnx_plaintext", time.Time{})
+	sealed, err := cache.CreateAPIKey(t.Context(), fake, settings.NewAPIKey{UserID: owner.ID, Name: "sealed", Hash: "hash-a", Key: "mnx_plaintext"})
 	if err != nil {
 		t.Fatalf("CreateAPIKey(sealed): %v", err)
 	}
-	hashOnly, err := cache.CreateAPIKey(t.Context(), fake, owner.ID, "hash-only", "hash-b", "", time.Time{})
+	hashOnly, err := cache.CreateAPIKey(t.Context(), fake, settings.NewAPIKey{UserID: owner.ID, Name: "hash-only", Hash: "hash-b"})
 	if err != nil {
 		t.Fatalf("CreateAPIKey(hash-only): %v", err)
 	}
@@ -209,10 +209,10 @@ func TestUserByAPIKeyHash_RefusesAnExpiredKeyAndKeepsAnUnexpiredOne(t *testing.T
 	if err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}
-	if _, err := cache.CreateAPIKey(t.Context(), fake, user.ID, "short", "hash-short", "", fake.Now().Add(24*time.Hour)); err != nil {
+	if _, err := cache.CreateAPIKey(t.Context(), fake, settings.NewAPIKey{UserID: user.ID, Name: "short", Hash: "hash-short", Expires: fake.Now().Add(24 * time.Hour)}); err != nil {
 		t.Fatalf("CreateAPIKey: %v", err)
 	}
-	if _, err := cache.CreateAPIKey(t.Context(), fake, user.ID, "forever", "hash-forever", "", time.Time{}); err != nil {
+	if _, err := cache.CreateAPIKey(t.Context(), fake, settings.NewAPIKey{UserID: user.ID, Name: "forever", Hash: "hash-forever"}); err != nil {
 		t.Fatalf("CreateAPIKey: %v", err)
 	}
 
@@ -225,5 +225,46 @@ func TestUserByAPIKeyHash_RefusesAnExpiredKeyAndKeepsAnUnexpiredOne(t *testing.T
 	}
 	if _, err := cache.UserByAPIKeyHash(t.Context(), fake, "hash-forever"); err != nil {
 		t.Errorf("a key without expiry = %v, want accepted", err)
+	}
+}
+
+// Deactivated wins over expired, and expiry at the very moment is expired.
+func TestAPIKeyState(t *testing.T) {
+	now := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
+	for name, check := range map[string]struct {
+		key  settings.APIKey
+		want settings.KeyState
+	}{
+		"plain":         {settings.APIKey{}, settings.KeyActive},
+		"ends later":    {settings.APIKey{ExpiresAt: now.Add(time.Second)}, settings.KeyActive},
+		"ends now":      {settings.APIKey{ExpiresAt: now}, settings.KeyExpired},
+		"ended":         {settings.APIKey{ExpiresAt: now.Add(-time.Second)}, settings.KeyExpired},
+		"switched off":  {settings.APIKey{DisabledAt: now}, settings.KeyDisabled},
+		"off and ended": {settings.APIKey{DisabledAt: now, ExpiresAt: now}, settings.KeyDisabled},
+	} {
+		if got := check.key.State(now); got != check.want {
+			t.Errorf("%s: State = %q, want %q", name, got, check.want)
+		}
+	}
+}
+
+func TestUserByAPIKeyHash_RefusesADeactivatedKeyAndCarriesThePurpose(t *testing.T) {
+	cache, fake := newCache(t)
+	user, err := cache.CreateUser(t.Context(), fake, "avs", "hash", settings.RoleAdmin)
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	key, err := cache.CreateAPIKey(t.Context(), fake, settings.NewAPIKey{UserID: user.ID, Name: "n", Hash: "hash-n", Purpose: settings.KeyNode})
+	if err != nil {
+		t.Fatalf("CreateAPIKey: %v", err)
+	}
+	if got, err := cache.UserByAPIKeyHash(t.Context(), fake, "hash-n"); err != nil || got.Purpose != settings.KeyNode || got.APIKeyID != key.ID {
+		t.Fatalf("lookup = %+v (%v), want the node key", got, err)
+	}
+	if _, err := cache.SetAPIKeyActive(t.Context(), fake, user.ID, key.ID, false); err != nil {
+		t.Fatalf("deactivate: %v", err)
+	}
+	if _, err := cache.UserByAPIKeyHash(t.Context(), fake, "hash-n"); !errors.Is(err, settings.ErrNotFound) {
+		t.Errorf("a deactivated key = %v, want ErrNotFound", err)
 	}
 }

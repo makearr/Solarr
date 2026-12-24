@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/makearr/Solarr/internal/api/auth"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -57,19 +59,51 @@ type AuthConfig struct {
 // authenticate resolves a request's identity and attaches an authz.Access.
 func (s *Server) authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, err := s.identify(r)
+		who, err := s.identify(r)
 		if err != nil {
-			// Nothing distinguishes an unknown user from a bad password, an
-			// expired session or a revoked key.
-			writeProblem(w, s.logger, http.StatusUnauthorized, TypeUnauthorized,
-				"Unauthorized", "valid credentials are required")
+			s.refuseCredential(w, err)
 			return
 		}
 
 		s.renewSession(w, r)
-		access := authz.ForUser(s.auth.Settings.Snapshot(), user)
-		next.ServeHTTP(w, r.WithContext(origin.With(authz.WithAccess(r.Context(), access), "user "+user.Username)))
+		access := authz.ForUser(s.auth.Settings.Snapshot(), who.user).WithKey(who.keyID, who.purpose)
+		next.ServeHTTP(w, r.WithContext(origin.With(authz.WithAccess(r.Context(), access), "user "+who.user.Username)))
 	})
+}
+
+// refuseCredential answers a request identify turned down: a valid key in the wrong place is told why.
+func (s *Server) refuseCredential(w http.ResponseWriter, err error) {
+	if errors.Is(err, errKeyPurpose) {
+		writeProblem(w, s.logger, http.StatusForbidden, TypeKeyPurpose,
+			"Forbidden", "this API key is limited to another purpose")
+		return
+	}
+	// Nothing distinguishes an unknown user from a bad password, an expired session or a revoked key.
+	writeProblem(w, s.logger, http.StatusUnauthorized, TypeUnauthorized,
+		"Unauthorized", "valid credentials are required")
+}
+
+// purposeAllows says whether a key of a purpose may reach route, a pattern below the API prefix.
+func purposeAllows(purpose settings.KeyPurpose, route string) bool {
+	switch purpose {
+	case settings.KeyFull:
+		return true
+	case settings.KeyNode:
+		return strings.HasPrefix(route, "/node/")
+	case settings.KeyFederation:
+		return strings.HasPrefix(route, "/federation/")
+	}
+	return false
+}
+
+// apiRoute is the matched route below the API prefix, not the typed path, so no spelling of a path slips past a purpose.
+func apiRoute(r *http.Request) string {
+	routed := chi.RouteContext(r.Context())
+	if routed == nil {
+		return ""
+	}
+	_, below, _ := strings.Cut(routed.RoutePattern(), APIPrefix)
+	return below
 }
 
 // renewSession pushes a "stay signed in" cookie a day further out once a day, so use keeps it alive for good.
@@ -89,7 +123,17 @@ func (s *Server) renewSession(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, s.sessionCookie(s.auth.Sessions.Issue(claims.UserID, claims.Stamp, true), int(lifetime.Seconds()), r))
 }
 
-var errNoCredential = errors.New("apiserver: no credential presented")
+var (
+	errNoCredential = errors.New("apiserver: no credential presented")
+	errKeyPurpose   = errors.New("apiserver: the api key is limited to another purpose")
+)
+
+// caller is who a request is and, when an API key said so, which key.
+type caller struct {
+	user    settings.User
+	keyID   int64
+	purpose settings.KeyPurpose
+}
 
 // authMode is the mode in force now, not the one config.yml booted with. Auth
 // can be switched off from the interface (ADR-21), so this is read per request
@@ -101,20 +145,27 @@ func (s *Server) authMode() AuthMode {
 	return s.auth.Mode
 }
 
-func (s *Server) identify(r *http.Request) (settings.User, error) {
+func (s *Server) identify(r *http.Request) (caller, error) {
 	if s.authMode() == AuthNone {
-		return s.administrator()
+		// Open access grants everything, so a key only says which key it was.
+		who, _ := s.identifyByAPIKey(r)
+		user, err := s.administrator()
+		return caller{user: user, keyID: who.keyID}, err
 	}
 	if user, err := s.identifyBySession(r); err == nil {
-		return user, nil
+		return caller{user: user}, nil
 	}
-	if user, err := s.identifyByAPIKey(r); err == nil {
-		return user, nil
+	refused := errNoCredential
+	if who, err := s.identifyByAPIKey(r); err == nil {
+		if purposeAllows(who.purpose, apiRoute(r)) {
+			return who, nil
+		}
+		refused = errKeyPurpose
 	}
 	if user, err := s.identifyByProxy(r); err == nil {
-		return user, nil
+		return caller{user: user}, nil
 	}
-	return settings.User{}, errNoCredential
+	return caller{}, refused
 }
 
 // administrator is who everyone is when authentication is off. The account is
@@ -149,24 +200,24 @@ func (s *Server) identifyBySession(r *http.Request) (settings.User, error) {
 	return user, nil
 }
 
-func (s *Server) identifyByAPIKey(r *http.Request) (settings.User, error) {
+func (s *Server) identifyByAPIKey(r *http.Request) (caller, error) {
 	presented := r.Header.Get(APIKeyHeader)
 	if presented == "" {
 		presented = bearerToken(r.Header.Get("Authorization"))
 	}
 	if !auth.LooksLikeAPIKey(presented) {
-		return settings.User{}, errNoCredential
+		return caller{}, errNoCredential
 	}
 
 	authenticated, err := s.auth.Settings.UserByAPIKeyHash(r.Context(), s.auth.Clock, auth.HashAPIKey(presented))
 	if err != nil {
-		return settings.User{}, err
+		return caller{}, err
 	}
 	// Bookkeeping, written at most every few minutes and off the request.
 	if err := s.auth.Settings.TouchAPIKey(r.Context(), s.auth.Clock, authenticated.APIKeyID); err != nil {
 		s.logger.Debug("could not record api key use", slog.Any("error", err))
 	}
-	return authenticated.User, nil
+	return caller{user: authenticated.User, keyID: authenticated.APIKeyID, purpose: authenticated.Purpose}, nil
 }
 
 func (s *Server) identifyByProxy(r *http.Request) (settings.User, error) {

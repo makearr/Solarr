@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- API keys can be deactivated and reactivated, renamed and given another end date, and limited to one purpose (worker node or another instance); an administrator can do all of it for any account.
 - Fixed: a SABnzbd, NZBGet or Soulseek client added in the web interface kept finished downloads in its list although Remove completed was on. Clients added before are covered too.
 - Fixed: with tags written on import, the files of a finished SABnzbd download stayed in the download folder, because the tagged library file no longer matched them.
 - A wrong provider id on a person can be forgotten (Provider ids on their page): it is not linked to them again by a refresh or a merge, and can be taken back.

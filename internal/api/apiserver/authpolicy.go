@@ -24,13 +24,12 @@ func (s *Server) SetAuthPolicy(w http.ResponseWriter, r *http.Request) {
 	defer s.claim.Unlock()
 	claimed := len(s.auth.Settings.Snapshot().Users()) > 0
 	if claimed {
-		user, err := s.identify(r)
+		who, err := s.identify(r)
 		if err != nil {
-			writeProblem(w, s.logger, http.StatusUnauthorized, TypeUnauthorized,
-				"Unauthorized", "valid credentials are required")
+			s.refuseCredential(w, err)
 			return
 		}
-		if user.Role != settings.RoleAdmin {
+		if who.user.Role != settings.RoleAdmin {
 			writeProblem(w, s.logger, http.StatusForbidden, TypeForbidden,
 				"Forbidden", "only an administrator may change how access works")
 			return

@@ -126,3 +126,8 @@ CREATE TABLE rule (
   webhook_id  INTEGER NOT NULL,
   created_at  INTEGER NOT NULL
 );
+
+-- Federation and nodes: a key can be switched off without being lost and can be limited to one protocol.
+ALTER TABLE api_key ADD COLUMN disabled_at INTEGER;
+ALTER TABLE api_key ADD COLUMN purpose TEXT NOT NULL DEFAULT 'full' CHECK (purpose IN ('full', 'node', 'federation'));
+ALTER TABLE api_key ADD COLUMN created_by INTEGER;

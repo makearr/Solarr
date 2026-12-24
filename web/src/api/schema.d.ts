@@ -696,6 +696,47 @@ export interface paths {
         delete: operations["deleteUserAPIKey"];
         options?: never;
         head?: never;
+        /** Rename one key of one account or move its expiry. Administrator only. */
+        patch: operations["updateUserAPIKey"];
+        trace?: never;
+    };
+    "/users/{id}/apikeys/{key_id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                key_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch one key of one account off without losing it. Administrator only. */
+        post: operations["deactivateUserAPIKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{id}/apikeys/{key_id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                key_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch a deactivated key back on; 409 for a key that is not deactivated. Administrator only. */
+        post: operations["reactivateUserAPIKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -2262,6 +2303,45 @@ export interface paths {
         post?: never;
         /** Revoke one of the caller's own keys. Refused (404, indistinguishable from missing, Invariant 37) for a key belonging to someone else -- never even reveals that a different user's key by that id exists. */
         delete: operations["deleteMyAPIKey"];
+        options?: never;
+        head?: never;
+        /** Rename one of your keys or move its expiry. */
+        patch: operations["updateMyAPIKey"];
+        trace?: never;
+    };
+    "/me/apikeys/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch one of your keys off without losing it. */
+        post: operations["deactivateMyAPIKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/apikeys/{id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch a deactivated key back on; 409 for a key that is not deactivated. */
+        post: operations["reactivateMyAPIKey"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -10561,6 +10641,23 @@ export interface components {
             /** @description The key is kept sealed and can be shown again; false for a key made before 2026-10-23. */
             revealable: boolean;
             /**
+             * Format: int64
+             * @description The account the key acts as.
+             */
+            user_id: number;
+            state: components["schemas"]["APIKeyState"];
+            purpose: components["schemas"]["APIKeyPurpose"];
+            /**
+             * Format: int64
+             * @description The administrator who made the key for this account; null when the account made it.
+             */
+            created_by?: number | null;
+            /**
+             * Format: date-time
+             * @description When the key was deactivated; null while it is not.
+             */
+            disabled_at?: string | null;
+            /**
              * Format: date-time
              * @description Null until the key is presented for the first time.
              */
@@ -10568,6 +10665,21 @@ export interface components {
             /**
              * Format: date-time
              * @description When the key stops working; null is never. An expired key is refused like an unknown one.
+             */
+            expires_at?: string | null;
+        };
+        /** @enum {string} */
+        APIKeyState: "active" | "disabled" | "expired";
+        /**
+         * @description What the key reaches: full is everything its user may do, node only the worker-node protocol, federation only the federation protocol. Only an administrator makes the last two.
+         * @enum {string}
+         */
+        APIKeyPurpose: "full" | "node" | "federation";
+        APIKeyEdit: {
+            name?: string;
+            /**
+             * Format: date-time
+             * @description Absent leaves the expiry; null is never. A past time ends the key now.
              */
             expires_at?: string | null;
         };
@@ -18005,6 +18117,7 @@ export interface operations {
                      * @description When the key stops working; absent or null is never. Must be in the future.
                      */
                     expires_at?: string | null;
+                    purpose?: components["schemas"]["APIKeyPurpose"];
                 };
             };
         };
@@ -18044,6 +18157,87 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    updateUserAPIKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                key_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["APIKeyEdit"];
+            };
+        };
+        responses: {
+            /** @description The key as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIKey"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deactivateUserAPIKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                key_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIKey"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    reactivateUserAPIKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                key_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIKey"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     setUserAccess: {
@@ -20682,6 +20876,7 @@ export interface operations {
                      * @description When the key stops working; absent or null is never. Must be in the future.
                      */
                     expires_at?: string | null;
+                    purpose?: components["schemas"]["APIKeyPurpose"];
                 };
             };
         };
@@ -20720,6 +20915,84 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    updateMyAPIKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["APIKeyEdit"];
+            };
+        };
+        responses: {
+            /** @description The key as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIKey"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deactivateMyAPIKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIKey"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    reactivateMyAPIKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIKey"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     revealMyAPIKey: {
