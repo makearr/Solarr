@@ -153,6 +153,8 @@ type Part struct {
 	MediaRef      string
 	Title         string
 	RecordingMBID string
+	// OtherCut says the release has this song in another cut too, on a part not given to Align.
+	OtherCut bool
 }
 
 // AlignedPart is one Part matched, or not, to a candidate file -- never a
@@ -191,14 +193,25 @@ func Align(parts []Part, candidates []TrackFile) Alignment {
 		if part.RecordingMBID == "" {
 			continue
 		}
+		// Two files tagged as one recording: the one whose title is the part's.
+		best, bestScore := -1, -1.0
 		for candidateIndex, candidate := range remaining {
-			if candidate.RecordingMBID != "" && candidate.RecordingMBID == part.RecordingMBID {
-				file := take(candidateIndex)
-				result.Parts[index].File = &file
-				result.Parts[index].Confidence = 1.0
-				result.Parts[index].Basis = "recording-mbid"
-				break
+			if candidate.RecordingMBID != part.RecordingMBID {
+				continue
 			}
+			score := match.TitleSimilarity(part.Title, candidate.Title)
+			if match.AnotherRecording(part.Title, candidate.Title, match.VouchAudio) {
+				score = 0
+			}
+			if score > bestScore {
+				best, bestScore = candidateIndex, score
+			}
+		}
+		if best >= 0 {
+			file := take(best)
+			result.Parts[index].File = &file
+			result.Parts[index].Confidence = 1.0
+			result.Parts[index].Basis = "recording-mbid"
 		}
 	}
 
@@ -348,10 +361,31 @@ func Align(parts []Part, candidates []TrackFile) Alignment {
 			left = append(left, candidate)
 		}
 	}
-	remaining = left
-
-	result.Extra = remaining
+	result.Extra = fillCuts(parts, &result, left)
 	return result
+}
+
+// fillCuts gives a part named as a single's cut ("Song (radio edit)") the file of the plain song, where the release has
+// that song once and one file of it is left: releases of one album differ in who writes the cut out.
+func fillCuts(parts []Part, result *Alignment, remaining []TrackFile) []TrackFile {
+	listed, held := map[string]int{}, map[string]int{}
+	for _, part := range parts {
+		listed[catalogueKey(part.Title)]++
+	}
+	for _, file := range remaining {
+		held[catalogueKey(file.Title)]++
+	}
+	for index, part := range parts {
+		key := catalogueKey(part.Title)
+		if result.Parts[index].File != nil || part.OtherCut || key == "" || listed[key] != 1 || held[key] != 1 {
+			continue
+		}
+		at := slices.IndexFunc(remaining, func(file TrackFile) bool { return catalogueKey(file.Title) == key })
+		file := remaining[at]
+		remaining = slices.Delete(slices.Clone(remaining), at, at+1)
+		result.Parts[index].File, result.Parts[index].Confidence, result.Parts[index].Basis = &file, titleMatchThreshold, "title"
+	}
+	return remaining
 }
 
 // partClaim is where a track file says it sits, as the batch contract carries it.

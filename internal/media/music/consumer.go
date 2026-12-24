@@ -236,11 +236,19 @@ func alignAlbum(
 	}
 	// A file already on a track is no candidate for another: "Mercy" moved to an unfilled "Mercy (acoustic)" (2026-10-21).
 	candidates = slices.DeleteFunc(slices.Clone(candidates), func(file TrackFile) bool { return attached[file.MediaObjectID] })
+	every, err := desired.AllParts(ctx, workID)
+	if err != nil {
+		return fmt.Errorf("parts of work %d: %w", workID, err)
+	}
+	cuts := map[string]int{}
+	for _, part := range every {
+		cuts[catalogueKey(part.Title.String)]++
+	}
 	parts := make([]Part, len(unfilled))
 	for index, part := range unfilled {
 		parts[index] = Part{
 			PartID: part.ID, MediaRef: part.MediaRef, Title: part.Title.String,
-			RecordingMBID: recordingMBIDs[part.ID],
+			RecordingMBID: recordingMBIDs[part.ID], OtherCut: cuts[catalogueKey(part.Title.String)] > 1,
 		}
 	}
 
