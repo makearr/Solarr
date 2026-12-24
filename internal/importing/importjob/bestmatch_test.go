@@ -84,11 +84,11 @@ func routedUnits(t *testing.T, fx *fixture, sessionID int64) map[string]routedUn
 	return got
 }
 
-// bestMatchFixture is an album, an episode beside a sample too small for TV, a video no type takes and a file two types
+// bestMatchFixture is an album, an episode beside a sample too small for TV, such a sample alone, a video no type takes and a file two types
 // fit equally, imported with Best match into a music library and three TV libraries.
 func bestMatchFixture(t *testing.T) (*fixture, *fittingImporter, *fittingImporter, int64) {
 	t.Helper()
-	fx := newFixture(t, "Album/01.flac", "Album/02.flac", "Clip/clip.avi", "Show/sample.mkv")
+	fx := newFixture(t, "Album/01.flac", "Album/02.flac", "Clip/clip.avi", "Show/sample.mkv", "Teaser/teaser.mkv")
 	writeFile(t, fx.fsys, filepath.Join(root, "Show/Show.S01E01.mkv"), 400*1024)
 	writeFile(t, fx.fsys, filepath.Join(root, "Odd/a.ogg"), 400*1024)
 	workID := seedWork(t, fx)
@@ -124,10 +124,11 @@ func TestJob_BestMatchRoutesEachUnitToTheLibraryItFits(t *testing.T) {
 
 	waiting := "no root yet"
 	want := map[string]routedUnit{
-		"Album": {categoryID: 1, files: 2, decision: library.UnitCommit, cause: waiting},
-		"Clip":  {files: 1, decision: library.UnitSkip, cause: batch.ReasonNoLibraryFits},
-		"Odd":   {files: 1, decision: library.UnitCommit, cause: waiting},
-		"Show":  {categoryID: 4, files: 1, decision: library.UnitCommit, cause: waiting},
+		"Album":  {categoryID: 1, files: 2, decision: library.UnitCommit, cause: waiting},
+		"Clip":   {files: 1, decision: library.UnitSkip, cause: batch.ReasonNoLibraryFits},
+		"Teaser": {files: 1, decision: library.UnitSkip, cause: batch.ReasonTooSmall},
+		"Odd":    {files: 1, decision: library.UnitCommit, cause: waiting},
+		"Show":   {categoryID: 4, files: 1, decision: library.UnitCommit, cause: waiting},
 	}
 	if got := routedUnits(t, fx, sessionID); !reflect.DeepEqual(got, want) {
 		t.Errorf("units = %+v\nwant    %+v", got, want)

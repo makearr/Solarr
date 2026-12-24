@@ -52,6 +52,9 @@ const (
 // UnitReasonNoLibraryFits skips a unit of a Best match import that no library's media type takes.
 const UnitReasonNoLibraryFits = "no library holds what this is"
 
+// UnitReasonTooSmall skips a unit a library's type would take, were its files not below that type's size for a sample.
+const UnitReasonTooSmall = "it is so small that it counts as a sample"
+
 // UnitReasonDuplicate is the reason of a skipped unit whose pictures the library already holds.
 const UnitReasonDuplicate = "its picture is one the library already holds, and it is no better"
 

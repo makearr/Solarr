@@ -609,7 +609,8 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
             <ChevronRight aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
           )}
           <span className="font-mono text-sm text-ink">{unit.rel_path || unit.file_name || t("importSessions.thisFolder")}</span>
-          {matchedAlbum(unit) && <span className="text-ink">→ {matchedAlbum(unit)}</span>}
+          {/* A person chose among several episodes: the first guess is not necessarily what was placed. */}
+          {matchedAlbum(unit) && !(unit.decision === "COMMIT" && partChoices.length > 0) && <span className="text-ink">→ {matchedAlbum(unit)}</span>}
           {clearLeadOf(unit) && <span className="text-ink-muted">{t("importSessions.clearLead", clearLeadOf(unit)!)}</span>}
           <ShapeBadge shape={unit.shape} />
           <DecisionBadge decision={unit.decision} identifying={unit.reason === "IDENTIFYING"} waiting={unit.decision === "COMMIT" && unit.work_id == null} />
@@ -619,6 +620,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
               ? t("importSessions.fileCount", { count: unit.file_count })
               : t("importSessions.fileCountConfidence", { count: unit.file_count, percent: Math.round(unit.confidence * 100) })}
           </span>
+          {unit.decision === "SKIP" && unit.reason && <span className="text-ink-muted">{t("importSessions.reason", { reason: unit.reason })}</span>}
           {(unit.transfer_methods?.length ?? 0) > 0 && (
             <span className="text-ink-muted">{describeTransfer(unit.transfer_methods!)}</span>
           )}
@@ -716,7 +718,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
               <IdentificationCandidates candidates={unit.candidates} />
             </div>
           )}
-          {unit.reason && unit.reason !== "IDENTIFYING" && <span>{t("importSessions.reason", { reason: unit.reason })}</span>}
+          {unit.reason && unit.reason !== "IDENTIFYING" && unit.decision !== "SKIP" && <span>{t("importSessions.reason", { reason: unit.reason })}</span>}
         </div>
       )}
     </li>

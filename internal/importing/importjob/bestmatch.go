@@ -97,7 +97,7 @@ func (j *Job) routeByFit(libraries []Library, batch []inspect.Unit) []routed {
 				routes[i].skip = importbatch.ReasonNoLibraryFits
 			}
 		case mediaType == "":
-			routes[i] = routed{unit: unit, mediaType: j.unassigned, skip: importbatch.ReasonNoLibraryFits}
+			routes[i] = routed{unit: unit, mediaType: j.unassigned, skip: j.whyNoneFits(libraries, unit)}
 		default:
 			categoryID := chooseLibrary(libraries, mediaType)
 			importer := j.importers[mediaType]
@@ -137,6 +137,18 @@ func (j *Job) bestFit(libraries []Library, unit inspect.Unit) (mediaType string,
 		}
 	}
 	return mediaType, tied
+}
+
+// whyNoneFits tells a unit that is only too small for its type from one no library's type takes.
+func (j *Job) whyNoneFits(libraries []Library, unit inspect.Unit) string {
+	for _, library := range libraries {
+		importer := j.importers[library.MediaType]
+		fitter, ok := importer.(importbatch.Fitter)
+		if ok && len(narrowFor(importer, unit).Media) == 0 && fitter.Fit(unit) > 0 {
+			return importbatch.ReasonTooSmall
+		}
+	}
+	return importbatch.ReasonNoLibraryFits
 }
 
 // chooseLibrary is the library of a type a unit goes to: a general one before one its rules narrow, then by priority.

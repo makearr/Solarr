@@ -824,7 +824,7 @@ func (i Importer) heldCopy(ctx context.Context, categoryID, workID int64, source
 		var file *library.EpisodeFile
 		namesHeld := false
 		for _, episode := range episodes {
-			if episode.File != nil && episode.File.MediaObjectID == held {
+			if episode.Present && episode.File != nil && episode.File.MediaObjectID == held {
 				refs = append(refs, MediaRef(episode.Season, episode.Number))
 				namesHeld = namesHeld || namedRefs[refs[len(refs)-1]]
 				file = episode.File

@@ -102,6 +102,7 @@ func TestPoll_OneFileNotTurnedAwayKeepsTheFolder(t *testing.T) {
 		"failed":            {Decision: library.UnitFailed},
 		"skipped by hand":   {Decision: library.UnitSkip, Reason: "skipped by you"},
 		"no library for it": {Decision: library.UnitSkip, Reason: library.UnitReasonNoLibraryFits},
+		"too small for it":  {Decision: library.UnitSkip, Reason: library.UnitReasonTooSmall},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newEnv(t)

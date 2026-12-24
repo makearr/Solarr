@@ -1066,7 +1066,7 @@ func (j *Job) holdsUnplaced(ctx context.Context, acquisitionID int64) (bool, err
 			switch unit.Decision {
 			case library.UnitCommit, library.UnitQueue:
 			case library.UnitSkip:
-				if unit.Reason == library.UnitReasonNoLibraryFits {
+				if unit.Reason == library.UnitReasonNoLibraryFits || unit.Reason == library.UnitReasonTooSmall {
 					return true, nil
 				}
 			default:

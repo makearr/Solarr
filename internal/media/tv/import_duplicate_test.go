@@ -116,6 +116,20 @@ func TestImportJudgesACopyByItsPictureOnlyForTheEpisodeItIsNamedAs(t *testing.T)
 	if _, err := fsys.Stat("/library/Example Show/Season 1/Example Show - S01E01 - Episode [upgrade].mkv"); err != nil {
 		t.Errorf("the copy was filed beside the episode it is: %v", err)
 	}
+
+	if err := opened.Write(t.Context(), store.PrioNormal, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, "UPDATE library_path SET missing_since = 1")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := fsys.Remove("/library/Example Show/Season 1/Example Show - S01E01 - Episode.mkv"); err != nil {
+		t.Fatal(err)
+	}
+	gone := run(importer(false, sameAsHeld), 7, "Example.Show.S01E01.1080p.WEB-DL.H.264.REPACK-GRP.mkv")
+	if gone.Placements[0] == nil {
+		t.Fatalf("a copy of a file that is gone from the library is placed: %+v", gone.Decisions[0])
+	}
 }
 
 type seasonAcquisition struct{ itemID int64 }

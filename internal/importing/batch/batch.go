@@ -507,6 +507,9 @@ type Screener interface {
 // ReasonNoLibraryFits skips a unit of a Best match import that no library's media type takes.
 const ReasonNoLibraryFits = library.UnitReasonNoLibraryFits
 
+// ReasonTooSmall skips a unit of a Best match import that only its size keeps out of a library.
+const ReasonTooSmall = library.UnitReasonTooSmall
+
 // The fits a Fitter answers, on one scale so that types compare.
 const (
 	// FitDecisive is a name that says outright it is the type's.

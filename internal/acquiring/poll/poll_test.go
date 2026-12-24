@@ -620,6 +620,24 @@ func TestPoll_ADownloadWithAFailedUnitKeepsItsFiles(t *testing.T) {
 	}
 }
 
+// A unit no library took, or one taken for a sample, is not judged worthless: the client keeps the files (Invariant 74).
+func TestPoll_ADownloadWithAUnitNoLibraryTookKeepsItsFiles(t *testing.T) {
+	for _, reason := range []string{library.UnitReasonNoLibraryFits, library.UnitReasonTooSmall} {
+		e := newEnv(t)
+		sent := e.send(t, "nzo-1")
+		sessionID, unitID := e.finishImport(t, sent, false, library.UnitSkip)
+		skipped := library.UnitDecision{UnitID: unitID, Decision: library.UnitSkip, Reason: reason}
+		if err := e.sessions.SetUnitDecisions(t.Context(), sessionID, []library.UnitDecision{skipped}); err != nil {
+			t.Fatal(err)
+		}
+		e.finishImport(t, sent, true, library.UnitCommit)
+		e.run(t)
+		if got := e.state(t, sent.ID); got.State != poll.StateImported || len(e.client.removed) != 0 {
+			t.Errorf("%s: %s, removed %v; want IMPORTED with nothing removed", reason, got.State, e.client.removed)
+		}
+	}
+}
+
 func TestPoll_AnImportWaitingForAPersonWaits(t *testing.T) {
 	e := newEnv(t)
 	sent := e.send(t, "nzo-1")
