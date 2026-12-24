@@ -43,7 +43,7 @@ func newClient(t *testing.T, transport http.RoundTripper, key string) theaudiodb
 func TestArtistAndAlbumCover(t *testing.T) {
 	artist := &cannedTransport{body: `{"artists":[{"strArtist":"Heka","strArtistThumb":"https://r2.theaudiodb.com/a/thumb.jpg",` +
 		`"strArtistFanart":"https://r2.theaudiodb.com/a/fanart.jpg","strArtistLogo":"https://r2.theaudiodb.com/a/logo.png","strBiographyEN":null}]}`}
-	got, err := newClient(t, artist, "123").Artist(t.Context(), "9546cacb-d515-4327-878c-de2125eb70af")
+	got, err := newClient(t, artist, "123").Artist(t.Context(), "a2a21399-52b6-4151-8b34-0e9fa21eacb4")
 	if err != nil {
 		t.Fatalf("Artist: %v", err)
 	}
@@ -51,12 +51,12 @@ func TestArtistAndAlbumCover(t *testing.T) {
 		Logo: "https://r2.theaudiodb.com/a/logo.png"}); got != want {
 		t.Errorf("Artist = %+v, want %+v", got, want)
 	}
-	if want := "https://www.theaudiodb.com/api/v1/json/123/artist-mb.php?i=9546cacb-d515-4327-878c-de2125eb70af"; artist.requested[0] != want {
+	if want := "https://www.theaudiodb.com/api/v1/json/123/artist-mb.php?i=a2a21399-52b6-4151-8b34-0e9fa21eacb4"; artist.requested[0] != want {
 		t.Errorf("asked %s", artist.requested[0])
 	}
 
 	album := &cannedTransport{body: `{"album":[{"strAlbum":"Dumucamoko","strAlbumThumb":"https://r2.theaudiodb.com/b/thumb.jpg"}]}`}
-	cover, err := newClient(t, album, "123").AlbumCover(t.Context(), "a1f4688e-c580-464f-8bfa-9c11b54e954e")
+	cover, err := newClient(t, album, "123").AlbumCover(t.Context(), "6ca29a51-6723-4a58-84c1-e07112e7ffa5")
 	if err != nil || cover != "https://r2.theaudiodb.com/b/thumb.jpg" {
 		t.Errorf("AlbumCover = %q, %v", cover, err)
 	}
@@ -69,7 +69,7 @@ func TestArtistAndAlbumCover(t *testing.T) {
 
 func TestAStatusErrorKeepsItsCauseAndHidesTheKey(t *testing.T) {
 	limited := &cannedTransport{status: http.StatusTooManyRequests}
-	_, err := newClient(t, limited, "k3y").Artist(t.Context(), "9546cacb-d515-4327-878c-123e2125eb70")
+	_, err := newClient(t, limited, "k3y").Artist(t.Context(), "b3e5ea9f-47b6-45ed-8cbb-8a82580526c9")
 	var refused *httpx.StatusError
 	if !errors.As(err, &refused) || refused.Status != http.StatusTooManyRequests {
 		t.Fatalf("err = %v, want a wrapped 429 StatusError", err)

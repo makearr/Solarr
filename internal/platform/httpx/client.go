@@ -399,6 +399,18 @@ func IsOutage(err error) bool {
 	return !IsNotFound(err)
 }
 
+// ProviderError words a failed request for one provider: a 404 or 410 becomes the provider's own notFound, any other err
+// carries its name.
+func ProviderError(provider string, err, notFound error) error {
+	switch {
+	case err == nil:
+		return nil
+	case IsNotFound(err):
+		return notFound
+	}
+	return fmt.Errorf("%s: %w", provider, err)
+}
+
 // GetJSON fetches a URL and decodes its JSON body, read up to limit bytes; a 404 answers ErrNotFound.
 func (c *Client) GetJSON(ctx context.Context, address string, limit int64, into any) error {
 	response, err := c.Get(ctx, address)

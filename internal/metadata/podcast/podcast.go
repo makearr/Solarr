@@ -15,6 +15,10 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"golang.org/x/net/html/charset"
+
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // ErrNotFound means the directory knows no show under that name.
@@ -69,7 +73,7 @@ func (c Client) Search(ctx context.Context, title string, limit int) ([]Show, er
 	query := url.Values{"term": {strings.TrimSpace(title)}, "media": {"podcast"}, "entity": {"podcast"}, "limit": {strconv.Itoa(max(1, limit))}}
 	var found directoryAnswer
 	if err := c.directory.GetJSON(ctx, c.base+"/search?"+query.Encode(), maxJSONBytes, &found); err != nil {
-		return nil, err
+		return nil, httpx.ProviderError("podcast", err, ErrNotFound)
 	}
 	return found.Results, nil
 }
@@ -78,7 +82,7 @@ func (c Client) Search(ctx context.Context, title string, limit int) ([]Show, er
 func (c Client) Lookup(ctx context.Context, id int64) (Show, error) {
 	var found directoryAnswer
 	if err := c.directory.GetJSON(ctx, c.base+"/lookup?id="+strconv.FormatInt(id, 10)+"&entity=podcast", maxJSONBytes, &found); err != nil {
-		return Show{}, err
+		return Show{}, httpx.ProviderError("podcast", err, ErrNotFound)
 	}
 	if len(found.Results) == 0 {
 		return Show{}, ErrNotFound
@@ -107,9 +111,6 @@ func (c Client) ReadFeed(ctx context.Context, feedURL string) (Feed, error) {
 		return Feed{}, err
 	}
 	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != http.StatusOK {
-		return Feed{}, fmt.Errorf("podcast: the feed answered %s", response.Status)
-	}
 	return ParseFeed(io.LimitReader(response.Body, maxFeedBytes))
 }
 
@@ -135,7 +136,9 @@ type rssDocument struct {
 // ParseFeed reads an RSS document.
 func ParseFeed(reader io.Reader) (Feed, error) {
 	var document rssDocument
-	if err := xml.NewDecoder(reader).Decode(&document); err != nil {
+	decoder := xml.NewDecoder(reader)
+	decoder.CharsetReader = charset.NewReaderLabel
+	if err := decoder.Decode(&document); err != nil {
 		return Feed{}, fmt.Errorf("podcast: read the feed: %w", err)
 	}
 	feed := Feed{

@@ -38,7 +38,7 @@ type ReleaseGroup struct {
 // ArtistCredit is one credited artist on a release group.
 type ArtistCredit struct {
 	MBID string
-	// Name is as credited, ArtistName the artist's own: 2Ibe's live album credits "Tupac".
+	// Name is as credited, ArtistName the artist's own: an album may credit an older stage name.
 	Name       string
 	ArtistName string
 }

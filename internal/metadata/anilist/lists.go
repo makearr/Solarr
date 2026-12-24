@@ -35,28 +35,8 @@ type graphQLError struct {
 
 // Season reads one page of a season's anime, most popular first; more says another page follows.
 func (c Client) Season(ctx context.Context, season string, year, page int) (entries []Media, more bool, err error) {
-	raw, err := c.ask(ctx, seasonQuery, map[string]any{"season": season, "year": year, "page": page, "perPage": SeasonPageSize})
-	if err != nil {
-		return nil, false, fmt.Errorf("anilist: season %s %d: %w", season, year, err)
-	}
-	var answer struct {
-		Data struct {
-			Page *struct {
-				PageInfo struct {
-					HasNextPage bool `json:"hasNextPage"`
-				} `json:"pageInfo"`
-				Media []Media `json:"media"`
-			} `json:"Page"`
-		} `json:"data"`
-		Errors []graphQLError `json:"errors"`
-	}
-	if err := json.Unmarshal(raw, &answer); err != nil {
-		return nil, false, fmt.Errorf("anilist: season %s %d: decode: %w", season, year, err)
-	}
-	if answer.Data.Page == nil {
-		return nil, false, fmt.Errorf("anilist: season %s %d: %s", season, year, messages(answer.Errors))
-	}
-	return answer.Data.Page.Media, answer.Data.Page.PageInfo.HasNextPage, nil
+	return readPage[Media](ctx, c, fmt.Sprintf("season %s %d", season, year), seasonQuery,
+		map[string]any{"season": season, "year": year, "page": page, "perPage": SeasonPageSize})
 }
 
 // ListedMedia is one entry of a user's list, with the status the user gave it (CURRENT, PLANNING, COMPLETED, ...).

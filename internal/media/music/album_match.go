@@ -92,7 +92,7 @@ type LocalTrack struct {
 type AlbumCandidate struct {
 	ReleaseGroup musicbrainz.ReleaseGroup
 	ArtistCredit string
-	// ArtistNames are the credited artists' own names: a tag saying "2Ibe" fits a "Tupac" credit.
+	// ArtistNames are the credited artists' own names: a tag with the current name fits a credit under an older one.
 	ArtistNames string
 	Release     musicbrainz.Release
 	// Recall is how the release group was found: sibling, barcode, album_tags or recording_search.

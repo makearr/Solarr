@@ -313,7 +313,7 @@ func TestEnrichJob_RefinesAPlaceholderEditionEndToEnd(t *testing.T) {
 			// (types.go), verified for both real sources in direct_test.go and
 			// proxy_test.go; this fake stands in for a compliant one.
 			MBID: "rel-1", Title: "KI Pecezinu", Status: "official", Date: "1997-06-16",
-			CatalogueNumber: "CDNODATA02", Barcode: "724385502125",
+			CatalogueNumber: "CAT-0002", Barcode: "5000000000012",
 			Media: []musicbrainz.Medium{{
 				Position: 1, Format: "CD",
 				Tracks: []musicbrainz.Track{
@@ -345,7 +345,7 @@ func TestEnrichJob_RefinesAPlaceholderEditionEndToEnd(t *testing.T) {
 	if edition.Kind != "official" {
 		t.Errorf("Kind = %q, want the lowercased status", edition.Kind)
 	}
-	if edition.Format.String != "CD" || edition.CatalogueNumber.String != "CDNODATA02" || edition.Barcode.String != "724385502125" {
+	if edition.Format.String != "CD" || edition.CatalogueNumber.String != "CAT-0002" || edition.Barcode.String != "5000000000012" {
 		t.Errorf("edition = %+v, want the release's own fields", edition)
 	}
 	if !edition.Year.Valid || edition.Year.Int64 != 1997 {
@@ -515,11 +515,11 @@ func TestEnrichJob_ResolvesABiographyFromTheArtistsWikidataQID(t *testing.T) {
 			release: musicbrainz.Release{MBID: "rel-1", Title: "The Sezo Siluko", Status: "official"},
 		},
 		artists: map[string]musicbrainz.Artist{
-			"artist-1": {MBID: "artist-1", Name: "Vutu Doci", SortName: "Bush, Vutu", WikidataQID: "Q636"},
+			"artist-1": {MBID: "artist-1", Name: "Vutu Doci", SortName: "Doci, Vutu", WikidataQID: "Q7001"},
 		},
 	}
 	biographer := &fakeBiographer{biographies: map[string]wikidata.Biography{
-		"Q636": {Description: "English singer (born 1958)", Extract: "Catherine Bush is an English singer."},
+		"Q7001": {Description: "English singer (born 1950)", Extract: "Vutu Doci is an English singer."},
 	}}
 	job, opened, queries := newEnrichJobWithBiographer(t, source, biographer)
 	createPlaceholder(t, opened, "rg-1", "rel-1")
@@ -537,7 +537,7 @@ func TestEnrichJob_ResolvesABiographyFromTheArtistsWikidataQID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetPersonByExternalID: %v", err)
 	}
-	if !person.FieldsJson.Valid || !strings.Contains(person.FieldsJson.String, "Catherine Bush is an English singer") {
+	if !person.FieldsJson.Valid || !strings.Contains(person.FieldsJson.String, "Vutu Doci is an English singer") {
 		t.Errorf("fields_json = %+v, want the Wikipedia extract, not just the short description", person.FieldsJson)
 	}
 }
@@ -558,11 +558,11 @@ func TestEnrichJob_FetchesAndRecordsTheArtistsWikidataImage(t *testing.T) {
 			release: musicbrainz.Release{MBID: "rel-1", Title: "The Sezo Siluko", Status: "official"},
 		},
 		artists: map[string]musicbrainz.Artist{
-			"artist-1": {MBID: "artist-1", Name: "Vutu Doci", SortName: "Bush, Vutu", WikidataQID: "Q636"},
+			"artist-1": {MBID: "artist-1", Name: "Vutu Doci", SortName: "Doci, Vutu", WikidataQID: "Q7001"},
 		},
 	}
 	biographer := &fakeBiographer{biographies: map[string]wikidata.Biography{
-		"Q636": {Description: "English singer", ImageURL: server.URL + "/cover.png"},
+		"Q7001": {Description: "English singer", ImageURL: server.URL + "/cover.png"},
 	}}
 	job, opened, queries, memFS := newEnrichJobWithImageFetch(t, source, biographer, server.URL)
 	createPlaceholder(t, opened, "rg-1", "rel-1")
@@ -684,7 +684,7 @@ func TestEnrichJob_WithNoBiographerConfiguredStillResolvesThePerson(t *testing.T
 			release: musicbrainz.Release{MBID: "rel-1", Title: "The Sezo Siluko", Status: "official"},
 		},
 		artists: map[string]musicbrainz.Artist{
-			"artist-1": {MBID: "artist-1", Name: "Vutu Doci", SortName: "Bush, Vutu", WikidataQID: "Q636"},
+			"artist-1": {MBID: "artist-1", Name: "Vutu Doci", SortName: "Doci, Vutu", WikidataQID: "Q7001"},
 		},
 	}
 	job, opened, queries := newEnrichJob(t, source) // biographer nil
@@ -768,12 +768,12 @@ func TestEnrichJob_BackfillsAnAlreadyResolvedArtistsImageAndBiography(t *testing
 	server := testImageServer(t)
 	source := &fakeArtistSource{artists: map[string]musicbrainz.Artist{
 		"artist-9": {
-			MBID: "artist-9", Name: "Vutu Doci", SortName: "Bush, Vutu",
-			Country: "GB", WikidataQID: "Q636",
+			MBID: "artist-9", Name: "Vutu Doci", SortName: "Doci, Vutu",
+			Country: "GB", WikidataQID: "Q7001",
 		},
 	}}
 	biographer := &fakeBiographer{biographies: map[string]wikidata.Biography{
-		"Q636": {Description: "English singer", ImageURL: server.URL + "/cover.png"},
+		"Q7001": {Description: "English singer", ImageURL: server.URL + "/cover.png"},
 	}}
 	job, opened, queries, memFS := newEnrichJobWithImageFetch(t, source, biographer, server.URL)
 
@@ -905,6 +905,27 @@ func TestEnrichJob_BackfillRecordsAnUndecodableImageAsNoImage(t *testing.T) {
 	}
 	if recorded.Found {
 		t.Fatalf("GetForPerson = %+v, want no servable image", recorded)
+	}
+}
+
+// A photo that is gone stays gone; one the server refuses for now is asked for again next run.
+func TestEnrichJob_BackfillDropsAMissingImageAndRetriesARefusedOne(t *testing.T) {
+	for status, waiting := range map[int]int{http.StatusNotFound: 0, http.StatusForbidden: 1} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
+		t.Cleanup(server.Close)
+		source := &fakeArtistSource{artists: map[string]musicbrainz.Artist{
+			"artist-6": {MBID: "artist-6", Name: "P!po", SortName: "P!po", WikidataQID: "Q2"},
+		}}
+		biographer := &fakeBiographer{biographies: map[string]wikidata.Biography{"Q2": {Description: "singer", ImageURL: server.URL + "/photo.png"}}}
+		job, opened, _, _ := newEnrichJobWithImageFetch(t, source, biographer, server.URL)
+		resolveBareArtist(t, opened, "artist-6", "P!po")
+		if err := job.Run(t.Context(), jobs.Job{Type: music.EnrichJobType}); err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		remaining, err := library.NewArtworks(opened).PeopleNeedingArtwork(t.Context(), 0, 10, 0)
+		if err != nil || len(remaining) != waiting {
+			t.Errorf("status %d: PeopleNeedingArtwork = %+v, %v; want %d waiting", status, remaining, err, waiting)
+		}
 	}
 }
 
@@ -2171,10 +2192,10 @@ func TestEnrichJob_PacesTheArtistImageCropsItAndKeepsItsAddress(t *testing.T) {
 			},
 			release: musicbrainz.Release{MBID: "rel-1", Title: "The Sezo Siluko", Status: "official"},
 		},
-		artists: map[string]musicbrainz.Artist{"artist-1": {MBID: "artist-1", Name: "Vutu Doci", SortName: "Bush, Vutu", WikidataQID: "Q636"}},
+		artists: map[string]musicbrainz.Artist{"artist-1": {MBID: "artist-1", Name: "Vutu Doci", SortName: "Doci, Vutu", WikidataQID: "Q7001"}},
 	}
 	address := server.URL + "/cover.png"
-	biographer := &fakeBiographer{biographies: map[string]wikidata.Biography{"Q636": {Description: "English singer", ImageURL: address}}}
+	biographer := &fakeBiographer{biographies: map[string]wikidata.Biography{"Q7001": {Description: "English singer", ImageURL: address}}}
 	var paced []string
 	job, opened, queries, memFS := newEnrichJobWithImageFetch(t, source, biographer, server.URL, func(config *music.EnrichJobConfig) {
 		config.Pace = func(_ context.Context, asked string) error { paced = append(paced, asked); return nil }

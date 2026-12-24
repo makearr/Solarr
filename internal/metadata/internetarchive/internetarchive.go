@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/url"
 	"strings"
 
@@ -114,14 +113,7 @@ func (c Client) Item(ctx context.Context, identifier string) (Item, error) {
 }
 
 func (c Client) get(ctx context.Context, path string, into any) error {
-	err := c.http.GetJSON(ctx, c.base+path, maxResponseBytes, into)
-	switch {
-	case errors.Is(err, httpx.ErrNotFound):
-		return ErrNotFound
-	case err != nil:
-		return fmt.Errorf("internetarchive: %w", err)
-	}
-	return nil
+	return httpx.ProviderError("internetarchive", c.http.GetJSON(ctx, c.base+path, maxResponseBytes, into), ErrNotFound)
 }
 
 func first(values []string) string {

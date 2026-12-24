@@ -5,10 +5,11 @@ package gcd
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // ErrNotFound means GCD knows nothing under the id.
@@ -144,7 +145,7 @@ func (c Client) SearchSeries(ctx context.Context, name string, page int) (series
 	var found pageJSON
 	address := c.base + "series/name/" + url.PathEscape(name) + "/?format=json&page=" + strconv.Itoa(max(page, 1))
 	if err := c.http.GetJSON(ctx, address, maxResponseBytes, &found); err != nil {
-		return nil, false, fmt.Errorf("gcd: %w", err)
+		return nil, false, httpx.ProviderError("gcd", err, ErrNotFound)
 	}
 	for _, s := range found.Results {
 		series = append(series, s.series())
@@ -156,7 +157,7 @@ func (c Client) SearchSeries(ctx context.Context, name string, page int) (series
 func (c Client) Series(ctx context.Context, id int) (Series, error) {
 	var found seriesJSON
 	if err := c.http.GetJSON(ctx, c.base+"series/"+strconv.Itoa(id)+"/?format=json", maxResponseBytes, &found); err != nil {
-		return Series{}, fmt.Errorf("gcd: %w", err)
+		return Series{}, httpx.ProviderError("gcd", err, ErrNotFound)
 	}
 	if found.APIURL == "" {
 		return Series{}, ErrNotFound
@@ -168,7 +169,7 @@ func (c Client) Series(ctx context.Context, id int) (Series, error) {
 func (c Client) Issue(ctx context.Context, id int) (Issue, error) {
 	var found issueJSON
 	if err := c.http.GetJSON(ctx, c.base+"issue/"+strconv.Itoa(id)+"/?format=json", maxResponseBytes, &found); err != nil {
-		return Issue{}, fmt.Errorf("gcd: %w", err)
+		return Issue{}, httpx.ProviderError("gcd", err, ErrNotFound)
 	}
 	if found.APIURL == "" {
 		return Issue{}, ErrNotFound
@@ -186,7 +187,7 @@ func (c Client) Issue(ctx context.Context, id int) (Issue, error) {
 func (c Client) Publisher(ctx context.Context, id int) (Publisher, error) {
 	var found publisherJSON
 	if err := c.http.GetJSON(ctx, c.base+"publisher/"+strconv.Itoa(id)+"/?format=json", maxResponseBytes, &found); err != nil {
-		return Publisher{}, fmt.Errorf("gcd: %w", err)
+		return Publisher{}, httpx.ProviderError("gcd", err, ErrNotFound)
 	}
 	if found.APIURL == "" {
 		return Publisher{}, ErrNotFound

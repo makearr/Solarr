@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -50,6 +51,8 @@ type ReadThroughConfig struct {
 	IgnoredParams []string
 	// CachePosts keeps POST answers too, keyed by body: for a query API (GraphQL) whose POSTs only read.
 	CachePosts bool
+	// Refused spots a 200 whose body is the provider's refusal, which is passed on and never kept.
+	Refused func(body []byte) bool
 	// Bypass names the requests asked live every time (a connection test).
 	Bypass func(request *http.Request) bool
 }
@@ -63,6 +66,7 @@ type ReadThrough struct {
 	fresh    time.Duration
 	ignored  map[string]bool
 	bypass   func(request *http.Request) bool
+	refused  func(body []byte) bool
 	posts    bool
 
 	mu        sync.Mutex
@@ -83,7 +87,7 @@ func NewReadThrough(config ReadThroughConfig) *ReadThrough {
 	}
 	return &ReadThrough{
 		next: config.Next, cache: config.Cache, clock: config.Clock, provider: config.Provider, fresh: fresh,
-		ignored: ignored, bypass: config.Bypass, posts: config.CachePosts, refreshes: map[string]time.Time{}, workers: make(chan struct{}, refreshWorkers),
+		ignored: ignored, bypass: config.Bypass, refused: config.Refused, posts: config.CachePosts, refreshes: map[string]time.Time{}, workers: make(chan struct{}, refreshWorkers),
 	}
 }
 
@@ -118,23 +122,24 @@ func (r *ReadThrough) Do(ctx context.Context, request *http.Request) (*http.Resp
 	}
 	if !kept && !live {
 		if gone, err := r.cache.Get(ctx, notFoundKind(kind), id); err == nil && r.clock.Since(gone.FetchedAt) <= NotFoundFresh {
-			return notFoundOf(gone.Body), nil
+			return nil, r.goneError(request)
 		}
 	}
 	answered, err := r.fetch(ctx, request, kind, id)
-	if kept && (err != nil || answered.StatusCode != http.StatusOK) {
+	if kept && err != nil {
 		return answerOf(entry.Body), nil //nolint:nilerr // the last good answer outlives a failing provider
 	}
-	if err != nil {
-		return nil, err
-	}
-	return answered, nil
+	return answered, err
 }
 
-// fetch asks the provider and keeps a 200 answer (a 404 apart, shorter-lived); a cache write that fails never fails the read.
+// fetch asks the provider and keeps its answer (a GET's 404 apart, shorter-lived); a cache write that fails never fails the read.
 func (r *ReadThrough) fetch(ctx context.Context, request *http.Request, kind, id string) (*http.Response, error) {
 	response, err := r.next.Do(ctx, request)
 	if err != nil {
+		var refused *httpx.StatusError
+		if request.Method == http.MethodGet && errors.As(err, &refused) && refused.Status == http.StatusNotFound {
+			r.keep(ctx, notFoundKind(kind), id, Entry{Source: r.provider, FetchedAt: r.clock.Now()})
+		}
 		return nil, err
 	}
 	defer func() { _ = response.Body.Close() }()
@@ -145,9 +150,6 @@ func (r *ReadThrough) fetch(ctx context.Context, request *http.Request, kind, id
 	// An empty 200 is a provider failing quietly, never an answer worth a week.
 	if response.StatusCode == http.StatusOK && len(body) > 0 && len(body) <= maxCachedBytes && !r.refusedInBody(request, body) {
 		r.keep(ctx, kind, id, Entry{Source: r.provider, Body: string(body), FetchedAt: r.clock.Now()})
-	}
-	if response.StatusCode == http.StatusNotFound && len(body) <= maxCachedBytes {
-		r.keep(ctx, notFoundKind(kind), id, Entry{Source: r.provider, Body: string(body), FetchedAt: r.clock.Now()})
 	}
 	response.Body = io.NopCloser(bytes.NewReader(body))
 	return response, nil
@@ -170,10 +172,10 @@ func (r *ReadThrough) keep(ctx context.Context, kind, id string, entry Entry) {
 // notFoundKind keeps a provider's 404s apart from its answers so a later 200 never has to overwrite or outrank one.
 func notFoundKind(kind string) string { return "404:" + kind }
 
-func notFoundOf(body string) *http.Response {
-	return &http.Response{
-		StatusCode: http.StatusNotFound, Status: "404 Not Found", Header: http.Header{"Content-Type": {"application/json"}},
-		Body: io.NopCloser(strings.NewReader(body)), ContentLength: int64(len(body)),
+// goneError answers a kept 404 the way the httpx client answered it.
+func (r *ReadThrough) goneError(request *http.Request) error {
+	return &httpx.StatusError{
+		Provider: r.provider, URL: httpx.RedactURL(request.URL), Status: http.StatusNotFound, Class: httpx.ClassifyStatus(http.StatusNotFound),
 	}
 }
 
@@ -203,8 +205,6 @@ func (r *ReadThrough) refreshInBackground(ctx context.Context, request *http.Req
 		answered, err := r.fetch(background, cloned, kind, id)
 		if err == nil {
 			_ = answered.Body.Close()
-		}
-		if err == nil && answered.StatusCode == http.StatusOK {
 			r.mu.Lock()
 			delete(r.refreshes, kind+id)
 			r.mu.Unlock()
@@ -252,8 +252,11 @@ func (r *ReadThrough) keyOf(request *http.Request) string {
 	return address.Host + address.EscapedPath() + "?" + hex.EncodeToString(digest[:16])
 }
 
-// refusedInBody spots a GraphQL answer that is a 200 carrying errors, which must not be kept for a week.
+// refusedInBody spots a refusal inside a 200 (a GraphQL answer carrying errors), which must not be kept for a week.
 func (r *ReadThrough) refusedInBody(request *http.Request, body []byte) bool {
+	if r.refused != nil && r.refused(body) {
+		return true
+	}
 	return request.Method == http.MethodPost && bytes.Contains(body, []byte(`"errors"`))
 }
 

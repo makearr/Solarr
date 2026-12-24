@@ -4,10 +4,12 @@ package discogs
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 const (
@@ -48,6 +50,11 @@ type Release struct {
 	Want   int64
 }
 
+// namesakeSuffix is what Discogs adds to a name: "(2)" to tell namesakes apart, "*" for a credit that varies.
+var namesakeSuffix = regexp.MustCompile(`(?: \(\d+\))?\*?$`)
+
+func plainArtist(name string) string { return namesakeSuffix.ReplaceAllString(name, "") }
+
 // Find searches the release by exact artist and title and reads its page for the community rating.
 func (c Client) Find(ctx context.Context, artist, title string) (Release, error) {
 	token := ""
@@ -65,12 +72,12 @@ func (c Client) Find(ctx context.Context, artist, title string) (Release, error)
 	}
 	values := url.Values{"type": {"release"}, "artist": {artist}, "release_title": {title}, "per_page": {"5"}, "token": {token}}
 	if err := c.http.GetJSON(ctx, baseURL+"/database/search?"+values.Encode(), maxResponseBytes, &found); err != nil {
-		return Release{}, fmt.Errorf("discogs: search: %w", err)
+		return Release{}, httpx.ProviderError("discogs", err, ErrNotFound)
 	}
 	for _, hit := range found.Results {
 		// Discogs titles a hit "Artist - Title".
 		name, album, split := strings.Cut(hit.Title, " - ")
-		if !split || !strings.EqualFold(name, artist) || !strings.EqualFold(album, title) {
+		if !split || !strings.EqualFold(plainArtist(name), artist) || !strings.EqualFold(album, title) {
 			continue
 		}
 		var page struct {
@@ -86,7 +93,7 @@ func (c Client) Find(ctx context.Context, artist, title string) (Release, error)
 		}
 		address := baseURL + "/releases/" + strconv.FormatInt(hit.ID, 10) + "?token=" + url.QueryEscape(token)
 		if err := c.http.GetJSON(ctx, address, maxResponseBytes, &page); err != nil {
-			return Release{}, fmt.Errorf("discogs: release %d: %w", hit.ID, err)
+			return Release{}, httpx.ProviderError("discogs", err, ErrNotFound)
 		}
 		return Release{ID: page.ID, Rating: page.Community.Rating.Average, Votes: page.Community.Rating.Count, Have: page.Community.Have, Want: page.Community.Want}, nil
 	}

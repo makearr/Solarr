@@ -60,9 +60,7 @@ func (f Fetcher) BookSeriesNamed(ctx context.Context, name string) ([]SeriesBook
 	return seriesBooks(rows), nil
 }
 
-func seriesBooks(rows []map[string]struct {
-	Value string `json:"value"`
-}) []SeriesBook {
+func seriesBooks(rows []sparqlRow) []SeriesBook {
 	at := map[string]int{}
 	var books []SeriesBook
 	for _, row := range rows {
@@ -101,11 +99,9 @@ type AuthorBook struct {
 	OpenLibrary string
 }
 
-var itemPattern = regexp.MustCompile(`^Q[0-9]{1,12}$`)
-
 // AuthorBooks lists the works Wikidata credits to the author item, at most limit; an unlabelled item is left out.
 func (f Fetcher) AuthorBooks(ctx context.Context, authorQID string, limit int) ([]AuthorBook, error) {
-	if !itemPattern.MatchString(authorQID) || limit <= 0 {
+	if !qidPattern.MatchString(authorQID) || limit <= 0 {
 		return nil, nil
 	}
 	rows, err := f.sparql(ctx, "SELECT DISTINCT ?book ?bookLabel ?ol ?date WHERE { ?book wdt:P50 wd:"+authorQID+"; wdt:P31/wdt:P279* wd:Q47461344."+

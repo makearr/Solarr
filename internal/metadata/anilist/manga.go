@@ -100,26 +100,5 @@ func (c Client) Manga(ctx context.Context, id int64) (Manga, error) {
 
 // SearchManga looks manga up by title, MangaPageSize at a time from page 1; more is true while another page follows.
 func (c Client) SearchManga(ctx context.Context, title string, page int) (found []Manga, more bool, err error) {
-	raw, err := c.ask(ctx, mangaSearchQuery, map[string]any{"search": title, "page": max(page, 1), "perPage": MangaPageSize})
-	if err != nil {
-		return nil, false, fmt.Errorf("anilist: search: %w", err)
-	}
-	var answer struct {
-		Data struct {
-			Page struct {
-				PageInfo struct {
-					HasNextPage bool `json:"hasNextPage"`
-				} `json:"pageInfo"`
-				Media []Manga `json:"media"`
-			} `json:"Page"`
-		} `json:"data"`
-		Errors []graphQLError `json:"errors"`
-	}
-	if err := json.Unmarshal(raw, &answer); err != nil {
-		return nil, false, fmt.Errorf("anilist: search: decode: %w", err)
-	}
-	if len(answer.Errors) > 0 {
-		return nil, false, fmt.Errorf("anilist: search: %s", messages(answer.Errors))
-	}
-	return answer.Data.Page.Media, answer.Data.Page.PageInfo.HasNextPage, nil
+	return readPage[Manga](ctx, c, "search", mangaSearchQuery, map[string]any{"search": title, "page": max(page, 1), "perPage": MangaPageSize})
 }

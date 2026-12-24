@@ -71,11 +71,7 @@ func (c Client) Anime(ctx context.Context, id int64) (Anime, error) {
 	request.Header.Set("X-MAL-CLIENT-ID", key)
 	response, err := c.http.Do(ctx, request)
 	if err != nil {
-		var status *httpx.StatusError
-		if errors.As(err, &status) && status.Status == http.StatusNotFound {
-			return Anime{}, ErrNotFound
-		}
-		return Anime{}, fmt.Errorf("myanimelist: anime %d: %w", id, err)
+		return Anime{}, httpx.ProviderError("myanimelist", err, ErrNotFound)
 	}
 	defer func() { _ = response.Body.Close() }()
 	data, err := httpx.ReadLimited(response.Body, maxResponseBytes)

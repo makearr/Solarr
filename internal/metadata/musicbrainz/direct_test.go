@@ -13,15 +13,15 @@ import (
 )
 
 const (
-	okComputerRG      = "04e9a8bd-175f-44a1-83a0-17d5e9fbd116"
-	okComputerRelease = "4c3df81e-980d-410e-8d1b-99ff766e600b"
+	okComputerRG      = "f942644a-ab65-421d-88dd-560e55701a8d"
+	okComputerRelease = "de0b6752-1be7-4325-820f-499d6c3b22ec"
 )
 
 // Payloads trimmed from real musicbrainz.org responses (fetched live against these
 // MBIDs while designing this package), not invented -- the point is catching a
 // field-name regression against the real API shape, kebab-case included.
 const directReleaseGroupBody = `{
-  "id": "04e9a8bd-175f-44a1-83a0-17d5e9fbd116",
+  "id": "f942644a-ab65-421d-88dd-560e55701a8d",
   "title": "KI Pecezinu",
   "primary-type": "Album",
   "first-release-date": "1997-05-21",
@@ -33,7 +33,7 @@ const directReleaseGroupBody = `{
       "name": "Katupoken",
       "joinphrase": "",
       "artist": {
-        "id": "d6f6e536-85f7-4d04-8327-66db2e835786",
+        "id": "6a919df6-4454-4717-87a1-176902fcc065",
         "name": "Katupoken",
         "sort-name": "Katupoken",
         "type": "Group",
@@ -52,17 +52,17 @@ const directReleaseGroupBody = `{
 }`
 
 const directReleaseBody = `{
-  "id": "4c3df81e-980d-410e-8d1b-99ff766e600b",
+  "id": "de0b6752-1be7-4325-820f-499d6c3b22ec",
   "title": "KI Pecezinu",
   "date": "1997-06-16",
   "status": "Official",
   "country": "GB",
-  "barcode": "724385502125",
+  "barcode": "5000000000012",
   "disambiguation": "deluxe edition",
   "packaging": "Jewel Case",
   "text-representation": {"language": "eng", "script": "Latn"},
   "label-info": [
-    {"label": {"name": "Parlophone"}, "catalog-number": "CDNODATA02"}
+    {"label": {"name": "Parlophone"}, "catalog-number": "CAT-0002"}
   ],
   "media": [
     {
@@ -72,12 +72,12 @@ const directReleaseBody = `{
       "tracks": [
         {
           "number": "1", "position": 1, "title": "Sesoge", "length": 284400,
-          "artist-credit": [{"name": "Katupoken", "artist": {"id": "d6f6e536-85f7-4d04-8327-66db2e835786", "name": "Katupoken"}}],
-          "recording": {"id": "1509e192-0467-437e-80d9-138f3222fd39", "title": "Sesoge", "length": 284386, "isrcs": ["XXA000000001"]}
+          "artist-credit": [{"name": "Katupoken", "artist": {"id": "6a919df6-4454-4717-87a1-176902fcc065", "name": "Katupoken"}}],
+          "recording": {"id": "04f5ec2b-3222-4ab9-82eb-989f27b4287b", "title": "Sesoge", "length": 284386, "isrcs": ["XXA000000001"]}
         },
         {
           "number": "2", "position": 2, "title": "", "length": null,
-          "recording": {"id": "ed392f8d-d79c-4ffd-86bd-96c2f4d505d8", "title": "Zosidedu Bukerez", "length": 383000}
+          "recording": {"id": "6a93f0bd-98a7-4d8e-897e-1749fa9ad320", "title": "Zosidedu Bukerez", "length": 383000}
         }
       ]
     }
@@ -104,7 +104,7 @@ func TestDirect_AlbumParsesTheRealFieldShape(t *testing.T) {
 	if rg.Title != "KI Pecezinu" || rg.PrimaryType != "Album" || rg.FirstReleaseDate != "1997-05-21" {
 		t.Errorf("ReleaseGroup = %+v, want the real field shape mapped through", rg)
 	}
-	if len(rg.ArtistCredit) != 1 || rg.ArtistCredit[0].MBID != "d6f6e536-85f7-4d04-8327-66db2e835786" ||
+	if len(rg.ArtistCredit) != 1 || rg.ArtistCredit[0].MBID != "6a919df6-4454-4717-87a1-176902fcc065" ||
 		rg.ArtistCredit[0].Name != "Katupoken" || rg.ArtistCredit[0].ArtistName != "Katupoken" {
 		t.Errorf("ArtistCredit = %+v, want Katupoken's own id and name", rg.ArtistCredit)
 	}
@@ -123,10 +123,10 @@ func TestDirect_AlbumParsesTheRealFieldShape(t *testing.T) {
 	if release.Status != "official" {
 		t.Errorf("Status = %q, want lowercased %q", release.Status, "official")
 	}
-	if release.LabelName != "Parlophone" || release.CatalogueNumber != "CDNODATA02" {
+	if release.LabelName != "Parlophone" || release.CatalogueNumber != "CAT-0002" {
 		t.Errorf("label-info not mapped: LabelName=%q CatalogueNumber=%q", release.LabelName, release.CatalogueNumber)
 	}
-	if release.Barcode != "724385502125" || release.Country != "GB" {
+	if release.Barcode != "5000000000012" || release.Country != "GB" {
 		t.Errorf("Release = %+v, missing barcode/country", release)
 	}
 	if len(release.Media) != 1 || len(release.Media[0].Tracks) != 2 {
@@ -142,7 +142,7 @@ func TestDirect_AlbumParsesTheRealFieldShape(t *testing.T) {
 	if len(first.ArtistCredit) != 1 || first.ArtistCredit[0].Name != "Katupoken" || len(first.ISRCs) != 1 || first.ISRCs[0] != "XXA000000001" {
 		t.Errorf("track 1 credit/ISRC = %+v %v, want the track credit and its ISRC", first.ArtistCredit, first.ISRCs)
 	}
-	if first.Title != "Sesoge" || first.DurationMs != 284400 || first.RecordingMBID != "1509e192-0467-437e-80d9-138f3222fd39" {
+	if first.Title != "Sesoge" || first.DurationMs != 284400 || first.RecordingMBID != "04f5ec2b-3222-4ab9-82eb-989f27b4287b" {
 		t.Errorf("track 1 = %+v, want the track's own title and length", first)
 	}
 
@@ -235,7 +235,7 @@ const directSearchBody = `{
   "count": 2,
   "release-groups": [
     {
-      "id": "da9bbe78-2bcb-4bda-860c-9c5613182603",
+      "id": "502fde2b-12b2-47e7-8d88-c88dda56f8ad",
       "title": "The Sezo Siluko",
       "primary-type": "Album",
       "first-release-date": "1978-01-12",
@@ -267,7 +267,7 @@ func TestDirect_SearchReleaseGroupsParsesTheRealFieldShape(t *testing.T) {
 	if len(matches) != 2 {
 		t.Fatalf("matches = %+v, want 2", matches)
 	}
-	if matches[0].MBID != "da9bbe78-2bcb-4bda-860c-9c5613182603" || matches[0].Title != "The Sezo Siluko" ||
+	if matches[0].MBID != "502fde2b-12b2-47e7-8d88-c88dda56f8ad" || matches[0].Title != "The Sezo Siluko" ||
 		matches[0].ArtistCredit != "Vutu Doci" || matches[0].FirstReleaseDate != "1978-01-12" {
 		t.Errorf("matches[0] = %+v, want the real field shape mapped through", matches[0])
 	}
@@ -327,48 +327,48 @@ func TestDirect_SearchReleaseGroupsByQueryParsesTheRealFieldShape(t *testing.T) 
 	if err != nil {
 		t.Fatalf("SearchReleaseGroupsByQuery: %v", err)
 	}
-	if len(matches) != 2 || matches[0].MBID != "da9bbe78-2bcb-4bda-860c-9c5613182603" {
+	if len(matches) != 2 || matches[0].MBID != "502fde2b-12b2-47e7-8d88-c88dda56f8ad" {
 		t.Errorf("matches = %+v, want the same two release groups the fielded search parses", matches)
 	}
 }
 
-const kateBushMBID = "c9f2c95c-291d-49a8-8864-e820662adf39"
+const soloArtistMBID = "7349bf30-0f8b-4d17-80a0-ec5991d29d31"
 
 // Trimmed from a real live response (fetched while designing this method),
 // same discipline as the payloads above.
 const directArtistBody = `{
-  "id": "c9f2c95c-291d-49a8-8864-e820662adf39",
+  "id": "7349bf30-0f8b-4d17-80a0-ec5991d29d31",
   "name": "Vutu Doci",
   "aliases": [{"name": "Vudu Doci", "type": "Artist name"}, {"name": "V. Doci"}],
-  "sort-name": "Bush, Vutu",
+  "sort-name": "Doci, Vutu",
   "disambiguation": "",
   "type": "Person",
   "gender": "Female",
   "country": "GB",
   "area": {"name": "England"},
   "begin-area": {"name": "Welling"},
-  "life-span": {"begin": "1958-07-30", "end": null, "ended": false},
+  "life-span": {"begin": "1950-01-02", "end": null, "ended": false},
   "relations": [
     {"type": "official homepage", "url": {"resource": "https://xajuxoks.com"}},
-    {"type": "wikidata", "url": {"resource": "https://www.wikidata.org/wiki/Q636"}}
+    {"type": "wikidata", "url": {"resource": "https://www.wikidata.org/wiki/Q7001"}}
   ]
 }`
 
 func TestDirect_ArtistParsesTheRealFieldShapeAndFindsTheWikidataQID(t *testing.T) {
 	transport := &fakeTransport{responses: map[string]fakeResponse{
-		"https://musicbrainz.invalid/artist/" + kateBushMBID + "?fmt=json&inc=url-rels+aliases+genres": {
+		"https://musicbrainz.invalid/artist/" + soloArtistMBID + "?fmt=json&inc=url-rels+aliases+genres": {
 			status: http.StatusOK, body: directArtistBody,
 		},
 	}}
 	client := newTestClient(t, transport, musicbrainz.DirectName)
 	source := artistLookupFor(t, musicbrainz.NewDirect(client, "https://musicbrainz.invalid"))
 
-	artist, err := source.Artist(t.Context(), kateBushMBID)
+	artist, err := source.Artist(t.Context(), soloArtistMBID)
 	if err != nil {
 		t.Fatalf("Artist: %v", err)
 	}
 
-	if artist.Name != "Vutu Doci" || artist.SortName != "Bush, Vutu" || artist.Type != "Person" {
+	if artist.Name != "Vutu Doci" || artist.SortName != "Doci, Vutu" || artist.Type != "Person" {
 		t.Errorf("Artist = %+v, want the real field shape mapped through", artist)
 	}
 	if artist.Gender != "Female" || artist.Country != "GB" {
@@ -377,14 +377,14 @@ func TestDirect_ArtistParsesTheRealFieldShapeAndFindsTheWikidataQID(t *testing.T
 	if artist.Area != "England" || artist.BeginArea != "Welling" {
 		t.Errorf("Artist = %+v, want area/begin-area names", artist)
 	}
-	if artist.Born != "1958-07-30" || artist.Died != "" {
+	if artist.Born != "1950-01-02" || artist.Died != "" {
 		t.Errorf("Artist = %+v, want life-span begin mapped to Born, no Died", artist)
 	}
 	if len(artist.Aliases) != 2 || artist.Aliases[0] != "Vudu Doci" || artist.Aliases[1] != "V. Doci" {
 		t.Errorf("Aliases = %v, want both names from inc=aliases", artist.Aliases)
 	}
-	if artist.WikidataQID != "Q636" {
-		t.Errorf("WikidataQID = %q, want Q636 extracted from the wikidata relation, ignoring the homepage one", artist.WikidataQID)
+	if artist.WikidataQID != "Q7001" {
+		t.Errorf("WikidataQID = %q, want Q7001 extracted from the wikidata relation, ignoring the homepage one", artist.WikidataQID)
 	}
 }
 
@@ -408,7 +408,7 @@ func TestDirect_AlbumFailsWhenTheReleaseGroupCallFails(t *testing.T) {
 	}
 }
 
-const radioheadMBID = "d6f6e536-85f7-4d04-8327-66db2e835786"
+const radioheadMBID = "6a919df6-4454-4717-87a1-176902fcc065"
 
 // Trimmed from a real live response (fetched while designing this method,
 // `curl "https://musicbrainz.org/ws/2/release-group?artist=<mbid>...&fmt=json"`),
@@ -419,11 +419,11 @@ const directBrowseBody = `{
   "release-group-count": 585,
   "release-group-offset": 0,
   "release-groups": [
-    {"id": "04e9a8bd-175f-44a1-83a0-17d5e9fbd116", "title": "KI Pecezinu",
+    {"id": "f942644a-ab65-421d-88dd-560e55701a8d", "title": "KI Pecezinu",
      "primary-type": "Album", "first-release-date": "1997-05-21", "secondary-types": []},
-    {"id": "6aa370c6-9c87-4876-8b87-bf94050e40c8", "title": "Live in Fefobo (September 2016)",
+    {"id": "374e7653-f620-4dc4-8e81-a90cd1f396ea", "title": "Live in Fefobo (September 2016)",
      "primary-type": "Album", "first-release-date": "2016-09-25", "secondary-types": ["Live"]},
-    {"id": "54a971b3-cd73-43a7-8983-94fe26dfd9c0", "title": "Greenhouse Effect vs. Katupoken",
+    {"id": "ee3e942f-4433-400c-8f8d-38a7fcadc655", "title": "Greenhouse Effect vs. Katupoken",
      "primary-type": "Album", "first-release-date": "2004-01-01", "secondary-types": ["Remix"]}
   ]
 }`

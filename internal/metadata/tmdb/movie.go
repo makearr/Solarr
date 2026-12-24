@@ -3,6 +3,7 @@ package tmdb
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -136,7 +137,7 @@ func (m Movie) ReleaseOfType(kinds ...int) string {
 	for _, entry := range m.ReleaseDates.Results {
 		for _, date := range entry.Dates {
 			day, _, _ := strings.Cut(date.Date, "T")
-			if day == "" || !containsKind(kinds, date.Type) {
+			if day == "" || !slices.Contains(kinds, date.Type) {
 				continue
 			}
 			if earliest == "" || day < earliest {
@@ -145,15 +146,6 @@ func (m Movie) ReleaseOfType(kinds ...int) string {
 		}
 	}
 	return earliest
-}
-
-func containsKind(kinds []int, kind int) bool {
-	for _, wanted := range kinds {
-		if wanted == kind {
-			return true
-		}
-	}
-	return false
 }
 
 const movieAppend = "credits,external_ids,release_dates,keywords,images,alternative_titles"
@@ -195,7 +187,8 @@ func (c Client) SearchMovies(ctx context.Context, term string, year, page int) (
 	if year > 0 {
 		query.Set("year", strconv.Itoa(year))
 	}
-	return answer.Results, c.get(ctx, "/search/movie", query, &answer)
+	err := c.get(ctx, "/search/movie", query, &answer)
+	return answer.Results, err
 }
 
 // FindMovieByIMDb resolves an IMDb id (tt...) to TMDB's film; ErrNotFound when TMDB maps none.

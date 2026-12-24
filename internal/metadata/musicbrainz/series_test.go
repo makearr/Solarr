@@ -11,12 +11,12 @@ import (
 
 // directSeriesBody is the shape of a release group answered with inc=series-rels, names invented.
 const directSeriesBody = `{
-  "id": "04e9a8bd-175f-44a1-83a0-17d5e9fbd116",
+  "id": "f942644a-ab65-421d-88dd-560e55701a8d",
   "relations": [
     {"type": "part of", "target-type": "series", "direction": "forward", "attribute-values": {"number": "2"},
-     "series": {"id": "5a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d", "name": "Vexmoor Saga Scores", "type": "Release group series"}},
+     "series": {"id": "652f7248-37db-4333-89fd-116e451d8685", "name": "Vexmoor Saga Scores", "type": "Release group series"}},
     {"type": "part of", "target-type": "series", "series": {"id": "", "name": "No id"}},
-    {"type": "tribute", "target-type": "series", "series": {"id": "6a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d", "name": "Not a part"}}
+    {"type": "tribute", "target-type": "series", "series": {"id": "2238cf29-b17b-4c99-87e1-a6249a857033", "name": "Not a part"}}
   ]
 }`
 
@@ -33,7 +33,7 @@ func TestDirect_ReleaseGroupSeriesKeepsOnlyThePartOfRelations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []musicbrainz.Series{{MBID: "5a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d", Name: "Vexmoor Saga Scores", Type: "Release group series"}}
+	want := []musicbrainz.Series{{MBID: "652f7248-37db-4333-89fd-116e451d8685", Name: "Vexmoor Saga Scores", Type: "Release group series"}}
 	if !reflect.DeepEqual(series, want) {
 		t.Errorf("series = %+v, want %+v", series, want)
 	}

@@ -1,7 +1,6 @@
 package specprovider
 
 import (
-	"context"
 	"sync"
 	"time"
 )
@@ -22,7 +21,7 @@ type answerCache struct {
 }
 
 // cached answers from memory while the definition's lifetime for the kind holds; only a successful answer is kept.
-func (p *Provider) cached(_ context.Context, kind, key string, run func() ([]Record, error)) ([]Record, error) {
+func (p *Provider) cached(kind, key string, run func() ([]Record, error)) ([]Record, error) {
 	lifetime, _ := time.ParseDuration(p.def.Cache[kind])
 	if lifetime <= 0 {
 		return run()

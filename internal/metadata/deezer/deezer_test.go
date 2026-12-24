@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"reflect"
 	"strings"
 	"testing"
@@ -64,5 +65,22 @@ func TestChartAlbums_AsksThePageAndReadsArtistCoverAndPosition(t *testing.T) {
 	want := []deezer.ChartEntry{{Title: "Example Album", Artist: "Example Artist", Picture: "https://e-cdns-images.dzcdn.net/x.jpg", Position: 21}}
 	if err != nil || total != 100 || !reflect.DeepEqual(got, want) {
 		t.Errorf("ChartAlbums = %+v, %d, %v", got, total, err)
+	}
+}
+
+func TestFind_ASpentQuotaInsideA200IsAnErrorNotAnUnknownAlbum(t *testing.T) {
+	client := deezer.New(pages{"/search/album": `{"error":{"type":"Exception","message":"Quota limit exceeded","code":4}}`})
+	if _, err := client.Find(t.Context(), "Example Band", "Example Album"); err == nil || errors.Is(err, deezer.ErrNotFound) {
+		t.Errorf("error = %v, want the quota error", err)
+	}
+}
+
+func TestFind_AQuoteInANameDoesNotEndTheSearchPhrase(t *testing.T) {
+	client := deezer.New(pages{
+		url.QueryEscape(`artist:"Example  Band  Trio" album:"Example Album"`): `{"data":[{"id":2,"title":"Example Album","artist":{"name":"Example \"Band\" Trio"}}]}`,
+		"/album/2": `{"id":2,"title":"Example Album"}`,
+	})
+	if got, err := client.Find(t.Context(), `Example "Band" Trio`, "Example Album"); err != nil || got.ID != 2 {
+		t.Errorf("Find = %+v, %v; want album 2", got, err)
 	}
 }

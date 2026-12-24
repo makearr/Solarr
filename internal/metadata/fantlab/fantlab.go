@@ -7,6 +7,8 @@ import (
 	"errors"
 	"net/url"
 	"strconv"
+
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // ErrNotFound means FantLab knows no work under that id.
@@ -93,7 +95,7 @@ func (c Client) Search(ctx context.Context, title string, limit int) ([]Match, e
 		Matches []Match `json:"matches"`
 	}
 	if err := c.http.GetJSON(ctx, c.base+"/search-works?q="+url.QueryEscape(title)+"&page=1", maxResponseBytes, &found); err != nil {
-		return nil, err
+		return nil, httpx.ProviderError("fantlab", err, ErrNotFound)
 	}
 	if limit <= 0 || limit > SearchPageSize {
 		limit = SearchPageSize
@@ -108,7 +110,7 @@ func (c Client) Search(ctx context.Context, title string, limit int) ([]Match, e
 func (c Client) Work(ctx context.Context, id int64) (Work, error) {
 	var work Work
 	if err := c.http.GetJSON(ctx, c.base+"/work/"+strconv.FormatInt(id, 10)+"/extended", maxResponseBytes, &work); err != nil {
-		return Work{}, err
+		return Work{}, httpx.ProviderError("fantlab", err, ErrNotFound)
 	}
 	if work.ID == 0 {
 		return Work{}, ErrNotFound

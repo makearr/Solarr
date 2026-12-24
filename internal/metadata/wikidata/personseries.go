@@ -16,7 +16,7 @@ type PersonSeries struct {
 // PersonSeries lists the series whose cast (P161) holds the person item; a series with neither id is left out, as
 // nothing could add it.
 func (f Fetcher) PersonSeries(ctx context.Context, personQID string) ([]PersonSeries, error) {
-	if !itemPattern.MatchString(personQID) {
+	if !qidPattern.MatchString(personQID) {
 		return nil, nil
 	}
 	rows, err := f.sparql(ctx, "SELECT ?s ?sLabel ?tmdb ?tvdb ?date WHERE { ?s wdt:P161 wd:"+personQID+"; wdt:P31/wdt:P279* wd:Q5398426."+

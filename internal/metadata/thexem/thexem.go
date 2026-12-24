@@ -200,9 +200,6 @@ func (c Client) fetchBody(ctx context.Context, path string) ([]byte, error) {
 		return nil, fmt.Errorf("thexem: %s: %w", path, err)
 	}
 	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("thexem: %s: status %d", path, response.StatusCode)
-	}
 	body, err := httpx.ReadLimited(response.Body, maxResponseBytes)
 	if err != nil {
 		return nil, fmt.Errorf("thexem: %s: read: %w", path, err)

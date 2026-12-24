@@ -44,7 +44,7 @@ type Query struct {
 	Languages []string
 }
 
-// Episode says the query is for an episode of a series.
+// IsEpisode says the query is for an episode of a series.
 func (q Query) IsEpisode() bool { return q.Season > 0 || q.Episode > 0 }
 
 // Candidate is one subtitle a provider offers, with the facts a score needs.
@@ -129,5 +129,3 @@ func subtitleFromArchive(name string, data []byte) (Subtitle, error) {
 	}
 	return Subtitle{Name: path.Base(best.Name), Data: content}, nil
 }
-
-func isUnauthorized(err error) bool { return errors.Is(err, ErrUnauthorized) }

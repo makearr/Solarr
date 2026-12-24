@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/makearr/Solarr/internal/metadata/listenbrainz"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 type answer struct {
@@ -83,5 +84,20 @@ func TestUpcomingReleases_AsksOnlyTheComingDays(t *testing.T) {
 	}
 	if asked := "https://api.listenbrainz.org/1/explore/fresh-releases/?days=30&future=true&past=false&sort=release_date"; answer.asked[0] != asked {
 		t.Errorf("asked %s, want %s", answer.asked[0], asked)
+	}
+}
+
+type refused int
+
+func (r refused) Do(context.Context, *http.Request) (*http.Response, error) {
+	return nil, &httpx.StatusError{Provider: "listenbrainz", Status: int(r)}
+}
+
+func TestReleaseGroup_AnUnknownIDIsNotFoundAndAnOutageIsNot(t *testing.T) {
+	if _, err := listenbrainz.New(refused(404)).ReleaseGroup(t.Context(), "rg-1"); !errors.Is(err, listenbrainz.ErrNotFound) {
+		t.Errorf("404: err = %v, want ErrNotFound", err)
+	}
+	if _, err := listenbrainz.New(refused(503)).ReleaseGroup(t.Context(), "rg-1"); err == nil || errors.Is(err, listenbrainz.ErrNotFound) {
+		t.Errorf("503: err = %v, want the outage", err)
 	}
 }

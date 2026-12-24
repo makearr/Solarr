@@ -82,7 +82,7 @@ func (p *process) tvService() tv.Service {
 			Local: p.localMetadata(), Records: p.tvRecords, AnimeIDs: p.animeIDs(),
 			Kitsu:  kitsu.New(p.providerClient(providerKitsu, nil, httpx.ClientConfig{})),
 			MAL:    myanimelist.New(p.providerClient(providerMAL, nil, httpx.ClientConfig{}), p.providerKey(settings.TVSourceMAL)),
-			AniDB:  anidb.New(p.providerClient(providerAniDB, nil, httpx.ClientConfig{}), p.providerKey(settings.TVSourceAniDB)),
+			AniDB:  anidb.New(p.providerClient(providerAniDB, nil, httpx.ClientConfig{AnswerFailed: anidb.AnswerFailed}), p.providerKey(settings.TVSourceAniDB)),
 			IMDb:   p.imdbData(),
 			OMDb:   omdb.New(p.providerClient(providerOMDb, nil, httpx.ClientConfig{}), p.providerKey(settings.MovieSourceOMDb)),
 			Fanart: fanart.New(p.providerClient(providerFanart, nil, httpx.ClientConfig{}), p.providerKey(settings.MovieSourceFanart)),

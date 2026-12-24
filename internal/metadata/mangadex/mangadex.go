@@ -3,13 +3,16 @@
 package mangadex
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
-	"fmt"
 	"net/url"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // ErrNotFound means MangaDex knows no manga under the id.
@@ -80,22 +83,41 @@ type Cover struct {
 	Locale string
 }
 
+// looseMap is a map MangaDex writes as an empty list when it holds nothing.
+type looseMap[T any] map[string]T
+
+func (m *looseMap[T]) UnmarshalJSON(raw []byte) error {
+	if bytes.HasPrefix(bytes.TrimSpace(raw), []byte("[")) {
+		return nil
+	}
+	var entries map[string]T
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		return err
+	}
+	*m = entries
+	return nil
+}
+
+type chapterJSON struct {
+	Chapter string `json:"chapter"`
+}
+
 type mangaJSON struct {
 	ID         string `json:"id"`
 	Attributes struct {
-		Title            map[string]string   `json:"title"`
-		AltTitles        []map[string]string `json:"altTitles"`
-		Description      map[string]string   `json:"description"`
-		OriginalLanguage string              `json:"originalLanguage"`
-		Status           string              `json:"status"`
-		Year             int                 `json:"year"`
-		LastVolume       string              `json:"lastVolume"`
-		ContentRating    string              `json:"contentRating"`
-		Demographic      string              `json:"publicationDemographic"`
-		Links            map[string]string   `json:"links"`
+		Title            looseMap[string]   `json:"title"`
+		AltTitles        []looseMap[string] `json:"altTitles"`
+		Description      looseMap[string]   `json:"description"`
+		OriginalLanguage string             `json:"originalLanguage"`
+		Status           string             `json:"status"`
+		Year             int                `json:"year"`
+		LastVolume       string             `json:"lastVolume"`
+		ContentRating    string             `json:"contentRating"`
+		Demographic      string             `json:"publicationDemographic"`
+		Links            looseMap[string]   `json:"links"`
 		Tags             []struct {
 			Attributes struct {
-				Name map[string]string `json:"name"`
+				Name looseMap[string] `json:"name"`
 			} `json:"attributes"`
 		} `json:"tags"`
 	} `json:"attributes"`
@@ -170,7 +192,7 @@ func (c Client) SearchManga(ctx context.Context, title string, page int, ratings
 		Total int         `json:"total"`
 	}
 	if err := c.http.GetJSON(ctx, c.base+"/manga?"+query.Encode(), maxResponseBytes, &answer); err != nil {
-		return nil, false, fmt.Errorf("mangadex: %w", err)
+		return nil, false, httpx.ProviderError("mangadex", err, ErrNotFound)
 	}
 	for _, m := range answer.Data {
 		found = append(found, m.manga())
@@ -184,7 +206,7 @@ func (c Client) Manga(ctx context.Context, id string) (Manga, error) {
 		Data mangaJSON `json:"data"`
 	}
 	if err := c.http.GetJSON(ctx, c.base+"/manga/"+url.PathEscape(id), maxResponseBytes, &answer); err != nil {
-		return Manga{}, fmt.Errorf("mangadex: %w", err)
+		return Manga{}, httpx.ProviderError("mangadex", err, ErrNotFound)
 	}
 	if answer.Data.ID == "" {
 		return Manga{}, ErrNotFound
@@ -196,15 +218,12 @@ func (c Client) Manga(ctx context.Context, id string) (Manga, error) {
 func (c Client) Aggregate(ctx context.Context, id, language string) ([]Volume, error) {
 	query := url.Values{"translatedLanguage[]": {language}}
 	var answer struct {
-		Volumes map[string]struct {
-			Volume   string `json:"volume"`
-			Chapters map[string]struct {
-				Chapter string `json:"chapter"`
-			} `json:"chapters"`
-		} `json:"volumes"`
+		Volumes looseMap[struct {
+			Chapters looseMap[chapterJSON] `json:"chapters"`
+		}] `json:"volumes"`
 	}
 	if err := c.http.GetJSON(ctx, c.base+"/manga/"+url.PathEscape(id)+"/aggregate?"+query.Encode(), maxResponseBytes, &answer); err != nil {
-		return nil, fmt.Errorf("mangadex: %w", err)
+		return nil, httpx.ProviderError("mangadex", err, ErrNotFound)
 	}
 	var out []Volume
 	for key, v := range answer.Volumes {
@@ -240,27 +259,41 @@ func numberLess(a, b string) bool {
 	}
 }
 
-// Covers lists a manga's covers, one per volume where MangaDex has them.
+const (
+	coverPageSize = 100
+	// maxCoverPages bounds one manga's covers: a long series has one per volume and language.
+	maxCoverPages = 20
+)
+
+// Covers lists a manga's covers, by volume where MangaDex has them, following the pages.
 func (c Client) Covers(ctx context.Context, id string) ([]Cover, error) {
-	query := url.Values{"manga[]": {id}, "limit": {"100"}, "order[volume]": {"asc"}}
-	var answer struct {
-		Data []struct {
-			Attributes struct {
-				Volume   string `json:"volume"`
-				FileName string `json:"fileName"`
-				Locale   string `json:"locale"`
-			} `json:"attributes"`
-		} `json:"data"`
-	}
-	if err := c.http.GetJSON(ctx, c.base+"/cover?"+query.Encode(), maxResponseBytes, &answer); err != nil {
-		return nil, fmt.Errorf("mangadex: %w", err)
-	}
 	var out []Cover
-	for _, d := range answer.Data {
-		if d.Attributes.FileName == "" {
-			continue
+	for page := range maxCoverPages {
+		query := url.Values{
+			"manga[]": {id}, "limit": {strconv.Itoa(coverPageSize)}, "offset": {strconv.Itoa(page * coverPageSize)}, "order[volume]": {"asc"},
 		}
-		out = append(out, Cover{Volume: d.Attributes.Volume, Locale: d.Attributes.Locale, URL: coverBase + url.PathEscape(id) + "/" + url.PathEscape(d.Attributes.FileName)})
+		var answer struct {
+			Data []struct {
+				Attributes struct {
+					Volume   string `json:"volume"`
+					FileName string `json:"fileName"`
+					Locale   string `json:"locale"`
+				} `json:"attributes"`
+			} `json:"data"`
+			Total int `json:"total"`
+		}
+		if err := c.http.GetJSON(ctx, c.base+"/cover?"+query.Encode(), maxResponseBytes, &answer); err != nil {
+			return nil, httpx.ProviderError("mangadex", err, ErrNotFound)
+		}
+		for _, d := range answer.Data {
+			if d.Attributes.FileName == "" {
+				continue
+			}
+			out = append(out, Cover{Volume: d.Attributes.Volume, Locale: d.Attributes.Locale, URL: coverBase + url.PathEscape(id) + "/" + url.PathEscape(d.Attributes.FileName)})
+		}
+		if len(answer.Data) < coverPageSize || (page+1)*coverPageSize >= answer.Total {
+			break
+		}
 	}
 	return out, nil
 }

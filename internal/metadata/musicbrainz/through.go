@@ -29,7 +29,7 @@ func through[C, T any](
 	if value, ok := cachedJSON[T](ctx, p, r, call.kind, call.key); ok {
 		return value, nil
 	}
-	if call.notFoundWhenAll404 && p.knownMissing(ctx, call.kind, call.key) {
+	if call.notFoundWhenAll404 && p.knownMissing(ctx, r, call.kind, call.key) {
 		return none, ErrNotFound
 	}
 	answer, answered, errs := firstAnswer(ctx, p, r, ask)
@@ -41,7 +41,7 @@ func through[C, T any](
 		return none, call.noSource
 	}
 	if call.notFoundWhenAll404 && !outage(errs) {
-		p.rememberMissing(ctx, call.kind, call.key)
+		p.rememberMissing(ctx, r, call.kind, call.key)
 		return none, ErrNotFound
 	}
 	if stale, ok := staleJSON[T](ctx, p, r, call.kind, call.key, errs); ok {

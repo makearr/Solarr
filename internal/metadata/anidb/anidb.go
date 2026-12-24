@@ -27,7 +27,7 @@ var ErrNotFound = errors.New("anidb: not found")
 // ErrNoKey means no client name is stored, so nothing is asked.
 var ErrNoKey = errors.New("anidb: no client name")
 
-// ErrBanned means AniDB refused the client for asking too often; nothing more is asked until the person looks.
+// ErrBanned means AniDB refused the client for asking too often; asking on prolongs it.
 var ErrBanned = errors.New("anidb: client banned")
 
 // Getter is the one method of httpx.Client this package needs.
@@ -104,6 +104,12 @@ func (c Client) Anime(ctx context.Context, id int64) (Anime, error) {
 		return Anime{}, fmt.Errorf("anidb: read: %w", err)
 	}
 	return parse(data)
+}
+
+// AnswerFailed says a 200 answer is AniDB's ban, so the breaker counts it and stops asking.
+func AnswerFailed(start []byte) bool {
+	_, err := parse(start)
+	return errors.Is(err, ErrBanned)
 }
 
 func parse(data []byte) (Anime, error) {

@@ -1002,3 +1002,46 @@ func TestProvider_ARetiredReleaseGroupDoesNotAnswerForOthers(t *testing.T) {
 		t.Errorf("Album(alive) after a retired one = %+v, %v; want it fetched", got, err)
 	}
 }
+
+// countingSource answers one fixed album under any id asked, or fails.
+type countingSource struct {
+	name  string
+	err   error
+	calls int
+}
+
+func (c *countingSource) Name() string { return c.name }
+func (c *countingSource) Album(context.Context, string, string) (musicbrainz.ReleaseGroup, musicbrainz.Release, error) {
+	c.calls++
+	if c.err != nil {
+		return musicbrainz.ReleaseGroup{}, musicbrainz.Release{}, c.err
+	}
+	return musicbrainz.ReleaseGroup{MBID: "kept", Title: "KI Pecezinu"}, musicbrainz.Release{MBID: "kept-release"}, nil
+}
+
+func TestProvider_AMergedIDIsServedFromCacheUnderTheIDAsked(t *testing.T) {
+	source := &countingSource{name: "direct"}
+	provider := newProvider(t, source)
+	for range 2 {
+		if got, _, err := provider.Album(t.Context(), musicbrainz.PriorityEnrich, "merged", "merged-release"); err != nil || got.MBID != "kept" {
+			t.Fatalf("Album(merged) = %+v, %v; want the group it went to", got, err)
+		}
+	}
+	if source.calls != 1 {
+		t.Errorf("source asked %d times, want 1", source.calls)
+	}
+}
+
+func TestProvider_AnIDOneSourceLacksIsAskedOfASourceAddedLater(t *testing.T) {
+	first := &countingSource{name: "direct", err: &httpx.StatusError{Status: http.StatusNotFound}}
+	second := &countingSource{name: "proxy"}
+	order := []string{"direct"}
+	provider := newOrderedProvider(t, &order, first, second)
+	if _, _, err := provider.Album(t.Context(), musicbrainz.PriorityEnrich, "kept", "kept-release"); !errors.Is(err, musicbrainz.ErrNotFound) {
+		t.Fatalf("Album with one source = %v, want not found", err)
+	}
+	order = []string{"direct", "proxy"}
+	if got, _, err := provider.Album(t.Context(), musicbrainz.PriorityEnrich, "kept", "kept-release"); err != nil || got.MBID != "kept" {
+		t.Errorf("Album with the second source = %+v, %v; want it found there", got, err)
+	}
+}

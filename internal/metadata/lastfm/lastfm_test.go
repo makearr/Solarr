@@ -101,3 +101,24 @@ func TestArtistTopAlbumsAndAnUnknownArtist(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestSimilarReadsALoneArtistAndNone(t *testing.T) {
+	var asked string
+	for body, want := range map[string][]lastfm.SimilarArtist{
+		`{"similarartists":{"artist":{"name":"Bo Rend","match":"0.91"}}}`: {{Name: "Bo Rend", Match: 0.91}},
+		`{"similarartists":{"artist":""}}`:                                {},
+	} {
+		got, err := lastfm.New(answer{asked: &asked, body: body}, key("k")).Similar(t.Context(), "Ada Quill", 5)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: Similar = %+v, %v; want %+v", body, got, err, want)
+		}
+	}
+}
+
+func TestAnErrorInsideA200IsAnErrorOfEveryRead(t *testing.T) {
+	var asked string
+	client := lastfm.New(answer{asked: &asked, body: `{"error":29,"message":"Rate limit exceeded"}`}, key("k"))
+	if _, _, err := client.TopArtists(t.Context(), 1, 5); err == nil || errors.Is(err, lastfm.ErrNotFound) {
+		t.Errorf("TopArtists err = %v, want the rate limit", err)
+	}
+}

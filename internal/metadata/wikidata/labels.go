@@ -2,7 +2,6 @@ package wikidata
 
 import (
 	"context"
-	"regexp"
 	"strings"
 )
 
@@ -12,14 +11,12 @@ const labelsPerQuery = 50
 // labelLogoWidth asks Commons for a raster at this width, so an SVG logo comes back as a picture the decoder reads.
 const labelLogoWidth = "500"
 
-var musicBrainzIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-
 // LabelLogos answers the logo (P154) of the item each MusicBrainz label id (P966) names, for the labels that have one.
 func (f Fetcher) LabelLogos(ctx context.Context, mbids []string) (map[string]string, error) {
 	logos := map[string]string{}
 	var valid []string
 	for _, mbid := range mbids {
-		if musicBrainzIDPattern.MatchString(mbid) {
+		if mbidPattern.MatchString(mbid) {
 			valid = append(valid, `"`+mbid+`"`)
 		}
 	}

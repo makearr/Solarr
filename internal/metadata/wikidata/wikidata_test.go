@@ -5,6 +5,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -49,33 +50,28 @@ func newTestClient(t *testing.T, transport http.RoundTripper, provider string) *
 	})
 }
 
-// Trimmed from real live responses (fetched while designing this package):
-// Wikidata's Q636 (Vutu Doci) and the linked English Wikipedia summary. The
-// P18 claim's own shape -- mainsnak.datavalue.value as a plain Commons file
-// name string, "Vutu Doci 1981.jpg" -- is the real live value too, not
-// invented (Wikidata's Q636 carries several P18 claims across her career;
-// this package always takes the first).
+// The shape of a live wbgetentities answer: a P18 value is a plain Commons file name, other claims are objects.
 const wikidataEntityBody = `{
   "entities": {
-    "Q636": {
-      "descriptions": {"en": {"language": "en", "value": "English singer, pianist and songwriter (born 1958)"}},
+    "Q7001": {
+      "descriptions": {"en": {"language": "en", "value": "English singer, pianist and songwriter (born 1950)"}},
       "sitelinks": {"enwiki": {"site": "enwiki", "title": "Vutu Doci", "badges": []}},
       "claims": {
         "P18": [{"mainsnak": {"datavalue": {"value": "Vutu Doci 1981.jpg", "type": "string"}}}],
         "P106": [{"mainsnak": {"datavalue": {"value": {"entity-type": "item", "numeric-id": 177220, "id": "Q177220"}, "type": "wikibase-entityid"}}}],
-        "P569": [{"mainsnak": {"datavalue": {"value": {"time": "+1958-07-30T00:00:00Z", "precision": 11}, "type": "time"}}}]
+        "P569": [{"mainsnak": {"datavalue": {"value": {"time": "+1950-01-02T00:00:00Z", "precision": 11}, "type": "time"}}}]
       }
     }
   }
 }`
 
 const wikipediaSummaryBody = `{
-  "extract": "Catherine Bush is an English singer, songwriter, musician, dancer and record producer."
+  "extract": "Vutu Doci is an English singer, songwriter, musician, dancer and record producer."
 }`
 
 func TestBiography_ParsesTheRealFieldShapeAcrossBothHops(t *testing.T) {
 	transport := &fakeTransport{responses: map[string]fakeResponse{
-		"https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=Q636&languages=en&props=descriptions%7Csitelinks%7Cclaims": {
+		"https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=Q7001&languages=en&props=descriptions%7Csitelinks%7Cclaims": {
 			status: http.StatusOK, body: wikidataEntityBody,
 		},
 		"https://en.wikipedia.org/api/rest_v1/page/summary/Vutu_Doci": {
@@ -87,14 +83,14 @@ func TestBiography_ParsesTheRealFieldShapeAcrossBothHops(t *testing.T) {
 		WikipediaClient: newTestClient(t, transport, "wikipedia"),
 	})
 
-	biography, err := fetcher.Biography(t.Context(), "Q636")
+	biography, err := fetcher.Biography(t.Context(), "Q7001")
 	if err != nil {
 		t.Fatalf("Biography: %v", err)
 	}
-	if biography.Description != "English singer, pianist and songwriter (born 1958)" {
+	if biography.Description != "English singer, pianist and songwriter (born 1950)" {
 		t.Errorf("Description = %q, want Wikidata's own short description", biography.Description)
 	}
-	if !strings.Contains(biography.Extract, "Catherine Bush is an English singer") {
+	if !strings.Contains(biography.Extract, "Vutu Doci is an English singer") {
 		t.Errorf("Extract = %q, want the Wikipedia summary text", biography.Extract)
 	}
 	const wantImage = "https://commons.wikimedia.org/wiki/Special:FilePath/Vutu_Doci_1981.jpg?width=1000"
@@ -132,7 +128,7 @@ func TestBiography_NoImageClaimLeavesImageURLEmpty(t *testing.T) {
 func TestGetJSON_RefusesAResponseOverTheSizeLimit(t *testing.T) {
 	oversized := "{" + strings.Repeat(" ", 8<<20) + "}"
 	transport := &fakeTransport{responses: map[string]fakeResponse{
-		"https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=Q636&languages=en&props=descriptions%7Csitelinks%7Cclaims": {
+		"https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=Q7001&languages=en&props=descriptions%7Csitelinks%7Cclaims": {
 			status: http.StatusOK, body: oversized,
 		},
 	}}
@@ -140,7 +136,7 @@ func TestGetJSON_RefusesAResponseOverTheSizeLimit(t *testing.T) {
 		WikidataClient: newTestClient(t, transport, "wikidata"), WikipediaClient: newTestClient(t, transport, "wikipedia"),
 	})
 
-	_, err := fetcher.Biography(t.Context(), "Q636")
+	_, err := fetcher.Biography(t.Context(), "Q7001")
 	if !errors.Is(err, wikidata.ErrResponseTooLarge) {
 		t.Fatalf("err = %v, want it to wrap ErrResponseTooLarge", err)
 	}
@@ -198,9 +194,9 @@ func TestBiography_NoSitelinkStillAnswersTheDescription(t *testing.T) {
 // A Wikipedia hiccup must not discard the description Wikidata already
 // answered -- half an answer beats none.
 func TestBiography_AFailedWikipediaFetchStillAnswersTheDescription(t *testing.T) {
-	entity := `{"entities":{"Q636":{"descriptions":{"en":{"language":"en","value":"English singer"}},"sitelinks":{"enwiki":{"site":"enwiki","title":"Vutu Doci","badges":[]}}}}}`
+	entity := `{"entities":{"Q7001":{"descriptions":{"en":{"language":"en","value":"English singer"}},"sitelinks":{"enwiki":{"site":"enwiki","title":"Vutu Doci","badges":[]}}}}}`
 	transport := &fakeTransport{responses: map[string]fakeResponse{
-		"https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=Q636&languages=en&props=descriptions%7Csitelinks%7Cclaims": {
+		"https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=Q7001&languages=en&props=descriptions%7Csitelinks%7Cclaims": {
 			status: http.StatusOK, body: entity,
 		},
 		// No entry for the Wikipedia summary URL -- the fake transport errors.
@@ -209,7 +205,7 @@ func TestBiography_AFailedWikipediaFetchStillAnswersTheDescription(t *testing.T)
 		WikidataClient: newTestClient(t, transport, "wikidata"), WikipediaClient: newTestClient(t, transport, "wikipedia"),
 	})
 
-	biography, err := fetcher.Biography(t.Context(), "Q636")
+	biography, err := fetcher.Biography(t.Context(), "Q7001")
 	if err != nil {
 		t.Fatalf("Biography: %v, want the description to still answer despite the Wikipedia failure", err)
 	}
@@ -251,11 +247,11 @@ func (c *countingTransport) RoundTrip(request *http.Request) (*http.Response, er
 // A batch of albums costs one Wikidata request, not one each; a QID that does not exist is absent.
 func TestBiographies_AskWikidataOnceForTheWholeBatch(t *testing.T) {
 	entities := `{"entities":{
-	  "Q636": {"descriptions":{"en":{"value":"English singer"}},"sitelinks":{"enwiki":{"title":"Vutu Doci"}},"claims":{}},
+	  "Q7001": {"descriptions":{"en":{"value":"English singer"}},"sitelinks":{"enwiki":{"title":"Vutu Doci"}},"claims":{}},
 	  "Q2": {"descriptions":{"en":{"value":"a minor artist"}},"sitelinks":{},"claims":{}},
 	  "Q404": {"id":"Q404","missing":""}}}`
 	transport := &countingTransport{hosts: map[string]int{}, fakeTransport: fakeTransport{responses: map[string]fakeResponse{
-		"https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=Q636%7CQ2%7CQ404&languages=en&props=descriptions%7Csitelinks%7Cclaims": {
+		"https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=Q7001%7CQ2%7CQ404&languages=en&props=descriptions%7Csitelinks%7Cclaims": {
 			status: http.StatusOK, body: entities,
 		},
 		"https://en.wikipedia.org/api/rest_v1/page/summary/Vutu_Doci": {status: http.StatusOK, body: wikipediaSummaryBody},
@@ -264,13 +260,13 @@ func TestBiographies_AskWikidataOnceForTheWholeBatch(t *testing.T) {
 		WikidataClient: newTestClient(t, transport, "wikidata"), WikipediaClient: newTestClient(t, transport, "wikipedia"),
 	})
 
-	got, err := fetcher.Biographies(t.Context(), []string{"Q636", "Q2", "Q636", "Q404"})
+	got, err := fetcher.Biographies(t.Context(), []string{"Q7001", "Q2", "Q7001", "Q404"})
 	if err != nil {
 		t.Fatalf("Biographies: %v", err)
 	}
 	want := map[string]wikidata.Biography{
-		"Q636": {Description: "English singer",
-			Extract: "Catherine Bush is an English singer, songwriter, musician, dancer and record producer."},
+		"Q7001": {Description: "English singer",
+			Extract: "Vutu Doci is an English singer, songwriter, musician, dancer and record producer."},
 		"Q2": {Description: "a minor artist"},
 	}
 	if !maps.Equal(got, want) {
@@ -317,5 +313,58 @@ func TestBiography_FallsBackToEnglishWhereTheLanguageHasNoArticle(t *testing.T) 
 	}
 	if want := (wikidata.Biography{Description: "example film", Extract: "An example film."}); got != want {
 		t.Errorf("Biography = %+v, want %+v", got, want)
+	}
+}
+
+// batchTransport answers wbgetentities as Wikidata does: one id it does not take refuses the whole batch, inside a 200.
+type batchTransport struct {
+	refused string
+	code    string
+	asked   []string
+}
+
+func (b *batchTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	ids := request.URL.Query().Get("ids")
+	b.asked = append(b.asked, ids)
+	body := `{"entities":{"Q1":{"labels":{"en":{"value":"One"}}},"Q3":{"labels":{"en":{"value":"Three"}}}}}`
+	if strings.Contains(ids, b.refused) {
+		body = `{"error":{"code":"` + b.code + `","info":"refused","id":"` + b.refused + `"}}`
+	}
+	return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
+}
+
+func TestLabels_OneIDWikidataRefusesDoesNotEmptyTheBatch(t *testing.T) {
+	transport := &batchTransport{refused: "Q99999999999", code: "no-such-entity"}
+	fetcher := wikidata.New(wikidata.Config{WikidataClient: newTestClient(t, transport, "wikidata")})
+	got, err := fetcher.Labels(t.Context(), []string{"Q1", "Q99999999999", "not-an-item", "Q3", "Q1"})
+	if want := map[string]string{"Q1": "One", "Q3": "Three"}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("Labels = %v, %v; want %v", got, err, want)
+	}
+	if want := []string{"Q1|Q99999999999|Q3", "Q1|Q3"}; !reflect.DeepEqual(transport.asked, want) {
+		t.Errorf("asked %q, want %q", transport.asked, want)
+	}
+}
+
+func TestLabels_AFailureInsideA200IsAnErrorNotAnUnknownItem(t *testing.T) {
+	transport := &batchTransport{refused: "Q1", code: "internal_api_error"}
+	fetcher := wikidata.New(wikidata.Config{WikidataClient: newTestClient(t, transport, "wikidata")})
+	if got, err := fetcher.Labels(t.Context(), []string{"Q1"}); err == nil {
+		t.Errorf("Labels = %v, want the failure", got)
+	}
+	if !wikidata.AnswerRefused([]byte(`{"error":{"code":"readonly"}}`)) || wikidata.AnswerRefused([]byte(`{"entities":{"Q1":{}}}`)) {
+		t.Error("AnswerRefused does not tell a refusal from an answer")
+	}
+}
+
+func TestMusicBrainzArtists_TakesThePreferredClaimAndNoDeprecatedOne(t *testing.T) {
+	claims := func(rows string) string { return `{"claims":{"P434":[` + rows + `]}}` }
+	claim := func(value, rank string) string {
+		return `{"rank":"` + rank + `","mainsnak":{"datavalue":{"value":"` + value + `"}}}`
+	}
+	transport := &fixedTransport{body: `{"entities":{"Q1":` + claims(claim("old", "deprecated")+","+claim("first", "normal")+","+claim("best", "preferred")) +
+		`,"Q2":` + claims(claim("old", "deprecated")+","+claim("first", "normal")+","+claim("second", "normal")) + `,"Q3":` + claims(claim("old", "deprecated")) + `}}`}
+	got, err := fixedFetcher(t, transport).MusicBrainzArtists(t.Context(), []string{"Q1", "Q2", "Q3"})
+	if want := map[string]string{"Q1": "best", "Q2": "first"}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("artists = %v, %v; want %v", got, err, want)
 	}
 }

@@ -5,6 +5,12 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Fixed: one library or folder a media server refuses no longer keeps its other libraries from being refreshed, and an error of Stash is shown instead of counted as success.
+- Fixed: subtitles from OpenSubtitles stopped about a day after a start until the next restart; episodes of a series' later years are found again.
+- Fixed: books are now really found on Wikidata by their ISBN, and one unknown id no longer hides the descriptions, pictures and links of up to fifty others for a week.
+- Fixed: a spent quota at Deezer or Last.fm, or a ban by AniDB, is no longer taken for "unknown title"; after a ban AniDB is left alone for a while.
+- More results: Open Library works that were merged into another, Discogs artists that share a name, all covers of a long manga, and podcast feeds in older character sets are read.
+- Fewer requests: what a provider does not know is remembered for twelve hours, and a MusicBrainz id that was merged into another for as long as any other.
 - Fixed: a library that had ever been given a folder by its own placement rules could not be deleted.
 - Fixed: exporting and importing the settings lost what a library keeps per media type (its defaults, its own provider order, music videos, bootleg-only releases), and refused two media types of one library sharing a folder.
 - Security: a new media type of a library no longer opens to accounts that may not see the library; a proxy password in an imported document is stored encrypted.

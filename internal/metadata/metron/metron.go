@@ -198,19 +198,9 @@ func (c Client) get(ctx context.Context, resource string, query url.Values, into
 	request.Header.Set("Accept", "application/json")
 	response, err := c.http.Do(ctx, request)
 	if err != nil {
-		var refused *httpx.StatusError
-		if errors.As(err, &refused) && refused.Status == http.StatusNotFound {
-			return ErrNotFound
-		}
-		return fmt.Errorf("metron: %w", err)
+		return httpx.ProviderError("metron", err, ErrNotFound)
 	}
 	defer func() { _ = response.Body.Close() }()
-	switch {
-	case response.StatusCode == http.StatusNotFound:
-		return ErrNotFound
-	case response.StatusCode != http.StatusOK:
-		return fmt.Errorf("metron: status %d", response.StatusCode)
-	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, maxResponseBytes)).Decode(into); err != nil {
 		return fmt.Errorf("metron: decode: %w", err)
 	}

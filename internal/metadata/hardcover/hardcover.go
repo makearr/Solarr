@@ -343,6 +343,9 @@ func (c Client) SeriesBooks(ctx context.Context, name string) ([]SeriesBook, err
 		return nil, err
 	}
 	// Several series can share a name; the one with the most books is the real one.
+	if len(found.Series) == 0 {
+		return nil, nil
+	}
 	most := 0
 	for index, series := range found.Series {
 		if len(series.Books) > len(found.Series[most].Books) {
@@ -351,24 +354,19 @@ func (c Client) SeriesBooks(ctx context.Context, name string) ([]SeriesBook, err
 	}
 	var books []SeriesBook
 	seen := map[int64]bool{}
-	for index, series := range found.Series {
-		if index != most {
+	for _, row := range found.Series[most].Books {
+		if row.Book.ID == 0 || row.Book.Title == "" || row.Book.CanonicalID != nil || seen[row.Book.ID] {
 			continue
 		}
-		for _, row := range series.Books {
-			if row.Book.ID == 0 || row.Book.Title == "" || row.Book.CanonicalID != nil || seen[row.Book.ID] {
-				continue
-			}
-			seen[row.Book.ID] = true
-			book := SeriesBook{ID: row.Book.ID, Title: row.Book.Title, Year: row.Book.Year}
-			if row.Book.Edition != nil && row.Book.Edition.Language != nil {
-				book.Language = strings.ToLower(row.Book.Edition.Language.Code)
-			}
-			if row.Position != nil {
-				book.Position = *row.Position
-			}
-			books = append(books, book)
+		seen[row.Book.ID] = true
+		book := SeriesBook{ID: row.Book.ID, Title: row.Book.Title, Year: row.Book.Year}
+		if row.Book.Edition != nil && row.Book.Edition.Language != nil {
+			book.Language = strings.ToLower(row.Book.Edition.Language.Code)
 		}
+		if row.Position != nil {
+			book.Position = *row.Position
+		}
+		books = append(books, book)
 	}
 	return books, nil
 }

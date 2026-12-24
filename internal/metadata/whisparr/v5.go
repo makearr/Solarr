@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 
@@ -102,7 +103,7 @@ func (c Client) v5Do(ctx context.Context, method, route string, query url.Values
 	if len(query) > 0 {
 		target += "?" + query.Encode()
 	}
-	var payload *bytes.Reader
+	var payload io.Reader
 	if body != nil {
 		raw, err := json.Marshal(body)
 		if err != nil {
@@ -110,16 +111,12 @@ func (c Client) v5Do(ctx context.Context, method, route string, query url.Values
 		}
 		payload = bytes.NewReader(raw)
 	}
-	var request *http.Request
-	var err error
-	if payload != nil {
-		request, err = http.NewRequestWithContext(ctx, method, target, payload)
-		request.Header.Set("Content-Type", "application/json")
-	} else {
-		request, err = http.NewRequestWithContext(ctx, method, target, nil)
-	}
+	request, err := http.NewRequestWithContext(ctx, method, target, payload)
 	if err != nil {
 		return 0, err
+	}
+	if body != nil {
+		request.Header.Set("Content-Type", "application/json")
 	}
 	response, err := c.http.Do(ctx, request)
 	if err != nil {

@@ -231,7 +231,7 @@ func (c Client) RatedBefore(ctx context.Context, year int, minRatings int64, pag
 	if err := c.get(ctx, "/search.json?"+query.Encode(), &found); err != nil {
 		return nil, false, err
 	}
-	return found.Docs, page*ChartPageSize < found.NumFound, nil
+	return found.Docs, max(page, 1)*ChartPageSize < found.NumFound, nil
 }
 
 // ByAuthor finds the works an author wrote, the most published first.
@@ -293,7 +293,7 @@ func (c Client) Work(ctx context.Context, workID string) (Work, error) {
 		return Work{}, ErrNotFound
 	}
 	var work Work
-	if err := c.get(ctx, "/works/"+workID+".json", &work); err != nil {
+	if err := c.record(ctx, "/works/"+workID, &work); err != nil {
 		return Work{}, err
 	}
 	return work, nil
@@ -305,7 +305,7 @@ func (c Client) Author(ctx context.Context, authorID string) (Author, error) {
 		return Author{}, ErrNotFound
 	}
 	var author Author
-	if err := c.get(ctx, "/authors/"+authorID+".json", &author); err != nil {
+	if err := c.record(ctx, "/authors/"+authorID, &author); err != nil {
 		return Author{}, err
 	}
 	return author, nil
@@ -330,7 +330,7 @@ func (c Client) Edition(ctx context.Context, editionID string) (Edition, error) 
 		return Edition{}, ErrNotFound
 	}
 	var edition Edition
-	if err := c.get(ctx, "/books/"+editionID+".json", &edition); err != nil {
+	if err := c.record(ctx, "/books/"+editionID, &edition); err != nil {
 		return Edition{}, err
 	}
 	return edition, nil
@@ -378,13 +378,43 @@ func (c Client) ListSeeds(ctx context.Context, listPath string, limit int) ([]Se
 	return answer.Entries, nil
 }
 
-func (c Client) get(ctx context.Context, path string, into any) error {
-	err := c.http.GetJSON(ctx, c.base+path, maxResponseBytes, into)
-	switch {
-	case errors.Is(err, httpx.ErrNotFound):
-		return ErrNotFound
-	case err != nil:
-		return fmt.Errorf("openlibrary: %w", err)
+// maxRedirects bounds the merged records followed for one id.
+const maxRedirects = 3
+
+// record reads one record by its key ("/works/OL1W"); Open Library answers a merged one with where it went and a deleted
+// one with its type alone, both as a 200.
+func (c Client) record(ctx context.Context, key string, into any) error {
+	kind := key[:strings.LastIndexByte(key, '/')+1]
+	for range maxRedirects {
+		var raw json.RawMessage
+		if err := c.get(ctx, key+".json", &raw); err != nil {
+			return err
+		}
+		var marker struct {
+			Type struct {
+				Key string `json:"key"`
+			} `json:"type"`
+			Location string `json:"location"`
+		}
+		if err := json.Unmarshal(raw, &marker); err != nil {
+			return fmt.Errorf("openlibrary: %s: %w", key, err)
+		}
+		switch {
+		case marker.Type.Key == "/type/delete":
+			return ErrNotFound
+		case marker.Type.Key != "/type/redirect":
+			if err := json.Unmarshal(raw, into); err != nil {
+				return fmt.Errorf("openlibrary: %s: %w", key, err)
+			}
+			return nil
+		case !strings.HasPrefix(marker.Location, kind):
+			return ErrNotFound
+		}
+		key = kind + url.PathEscape(strings.TrimPrefix(marker.Location, kind))
 	}
-	return nil
+	return ErrNotFound
+}
+
+func (c Client) get(ctx context.Context, path string, into any) error {
+	return httpx.ProviderError("openlibrary", c.http.GetJSON(ctx, c.base+path, maxResponseBytes, into), ErrNotFound)
 }

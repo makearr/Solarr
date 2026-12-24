@@ -202,9 +202,6 @@ func (c Client) queryVia(ctx context.Context, doer Doer, query string, variables
 		return err
 	}
 	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("stashbox: status %d", response.StatusCode)
-	}
 	raw, err := httpx.ReadLimited(response.Body, maxResponseBytes)
 	if err != nil {
 		return err
@@ -244,13 +241,17 @@ func (c Client) SearchScenes(ctx context.Context, term string, limit int) ([]Sce
 const brokenCountAggregate = "window_agg placeholder"
 
 func (c Client) searchSceneText(ctx context.Context, term string, limit int) ([]Scene, error) {
+	return c.queryScenes(ctx, map[string]any{"text": strings.TrimSpace(term), "per_page": limit})
+}
+
+// queryScenes lists the scenes one SceneQueryInput selects.
+func (c Client) queryScenes(ctx context.Context, input map[string]any) ([]Scene, error) {
 	var found struct {
 		Query struct {
 			Scenes []Scene `json:"scenes"`
 		} `json:"queryScenes"`
 	}
-	err := c.query(ctx, `query ($i: SceneQueryInput!) { queryScenes(input: $i) { scenes {`+sceneFields+`} } }`,
-		map[string]any{"i": map[string]any{"text": strings.TrimSpace(term), "per_page": limit}}, &found)
+	err := c.query(ctx, `query ($i: SceneQueryInput!) { queryScenes(input: $i) { scenes {`+sceneFields+`} } }`, map[string]any{"i": input}, &found)
 	return found.Query.Scenes, err
 }
 
@@ -262,13 +263,7 @@ func (c Client) ScenesOnDate(ctx context.Context, title, date string, limit int)
 		return nil, ErrUnsupported
 	}
 	input := map[string]any{"text": strings.TrimSpace(title), "date": map[string]any{"value": date, "modifier": "EQUALS"}, "per_page": max(limit, 1)}
-	var found struct {
-		Query struct {
-			Scenes []Scene `json:"scenes"`
-		} `json:"queryScenes"`
-	}
-	err := c.query(ctx, `query ($i: SceneQueryInput!) { queryScenes(input: $i) { scenes {`+sceneFields+`} } }`, map[string]any{"i": input}, &found)
-	return found.Query.Scenes, err
+	return c.queryScenes(ctx, input)
 }
 
 // DayQuery is a title asked for on a day.
@@ -394,13 +389,7 @@ func (c Client) ScenesOf(ctx context.Context, filter SceneFilter, page, perPage 
 	default:
 		return nil, nil
 	}
-	var found struct {
-		Query struct {
-			Scenes []Scene `json:"scenes"`
-		} `json:"queryScenes"`
-	}
-	err := c.query(ctx, `query ($i: SceneQueryInput!) { queryScenes(input: $i) { scenes {`+sceneFields+`} } }`, map[string]any{"i": input}, &found)
-	return found.Query.Scenes, err
+	return c.queryScenes(ctx, input)
 }
 
 // CatalogPageSize is how many scenes one page of a whole-catalog walk asks for.
@@ -425,13 +414,7 @@ func (c Client) chart(ctx context.Context, input map[string]any, page int) ([]Sc
 		return nil, ErrUnsupported
 	}
 	input["page"], input["per_page"] = max(page, 1), ChartPageSize
-	var found struct {
-		Query struct {
-			Scenes []Scene `json:"scenes"`
-		} `json:"queryScenes"`
-	}
-	err := c.query(ctx, `query ($i: SceneQueryInput!) { queryScenes(input: $i) { scenes {`+sceneFields+`} } }`, map[string]any{"i": input}, &found)
-	return found.Query.Scenes, err
+	return c.queryScenes(ctx, input)
 }
 
 // Favourites are the account's own favourites a scene list is narrowed to.
@@ -448,13 +431,7 @@ func (c Client) FavouriteScenes(ctx context.Context, favourite string, page, per
 		return nil, ErrUnsupported
 	}
 	input := map[string]any{"favorites": favourite, "sort": "DATE", "direction": "DESC", "page": max(page, 1), "per_page": max(perPage, 1)}
-	var found struct {
-		Query struct {
-			Scenes []Scene `json:"scenes"`
-		} `json:"queryScenes"`
-	}
-	err := c.query(ctx, `query ($i: SceneQueryInput!) { queryScenes(input: $i) { scenes {`+sceneFields+`} } }`, map[string]any{"i": input}, &found)
-	return found.Query.Scenes, err
+	return c.queryScenes(ctx, input)
 }
 
 // FindStudio reads one studio by id: its name, its parent and its picture.

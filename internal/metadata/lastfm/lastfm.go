@@ -3,10 +3,13 @@ package lastfm
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
+
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 const (
@@ -60,9 +63,35 @@ type wireError struct {
 	Message string `json:"message"`
 }
 
-func (e wireError) failed() bool { return e.Code != 0 }
+// failure is the error Last.fm put inside a 200.
+func (e wireError) failure() error {
+	switch e.Code {
+	case 0:
+		return nil
+	case codeNotFound:
+		return ErrNotFound
+	}
+	return fmt.Errorf("lastfm: error %d: %s", e.Code, e.Message)
+}
 
-func (c Client) ask(ctx context.Context, method string, values url.Values, into any) error {
+// oneOrMany reads a list Last.fm writes as a bare object when it has one entry, and as an empty text when it has none.
+type oneOrMany[T any] []T
+
+func (l *oneOrMany[T]) UnmarshalJSON(raw []byte) error {
+	switch raw[0] {
+	case '[':
+		return json.Unmarshal(raw, (*[]T)(l))
+	case '{':
+		var one T
+		if err := json.Unmarshal(raw, &one); err != nil {
+			return err
+		}
+		*l = []T{one}
+	}
+	return nil
+}
+
+func (c Client) ask(ctx context.Context, method string, values url.Values, into interface{ failure() error }) error {
 	key := ""
 	if c.key != nil {
 		key = c.key()
@@ -73,7 +102,10 @@ func (c Client) ask(ctx context.Context, method string, values url.Values, into 
 	values.Set("method", method)
 	values.Set("api_key", key)
 	values.Set("format", "json")
-	return c.http.GetJSON(ctx, baseURL+"?"+values.Encode(), maxResponseBytes, into)
+	if err := c.http.GetJSON(ctx, baseURL+"?"+values.Encode(), maxResponseBytes, into); err != nil {
+		return httpx.ProviderError("lastfm: "+method, err, ErrNotFound)
+	}
+	return into.failure()
 }
 
 // AlbumInfo reads the listeners and plays of an album by its artist and title.
@@ -90,13 +122,7 @@ func (c Client) AlbumInfo(ctx context.Context, artist, title string) (Album, err
 	}
 	values := url.Values{"artist": {artist}, "album": {title}, "autocorrect": {"0"}}
 	if err := c.ask(ctx, "album.getinfo", values, &found); err != nil {
-		return Album{}, wrap("album.getinfo", err)
-	}
-	if found.failed() {
-		if found.Code == codeNotFound {
-			return Album{}, ErrNotFound
-		}
-		return Album{}, fmt.Errorf("lastfm: album.getinfo: error %d: %s", found.Code, found.Message)
+		return Album{}, err
 	}
 	album := Album{Name: found.Album.Name, Artist: found.Album.Artist, MBID: found.Album.MBID}
 	album.Listeners, _ = strconv.ParseInt(found.Album.Listeners, 10, 64)
@@ -109,22 +135,16 @@ func (c Client) Similar(ctx context.Context, artist string, limit int) ([]Simila
 	var found struct {
 		wireError
 		Similar struct {
-			Artist []struct {
+			Artist oneOrMany[struct {
 				Name  string `json:"name"`
 				MBID  string `json:"mbid"`
 				Match string `json:"match"`
-			} `json:"artist"`
+			}] `json:"artist"`
 		} `json:"similarartists"`
 	}
 	values := url.Values{"artist": {artist}, "limit": {strconv.Itoa(limit)}, "autocorrect": {"0"}}
 	if err := c.ask(ctx, "artist.getsimilar", values, &found); err != nil {
-		return nil, wrap("artist.getsimilar", err)
-	}
-	if found.failed() {
-		if found.Code == codeNotFound {
-			return nil, ErrNotFound
-		}
-		return nil, fmt.Errorf("lastfm: artist.getsimilar: error %d: %s", found.Code, found.Message)
+		return nil, err
 	}
 	similar := make([]SimilarArtist, 0, len(found.Similar.Artist))
 	for _, entry := range found.Similar.Artist {
@@ -163,33 +183,23 @@ func (p chartPage) more() bool {
 	return page < total
 }
 
-func chartFailure(method string, e wireError) error {
-	if e.Code == codeNotFound {
-		return ErrNotFound
-	}
-	return fmt.Errorf("lastfm: %s: error %d: %s", method, e.Code, e.Message)
-}
-
 // TopArtists reads one page of the global artist chart; more says whether a next page exists.
 func (c Client) TopArtists(ctx context.Context, page, limit int) (artists []ChartArtist, more bool, err error) {
 	var found struct {
 		wireError
 		Artists struct {
-			Artist []struct {
+			Artist oneOrMany[struct {
 				Name      string `json:"name"`
 				MBID      string `json:"mbid"`
 				Listeners string `json:"listeners"`
 				Plays     string `json:"playcount"`
-			} `json:"artist"`
+			}] `json:"artist"`
 			Attr chartPage `json:"@attr"`
 		} `json:"artists"`
 	}
 	values := url.Values{"page": {strconv.Itoa(page)}, "limit": {strconv.Itoa(limit)}}
 	if err := c.ask(ctx, "chart.gettopartists", values, &found); err != nil {
-		return nil, false, wrap("chart.gettopartists", err)
-	}
-	if found.failed() {
-		return nil, false, chartFailure("chart.gettopartists", found.wireError)
+		return nil, false, err
 	}
 	for _, entry := range found.Artists.Artist {
 		one := ChartArtist{Name: entry.Name, MBID: entry.MBID}
@@ -205,22 +215,19 @@ func (c Client) TagTopAlbums(ctx context.Context, tag string, page, limit int) (
 	var found struct {
 		wireError
 		Albums struct {
-			Album []struct {
+			Album oneOrMany[struct {
 				Name   string `json:"name"`
 				MBID   string `json:"mbid"`
 				Artist struct {
 					Name string `json:"name"`
 				} `json:"artist"`
-			} `json:"album"`
+			}] `json:"album"`
 			Attr chartPage `json:"@attr"`
 		} `json:"albums"`
 	}
 	values := url.Values{"tag": {tag}, "page": {strconv.Itoa(page)}, "limit": {strconv.Itoa(limit)}}
 	if err := c.ask(ctx, "tag.gettopalbums", values, &found); err != nil {
-		return nil, false, wrap("tag.gettopalbums", err)
-	}
-	if found.failed() {
-		return nil, false, chartFailure("tag.gettopalbums", found.wireError)
+		return nil, false, err
 	}
 	for _, entry := range found.Albums.Album {
 		albums = append(albums, ChartAlbum{Name: entry.Name, Artist: entry.Artist.Name, MBID: entry.MBID})
@@ -233,33 +240,23 @@ func (c Client) ArtistTopAlbums(ctx context.Context, artist string, limit int) (
 	var found struct {
 		wireError
 		Albums struct {
-			Album []struct {
+			Album oneOrMany[struct {
 				Name      string `json:"name"`
 				MBID      string `json:"mbid"`
 				Playcount int64  `json:"playcount"`
 				Artist    struct {
 					Name string `json:"name"`
 				} `json:"artist"`
-			} `json:"album"`
+			}] `json:"album"`
 		} `json:"topalbums"`
 	}
 	values := url.Values{"artist": {artist}, "limit": {strconv.Itoa(limit)}, "autocorrect": {"0"}}
 	if err := c.ask(ctx, "artist.gettopalbums", values, &found); err != nil {
-		return nil, wrap("artist.gettopalbums", err)
-	}
-	if found.failed() {
-		return nil, chartFailure("artist.gettopalbums", found.wireError)
+		return nil, err
 	}
 	albums := make([]ChartAlbum, 0, len(found.Albums.Album))
 	for _, entry := range found.Albums.Album {
 		albums = append(albums, ChartAlbum{Name: entry.Name, Artist: entry.Artist.Name, MBID: entry.MBID, Plays: entry.Playcount})
 	}
 	return albums, nil
-}
-
-func wrap(method string, err error) error {
-	if errors.Is(err, ErrNoKey) {
-		return err
-	}
-	return fmt.Errorf("lastfm: %s: %w", method, err)
 }

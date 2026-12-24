@@ -5,7 +5,6 @@ package kitsu
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
@@ -109,14 +108,7 @@ func (c Client) get(ctx context.Context, path string, query url.Values, into any
 	if len(query) > 0 {
 		address += "?" + query.Encode()
 	}
-	err := c.http.GetJSON(ctx, address, maxResponseBytes, into)
-	switch {
-	case errors.Is(err, httpx.ErrNotFound):
-		return ErrNotFound
-	case err != nil:
-		return fmt.Errorf("kitsu: %w", err)
-	}
-	return nil
+	return httpx.ProviderError("kitsu", c.http.GetJSON(ctx, address, maxResponseBytes, into), ErrNotFound)
 }
 
 // ByAniList finds the entry Kitsu maps to an AniList anime id, with every mapping it holds.

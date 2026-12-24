@@ -4,6 +4,7 @@ package animeids
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -88,13 +89,8 @@ func (m *Map) load(ctx context.Context) error {
 }
 
 func appendID(ids []int64, id int64) []int64 {
-	if id == 0 {
+	if id == 0 || slices.Contains(ids, id) {
 		return ids
-	}
-	for _, held := range ids {
-		if held == id {
-			return ids
-		}
 	}
 	return append(ids, id)
 }

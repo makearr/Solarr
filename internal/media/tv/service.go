@@ -384,7 +384,6 @@ func (s Service) fetchAniDB(ctx context.Context, ids IDs) (Series, bool, bool) {
 	return FromAniDB(anime), true, false
 }
 
-// fetchKitsu asks Kitsu for the first AniList entry of an anime; a series AniList does not know is not asked.
 // askFailed logs a source's error and says it is an outage: anything but the source not knowing the series.
 func (s Service) askFailed(source string, id int64, err, notFound error) bool {
 	if errors.Is(err, notFound) {
@@ -394,6 +393,7 @@ func (s Service) askFailed(source string, id int64, err, notFound error) bool {
 	return metaresolve.Outage(err, notFound)
 }
 
+// fetchKitsu asks Kitsu for the first AniList entry of an anime; a series AniList does not know is not asked.
 func (s Service) fetchKitsu(ctx context.Context, ids IDs) (Series, bool, bool) {
 	if s.Kitsu == nil || len(ids.AniList) == 0 {
 		return Series{}, false, false

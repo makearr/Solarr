@@ -60,7 +60,7 @@ func (p *process) metadataLanguage() string { return p.cache.Snapshot().Metadata
 func (p *process) wikidataFetcher() wikidata.Fetcher {
 	return wikidata.New(wikidata.Config{
 		// The query service answers a batch of a library's series in seconds, but takes a minute when busy.
-		WikidataClient:  p.readThrough(providerWikidata, p.providerClient(providerWikidata, nil, httpx.ClientConfig{Timeout: 90 * time.Second}), metacache.ReadThroughConfig{}),
+		WikidataClient:  p.readThrough(providerWikidata, p.providerClient(providerWikidata, nil, httpx.ClientConfig{Timeout: 90 * time.Second}), metacache.ReadThroughConfig{Refused: wikidata.AnswerRefused}),
 		WikipediaClient: p.readThrough(providerWikipedia, p.providerClient(providerWikipedia, nil, httpx.ClientConfig{}), metacache.ReadThroughConfig{}),
 		Language:        p.metadataLanguage,
 	})

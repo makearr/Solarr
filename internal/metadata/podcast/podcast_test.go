@@ -72,3 +72,16 @@ func TestPlainText_StripsMarkupKeepsParagraphsAndDecodesEntities(t *testing.T) {
 		t.Errorf("PlainText = %q, want %q", got, want)
 	}
 }
+
+func TestParseFeed_ReadsALatin1FeedAndTheDateSpellingsInUse(t *testing.T) {
+	feed := "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><rss><channel><title>Caf\xe9 Lantern</title>" +
+		"<item><guid>1</guid><title>One</title><pubDate>Tue, 7 Mar 2023 06:00 GMT</pubDate></item>" +
+		"<item><guid>2</guid><title>Two</title><pubDate>08 Mar 2023 06:00:00 GMT</pubDate></item></channel></rss>"
+	got, err := podcast.ParseFeed(strings.NewReader(feed))
+	want := podcast.Feed{Title: "Café Lantern", Episodes: []podcast.Episode{
+		{GUID: "1", Title: "One", Date: "2023-03-07"}, {GUID: "2", Title: "Two", Date: "2023-03-08"},
+	}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("feed = %+v, %v; want %+v", got, err, want)
+	}
+}

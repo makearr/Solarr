@@ -9,9 +9,9 @@ import (
 
 func TestMusicBrainzArtists_ReadsP434OfTheItemsThatHaveOne(t *testing.T) {
 	transport := &fakeTransport{responses: map[string]fakeResponse{
-		"https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=Q1%7CQ2&props=claims": {status: http.StatusOK, body: `{
+		"https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=Q1%7CQ2&languages=en&props=claims": {status: http.StatusOK, body: `{
 		  "entities": {
-		    "Q1": {"claims": {"P434": [{"mainsnak": {"datavalue": {"value": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"}}}]}},
+		    "Q1": {"claims": {"P434": [{"mainsnak": {"datavalue": {"value": "11111111-2222-4333-8444-555555555555"}}}]}},
 		    "Q2": {"claims": {"P18": []}}
 		  }}`},
 	}}
@@ -21,7 +21,7 @@ func TestMusicBrainzArtists_ReadsP434OfTheItemsThatHaveOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got["Q1"] != "0383dadf-2a4e-4d10-a46a-e9e041da8eb3" {
+	if len(got) != 1 || got["Q1"] != "11111111-2222-4333-8444-555555555555" {
 		t.Errorf("artists = %v, want only Q1 with its MusicBrainz id", got)
 	}
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/metadata/specprovider"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // fake answers by URL substring and records what was asked.
@@ -33,6 +34,9 @@ func (f *fake) Do(_ context.Context, request *http.Request) (*http.Response, err
 			status := f.status
 			if status == 0 {
 				status = 200
+			}
+			if status != http.StatusOK {
+				return nil, &httpx.StatusError{Provider: "sample-comics", Status: status}
 			}
 			return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}}, nil
 		}

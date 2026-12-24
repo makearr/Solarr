@@ -200,7 +200,7 @@ func (p Provider) Album(
 	}
 	// Both ids: a group asked about alone has no release id, and one retired group must not answer for every other.
 	asked := releaseGroupMBID + "/" + releaseMBID
-	if p.knownMissing(ctx, cacheKindRelease, asked) {
+	if p.knownMissing(ctx, r, cacheKindRelease, asked) {
 		return ReleaseGroup{}, Release{}, fmt.Errorf("musicbrainz: %s/%s: %w", releaseGroupMBID, releaseMBID, ErrNotFound)
 	}
 
@@ -214,10 +214,17 @@ func (p Provider) Album(
 	})
 	if answered {
 		p.remember(ctx, r, answer.Source.Name(), answer.Value.group, answer.Value.release)
+		// An id merged into another answers under the new one; kept under the old too, or it is asked every time.
+		if group := answer.Value.group; group.MBID != releaseGroupMBID {
+			rememberJSON(ctx, p, r, answer.Source.Name(), cacheKindReleaseGroup, releaseGroupMBID, group)
+		}
+		if release := answer.Value.release; release.MBID != releaseMBID {
+			rememberJSON(ctx, p, r, answer.Source.Name(), cacheKindRelease, releaseMBID, release)
+		}
 		return answer.Value.group, answer.Value.release, nil
 	}
 	if len(errs) > 0 && !outage(errs) {
-		p.rememberMissing(ctx, cacheKindRelease, asked)
+		p.rememberMissing(ctx, r, cacheKindRelease, asked)
 		return ReleaseGroup{}, Release{}, fmt.Errorf("musicbrainz: %s/%s: %w: %w",
 			releaseGroupMBID, releaseMBID, ErrNotFound, errors.Join(errs...))
 	}
@@ -399,7 +406,7 @@ func (p Provider) ArtistReleaseGroups(ctx context.Context, priority Priority, ar
 	})
 }
 
-// searchCacheKey normalises a search so "Vutu Doci"/"vutu doci" share one cache
+// searchCacheKey normalises a search so spellings that differ in case share one cache
 // entry -- the query itself is already case-insensitive, no reason the cache
 // should be stricter than the thing it is caching.
 func searchCacheKey(artist, title string, limit int) string {
@@ -446,22 +453,22 @@ func (p Provider) storedEntry(ctx context.Context, r route, kind, key string) (m
 // release MusicBrainz adds later is found within a day.
 const notFoundRetry = 24 * time.Hour
 
-// cacheKindMissing holds the ids every source answered 404 for, keyed on the kind and id.
+// cacheKindMissing holds the ids every source answered 404 for, keyed on the kind, the sources asked and the id.
 const cacheKindMissing = "musicbrainz:missing"
 
 func missingKey(kind, key string) string { return kind + "\x1f" + key }
 
-func (p Provider) knownMissing(ctx context.Context, kind, key string) bool {
+func (p Provider) knownMissing(ctx context.Context, r route, kind, key string) bool {
 	if wantsFresh(ctx) {
 		return false
 	}
-	entry, err := p.cache.Get(ctx, cacheKindMissing, missingKey(kind, key))
+	entry, err := p.cache.Get(ctx, cacheKindMissing, missingKey(kind+r.tag, key))
 	return err == nil && p.clock.Now().Sub(entry.FetchedAt) < notFoundRetry
 }
 
-func (p Provider) rememberMissing(ctx context.Context, kind, key string) {
+func (p Provider) rememberMissing(ctx context.Context, r route, kind, key string) {
 	entry := metacache.Entry{Source: "none", FetchedAt: p.clock.Now()}
-	if err := p.cache.Set(ctx, cacheKindMissing, missingKey(kind, key), entry); err != nil {
+	if err := p.cache.Set(ctx, cacheKindMissing, missingKey(kind+r.tag, key), entry); err != nil {
 		p.logger.WarnContext(ctx, "musicbrainz: cache write failed", slog.String("kind", cacheKindMissing), slog.Any("error", err))
 	}
 }
@@ -565,7 +572,7 @@ const (
 // Label answers one label's details, cache-first, from the sources that can look one up.
 func (p Provider) Label(ctx context.Context, priority Priority, mbid string) (Label, error) {
 	call := lookup{
-		kind: cacheKindLabel, key: mbid, what: "label " + mbid,
+		kind: cacheKindLabel, key: mbid, what: "label " + mbid, notFoundWhenAll404: true,
 		noSource: fmt.Errorf("musicbrainz: no source can look up a label (mbid %s)", mbid),
 	}
 	return through(ctx, p, priority, call, func(ctx context.Context, source LabelLookup) (Label, error) {

@@ -276,7 +276,7 @@ func TestObserve_NeverReidentifiesAManuallyIdentifiedFile(t *testing.T) {
 		}
 	}
 
-	other := "0d9d973e-aa0e-41b3-8af5-b987785ce133"
+	other := "6e6b8e47-5547-427c-83df-9872e5e093fb"
 	observe(releaseGroupMBID)
 	chosen := getWorkByExternalID(t, opened, "musicbrainz:release-group", releaseGroupMBID)
 	objects, err := librarydb.New(opened.Read()).ListWorkFiles(t.Context(), chosen.ID)

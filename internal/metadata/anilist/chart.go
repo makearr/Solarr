@@ -58,9 +58,14 @@ func (c Client) Chart(ctx context.Context, chart ChartQuery, page int) (entries 
 	if chart.MinPopularity > 0 {
 		variables["minPopularity"] = chart.MinPopularity
 	}
-	raw, err := c.ask(ctx, chartQuery, variables)
+	return readPage[Media](ctx, c, "chart "+chart.Sort, chartQuery, variables)
+}
+
+// readPage asks for one page of entries; what names the question in an error.
+func readPage[T any](ctx context.Context, c Client, what, question string, variables map[string]any) (entries []T, more bool, err error) {
+	raw, err := c.ask(ctx, question, variables)
 	if err != nil {
-		return nil, false, fmt.Errorf("anilist: chart %s: %w", chart.Sort, err)
+		return nil, false, fmt.Errorf("anilist: %s: %w", what, err)
 	}
 	var answer struct {
 		Data struct {
@@ -68,16 +73,16 @@ func (c Client) Chart(ctx context.Context, chart ChartQuery, page int) (entries 
 				PageInfo struct {
 					HasNextPage bool `json:"hasNextPage"`
 				} `json:"pageInfo"`
-				Media []Media `json:"media"`
+				Media []T `json:"media"`
 			} `json:"Page"`
 		} `json:"data"`
 		Errors []graphQLError `json:"errors"`
 	}
 	if err := json.Unmarshal(raw, &answer); err != nil {
-		return nil, false, fmt.Errorf("anilist: chart %s: decode: %w", chart.Sort, err)
+		return nil, false, fmt.Errorf("anilist: %s: decode: %w", what, err)
 	}
 	if answer.Data.Page == nil {
-		return nil, false, fmt.Errorf("anilist: chart %s: %s", chart.Sort, messages(answer.Errors))
+		return nil, false, fmt.Errorf("anilist: %s: %s", what, messages(answer.Errors))
 	}
 	return answer.Data.Page.Media, answer.Data.Page.PageInfo.HasNextPage, nil
 }

@@ -274,16 +274,9 @@ func (c Client) Cast(ctx context.Context, id int64) ([]CastMember, error) {
 func (c Client) get(ctx context.Context, path string, into any) error {
 	response, err := c.http.Get(ctx, baseURL+path)
 	if err != nil {
-		var refused *httpx.StatusError
-		if errors.As(err, &refused) && refused.Status == http.StatusNotFound {
-			return ErrNotFound
-		}
-		return fmt.Errorf("tvmaze: %s: %w", path, err)
+		return httpx.ProviderError("tvmaze: "+path, err, ErrNotFound)
 	}
 	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("tvmaze: %s: status %d", path, response.StatusCode)
-	}
 	body, err := httpx.ReadLimited(response.Body, maxResponseBytes)
 	if err != nil {
 		return fmt.Errorf("tvmaze: %s: read: %w", path, err)

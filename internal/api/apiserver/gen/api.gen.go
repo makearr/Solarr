@@ -10783,7 +10783,7 @@ type Permission string
 
 // Person A person, first-class and monitorable in their own right (ADR-32).
 type Person struct {
-	// Born Example: 1958-07-30
+	// Born Example: 1950-01-02
 	Born           *string `json:"born,omitempty"`
 	Country        *string `json:"country,omitempty"`
 	Died           *string `json:"died,omitempty"`
@@ -10824,7 +10824,7 @@ type PersonDetail struct {
 	// Biography From the providers, when one has it (ADR-8).
 	Biography *string `json:"biography,omitempty"`
 
-	// Born Example: 1958-07-30
+	// Born Example: 1950-01-02
 	Born    *string `json:"born,omitempty"`
 	Country *string `json:"country,omitempty"`
 
@@ -10886,7 +10886,7 @@ type PersonEdit struct {
 type PersonEntry struct {
 	AddedAt *int64 `json:"added_at,omitempty"`
 
-	// Born Example: 1958-07-30
+	// Born Example: 1950-01-02
 	Born *string `json:"born,omitempty"`
 
 	// Character The first part they played there.

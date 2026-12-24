@@ -30,7 +30,7 @@ func (lidarrAnswers) RoundTrip(request *http.Request) (*http.Response, error) {
 		"/api/v1/artist": `[{"id":5,"artistName":"Orla Fenwick","foreignArtistId":"` + addedArtistMBID + `","monitored":true,
 			"rootFolderPath":"/music","qualityProfileId":2}]`,
 		"/api/v1/album": `[{"id":8,"title":"Velvet Quarry","foreignAlbumId":"` + addedAlbumMBID + `","monitored":true},
-			{"id":9,"title":"Unwanted","foreignAlbumId":"1d2e3f4a-0b6f-4a2e-8c3d-4e5f8a9b0c1d","monitored":false}]`,
+			{"id":9,"title":"Unwanted","foreignAlbumId":"c6e0294d-9148-420e-87d9-a8d18ff38d3f","monitored":false}]`,
 	}[request.URL.Path]
 	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}}, nil
 }

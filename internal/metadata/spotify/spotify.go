@@ -93,6 +93,9 @@ func (c Client) bearer(ctx context.Context) (string, error) {
 	if err := c.read(ctx, request, &granted); err != nil {
 		return "", fmt.Errorf("spotify: token: %w", err)
 	}
+	if granted.Token == "" {
+		return "", errors.New("spotify: token: none in the answer")
+	}
 	*c.token = token{value: granted.Token, expires: c.now().Add(time.Duration(granted.Seconds)*time.Second - tokenMargin), owner: credentials}
 	return granted.Token, nil
 }
@@ -136,7 +139,8 @@ func (c Client) FindAlbum(ctx context.Context, artist, title string) (Album, err
 			} `json:"items"`
 		} `json:"albums"`
 	}
-	query := fmt.Sprintf(`artist:%q album:%q`, artist, title)
+	unquoted := strings.NewReplacer(`"`, " ")
+	query := `artist:"` + unquoted.Replace(artist) + `" album:"` + unquoted.Replace(title) + `"`
 	if err := c.get(ctx, apiURL+"/search?type=album&limit=5&q="+url.QueryEscape(query), &found); err != nil {
 		return Album{}, wrap("search", err)
 	}
@@ -161,7 +165,7 @@ func (c Client) FindAlbum(ctx context.Context, artist, title string) (Album, err
 		album := Album{ID: page.ID, Popularity: page.Popularity, UPC: page.ExternalIDs.UPC}
 		widest := 0
 		for _, image := range page.Images {
-			if image.Width > widest {
+			if album.Cover == "" || image.Width > widest {
 				widest, album.Cover = image.Width, image.URL
 			}
 		}

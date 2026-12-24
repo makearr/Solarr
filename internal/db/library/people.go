@@ -24,7 +24,7 @@ type PersonIdentity struct {
 	Kind    string
 	Gender  string
 	Country string
-	// Born and Died are partial dates ("1958", "1958-07", "1958-07-30").
+	// Born and Died are partial dates ("1958", "1958-07", "1950-01-02").
 	Born string
 	Died string
 	// Biography is free text (a Wikidata-sourced extract, say) or empty when

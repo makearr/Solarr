@@ -145,11 +145,7 @@ func (c Client) send(ctx context.Context, method, path string, body []byte, into
 	}
 	response, err := c.http.Do(ctx, request)
 	if err != nil {
-		var refused *httpx.StatusError
-		if errors.As(err, &refused) && refused.Status == http.StatusNotFound {
-			return ErrNotFound
-		}
-		return fmt.Errorf("mangaupdates: %w", err)
+		return httpx.ProviderError("mangaupdates", err, ErrNotFound)
 	}
 	defer func() { _ = response.Body.Close() }()
 	if err := json.NewDecoder(io.LimitReader(response.Body, maxResponseBytes)).Decode(into); err != nil {

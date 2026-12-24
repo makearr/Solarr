@@ -145,8 +145,7 @@ func (d direct) releaseGroup(ctx context.Context, mbid string) (ReleaseGroup, er
 	}, nil
 }
 
-// directArtist is musicbrainz.org's artist JSON with inc=url-rels -- verified
-// against a real live response (Vutu Doci).
+// directArtist is musicbrainz.org's artist JSON with inc=url-rels.
 type directArtist struct {
 	Genres []struct {
 		Name  string `json:"name"`
@@ -203,8 +202,7 @@ func (d direct) Artist(ctx context.Context, mbid string) (Artist, error) {
 	}, nil
 }
 
-// wikidataQID extracts "Q636" from "https://www.wikidata.org/wiki/Q636" --
-// the only shape MusicBrainz's own wikidata relation uses.
+// wikidataQID is the last part of "https://www.wikidata.org/wiki/Q1", the only shape MusicBrainz's wikidata relation uses.
 func wikidataQID(resource string) string {
 	_, qid, found := strings.Cut(resource, "/wiki/")
 	if !found {
@@ -220,12 +218,8 @@ type directSearchResponse struct {
 }
 
 type directSearchReleaseGroup struct {
-	ID               string   `json:"id"`
-	Title            string   `json:"title"`
-	PrimaryType      string   `json:"primary-type"`
-	SecondaryTypes   []string `json:"secondary-types"`
-	FirstReleaseDate string   `json:"first-release-date"`
-	ArtistCredit     []struct {
+	directBrowseReleaseGroup
+	ArtistCredit []struct {
 		Name   string `json:"name"`
 		Artist struct {
 			Name string `json:"name"`
@@ -246,7 +240,7 @@ func (d direct) SearchReleaseGroups(ctx context.Context, artist, title string, l
 }
 
 // releaseGroupQuery is the Lucene query for an album by title; an artist narrows it, and none (a compilation) leaves it out.
-// artist is the credited name, artistname the artist's own: 2Ibe's live album is credited "Tupac".
+// artist is the credited name, artistname the artist's own: an album may be credited to an older stage name.
 func releaseGroupQuery(artist, title string) string {
 	if artist == "" {
 		return "releasegroup:" + luceneQuoted(title)
@@ -318,10 +312,7 @@ func (d direct) searchReleaseGroups(ctx context.Context, luceneQuery string, lim
 			artistNames = append(artistNames, credit.Artist.Name)
 		}
 		matches[i] = ReleaseGroupMatch{
-			ReleaseGroup: ReleaseGroup{
-				MBID: rg.ID, Title: rg.Title, PrimaryType: rg.PrimaryType,
-				SecondaryTypes: rg.SecondaryTypes, FirstReleaseDate: rg.FirstReleaseDate,
-			},
+			ReleaseGroup: rg.group(),
 			ArtistCredit: strings.Join(creditNames, " & "),
 			ArtistNames:  strings.Join(artistNames, " & "),
 		}
@@ -372,10 +363,7 @@ func (d direct) SearchReleases(ctx context.Context, query ReleaseQuery, limit in
 			artistNames = append(artistNames, credit.Artist.Name)
 		}
 		matches = append(matches, ReleaseGroupMatch{
-			ReleaseGroup: ReleaseGroup{
-				MBID: group.ID, Title: group.Title, PrimaryType: group.PrimaryType,
-				SecondaryTypes: group.SecondaryTypes, FirstReleaseDate: group.FirstReleaseDate,
-			},
+			ReleaseGroup: group.group(),
 			ArtistCredit: strings.Join(creditNames, " & "),
 			ArtistNames:  strings.Join(artistNames, " & "),
 		})
@@ -434,10 +422,8 @@ func (recording directRecording) toMatch() RecordingMatch {
 		at, seen := index[rg.ID]
 		if !seen {
 			index[rg.ID] = len(match.ReleaseGroups)
-			group := ReleaseGroup{
-				MBID: rg.ID, Title: rg.Title, PrimaryType: rg.PrimaryType, SecondaryTypes: rg.SecondaryTypes,
-				FirstReleaseDate: release.Date,
-			}
+			group := rg.group()
+			group.FirstReleaseDate = release.Date
 			for _, credit := range release.ArtistCredit {
 				group.ArtistCredit = append(group.ArtistCredit, ArtistCredit{MBID: credit.Artist.ID, Name: credit.Name, ArtistName: credit.Artist.Name})
 			}
@@ -538,10 +524,7 @@ func (d direct) ArtistVideos(ctx context.Context, artistMBID string) (VideoCatal
 				continue
 			}
 			seen[group.ID] = true
-			catalogue.Concerts = append(catalogue.Concerts, ReleaseGroup{
-				MBID: group.ID, Title: group.Title, PrimaryType: group.PrimaryType,
-				SecondaryTypes: group.SecondaryTypes, FirstReleaseDate: group.FirstReleaseDate,
-			})
+			catalogue.Concerts = append(catalogue.Concerts, group.group())
 		}
 		if len(parsed.Releases) < artistReleaseGroupsPageSize || offset+len(parsed.Releases) >= parsed.ReleaseCount {
 			break
@@ -592,6 +575,10 @@ type directBrowseReleaseGroup struct {
 	FirstReleaseDate string   `json:"first-release-date"`
 }
 
+func (rg directBrowseReleaseGroup) group() ReleaseGroup {
+	return ReleaseGroup{MBID: rg.ID, Title: rg.Title, PrimaryType: rg.PrimaryType, SecondaryTypes: rg.SecondaryTypes, FirstReleaseDate: rg.FirstReleaseDate}
+}
+
 // artistReleaseGroupsPageSize is musicbrainz.org's own per-request maximum.
 const artistReleaseGroupsPageSize = 100
 
@@ -619,10 +606,7 @@ func (d direct) ArtistReleaseGroups(ctx context.Context, artistMBID string) ([]R
 			return nil, fmt.Errorf("musicbrainz: artist release groups %s: %w", artistMBID, err)
 		}
 		for _, rg := range parsed.ReleaseGroups {
-			all = append(all, ReleaseGroup{
-				MBID: rg.ID, Title: rg.Title, PrimaryType: rg.PrimaryType,
-				SecondaryTypes: rg.SecondaryTypes, FirstReleaseDate: rg.FirstReleaseDate,
-			})
+			all = append(all, rg.group())
 		}
 		if len(parsed.ReleaseGroups) < artistReleaseGroupsPageSize ||
 			offset+len(parsed.ReleaseGroups) >= parsed.ReleaseGroupCount {
@@ -711,10 +695,7 @@ func (d direct) LabelReleaseGroups(ctx context.Context, labelMBID string) ([]Rel
 				continue
 			}
 			seen[rg.ID] = true
-			all = append(all, ReleaseGroup{
-				MBID: rg.ID, Title: rg.Title, PrimaryType: rg.PrimaryType,
-				SecondaryTypes: rg.SecondaryTypes, FirstReleaseDate: rg.FirstReleaseDate,
-			})
+			all = append(all, rg.group())
 		}
 		if len(parsed.Releases) < artistReleaseGroupsPageSize || offset+len(parsed.Releases) >= parsed.ReleaseCount {
 			break
@@ -735,10 +716,7 @@ func (d direct) CollectionReleaseGroups(ctx context.Context, collectionMBID stri
 			return nil, fmt.Errorf("musicbrainz: collection %s: %w", collectionMBID, err)
 		}
 		for _, rg := range parsed.ReleaseGroups {
-			all = append(all, ReleaseGroup{
-				MBID: rg.ID, Title: rg.Title, PrimaryType: rg.PrimaryType,
-				SecondaryTypes: rg.SecondaryTypes, FirstReleaseDate: rg.FirstReleaseDate,
-			})
+			all = append(all, rg.group())
 		}
 		if len(parsed.ReleaseGroups) < artistReleaseGroupsPageSize || offset+len(parsed.ReleaseGroups) >= parsed.ReleaseGroupCount {
 			break
@@ -847,11 +825,10 @@ func (d direct) ReleaseGroupOf(ctx context.Context, releaseMBID string) (string,
 // at most 25 a page whatever is asked, so the pages are followed by offset.
 const directReleaseBrowseLimit = 100
 
-// directReleaseBrowseMax bounds the releases read for one group: "Red" has 97 (2026-09-25).
+// directReleaseBrowseMax bounds the releases read for one group; a popular album has about a hundred.
 const directReleaseBrowseMax = 200
 
-// Releases implements ReleaseLister: every release of the group, tracklists included, page by
-// page -- one page held only 25 of Red's 97, and missed both 32-track editions.
+// Releases implements ReleaseLister: every release of the group, tracklists included, page by page.
 func (d direct) Releases(ctx context.Context, releaseGroupMBID string) ([]Release, error) {
 	var releases []Release
 	for len(releases) < directReleaseBrowseMax {
@@ -859,9 +836,9 @@ func (d direct) Releases(ctx context.Context, releaseGroupMBID string) ([]Releas
 			Count    int             `json:"release-count"`
 			Releases []directRelease `json:"releases"`
 		}
-		url := fmt.Sprintf("%s/release?release-group=%s&fmt=json&inc=recordings+artist-credits+isrcs+labels+media&limit=%d&offset=%d",
-			d.baseURL, releaseGroupMBID, directReleaseBrowseLimit, len(releases))
-		if err := getJSON(ctx, d.client, url, &parsed); err != nil {
+		requestURL := fmt.Sprintf("%s/release?release-group=%s&fmt=json&inc=recordings+artist-credits+isrcs+labels+media&limit=%d&offset=%d",
+			d.baseURL, url.QueryEscape(releaseGroupMBID), directReleaseBrowseLimit, len(releases))
+		if err := getJSON(ctx, d.client, requestURL, &parsed); err != nil {
 			return nil, fmt.Errorf("musicbrainz: releases of %s: %w", releaseGroupMBID, err)
 		}
 		for _, one := range parsed.Releases {
@@ -937,10 +914,8 @@ func getJSON(ctx context.Context, client *httpx.Client, url string, into any) er
 	return nil
 }
 
-// maxResponseBytes bounds what one lookup can make this process read. The largest
-// real release-with-recordings response is well under this; a provider answering
-// with more is not a release this package can use.
-const maxResponseBytes = 4 << 20
+// maxResponseBytes bounds what one lookup can make this process read; the proxy sends every release of a group at once.
+const maxResponseBytes = 16 << 20
 
 func firstNonNil(values ...*int64) int64 {
 	for _, v := range values {

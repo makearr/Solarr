@@ -405,7 +405,8 @@ func (c Client) Search(ctx context.Context, term string, year int) ([]Hit, error
 		}
 		query.Del("first_air_date_year")
 	}
-	return answer.Results, c.get(ctx, "/search/tv", query, &answer)
+	err := c.get(ctx, "/search/tv", query, &answer)
+	return answer.Results, err
 }
 
 // NewOnNetwork lists the shows that first aired on a network on or after a date (yyyy-MM-dd), newest first.
@@ -416,7 +417,8 @@ func (c Client) NewOnNetwork(ctx context.Context, networkID int64, since string)
 	query := url.Values{
 		"with_networks": {strconv.FormatInt(networkID, 10)}, "sort_by": {"first_air_date.desc"}, "first_air_date.gte": {since},
 	}
-	return answer.Results, c.get(ctx, "/discover/tv", query, &answer)
+	err := c.get(ctx, "/discover/tv", query, &answer)
+	return answer.Results, err
 }
 
 // FindByTVDB resolves a TheTVDB id to TMDB's show; ErrNotFound when TMDB maps none.
@@ -583,15 +585,6 @@ func (c Client) get(ctx context.Context, path string, query url.Values, into any
 		return fmt.Errorf("tmdb: %s: %w", path, err)
 	}
 	defer func() { _ = response.Body.Close() }()
-	switch response.StatusCode {
-	case http.StatusOK:
-	case http.StatusNotFound:
-		return ErrNotFound
-	case http.StatusUnauthorized:
-		return ErrBadKey
-	default:
-		return fmt.Errorf("tmdb: %s: status %d", path, response.StatusCode)
-	}
 	body, err := httpx.ReadLimited(response.Body, maxResponseBytes)
 	if err != nil {
 		return fmt.Errorf("tmdb: %s: read: %w", path, err)

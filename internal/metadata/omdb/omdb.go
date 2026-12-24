@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // ErrNotFound means OMDb knows no film under the id.
@@ -69,7 +71,7 @@ func (c Client) Movie(ctx context.Context, imdb string) (Movie, error) {
 	var movie Movie
 	query := url.Values{"apikey": {c.key()}, "i": {imdb}, "plot": {"full"}}
 	if err := c.http.GetJSON(ctx, c.base+"?"+query.Encode(), maxResponseBytes, &movie); err != nil {
-		return Movie{}, fmt.Errorf("omdb: %w", err)
+		return Movie{}, httpx.ProviderError("omdb", err, ErrNotFound)
 	}
 	if movie.Response != "True" {
 		if strings.Contains(strings.ToLower(movie.ErrorShown), "not found") {
@@ -105,7 +107,7 @@ func (c Client) Season(ctx context.Context, imdb string, number int) (Season, er
 	var season Season
 	query := url.Values{"apikey": {c.key()}, "i": {imdb}, "Season": {strconv.Itoa(number)}}
 	if err := c.http.GetJSON(ctx, c.base+"?"+query.Encode(), maxResponseBytes, &season); err != nil {
-		return Season{}, fmt.Errorf("omdb: %w", err)
+		return Season{}, httpx.ProviderError("omdb", err, ErrNotFound)
 	}
 	if season.Response != "True" {
 		if strings.Contains(strings.ToLower(season.Error), "not found") {

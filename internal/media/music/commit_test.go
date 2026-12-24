@@ -661,7 +661,7 @@ func TestCommitUnit_ReusesArtistPlacementAffinityAcrossUnits(t *testing.T) {
 	best2 := model.Identification{
 		Confidence: 0.95,
 		ExternalID: &model.ExternalID{
-			Provider: "musicbrainz:release-group", ExternalID: "65b491cb-1bd7-4cc3-8558-b552908c67da", Confidence: 0.95,
+			Provider: "musicbrainz:release-group", ExternalID: "e95d13c9-1eee-4c20-8a57-9fcea3e3e696", Confidence: 0.95,
 		},
 	}
 	second, err := committer.CommitUnit(t.Context(), commitSourceRoot, unit2, best2, tags2, commitCategoryID)

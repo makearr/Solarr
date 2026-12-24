@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
+// fakeProvider answers as the httpx client does: anything but a 2xx is an error.
 type fakeProvider struct {
 	mu     sync.Mutex
 	calls  int
@@ -29,6 +30,9 @@ func (f *fakeProvider) Do(_ context.Context, _ *http.Request) (*http.Response, e
 	f.calls++
 	if f.err != nil {
 		return nil, f.err
+	}
+	if f.status != http.StatusOK {
+		return nil, &httpx.StatusError{Provider: "tmdb", Status: f.status}
 	}
 	return &http.Response{StatusCode: f.status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(f.body))}, nil
 }
@@ -63,6 +67,10 @@ func read(t *testing.T, through *metacache.ReadThrough, method, address string) 
 		t.Fatalf("request: %v", err)
 	}
 	response, err := through.Do(httpx.WithPriority(t.Context(), httpx.PriorityBackground), request)
+	var refused *httpx.StatusError
+	if errors.As(err, &refused) {
+		return refused.Status, ""
+	}
 	if err != nil {
 		t.Fatalf("Do %s: %v", address, err)
 	}
@@ -167,9 +175,9 @@ func TestReadThrough_NothingKeptWhenTheProviderFailsOrAnswersOtherThan200(t *tes
 	if _, err := through.Do(t.Context(), request); err == nil {
 		t.Fatal("a failed first read answered without an error")
 	}
-	provider.set(`{"status":"gone"}`, http.StatusNotFound, nil)
-	if status, body := read(t, through, http.MethodGet, address); status != http.StatusNotFound || body != `{"status":"gone"}` {
-		t.Fatalf("got %d %q, want the 404 passed through", status, body)
+	provider.set("", http.StatusNotFound, nil)
+	if status, _ := read(t, through, http.MethodGet, address); status != http.StatusNotFound {
+		t.Fatalf("got %d, want the 404 passed through", status)
 	}
 	provider.set(`{"v":1}`, http.StatusOK, nil)
 	live, _ := http.NewRequestWithContext(metacache.Live(t.Context()), http.MethodGet, address, nil)
@@ -184,15 +192,25 @@ func TestReadThrough_NothingKeptWhenTheProviderFailsOrAnswersOtherThan200(t *tes
 func TestReadThrough_ANotFoundIsKeptForItsOwnShorterTime(t *testing.T) {
 	through, provider, paced := newThrough(t)
 	const address = "https://api.example/3/search/remoteid?q=none"
-	provider.set(`{"status":"gone"}`, http.StatusNotFound, nil)
+	provider.set("", http.StatusNotFound, nil)
 	read(t, through, http.MethodGet, address)
-	if status, body := read(t, through, http.MethodGet, address); status != http.StatusNotFound || body != `{"status":"gone"}` || provider.called() != 1 {
-		t.Fatalf("got %d %q after %d calls, want the kept 404 and one call", status, body, provider.called())
+	if status, _ := read(t, through, http.MethodGet, address); status != http.StatusNotFound || provider.called() != 1 {
+		t.Fatalf("got %d after %d calls, want the kept 404 and one call", status, provider.called())
 	}
 	paced.Advance(metacache.NotFoundFresh + time.Minute)
 	read(t, through, http.MethodGet, address)
 	if provider.called() != 2 {
 		t.Fatalf("%d calls, want 2: a 404 past its time is asked again", provider.called())
+	}
+}
+
+func TestReadThrough_AFailureOtherThanNotFoundIsAskedAgain(t *testing.T) {
+	through, provider, _ := newThrough(t)
+	provider.set("", http.StatusForbidden, nil)
+	read(t, through, http.MethodGet, "https://api.example/3/collection/5")
+	read(t, through, http.MethodGet, "https://api.example/3/collection/5")
+	if provider.called() != 2 {
+		t.Fatalf("%d calls, want 2: only a 404 is kept", provider.called())
 	}
 }
 
@@ -261,5 +279,21 @@ func TestReadThrough_AnEmptyAnswerIsNeverKeptAsTheProvidersWord(t *testing.T) {
 	provider.set(`{"v":1}`, http.StatusOK, nil)
 	if _, body := read(t, through, http.MethodGet, address); body != `{"v":1}` || provider.called() != 2 {
 		t.Fatalf("body %q after %d calls, want the provider asked again and its real answer", body, provider.called())
+	}
+}
+
+func TestReadThrough_ARefusalInsideA200IsPassedOnAndNotKept(t *testing.T) {
+	provider := &fakeProvider{body: `{"error":{}}`, status: http.StatusOK}
+	through := metacache.NewReadThrough(metacache.ReadThroughConfig{
+		Next: provider, Cache: newCache(t), Clock: clock.NewFake(time.Unix(1_700_000_000, 0)), Provider: "wikidata",
+		Refused: func(body []byte) bool { return strings.HasPrefix(string(body), `{"error"`) },
+	})
+	for range 2 {
+		if _, body := read(t, through, http.MethodGet, "https://api.example/w/api.php?ids=Q1"); body != `{"error":{}}` {
+			t.Fatalf("body = %q, want the refusal passed on", body)
+		}
+	}
+	if provider.called() != 2 {
+		t.Errorf("%d calls, want 2: a refusal is asked again", provider.called())
 	}
 }

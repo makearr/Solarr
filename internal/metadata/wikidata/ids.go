@@ -3,6 +3,7 @@ package wikidata
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -79,20 +80,11 @@ func (f Fetcher) itemIDs(ctx context.Context, match, optional string) (WorkIDs, 
 		if value := row["imdb"].Value; imdbPattern.MatchString(value) && ids.IMDb == "" {
 			ids.IMDb = value
 		}
-		if value, err := strconv.ParseInt(row["anilist"].Value, 10, 64); err == nil && !containsID(ids.AniList, value) {
+		if value, err := strconv.ParseInt(row["anilist"].Value, 10, 64); err == nil && !slices.Contains(ids.AniList, value) {
 			ids.AniList = append(ids.AniList, value)
 		}
 	}
 	return ids, ids.QID != "", nil
-}
-
-func containsID(ids []int64, id int64) bool {
-	for _, one := range ids {
-		if one == id {
-			return true
-		}
-	}
-	return false
 }
 
 // isbnPattern is an ISBN-13 or ISBN-10 without hyphens, the only shapes that reach a query.
@@ -108,7 +100,7 @@ func (f Fetcher) BookIDsByISBN(ctx context.Context, isbn string) (WorkIDs, bool,
 	if len(isbn) == 13 {
 		property = "wdt:P212"
 	}
-	rows, err := f.sparql(ctx, `SELECT ?item ?work ?openLibrary ?workOpenLibrary WHERE { ?item `+property+` `+strconv.Quote(isbn)+` .
+	rows, err := f.sparql(ctx, `SELECT ?item ?work ?openLibrary ?workOpenLibrary WHERE { VALUES ?isbn { `+strings.Join(isbnSpellings(isbn), " ")+` } ?item `+property+` ?isbn .
   OPTIONAL { ?item wdt:P629 ?work . OPTIONAL { ?work wdt:P648 ?workOpenLibrary } } OPTIONAL { ?item wdt:P648 ?openLibrary } } LIMIT 20`)
 	if err != nil || len(rows) == 0 {
 		return WorkIDs{}, false, err
@@ -135,6 +127,22 @@ func (f Fetcher) BookIDsByISBN(ctx context.Context, isbn string) (WorkIDs, bool,
 		}
 	}
 	return ids, true, nil
+}
+
+// isbnSpellings are the ways Wikidata may write a bare ISBN, quoted: it keeps the hyphens, and where they stand depends on
+// the publisher, so every place they can stand is asked.
+func isbnSpellings(isbn string) []string {
+	spellings := []string{strconv.Quote(isbn)}
+	prefix, digits, check := isbn[:len(isbn)-10], isbn[len(isbn)-10:len(isbn)-1], isbn[len(isbn)-1:]
+	if prefix != "" {
+		prefix += "-"
+	}
+	for group := 1; group <= 5; group++ {
+		for publisher := group + 1; publisher < len(digits); publisher++ {
+			spellings = append(spellings, strconv.Quote(prefix+digits[:group]+"-"+digits[group:publisher]+"-"+digits[publisher:]+"-"+check))
+		}
+	}
+	return spellings
 }
 
 func normalISBN(isbn string) string {

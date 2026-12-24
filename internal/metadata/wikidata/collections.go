@@ -34,57 +34,50 @@ func (f Fetcher) AlbumFranchises(ctx context.Context, releaseGroups []string) (m
 		if err != nil {
 			return out, err
 		}
+		named, soundtracks := map[string][]Franchise{}, map[string]bool{}
 		for _, row := range rows {
-			id, qid := row["id"].Value, qidOf(row["f"].Value)
-			if !qidPattern.MatchString(qid) {
+			id := row["id"].Value
+			franchises, index := addFranchise(named[id], row)
+			if index < 0 {
 				continue
 			}
-			soundtrack := row["film"].Value != ""
-			franchises := out[id]
-			index := slices.IndexFunc(franchises, func(franchise AlbumFranchise) bool { return franchise.QID == qid })
-			if index < 0 {
-				franchises = append(franchises, AlbumFranchise{Franchise: Franchise{QID: qid, Label: row["fLabel"].Value, Named: true}})
-				index = len(franchises) - 1
+			named[id] = franchises
+			if row["film"].Value != "" {
+				soundtracks[id+"/"+franchises[index].QID] = true
 			}
-			franchises[index].Soundtrack = franchises[index].Soundtrack || soundtrack
-			if parent := qidOf(row["parent"].Value); qidPattern.MatchString(parent) && !slices.Contains(franchises[index].Parents, parent) {
-				franchises[index].Parents = append(franchises[index].Parents, parent)
+		}
+		for id, franchises := range named {
+			for _, franchise := range franchises {
+				out[id] = append(out[id], AlbumFranchise{Franchise: franchise, Soundtrack: soundtracks[id+"/"+franchise.QID]})
 			}
-			out[id] = franchises
 		}
 	}
 	return out, nil
 }
 
-// ReleaseGroupItems answers the Wikidata item of each MusicBrainz release group (P436); an album Wikidata does not know
-// is absent, and one with several items keeps the lowest.
+// ReleaseGroupItems answers the Wikidata item of each MusicBrainz release group (P436).
 func (f Fetcher) ReleaseGroupItems(ctx context.Context, releaseGroups []string) (map[string]string, error) {
-	out := map[string]string{}
-	for _, batch := range quotedBatches(releaseGroups, mbidPattern) {
-		rows, err := f.sparql(ctx, `SELECT ?id ?a WHERE { VALUES ?id { `+batch+` } ?a wdt:P436 ?id . }`)
-		if err != nil {
-			return out, err
-		}
-		for _, row := range rows {
-			if qid := qidOf(row["a"].Value); qidPattern.MatchString(qid) && (out[row["id"].Value] == "" || qid < out[row["id"].Value]) {
-				out[row["id"].Value] = qid
-			}
-		}
-	}
-	return out, nil
+	return f.itemsByMBID(ctx, "P436", releaseGroups)
 }
 
-// MusicSeriesItems answers the Wikidata item of each MusicBrainz series (P1407); one Wikidata does not know is absent.
+// MusicSeriesItems answers the Wikidata item of each MusicBrainz series (P1407).
 func (f Fetcher) MusicSeriesItems(ctx context.Context, seriesMBIDs []string) (map[string]string, error) {
+	return f.itemsByMBID(ctx, "P1407", seriesMBIDs)
+}
+
+// itemsByMBID answers the item each MusicBrainz id names through property; an id Wikidata does not know is absent, and
+// one several items claim keeps the lowest.
+func (f Fetcher) itemsByMBID(ctx context.Context, property string, mbids []string) (map[string]string, error) {
 	out := map[string]string{}
-	for _, batch := range quotedBatches(seriesMBIDs, mbidPattern) {
-		rows, err := f.sparql(ctx, `SELECT ?id ?s WHERE { VALUES ?id { `+batch+` } ?s wdt:P1407 ?id . }`)
+	for _, batch := range quotedBatches(mbids, mbidPattern) {
+		rows, err := f.sparql(ctx, `SELECT ?id ?item WHERE { VALUES ?id { `+batch+` } ?item wdt:`+property+` ?id . }`)
 		if err != nil {
 			return out, err
 		}
 		for _, row := range rows {
-			if qid := qidOf(row["s"].Value); qidPattern.MatchString(qid) && (out[row["id"].Value] == "" || qid < out[row["id"].Value]) {
-				out[row["id"].Value] = qid
+			id, qid := row["id"].Value, qidOf(row["item"].Value)
+			if qidPattern.MatchString(qid) && (out[id] == "" || qid < out[id]) {
+				out[id] = qid
 			}
 		}
 	}

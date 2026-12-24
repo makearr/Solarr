@@ -55,8 +55,8 @@ func TestAlbumFranchisesTellTheSoundtrackRouteFromTheAlbumsOwn(t *testing.T) {
 
 func TestMusicSeriesItemsKeepTheLowestItemOfASeries(t *testing.T) {
 	transport := &fixedTransport{body: `{"results":{"bindings":[
-	  {"id":{"value":"` + albumOne + `"},"s":{"value":"http://www.wikidata.org/entity/Q71"}},
-	  {"id":{"value":"` + albumOne + `"},"s":{"value":"http://www.wikidata.org/entity/Q70"}}]}}`}
+	  {"id":{"value":"` + albumOne + `"},"item":{"value":"http://www.wikidata.org/entity/Q71"}},
+	  {"id":{"value":"` + albumOne + `"},"item":{"value":"http://www.wikidata.org/entity/Q70"}}]}}`}
 	found, err := fixedFetcher(t, transport).MusicSeriesItems(t.Context(), []string{albumOne})
 	if err != nil {
 		t.Fatal(err)

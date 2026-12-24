@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
@@ -85,14 +86,7 @@ func (m Media) ScoreVotes() int {
 func (m Media) Titles() []string {
 	var names []string
 	for _, name := range append([]string{m.Title.Romaji, m.Title.English, m.Title.Native}, m.Synonyms...) {
-		if name == "" {
-			continue
-		}
-		duplicate := false
-		for _, have := range names {
-			duplicate = duplicate || have == name
-		}
-		if !duplicate {
+		if name != "" && !slices.Contains(names, name) {
 			names = append(names, name)
 		}
 	}
@@ -122,8 +116,7 @@ func (c Client) ask(ctx context.Context, question string, variables map[string]a
 	request.Header.Set("Accept", "application/json")
 	response, err := c.http.Do(ctx, request)
 	if err != nil {
-		var refused *httpx.StatusError
-		if errors.As(err, &refused) && refused.Status == http.StatusNotFound {
+		if httpx.IsNotFound(err) {
 			return nil, ErrNotFound
 		}
 		return nil, err

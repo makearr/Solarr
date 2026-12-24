@@ -6,7 +6,6 @@ package googlebooks
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -185,12 +184,5 @@ func (c Client) get(ctx context.Context, path string, query url.Values, into any
 	if len(query) > 0 {
 		address += "?" + query.Encode()
 	}
-	err := c.http.GetJSON(ctx, address, maxResponseBytes, into)
-	switch {
-	case errors.Is(err, httpx.ErrNotFound):
-		return ErrNotFound
-	case err != nil:
-		return fmt.Errorf("googlebooks: %w", err)
-	}
-	return nil
+	return httpx.ProviderError("googlebooks", c.http.GetJSON(ctx, address, maxResponseBytes, into), ErrNotFound)
 }

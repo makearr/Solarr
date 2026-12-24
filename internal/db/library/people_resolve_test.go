@@ -35,7 +35,7 @@ func TestResolvePerson_CreatesOnceAndReusesOnASecondCall(t *testing.T) {
 		Provider: "musicbrainz:artist", ExternalID: "artist-1",
 		Person: library.PersonIdentity{
 			Name: "Vutu Doci", Kind: "Person",
-			Gender: "Female", Country: "GB", Born: "1958-07-30",
+			Gender: "Female", Country: "GB", Born: "1950-01-02",
 		},
 	}
 

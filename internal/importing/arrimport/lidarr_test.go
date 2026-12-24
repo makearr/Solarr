@@ -77,8 +77,8 @@ func TestLidarrClient_SystemStatusSendsTheAPIKeyHeader(t *testing.T) {
 func TestLidarrClient_ArtistsDecodesTheRealResponseShape(t *testing.T) {
 	transport := &fakeTransport{responses: map[string]fakeResponse{
 		"http://lidarr.local/api/v1/artist": {status: 200, body: `[
-			{"id":1,"artistName":"Vutu Doci","sortName":"Bush, Vutu",
-			 "foreignArtistId":"3c8e8b8c-102c-4cc0-83e8-a5b4bc430b97",
+			{"id":1,"artistName":"Vutu Doci","sortName":"Doci, Vutu",
+			 "foreignArtistId":"db337408-8092-47c5-8035-1a95439e8c24",
 			 "monitored":true,"rootFolderPath":"/music","qualityProfileId":1,"tags":[1,2]}
 		]`},
 	}}
@@ -92,7 +92,7 @@ func TestLidarrClient_ArtistsDecodesTheRealResponseShape(t *testing.T) {
 		t.Fatalf("got %d artists, want 1", len(artists))
 	}
 	got := artists[0]
-	if got.ArtistName != "Vutu Doci" || got.ForeignArtistID != "3c8e8b8c-102c-4cc0-83e8-a5b4bc430b97" ||
+	if got.ArtistName != "Vutu Doci" || got.ForeignArtistID != "db337408-8092-47c5-8035-1a95439e8c24" ||
 		!got.Monitored || got.RootFolderPath != "/music" || len(got.Tags) != 2 {
 		t.Errorf("artist = %+v, want the full decoded shape", got)
 	}

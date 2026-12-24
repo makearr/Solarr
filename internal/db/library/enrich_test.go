@@ -73,8 +73,8 @@ func TestRefineEdition_UpdatesTheEditionRow(t *testing.T) {
 	year := int64(1997)
 	runtime := int64(2820000)
 	err := identity.RefineEdition(t.Context(), firstSeen.Unix(), editionID, workID, nil, "", "", library.EditionRefinement{
-		Kind: "official", Year: &year, Format: "CD", CatalogueNumber: "CDNODATA02",
-		Barcode: "724385502125", RuntimeMs: &runtime,
+		Kind: "official", Year: &year, Format: "CD", CatalogueNumber: "CAT-0002",
+		Barcode: "5000000000012", RuntimeMs: &runtime,
 	}, nil)
 	if err != nil {
 		t.Fatalf("RefineEdition: %v", err)
@@ -84,7 +84,7 @@ func TestRefineEdition_UpdatesTheEditionRow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetEdition: %v", err)
 	}
-	if edition.Kind != "official" || edition.Format.String != "CD" || edition.CatalogueNumber.String != "CDNODATA02" {
+	if edition.Kind != "official" || edition.Format.String != "CD" || edition.CatalogueNumber.String != "CAT-0002" {
 		t.Errorf("edition = %+v, want the refined fields", edition)
 	}
 	if !edition.Year.Valid || edition.Year.Int64 != 1997 {
@@ -295,7 +295,7 @@ func TestRefineEdition_CreatesPartsAndLinksTheirExternalID(t *testing.T) {
 			{
 				MediaRef: "disc1:track1", SortKey: "00010001", Title: "Sesoge", RuntimeMs: &runtime,
 				ExternalID: &library.PartExternalID{
-					Provider: "musicbrainz:recording", ExternalID: "1509e192-0467-437e-80d9-138f3222fd39", Confidence: 1.0,
+					Provider: "musicbrainz:recording", ExternalID: "04f5ec2b-3222-4ab9-82eb-989f27b4287b", Confidence: 1.0,
 				},
 			},
 		})
@@ -312,7 +312,7 @@ func TestRefineEdition_CreatesPartsAndLinksTheirExternalID(t *testing.T) {
 	}
 
 	byExternal, err := queries.FindPartsByExternalID(t.Context(), librarydb.FindPartsByExternalIDParams{
-		Provider: "musicbrainz:recording", ExternalID: "1509e192-0467-437e-80d9-138f3222fd39",
+		Provider: "musicbrainz:recording", ExternalID: "04f5ec2b-3222-4ab9-82eb-989f27b4287b",
 	})
 	if err != nil {
 		t.Fatalf("FindPartsByExternalID: %v", err)

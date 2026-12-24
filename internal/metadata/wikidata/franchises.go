@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,17 +34,20 @@ type Franchise struct {
 	Parents []string
 }
 
+// sparqlRow is one row of an answer by variable name; a variable without a value is absent.
+type sparqlRow map[string]sparqlValue
+
+type sparqlValue struct {
+	Value string `json:"value"`
+}
+
 type sparqlResponse struct {
 	Results struct {
-		Bindings []map[string]struct {
-			Value string `json:"value"`
-		} `json:"bindings"`
+		Bindings []sparqlRow `json:"bindings"`
 	} `json:"results"`
 }
 
-func (f Fetcher) sparql(ctx context.Context, query string) ([]map[string]struct {
-	Value string `json:"value"`
-}, error) {
+func (f Fetcher) sparql(ctx context.Context, query string) ([]sparqlRow, error) {
 	address := sparqlEndpoint + "?" + url.Values{"query": {query}, "format": {"json"}}.Encode()
 	for attempt := 0; ; attempt++ {
 		var answer sparqlResponse
@@ -64,5 +68,23 @@ func (f Fetcher) sparql(ctx context.Context, query string) ([]map[string]struct 
 
 // sparqlRetryWaits are the pauses before each further try of a query the service refused while overloaded.
 var sparqlRetryWaits = []time.Duration{5 * time.Second, 15 * time.Second, 30 * time.Second}
+
+// addFranchise lists the franchise a row names once, with every parent its rows carry; the index is where it stands, -1 when
+// the row names none.
+func addFranchise(list []Franchise, row sparqlRow) ([]Franchise, int) {
+	qid := qidOf(row["f"].Value)
+	if !qidPattern.MatchString(qid) {
+		return list, -1
+	}
+	index := slices.IndexFunc(list, func(franchise Franchise) bool { return franchise.QID == qid })
+	if index < 0 {
+		list = append(list, Franchise{QID: qid, Label: row["fLabel"].Value, Named: true})
+		index = len(list) - 1
+	}
+	if parent := qidOf(row["parent"].Value); qidPattern.MatchString(parent) && !slices.Contains(list[index].Parents, parent) {
+		list[index].Parents = append(list[index].Parents, parent)
+	}
+	return list, index
+}
 
 func qidOf(entityURL string) string { return entityURL[strings.LastIndex(entityURL, "/")+1:] }

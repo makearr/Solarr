@@ -69,7 +69,7 @@ func (s *subtitleProviders) provider(key, credentials string) (subtitleprovider.
 	var err error
 	switch key {
 	case settings.SubtitleOpenSubtitles:
-		built, err = subtitleprovider.NewOpenSubtitles(client, credentials, agent)
+		built, err = subtitleprovider.NewOpenSubtitles(client, credentials, agent, clock.NewSystem().Now)
 	case settings.SubtitleSubdl:
 		built, err = subtitleprovider.NewSubdl(client, credentials, agent)
 	case settings.SubtitleSubsource:

@@ -158,3 +158,36 @@ func TestAuthorProductsKeepsOnlyTitlesCreditingTheAuthor(t *testing.T) {
 		t.Errorf("asked %s, want an author-only query", transport.asked[0])
 	}
 }
+
+// down answers every request with one status.
+type down int
+
+func (d down) RoundTrip(request *http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: int(d), Header: make(http.Header), Body: io.NopCloser(strings.NewReader("{}")), Request: request}, nil
+}
+
+func TestBookTellsAStoreThatFailedFromABookNoStoreHas(t *testing.T) {
+	if _, err := client(t, down(http.StatusForbidden), "us").Book(t.Context(), "B000000001"); err == nil || errors.Is(err, audible.ErrNotFound) {
+		t.Errorf("refused: err = %v, want the failure", err)
+	}
+	if _, err := client(t, down(http.StatusNotFound), "us").Book(t.Context(), "B000000001"); !errors.Is(err, audible.ErrNotFound) {
+		t.Errorf("unknown: err = %v, want ErrNotFound", err)
+	}
+}
+
+// hosts answers each host with its own status.
+type hosts map[string]int
+
+func (h hosts) RoundTrip(request *http.Request) (*http.Response, error) {
+	status := http.StatusNotFound
+	if own, ok := h[request.URL.Host]; ok {
+		status = own
+	}
+	return down(status).RoundTrip(request)
+}
+
+func TestBookUnknownToOneSourceWhileTheStoreFailsIsNotCalledUnknown(t *testing.T) {
+	if _, err := client(t, hosts{"api.audible.com": http.StatusForbidden}, "us").Book(t.Context(), "B000000001"); err == nil || errors.Is(err, audible.ErrNotFound) {
+		t.Errorf("err = %v, want the store's failure", err)
+	}
+}

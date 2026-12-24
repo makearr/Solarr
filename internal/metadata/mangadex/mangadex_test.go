@@ -36,11 +36,7 @@ func (a answer) RoundTrip(request *http.Request) (*http.Response, error) {
 	return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
 }
 
-func newClient(requests *[]string) mangadex.Client {
-	fake := clock.NewFakeAtEpoch()
-	return mangadex.New(httpx.NewClient(fake, httpx.NewGuard(nil, nil, nil), httpx.NewLimiter(fake, httpx.Config{Defaults: httpx.Limits{}}, httpx.NoJitter),
-		httpx.NewBreaker(fake, httpx.BreakerConfig{FailureThreshold: 100, Cooldown: time.Minute}), httpx.ClientConfig{Provider: "mangadex", UserAgent: "test", Transport: answer{requests}}))
-}
+func newClient(requests *[]string) mangadex.Client { return clientOf(answer{requests}) }
 
 func TestSearchAndMangaCarryLinksAndRating(t *testing.T) {
 	var requests []string
@@ -75,5 +71,44 @@ func TestCoversSkipEntriesWithoutAFile(t *testing.T) {
 	want := []mangadex.Cover{{Volume: "1", Locale: "ja", URL: "https://uploads.mangadex.org/covers/11111111-2222-3333-4444-555555555555/a.jpg"}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("covers = %+v, %v", got, err)
+	}
+}
+
+type bodies func(request *http.Request) string
+
+func (b bodies) RoundTrip(request *http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(b(request))), Request: request}, nil
+}
+
+func clientOf(transport http.RoundTripper) mangadex.Client {
+	fake := clock.NewFakeAtEpoch()
+	return mangadex.New(httpx.NewClient(fake, httpx.NewGuard(nil, nil, nil), httpx.NewLimiter(fake, httpx.Config{Defaults: httpx.Limits{}}, httpx.NoJitter),
+		httpx.NewBreaker(fake, httpx.BreakerConfig{FailureThreshold: 100, Cooldown: time.Minute}), httpx.ClientConfig{Provider: "mangadex", UserAgent: "test", Transport: transport}))
+}
+
+func TestAnEmptyMapWrittenAsAListIsRead(t *testing.T) {
+	c := clientOf(bodies(func(*http.Request) string {
+		return `{"data":{"id":"m1","attributes":{"title":{"en":"The Silent Tide"},"description":[],"links":[]}}}`
+	}))
+	if got, err := c.Manga(t.Context(), "m1"); err != nil || got.Title != "The Silent Tide" || got.Description != "" || len(got.Links) != 0 {
+		t.Errorf("Manga = %+v, %v; want it read without description and links", got, err)
+	}
+}
+
+func TestCoversFollowThePages(t *testing.T) {
+	var offsets []string
+	c := clientOf(bodies(func(request *http.Request) string {
+		offset := request.URL.Query().Get("offset")
+		offsets = append(offsets, offset)
+		count := 100
+		if offset != "0" {
+			count = 3
+		}
+		row := `{"attributes":{"volume":"1","fileName":"a.jpg","locale":"ja"}}`
+		return `{"data":[` + strings.TrimSuffix(strings.Repeat(row+",", count), ",") + `],"total":103}`
+	}))
+	got, err := c.Covers(t.Context(), "m1")
+	if err != nil || len(got) != 103 || !reflect.DeepEqual(offsets, []string{"0", "100"}) {
+		t.Errorf("%d covers, offsets %v, %v; want 103 over two pages", len(got), offsets, err)
 	}
 }

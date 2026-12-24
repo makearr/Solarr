@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // ErrNotFound means iTunes knows no audiobook under that id.
@@ -84,7 +86,7 @@ func (c Client) Search(ctx context.Context, title, author string, limit int) ([]
 	query := url.Values{"term": {strings.TrimSpace(title + " " + author)}, "media": {"audiobook"}, "entity": {"audiobook"}, "limit": {strconv.Itoa(limit)}}
 	var found answer
 	if err := c.http.GetJSON(ctx, c.base+"/search?"+query.Encode(), maxResponseBytes, &found); err != nil {
-		return nil, err
+		return nil, httpx.ProviderError("itunes", err, ErrNotFound)
 	}
 	return found.Results, nil
 }
@@ -93,7 +95,7 @@ func (c Client) Search(ctx context.Context, title, author string, limit int) ([]
 func (c Client) Lookup(ctx context.Context, id int64) (Audiobook, error) {
 	var found answer
 	if err := c.http.GetJSON(ctx, c.base+"/lookup?id="+strconv.FormatInt(id, 10)+"&entity=audiobook", maxResponseBytes, &found); err != nil {
-		return Audiobook{}, err
+		return Audiobook{}, httpx.ProviderError("itunes", err, ErrNotFound)
 	}
 	if len(found.Results) == 0 {
 		return Audiobook{}, ErrNotFound
@@ -122,7 +124,7 @@ type albumAnswer struct {
 func (c Client) AlbumByUPC(ctx context.Context, upc string) (Album, error) {
 	var found albumAnswer
 	if err := c.http.GetJSON(ctx, c.base+"/lookup?entity=album&upc="+url.QueryEscape(strings.TrimSpace(upc)), maxResponseBytes, &found); err != nil {
-		return Album{}, err
+		return Album{}, httpx.ProviderError("itunes", err, ErrNotFound)
 	}
 	for _, album := range found.Results {
 		if album.Artwork100 != "" {

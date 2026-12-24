@@ -3,7 +3,6 @@ package wikidata
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -75,14 +74,7 @@ func (f Fetcher) tiesBatch(ctx context.Context, property string, ids []string, r
 		}
 		ties := out[ref]
 		if row["named"].Value == "1" {
-			index := slices.IndexFunc(ties.Franchises, func(franchise Franchise) bool { return franchise.QID == qid })
-			if index < 0 {
-				ties.Franchises = append(ties.Franchises, Franchise{QID: qid, Label: row["fLabel"].Value, Named: true})
-				index = len(ties.Franchises) - 1
-			}
-			if parent := qidOf(row["parent"].Value); qidPattern.MatchString(parent) && !slices.Contains(ties.Franchises[index].Parents, parent) {
-				ties.Franchises[index].Parents = append(ties.Franchises[index].Parents, parent)
-			}
+			ties.Franchises, _ = addFranchise(ties.Franchises, row)
 		} else if row["tvdb"].Value != "" || row["tmdb"].Value != "" {
 			ties.Related = mergeSeries(ties.Related, seriesOf(row, qid, row["fLabel"].Value))
 		}
@@ -120,9 +112,7 @@ func (f Fetcher) FranchiseMembers(ctx context.Context, qids []string) (map[strin
 	return out, nil
 }
 
-func seriesOf(row map[string]struct {
-	Value string `json:"value"`
-}, qid, label string) FranchiseSeries {
+func seriesOf(row sparqlRow, qid, label string) FranchiseSeries {
 	entry := FranchiseSeries{QID: qid, Label: label}
 	entry.TVDB, _ = strconv.ParseInt(row["tvdb"].Value, 10, 64)
 	entry.TMDB, _ = strconv.ParseInt(row["tmdb"].Value, 10, 64)

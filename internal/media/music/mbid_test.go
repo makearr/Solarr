@@ -9,10 +9,10 @@ import (
 )
 
 const (
-	releaseGroupMBID = "2a6bec3f-b635-464a-8072-f462e388ab05"
-	releaseMBID      = "b330cb50-d587-4928-8cfe-08561c1c7791"
-	recordingMBID    = "78307c86-75a3-4695-8c83-90f4ed301f8b"
-	artistMBID       = "35264db6-189f-40c5-8f04-f3b1a3f1e6d1"
+	releaseGroupMBID = "49e5a381-3297-4e76-867b-7b5ddc80d5f9"
+	releaseMBID      = "1216ead3-af90-4eb0-84fc-d281fa12f457"
+	recordingMBID    = "fff21c66-35d8-4d04-83d5-4759ab2260b0"
+	artistMBID       = "b46e0921-ddad-4eac-8e02-7186ff4b10f2"
 )
 
 func TestReadMBIDs_ReadsEveryLevelFromVorbisNames(t *testing.T) {
@@ -71,7 +71,7 @@ func TestReadMBIDs_RejectsAnythingThatIsNotAnMBID(t *testing.T) {
 }
 
 func TestReadMBIDs_NormalisesCaseAndSurroundingSpace(t *testing.T) {
-	tags := mediatool.Tags{"musicbrainz_releasegroupid": "  2A6BEC3F-B635-464A-8072-F462E388AB05 "}
+	tags := mediatool.Tags{"musicbrainz_releasegroupid": "  49E5A381-3297-4E76-867B-7B5DDC80D5F9 "}
 	if got := music.ReadMBIDs(tags).ReleaseGroup; got != releaseGroupMBID {
 		t.Errorf("ReleaseGroup = %q, want the lowercased %q", got, releaseGroupMBID)
 	}
@@ -80,7 +80,7 @@ func TestReadMBIDs_NormalisesCaseAndSurroundingSpace(t *testing.T) {
 // A collaboration carries several artist ids in one tag, and ffprobe hands back the
 // joined string.
 func TestReadMBIDs_SplitsAMultiValuedArtistTag(t *testing.T) {
-	second := "d9311fda-65b8-4825-820c-9d6235d961c2"
+	second := "caf04d7b-bdde-4f3e-8af3-6a1c03d690bd"
 	for separator, joined := range map[string]string{
 		"slash":     artistMBID + "/" + second,
 		"semicolon": artistMBID + "; " + second,

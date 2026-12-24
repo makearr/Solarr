@@ -6,7 +6,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"net/url"
 	"slices"
 	"strconv"
@@ -131,14 +130,7 @@ func (c Client) get(ctx context.Context, path, id string, into any) error {
 	if !c.Configured() || id == "" {
 		return ErrNotFound
 	}
-	err := c.http.GetJSON(ctx, c.base+path+url.PathEscape(id)+"?"+url.Values{"api_key": {c.key()}}.Encode(), maxResponseBytes, into)
-	switch {
-	case errors.Is(err, httpx.ErrNotFound):
-		return ErrNotFound
-	case err != nil:
-		return fmt.Errorf("fanart: %w", err)
-	}
-	return nil
+	return httpx.ProviderError("fanart", c.http.GetJSON(ctx, c.base+path+url.PathEscape(id)+"?"+url.Values{"api_key": {c.key()}}.Encode(), maxResponseBytes, into), ErrNotFound)
 }
 
 // Best is the picture most worth showing: English or without text first, then the most liked.

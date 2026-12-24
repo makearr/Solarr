@@ -263,7 +263,7 @@ func TestManualCommitter_CommitHeldRefusesWhenTheUnitChangedSinceInspection(t *t
 // each unit back to its own group by position in ascending id order, the
 // same order WALK originally emitted and persisted them in.
 func TestManualCommitter_CommitHeldPlacesTheCorrectSiblingWhenUnitsShareADirectory(t *testing.T) {
-	const otherReleaseGroupMBID = "8c08f153-7820-4e0d-89ba-12c034eb022a"
+	const otherReleaseGroupMBID = "12da0d0b-fcd0-499d-847f-d977177a2f87"
 	fx := newFixture(t)
 	write := func(relPath string) {
 		writeFile(t, fx.fsys, filepath.Join(root, relPath), 200*1024)
@@ -329,7 +329,7 @@ func TestManualCommitter_CommitHeldPlacesTheCorrectSiblingWhenUnitsShareADirecto
 // sharedFolderSession walks a flat folder of two albums and holds both as units sharing one folder.
 func sharedFolderSession(t *testing.T) (fx *fixture, units []library.Unit) {
 	t.Helper()
-	const otherReleaseGroupMBID = "8c08f153-7820-4e0d-89ba-12c034eb022a"
+	const otherReleaseGroupMBID = "12da0d0b-fcd0-499d-847f-d977177a2f87"
 	fx = newFixture(t)
 	for _, name := range []string{"01 First", "02 Second", "01 Third", "02 Fourth"} {
 		writeFile(t, fx.fsys, filepath.Join(root, "Messy", name+".flac"), 200*1024)

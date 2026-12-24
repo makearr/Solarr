@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 const openSubtitlesBase = "https://api.opensubtitles.com/api/v1"
@@ -23,25 +26,31 @@ type OpenSubtitles struct {
 	password  string
 	userAgent string
 
-	mu    sync.Mutex
-	token string
-	host  string
+	now func() time.Time
+
+	mu       sync.Mutex
+	token    string
+	host     string
+	loggedIn time.Time
 }
 
+// tokenLife is shorter than the day a token is valid for: a refused one opens the provider's breaker.
+const tokenLife = 12 * time.Hour
+
 // NewOpenSubtitles builds the provider from the stored credentials "api key:username:password".
-func NewOpenSubtitles(doer Doer, credentials, userAgent string) (*OpenSubtitles, error) {
+func NewOpenSubtitles(doer Doer, credentials, userAgent string, now func() time.Time) (*OpenSubtitles, error) {
 	parts := strings.SplitN(credentials, ":", 3)
 	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" {
 		return nil, fmt.Errorf("%w: OpenSubtitles needs api key:username:password", ErrUnauthorized)
 	}
-	return &OpenSubtitles{doer: doer, base: openSubtitlesBase, apiKey: parts[0], username: parts[1], password: parts[2], userAgent: userAgent}, nil
+	return &OpenSubtitles{doer: doer, base: openSubtitlesBase, apiKey: parts[0], username: parts[1], password: parts[2], userAgent: userAgent, now: now}, nil
 }
 
 // Key names the provider.
 func (*OpenSubtitles) Key() string { return "opensubtitles" }
 
 func (o *OpenSubtitles) request(ctx context.Context, method, address string, body any, token string) (*http.Request, error) {
-	var reader *bytes.Reader
+	var reader io.Reader
 	if body != nil {
 		encoded, err := json.Marshal(body)
 		if err != nil {
@@ -49,13 +58,7 @@ func (o *OpenSubtitles) request(ctx context.Context, method, address string, bod
 		}
 		reader = bytes.NewReader(encoded)
 	}
-	var request *http.Request
-	var err error
-	if reader != nil {
-		request, err = http.NewRequestWithContext(ctx, method, address, reader)
-	} else {
-		request, err = http.NewRequestWithContext(ctx, method, address, nil)
-	}
+	request, err := http.NewRequestWithContext(ctx, method, address, reader)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +78,7 @@ func (o *OpenSubtitles) request(ctx context.Context, method, address string, bod
 func (o *OpenSubtitles) login(ctx context.Context) (token, base string, err error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.token != "" {
+	if o.token != "" && o.now().Sub(o.loggedIn) < tokenLife {
 		return o.token, o.host, nil
 	}
 	request, err := o.request(ctx, http.MethodPost, o.base+"/login", map[string]string{"username": o.username, "password": o.password}, "")
@@ -93,18 +96,22 @@ func (o *OpenSubtitles) login(ctx context.Context) (token, base string, err erro
 	if err := json.Unmarshal(raw, &answer); err != nil || answer.Token == "" {
 		return "", "", fmt.Errorf("%w: OpenSubtitles gave no token", ErrUnauthorized)
 	}
-	o.token, o.host = answer.Token, o.base
+	o.token, o.host, o.loggedIn = answer.Token, o.base, o.now()
 	if answer.BaseURL != "" && !strings.Contains(answer.BaseURL, "/") {
 		o.host = "https://" + answer.BaseURL + "/api/v1"
 	}
 	return o.token, o.host, nil
 }
 
-// forget drops the token so the next call logs in again; a token expires after a day.
-func (o *OpenSubtitles) forget() {
-	o.mu.Lock()
-	o.token = ""
-	o.mu.Unlock()
+// call sends an authorised request; a refusal drops the token, so the next call logs in again.
+func (o *OpenSubtitles) call(ctx context.Context, request *http.Request) ([]byte, error) {
+	raw, err := fetch(ctx, o.doer, request, maxResponseBytes)
+	if errors.Is(err, ErrUnauthorized) {
+		o.mu.Lock()
+		o.token = ""
+		o.mu.Unlock()
+	}
+	return raw, err
 }
 
 type openSubtitlesFile struct {
@@ -154,20 +161,22 @@ func (o *OpenSubtitles) Search(ctx context.Context, query Query) ([]Candidate, e
 	if query.IMDb == 0 && query.TMDb == 0 && query.Title != "" {
 		values.Set("query", query.Title)
 	}
-	if query.Year > 0 {
-		values.Set("year", strconv.Itoa(query.Year))
-	}
-	values.Set("type", "movie")
 	if query.IsEpisode() {
 		values.Set("type", "episode")
 		values.Set("season_number", strconv.Itoa(query.Season))
 		values.Set("episode_number", strconv.Itoa(query.Episode))
+	} else {
+		values.Set("type", "movie")
+		// Only for a film: the API compares an episode's own year, and the query knows the series' first.
+		if query.Year > 0 {
+			values.Set("year", strconv.Itoa(query.Year))
+		}
 	}
 	request, err := o.request(ctx, http.MethodGet, base+"/subtitles?"+values.Encode(), nil, token)
 	if err != nil {
 		return nil, err
 	}
-	raw, err := fetch(ctx, o.doer, request, maxResponseBytes)
+	raw, err := o.call(ctx, request)
 	if err != nil {
 		return nil, err
 	}
@@ -207,11 +216,8 @@ func (o *OpenSubtitles) Download(ctx context.Context, candidate Candidate) (Subt
 	if err != nil {
 		return Subtitle{}, err
 	}
-	raw, err := fetch(ctx, o.doer, request, maxResponseBytes)
+	raw, err := o.call(ctx, request)
 	if err != nil {
-		if isUnauthorized(err) {
-			o.forget()
-		}
 		return Subtitle{}, err
 	}
 	var answer struct {

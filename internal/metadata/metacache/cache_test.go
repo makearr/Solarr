@@ -45,7 +45,7 @@ func newCache(t *testing.T) metacache.Cache {
 func TestCache_MissReportsErrNotFound(t *testing.T) {
 	cache := newCache(t)
 
-	_, err := cache.Get(t.Context(), "release", "04e9a8bd-175f-44a1-83a0-17d5e9fbd116")
+	_, err := cache.Get(t.Context(), "release", "f942644a-ab65-421d-88dd-560e55701a8d")
 	if !errors.Is(err, metacache.ErrNotFound) {
 		t.Fatalf("Get on an empty cache = %v, want ErrNotFound", err)
 	}

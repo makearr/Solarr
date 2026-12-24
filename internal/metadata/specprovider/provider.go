@@ -18,6 +18,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/extract"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 const (
@@ -97,7 +98,7 @@ func (p *Provider) Search(ctx context.Context, query Query) ([]Record, error) {
 	variables := p.variables()
 	variables.Keywords = query.Title
 	variables.Query = map[string]string{"Title": query.Title, "Year": query.Year, "Language": query.Language}
-	return p.cached(ctx, "search", "search\x00"+query.Title+"\x00"+query.Year+"\x00"+query.Language, func() ([]Record, error) {
+	return p.cached("search", "search\x00"+query.Title+"\x00"+query.Year+"\x00"+query.Language, func() ([]Record, error) {
 		return p.run(ctx, p.def.Search, variables, true)
 	})
 }
@@ -118,7 +119,7 @@ func (p *Provider) one(ctx context.Context, op *Operation, id string) (Record, e
 	}
 	variables := p.variables()
 	variables.ID = id
-	records, err := p.cached(ctx, "item", fmt.Sprintf("item\x00%p\x00%s", op, id), func() ([]Record, error) {
+	records, err := p.cached("item", fmt.Sprintf("item\x00%p\x00%s", op, id), func() ([]Record, error) {
 		return p.run(ctx, op, variables, false)
 	})
 	if err != nil {
@@ -247,20 +248,9 @@ func (p *Provider) fetch(ctx context.Context, spec Request, response string, var
 	defer cancel()
 	reply, err := p.http.Do(ctx, request.WithContext(ctx))
 	if err != nil {
-		// The cause is kept without the address: a query may carry a secret.
-		return answer{}, &Error{Code: CodeBlocked, Err: errors.New(redactAddress(err))}
+		return answer{}, requestError(err)
 	}
 	defer func() { _ = reply.Body.Close() }()
-	switch {
-	case reply.StatusCode == http.StatusNotFound:
-		return answer{}, &Error{Code: CodeNotFound}
-	case reply.StatusCode == http.StatusUnauthorized || reply.StatusCode == http.StatusForbidden:
-		return answer{}, &Error{Code: CodeUnauthorised}
-	case reply.StatusCode == http.StatusTooManyRequests:
-		return answer{}, &Error{Code: CodeRateLimited}
-	case reply.StatusCode < 200 || reply.StatusCode > 299:
-		return answer{}, &Error{Code: CodeBadAnswer, Err: fmt.Errorf("status %d", reply.StatusCode)}
-	}
 	body, err := io.ReadAll(io.LimitReader(reply.Body, maxAnswerBytes+1))
 	if err != nil {
 		return answer{}, &Error{Code: CodeBadAnswer, Err: errors.New("the answer could not be read")}
@@ -269,6 +259,23 @@ func (p *Provider) fetch(ctx context.Context, spec Request, response string, var
 		return answer{}, &Error{Code: CodeBadAnswer, Err: fmt.Errorf("the answer is over %d bytes", maxAnswerBytes)}
 	}
 	return decode(body, cmpResponse(response))
+}
+
+// requestError is the reason a request got no answer. The cause is kept without the address: a query may carry a secret.
+func requestError(err error) *Error {
+	var refused *httpx.StatusError
+	if !errors.As(err, &refused) {
+		return &Error{Code: CodeBlocked, Err: errors.New(redactAddress(err))}
+	}
+	switch refused.Status {
+	case http.StatusNotFound, http.StatusGone:
+		return &Error{Code: CodeNotFound}
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return &Error{Code: CodeUnauthorised}
+	case http.StatusTooManyRequests:
+		return &Error{Code: CodeRateLimited}
+	}
+	return &Error{Code: CodeBadAnswer, Err: fmt.Errorf("status %d", refused.Status)}
 }
 
 func cmpResponse(response string) string {

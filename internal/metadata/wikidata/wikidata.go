@@ -2,6 +2,7 @@
 package wikidata
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -21,7 +23,7 @@ const maxResponseBytes = 8 << 20
 // Biography is what this package can answer for one Wikidata QID.
 type Biography struct {
 	// Description is Wikidata's own short, one-line description ("English
-	// singer, pianist and songwriter (born 1958)") -- present far more often
+	// singer, pianist and songwriter (born 1950)") -- present far more often
 	// than a full extract.
 	Description string
 	// Extract is the linked Wikipedia article's summary, real prose, empty
@@ -35,21 +37,29 @@ type Biography struct {
 // against a real live response, en.wikipedia.org's own convention of nesting
 // language-keyed maps).
 type entitiesResponse struct {
-	Entities map[string]struct {
-		// Missing is present (even empty) when a well-formed QID does not exist, unlike a malformed QID, which answers a top-level "error" object instead of an "entities" map.
-		Missing *string `json:"missing"`
-		Labels  map[string]struct {
-			Value string `json:"value"`
-		} `json:"labels"`
-		Descriptions map[string]struct {
-			Value string `json:"value"`
-		} `json:"descriptions"`
-		Sitelinks map[string]struct {
-			Title string `json:"title"`
-		} `json:"sitelinks"`
-		// Claims carries P18 among many properties never read, kept raw because values are strings, objects or numbers by property, and decoding them all as strings failed every real artist (occupation P106 is an object, found 2026-09-17).
-		Claims map[string]json.RawMessage `json:"claims"`
-	} `json:"entities"`
+	// Error is how the API refuses a request, inside a 200: one id it does not take fails the whole batch.
+	Error *struct {
+		Code string `json:"code"`
+		Info string `json:"info"`
+		ID   string `json:"id"`
+	} `json:"error"`
+	Entities map[string]entity `json:"entities"`
+}
+
+type entity struct {
+	// Missing is present (even empty) when a well-formed QID does not exist, unlike a malformed QID, which answers a top-level "error" object instead of an "entities" map.
+	Missing *string `json:"missing"`
+	Labels  map[string]struct {
+		Value string `json:"value"`
+	} `json:"labels"`
+	Descriptions map[string]struct {
+		Value string `json:"value"`
+	} `json:"descriptions"`
+	Sitelinks map[string]struct {
+		Title string `json:"title"`
+	} `json:"sitelinks"`
+	// Claims carries P18 among many properties never read, kept raw because values are strings, objects or numbers by property, and decoding them all as strings failed every real artist (occupation P106 is an object, found 2026-09-17).
+	Claims map[string]json.RawMessage `json:"claims"`
 }
 
 // wikidataImageProperty is P18, Wikidata's own "image" claim.
@@ -67,21 +77,11 @@ const commonsImageWidth = "1000"
 
 // imageURLFor builds the file URL from a P18 Commons file name, reusing pathEscape's space-to-underscore convention, which is MediaWiki title normalisation and works for Special:FilePath.
 func imageURLFor(claims map[string]json.RawMessage) string {
-	raw, found := claims[wikidataImageProperty]
-	if !found {
+	file := stringClaim(claims, wikidataImageProperty)
+	if file == "" {
 		return ""
 	}
-	var images []struct {
-		Mainsnak struct {
-			Datavalue struct {
-				Value string `json:"value"`
-			} `json:"datavalue"`
-		} `json:"mainsnak"`
-	}
-	if err := json.Unmarshal(raw, &images); err != nil || len(images) == 0 || images[0].Mainsnak.Datavalue.Value == "" {
-		return ""
-	}
-	return commonsFilePathBase + pathEscape(images[0].Mainsnak.Datavalue.Value) + "?width=" + commonsImageWidth
+	return commonsFilePathBase + pathEscape(file) + "?width=" + commonsImageWidth
 }
 
 // summaryResponse is Wikipedia's REST summary endpoint shape.
@@ -136,6 +136,9 @@ func (f Fetcher) tongue() string {
 	return "en"
 }
 
+// codeNoSuchEntity refuses a batch for one id outside the range Wikidata has.
+const codeNoSuchEntity = "no-such-entity"
+
 // maxEntitiesPerRequest is wbgetentities' own limit on ids in one call.
 const maxEntitiesPerRequest = 50
 
@@ -161,46 +164,23 @@ func (f Fetcher) Biography(ctx context.Context, qid string) (Biography, error) {
 // asks for serial requests, and batching is how it wants volume. A QID that does not exist is
 // absent from the answer; a Wikipedia summary that fails leaves that Extract empty.
 func (f Fetcher) Biographies(ctx context.Context, qids []string) (map[string]Biography, error) {
-	unique := make([]string, 0, len(qids))
-	seen := make(map[string]bool, len(qids))
-	for _, qid := range qids {
-		if qid != "" && !seen[qid] {
-			seen[qid] = true
-			unique = append(unique, qid)
-		}
-	}
-	biographies := make(map[string]Biography, len(unique))
 	tongue := f.tongue()
-	languages := "en"
-	if tongue != "en" {
-		languages = tongue + "|en"
+	entities, err := f.entities(ctx, qids, "descriptions|sitelinks|claims")
+	if err != nil {
+		return nil, err
 	}
+	biographies := make(map[string]Biography, len(entities))
 	titles := make(map[string]sitelinkTitle)
-	for start := 0; start < len(unique); start += maxEntitiesPerRequest {
-		chunk := unique[start:min(start+maxEntitiesPerRequest, len(unique))]
-		query := url.Values{
-			"action": {"wbgetentities"}, "ids": {strings.Join(chunk, "|")}, "props": {"descriptions|sitelinks|claims"},
-			"languages": {languages}, "format": {"json"},
+	for qid, found := range entities {
+		description := found.Descriptions[tongue].Value
+		if description == "" {
+			description = found.Descriptions["en"].Value
 		}
-		var entities entitiesResponse
-		if err := getJSON(ctx, f.wikidataClient, "https://www.wikidata.org/w/api.php?"+query.Encode(), &entities); err != nil {
-			return nil, fmt.Errorf("wikidata: entities %s: %w", strings.Join(chunk, ","), err)
-		}
-		for _, qid := range chunk {
-			entity, ok := entities.Entities[qid]
-			if !ok || entity.Missing != nil {
-				continue
-			}
-			description := entity.Descriptions[tongue].Value
-			if description == "" {
-				description = entity.Descriptions["en"].Value
-			}
-			biographies[qid] = Biography{Description: description, ImageURL: imageURLFor(entity.Claims)}
-			for _, wanted := range []string{tongue, "en"} {
-				if sitelink, ok := entity.Sitelinks[wanted+"wiki"]; ok && sitelink.Title != "" {
-					titles[qid] = sitelinkTitle{language: wanted, title: sitelink.Title}
-					break
-				}
+		biographies[qid] = Biography{Description: description, ImageURL: imageURLFor(found.Claims)}
+		for _, wanted := range []string{tongue, "en"} {
+			if title := found.Sitelinks[wanted+"wiki"].Title; title != "" {
+				titles[qid] = sitelinkTitle{language: wanted, title: title}
+				break
 			}
 		}
 	}
@@ -209,14 +189,14 @@ func (f Fetcher) Biographies(ctx context.Context, qids []string) (map[string]Bio
 	for qid := range titles {
 		titled = append(titled, qid)
 	}
-	found := make([]string, len(titled))
+	extracts := make([]string, len(titled))
 	// A Wikipedia hiccup keeps the description, which is still a real answer, so a failed summary is left out.
 	failed := parallel.Do(ctx, len(titled), summaryWorkers, func(ctx context.Context, index int) error {
 		var summary summaryResponse
 		err := getJSON(ctx, f.wikipediaClient,
 			"https://"+titles[titled[index]].language+".wikipedia.org/api/rest_v1/page/summary/"+pathEscape(titles[titled[index]].title), &summary)
 		if err == nil {
-			found[index] = summary.Extract
+			extracts[index] = summary.Extract
 		}
 		return err
 	})
@@ -225,10 +205,56 @@ func (f Fetcher) Biographies(ctx context.Context, qids []string) (map[string]Bio
 			continue
 		}
 		biography := biographies[qid]
-		biography.Extract = found[index]
+		biography.Extract = extracts[index]
 		biographies[qid] = biography
 	}
 	return biographies, nil
+}
+
+// entities reads the named props of each item, a batch per request; an item Wikidata does not have is absent.
+func (f Fetcher) entities(ctx context.Context, qids []string, props string) (map[string]entity, error) {
+	wanted := make([]string, 0, len(qids))
+	seen := make(map[string]bool, len(qids))
+	for _, qid := range qids {
+		if qidPattern.MatchString(qid) && !seen[qid] {
+			seen[qid] = true
+			wanted = append(wanted, qid)
+		}
+	}
+	languages := "en"
+	if tongue := f.tongue(); tongue != "en" {
+		languages = tongue + "|en"
+	}
+	out := make(map[string]entity, len(wanted))
+	for len(wanted) > 0 {
+		chunk := wanted[:min(maxEntitiesPerRequest, len(wanted))]
+		query := url.Values{"action": {"wbgetentities"}, "ids": {strings.Join(chunk, "|")}, "props": {props}, "languages": {languages}, "format": {"json"}}
+		var answer entitiesResponse
+		if err := getJSON(ctx, f.wikidataClient, "https://www.wikidata.org/w/api.php?"+query.Encode(), &answer); err != nil {
+			return nil, fmt.Errorf("wikidata: entities %s: %w", strings.Join(chunk, ","), err)
+		}
+		if refused := answer.Error; refused != nil {
+			// The batch is asked again without the one id it was refused for.
+			unknown := slices.Index(chunk, refused.ID)
+			if refused.Code != codeNoSuchEntity || unknown < 0 {
+				return nil, fmt.Errorf("wikidata: entities %s: %s: %s", strings.Join(chunk, ","), refused.Code, refused.Info)
+			}
+			wanted = slices.Delete(wanted, unknown, unknown+1)
+			continue
+		}
+		for _, qid := range chunk {
+			if found, ok := answer.Entities[qid]; ok && found.Missing == nil {
+				out[qid] = found
+			}
+		}
+		wanted = wanted[len(chunk):]
+	}
+	return out, nil
+}
+
+// AnswerRefused says a 200 answer of Wikidata's entity API is a refusal, which must not be kept as an answer.
+func AnswerRefused(body []byte) bool {
+	return bytes.HasPrefix(bytes.TrimSpace(body), []byte(`{"error"`))
 }
 
 // pathEscape turns a Wikipedia page title into its URL path segment: spaces

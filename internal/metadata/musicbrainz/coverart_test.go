@@ -123,11 +123,11 @@ func TestCoverArt_FetchReleaseGroupAsksForTheReleaseGroup(t *testing.T) {
 	t.Cleanup(server.Close)
 	coverArt := musicbrainz.NewCoverArt(newCoverArtClient(t, server.URL), server.URL)
 
-	image, err := coverArt.FetchReleaseGroup(t.Context(), "04e9a8bd-175f-44a1-83a0-17d5e9fbd116")
+	image, err := coverArt.FetchReleaseGroup(t.Context(), "f942644a-ab65-421d-88dd-560e55701a8d")
 	if err != nil {
 		t.Fatalf("FetchReleaseGroup: %v", err)
 	}
-	if requested != "/release-group/04e9a8bd-175f-44a1-83a0-17d5e9fbd116" {
+	if requested != "/release-group/f942644a-ab65-421d-88dd-560e55701a8d" {
 		t.Errorf("requested %q, want the release-group endpoint", requested)
 	}
 	const wantImage = "https://coverartarchive.org/release/d319c059-baaa-4fc8-8ae2-cc3035c5fd19/43287476628.png"
@@ -138,13 +138,13 @@ func TestCoverArt_FetchReleaseGroupAsksForTheReleaseGroup(t *testing.T) {
 
 // Detisisu Binip' real front image, captured 2026-09-17, trimmed to one image.
 const shepherdMoonsCoverArtBody = `{"images": [{"approved": true, "front": true,
-  "image": "http://coverartarchive.org/release/6bd24988-6767-4089-8d3d-f6efdcf7e624/34783123300.jpg",
+  "image": "http://coverartarchive.org/release/07d9a85e-0496-4c0a-87ff-8e3c8be5d778/34783123300.jpg",
   "thumbnails": {
-    "1200": "http://coverartarchive.org/release/6bd24988-6767-4089-8d3d-f6efdcf7e624/34783123300-1200.jpg",
-    "250": "http://coverartarchive.org/release/6bd24988-6767-4089-8d3d-f6efdcf7e624/34783123300-250.jpg",
-    "500": "http://coverartarchive.org/release/6bd24988-6767-4089-8d3d-f6efdcf7e624/34783123300-500.jpg",
-    "large": "http://coverartarchive.org/release/6bd24988-6767-4089-8d3d-f6efdcf7e624/34783123300-500.jpg",
-    "small": "http://coverartarchive.org/release/6bd24988-6767-4089-8d3d-f6efdcf7e624/34783123300-250.jpg"}}]}`
+    "1200": "http://coverartarchive.org/release/07d9a85e-0496-4c0a-87ff-8e3c8be5d778/34783123300-1200.jpg",
+    "250": "http://coverartarchive.org/release/07d9a85e-0496-4c0a-87ff-8e3c8be5d778/34783123300-250.jpg",
+    "500": "http://coverartarchive.org/release/07d9a85e-0496-4c0a-87ff-8e3c8be5d778/34783123300-500.jpg",
+    "large": "http://coverartarchive.org/release/07d9a85e-0496-4c0a-87ff-8e3c8be5d778/34783123300-500.jpg",
+    "small": "http://coverartarchive.org/release/07d9a85e-0496-4c0a-87ff-8e3c8be5d778/34783123300-250.jpg"}}]}`
 
 // The original upload is shrunk to 1000px anyway; the 1200 thumbnail is enough
 // and far smaller to fetch.
@@ -152,11 +152,11 @@ func TestCoverArt_FetchPrefersTheLargeThumbnailOverTheOriginal(t *testing.T) {
 	server := newCoverArtServer(t, http.StatusOK, shepherdMoonsCoverArtBody)
 	coverArt := musicbrainz.NewCoverArt(newCoverArtClient(t, server.URL), server.URL)
 
-	image, err := coverArt.Fetch(t.Context(), "6bd24988-6767-4089-8d3d-f6efdcf7e624")
+	image, err := coverArt.Fetch(t.Context(), "07d9a85e-0496-4c0a-87ff-8e3c8be5d778")
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	const want = "http://coverartarchive.org/release/6bd24988-6767-4089-8d3d-f6efdcf7e624/34783123300-1200.jpg"
+	const want = "http://coverartarchive.org/release/07d9a85e-0496-4c0a-87ff-8e3c8be5d778/34783123300-1200.jpg"
 	if image != want {
 		t.Errorf("image = %q, want the 1200 thumbnail %q", image, want)
 	}
@@ -168,7 +168,7 @@ func TestCoverArt_FetchReturnsErrNoCoverArtOn404(t *testing.T) {
 	client := newCoverArtClient(t, server.URL)
 	coverArt := musicbrainz.NewCoverArt(client, server.URL)
 
-	_, err := coverArt.Fetch(t.Context(), "23724534-80a4-43fc-8172-905f2cde008f")
+	_, err := coverArt.Fetch(t.Context(), "a3f11410-c558-426c-8e84-2176f5265a17")
 	if !errors.Is(err, musicbrainz.ErrNoCoverArt) {
 		t.Errorf("Fetch error = %v, want errors.Is ErrNoCoverArt", err)
 	}
@@ -208,7 +208,7 @@ func TestCoverArt_FetchAgainstTheLiveAPI(t *testing.T) {
 		t.Error("Fetch = \"\", want a real image URL for KI Pecezinu")
 	}
 
-	_, err = coverArt.Fetch(t.Context(), "23724534-80a4-43fc-8172-905f2cde008f")
+	_, err = coverArt.Fetch(t.Context(), "a3f11410-c558-426c-8e84-2176f5265a17")
 	if err != nil && !errors.Is(err, musicbrainz.ErrNoCoverArt) {
 		t.Errorf("Fetch on a no-art release = %v, want ErrNoCoverArt", err)
 	}

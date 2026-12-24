@@ -22,8 +22,8 @@ import (
 )
 
 const (
-	addedAlbumMBID  = "0b6f4a2e-1c3d-4e5f-8a9b-0c1d2e3f4a5b"
-	addedArtistMBID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+	addedAlbumMBID  = "8f184be4-032b-48ce-8867-8d2ce10393a6"
+	addedArtistMBID = "23b08710-7bb7-4218-8427-7da1bec037aa"
 	addLibraryID    = 7
 )
 

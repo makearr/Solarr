@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"net/url"
 	"regexp"
 	"slices"
@@ -199,17 +198,16 @@ func (c Client) Search(ctx context.Context, title, author string, limit int) ([]
 	if err := get(ctx, c.catalog, address, &found); err != nil {
 		return nil, err
 	}
-	products := make([]Product, 0, len(found.Products))
-	for _, product := range found.Products {
-		product.Images = product.ProductImages
-		products = append(products, product.Product)
-	}
+	products := productsOf(found.Products)
 	// Relevance put book 1 of a series eighth, and the catalog's Title sort sixth (2026-11-02): the exact title leads here instead.
 	slices.SortStableFunc(products, func(a, b Product) int {
 		return cmp.Compare(exactTitle(b, title), exactTitle(a, title))
 	})
 	return products, nil
 }
+
+// maxAuthorPages bounds a name the store matches loosely: most of its products are then someone else's.
+const maxAuthorPages = 40
 
 // AuthorProducts lists the store's audiobooks that name the author exactly, newest first, up to limit: the catalog's
 // author filter is a text match, so a namesake's or a co-credited title is kept out by the credit itself.
@@ -219,7 +217,7 @@ func (c Client) AuthorProducts(ctx context.Context, name string, limit int) ([]P
 		return nil, nil
 	}
 	var products []Product
-	for page := 0; len(products) < limit; page++ {
+	for page := 0; page < maxAuthorPages && len(products) < limit; page++ {
 		query := url.Values{
 			"author": {name}, "num_results": {strconv.Itoa(SearchPageSize)}, "page": {strconv.Itoa(page)},
 			"products_sort_by": {"-ReleaseDate"}, "response_groups": {searchGroups},
@@ -233,10 +231,9 @@ func (c Client) AuthorProducts(ctx context.Context, name string, limit int) ([]P
 			}
 			return nil, err
 		}
-		for _, product := range found.Products {
-			product.Images = product.ProductImages
+		for _, product := range productsOf(found.Products) {
 			if slices.ContainsFunc(product.Authors, func(person Person) bool { return strings.EqualFold(person.Name, name) }) {
-				products = append(products, product.Product)
+				products = append(products, product)
 			}
 		}
 		if len(found.Products) < SearchPageSize {
@@ -268,11 +265,16 @@ func (c Client) Chart(ctx context.Context, sort ChartSort, page int) (products [
 	if err := get(ctx, c.catalog, c.catalogBase+c.domain()+"/1.0/catalog/products?"+query.Encode(), &found); err != nil {
 		return nil, false, err
 	}
-	for _, product := range found.Products {
-		product.Images = product.ProductImages
-		products = append(products, product.Product)
+	return productsOf(found.Products), len(found.Products) == SearchPageSize, nil
+}
+
+func productsOf(found []productJSON) []Product {
+	products := make([]Product, len(found))
+	for i, product := range found {
+		products[i] = product.Product
+		products[i].Images = product.ProductImages
 	}
-	return products, len(found.Products) == SearchPageSize, nil
+	return products
 }
 
 // exactTitle is 1 for a product of exactly that title, for sorting.
@@ -310,22 +312,21 @@ func (c Client) Book(ctx context.Context, asin string) (Book, error) {
 		return book, nil
 	}
 	// Audnexus lacks podcast episodes and other-store titles that the stores' own catalogs still list.
-	if found, catalogErr := c.catalogBook(ctx, asin); catalogErr == nil {
-		return found, nil
-	}
-	if err != nil {
+	found, catalogErr := c.catalogBook(ctx, asin)
+	if catalogErr != nil && err != nil && !errors.Is(err, ErrNotFound) {
 		return Book{}, err
 	}
-	return Book{}, ErrNotFound
+	return found, catalogErr
 }
 
 // storeOrder is the order the other stores are asked after the configured one.
 var storeOrder = []string{"us", "de", "uk", "fr", "ca", "au", "it", "es", "in", "jp"}
 
-// catalogBook reads one product by ASIN from the first store that lists it.
+// catalogBook reads one product by ASIN from the first store that lists it; a store that failed makes "none has it" that failure.
 func (c Client) catalogBook(ctx context.Context, asin string) (Book, error) {
 	regions := append([]string{c.regionCode()}, storeOrder...)
 	asked := map[string]bool{}
+	missing := ErrNotFound
 	for _, region := range regions {
 		if asked[region] {
 			continue
@@ -335,13 +336,20 @@ func (c Client) catalogBook(ctx context.Context, asin string) (Book, error) {
 			Product productJSON `json:"product"`
 		}
 		address := c.catalogBase + regionDomains[region] + "/1.0/catalog/products/" + asin + "?" + url.Values{"response_groups": {searchGroups}}.Encode()
-		if err := get(ctx, c.catalog, address, &found); err != nil || found.Product.Title == "" {
+		err := get(ctx, c.catalog, address, &found)
+		if ctx.Err() != nil {
+			return Book{}, err
+		}
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			missing = err
+		}
+		if err != nil || found.Product.Title == "" {
 			continue
 		}
 		found.Product.Images = found.Product.ProductImages
 		return found.Product.asBook(), nil
 	}
-	return Book{}, ErrNotFound
+	return Book{}, missing
 }
 
 // asBook is the product in Audnexus's shape, for what a catalog lookup by ASIN can fill.
@@ -386,12 +394,5 @@ func (c Client) domain() string { return regionDomains[c.regionCode()] }
 func (c Client) regionQuery() string { return "?" + url.Values{"region": {c.regionCode()}}.Encode() }
 
 func get(ctx context.Context, client Getter, address string, into any) error {
-	err := client.GetJSON(ctx, address, maxResponseBytes, into)
-	switch {
-	case errors.Is(err, httpx.ErrNotFound):
-		return ErrNotFound
-	case err != nil:
-		return fmt.Errorf("audible: %w", err)
-	}
-	return nil
+	return httpx.ProviderError("audible", client.GetJSON(ctx, address, maxResponseBytes, into), ErrNotFound)
 }

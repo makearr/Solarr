@@ -73,7 +73,7 @@ func TestAMalformedIDOfAnyKindIsLeftOutOfTheBatch(t *testing.T) {
 	}{
 		{wikidata.FactFilm, "603", "60\x7f3"},
 		{wikidata.FactSeries, "1396", "13x96"},
-		{wikidata.FactAlbum, "9546cacb-d515-4327-878c-123e2125eb70", "9546cacb\x7f-d515"},
+		{wikidata.FactAlbum, "b3e5ea9f-47b6-45ed-8cbb-8a82580526c9", "9546cacb\x7f-d515"},
 	}
 	for _, c := range cases {
 		transport := &bookTransport{}
@@ -110,7 +110,7 @@ func TestABookIsFoundByItsISBNAsTheWorkItsEditionStandsFor(t *testing.T) {
 	if want := (wikidata.WorkIDs{QID: "Q500", OpenLibrary: "OL1001W"}); err != nil || !found || !reflect.DeepEqual(ids, want) {
 		t.Errorf("ids = %+v, %v, %v; want %+v", ids, found, err, want)
 	}
-	if !strings.Contains(transport.query, `wdt:P212 "9780000000002"`) {
+	if !strings.Contains(transport.query, `"9780000000002" "978-0-0-0000000-2"`) || !strings.Contains(transport.query, `"978-0-00-000000-2"`) || !strings.Contains(transport.query, "wdt:P212 ?isbn") {
 		t.Errorf("query = %s", transport.query)
 	}
 	transport.query = ""

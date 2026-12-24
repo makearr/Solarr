@@ -57,6 +57,10 @@ func (s *Subsource) get(ctx context.Context, path string, values url.Values, lim
 
 // Search finds the title by its IMDb id, or by name, then lists its subtitles in the wanted languages.
 func (s *Subsource) Search(ctx context.Context, query Query) ([]Candidate, error) {
+	languages := subsourceLanguages(query.Languages)
+	if len(languages) == 0 {
+		return nil, nil
+	}
 	titleValues := url.Values{}
 	switch {
 	case query.IMDb > 0:
@@ -100,7 +104,7 @@ func (s *Subsource) Search(ctx context.Context, query Query) ([]Candidate, error
 	if movieID == "" {
 		return nil, nil
 	}
-	values := url.Values{"movieId": {string(movieID)}, "language": {strings.Join(subsourceLanguages(query.Languages), ",")}, "limit": {"100"}}
+	values := url.Values{"movieId": {string(movieID)}, "language": {strings.Join(languages, ",")}, "limit": {"100"}}
 	if query.IsEpisode() {
 		values.Set("seasonNumber", strconv.Itoa(query.Season))
 		values.Set("episodeNumber", strconv.Itoa(query.Episode))

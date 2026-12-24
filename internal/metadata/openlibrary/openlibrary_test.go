@@ -165,3 +165,26 @@ func TestRatedBeforeAsksForRatedWorksOfAnEraBestFirst(t *testing.T) {
 		}
 	}
 }
+
+func TestAMergedRecordIsFollowedAndADeletedOneIsNotFound(t *testing.T) {
+	transport := &answer{bodies: map[string]string{
+		"/works/OL1W.json": `{"type":{"key":"/type/redirect"},"location":"/works/OL2W"}`,
+		"/works/OL2W.json": `{"type":{"key":"/type/work"},"title":"The Lantern Keeper"}`,
+		"/works/OL3W.json": `{"type":{"key":"/type/delete"}}`,
+		"/works/OL4W.json": `{"type":{"key":"/type/redirect"},"location":"/works/OL4W"}`,
+		"/works/OL5W.json": `{"type":{"key":"/type/redirect"},"location":"/authors/OL1A"}`,
+	}}
+	c := client(t, transport)
+	if work, err := c.Work(t.Context(), "OL1W"); err != nil || work.Title != "The Lantern Keeper" {
+		t.Errorf("merged work = %+v, %v; want the work it went to", work, err)
+	}
+	transport.asked = nil
+	if _, err := c.Work(t.Context(), "OL5W"); !errors.Is(err, openlibrary.ErrNotFound) || len(transport.asked) != 1 {
+		t.Errorf("a redirect to another kind: err = %v after %d requests, want ErrNotFound after 1", err, len(transport.asked))
+	}
+	for _, id := range []string{"OL3W", "OL4W"} {
+		if _, err := c.Work(t.Context(), id); !errors.Is(err, openlibrary.ErrNotFound) {
+			t.Errorf("%s: err = %v, want ErrNotFound", id, err)
+		}
+	}
+}

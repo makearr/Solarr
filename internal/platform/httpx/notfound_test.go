@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/platform/httpx"
@@ -44,5 +45,22 @@ func TestIsOutage_OnlyTheProviderBeingUnavailable(t *testing.T) {
 		if got := httpx.IsOutage(c.err); got != c.want {
 			t.Errorf("%s: IsOutage = %v, want %v", name, got, c.want)
 		}
+	}
+}
+
+func TestProviderErrorTellsAMissingRecordFromAFailure(t *testing.T) {
+	missing := errors.New("example: not found")
+	refused := &httpx.StatusError{Status: http.StatusForbidden}
+	for name, c := range map[string]struct{ err, want error }{
+		"none": {}, "404": {&httpx.StatusError{Status: http.StatusNotFound}, missing}, "410": {&httpx.StatusError{Status: http.StatusGone}, missing},
+		"decoded 404": {httpx.ErrNotFound, missing}, "403": {refused, refused},
+	} {
+		got := httpx.ProviderError("example", c.err, missing)
+		if !errors.Is(got, c.want) || (got == nil) != (c.want == nil) || (errors.Is(got, missing) != errors.Is(c.want, missing)) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+	if got := httpx.ProviderError("example", refused, missing); !strings.HasPrefix(got.Error(), "example: ") {
+		t.Errorf("%q does not name the provider", got)
 	}
 }

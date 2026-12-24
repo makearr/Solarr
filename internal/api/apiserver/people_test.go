@@ -136,7 +136,7 @@ func TestListPeople_ResponseShapeAndCursor(t *testing.T) {
 	disambiguation := "band"
 	fixture.people.rows = []gen.PersonEntry{
 		{Id: 1, Name: "Katupoken", SortName: "Katupoken", Disambiguation: &disambiguation, Monitored: true, Roles: []string{"artist"}, Works: 3},
-		{Id: 2, Name: "Vutu Doci", SortName: "Bush, Vutu", Roles: []string{"artist"}},
+		{Id: 2, Name: "Vutu Doci", SortName: "Doci, Vutu", Roles: []string{"artist"}},
 	}
 
 	recorder := fixture.do(authedGet(t, cookies, "/api/v1/people?limit=1"))
@@ -226,7 +226,7 @@ func TestGetPerson_ResponseShape(t *testing.T) {
 	primaryType := "Album"
 	wantedState := "PARTIAL"
 	fixture.people.detail = gen.PersonDetail{
-		Id: 7, Name: "Vutu Doci", SortName: "Bush, Vutu", Biography: &biography,
+		Id: 7, Name: "Vutu Doci", SortName: "Doci, Vutu", Biography: &biography,
 		Aliases: []string{"Cathy"}, Genres: []string{"Art Pop"}, Ids: map[string]string{},
 		Libraries: []gen.PersonLibrary{{CategoryId: 3, Role: "artist", Works: 1}},
 	}

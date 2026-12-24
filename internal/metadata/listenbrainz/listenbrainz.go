@@ -57,12 +57,9 @@ func (c Client) ReleaseGroup(ctx context.Context, mbid string) (Popularity, erro
 	request.Header.Set("Content-Type", "application/json")
 	response, err := c.http.Do(ctx, request)
 	if err != nil {
-		return Popularity{}, fmt.Errorf("listenbrainz: %w", err)
+		return Popularity{}, httpx.ProviderError("listenbrainz", err, ErrNotFound)
 	}
 	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != http.StatusOK {
-		return Popularity{}, fmt.Errorf("listenbrainz: status %d", response.StatusCode)
-	}
 	data, err := httpx.ReadLimited(response.Body, maxResponseBytes)
 	if err != nil {
 		return Popularity{}, fmt.Errorf("listenbrainz: read: %w", err)
@@ -183,17 +180,11 @@ func (c Client) get(ctx context.Context, address string, into any) error {
 	}
 	response, err := c.http.Do(ctx, request)
 	if err != nil {
-		return fmt.Errorf("listenbrainz: %w", err)
+		return httpx.ProviderError("listenbrainz", err, ErrNotFound)
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode == http.StatusNoContent {
 		return nil
-	}
-	if response.StatusCode == http.StatusNotFound {
-		return ErrNotFound
-	}
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("listenbrainz: status %d", response.StatusCode)
 	}
 	data, err := httpx.ReadLimited(response.Body, maxChartBytes)
 	if err != nil {

@@ -14,13 +14,13 @@ import (
 // service answers -- lowercase "id"/"title"/"releasedate", capitalised
 // "Releases"/"Id"/"Tracks" -- confirmed, not a typo carried over from direct.
 const proxyAlbumBody = `{
-  "id": "04e9a8bd-175f-44a1-83a0-17d5e9fbd116",
+  "id": "f942644a-ab65-421d-88dd-560e55701a8d",
   "title": "KI Pecezinu",
   "type": "Album",
   "releasedate": "1997-05-21",
   "Releases": [
     {
-      "Id": "4c3df81e-980d-410e-8d1b-99ff766e600b",
+      "Id": "de0b6752-1be7-4325-820f-499d6c3b22ec",
       "Title": "KI Pecezinu",
       "Status": "Official",
       "Country": ["United Kingdom"],
@@ -30,11 +30,11 @@ const proxyAlbumBody = `{
       "TrackCount": 2,
       "Tracks": [
         {
-          "Id": "dfbd3c25-3867-4c33-804d-caf379a0ca36", "RecordingId": "1509e192-0467-437e-80d9-138f3222fd39",
+          "Id": "37aa576d-bfc0-4680-86c3-5093e74e926c", "RecordingId": "04f5ec2b-3222-4ab9-82eb-989f27b4287b",
           "TrackName": "Sesoge", "TrackNumber": "1", "TrackPosition": 1, "DurationMs": 284400, "MediumNumber": 1
         },
         {
-          "Id": "b7c1a222-1111-2222-3333-444455556666", "RecordingId": "ed392f8d-d79c-4ffd-86bd-96c2f4d505d8",
+          "Id": "b7c1a222-1111-2222-3333-444455556666", "RecordingId": "6a93f0bd-98a7-4d8e-897e-1749fa9ad320",
           "TrackName": "Zosidedu Bukerez", "TrackNumber": "2", "TrackPosition": 2, "DurationMs": 383000, "MediumNumber": 1
         }
       ]
@@ -50,7 +50,7 @@ const proxyAlbumBody = `{
       "TrackCount": 1,
       "Tracks": [
         {
-          "Id": "22222222-3333-4444-5555-666666666666", "RecordingId": "1509e192-0467-437e-80d9-138f3222fd39",
+          "Id": "22222222-3333-4444-5555-666666666666", "RecordingId": "04f5ec2b-3222-4ab9-82eb-989f27b4287b",
           "TrackName": "Sesoge", "TrackNumber": "1", "TrackPosition": 1, "DurationMs": 284400, "MediumNumber": 1
         }
       ]
@@ -86,7 +86,7 @@ func TestProxy_AlbumPicksTheMatchingReleaseOutOfSeveral(t *testing.T) {
 	if release.Media[0].Format != "CD" {
 		t.Errorf("Format = %q, want the medium matched by MediumNumber/Position", release.Media[0].Format)
 	}
-	if release.Media[0].Tracks[0].RecordingMBID != "1509e192-0467-437e-80d9-138f3222fd39" {
+	if release.Media[0].Tracks[0].RecordingMBID != "04f5ec2b-3222-4ab9-82eb-989f27b4287b" {
 		t.Errorf("track 1 RecordingMBID not mapped from RecordingId")
 	}
 }
@@ -116,15 +116,15 @@ func TestProxy_AlbumErrorsWhenTheReleaseIsNotUnderTheGroup(t *testing.T) {
 // Detisisu Binip, captured 2026-09-17: only the artist, genre and link fields,
 // which proxyAlbumBody above leaves out -- why no test noticed they were never read.
 const proxyAlbumWithArtistsBody = `{
-  "id": "fee9cdd9-fa88-4fda-8fc0-0fc37765bfb5",
+  "id": "d37c616e-132f-40ec-8fa7-9e1096edd28e",
   "title": "Detisisu Binip",
   "type": "Album",
   "secondarytypes": [],
   "releasedate": "1991-11-04",
-  "artistid": "9546cacb-d515-4327-878c-de2125eb70af",
+  "artistid": "a2a21399-52b6-4151-8b34-0e9fa21eacb4",
   "artists": [
     {
-      "id": "9546cacb-d515-4327-878c-de2125eb70af",
+      "id": "a2a21399-52b6-4151-8b34-0e9fa21eacb4",
       "artistname": "Heka",
       "sortname": "Heka"
     }
@@ -150,7 +150,7 @@ const proxyAlbumWithArtistsBody = `{
 // An album enriched through the proxy must carry its artist, or a fresh library
 // ends up with no artists at all; genres and the Wikidata bridge ride along.
 func TestProxy_AlbumReadsArtistsGenresAndWikidata(t *testing.T) {
-	const shepherdMoons = "fee9cdd9-fa88-4fda-8fc0-0fc37765bfb5"
+	const shepherdMoons = "d37c616e-132f-40ec-8fa7-9e1096edd28e"
 	transport := &fakeTransport{responses: map[string]fakeResponse{
 		"https://lidarr.invalid/album/" + shepherdMoons: {status: http.StatusOK, body: proxyAlbumWithArtistsBody},
 	}}
@@ -160,7 +160,7 @@ func TestProxy_AlbumReadsArtistsGenresAndWikidata(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Album: %v", err)
 	}
-	wantCredit := []musicbrainz.ArtistCredit{{MBID: "9546cacb-d515-4327-878c-de2125eb70af", Name: "Heka", ArtistName: "Heka"}}
+	wantCredit := []musicbrainz.ArtistCredit{{MBID: "a2a21399-52b6-4151-8b34-0e9fa21eacb4", Name: "Heka", ArtistName: "Heka"}}
 	if !slices.Equal(rg.ArtistCredit, wantCredit) {
 		t.Errorf("ArtistCredit = %+v, want %+v", rg.ArtistCredit, wantCredit)
 	}

@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // ErrNotFound means ComicVine knows nothing under the id.
@@ -203,7 +205,7 @@ func get[T any](ctx context.Context, c Client, resource string, query url.Values
 	query.Set("format", "json")
 	var answer envelope
 	if err := c.http.GetJSON(ctx, c.base+resource+"?"+query.Encode(), maxResponseBytes, &answer); err != nil {
-		return fmt.Errorf("comicvine: %w", err)
+		return httpx.ProviderError("comicvine", err, ErrNotFound)
 	}
 	switch answer.StatusCode {
 	case statusOK:

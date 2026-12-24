@@ -50,3 +50,16 @@ func TestAnimeErrors(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestAnswerFailedTellsTheBanFromAnUnknownAnime(t *testing.T) {
+	for body, want := range map[string]bool{
+		`<error code="500">banned</error>`:        true,
+		`<error code="330">no such anime</error>`: false,
+		`<anime id="11"><titles/></anime>`:        false,
+		`<anime id="11"><titles><title>cut of`:    false,
+	} {
+		if got := anidb.AnswerFailed([]byte(body)); got != want {
+			t.Errorf("AnswerFailed(%s) = %v, want %v", body, got, want)
+		}
+	}
+}

@@ -13,13 +13,21 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
-// plain sends requests straight to a test server; the real client's guard would refuse a loopback address.
+// plain sends requests straight to a test server, as the real client's guard would refuse a loopback address; a refusal is an error, as there.
 type plain struct{}
 
 func (p plain) Do(_ context.Context, request *http.Request) (*http.Response, error) {
-	return http.DefaultClient.Do(request)
+	response, err := http.DefaultClient.Do(request)
+	if err == nil && response.StatusCode != http.StatusOK {
+		_ = response.Body.Close()
+		return nil, &httpx.StatusError{Status: response.StatusCode}
+	}
+	return response, err
 }
 
 func zipOf(t *testing.T, files map[string]string) []byte {
@@ -76,7 +84,7 @@ func TestOpenSubtitles_SearchesWithTheHashAndDownloadsThroughTheLink(t *testing.
 		}
 	}))
 	defer server.Close()
-	provider, err := NewOpenSubtitles(plain{}, "key1:user:secret", "Solarr/test")
+	provider, err := NewOpenSubtitles(plain{}, "key1:user:secret", "Solarr/test", time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +114,7 @@ func TestOpenSubtitles_SearchesWithTheHashAndDownloadsThroughTheLink(t *testing.
 }
 
 func TestOpenSubtitles_ARefusedKeyIsUnauthorizedAndNeedsAllThreeParts(t *testing.T) {
-	if _, err := NewOpenSubtitles(plain{}, "only-a-key", ""); !errors.Is(err, ErrUnauthorized) {
+	if _, err := NewOpenSubtitles(plain{}, "only-a-key", "", time.Now); !errors.Is(err, ErrUnauthorized) {
 		t.Errorf("err = %v, want ErrUnauthorized", err)
 	}
 }
@@ -159,14 +167,55 @@ func TestOpenSubtitles_AnEpisodeUsesTheSeriesIDsAsParent(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":[]}`)
 	}))
 	defer server.Close()
-	provider, _ := NewOpenSubtitles(plain{}, "k:u:p", "")
+	provider, _ := NewOpenSubtitles(plain{}, "k:u:p", "", time.Now)
 	provider.base = server.URL
-	if _, err := provider.Search(t.Context(), Query{Title: "Invented Show", IMDb: 777, TMDb: 88, Season: 2, Episode: 5, Languages: []string{"en"}}); err != nil {
+	if _, err := provider.Search(t.Context(), Query{Title: "Invented Show", Year: 2011, IMDb: 777, TMDb: 88, Season: 2, Episode: 5, Languages: []string{"en"}}); err != nil {
 		t.Fatal(err)
 	}
 	if searched.Get("parent_imdb_id") != "777" || searched.Get("parent_tmdb_id") != "88" || searched.Get("imdb_id") != "" || searched.Get("type") != "episode" ||
-		searched.Get("season_number") != "2" || searched.Get("episode_number") != "5" || searched.Get("query") != "" {
+		searched.Get("season_number") != "2" || searched.Get("episode_number") != "5" || searched.Get("query") != "" || searched.Has("year") {
 		t.Errorf("query = %v", searched)
+	}
+}
+
+func TestOpenSubtitles_LogsInAgainOnceTheTokenIsOldOrRefused(t *testing.T) {
+	logins, refuse := 0, false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/login":
+			logins++
+			_, _ = io.WriteString(w, `{"token":"tok"}`)
+		case refuse:
+			http.Error(w, "expired", http.StatusUnauthorized)
+		default:
+			_, _ = io.WriteString(w, `{"data":[]}`)
+		}
+	}))
+	defer server.Close()
+	at := time.Unix(1_700_000_000, 0)
+	provider, err := NewOpenSubtitles(plain{}, "k:u:p", "", func() time.Time { return at })
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider.base = server.URL
+	search := func() error {
+		_, err := provider.Search(t.Context(), Query{Title: "Invented Film", Languages: []string{"en"}})
+		return err
+	}
+	if first, second := search(), search(); first != nil || second != nil || logins != 1 {
+		t.Fatalf("two searches = %v, %v with %d logins, want one login", first, second, logins)
+	}
+	at = at.Add(tokenLife)
+	if err := search(); err != nil || logins != 2 {
+		t.Fatalf("a search with an old token = %v with %d logins, want a second login", err, logins)
+	}
+	refuse = true
+	if err := search(); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("a refused search = %v, want ErrUnauthorized", err)
+	}
+	refuse = false
+	if err := search(); err != nil || logins != 3 {
+		t.Errorf("the search after a refusal = %v with %d logins, want a third login", err, logins)
 	}
 }
 

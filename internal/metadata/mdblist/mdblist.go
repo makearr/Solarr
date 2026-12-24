@@ -5,7 +5,6 @@ package mdblist
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
@@ -72,12 +71,8 @@ func (c Client) Movie(ctx context.Context, tmdb int64, imdb string) (Media, erro
 		return Media{}, ErrNotFound
 	}
 	var media Media
-	err := c.http.GetJSON(ctx, c.base+path+"?"+url.Values{"apikey": {c.key()}}.Encode(), maxResponseBytes, &media)
-	switch {
-	case errors.Is(err, httpx.ErrNotFound):
-		return Media{}, ErrNotFound
-	case err != nil:
-		return Media{}, fmt.Errorf("mdblist: %w", err)
+	if err := c.http.GetJSON(ctx, c.base+path+"?"+url.Values{"apikey": {c.key()}}.Encode(), maxResponseBytes, &media); err != nil {
+		return Media{}, httpx.ProviderError("mdblist", err, ErrNotFound)
 	}
 	return media, nil
 }
@@ -120,12 +115,8 @@ func (c Client) ListItems(ctx context.Context, list string, offset, limit int) (
 	}
 	query := url.Values{"apikey": {c.key()}, "offset": {strconv.Itoa(offset)}, "limit": {strconv.Itoa(limit)}}
 	var page ListPage
-	err := c.http.GetJSON(ctx, c.base+path+"?"+query.Encode(), maxResponseBytes, &page)
-	switch {
-	case errors.Is(err, httpx.ErrNotFound):
-		return ListPage{}, ErrNotFound
-	case err != nil:
-		return ListPage{}, fmt.Errorf("mdblist: %w", err)
+	if err := c.http.GetJSON(ctx, c.base+path+"?"+query.Encode(), maxResponseBytes, &page); err != nil {
+		return ListPage{}, httpx.ProviderError("mdblist", err, ErrNotFound)
 	}
 	return page, nil
 }

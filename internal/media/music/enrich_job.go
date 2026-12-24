@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net/http"
 	"path"
 	"slices"
 	"strings"
@@ -1100,17 +1099,12 @@ func (j *EnrichJob) fetchPersonImage(ctx context.Context, personID int64, imageU
 	if err != nil {
 		j.logger.WarnContext(ctx, "person image fetch failed",
 			slog.Int64("person_id", personID), slog.Any("error", err))
-		return imageFailed
-	}
-	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != http.StatusOK {
-		j.logger.WarnContext(ctx, "person image fetch failed",
-			slog.Int64("person_id", personID), slog.Int("status", response.StatusCode))
-		if response.StatusCode == http.StatusNotFound || response.StatusCode == http.StatusGone {
+		if httpx.IsNotFound(err) {
 			return imageUnusable
 		}
 		return imageFailed
 	}
+	defer func() { _ = response.Body.Close() }()
 	source, err := httpx.ReadLimited(response.Body, maxPersonImageBytes)
 	if err != nil {
 		j.logger.WarnContext(ctx, "person image read failed",

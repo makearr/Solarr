@@ -38,7 +38,7 @@ func (k FactKind) valid(id string) bool {
 	case FactComic:
 		return comicVineVolumePattern.MatchString(id)
 	case FactAlbum:
-		return musicBrainzIDPattern.MatchString(id)
+		return mbidPattern.MatchString(id)
 	case FactBook:
 		return openLibraryWorkPattern.MatchString(id)
 	}
@@ -169,9 +169,7 @@ func (f Fetcher) addSummaries(ctx context.Context, facts map[string]WorkFacts) e
 }
 
 // factIDs reads the ids a facts row carries; TMDB's is the film's or the series' as the kind says, the two being apart.
-func factIDs(kind FactKind, qid string, row map[string]struct {
-	Value string `json:"value"`
-}) WorkIDs {
+func factIDs(kind FactKind, qid string, row sparqlRow) WorkIDs {
 	ids := WorkIDs{QID: qid}
 	ids.TVDB, _ = strconv.ParseInt(row["tvdbID"].Value, 10, 64)
 	ids.TVmaze, _ = strconv.ParseInt(row["tvmazeID"].Value, 10, 64)

@@ -2,7 +2,6 @@ package wikidata
 
 import (
 	"context"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -28,20 +27,12 @@ func (f Fetcher) FilmFranchises(ctx context.Context, tmdbIDs []int64) (map[int64
 		}
 		for _, row := range rows {
 			id, err := strconv.ParseInt(row["id"].Value, 10, 64)
-			qid := qidOf(row["f"].Value)
-			if err != nil || !qidPattern.MatchString(qid) {
+			if err != nil {
 				continue
 			}
-			franchises := out[id]
-			index := slices.IndexFunc(franchises, func(franchise Franchise) bool { return franchise.QID == qid })
-			if index < 0 {
-				franchises = append(franchises, Franchise{QID: qid, Label: row["fLabel"].Value, Named: true})
-				index = len(franchises) - 1
+			if franchises, index := addFranchise(out[id], row); index >= 0 {
+				out[id] = franchises
 			}
-			if parent := qidOf(row["parent"].Value); qidPattern.MatchString(parent) && !slices.Contains(franchises[index].Parents, parent) {
-				franchises[index].Parents = append(franchises[index].Parents, parent)
-			}
-			out[id] = franchises
 		}
 	}
 	return out, nil

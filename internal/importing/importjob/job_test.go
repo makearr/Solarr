@@ -36,7 +36,7 @@ import (
 )
 
 const root = "/downloads/incoming"
-const releaseGroupMBID = "2a6bec3f-b635-464a-8072-f462e388ab05"
+const releaseGroupMBID = "49e5a381-3297-4e76-867b-7b5ddc80d5f9"
 
 // fixedPolicy answers a constant commit threshold and never refuses anything
 // by exclusion pattern -- the tests exercising ADR-53's own gate use their
@@ -914,7 +914,7 @@ func TestJob_DoesNotRecomputeTheEstimateOnAResume(t *testing.T) {
 // Mutation-tested: writing every goroutine's result to decisions[0] instead
 // of decisions[i] passes every other test in this file and is only caught here.
 func TestJob_MapsEachUnitInAClusterToItsOwnDecision(t *testing.T) {
-	const otherReleaseGroupMBID = "8c08f153-7820-4e0d-89ba-12c034eb022a"
+	const otherReleaseGroupMBID = "12da0d0b-fcd0-499d-847f-d977177a2f87"
 	fx := newFixture(t)
 	write := func(relPath string) {
 		writeFile(t, fx.fsys, filepath.Join(root, relPath), 200*1024)
@@ -1081,7 +1081,7 @@ func TestJob_DetectsAPackFromSiblingArtistAgreement(t *testing.T) {
 		t.Errorf("pack = %+v, want DISCOGRAPHY with 2 members", page[0])
 	}
 
-	var kateBushUnit library.Unit
+	var soloUnit library.Unit
 	packedCount := 0
 	for _, u := range units {
 		if u.PackID != nil {
@@ -1090,13 +1090,13 @@ func TestJob_DetectsAPackFromSiblingArtistAgreement(t *testing.T) {
 				t.Errorf("unit %d PackID = %d, want %d", u.ID, *u.PackID, page[0].ID)
 			}
 		} else if strings.Contains(u.RelPath, "Vutu Doci") {
-			kateBushUnit = u
+			soloUnit = u
 		}
 	}
 	if packedCount != 2 {
 		t.Errorf("packedCount = %d, want 2", packedCount)
 	}
-	if kateBushUnit.ID == 0 {
+	if soloUnit.ID == 0 {
 		t.Error("Vutu Doci's own unit was not found unpacked")
 	}
 }
