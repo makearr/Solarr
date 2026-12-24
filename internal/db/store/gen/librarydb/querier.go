@@ -108,6 +108,7 @@ type Querier interface {
 	ClearCrossoverMemberGuesses(ctx context.Context, collectionID int64) error
 	ClearDesiredProfileOverride(ctx context.Context, desiredItemID int64) error
 	ClearDesiredTargetOverride(ctx context.Context, desiredItemID int64) error
+	ClearEditionAdvisory(ctx context.Context, editionID int64) error
 	// A wanted item of the old work stops pointing at an edition that is no longer its work's.
 	ClearEditionOfOtherWorks(ctx context.Context, arg ClearEditionOfOtherWorksParams) error
 	// Import revert's own first step for one unit (todo 4.9): work_id/edition_id
@@ -868,6 +869,7 @@ type Querier interface {
 	// The queued files whose automatic retry is due; ListUnidentified without the due test lists them all.
 	ListDueUnidentified(ctx context.Context, arg ListDueUnidentifiedParams) ([]IdentificationQueue, error)
 	ListDueWebhookPending(ctx context.Context, arg ListDueWebhookPendingParams) ([]WebhookPending, error)
+	ListEditionAdvisoriesOfWork(ctx context.Context, workID int64) ([]EditionAdvisory, error)
 	ListEditionDetailsOfWork(ctx context.Context, workID int64) ([]EditionDetail, error)
 	// The external ids of several editions at once, ids given as a JSON array.
 	ListEditionExternalIDsOf(ctx context.Context, editionIds any) ([]EditionExternalID, error)
@@ -1714,6 +1716,7 @@ type Querier interface {
 	SetDesiredProfileOverride(ctx context.Context, arg SetDesiredProfileOverrideParams) error
 	SetDesiredProfileOverrideForWork(ctx context.Context, arg SetDesiredProfileOverrideForWorkParams) error
 	SetDesiredTargetOverride(ctx context.Context, arg SetDesiredTargetOverrideParams) error
+	SetEditionAdvisory(ctx context.Context, arg SetEditionAdvisoryParams) error
 	SetEditionDetail(ctx context.Context, arg SetEditionDetailParams) error
 	SetGenreTreeSeed(ctx context.Context, arg SetGenreTreeSeedParams) error
 	SetGroupReputation(ctx context.Context, arg SetGroupReputationParams) error

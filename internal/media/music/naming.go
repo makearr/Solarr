@@ -1,6 +1,7 @@
 package music
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"regexp"
@@ -35,6 +36,8 @@ const (
 	TokenTrackArtistName          = "Track ArtistName"
 	TokenTrackArtistCleanName     = "Track ArtistCleanName"
 	TokenReleaseDisambiguation    = "Release Disambiguation"
+	TokenArtistDisambiguation     = "Artist Disambiguation"
+	TokenExplicit                 = "Explicit"
 	TokenMediumTitle              = "Medium Title"
 	TokenAudioCodec               = "MediaInfo AudioCodec"
 	TokenAudioBitRate             = "MediaInfo AudioBitRate"
@@ -64,6 +67,7 @@ var NamingScheme = naming.Scheme{
 		{Spelling: "{Artist CleanName}", Group: "Artist", Example: "The Artist Name", Help: "The name without punctuation, & written as and."},
 		{Spelling: "{Artist CleanNameThe}", Group: "Artist", Example: "Artist Name, The", Help: "The clean name with its leading article moved to the end."},
 		{Spelling: "{Artist NameFirstCharacter}", Group: "Artist", Example: "A", Help: "The first letter of the name, ignoring a leading article. For A-Z folders."},
+		{Spelling: "{Artist Disambiguation}", Group: "Artist", Example: "UK rock band", Help: "Tells artists of one name apart: the MusicBrainz comment, else the country. Empty when neither is known."},
 		{Spelling: "{Album Title}", Group: "Album", Example: "The Album Title", Help: "The album's title."},
 		{Spelling: "{Album TitleThe}", Group: "Album", Example: "Album Title, The", Help: "The title with a leading The, A or An moved to the end."},
 		{Spelling: "{Album CleanTitle}", Group: "Album", Example: "The Album Title", Help: "The title without punctuation, & written as and."},
@@ -82,6 +86,7 @@ var NamingScheme = naming.Scheme{
 		{Spelling: "{Track ArtistName}", Group: "Track", Example: "Vessa Lund", Help: "The track's own credited artist; the album artist when the track names none."},
 		{Spelling: "{Track ArtistCleanName}", Group: "Track", Example: "Vessa Lund", Help: "The track artist without punctuation, & written as and."},
 		{Spelling: "{Release Disambiguation}", Group: "Release date", Example: "deluxe edition", Help: "What sets this edition apart: deluxe edition, 2011 remaster. Empty when none."},
+		{Spelling: "{Explicit}", Group: "Release date", Example: "[E]", Help: "[E] for an explicit edition, [C] for a clean one, empty when unknown."},
 		{Spelling: "{Medium Title}", Group: "Medium", Example: "Live in Berlin", Help: "The disc's own name. Empty for most discs."},
 		{Spelling: "{MediaInfo AudioCodec}", Group: "Media info", Example: "FLAC", Help: "The audio codec measured from the file."},
 		{Spelling: "{MediaInfo AudioBitRate}", Group: "Media info", Example: "320 kbps", Help: "The bitrate measured from the file."},
@@ -152,12 +157,12 @@ func (n Naming) RenderTrack(track TrackNaming, discCount int, originalRelPath st
 }
 
 // RenderArtistFolder renders the artist folder alone, for creating an empty one.
-func (n Naming) RenderArtistFolder(artistName string) (string, error) {
+func (n Naming) RenderArtistFolder(artistName, disambiguation string) (string, error) {
 	segments, err := naming.Compile(n.Formats[SlotArtistFolder])
 	if err != nil {
 		return "", fmt.Errorf("music: naming %s: %w", SlotArtistFolder, err)
 	}
-	rendered, _, err := naming.RenderPath(segments, TrackNaming{ArtistName: artistName}.Context(), n.Options, "")
+	rendered, _, err := naming.RenderPath(segments, TrackNaming{ArtistName: artistName, ArtistDisambiguation: disambiguation}.Context(), n.Options, "")
 	return rendered, err
 }
 
@@ -176,10 +181,13 @@ type TrackNaming struct {
 	// TrackArtistName is the track's own credit; empty means the album artist.
 	TrackArtistName       string
 	ReleaseDisambiguation string
-	MediumTitle           string
-	AudioCodec            string
-	AudioBitRateKbps      int64
-	OriginalFilename      string
+	ArtistDisambiguation  string
+	// Explicit is the edition's mark, "[E]" or "[C]".
+	Explicit         string
+	MediumTitle      string
+	AudioCodec       string
+	AudioBitRateKbps int64
+	OriginalFilename string
 }
 
 // Context spells every token out, the derived forms included.
@@ -228,6 +236,8 @@ func (t TrackNaming) Context() naming.Context {
 		set(TokenTrackArtistCleanName, naming.CleanTitle(trackArtist))
 	}
 	set(TokenReleaseDisambiguation, t.ReleaseDisambiguation)
+	set(TokenArtistDisambiguation, t.ArtistDisambiguation)
+	set(TokenExplicit, t.Explicit)
 	set(TokenMediumTitle, t.MediumTitle)
 	set(TokenAudioCodec, strings.ToUpper(t.AudioCodec))
 	if t.AudioBitRateKbps > 0 {
@@ -249,6 +259,7 @@ var (
 		AlbumGenre: "Rock", AlbumMbID: "3f6b1c2e-8d4a-4b7e-9a15-6c2d7e0f4a81", ReleaseYear: 1988,
 		Medium: 1, MediumFormat: "CD", Track: 1, TrackTitle: "The Furab Keke",
 		TrackArtistName: "Vessa Lund", ReleaseDisambiguation: "deluxe edition", MediumTitle: "Harbour Side",
+		ArtistDisambiguation: "UK rock band", Explicit: "[E]",
 		AudioCodec: "flac", AudioBitRateKbps: 1011, OriginalFilename: "01 - wait then go",
 	}
 	multiDiscExample = TrackNaming{
@@ -293,7 +304,7 @@ func NamingContext(
 		OriginalFilename: strings.TrimSuffix(path.Base(currentRelPath), path.Ext(currentRelPath)),
 	}
 	if artist, found := firstArtistCredit(detail.Credits); found {
-		facts.ArtistName = artist
+		facts.ArtistName, facts.ArtistDisambiguation = artist.PersonName, artist.Disambiguation
 	}
 	if year, ok := releaseYear(detail, edition); ok {
 		facts.ReleaseYear = year
@@ -318,6 +329,7 @@ func NamingContext(
 	}
 	facts.TrackArtistName, facts.MediumTitle = part.ArtistCredit, part.MediumTitle
 	facts.ReleaseDisambiguation = edition.Disambiguation
+	facts.Explicit = advisoryMark(cmp.Or(settings.Advisory(edition.Advisory), advisoryOf(edition.Disambiguation)))
 	if part.File != nil {
 		facts.AudioCodec = part.File.AudioCodec
 		facts.AudioBitRateKbps = part.File.BitrateKbps
@@ -339,13 +351,13 @@ func DiscCount(parts []library.PartDetail) int {
 	return len(discs)
 }
 
-func firstArtistCredit(credits []library.Credit) (string, bool) {
+func firstArtistCredit(credits []library.Credit) (library.Credit, bool) {
 	for _, credit := range credits {
 		if credit.Role == CreditRoleArtist {
-			return credit.PersonName, true
+			return credit, true
 		}
 	}
-	return "", false
+	return library.Credit{}, false
 }
 
 // releaseYear prefers the pressing's own year over the release group's first release:

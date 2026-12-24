@@ -365,6 +365,11 @@ type Edition struct {
 	IsDefault       int64
 }
 
+type EditionAdvisory struct {
+	EditionID int64
+	Advisory  string
+}
+
 type EditionDetail struct {
 	EditionID      int64
 	Disambiguation string

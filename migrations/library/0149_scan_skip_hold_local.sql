@@ -260,3 +260,9 @@ CREATE TABLE follow_catalogue_since (
   since           INTEGER NOT NULL
 );
 INSERT INTO follow_catalogue_since (subscription_id, since) SELECT id, unixepoch() FROM subscription;
+
+-- Whether an edition is the explicit or the clean one, where a provider says.
+CREATE TABLE edition_advisory (
+  edition_id INTEGER PRIMARY KEY REFERENCES edition(id) ON DELETE CASCADE,
+  advisory   TEXT    NOT NULL CHECK (advisory IN ('explicit', 'clean'))
+) WITHOUT ROWID;

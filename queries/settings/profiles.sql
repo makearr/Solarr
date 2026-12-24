@@ -100,6 +100,16 @@ INSERT OR IGNORE INTO category_bootleg_only (category_id) VALUES (?);
 -- name: ClearCategoryBootlegOnly :exec
 DELETE FROM category_bootleg_only WHERE category_id = ?;
 
+-- name: ListCategoryAdvisory :many
+SELECT category_id, prefer FROM category_advisory;
+
+-- name: SetCategoryAdvisory :exec
+INSERT INTO category_advisory (category_id, prefer) VALUES (?, ?)
+ON CONFLICT (category_id) DO UPDATE SET prefer = excluded.prefer;
+
+-- name: ClearCategoryAdvisory :exec
+DELETE FROM category_advisory WHERE category_id = ?;
+
 -- name: ListCategoryMusicVideos :many
 SELECT category_id, enabled FROM category_music_videos;
 

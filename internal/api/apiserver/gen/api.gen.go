@@ -1984,6 +1984,27 @@ func (e LibraryLevelItemStatus) Valid() bool {
 	}
 }
 
+// Defines values for LibraryMetadataSourcesPreferAdvisory.
+const (
+	LibraryMetadataSourcesPreferAdvisoryClean    LibraryMetadataSourcesPreferAdvisory = "clean"
+	LibraryMetadataSourcesPreferAdvisoryExplicit LibraryMetadataSourcesPreferAdvisory = "explicit"
+	LibraryMetadataSourcesPreferAdvisoryNone     LibraryMetadataSourcesPreferAdvisory = "none"
+)
+
+// Valid indicates whether the value is a known member of the LibraryMetadataSourcesPreferAdvisory enum.
+func (e LibraryMetadataSourcesPreferAdvisory) Valid() bool {
+	switch e {
+	case LibraryMetadataSourcesPreferAdvisoryClean:
+		return true
+	case LibraryMetadataSourcesPreferAdvisoryExplicit:
+		return true
+	case LibraryMetadataSourcesPreferAdvisoryNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LibraryQualityPreferredProtocol.
 const (
 	LibraryQualityPreferredProtocolEmpty   LibraryQualityPreferredProtocol = ""
@@ -4705,6 +4726,27 @@ func (e WorkWatchStatus) Valid() bool {
 	case WorkWatchStatusNo:
 		return true
 	case WorkWatchStatusYes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SetLibraryMetadataSourcesJSONBodyPreferAdvisory.
+const (
+	SetLibraryMetadataSourcesJSONBodyPreferAdvisoryClean    SetLibraryMetadataSourcesJSONBodyPreferAdvisory = "clean"
+	SetLibraryMetadataSourcesJSONBodyPreferAdvisoryExplicit SetLibraryMetadataSourcesJSONBodyPreferAdvisory = "explicit"
+	SetLibraryMetadataSourcesJSONBodyPreferAdvisoryNone     SetLibraryMetadataSourcesJSONBodyPreferAdvisory = "none"
+)
+
+// Valid indicates whether the value is a known member of the SetLibraryMetadataSourcesJSONBodyPreferAdvisory enum.
+func (e SetLibraryMetadataSourcesJSONBodyPreferAdvisory) Valid() bool {
+	switch e {
+	case SetLibraryMetadataSourcesJSONBodyPreferAdvisoryClean:
+		return true
+	case SetLibraryMetadataSourcesJSONBodyPreferAdvisoryExplicit:
+		return true
+	case SetLibraryMetadataSourcesJSONBodyPreferAdvisoryNone:
 		return true
 	default:
 		return false
@@ -9519,9 +9561,15 @@ type LibraryMetadataSources struct {
 	// MusicVideos A music library wants video works: listed as wanted, searched and grabbed; off by default, on for the video kinds.
 	MusicVideos *bool `json:"music_videos,omitempty"`
 
+	// PreferAdvisory Which of an explicit and a clean edition a music library ranks first.
+	PreferAdvisory *LibraryMetadataSourcesPreferAdvisory `json:"prefer_advisory,omitempty"`
+
 	// Sources The providers asked
 	Sources []string `json:"sources"`
 }
+
+// LibraryMetadataSourcesPreferAdvisory Which of an explicit and a clean edition a music library ranks first.
+type LibraryMetadataSourcesPreferAdvisory string
 
 // LibraryMovePlan defines model for LibraryMovePlan.
 type LibraryMovePlan struct {
@@ -14499,9 +14547,15 @@ type SetLibraryMetadataSourcesJSONBody struct {
 	// MusicVideos List
 	MusicVideos *bool `json:"music_videos,omitempty"`
 
+	// PreferAdvisory Which edition of a music library ranks first. Absent leaves it as it is.
+	PreferAdvisory *SetLibraryMetadataSourcesJSONBodyPreferAdvisory `json:"prefer_advisory,omitempty"`
+
 	// Sources The providers to ask
 	Sources *[]string `json:"sources,omitempty"`
 }
+
+// SetLibraryMetadataSourcesJSONBodyPreferAdvisory defines model for SetLibraryMetadataSourcesJSONBody.PreferAdvisory.
+type SetLibraryMetadataSourcesJSONBodyPreferAdvisory string
 
 // PreviewReadingListJSONBody defines body for PreviewReadingList for application/json ContentType.
 type PreviewReadingListJSONBody struct {

@@ -213,6 +213,11 @@ func importCategoryExtras(ctx context.Context, queries *settingsdb.Queries, id i
 			return fmt.Errorf("metadata sources: %w", err)
 		}
 	}
+	if category.PreferAdvisory != "" {
+		if err := queries.SetCategoryAdvisory(ctx, settingsdb.SetCategoryAdvisoryParams{CategoryID: id, Prefer: string(category.PreferAdvisory)}); err != nil {
+			return fmt.Errorf("advisory preference: %w", err)
+		}
+	}
 	if category.BootlegOnly {
 		if err := queries.SetCategoryBootlegOnly(ctx, id); err != nil {
 			return fmt.Errorf("bootleg-only releases: %w", err)

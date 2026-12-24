@@ -244,8 +244,9 @@ type CategoryEntry struct {
 	// MetadataSources is the library's own provider order; absent while it follows its media type's.
 	MetadataSources []string `yaml:"metadata_sources,omitempty"`
 	// MusicVideos is present only when it differs from what the library's kind starts with.
-	MusicVideos *bool `yaml:"music_videos,omitempty"`
-	BootlegOnly bool  `yaml:"include_bootleg_only,omitempty"`
+	MusicVideos    *bool    `yaml:"music_videos,omitempty"`
+	BootlegOnly    bool     `yaml:"include_bootleg_only,omitempty"`
+	PreferAdvisory Advisory `yaml:"prefer_advisory,omitempty"`
 }
 
 // TypeDefaultsEntry are one media type's defaults, profiles and target by name.
@@ -657,6 +658,7 @@ func (c *Cache) Export() Document {
 			entry.QualityTarget = &QualityTargetRef{Name: category.QualityTarget.Name}
 		}
 		entry.MetadataSources, entry.BootlegOnly = category.MetadataSources, category.IncludeBootlegOnly
+		entry.PreferAdvisory = category.PreferAdvisory
 		if category.MusicVideos != startsWithMusicVideos(category.MediaType, category.Kind) {
 			entry.MusicVideos = &category.MusicVideos
 		}

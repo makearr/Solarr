@@ -275,6 +275,7 @@ func (c Committer) CommitMatchedUnit(
 		artist, _ = folderNames(sourceRoot, unit.Directory)
 	}
 	year := parseYear(representative.First("date", "year"))
+	var disambiguation string
 	if matched != nil && matched.ReleaseYear != nil {
 		year = matched.ReleaseYear
 	}
@@ -288,7 +289,7 @@ func (c Committer) CommitMatchedUnit(
 		// Tags said "HEKA" where MusicBrainz says "Heka": a known album is named canonically.
 		work.CanonicalTitle, work.SortTitle = known.Title, library.SortTitle(known.Title)
 		if known.ArtistName != "" {
-			artist = known.ArtistName
+			artist, disambiguation = known.ArtistName, known.ArtistDisambiguation
 		}
 		if year == nil {
 			year = known.Year
@@ -359,7 +360,7 @@ func (c Committer) CommitMatchedUnit(
 		if matched == nil && claimedDiscs > 1 {
 			discCount = claimedDiscs
 		}
-		destRelPath, warnings, err := importRelPath(names, work, artist, year, track, discCount, media.RelPath)
+		destRelPath, warnings, err := importRelPath(names, work, artist, disambiguation, year, track, discCount, media.RelPath)
 		if err != nil {
 			return undo(fmt.Errorf("music: commit unit %q: %w", unit.Directory, err))
 		}
@@ -548,11 +549,11 @@ func unitEditionLink(tags mediatool.Tags) *library.EditionLink {
 
 // importRelPath renders one file's destination: MusicBrainz's names where album matching found the release, else tags.
 func importRelPath(
-	names Naming, work library.WorkIdentity, artist string, year *int64, track TrackFile, discCount int,
+	names Naming, work library.WorkIdentity, artist, disambiguation string, year *int64, track TrackFile, discCount int,
 	sourceRelPath string,
 ) (string, []string, error) {
 	facts := TrackNaming{
-		ArtistName: artist, AlbumTitle: work.CanonicalTitle, Medium: track.Disc, Track: track.Track,
+		ArtistName: artist, ArtistDisambiguation: disambiguation, AlbumTitle: work.CanonicalTitle, Medium: track.Disc, Track: track.Track,
 		TrackTitle:       track.Title,
 		OriginalFilename: strings.TrimSuffix(path.Base(sourceRelPath), path.Ext(sourceRelPath)),
 	}

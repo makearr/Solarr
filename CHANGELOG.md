@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A music library can prefer **explicit** or **clean** releases; new naming tokens `{Explicit}` and `{Artist Disambiguation}` keep editions and same-named artists apart.
 - Folders whose album tags say little are identified by the ISRC codes (and Spotify links, with your Spotify credential) their files carry.
 - A music download that turns out to be another album is still imported, but the release is blocklisted and the wanted album is searched again (after a second such download only later); History says what it turned out to be.
 - Following an artist also brings releases MusicBrainz does not list, from Deezer, marked **Deezer only**. A follow you already have takes only ones released from now on; a release MusicBrainz adds later is joined to the one you have.

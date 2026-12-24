@@ -17,6 +17,7 @@ type Querier interface {
 	AddMediaServerUser(ctx context.Context, arg AddMediaServerUserParams) error
 	ApproveProviderDefinition(ctx context.Context, arg ApproveProviderDefinitionParams) error
 	AttachRootFolderToCategory(ctx context.Context, arg AttachRootFolderToCategoryParams) error
+	ClearCategoryAdvisory(ctx context.Context, categoryID int64) error
 	ClearCategoryBootlegOnly(ctx context.Context, categoryID int64) error
 	ClearCategoryTarget(ctx context.Context, categoryID int64) error
 	ClearCategoryTargetAuto(ctx context.Context, categoryID int64) error
@@ -135,6 +136,7 @@ type Querier interface {
 	ListAllUserBlockedTags(ctx context.Context) ([]UserBlockedTag, error)
 	ListArrInstances(ctx context.Context) ([]ArrInstance, error)
 	ListCategories(ctx context.Context) ([]Category, error)
+	ListCategoryAdvisory(ctx context.Context) ([]CategoryAdvisory, error)
 	ListCategoryBootlegOnly(ctx context.Context) ([]int64, error)
 	// Discover settings per library (recommendations). A library without a row has the defaults and Discover off.
 	ListCategoryDiscover(ctx context.Context) ([]CategoryDiscover, error)
@@ -206,6 +208,7 @@ type Querier interface {
 	SetArrInstanceSyncOptions(ctx context.Context, arg SetArrInstanceSyncOptionsParams) error
 	SetArrInstanceSyncResult(ctx context.Context, arg SetArrInstanceSyncResultParams) error
 	SetCategoryAccess(ctx context.Context, arg SetCategoryAccessParams) error
+	SetCategoryAdvisory(ctx context.Context, arg SetCategoryAdvisoryParams) error
 	SetCategoryBootlegOnly(ctx context.Context, categoryID int64) error
 	SetCategoryHunt(ctx context.Context, arg SetCategoryHuntParams) error
 	SetCategoryKind(ctx context.Context, arg SetCategoryKindParams) error
