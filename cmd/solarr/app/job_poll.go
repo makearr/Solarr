@@ -101,13 +101,13 @@ func (p *process) pollClients(ctx context.Context) (map[int64]poll.Client, error
 			continue
 		}
 		options := downloader.Options()
-		seedRatio, seedMinutes := options.SeedGoal()
+		seedRatio, seedMinutes, seedHardStop := downloader.SeedGoal()
 		clients[downloader.ID] = poll.Client{
 			Name:            downloader.Name,
 			Client:          client,
 			Disabled:        !downloader.Enabled,
 			RemoveCompleted: options.RemovesCompleted(),
-			SeedRatio:       seedRatio, SeedMinutes: seedMinutes, SeedBoth: options.SeedBoth, MaxSeedMinutes: options.MaxSeedFor(),
+			SeedRatio:       seedRatio, SeedMinutes: seedMinutes, SeedBoth: options.SeedBoth, MaxSeedMinutes: seedHardStop,
 			LocalPath: options.LocalPathFor,
 			Stall:     pollStallRules(options.StallRules()),
 		}

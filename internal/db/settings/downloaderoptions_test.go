@@ -35,3 +35,19 @@ func TestDownloaderOptions_CategoryDefaultsToSolarrsOwn(t *testing.T) {
 		t.Errorf("CategoryFor = %v, want %v", got, want)
 	}
 }
+
+// A web form once saved its hidden ratio with every client, and a Usenet download then waited for a goal nothing reports.
+func TestDownloader_OnlyATorrentClientHasASeedGoal(t *testing.T) {
+	type goal struct {
+		ratio             float64
+		minutes, hardStop int
+	}
+	for protocol, want := range map[string]goal{"torrent": {1.5, 90, 600}, "usenet": {}, "ddl": {}} {
+		downloader := settings.Downloader{Protocol: protocol, SettingsJSON: `{"seed_ratio":1.5,"seed_minutes":90,"max_seed_minutes":600}`}
+		var got goal
+		got.ratio, got.minutes, got.hardStop = downloader.SeedGoal()
+		if got != want {
+			t.Errorf("SeedGoal of a %s client = %+v, want %+v", protocol, got, want)
+		}
+	}
+}

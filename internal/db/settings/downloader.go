@@ -51,7 +51,7 @@ func validateDownloader(request DownloaderRequest) config.Problems {
 		problems = append(problems, config.Problem{Path: "impl", Expectation: "not empty"})
 	}
 	switch request.Protocol {
-	case "usenet", "torrent", "ddl":
+	case "usenet", protocolTorrent, "ddl":
 	default:
 		problems = append(problems, config.Problem{
 			Path: "protocol", Value: request.Protocol, Expectation: "one of usenet, torrent, ddl",

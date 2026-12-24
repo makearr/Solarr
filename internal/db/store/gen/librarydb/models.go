@@ -622,11 +622,13 @@ type ImportUnitExtra struct {
 }
 
 type ImportUnitFile struct {
-	ID             int64
-	UnitID         int64
-	MediaObjectID  int64
-	LibraryPathID  sql.NullInt64
-	TransferMethod sql.NullString
+	ID              int64
+	UnitID          int64
+	MediaObjectID   int64
+	LibraryPathID   sql.NullInt64
+	TransferMethod  sql.NullString
+	PlacedSizeBytes sql.NullInt64
+	PlacedQuickHash sql.NullString
 }
 
 type ImportUnitMedium struct {

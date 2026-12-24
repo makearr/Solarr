@@ -96,23 +96,26 @@ func (o DownloaderOptions) StallRules() StallRules {
 	}
 }
 
-// SeedGoal is the ratio and minutes an imported torrent seeds for; 0 is no limit of that kind, and both 0 means none.
-func (o DownloaderOptions) SeedGoal() (ratio float64, minutes int) {
-	if o.SeedRatio != nil {
-		ratio = *o.SeedRatio
-	}
-	if o.SeedMinutes != nil {
-		minutes = *o.SeedMinutes
-	}
-	return ratio, minutes
-}
+// protocolTorrent is the only protocol whose downloads go on after they are complete.
+const protocolTorrent = "torrent"
 
-// MaxSeedFor is the hard stop of seeding in minutes, 0 for none.
-func (o DownloaderOptions) MaxSeedFor() int {
-	if o.MaxSeedMinutes == nil {
-		return 0
+// SeedGoal is the ratio and minutes an imported torrent seeds for and its hard stop in minutes; 0 is no limit of that
+// kind. Nothing but a torrent seeds, whatever was stored: a goal nothing reports on would keep the download for good.
+func (d Downloader) SeedGoal() (ratio float64, minutes, hardStop int) {
+	if d.Protocol != protocolTorrent {
+		return 0, 0, 0
 	}
-	return *o.MaxSeedMinutes
+	options := d.Options()
+	if options.SeedRatio != nil {
+		ratio = *options.SeedRatio
+	}
+	if options.SeedMinutes != nil {
+		minutes = *options.SeedMinutes
+	}
+	if options.MaxSeedMinutes != nil {
+		hardStop = *options.MaxSeedMinutes
+	}
+	return ratio, minutes, hardStop
 }
 
 // DefaultMaxQueued is ADR-57's default queue depth per client.
