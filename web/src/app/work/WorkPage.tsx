@@ -41,6 +41,7 @@ import { ReleaseFiltersDialog } from "./ReleaseFiltersDialog";
 import { TagEffects } from "./TagEffects";
 import { grabNote } from "./grabNote";
 import { TakeBackMatch } from "./TakeBackMatch";
+import { FixMatch } from "./FixMatch";
 import { IdentifyUnverifiedWork } from "./IdentifyUnverifiedWork";
 import { ExpertFileInfo, type ExpertFiles, useExpertFiles } from "./FileExpert";
 import { FileThumb } from "../FileThumb";
@@ -535,6 +536,7 @@ function WorkHeader({
               </Button>
             )}
             {administrator && categoryId !== undefined && isUnverified(work.external_ids) && <IdentifyUnverifiedWork work={work} categoryId={Number(categoryId)} />}
+            {administrator && categoryId !== undefined && info?.pairs_held_imports && !isUnverified(work.external_ids) && <FixMatch work={work} categoryId={Number(categoryId)} />}
             {administrator && <TakeBackMatch work={work} />}
             {administrator && (
               <Button variant="danger" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => setRemoving(true)}>

@@ -4967,6 +4967,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import/sessions/{id}/units/{unitId}/pairing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                unitId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A held unit's files beside an album's tracklist, with the track proposed for each. Places nothing. Administrator only. */
+        post: operations["pairImportUnit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/packs": {
         parameters: {
             query?: never;
@@ -10039,6 +10059,8 @@ export interface components {
             wanted_grain: "work" | "part";
             /** @description A held import unit is committed by hand, anyway or as a work named (Identify as). */
             commits_held_imports: boolean;
+            /** @description A held unit's files can be paired with a release's tracks before it is placed. */
+            pairs_held_imports: boolean;
             /** @description What a library of the type can be, picked when one is added; the first is the default. Empty for a type of one kind. */
             kinds?: {
                 key: string;
@@ -12559,6 +12581,8 @@ export interface components {
             wanted_state?: "MISSING" | "PARTIAL" | "COMPLETE" | "UPGRADABLE";
             /** @description A release only a catalogue beside MusicBrainz lists so far. Absent means false. */
             catalogue_only?: boolean;
+            /** @description MusicBrainz's secondary types (Live, Compilation, Soundtrack, ...), when known. */
+            secondary_types?: string[];
             /** @description Whether this work is linked to any root folder at all (WorkDetail's own OnDisk). */
             on_disk: boolean;
             /**
@@ -13948,6 +13972,41 @@ export interface components {
             enqueued: boolean;
             /** @description An identical import of this folder was already waiting or running, so no new one was queued. */
             already_queued: boolean;
+        };
+        ImportPair: {
+            rel_path: string;
+            disc: number;
+            track: number;
+        };
+        ImportPairedFile: {
+            rel_path: string;
+            title: string;
+            codec: string;
+            /** Format: int64 */
+            duration_ms: number;
+            bitrate_kbps: number;
+            /** @description The proposed track's disc, 0 for none. */
+            disc: number;
+            /** @description The proposed track, 0 for none. */
+            track: number;
+        };
+        ImportPairTrack: {
+            disc: number;
+            track: number;
+            title: string;
+            /** Format: int64 */
+            duration_ms: number;
+        };
+        ImportPairing: {
+            provider: string;
+            external_id: string;
+            release_id: string;
+            title: string;
+            artist: string;
+            /** @description Files the audio recognised, when it was asked. */
+            fingerprinted: number;
+            files: components["schemas"]["ImportPairedFile"][];
+            tracks: components["schemas"]["ImportPairTrack"][];
         };
         /** @description Which held units to commit. An empty or absent list means all of them. */
         ImportCommitHeldRequest: {
@@ -24771,6 +24830,10 @@ export interface operations {
                     /** @example musicbrainz:release-group */
                     provider: string;
                     external_id: string;
+                    /** @description The release the pairs are of, as the pairing answered it. */
+                    release_id?: string;
+                    /** @description A person's own file-by-file placing; only these files are placed, the others stay where they are. */
+                    pairs?: components["schemas"]["ImportPair"][];
                 };
             };
         };
@@ -24788,6 +24851,44 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             /** @description Not QUEUE, no candidate, no category on the session, the session was reverted, or the unit's own files changed since inspection. */
+            409: components["responses"]["Problem"];
+        };
+    };
+    pairImportUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                unitId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description With external_id */
+                    provider?: string;
+                    external_id?: string;
+                    /** @description Also recognise each file by its audio. */
+                    fingerprint?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The files and the tracks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPairing"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
         };
     };

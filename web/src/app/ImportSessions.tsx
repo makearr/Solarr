@@ -16,6 +16,7 @@ import { Dialog } from "@/ui/Dialog";
 import { inputStyle } from "@/ui/form";
 import { IdentificationCandidates } from "./IdentificationCandidates";
 import { IdentifyAs, type IdentityChoice, queryFromPath } from "./IdentifyAs";
+import { ImportMatcher } from "./ImportMatcher";
 import type { TransferMethod } from "./ImportRules";
 import { useConfirm } from "@/ui/useConfirm";
 import { PanelMessage } from "@/ui/Message";
@@ -545,6 +546,7 @@ function describeTransfer(methods: { method: TransferMethod; files: number }[]):
 function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId: number; unit: ImportUnit; categoryId: number | null }) {
   const [expanded, setExpanded] = useState(false);
   const [identifying, setIdentifying] = useState(false);
+  const [matching, setMatching] = useState(false);
   const queryClient = useQueryClient();
   // A Best match import routed the unit to a library of its own; the rest go where the session does.
   const categoryId = unit.category_id ?? sessionCategoryId;
@@ -685,7 +687,20 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
             {t("importSessions.identifyAs")}
           </button>
         )}
+        {mediaType?.pairs_held_imports && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && !otherType && categoryId !== null && (
+          <button
+            type="button"
+            onClick={() => setMatching(true)}
+            className="shrink-0 rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink
+                       focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {t("importSessions.matchTracks")}
+          </button>
+        )}
       </div>
+      {matching && categoryId !== null && (
+        <ImportMatcher sessionId={sessionId} unit={unit} categoryId={categoryId} onClose={() => setMatching(false)} />
+      )}
       {identifying && categoryId !== null && (
         <Dialog title={t("importSessions.identifyAs")} width="wide" onClose={() => setIdentifying(false)}>
           <IdentifyAs

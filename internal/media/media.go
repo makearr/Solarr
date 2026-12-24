@@ -123,6 +123,8 @@ type Descriptor struct {
 	AdoptsVideoWorks bool
 	// CommitsHeldImports says a held import unit of the type is committed by hand, anyway or as a work named.
 	CommitsHeldImports bool
+	// PairsHeldImports says a held unit's files can be paired with a release's tracks before it is placed.
+	PairsHeldImports bool
 	// ScanHonoursExclusions says the type's scan leaves an excluded work's files out, so a work removed and excluded
 	// can go although its files stay.
 	ScanHonoursExclusions bool

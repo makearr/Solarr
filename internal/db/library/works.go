@@ -424,6 +424,10 @@ const unverifiedColumn = "(EXISTS (SELECT 1 FROM work_external_id ux WHERE ux.wo
 const catalogueOnlyColumn = "(EXISTS (SELECT 1 FROM work_external_id cx WHERE cx.work_id = work.id AND cx.provider LIKE 'catalogue:%') AND " +
 	"NOT EXISTS (SELECT 1 FROM work_external_id mx WHERE mx.work_id = work.id AND mx.provider LIKE 'musicbrainz:%'))"
 
+// secondaryTypesColumn is a work's secondary types joined by ";".
+const secondaryTypesColumn = "COALESCE((SELECT GROUP_CONCAT(sc.value, ';') FROM work_classification sc" +
+	" WHERE sc.work_id = work.id AND sc.kind = '" + SecondaryClassification + "'), '')"
+
 // lastSearchedColumn is when the work was last searched, 0 for never. Not indexed: the only list
 // sorting on it is Wanted, which holds the incomplete albums alone.
 const lastSearchedColumn = "COALESCE((SELECT MAX(h.last_searched_at) FROM hunt_queue h " +

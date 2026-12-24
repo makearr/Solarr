@@ -1,10 +1,18 @@
 package music
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"log/slog"
+	"reflect"
 	"testing"
+	"time"
 
+	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
+	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
 func tracklist(titles ...string) musicbrainz.Release {
@@ -88,5 +96,85 @@ func TestRefinementFor_APregapBecomesAnOptionalPartAndAddsNoRuntime(t *testing.T
 	}
 	if refinement.RuntimeMs == nil || *refinement.RuntimeMs != 1000 {
 		t.Errorf("RuntimeMs = %v, want 1000", refinement.RuntimeMs)
+	}
+}
+
+// pairedAlbum is one album of one release with two tracks.
+type pairedAlbum struct{ namedAlbumLookup }
+
+func (pairedAlbum) Album(_ context.Context, _ musicbrainz.Priority, rg, _ string) (musicbrainz.ReleaseGroup, musicbrainz.Release, error) {
+	return musicbrainz.ReleaseGroup{MBID: rg, Title: "Tora Vakor", ArtistCredit: []musicbrainz.ArtistCredit{{Name: "Nebo"}}},
+		musicbrainz.Release{MBID: "rel-1", Date: "2004-03-01", Media: []musicbrainz.Medium{{Position: 1, Tracks: []musicbrainz.Track{
+			{Position: 1, Title: "Katupo", DurationMs: 100000, RecordingMBID: "rec-1"}, {Position: 2, Title: "Binip", DurationMs: 200000},
+		}}}}, nil
+}
+
+type pairingTool struct{ mediatool.Tool }
+
+func (pairingTool) ReadTags(_ context.Context, paths []string) ([]mediatool.Probe, error) {
+	probes := make([]mediatool.Probe, len(paths))
+	for index := range probes {
+		probes[index].Measured = mediatool.Measured{AudioCodec: "flac", Duration: time.Duration(index+1) * 100 * time.Second, AudioBitrate: 900000}
+	}
+	return probes, nil
+}
+
+func pairingRequest(pairs ...batch.Pair) batch.HeldRequest {
+	unit := inspect.Unit{Media: []inspect.File{{RelPath: "a/x.flac"}, {RelPath: "a/y.flac"}, {RelPath: "a/z.flac"}}}
+	return batch.HeldRequest{Unit: unit, As: &batch.Named{Provider: ProviderReleaseGroup, ExternalID: "rg-1"}, ReleaseID: "rel-1", Pairs: pairs}
+}
+
+func TestPairedPlacement_PlacesOnlyThePairedFilesAsTheTracksNamed(t *testing.T) {
+	importer := Importer{config: ImporterConfig{Albums: pairedAlbum{}}, logger: slog.Default()}
+	placement, request, err := importer.pairedPlacement(t.Context(), pairingRequest(batch.Pair{RelPath: "a/z.flac", Disc: 1, Track: 1}, batch.Pair{RelPath: "a/x.flac", Disc: 1, Track: 2}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	year := int64(2004)
+	want := &AlbumPlacement{ReleaseMBID: "rel-1", AlbumTitle: "Tora Vakor", ArtistName: "Nebo", ReleaseYear: &year, DiscCount: 1, Tracks: map[string]ReleaseTrack{
+		"a/z.flac": {Disc: 1, Position: 1, Title: "Katupo", RecordingMBID: "rec-1"}, "a/x.flac": {Disc: 1, Position: 2, Title: "Binip"},
+	}}
+	if !reflect.DeepEqual(placement, want) {
+		t.Errorf("placement = %+v, want %+v", placement, want)
+	}
+	if want := []inspect.File{{RelPath: "a/z.flac"}, {RelPath: "a/x.flac"}}; !reflect.DeepEqual(request.Unit.Media, want) {
+		t.Errorf("files placed = %+v, want %+v", request.Unit.Media, want)
+	}
+}
+
+func TestPairedPlacement_RefusesWhatTheReleaseDoesNotBear(t *testing.T) {
+	importer := Importer{config: ImporterConfig{Albums: pairedAlbum{}}, logger: slog.Default()}
+	one := batch.Pair{RelPath: "a/x.flac", Disc: 1, Track: 1}
+	otherRelease := pairingRequest(one)
+	otherRelease.ReleaseID = "rel-2"
+	for name, request := range map[string]batch.HeldRequest{
+		"a track not on it":  pairingRequest(batch.Pair{RelPath: "a/x.flac", Disc: 1, Track: 3}),
+		"one track twice":    pairingRequest(one, batch.Pair{RelPath: "a/y.flac", Disc: 1, Track: 1}),
+		"one file twice":     pairingRequest(one, batch.Pair{RelPath: "a/x.flac", Disc: 1, Track: 2}),
+		"a file not in unit": pairingRequest(batch.Pair{RelPath: "a/w.flac", Disc: 1, Track: 1}),
+		"another release":    otherRelease,
+	} {
+		if _, _, err := importer.pairedPlacement(t.Context(), request); !errors.Is(err, batch.ErrPairNotOnRelease) {
+			t.Errorf("%s: %v, want the pairing refused", name, err)
+		}
+	}
+}
+
+func TestPairing_ShowsTheFilesMeasuredBesideTheReleasesTracks(t *testing.T) {
+	importer := Importer{config: ImporterConfig{Albums: pairedAlbum{}, Tool: pairingTool{}}, logger: slog.Default()}
+	request := pairingRequest()
+	request.Unit.Media = request.Unit.Media[:2]
+	pairing, err := importer.Pairing(t.Context(), request, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pairing.ReleaseID != "rel-1" || pairing.Artist != "Nebo" || pairing.As != *request.As {
+		t.Errorf("pairing of %+v: release %q by %q", pairing.As, pairing.ReleaseID, pairing.Artist)
+	}
+	if want := []batch.PairTrack{{Disc: 1, Position: 1, Title: "Katupo", DurationMs: 100000}, {Disc: 1, Position: 2, Title: "Binip", DurationMs: 200000}}; !reflect.DeepEqual(pairing.Tracks, want) {
+		t.Errorf("tracks = %+v", pairing.Tracks)
+	}
+	if len(pairing.Files) != 2 || pairing.Files[1].DurationMs != 200000 || pairing.Files[1].Codec != "flac" || pairing.Files[1].BitrateKbps != 900 || pairing.Files[1].Title != "y.flac" {
+		t.Errorf("files = %+v", pairing.Files)
 	}
 }

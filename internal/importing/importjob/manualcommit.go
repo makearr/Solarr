@@ -87,25 +87,81 @@ func (m ManualCommitter) CommitHeldAs(ctx context.Context, unitID int64, provide
 	return m.commitHeld(ctx, unitID, &importbatch.Named{Provider: provider, ExternalID: externalID})
 }
 
+// CommitHeldPaired places the files a person paired with tracks of one release; the rest stay where they are.
+func (m ManualCommitter) CommitHeldPaired(ctx context.Context, unitID int64, named importbatch.Named, releaseID string, pairs []importbatch.Pair) (library.Placement, error) {
+	session, unit, err := m.heldUnit(ctx, unitID)
+	if err != nil {
+		return library.Placement{}, err
+	}
+	return m.placeHeld(ctx, session, unit, &named, pairedOn{releaseID: releaseID, pairs: pairs})
+}
+
+// pairedOn is a person's own file-by-file placing; the zero value leaves the pairing to the media type.
+type pairedOn struct {
+	releaseID string
+	pairs     []importbatch.Pair
+}
+
+// Pairing shows how a held unit's files line up with the tracks of the album named, else of its top candidate.
+func (m ManualCommitter) Pairing(ctx context.Context, unitID int64, named *importbatch.Named, fingerprint bool) (importbatch.Pairing, error) {
+	session, unit, err := m.heldUnit(ctx, unitID)
+	if err != nil {
+		return importbatch.Pairing{}, err
+	}
+	categoryID := *unit.PlacesInto(session)
+	importer := m.importerFor(categoryID)
+	pairer, ok := importer.(importbatch.Pairer)
+	if !ok {
+		return importbatch.Pairing{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, ErrHeldCommitNotBuilt)
+	}
+	reconstructed, err := m.rewalk(ctx, session, unit, importer)
+	if err != nil {
+		return importbatch.Pairing{}, err
+	}
+	if named == nil {
+		top, err := topCandidate(unit)
+		if err != nil {
+			return importbatch.Pairing{}, err
+		}
+		if top.ExternalID == nil {
+			return importbatch.Pairing{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, ErrNoCandidate)
+		}
+		named = &importbatch.Named{Provider: top.ExternalID.Provider, ExternalID: top.ExternalID.ExternalID}
+	}
+	root, own := unitsRoot(m.fsys, session.SourcePath)
+	return pairer.Pairing(ctx, importbatch.HeldRequest{
+		SessionID: session.ID, CategoryID: categoryID, SourcePath: root, Loose: own != nil, Unit: reconstructed, As: named,
+	}, fingerprint)
+}
+
 func (m ManualCommitter) commitHeld(ctx context.Context, unitID int64, named *importbatch.Named) (library.Placement, error) {
+	session, unit, err := m.heldUnit(ctx, unitID)
+	if err != nil {
+		return library.Placement{}, err
+	}
+	return m.placeHeld(ctx, session, unit, named, pairedOn{})
+}
+
+// heldUnit is a unit waiting for a person, in a session that can still place it, with a library to go to.
+func (m ManualCommitter) heldUnit(ctx context.Context, unitID int64) (library.Session, library.Unit, error) {
 	unit, err := m.sessions.GetUnit(ctx, unitID)
 	if err != nil {
-		return library.Placement{}, fmt.Errorf("importjob: get unit %d: %w", unitID, err)
+		return library.Session{}, library.Unit{}, fmt.Errorf("importjob: get unit %d: %w", unitID, err)
 	}
 	if unit.Decision != library.UnitQueue {
-		return library.Placement{}, fmt.Errorf("importjob: unit %d: %w", unitID, ErrUnitNotQueued)
+		return library.Session{}, library.Unit{}, fmt.Errorf("importjob: unit %d: %w", unitID, ErrUnitNotQueued)
 	}
 	session, err := m.sessions.Get(ctx, unit.SessionID)
 	if err != nil {
-		return library.Placement{}, fmt.Errorf("importjob: get session %d: %w", unit.SessionID, err)
+		return library.Session{}, library.Unit{}, fmt.Errorf("importjob: get session %d: %w", unit.SessionID, err)
 	}
 	if err := checkPlaceable(session); err != nil {
-		return library.Placement{}, err
+		return library.Session{}, library.Unit{}, err
 	}
 	if unit.PlacesInto(session) == nil {
-		return library.Placement{}, fmt.Errorf("importjob: session %d: %w", session.ID, ErrSessionHasNoCategory)
+		return library.Session{}, library.Unit{}, fmt.Errorf("importjob: session %d: %w", session.ID, ErrSessionHasNoCategory)
 	}
-	return m.placeHeld(ctx, session, unit, named)
+	return session, unit, nil
 }
 
 // minimumGuess keeps a guess of no confidence at all distinguishable from a person's naming.
@@ -114,7 +170,7 @@ const minimumGuess = 0.001
 // placeHeld hands one unit to its library's media type, re-walked from its own folder, and records what was placed. The
 // unit has a library: its own or its session's.
 func (m ManualCommitter) placeHeld(
-	ctx context.Context, session library.Session, unit library.Unit, named *importbatch.Named,
+	ctx context.Context, session library.Session, unit library.Unit, named *importbatch.Named, paired pairedOn,
 ) (library.Placement, error) {
 	categoryID := *unit.PlacesInto(session)
 	importer := m.importerFor(categoryID)
@@ -130,7 +186,7 @@ func (m ManualCommitter) placeHeld(
 	request := importbatch.HeldRequest{
 		SessionID: session.ID, CategoryID: categoryID, AcquisitionID: session.AcquisitionID,
 		SourcePath: root, Loose: own != nil, Unit: reconstructed, As: named,
-		ReleaseTitle: m.releases.titleOf(ctx, session.AcquisitionID),
+		ReleaseTitle: m.releases.titleOf(ctx, session.AcquisitionID), ReleaseID: paired.releaseID, Pairs: paired.pairs,
 	}
 	top, topErr := topCandidate(unit)
 	if topErr == nil {
@@ -208,7 +264,7 @@ func (m ManualCommitter) PlaceUnplaced(ctx context.Context, sessionID int64) (pl
 			errs = append(errs, err)
 			continue
 		}
-		if _, err := m.placeHeld(ctx, session, unit, nil); err != nil {
+		if _, err := m.placeHeld(ctx, session, unit, nil, pairedOn{}); err != nil {
 			errs = append(errs, err)
 			if closeErr := m.closeUnplaceable(ctx, session.ID, unit, err); closeErr != nil {
 				errs = append(errs, closeErr)
@@ -263,7 +319,7 @@ func (m ManualCommitter) CommitAllHeld(ctx context.Context, sessionID int64, onl
 		if unit.Decision != library.UnitQueue || (len(only) > 0 && !slices.Contains(only, unit.ID)) {
 			continue
 		}
-		if _, err := m.placeHeld(ctx, session, unit, nil); err != nil {
+		if _, err := m.placeHeld(ctx, session, unit, nil, pairedOn{}); err != nil {
 			errs = append(errs, err)
 			continue
 		}

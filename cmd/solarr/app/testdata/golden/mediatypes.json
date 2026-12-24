@@ -330,6 +330,7 @@
       "many": "Labels",
       "one": "Label"
     },
+    "pairs_held_imports": true,
     "part": {
       "many": "Tracks",
       "one": "Track"
@@ -872,6 +873,7 @@
       "many": "Networks",
       "one": "Network"
     },
+    "pairs_held_imports": false,
     "part": {
       "many": "Episodes",
       "one": "Episode"
@@ -1183,6 +1185,7 @@
       "many": "Studios",
       "one": "Studio"
     },
+    "pairs_held_imports": false,
     "part": {
       "many": "",
       "one": ""
@@ -1474,6 +1477,7 @@
       "many": "Studios",
       "one": "Studio"
     },
+    "pairs_held_imports": false,
     "part": {
       "many": "",
       "one": ""
@@ -1711,6 +1715,7 @@
       "many": "Publishers",
       "one": "Publisher"
     },
+    "pairs_held_imports": false,
     "part": {
       "many": "Issues",
       "one": "Issue"
@@ -1992,6 +1997,7 @@
       "many": "Publishers",
       "one": "Publisher"
     },
+    "pairs_held_imports": false,
     "part": {
       "many": "",
       "one": ""
@@ -2249,6 +2255,7 @@
       "many": "Publishers",
       "one": "Publisher"
     },
+    "pairs_held_imports": false,
     "part": {
       "many": "Episodes",
       "one": "Episode"

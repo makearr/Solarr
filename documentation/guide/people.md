@@ -57,6 +57,12 @@ library.
 - Before you follow, the panel lists the series it would add right now (and how many already are in your
   library), so nothing arrives unseen.
 
+## An artist's releases by type (🟢)
+
+An artist's page lists their releases by type: albums, EPs, singles, live, compilations, soundtracks, remixes and
+spoken word, each with how many are complete. A release is filed by MusicBrainz's secondary type when it has one;
+albums added before this was recorded stay under their primary type until their details are read again.
+
 ## The same person in more than one library (🟡)
 
 An actor who is also a musician in your music library is one person. Solarr recognises them through their

@@ -1174,6 +1174,7 @@ func New(config Config) (*Server, error) {
 			secured.Post("/import/sessions/{id}/revert", wrapped.RevertImportSession)
 			secured.Get("/import/sessions/{id}/units", server.routeListImportUnits)
 			secured.Post("/import/sessions/{id}/units/{unitId}/commit", wrapped.CommitImportUnit)
+			secured.Post("/import/sessions/{id}/units/{unitId}/pairing", wrapped.PairImportUnit)
 			secured.Post("/import/sessions/{id}/units/{unitId}/library", wrapped.MoveImportUnit)
 			secured.Get("/import/settings", server.GetImportSettings)
 			secured.Patch("/import/settings", server.UpdateImportSettings)

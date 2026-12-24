@@ -64,9 +64,14 @@ the folder are left alone.
 
 - **Commit anyway** places it as its best match.
 - **Identify as…**: search for the album or series the files are, pick it, and they are placed as that. This is
-  also the way out for a folder nothing could identify.
+  also the way out for a folder nothing could identify. A MusicBrainz link or id pasted into the search names one
+  album.
+- **Match tracks** (music): the folder's files (length, format, bitrate) beside the album's tracks, each file with
+  the track proposed for it. Drag a file onto a track, or pick the track on the file's row; **Recognise by audio**
+  asks the sound of each file too (with an AcoustID key). A file whose length is more than 10 seconds off its track is
+  marked. **Place** puts exactly the paired files into the library; the others stay where they are.
 
-Both need the folder to have a library: its session's, or the one Best match sent it to.
+All three need the folder to have a library: its session's, or the one Best match sent it to.
 
 In a TV library the episodes are read from the file names (`S01E02`, an air date, an absolute number). A series
 the library does not hold yet is added first, and a file for an episode the library already has is left where it

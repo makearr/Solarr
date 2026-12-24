@@ -66,7 +66,7 @@ func TestListMediaTypes_AnswersOnlyTheRegisteredTypesInOrder(t *testing.T) {
 			"roles": []any{map[string]any{
 				"key": "artist", "label": "Artist", "lead": true, "followable": true, "part_scoped": false, "character": false,
 			}},
-			"follow_options": []any{}, "facets": []any{}, "monitor_options": []any{}, "search_terms": []any{}, "work_image": "", "wanted_grain": "", "add_kinds": []any{}, "commits_held_imports": false, "commit_guess_floor": float64(0), "duplicates_by_name": false, "video_files": false, "adopts_video_works": false,
+			"follow_options": []any{}, "facets": []any{}, "monitor_options": []any{}, "search_terms": []any{}, "work_image": "", "wanted_grain": "", "add_kinds": []any{}, "commits_held_imports": false, "pairs_held_imports": false, "commit_guess_floor": float64(0), "duplicates_by_name": false, "video_files": false, "adopts_video_works": false,
 			"file_settings": []any{map[string]any{"key": "change_file_date", "text": "fileSetting.music.change_file_date",
 				"options": []any{"release_date"}},
 				map[string]any{"key": "delete_empty_folders", "text": "fileSetting.music.delete_empty_folders"}},
@@ -76,7 +76,7 @@ func TestListMediaTypes_AnswersOnlyTheRegisteredTypesInOrder(t *testing.T) {
 		},
 		{
 			"key": "tv", "label": "TV", "work": term("Series", "Series"), "part": term("", ""), "group": term("", ""),
-			"lead_people": term("", ""), "organisation": term("", ""), "roles": []any{}, "follow_options": []any{}, "facets": []any{}, "monitor_options": []any{}, "search_terms": []any{}, "work_image": "", "wanted_grain": "", "add_kinds": []any{}, "commits_held_imports": false, "commit_guess_floor": float64(0), "duplicates_by_name": false, "video_files": false, "adopts_video_works": false,
+			"lead_people": term("", ""), "organisation": term("", ""), "roles": []any{}, "follow_options": []any{}, "facets": []any{}, "monitor_options": []any{}, "search_terms": []any{}, "work_image": "", "wanted_grain": "", "add_kinds": []any{}, "commits_held_imports": false, "pairs_held_imports": false, "commit_guess_floor": float64(0), "duplicates_by_name": false, "video_files": false, "adopts_video_works": false,
 			"kinds":         []any{map[string]any{"key": "series", "label": "Series"}, map[string]any{"key": "anime", "label": "Anime", "help": "Anime.", "work": map[string]any{"one": "Show", "many": "Shows"}}},
 			"file_settings": []any{map[string]any{"key": "import_extra_files", "text": "fileSetting.tv.import_extra_files"}, map[string]any{"key": "extra_file_extensions", "text": "fileSetting.tv.extra_file_extensions"}}, "scan_monitor": map[string]any{"setting": "tv_monitor", "text": "scanMonitor.tv", "options": []any{"existing", "none"}},
 			"unidentified_retry": "tv_retry", "searches_library": false, "cover_sources": false, "release_filters": true, "part_coverage": false, "previewable_settings": []any{},

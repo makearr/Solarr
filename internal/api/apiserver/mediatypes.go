@@ -53,6 +53,7 @@ type MediaTypeInfo struct {
 	AddKinds []MediaChoice
 	// CommitsHeldImports says a held import unit is committed by hand.
 	CommitsHeldImports bool
+	PairsHeldImports   bool
 	// DuplicatesByName says a duplicate is one recording under any work, matched by name and length.
 	DuplicatesByName bool
 	// VideoFiles says the type's files are video, so the similar-videos report applies.
@@ -193,7 +194,7 @@ func (s *Server) ListMediaTypes(w http.ResponseWriter, _ *http.Request) {
 				FollowOptions: nonNil(info.FollowOptions), Facets: nonNil(info.Facets),
 				MonitorOptions: choiceViews(info.MonitorOptions), SearchTerms: choiceViews(info.SearchTerms),
 				WorkImage: gen.MediaTypeInfoWorkImage(info.WorkImage), WantedGrain: gen.MediaTypeInfoWantedGrain(info.WantedGrain),
-				AddKinds: choiceViews(info.AddKinds), CommitsHeldImports: info.CommitsHeldImports, CommitGuessFloor: &info.GuessFloor,
+				AddKinds: choiceViews(info.AddKinds), CommitsHeldImports: info.CommitsHeldImports, PairsHeldImports: info.PairsHeldImports, CommitGuessFloor: &info.GuessFloor,
 				DuplicatesByName: info.DuplicatesByName, VideoFiles: info.VideoFiles, AdoptsVideoWorks: info.AdoptsVideoWorks, Kinds: kindViews(info.Kinds),
 				FileSettings: fileSettingViews(info.FileSettings), ScanMonitor: scanMonitorView(info.ScanMonitor),
 				UnidentifiedRetry: strPtr(info.UnidentifiedRetry), SearchesLibrary: info.SearchesLibrary,

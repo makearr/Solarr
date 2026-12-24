@@ -9053,6 +9053,50 @@ type ImportListWrite struct {
 	Url              *string            `json:"url,omitempty"`
 }
 
+// ImportPair defines model for ImportPair.
+type ImportPair struct {
+	Disc    int    `json:"disc"`
+	RelPath string `json:"rel_path"`
+	Track   int    `json:"track"`
+}
+
+// ImportPairTrack defines model for ImportPairTrack.
+type ImportPairTrack struct {
+	Disc       int    `json:"disc"`
+	DurationMs int64  `json:"duration_ms"`
+	Title      string `json:"title"`
+	Track      int    `json:"track"`
+}
+
+// ImportPairedFile defines model for ImportPairedFile.
+type ImportPairedFile struct {
+	BitrateKbps int    `json:"bitrate_kbps"`
+	Codec       string `json:"codec"`
+
+	// Disc The proposed track's disc, 0 for none.
+	Disc       int    `json:"disc"`
+	DurationMs int64  `json:"duration_ms"`
+	RelPath    string `json:"rel_path"`
+	Title      string `json:"title"`
+
+	// Track The proposed track, 0 for none.
+	Track int `json:"track"`
+}
+
+// ImportPairing defines model for ImportPairing.
+type ImportPairing struct {
+	Artist     string             `json:"artist"`
+	ExternalId string             `json:"external_id"`
+	Files      []ImportPairedFile `json:"files"`
+
+	// Fingerprinted Files the audio recognised, when it was asked.
+	Fingerprinted int               `json:"fingerprinted"`
+	Provider      string            `json:"provider"`
+	ReleaseId     string            `json:"release_id"`
+	Title         string            `json:"title"`
+	Tracks        []ImportPairTrack `json:"tracks"`
+}
+
 // ImportPlacementQueued A manual placement (assign a library, commit held units) handed to the import pool. Its progress arrives as `import_session:<id>` events.
 type ImportPlacementQueued struct {
 	// AlreadyQueued A placement for this session was already waiting or running; this is its job.
@@ -10344,7 +10388,10 @@ type MediaTypeInfo struct {
 		Label string `json:"label"`
 	} `json:"monitor_options"`
 	Organisation MediaTerm `json:"organisation"`
-	Part         MediaTerm `json:"part"`
+
+	// PairsHeldImports A held unit's files can be paired with a release's tracks before it is placed.
+	PairsHeldImports bool      `json:"pairs_held_imports"`
+	Part             MediaTerm `json:"part"`
 
 	// PartCoverage A held part can stand for parts of other works (GET /works/{id}/coverage).
 	PartCoverage bool `json:"part_coverage"`
@@ -11230,7 +11277,10 @@ type PersonWork struct {
 
 	// RequiredCount How many it needs, absent when nothing has counted them yet.
 	RequiredCount *int64 `json:"required_count,omitempty"`
-	SortTitle     string `json:"sort_title"`
+
+	// SecondaryTypes MusicBrainz's secondary types (Live, Compilation, Soundtrack, ...), when known.
+	SecondaryTypes *[]string `json:"secondary_types,omitempty"`
+	SortTitle      string    `json:"sort_title"`
 
 	// Status The colour this album carries wherever it is listed -- green complete, red incomplete, purple downloading, yellow not released yet. Unreleased outranks everything: an album that is not out is not missing.
 	Status PersonWorkStatus `json:"status"`
@@ -15128,13 +15178,30 @@ type ListImportUnitsParamsDecision string
 type CommitImportUnitJSONBody struct {
 	ExternalId string `json:"external_id"`
 
+	// Pairs A person's own file-by-file placing; only these files are placed, the others stay where they are.
+	Pairs *[]ImportPair `json:"pairs,omitempty"`
+
 	// Provider Example: musicbrainz:release-group
 	Provider string `json:"provider"`
+
+	// ReleaseId The release the pairs are of, as the pairing answered it.
+	ReleaseId *string `json:"release_id,omitempty"`
 }
 
 // MoveImportUnitJSONBody defines body for MoveImportUnit for application/json ContentType.
 type MoveImportUnitJSONBody struct {
 	CategoryId int64 `json:"category_id"`
+}
+
+// PairImportUnitJSONBody defines body for PairImportUnit for application/json ContentType.
+type PairImportUnitJSONBody struct {
+	ExternalId *string `json:"external_id,omitempty"`
+
+	// Fingerprint Also recognise each file by its audio.
+	Fingerprint *bool `json:"fingerprint,omitempty"`
+
+	// Provider With external_id
+	Provider *string `json:"provider,omitempty"`
 }
 
 // ListProwlarrIndexersJSONBody defines body for ListProwlarrIndexers for application/json ContentType.
@@ -16525,6 +16592,9 @@ type CommitImportUnitJSONRequestBody CommitImportUnitJSONBody
 // MoveImportUnitJSONRequestBody defines body for MoveImportUnit for application/json ContentType.
 type MoveImportUnitJSONRequestBody MoveImportUnitJSONBody
 
+// PairImportUnitJSONRequestBody defines body for PairImportUnit for application/json ContentType.
+type PairImportUnitJSONRequestBody PairImportUnitJSONBody
+
 // UpdateImportSettingsJSONRequestBody defines body for UpdateImportSettings for application/json ContentType.
 type UpdateImportSettingsJSONRequestBody = ImportSettings
 
@@ -17490,6 +17560,9 @@ type ServerInterface interface {
 	// MoveImportUnit Send one held unit to another library, which reads it again. Administrator only.
 	// (POST /import/sessions/{id}/units/{unitId}/library)
 	MoveImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64)
+	// PairImportUnit A held unit's files beside an album's tracklist, with the track proposed for each. Places nothing. Administrator only.
+	// (POST /import/sessions/{id}/units/{unitId}/pairing)
+	PairImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64)
 	// GetImportSettings The commit line and the transfer ladder.
 	// (GET /import/settings)
 	GetImportSettings(w http.ResponseWriter, r *http.Request)
@@ -19655,6 +19728,12 @@ func (_ Unimplemented) CommitImportUnit(w http.ResponseWriter, r *http.Request, 
 // MoveImportUnit Send one held unit to another library, which reads it again. Administrator only.
 // (POST /import/sessions/{id}/units/{unitId}/library)
 func (_ Unimplemented) MoveImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PairImportUnit A held unit's files beside an album's tracklist, with the track proposed for each. Places nothing. Administrator only.
+// (POST /import/sessions/{id}/units/{unitId}/pairing)
+func (_ Unimplemented) PairImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27210,6 +27289,41 @@ func (siw *ServerInterfaceWrapper) MoveImportUnit(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MoveImportUnit(w, r, id, unitId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PairImportUnit operation middleware
+func (siw *ServerInterfaceWrapper) PairImportUnit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "unitId" -------------
+	var unitId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "unitId", chi.URLParam(r, "unitId"), &unitId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unitId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PairImportUnit(w, r, id, unitId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37749,6 +37863,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/import/sessions/{id}/units/{unitId}/commit", wrapper.CommitImportUnit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/import/sessions/{id}/units/{unitId}/pairing", wrapper.PairImportUnit)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/packs", wrapper.ListPacks)

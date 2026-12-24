@@ -7671,6 +7671,13 @@ paths:
               properties:
                 provider: { type: string, example: "musicbrainz:release-group" }
                 external_id: { type: string }
+                release_id:
+                  type: string
+                  description: The release the pairs are of, as the pairing answered it.
+                pairs:
+                  type: array
+                  items: { $ref: "#/components/schemas/ImportPair" }
+                  description: A person's own file-by-file placing; only these files are placed, the others stay where they are.
       responses:
         "200":
           description: Placed.
@@ -7685,6 +7692,42 @@ paths:
           description: >-
             Not QUEUE, no candidate, no category on the session, the session
             was reverted, or the unit's own files changed since inspection.
+
+  /import/sessions/{id}/units/{unitId}/pairing:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+      - name: unitId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: pairImportUnit
+      tags: [library]
+      summary: A held unit's files beside an album's tracklist, with the track proposed for each. Places nothing. Administrator only.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                provider: { type: string, description: With external_id, the album to pair against; else the unit's top candidate. }
+                external_id: { type: string }
+                fingerprint: { type: boolean, description: Also recognise each file by its audio. }
+      responses:
+        "200":
+          description: The files and the tracks.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportPairing" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
 
   /packs:
     get:
@@ -14230,7 +14273,7 @@ components:
 
     MediaTypeInfo:
       type: object
-      required: [key, label, genre_tree, ratings, work, part, group, lead_people, organisation, roles, follow_options, facets, monitor_options, search_terms, work_image, wanted_grain, add_kinds, commits_held_imports, duplicates_by_name, video_files, adopts_video_works, file_settings, scan_monitor, searches_library, cover_sources, release_filters, part_coverage, previewable_settings]
+      required: [key, label, genre_tree, ratings, work, part, group, lead_people, organisation, roles, follow_options, facets, monitor_options, search_terms, work_image, wanted_grain, add_kinds, commits_held_imports, pairs_held_imports, duplicates_by_name, video_files, adopts_video_works, file_settings, scan_monitor, searches_library, cover_sources, release_filters, part_coverage, previewable_settings]
       properties:
         key: { $ref: "#/components/schemas/MediaType" }
         label: { type: string, description: Also the default name of a library of this type. }
@@ -14282,6 +14325,7 @@ components:
               label: { type: string }
         wanted_grain: { type: string, enum: [work, part], description: "What Wanted lists: works (Lidarr's albums) or parts (Sonarr's episodes, GET /wanted/parts)." }
         commits_held_imports: { type: boolean, description: "A held import unit is committed by hand, anyway or as a work named (Identify as)." }
+        pairs_held_imports: { type: boolean, description: "A held unit's files can be paired with a release's tracks before it is placed." }
         kinds:
           type: array
           description: What a library of the type can be, picked when one is added; the first is the default. Empty for a type of one kind.
@@ -16912,6 +16956,10 @@ components:
           enum: [MISSING, PARTIAL, COMPLETE, UPGRADABLE]
           description: Set when this work has a monitored desired_item, same as Work's own.
         catalogue_only: { type: boolean, description: A release only a catalogue beside MusicBrainz lists so far. Absent means false. }
+        secondary_types:
+          type: array
+          items: { type: string }
+          description: "MusicBrainz's secondary types (Live, Compilation, Soundtrack, ...), when known."
         on_disk:
           type: boolean
           description: Whether this work is linked to any root folder at all (WorkDetail's own OnDisk).
@@ -18596,6 +18644,52 @@ components:
         already_queued:
           type: boolean
           description: An identical import of this folder was already waiting or running, so no new one was queued.
+
+    ImportPair:
+      type: object
+      required: [rel_path, disc, track]
+      properties:
+        rel_path: { type: string }
+        disc: { type: integer }
+        track: { type: integer }
+
+    ImportPairedFile:
+      type: object
+      required: [rel_path, title, codec, duration_ms, bitrate_kbps, disc, track]
+      properties:
+        rel_path: { type: string }
+        title: { type: string }
+        codec: { type: string }
+        duration_ms: { type: integer, format: int64 }
+        bitrate_kbps: { type: integer }
+        disc: { type: integer, description: "The proposed track's disc, 0 for none." }
+        track: { type: integer, description: "The proposed track, 0 for none." }
+
+    ImportPairTrack:
+      type: object
+      required: [disc, track, title, duration_ms]
+      properties:
+        disc: { type: integer }
+        track: { type: integer }
+        title: { type: string }
+        duration_ms: { type: integer, format: int64 }
+
+    ImportPairing:
+      type: object
+      required: [provider, external_id, release_id, title, artist, files, tracks, fingerprinted]
+      properties:
+        provider: { type: string }
+        external_id: { type: string }
+        release_id: { type: string }
+        title: { type: string }
+        artist: { type: string }
+        fingerprinted: { type: integer, description: "Files the audio recognised, when it was asked." }
+        files:
+          type: array
+          items: { $ref: "#/components/schemas/ImportPairedFile" }
+        tracks:
+          type: array
+          items: { $ref: "#/components/schemas/ImportPairTrack" }
 
     ImportCommitHeldRequest:
       type: object

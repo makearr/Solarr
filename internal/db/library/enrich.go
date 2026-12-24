@@ -382,6 +382,30 @@ func (i Identity) EditionWork(ctx context.Context, editionID int64) (int64, erro
 	return edition.WorkID, nil
 }
 
+// SecondaryClassification is the work_classification kind of MusicBrainz's secondary types.
+const SecondaryClassification = "secondary"
+
+// SetSecondaryTypes adds the secondary types a provider names for a work.
+func (i Identity) SetSecondaryTypes(ctx context.Context, workID int64, source string, types []string) error {
+	if len(types) == 0 {
+		return nil
+	}
+	err := i.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		for _, value := range types {
+			if err := librarydb.New(tx).SetWorkClassification(ctx, librarydb.SetWorkClassificationParams{
+				WorkID: workID, Kind: SecondaryClassification, Value: value, Source: source,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("library: secondary types of work %d: %w", workID, err)
+	}
+	return nil
+}
+
 // SetWorkDescription writes the description unconditionally, as nothing else writes it; separate from RefineEdition because it is work-level and sourced from Wikidata.
 func (i Identity) SetWorkDescription(ctx context.Context, at, workID int64, description string) error {
 	err := i.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {

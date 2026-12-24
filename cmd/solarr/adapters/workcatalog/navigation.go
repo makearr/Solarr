@@ -236,6 +236,7 @@ func (m MediaTypes) List() []apiserver.MediaTypeInfo {
 		}
 		info.MonitorOptions, info.AddKinds = mediaChoices(descriptor.MonitorOptions), mediaChoices(descriptor.AddKinds)
 		info.CommitsHeldImports = descriptor.CommitsHeldImports
+		info.PairsHeldImports = descriptor.PairsHeldImports
 		info.DuplicatesByName = descriptor.DuplicatesByName
 		info.VideoFiles = descriptor.VideoFiles
 		info.AdoptsVideoWorks = descriptor.AdoptsVideoWorks

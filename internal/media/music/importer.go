@@ -543,7 +543,7 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 	if i.config.Committer == nil {
 		return library.Placement{}, fmt.Errorf("music: commit held unit: no committer")
 	}
-	if unverified, ok := i.config.Committer.(UnverifiedCommitter); ok && request.WorkID != 0 {
+	if unverified, ok := i.config.Committer.(UnverifiedCommitter); ok && request.WorkID != 0 && len(request.Pairs) == 0 {
 		placed, err := unverified.IdentifyUnverified(ctx, request.WorkID, best, request.CategoryID)
 		if err != nil {
 			return library.Placement{}, err
@@ -553,15 +553,20 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 			WorkID: placed.WorkID, WorkCreated: placed.WorkCreated, EditionID: placed.EditionID, EditionCreated: placed.EditionCreated,
 		}, nil
 	}
-	absolute := make([]string, len(request.Unit.Media))
-	for index, f := range request.Unit.Media {
-		absolute[index] = path.Join(request.SourcePath, f.RelPath)
+	var matched *AlbumPlacement
+	if len(request.Pairs) > 0 {
+		var err error
+		if matched, request, err = i.pairedPlacement(ctx, request); err != nil {
+			return library.Placement{}, err
+		}
 	}
-	probes, err := i.config.Tool.ReadTags(ctx, absolute)
+	probes, err := i.readProbes(ctx, request)
 	if err != nil {
-		return library.Placement{}, fmt.Errorf("music: probe held unit: %w", err)
+		return library.Placement{}, err
 	}
-	matched := i.namedAlbumPlacement(ctx, request, probes)
+	if matched == nil {
+		matched = i.namedAlbumPlacement(ctx, request, probes)
+	}
 	placed, err := i.config.Committer.CommitMatchedUnit(ctx, request.SourcePath, request.Unit, best,
 		UnitTagSourceFor(request.SourcePath, probes), request.CategoryID, matched, nil, cmp.Or(request.ReleaseTitle, request.FolderName()))
 	if err != nil {
