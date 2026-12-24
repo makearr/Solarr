@@ -562,6 +562,8 @@ type Querier interface {
 	GetDesiredTargetOverride(ctx context.Context, desiredItemID int64) (int64, error)
 	GetEdition(ctx context.Context, id int64) (Edition, error)
 	GetEditionByExternalID(ctx context.Context, arg GetEditionByExternalIDParams) (Edition, error)
+	// Releases MusicBrainz lacks. 'catalogue:album' must match music.ProviderCatalogueAlbum.
+	GetFollowCatalogueSince(ctx context.Context, subscriptionID int64) (int64, error)
 	GetGenreTreeSeed(ctx context.Context, key string) (int64, error)
 	// Scoring reads the bounded value, never the raw rate (ADR-45).
 	GetGroupReputation(ctx context.Context, releaseGroup string) (GroupReputation, error)
@@ -786,6 +788,10 @@ type Querier interface {
 	ListCalendarEntries(ctx context.Context, arg ListCalendarEntriesParams) ([]ListCalendarEntriesRow, error)
 	// Dated parts (episodes, issues) in a window, for the calendar: monitored parts of works of the media types that list wanted parts, held by the caller's libraries.
 	ListCalendarEpisodes(ctx context.Context, arg ListCalendarEpisodesParams) ([]ListCalendarEpisodesRow, error)
+	// The catalogue releases held of an artist by name, so a folder of one can be matched to it.
+	ListCatalogueAlbumsByArtist(ctx context.Context, artist string) ([]string, error)
+	// A person's works held from the other catalogue that MusicBrainz has not been seen to hold, with what proves one the same.
+	ListCatalogueWorksOfPerson(ctx context.Context, personID int64) ([]ListCatalogueWorksOfPersonRow, error)
 	// Each primary file of a library, of any kind, with the size and running time its bitrate is judged from, one row per file.
 	ListCategoryFileRates(ctx context.Context, categoryID int64) ([]ListCategoryFileRatesRow, error)
 	// Every hashed video of a library's works of one media type, with the part it covers: what the crossover signal compares.

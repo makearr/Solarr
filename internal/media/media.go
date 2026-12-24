@@ -748,6 +748,8 @@ type Follow struct {
 	Roles         []string
 	FiltersJSON   string
 	BackCatalogue bool
+	// CatalogueSince limits releases a type's main source lacks to ones from about then on; zero takes every one.
+	CatalogueSince int64
 	// CreatedAt is when the follow was made, Unix seconds: what counts as new for it.
 	CreatedAt int64
 }

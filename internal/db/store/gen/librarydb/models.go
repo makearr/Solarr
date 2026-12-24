@@ -403,6 +403,11 @@ type FileTrackClaim struct {
 	RecordingMbid string
 }
 
+type FollowCatalogueSince struct {
+	SubscriptionID int64
+	Since          int64
+}
+
 type GenreTree struct {
 	Key           string
 	SeededVersion int64

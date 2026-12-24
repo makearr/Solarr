@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -67,6 +68,13 @@ type Following struct {
 	Clock            clock.Clock
 	// Listed answers the albums a connected Lidarr lists for an artist; nil asks none.
 	Listed ArrAlbumListing
+	// Catalogue lists releases MusicBrainz lacks; nil lists none.
+	Catalogue *Catalogue
+	// Releases lists a release group's releases, to prove a held catalogue release is the same.
+	Releases interface {
+		Releases(ctx context.Context, priority musicbrainz.Priority, releaseGroupMBID string) ([]musicbrainz.Release, error)
+	}
+	Logger *slog.Logger
 	// Search is optional; without it a follow asking for a search only adds.
 	Search ArtistSearch
 }
@@ -119,14 +127,23 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 		return nil, err
 	}
 	groups, listed := f.withListedByLidarr(ctx, follow, groups)
+	gaps, unsure := f.gapReleases(musicbrainz.ForLibrary(ctx, follow.CategoryID), follow, filters)
 	var admitted []musicbrainz.ReleaseGroup
 	var keys []heldKey
 	for _, group := range groups {
 		if (!filters.Admits(group) && !listed[group.MBID]) || (since != "" && releasedBefore(group.FirstReleaseDate, since)) {
 			continue
 		}
+		// One title as a release held from the other catalogue, not proven the same: adding it could hold it twice.
+		if unsure[releaseKey(group.Title)] {
+			continue
+		}
 		admitted = append(admitted, group)
 		keys = append(keys, heldKey{ProviderReleaseGroup, group.MBID})
+	}
+	for _, group := range gaps {
+		admitted = append(admitted, group)
+		keys = append(keys, heldKey{ProviderCatalogueAlbum, group.MBID})
 	}
 	heldSet, err := f.heldAmong(ctx, keys, follow.CategoryID)
 	if err != nil {
@@ -134,7 +151,8 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 	}
 	var candidates []media.FollowCandidate
 	for _, group := range admitted {
-		candidate := media.FollowCandidate{Provider: ProviderReleaseGroup, ExternalID: group.MBID, Title: group.Title, Year: int64(yearOf(group.FirstReleaseDate)), Held: heldSet[heldKey{ProviderReleaseGroup, group.MBID}]}
+		provider := albumExternalID(group.MBID, 0).Provider
+		candidate := media.FollowCandidate{Provider: provider, ExternalID: group.MBID, Title: group.Title, Year: int64(yearOf(group.FirstReleaseDate)), Held: heldSet[heldKey{provider, group.MBID}]}
 		if follow.SubjectType == "person" {
 			candidate.Role = CreditRoleArtist
 		}
@@ -411,6 +429,9 @@ func (f Following) AddFollowed(ctx context.Context, follow media.Follow, candida
 		return f.addVideo(ctx, follow, category, candidate)
 	}
 	profileID := libraryProfile(category, f.DefaultProfileID)
+	if candidate.Provider == ProviderCatalogueAlbum {
+		return f.addCatalogueAlbum(ctx, follow, category, candidate, profileID)
+	}
 	workIDs, err := f.Identity.ResolveWorks(ctx, f.Clock.Now(), []library.WorkLink{{
 		Provider: ProviderReleaseGroup, ExternalID: candidate.ExternalID, Confidence: 1.0,
 		Work: library.WorkIdentity{MediaType: string(MediaType), CanonicalTitle: candidate.Title, SortTitle: library.SortTitle(candidate.Title)},

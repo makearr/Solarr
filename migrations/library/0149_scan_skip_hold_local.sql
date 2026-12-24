@@ -251,3 +251,12 @@ CREATE INDEX organisation_name_nocase ON organisation(name COLLATE NOCASE, kind)
 -- No query reads them, and every episode or title written updated them.
 DROP INDEX work_part_available;
 DROP INDEX work_title_norm;
+
+-- SoulSync parity, ss-match:
+-- A follow that existed before releases MusicBrainz lacks were listed takes only ones released from here on, so it
+-- wants no back catalogue nobody asked for.
+CREATE TABLE follow_catalogue_since (
+  subscription_id INTEGER PRIMARY KEY REFERENCES subscription(id) ON DELETE CASCADE,
+  since           INTEGER NOT NULL
+);
+INSERT INTO follow_catalogue_since (subscription_id, since) SELECT id, unixepoch() FROM subscription;

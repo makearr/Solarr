@@ -40,7 +40,7 @@ func (p *process) acquisitionReleaseGroups(ctx context.Context, acquisitionID in
 	}
 	var groups []string
 	for _, external := range detail.ExternalIDs {
-		if external.Provider == music.ProviderReleaseGroup {
+		if external.Provider == music.ProviderReleaseGroup || external.Provider == music.ProviderCatalogueAlbum {
 			groups = append(groups, external.ExternalID)
 		}
 	}

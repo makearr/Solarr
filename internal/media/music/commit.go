@@ -528,7 +528,7 @@ func unitWorkIdentity(sourceRoot string, unit inspect.Unit, tags mediatool.Tags)
 // shape unitEditionLink builds from a tag (enrichment refines it into the real edition).
 func releaseEditionLink(releaseMBID string, confidence float64) *library.EditionLink {
 	return &library.EditionLink{
-		Provider: ProviderRelease, ExternalID: releaseMBID, Confidence: confidence,
+		Provider: releaseProvider(releaseMBID), ExternalID: releaseMBID, Confidence: confidence,
 		Edition: library.EditionIdentity{Kind: "unknown", Label: releaseMBID},
 	}
 }

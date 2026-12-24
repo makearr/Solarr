@@ -35,6 +35,11 @@ library.
 | A network | Its new series |
 | A label | What it releases from then on, or its back catalogue, up to 25 albums a run, with the release types you tick |
 
+- An artist follow also takes releases Deezer lists and MusicBrainz does not (**Deezer only**). The Deezer artist is
+  accepted only when its albums share titles with the MusicBrainz discography. A release sharing a title with one
+  MusicBrainz lists is left out (a single and an album of one name are two releases). Follows that existed before take
+  only releases from 30 days before the upgrade on. When MusicBrainz adds the release (same barcode, or year within one
+  and the same track count), the album keeps its files and gains the MusicBrainz id.
 - An artist follow takes an album only when it holds a release of a ticked **Release status**. Official (which covers
   releases MusicBrainz gives no status) is the default; a library that lists bootleg-only releases takes every status.
   What the library already holds or wants is never removed by it. A label's follow has no status choice.

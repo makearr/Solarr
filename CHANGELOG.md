@@ -7,6 +7,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 - Folders whose album tags say little are identified by the ISRC codes (and Spotify links, with your Spotify credential) their files carry.
 - A music download that turns out to be another album is still imported, but the release is blocklisted and the wanted album is searched again (after a second such download only later); History says what it turned out to be.
+- Following an artist also brings releases MusicBrainz does not list, from Deezer, marked **Deezer only**. A follow you already have takes only ones released from now on; a release MusicBrainz adds later is joined to the one you have.
 - Following an artist has a **Release status** choice: official releases only by default (every status in a library that lists bootleg-only releases), with promotion, bootleg and pseudo-release to tick.
 - Searching for music to add lists tributes, karaoke and re-recordings below the originals, unless you search for them.
 - Names in other writing systems no longer count against a match: a Japanese, Chinese or Russian spelling beside a Latin one is treated as unknown, artist aliases are used when judging releases, and fullwidth, Traditional Chinese and kana spellings are recognised.
