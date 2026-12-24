@@ -1,6 +1,8 @@
 package transcoder
 
 import (
+	"slices"
+
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 )
@@ -50,9 +52,10 @@ const (
 	copyReadOnly
 )
 
-// convertiblePath picks the copy to convert from a file's present paths: the only one, else the only one on a writable
+// convertiblePath picks the copy to convert from a file's paths that are not missing: the only one, else the only one on a writable
 // root, so a file held on a read-only mount and on a writable root converts the writable one and the result lands there.
-func (s *Service) convertiblePath(present []library.ObjectPath) (library.ObjectPath, copyChoice) {
+func (s *Service) convertiblePath(paths []library.ObjectPath) (library.ObjectPath, copyChoice) {
+	present := slices.DeleteFunc(slices.Clone(paths), func(one library.ObjectPath) bool { return one.Missing })
 	switch len(present) {
 	case 0:
 		return library.ObjectPath{}, copyMissing

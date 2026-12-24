@@ -91,6 +91,16 @@ func (p Plan) Lane(engine transcode.Accel) Lane {
 	return LaneGPU
 }
 
+// videoCodec is the codec the plan encodes its video to; false without an encoded video stream or with a codec no engine encodes.
+func (p Plan) videoCodec() (transcode.Codec, bool) {
+	for _, stream := range p.Video {
+		if stream.Action == ActionEncode {
+			return transcode.CodecNamed(stream.Codec)
+		}
+	}
+	return "", false
+}
+
 // tenBitVideo says an encoded video stream is 10 bit, which a GPU engine must support too.
 func (p Plan) tenBitVideo() bool {
 	for _, stream := range p.Video {

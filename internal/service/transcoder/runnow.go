@@ -36,13 +36,7 @@ func (s *Service) RunNow(ctx context.Context, mediaObjectID int64) error {
 	if err != nil {
 		return err
 	}
-	var present []library.ObjectPath
-	for _, one := range paths {
-		if !one.Missing {
-			present = append(present, one)
-		}
-	}
-	chosen, choice := s.convertiblePath(present)
+	chosen, choice := s.convertiblePath(paths)
 	switch choice {
 	case copyMissing:
 		return ErrRunMissing

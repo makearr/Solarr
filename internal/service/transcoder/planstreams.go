@@ -11,30 +11,45 @@ import (
 	"github.com/makearr/Solarr/internal/platform/transcode"
 )
 
-// containerHolds says which codecs a container takes: video, audio and subtitle codec names; an empty list takes any.
-var containerHolds = map[string]struct{ video, audio, subtitle []string }{
-	"mp4":  {video: []string{"h264", "h265", "av1", "vp9", "mpeg4"}, audio: []string{"aac", "ac3", "eac3", "mp3", "opus", "flac", "alac"}, subtitle: []string{"mov_text"}},
-	"webm": {video: []string{"vp9", "av1", "vp8"}, audio: []string{"opus", "vorbis"}, subtitle: []string{"webvtt"}},
+// holding is the codecs a container takes, the one to encode to first; an empty list takes any.
+type holding struct{ video, audio, subtitle []string }
+
+// containerHolds is keyed by containerFormat; a container that is not listed takes anything.
+var containerHolds = map[string]holding{
+	"mp4": {
+		video:    []string{"h264", "h265", "av1", "vp9", "mpeg4"},
+		audio:    []string{"aac", "ac3", "eac3", "mp3", "mp2", "opus", "vorbis", "flac", "alac", "dts", "pcm_s16le", "pcm_s24le"},
+		subtitle: []string{"mov_text"},
+	},
+	"m4a":      {audio: []string{"aac", "alac", "ac3"}},
+	"webm":     {video: []string{"vp9", "av1", "vp8"}, audio: []string{"opus", "vorbis"}, subtitle: []string{"webvtt"}},
+	"matroska": {subtitle: []string{"subrip", "ass", "ssa", "webvtt", "text"}},
+	"mp3":      {audio: []string{"mp3"}},
+	"flac":     {audio: []string{"flac"}},
+	"opus":     {audio: []string{"opus"}},
 }
 
 // coverContainers can carry a cover picture.
-var coverContainers = map[string]bool{"mp4": true, "matroska": true, "flac": true, "mp3": true}
+var coverContainers = map[string]bool{"mp4": true, "m4a": true, "matroska": true, "flac": true, "mp3": true}
 
-func holds(container, kind, codec string) bool {
-	entry, restricted := containerHolds[score.CanonicalContainer(container)]
-	if !restricted {
-		return true
+// containerFormat is the canonical container, except for the names that hold less than the format they are a kind of.
+func containerFormat(container string) string {
+	switch name := lowerName(container); name {
+	case "webm", "m4a", "opus":
+		return name
 	}
-	list := map[string][]string{"video": entry.video, "audio": entry.audio, "subtitle": entry.subtitle}[kind]
-	return slices.Contains(list, codec)
+	return score.CanonicalContainer(container)
+}
+
+func takes(codecs []string, codec string) bool {
+	return len(codecs) == 0 || slices.Contains(codecs, codec)
 }
 
 // audioOnlyContainers hold no picture or subtitles of their own.
-var audioOnlyContainers = map[string]bool{"flac": true, "mp3": true, "ogg": true, "opus": true, "wav": true}
+var audioOnlyContainers = map[string]bool{"flac": true, "m4a": true, "mp3": true, "ogg": true, "opus": true, "wav": true}
 
 func isAudioContainer(container string) bool {
-	canonical := score.CanonicalContainer(container)
-	return audioOnlyContainers[canonical] || strings.EqualFold(container, "m4a")
+	return audioOnlyContainers[containerFormat(container)]
 }
 
 func (p *Plan) add(group *[]StreamPlan, stream StreamPlan) {
@@ -91,7 +106,7 @@ func planMainVideo(plan *Plan, stream transcode.Stream, target settings.QualityT
 	tonemap := (lowerName(target.HDR) == "sdr" || setup.Video.Tonemap) && stream.HDR != ""
 	copyable := streams.CopyVideoOnTarget &&
 		(target.VideoCodec == "" || videoCodecName(stream.Codec) == videoCodecName(target.VideoCodec)) &&
-		holds(plan.Container, "video", videoCodecName(stream.Codec)) &&
+		takes(containerHolds[containerFormat(plan.Container)].video, videoCodecName(stream.Codec)) &&
 		(wantRung < 0 || haveRung >= wantRung) &&
 		(limit <= 0 || stream.FrameRate <= limit*frameRateSlack) &&
 		withinPercent(stream.BitrateBps/1000, target.VideoBitrateKbps, streams.VideoCopyMaxPct) &&
@@ -106,12 +121,10 @@ func planMainVideo(plan *Plan, stream transcode.Stream, target settings.QualityT
 		return &Reason{Code: ReasonDolbyVisionProfile5, Stream: stream.Index}
 	}
 	out.Action, plan.EncodesVideo = ActionEncode, true
-	if target.VideoCodec != "" {
-		out.Codec = target.VideoCodec
-	}
+	out.Codec = encodedVideoCodec(plan.Container, stream.Codec, target)
 	out.Width, out.Height = scaledSize(stream, wantRung, haveRung, target, streams)
 	out.FPS = outputFPS(stream.FrameRate, limit, streams, target)
-	out.BitDepth = outputBitDepth(stream.BitDepth, target)
+	out.BitDepth = outputBitDepth(stream.BitDepth, out.Codec, target)
 	if setup.Encode.RateMode == settings.RateBitrate {
 		out.BitrateKbps = setup.Encode.VideoBitrateKbps
 		if out.BitrateKbps == 0 && target.VideoBitrateKbps != nil {
@@ -120,6 +133,21 @@ func planMainVideo(plan *Plan, stream transcode.Stream, target settings.QualityT
 	}
 	plan.add(&plan.Video, out)
 	return nil
+}
+
+// encodedVideoCodec is the target's codec; a target that names none keeps the source's when it can be encoded and held.
+func encodedVideoCodec(container, source string, target settings.QualityTarget) string {
+	if target.VideoCodec != "" {
+		return target.VideoCodec
+	}
+	held := containerHolds[containerFormat(container)].video
+	if _, encodable := transcode.CodecNamed(source); encodable && takes(held, videoCodecName(source)) {
+		return source
+	}
+	if len(held) > 0 {
+		return held[0]
+	}
+	return string(transcode.CodecH264)
 }
 
 func hdrOf(stream transcode.Stream, tonemap bool) HDRAction {
@@ -167,12 +195,12 @@ func outputFPS(source, limit float64, streams settings.TranscodeStreams, target 
 }
 
 // outputBitDepth keeps the source's depth up to what the target names; H.264 stays 8-bit.
-func outputBitDepth(source int, target settings.QualityTarget) int {
+func outputBitDepth(source int, codec string, target settings.QualityTarget) int {
 	depth := max(source, 8)
 	if target.BitDepth > 0 && int64(depth) > target.BitDepth {
 		depth = int(target.BitDepth)
 	}
-	if videoCodecName(target.VideoCodec) == "h264" {
+	if videoCodecName(codec) == "h264" {
 		return 8
 	}
 	return depth
@@ -242,7 +270,7 @@ func planAudio(plan *Plan, file transcode.File, target settings.QualityTarget, s
 		plan.add(&plan.Audio, StreamPlan{Index: stream.stream.Index, Type: transcode.StreamAudio, Action: ActionDrop, Reason: stream.reason, Codec: stream.stream.Codec, Language: stream.stream.Language})
 	}
 	for position, stream := range keep {
-		one := planOneAudio(stream, target, setup)
+		one := planOneAudio(stream, plan.Container, target, setup)
 		one.Default = position == 0
 		if one.Action == ActionEncode {
 			plan.EncodesAudio = true
@@ -317,7 +345,7 @@ func dedupeWanted(all []transcode.Stream, wantedLanguages []string, channelCap i
 	return keep, drops
 }
 
-func planOneAudio(stream transcode.Stream, target settings.QualityTarget, setup settings.TranscodeSetup) StreamPlan {
+func planOneAudio(stream transcode.Stream, container string, target settings.QualityTarget, setup settings.TranscodeSetup) StreamPlan {
 	streams := setup.Streams
 	channelCap := layoutChannels(target.AudioChannels)
 	kbps := stream.BitrateBps / 1000
@@ -328,13 +356,20 @@ func planOneAudio(stream transcode.Stream, target settings.QualityTarget, setup 
 	sameCodec := target.AudioCodec == "" || lowerName(target.AudioCodec) == lowerName(stream.Codec)
 	rateOK := target.SampleRateHz == 0 || int64(stream.SampleRate) <= target.SampleRateHz
 	channelsOK := channelCap == 0 || stream.Channels <= channelCap
-	if streams.CopyAudioOnTarget && sameCodec && rateOK && channelsOK && withinPercent(kbps, audioTargetKbps(target), streams.AudioCopyMaxPct) {
+	held := containerHolds[containerFormat(container)].audio
+	holds := takes(held, lowerName(stream.Codec))
+	if streams.CopyAudioOnTarget && holds && sameCodec && rateOK && channelsOK && withinPercent(kbps, audioTargetKbps(target), streams.AudioCopyMaxPct) {
 		one.Action = ActionCopy
 		return one
 	}
 	one.Action = ActionEncode
-	if target.AudioCodec != "" {
+	switch {
+	case target.AudioCodec != "":
 		one.Codec = lowerName(target.AudioCodec)
+	case !holds && losslessCodec(stream.Codec) && slices.Contains(held, "alac"):
+		one.Codec = "alac"
+	case !holds:
+		one.Codec = held[0]
 	}
 	switch {
 	case channelCap > 0 && stream.Channels > channelCap && streams.Downmix, channelCap > 0 && stream.Channels < channelCap && !streams.NoUpmix:
@@ -370,9 +405,9 @@ func planSubtitles(plan *Plan, file transcode.File, setup settings.TranscodeSetu
 			one.Action, one.Reason = ActionDrop, ReasonContainerCannot
 		case setup.Streams.RemoveUnwantedSubtitles && unwanted(stream.Language, wanted.Subtitles):
 			one.Action, one.Reason = ActionDrop, ReasonUnwantedSubtitle
-		case stream.Picture && score.CanonicalContainer(plan.Container) != "matroska":
+		case stream.Picture && containerFormat(plan.Container) != "matroska":
 			one.Action, one.Reason = ActionDrop, ReasonPictureSubtitle
-		case stream.Picture || holds(plan.Container, "subtitle", stream.Codec):
+		case stream.Picture || takes(containerHolds[containerFormat(plan.Container)].subtitle, stream.Codec):
 			one.Action = ActionCopy
 		default:
 			one.Action, one.Codec = ActionConvert, convertedSubtitle(plan.Container, stream.Codec)
@@ -383,7 +418,7 @@ func planSubtitles(plan *Plan, file transcode.File, setup settings.TranscodeSetu
 
 // convertedSubtitle is the text subtitle codec a container takes in place of codec.
 func convertedSubtitle(container, codec string) string {
-	switch score.CanonicalContainer(container) {
+	switch containerFormat(container) {
 	case "mp4":
 		return "mov_text"
 	case "webm":
@@ -396,13 +431,13 @@ func convertedSubtitle(container, codec string) string {
 }
 
 func planOther(plan *Plan, file transcode.File, audioOnly bool) {
-	container := score.CanonicalContainer(plan.Container)
+	container := containerFormat(plan.Container)
 	fontsKept := container == "matroska" && slices.ContainsFunc(plan.Subtitles, func(stream StreamPlan) bool { return stream.Codec == "ass" || stream.Codec == "ssa" })
 	for _, stream := range file.Streams {
 		one := StreamPlan{Index: stream.Index, Type: stream.Type, Codec: stream.Codec}
 		switch {
 		case stream.Type == transcode.StreamVideo && stream.AttachedPicture:
-			if coverContainers[container] || strings.EqualFold(plan.Container, "m4a") {
+			if coverContainers[container] {
 				one.Action = ActionCopy
 			} else {
 				one.Action, one.Reason = ActionDrop, ReasonContainerCannot

@@ -133,7 +133,7 @@ func (s *Slots) Govern() {
 	slices.SortFunc(running, func(a, b *trackedProcess) int { return int(a.order - b.order) })
 	for _, tier := range LaneOrder {
 		limit, set := limits[tier]
-		for set && counted(running, tier) > limit {
+		for set && counted(running, tier) > max(0, limit) {
 			youngest := youngestUpTo(running, tier)
 			_ = youngest.process.Pause() // a process that just ended cannot be paused, and needs no pause
 			running = slices.DeleteFunc(running, func(entry *trackedProcess) bool { return entry == youngest })
@@ -142,11 +142,11 @@ func (s *Slots) Govern() {
 	}
 	slices.SortFunc(paused, func(a, b *trackedProcess) int { return int(a.order - b.order) })
 	for _, entry := range paused {
-		running2 := map[Lane]int{}
+		perLane := map[Lane]int{}
 		for _, other := range running {
-			running2[other.lane]++
+			perLane[other.lane]++
 		}
-		if ceilingsOk(limits, running2, entry.lane) {
+		if ceilingsOk(limits, perLane, entry.lane) {
 			_ = entry.process.Resume()
 			running = append(running, entry)
 		}

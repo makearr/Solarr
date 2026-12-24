@@ -3,6 +3,7 @@ package transcoder
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -80,7 +81,7 @@ func (s *Service) errored(ctx context.Context, item library.TranscodeItem, cause
 	next, health := AfterError(itemStateOf(item), healthOf(stored), item.MediaObjectID, s.Clock.Now())
 	message := cause.Error()
 	if len(message) > maxLastError {
-		message = message[:maxLastError]
+		message = strings.ToValidUTF8(message[:maxLastError], "")
 	}
 	if err := s.Items.SaveHealth(ctx, storedHealth(item.Kind, health, stored.RunSeq, message)); err != nil {
 		return err

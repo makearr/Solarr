@@ -139,10 +139,15 @@ type Service struct {
 	// HeldReason says why no conversion may start for the whole instance (a read-only mode); empty when none is held.
 	HeldReason func() string
 
+	// journalMu keeps two callers from settling, or restoring, the same file at once; it is taken before mu.
+	journalMu sync.Mutex
+
 	mu sync.Mutex
 	// blockedRoots are the roots found short of space, until when.
 	blockedRoots map[int64]time.Time
 	served       map[int64]int64
 	reconciled   bool
-	serveSeq     int64
+	// active are the items a job of this process works on; unsettled those whose replace or restore waits to be finished.
+	active, unsettled map[int64]bool
+	serveSeq          int64
 }

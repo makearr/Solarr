@@ -44,6 +44,8 @@ func (s *Service) finish(ctx context.Context, run *fileRun, result transcode.Fil
 			return s.failedWith(ctx, id, FailurePathTaken, finalRel)
 		}
 	}
+	// From the journal on, a shutdown must not stop between two steps.
+	ctx = context.WithoutCancel(ctx)
 	if err := s.Items.SetJournal(ctx, id, stageRecycling, output, 0); err != nil {
 		return err
 	}
@@ -57,20 +59,22 @@ func (s *Service) finish(ctx context.Context, run *fileRun, result transcode.Fil
 		return describe("recycle the original", err)
 	}
 	if err := s.Items.SetJournal(ctx, id, stagePlacing, output, entry.ID); err != nil {
-		return err
+		s.leaveUnsettled(id, err)
+		return nil
 	}
 	placed := placement{
 		itemID: id, rootFolderID: run.root.ID, rootPath: run.root.Path, oldRel: run.relPath, newRel: finalRel, output: output, entryID: entry.ID,
-		original: run.info, result: library.TranscodeResult{
+		original: &run.info, result: library.TranscodeResult{
 			OriginalRecycleID: entry.ID, OriginalSizeBytes: run.info.Size, ResultSizeBytes: result.SizeBytes, ResultRatioPct: int64(outcome.RatioPct),
 			Engine: string(engine), EncodeSeconds: encodeSeconds, FinishedAt: s.Clock.Now().Unix(),
 		},
 	}
 	if err := s.place(ctx, placed); err != nil {
-		return err
+		s.leaveUnsettled(id, err)
+		return nil
 	}
 	if err := s.succeeded(ctx, run.item.Kind); err != nil {
-		return err
+		s.Logger.Warn("transcode: record the kind as healthy", "kind", run.item.Kind, "error", err)
 	}
 	if err := s.EnforceCap(ctx); err != nil {
 		s.Logger.Warn("transcode: enforce the originals size cap", "error", err)
@@ -82,6 +86,12 @@ func (s *Service) finish(ctx context.Context, run *fileRun, result transcode.Fil
 		})
 	}
 	return nil
+}
+
+// leaveUnsettled keeps an item running with its journal once its original left the library: the next dispatch finishes the replace.
+func (s *Service) leaveUnsettled(id int64, cause error) {
+	s.Logger.Warn("transcode: a replace stopped half way and is finished later", "id", id, "error", cause)
+	s.setUnsettled(id, true)
 }
 
 func (s *Service) originalsRetention(categoryID int64) time.Duration {
@@ -96,7 +106,7 @@ type placement struct {
 	itemID, rootFolderID, entryID int64
 	rootPath, oldRel, newRel      string
 	output                        string
-	original                      fsx.FileInfo
+	original                      *fsx.FileInfo
 	result                        library.TranscodeResult
 }
 
@@ -104,11 +114,24 @@ type placement struct {
 func (s *Service) place(ctx context.Context, placed placement) error {
 	ctx = context.WithoutCancel(ctx)
 	finalAbs := path.Join(placed.rootPath, placed.newRel)
-	if _, err := s.FS.Lstat(placed.output); err == nil {
-		if err := s.FS.Rename(placed.output, finalAbs); err != nil {
+	outputThere, err := s.isThere(placed.output)
+	if err != nil {
+		return describe("look for the result", err)
+	}
+	if outputThere {
+		taken, err := s.isThere(finalAbs)
+		if err == nil && taken {
+			err = fs.ErrExist
+		}
+		if err == nil {
+			err = s.FS.Rename(placed.output, finalAbs)
+		}
+		if err != nil {
 			return describe("place the result", err)
 		}
-		s.carryOwnership(finalAbs, placed.original)
+		if placed.original != nil {
+			s.carryOwnership(finalAbs, *placed.original)
+		}
 	}
 	info, err := s.FS.Stat(finalAbs)
 	if err != nil {
@@ -213,7 +236,7 @@ func (s *Service) finishAsCopy(ctx context.Context, run *fileRun, result transco
 		return err
 	}
 	if err := s.succeeded(ctx, run.item.Kind); err != nil {
-		return err
+		s.Logger.Warn("transcode: record the kind as healthy", "kind", run.item.Kind, "error", err)
 	}
 	if s.Reporter != nil {
 		s.Reporter.Converted(ctx, Converted{

@@ -11,7 +11,7 @@ image, as a background task at the lowest priority (`nice 19`, `ionice` idle). T
    not read yet waits for the next run. A new setup revision or target judges everything again and clears the
    attempts of files that failed.
 2. **Dispatch** (`transcode.dispatch`, the registered task `transcode`, every five minutes and after each conversion):
-   settles what a restart interrupted (once), queues the analyses and starts as many files as the lanes have room for.
+   settles what a restart or a failed replace left (whether or not transcoding is switched on), queues the analyses and starts as many files as the lanes have room for.
    Libraries by priority, then least recently served; inside a library by its order; interrupted files first; never
    the file that ran last while another waits. Orders: found, alphabetical, largest, smallest, oldest, newest, and by
    distance to the target bitrate: `most_over_target` (largest bitrate share above it first) and `least_under_target`
@@ -76,7 +76,18 @@ not burn files into `failed`. A refused result is not an error for this purpose.
 
 At the first dispatch after a start: a half-done replace is finished (the result is placed and recorded) or undone
 (the original is restored from the bin), a running item with no job returns as interrupted, and work files no journal
-names are deleted. The library ends with the original or the result known and present, never neither or both.
+names are deleted. The library ends with the original or the result known and present, never neither or both. A run a
+person started is queued again instead.
+
+What cannot be settled yet (its root is offline, a disk answers with an error, something else sits at the result's path)
+keeps its journal and its work file, and every later dispatch tries again. The same holds for a replace or restore that
+fails half way without a restart: the file stays `running` until it is finished.
+
+## Containers
+
+A stream the output container cannot hold is converted even when the target names no codec for it: `containerHolds` in
+`planstreams.go` lists what MP4, M4A, WebM, Matroska, MP3, FLAC and Opus take, the first of each list being the one
+converted to (lossless sound for M4A becomes ALAC). A target without a video codec keeps the source's when it can be encoded.
 
 ## Comics
 

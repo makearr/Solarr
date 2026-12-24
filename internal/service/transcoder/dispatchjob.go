@@ -3,6 +3,7 @@ package transcoder
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 
@@ -35,7 +36,7 @@ func (h DispatchHandler) Run(ctx context.Context, _ jobs.Job) error { return h.S
 const pickWindow = 20
 
 // Dispatch settles what a restart left, keeps every enabled library's analysis current and starts the next
-// conversions the lanes have room for. The master switch off does nothing at all.
+// conversions the lanes have room for. With the master switch off nothing is started.
 func (s *Service) Dispatch(ctx context.Context) error {
 	// Judging only reads what the probe stored, so it runs for every library with a target whatever the switches say:
 	// the counts and the "next" list then show what would happen before anything is switched on.
@@ -46,17 +47,20 @@ func (s *Service) Dispatch(ctx context.Context) error {
 	if s.SafeMode && global.Enabled && s.Logger != nil {
 		s.Logger.Info("skipped: safe mode", "job", string(DispatchJobType))
 	}
-	if !global.Enabled || s.SafeMode {
+	if s.SafeMode {
 		return nil
 	}
 	if reason := s.Held(); reason != "" {
-		if s.Logger != nil {
+		if global.Enabled && s.Logger != nil {
 			s.Logger.Info("skipped: conversions are held", "job", string(DispatchJobType), "reason", reason)
 		}
 		return nil
 	}
-	if err := s.reconcileOnce(ctx); err != nil {
+	if err := s.settleLeftovers(ctx); err != nil {
 		return err
+	}
+	if !global.Enabled {
+		return nil
 	}
 	libraries, err := s.dispatchLibraries(ctx)
 	if err != nil {
@@ -106,20 +110,30 @@ func (s *Service) dispatchLibraries(ctx context.Context) ([]settings.TranscodeLi
 	return libraries, nil
 }
 
-// reconcileOnce settles the restart's leftovers before the first conversion; a failure is tried again next time.
-func (s *Service) reconcileOnce(ctx context.Context) error {
+// settleLeftovers reconciles once after a start, then only retries the replaces that could not be settled yet.
+func (s *Service) settleLeftovers(ctx context.Context) error {
 	s.mu.Lock()
-	done := s.reconciled
+	done, unsettled := s.reconciled, slices.Sorted(maps.Keys(s.unsettled))
 	s.mu.Unlock()
-	if done {
-		return nil
+	if !done {
+		return s.Reconcile(ctx)
 	}
-	if err := s.Reconcile(ctx); err != nil {
-		return err
+	s.journalMu.Lock()
+	defer s.journalMu.Unlock()
+	for _, id := range unsettled {
+		if s.isActive(id) {
+			continue
+		}
+		item, found, err := s.Items.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !found || item.ReplaceStage == "" {
+			s.setUnsettled(id, false)
+			continue
+		}
+		s.trySettle(ctx, item)
 	}
-	s.mu.Lock()
-	s.reconciled = true
-	s.mu.Unlock()
 	return nil
 }
 
@@ -272,7 +286,7 @@ func (s *Service) begin(ctx context.Context, pick Pick, from library.TranscodeSt
 	s.served[pick.LibraryID] = s.serveSeq
 	s.mu.Unlock()
 	if _, err := EnqueueFile(ctx, s.Queue, id, pick.LibraryID, priority); err != nil {
-		_ = s.Items.Transition(ctx, id, library.TranscodeRunning, from, nil)
+		_ = s.settle(ctx, id, from, nil)
 		return err
 	}
 	return nil

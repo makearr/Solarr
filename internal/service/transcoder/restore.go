@@ -2,9 +2,9 @@ package transcoder
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"path"
 	"strings"
 
@@ -23,6 +23,8 @@ var (
 // Restore puts a converted file's original back: the converted file goes to the bin, the original comes out of it, the library
 // takes the original's bytes, and the file rests as not needed until a person retries it.
 func (s *Service) Restore(ctx context.Context, mediaObjectID int64) error {
+	s.journalMu.Lock()
+	defer s.journalMu.Unlock()
 	item, found, err := s.Items.Get(ctx, mediaObjectID)
 	if err != nil {
 		return err
@@ -46,31 +48,38 @@ func (s *Service) Restore(ctx context.Context, mediaObjectID int64) error {
 	}
 	resultAbs := path.Join(root.Path, resultRel)
 	if entry.OriginalPath != resultAbs {
-		_, taken := s.FS.Lstat(entry.OriginalPath)
-		if taken != nil && !errors.Is(taken, fs.ErrNotExist) {
-			return describe("look for the original's place", taken)
+		taken, err := s.isThere(entry.OriginalPath)
+		if err != nil {
+			return describe("look for the original's place", err)
 		}
-		if taken == nil {
+		if taken {
 			return ErrOriginalBlocked
 		}
 	}
 	if err := s.Items.SetJournal(ctx, mediaObjectID, stageRestoring, "", entry.ID); err != nil {
 		return err
 	}
-	return s.undoConversion(ctx, item, root, resultRel, entry)
+	err = s.undoConversion(ctx, item, root, resultRel, entry)
+	// A restore that stopped half way is finished by the next dispatch.
+	s.setUnsettled(mediaObjectID, err != nil)
+	return err
 }
 
 // keptOriginal is the bin entry that still holds the item's original with its bytes.
 func (s *Service) keptOriginal(ctx context.Context, item library.TranscodeItem) (library.Entry, error) {
 	entry, err := s.Bin.Get(ctx, item.OriginalRecycleID)
-	if err != nil || entry.RestoredAt != nil {
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && entry.RestoredAt != nil) {
 		return library.Entry{}, ErrOriginalGone
 	}
-	if _, err := s.FS.Lstat(entry.RecycledPath); err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return library.Entry{}, ErrOriginalGone
-		}
+	if err != nil {
 		return library.Entry{}, err
+	}
+	kept, err := s.isThere(entry.RecycledPath)
+	if err != nil {
+		return library.Entry{}, err
+	}
+	if !kept {
+		return library.Entry{}, ErrOriginalGone
 	}
 	return entry, nil
 }
@@ -97,7 +106,11 @@ func (s *Service) undoConversion(ctx context.Context, item library.TranscodeItem
 	id := item.MediaObjectID
 	resultAbs := path.Join(root.Path, resultRel)
 	if entry.RestoredAt == nil {
-		if _, err := s.FS.Lstat(resultAbs); err == nil {
+		resultThere, err := s.isThere(resultAbs)
+		if err != nil {
+			return describe("look for the converted file", err)
+		}
+		if resultThere {
 			rootID := root.ID
 			if _, err := s.Bin.Put(ctx, library.PutRequest{
 				RootPath: root.Path, OriginalPath: resultAbs, RootFolderID: &rootID, MediaObjectID: &id, Reason: library.ReasonTranscodeReverted,
@@ -159,7 +172,11 @@ func (s *Service) restoreCopy(ctx context.Context, item library.TranscodeItem) e
 	if !known || !originalRoot.Online {
 		return ErrRootUnavailable
 	}
-	if _, err := s.FS.Lstat(path.Join(originalRoot.Path, paths[0].RelPath)); err != nil {
+	originalThere, err := s.isThere(path.Join(originalRoot.Path, paths[0].RelPath))
+	if err != nil {
+		return describe("look for the original", err)
+	}
+	if !originalThere {
 		return ErrOriginalGone
 	}
 	root, known := s.Settings.RootFolder(copyRoot)
@@ -167,12 +184,12 @@ func (s *Service) restoreCopy(ctx context.Context, item library.TranscodeItem) e
 		return ErrRootUnavailable
 	}
 	copyAbs := path.Join(root.Path, copyRel)
-	_, statErr := s.FS.Lstat(copyAbs)
-	if statErr != nil && !errors.Is(statErr, fs.ErrNotExist) {
+	copyThere, err := s.isThere(copyAbs)
+	if err != nil {
 		// Only a confirmed absence skips recycling; anything else keeps the copy and its record for a retry.
-		return describe("look for the converted copy", statErr)
+		return describe("look for the converted copy", err)
 	}
-	if statErr == nil {
+	if copyThere {
 		rootID := root.ID
 		if _, err := s.Bin.Put(ctx, library.PutRequest{
 			RootPath: root.Path, OriginalPath: copyAbs, RootFolderID: &rootID, Reason: library.ReasonTranscodeReverted,

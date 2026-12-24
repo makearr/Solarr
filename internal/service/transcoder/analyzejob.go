@@ -133,7 +133,7 @@ func (s *Service) Analyze(ctx context.Context, categoryID int64, progress *jobs.
 			}
 			file := FileFromMeasured(MeasuredOf(known), known.Container, known.SizeBytes, nil)
 			plan := Analyze(file, *one.Target, stored.Setup, wanted)
-			engine := s.laneEngine(plan, *one.Target, stored.Setup)
+			engine := s.laneEngine(plan, stored.Setup)
 			judgement, err := Judge(plan, engine)
 			if err != nil {
 				return err
@@ -165,9 +165,9 @@ func judgedItem(object library.ObjectToAnalyze, categoryID, targetID, revision i
 }
 
 // laneEngine is the engine a plan would encode its video with, which decides the lane; audio work and a missing encoder read as software.
-func (s *Service) laneEngine(plan Plan, target settings.QualityTarget, setup settings.TranscodeSetup) transcode.Accel {
-	codec, known := transcode.CodecNamed(target.VideoCodec)
-	if !plan.EncodesVideo || !known {
+func (s *Service) laneEngine(plan Plan, setup settings.TranscodeSetup) transcode.Accel {
+	codec, known := plan.videoCodec()
+	if !known {
 		return transcode.Software
 	}
 	engines, err := ResolveEngines(s.Hardware, EngineQuery{Setup: setup, Codec: codec, TenBit: plan.tenBitVideo()})

@@ -118,6 +118,8 @@ func (s *Service) writableDestination(run *fileRun) (settings.RootFolder, bool) 
 // RunFile converts one file the dispatcher marked running. It returns nil after recording its own outcome; only a
 // cancelled context returns an error, which the queue does not count.
 func (s *Service) RunFile(ctx context.Context, id int64, progress *jobs.Progress) error {
+	s.setActive(id, true)
+	defer s.setActive(id, false)
 	err := s.runFile(ctx, id, progress)
 	if err != nil && ctx.Err() == nil {
 		// Reading or settling the item failed with the file still marked running; the job is not retried, so put it back
@@ -133,6 +135,13 @@ func (s *Service) runFile(ctx context.Context, id int64, progress *jobs.Progress
 	item, found, err := s.Items.Get(ctx, id)
 	if err != nil || !found || item.State != library.TranscodeRunning {
 		return err
+	}
+	if item.ReplaceStage != "" {
+		// A job that outlived a restart finds its replace half done: it is settled, never run again.
+		s.journalMu.Lock()
+		defer s.journalMu.Unlock()
+		s.trySettle(ctx, item)
+		return nil
 	}
 	run, proceed, err := s.prepare(ctx, item, progress)
 	if err == nil && proceed {
@@ -182,13 +191,7 @@ func (s *Service) prepare(ctx context.Context, item library.TranscodeItem, progr
 	if err != nil {
 		return nil, false, err
 	}
-	var present []library.ObjectPath
-	for _, one := range paths {
-		if !one.Missing {
-			present = append(present, one)
-		}
-	}
-	chosen, choice := s.convertiblePath(present)
+	chosen, choice := s.convertiblePath(paths)
 	switch choice {
 	case copyMissing:
 		return nil, false, s.blocked(ctx, id, FailureSourceMissing)
@@ -403,7 +406,7 @@ func (s *Service) enginesFor(run *fileRun) ([]transcode.Accel, error) {
 	if !run.plan.EncodesVideo {
 		return []transcode.Accel{transcode.Software}, nil
 	}
-	codec, known := transcode.CodecNamed(run.target.VideoCodec)
+	codec, known := run.plan.videoCodec()
 	if !known {
 		return nil, ErrEngineUnavailable
 	}
@@ -477,7 +480,7 @@ func (e *earlyError) Unwrap() error { return e.cause }
 func (s *Service) encodeOn(ctx context.Context, run *fileRun, engine transcode.Accel, lane Lane, pass PassSettings, output string) error {
 	support := transcode.EncoderSupport{Engine: engine}
 	if run.plan.EncodesVideo {
-		codec, _ := transcode.CodecNamed(run.target.VideoCodec)
+		codec, _ := run.plan.videoCodec()
 		support, _ = s.Hardware.EncoderFor(engine, codec)
 		support.Engine, support.Codec = engine, codec
 	}
