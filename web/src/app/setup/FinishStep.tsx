@@ -6,6 +6,7 @@ import type { components } from "@/api/schema";
 import { kindSecret } from "@/lib/downloaderKinds";
 import { t } from "@/lib/i18n";
 import { useDownloaderKinds } from "@/lib/resources";
+import { ReadFailed } from "@/ui/Failed";
 
 import { ArrRunStatus } from "../ArrImport";
 import { buildTasks, runTasks, type TaskStatus } from "./runSetup";
@@ -109,7 +110,9 @@ export function FinishStep({ state, update, onDone }: { state: WizardState; upda
 
 function KeylessIndexers() {
   const indexers = useQuery({ queryKey: ["indexers"], queryFn: () => ok(api.GET("/indexers")) });
-  const keyless = (indexers.data ?? []).filter((indexer) => !indexer.api_key.has_value && !indexer.enabled && indexer.impl !== "public");
+  if (indexers.isError && !indexers.data) return <ReadFailed error={indexers.error} />;
+  if (!indexers.data) return null;
+  const keyless = indexers.data.filter((indexer) => !indexer.api_key.has_value && !indexer.enabled && indexer.impl !== "public");
   if (keyless.length === 0) return <Verdict ok>{t("setup.left.keysDone")}</Verdict>;
   return (
     <section className="space-y-2">
@@ -152,7 +155,9 @@ function KeyRow({ indexer }: { indexer: Indexer }) {
 
 function ClientsToFinish({ category }: { category: string }) {
   const downloaders = useQuery({ queryKey: ["downloaders"], queryFn: () => ok(api.GET("/downloaders")) });
-  const waiting = (downloaders.data ?? []).filter((downloader) => !downloader.enabled);
+  if (downloaders.isError && !downloaders.data) return <ReadFailed error={downloaders.error} />;
+  if (!downloaders.data) return null;
+  const waiting = downloaders.data.filter((downloader) => !downloader.enabled);
   if (waiting.length === 0) return <Verdict ok>{t("setup.left.clientsDone")}</Verdict>;
   return (
     <section className="space-y-3">
@@ -210,7 +215,9 @@ function ClientRow({ downloader, category }: { downloader: Downloader; category:
 
 function HealthLines() {
   const health = useQuery({ queryKey: ["health"], queryFn: () => ok(api.GET("/system/health")) });
-  const lines = health.data ?? [];
+  if (health.isError && !health.data) return <ReadFailed error={health.error} />;
+  if (!health.data) return null;
+  const lines = health.data;
   if (lines.length === 0) return <Verdict ok>{t("setup.left.healthDone")}</Verdict>;
   return (
     <section className="space-y-1">

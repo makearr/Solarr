@@ -47,8 +47,17 @@ func (h History) Append(ctx context.Context, entry HistoryEntry) (int64, error) 
 	return id, nil
 }
 
+// Outcomes answers one page, newest first, of what became of downloads: imports and failures, without the grabs.
+func (h History) Outcomes(ctx context.Context, beforeID int64, limit int) ([]HistoryEntry, error) {
+	return h.list(ctx, 0, beforeID, limit, 1)
+}
+
 // List answers one page, newest first, of one work's history or of all with workID 0, cursored by id.
 func (h History) List(ctx context.Context, workID, beforeID int64, limit int) ([]HistoryEntry, error) {
+	return h.list(ctx, workID, beforeID, limit, 0)
+}
+
+func (h History) list(ctx context.Context, workID, beforeID int64, limit int, outcomes int64) ([]HistoryEntry, error) {
 	if beforeID == 0 {
 		beforeID = math.MaxInt64 // the newest page: a bound the id index can seek to
 	}
@@ -56,7 +65,7 @@ func (h History) List(ctx context.Context, workID, beforeID int64, limit int) ([
 	var rows []statisticsdb.History
 	var err error
 	if workID == 0 {
-		rows, err = reader.ListHistory(ctx, statisticsdb.ListHistoryParams{BeforeID: beforeID, PageSize: int64(limit)})
+		rows, err = reader.ListHistory(ctx, statisticsdb.ListHistoryParams{BeforeID: beforeID, Outcomes: outcomes, PageSize: int64(limit)})
 	} else {
 		rows, err = reader.ListHistoryOfWork(ctx, statisticsdb.ListHistoryOfWorkParams{WorkID: workID, BeforeID: beforeID, PageSize: int64(limit)})
 	}

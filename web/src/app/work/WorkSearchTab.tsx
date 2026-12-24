@@ -8,6 +8,7 @@ import { t, type Vocabulary } from "@/lib/i18n";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import type { MediaTypeInfo } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 import { CandidateList } from "../CandidateList";
 import { IndexerProblems } from "../IndexerProblems";
@@ -81,7 +82,12 @@ export function WorkSearchTab({ work, info, words, lead }: { work: Work; info: M
           <select
             aria-label={t("workSearchTab.whatToSearch")}
             value={group}
-            onChange={(event) => setGroup(event.target.value)}
+            onChange={(event) => {
+              setGroup(event.target.value);
+              // What the last search said was about the other group.
+              search.reset();
+              grab.reset();
+            }}
             className="rounded-md border border-border-subtle bg-canvas px-2 py-1.5 text-sm"
           >
             {groups.map((entry) => (
@@ -91,10 +97,10 @@ export function WorkSearchTab({ work, info, words, lead }: { work: Work; info: M
             ))}
           </select>
         )}
-        <Button busy={grab.isPending} busyLabel="Searching…" title={t("workSearchTab.sendTheBestRelease")} onClick={() => grab.mutate()}>
+        <Button busy={grab.isPending} busyLabel={t("identifyAs.searching")} title={t("workSearchTab.sendTheBestRelease")} onClick={() => grab.mutate()}>
           {t("action.search")}
         </Button>
-        <Button busy={search.isPending} busyLabel="Searching…" title={t("workSearchTab.listWhatTheIndexers")} onClick={() => search.mutate(undefined)}>
+        <Button busy={search.isPending} busyLabel={t("identifyAs.searching")} title={t("workSearchTab.listWhatTheIndexers")} onClick={() => search.mutate(undefined)}>
           {t("action.interactive")}
         </Button>
         {grab.data && <span className="text-xs text-ink-muted">{grabNote(grab.data)}</span>}
@@ -110,7 +116,8 @@ export function WorkSearchTab({ work, info, words, lead }: { work: Work; info: M
           onSearch={(terms) => search.mutate(terms)}
         />
       )}
-      {(search.isError || grab.isError) && <p className="text-xs text-danger">{t("search.failed")}</p>}
+      {(search.isError || grab.isError) && <Failed error={search.error ?? grab.error}>{t("search.failed")}</Failed>}
+      {candidates.isError && <ReadFailed error={candidates.error} />}
       <IndexerProblems problems={search.data?.indexer_errors} />
       <CandidateList
         decisions={candidates.data ?? []}

@@ -10,7 +10,7 @@ import { RemoveButton } from "@/ui/RemoveButton";
 import { inputStyle, labelStyle, addFormStyle } from "@/ui/form";
 
 import { Card } from "./SettingsCard";
-import { Failed } from "@/ui/Failed";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 type ExclusionPattern = components["schemas"]["ExclusionPattern"];
 type ExclusionAction = ExclusionPattern["action"];
@@ -68,7 +68,7 @@ function ExclusionPatterns() {
     onSuccess: invalidate,
   });
 
-  if (patterns.error !== null) return null;
+  if (patterns.isError) return <ReadFailed error={patterns.error} />;
 
   return (
     <Card
@@ -245,7 +245,7 @@ function BlockedContent() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["blocked"] }),
   });
 
-  if (blocked.error !== null) return null;
+  if (blocked.isError) return <ReadFailed error={blocked.error} />;
 
   return (
     <Card

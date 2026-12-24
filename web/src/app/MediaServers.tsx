@@ -136,6 +136,8 @@ function ServerForm({ kinds, server, onDone, onCancel }: { kinds: Kind[]; server
   });
   const [tested, setTested] = useState<TestResult | undefined>();
   const [failure, setFailure] = useState<string | undefined>();
+  // Set once the server itself is saved: another try after a refused library or path changes it instead of adding a second.
+  const [createdId, setCreatedId] = useState<number>();
 
   const connection = () => ({
     kind: kindKey, name: name.trim() || (kind?.label ?? kindKey), base_url: baseUrl.trim(), username: username.trim(),
@@ -150,9 +152,11 @@ function ServerForm({ kinds, server, onDone, onCancel }: { kinds: Kind[]; server
   const save = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async () => {
-      const saved = server
-        ? await ok(api.PUT("/media-servers/{id}", { params: { path: { id: server.id } }, body: connection() }))
+      const known = server?.id ?? createdId;
+      const saved = known !== undefined
+        ? await ok(api.PUT("/media-servers/{id}", { params: { path: { id: known } }, body: connection() }))
         : await ok(api.POST("/media-servers", { body: connection() }));
+      setCreatedId(saved.id);
       const remote = tested?.libraries ?? [];
       const libraries = Object.entries(mapping)
         .filter(([, remoteId]) => remoteId)

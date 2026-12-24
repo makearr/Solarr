@@ -6,6 +6,7 @@ import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
+import { ReadFailed } from "@/ui/Failed";
 import { labelStyle } from "@/ui/form";
 
 type Plan = components["schemas"]["NumberingPlan"];
@@ -75,6 +76,8 @@ export function NumberingDialog({ workId, title, onClose }: { workId: number; ti
             )}
           </div>
         </div>
+      ) : numbering.isError ? (
+        <ReadFailed error={numbering.error} />
       ) : (
         <p className="text-sm text-ink-muted">{numbering.isLoading ? t("work.loading") : t("numbering.none")}</p>
       )}

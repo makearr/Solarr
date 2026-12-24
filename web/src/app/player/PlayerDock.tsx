@@ -179,6 +179,14 @@ function Dock({ item }: { item: PlayerItem }) {
     }
   };
 
+  // Every place of a produced stream is a new conversion on the server, so one starts where the handle is let go, not on the way.
+  const [dragged, setDragged] = useState<number | null>(null);
+  const letGo = () => {
+    if (dragged === null) return;
+    setDragged(null);
+    seek(dragged);
+  };
+
   const chooseQuality = (next: Quality) => {
     resumeAt.current = position;
     setOffset(position);
@@ -198,7 +206,8 @@ function Dock({ item }: { item: PlayerItem }) {
   const failedRoute = () => {
     const other = facts && route ? routeAfterFailure(route, facts) : null;
     if (other) {
-      setOffset(position);
+      // A file that never began to play still has its start to be resumed at.
+      setOffset(Math.max(position, resumeAt.current));
       setClock(0);
       setChosenRoute(other);
     } else {
@@ -297,7 +306,7 @@ function Dock({ item }: { item: PlayerItem }) {
           </Button>
         </div>
         <div className="flex min-w-0 flex-1 items-center gap-2 text-xs tabular-nums">
-          <span>{formatClock(position)}</span>
+          <span>{formatClock(dragged ?? position)}</span>
           <input
             type="range"
             aria-label={t("player.seek")}
@@ -305,9 +314,12 @@ function Dock({ item }: { item: PlayerItem }) {
             min={0}
             max={length > 0 ? length : 1}
             step={1}
-            value={length > 0 ? Math.min(position, length) : 0}
+            value={length > 0 ? Math.min(dragged ?? position, length) : 0}
             disabled={length <= 0}
-            onChange={(event) => seek(Number(event.target.value))}
+            onChange={(event) => (produced ? setDragged(Number(event.target.value)) : seek(Number(event.target.value)))}
+            onPointerUp={letGo}
+            onKeyUp={letGo}
+            onBlur={letGo}
           />
           <span>{length > 0 ? formatClock(length) : "--:--"}</span>
         </div>

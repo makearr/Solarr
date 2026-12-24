@@ -5,6 +5,7 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 import { useCategories, useLibraryTree } from "@/lib/resources";
+import { ReadFailed } from "@/ui/Failed";
 import { formatBytes } from "@/lib/format";
 
 
@@ -34,7 +35,7 @@ export function SystemLibraryFigures() {
   return (
     <div className="flex flex-col gap-4">
       {(tree.data ?? []).map((library) => {
-        const members = library.members ?? [library];
+        const members = [library, ...(library.members ?? [])];
         const wanted = members.reduce((sum, member) => sum + (member.wanted ?? 0), 0);
         const present = members.reduce((sum, member) => sum + worksOf(member.id), 0);
         return (
@@ -55,11 +56,12 @@ export function SystemLibraryFigures() {
 }
 
 function MemberFigures({ id, label }: { id: number; label: string }) {
-  const statistics = useQuery({ queryKey: ["category-statistics", id], queryFn: () => ok(api.GET("/categories/{id}/statistics", { params: { path: { id } } })) });
+  const statistics = useQuery({ queryKey: ["statistics", String(id)], queryFn: () => ok(api.GET("/categories/{id}/statistics", { params: { path: { id } } })) });
   const size = useQuery({ queryKey: ["target-size", String(id)], queryFn: () => ok(api.GET("/categories/{id}/target-size", { params: { path: { id } } })) });
   const largest = statistics.data?.series_by_size ?? [];
   const bins = size.data?.size_distribution ?? [];
   const judged = bins.reduce((sum, bin) => sum + bin.count, 0);
+  if (statistics.isError && !statistics.data) return <ReadFailed error={statistics.error} />;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <div className="flex flex-col gap-1">

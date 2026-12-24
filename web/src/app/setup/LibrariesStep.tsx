@@ -1,6 +1,7 @@
 import { useMediaTypes } from "@/lib/useMediaTypes";
 import { t } from "@/lib/i18n";
 
+import { uniqueName } from "./ConnectStep";
 import { FolderField, LibraryFields } from "./LibraryFields";
 import { StepFrame } from "./StepFrame";
 import { quietButtonStyle } from "./ui";
@@ -13,7 +14,7 @@ export function LibrariesStep({ state, update, onBack, onNext }: { state: Wizard
   const add = () => {
     const unused = mediaTypes.find((type) => !libraries.some((library) => library.mediaType === type.key)) ?? mediaTypes[0];
     if (!unused) return;
-    const fresh: WizardLibrary = { key: `lib-${Date.now()}`, name: unused.label, mediaType: unused.key, kind: "", folders: [""], starter: "balanced" };
+    const fresh: WizardLibrary = { key: `lib-${Date.now()}`, name: uniqueName(unused.label, libraries.map((library) => library.name)), mediaType: unused.key, kind: "", folders: [""], starter: "balanced" };
     update({ ...state, libraries: [...libraries, fresh] });
   };
   const complete = libraries.every((library) => library.name.trim() !== "" && library.folders.some((folder) => folder.trim().startsWith("/")));

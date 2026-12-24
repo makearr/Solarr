@@ -109,7 +109,7 @@ export function Sidebar({ expanded = false }: { expanded?: boolean }) {
   if (path === "/unidentified" && search.category_id) activeKeys.push(`library:${search.category_id}`);
   if (inSettings) {
     activeKeys.push("settings");
-    const group = settingsTabs.find((entry) => isAt(entry, place))?.group ?? (onLibraryConfig ? t("indexerCatalog.media") : undefined);
+    const group = settingsTabs.find((entry) => isAt(entry, place))?.group ?? (onLibraryConfig ? "Media" : undefined);
     if (group) activeKeys.push(`settings:${group}`);
   }
   const sections = useOpenSections(activeKeys);
@@ -259,7 +259,7 @@ function SettingsEntry({
     <li>
       <Link to={entry.path} className={sectionLinkClass(active, false)}>
         <span className="truncate">{entry.label}</span>
-        {entry.label === "Unidentified" && unidentified !== "" && unidentified !== "0" && <Badge active={active}>{unidentified}</Badge>}
+        {entry.path === "/unidentified" && unidentified !== "" && unidentified !== "0" && <Badge active={active}>{unidentified}</Badge>}
       </Link>
       {heads.length > 0 && (
         <ul className="ml-3 flex flex-col gap-0.5 border-l border-border-subtle pl-1">

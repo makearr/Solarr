@@ -99,6 +99,7 @@ test("a 2-character query debounces before firing, and shows results", async () 
 
   await waitFor(() => expect(searches()).toHaveLength(1));
   expect(get).toHaveBeenCalledWith("/search", {
+    signal: expect.any(AbortSignal),
     params: { query: { q: "ok", limit: 20 } },
   });
 

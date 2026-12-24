@@ -14,7 +14,7 @@ import { SafeModeBanner } from "./SafeModeBanner";
 import { ToolbarSort } from "@/ui/Toolbar";
 
 import { formatRuntime, greenLimit, heatColor, heatSlots, parseSortKey, poolLoad, slotOf, sortRunning, sortTasks, type RunningSortKey, type SortDirection, type SortKey } from "./schedulerLoad";
-import { Failed } from "@/ui/Failed";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 type Schedule = components["schemas"]["Schedule"];
 type RunningJob = components["schemas"]["RunningJob"];
@@ -146,6 +146,7 @@ function useTaskHistory() {
 /** The five longest single runs of the last seven days: which task, when it began, how long, and how it ended. */
 function LongestRuns() {
   const history = useTaskHistory();
+  if (history.isError && !history.data) return null;
   const runs = history.data?.longest_runs ?? [];
   return (
     <section className="flex flex-col gap-2" aria-label={t("scheduler.longestRuns")}>
@@ -182,6 +183,7 @@ export function SchedulerOverview() {
 function Heatmap() {
   const [active, setActive] = useState<number | null>(null);
   const history = useTaskHistory();
+  if (history.isError && !history.data) return <ReadFailed error={history.error} />;
   const slots = heatSlots(history.data?.hours ?? []);
   const runtimes = slots.map((slot) => slot?.runtimeMs ?? 0);
   const busiest = Math.max(0, ...runtimes);
@@ -280,15 +282,9 @@ function formatSpan(seconds: number): string {
 function RunningJobs() {
   const [sort, setSort] = useState<RunningSortKey>("runtime");
   const [direction, setDirection] = useState<SortDirection>("asc");
-  const [now, setNow] = useState(() => Date.now());
   const activity = useQuery({
     queryKey: ["activity"],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/system/activity");
-      if (error) throw error;
-      setNow(Date.now());
-      return data.running;
-    },
+    queryFn: async () => (await ok(api.GET("/system/activity"))).running,
     refetchInterval: 3_000,
     retry: false,
   });
@@ -305,12 +301,14 @@ function RunningJobs() {
           onTurn={() => setDirection(direction === "asc" ? "desc" : "asc")}
         />
       </div>
-      {jobs.length === 0 ? (
+      {activity.isError && !activity.data ? (
+        <ReadFailed error={activity.error} />
+      ) : jobs.length === 0 ? (
         <p className="rounded-lg border border-border-subtle bg-surface p-3 text-xs text-ink-muted">{t("scheduler.nothingIsRunning")}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {jobs.map((job) => (
-            <RunningJobRow key={job.job_id} job={job} now={now} />
+            <RunningJobRow key={job.job_id} job={job} now={activity.dataUpdatedAt} />
           ))}
         </ul>
       )}
@@ -413,7 +411,7 @@ export function Scheduler() {
     onSuccess: invalidate,
   });
 
-  if (schedules.error !== null) return null;
+  if (schedules.isError) return <ReadFailed error={schedules.error} />;
   const visible = (schedules.data ?? []).filter((schedule) => isTierVisible(tier, schedule.tier));
 
   const sort = parseSortKey(search.sort) ?? "name";
@@ -608,7 +606,7 @@ function ScheduleRow({
         <span className="ml-auto">
           {schedule.last_run_at
             ? `last ran ${new Date(schedule.last_run_at).toLocaleString()}` +
-              (schedule.last_duration_ms !== undefined ? ` (${schedule.last_duration_ms}ms)` : "")
+              (schedule.last_duration_ms !== undefined ? ` (${formatRuntime(schedule.last_duration_ms)})` : "")
             : t("scheduler.neverRun")}
           {schedule.next_run_at && t("scheduler.next", { value: new Date(schedule.next_run_at).toLocaleString() })}
         </span>
@@ -876,6 +874,7 @@ export function BackupRetentionEditor() {
   });
   const [draft, setDraft] = useState<BackupRetention | null>(null);
 
+  if (saved.isError && !saved.data) return <ReadFailed error={saved.error} />;
   if (!saved.data) return null;
   const current = draft ?? saved.data;
   const dirty =
@@ -957,10 +956,10 @@ function PoolSizesEditor() {
   const queryClient = useQueryClient();
   const saved = useQuery({ queryKey: ["scheduler", "pools"], queryFn: () => ok(api.GET("/scheduler/pools")) });
   const save = useMutation({
-    meta: { handlesErrors: true },
     mutationFn: (body: components["schemas"]["PoolSize"]) => ok(api.PUT("/scheduler/pools", { body })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["scheduler", "pools"] }),
   });
+  if (saved.isError && !saved.data) return <ReadFailed error={saved.error} />;
   if (!saved.data) return null;
   return (
     <section className="flex flex-col gap-2" aria-label={t("scheduler.poolSizes")}>

@@ -12,7 +12,7 @@ import { Button } from "@/ui/Button";
 
 import { Card, Field, SaveBar } from "./SettingsCard";
 import { formatBytes } from "@/lib/format";
-import { Failed } from "@/ui/Failed";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 type CacheReport = components["schemas"]["CacheReport"];
 
@@ -83,7 +83,8 @@ export function CacheSettings() {
     onSuccess: invalidate,
   });
 
-  if (report.error !== null || !report.data) return null;
+  if (report.isError) return <ReadFailed error={report.error} />;
+  if (!report.data) return null;
 
   return (
     <section className="flex flex-col gap-4">
@@ -172,7 +173,8 @@ function MemoryCopiesCard() {
       return queryClient.invalidateQueries({ queryKey: ["cache-memory-copies"] });
     },
   });
-  if (status.error !== null || !status.data) return null;
+  if (status.isError) return <ReadFailed error={status.error} />;
+  if (!status.data) return null;
   const data = status.data;
   const current: MemoryCopySettings = draft ?? {
     cache_enabled: data.cache_enabled,
@@ -341,7 +343,8 @@ function DatabaseMemoryCard() {
       return queryClient.invalidateQueries({ queryKey: ["cache-memory"] });
     },
   });
-  if (memory.error !== null || !memory.data) return null;
+  if (memory.isError) return <ReadFailed error={memory.error} />;
+  if (!memory.data) return null;
   const data = memory.data;
   const shown = mib ?? Math.round(data.configured_kb / 1024);
   const dirty = shown * 1024 !== data.configured_kb;
@@ -474,7 +477,6 @@ function BudgetForm({
       min={min}
       max={max}
       value={value}
-     
       onChange={(event) => set(Number(event.target.value))}
       className={inputStyle}
     />

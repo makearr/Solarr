@@ -26,7 +26,7 @@ import { SubTabs } from "@/ui/SubTabs";
 
 import { Card } from "./SettingsCard";
 import { RunNowButton } from "./RunNowButton";
-import { Failed } from "@/ui/Failed";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 /** Settings -> General, split apart on the 2026-09-19 review: Libraries, Blocklists, Network,
  *  Metadata. Quality profiles, indexers and download clients live where they are configured. */
@@ -82,7 +82,6 @@ export function GeneralSettings() {
   const queryClient = useQueryClient();
   const general = useQuery({ queryKey: ["general-settings"], queryFn: () => ok(api.GET("/settings/general")) });
   const change = useMutation({
-    meta: { handlesErrors: true },
     mutationFn: (body: components["schemas"]["GeneralSettings"]) => ok(api.PATCH("/settings/general", { body })),
     onSuccess: (data) => {
       queryClient.setQueryData(["general-settings"], data);
@@ -101,6 +100,7 @@ export function GeneralSettings() {
   });
   return (
     <SettingsPage title={t("settings.general")}>
+      {general.isError && !general.data && <ReadFailed error={general.error} />}
       <Card title={t("settings.mode")} help={t("settings.howMuchOfTheOutsideWorld")}>
         <fieldset className="flex flex-col gap-2" disabled={!general.data || change.isPending}>
           <legend className="sr-only">{t("settings.solarrMode")}</legend>
@@ -243,7 +243,6 @@ export function GeneralSettings() {
         </div>
         {retryUnreadable.isSuccess && <p className="text-sm text-ok">{t("settings.unreadable.started", { count: retryUnreadable.data.count })}</p>}
         {retryUnreadable.isError && <Failed error={retryUnreadable.error} className="text-sm text-danger">{t("settings.unreadable.refused")}</Failed>}
-        {change.isError && <Failed error={change.error} className="text-sm text-danger">{t("importLists.refused")}</Failed>}
         {generate.isError && <Failed error={generate.error} className="text-sm text-danger">{t("settings.unreadable.refused")}</Failed>}
         {generate.isSuccess && <p className="text-sm text-ok">{t("settings.startedInTheBackground")}</p>}
       </Card>

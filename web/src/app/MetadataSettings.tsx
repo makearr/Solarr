@@ -97,7 +97,9 @@ export function MetadataSettings() {
       void queryClient.invalidateQueries({ queryKey: ["libraryTypeDefaults"] });
     },
   });
-  if (metadata.error !== null || !metadata.data || !providers.data) return null;
+  const failure = metadata.error ?? providers.error;
+  if (failure !== null) return <Failed error={failure}>{t("metadataSettings.readFailed")}</Failed>;
+  if (!metadata.data || !providers.data) return null;
   const settings = metadata.data;
   const providerList = (
     <section className="flex flex-col gap-4">
@@ -718,12 +720,11 @@ function UserAgentForm({
         </span>
       </label>
 
-      <SaveBar dirty={dirty} busy={busy} canSave={agent.trim() !== ""} sticky={false} />
+      <SaveBar dirty={dirty} busy={busy} canSave={agent.trim() !== ""} onSave={() => onSave(agent.trim())} sticky={false} />
     </form>
   );
 }
 
-/** How many artists one enrichment run gives a photo and biography. */
 type Grace = { high: number; medium: number; low: number };
 
 const GRACE_FIELDS: readonly { key: keyof Grace; label: string; help: string }[] = [
@@ -765,7 +766,7 @@ function GraceForm({ stored, onSave, busy }: { stored: Grace; onSave: (grace: Gr
           <span className="text-[0.6875rem]">{field.help}</span>
         </label>
       ))}
-      <SaveBar dirty={changed} busy={busy} canSave={valid} sticky={false} />
+      <SaveBar dirty={changed} busy={busy} canSave={valid} onSave={() => onSave(values)} sticky={false} />
     </form>
   );
 }
@@ -792,6 +793,7 @@ function LanguageForm({ stored, onSave, busy }: { stored: string; onSave: (langu
   );
 }
 
+/** How many artists one enrichment run gives a photo and biography. */
 function BackfillForm({
   stored,
   onSave,
@@ -829,7 +831,7 @@ function BackfillForm({
         </span>
       </label>
 
-      <SaveBar dirty={value !== stored} busy={busy} canSave={valid} sticky={false} />
+      <SaveBar dirty={value !== stored} busy={busy} canSave={valid} onSave={() => onSave(value)} sticky={false} />
     </form>
   );
 }

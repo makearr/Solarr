@@ -5,6 +5,8 @@ import { useState } from "react";
 import { api, ok } from "@/api/client";
 import { inputStyle } from "@/ui/form";
 
+import { useDebouncedValue } from "./useDebouncedValue";
+
 /** Type-ahead over people: the names that contain what is typed, scoped to one library when given. */
 export function PersonPicker({ categoryId, exclude, autoFocus = false, label = t("personPicker.findAPerson"), onPick }: {
   categoryId?: number;
@@ -15,7 +17,7 @@ export function PersonPicker({ categoryId, exclude, autoFocus = false, label = t
   onPick: (person: { id: number; name: string }) => void;
 }) {
   const [text, setText] = useState("");
-  const needle = text.trim();
+  const needle = useDebouncedValue(text.trim(), 250);
   const found = useQuery({
     queryKey: ["person-picker", categoryId ?? 0, needle],
     enabled: needle.length > 0,

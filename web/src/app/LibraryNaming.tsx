@@ -1,13 +1,14 @@
 import { t } from "@/lib/i18n";
 import { useWhenChanged } from "@/lib/useWhenChanged";
 import { PageHeader } from "@/ui/PageHeader";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleHelp, X } from "lucide-react";
+import { CircleHelp } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
+import { Dialog } from "@/ui/Dialog";
 import { inputStyle } from "@/ui/form";
 
 import { useDebouncedValue } from "./useDebouncedValue";
@@ -113,8 +114,8 @@ export function LibraryNaming() {
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
 
   if (id === undefined) return <PageMessage>{t("libraryFiles.noLibrary")}</PageMessage>;
-  if (naming.isLoading || !draft) return <PageMessage>{t("mediaServers.loading")}</PageMessage>;
-  if (naming.error !== null || !naming.data) return <PageMessage>{t("libraryNaming.thisLibrarySNaming")}</PageMessage>;
+  if (naming.isError) return <PageMessage>{t("libraryNaming.thisLibrarySNaming")}</PageMessage>;
+  if (!naming.data || !draft) return <PageMessage>{t("mediaServers.loading")}</PageMessage>;
 
   const scheme = naming.data.scheme;
   const isTV = scheme.slots.some((slot) => slot.key === "standard_episode");
@@ -379,7 +380,7 @@ export function LibraryNaming() {
   );
 }
 
-export function Toggle({
+function Toggle({
   label,
   help,
   checked,
@@ -465,42 +466,11 @@ function TokenBuilder({
   const [separator, setSeparator] = useState<string>(" ");
   const [letterCase, setLetterCase] = useState<string>("default");
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const groups = [...new Set(tokens.map((token) => token.group))];
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-10"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("libraryNaming.tokens", { slotLabel })}
-        onClick={(event) => event.stopPropagation()}
-        className="flex w-full max-w-2xl flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4 shadow-lg"
-      >
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold">{slotLabel}</h2>
-          <button
-            type="button"
-            aria-label={t("action.close")}
-            onClick={onClose}
-            className="ml-auto rounded p-1 text-ink-muted hover:text-ink"
-          >
-            <X aria-hidden className="size-4" />
-          </button>
-        </div>
-        <p className="text-xs text-ink-muted">
-          {t("libraryNaming.clickATokenToInsert")}
-        </p>
+    <Dialog width="wide" title={slotLabel} description={t("libraryNaming.clickATokenToInsert")} closeLabel={t("action.close")} onClose={onClose}>
+      <div className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-2 text-xs">
           <select value={separator} onChange={(event) => setSeparator(event.target.value)} className={inputStyle}>
             {SEPARATORS.map((option) => (
@@ -545,7 +515,7 @@ function TokenBuilder({
           </section>
         ))}
       </div>
-    </div>
+    </Dialog>
   );
 }
 

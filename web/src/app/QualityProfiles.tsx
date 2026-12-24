@@ -7,7 +7,6 @@ import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { t } from "@/lib/i18n";
 
 import { api, ok } from "@/api/client";
-import { parseAudioRules } from "@/lib/qualityRules";
 import { useLibrary } from "@/lib/useLibrary";
 import { useMediaType } from "@/lib/useMediaTypes";
 import { isTierVisible, useTier } from "@/lib/useTier";
@@ -16,6 +15,7 @@ import { summariseTarget } from "./QualityTargets";
 import type { components } from "@/api/schema";
 import { SaveBar } from "./SettingsCard";
 import { LibrarySettingsSection } from "./LibrarySettingsSection";
+import { ReadFailed } from "@/ui/Failed";
 import { inputStyle } from "@/ui/form";
 
 /** Says a setting follows its media type's default, or offers to return an own choice to it (the choice cleared). */
@@ -45,47 +45,7 @@ export function QualityProfiles() {
 }
 
 type LibraryQuality = components["schemas"]["LibraryQuality"];
-type QualityTarget = components["schemas"]["QualityTarget"];
 
-// Codec to its usual file type, for a target prefilled from a profile.
-const CONTAINER_OF: Record<string, string> = { aac: "m4a", alac: "m4a", mp3: "mp3", opus: "opus", vorbis: "ogg", flac: "flac" };
-
-/** "One exact quality" starts at the first profile's own bitrate target (answered 2026-09-30):
- *  AAC around 160 kbps becomes aac, .m4a, 160 kbps. FLAC when the profile names no bitrate. */
-export function targetFromProfile(rulesJSON: string | undefined): QualityTarget {
-  const lossless: QualityTarget = { audio_codec: "flac", container: "flac", bitrate_kbps: undefined, tolerance_pct: 10 };
-  if (!rulesJSON) return lossless;
-  let first: { codec: string; ideal: string } | undefined;
-  try {
-    first = parseAudioRules(rulesJSON).bitrates.find((target) => target.codec && Number(target.ideal) > 0);
-  } catch {
-    return lossless;
-  }
-  if (!first) return lossless;
-  return {
-    audio_codec: first.codec,
-    container: CONTAINER_OF[first.codec] ?? first.codec,
-    bitrate_kbps: Number(first.ideal),
-    tolerance_pct: 10,
-  };
-}
-
-/** A video library's target starts at the first profile's best tier: its top resolution and codec. */
-export function videoTargetFromProfile(rulesJSON: string | undefined): QualityTarget {
-  const target: QualityTarget = { audio_codec: "", container: "", tolerance_pct: 0, resolution: "1080p", video_codec: "h265", hdr: "" };
-  if (!rulesJSON) return target;
-  try {
-    const tiers = (JSON.parse(rulesJSON) as { tiers?: { resolution?: string[][]; video_codec?: string[][] } }).tiers;
-    target.resolution = tiers?.resolution?.[0]?.[0] ?? target.resolution;
-    target.video_codec = tiers?.video_codec?.[0]?.[0] ?? target.video_codec;
-  } catch {
-    // An unreadable profile leaves the plain default.
-  }
-  return target;
-}
-
-/** A library's quality (2026-09-19, answered 2026-09-24): the profiles it accepts in order of
- *  preference, the cutoff where upgrades stop, and the one target it aims for. */
 /** What saving would do to the library: how many items turn upgradable (and so are searched for) or complete. */
 function ChangePreview({ id, body, unit }: { id: number; body: components["schemas"]["LibraryQualityWrite"]; unit: string }) {
   const preview = useQuery({
@@ -108,6 +68,7 @@ function ChangePreview({ id, body, unit }: { id: number; body: components["schem
   );
 }
 
+/** A library's quality: the profiles it accepts in order of preference, the cutoff where upgrades stop, and the one target. */
 function LibraryQualityEditor() {
   const tier = useTier();
   const { categoryId } = useParams({ strict: false }) as { categoryId?: string };
@@ -167,6 +128,7 @@ function LibraryQualityEditor() {
     },
   });
 
+  if (quality.isError && !quality.data) return <ReadFailed error={quality.error} />;
   if (id === undefined || !quality.data || order === undefined) return null;
   const names = new Map(quality.data.available.map((profile) => [profile.id, profile.name]));
   const unused = quality.data.available.filter((profile) => !order.includes(profile.id));
@@ -371,7 +333,6 @@ function LibraryQualityEditor() {
       <LibrarySettingsSection libraryId={id} section="quality" title={t("qualityProfiles.delayProfile")} />
       <LibrarySettingsSection libraryId={id} section="identification" title={t("librarySettings.identification")} />
 
-
       {quality.data.warnings.map((warning) => (
         <p key={warning} className="rounded-md border border-warn/50 bg-warn/10 px-3 py-2 text-xs">
           {warning}{" "}
@@ -384,7 +345,10 @@ function LibraryQualityEditor() {
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-ink-muted">{t("qualityProfiles.targetsThisLibrarySFirst")}</span>
           {(quality.data.suggested_targets ?? []).map((target) => (
-            <button key={target.id} type="button" onClick={() => setTargetId(target.id)} className="rounded-md border border-border-subtle px-2 py-1 hover:border-accent">
+            <button key={target.id} type="button" onClick={() => {
+              setTargetAuto(false);
+              setTargetId(target.id);
+            }} className="rounded-md border border-border-subtle px-2 py-1 hover:border-accent">
               {target.name}
             </button>
           ))}

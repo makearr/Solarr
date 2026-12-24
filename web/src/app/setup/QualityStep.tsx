@@ -1,8 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-
-import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
+import { useQualityProfiles } from "@/lib/resources";
 
 import { StepFrame } from "./StepFrame";
 import { appTitle } from "./ConnectStep";
@@ -30,7 +28,7 @@ export function starterProfile(profiles: readonly QualityProfile[], mediaType: s
 
 /** One starter quality per library, or the *Arr's own mapped over; each is a profile Solarr already has. */
 export function QualityStep({ state, update, onBack, onNext }: { state: WizardState; update: (next: WizardState) => void; onBack: () => void; onNext: () => void }) {
-  const profiles = useQuery({ queryKey: ["qualityprofiles"], queryFn: () => ok(api.GET("/qualityprofiles")) });
+  const profiles = useQualityProfiles();
   const choices: { starter: Starter; label: string; help: string }[] = [
     { starter: "best", label: t("setup.quality.best"), help: t("setup.quality.bestHelp") },
     { starter: "balanced", label: t("setup.quality.balanced"), help: t("setup.quality.balancedHelp") },

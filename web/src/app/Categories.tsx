@@ -20,7 +20,7 @@ import { DefaultLanguagesEditor } from "./DefaultLanguages";
 import { LibraryLanguageSelect, LibraryTargetSelect } from "./LibraryTargetSelect";
 import { useConfirm } from "@/ui/useConfirm";
 import { AddLibraryTypeForm, LibraryFolders } from "./LibraryFolders";
-import { Failed } from "@/ui/Failed";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 type Category = components["schemas"]["LibraryCategory"];
 type CategorySettings = components["schemas"]["CategorySettings"];
@@ -103,9 +103,7 @@ export function Categories() {
       })),
   });
 
-  // A non-administrator cannot read this list at all (403); render nothing
-  // rather than an error, the same convention Users.tsx uses.
-  if (categories.error !== null) return null;
+  if (categories.isError) return <ReadFailed error={categories.error} />;
 
   return (
     <>

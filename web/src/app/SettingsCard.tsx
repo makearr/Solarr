@@ -1,7 +1,7 @@
 import { useWhenChanged } from "@/lib/useWhenChanged";
 import { t } from "@/lib/i18n";
 import { Check } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { HelpTip } from "@/ui/HelpTip";
 
@@ -90,8 +90,7 @@ export function SaveBar({
 }: {
   dirty: boolean;
   busy: boolean;
-  /** What saves; left out, the form the bar sits in is submitted. */
-  onSave?: () => void;
+  onSave: () => void;
   onUndo?: () => void;
   error?: string | null;
   /** False while the fields hold something that must not be stored yet; the change waits. */
@@ -110,29 +109,36 @@ export function SaveBar({
   });
 
   // Reads the bar's props as they are when the timer fires, not as they were when the listeners went on.
-  const autosave = useEffectEvent((scope: Element, retry: () => void) => {
-    if (busy) retry();
-    else if (dirty && canSave) (onSave ?? (() => (scope instanceof HTMLFormElement ? scope.requestSubmit() : undefined)))();
+  const autosave = useEffectEvent((retry?: () => void) => {
+    if (busy && retry) retry();
+    else if (dirty && canSave) onSave();
   });
 
-  useEffect(() => {
+  // A layout effect, because its clean-up still sees the bar's last props.
+  useLayoutEffect(() => {
     const scope = bar.current?.closest("form") ?? bar.current?.closest("main") ?? bar.current?.parentElement;
     if (!scope) return;
     let timer: number | undefined;
     const attempt = () =>
-      autosave(scope, () => {
-        timer = window.setTimeout(attempt, 500);
+      autosave(() => {
+        timer = window.setTimeout(settle, 500);
       });
+    const settle = () => {
+      timer = undefined;
+      attempt();
+    };
     const edited = (event: Event) => {
       if (bar.current?.contains(event.target as Node)) return;
       window.clearTimeout(timer);
-      timer = window.setTimeout(attempt, AUTOSAVE_MS);
+      timer = window.setTimeout(settle, AUTOSAVE_MS);
     };
     scope.addEventListener("input", edited);
     scope.addEventListener("change", edited);
     scope.addEventListener("click", edited);
     return () => {
       window.clearTimeout(timer);
+      // Leaving the page before the second is over saves at once.
+      if (timer !== undefined) autosave();
       scope.removeEventListener("input", edited);
       scope.removeEventListener("change", edited);
       scope.removeEventListener("click", edited);

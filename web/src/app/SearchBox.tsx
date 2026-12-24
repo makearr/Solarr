@@ -54,7 +54,8 @@ export function SearchBox({ variant = "header" }: { variant?: "header" | "hero" 
 
   const results = useQuery({
     queryKey: ["search", debounced],
-    queryFn: () => ok(api.GET("/search", {
+    queryFn: ({ signal }) => ok(api.GET("/search", {
+      signal,
       params: { query: { q: debounced, limit: 20 } },
     })),
     enabled: searchable,
@@ -64,8 +65,8 @@ export function SearchBox({ variant = "header" }: { variant?: "header" | "hero" 
   // Artists in the library too, not only album titles (found 2026-09-30: "Pendulum" matched nothing).
   const artists = useQuery({
     queryKey: ["search-artists", debounced],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/people", { params: { query: { q: debounced, limit: 5 } } });
+    queryFn: async ({ signal }) => {
+      const { data, error } = await api.GET("/people", { signal, params: { query: { q: debounced, limit: 5 } } });
       if (error) throw error;
       return data.items;
     },
@@ -79,23 +80,20 @@ export function SearchBox({ variant = "header" }: { variant?: "header" | "hero" 
   const mediaTypes = useMediaTypes();
   const kindsOf = (library: Library) => mediaTypes.find((info) => info.key === library.media_type)?.add_kinds ?? [];
   const addable = (libraries.data ?? []).filter(
-    (library: Library) => kindsOf(library).length > 0 && (library.permission === "request" || library.permission === "manage"),
+    (library: Library) => kindsOf(library).length > 0 && library.permission !== "read",
   );
   const [chosenLibrary, setChosenLibrary] = useState<number | undefined>();
   const destination = addable.find((library) => library.id === chosenLibrary) ?? addable[0];
   const discovered = useQuery({
     queryKey: ["search-new", destination?.id, debounced],
     queryFn: async () => {
-      const found: AddCandidate[] = [];
-      for (const kind of kindsOf(destination!)) {
-        const { data, error } = await api.GET("/works/lookup", {
-          params: { query: { category_id: destination!.id, q: debounced, kind: kind.key, limit: NEW_PER_KIND } },
-        });
-        if (error) throw error;
-        // What the library already has is listed above it, not offered again (found 2026-09-30).
-        found.push(...data.filter((result) => result.library_id == null));
-      }
-      return found;
+      const found = await Promise.all(
+        kindsOf(destination!).map((kind) =>
+          ok(api.GET("/works/lookup", { params: { query: { category_id: destination!.id, q: debounced, kind: kind.key, limit: NEW_PER_KIND } } })),
+        ),
+      );
+      // What the library already has is listed above it, not offered again (found 2026-09-30).
+      return found.flat().filter((result) => result.library_id == null);
     },
     enabled: searchable && destination !== undefined,
     staleTime: 60_000,

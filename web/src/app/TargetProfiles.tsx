@@ -7,6 +7,7 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { TARGET_FAMILIES } from "@/lib/targetDisplay";
 import { Button } from "@/ui/Button";
+import { ReadFailed } from "@/ui/Failed";
 import { RemoveButton } from "@/ui/RemoveButton";
 import { inputStyle } from "@/ui/form";
 
@@ -129,6 +130,7 @@ export function TargetProfilesSection() {
           <Plus aria-hidden className="size-4" />{t("qualityProfileEditor.newProfile")}</button>
       }
     >
+      {profiles.isError && <ReadFailed error={profiles.error} />}
       {remove.isError && <p className="text-xs text-danger">{(remove.error as { detail?: string }).detail ?? t("languageProfiles.thatProfileCouldNotBe")}</p>}
       {editing === "new" && <ProfileForm onDone={done} onCancel={() => setEditing(null)} />}
       <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">

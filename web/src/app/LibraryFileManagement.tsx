@@ -4,7 +4,7 @@ import { PageHeader } from "@/ui/PageHeader";
 import { useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { t, tOr, type MessageKey } from "@/lib/i18n";
-import { choiceLabel, settingHelp, settingName } from "@/lib/settingWords";
+import { settingHelp, settingName } from "@/lib/settingWords";
 
 import { api, ok } from "@/api/client";
 import { useLibrary } from "@/lib/useLibrary";
@@ -14,7 +14,7 @@ import { useTier } from "@/lib/useTier";
 import { Button } from "@/ui/Button";
 import { inputStyle } from "@/ui/form";
 
-import { Toggle } from "./LibraryNaming";
+import { LibrarySettingControl } from "./LibrarySettingControl";
 import { SaveBar, SettingRow } from "./SettingsCard";
 import { cardsOf, changedValues, shownSettings, type Definition, type Values } from "./librarySettingsForm";
 import { PageMessage } from "@/ui/Message";
@@ -143,35 +143,11 @@ function RegistryCard({ title, definitions, draft, set }: { title: string; defin
     <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
       <h2 className="text-sm font-medium">{title}</h2>
       {definitions.map((one) => (
-        <RegistryControl key={one.key} definition={one} value={draft[one.key]} onChange={(value) => set(one.key, value)} />
+        <SettingRow key={one.key} label={settingName(one)} help={settingHelp(one)}>
+          <LibrarySettingControl definition={one} value={draft[one.key]} onChange={(value) => set(one.key, value)} />
+        </SettingRow>
       ))}
     </section>
-  );
-}
-
-function RegistryControl({ definition, value, onChange }: { definition: Definition; value: unknown; onChange: (value: unknown) => void }) {
-  if (definition.kind === "bool") return <Toggle label={settingName(definition)} help={settingHelp(definition)} checked={value === true} onChange={onChange} />;
-  return (
-    <SettingRow label={settingName(definition)} help={settingHelp(definition)}>
-      {definition.choices ? (
-        <select value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} className={inputStyle}>
-          {definition.choices.map((choice) => (
-            <option key={choice} value={choice}>
-              {choiceLabel(definition, choice)}
-            </option>
-          ))}
-        </select>
-      ) : definition.kind === "string_list" ? (
-        <input
-          aria-label={settingName(definition)}
-          value={Array.isArray(value) ? value.join(",") : ""}
-          onChange={(event) => onChange(event.target.value.split(","))}
-          className={`${inputStyle} w-44 font-mono`}
-        />
-      ) : (
-        <input aria-label={settingName(definition)} value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} className={`${inputStyle} w-32 font-mono`} />
-      )}
-    </SettingRow>
   );
 }
 

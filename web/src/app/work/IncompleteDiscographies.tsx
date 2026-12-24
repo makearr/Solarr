@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
 import { invalidatePeopleLists } from "@/lib/resources";
-import { Failed } from "@/ui/Failed";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 /** Library-derived discovery: artists the library holds an album of whose discography has albums it does not. */
 export function IncompleteDiscographies({ categoryId }: { categoryId: number }) {
@@ -34,6 +34,7 @@ export function IncompleteDiscographies({ categoryId }: { categoryId: number }) 
         {t("incompleteDiscographies.fromYourLibraryComparedWith")}
       </p>
       {artists.isLoading && <p className="text-sm text-ink-muted">{t("downloadFolders.reading")}</p>}
+      {artists.isError && <ReadFailed error={artists.error} />}
       {artists.data && artists.data.length === 0 && (
         <p className="text-sm text-ink-muted">{t("incompleteDiscographies.nothingYetThisFillsIn")}</p>
       )}

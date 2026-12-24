@@ -107,4 +107,19 @@ func TestHistory_ListsOneWorkOrAll(t *testing.T) {
 			t.Errorf("work %d before %d = %v, want %v", want.work, want.before, got, want.ids)
 		}
 	}
+
+	failed, err := history.Append(t.Context(), statistics.HistoryEntry{At: 2_000, Kind: "download.failed", WorkID: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := history.Append(t.Context(), statistics.HistoryEntry{At: 2_001, Kind: "download.grabbed", WorkID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	outcomes, err := history.Outcomes(t.Context(), 0, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(outcomes) != 1 || outcomes[0].ID != failed {
+		t.Errorf("outcomes = %v, want the failure %d and not the later grab", outcomes, failed)
+	}
 }

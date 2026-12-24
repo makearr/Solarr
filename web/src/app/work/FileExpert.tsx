@@ -9,6 +9,7 @@ import { isTierVisible, useTier } from "@/lib/useTier";
 import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
 import { problemText } from "@/lib/useNotifications";
+import { useIsAdministrator } from "@/lib/useAdministrator";
 import { useConfirm } from "@/ui/useConfirm";
 import { formatBytes } from "@/lib/format";
 
@@ -42,7 +43,7 @@ export function ExpertFileInfo({ mediaObjectId, expert, categoryId }: { mediaObj
   if (!detail) {
     return (
       <span className="mt-1 flex flex-col gap-1">
-        <TranscodedLine mediaObjectId={mediaObjectId} />
+        <TranscodedLine mediaObjectId={mediaObjectId} categoryId={library} />
         <TranscodeNow mediaObjectId={mediaObjectId} categoryId={library} />
       </span>
     );
@@ -72,21 +73,31 @@ export function ExpertFileInfo({ mediaObjectId, expert, categoryId }: { mediaObj
         {detail.same_picture > 0 && <Chip tone="warn">{t("fileExpert.otherWithTheSamePicture", { same_picture: detail.same_picture })}</Chip>}
         {detail.same_bytes === 0 && detail.same_picture === 0 && <span className="text-ink-muted">{t("fileExpert.noDuplicateCandidates")}</span>}
       </span>
-      <TranscodedLine mediaObjectId={mediaObjectId} />
+      <TranscodedLine mediaObjectId={mediaObjectId} categoryId={library} />
       <TranscodeNow mediaObjectId={mediaObjectId} categoryId={library} />
     </span>
   );
 }
 
-/** "Converted by Solarr" under a file the conversion replaced, with the way back while the bin still holds the original.
- *  Administrators only: others get a refusal, which shows nothing. */
-export function TranscodedLine({ mediaObjectId }: { mediaObjectId: number }) {
-  const queryClient = useQueryClient();
+/** The conversion state of one file, asked for only where there can be one: a page lists many files, each its own request. */
+function useTranscodeItem(mediaObjectId: number, categoryId: string | undefined) {
+  const administrator = useIsAdministrator();
+  const summary = useQuery({ queryKey: ["transcode-summary"], enabled: administrator, retry: false, queryFn: () => ok(api.GET("/transcode/summary")) });
+  const library = summary.data?.libraries.find((one) => String(one.category_id) === categoryId && (one.kind === "video" || one.kind === "audio"));
   const item = useQuery({
     queryKey: ["transcode-item", mediaObjectId],
+    enabled: summary.data !== undefined && (library !== undefined || summary.data.counts.done > 0),
     retry: false,
     queryFn: () => ok(api.GET("/transcode/items/{media_object_id}", { params: { path: { media_object_id: mediaObjectId } } })),
   });
+  return { library, item };
+}
+
+/** "Converted by Solarr" under a file the conversion replaced, with the way back while the bin still holds the original.
+ *  Administrators only: others get a refusal, which shows nothing. */
+function TranscodedLine({ mediaObjectId, categoryId }: { mediaObjectId: number; categoryId: string | undefined }) {
+  const queryClient = useQueryClient();
+  const { item } = useTranscodeItem(mediaObjectId, categoryId);
   const restore = useMutation({
     mutationFn: () => ok(api.POST("/transcode/items/{media_object_id}/restore", { params: { path: { media_object_id: mediaObjectId } } })),
     onSuccess: () => {
@@ -142,16 +153,11 @@ function TranscodeVerdict({ item, judged }: { item: components["schemas"]["Trans
 
 /** "Transcode now" under a file of a library with an audio or video target: converts it ahead of the queue, even when it already matches.
  *  Administrators only: others get a refusal, which shows nothing. */
-export function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: number; categoryId: string | undefined }) {
+function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: number; categoryId: string | undefined }) {
   const { ask, dialog } = useConfirm();
   const queryClient = useQueryClient();
-  const summary = useQuery({ queryKey: ["transcode-summary"], retry: false, queryFn: () => ok(api.GET("/transcode/summary")) });
-  // The same read as the conversion line: an item that says its library folder is read-only cannot be converted.
-  const item = useQuery({
-    queryKey: ["transcode-item", mediaObjectId],
-    retry: false,
-    queryFn: () => ok(api.GET("/transcode/items/{media_object_id}", { params: { path: { media_object_id: mediaObjectId } } })),
-  });
+  const { library, item } = useTranscodeItem(mediaObjectId, categoryId);
+  // An item that says its library folder is read-only cannot be converted.
   const readOnly = item.data?.waiting === "read_only";
   const run = useMutation({
     mutationFn: () => ok(api.POST("/transcode/items/{media_object_id}/run", { params: { path: { media_object_id: mediaObjectId } } })),
@@ -160,7 +166,6 @@ export function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: num
       void queryClient.invalidateQueries({ queryKey: ["transcode-summary"] });
     },
   });
-  const library = summary.data?.libraries.find((one) => String(one.category_id) === categoryId && (one.kind === "video" || one.kind === "audio"));
   if (!library) return null;
   return (
     <span className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">

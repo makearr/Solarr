@@ -81,6 +81,19 @@ export function AddToSolarr({
   // The provider's word for the kind ("tv") is not always the type's add kind ("series").
   const kind = info.add_kinds.some((entry) => entry.key === candidate.kind) ? candidate.kind : (info.add_kinds[0]?.key ?? "");
 
+  const search = useMutation({
+    mutationFn: (workId: number) => ok(api.POST("/works/{id}/grab", { params: { path: { id: workId } } })),
+    onSuccess: () => invalidateWorkLists(queryClient),
+  });
+  const monitorAdded = useMutation({
+    // "Monitor which" (the first season, the future ones) is applied as the Edit dialog applies it; the checkbox alone otherwise.
+    mutationFn: (workId: number) =>
+      ok(api.POST("/works/{id}/monitor", {
+        params: { path: { id: workId } },
+        body: options.length > 0 && option !== "none" ? { option, specials } : { monitored: true, search: false },
+      })),
+    onSuccess: () => invalidateWorkLists(queryClient),
+  });
   const add = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async (mode: "add" | "now" | "manual") => {
@@ -102,7 +115,7 @@ export function AddToSolarr({
       if (error) throw error;
       // A type that does not search on its own is searched as a whole work, season by season for a series.
       if (mode === "now" && !data.searching && data.work_id && !requestOnly) {
-        void api.POST("/works/{id}/grab", { params: { path: { id: data.work_id } } });
+        search.mutate(data.work_id);
       }
       return { data, mode };
     },
@@ -119,22 +132,14 @@ export function AddToSolarr({
   });
 
   // A manual add was unmonitored so nothing searched on its own; the box is honoured once the person is done.
-  const finishManual = async () => {
+  const finishManual = () => {
     if (!manual || finished.current) return;
     finished.current = true;
-    if (monitored && manual.work_id) {
-      // "Monitor which" (the first season, the future ones) is applied as the Edit dialog applies it; the checkbox alone otherwise.
-      const withOption = options.length > 0 && option !== "none";
-      await api.POST("/works/{id}/monitor", {
-        params: { path: { id: manual.work_id } },
-        body: withOption ? { option, specials } : { monitored: true, search: false },
-      });
-      invalidateWorkLists(queryClient);
-    }
+    if (monitored && manual.work_id) monitorAdded.mutate(manual.work_id);
     onAdded(manual);
   };
   const close = () => {
-    void finishManual();
+    finishManual();
     onClose();
   };
 

@@ -8,6 +8,7 @@ import { t, tOr } from "@/lib/i18n";
 import { familyOf, targetTitle } from "@/lib/targetDisplay";
 import { isTierVisible, useTier } from "@/lib/useTier";
 import { Button } from "@/ui/Button";
+import { ReadFailed } from "@/ui/Failed";
 import { inputStyle, labelStyle } from "@/ui/form";
 
 import { Card } from "./SettingsCard";
@@ -104,7 +105,6 @@ export function TranscodeSetupForm({ targetId: id }: { targetId: number }) {
     void queryClient.invalidateQueries({ queryKey: ["transcode-summary"] });
   };
   const save = useMutation({
-    meta: { handlesErrors: true },
     mutationFn: (body: Setup) => ok(api.PUT("/settings/transcode/targets/{target_id}", { params: { path: { target_id: id } }, body })),
     onSuccess: receive,
   });
@@ -118,6 +118,7 @@ export function TranscodeSetupForm({ targetId: id }: { targetId: number }) {
     onSuccess: (data) => setDraft(data.setup),
   });
   const target = targets.data?.find((one) => one.id === id);
+  if (state.isError && !state.data) return <ReadFailed error={state.error} />;
   if (!state.data || !draft) return null;
   const availability = state.data.availability;
   const filters = state.data.filters;

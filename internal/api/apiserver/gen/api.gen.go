@@ -10783,7 +10783,7 @@ type Permission string
 
 // Person A person, first-class and monitorable in their own right (ADR-32).
 type Person struct {
-	// Born Example: 1950-01-02
+	// Born Example: 1958-07-30
 	Born           *string `json:"born,omitempty"`
 	Country        *string `json:"country,omitempty"`
 	Died           *string `json:"died,omitempty"`
@@ -10824,7 +10824,7 @@ type PersonDetail struct {
 	// Biography From the providers, when one has it (ADR-8).
 	Biography *string `json:"biography,omitempty"`
 
-	// Born Example: 1950-01-02
+	// Born Example: 1958-07-30
 	Born    *string `json:"born,omitempty"`
 	Country *string `json:"country,omitempty"`
 
@@ -10886,7 +10886,7 @@ type PersonEdit struct {
 type PersonEntry struct {
 	AddedAt *int64 `json:"added_at,omitempty"`
 
-	// Born Example: 1950-01-02
+	// Born Example: 1958-07-30
 	Born *string `json:"born,omitempty"`
 
 	// Character The first part they played there.
@@ -14762,6 +14762,9 @@ type ListHistoryParams struct {
 	After  *int64 `form:"after,omitempty" json:"after,omitempty"`
 	Limit  *int   `form:"limit,omitempty" json:"limit,omitempty"`
 	WorkId *int64 `form:"work_id,omitempty" json:"work_id,omitempty"`
+
+	// Outcomes Only what became of downloads (imported, failed), without the grabs; ignored with work_id.
+	Outcomes *bool `form:"outcomes,omitempty" json:"outcomes,omitempty"`
 }
 
 // DeleteIgnoreParams defines parameters for DeleteIgnore.
@@ -25821,6 +25824,19 @@ func (siw *ServerInterfaceWrapper) ListHistory(w http.ResponseWriter, r *http.Re
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "work_id"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "work_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "outcomes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "outcomes", r.URL.Query(), &params.Outcomes, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "outcomes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "outcomes", Err: err})
 		}
 		return
 	}

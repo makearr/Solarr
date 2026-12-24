@@ -3,11 +3,11 @@ INSERT INTO history (at, kind, category_id, work_id, acquisition_id, release_tit
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
--- One page of history, newest first.
+-- One page of history, newest first; with outcomes, without the grabs.
 -- name: ListHistory :many
 SELECT id, at, kind, category_id, work_id, acquisition_id, release_title, work_title, lead_name, indexer, client, detail, event_id
 FROM history
-WHERE id < sqlc.arg(before_id)
+WHERE id < sqlc.arg(before_id) AND (CAST(sqlc.arg(outcomes) AS INTEGER) = 0 OR kind <> 'download.grabbed')
 ORDER BY id DESC
 LIMIT sqlc.arg(page_size);
 

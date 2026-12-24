@@ -6,15 +6,16 @@ import { t } from "@/lib/i18n";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { mediaTypeName } from "@/lib/mediaTypeIcon";
+import { problemText } from "@/lib/useNotifications";
 import { useMediaTypes } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
 import { inputStyle, labelStyle, addFormStyle } from "@/ui/form";
 
 import { KindSelect } from "./LibraryKindSelect";
 import { TargetChoiceField, useTargetChoice } from "./LibraryTargetChoice";
-import { Failed } from "@/ui/Failed";
 
 type MediaType = components["schemas"]["MediaType"];
+type Category = components["schemas"]["LibraryCategory"];
 
 /** A library about to be created: the first type this build brings until one is picked, named after its type until
  *  someone types a name (2026-09-19: "the default library name should always be the category, for example Music"). */
@@ -36,6 +37,8 @@ export function useNewLibrary() {
   const isAlso = (key: string) => asked[key] ?? (key === "movie" && mediaType === "tv" && effectiveKind === "anime");
   const alsoTypes = offeredTypes.filter((type) => isAlso(type.key)).map((type) => type.key);
   const target = useTargetChoice(mediaType);
+  // What an earlier try already made: another try goes on from there instead of creating a second library.
+  const [made, setMade] = useState<{ library: Category; types: string[] }>();
   return {
     offeredTypes,
     alsoTypes,
@@ -48,23 +51,42 @@ export function useNewLibrary() {
     kind,
     adultKind,
     adultConfirmed,
+    unconfirmed: adultKind && !adultConfirmed,
     setAdultConfirmed,
-    setName,
-    setKind,
+    setName: (value: string) => {
+      setMade(undefined);
+      setName(value);
+    },
+    setKind: (value: string) => {
+      setMade(undefined);
+      setKind(value);
+    },
     setMediaType: (value: MediaType) => {
+      setMade(undefined);
       setPicked(value);
       setKind("");
       setAsked({});
     },
-    forgetName: () => setName(undefined),
-    create: () => {
+    reset: () => {
+      setMade(undefined);
+      setName(undefined);
+    },
+    create: async () => {
       if (!mediaType) throw new Error("no media type to create a library of");
       const name = (typedName ?? typeName).trim() || typeName;
-      return ok(api.POST("/categories", { body: { name, media_type: mediaType, kind: kind || undefined } })).then(async (created) => {
-        for (const key of alsoTypes) await ok(api.POST("/categories/{id}/types", { params: { path: { id: created.id } }, body: { media_type: key as MediaType } }));
-        await target.apply(created.id);
-        return created;
-      });
+      const library = made?.library ?? (await ok(api.POST("/categories", { body: { name, media_type: mediaType, kind: kind || undefined } })));
+      const types = [...(made?.types ?? [])];
+      setMade({ library, types });
+      try {
+        for (const key of alsoTypes.filter((also) => !types.includes(also))) {
+          await ok(api.POST("/categories/{id}/types", { params: { path: { id: library.id } }, body: { media_type: key as MediaType } }));
+          types.push(key);
+        }
+        await target.apply(library.id);
+      } catch (error) {
+        throw new Error(t("newLibrary.addedWithout", { detail: problemText(error) }), { cause: error });
+      }
+      return library;
     },
   };
 }
@@ -134,8 +156,9 @@ export function AddLibraryForm() {
   const create = useMutation({
     meta: { handlesErrors: true },
     mutationFn: library.create,
-    onSuccess: () => {
-      library.forgetName();
+    onSuccess: library.reset,
+    // Also after a failure: the library may be there without all that was chosen for it.
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["libraries"] });
       void queryClient.invalidateQueries({ queryKey: ["categories"] });
     },
@@ -150,11 +173,11 @@ export function AddLibraryForm() {
       }}
     >
       <NewLibraryFields library={library} />
-      <Button variant="primary" type="submit" disabled={create.isPending || !library.mediaType || (library.adultKind && !library.adultConfirmed)}>
+      <Button variant="primary" type="submit" disabled={create.isPending || !library.mediaType || library.unconfirmed}>
         <Plus aria-hidden className="size-4" />
         {create.isPending ? t("addDialog.adding") : t("nav.addLibrary")}
       </Button>
-      {create.isError && <Failed error={create.error} className="w-full text-xs text-danger">{t("newLibrary.failed")}</Failed>}
+      {create.isError && <p className="w-full text-xs text-danger">{problemText(create.error)}</p>}
     </form>
   );
 }

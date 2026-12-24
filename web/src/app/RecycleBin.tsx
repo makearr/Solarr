@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { t } from "@/lib/i18n";
 
 import { api, ok } from "@/api/client";
+import { ReadFailed } from "@/ui/Failed";
 import { inputStyle } from "@/ui/form";
 
 import { SaveBar } from "./SettingsCard";
@@ -121,6 +122,7 @@ export function RecycleBin() {
             {empty.isPending ? t("recycleBin.emptying") : t("recycleBin.emptyRecycleBin")}
           </button>
         </div>
+        {contents.isError && !contents.data && <ReadFailed error={contents.error} />}
         {empty.isError && <Failed error={empty.error}>{t("recycleBin.theBinCouldNotBe")}</Failed>}
         {empty.data && (
           <p className="text-xs text-ink-muted">

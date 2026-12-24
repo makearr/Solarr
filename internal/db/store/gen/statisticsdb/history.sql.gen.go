@@ -138,19 +138,20 @@ func (q *Queries) CountHistoryByKindBetween(ctx context.Context, arg CountHistor
 const listHistory = `-- name: ListHistory :many
 SELECT id, at, kind, category_id, work_id, acquisition_id, release_title, work_title, lead_name, indexer, client, detail, event_id
 FROM history
-WHERE id < ?1
+WHERE id < ?1 AND (CAST(?2 AS INTEGER) = 0 OR kind <> 'download.grabbed')
 ORDER BY id DESC
-LIMIT ?2
+LIMIT ?3
 `
 
 type ListHistoryParams struct {
 	BeforeID int64
+	Outcomes int64
 	PageSize int64
 }
 
-// One page of history, newest first.
+// One page of history, newest first; with outcomes, without the grabs.
 func (q *Queries) ListHistory(ctx context.Context, arg ListHistoryParams) ([]History, error) {
-	rows, err := q.db.QueryContext(ctx, listHistory, arg.BeforeID, arg.PageSize)
+	rows, err := q.db.QueryContext(ctx, listHistory, arg.BeforeID, arg.Outcomes, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}

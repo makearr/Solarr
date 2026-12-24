@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
 
-import { fileUrl } from "./readerModel";
+import { fileUrl, isReaderKey } from "./readerModel";
 import { useReadingPosition } from "./useReadingPosition";
 
 type Rendition = import("epubjs").Rendition;
@@ -19,7 +19,16 @@ export function EpubReader({ mediaObjectId }: { mediaObjectId: number }) {
   // The effect below starts the book once per file, when the saved place has loaded; later saves must not restart it.
   const savedPosition = useEffectEvent(() => saved?.position);
   const relocated = useEffectEvent((cfi: string, progress: number) => save(cfi, progress));
+  const savedProgress = useEffectEvent(() => saved?.progress ?? 0);
   const loaded = saved !== undefined;
+
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (!isReaderKey(event)) return;
+    if (event.key === "ArrowRight" || event.key === "PageDown") void rendition.current?.next();
+    else if (event.key === "ArrowLeft" || event.key === "PageUp") void rendition.current?.prev();
+    else return;
+    event.preventDefault();
+  });
 
   useEffect(() => {
     if (!loaded || !holder.current) return;
@@ -35,9 +44,11 @@ export function EpubReader({ mediaObjectId }: { mediaObjectId: number }) {
         rendition.current = shown;
         destroy = () => book.destroy();
         shown.on("relocated", (location: { start: { cfi: string } }) => {
-          const progress = book.locations.length() > 0 ? book.locations.percentageFromCfi(location.start.cfi) : 0;
+          const progress = book.locations.length() > 0 ? book.locations.percentageFromCfi(location.start.cfi) : savedProgress();
           relocated(location.start.cfi, progress);
         });
+        // The book is an iframe: keys pressed after a click in it never reach the window.
+        shown.on("keydown", (event: KeyboardEvent) => onKey(event));
         await shown.display(savedPosition() || undefined);
         if (cancelled) return;
         setReady(true);
@@ -55,14 +66,9 @@ export function EpubReader({ mediaObjectId }: { mediaObjectId: number }) {
   }, [loaded, mediaObjectId]);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "ArrowRight" || event.key === "PageDown") void rendition.current?.next();
-      else if (event.key === "ArrowLeft" || event.key === "PageUp") void rendition.current?.prev();
-      else return;
-      event.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const listen = (event: KeyboardEvent) => onKey(event);
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
   }, []);
 
   if (failed) return <p className="p-6 text-sm text-danger">{t("reader.failed")}</p>;

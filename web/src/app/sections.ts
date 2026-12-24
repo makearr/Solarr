@@ -34,7 +34,6 @@ export const ACTIVITY: Section = {
   ],
 };
 
-/** Settings' four sub-groups in sidebar order; a tab names its group. */
 /** Everything Solarr talks to, one sidebar entry of its own: where downloads come from and where the library is shown. */
 export const CONNECTIONS: Section = {
   key: "connections",
@@ -49,6 +48,7 @@ export const CONNECTIONS: Section = {
   ],
 };
 
+/** Settings' sub-groups in sidebar order; a tab names its group. */
 export const SETTINGS_GROUPS = ["Media", "Storage", "System"] as const;
 export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
 /** The heading a group is shown under; the group itself is an id that open sections are remembered by. */

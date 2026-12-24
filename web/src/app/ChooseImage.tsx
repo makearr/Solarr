@@ -113,7 +113,7 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
             {t("chooseImage.whatTheMetadataProviders")}
           </Dialog.Description>
           {options.isLoading && <p className="text-sm text-ink-muted">{t("chooseImage.askingTheProviders")}</p>}
-          {options.error !== null && !options.isLoading && (
+          {options.error !== null && options.data && (
             <p className="text-sm text-danger">{t("chooseImage.theProvidersCouldNot")}</p>
           )}
           {options.data && list.length === 0 && (

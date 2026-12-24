@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { Button } from "@/ui/Button";
+import { Failed } from "@/ui/Failed";
 
 import { Card } from "./SettingsCard";
 
@@ -41,6 +42,7 @@ export function LibraryRules() {
       setDraft(data.rules);
     },
   });
+  if (rules.isError) return <Failed error={rules.error} className="p-6 text-sm text-danger">{t("libraryRules.readFailed")}</Failed>;
   if (!rules.data || !draft) return <p className="p-6 text-sm text-ink-muted">{t("mediaServers.loading")}</p>;
   const setRule = (index: number, rule: LibraryRule) => setDraft(draft.map((entry, at) => (at === index ? rule : entry)));
 

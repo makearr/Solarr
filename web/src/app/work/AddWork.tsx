@@ -52,12 +52,13 @@ export function AddWork() {
   const debounced = useDebouncedValue(query.trim(), 300);
   const searchable = debounced.length >= MINIMUM_QUERY_LENGTH && kind !== undefined;
 
-  const results = useQuery({
+  const results = useQuery<Candidate[]>({
     queryKey: ["work-lookup", Number(categoryId), kind, debounced, limit],
     enabled: searchable,
     placeholderData: (previous) => previous,
-    queryFn: () => ok(api.GET("/works/lookup", {
+    queryFn: ({ signal }) => ok(api.GET("/works/lookup", {
       params: { query: { category_id: Number(categoryId), q: debounced, kind, limit } },
+      signal,
     })),
   });
 
@@ -137,7 +138,7 @@ export function AddWork() {
       </ul>
       {searchable && limit < MAXIMUM_LOOKUP && (results.data?.length ?? 0) >= limit && (
         <div className="flex justify-center">
-          <Button busy={results.isFetching} busyLabel="Searching…" onClick={() => setLimit(limit + LOOKUP_PAGE)}>
+          <Button busy={results.isFetching} busyLabel={t("identifyAs.searching")} onClick={() => setLimit(limit + LOOKUP_PAGE)}>
             {t("addAnywhere.more")}
           </Button>
         </div>

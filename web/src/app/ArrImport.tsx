@@ -78,7 +78,7 @@ export function ArrImport() {
           ))}
         </ul>
       ) : (
-        !instances.isLoading && (
+        instances.data && (
           <p className="rounded-lg border border-border-subtle bg-surface p-3 text-sm text-ink-muted">
             {t("arrImport.noConnectionIsConfigured")}
           </p>

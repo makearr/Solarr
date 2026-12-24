@@ -10,7 +10,7 @@ import { inputStyle, labelStyle } from "@/ui/form";
 import { PageHeader } from "@/ui/PageHeader";
 
 import { Card, Toggle } from "./SettingsCard";
-import { Failed } from "@/ui/Failed";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 type Provider = components["schemas"]["SubtitleProviderState"];
 type Library = components["schemas"]["SubtitleLibrary"];
@@ -249,7 +249,7 @@ function MissingPage({ categoryId, after, last, first, onMore }: { categoryId: n
     queryKey: ["subtitles-missing", categoryId, after],
     queryFn: () => ok(api.GET("/categories/{id}/subtitles/missing", { params: { path: { id: categoryId }, query: { after, limit: 50 } } })),
   });
-  if (!page.data) return null;
+  if (!page.data) return page.isError ? <ReadFailed error={page.error} /> : null;
   return (
     <>
       {first && page.data.items.length === 0 && <p className="text-xs text-ink-muted">{t("subtitleSettings.nothingMissing")}</p>}

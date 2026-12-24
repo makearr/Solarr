@@ -7,7 +7,9 @@ import { t } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { inputStyle } from "@/ui/form";
-import { Failed } from "@/ui/Failed";
+
+import { useDebouncedValue } from "../useDebouncedValue";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 interface Covered {
   work_id: number;
@@ -22,6 +24,7 @@ export function CoverageDialog({ workId, title, onClose }: { workId: number; tit
   const [editionRef, setEditionRef] = useState<string>();
   const [edited, setEdited] = useState<Covered[]>();
   const [query, setQuery] = useState("");
+  const sought = useDebouncedValue(query.trim(), 300);
   const [seriesId, setSeriesId] = useState<number>();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -33,10 +36,10 @@ export function CoverageDialog({ workId, title, onClose }: { workId: number; tit
   const byProvider = items.filter((item) => item.source !== "hand" && item.edition_ref === ref);
 
   const series = useQuery({
-    queryKey: ["coverage-series", workId, query],
-    enabled: query.trim().length >= 2,
+    queryKey: ["coverage-series", workId, sought],
+    enabled: sought.length >= 2,
     queryFn: () => {
-      const where = JSON.stringify([{ field: "title", op: "contains", value: query.trim() }]);
+      const where = JSON.stringify([{ field: "title", op: "contains", value: sought }]);
       return ok(api.GET("/works", { params: { query: { where, limit: 20 } } }));
     },
   });
@@ -95,7 +98,8 @@ export function CoverageDialog({ workId, title, onClose }: { workId: number; tit
         )}
         <section className="flex flex-col gap-1">
           <h3 className="font-medium">{t("coverage.covers")}</h3>
-          {rows.length === 0 && byProvider.length === 0 && <p className="text-xs text-ink-muted">{t("coverage.none")}</p>}
+          {stored.isError && <ReadFailed error={stored.error} />}
+          {stored.isSuccess && rows.length === 0 && byProvider.length === 0 && <p className="text-xs text-ink-muted">{t("coverage.none")}</p>}
           <ul className="flex max-h-48 flex-col overflow-auto">
             {rows.map((row) => (
               <li key={`${row.work_id}:${row.media_ref}`} className="flex items-center gap-2 border-b border-border-subtle py-1">

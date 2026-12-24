@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n";
 import { Fragment, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Clapperboard, Download, Globe, LoaderCircle } from "lucide-react";
 
@@ -61,11 +61,7 @@ export function StatusBar() {
   // What is being worked on now (2026-09-29); in memory on the server, so polling is cheap.
   const activity = useQuery({
     queryKey: ["activity"],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/system/activity");
-      if (error) throw error;
-      return data.running;
-    },
+    queryFn: async () => (await ok(api.GET("/system/activity"))).running,
     // A live stream already brings job changes; the poll is the fallback. Hidden tabs do not poll (TanStack's default).
     refetchInterval: connection === "live" ? 10_000 : 3_000,
     retry: false,
@@ -80,6 +76,7 @@ export function StatusBar() {
     retry: false,
   });
   const [jobsOpen, setJobsOpen] = useState(false);
+  const stop = useMutation({ mutationFn: (jobId: number) => ok(api.POST("/system/activity/{jobId}/stop", { params: { path: { jobId } } })) });
   const running = activity.data ?? [];
 
   const latest = recent[0];
@@ -206,7 +203,8 @@ export function StatusBar() {
               {job.stoppable && (
                 <button
                   type="button"
-                  onClick={() => void api.POST("/system/activity/{jobId}/stop", { params: { path: { jobId: job.job_id } } })}
+                  disabled={stop.isPending}
+                  onClick={() => stop.mutate(job.job_id)}
                   className="shrink-0 rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink"
                 >
                   {t("statusBar.stop")}

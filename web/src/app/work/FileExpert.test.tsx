@@ -10,7 +10,7 @@ vi.mock("@/api/client", () => ({
   api: {
     GET: vi.fn(async (path: string) =>
       path === "/transcode/summary"
-        ? { data: { libraries: [{ category_id: 3, name: "Films", kind: "video", enabled: false, counts: {}, savings: {} }] } }
+        ? { data: { counts: { done: 0 }, libraries: [{ category_id: 3, name: "Films", kind: "video", enabled: false, counts: {}, savings: {} }] } }
         : { error: { status: 403 } },
     ),
     POST: vi.fn(async () => ({ data: { media_object_id: 9 } })),

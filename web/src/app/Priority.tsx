@@ -9,7 +9,7 @@ import type { components } from "@/api/schema";
 import { inputStyle, labelStyle } from "@/ui/form";
 
 import { Card, Field, SaveBar } from "./SettingsCard";
-import { Failed } from "@/ui/Failed";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 type PrioritySettings = components["schemas"]["PrioritySettings"];
 type RequestShares = components["schemas"]["RequestShares"];
@@ -39,7 +39,8 @@ export function Priority() {
   if (!isTierVisible(tier, "advanced")) {
     return <p className="text-sm text-ink-muted">{t("settings.tierGate", { tier: t("priority.advanced") })}</p>;
   }
-  if (priority.error !== null || !priority.data) return null;
+  if (priority.isError) return <ReadFailed error={priority.error} />;
+  if (!priority.data) return null;
 
   return (
     <section className="flex flex-col gap-3">
@@ -110,7 +111,6 @@ function PriorityForm({ priority, onSave, busy }: { priority: PrioritySettings; 
             type="number"
             min={1}
             value={newReleaseDays}
-           
             onChange={(event) => setNewReleaseDays(Number(event.target.value))}
             className={`${inputStyle} w-28`}
           />
@@ -124,7 +124,6 @@ function PriorityForm({ priority, onSave, busy }: { priority: PrioritySettings; 
             type="number"
             min={1}
             value={rssFreshHours}
-           
             onChange={(event) => setRssFreshHours(Number(event.target.value))}
             className={`${inputStyle} w-28`}
           />
@@ -145,7 +144,6 @@ function PriorityForm({ priority, onSave, busy }: { priority: PrioritySettings; 
                   max={1000}
                   value={lanes[key]}
                   aria-label={t("priority.requestShare", { label })}
-                 
                   onChange={(event) => setLanes({ ...lanes, [key]: Number(event.target.value) })}
                   className={`${inputStyle} w-24`}
                 />
@@ -177,7 +175,6 @@ function WeightField({
         type="number"
         min={0}
         value={value}
-       
         onChange={(event) => onChange(Number(event.target.value))}
         className={inputStyle}
       />

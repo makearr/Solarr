@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
 
-import { fileUrl, progressOf } from "./readerModel";
+import { fileUrl, isReaderKey, progressOf } from "./readerModel";
 import { useReadingPosition } from "./useReadingPosition";
 
 type PdfDocument = import("pdfjs-dist").PDFDocumentProxy;
@@ -51,6 +51,7 @@ export function PdfReader({ mediaObjectId }: { mediaObjectId: number }) {
   useEffect(() => {
     if (!document || page === null || !canvas.current || !holder.current) return;
     let cancelled = false;
+    let drawing: { cancel(): void } | undefined;
     const target = canvas.current;
     const width = holder.current.clientWidth;
     void document.getPage(page).then((one) => {
@@ -60,10 +61,16 @@ export function PdfReader({ mediaObjectId }: { mediaObjectId: number }) {
       target.width = viewport.width;
       target.height = viewport.height;
       target.style.width = `${viewport.width / (window.devicePixelRatio || 1)}px`;
-      void one.render({ canvas: target, viewport }).promise.catch(() => undefined);
+      const task = one.render({ canvas: target, viewport });
+      drawing = task;
+      task.promise.catch(() => undefined);
+    }).catch(() => {
+      if (!cancelled) setFailed(true);
     });
     return () => {
       cancelled = true;
+      // The canvas takes one drawing at a time: the page turned past must let go of it first.
+      drawing?.cancel();
     };
   }, [document, page]);
 
@@ -78,6 +85,7 @@ export function PdfReader({ mediaObjectId }: { mediaObjectId: number }) {
   );
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (!isReaderKey(event)) return;
       if (event.key === "ArrowRight" || event.key === "PageDown") go(1);
       else if (event.key === "ArrowLeft" || event.key === "PageUp") go(-1);
       else return;

@@ -336,6 +336,15 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - New: the name, address and key of an indexer or download client can be changed after it was added.
 - Fixed: adding a client or indexer whose companion could not be added no longer adds it twice on the next try; an import of more than 200 units shows all of them.
 - Fixed: Discover and the defective files no longer ask without end for a page that fails, and a failed action says the server's reason.
+- Fixed: the bell shows every failure, also when a hundred downloads came after it.
+- Fixed: a page or setting that cannot be read says so instead of looking empty or switched off; tags and release filters can no longer be wiped by saving after a failed read.
+- Fixed: a setting edited just before leaving its page is saved.
+- Fixed: trying again after a library, media server or folder was only half added no longer adds a second one. In the setup assistant, removing Prowlarr really removes it, and two apps of one type get libraries of their own.
+- Fixed: the player keeps your place when a file has to be converted, and seeking starts one conversion only.
+- Fixed: turning PDF pages quickly no longer leaves a blank page, the arrow keys work inside an ebook, and typing in the search field no longer turns pages.
+- Fixed: Similar videos suggests the largest file when no quality target decides, and changing the choice cancels a pending delete.
+- Fixed: free space no longer counts folders that are offline, and a mixed library's figures include all its types.
+- Changed: accounts that may add see the Add button for people too; removing a provider definition and making a new webhook token ask first.
 
 ## 2026.12.2.1926 — 2026-12-15
 

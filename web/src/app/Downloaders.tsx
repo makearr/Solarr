@@ -8,6 +8,7 @@ import { api, ok } from "@/api/client";
 import { fieldOptions, fieldValues, kindSecret, missingFields, newLabel, type FieldValues } from "@/lib/downloaderKinds";
 import { missingIndexer } from "@/lib/indexerCatalog";
 import { useDownloaderKinds, useDownloadFolders, useIndexerKinds } from "@/lib/resources";
+import { samePath } from "@/lib/paths";
 import { problemText } from "@/lib/useNotifications";
 import { usePreference } from "@/lib/usePreference";
 import type { components } from "@/api/schema";
@@ -195,7 +196,7 @@ export function Downloaders() {
           ))}
         </ul>
       ) : (
-        !downloaders.isLoading && (
+        downloaders.data && (
           <p className="rounded-lg border border-border-subtle bg-surface p-3 text-sm text-ink-muted">
             {t("downloaders.noDownloadClientIs")}
           </p>
@@ -214,10 +215,6 @@ export function Downloaders() {
       {kinds.data && kinds.data.length > 0 && <AddDownloader kinds={kinds.data} onAdded={invalidate} />}
     </div>
   );
-}
-
-function samePath(one: string, other: string): boolean {
-  return one.replace(/\/$/, "") === other.replace(/\/$/, "");
 }
 
 /** Offers the folder a tested client reported as a download folder, unless it already is one. */

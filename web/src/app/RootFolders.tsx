@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { HardDrive, Pencil, Plus, X } from "lucide-react";
 
 import { api, ok } from "@/api/client";
+import { diskSpace } from "@/lib/diskSpace";
 import { mediaTypeName } from "@/lib/mediaTypeIcon";
 import { useLibraryLabel } from "@/lib/libraryLabel";
 import { useCategories, useRootFolders } from "@/lib/resources";
@@ -15,6 +16,7 @@ import { EditCategoryForm } from "./Categories";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { inputStyle, addFormStyle } from "@/ui/form";
+import { useAttachFolder } from "./LibraryFolders";
 import { NewLibraryFields, useNewLibrary } from "./NewLibrary";
 import { RootMoveControls } from "./Moves";
 import { formatBytes } from "@/lib/format";
@@ -132,7 +134,7 @@ export function RootFolderSection() {
           ))}
         </div>
       ) : (
-        !roots.isLoading && (
+        roots.data && (
           <p className="rounded-lg border border-border-subtle bg-surface p-3 text-sm text-ink-muted">
             {t("rootFolders.noLibraryRootIs")}
           </p>
@@ -174,26 +176,11 @@ function groupByLibrary(roots: RootFolder[], categories: LibraryCategory[]): Lib
   return groups;
 }
 
-/** Section 11.7/10.4: an offline root's stale bytes are not free space, and roots on one filesystem count once. */
 function libraryCapacity(roots: RootFolder[]): string {
-  const online = oneRootPerFilesystem(roots.filter((root) => root.online && (root.total_bytes ?? 0) > 0));
+  const { total, free } = diskSpace(roots);
   const offline = roots.filter((root) => !root.online).length;
-  const total = online.reduce((sum, root) => sum + (root.total_bytes ?? 0), 0);
-  const free = online.reduce((sum, root) => sum + (root.free_bytes ?? 0), 0);
   const measured = total > 0 ? `${formatBytes(free)} free of ${formatBytes(total)}` : "not measured yet";
   return offline > 0 ? `${measured} · ${offline} offline, excluded` : measured;
-}
-
-// Two roots on one filesystem share its space; count it once. Separate ZFS datasets of one pool
-// have their own ids and may still overlap -- the note under the totals says so.
-function oneRootPerFilesystem(roots: RootFolder[]): RootFolder[] {
-  const seen = new Set<string>();
-  return roots.filter((root) => {
-    if (!root.filesystem_id) return true;
-    if (seen.has(root.filesystem_id)) return false;
-    seen.add(root.filesystem_id);
-    return true;
-  });
 }
 
 function RootFolderCard({
@@ -500,6 +487,7 @@ function AddRootFolder({
   const [libraryChoice, setLibraryChoice] = useState<string>(NEW_LIBRARY);
   const [libraryChoiceTouched, setLibraryChoiceTouched] = useState(false);
   const newLibrary = useNewLibrary();
+  const attach = useAttachFolder();
 
   // categories arrives asynchronously (its own useQuery, one render behind
   // this form's first paint); once it does, default to the first real
@@ -513,34 +501,19 @@ function AddRootFolder({
   const create = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async () => {
-      const { data: root, error: rootError } = await api.POST("/rootfolders", {
-        body: { path, label: label || undefined },
-      });
-      if (rootError) throw rootError;
-
-      let categoryId: number;
-      if (libraryChoice === NEW_LIBRARY) {
-        categoryId = (await newLibrary.create()).id;
-      } else {
-        categoryId = Number(libraryChoice);
-      }
-
-      const { error: attachError } = await api.POST("/categories/{id}/rootfolders", {
-        params: { path: { id: categoryId } },
-        body: { root_folder_id: root!.id },
-      });
-      if (attachError) throw attachError;
+      const categoryId = libraryChoice === NEW_LIBRARY ? (await newLibrary.create()).id : Number(libraryChoice);
+      await attach(categoryId, null, path, label);
     },
     onSuccess: () => {
       setPath("");
       setLabel("");
-      newLibrary.forgetName();
+      newLibrary.reset();
       onAdded();
     },
   });
 
   const creatingNewLibrary = libraryChoice === NEW_LIBRARY;
-  const ready = path.trim() !== "";
+  const ready = path.trim() !== "" && !(creatingNewLibrary && newLibrary.unconfirmed);
 
   return (
     <form

@@ -10742,6 +10742,10 @@ paths:
         - name: work_id
           in: query
           schema: { type: integer, format: int64 }
+        - name: outcomes
+          in: query
+          description: Only what became of downloads (imported, failed), without the grabs; ignored with work_id.
+          schema: { type: boolean }
       responses:
         "200":
           description: One page of entries.

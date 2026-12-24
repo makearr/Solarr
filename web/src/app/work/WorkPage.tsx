@@ -56,7 +56,7 @@ import { ReadButton } from "../reader/ReadButton";
 import { useUnsearched } from "@/lib/useUnsearched";
 import { WorkPlayer } from "./WorkPlayer";
 import { AlbumVideos } from "./VideoRows";
-import { Failed } from "@/ui/Failed";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 type Work = components["schemas"]["WorkDetail"];
 type Group = components["schemas"]["WorkGroup"];
@@ -738,9 +738,10 @@ function OverviewTab({ work, info, words, categoryId }: { work: Work; info: Medi
 
 /** Lidarr's tracklist: every part of an ungrouped work in one table. */
 function WholeParts({ work, info, words, categoryId, actions, focusRef }: { work: Work; info: MediaTypeInfo | undefined; words: Vocabulary; categoryId: string | undefined; actions: PartActions; focusRef?: string }) {
-  const { parts, loading } = useAllParts(work.id, undefined);
+  const { parts, loading, error } = useAllParts(work.id, undefined);
   const group = work.groups?.find((entry) => entry.ref === "");
   if (loading) return <p className="text-xs text-ink-muted">{t("work.loading")}</p>;
+  if (error !== null && parts.length === 0) return <ReadFailed error={error} />;
   // A work the provider lists no parts for (a video of a music library) has no empty table to show.
   if (parts.length === 0) return null;
   return (
@@ -833,12 +834,13 @@ function EditionCard({ edition, workTitle }: { edition: Edition; workTitle: stri
 /** Sonarr's Files tab: every part with a file, where it is, what the probe measured, and whether it meets the library's
  *  quality. */
 function FilesTab({ work, words, info, categoryId }: { work: Work; words: Vocabulary; info: MediaTypeInfo | undefined; categoryId: string | undefined }) {
-  const { parts, loading } = useAllParts(work.id, undefined);
+  const { parts, loading, error } = useAllParts(work.id, undefined);
   const expert = useExpertFiles(work.id, categoryId);
   const present = parts.filter((part) => part.file);
   const unsearched = useUnsearched(info, categoryId);
   if (!info?.part.one) return <WholeFiles work={work} categoryId={categoryId} expert={expert} unsearched={unsearched} />;
   if (loading) return <p className="text-xs text-ink-muted">{t("work.loading")}</p>;
+  if (error !== null && present.length === 0) return <ReadFailed error={error} />;
   if (present.length === 0) return <EmptyState title={t("workPage.noOnDiskYet", { parts: words.parts ?? "" })} />;
   return (
     <table className="w-full text-sm">
@@ -915,6 +917,7 @@ function HistoryTab({ workId }: { workId: number }) {
     },
   });
   if (history.isLoading) return <p className="text-xs text-ink-muted">{t("work.loading")}</p>;
+  if (history.isError) return <ReadFailed error={history.error} />;
   if (!history.data || history.data.length === 0) return <EmptyState title={t("workPage.nothingHasBeenDownloaded")} />;
   return (
     <div className="flex flex-col gap-3">

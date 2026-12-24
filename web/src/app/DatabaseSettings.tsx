@@ -11,7 +11,7 @@ import { Button } from "@/ui/Button";
 import { Card, Field, SaveBar } from "./SettingsCard";
 import { BackupRetentionEditor } from "./Scheduler";
 import { formatBytes } from "@/lib/format";
-import { Failed } from "@/ui/Failed";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 /** Settings > Database, expert tier: where Solarr's own folders spend space, how many backups are kept, and the
  *  maintenance that can also be run by hand. */
@@ -46,7 +46,8 @@ function DatabaseSettings() {
 
 function UsageCard() {
   const usage = useQuery({ queryKey: ["database"], queryFn: () => ok(api.GET("/database")) });
-  if (usage.error !== null || !usage.data) return null;
+  if (usage.isError) return <ReadFailed error={usage.error} />;
+  if (!usage.data) return null;
   const rows = [
     [t("databaseSettings.picturesOfLibraryItemsMediacover"), usage.data.media_cover_bytes],
     [t("databaseSettings.videoPreviews"), usage.data.previews_bytes],
@@ -95,7 +96,8 @@ function PicturesCard() {
     mutationFn: () => ok(api.POST("/database/images/recompress", {})),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["database-images"] }),
   });
-  if (images.error !== null || !images.data) return null;
+  if (images.isError) return <ReadFailed error={images.error} />;
+  if (!images.data) return null;
   const current = draft ?? images.data;
   const dirty = draft !== null;
   const run = images.data.recompress;

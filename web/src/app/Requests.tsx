@@ -42,7 +42,10 @@ export function Requests() {
     meta: { handlesErrors: true },
     mutationFn: ({ id, reason }: { id: number; reason: string }) =>
       ok(api.POST("/requests/{id}/decline", { params: { path: { id } }, body: { reason } })),
-    onSuccess: decided,
+    onSuccess: () => {
+      decided();
+      setDeclining(undefined);
+    },
   });
   const [declining, setDeclining] = useState<number>();
   const [reason, setReason] = useState("");
@@ -116,7 +119,6 @@ export function Requests() {
                 onSubmit={(event) => {
                   event.preventDefault();
                   decline.mutate({ id: entry.id, reason });
-                  setDeclining(undefined);
                 }}
               >
                 <input
@@ -127,7 +129,7 @@ export function Requests() {
                   aria-label={t("requests.declineReason")}
                   className="min-w-0 flex-1 rounded-md border border-border-subtle bg-canvas px-2 py-1 text-xs"
                 />
-                <button type="submit" className="rounded-md border border-border-subtle px-2 py-1 text-xs">
+                <button type="submit" disabled={decline.isPending} className="rounded-md border border-border-subtle px-2 py-1 text-xs disabled:opacity-50">
                   {t("requests.decline2")}
                 </button>
               </form>

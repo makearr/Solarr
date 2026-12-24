@@ -37,7 +37,8 @@ export function Network() {
   });
 
   if (!isTierVisible(tier, "advanced")) return null;
-  if (network.error !== null || !network.data) return null;
+  if (network.isError) return <Failed error={network.error}>{t("network.readFailed")}</Failed>;
+  if (!network.data) return null;
 
   return (
     <section className="flex flex-col gap-3">
@@ -105,7 +106,6 @@ function NetworkForm({
             min={0}
             max={65535}
             value={port}
-           
             onChange={(event) => setPort(Number(event.target.value))}
             className={inputStyle}
           />
@@ -130,7 +130,6 @@ function NetworkForm({
               type="text"
               placeholder="socks5://host:1080"
               value={proxyURL}
-             
               onChange={(event) => setProxyURL(event.target.value)}
               className={`${inputStyle} max-w-md`}
             />
@@ -142,7 +141,6 @@ function NetworkForm({
               rows={4}
               placeholder={t("network.100008Lan")}
               value={proxyBypass}
-             
               onChange={(event) => setProxyBypass(event.target.value)}
               className={`${inputStyle} max-w-md font-mono`}
             />
@@ -162,7 +160,6 @@ function NetworkForm({
             rows={4}
             placeholder={"10.0.0.0/8\n192.168.1.0/24"}
             value={allowCIDRs}
-           
             onChange={(event) => setAllowCIDRs(event.target.value)}
             className={`${inputStyle} max-w-md font-mono`}
           />

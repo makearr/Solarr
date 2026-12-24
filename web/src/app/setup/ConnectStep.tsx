@@ -177,8 +177,9 @@ export function ConnectionForm({ initial, state, onAdded, onCancel, only }: {
 
   const test = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: () => ok(api.POST("/arr/test", { body: { app, base_url: baseUrl.trim(), api_key: apiKey.trim() } })),
-    onSuccess: (result) => setTested({ signature, result }),
+    // What was tested travels with the test: the fields may be edited while it runs.
+    mutationFn: async (asked: { signature: string; body: { app: ArrApp; base_url: string; api_key: string } }) => ({ signature: asked.signature, result: await ok(api.POST("/arr/test", { body: asked.body })) }),
+    onSuccess: setTested,
   });
   const verdict = tested?.signature === signature ? tested.result : undefined;
 
@@ -203,7 +204,7 @@ export function ConnectionForm({ initial, state, onAdded, onCancel, only }: {
         connections: [...state.connections, connection],
         libraries: [
           ...state.libraries,
-          { key: connection.libraryKey, name: entry.library ?? shown, mediaType: entry.mediaType, kind: "", folders: [], starter: "arr" },
+          { key: connection.libraryKey, name: uniqueName(entry.library ?? shown, state.libraries.map((library) => library.name)), mediaType: entry.mediaType, kind: "", folders: [], starter: "arr" },
         ],
       };
     },
@@ -247,7 +248,7 @@ export function ConnectionForm({ initial, state, onAdded, onCancel, only }: {
       {test.isError && <Problem error={test.error} />}
       {add.isError && <Problem error={add.error} />}
       <div className="flex gap-2">
-        <button type="button" disabled={!baseUrl.trim() || !apiKey.trim() || test.isPending} onClick={() => test.mutate()} className={quietButtonStyle}>
+        <button type="button" disabled={!baseUrl.trim() || !apiKey.trim() || test.isPending} onClick={() => test.mutate({ signature, body: { app, base_url: baseUrl.trim(), api_key: apiKey.trim() } })} className={quietButtonStyle}>
           {test.isPending ? t("setup.test.testing") : t("setup.test.button")}
         </button>
         <button type="submit" disabled={!verdict?.ok || add.isPending || duplicate !== undefined} className={primaryButtonStyle}>
@@ -263,15 +264,13 @@ export function ConnectionForm({ initial, state, onAdded, onCancel, only }: {
   );
 }
 
-function ConnectionCard({ connection, state, update }: { connection: WizardConnection; state: WizardState; update: (next: WizardState) => void }) {
+/** Takes an added app back out: the connection Solarr stored and the library planned for it. */
+export function useRemoveConnection(state: WizardState, update: (next: WizardState) => void) {
   const queryClient = useQueryClient();
-  const library = libraryOf(state, connection.libraryKey);
-  const change = (patch: Partial<WizardConnection>) => update(replaceConnection(state, connection.instanceId, patch));
-  const choose = (patch: Partial<ImportChoices>) => change({ choices: { ...connection.choices, ...patch } });
-  const remove = useMutation({
+  return useMutation({
     meta: { handlesErrors: true },
-    mutationFn: () => ok(api.DELETE("/arr/instances/{id}", { params: { path: { id: connection.instanceId } } })),
-    onSuccess: async () => {
+    mutationFn: (connection: WizardConnection) => ok(api.DELETE("/arr/instances/{id}", { params: { path: { id: connection.instanceId } } })),
+    onSuccess: async (_, connection) => {
       await queryClient.invalidateQueries({ queryKey: ["arr-instances"] });
       update({
         ...state,
@@ -280,6 +279,13 @@ function ConnectionCard({ connection, state, update }: { connection: WizardConne
       });
     },
   });
+}
+
+function ConnectionCard({ connection, state, update }: { connection: WizardConnection; state: WizardState; update: (next: WizardState) => void }) {
+  const library = libraryOf(state, connection.libraryKey);
+  const change = (patch: Partial<WizardConnection>) => update(replaceConnection(state, connection.instanceId, patch));
+  const choose = (patch: Partial<ImportChoices>) => change({ choices: { ...connection.choices, ...patch } });
+  const remove = useRemoveConnection(state, update);
   const checkbox = (label: string, checked: boolean, on: (value: boolean) => void, title?: string) => (
     <label className="flex items-center gap-1.5 text-xs" title={title}>
       <input type="checkbox" checked={checked} onChange={(event) => on(event.target.checked)} />
@@ -293,7 +299,7 @@ function ConnectionCard({ connection, state, update }: { connection: WizardConne
           <span aria-hidden className="text-ok">{"✓ "}</span>
           {connection.name} <span className="font-normal text-ink-muted">{appTitle(connection.app)}{connection.version ? ` ${connection.version}` : ""}</span>
         </h3>
-        <button type="button" disabled={remove.isPending} onClick={() => remove.mutate()} className={quietButtonStyle}>
+        <button type="button" disabled={remove.isPending} onClick={() => remove.mutate(connection)} className={quietButtonStyle}>
           {t("setup.remove")}
         </button>
       </div>

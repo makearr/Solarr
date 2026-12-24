@@ -5,6 +5,7 @@ import { t } from "@/lib/i18n";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { Button } from "@/ui/Button";
+import { ReadFailed } from "@/ui/Failed";
 import { inputStyle } from "@/ui/form";
 
 import { Card, SaveBar, SettingRow, Switch } from "./SettingsCard";
@@ -34,7 +35,7 @@ export function Streaming() {
   });
   const detect = useMutation({ mutationFn: () => ok(api.POST("/streaming/detect")), onSuccess: store });
 
-  if (!report.data) return null;
+  if (!report.data) return report.isError ? <ReadFailed error={report.error} /> : null;
   return (
     <StreamingForm
       key={JSON.stringify(report.data.settings)}

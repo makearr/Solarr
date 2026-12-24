@@ -32,6 +32,8 @@ type HistoryRow struct {
 // which entry is the server's call, not the reader's.
 type History interface {
 	List(ctx context.Context, workID, beforeID int64, limit int) ([]HistoryRow, error)
+	// Outcomes leaves the grabs out.
+	Outcomes(ctx context.Context, beforeID int64, limit int) ([]HistoryRow, error)
 }
 
 func (s *Server) routeListHistory(w http.ResponseWriter, r *http.Request) {
@@ -61,6 +63,14 @@ func (s *Server) routeListHistory(w http.ResponseWriter, r *http.Request) {
 		}
 		params.Limit = &limit
 	}
+	if raw := query.Get("outcomes"); raw != "" {
+		outcomes, err := strconv.ParseBool(raw)
+		if err != nil {
+			s.badRequest(w, "outcomes must be true or false")
+			return
+		}
+		params.Outcomes = &outcomes
+	}
 	s.ListHistory(w, r, params)
 }
 
@@ -77,7 +87,13 @@ func (s *Server) ListHistory(w http.ResponseWriter, r *http.Request, params gen.
 	}
 
 	limit := paginate.ClampLimit(derefOr(params.Limit, 0))
-	rows, err := s.history.List(r.Context(), derefOr(params.WorkId, 0), derefOr(params.After, 0), limit)
+	workID, after := derefOr(params.WorkId, 0), derefOr(params.After, 0)
+	var rows []HistoryRow
+	if workID == 0 && derefOr(params.Outcomes, false) {
+		rows, err = s.history.Outcomes(r.Context(), after, limit)
+	} else {
+		rows, err = s.history.List(r.Context(), workID, after, limit)
+	}
 	if err != nil {
 		writeError(w, s.logger, err)
 		return

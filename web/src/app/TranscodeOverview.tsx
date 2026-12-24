@@ -5,8 +5,10 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t, type MessageKey } from "@/lib/i18n";
 import { lastErrorText } from "@/lib/transcodeReason";
+import { invalidateTranscodes } from "@/lib/transcodes";
 import { Button } from "@/ui/Button";
 import { DataTable, type DataColumn } from "@/ui/DataTable";
+import { ReadFailed } from "@/ui/Failed";
 import { formatBytes } from "@/lib/format";
 
 
@@ -88,8 +90,7 @@ export function TranscodeHistory() {
   const retry = useMutation({
     mutationFn: (item: Item) => ok(api.POST("/transcode/items/retry", { body: { ids: [item.media_object_id] } })),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["transcode-files"] });
-      void queryClient.invalidateQueries({ queryKey: ["transcode-summary"] });
+      invalidateTranscodes(queryClient);
     },
   });
   const recent = overview.data?.recent ?? [];
@@ -97,16 +98,18 @@ export function TranscodeHistory() {
     <div className="flex flex-col gap-6">
       <section aria-label={t("transcode.overview.recent")}>
         <h2 className="mb-2 text-sm font-medium">{t("transcode.overview.recent")}</h2>
+        {overview.isError && <ReadFailed error={overview.error} />}
         {recent.length === 0 ? (
-          <p className="text-sm text-ink-muted">{t("transcode.overview.recentEmpty")}</p>
+          overview.isSuccess && <p className="text-sm text-ink-muted">{t("transcode.overview.recentEmpty")}</p>
         ) : (
           <DataTable name="transcode-history" columns={HISTORY_COLUMNS} rows={recent} rowKey={(item) => item.media_object_id} searchPrefix="history_" />
         )}
       </section>
       <section aria-label={t("transcode.history.failed")}>
         <h2 className="mb-2 text-sm font-medium">{t("transcode.history.failed")}</h2>
+        {failed.isError && <ReadFailed error={failed.error} />}
         {(failed.data?.items.length ?? 0) === 0 ? (
-          <p className="text-sm text-ink-muted">{t("transcode.history.failedEmpty")}</p>
+          failed.isSuccess && <p className="text-sm text-ink-muted">{t("transcode.history.failedEmpty")}</p>
         ) : (
           <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface text-sm">
             {failed.data?.items.map((item) => (

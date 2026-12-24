@@ -6,8 +6,9 @@ import { api } from "@/api/client";
 export const readingPositionQuery = (mediaObjectId: number) => ({
   queryKey: ["reading-position", mediaObjectId],
   queryFn: async () => {
-    const { data, response } = await api.GET("/files/{mediaObjectId}/reading-position", { params: { path: { mediaObjectId } } });
+    const { data, error, response } = await api.GET("/files/{mediaObjectId}/reading-position", { params: { path: { mediaObjectId } } });
     if (response.status === 404) return null;
+    if (error) throw error;
     return data ?? null;
   },
   staleTime: Infinity,
@@ -27,18 +28,24 @@ export function useReadingPosition(mediaObjectId: number) {
     if (place) {
       void api
         .PUT("/files/{mediaObjectId}/reading-position", { params: { path: { mediaObjectId } }, body: place })
-        .then(() => queryClient.invalidateQueries({ queryKey: ["reading-position", mediaObjectId] }));
+        .then(({ error }) => {
+          if (!error) queryClient.setQueryData(["reading-position", mediaObjectId], place);
+        })
+        .catch(() => undefined);
     }
   }, [mediaObjectId, queryClient]);
+  // A place that could not be read is not overwritten with the start of the file.
+  const unread = saved.isError;
   const save = useCallback(
     (position: string, progress: number) => {
+      if (unread) return;
       latest.current = { position, progress: Math.min(Math.max(progress, 0), 1) };
       clearTimeout(timer.current);
       timer.current = setTimeout(flush, 800);
     },
-    [flush],
+    [flush, unread],
   );
   // Leaving the reader keeps the last place at once.
   useEffect(() => flush, [flush]);
-  return { saved: saved.isPending ? undefined : saved.data, save };
+  return { saved: saved.isPending ? undefined : (saved.data ?? null), save };
 }

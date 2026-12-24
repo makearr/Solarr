@@ -18,7 +18,7 @@ import { orderedTags } from "./TagChips";
 import { TagPolicyPanel } from "./TagPolicyPanel";
 import { Tag as TagIcon } from "lucide-react";
 import { EmptyState } from "@/ui/EmptyState";
-import { Failed } from "@/ui/Failed";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 type TagNode = components["schemas"]["TagNode"];
 
@@ -340,6 +340,7 @@ function BlockedTags() {
   return (
     <section className="flex max-w-3xl flex-col gap-1" aria-label={t("tags.blockedTags")}>
       <h3 className="text-sm font-medium">{t("tags.blockedTags")}</h3>
+      {blocked.isError && <ReadFailed error={blocked.error} />}
       {blocked.isSuccess && rows.length === 0 && <p className="text-sm text-ink-muted">{t("tags.noTagIsBlocked")}</p>}
       <ul className="flex flex-col rounded-md border border-border-subtle">
         {rows.map((tag) => (

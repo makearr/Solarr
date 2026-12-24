@@ -8,6 +8,7 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { TARGET_FAMILIES, targetSpecs, targetTitle } from "@/lib/targetDisplay";
 import { Button } from "@/ui/Button";
+import { ReadFailed } from "@/ui/Failed";
 import { RemoveButton } from "@/ui/RemoveButton";
 import { ReplaceOnRemove } from "@/ui/ReplaceOnRemove";
 import { inputStyle } from "@/ui/form";
@@ -452,6 +453,7 @@ export function QualityTargetsSection() {
     >
       {remove.isError && !refused && <p className="text-xs text-danger">{(remove.error as { detail?: string }).detail ?? t("qualityTargets.thatTargetCouldNotBe2")}</p>}
       {editing === "new" && <TargetForm onDone={done} onCancel={() => setEditing(null)} />}
+      {targets.isError && !targets.data && <ReadFailed error={targets.error} />}
       {targets.data && groups.length === 0 && editing !== "new" && <p className="text-xs text-ink-muted">{t("qualityTargets.noTargetsYet")}</p>}
       {groups.map((group) => (
         <details key={group.family.key} open className="group flex flex-col gap-2">

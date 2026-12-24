@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, ok } from "@/api/client";
 import { t } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 const PATHS = { person: "/people/{id}/tags", organisation: "/organisations/{id}/tags" } as const;
 
@@ -40,6 +41,7 @@ export function SubjectTags({ subject, subjectId }: { subject: "person" | "organ
         <input
           className="min-w-52 rounded-md border border-border-subtle bg-canvas px-2 py-1 text-sm text-ink"
           value={value}
+          disabled={!stored.data}
           placeholder={t("subjectTags.placeholder")}
           onChange={(event) => setEdited(event.target.value)}
         />
@@ -49,7 +51,8 @@ export function SubjectTags({ subject, subjectId }: { subject: "person" | "organ
           {t("mediaServers.save")}
         </Button>
       )}
-      {(stored.isError || save.isError) && <span className="text-danger">{t("common.saveFailed")}</span>}
+      {stored.isError && !stored.data && <ReadFailed error={stored.error} />}
+      {save.isError && <Failed error={save.error} inline className="text-danger">{t("common.saveFailed")}</Failed>}
     </form>
   );
 }

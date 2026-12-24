@@ -12,6 +12,7 @@ import { DataTable } from "@/ui/DataTable";
 import { Button } from "@/ui/Button";
 
 import { Card } from "./SettingsCard";
+import { ReadFailed } from "@/ui/Failed";
 import { formatBytes } from "@/lib/format";
 
 type DiskReport = components["schemas"]["DiskReport"];
@@ -87,7 +88,8 @@ function DiskSettings() {
   const measure = useMutation({ mutationFn: () => ok(api.POST("/settings/disk/measure")), onSuccess: store });
   const measureTimings = useMutation({ mutationFn: () => ok(api.POST("/settings/disk/timings/measure")), onSuccess: store });
 
-  if (report.error !== null || !report.data) return null;
+  if (report.isError) return <ReadFailed error={report.error} />;
+  if (!report.data) return null;
   const data = report.data;
 
   // Only a label that differs from what was detected is a correction; the rest stay automatic.

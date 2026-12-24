@@ -10,6 +10,7 @@ import { useLibraries } from "@/lib/resources";
 import { sizeOff } from "@/lib/targetCloseness";
 import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
+import { Failed } from "@/ui/Failed";
 import { inputStyle } from "@/ui/form";
 
 import { FileThumb } from "./FileThumb";
@@ -62,10 +63,10 @@ const mergeable = (video: Video, keep: Video) => video.category_id === keep.cate
 const distanceFromTarget = (video: Video) => (video.file.target_size_pct == null ? Number.POSITIVE_INFINITY : sizeOff(video.file.target_size_pct));
 
 /** The file to keep unasked: the one closest to its library's target, the larger on a tie (and the largest when no target judges). */
-function closestToTarget(videos: readonly Video[]): Video {
+export function closestToTarget(videos: readonly Video[]): Video {
   return videos.reduce((best, video) => {
-    const gap = distanceFromTarget(video) - distanceFromTarget(best);
-    return gap < 0 || (gap === 0 && video.size_bytes > best.size_bytes) ? video : best;
+    const [here, there] = [distanceFromTarget(video), distanceFromTarget(best)];
+    return here < there || (here === there && video.size_bytes > best.size_bytes) ? video : best;
   });
 }
 
@@ -109,12 +110,15 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
     },
   });
   const done = apply.data;
-  const toggle = (video: Video) =>
+  const toggle = (video: Video) => {
+    // What waits for a yes was asked about the files as they were ticked before.
+    setPending(null);
     setKept((current) => {
       const next = new Set(current);
       if (!next.delete(video.media_object_id)) next.add(video.media_object_id);
       return next;
     });
+  };
   const freed = unkept.reduce((total, video) => total + video.size_bytes, 0);
   const linking = pending?.drops.filter((video) => actionOf(video, pending.action) === "link") ?? [];
   const deleting = pending?.drops.filter((video) => actionOf(video, pending.action) === "recycle") ?? [];
@@ -223,7 +227,7 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
           <Button onClick={() => setPending({ drops: group.videos, action: "recycle" })}>{t("similarVideos.deleteAllVideosFiles", { videos: group.videos.length })}</Button>
         </div>
       )}
-      {apply.isError && <p className="text-warn">{t("similarVideos.thatCouldNotBeDone")}</p>}
+      {apply.isError && <Failed error={apply.error}>{t("similarVideos.thatCouldNotBeDone")}</Failed>}
     </li>
   );
 }
@@ -233,7 +237,7 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
 export function SimilarVideos({ scope }: { scope: SimilarScope }) {
   const search = useSearch({ strict: false }) as { level?: string; library?: string };
   const navigate = useNavigate();
-  // Exact until you choose otherwise; the choice is kept for next time.
+  // The choice is kept for next time.
   const [preferred, setPreferred] = usePreference<Level>("similar-videos.level", "high");
   const known = (value: string | undefined): value is Level => LEVELS.some((entry) => entry.id === value);
   const level: Level = known(search.level) ? search.level : known(preferred) ? preferred : "high";

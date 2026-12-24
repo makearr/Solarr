@@ -9,6 +9,7 @@ import { useLibraryLabel } from "@/lib/libraryLabel";
 import { usePreference } from "@/lib/usePreference";
 import { useMediaTypes } from "@/lib/useMediaTypes";
 import { EmptyState } from "@/ui/EmptyState";
+import { ReadFailed } from "@/ui/Failed";
 import { PageHeader } from "@/ui/PageHeader";
 
 import { DEFAULT_POSTER_OPTIONS, PosterWall, workEntry, type PosterOptions } from "../IndexViews";
@@ -112,6 +113,7 @@ function RecentlyAdded({ libraryId }: { libraryId?: string }) {
   }
   return (
     <>
+      {pages.isError && <div className="p-4"><ReadFailed error={pages.error} /></div>}
       <PosterWall entries={items.map((work) => workEntry(work, libraryId))} options={options} />
       {pages.hasNextPage && (
         <div className="p-4 text-center">

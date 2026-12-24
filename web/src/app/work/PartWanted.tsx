@@ -55,6 +55,8 @@ export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeIn
   const rows = (pages.data?.pages ?? []).flatMap((page) => page.items);
   const judged = pages.data?.pages[0]?.judged !== false;
 
+  // While every listed group is searched the list is read again once, at the end, not after each.
+  const sweeping = useRef(false);
   const grab = useMutation({
     mutationFn: async (part: Part) => {
       const { data, error } = await api.POST("/works/{id}/grab", { params: { path: { id: part.work_id }, query: { group: part.group_ref } } });
@@ -63,7 +65,7 @@ export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeIn
     },
     onSuccess: ({ part, data }) => {
       setNotes((current) => ({ ...current, [keyOf(part)]: grabNote(data) }));
-      void queryClient.invalidateQueries({ queryKey: ["wanted", "parts"] });
+      if (!sweeping.current) void queryClient.invalidateQueries({ queryKey: ["wanted", "parts"] });
     },
     onError: (_error, part) => setNotes((current) => ({ ...current, [keyOf(part)]: t("partWanted.searchFailedIsAnIndexer") })),
   });
@@ -73,6 +75,7 @@ export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeIn
     const seasons = new Map<string, Part>();
     for (const episode of rows) seasons.set(keyOf(episode), episode);
     const queue = [...seasons.values()];
+    sweeping.current = true;
     for (const [index, episode] of queue.entries()) {
       setSweep({ done: index, total: queue.length });
       try {
@@ -81,6 +84,8 @@ export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeIn
         // the row's own note says it failed; the sweep goes on
       }
     }
+    sweeping.current = false;
+    void queryClient.invalidateQueries({ queryKey: ["wanted", "parts"] });
     setSweep(null);
   };
 

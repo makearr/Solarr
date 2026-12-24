@@ -19,6 +19,19 @@ func (a History) List(ctx context.Context, workID, beforeID int64, limit int) ([
 	if err != nil {
 		return nil, err
 	}
+	return historyRows(entries), nil
+}
+
+// Outcomes leaves the grabs out.
+func (a History) Outcomes(ctx context.Context, beforeID int64, limit int) ([]apiserver.HistoryRow, error) {
+	entries, err := a.History.Outcomes(ctx, beforeID, limit)
+	if err != nil {
+		return nil, err
+	}
+	return historyRows(entries), nil
+}
+
+func historyRows(entries []statistics.HistoryEntry) []apiserver.HistoryRow {
 	rows := make([]apiserver.HistoryRow, len(entries))
 	for i, entry := range entries {
 		row := apiserver.HistoryRow{
@@ -32,5 +45,5 @@ func (a History) List(ctx context.Context, workID, beforeID int64, limit int) ([
 		}
 		rows[i] = row
 	}
-	return rows, nil
+	return rows
 }

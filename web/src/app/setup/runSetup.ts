@@ -171,14 +171,15 @@ async function startImport({ state, commit }: TaskHooks, instanceId: number): Pr
   const library = libraryOf(state(), connection.libraryKey)!;
   const libraryId = libraryIdOf(library);
   const options = syncOptions(connection, libraryId);
-  if (library.starter === "arr" && library.libraryId === undefined) {
+  const takesQuality = library.starter === "arr" && library.libraryId === undefined;
+  const takesNaming = library.takeNaming !== false && library.libraryId === undefined;
+  const preview = takesQuality || takesNaming ? await ok(api.POST("/arr/instances/{id}/preview", { params: { path: { id: instanceId } }, body: options })) : undefined;
+  if (preview && takesQuality) {
     // The *Arr's own quality profiles and Media Management, mapped onto what Solarr proposes for them.
-    const preview = await ok(api.POST("/arr/instances/{id}/preview", { params: { path: { id: instanceId } }, body: options }));
     options.profile_map = preview.profiles.map((profile) => ({ arr_profile_id: profile.arr_profile_id, profile_id: profile.proposed_profile_id ?? null }));
     options.settings_into = preview.settings.filter((one) => one.changes.length > 0 && one.library_id === libraryId).map((one) => one.library_id);
   }
-  if (library.takeNaming !== false && library.libraryId === undefined) {
-    const preview = await ok(api.POST("/arr/instances/{id}/preview", { params: { path: { id: instanceId } }, body: options }));
+  if (preview && takesNaming) {
     options.naming_into = preview.settings.filter((one) => (one.naming_changes ?? []).length > 0 && one.library_id === libraryId).map((one) => one.library_id);
   }
   const started = await api.POST("/arr/instances/{id}/sync", { params: { path: { id: instanceId } }, body: options });

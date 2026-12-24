@@ -6,6 +6,7 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
+import { ReadFailed } from "@/ui/Failed";
 import { Dialog } from "@/ui/Dialog";
 
 type Rule = components["schemas"]["ReleaseFilter"];
@@ -48,7 +49,8 @@ export function ReleaseFiltersDialog({ owner, title, onClose }: { owner: FilterO
     <Dialog title={t("releaseFilters.title")} description={title} width="wide" onClose={onClose}>
       <div className="flex flex-col gap-3 text-sm">
         <p className="text-xs text-ink-muted">{t(HELP[owner.kind])}</p>
-        {rules.length === 0 && !stored.isLoading && <p className="text-ink-muted">{t("releaseFilters.none")}</p>}
+        {stored.isError && <ReadFailed error={stored.error} />}
+        {rules.length === 0 && stored.isSuccess && <p className="text-ink-muted">{t("releaseFilters.none")}</p>}
         {rules.map((rule, index) => (
           <div key={index} className="flex flex-wrap items-center gap-2">
             <select
@@ -104,7 +106,8 @@ export function ReleaseFiltersDialog({ owner, title, onClose }: { owner: FilterO
         {save.isError && <p className="text-danger">{(save.error as { detail?: string }).detail ?? t("releaseFilters.failed")}</p>}
         {save.isSuccess && edited === undefined && <p className="text-ok">{t("releaseFilters.saved")}</p>}
         <div className="flex gap-2">
-          <Button icon={<Plus aria-hidden className="size-4" />} onClick={() => setEdited([...rules, { kind: "must_not_contain", value: "", is_regex: false }])}>
+          {/* Saving replaces every stored rule, so none is added before they are read. */}
+          <Button disabled={!stored.data} icon={<Plus aria-hidden className="size-4" />} onClick={() => setEdited([...rules, { kind: "must_not_contain", value: "", is_regex: false }])}>
             {t("releaseFilters.add")}
           </Button>
           <Button variant="primary" busy={save.isPending} disabled={edited === undefined} onClick={() => save.mutate()}>

@@ -18,6 +18,10 @@ type fakeHistory struct {
 	limit            int
 }
 
+func (f *fakeHistory) Outcomes(ctx context.Context, beforeID int64, limit int) ([]apiserver.HistoryRow, error) {
+	return f.List(ctx, -1, beforeID, limit)
+}
+
 func (f *fakeHistory) List(_ context.Context, workID, beforeID int64, limit int) ([]apiserver.HistoryRow, error) {
 	f.workID, f.beforeID, f.limit = workID, beforeID, limit
 	return f.rows, nil

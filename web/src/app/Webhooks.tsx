@@ -9,8 +9,10 @@ import { copyText } from "@/lib/copyText";
 import { t, tOr } from "@/lib/i18n";
 import { useCategories } from "@/lib/resources";
 import { Button } from "@/ui/Button";
+import { ReadFailed } from "@/ui/Failed";
 import { RemoveButton } from "@/ui/RemoveButton";
 import { inputStyle, labelStyle } from "@/ui/form";
+import { useConfirm } from "@/ui/useConfirm";
 
 type Webhook = components["schemas"]["Webhook"];
 type Inbound = components["schemas"]["InboundWebhook"];
@@ -281,14 +283,15 @@ function OutgoingForm({ vocabulary, hook, onDone, onCancel }: {
 
 const SAMPLE_PAYLOAD = `{
   "schema": 1, "event": "imported", "at": 1767225600, "delivery": 12,
-  "instance": {"name": t("about.solarr"), "version": "..."},
-  "library": {"id": 2, "name": t("webhooks.comics"), "media_type": "comic", "kind": "comic"},
-  "work": {"id": 41, "title": t("webhooks.exampleSeries"), "year": 2024},
-  "files": [{"name": t("webhooks.exampleSeries001Cbz"), "size": 52428800}]
+  "instance": {"name": "Solarr", "version": "..."},
+  "library": {"id": 2, "name": "Comics", "media_type": "comic", "kind": "comic"},
+  "work": {"id": 41, "title": "Example Series", "year": 2024},
+  "files": [{"name": "Example Series 001.cbz", "size": 52428800}]
 }`;
 
 function Incoming() {
   const navigate = useNavigate();
+  const { ask, dialog } = useConfirm();
   const { inn } = useSearch({ strict: false }) as { inn?: string };
   const queryClient = useQueryClient();
   const hooks = useQuery({ queryKey: IN_KEY, queryFn: () => ok(api.GET("/incoming-webhooks")) });
@@ -310,6 +313,8 @@ function Incoming() {
         <h2 className="text-base font-medium">{t("webhooks.inTitle")}</h2>
         <p className="text-sm text-ink-muted">{t("webhooks.inIntro")}</p>
       </header>
+      {dialog}
+      {hooks.isError && <ReadFailed error={hooks.error} />}
       {issued && <TokenPanel issued={issued} onClose={() => setIssued(undefined)} />}
       {hooks.data && hooks.data.length === 0 && editing === undefined && (
         <p className="rounded-lg border border-border-subtle bg-surface p-3 text-sm text-ink-muted">{t("webhooks.inNone")}</p>
@@ -325,7 +330,12 @@ function Incoming() {
               {!hook.enabled && <span className="rounded-full border border-warn px-1.5 py-px text-[0.6875rem] text-warn">{t("webhooks.off")}</span>}
               <span className="ml-auto flex items-center gap-2">
                 <Button onClick={() => open(String(hook.id))}>{t("webhooks.edit")}</Button>
-                <Button onClick={() => rotate.mutate(hook.id)}>{t("webhooks.newToken")}</Button>
+                <Button
+                  busy={rotate.isPending && rotate.variables === hook.id}
+                  onClick={() =>
+                    ask({ title: t("webhooks.newTokenTitle"), consequence: t("webhooks.newTokenBody", { name: hook.name }), confirmLabel: t("webhooks.newToken"), run: () => rotate.mutate(hook.id) })
+                  }
+                >{t("webhooks.newToken")}</Button>
                 <RemoveButton
                   aria-label={t("webhooks.removeLabel", { name: hook.name })}
                   confirm={{ title: t("webhooks.removeTitle"), body: t("webhooks.removeInBody", { name: hook.name }) }}

@@ -28189,6 +28189,8 @@ export interface operations {
                 after?: number;
                 limit?: number;
                 work_id?: number;
+                /** @description Only what became of downloads (imported, failed), without the grabs; ignored with work_id. */
+                outcomes?: boolean;
             };
             header?: never;
             path?: never;

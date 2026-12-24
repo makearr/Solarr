@@ -6,6 +6,8 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 import { useRootFolders } from "@/lib/resources";
+import { samePath } from "@/lib/paths";
+import { problemText } from "@/lib/useNotifications";
 import { useMediaTypes } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
 import { RemoveButton } from "@/ui/RemoveButton";
@@ -13,22 +15,25 @@ import { addFormStyle, inputStyle, labelStyle } from "@/ui/form";
 
 import { KindSelect } from "./LibraryKindSelect";
 import { PathPicker } from "./PathPicker";
-import { Failed } from "@/ui/Failed";
 
 type Category = components["schemas"]["LibraryCategory"];
 const NEW_FOLDER = "";
 
 /** Puts a folder into a category: an existing root folder, or a new path made one first. */
-function useAttachFolder() {
+export function useAttachFolder() {
   const queryClient = useQueryClient();
-  const attach = async (categoryId: number, existingId: number | null, path: string) => {
-    let rootId = existingId;
-    if (rootId === null) rootId = (await ok(api.POST("/rootfolders", { body: { path: path.trim() } }))).id;
-    await ok(api.POST("/categories/{id}/rootfolders", { params: { path: { id: categoryId } }, body: { root_folder_id: rootId } }));
-    void queryClient.invalidateQueries({ queryKey: ["rootfolders"] });
-    void queryClient.invalidateQueries({ queryKey: ["categories"] });
+  const roots = useRootFolders().data ?? [];
+  return async (categoryId: number, existingId: number | null, path: string, label?: string) => {
+    try {
+      // A path already known is used as it is, also when an earlier try made the folder but could not attach it.
+      let rootId = existingId ?? roots.find((root) => samePath(root.path, path))?.id;
+      if (rootId === undefined) rootId = (await ok(api.POST("/rootfolders", { body: { path: path.trim(), label: label || undefined } }))).id;
+      await ok(api.POST("/categories/{id}/rootfolders", { params: { path: { id: categoryId } }, body: { root_folder_id: rootId } }));
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: ["rootfolders"] });
+      void queryClient.invalidateQueries({ queryKey: ["categories"] });
+    }
   };
-  return attach;
 }
 
 /** The folder half of both forms: pick a folder already known to Solarr, or browse for a new one. */
@@ -162,12 +167,22 @@ export function AddLibraryTypeForm({ libraryId, held, onDone }: { libraryId: num
         params: { path: { id: libraryId } },
         body: { media_type: chosen?.type ?? mediaType, kind: (chosen ? chosen.kind : chosenKind) || undefined },
       }));
-      if (!chosen && (existing !== NEW_FOLDER || path.trim() !== "")) await attach(member.id, existing === NEW_FOLDER ? null : Number(existing), path);
+      if (chosen || (existing === NEW_FOLDER && path.trim() === "")) return;
+      try {
+        await attach(member.id, existing === NEW_FOLDER ? null : Number(existing), path);
+      } catch (error) {
+        throw new Error(t("libraryFolders.typeWithoutFolder", { detail: problemText(error) }), { cause: error });
+      }
     },
-    onSuccess: () => {
+    onSuccess: onDone,
+    onError: () => {
+      setPicked("");
+      setKind("");
+    },
+    // Also after a failure: the type may be there although its folder is not.
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["categories"] });
       void queryClient.invalidateQueries({ queryKey: ["libraries"] });
-      onDone();
     },
   });
 
@@ -231,7 +246,7 @@ export function AddLibraryTypeForm({ libraryId, held, onDone }: { libraryId: num
         <Plus aria-hidden className="size-3.5" />
         {add.isPending ? t("libraryFolders.adding") : t("libraryFolders.addType")}
       </Button>
-      {add.isError && <Failed error={add.error} className="w-full text-xs text-danger">{t("libraryFolders.failed")}</Failed>}
+      {add.isError && <p className="w-full text-xs text-danger">{problemText(add.error)}</p>}
     </form>
     </div>
   );

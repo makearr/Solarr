@@ -45,13 +45,16 @@ const HEIGHT = 120;
 
 type Points = { at: number; value: number }[];
 
+/** One measured series over a span; every chart and gauge asks for it the same way, so they share the answer. */
+export const metricQuery = (series: string, scope: string, range: RangeKey) => ({
+  queryKey: ["system-metric", series, scope, range],
+  queryFn: () => ok(api.GET("/statistics/system/series", { params: { query: { series, scope, range } } })),
+  refetchInterval: 60_000,
+});
+
 /** The latest and highest value of a series over a span; undefined until it has a point. */
 export function useLatest(series: string, scope: string, range: RangeKey) {
-  const data = useQuery({
-    queryKey: ["system-metric", series, scope, range],
-    queryFn: () => ok(api.GET("/statistics/system/series", { params: { query: { series, scope, range } } })),
-    refetchInterval: 60_000,
-  });
+  const data = useQuery(metricQuery(series, scope, range));
   const points = data.data?.points ?? [];
   if (points.length === 0) return undefined;
   return { latest: points[points.length - 1]!.value, peak: Math.max(...points.map((point) => point.value)) };
@@ -60,11 +63,7 @@ export function useLatest(series: string, scope: string, range: RangeKey) {
 /** Lines over time on one scale; a legend toggles each line, and the figures at the pointer are written out. */
 export function MetricChart({ title, lines, range, format }: { title: string; lines: Line[]; range: RangeKey; format: Format }) {
   const results = useQueries({
-    queries: lines.map((line) => ({
-      queryKey: ["system-metric", line.series, line.scope ?? "", range],
-      queryFn: () => ok(api.GET("/statistics/system/series", { params: { query: { series: line.series, scope: line.scope ?? "", range } } })),
-      refetchInterval: 60_000,
-    })),
+    queries: lines.map((line) => metricQuery(line.series, line.scope ?? "", range)),
   });
   const [hidden, setHidden] = useState<readonly number[]>([]);
   const [hover, setHover] = useState<number | null>(null);

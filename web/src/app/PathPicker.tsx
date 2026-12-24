@@ -75,7 +75,7 @@ export function PathPicker({
 
   // A trailing slash is what tells the endpoint to list inside a directory
   // rather than treat its name as a prefix, so picking one goes down a level.
-  const descend = (path: string) => onChange(`${path}/`);
+  const descend = (path: string) => onChange(path.endsWith("/") ? path : `${path}/`);
 
   return (
     <div ref={container} className="relative flex min-w-64 flex-1 flex-col gap-1 text-xs text-ink-muted">

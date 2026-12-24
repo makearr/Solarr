@@ -7,18 +7,25 @@ import { kindSecret } from "@/lib/downloaderKinds";
 import { t } from "@/lib/i18n";
 import { useDownloaderKinds } from "@/lib/resources";
 
-import { ConnectionForm, useDiscovered } from "./ConnectStep";
+import { ConnectionForm, uniqueName, useDiscovered, useRemoveConnection } from "./ConnectStep";
 import { StepFrame } from "./StepFrame";
 import { Field, Problem, Verdict, inputStyle, primaryButtonStyle, quietButtonStyle } from "./ui";
 import type { WizardState } from "./wizardState";
 
 type Result = components["schemas"]["ConnectionTestResult"];
+type ClientTest = components["schemas"]["TestDownloaderRequest"];
+/** What a test was run with, under the signature its answer is kept by. */
+interface Asked<Body> {
+  signature: string;
+  body: Body;
+}
 
 const CLIENT_PORT: Record<string, number> = { sabnzbd: 8080, qbittorrent: 8080 };
 
 /** The fresh path's search and download tools: Prowlarr or one indexer, and SABnzbd or qBittorrent; each is tested before it is kept. */
 export function ToolsStep({ state, update, onBack, onNext }: { state: WizardState; update: (next: WizardState) => void; onBack: () => void; onNext: () => void }) {
   const prowlarr = state.connections.find((connection) => connection.app === "prowlarr");
+  const remove = useRemoveConnection(state, update);
   return (
     <StepFrame title={t("setup.tools.title")} description={t("setup.tools.description")} onBack={onBack} onNext={onNext} onSkip={onNext}>
       <section className="space-y-3">
@@ -27,13 +34,14 @@ export function ToolsStep({ state, update, onBack, onNext }: { state: WizardStat
         {prowlarr ? (
           <div className="flex items-center gap-2 text-xs">
             <Verdict ok>{t("setup.tools.prowlarrAdded", { name: prowlarr.name })}</Verdict>
-            <button type="button" onClick={() => update({ ...state, connections: state.connections.filter((one) => one !== prowlarr) })} className={quietButtonStyle}>
+            <button type="button" disabled={remove.isPending} onClick={() => remove.mutate(prowlarr)} className={quietButtonStyle}>
               {t("setup.remove")}
             </button>
           </div>
         ) : (
           <ConnectionForm initial={{ app: "prowlarr", baseUrl: "" }} only={["prowlarr"]} state={state} onAdded={update} />
         )}
+        {remove.isError && <Problem error={remove.error} />}
         <IndexerForm />
       </section>
       <section className="space-y-3">
@@ -62,8 +70,9 @@ function IndexerForm() {
   const verdict = tested?.signature === signature ? tested.result : undefined;
   const test = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: () => ok(api.POST("/indexers/test", { body: { impl, base_url: baseUrl.trim(), api_key: apiKey.trim() || undefined } })),
-    onSuccess: (result) => setTested({ signature, result }),
+    // What was tested travels with the test: the fields may be edited while it runs.
+    mutationFn: async (asked: Asked<{ impl: string; base_url: string; api_key?: string }>) => ({ signature: asked.signature, result: await ok(api.POST("/indexers/test", { body: asked.body })) }),
+    onSuccess: setTested,
   });
   const add = useMutation({
     meta: { handlesErrors: true },
@@ -110,7 +119,7 @@ function IndexerForm() {
       {test.isError && <Problem error={test.error} />}
       {add.isError && <Problem error={add.error} />}
       <div className="flex gap-2">
-        <button type="button" disabled={!baseUrl.trim() || test.isPending} onClick={() => test.mutate()} className={quietButtonStyle}>
+        <button type="button" disabled={!baseUrl.trim() || test.isPending} onClick={() => test.mutate({ signature, body: { impl, base_url: baseUrl.trim(), api_key: apiKey.trim() || undefined } })} className={quietButtonStyle}>
           {test.isPending ? t("setup.test.testing") : t("setup.test.button")}
         </button>
         <button type="submit" disabled={!verdict?.ok || add.isPending} className={primaryButtonStyle}>
@@ -140,15 +149,15 @@ function ClientForm({ category }: { category: string }) {
   const verdict = tested?.signature === signature ? tested.result : undefined;
   const test = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: () => ok(api.POST("/downloaders/test", { body: { impl, base_url: baseUrl.trim(), credentials: credentials || undefined, options: { category: chosenCategory || undefined } } })),
-    onSuccess: (result) => setTested({ signature, result }),
+    mutationFn: async (asked: Asked<ClientTest>) => ({ signature: asked.signature, result: await ok(api.POST("/downloaders/test", { body: asked.body })) }),
+    onSuccess: setTested,
   });
   const add = useMutation({
     meta: { handlesErrors: true },
     mutationFn: () =>
       ok(api.POST("/downloaders", {
         body: {
-          name: kind?.label ?? impl, impl, base_url: baseUrl.trim(), protocol: kind?.protocol ?? "usenet",
+          name: uniqueName(kind?.label ?? impl, added), impl, base_url: baseUrl.trim(), protocol: kind?.protocol ?? "usenet",
           credentials: credentials || undefined, enabled: true, options: { category: chosenCategory || undefined },
         },
       })),
@@ -200,7 +209,7 @@ function ClientForm({ category }: { category: string }) {
       {test.isError && <Problem error={test.error} />}
       {add.isError && <Problem error={add.error} />}
       <div className="flex gap-2">
-        <button type="button" disabled={!baseUrl.trim() || test.isPending} onClick={() => test.mutate()} className={quietButtonStyle}>
+        <button type="button" disabled={!baseUrl.trim() || test.isPending} onClick={() => test.mutate({ signature, body: { impl, base_url: baseUrl.trim(), credentials: credentials || undefined, options: { category: chosenCategory || undefined } } })} className={quietButtonStyle}>
           {test.isPending ? t("setup.test.testing") : t("setup.test.button")}
         </button>
         <button type="submit" disabled={!verdict?.ok || add.isPending} className={primaryButtonStyle}>

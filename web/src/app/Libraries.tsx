@@ -62,8 +62,24 @@ function LibraryCard({ library }: { library: LibraryEntry }) {
           </span>
         ))}
       </span>
+    </>
+  );
+
+  return (
+    <li className="flex flex-col rounded-lg border border-border-subtle bg-surface hover:border-accent">
+      {level ? (
+        <Link
+          to="/library/$categoryId/$level"
+          params={{ categoryId: String(library.id), level }}
+          className="flex flex-1 flex-col gap-2 rounded-lg p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {content}
+        </Link>
+      ) : (
+        <div className="flex flex-1 flex-col gap-2 p-4">{content}</div>
+      )}
       {library.subtitles_missing && library.subtitles_missing.length > 0 && (
-        <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-muted">
+        <span className="flex flex-wrap gap-x-3 gap-y-1 px-4 pb-4 text-xs text-ink-muted">
           <Link to="/settings/subtitles" hash={`missing-${library.id}`} className="underline-offset-2 hover:underline">
             {t("libraries.subtitlesMissing")}
           </Link>
@@ -75,25 +91,6 @@ function LibraryCard({ library }: { library: LibraryEntry }) {
           ))}
         </span>
       )}
-    </>
-  );
-
-  return (
-    <li>
-      {level ? (
-        <Link
-          to="/library/$categoryId/$level"
-          params={{ categoryId: String(library.id), level }}
-          className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4
-                     hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2
-                     focus-visible:outline-accent"
-        >
-          {content}
-        </Link>
-      ) : (
-        <div className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">{content}</div>
-      )}
     </li>
   );
 }
-

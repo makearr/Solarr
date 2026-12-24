@@ -34,17 +34,9 @@ type LevelItem = components["schemas"]["LibraryLevelItem"];
 const ROW_HEIGHT = 44;
 const FILTER_KEYS: readonly string[] = ["monitored", "favorite", "where", "q"];
 
-
-// The poster wall's own geometry: a tile is at least this wide, gaps and page
-// padding are the grid's, and a row is one square cover plus its two lines of
-// label.
-
-
-/** Which levels open as a poster wall rather than a list -- the browse views
- *  a person actually looks at (Lidarr's own Artists and Albums), not Tracks,
- *  where a cover per row says nothing a tracklist does not. */
 // The levels that list works (music: Albums, Videos).
 const WORK_LEVELS: readonly string[] = ["albums", "videos"];
+// The levels that open as a poster wall; not Tracks, where a cover per row says nothing a tracklist does not.
 const POSTER_LEVELS = new Set(["artists", ...WORK_LEVELS]);
 
 // What each level can be ordered by, and which way round the API wants it.
@@ -114,9 +106,6 @@ function imageSourceFor(level: string | undefined, item: LevelItem): { subject: 
   return null;
 }
 
-/** Where a row navigates: Artists to the person page, Tracks to their own
- *  album (there is no track-detail page -- a track is a work_part shown
- *  inside its work, WorkDetail's own Parts section). */
 /** A level row as the index views show it. */
 function entryOf(level: string | undefined, item: LevelItem): IndexEntry {
   return {
@@ -128,6 +117,7 @@ function entryOf(level: string | undefined, item: LevelItem): IndexEntry {
   };
 }
 
+/** Where a row navigates: Artists to the person page, Tracks to their album, which shows them. */
 function linkFor(level: string | undefined, item: LevelItem): LinkProps | null {
   if (level === "artists") return { to: "/people/$id", params: { id: String(item.id) } };
   if (item.work_id != null) return { to: "/works/$id", params: { id: String(item.work_id) } };
@@ -162,7 +152,6 @@ export function LibraryLevelList() {
   const densityScale = useDensityScale();
   const metrics = useGridMetrics(frameRef, POSTER_WIDTHS[options.size], POSTER_GAP, POSTER_PADDING);
   const isPoster = view === "poster";
-
 
   const list = useLibraryList<LevelItem>(
     {

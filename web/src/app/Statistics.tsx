@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { vocabularyOf, t } from "@/lib/i18n";
+import { diskSpace } from "@/lib/diskSpace";
 import { sizeText, sizeTone } from "@/lib/targetCloseness";
 import { useLibrary } from "@/lib/useLibrary";
 import { Chip } from "@/ui/Chip";
@@ -143,7 +144,7 @@ function FilesSection({ totalFiles, unidentified, states, items, categoryId, wor
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile value={String(totalFiles)} label={t("statistics.filesInTheLibrary")} to={`/library/${categoryId}/${worksLevel}`} />
         <StatTile value={String(identified)} label={t("workIndex.identified")} note={share(identified, totalFiles)} />
-        <StatTile value={String(unidentified)} label={t("statistics.notIdentified")} note={share(unidentified, totalFiles)} to="/unidentified" />
+        <StatTile value={String(unidentified)} label={t("statistics.notIdentified")} note={share(unidentified, totalFiles)} to="/unidentified" search={{ category_id: categoryId }} />
         <StatTile value={String(missing)} label={t("statistics.wantedButMissing", { items })} note={`${share(missing, wanted)} of ${wanted} wanted`} to={`/library/${categoryId}/wanted`} />
       </ul>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -160,11 +161,7 @@ function FilesSection({ totalFiles, unidentified, states, items, categoryId, wor
 function StorageSection({ usedBytes, categoryId }: { usedBytes: number; categoryId: string }) {
   const roots = useQuery({ queryKey: ["rootfolders"], queryFn: () => ok(api.GET("/rootfolders")) });
   const mine = (roots.data ?? []).filter((root) => (root.categories ?? []).some((attached) => String(attached.id) === categoryId));
-  // Roots on one filesystem share their free space, so each filesystem counts once.
-  const disks = new Map<string, { total: number; free: number }>();
-  for (const root of mine) disks.set(root.filesystem_id || `root-${root.id}`, { total: root.total_bytes ?? 0, free: root.free_bytes ?? 0 });
-  const free = [...disks.values()].reduce((sum, disk) => sum + disk.free, 0);
-  const total = [...disks.values()].reduce((sum, disk) => sum + disk.total, 0);
+  const { total, free } = diskSpace(mine);
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-sm font-medium">{t("statistics.storage")}</h2>

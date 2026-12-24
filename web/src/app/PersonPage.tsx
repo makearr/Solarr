@@ -317,9 +317,9 @@ export function PersonPage() {
   );
 }
 
-/** One of the artist verbs on a person; the page is read again when it succeeds. */
-/** A person's genres; a performer's tags run to dozens, so the first few show and the rest wait behind a button. */
 const VISIBLE_GENRES = 12;
+
+/** A person's genres; a performer's tags run to dozens, so the first few show and the rest wait behind a button. */
 function GenreChips({ genres, tags, categoryId, level }: { genres: readonly string[]; tags: readonly { id: number; name: string }[]; categoryId?: string; level?: string }) {
   const [all, setAll] = useState(false);
   const shown = all ? genres : genres.slice(0, VISIBLE_GENRES);
@@ -469,14 +469,14 @@ function EditPerson({ person, onClose }: { person: PersonDetail; onClose: () => 
             <option value="deceased">{t("personPage.deceased")}</option>
           </select>
         </label>
-        {field("Nationality", "nationality")}
-        {field("Ethnicity", "ethnicity")}
-        {field("Height (cm)", "height")}
-        {field("Weight (kg)", "weight")}
-        {field("Measurements", "measurements", "86-61-89")}
+        {field(t("peopleIndex.nationality"), "nationality")}
+        {field(t("peopleIndex.ethnicity"), "ethnicity")}
+        {field(t("peopleIndex.heightCm"), "height")}
+        {field(t("peopleIndex.weightKg"), "weight")}
+        {field(t("peopleIndex.measurements"), "measurements", "86-61-89")}
         {field(t("personPage.hairColour"), "hair")}
-        {field("Tattoos", "tattoos")}
-        {field("Piercings", "piercings")}
+        {field(t("peopleIndex.tattoos"), "tattoos")}
+        {field(t("peopleIndex.piercings"), "piercings")}
         {save.isError && <Failed error={save.error} className="col-span-2 text-xs text-danger">{t("common.saveFailed")}</Failed>}
       </div>
     </Dialog>
@@ -526,6 +526,7 @@ function MergePerson({ person, onClose }: { person: PersonDetail; onClose: () =>
   );
 }
 
+/** One of the artist verbs on a person; the page is read again when it succeeds. */
 function usePersonAction(id: number, path: "/people/{id}/search" | "/people/{id}/refresh" | "/people/{id}/monitor-all") {
   const queryClient = useQueryClient();
   return useMutation({
@@ -557,16 +558,16 @@ function NearEnd({ onNearEnd }: { onNearEnd: () => void }) {
 
 /** A work once however many roles the person had in it: the first credit, with every role. */
 function onePerWork(credits: Credit[]): { credit: Credit; roles: string[] }[] {
-  const out: { credit: Credit; roles: string[] }[] = [];
+  const byWork = new Map<number, { credit: Credit; roles: string[] }>();
   for (const credit of credits) {
-    const found = out.find((entry) => entry.credit.work.id === credit.work.id);
-    if (!found) out.push({ credit, roles: [credit.role] });
+    const found = byWork.get(credit.work.id);
+    if (!found) byWork.set(credit.work.id, { credit, roles: [credit.role] });
     else if (!found.roles.includes(credit.role)) found.roles.push(credit.role);
   }
-  return out;
+  return [...byWork.values()];
 }
 
-const WORK_ORDERS: readonly (readonly [string, string])[] = [["", "Default"], ["title", "Title"], ["year", "Year"], ["status", "Availability"]];
+const WORK_ORDERS: readonly (readonly [string, string])[] = [["", t("personPage.orderDefault")], ["title", t("watched.columnTitle")], ["year", t("libraryLevelList.year")], ["status", t("personPage.availability")]];
 const STATUS_RANK = ["complete", "downloading", "incomplete", "unreleased", "unverified"];
 
 /** The works in the order the person chose, as the library's own list offers it; the default keeps the server's. */
@@ -630,7 +631,7 @@ function LibrarySection({ name, type, kind, credits, videos, hasMore, onNearEnd,
             <select aria-label={t("searching.order")} value={sort} onChange={(event) => order({ sort: event.target.value || undefined })} className="rounded-md border border-border-subtle bg-canvas px-2 py-1 text-xs text-ink">
               {WORK_ORDERS.map(([key, text]) => (
                 <option key={key} value={key}>
-                  {key === "" ? t("personPage.orderDefault") : text}
+                  {text}
                 </option>
               ))}
             </select>
@@ -719,10 +720,10 @@ export function CreditTile({ credit, label }: { credit: Credit; label: string })
 
 const KIND_LABEL: Record<string, string> = { tv: t("coverage.series"), movie: t("discover.kind.movies"), album: t("releaseTypes.Album"), book: t("transcode.lane.books"), audiobook: t("metadataSettings.audiobooks"), adult: t("discover.kind.scenes") };
 
-/** What the providers know the person for beyond the library, asked once per media type the person appears in and
- * shown once: the TV and film types both answer TMDB's whole list. */
 const LANE_LABEL: Record<string, string> = { scenes: t("discover.kind.scenes"), movies: t("discover.kind.movies"), jav: t("discover.kind.jav") };
 
+/** What the providers know the person for beyond the library, asked once per media type the person appears in and
+ * shown once: the TV and film types both answer TMDB's whole list. */
 export function KnownForSection({ personId, categoryIds, organisation }: { personId: number; categoryIds: number[]; organisation?: boolean }) {
   const queryClient = useQueryClient();
   const answers = useQueries({
@@ -830,6 +831,15 @@ function KnownForGroup({ label, titles: all, keyOf, onAdd }: { label: string; ti
   );
 }
 
+const SCENE_SITES: Record<string, string> = { theporndb: "https://theporndb.net", fansdb: "https://fansdb.cc" };
+
+function providerPage(title: KnownFor): string {
+  if (title.provider === "openlibrary") return `https://openlibrary.org/works/${title.external_id}`;
+  if (title.kind === "album") return `https://musicbrainz.org/release-group/${title.external_id}`;
+  if (title.kind === "adult") return `${SCENE_SITES[title.provider] ?? "https://stashdb.org"}/scenes/${title.external_id}`;
+  return `https://www.themoviedb.org/${title.kind}/${title.external_id}`;
+}
+
 /** A title the library lacks is added from here to the library that holds its kind; with none, it links out. */
 function KnownForTile({ title, onAdd }: { title: KnownFor; onAdd: () => void }) {
   const mediaType = title.kind === "album" ? "music" : title.kind;
@@ -844,14 +854,7 @@ function KnownForTile({ title, onAdd }: { title: KnownFor; onAdd: () => void }) 
     </>
   );
   if (!title.add_library_id) {
-    const outbound =
-      title.provider === "openlibrary"
-        ? `https://openlibrary.org/works/${title.external_id}`
-        : title.kind === "album"
-          ? `https://musicbrainz.org/release-group/${title.external_id}`
-          : title.kind === "adult"
-            ? `https://stashdb.org/scenes/${title.external_id}`
-            : `https://www.themoviedb.org/${title.kind}/${title.external_id}`;
+    const outbound = providerPage(title);
     return (
       <a href={outbound} target="_blank" rel="noreferrer" className="flex flex-col gap-1 focus-visible:outline-2 focus-visible:outline-accent">
         {caption}

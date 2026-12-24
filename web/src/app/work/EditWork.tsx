@@ -17,7 +17,7 @@ import { Dialog } from "@/ui/Dialog";
 import { useLibraryQuality } from "../LibraryTargetSelect";
 import { TagPicker } from "../TagChips";
 import type { BulkSelection } from "./worksFilter";
-import { Failed } from "@/ui/Failed";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 type Work = components["schemas"]["WorkDetail"];
 
@@ -142,7 +142,7 @@ export function EditWork({ work, info, onClose }: { work: Work; info: MediaTypeI
       }
     >
       {!form ? (
-        <p className="text-sm text-ink-muted">{t("work.loading")}</p>
+        edit.isError ? <ReadFailed error={edit.error} /> : <p className="text-sm text-ink-muted">{t("work.loading")}</p>
       ) : (
         <div className="flex flex-col gap-3 text-sm">
           <label className="flex items-center gap-2">
@@ -269,6 +269,13 @@ function EditLoadedWork({ id, onClose }: { id: number; onClose: () => void }) {
     queryFn: () => ok(api.GET("/works/{id}", { params: { path: { id } } })),
   });
   const info = useMediaTypes().find((entry) => entry.key === work.data?.media_type);
+  if (work.isError && !work.data) {
+    return (
+      <Dialog title={t("action.edit")} onClose={onClose}>
+        <ReadFailed error={work.error} />
+      </Dialog>
+    );
+  }
   if (!work.data) return null;
   return <EditWork work={work.data} info={info} onClose={onClose} />;
 }

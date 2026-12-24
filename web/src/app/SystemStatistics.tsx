@@ -11,7 +11,7 @@ import { PageHeader } from "@/ui/PageHeader";
 import { SchedulerOverview } from "./Scheduler";
 import { SystemLibraryFigures } from "./SystemLibraryFigures";
 import { ConvertingNow, clock } from "./ConvertingNow";
-import { Gauge, MetricChart, RANGES, SPAN_SECONDS, formatValue, useLatest, type Format, type Line, type RangeKey } from "./SystemChart";
+import { Gauge, MetricChart, RANGES, SPAN_SECONDS, formatValue, metricQuery, useLatest, type Format, type Line, type RangeKey } from "./SystemChart";
 import { formatBytes } from "@/lib/format";
 
 const TABS = ["overview", "libraries", "activity", "process", "disks", "network", "cache", "transcodes", "scheduler"] as const;
@@ -300,11 +300,7 @@ function Gauges({ gpuEngines }: { gpuEngines: readonly string[] }) {
 /** Solarr's own GPU share: the busiest engine's latest minute, shown whenever a GPU is there (0% while idle). */
 function GpuGauge({ engines }: { engines: readonly string[] }) {
   const results = useQueries({
-    queries: engines.map((scope) => ({
-      queryKey: ["system-metric", "gpu.percent", scope, "hour"],
-      queryFn: () => ok(api.GET("/statistics/system/series", { params: { query: { series: "gpu.percent", scope, range: "hour" } } })),
-      refetchInterval: 60_000,
-    })),
+    queries: engines.map((scope) => metricQuery("gpu.percent", scope, "hour")),
   });
   const latest = results.flatMap((result) => {
     const points = result.data?.points ?? [];

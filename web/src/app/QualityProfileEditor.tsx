@@ -20,6 +20,7 @@ import {
 import { useQualityProfiles } from "@/lib/resources";
 import { isTierVisible, useTier } from "@/lib/useTier";
 import { labelStyle } from "@/ui/form";
+import { ReadFailed } from "@/ui/Failed";
 import { RemoveButton } from "@/ui/RemoveButton";
 import { ReplaceOnRemove } from "@/ui/ReplaceOnRemove";
 
@@ -69,10 +70,10 @@ const CHANNELS: Record<string, string> = { "2.0": t("qualityProfileEditor.stereo
 // What migration 0012 ships every profile with.
 const DEFAULT_UPGRADE = '{"min_delta":15,"min_file_age":"24h","max_per_window":3,"window":"168h"}';
 
-/** Quality profiles, shared by every library of their media type (2026-09-25): a library only picks
- *  and orders them. Grouped by media type; audio profiles are built with a form. */
 const SAMPLE_RATE_FALLBACK = { min: "44100", ideal: "48000", max: "96000" };
 
+/** Quality profiles, shared by every library of their media type (2026-09-25): a library only picks
+ *  and orders them. Grouped by media type; audio profiles are built with a form. */
 export function QualityProfilesPage() {
   const queryClient = useQueryClient();
   const tier = useTier();
@@ -124,6 +125,7 @@ export function QualityProfilesPage() {
         </p>
       )}
       {editing === "new" && <ProfileForm onDone={done} onCancel={() => setEditing(null)} />}
+      {profiles.isError && !profiles.data && <ReadFailed error={profiles.error} />}
       {profiles.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
 
       {groups.map((group) => (
@@ -572,7 +574,6 @@ function AudioRulesForm({ rules, onChange }: { rules: AudioRules; onChange: (rul
   );
 }
 
-/** Release groups a profile favours, as chips; typing several separated by commas adds them all. */
 /** Radarr's size limits per quality: MB a minute, refused below the minimum or above the maximum. */
 function SizeRanges({ rules, onChange }: { rules: VideoRules; onChange: (patch: Partial<VideoRules>) => void }) {
   const used = new Set(rules.sizes.map((size) => size.resolution));
@@ -643,6 +644,7 @@ function FreeleechScore({ value, onChange }: { value: string; onChange: (weight:
   );
 }
 
+/** Release groups a profile favours, as chips; typing several separated by commas adds them all. */
 function PreferredGroups({ value, onChange }: { value: string[]; onChange: (groups: string[]) => void }) {
   const [typed, setTyped] = useState("");
   const addGroups = () => {

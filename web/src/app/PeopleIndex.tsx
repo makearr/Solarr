@@ -120,7 +120,7 @@ export function PeopleIndex() {
       idOf: (person) => person.id,
       rowHeight:
         mode === "poster"
-          ? posterRowHeight({ ...options, showAvailability: options.showAvailability }, metrics.cellWidth)
+          ? posterRowHeight(options, metrics.cellWidth)
           : mode === "overview"
             ? OVERVIEW_ROW_HEIGHT / 1.6
             : Math.round(44 * densityScale),
@@ -164,7 +164,7 @@ export function PeopleIndex() {
   // A search, a custom filter or a status narrows the list; its emptiness is then no sign the library has no people.
   const filtered = Boolean(view.query.filters.q || view.query.filters.where || view.query.filters.status || view.query.filters.from);
   const title = categoryId ? (type?.lead_people.many || t("external.cast")) : t("external.cast");
-  const canAdd = categoryId && library && (library.permission === "request" || library.permission === "manage") && lead?.lead;
+  const canAdd = categoryId && library && library.permission !== "read" && lead?.lead;
 
   const columns: readonly Column<Person>[] = [
     {

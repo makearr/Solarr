@@ -442,6 +442,10 @@ function BulkBar({
   };
   // Monitoring is reversible, so it applies at once and the toast offers the way back; Undo sends back only the
   // works that really changed, never the original selection. Past what the server lists the change asks first.
+  const undoMonitored = useMutation({
+    mutationFn: (body: { ids: number[]; monitored: boolean }) => ok(api.POST("/works/bulk/monitor", { body })),
+    onSuccess: () => invalidateWorkLists(queryClient),
+  });
   const applyMonitored = useMutation({
     mutationFn: async (monitored: boolean) => {
       const { data, error } = await api.POST("/works/bulk/monitor", { body: { ...selection, monitored } });
@@ -457,7 +461,7 @@ function BulkBar({
           ? {
               label: t("toast.undo"),
               run: () =>
-                void api.POST("/works/bulk/monitor", { body: { ids: changedIds, monitored: !monitored } }).then(() => invalidateWorkLists(queryClient)),
+                undoMonitored.mutate({ ids: changedIds, monitored: !monitored }),
             }
           : undefined,
       });
@@ -509,7 +513,9 @@ function BulkBar({
         const { error } = await api.POST("/works/{id}/remove", { params: { path: { id } }, body: { delete_files: removal.deleteFiles, exclude: removal.exclude, cancel_downloads: true } });
         if (error) failed++;
       }
-      setProgress(failed > 0 ? `${failed} could not be changed` : undefined);
+      setProgress(undefined);
+      // As a toast: clearing the selection takes this bar away.
+      if (failed > 0) showToast({ tone: "error", message: t("workIndex.notRemoved", { count: failed }) });
     },
     onSuccess: changed,
   });
@@ -650,7 +656,7 @@ function Exclusions({ mediaType, words }: { mediaType: string | undefined; words
           gap={4}
           maxHeight="12rem"
           onNearEnd={() => {
-            if (excluded.hasNextPage && !excluded.isFetchingNextPage) void excluded.fetchNextPage();
+            if (excluded.hasNextPage && !excluded.isFetchingNextPage && !excluded.isFetchNextPageError) void excluded.fetchNextPage();
           }}
           render={(entry) => (
             <div className="flex items-center gap-2">

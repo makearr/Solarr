@@ -127,7 +127,7 @@ export function OrganisationIndex() {
         <ToolbarSort
           sort={sort}
           descending={descending}
-          choices={[["works", type?.work.many ?? t("organisationIndex.works")], ["name", "Name"], ["latest", "Newest"]]}
+          choices={[["works", type?.work.many ?? t("organisationIndex.works")], ["name", t("mediaServers.name")], ["latest", t("organisationIndex.newest")]]}
           onSort={(next) => view.setQuery({ ...view.query, sort: next, direction: next === "name" ? "asc" : "desc" })}
           onTurn={() => view.setQuery({ ...view.query, sort, direction: descending ? "asc" : "desc" })}
         />

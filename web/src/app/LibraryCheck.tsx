@@ -57,7 +57,9 @@ function checkRows(check: components["schemas"]["LibraryCheck"]): CheckRow[] {
   const groups = new Map<string, Misplaced[]>();
   for (const work of check.misplaced) {
     const key = `${work.from_category_id}:${work.suggestion.category_id}`;
-    groups.set(key, [...(groups.get(key) ?? []), work]);
+    const group = groups.get(key);
+    if (group) group.push(work);
+    else groups.set(key, [work]);
   }
   const rows: CheckRow[] = check.missing_kinds.map((missing) => ({ key: `missing:${missing.media_type}:${missing.kind}`, kind: "missing", missing }));
   for (const [key, works] of groups) {
@@ -78,12 +80,14 @@ export function LibraryCheckBody({ id }: { id: number }) {
     refetchInterval: (query) => (query.state.data?.checking ? 4000 : false),
   });
   const keep = useMutation({
-    meta: { handlesErrors: true },
     mutationFn: (workId: number) => ok(api.POST("/categories/{id}/check/keep", { params: { path: { id } }, body: { work_id: workId } })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["library-check"] }),
   });
   // Asks the server to compute a new check, and shows its answer (the old lists, "checking") at once.
-  const recheck = () => ok(api.GET("/categories/{id}/check", { params: { path: { id }, query: { refresh: true } } })).then((fresh) => queryClient.setQueryData(["library-check", id], fresh));
+  const recheck = useMutation({
+    mutationFn: () => ok(api.GET("/categories/{id}/check", { params: { path: { id }, query: { refresh: true } } })),
+    onSuccess: (fresh) => queryClient.setQueryData(["library-check", id], fresh),
+  });
   const [moving, setMoving] = useState<{ subject: MoveSubject; mediaType: string; from: number; to: number }>();
   const scrollRef = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => (check.data ? checkRows(check.data) : []), [check.data]);
@@ -111,7 +115,8 @@ export function LibraryCheckBody({ id }: { id: number }) {
           <button
             type="button"
             className="ml-2 text-accent hover:underline"
-            onClick={() => void recheck()}
+            disabled={recheck.isPending}
+            onClick={() => recheck.mutate()}
           >
             {t("libraryCheck.checkAgain")}
           </button>
@@ -203,7 +208,7 @@ export function LibraryCheckBody({ id }: { id: number }) {
           onClose={() => setMoving(undefined)}
           onDone={() => {
             setMoving(undefined);
-            void recheck();
+            recheck.mutate();
           }}
         />
       )}

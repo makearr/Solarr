@@ -50,7 +50,6 @@ export function Queue() {
   );
 }
 
-/** The queue, or one work's part of it. */
 /** The queue's query, for a caller polling on its own interval. */
 export function queueQuery(workId?: number) {
   return {
@@ -59,6 +58,7 @@ export function queueQuery(workId?: number) {
   };
 }
 
+/** The queue, or one work's part of it. */
 export function useQueue(workId?: number, refetchInterval = REFRESH_MS) {
   return useQuery({ ...queueQuery(workId), refetchInterval });
 }

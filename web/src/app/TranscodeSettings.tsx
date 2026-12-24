@@ -6,9 +6,11 @@ import { useState } from "react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
-import { t, tOr, type MessageKey } from "@/lib/i18n";
+import { t, tOr } from "@/lib/i18n";
+import { TRANSCODE_STATES, invalidateTranscodes } from "@/lib/transcodes";
 import { Button } from "@/ui/Button";
 import { DataTable } from "@/ui/DataTable";
+import { ReadFailed } from "@/ui/Failed";
 import { inputStyle, labelStyle } from "@/ui/form";
 
 import { SafeModeBanner } from "./SafeModeBanner";
@@ -18,21 +20,12 @@ import { formatBytes } from "@/lib/format";
 type Global = components["schemas"]["TranscodeGlobalSettings"];
 type Library = components["schemas"]["TranscodeLibrary"];
 type LaneLimits = components["schemas"]["TranscodeLaneLimits"];
-type Counts = components["schemas"]["TranscodeCounts"];
 
 const ORDERS = ["found", "alphabetical", "largest", "smallest", "oldest", "newest", "most_over_target", "least_under_target"] as const;
 /** The lanes in ceiling order: each limit counts the lanes before it, so it is at least the one before. */
 const LANES = ["cpu", "gpu", "audio", "books"] as const;
 const CODECS = ["h264", "hevc", "av1", "vp9"] as const;
 const ENGINES = ["software", "qsv", "vaapi", "nvenc"] as const;
-const STATES = [
-  ["needed", "transcode.needed"],
-  ["running", "transcode.running"],
-  ["done", "transcode.done"],
-  ["not_needed", "transcode.notNeeded"],
-  ["failed", "transcode.failed"],
-  ["blocked", "transcode.blocked"],
-] as const satisfies readonly (readonly [keyof Counts, MessageKey])[];
 
 /** The settings and summary the Transcode tabs share; both are cached, so each tab reads them without a second request. */
 function useTranscodeData() {
@@ -40,22 +33,23 @@ function useTranscodeData() {
   const settings = useQuery({ queryKey: ["transcode-settings"], queryFn: () => ok(api.GET("/settings/transcode")) });
   const summary = useQuery({ queryKey: ["transcode-summary"], queryFn: () => ok(api.GET("/transcode/summary")), refetchInterval: 15_000 });
   const saveGlobal = useMutation({
-    meta: { handlesErrors: true },
     mutationFn: (body: Global) => ok(api.PUT("/settings/transcode", { body })),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["transcode-settings"] });
       void queryClient.invalidateQueries({ queryKey: ["transcode-summary"] });
     },
   });
-  return { settings, summary: summary.data, saveGlobal };
+  return { settings, summary: summary.data, summaryError: summary.error, saveGlobal };
 }
 
 /** Transcode > Overview: the switch and how it is doing, what is converting now, the pipeline and the savings. */
 export function TranscodeOverviewTab() {
-  const { settings, summary: sum, saveGlobal } = useTranscodeData();
+  const { settings, summary: sum, summaryError, saveGlobal } = useTranscodeData();
   const global = settings.data?.global;
+  const unread = settings.error ?? (sum ? null : summaryError);
   return (
     <div className="flex flex-col gap-6">
+      {unread && <ReadFailed error={unread} />}
       <Card
         title={t("transcode.title")}
         help={t("transcode.help")}
@@ -77,7 +71,8 @@ export function TranscodeSettingsTab() {
   const global = settings.data?.global;
   return (
     <div className="flex flex-col gap-6">
-      <LibrariesCard libraries={settings.data?.libraries ?? []} />
+      {settings.isError && <ReadFailed error={settings.error} />}
+      {settings.data && <LibrariesCard libraries={settings.data.libraries} />}
       {global && <ParallelCard global={global} onSave={(next) => saveGlobal.mutate(next)} busy={saveGlobal.isPending} />}
       {global && <OriginalsCard global={global} held={sum?.originals_bytes ?? 0} count={sum?.originals_count ?? 0} nextExpiry={sum?.originals_next_expiry} onSave={(next) => saveGlobal.mutate(next)} busy={saveGlobal.isPending} />}
       <HardwareCard />
@@ -146,7 +141,7 @@ function Pipeline({ summary }: { summary: components["schemas"]["TranscodeSummar
     mutationFn: (categoryId: number) => ok(api.POST("/transcode/items/retry", { body: { category_id: categoryId || undefined } })),
     onSuccess: () => {
       setAsking(null);
-      void queryClient.invalidateQueries({ queryKey: ["transcode-summary"] });
+      invalidateTranscodes(queryClient);
     },
   });
   const rows = [{ key: 0, name: t("transcode.allLibraries"), counts: summary.counts }, ...summary.libraries.map((library) => ({ key: library.category_id, name: library.name, counts: library.counts }))];
@@ -159,7 +154,7 @@ function Pipeline({ summary }: { summary: components["schemas"]["TranscodeSummar
         rowKey={(row) => row.key}
         columns={[
           { key: "name", header: "", width: 180, sortValue: (row) => row.name, render: (row) => row.name },
-          ...STATES.map(([state, label]) => ({
+          ...TRANSCODE_STATES.map(([state, label]) => ({
             key: state,
             header: t(label),
             align: "right" as const,
@@ -235,7 +230,6 @@ function LibraryRow({ library }: { library: Library }) {
   const [priority, setPriority] = useState(String(library.priority));
   useWhenChanged([library.priority], () => setPriority(String(library.priority)));
   const save = useMutation({
-    meta: { handlesErrors: true },
     mutationFn: (row: components["schemas"]["TranscodeLibraryRow"]) =>
       ok(api.PUT("/settings/transcode/libraries/{category_id}", { params: { path: { category_id: library.category_id } }, body: row })),
     onSuccess: () => {
@@ -403,6 +397,7 @@ function HardwareCard() {
   const row = (engine: (typeof ENGINES)[number], codec: (typeof CODECS)[number]) => data?.encoders.find((one) => one.engine === engine && one.codec === codec);
   return (
     <Card title={t("transcode.hardware")} help={t("transcode.hardwareHelp")}>
+      {hardware.isError && <ReadFailed error={hardware.error} />}
       {data && !data.ffmpeg_available && <p className="text-sm text-danger">{t("transcode.noFfmpeg")}</p>}
       {data?.ffmpeg_available && <p className="text-xs text-ink-muted">{t("transcode.ffmpeg", { version: data.ffmpeg_version })}</p>}
       {data && <p className="text-xs text-ink-muted">{t("transcode.cores", { count: data.cpu_cores })}</p>}

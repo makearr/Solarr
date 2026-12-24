@@ -8,6 +8,7 @@ import { moveItem } from "@/lib/typeDefaults";
 import { mediaTypeName } from "@/lib/mediaTypeIcon";
 import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
+import { ReadFailed } from "@/ui/Failed";
 import { ProviderOffChip } from "@/ui/ProviderOffChip";
 import { inputStyle, labelStyle } from "@/ui/form";
 
@@ -25,6 +26,7 @@ export const useLibraryTypeDefaults = () =>
 function useSaveTypeDefaults(mediaType: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { handlesErrors: true },
     mutationFn: (change: TypeDefaultsWrite) =>
       ok(api.PUT("/library-type-defaults/{mediaType}", { params: { path: { mediaType } }, body: change })),
     onSuccess: () => {
@@ -105,6 +107,7 @@ export function MetadataTypeTab({ entry }: { entry: TypeDefaults }) {
 /** The default target quality, language and quality profiles of every media type, which a library follows until it chooses. */
 export function QualityTypeDefaults() {
   const defaults = useLibraryTypeDefaults();
+  if (defaults.isError) return <ReadFailed error={defaults.error} />;
   if (!defaults.data) return null;
   return (
     <div className="flex flex-col gap-4">

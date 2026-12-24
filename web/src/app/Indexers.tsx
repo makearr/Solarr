@@ -489,7 +489,7 @@ function MusicCategories({ indexer, onSaved }: { indexer: Indexer; onSaved: () =
           onChange={(event) => setText(event.target.value)}
         />
       </label>
-      <SaveBar dirty={text !== current} busy={save.isPending} sticky={false} />
+      <SaveBar dirty={text !== current} busy={save.isPending} onSave={() => save.mutate()} sticky={false} />
       {save.isError && <Failed error={save.error} inline className="text-danger">{t("indexers.refused")}</Failed>}
       <span>{listedMedia(indexer.categories_json)}</span>
     </form>
@@ -709,19 +709,20 @@ function QueryLimit({ indexer, onSaved }: { indexer: Indexer; onSaved: () => voi
     onSuccess: onSaved,
   });
   const current = indexer.queries_per_hour ? String(indexer.queries_per_hour) : "";
+  const submit = () => save.mutate(Math.max(0, Math.round(Number(text) || 0)));
   return (
     <form
       className="flex items-center gap-2 text-xs text-ink-muted"
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate(Math.max(0, Math.round(Number(text) || 0)));
+        submit();
       }}
     >
       <label className="flex items-center gap-1.5" title={t("indexers.requestsAnHourTheIndexer")}>
         {t("indexers.requestsPerHour")}
         <input className={`${inputStyle} w-20`} inputMode="numeric" value={text} placeholder={t("indexers.noLimit")} onChange={(event) => setText(event.target.value)} />
       </label>
-      <SaveBar dirty={text !== current} busy={save.isPending} sticky={false} />
+      <SaveBar dirty={text !== current} busy={save.isPending} onSave={submit} sticky={false} />
     </form>
   );
 }

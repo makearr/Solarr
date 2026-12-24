@@ -5,10 +5,12 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t, type MessageKey } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
+import { Failed, ReadFailed } from "@/ui/Failed";
 import { Chip } from "@/ui/Chip";
 import { Dialog } from "@/ui/Dialog";
 import { inputStyle, labelStyle } from "@/ui/form";
 import { showToast } from "@/lib/toast";
+import { problemText } from "@/lib/useNotifications";
 
 type Track = components["schemas"]["SubtitleTrack"];
 
@@ -28,7 +30,7 @@ export function SubtitlesPanel({ workId }: { workId: number }) {
     queryKey: ["work-subtitles", workId],
     queryFn: () => ok(api.GET("/works/{id}/subtitles", { params: { path: { id: workId } } })),
   });
-  if (subtitles.isError) return <p className="text-xs text-danger">{t("subtitles.couldNotRead")}</p>;
+  if (subtitles.isError) return <ReadFailed error={subtitles.error} />;
   const files = subtitles.data?.files ?? [];
   if (files.length === 0) return null;
   return (
@@ -92,7 +94,7 @@ export function SubtitleSearchDialog({ workId, mediaObjectId, onClose }: { workI
       showToast({ tone: "success", message: t("subtitleSearch.done") });
       void queryClient.invalidateQueries({ queryKey: ["work-subtitles", workId] });
     },
-    onError: (error) => showToast({ tone: "error", message: error instanceof Error && error.message.includes("409") ? t("subtitleSearch.taken") : t("subtitleSearch.error") }),
+    onError: (error) => showToast({ tone: "error", message: (error as { status?: number }).status === 409 ? t("subtitleSearch.taken") : problemText(error) }),
   });
   const block = useMutation({
     meta: { handlesErrors: true },
@@ -101,7 +103,7 @@ export function SubtitleSearchDialog({ workId, mediaObjectId, onClose }: { workI
       showToast({ tone: "success", message: t("subtitleSearch.blocked") });
       void search.refetch();
     },
-    onError: () => showToast({ tone: "error", message: t("subtitleSearch.error") }),
+    onError: (error) => showToast({ tone: "error", message: problemText(error) }),
   });
   return (
     <Dialog title={t("subtitleSearch.title")} width="wide" onClose={onClose}>
@@ -123,11 +125,11 @@ export function SubtitleSearchDialog({ workId, mediaObjectId, onClose }: { workI
             <option value="only">{t("subtitleSearch.hearingOnly")}</option>
           </select>
         </label>
-        <Button disabled={!/^[a-z]{2}$/.test(language)} onClick={() => setAsked({ language, forced, hearing })}>
+        <Button busy={search.isFetching} disabled={!/^[a-z]{2}$/.test(language)} onClick={() => setAsked({ language, forced, hearing })}>
           {t("subtitleSearch.search")}
         </Button>
       </div>
-      {search.isError && <p className="mt-2 text-xs text-danger">{t("subtitleSearch.error")}</p>}
+      {search.isError && <Failed error={search.error} className="mt-2 text-xs text-danger">{t("subtitleSearch.error")}</Failed>}
       {search.data && <p className="mt-2 text-xs text-ink-muted">{t("subtitleSearch.ruleUsed", { rule: t(HEARING_RULE[search.data.hearing_impaired_rule]) })}</p>}
       {search.data && search.data.failed_providers.length > 0 && (
         <p className="mt-2 text-xs text-ink-muted">{t("subtitleSearch.failed", { providers: search.data.failed_providers.join(", ") })}</p>

@@ -36,7 +36,7 @@ export function AddAnywhere() {
   const libraryLabel = useLibraryLabel();
   const navigate = useNavigate();
   const opened = useSearch({ strict: false }) as { q?: string; library?: string };
-  const libraries = useLibraries().data ?? [];
+  const libraries = (useLibraries().data ?? []).filter((library) => library.permission !== "read");
   const mediaTypes = useMediaTypes();
   const [query, setQuery] = useState(opened.q ?? "");
   const debounced = useDebouncedValue(query.trim(), 300);
@@ -109,8 +109,9 @@ function TargetResults({ targets, query, limit, onMore }: { targets: Target[]; q
     queries: targets.map((target) => ({
       queryKey: ["work-lookup", target.libraries[0]!.id, target.kind, query, limit],
       placeholderData: (previous: Candidate[] | undefined) => previous,
-      queryFn: () => ok(api.GET("/works/lookup", {
+      queryFn: ({ signal }) => ok(api.GET("/works/lookup", {
         params: { query: { category_id: target.libraries[0]!.id, q: query, kind: target.kind, limit } },
+        signal,
       })),
     })),
   });
@@ -123,7 +124,7 @@ function TargetResults({ targets, query, limit, onMore }: { targets: Target[]; q
       ))}
       {more && (
         <div className="flex justify-center">
-          <Button busy={results.some((result) => result.isFetching)} busyLabel="Searching…" onClick={onMore}>
+          <Button busy={results.some((result) => result.isFetching)} busyLabel={t("identifyAs.searching")} onClick={onMore}>
             {t("addAnywhere.more")}
           </Button>
         </div>

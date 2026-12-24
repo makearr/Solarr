@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { DataTable, type DataColumn } from "@/ui/DataTable";
+import { ReadFailed } from "@/ui/Failed";
 
 type Decision = components["schemas"]["ImportDecisionRecord"];
 type Side = components["schemas"]["ReplacementSide"];
@@ -22,6 +23,7 @@ export function ReplacementHistory({ workId, emptyText }: { workId: number; empt
     queryKey: ["work", workId, "import-decisions"],
     queryFn: () => ok(api.GET("/works/{id}/import-decisions", { params: { path: { id: workId } } })),
   });
+  if (decisions.isError) return <ReadFailed error={decisions.error} />;
   if (!decisions.data) return null;
   if (decisions.data.length === 0) return emptyText ? <p className="text-sm text-ink-muted">{emptyText}</p> : null;
   return (

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
+import { ReadFailed } from "@/ui/Failed";
 import { inputStyle } from "@/ui/form";
 
 import { SafeModeBanner } from "./SafeModeBanner";
@@ -74,7 +75,10 @@ export function Searching() {
     },
   });
 
-  if (!searching.data || !priority.data || !schedules.data) return null;
+  if (!searching.data || !priority.data || !schedules.data) {
+    const unread = searching.error ?? priority.error ?? schedules.error;
+    return unread ? <ReadFailed error={unread} /> : null;
+  }
   return (
     <section className="flex flex-col gap-4">
       <SafeModeBanner />

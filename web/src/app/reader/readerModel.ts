@@ -1,4 +1,5 @@
 import { API_PREFIX } from "@/api/client";
+import { isTyping } from "@/lib/shortcuts";
 
 export type ReaderKind = "comic" | "epub" | "pdf";
 
@@ -43,6 +44,13 @@ export function turn(position: number, count: number, double: boolean, forward: 
 /** Which way an arrow key or a click on the left edge turns: left is forward when reading right to left. */
 export function leftTurnsForward(rightToLeft: boolean): boolean {
   return rightToLeft;
+}
+
+/** Whether a key press is the reader's: not while typing, and not a browser shortcut such as Alt+Left. */
+export function isReaderKey(event: KeyboardEvent): boolean {
+  if (event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) return false;
+  // Space on a focused button presses the button.
+  return !(event.key === " " && event.target instanceof HTMLButtonElement);
 }
 
 /** How far through a comic a page is, 0 to 1. */

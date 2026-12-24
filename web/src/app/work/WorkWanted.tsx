@@ -209,6 +209,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
       {layout !== "list" && (
         <div className="min-h-0 flex-1 overflow-y-auto">
           {works.isLoading && <PageMessage>{t("mediaServers.loading")}</PageMessage>}
+          {works.isError && <PageMessage>{t("workWanted.wantedItemsCouldNot")}</PageMessage>}
           {works.isSuccess && items.length === 0 && page === 0 && (
             <EmptyState icon={<Search aria-hidden className="size-6" />} title={t("workWanted.nothingWanted", { work: words.work ?? "" })} />
           )}

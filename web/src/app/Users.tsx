@@ -20,7 +20,7 @@ import { inputStyle, labelStyle } from "@/ui/form";
 import { MAX_AGE_CHOICES } from "@/lib/ageBadge";
 
 import { Card } from "./SettingsCard";
-import { Failed } from "@/ui/Failed";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 type UserAccount = components["schemas"]["UserAccount"];
 type Role = components["schemas"]["Role"];
@@ -219,6 +219,7 @@ function APIKeysPanel({ userId }: { userId?: number }) {
         </div>
       )}
 
+      {keys.isError && <ReadFailed error={keys.error} />}
       {(keys.data ?? []).length > 0 && (
         <ul className="flex flex-col divide-y divide-border-subtle">
           {(keys.data ?? []).map((key) => (
@@ -233,9 +234,7 @@ function APIKeysPanel({ userId }: { userId?: number }) {
         </ul>
       )}
 
-      {(create.isError || revoke.isError) && (
-        <p className="text-xs text-danger">{t("common.saveFailed")}</p>
-      )}
+      {(create.isError || revoke.isError) && <Failed error={create.error ?? revoke.error}>{t("common.saveFailed")}</Failed>}
 
       <form
         className="flex flex-wrap items-end gap-2"
@@ -332,7 +331,7 @@ function APIKeyRow({
             {" · "}
             <span className={expired ? "text-danger" : undefined}>
               {apiKey.expires_at
-                ? `${expired ? "expired" : "expires"} ${new Date(apiKey.expires_at).toLocaleDateString()}`
+                ? t(expired ? "users.keyExpired" : "users.keyExpires", { date: new Date(apiKey.expires_at).toLocaleDateString() })
                 : t("users.neverExpires")}
             </span>
           </span>
@@ -555,9 +554,7 @@ export function Users({ currentUserId }: { currentUserId: number }) {
     onSuccess: invalidate,
   });
 
-  // Only administrators can read this list at all, so a 403 means the viewer is
-  // not one rather than that something broke.
-  if (users.error !== null) return null;
+  if (users.isError) return <ReadFailed error={users.error} />;
   // A grant covers the whole library, so a further media type of one is not listed apart.
   const libraries = (categories.data ?? []).filter((category) => category.library_id == null);
 

@@ -9,6 +9,7 @@ import type { components } from "@/api/schema";
 import type { MediaTypeInfo } from "@/lib/useMediaTypes";
 import { t, type Vocabulary } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
+import { ReadFailed } from "@/ui/Failed";
 import { Chip } from "@/ui/Chip";
 import { MenuCheck } from "@/ui/MenuCheck";
 import { HeartButton } from "@/ui/HeartButton";
@@ -94,7 +95,7 @@ export function useAllParts(workId: number, group: string | undefined, enabled =
   useEffect(() => {
     if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
-  return { parts: (parts.data?.pages ?? []).flatMap((page) => page.items), loading: parts.isLoading, error: parts.isError };
+  return { parts: (parts.data?.pages ?? []).flatMap((page) => page.items), loading: parts.isLoading, error: parts.error };
 }
 
 /** Where a part's time comes from and when it starts to count as missing, for the reader who doubts it. */
@@ -158,7 +159,7 @@ export function GroupSection({
 }) {
   const [open, setOpen] = useState(initiallyOpen);
   const Chevron = open ? ChevronDown : ChevronRight;
-  const { parts, loading } = useAllParts(workId, group.ref, open);
+  const { parts, loading, error } = useAllParts(workId, group.ref, open);
   return (
     <section className="rounded-lg border border-border-subtle bg-surface">
       <header className="flex items-center gap-3 px-3 py-2">
@@ -190,9 +191,10 @@ export function GroupSection({
       </header>
       {open && (
         <div className="border-t border-border-subtle">
+          {error !== null && <div className="px-3 py-2"><ReadFailed error={error} /></div>}
           {loading ? (
             <p className="px-3 py-2 text-xs text-ink-muted">{t("work.loading")}</p>
-          ) : (
+          ) : (error === null || parts.length > 0) && (
             <PartTable parts={parts} group={group} categoryId={categoryId} info={info} words={words} actions={actions} focusRef={focusRef} />
           )}
         </div>

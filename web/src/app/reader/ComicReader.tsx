@@ -8,7 +8,7 @@ import { t } from "@/lib/i18n";
 import { usePreference } from "@/lib/usePreference";
 import { Button } from "@/ui/Button";
 
-import { leftTurnsForward, pageUrl, progressOf, spreadAt, turn } from "./readerModel";
+import { isReaderKey, leftTurnsForward, pageUrl, progressOf, spreadAt, turn } from "./readerModel";
 import { useReadingPosition } from "./useReadingPosition";
 
 /** Our own page reader for cbz, cbr, cb7 and cbt: the server streams the pages in reading order; right to left for manga,
@@ -51,7 +51,7 @@ export function ComicReader({ mediaObjectId, rightToLeftDefault }: { mediaObject
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLElement && ["INPUT", "SELECT", "TEXTAREA"].includes(event.target.tagName)) return;
+      if (!isReaderKey(event)) return;
       if (event.key === "ArrowRight") go(!leftTurnsForward(rightToLeft));
       else if (event.key === "ArrowLeft") go(leftTurnsForward(rightToLeft));
       else if (event.key === " " || event.key === "PageDown") go(true);

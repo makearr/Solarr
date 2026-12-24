@@ -41,8 +41,6 @@ async function redirectToLibrary(categoryId: string) {
   );
 }
 
-/** Search-and-add is a per-media-type screen: series for a TV library, albums and artists for music. */
-
 /** A library's level by the entity it lists, one screen per entity for every media type (R1.6). */
 function LevelForLibrary() {
   const { categoryId, level } = useParams({ strict: false }) as { categoryId: string; level: string };
@@ -340,8 +338,8 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/webhooks", component: lazyRouteComponent(() => import("./Webhooks"), "Webhooks") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/media-servers", component: lazyRouteComponent(() => import("./MediaServers"), "MediaServers") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/arr", component: lazyRouteComponent(() => import("./ArrImport"), "ArrImport") }),
-  // Activity holds History and Jobs, as Lidarr's holds Queue and History (2026-09-25).
   createRoute({ getParentRoute: () => rootRoute, path: "/quality-profiles", component: lazyRouteComponent(() => import("./QualityProfileEditor"), "QualityProfilesPage") }),
+  // Activity holds History and Jobs, as Lidarr's holds Queue and History (2026-09-25).
   createRoute({ getParentRoute: () => rootRoute, path: "/activity/queue", component: Queue }),
   createRoute({ getParentRoute: () => rootRoute, path: "/activity/history", component: History }),
   createRoute({ getParentRoute: () => rootRoute, path: "/activity/notifications", component: lazyRouteComponent(() => import("./Notifications"), "Notifications") }),
@@ -375,7 +373,10 @@ const routes = [
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/settings/about",
-    beforeLoad: () => window.location.replace("/about"),
+    // Hovering a link preloads its route; only opening it may leave the page.
+    beforeLoad: ({ preload }) => {
+      if (!preload) window.location.replace("/about");
+    },
     component: () => null,
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/general", component: lazyRouteComponent(() => import("./Settings"), "GeneralSettings") }),

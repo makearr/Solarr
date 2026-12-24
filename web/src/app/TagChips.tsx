@@ -19,12 +19,17 @@ function parseChips(value: string): number[] {
  *  labels. */
 export function orderedTags(tags: readonly TagNode[], genreTree: string): { tag: TagNode; depth: number }[] {
   const mine = tags.filter((tag) => genreTree === "*" || tag.genre_tree === genreTree || tag.genre_tree === "");
+  const ids = new Set(mine.map((tag) => tag.id));
   const children = new Map<number, TagNode[]>();
   const roots: TagNode[] = [];
   for (const tag of mine) {
-    if (tag.parent_id && mine.some((other) => other.id === tag.parent_id)) {
-      children.set(tag.parent_id, [...(children.get(tag.parent_id) ?? []), tag]);
-    } else roots.push(tag);
+    if (!tag.parent_id || !ids.has(tag.parent_id)) {
+      roots.push(tag);
+      continue;
+    }
+    const siblings = children.get(tag.parent_id);
+    if (siblings) siblings.push(tag);
+    else children.set(tag.parent_id, [tag]);
   }
   const out: { tag: TagNode; depth: number }[] = [];
   const walk = (nodes: TagNode[], depth: number) => {

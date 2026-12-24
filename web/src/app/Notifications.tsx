@@ -2,6 +2,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useNow } from "@/lib/useNow";
 import { Link } from "@tanstack/react-router";
 import { EmptyState } from "@/ui/EmptyState";
+import { Failed } from "@/ui/Failed";
 import { PageHeader } from "@/ui/PageHeader";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Bell, CheckCircle2, XCircle , BellOff } from "lucide-react";
@@ -54,7 +55,7 @@ function useNotificationCentre() {
   const history = useQuery({
     queryKey: ["history", "notifications"],
     queryFn: async () => {
-      const { data, error } = await api.GET("/history", { params: { query: { limit: 100 } } });
+      const { data, error } = await api.GET("/history", { params: { query: { limit: 100, outcomes: true } } });
       if (error) throw error;
       return data.items;
     },
@@ -62,8 +63,8 @@ function useNotificationCentre() {
   });
   const warnings = (health.data ?? []).filter((check) => check.link == null || isTierVisible(tier, pageTier(check.link)));
   const cutoff = now - WEEK_MS;
-  const events = (history.data ?? []).filter((item) => item.kind !== "grabbed" && new Date(item.at).getTime() >= cutoff);
-  return { warnings, events, loading: health.isLoading || history.isLoading };
+  const events = (history.data ?? []).filter((item) => new Date(item.at).getTime() >= cutoff);
+  return { warnings, events, loading: health.isLoading || history.isLoading, healthError: health.error, historyError: history.error };
 }
 
 /** The header's bell: a count of standing warnings plus failures this browser has not looked at yet. */
@@ -134,7 +135,7 @@ export function NotificationBell() {
 }
 
 export function Notifications() {
-  const { warnings, events, loading } = useNotificationCentre();
+  const { warnings, events, loading, healthError, historyError } = useNotificationCentre();
   const [seen] = useState(readSeen);
   // Opening the centre is looking at it: the bell clears, the list keeps what it showed.
   useEffect(() => {
@@ -154,7 +155,8 @@ export function Notifications() {
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium">{t("notifications.warnings")}</h2>
         {loading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
-        {!loading && warnings.length === 0 && (
+        {healthError !== null && <Failed error={healthError}>{t("notifications.checksFailed")}</Failed>}
+        {!loading && healthError === null && warnings.length === 0 && (
           <p className="flex items-center gap-2 text-sm text-ink-muted">
             <CheckCircle2 aria-hidden className="size-4 text-ok" />
             {t("notifications.noProblems")}
@@ -184,7 +186,8 @@ export function Notifications() {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium">{t("notifications.lastWeek")}</h2>
-        {!loading && events.length === 0 && <EmptyState icon={<BellOff aria-hidden className="size-6" />} title={t("notifications.noEvents")} />}
+        {historyError !== null && <Failed error={historyError}>{t("history.readFailed")}</Failed>}
+        {!loading && historyError === null && events.length === 0 && <EmptyState icon={<BellOff aria-hidden className="size-6" />} title={t("notifications.noEvents")} />}
         <ul className="flex flex-col gap-1">
           {events.map((item) => (
             <li

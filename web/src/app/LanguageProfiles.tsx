@@ -100,7 +100,7 @@ export function LanguageProfiles() {
           )}
         </ul>
       ) : (
-        !profiles.isLoading && (
+        profiles.data && (
           <p className="rounded-lg border border-border-subtle bg-surface p-3 text-xs text-ink-muted">
             {t("languageProfiles.noLanguageProfileExists")}
           </p>

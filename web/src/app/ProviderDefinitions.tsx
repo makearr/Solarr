@@ -11,7 +11,8 @@ import { Button } from "@/ui/Button";
 import { Chip, type ChipTone } from "@/ui/Chip";
 import { Dialog } from "@/ui/Dialog";
 import { SubTabs } from "@/ui/SubTabs";
-import { Failed } from "@/ui/Failed";
+import { useConfirm } from "@/ui/useConfirm";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 type Kind = components["schemas"]["ProviderDefinitionKind"];
 type Definition = components["schemas"]["ProviderDefinition"];
@@ -84,6 +85,14 @@ function DefinitionTable({ kind }: { kind: Kind }) {
     },
     onSuccess: refresh,
   });
+  const { ask, dialog } = useConfirm();
+  const askRemove = (definition: Definition) =>
+    ask({
+      title: t("providerDefs.removeTitle", { name: definition.name }),
+      consequence: t(definition.origin === "override" ? "providerDefs.revertBody" : "providerDefs.removeBody"),
+      confirmLabel: definition.origin === "override" ? t("providerDefs.revert") : t("providerDefs.remove"),
+      run: () => act.mutate({ name: "remove", definition }),
+    });
   const open = useMutation({
     mutationFn: async (definition: Definition) => ({ definition, text: (await ok(api.GET("/provider-definitions/{kind}/{key}", { params: { path: { kind, key: definition.key } } }))).text }),
     onSuccess: setEditing,
@@ -137,7 +146,8 @@ function DefinitionTable({ kind }: { kind: Kind }) {
       </div>
       {(act.isError || open.isError) && <p className="text-xs text-danger">{t("providerDefs.saveFailed")}</p>}
       <div ref={scrollRef} className="h-[min(60vh,40rem)] overflow-y-auto rounded-md border border-border-subtle">
-        {rows.length === 0 && !list.isPending && <p className="p-4 text-sm text-ink-muted">{t("providerDefs.empty")}</p>}
+        {list.isError && <ReadFailed error={list.error} />}
+        {rows.length === 0 && list.isSuccess && <p className="p-4 text-sm text-ink-muted">{t("providerDefs.empty")}</p>}
         <div className="relative" style={{ height: virtualizer.getTotalSize() }}>
           {virtualizer.getVirtualItems().map((item) => {
             const row = rows[item.index];
@@ -172,12 +182,12 @@ function DefinitionTable({ kind }: { kind: Kind }) {
                     {custom ? t("providerDefs.edit") : t("providerDefs.copy")}
                   </Button>
                   {custom && row.state !== "error" && (
-                    <Button variant="danger" onClick={() => act.mutate({ name: "remove", definition: row })}>
+                    <Button variant="danger" onClick={() => askRemove(row)}>
                       {row.origin === "override" ? t("providerDefs.revert") : t("providerDefs.remove")}
                     </Button>
                   )}
                   {row.state === "error" && (
-                    <Button variant="danger" onClick={() => act.mutate({ name: "remove", definition: row })}>
+                    <Button variant="danger" onClick={() => askRemove(row)}>
                       {t("providerDefs.remove")}
                     </Button>
                   )}
@@ -212,6 +222,7 @@ function DefinitionTable({ kind }: { kind: Kind }) {
           </ul>
         </Dialog>
       )}
+      {dialog}
       {testing && <TestDialog kind={kind} definition={testing} onClose={() => setTesting(undefined)} />}
       {keys && <KeysDialog kind={kind} definition={keys} onClose={() => setKeys(undefined)} onSaved={() => void refresh()} />}
     </div>

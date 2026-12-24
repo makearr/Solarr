@@ -10,6 +10,7 @@ import { t } from "@/lib/i18n";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
+import { ReadFailed } from "@/ui/Failed";
 
 import { PageHeader } from "@/ui/PageHeader";
 import { formatBytes } from "@/lib/format";
@@ -78,7 +79,7 @@ export function WatchedPage() {
     if (!next.delete(id)) next.add(id);
     setChosen(next);
   };
-  const allChosen = rows.length > 0 && chosen.size === rows.length;
+  const allChosen = rows.length > 0 && rows.every((row) => chosen.has(row.work_id));
 
   if (!administrator) {
     return (
@@ -99,7 +100,7 @@ export function WatchedPage() {
             min={0}
             max={3650}
             value={days}
-            onChange={(event) => void navigate({ to: ".", search: (prev: Record<string, unknown>) => ({ ...prev, days: event.target.value === "" ? undefined : Number(event.target.value) }) })}
+            onChange={(event) => void navigate({ to: ".", replace: true, search: (prev: Record<string, unknown>) => ({ ...prev, days: event.target.value === "" ? undefined : Number(event.target.value) }) })}
             className="w-20 rounded-md border border-border-subtle bg-surface px-2 py-1"
           />
         </label>
@@ -154,7 +155,7 @@ export function WatchedPage() {
           consequence={
             preview.data
               ? `${t("watched.consequence", { works: preview.data.works, files: preview.data.files, size: formatBytes(preview.data.bytes) })} ${unmonitor ? t("watched.consequenceUnmonitored") : t("watched.consequenceMonitored")}`
-              : "…"
+              : preview.isError ? "" : "…"
           }
           confirmLabel={unmonitor ? t("watched.recycleUnmonitor") : t("watched.recycle")}
           danger
@@ -162,7 +163,9 @@ export function WatchedPage() {
           disabled={!preview.data}
           onCancel={() => setAsking(false)}
           onConfirm={() => recycle.mutate()}
-        />
+        >
+          {preview.isError && <ReadFailed error={preview.error} />}
+        </ConfirmDialog>
       )}
     </div>
   );

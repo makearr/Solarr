@@ -2,16 +2,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 
-import { api } from "@/api/client";
+import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { ListTable, type Column } from "@/list/ListTable";
 import { useLibraryList } from "@/list/useLibraryList";
 import { useRouteView } from "@/list/useRouteView";
-import { t, type MessageKey } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { lastErrorText, reasonText } from "@/lib/transcodeReason";
+import { TRANSCODE_STATES, invalidateTranscodes } from "@/lib/transcodes";
 import { problemText } from "@/lib/useNotifications";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
+import { ReadFailed } from "@/ui/Failed";
 import { inputStyle, labelStyle } from "@/ui/form";
 
 import { useConfirm } from "@/ui/useConfirm";
@@ -21,14 +23,6 @@ type Item = components["schemas"]["TranscodeItem"];
 type StreamPlan = { index: number; type: string; action: string; reason?: string; codec?: string; language?: string };
 
 const FILTER_KEYS: readonly string[] = ["state", "library", "q"];
-const STATES = [
-  ["needed", "transcode.needed"],
-  ["running", "transcode.running"],
-  ["done", "transcode.done"],
-  ["not_needed", "transcode.notNeeded"],
-  ["failed", "transcode.failed"],
-  ["blocked", "transcode.blocked"],
-] as const satisfies readonly (readonly [string, MessageKey])[];
 
 const quietButton = "rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink";
 
@@ -39,7 +33,7 @@ const SORTS = ["path", "state", "size", "attempts"] as const;
 export function TranscodeFiles() {
   const { ask, dialog } = useConfirm();
   const queryClient = useQueryClient();
-  const libraries = useQuery({ queryKey: ["transcode-summary"], queryFn: async () => (await api.GET("/transcode/summary")).data });
+  const libraries = useQuery({ queryKey: ["transcode-summary"], queryFn: () => ok(api.GET("/transcode/summary")) });
   const [detail, setDetail] = useState<Item | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [notice, setNotice] = useState("");
@@ -80,8 +74,7 @@ export function TranscodeFiles() {
     },
     onSuccess: () => {
       list.clearSelection();
-      void queryClient.invalidateQueries({ queryKey: ["transcode-summary"] });
-      void queryClient.invalidateQueries({ queryKey: ["transcode-files"] });
+      invalidateTranscodes(queryClient);
     },
   });
   const retryOne = useMutation({
@@ -90,8 +83,7 @@ export function TranscodeFiles() {
       if (error) throw error;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["transcode-summary"] });
-      void queryClient.invalidateQueries({ queryKey: ["transcode-files"] });
+      invalidateTranscodes(queryClient);
     },
   });
   const restore = useMutation({
@@ -103,8 +95,7 @@ export function TranscodeFiles() {
     onSuccess: () => {
       setFailure("");
       setNotice(t("transcode.files.restored"));
-      void queryClient.invalidateQueries({ queryKey: ["transcode-summary"] });
-      void queryClient.invalidateQueries({ queryKey: ["transcode-files"] });
+      invalidateTranscodes(queryClient);
     },
   });
   const columns: readonly Column<Item>[] = [
@@ -185,7 +176,7 @@ export function TranscodeFiles() {
       <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle p-3">
         <select aria-label={t("transcode.files.state")} className={`${inputStyle} text-xs`} value={list.query.filters.state ?? ""} onChange={(event) => list.filterBy("state", event.target.value)}>
           <option value="">{t("transcode.files.anyState")}</option>
-          {STATES.map(([state, label]) => (
+          {TRANSCODE_STATES.map(([state, label]) => (
             <option key={state} value={state}>
               {t(label)}
             </option>
@@ -243,8 +234,7 @@ export function TranscodeFiles() {
           onDone={() => {
             setRetrying(false);
             list.clearSelection();
-            void queryClient.invalidateQueries({ queryKey: ["transcode-summary"] });
-            void queryClient.invalidateQueries({ queryKey: ["transcode-files"] });
+            invalidateTranscodes(queryClient);
           }}
         />
       )}
@@ -254,24 +244,25 @@ export function TranscodeFiles() {
 
 function StateBadge({ item }: { item: Item }) {
   const tone = item.state === "failed" || item.state === "blocked" ? "text-danger" : item.state === "done" ? "text-ok" : item.state === "running" ? "text-accent" : "text-ink-muted";
-  const label = STATES.find(([state]) => state === item.state)?.[1];
+  const label = TRANSCODE_STATES.find(([state]) => state === item.state)?.[1];
   return <span className={tone}>{label ? t(label) : item.state}</span>;
 }
 
 function DetailDialog({ id, onClose }: { id: number; onClose: () => void }) {
-  const item = useQuery({ queryKey: ["transcode-item", id], queryFn: async () => (await api.GET("/transcode/items/{media_object_id}", { params: { path: { media_object_id: id } } })).data });
+  const item = useQuery({ queryKey: ["transcode-item", id], queryFn: () => ok(api.GET("/transcode/items/{media_object_id}", { params: { path: { media_object_id: id } } })) });
   const plan = item.data?.plan as { video?: StreamPlan[]; audio?: StreamPlan[]; subtitles?: StreamPlan[]; dropped?: StreamPlan[]; container?: string } | undefined;
   const streams = plan ? [...(plan.video ?? []), ...(plan.audio ?? []), ...(plan.subtitles ?? []), ...(plan.dropped ?? [])] : [];
   return (
     <Dialog title={item.data?.path ?? ""} width="wide" onClose={onClose} closeLabel={t("transcode.retryWith.close")}>
-      <div className="flex flex-col gap-3 text-sm">
+      {item.isError && <ReadFailed error={item.error} />}
+      {item.data && <div className="flex flex-col gap-3 text-sm">
         <section>
           <h3 className="text-xs font-medium text-ink-muted">{t("transcode.plan.reasons")}</h3>
           <ul className="list-disc pl-5">
-            {item.data?.reasons.map((reason, index) => (
+            {item.data.reasons.map((reason, index) => (
               <li key={index}>{reasonText(reason)}</li>
             ))}
-            {item.data && (item.data.last_error || item.data.failure_code) && <li className="text-danger">{lastErrorText(item.data.last_error || item.data.failure_code || "")}</li>}
+            {(item.data.last_error || item.data.failure_code) && <li className="text-danger">{lastErrorText(item.data.last_error || item.data.failure_code || "")}</li>}
           </ul>
         </section>
         <section>
@@ -296,7 +287,7 @@ function DetailDialog({ id, onClose }: { id: number; onClose: () => void }) {
             </table>
           )}
         </section>
-      </div>
+      </div>}
     </Dialog>
   );
 }
@@ -333,7 +324,7 @@ function RetryDialog({ selection, onClose, onDone }: { selection: Selection; onC
     }, preview);
   const count = useQuery({
     queryKey: ["transcode-retry-preview", selection, quality, bitrate, preset, engine],
-    queryFn: async () => (await api.POST("/transcode/items/retry", { body: body(true) })).data,
+    queryFn: () => ok(api.POST("/transcode/items/retry", { body: body(true) })),
   });
   const go = useMutation({
     mutationFn: async () => {
@@ -388,6 +379,7 @@ function RetryDialog({ selection, onClose, onDone }: { selection: Selection; onC
         <p role="status" className="text-sm">
           {count.data ? t("transcode.retryWith.count", { count: count.data.count }) : ""}
         </p>
+        {count.isError && <ReadFailed error={count.error} />}
       </div>
     </Dialog>
   );
