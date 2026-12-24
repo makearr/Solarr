@@ -6174,12 +6174,27 @@ paths:
         dispatch here is a user's own explicit action (ADR-12's own "user
         request: never paused"), since nothing automatic calls this until
         stage 6's planner exists.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                parts:
+                  type: array
+                  maxItems: 200
+                  description: >-
+                    Which parts the release holds, the parts of one of the choices of its "ambiguous_numbering" rejection;
+                    the import places its files there. Absent, the import decides, and asks in Review when it cannot.
+                  items: { type: string }
       responses:
         "200":
           description: The acquisition this dispatch created.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Acquisition" }
+        "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409":
@@ -19076,6 +19091,21 @@ components:
         field: { type: string }
         wanted: { type: string }
         got: { type: string }
+        choices:
+          type: array
+          description: What a person may answer the refusal with, for rule "ambiguous_numbering"; absent when there is nothing to choose.
+          items: { $ref: "#/components/schemas/PartChoice" }
+
+    PartChoice:
+      type: object
+      description: One thing a release may hold.
+      required: [label, parts]
+      properties:
+        label: { type: string, description: "The parts as a person reads them, such as S01E03 and its title." }
+        parts:
+          type: array
+          description: The parts' media refs, as candidates/{decisionId}/send takes them.
+          items: { type: string }
 
     Deferral:
       type: object

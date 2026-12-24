@@ -185,8 +185,9 @@ func TestASeasonPackIsTakenByTheSeriesOwnOrder(t *testing.T) {
 func TestAnAmbiguityCarriesBothEpisodesAsDataAndChoices(t *testing.T) {
 	numbers := newNumbering(dvdEpisodes())
 	rivals := [][]Key{{{1, 1}}, {{1, 3}}}
-	want := model.Rejection{Rule: model.RuleAmbiguousNumbering, Field: "episode", Wanted: `S01E01 "Harbor Lights"`, Got: `S01E03 "The Long Tide"`}
-	if got := numbers.ambiguity(rivals); got != want {
+	want := model.Rejection{Rule: model.RuleAmbiguousNumbering, Field: "episode", Wanted: `S01E01 "Harbor Lights"`, Got: `S01E03 "The Long Tide"`,
+		Choices: []model.PartChoice{{Label: `S01E01 "Harbor Lights"`, Parts: []string{"s01:e01"}}, {Label: `S01E03 "The Long Tide"`, Parts: []string{"s01:e03"}}}}
+	if got := numbers.ambiguity(rivals); !reflect.DeepEqual(got, want) {
 		t.Errorf("rejection = %+v, want %+v", got, want)
 	}
 	choices := numbers.choices("1234", rivals)

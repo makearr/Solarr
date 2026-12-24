@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -38,11 +39,12 @@ type fakeCandidateSearcher struct {
 	grabResult           apiserver.GrabResult
 	lastSendWorkID       int64
 	lastSendDecisionID   int64
+	lastSendParts        []string
 }
 
-func (f *fakeCandidateSearcher) SendCandidate(_ context.Context, workID int64, scope apiserver.SearchScope, decisionID int64) (apiserver.Acquisition, error) {
+func (f *fakeCandidateSearcher) SendCandidate(_ context.Context, workID int64, scope apiserver.SearchScope, decisionID int64, parts []string) (apiserver.Acquisition, error) {
 	f.lastSendWorkID, f.lastScope = workID, scope
-	f.lastSendDecisionID = decisionID
+	f.lastSendDecisionID, f.lastSendParts = decisionID, parts
 	return f.acquisition, f.sendErr
 }
 
@@ -283,6 +285,21 @@ func TestSendCandidate_ReturnsTheCreatedAcquisition(t *testing.T) {
 	}
 	if body.DownloadClientRef != "nzo-123" || body.State != "QUEUED" {
 		t.Errorf("body = %+v, want nzo-123/QUEUED", body)
+	}
+}
+
+func TestSendCandidate_PassesTheChosenPartsOn(t *testing.T) {
+	fixture, cookies := searchableWorkFixture(t, settings.PermissionManage)
+	recorder := fixture.do(authedPost(t, cookies, "/api/v1/works/42/candidates/7/send", `{"parts":["s01:e03"]}`))
+	if recorder.Code != http.StatusOK || !slices.Equal(fixture.candidateSearcher.lastSendParts, []string{"s01:e03"}) {
+		t.Errorf("status = %d, parts = %v; want 200 and the chosen part", recorder.Code, fixture.candidateSearcher.lastSendParts)
+	}
+	fixture.candidateSearcher.sendErr = apiserver.ErrInvalidChoice
+	if recorder := fixture.do(authedPost(t, cookies, "/api/v1/works/42/candidates/7/send", `{"parts":["s09:e09"]}`)); recorder.Code != http.StatusBadRequest {
+		t.Errorf("parts nobody offered = %d, want 400", recorder.Code)
+	}
+	if recorder := fixture.do(authedPost(t, cookies, "/api/v1/works/42/candidates/7/send", `{"parts":3}`)); recorder.Code != http.StatusBadRequest {
+		t.Errorf("a malformed body = %d, want 400", recorder.Code)
 	}
 }
 

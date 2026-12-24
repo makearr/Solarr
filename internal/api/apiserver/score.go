@@ -143,7 +143,7 @@ func decisionView(decision model.Decision) gen.Decision {
 		view.Components[i] = gen.ScoreComponent{Rule: component.Rule, Label: component.Label, Delta: float32(component.Delta)}
 	}
 	for i, rejection := range decision.Rejections {
-		view.Rejections[i] = gen.Rejection{Rule: rejection.Rule, Field: rejection.Field, Wanted: rejection.Wanted, Got: rejection.Got}
+		view.Rejections[i] = rejectionView(rejection)
 	}
 	for i, deferral := range decision.Deferrals {
 		view.Deferrals[i] = gen.Deferral{Reason: deferral.Reason}

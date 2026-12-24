@@ -242,11 +242,17 @@ func (n numbering) readingLabel(reading []Key) string {
 
 // ambiguity is the refusal of a name whose numbers mean different episodes, the readings as data.
 func (n numbering) ambiguity(rivals [][]Key) model.Rejection {
-	others := make([]string, len(rivals)-1)
-	for index, reading := range rivals[1:] {
-		others[index] = n.readingLabel(reading)
+	labels, choices := make([]string, len(rivals)), make([]model.PartChoice, len(rivals))
+	for index, reading := range rivals {
+		labels[index] = n.readingLabel(reading)
+		choices[index] = model.PartChoice{Label: labels[index], Parts: make([]string, len(reading))}
+		for at, key := range reading {
+			choices[index].Parts[at] = MediaRef(key.Season, key.Number)
+		}
 	}
-	return model.Rejection{Rule: model.RuleAmbiguousNumbering, Field: "episode", Wanted: n.readingLabel(rivals[0]), Got: strings.Join(others, " or ")}
+	return model.Rejection{
+		Rule: model.RuleAmbiguousNumbering, Field: "episode", Wanted: labels[0], Got: strings.Join(labels[1:], " or "), Choices: choices,
+	}
 }
 
 // choices are the readings as Review candidates, each naming its episodes so that picking one places the file there.

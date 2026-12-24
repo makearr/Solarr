@@ -1,8 +1,12 @@
+import { useState } from "react";
+
 import { t } from "@/lib/i18n";
 import type { components } from "@/api/schema";
 
 import { candidateSummary, describeDeferral } from "./candidateSummary";
 import { formatBytes } from "@/lib/format";
+import { Button } from "@/ui/Button";
+import { Dialog } from "@/ui/Dialog";
 
 /** The kinds of claim a media type's reader names, worded here. */
 const CLAIM_LABELS: Record<string, () => string> = {
@@ -14,6 +18,12 @@ const CLAIM_LABELS: Record<string, () => string> = {
 };
 
 type CandidateDecision = components["schemas"]["CandidateDecision"];
+
+/** One release to send; parts say which of its possible episodes it is, absent when nobody was asked or knew. */
+export interface SendRequest {
+  decisionId: number;
+  parts?: string[];
+}
 
 /** The latest search's releases, best first, each sendable: the album page and Wanted's
  *  interactive search (F16). */
@@ -28,13 +38,14 @@ export function CandidateList({
 }: {
   decisions: CandidateDecision[];
   loading: boolean;
-  onSend: (decisionId: number) => void;
+  onSend: (decisionId: number, parts?: string[]) => void;
   sendPendingId: number | undefined;
   sendError: number | undefined;
   /** The server's own reason, e.g. the download client refusing the release. */
   sendErrorDetail?: string;
   onBlocklist?: (decisionId: number) => void;
 }) {
+  const [asking, setAsking] = useState<CandidateDecision>();
   if (loading) return <p className="text-xs text-ink-muted">{t("mediaServers.loading")}</p>;
   if (decisions.length === 0) {
     return <p className="text-xs text-ink-muted">{t("candidates.empty")}</p>;
@@ -81,7 +92,7 @@ export function CandidateList({
             {sendable(decision) && !decision.blocklisted && !decision.no_client && (
               <button
                 type="button"
-                onClick={() => onSend(decision.id)}
+                onClick={() => (choicesOf(decision).length > 0 ? setAsking(decision) : onSend(decision.id))}
                 disabled={sendPendingId === decision.id}
                 className="shrink-0 rounded-md border border-border-subtle px-2 py-0.5 text-xs
                            text-ink-muted hover:text-ink disabled:opacity-50"
@@ -136,8 +147,41 @@ export function CandidateList({
         </li>
       ))}
       </ul>
+      {asking && (
+        <WhichPart
+          decision={asking}
+          onClose={() => setAsking(undefined)}
+          onPick={(parts) => {
+            setAsking(undefined);
+            onSend(asking.id, parts);
+          }}
+        />
+      )}
     </div>
   );
+}
+
+/** Asks which of the parts its numbers fit a release is, before it is sent. */
+function WhichPart({ decision, onPick, onClose }: { decision: CandidateDecision; onPick: (parts?: string[]) => void; onClose: () => void }) {
+  return (
+    <Dialog title={t("candidateList.whichIsIt")} description={t("candidateList.whichIsItHelp")} onClose={onClose}>
+      <p className="mb-2 break-all font-mono text-xs">{decision.title}</p>
+      <div className="flex flex-col items-stretch gap-2">
+        {choicesOf(decision).map((choice) => (
+          <Button key={choice.parts.join()} onClick={() => onPick(choice.parts)}>
+            {choice.label}
+          </Button>
+        ))}
+        <Button title={t("candidateList.notSureHelp")} onClick={() => onPick()}>
+          {t("candidateList.notSure")}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
+function choicesOf(decision: CandidateDecision) {
+  return decision.rejections.flatMap((rejection) => rejection.choices ?? []);
 }
 
 const AMBIGUOUS = "ambiguous_numbering";

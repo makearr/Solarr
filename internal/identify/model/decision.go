@@ -88,7 +88,17 @@ type ScoreComponent struct {
 
 // Rejection is one failed gate, as data rather than a formatted string -- the UI
 // formats it, the API can filter on it, and it survives translation (ADR-10).
-type Rejection struct{ Rule, Field, Wanted, Got string }
+type Rejection struct {
+	Rule, Field, Wanted, Got string
+	// Choices are what a person may answer the refusal with (RuleAmbiguousNumbering); nil when nothing is to choose.
+	Choices []PartChoice `json:",omitempty"`
+}
+
+// PartChoice is one thing a release may hold: the media refs of its parts and how a person reads them.
+type PartChoice struct {
+	Label string
+	Parts []string
+}
 
 // RuleNotAnUpgrade turns away a file which does not strictly beat the owned one it would replace.
 const RuleNotAnUpgrade = "not_an_upgrade"

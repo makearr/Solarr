@@ -4,7 +4,7 @@ import { api, ok } from "@/api/client";
 import { t } from "@/lib/i18n";
 import { Dialog } from "@/ui/Dialog";
 
-import { CandidateList } from "./CandidateList";
+import { CandidateList, type SendRequest } from "./CandidateList";
 import { IndexerProblems } from "./IndexerProblems";
 
 /** What of a work a search is for: one group by its ref (a season), one part by its id, or the work's own item. */
@@ -27,9 +27,9 @@ export function InteractiveSearchResults({ workId, scope = {}, onSent }: { workI
   });
   const send = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: async (decisionId: number) => {
+    mutationFn: async ({ decisionId, parts }: SendRequest) => {
       await ok(api.POST("/works/{id}/candidates/{decisionId}/send", {
-        params: { path: { id: workId, decisionId }, query },
+        params: { path: { id: workId, decisionId }, query }, body: parts && { parts },
       }));
     },
     onSuccess: () => {
@@ -48,9 +48,9 @@ export function InteractiveSearchResults({ workId, scope = {}, onSent }: { workI
         <CandidateList
           decisions={found.data?.decisions ?? []}
           loading={found.isLoading}
-          onSend={(decisionId) => send.mutate(decisionId)}
-          sendPendingId={send.isPending ? send.variables : undefined}
-          sendError={send.isError ? send.variables : undefined}
+          onSend={(decisionId, parts) => send.mutate({ decisionId, parts })}
+          sendPendingId={send.isPending ? send.variables.decisionId : undefined}
+          sendError={send.isError ? send.variables.decisionId : undefined}
           sendErrorDetail={send.isError ? (send.error as { detail?: string }).detail : undefined}
         />
       )}

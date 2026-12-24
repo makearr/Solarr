@@ -142,8 +142,9 @@ type CandidateSearcher interface {
 	SearchCutoffUnmet(ctx context.Context, categoryID int64) (duplicate bool, err error)
 	// GrabWork is the automatic search of the scope: search, then send the best release.
 	GrabWork(ctx context.Context, workID int64, scope SearchScope) (GrabResult, error)
-	// SendCandidate is ADR-57's acquire.send: dispatch decisionID, which must be the scope's and ACCEPT.
-	SendCandidate(ctx context.Context, workID int64, scope SearchScope, decisionID int64) (Acquisition, error)
+	// SendCandidate is ADR-57's acquire.send: dispatch decisionID, which must be the scope's and ACCEPT, or refused only
+	// for which parts it holds; parts is the person's answer to that, ErrInvalidChoice when it was not offered.
+	SendCandidate(ctx context.Context, workID int64, scope SearchScope, decisionID int64, parts []string) (Acquisition, error)
 	// BlocklistCandidate never offers decisionID's release again (section 10.11).
 	BlocklistCandidate(ctx context.Context, workID int64, scope SearchScope, decisionID int64) error
 }
@@ -289,7 +290,12 @@ func (s *Server) sendCandidate(w http.ResponseWriter, r *http.Request, id, decis
 	if !s.workPermitted(w, r, access, id, actionLevels[actionSendCandidate]) || s.refuseUnsearched(w, r, id) {
 		return
 	}
-	acquisition, err := s.candidateSearcher.SendCandidate(r.Context(), id, scope, decisionID)
+	var body gen.SendCandidateJSONRequestBody
+	if err := decodeOptionalJSONBody(w, r, &body, maxUserBody); err != nil {
+		s.badRequest(w, "expected a JSON object with parts, or no body")
+		return
+	}
+	acquisition, err := s.candidateSearcher.SendCandidate(r.Context(), id, scope, decisionID, derefOr(body.Parts, nil))
 	if err != nil {
 		writeCandidateSearchError(w, s, err)
 		return
@@ -499,6 +505,18 @@ func acquisitionView(acquisition Acquisition) gen.Acquisition {
 	return view
 }
 
+func rejectionView(rejection model.Rejection) gen.Rejection {
+	view := gen.Rejection{Rule: rejection.Rule, Field: rejection.Field, Wanted: rejection.Wanted, Got: rejection.Got}
+	if len(rejection.Choices) > 0 {
+		choices := make([]gen.PartChoice, len(rejection.Choices))
+		for index, choice := range rejection.Choices {
+			choices[index] = gen.PartChoice{Label: choice.Label, Parts: choice.Parts}
+		}
+		view.Choices = &choices
+	}
+	return view
+}
+
 func candidateDecisionView(decision CandidateDecision) gen.CandidateDecision {
 	components := make([]gen.ScoreComponent, len(decision.Components))
 	for index, component := range decision.Components {
@@ -508,9 +526,7 @@ func candidateDecisionView(decision CandidateDecision) gen.CandidateDecision {
 	}
 	rejections := make([]gen.Rejection, len(decision.Rejections))
 	for index, rejection := range decision.Rejections {
-		rejections[index] = gen.Rejection{
-			Rule: rejection.Rule, Field: rejection.Field, Wanted: rejection.Wanted, Got: rejection.Got,
-		}
+		rejections[index] = rejectionView(rejection)
 	}
 	deferrals := make([]gen.Deferral, len(decision.Deferrals))
 	for index, deferral := range decision.Deferrals {

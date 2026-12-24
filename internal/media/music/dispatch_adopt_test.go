@@ -80,7 +80,7 @@ func TestDispatch_ATorrentTheClientAlreadyHoldsInOurCategoryIsAdopted(t *testing
 	}
 	client := &fakeTorrentSender{held: []download.Download{{ClientRef: hash, Category: "music"}}}
 
-	acquisition, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
+	acquisition, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now())
 	if err != nil {
 		t.Fatalf("Send: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestDispatch_ATorrentHeldUnderAnotherCategoryIsRefusedAndLeftAlone(t *testi
 	}
 	client := &fakeTorrentSender{held: []download.Download{{ClientRef: hash, Category: "movies"}}}
 
-	_, err = env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
+	_, err = env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now())
 	if !errors.Is(err, download.ErrRefused) || !errors.Is(err, dispatch.ErrInOtherCategory) {
 		t.Errorf("err = %v, want a refusal naming the other category", err)
 	}
@@ -114,7 +114,7 @@ func TestDispatch_ATorrentTheClientDoesNotHoldIsAdded(t *testing.T) {
 	detail := env.torrentDecision(t, item.ID)
 	client := &fakeTorrentSender{}
 
-	acquisition, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
+	acquisition, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now())
 	if err != nil || acquisition.DownloadClientRef != "added" || len(client.requests) != 1 {
 		t.Errorf("ref %q err %v adds %d, want one add", acquisition.DownloadClientRef, err, len(client.requests))
 	}
@@ -127,7 +127,7 @@ func TestDispatch_ATorrentWhoseLookUpFailsIsStillAdded(t *testing.T) {
 	detail := env.torrentDecision(t, item.ID)
 	client := &fakeTorrentSender{lookupErr: errors.New("client unreachable")}
 
-	acquisition, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
+	acquisition, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now())
 	if err != nil || acquisition.DownloadClientRef != "added" || len(client.requests) != 1 {
 		t.Errorf("ref %q err %v adds %d, want one add", acquisition.DownloadClientRef, err, len(client.requests))
 	}
@@ -144,7 +144,7 @@ func TestDispatch_ATorrentRefusedAsADuplicateThatJustArrivedIsAdopted(t *testing
 	}
 	client := &fakeTorrentSender{heldAfterFirstLookup: []download.Download{{ClientRef: hash, Category: "music"}}}
 
-	acquisition, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
+	acquisition, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now())
 	if err != nil || acquisition.DownloadClientRef != hash {
 		t.Errorf("ref %q err %v, want the torrent adopted by its hash", acquisition.DownloadClientRef, err)
 	}
@@ -179,7 +179,7 @@ func TestDispatch_ADeadTorrentLinkFallsBackToTheMagnetLink(t *testing.T) {
 		}
 		return nil, errors.New("404 gone")
 	}
-	if _, err := d.Send(t.Context(), item.ID, decision.ID, env.clock.Now()); err != nil {
+	if _, err := d.Send(t.Context(), item.ID, decision.ID, nil, env.clock.Now()); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
 	if len(asked) != 2 || len(client.requests) != 1 || !strings.HasPrefix(string(client.requests[0].File), "magnet:") {
@@ -218,7 +218,7 @@ func TestDispatch_ATorrentHeldByAClientThatOnlyListsIsFoundToo(t *testing.T) {
 			item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
 			detail := env.torrentDecision(t, item.ID)
 			client := &listingTorrentSender{fakeTorrentSender{held: []download.Download{other, test.held}}}
-			acquisition, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
+			acquisition, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now())
 			if acquisition.DownloadClientRef != test.wantRef || errors.Is(err, dispatch.ErrInOtherCategory) != test.refused {
 				t.Errorf("ref %q, %v; want ref %q, refused %t", acquisition.DownloadClientRef, err, test.wantRef, test.refused)
 			}
@@ -252,7 +252,7 @@ func TestDispatch_AnAdoptedTorrentSurvivesAFailureToRecordIt(t *testing.T) {
 				t.Fatal(err)
 			}
 			client := &fakeTorrentSender{held: test.held}
-			if _, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now()); err == nil {
+			if _, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now()); err == nil {
 				t.Fatal("Send succeeded, want the failure to record it")
 			}
 			if len(client.removed) != test.wantRemoved {

@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Sending a release whose numbers fit two episodes (aired and DVD order, for instance) asks which one it is, and the download is imported there.
 - Fixed: a proper or repack of a film, episode, book or comic you already had was downloaded and then refused by the import as no better.
 - A library with several root folders can choose where new items go: most free space, largest free share, in your order, evenly in turn, or by shares (Settings > Libraries > Folders).
 - A single file lying directly in a watched download folder is imported on its own, with the subtitles named after it, and so is a download that is one file without a folder; both failed before with "the source is a file, not a folder".

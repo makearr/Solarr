@@ -10,7 +10,7 @@ import type { MediaTypeInfo } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
 import { Failed, ReadFailed } from "@/ui/Failed";
 
-import { CandidateList } from "../CandidateList";
+import { CandidateList, type SendRequest } from "../CandidateList";
 import { IndexerProblems } from "../IndexerProblems";
 import { grabNote } from "./grabNote";
 import { ReplacementHistory } from "./ReplacementHistory";
@@ -60,8 +60,8 @@ export function WorkSearchTab({ work, info, words, lead }: { work: Work; info: M
   });
   const send = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: async (decisionId: number) => {
-      await ok(api.POST("/works/{id}/candidates/{decisionId}/send", { params: { path: { id: work.id, decisionId }, query } }));
+    mutationFn: async ({ decisionId, parts }: SendRequest) => {
+      await ok(api.POST("/works/{id}/candidates/{decisionId}/send", { params: { path: { id: work.id, decisionId }, query }, body: parts && { parts } }));
     },
     onSuccess: changed,
   });
@@ -122,9 +122,9 @@ export function WorkSearchTab({ work, info, words, lead }: { work: Work; info: M
       <CandidateList
         decisions={candidates.data ?? []}
         loading={candidates.isLoading}
-        onSend={(decisionId) => send.mutate(decisionId)}
-        sendPendingId={send.isPending ? send.variables : undefined}
-        sendError={send.isError ? send.variables : undefined}
+        onSend={(decisionId, parts) => send.mutate({ decisionId, parts })}
+        sendPendingId={send.isPending ? send.variables.decisionId : undefined}
+        sendError={send.isError ? send.variables.decisionId : undefined}
         sendErrorDetail={send.isError ? (send.error as { detail?: string }).detail : undefined}
         onBlocklist={administrator ? (decisionId) => blocklist.mutate(decisionId) : undefined}
       />

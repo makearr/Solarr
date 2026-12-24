@@ -103,7 +103,7 @@ func TestDispatch_SendCreatesAQueuedAcquisition(t *testing.T) {
 
 	acquisition, err := env.dispatch([]music.DownloaderConn{
 		{ID: 5, Protocol: "usenet", Client: sender, Category: "music"},
-	}).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
+	}).Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now())
 	if err != nil {
 		t.Fatalf("Send: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestDispatch_RecordsTheGrab(t *testing.T) {
 		recorded = append(recorded, fmt.Sprintf("%s %s", kind, acquisition.DownloadClientRef))
 	}
 
-	if _, err := dispatch.Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now()); err != nil {
+	if _, err := dispatch.Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now()); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
 	if want := []string{"download.grabbed nzo-1"}; !reflect.DeepEqual(recorded, want) {
@@ -157,7 +157,7 @@ func TestDispatch_TwoSendersOfOneItemSendOnce(t *testing.T) {
 		wait.Add(1)
 		go func() {
 			defer wait.Done()
-			_, errs[i] = dispatch.Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
+			_, errs[i] = dispatch.Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now())
 		}()
 	}
 	wait.Wait()
@@ -192,7 +192,7 @@ func TestDispatch_ARowThatCannotBeRecordedTakesTheReleaseBackOutOfTheClient(t *t
 	}
 
 	_, err := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: sender}}).
-		Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
+		Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now())
 	if err == nil {
 		t.Fatal("Send succeeded, want the failed row to be reported")
 	}
@@ -212,7 +212,7 @@ func TestDispatch_SendsADecisionPastTheNewestHundred(t *testing.T) {
 	sender := &fakeSabnzbdSender{clientRef: "nzo-1"}
 
 	acquisition, err := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: sender}}).
-		Send(t.Context(), item.ID, last.Decision.ID, env.clock.Now())
+		Send(t.Context(), item.ID, last.Decision.ID, nil, env.clock.Now())
 	if err != nil || acquisition.DownloadClientRef != "nzo-1" {
 		t.Errorf("Send = %+v, %v; want the 101st decision found and sent", acquisition, err)
 	}
@@ -226,7 +226,7 @@ func TestDispatch_RefusesANonAcceptDecision(t *testing.T) {
 
 	_, err := env.dispatch([]music.DownloaderConn{
 		{ID: 5, Protocol: "usenet", Client: sender},
-	}).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
+	}).Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now())
 	if !errors.Is(err, music.ErrDecisionNotAccepted) {
 		t.Errorf("err = %v, want ErrDecisionNotAccepted", err)
 	}
@@ -242,7 +242,7 @@ func TestDispatch_RefusesWhenNoDownloaderMatchesTheProtocol(t *testing.T) {
 
 	_, err := env.dispatch([]music.DownloaderConn{
 		{ID: 5, Protocol: "torrent", Client: &fakeSabnzbdSender{}},
-	}).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
+	}).Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now())
 	if !errors.Is(err, music.ErrNoDownloaderForProtocol) {
 		t.Errorf("err = %v, want ErrNoDownloaderForProtocol", err)
 	}
@@ -255,7 +255,7 @@ func TestDispatch_RefusesAnUnknownDecisionID(t *testing.T) {
 
 	_, err := env.dispatch([]music.DownloaderConn{
 		{ID: 5, Protocol: "usenet", Client: &fakeSabnzbdSender{}},
-	}).Send(t.Context(), item.ID, 999_999, env.clock.Now())
+	}).Send(t.Context(), item.ID, 999_999, nil, env.clock.Now())
 	if !errors.Is(err, music.ErrDecisionNotFound) {
 		t.Errorf("err = %v, want ErrDecisionNotFound", err)
 	}
@@ -268,11 +268,11 @@ func TestDispatch_RefusesASecondSendWhileTheFirstIsInFlight(t *testing.T) {
 	second := env.recordDecision(t, item.ID, "ACCEPT")
 
 	dispatch := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: &fakeSabnzbdSender{clientRef: "nzo-1"}}})
-	if _, err := dispatch.Send(t.Context(), item.ID, first.Decision.ID, env.clock.Now()); err != nil {
+	if _, err := dispatch.Send(t.Context(), item.ID, first.Decision.ID, nil, env.clock.Now()); err != nil {
 		t.Fatalf("first Send: %v", err)
 	}
 
-	_, err := dispatch.Send(t.Context(), item.ID, second.Decision.ID, env.clock.Now())
+	_, err := dispatch.Send(t.Context(), item.ID, second.Decision.ID, nil, env.clock.Now())
 	if !errors.Is(err, library.ErrAcquisitionAlreadyInFlight) {
 		t.Errorf("err = %v, want ErrAcquisitionAlreadyInFlight", err)
 	}
@@ -286,7 +286,7 @@ func TestDispatch_DoesNotRecordAnAcquisitionWhenAddFails(t *testing.T) {
 
 	_, err := env.dispatch([]music.DownloaderConn{
 		{ID: 5, Protocol: "usenet", Client: sender},
-	}).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
+	}).Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now())
 	if err == nil {
 		t.Fatal("Send succeeded despite Add failing")
 	}
@@ -309,7 +309,7 @@ func TestDispatch_SendsNothingWhenTheReleaseCannotBeFetched(t *testing.T) {
 	dispatch := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: sender}})
 	dispatch.Fetch = func(context.Context, int64, string) ([]byte, error) { return nil, errors.New("410 gone") }
 
-	if _, err := dispatch.Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now()); err == nil {
+	if _, err := dispatch.Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now()); err == nil {
 		t.Fatal("Send succeeded without the release file")
 	}
 	active, err := env.acquisitions.ListActive(t.Context())
@@ -329,10 +329,10 @@ func TestDispatch_ASecondSendNeverReachesTheClient(t *testing.T) {
 	sender := &fakeSabnzbdSender{clientRef: "nzo-1"}
 	dispatch := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: sender}})
 
-	if _, err := dispatch.Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now()); err != nil {
+	if _, err := dispatch.Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now()); err != nil {
 		t.Fatalf("first Send: %v", err)
 	}
-	if _, err := dispatch.Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now()); !errors.Is(err, library.ErrAcquisitionAlreadyInFlight) {
+	if _, err := dispatch.Send(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now()); !errors.Is(err, library.ErrAcquisitionAlreadyInFlight) {
 		t.Errorf("second Send = %v, want ErrAcquisitionAlreadyInFlight", err)
 	}
 	if len(sender.requests) != 1 {
@@ -394,5 +394,28 @@ func TestSendBest_SendsEachReleaseOfPartsNothingSentHolds(t *testing.T) {
 				t.Errorf("sent %v, want %v", sent, tc.want)
 			}
 		})
+	}
+}
+
+// A release whose numbers fit two episodes is sent as the one a person says it is, and never as one it was not read as.
+func TestDispatch_SendTakesTheChosenReading(t *testing.T) {
+	env := newSearchTestEnv(t)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
+	listed := env.recordDecision(t, item.ID, "REJECT")
+	ambiguous, err := env.candidates.RecordDecision(t.Context(), library.NewDecision{
+		CandidateID: listed.ReleaseCandidate.ID, DesiredItemID: item.ID, Outcome: "REJECT", ComponentsJSON: "[]", DeferralsJSON: "[]",
+		RejectionsJSON: `[{"Rule":"ambiguous_numbering","Choices":[{"Label":"one","Parts":["s01:e01"]},{"Label":"three","Parts":["s01:e03"]}]}]`,
+		DecidedAt:      env.clock.Now().Unix() + 1,
+	})
+	if err != nil {
+		t.Fatalf("RecordDecision: %v", err)
+	}
+	sending := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: &fakeSabnzbdSender{clientRef: "nzo-1"}}})
+	if _, err := sending.Send(t.Context(), item.ID, ambiguous.ID, []string{"s01:e02"}, env.clock.Now()); !errors.Is(err, dispatch.ErrNoSuchChoice) {
+		t.Fatalf("parts nobody offered: err = %v, want ErrNoSuchChoice", err)
+	}
+	acquisition, err := sending.Send(t.Context(), item.ID, ambiguous.ID, []string{"s01:e03"}, env.clock.Now())
+	if err != nil || !reflect.DeepEqual(acquisition.Parts, []string{"s01:e03"}) {
+		t.Errorf("sent parts %v, %v; want the chosen one", acquisition.Parts, err)
 	}
 }

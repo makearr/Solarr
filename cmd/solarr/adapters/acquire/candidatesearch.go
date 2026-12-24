@@ -250,7 +250,7 @@ func latestRun(details []library.DecisionDetail) []library.DecisionDetail {
 const candidateHistoryLimit = 100
 
 // SendCandidate dispatches decisionID, one of the scope's decisions, to a matching downloader (ADR-57's acquire.send).
-func (c CandidateSearch) SendCandidate(ctx context.Context, workID int64, scope apiserver.SearchScope, decisionID int64) (apiserver.Acquisition, error) {
+func (c CandidateSearch) SendCandidate(ctx context.Context, workID int64, scope apiserver.SearchScope, decisionID int64, parts []string) (apiserver.Acquisition, error) {
 	itemID, _, err := c.target(ctx, workID, scope)
 	if errors.Is(err, apiserver.ErrWorkNotWanted) {
 		return apiserver.Acquisition{}, apiserver.ErrCandidateDecisionNotFound
@@ -262,7 +262,7 @@ func (c CandidateSearch) SendCandidate(ctx context.Context, workID int64, scope 
 	if mediaType, err := c.Works.MediaTypeOf(ctx, workID); c.DispatchFor != nil && err == nil {
 		sender = c.DispatchFor(mediaType)
 	}
-	acquisition, err := sender.Send(ctx, itemID, decisionID, c.Clock.Now())
+	acquisition, err := sender.Send(ctx, itemID, decisionID, parts, c.Clock.Now())
 	if err != nil {
 		return apiserver.Acquisition{}, translateDispatchError(err)
 	}
@@ -276,6 +276,8 @@ func translateDispatchError(err error) error {
 		return apiserver.ErrCandidateDecisionNotFound
 	case errors.Is(err, dispatch.ErrDecisionNotAccepted):
 		return apiserver.ErrDecisionNotAccepted
+	case errors.Is(err, dispatch.ErrNoSuchChoice):
+		return fmt.Errorf("%w: the release was not read as those parts", apiserver.ErrInvalidChoice)
 	case errors.Is(err, dispatch.ErrNoDownloaderForProtocol):
 		return apiserver.ErrNoDownloaderForProtocol
 	case errors.Is(err, dispatch.ErrDownloadsPaused):

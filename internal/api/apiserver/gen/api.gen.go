@@ -10673,6 +10673,15 @@ type ParsedTitle struct {
 	Year     *int      `json:"year,omitempty"`
 }
 
+// PartChoice One thing a release may hold.
+type PartChoice struct {
+	// Label The parts as a person reads them, such as S01E03 and its title.
+	Label string `json:"label"`
+
+	// Parts The parts' media refs, as candidates/{decisionId}/send takes them.
+	Parts []string `json:"parts"`
+}
+
 // PartEdition The held collected edition that stands for a part (a trade paperback for the issues it collects).
 type PartEdition struct {
 	Title  string `json:"title"`
@@ -11637,10 +11646,12 @@ type RecycleWatchedResult struct {
 
 // Rejection One failed gate, as data rather than a formatted string (ADR-10).
 type Rejection struct {
-	Field  string `json:"field"`
-	Got    string `json:"got"`
-	Rule   string `json:"rule"`
-	Wanted string `json:"wanted"`
+	// Choices What a person may answer the refusal with, for rule "ambiguous_numbering"; absent when there is nothing to choose.
+	Choices *[]PartChoice `json:"choices,omitempty"`
+	Field   string        `json:"field"`
+	Got     string        `json:"got"`
+	Rule    string        `json:"rule"`
+	Wanted  string        `json:"wanted"`
 }
 
 // ReleaseClaim defines model for ReleaseClaim.
@@ -15896,6 +15907,12 @@ type BlocklistCandidateParams struct {
 	Part *SearchPart `form:"part,omitempty" json:"part,omitempty"`
 }
 
+// SendCandidateJSONBody defines body for SendCandidate for application/json ContentType.
+type SendCandidateJSONBody struct {
+	// Parts Which parts the release holds, the parts of one of the choices of its "ambiguous_numbering" rejection; the import places its files there. Absent, the import decides, and asks in Review when it cannot.
+	Parts *[]string `json:"parts,omitempty"`
+}
+
 // SendCandidateParams defines parameters for SendCandidate.
 type SendCandidateParams struct {
 	// Group The group of the work a search is for, by its ref (a season); absent is the work's own item.
@@ -16551,6 +16568,9 @@ type BulkSetWorkMonitoredJSONRequestBody BulkSetWorkMonitoredJSONBody
 
 // ChooseWorkArtworkJSONRequestBody defines body for ChooseWorkArtwork for application/json ContentType.
 type ChooseWorkArtworkJSONRequestBody = ImagePick
+
+// SendCandidateJSONRequestBody defines body for SendCandidate for application/json ContentType.
+type SendCandidateJSONRequestBody SendCandidateJSONBody
 
 // SetWorkCoverageJSONRequestBody defines body for SetWorkCoverage for application/json ContentType.
 type SetWorkCoverageJSONRequestBody = SetWorkCoverage

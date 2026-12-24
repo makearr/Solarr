@@ -14339,6 +14339,15 @@ export interface components {
             field: string;
             wanted: string;
             got: string;
+            /** @description What a person may answer the refusal with, for rule "ambiguous_numbering"; absent when there is nothing to choose. */
+            choices?: components["schemas"]["PartChoice"][];
+        };
+        /** @description One thing a release may hold. */
+        PartChoice: {
+            /** @description The parts as a person reads them, such as S01E03 and its title. */
+            label: string;
+            /** @description The parts' media refs, as candidates/{decisionId}/send takes them. */
+            parts: string[];
         };
         /** @description A reason this candidate is not actionable yet. */
         Deferral: {
@@ -22953,7 +22962,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Which parts the release holds, the parts of one of the choices of its "ambiguous_numbering" rejection; the import places its files there. Absent, the import decides, and asks in Review when it cannot. */
+                    parts?: string[];
+                };
+            };
+        };
         responses: {
             /** @description The acquisition this dispatch created. */
             200: {
@@ -22964,6 +22980,7 @@ export interface operations {
                     "application/json": components["schemas"]["Acquisition"];
                 };
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             /** @description The decision is not ACCEPT, no downloader matches its own protocol, or the desired item already has an acquisition in flight (Invariant 15). */

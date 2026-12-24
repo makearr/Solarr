@@ -133,10 +133,12 @@ type Dispatch struct {
 	Locks *keyedlock.Locks
 }
 
-// Send dispatches one decision, previously recorded against itemID by
-// Search.SearchItem, to whichever configured downloader matches its own
-// protocol.
-func (d Dispatch) Send(ctx context.Context, itemID, decisionID int64, at time.Time) (library.Acquisition, error) {
+// ErrNoSuchChoice reports parts the decision did not offer as what the release may hold.
+var ErrNoSuchChoice = errors.New("dispatch: the release was not read as those parts")
+
+// Send dispatches a decision recorded against itemID to whichever configured downloader matches its protocol. chosen are
+// the parts a person says an ambiguous release holds, one of the decision's choices; empty leaves it to the import.
+func (d Dispatch) Send(ctx context.Context, itemID, decisionID int64, chosen []string, at time.Time) (library.Acquisition, error) {
 	detail, err := d.findDecision(ctx, itemID, decisionID)
 	if err != nil {
 		return library.Acquisition{}, err
@@ -144,7 +146,21 @@ func (d Dispatch) Send(ctx context.Context, itemID, decisionID int64, at time.Ti
 	if detail.Decision.Outcome != "ACCEPT" && !confirmable(detail.Decision.RejectionsJSON) {
 		return library.Acquisition{}, ErrDecisionNotAccepted
 	}
-	return d.SendRelease(ctx, itemID, detail.ReleaseCandidate, at)
+	if len(chosen) > 0 && !offered(detail.Decision.RejectionsJSON, chosen) {
+		return library.Acquisition{}, ErrNoSuchChoice
+	}
+	return d.sendParts(ctx, itemID, detail.ReleaseCandidate, chosen, at)
+}
+
+// offered is whether the decision named exactly these parts as one of the things the release may hold.
+func offered(rejectionsJSON string, parts []string) bool {
+	var rejections []model.Rejection
+	if err := json.Unmarshal([]byte(rejectionsJSON), &rejections); err != nil {
+		return false
+	}
+	return slices.ContainsFunc(rejections, func(rejection model.Rejection) bool {
+		return slices.ContainsFunc(rejection.Choices, func(choice model.PartChoice) bool { return slices.Equal(choice.Parts, parts) })
+	})
 }
 
 // confirmable is a refusal a person's own pick answers: nothing but which of several readings the numbers mean.
@@ -159,6 +175,11 @@ func confirmable(rejectionsJSON string) bool {
 // SendRelease sends one accepted release for the item, needing nothing but the release itself: a held one carries
 // it, so dispatch never reads where it was decided.
 func (d Dispatch) SendRelease(ctx context.Context, itemID int64, release library.ReleaseCandidate, at time.Time) (library.Acquisition, error) {
+	return d.sendParts(ctx, itemID, release, nil, at)
+}
+
+// sendParts is SendRelease for a release said to hold parts; nil reads them from its name.
+func (d Dispatch) sendParts(ctx context.Context, itemID int64, release library.ReleaseCandidate, parts []string, at time.Time) (library.Acquisition, error) {
 	if d.Paused != nil && d.Paused() {
 		return library.Acquisition{}, ErrDownloadsPaused
 	}
@@ -171,7 +192,9 @@ func (d Dispatch) SendRelease(ctx context.Context, itemID int64, release library
 		defer d.Locks.Lock(fmt.Sprintf("send:%d", itemID))()
 	}
 	// Before the client is involved: refusing after the send leaves a duplicate in its queue.
-	parts := d.partsOf(ctx, itemID, release)
+	if len(parts) == 0 {
+		parts = d.partsOf(ctx, itemID, release)
+	}
 	if conflict, err := d.Acquisitions.Conflicts(ctx, itemID, parts); err != nil {
 		return library.Acquisition{}, fmt.Errorf("dispatch: %w", err)
 	} else if conflict {
