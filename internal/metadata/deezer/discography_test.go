@@ -42,12 +42,12 @@ func TestArtistAlbums_ReadsEveryPageOrNothing(t *testing.T) {
 
 func TestPressing_ReadsTheBarcodeAndTheTrackList(t *testing.T) {
 	client := deezer.New(exact{
-		"https://api.deezer.com/album/5":                          `{"id":5,"title":"Nebo","upc":"724384960650","nb_tracks":2,"release_date":"2001-03-07","record_type":"album","artist":{"id":9,"name":"Tora","type":"artist"}}`,
+		"https://api.deezer.com/album/5":                          `{"id":5,"title":"Nebo","upc":"500000000012","nb_tracks":2,"release_date":"2001-03-07","record_type":"album","artist":{"id":9,"name":"Tora","type":"artist"}}`,
 		"https://api.deezer.com/album/5/tracks?limit=100&index=0": `{"data":[{"id":1,"title":"Vakor","isrc":"AABBB2400001","duration":320,"track_position":1,"disk_number":1},{"id":2,"title":"Mel","isrc":"AABBB2400002","duration":212,"track_position":2,"disk_number":1}],"total":2}`,
 	})
 	got, err := client.Pressing(t.Context(), 5)
 	want := deezer.Pressing{
-		Entry: deezer.Entry{ID: 5, Title: "Nebo", ReleaseDate: "2001-03-07", RecordType: "album"}, UPC: "724384960650", Artist: "Tora",
+		Entry: deezer.Entry{ID: 5, Title: "Nebo", ReleaseDate: "2001-03-07", RecordType: "album"}, UPC: "500000000012", Artist: "Tora",
 		Tracks: []deezer.Track{
 			{Disc: 1, Position: 1, Title: "Vakor", ISRC: "AABBB2400001", Seconds: 320},
 			{Disc: 1, Position: 2, Title: "Mel", ISRC: "AABBB2400002", Seconds: 212},

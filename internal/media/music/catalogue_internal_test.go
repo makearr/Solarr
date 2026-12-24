@@ -50,12 +50,12 @@ func TestSameRelease(t *testing.T) {
 	release := func(barcode, date string, tracks int) musicbrainz.Release {
 		return musicbrainz.Release{Barcode: barcode, Date: date, Media: []musicbrainz.Medium{{Tracks: make([]musicbrainz.Track, tracks)}}}
 	}
-	held := heldRelease{barcode: "0724384960650", year: 2010, tracks: 10}
+	held := heldRelease{barcode: "0500000000012", year: 2010, tracks: 10}
 	for name, test := range map[string]struct {
 		release musicbrainz.Release
 		want    bool
 	}{
-		"the barcode":                        {release("724384960650", "1990", 3), true},
+		"the barcode":                        {release("500000000012", "1990", 3), true},
 		"year within one and as many tracks": {release("", "2011", 10), true},
 		"another number of tracks":           {release("", "2010", 11), false},
 		"two years apart":                    {release("", "2012", 10), false},
