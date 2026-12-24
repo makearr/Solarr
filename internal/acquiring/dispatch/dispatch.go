@@ -220,9 +220,8 @@ func (d Dispatch) sendParts(ctx context.Context, itemID int64, release library.R
 	if err != nil {
 		return library.Acquisition{}, err
 	}
-	listed, complete := download.Payload(release.Protocol, file)
-	if code := d.payloadRules().refusal(release.Title, listed, complete); code != "" {
-		return library.Acquisition{}, fmt.Errorf("%w: %s", ErrPayloadRefused, code)
+	if err := d.screen(ctx, itemID, release, file, at); err != nil {
+		return library.Acquisition{}, err
 	}
 	contentHash := ""
 	switch detail.ReleaseCandidate.Protocol {

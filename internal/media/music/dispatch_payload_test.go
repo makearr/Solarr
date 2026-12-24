@@ -2,6 +2,7 @@ package music_test
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -54,7 +55,7 @@ func TestSendBest_ARefusedFileListIsBlockedAndTheNextReleaseSent(t *testing.T) {
 	if result.Refused != 1 || len(sender.requests) != 1 || sender.requests[0].Name != "good" {
 		t.Errorf("refused %d, sent %v; want bad refused and good sent", result.Refused, sender.requests)
 	}
-	want := map[string]string{"guid-bad": `CORRUPT {"code":"payload_executable"}`}
+	want := map[string]string{"guid-bad": `CORRUPT {"code":"payload_executable","file":"setup.exe"}`}
 	if got := blockedReasons(t, blocklist); !reflect.DeepEqual(got, want) {
 		t.Errorf("blocklist = %v, want %v", got, want)
 	}
@@ -77,11 +78,65 @@ func TestHeld_ARefusedFileListIsBlockedAndTheNextReleaseSent(t *testing.T) {
 	if got := e.sendHeld(t); got != 1 || e.sender.requests[len(e.sender.requests)-1].Name != "Nosi Zada-Kemaro-2005-FLAC-GROUP" {
 		t.Errorf("sent %d, requests %v; want only the third album's release", got, e.sender.requests)
 	}
-	want := map[string]string{"guid-pasulo": `CORRUPT {"code":"payload_executable"}`}
+	want := map[string]string{"guid-pasulo": `CORRUPT {"code":"payload_executable","file":"setup.exe"}`}
 	if got := blockedReasons(t, e.blocklist); !reflect.DeepEqual(got, want) {
 		t.Errorf("blocklist = %v, want %v", got, want)
 	}
 	if got := e.sendHeld(t); got != 0 {
 		t.Errorf("SendHeld sent %d again; the refused release was to be dropped", got)
+	}
+}
+
+// A grab by hand is blocked like any other, with a name that no JSON may trip over, and taking the block off is the
+// override: the same release then goes.
+func TestSend_ARefusedGrabByHandIsBlockedAndTheBlockIsItsOverride(t *testing.T) {
+	env := newSearchTestEnv(t)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
+	sender := &fakeSabnzbdSender{clientRef: "nzo-1"}
+	dispatcher := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: sender}})
+	blocklist := library.NewBlocklistStore(env.library)
+	dispatcher.Blocklist = &blocklist
+	dispatcher.Fetch = fetchPrograms("bad")
+	dispatcher.Payload = func() dispatch.PayloadRules { return dispatch.PayloadRules{Refused: []string{".exe"}} }
+	decision := env.decide(t, item.ID, "bad", "ACCEPT")
+
+	for range 2 {
+		_, err := dispatcher.Send(t.Context(), item.ID, decision.Decision.ID, nil, env.clock.Now())
+		var refused *dispatch.PayloadRefusal
+		if !errors.As(err, &refused) || refused.File != "setup.exe" {
+			t.Fatalf("Send = %v, want the file list refused", err)
+		}
+	}
+	entries, err := blocklist.List(t.Context(), 0, 10)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("blocklist = %+v, %v; want one entry", entries, err)
+	}
+	if err := blocklist.Remove(t.Context(), entries[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dispatcher.Send(t.Context(), item.ID, decision.Decision.ID, nil, env.clock.Now()); err != nil {
+		t.Fatalf("Send after lifting the block: %v", err)
+	}
+	if len(sender.requests) != 1 || len(blockedReasons(t, blocklist)) != 0 {
+		t.Errorf("sent %d, blocklist %v", len(sender.requests), blockedReasons(t, blocklist))
+	}
+}
+
+// Only a file-list block is an override when taken off: any other leaves the list judged.
+func TestBlocklist_RemovingAnotherBlockAllowsNothing(t *testing.T) {
+	env := newSearchTestEnv(t)
+	blocklist := library.NewBlocklistStore(env.library)
+	indexerID := int64(1)
+	entry, err := blocklist.Create(t.Context(), library.NewBlocklistEntry{
+		IndexerID: &indexerID, GUID: "guid-manual", Title: "x", Reason: library.BlocklistManual, Source: library.BlocklistSourceUser, CreatedAt: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := blocklist.Remove(t.Context(), entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	if allowed, err := blocklist.Allowed(t.Context(), indexerID, "guid-manual"); err != nil || allowed {
+		t.Errorf("allowed = %v, %v", allowed, err)
 	}
 }

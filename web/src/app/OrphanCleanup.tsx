@@ -11,6 +11,12 @@ import { Failed, ReadFailed } from "@/ui/Failed";
 type Settings = components["schemas"]["OrphanCleanup"];
 type Preview = components["schemas"]["OrphanPreview"];
 
+const BLOCKED: Record<NonNullable<Preview["blocked"]>, MessageKey> = {
+  client_unanswered: "orphans.clientUnanswered",
+  mapping_unavailable: "orphans.mappingUnavailable",
+  client_lists_nothing: "orphans.listsNothing",
+};
+
 const ROW_HEIGHT = 44;
 
 const REASONS: Record<Preview["skipped"][number]["reason"], MessageKey> = {
@@ -81,13 +87,19 @@ function Found({ preview }: { preview: Preview }) {
   const entries = preview.entries;
   const virtualizer = useVirtualizer({ count: entries.length, getScrollElement: () => scrollRef.current, estimateSize: () => ROW_HEIGHT, overscan: 8 });
   if (preview.blocked) {
-    return <p className="text-danger">{t(preview.blocked === "client_unanswered" ? "orphans.clientUnanswered" : "orphans.mappingUnavailable", { client: preview.blocked_client ?? "" })}</p>;
+    return <p className="text-danger">{t(BLOCKED[preview.blocked], { client: preview.blocked_client ?? "" })}</p>;
   }
   return (
     <div className="flex flex-col gap-2">
-      <p className="font-medium">
-        {entries.length === 0 ? t("orphans.nothing") : t("orphans.found", { count: entries.length, size: formatBytes(entries.reduce((sum, entry) => sum + entry.bytes, 0)) })}
+      <p className={preview.checked === 0 ? "font-medium text-warn" : "font-medium"}>
+        {preview.checked === 0
+          ? t("orphans.cannot")
+          : entries.length === 0
+            ? t("orphans.nothing")
+            : t("orphans.found", { count: entries.length, size: formatBytes(entries.reduce((sum, entry) => sum + entry.bytes, 0)) })}
       </p>
+      {preview.skipped.some((skipped) => skipped.reason === "no_folder") && <p>{t("orphans.giveFolder")}</p>}
+      {entries.length > 0 && <p className="text-ink-muted">{t("orphans.sabArchive")}</p>}
       {entries.length > 0 && (
         <div ref={scrollRef} className="max-h-80 overflow-y-auto rounded-md border border-border-subtle">
           <div className="relative" style={{ height: virtualizer.getTotalSize() }}>

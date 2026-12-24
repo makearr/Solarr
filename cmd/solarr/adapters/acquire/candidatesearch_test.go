@@ -3,6 +3,7 @@ package acquire
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -74,6 +75,16 @@ func TestGrabGroups_GoesOnAfterAFailureAndStopsWithoutIndexers(t *testing.T) {
 		})
 		if !errors.Is(err, test.want) || !reflect.DeepEqual(asked, test.asked) || (got.Sent != nil) != (test.sentIn != "") {
 			t.Errorf("%s: asked %v, sent %v, err %v", name, asked, got.Sent, err)
+		}
+	}
+}
+
+func TestTranslateDispatchError_SaysWhatARefusedFileListHeld(t *testing.T) {
+	for code, program := range map[string]bool{dispatch.PayloadExecutable: true, "payload_not_lossless": false} {
+		err := translateDispatchError(fmt.Errorf("send: %w", &dispatch.PayloadRefusal{Code: code, File: "a.bin"}))
+		var refused *apiserver.PayloadRefusedError
+		if !errors.As(err, &refused) || *refused != (apiserver.PayloadRefusedError{Program: program, File: "a.bin"}) {
+			t.Errorf("%s: %v", code, err)
 		}
 	}
 }

@@ -1450,3 +1450,21 @@ func TestPoll_AVanishedDownloadWithItsFilesStillThereWaits(t *testing.T) {
 		}
 	}
 }
+
+func TestPoll_NothingIsAskedForAgainWhileNothingMayBeSent(t *testing.T) {
+	e := newEnv(t)
+	sent := e.send(t, "nzo-1")
+	held := e.jobWith(func(config *poll.Config) { config.MayRetry = func() bool { return false } })
+	for _, entry := range []download.Download{
+		{ClientRef: "nzo-1", Name: "x", State: download.StateFailed, Error: download.OfflineError, LocalError: true},
+		{ClientRef: "nzo-1", Name: "x", State: download.StateFailed, Error: "Completed, Errored"},
+	} {
+		e.client.downloads = []download.Download{entry}
+		if err := held.Run(t.Context(), jobs.Job{Type: poll.JobType}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := e.state(t, sent.ID); got.State == poll.StateFailed || got.LastError != download.OfflineError || len(e.client.retried) != 0 {
+		t.Errorf("%s %q, retried %v; want it left waiting", got.State, got.LastError, e.client.retried)
+	}
+}

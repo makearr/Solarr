@@ -22,10 +22,15 @@ func (p *process) registerOrphanJob(registry *jobs.Registry, executor *jobs.Exec
 	if err := registry.Register(orphans.Definition); err != nil {
 		return err
 	}
-	executor.Handle(orphans.JobType, orphans.Job{
+	executor.Handle(orphans.JobType, p.orphanJob())
+	return nil
+}
+
+// orphanJob never runs in safe mode: a copied database names the live instance's download folders.
+func (p *process) orphanJob() jobs.Handler {
+	return p.unlessSafe(orphans.Job{
 		Finder: p.orphanFinder(), Enabled: func() bool { return p.cache.Snapshot().OrphanCleanup() }, Logger: p.logger,
 	})
-	return nil
 }
 
 func (p *process) orphanTask() jobs.Task {

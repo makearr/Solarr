@@ -2613,6 +2613,7 @@ func (e NamingSettingsRenameExisting) Valid() bool {
 
 // Defines values for OrphanPreviewBlocked.
 const (
+	OrphanPreviewBlockedClientListsNothing OrphanPreviewBlocked = "client_lists_nothing"
 	OrphanPreviewBlockedClientUnanswered   OrphanPreviewBlocked = "client_unanswered"
 	OrphanPreviewBlockedMappingUnavailable OrphanPreviewBlocked = "mapping_unavailable"
 )
@@ -2620,6 +2621,8 @@ const (
 // Valid indicates whether the value is a known member of the OrphanPreviewBlocked enum.
 func (e OrphanPreviewBlocked) Valid() bool {
 	switch e {
+	case OrphanPreviewBlockedClientListsNothing:
+		return true
 	case OrphanPreviewBlockedClientUnanswered:
 		return true
 	case OrphanPreviewBlockedMappingUnavailable:
@@ -4731,11 +4734,14 @@ func (e WantedState) Valid() bool {
 
 // Defines values for WantedCausesItemsCause.
 const (
+	WantedCausesItemsCauseBrokenAudio    WantedCausesItemsCause = "broken_audio"
 	WantedCausesItemsCauseDownloadFailed WantedCausesItemsCause = "download_failed"
 	WantedCausesItemsCauseDownloading    WantedCausesItemsCause = "downloading"
+	WantedCausesItemsCauseLossyAudio     WantedCausesItemsCause = "lossy_audio"
 	WantedCausesItemsCauseNotReleased    WantedCausesItemsCause = "not_released"
 	WantedCausesItemsCauseNotSearched    WantedCausesItemsCause = "not_searched"
 	WantedCausesItemsCauseNothingFound   WantedCausesItemsCause = "nothing_found"
+	WantedCausesItemsCauseProgramFiles   WantedCausesItemsCause = "program_files"
 	WantedCausesItemsCauseRefused        WantedCausesItemsCause = "refused"
 	WantedCausesItemsCauseSearchFailed   WantedCausesItemsCause = "search_failed"
 	WantedCausesItemsCauseWaiting        WantedCausesItemsCause = "waiting"
@@ -4745,15 +4751,21 @@ const (
 // Valid indicates whether the value is a known member of the WantedCausesItemsCause enum.
 func (e WantedCausesItemsCause) Valid() bool {
 	switch e {
+	case WantedCausesItemsCauseBrokenAudio:
+		return true
 	case WantedCausesItemsCauseDownloadFailed:
 		return true
 	case WantedCausesItemsCauseDownloading:
+		return true
+	case WantedCausesItemsCauseLossyAudio:
 		return true
 	case WantedCausesItemsCauseNotReleased:
 		return true
 	case WantedCausesItemsCauseNotSearched:
 		return true
 	case WantedCausesItemsCauseNothingFound:
+		return true
+	case WantedCausesItemsCauseProgramFiles:
 		return true
 	case WantedCausesItemsCauseRefused:
 		return true
@@ -5748,11 +5760,14 @@ func (e ListWorksParamsDir) Valid() bool {
 
 // Defines values for ListWorksParamsCause.
 const (
+	ListWorksParamsCauseBrokenAudio    ListWorksParamsCause = "broken_audio"
 	ListWorksParamsCauseDownloadFailed ListWorksParamsCause = "download_failed"
 	ListWorksParamsCauseDownloading    ListWorksParamsCause = "downloading"
+	ListWorksParamsCauseLossyAudio     ListWorksParamsCause = "lossy_audio"
 	ListWorksParamsCauseNotReleased    ListWorksParamsCause = "not_released"
 	ListWorksParamsCauseNotSearched    ListWorksParamsCause = "not_searched"
 	ListWorksParamsCauseNothingFound   ListWorksParamsCause = "nothing_found"
+	ListWorksParamsCauseProgramFiles   ListWorksParamsCause = "program_files"
 	ListWorksParamsCauseRefused        ListWorksParamsCause = "refused"
 	ListWorksParamsCauseSearchFailed   ListWorksParamsCause = "search_failed"
 	ListWorksParamsCauseWaiting        ListWorksParamsCause = "waiting"
@@ -5762,15 +5777,21 @@ const (
 // Valid indicates whether the value is a known member of the ListWorksParamsCause enum.
 func (e ListWorksParamsCause) Valid() bool {
 	switch e {
+	case ListWorksParamsCauseBrokenAudio:
+		return true
 	case ListWorksParamsCauseDownloadFailed:
 		return true
 	case ListWorksParamsCauseDownloading:
+		return true
+	case ListWorksParamsCauseLossyAudio:
 		return true
 	case ListWorksParamsCauseNotReleased:
 		return true
 	case ListWorksParamsCauseNotSearched:
 		return true
 	case ListWorksParamsCauseNothingFound:
+		return true
+	case ListWorksParamsCauseProgramFiles:
 		return true
 	case ListWorksParamsCauseRefused:
 		return true
@@ -11020,7 +11041,10 @@ type OrphanCleanup struct {
 type OrphanPreview struct {
 	Blocked       *OrphanPreviewBlocked `json:"blocked,omitempty"`
 	BlockedClient *string               `json:"blocked_client,omitempty"`
-	Entries       []struct {
+
+	// Checked Category folders looked at; with none, a clean-up can do nothing.
+	Checked int `json:"checked"`
+	Entries []struct {
 		Bytes    int64  `json:"bytes"`
 		Category string `json:"category"`
 		Client   string `json:"client"`

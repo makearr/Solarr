@@ -32,11 +32,11 @@ func (j Job) Run(ctx context.Context, _ jobs.Job) error {
 		return nil
 	}
 	report, removed, err := j.Finder.Run(ctx)
-	switch {
-	case report.Blocked != "":
+	if report.Blocked != "" {
 		j.Logger.Warn("unclaimed downloads were not cleaned up",
 			slog.String("reason", string(report.Blocked)), slog.String("client", report.BlockedClient))
-	case removed > 0:
+	}
+	if removed > 0 {
 		j.Logger.Info("unclaimed downloads recycled", slog.Int("entries", removed))
 	}
 	return err

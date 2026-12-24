@@ -118,6 +118,8 @@ type Config struct {
 	// Import starts a targeted import of one download's folder (Invariant 17); only, when set, limits it to those
 	// files, relative to the folder.
 	Import func(ctx context.Context, acquisition library.Acquisition, localPath string, only []string) error
+	// MayRetry says a client may be asked for a transfer again, which is a send; nil always may.
+	MayRetry func() bool
 	// Search searches a desired item again after its download failed.
 	Search func(ctx context.Context, desiredItemID int64) error
 	// History records an imported or failed download for History and the album's page.
@@ -501,6 +503,10 @@ func (j *Job) advance(
 		}
 		// What failed while the client was signed out is asked for again before it counts against the release.
 		if retrier, ok := client.Client.(download.Retrier); ok && acquisition.LastError == download.OfflineError {
+			// Kept waiting while nothing may be sent: a failure now would cost the release.
+			if j.config.MayRetry != nil && !j.config.MayRetry() {
+				return nil
+			}
 			err := retrier.Retry(ctx, acquisition.DownloadClientRef)
 			if err == nil {
 				return j.transition(ctx, acquisition, StateDownloading, "", now)

@@ -14,6 +14,7 @@
 | **Calendar** | Month, week, a seven-day forecast, one day, an agenda and a year view of the releases of artists you follow and albums you have asked for. Green has it, blue is wanted and not out yet, red wanted and out |
 
 Under **Missing** the reasons are listed with their counts and filter the list: a download on its way, not released yet, wrong content downloaded,
+broken or cut-short audio downloaded, releases that held programs, releases lossless in name only,
 waiting before another try, the last download failed, no indexer answered, nothing listed, every release refused (with the rule that refused most),
 or never searched. The reason is read from the last search of each item, so items searched before this existed show as not searched until searched again.
 A work's **History > Timeline** lists its searches, the releases judged and why they were refused, downloads and import checks.
@@ -80,9 +81,15 @@ categories: files and folders no configured client lists, no download or waiting
 **Preview** shows the list first. The switch adds a nightly run (also **Run now** under Settings → Scheduler).
 
 - Only a category whose name starts with `solarr` and has a folder of its own, at SABnzbd or qBittorrent. Set the
-  category's folder in the client; the preview says why a category is passed over.
+  category's folder in the client (SABnzbd: **Config → Categories → Folder/Path**; qBittorrent: the category's save
+  path). Without one there is nothing Solarr may look at, and the preview says so and why each category is passed over.
 - Nothing at all happens while any configured client, disabled ones included, does not answer, or a remote path
-  mapping points to a folder that is not there.
+  mapping points to a folder that is not there. It also stops when a client that owns one of the folders lists no
+  download at all while the folder holds something: a new or reset client looks like that.
+- Each entry is looked at again just before it is moved, and the clients are asked again as the run goes on.
+- SABnzbd keeps jobs removed from its history in an archive that its normal listing leaves out. Such a job no longer
+  claims its files here, although SABnzbd's archive view still shows it.
+- It never runs in [safe mode](../setup/safe-mode.md).
 - **Leave alone** takes one entry per line: part of a name, a category name, or a torrent hash.
 
 ## Tasks that refresh things (🟡)

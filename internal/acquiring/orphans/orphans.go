@@ -24,6 +24,9 @@ const ownPrefix = "solarr"
 // recycleDirectory is the recycle bin's own folder, never looked at.
 const recycleDirectory = "recycle-bin"
 
+// chunk is how many entries one answer of the clients serves while a run recycles.
+const chunk = 50
+
 // Client is one configured download client.
 type Client struct {
 	Name string
@@ -66,6 +69,7 @@ type Blocked string
 const (
 	BlockedClient  Blocked = "client_unanswered"
 	BlockedMapping Blocked = "mapping_unavailable"
+	BlockedEmpty   Blocked = "client_lists_nothing"
 )
 
 // SkipReason is why one category folder is left alone.
@@ -106,6 +110,8 @@ type Report struct {
 	BlockedClient string
 	Entries       []Entry
 	Skipped       []Skipped
+	// Checked is how many category folders were looked at; with none, the run can do nothing.
+	Checked int
 }
 
 // Finder looks for and recycles unclaimed downloads.
@@ -121,6 +127,8 @@ type claim struct{ path, name string }
 
 type folder struct {
 	client, category, path, root string
+	// silent is a client that lists no download at all.
+	silent bool
 }
 
 // Scan answers what nothing claims; it changes nothing.
@@ -142,6 +150,51 @@ func (f Finder) Scan(ctx context.Context) (Report, error) {
 		return Report{}, err
 	}
 	var report Report
+	claims := claimsOf(held, references)
+	own, others := f.folders(held, &report)
+	seen := map[string]bool{}
+	for _, at := range own {
+		// A folder two clients share is asked about for each silent one.
+		if seen[at.path] && !at.silent {
+			continue
+		}
+		reason, err := f.refuse(at, others, roots, manual)
+		if err != nil {
+			return Report{}, err
+		}
+		if reason != "" {
+			if !seen[at.path] {
+				report.Skipped = append(report.Skipped, Skipped{at.client, at.category, at.path, reason})
+			}
+			seen[at.path] = true
+			continue
+		}
+		if at.silent {
+			// A new or reset client, or a lost history, would make everything look unclaimed.
+			holds, err := f.holdsAnything(at.path)
+			if err != nil {
+				return Report{}, err
+			}
+			if holds {
+				return Report{Blocked: BlockedEmpty, BlockedClient: at.client}, nil
+			}
+		}
+		if seen[at.path] {
+			continue
+		}
+		seen[at.path] = true
+		report.Checked++
+		entries, err := f.unclaimed(at, claims, references.Hashes)
+		if err != nil {
+			return Report{}, err
+		}
+		report.Entries = append(report.Entries, entries...)
+	}
+	return report, nil
+}
+
+// claimsOf is everything a client lists and everything Solarr itself still reads.
+func claimsOf(held []holding, references References) []claim {
 	var claims []claim
 	for _, each := range held {
 		for _, item := range each.holds.Downloads {
@@ -155,28 +208,7 @@ func (f Finder) Scan(ctx context.Context) (Report, error) {
 	for _, pending := range references.Pending {
 		claims = append(claims, claim{path: path.Clean(pending)})
 	}
-	own, others := f.folders(held, &report)
-	seen := map[string]bool{}
-	for _, at := range own {
-		if seen[at.path] {
-			continue
-		}
-		seen[at.path] = true
-		reason, err := f.refuse(at, others, roots, manual)
-		if err != nil {
-			return Report{}, err
-		}
-		if reason != "" {
-			report.Skipped = append(report.Skipped, Skipped{at.client, at.category, at.path, reason})
-			continue
-		}
-		entries, err := f.unclaimed(at, claims, references.Hashes)
-		if err != nil {
-			return Report{}, err
-		}
-		report.Entries = append(report.Entries, entries...)
-	}
-	return report, nil
+	return claims
 }
 
 // ask lists every configured client; one that does not answer claims nothing, so it blocks the whole run.
@@ -241,7 +273,7 @@ func (f Finder) folders(held []holding, report *Report) (own []folder, others []
 				skip(SkipUnmapped, local)
 				continue
 			}
-			own = append(own, folder{client: client.Name, category: category, path: local, root: client.MappedRoot})
+			own = append(own, folder{client: client.Name, category: category, path: local, root: client.MappedRoot, silent: len(each.holds.Downloads) == 0})
 		}
 		for category, reported := range each.holds.CategoryFolders {
 			if !mine[category] {
@@ -309,7 +341,7 @@ func (f Finder) unclaimed(at folder, claims []claim, hashes map[string]string) (
 	var entries []Entry
 	for _, each := range listed {
 		name := each.Name
-		if strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || name == recycleDirectory {
+		if hidden(name) {
 			continue
 		}
 		full := path.Join(at.path, name)
@@ -326,6 +358,19 @@ func (f Finder) unclaimed(at folder, claims []claim, hashes map[string]string) (
 		}
 	}
 	return entries, nil
+}
+
+// hidden is what a client or Solarr keeps for itself in a download folder.
+func hidden(name string) bool {
+	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || name == recycleDirectory
+}
+
+func (f Finder) holdsAnything(folder string) (bool, error) {
+	listed, err := f.Config.FS.ReadDir(folder)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(listed, func(each fsx.DirEntry) bool { return !hidden(each.Name) }), nil
 }
 
 // gather lists what an entry holds and answers whether all of it is settled; a link anywhere in it leaves it alone.
@@ -382,22 +427,71 @@ func isIgnored(ignored []string, category, name, full string, hashes map[string]
 	})
 }
 
-// Run scans afresh and recycles what nothing claims, answering how many entries went.
+// Run scans afresh and recycles what nothing claims, answering how many entries went. A scan goes stale while it is
+// worked off, so every entry is looked at again first, and the clients are asked again for each chunk.
 func (f Finder) Run(ctx context.Context) (Report, int, error) {
 	report, err := f.Scan(ctx)
 	if err != nil {
 		return report, 0, err
 	}
-	removed := 0
+	removed, position := 0, 0
 	var failures []error
-	for _, entry := range report.Entries {
-		if err := f.recycle(ctx, entry); err != nil {
-			failures = append(failures, err)
-			continue
+	for entries := range slices.Chunk(report.Entries, chunk) {
+		held, blocked, err := f.ask(ctx)
+		if err != nil {
+			return report, removed, errors.Join(append(failures, err)...)
 		}
-		removed++
+		if blocked.Blocked == "" {
+			blocked = silentOwner(held, report.Entries[position:position+len(entries)])
+		}
+		if blocked.Blocked != "" {
+			report.Blocked, report.BlockedClient = blocked.Blocked, blocked.BlockedClient
+			break
+		}
+		position += len(entries)
+		for _, entry := range entries {
+			current, still, err := f.again(ctx, held, entry)
+			if err == nil && still {
+				err = f.recycle(ctx, current)
+			}
+			switch {
+			case err != nil:
+				failures = append(failures, err)
+			case still:
+				removed++
+			}
+		}
 	}
 	return report, removed, errors.Join(failures...)
+}
+
+// silentOwner blocks when a client whose entries are next now lists nothing.
+func silentOwner(held []holding, next []Entry) Report {
+	for _, each := range held {
+		owns := slices.ContainsFunc(next, func(entry Entry) bool { return entry.Client == each.client.Name })
+		if owns && len(each.holds.Downloads) == 0 {
+			return Report{Blocked: BlockedEmpty, BlockedClient: each.client.Name}
+		}
+	}
+	return Report{}
+}
+
+// again answers the entry as it is now, and false for one that has changed since the scan.
+func (f Finder) again(ctx context.Context, held []holding, entry Entry) (Entry, bool, error) {
+	references, err := f.Config.References(ctx)
+	if err != nil {
+		return entry, false, err
+	}
+	name := path.Base(entry.Path)
+	if claimed(entry.Path, claimsOf(held, references)) || isIgnored(f.Config.Ignored(), entry.Category, name, entry.Path, references.Hashes) {
+		return entry, false, nil
+	}
+	current := Entry{Client: entry.Client, Category: entry.Category, Path: entry.Path, root: entry.root}
+	old, err := f.gather(&current, entry.Path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return entry, false, nil
+	}
+	return current, old, err
 }
 
 func (f Finder) recycle(ctx context.Context, entry Entry) error {

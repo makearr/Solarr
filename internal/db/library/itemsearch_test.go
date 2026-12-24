@@ -41,6 +41,24 @@ func wantedByCause(t *testing.T) *store.Store {
 		album(id, 3)
 	}
 	album(20, 4)
+	for id := 11; id <= 14; id++ {
+		album(id, 3)
+	}
+	block := func(item int, detail string, at int) {
+		t.Helper()
+		exec("INSERT INTO blocklisted_release (guid, title, desired_item_id, reason, detail_json, source, created_at) VALUES (?, 't', ?, 'CORRUPT', ?, 'auto', ?)",
+			fmt.Sprint("b", item, at), item, detail, at)
+	}
+	block(11, `{"code":"audio_gate"}`, 600)
+	block(12, `{"code":"payload_executable","file":"a.exe"}`, 600)
+	// The newest named block wins; a later one that names nothing does not hide it.
+	block(13, `{"code":"audio_gate"}`, 600)
+	block(13, `{"code":"payload_not_lossless","file":"a.mp3"}`, 700)
+	block(13, "not JSON", 800)
+	block(14, "not JSON", 600)
+	// An album with no tracklist yet waits for metadata and is not counted.
+	album(15, 3)
+	exec("DELETE FROM work_part WHERE work_id = 15")
 	exec("INSERT INTO acquisition (desired_item_id, downloader_id, download_client_ref, protocol, state, created_at, updated_at) VALUES (1, 1, 'a', 'usenet', 'DOWNLOADING', 1, 1)")
 	exec("UPDATE hunt_queue SET release_date = ? WHERE desired_item_id = 2", causesNow+1)
 	exec("INSERT INTO blocklisted_release (guid, title, desired_item_id, reason, detail_json, source, created_at) VALUES ('g', 't', 3, 'IMPORT_FAILED', '{\"code\":\"identity_mismatch\"}', 'auto', 600)")
@@ -64,6 +82,10 @@ func wantedByCause(t *testing.T) *store.Store {
 			t.Fatal(err)
 		}
 	}
+	// A search noted late but run earlier does not replace the newest one.
+	if err := desired.NoteSearch(t.Context(), 7, 50, library.SearchNote{Result: library.SearchRefused, Refusal: "late"}); err != nil {
+		t.Fatal(err)
+	}
 	return opened
 }
 
@@ -78,9 +100,11 @@ func TestWantedCauses_EachItemFallsUnderTheFirstCauseThatHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []library.CauseCount{
-		{Cause: library.CauseWaiting, Works: 2},
-		{Cause: library.CauseDownloadFailed, Works: 1}, {Cause: library.CauseDownloading, Works: 1}, {Cause: library.CauseNotReleased, Works: 1},
-		{Cause: library.CauseNotSearched, Works: 1}, {Cause: library.CauseNothingFound, Works: 1}, {Cause: library.CauseRefused, Refusal: "quality", Works: 1},
+		{Cause: library.CauseNotSearched, Works: 2}, {Cause: library.CauseWaiting, Works: 2},
+		{Cause: library.CauseBrokenAudio, Works: 1},
+		{Cause: library.CauseDownloadFailed, Works: 1}, {Cause: library.CauseDownloading, Works: 1}, {Cause: library.CauseLossyAudio, Works: 1},
+		{Cause: library.CauseNotReleased, Works: 1},
+		{Cause: library.CauseNothingFound, Works: 1}, {Cause: library.CauseProgramFiles, Works: 1}, {Cause: library.CauseRefused, Refusal: "quality", Works: 1},
 		{Cause: library.CauseSearchFailed, Works: 1}, {Cause: library.CauseWrongContent, Works: 1},
 	}
 	if !slices.Equal(counts, want) {
@@ -89,7 +113,7 @@ func TestWantedCauses_EachItemFallsUnderTheFirstCauseThatHolds(t *testing.T) {
 	for cause, ids := range map[library.Cause][]int64{
 		library.CauseDownloading: {1}, library.CauseNotReleased: {2}, library.CauseWrongContent: {3}, library.CauseWaiting: {4, 9},
 		library.CauseDownloadFailed: {5}, library.CauseSearchFailed: {6}, library.CauseNothingFound: {7}, library.CauseRefused: {8},
-		library.CauseNotSearched: {10},
+		library.CauseNotSearched: {10, 14}, library.CauseBrokenAudio: {11}, library.CauseProgramFiles: {12}, library.CauseLossyAudio: {13},
 	} {
 		filter := causeFilter([]int64{3})
 		filter.Cause = cause

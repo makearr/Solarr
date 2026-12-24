@@ -3,6 +3,7 @@ package orphans_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"path"
 	"slices"
@@ -243,6 +244,91 @@ func TestFinder_LeavesACategoryThatIsNotSolarrsAlone(t *testing.T) {
 		report, paths := e.found(t)
 		if len(paths) != 0 || len(report.Skipped) == 0 || report.Skipped[0].Reason != reason {
 			t.Errorf("%s: found %v, skipped %+v", reason, paths, report.Skipped)
+		}
+	}
+}
+
+// A new or reset client answers and lists nothing, which would make everything look unclaimed.
+func TestFinder_DoesNothingWhileAnOwningClientListsNothing(t *testing.T) {
+	e := newEnv(t)
+	e.clients[0].Source = fakeHolder{folders: map[string]string{"solarr-music": "/client/done/own"}}
+	report, removed, err := e.finder().Run(t.Context())
+	if err != nil || removed != 0 || len(e.recycled) != 0 || len(report.Entries) != 0 ||
+		report.Blocked != orphans.BlockedEmpty || report.BlockedClient != "first" {
+		t.Errorf("%+v %d %v %v", report, removed, err, e.recycled)
+	}
+
+	// Two clients on one folder: the silent one blocks though the other lists something.
+	e = newEnv(t)
+	e.client("second", fakeHolder{folders: map[string]string{"solarr-music": "/client/done/own"}})
+	if report, _ := e.found(t); report.Blocked != orphans.BlockedEmpty || report.BlockedClient != "second" {
+		t.Errorf("a shared folder: %+v", report)
+	}
+
+	// An empty folder has nothing to lose.
+	e = newEnv(t)
+	e.clients[0].Source = fakeHolder{folders: map[string]string{"solarr-music": "/client/done/bare"}}
+	if err := e.fsys.MkdirAll("/local/done/bare/_UNPACK_y", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if report, _ := e.found(t); report.Blocked != "" || report.Checked != 1 {
+		t.Errorf("an empty folder: %+v", report)
+	}
+}
+
+// removing runs change once, right after the first file has gone.
+func (e *env) removing(change func()) orphans.Finder {
+	finder := e.finder()
+	recycle := finder.Config.Recycle
+	finder.Config.Recycle = func(ctx context.Context, root, file string) error {
+		err := recycle(ctx, root, file)
+		if len(e.recycled) == 1 {
+			change()
+		}
+		return err
+	}
+	return finder
+}
+
+func TestFinder_LooksAtEveryEntryAgainBeforeItGoes(t *testing.T) {
+	for name, change := range map[string]func(*testing.T, *env){
+		"an import now waits on it": func(_ *testing.T, e *env) { e.references.Pending = append(e.references.Pending, own+"/single.flac") },
+		"it was written again":      func(t *testing.T, e *env) { e.write(t, own+"/single.flac") },
+		"it is ignored now":         func(_ *testing.T, e *env) { e.ignored = []string{"single"} },
+		"it is gone":                func(_ *testing.T, e *env) { _ = e.fsys.Remove(own + "/single.flac") },
+	} {
+		e := newEnv(t)
+		e.write(t, own+"/zz.flac")
+		e.clock.Advance(72 * time.Hour)
+		_, removed, err := e.removing(func() { change(t, e) }).Run(t.Context())
+		if err != nil || removed != 2 || slices.ContainsFunc(e.recycled, func(each string) bool { return strings.HasSuffix(each, "single.flac") }) {
+			t.Errorf("%s: removed %d, %v, recycled %v", name, removed, err, e.recycled)
+		}
+	}
+}
+
+func TestFinder_AsksTheClientsAgainForEveryChunk(t *testing.T) {
+	held := []download.Download{{Name: "Held", Path: "/client/done/own/Held"}}
+	folders := map[string]string{"solarr-music": "/client/done/own"}
+	for name, tc := range map[string]struct {
+		later   fakeHolder
+		blocked orphans.Blocked
+		removed int
+	}{
+		"unchanged":     {fakeHolder{fakeClient{items: held}, folders}, "", 62},
+		"gone silent":   {fakeHolder{fakeClient{}, folders}, orphans.BlockedEmpty, 50},
+		"not answering": {fakeHolder{fakeClient{err: errors.New("down")}, folders}, orphans.BlockedClient, 50},
+		"claims the rest": {fakeHolder{fakeClient{items: append([]download.Download{{Path: "/client/done/own"}}, held...)}, folders},
+			"", 50},
+	} {
+		e := newEnv(t)
+		for i := range 60 {
+			e.write(t, fmt.Sprintf("%s/track %02d.flac", own, i))
+		}
+		e.clock.Advance(72 * time.Hour)
+		report, removed, err := e.removing(func() { e.clients[0].Source = tc.later }).Run(t.Context())
+		if err != nil || removed != tc.removed || report.Blocked != tc.blocked {
+			t.Errorf("%s: removed %d, blocked %q, %v", name, removed, report.Blocked, err)
 		}
 	}
 }

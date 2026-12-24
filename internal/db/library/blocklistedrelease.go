@@ -168,10 +168,37 @@ func (b BlocklistStore) List(ctx context.Context, afterID, pageSize int64) ([]Bl
 	return entries, nil
 }
 
+// BlockRefusedFileList blocks a release its own file list refutes; detail is the structured record of why.
+func (b BlocklistStore) BlockRefusedFileList(ctx context.Context, indexerID int64, guid, title string, itemID int64, detail string, at int64) error {
+	err := b.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).BlockRefusedFileList(ctx, librarydb.BlockRefusedFileListParams{
+			IndexerID: nullInt64(&indexerID), Guid: nullString(guid), Title: title, DesiredItemID: nullInt64(&itemID),
+			DetailJson: nullString(detail), CreatedAt: at,
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("blocklisted_release: block a refused file list: %w", err)
+	}
+	return nil
+}
+
+// Allowed says a person took this listing's file-list block off, so its list is not judged again.
+func (b BlocklistStore) Allowed(ctx context.Context, indexerID int64, guid string) (bool, error) {
+	count, err := librarydb.New(b.store.Read()).CountAllowedReleases(ctx, librarydb.CountAllowedReleasesParams{IndexerID: indexerID, Guid: guid})
+	if err != nil {
+		return false, fmt.Errorf("allowed_release: %w", err)
+	}
+	return count > 0, nil
+}
+
 // Remove deletes an entry outright.
 func (b BlocklistStore) Remove(ctx context.Context, id int64) error {
 	err := b.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).RemoveFromBlocklist(ctx, id)
+		queries := librarydb.New(tx)
+		if err := queries.AllowRefusedRelease(ctx, id); err != nil {
+			return err
+		}
+		return queries.RemoveFromBlocklist(ctx, id)
 	})
 	if err != nil {
 		return fmt.Errorf("blocklisted_release: remove %d: %w", id, err)

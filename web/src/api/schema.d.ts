@@ -13303,7 +13303,7 @@ export interface components {
         WantedCauses: {
             items: {
                 /** @enum {string} */
-                cause: "downloading" | "not_released" | "wrong_content" | "waiting" | "download_failed" | "search_failed" | "nothing_found" | "refused" | "not_searched";
+                cause: "downloading" | "not_released" | "wrong_content" | "broken_audio" | "program_files" | "lossy_audio" | "waiting" | "download_failed" | "search_failed" | "nothing_found" | "refused" | "not_searched";
                 /** @description For refused, the rule that refused most releases. */
                 refusal?: string;
                 /** Format: int64 */
@@ -15527,8 +15527,10 @@ export interface components {
             ignored: string[];
         };
         OrphanPreview: {
+            /** @description Category folders looked at; with none, a clean-up can do nothing. */
+            checked: number;
             /** @enum {string} */
-            blocked?: "client_unanswered" | "mapping_unavailable";
+            blocked?: "client_unanswered" | "mapping_unavailable" | "client_lists_nothing";
             blocked_client?: string;
             entries: {
                 client: string;
@@ -19554,7 +19556,7 @@ export interface operations {
                 /** @description Only works whose monitored album has every track but a file below the library's cutoff (UPGRADABLE; Lidarr's Wanted -> Cutoff Unmet). Wanted, by contrast, is MISSING or PARTIAL. */
                 cutoff_unmet?: boolean;
                 /** @description With wanted, only works with an item missing for this reason (GET /wanted/causes counts them). */
-                cause?: "downloading" | "not_released" | "wrong_content" | "waiting" | "download_failed" | "search_failed" | "nothing_found" | "refused" | "not_searched";
+                cause?: "downloading" | "not_released" | "wrong_content" | "broken_audio" | "program_files" | "lossy_audio" | "waiting" | "download_failed" | "search_failed" | "nothing_found" | "refused" | "not_searched";
                 /** @description The availability shown on each row: present (everything is here), wanted (something is missing and nothing is on its way), downloading, or upcoming (not released yet and not here); or a preset: missing (nothing on disk), incomplete (some parts here, some missing), unmonitored, needs_transcode (a file is judged to need converting). Wanted is monitored and missing. Unset lists every work. */
                 status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
                 /** @description Only the works the library's maximum rating does not admit (held, never searched); needs category_id. */

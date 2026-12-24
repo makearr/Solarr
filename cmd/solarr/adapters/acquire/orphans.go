@@ -16,7 +16,7 @@ func (o Orphans) PreviewOrphans(ctx context.Context) (gen.OrphanPreview, error) 
 	if err != nil {
 		return gen.OrphanPreview{}, err
 	}
-	var preview gen.OrphanPreview
+	preview := gen.OrphanPreview{Checked: report.Checked}
 	if report.Blocked != "" {
 		blocked := gen.OrphanPreviewBlocked(report.Blocked)
 		preview.Blocked, preview.BlockedClient = &blocked, &report.BlockedClient

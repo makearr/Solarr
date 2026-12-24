@@ -26,6 +26,10 @@ const workArtistColumn = `lead_person.name AS artist`
 const workArtistJoin = `
 LEFT JOIN person lead_person ON lead_person.id = work.lead_person_id`
 
+// listedWhileWanted keeps a work with no tracks yet off the wanted list, videos apart; it reads work and desired_item di.
+const listedWhileWanted = "(EXISTS (SELECT 1 FROM work_part tracklist WHERE tracklist.work_id = work.id)" +
+	" OR (work.subtype IN (SELECT value FROM json_each(?)) AND di.category_id IN (SELECT value FROM json_each(?))))"
+
 // narratorsColumn lists a work's narrators in credit order, empty for anything but an audiobook.
 const narratorsColumn = `CAST(COALESCE((SELECT GROUP_CONCAT(name, ', ') FROM (SELECT DISTINCT pe.name AS name FROM credit cr
       JOIN person pe ON pe.id = cr.person_id WHERE cr.work_id = work.id AND cr.role = 'narrator' ORDER BY cr.ord, pe.id)), '') AS TEXT) AS narrators`
@@ -275,8 +279,7 @@ func listPredicates(filter WorkFilter) store.Predicates {
 	if filter.WantedOnly {
 		videoCategories, videoSubtypes, _ := filter.WantedVideos.encoded()
 		predicates.Add("EXISTS (SELECT 1 FROM desired_item di WHERE di.work_id = work.id AND di.monitored = 1 AND di.state IN ('MISSING', 'PARTIAL')"+
-			" AND (EXISTS (SELECT 1 FROM work_part tracklist WHERE tracklist.work_id = work.id)"+
-			" OR (work.subtype IN (SELECT value FROM json_each(?)) AND di.category_id IN (SELECT value FROM json_each(?)))))",
+			" AND "+listedWhileWanted+")",
 			videoSubtypes, videoCategories)
 	}
 	addStatus(&predicates, filter.Status, filter.Now)

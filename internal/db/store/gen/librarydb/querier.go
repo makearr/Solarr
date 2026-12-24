@@ -85,6 +85,8 @@ type Querier interface {
 	AggregateSizePerHour(ctx context.Context) ([]AggregateSizePerHourRow, error)
 	// Files still waiting in the manual identification queue, per root folder.
 	AggregateUnidentifiedByRoot(ctx context.Context) ([]AggregateUnidentifiedByRootRow, error)
+	// Taking such an entry off is the person's word that the release may be taken as it is.
+	AllowRefusedRelease(ctx context.Context, id int64) error
 	// Whether any unverified work exists (only local ids, D6), so a scan skips the per-file check on a library with none.
 	// The range is every 'local:' provider over the key, which a LIKE would scan.
 	AnyUnverifiedWork(ctx context.Context) (int64, error)
@@ -98,6 +100,8 @@ type Querier interface {
 	// already holds something -- a backfill for people resolved before a field
 	// had a source, not a refresh (a manual override must always win, ADR-8).
 	BackfillPersonDetails(ctx context.Context, arg BackfillPersonDetailsParams) error
+	// A second refusal of one listing refreshes its entry.
+	BlockRefusedFileList(ctx context.Context, arg BlockRefusedFileListParams) error
 	BlockSubtitle(ctx context.Context, arg BlockSubtitleParams) error
 	BlockTagSlug(ctx context.Context, arg BlockTagSlugParams) error
 	// Which of a result list's guids an indexer has blocklisted: one read for the list.
@@ -141,6 +145,7 @@ type Querier interface {
 	// A copy in another library starts unmonitored: it holds what exists, acquisition stays with the original.
 	CopyWorkItemsToCategory(ctx context.Context, arg CopyWorkItemsToCategoryParams) (int64, error)
 	CountAllWorks(ctx context.Context) (int64, error)
+	CountAllowedReleases(ctx context.Context, arg CountAllowedReleasesParams) (int64, error)
 	// The "artists" count for one category (ADR-54's person-entity navigation levels,
 	// e.g. music's Artists): distinct persons credited with role 'artist' on a work
 	// visible to the category. Hard-codes the 'artist' role, the same way

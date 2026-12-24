@@ -347,3 +347,23 @@ CREATE TABLE item_search (
   releases        INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX item_search_by_item ON item_search(desired_item_id, at DESC, id DESC);
+
+-- The newest of each item's searches, so counting causes over every wanted item probes one row by rowid.
+CREATE TABLE item_search_latest (
+  desired_item_id INTEGER PRIMARY KEY REFERENCES desired_item(id) ON DELETE CASCADE,
+  at              INTEGER NOT NULL,
+  result          TEXT    NOT NULL,
+  refusal         TEXT    NOT NULL
+);
+CREATE TRIGGER item_search_keeps_latest AFTER INSERT ON item_search BEGIN
+  INSERT INTO item_search_latest (desired_item_id, at, result, refusal) VALUES (new.desired_item_id, new.at, new.result, new.refusal)
+  ON CONFLICT (desired_item_id) DO UPDATE SET at = excluded.at, result = excluded.result, refusal = excluded.refusal
+  WHERE excluded.at >= item_search_latest.at;
+END;
+
+-- A release refused by its own file list that a person then took off the blocklist: from then on it is taken as it is.
+CREATE TABLE allowed_release (
+  indexer_id INTEGER NOT NULL,
+  guid       TEXT    NOT NULL,
+  PRIMARY KEY (indexer_id, guid)
+) WITHOUT ROWID;

@@ -11,6 +11,48 @@ import (
 	"strings"
 )
 
+const allowRefusedRelease = `-- name: AllowRefusedRelease :exec
+INSERT OR IGNORE INTO allowed_release (indexer_id, guid)
+SELECT indexer_id, guid FROM blocklisted_release
+WHERE id = ? AND reason = 'CORRUPT' AND indexer_id IS NOT NULL AND guid IS NOT NULL
+`
+
+// Taking such an entry off is the person's word that the release may be taken as it is.
+func (q *Queries) AllowRefusedRelease(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, allowRefusedRelease, id)
+	return err
+}
+
+const blockRefusedFileList = `-- name: BlockRefusedFileList :exec
+INSERT INTO blocklisted_release (indexer_id, guid, content_hash, title, desired_item_id, reason, detail_json, source, expires_at, created_at)
+VALUES (?1, ?2, NULL, ?3, ?4, 'CORRUPT', ?5, 'auto', NULL, ?6)
+ON CONFLICT (indexer_id, guid) WHERE guid IS NOT NULL DO UPDATE SET
+  title = excluded.title, desired_item_id = excluded.desired_item_id, reason = excluded.reason, detail_json = excluded.detail_json,
+  source = excluded.source, expires_at = NULL, created_at = excluded.created_at
+`
+
+type BlockRefusedFileListParams struct {
+	IndexerID     sql.NullInt64
+	Guid          sql.NullString
+	Title         string
+	DesiredItemID sql.NullInt64
+	DetailJson    sql.NullString
+	CreatedAt     int64
+}
+
+// A second refusal of one listing refreshes its entry.
+func (q *Queries) BlockRefusedFileList(ctx context.Context, arg BlockRefusedFileListParams) error {
+	_, err := q.db.ExecContext(ctx, blockRefusedFileList,
+		arg.IndexerID,
+		arg.Guid,
+		arg.Title,
+		arg.DesiredItemID,
+		arg.DetailJson,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const blockedGuidsAmong = `-- name: BlockedGuidsAmong :many
 SELECT guid FROM blocklisted_release
 WHERE indexer_id = ?1 AND guid IN (/*SLICE:guids*/?)
@@ -109,6 +151,22 @@ func (q *Queries) BlocklistRelease(ctx context.Context, arg BlocklistReleasePara
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const countAllowedReleases = `-- name: CountAllowedReleases :one
+SELECT COUNT(*) FROM allowed_release WHERE indexer_id = ? AND guid = ?
+`
+
+type CountAllowedReleasesParams struct {
+	IndexerID int64
+	Guid      string
+}
+
+func (q *Queries) CountAllowedReleases(ctx context.Context, arg CountAllowedReleasesParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countAllowedReleases, arg.IndexerID, arg.Guid)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const countBlocksByCode = `-- name: CountBlocksByCode :one

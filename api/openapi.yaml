@@ -3012,7 +3012,7 @@ paths:
         - name: cause
           in: query
           description: With wanted, only works with an item missing for this reason (GET /wanted/causes counts them).
-          schema: { type: string, enum: [downloading, not_released, wrong_content, waiting, download_failed, search_failed, nothing_found, refused, not_searched] }
+          schema: { type: string, enum: [downloading, not_released, wrong_content, broken_audio, program_files, lossy_audio, waiting, download_failed, search_failed, nothing_found, refused, not_searched] }
         - name: status
           in: query
           description: >-
@@ -17700,7 +17700,7 @@ components:
             type: object
             required: [cause, works]
             properties:
-              cause: { type: string, enum: [downloading, not_released, wrong_content, waiting, download_failed, search_failed, nothing_found, refused, not_searched] }
+              cause: { type: string, enum: [downloading, not_released, wrong_content, broken_audio, program_files, lossy_audio, waiting, download_failed, search_failed, nothing_found, refused, not_searched] }
               refusal: { type: string, description: "For refused, the rule that refused most releases." }
               works: { type: integer, format: int64 }
 
@@ -20294,9 +20294,10 @@ components:
 
     OrphanPreview:
       type: object
-      required: [entries, skipped]
+      required: [entries, skipped, checked]
       properties:
-        blocked: { type: string, enum: [client_unanswered, mapping_unavailable] }
+        checked: { type: integer, description: "Category folders looked at; with none, a clean-up can do nothing." }
+        blocked: { type: string, enum: [client_unanswered, mapping_unavailable, client_lists_nothing] }
         blocked_client: { type: string }
         entries:
           type: array

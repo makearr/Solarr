@@ -56,6 +56,9 @@ const (
 	CauseDownloading    Cause = "downloading"
 	CauseNotReleased    Cause = "not_released"
 	CauseWrongContent   Cause = "wrong_content"
+	CauseBrokenAudio    Cause = "broken_audio"
+	CauseProgramFiles   Cause = "program_files"
+	CauseLossyAudio     Cause = "lossy_audio"
 	CauseWaiting        Cause = "waiting"
 	CauseDownloadFailed Cause = "download_failed"
 	CauseSearchFailed   Cause = "search_failed"
@@ -65,24 +68,30 @@ const (
 )
 
 // Causes is every cause, for validating a filter.
-var Causes = []Cause{CauseDownloading, CauseNotReleased, CauseWrongContent, CauseWaiting, CauseDownloadFailed,
-	CauseSearchFailed, CauseNothingFound, CauseRefused, CauseNotSearched}
+var Causes = []Cause{CauseDownloading, CauseNotReleased, CauseWrongContent, CauseBrokenAudio, CauseProgramFiles, CauseLossyAudio,
+	CauseWaiting, CauseDownloadFailed, CauseSearchFailed, CauseNothingFound, CauseRefused, CauseNotSearched}
 
-// latestSearch reads one column of the item's newest search.
-func latestSearch(column string) string {
-	return "(SELECT s." + column + " FROM item_search s WHERE s.desired_item_id = di.id ORDER BY s.at DESC, s.id DESC LIMIT 1)"
-}
+// blockedCause is the cause a blocklist entry b stands for, NULL for any other; detail_json may hold no JSON.
+const blockedCause = `CASE CASE WHEN json_valid(b.detail_json) THEN json_extract(b.detail_json, '$.code') END
+   WHEN 'identity_mismatch' THEN 'wrong_content' WHEN 'audio_gate' THEN 'broken_audio'
+   WHEN 'payload_executable' THEN 'program_files' WHEN 'payload_not_lossless' THEN 'lossy_audio' END`
 
-// causeSQL names the cause of desired_item di with its hunt_queue row h; it takes the release cutoff, then now.
-var causeSQL = `CASE
- WHEN EXISTS (SELECT 1 FROM acquisition a WHERE a.desired_item_id = di.id AND a.state NOT IN ('IMPORTED', 'CLEANED', 'FAILED', 'CANCELLED')) THEN 'downloading'
+// causeJoins are what causeSQL reads beside desired_item di: its hunt_queue row and its newest search.
+const causeJoins = ` LEFT JOIN hunt_queue h ON h.desired_item_id = di.id LEFT JOIN item_search_latest s ON s.desired_item_id = di.id`
+
+// causeSQL names the cause of desired_item di; it takes the release cutoff, then now. The IN lists are built once a
+// statement, so only the few items with a block are asked about theirs.
+const causeSQL = `CASE
+ WHEN di.id IN (SELECT a.desired_item_id FROM acquisition a WHERE a.state NOT IN ('IMPORTED', 'CLEANED', 'FAILED', 'CANCELLED')
+   AND a.desired_item_id IS NOT NULL) THEN 'downloading'
  WHEN h.release_date > ? THEN 'not_released'
- WHEN EXISTS (SELECT 1 FROM blocklisted_release b WHERE b.desired_item_id = di.id AND b.created_at >= COALESCE(h.last_searched_at, 0)
-   AND b.detail_json LIKE '%"identity_mismatch"%') THEN 'wrong_content'
- WHEN h.postponed_until > ? THEN 'waiting'
- WHEN h.after_failure = 1 THEN 'download_failed'
- ELSE CASE ` + latestSearch("result") + ` WHEN 'unanswered' THEN 'search_failed' WHEN 'nothing' THEN 'nothing_found'
-   WHEN 'refused' THEN 'refused' WHEN 'found' THEN 'waiting' ELSE 'not_searched' END
+ ELSE COALESCE(CASE WHEN di.id IN (SELECT desired_item_id FROM blocklisted_release WHERE desired_item_id IS NOT NULL) THEN
+     (SELECT ` + blockedCause + ` FROM blocklisted_release b
+      WHERE b.desired_item_id = di.id AND b.created_at >= COALESCE(h.last_searched_at, 0) AND ` + blockedCause + ` IS NOT NULL
+      ORDER BY b.created_at DESC, b.id DESC LIMIT 1) END,
+   CASE WHEN h.postponed_until > ? THEN 'waiting' WHEN h.after_failure = 1 THEN 'download_failed'
+   ELSE CASE s.result WHEN 'unanswered' THEN 'search_failed' WHEN 'nothing' THEN 'nothing_found'
+     WHEN 'refused' THEN 'refused' WHEN 'found' THEN 'waiting' ELSE 'not_searched' END END)
  END`
 
 // CauseClock is the moment causes are read at: an item released after ReleasedBefore is not out yet.
@@ -115,21 +124,29 @@ func addCause(predicates *store.Predicates, filter WorkFilter) {
 	}
 	conditions, arguments := wantedItems(filter.CategoryIDs)
 	arguments = append(arguments, filter.CauseClock.ReleasedBefore, filter.CauseClock.Now, string(filter.Cause))
-	predicates.Add("EXISTS (SELECT 1 FROM desired_item di LEFT JOIN hunt_queue h ON h.desired_item_id = di.id"+
+	predicates.Add("EXISTS (SELECT 1 FROM desired_item di"+causeJoins+
 		" WHERE di.work_id = work.id AND "+conditions+" AND "+causeSQL+" = ?)", arguments...)
 }
 
 func composeCauses(filter WorkFilter) (string, []any) {
-	filter.Cause, filter.WantedOnly = "", true
+	// The rows are wanted items already, so of the wanted list's rule only the tracklist half is left to ask.
+	filter.Cause, filter.WantedOnly = "", false
+	categoryIDs := filter.CategoryIDs
+	if categoryIDs != nil {
+		// An item of an asked library makes its work visible, so the works are not asked again.
+		filter.CategoryIDs, filter.RootFolderIDs = nil, nil
+	}
 	predicates := listPredicates(filter)
-	conditions, itemArguments := wantedItems(filter.CategoryIDs)
+	conditions, itemArguments := wantedItems(categoryIDs)
 	predicates.Add(conditions, itemArguments...)
+	videoCategories, videoSubtypes, _ := filter.WantedVideos.encoded()
+	predicates.Add(listedWhileWanted, videoSubtypes, videoCategories)
 	arguments := []any{filter.CauseClock.ReleasedBefore, filter.CauseClock.Now}
 	query := "SELECT cause, CASE WHEN cause = 'refused' THEN refusal ELSE '' END AS refusal, COUNT(DISTINCT work_id) FROM (" +
-		"SELECT work.id AS work_id, " + causeSQL + " AS cause, COALESCE(" + latestSearch("refusal") + ", '') AS refusal" +
+		"SELECT work.id AS work_id, " + causeSQL + " AS cause, COALESCE(s.refusal, '') AS refusal" +
 		" FROM desired_item di CROSS JOIN work ON work.id = di.work_id" + workArtistJoin +
-		" LEFT JOIN hunt_queue h ON h.desired_item_id = di.id" + predicates.Where() +
-		") GROUP BY 1, 2 ORDER BY 3 DESC, 1, 2"
+		causeJoins + predicates.Where() +
+		" LIMIT -1) GROUP BY 1, 2 ORDER BY 3 DESC, 1, 2"
 	return query, append(arguments, predicates.Args()...)
 }
 

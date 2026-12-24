@@ -35,10 +35,16 @@ func (p *process) pollJob() *poll.Job {
 		ImportRunning: p.importRunningFor,
 		Blocklist:     library.NewBlocklistStore(p.library), FS: p.fsys,
 		Clients: p.pollClients, DownloadFolders: p.pollDownloadFolders,
-		Import: p.importAcquisition, Search: p.searchAgain, History: p.recordDownloadHistory, Failed: p.recordWebhookFailure,
+		MayRetry: p.mayRetryDownloads,
+		Import:   p.importAcquisition, Search: p.searchAgain, History: p.recordDownloadHistory, Failed: p.recordWebhookFailure,
 		SendHeld: p.sendHeld, BlocklistDuplicates: func() bool { return p.cache.Snapshot().ImportDuplicateBlocklist() }, Imported: p.afterDownloadImported, Wanted: p.wantedAlbum, Postpone: p.postponeSearch, Title: p.workTitle, Speed: p.recordDownloadSpeed,
 		Physical: library.NewPhysical(p.library), LibraryRoots: p.libraryRootPaths, Recycle: p.recycleSourceArchive, Clock: clock.NewSystem(), Logger: p.logger,
 	})
+}
+
+// mayRetryDownloads is false in safe mode and while the mode pauses downloads.
+func (p *process) mayRetryDownloads() bool {
+	return !p.config.SafeMode && !p.solarrMode().DownloadsPaused()
 }
 
 // libraryRootPaths are the library root folders by id.

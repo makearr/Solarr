@@ -271,6 +271,7 @@ func (c CandidateSearch) SendCandidate(ctx context.Context, workID int64, scope 
 
 // translateDispatchError maps music/library dispatch errors to apiserver's sentinels, since apiserver never imports those packages and handlers switch on its own.
 func translateDispatchError(err error) error {
+	var refused *dispatch.PayloadRefusal
 	switch {
 	case errors.Is(err, dispatch.ErrDecisionNotFound):
 		return apiserver.ErrCandidateDecisionNotFound
@@ -284,8 +285,8 @@ func translateDispatchError(err error) error {
 		return apiserver.ErrDownloadsPaused
 	case errors.Is(err, library.ErrAcquisitionAlreadyInFlight):
 		return apiserver.ErrAcquisitionAlreadyInFlight
-	case errors.Is(err, dispatch.ErrPayloadRefused):
-		return apiserver.ErrPayloadRefused
+	case errors.As(err, &refused):
+		return &apiserver.PayloadRefusedError{Program: refused.Code == dispatch.PayloadExecutable, File: refused.File}
 	case errors.Is(err, dispatch.ErrContentBlocklisted):
 		return apiserver.ErrContentBlocklisted
 	case errors.Is(err, dispatch.ErrReleaseUnavailable), errors.Is(err, dispatch.ErrReleaseFetchFailed):

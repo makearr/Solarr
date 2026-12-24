@@ -1,6 +1,8 @@
 package dispatch
 
 import (
+	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/acquiring/download"
@@ -22,8 +24,8 @@ func TestPayloadRulesRefusal(t *testing.T) {
 		want     string
 	}{
 		"clean":                         {"A - B FLAC", files("01.flac", "cover.jpg"), true, ""},
-		"a program":                     {"A - B", files("01.flac", "Setup.EXE"), false, payloadExecutable},
-		"a program with a trailing dot": {"A - B", files("run.scr. "), true, payloadExecutable},
+		"a program":                     {"A - B", files("01.flac", "Setup.EXE"), false, PayloadExecutable},
+		"a program with a trailing dot": {"A - B", files("run.scr. "), true, PayloadExecutable},
 		"mp3 named flac":                {"A - B [FLAC]", files("01.mp3", "02.mp3"), true, payloadNotLossless},
 		"one lossless among lossy":      {"A - B FLAC", files("01.mp3", "02.flac"), true, ""},
 		"an archive hides the rest":     {"A - B FLAC", files("01.mp3", "b.rar"), true, ""},
@@ -36,11 +38,31 @@ func TestPayloadRulesRefusal(t *testing.T) {
 		"no audio":                      {"A - B FLAC", files("readme.txt"), true, ""},
 		"no list":                       {"A - B FLAC", nil, false, ""},
 	} {
-		if got := rules.refusal(each.title, each.files, each.complete); got != each.want {
+		if got := refusedCode(rules.refusal(each.title, each.files, each.complete)); got != each.want {
 			t.Errorf("%s: %q, want %q", name, got, each.want)
 		}
 	}
-	if got := (PayloadRules{}).refusal("A FLAC", files("x.exe", "01.mp3"), true); got != "" {
+	if got := (PayloadRules{}).refusal("A FLAC", files("x.exe", "01.mp3"), true); got != nil {
 		t.Errorf("no rules refused %q", got)
+	}
+}
+
+func refusedCode(refused *PayloadRefusal) string {
+	if refused == nil {
+		return ""
+	}
+	return refused.Code
+}
+
+// What refuses is named, and the error stays an ErrPayloadRefused however it is wrapped.
+func TestPayloadRulesRefusalNamesTheFile(t *testing.T) {
+	refused := PayloadRules{Refused: []string{".exe"}}.refusal("A - B", []download.PayloadFile{{Path: "A/setup.exe"}}, true)
+	if refused == nil || *refused != (PayloadRefusal{Code: PayloadExecutable, File: "A/setup.exe"}) {
+		t.Fatalf("refusal = %+v", refused)
+	}
+	wrapped := fmt.Errorf("send: %w", error(refused))
+	var typed *PayloadRefusal
+	if !errors.Is(wrapped, ErrPayloadRefused) || !errors.As(wrapped, &typed) || typed.File != "A/setup.exe" {
+		t.Errorf("wrapped = %v", wrapped)
 	}
 }
