@@ -360,6 +360,7 @@ const routes = [
     ["/settings/blocklist", "/settings/blocklists"],
     ["/settings/arr", "/connections/arr"],
     ["/activity", "/activity/queue"],
+    ["/connections", "/connections/downloaders"],
   ].map(([from, to]) =>
     createRoute({
       getParentRoute: () => rootRoute,
