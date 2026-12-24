@@ -140,8 +140,7 @@ func (s *Service) settleJournal(ctx context.Context, item library.TranscodeItem)
 		return false, nil
 	}
 	oldAbs := path.Join(root.Path, paths[0].RelPath)
-	stage := item.ReplaceStage
-	if stage == stageRecycling {
+	if item.ReplaceStage == stageRecycling {
 		originalThere, err := s.isThere(oldAbs)
 		if err != nil {
 			return false, err
@@ -162,7 +161,7 @@ func (s *Service) settleJournal(ctx context.Context, item library.TranscodeItem)
 			}
 			return true, s.blocked(ctx, id, FailureSourceMissing)
 		}
-		item.OriginalRecycleID, stage = found.ID, stagePlacing
+		item.OriginalRecycleID = found.ID
 	}
 	finalRel := withExtension(paths[0].RelPath, strings.TrimPrefix(path.Ext(item.WorkPath), "."))
 	outputThere, err := s.isThere(item.WorkPath)

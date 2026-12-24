@@ -602,17 +602,6 @@ func (c *Cache) backupNow(ctx context.Context) {
 	}
 }
 
-// decodeReleaseTypes reads category.monitor_release_types, falling back to
-// the default for anything unreadable -- a library that monitors nothing
-// because of a bad row would look like a bug in the subscription instead.
-func decodeReleaseTypes(raw string) []string {
-	var types []string
-	if err := json.Unmarshal([]byte(raw), &types); err != nil || len(types) == 0 {
-		return DefaultMonitorReleaseTypes
-	}
-	return types
-}
-
 // withBootlegOnly marks the libraries that list bootleg-only release groups.
 func withBootlegOnly(categories []Category, ids []int64) []Category {
 	for _, id := range ids {

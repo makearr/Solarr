@@ -220,7 +220,7 @@ func TestGrab_WhatIsAlreadyDownloadingCountsAgainstTheReserve(t *testing.T) {
 		t.Fatalf("AttachRootFolder: %v", err)
 	}
 	if err := env.settings.SetRootFolderCapacity(t.Context(), root.ID, settings.RootFolderCapacity{
-		Writable: true, TotalBytes: 1_000_000_000_000, FreeBytes: settings.DefaultMinFreeBytes + 700_000_000, CheckedAt: 1,
+		Writable: true, TotalBytes: 10_000_000_000, FreeBytes: settings.DefaultMinFreeBytes + 700_000_000, CheckedAt: 1,
 	}); err != nil {
 		t.Fatalf("SetRootFolderCapacity: %v", err)
 	}
