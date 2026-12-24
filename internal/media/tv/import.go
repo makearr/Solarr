@@ -122,9 +122,6 @@ func NewImporter(config ImporterConfig) Importer {
 	})}
 }
 
-// MediaSizeFloorBytes implements batch.SizeFloor: a sample or a stub is no episode to import.
-func (Importer) MediaSizeFloorBytes() int64 { return batch.VideoSizeFloorBytes }
-
 var _ batch.Importer = Importer{}
 
 // MatchUnits implements batch.Matcher: the type's own, the one its library scan asks in place.
@@ -391,19 +388,28 @@ func (i Importer) settle(
 
 // screen holds one downloaded file against the checks Sonarr makes before it imports: still being unpacked, a whole
 // season or one piece of an episode in a single file, a sample by its runtime, no audio track. nil lets it through.
-func (i Importer) screen(ctx context.Context, sourceAbs string, info parsetv.Info, parts []library.ResolvedPart, runtimes map[string]int64) *model.Rejection {
+func (i Importer) screen(ctx context.Context, sourceAbs string, small bool, info parsetv.Info, parts []library.ResolvedPart, runtimes map[string]int64) *model.Rejection {
 	for _, rejection := range []*model.Rejection{rules.Unpacking(sourceAbs, false), rules.FullSeason(info.FullSeason), rules.SplitEpisode(info.SplitEpisode)} {
 		if rejection != nil {
 			return rejection
 		}
 	}
-	if i.config.Probe == nil {
-		return nil
-	}
-	measured, ok := i.config.Probe(ctx, sourceAbs)
 	expected := 0
 	for _, part := range parts {
 		expected += int(runtimes[part.MediaRef] / 60_000)
+	}
+	var measured mediatool.Measured
+	ok := false
+	if i.config.Probe != nil {
+		measured, ok = i.config.Probe(ctx, sourceAbs)
+	}
+	if small {
+		if rejection := rules.Stub(sourceAbs, expected, ok); rejection != nil {
+			return rejection
+		}
+	}
+	if i.config.Probe == nil {
+		return nil
 	}
 	known := expected
 	if expected == 0 {
@@ -483,12 +489,16 @@ type fileEpisodes struct {
 	hash *uint64
 }
 
+// countVideos counts the unit's videos; small ones beside a full-sized one are samples and do not count.
 func countVideos(unit inspect.Unit) int {
 	videos := 0
 	for _, media := range unit.Media {
-		if media.SizeBytes >= batch.VideoSizeFloorBytes {
+		if !media.Small {
 			videos++
 		}
+	}
+	if videos == 0 {
+		return len(unit.Media)
 	}
 	return videos
 }
@@ -605,7 +615,7 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 				continue
 			}
 		}
-		if rejection := i.screen(ctx, sourceAbs, info, fresh, runtimes); rejection != nil {
+		if rejection := i.screen(ctx, sourceAbs, media.Small, info, fresh, runtimes); rejection != nil {
 			rejections = append(rejections, *rejection)
 			continue
 		}

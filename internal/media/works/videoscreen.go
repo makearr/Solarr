@@ -24,17 +24,26 @@ func LargestFile(media []inspect.File) *inspect.File {
 // several, a sample by its runtime, no audio track. A nil probe skips the last two, and a file the probe could not read
 // is let through, the tool being optional. expectedMinutes 0 means defaultMinutes. nil is a pass.
 func ScreenVideo(ctx context.Context, probe func(ctx context.Context, absolutePath string) (mediatool.Measured, bool),
-	sourceAbs string, siblings []string, expectedMinutes, defaultMinutes int,
+	sourceAbs string, small bool, siblings []string, expectedMinutes, defaultMinutes int,
 ) *model.Rejection {
 	for _, rejection := range []*model.Rejection{rules.Unpacking(sourceAbs, false), rules.MultiPart(sourceAbs, siblings)} {
 		if rejection != nil {
 			return rejection
 		}
 	}
+	var measured mediatool.Measured
+	ok := false
+	if probe != nil {
+		measured, ok = probe(ctx, sourceAbs)
+	}
+	if small {
+		if rejection := rules.Stub(sourceAbs, expectedMinutes, ok); rejection != nil {
+			return rejection
+		}
+	}
 	if probe == nil {
 		return nil
 	}
-	measured, ok := probe(ctx, sourceAbs)
 	// A length assumed for want of a runtime is not quoted as the work's.
 	known := expectedMinutes
 	if expectedMinutes == 0 {

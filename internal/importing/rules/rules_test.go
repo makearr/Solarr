@@ -125,3 +125,23 @@ func TestEpisodeSets(t *testing.T) {
 		t.Error("an episode outside the grab is refused, unless it is a library file or there was no grab")
 	}
 }
+
+// A small video is taken only when a known running time can clear it.
+func TestStub_ASmallVideoNeedsAKnownLength(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		path    string
+		minutes int
+		probed  bool
+		refused bool
+	}{
+		{"length unknown", "a.mkv", 0, true, true},
+		{"not measured", "a.mkv", 40, false, true},
+		{"both known", "a.mkv", 40, true, false},
+		{"no runtime judges the kind", "a.strm", 40, true, true},
+	} {
+		if got := rules.Stub(tc.path, tc.minutes, tc.probed) != nil; got != tc.refused {
+			t.Errorf("%s: refused = %t, want %t", tc.name, got, tc.refused)
+		}
+	}
+}

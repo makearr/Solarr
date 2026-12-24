@@ -27,7 +27,7 @@ func TestImporter_Fit(t *testing.T) {
 	} {
 		unit := inspect.Unit{}
 		for _, file := range tc.files {
-			size := int64(batch.VideoSizeFloorBytes)
+			size := int64(inspect.VideoSizeFloorBytes)
 			if file == "A/short.mkv" {
 				size = 1 << 20
 			}
