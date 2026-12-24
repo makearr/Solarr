@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"slices"
@@ -20,7 +21,8 @@ func (s *Server) metadataSourcesView(category settings.Category) gen.LibraryMeta
 	view := gen.LibraryMetadataSources{
 		Sources: snapshot.MetadataSourcesFor(current), Custom: new(len(current.MetadataSources) > 0 && !slices.Equal(current.MetadataSources, defaults)),
 		Default: defaults, IncludeBootlegOnly: new(current.IncludeBootlegOnly), MusicVideos: new(current.MusicVideos),
-		Available: []gen.MetadataProviderInfo{},
+		PreferAdvisory: new(gen.LibraryMetadataSourcesPreferAdvisory(cmp.Or(string(current.PreferAdvisory), "none"))),
+		Available:      []gen.MetadataProviderInfo{},
 	}
 	for _, provider := range settings.MetadataProvidersFor(category.MediaType) {
 		if (provider.Provisional && !snapshot.LocalSourceOffered(category.ID, provider.Key)) || !provider.ServesKind(category.Kind) || s.hidden("metadata", provider.Key) || s.narrowedOut(provider.Key, category.MediaType) {
@@ -212,8 +214,13 @@ func (s *Server) SetLibraryMetadataSources(w http.ResponseWriter, r *http.Reques
 		Sources            *[]string `json:"sources"`
 		IncludeBootlegOnly *bool     `json:"include_bootleg_only"`
 		MusicVideos        *bool     `json:"music_videos"`
+		PreferAdvisory     *string   `json:"prefer_advisory"`
 	}
 	if !s.decodeBody(w, r, maxUserBody, &body, "expected sources or include_bootleg_only") {
+		return
+	}
+	if body.PreferAdvisory != nil && !oneOf(*body.PreferAdvisory, "none", string(settings.AdvisoryExplicit), string(settings.AdvisoryClean)) {
+		s.writeBadEnum(w, "prefer_advisory", "none", string(settings.AdvisoryExplicit), string(settings.AdvisoryClean))
 		return
 	}
 	if body.Sources != nil {
@@ -224,6 +231,13 @@ func (s *Server) SetLibraryMetadataSources(w http.ResponseWriter, r *http.Reques
 	}
 	if err == nil && body.MusicVideos != nil {
 		err = s.auth.Settings.SetCategoryMusicVideos(r.Context(), id, *body.MusicVideos)
+	}
+	if err == nil && body.PreferAdvisory != nil {
+		prefer := settings.Advisory(*body.PreferAdvisory)
+		if prefer == "none" {
+			prefer = ""
+		}
+		err = s.auth.Settings.SetCategoryPreferAdvisory(r.Context(), id, prefer)
 	}
 	if err != nil {
 		s.writeSettingsProblem(w, err, "The providers have problems", "the providers", "Nothing was changed.")

@@ -82,11 +82,11 @@ func (a Follow) Unfollow(ctx context.Context, subjectType string, subjectID, use
 }
 
 // Preview maps what following would add now.
-func (a Follow) Preview(ctx context.Context, subjectType string, subjectID int64, visible []int64, request gen.FollowRequest) (gen.FollowPreview, error) {
+func (a Follow) Preview(ctx context.Context, subjectType string, subjectID, userID int64, visible []int64, request gen.FollowRequest) (gen.FollowPreview, error) {
 	if err := a.seen(ctx, subjectType, subjectID, visible); err != nil {
 		return gen.FollowPreview{}, err
 	}
-	preview, err := a.Service.Preview(ctx, library.Subject{Type: subjectType, ID: subjectID}, followRequest(request))
+	preview, err := a.Service.Preview(ctx, library.Subject{Type: subjectType, ID: subjectID}, userID, followRequest(request))
 	if err != nil {
 		return gen.FollowPreview{}, translateFollowError(err)
 	}

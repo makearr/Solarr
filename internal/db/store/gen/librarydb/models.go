@@ -382,6 +382,11 @@ type Edition struct {
 	IsDefault       int64
 }
 
+type EditionAdvisory struct {
+	EditionID int64
+	Advisory  string
+}
+
 type EditionDetail struct {
 	EditionID      int64
 	Disambiguation string
@@ -435,6 +440,11 @@ type Finding struct {
 	ResolvedAt   int64
 	Resolution   string
 	BatchID      string
+}
+
+type FollowCatalogueSince struct {
+	SubscriptionID int64
+	Since          int64
 }
 
 type GenreTree struct {

@@ -33,7 +33,7 @@ export function LibraryMetadata() {
   });
   const save = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: (body: { sources?: string[]; include_bootleg_only?: boolean; music_videos?: boolean }) =>
+    mutationFn: (body: { sources?: string[]; include_bootleg_only?: boolean; music_videos?: boolean; prefer_advisory?: "none" | "explicit" | "clean" }) =>
       ok(api.PUT("/categories/{id}/metadata-sources", { params: { path: { id } }, body })),
     onSuccess: (data: Sources) => queryClient.setQueryData(key, data),
   });
@@ -140,6 +140,20 @@ export function LibraryMetadata() {
               {t("libraryMetadata.musicVideos")}
             </label>
             <p className="text-xs text-ink-muted">{t("libraryMetadata.musicVideosHelp")}</p>
+            <label className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">
+              {t("libraryMetadata.advisory")}
+              <select
+                className="rounded-md border border-border-subtle bg-surface px-2 py-1 font-normal"
+                value={saved.data.prefer_advisory ?? "none"}
+                disabled={save.isPending}
+                onChange={(event) => save.mutate({ prefer_advisory: event.target.value as "none" | "explicit" | "clean" })}
+              >
+                <option value="none">{t("libraryMetadata.advisoryNone")}</option>
+                <option value="explicit">{t("libraryMetadata.advisoryExplicit")}</option>
+                <option value="clean">{t("libraryMetadata.advisoryClean")}</option>
+              </select>
+            </label>
+            <p className="text-xs text-ink-muted">{t("libraryMetadata.advisoryHelp")}</p>
           </section>
         )}
         {mediaType?.cover_sources && <ReleaseTypes id={id} />}

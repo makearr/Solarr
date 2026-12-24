@@ -39,6 +39,16 @@ As Lidarr: `{Artist.Name}` / `{Artist_Name}` / `{Artist-Name}` put that separato
 value's words; `{ARTIST NAME}` and `{artist name}` change its case. One-word tokens (`{track}`,
 `{medium}`) are never re-cased. `{track:00}` pads; `{Track Title:.30}` truncates.
 
+## Telling editions and artists apart (music)
+
+`{Explicit}` is `[E]` for an explicit edition, `[C]` for a clean one and empty when no provider says: the MusicBrainz
+release comment first, else Deezer's explicit mark by barcode (which never says clean). `{Artist Disambiguation}` is
+the MusicBrainz comment on the artist, else their country; put it in `[ ({Artist Disambiguation})]` so an empty one
+leaves no brackets. A first import of an artist the library does not know yet leaves it empty; Rename offers the change.
+
+A library under **Explicit or clean** (its metadata page) ranks releases marked that way higher, and takes that edition
+when the files fit both equally. It rejects nothing.
+
 ## Rename Tracks
 
 Off, a file keeps the name it arrived with and still goes into the rendered folders. The Import

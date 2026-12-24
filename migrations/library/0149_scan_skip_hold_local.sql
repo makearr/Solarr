@@ -319,3 +319,18 @@ END;
 CREATE TRIGGER finding_file_gone AFTER DELETE ON media_object BEGIN
   DELETE FROM finding WHERE subject_kind = 'file' AND subject_id = OLD.id AND state <> 'fixed';
 END;
+
+-- SoulSync parity, ss-match:
+-- A follow that existed before releases MusicBrainz lacks were listed takes only ones released from here on, so it
+-- wants no back catalogue nobody asked for.
+CREATE TABLE follow_catalogue_since (
+  subscription_id INTEGER PRIMARY KEY REFERENCES subscription(id) ON DELETE CASCADE,
+  since           INTEGER NOT NULL
+);
+INSERT INTO follow_catalogue_since (subscription_id, since) SELECT id, unixepoch() FROM subscription;
+
+-- Whether an edition is the explicit or the clean one, where a provider says.
+CREATE TABLE edition_advisory (
+  edition_id INTEGER PRIMARY KEY REFERENCES edition(id) ON DELETE CASCADE,
+  advisory   TEXT    NOT NULL CHECK (advisory IN ('explicit', 'clean'))
+) WITHOUT ROWID;

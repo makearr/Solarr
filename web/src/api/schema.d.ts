@@ -9417,6 +9417,11 @@ export interface components {
             include_bootleg_only?: boolean;
             /** @description A music library wants video works: listed as wanted, searched and grabbed; off by default, on for the video kinds. */
             music_videos?: boolean;
+            /**
+             * @description Which of an explicit and a clean edition a music library ranks first.
+             * @enum {string}
+             */
+            prefer_advisory?: "none" | "explicit" | "clean";
             /** @description The order a library of this type and kind starts with. */
             default: string[];
             available: components["schemas"]["MetadataProviderInfo"][];
@@ -25636,6 +25641,11 @@ export interface operations {
                     include_bootleg_only?: boolean;
                     /** @description List */
                     music_videos?: boolean;
+                    /**
+                     * @description Which edition of a music library ranks first. Absent leaves it as it is.
+                     * @enum {string}
+                     */
+                    prefer_advisory?: "none" | "explicit" | "clean";
                 };
             };
         };

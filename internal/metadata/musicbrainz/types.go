@@ -161,6 +161,11 @@ type ISRCLookup interface {
 	ISRC(ctx context.Context, isrc string) ([]RecordingMatch, error)
 }
 
+// StatusDiscography is an optional Source capability: an artist's release groups holding a release of one status.
+type StatusDiscography interface {
+	ArtistReleaseGroupsByStatus(ctx context.Context, artistMBID, status string) ([]ReleaseGroup, error)
+}
+
 // Searcher is an optional Source capability (text search, not MBID lookup); the proxy's search shape is unverified (only direct MusicBrainz is confirmed), so Provider.Search tries only sources asserting it.
 type Searcher interface {
 	SearchReleaseGroups(ctx context.Context, artist, title string, limit int) ([]ReleaseGroupMatch, error)

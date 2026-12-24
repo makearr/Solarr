@@ -59,6 +59,10 @@ func TestDocument_RoundTrips_WhatALibraryInheritsStaysInherited(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if err := cache.SetCategoryPreferAdvisory(t.Context(), own.ID, settings.AdvisoryClean); err != nil {
+		t.Fatal(err)
+	}
+
 	fresh, freshClock := newCache(t)
 	if err := fresh.Import(t.Context(), freshClock, netip.Addr{}, throughYAML(t, cache.Export())); err != nil {
 		t.Fatal(err)
@@ -67,6 +71,9 @@ func TestDocument_RoundTrips_WhatALibraryInheritsStaysInherited(t *testing.T) {
 		if !got.QualityProfilesInherited || !got.QualityTargetInherited || !got.LanguageProfileInherited ||
 			got.QualityTarget == nil || got.QualityTarget.Name != target.Name || len(got.QualityProfileIDs) != 1 || got.LanguageProfileID == nil {
 			t.Errorf("%s no longer follows its type: %+v", got.Name, got)
+		}
+		if clean := got.PreferAdvisory == settings.AdvisoryClean; clean != (got.Name == "Concerts") {
+			t.Errorf("%s: preference %q", got.Name, got.PreferAdvisory)
 		}
 		if isOwn := got.Name == "Concerts"; got.IncludeBootlegOnly != isOwn || got.MusicVideos != isOwn || slices.Equal(got.MetadataSources, []string{"brainzmash"}) != isOwn {
 			t.Errorf("%s: sources %v, bootlegs %v, videos %v", got.Name, got.MetadataSources, got.IncludeBootlegOnly, got.MusicVideos)

@@ -36,7 +36,13 @@ const (
 	RecallRecordingSearch = "recording_search"
 	RecallBarcode         = "barcode"
 	RecallExactID         = "exact_id"
+	RecallCatalogue       = "catalogue"
 )
+
+// catalogueHeld is the library's releases MusicBrainz lacks; a lookup without them is optional.
+type catalogueHeld interface {
+	CatalogueAlbums(ctx context.Context, artist string) []string
+}
 
 // AlbumLookup is what album identification asks the metadata sources; musicbrainz.Provider implements it.
 type AlbumLookup interface {
@@ -226,6 +232,14 @@ func recallAlbums(
 	before := len(groups)
 	for _, group := range exactIDRecall(ctx, lookup, priority, locals) {
 		add(group)
+	}
+	// No search finds a release MusicBrainz lacks, so the artist's held ones are scored like any recalled group.
+	if held, ok := lookup.(catalogueHeld); ok {
+		if artist := consensusClaim(locals, func(t LocalTrack) Claim { return t.Artist }); artist.present() {
+			for _, id := range held.CatalogueAlbums(ctx, artist.Value) {
+				add(recalled{group: musicbrainz.ReleaseGroup{MBID: id}, recall: RecallCatalogue})
+			}
+		}
 	}
 	// What the ids named does not stand in for what the tags should recall.
 	exact := len(groups) - before
@@ -470,7 +484,7 @@ func AlbumCandidates(decision AlbumDecision) []model.Identification {
 		confidence := candidateConfidence * max(0, 1-score.Distance)
 		candidates = append(candidates, model.Identification{
 			Strategy:   StrategyParse,
-			ExternalID: &model.ExternalID{Provider: ProviderReleaseGroup, ExternalID: group, Confidence: confidence},
+			ExternalID: new(albumExternalID(group, confidence)),
 			Precedence: model.PrecedenceMatched,
 			Confidence: confidence,
 			Evidence:   albumEvidence(decision.Outcome, score),

@@ -35,6 +35,21 @@ library.
 | A network | Its new series |
 | A label | What it releases from then on, or its back catalogue, up to 25 albums a run, with the release types you tick |
 
+- An artist follow also takes releases Deezer lists and MusicBrainz does not (**Deezer only**), unless **Releases
+  MusicBrainz lacks** is set to leave them out or Deezer is switched off:
+  - The Deezer artist is the namesake sharing the most album titles with the MusicBrainz discography, two at least (one
+    of the same year where MusicBrainz lists fewer than three). Its own name and generic titles do not count.
+  - A release sharing a title with one MusicBrainz lists is left out (a single and an album of one name are two
+    releases), and so is one whose barcode MusicBrainz knows: that release group is wanted instead.
+  - Deezer names no live, remix or soundtrack types, so **Leave out** goes by the title. Karaoke and tribute releases
+    are never taken.
+  - A discography too long to be read whole lacks nothing.
+  - Follows that existed before take only releases from 30 days before the upgrade on.
+  - When MusicBrainz adds the release (same barcode, or year within one and the same track count), the album keeps its
+    files and gains the MusicBrainz id.
+- An artist follow takes an album only when it holds a release of a ticked **Release status**. Official (which covers
+  releases MusicBrainz gives no status) is the default; a library that lists bootleg-only releases takes every status.
+  What the library already holds or wants is never removed by it. A label's follow has no status choice.
 - A TV follow adds at most five series each time it runs, with the monitor choice you set. Older works come only
   if you ask for the back catalogue.
 - Before you follow, the panel lists the series it would add right now (and how many already are in your

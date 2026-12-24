@@ -845,7 +845,8 @@ func (q *Queries) GetWorkExternalIDByProvider(ctx context.Context, arg GetWorkEx
 }
 
 const getWorkNamingByExternalID = `-- name: GetWorkNamingByExternalID :one
-SELECT w.id, w.canonical_title, w.year, p.name AS lead_person_name
+SELECT w.id, w.canonical_title, w.year, p.name AS lead_person_name,
+       CAST(COALESCE(NULLIF(p.disambiguation, ''), p.country, '') AS TEXT) AS lead_person_disambiguation
 FROM work w
 JOIN work_external_id e ON e.work_id = w.id
 LEFT JOIN person p ON p.id = w.lead_person_id
@@ -858,10 +859,11 @@ type GetWorkNamingByExternalIDParams struct {
 }
 
 type GetWorkNamingByExternalIDRow struct {
-	ID             int64
-	CanonicalTitle string
-	Year           sql.NullInt64
-	LeadPersonName sql.NullString
+	ID                       int64
+	CanonicalTitle           string
+	Year                     sql.NullInt64
+	LeadPersonName           sql.NullString
+	LeadPersonDisambiguation string
 }
 
 // An import names an album it already knows by the canonical title and artist, never the tags.
@@ -873,6 +875,7 @@ func (q *Queries) GetWorkNamingByExternalID(ctx context.Context, arg GetWorkNami
 		&i.CanonicalTitle,
 		&i.Year,
 		&i.LeadPersonName,
+		&i.LeadPersonDisambiguation,
 	)
 	return i, err
 }
