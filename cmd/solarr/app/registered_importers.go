@@ -291,3 +291,13 @@ const unassignedImportType = string(music.MediaType)
 
 // screenMediaType is the media type whose importer screens a folder before it is placed.
 const screenMediaType = adult.MediaType
+
+// wantedAlbum is the album a music download was grabbed for; other types place units below the wanted work.
+func (p *process) wantedAlbum(ctx context.Context, desiredItemID int64) (int64, bool) {
+	item, err := library.NewDesired(p.library).Get(ctx, desiredItemID)
+	if err != nil {
+		return 0, false
+	}
+	category, found := p.cache.Snapshot().Category(item.CategoryID)
+	return item.WorkID, found && category.MediaType == string(music.MediaType)
+}

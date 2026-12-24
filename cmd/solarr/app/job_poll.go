@@ -35,7 +35,7 @@ func (p *process) pollJob() *poll.Job {
 		Blocklist:     library.NewBlocklistStore(p.library), FS: p.fsys,
 		Clients: p.pollClients, DownloadFolders: p.pollDownloadFolders,
 		Import: p.importAcquisition, Search: p.searchAgain, History: p.recordDownloadHistory, Failed: p.recordWebhookFailure,
-		SendHeld: p.sendHeld, BlocklistDuplicates: func() bool { return p.cache.Snapshot().ImportDuplicateBlocklist() }, Imported: p.afterDownloadImported, Speed: p.recordDownloadSpeed,
+		SendHeld: p.sendHeld, BlocklistDuplicates: func() bool { return p.cache.Snapshot().ImportDuplicateBlocklist() }, Imported: p.afterDownloadImported, Wanted: p.wantedAlbum, Title: p.workTitle, Speed: p.recordDownloadSpeed,
 		Physical: library.NewPhysical(p.library), LibraryRoots: p.libraryRootPaths, Recycle: p.recycleSourceArchive, Clock: clock.NewSystem(), Logger: p.logger,
 	})
 }
@@ -203,4 +203,12 @@ func (p *process) downloaderSpeeds(ctx context.Context) ([]apiserver.DownloaderS
 		}
 	}
 	return views, nil
+}
+
+func (p *process) workTitle(ctx context.Context, workID int64) string {
+	title, err := library.NewWorks(p.library).TitleOf(ctx, workID)
+	if err != nil {
+		return ""
+	}
+	return title
 }
