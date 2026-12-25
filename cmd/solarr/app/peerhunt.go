@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/makearr/Solarr/internal/acquiring/dispatch"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -46,7 +47,7 @@ func (h peerHunt) paired() bool {
 }
 
 // Ask implements dispatch.PeerCheck.
-func (h peerHunt) Ask(ctx context.Context, itemID int64) (bool, error) {
+func (h peerHunt) Ask(ctx context.Context, itemID int64, origin dispatch.GrabOrigin) (bool, error) {
 	if !h.paired() {
 		return false, nil
 	}
@@ -68,6 +69,9 @@ func (h peerHunt) Ask(ctx context.Context, itemID int64) (bool, error) {
 				return true, store.Wait(ctx, itemID, peer, library.PeerAcquiring, clock.NewSystem().Now().Unix())
 			}
 		}
+	}
+	if origin == dispatch.GrabUser {
+		return false, store.Resume(ctx, itemID)
 	}
 	if peer, reason, leaves, err := h.leftTo(ctx, itemID); err != nil || leaves {
 		if err != nil {

@@ -24,7 +24,7 @@ type Searching struct {
 
 // SearchWanted implements media.Searching.
 func (s Searching) SearchWanted(ctx context.Context, search media.WantedSearch) (judge.Result, error) {
-	part, conns, err := s.prepare(ctx, search)
+	part, conns, err := s.prepare(ctx, search, media.SearchConns)
 	if err != nil {
 		return judge.Result{}, err
 	}
@@ -33,15 +33,18 @@ func (s Searching) SearchWanted(ctx context.Context, search media.WantedSearch) 
 
 // GrabWanted implements media.Searching.
 func (s Searching) GrabWanted(ctx context.Context, search media.WantedSearch) (judge.Result, dispatch.Best, error) {
-	part, conns, err := s.prepare(ctx, search)
+	part, conns, err := s.prepare(ctx, search, media.GrabConns)
 	if err != nil {
 		return judge.Result{}, dispatch.Best{}, err
 	}
 	result, err := s.Acquire.SearchPartAndSend(AskedFor(ctx), search.ItemID, part, conns, dispatch.GrabUser, s.Clock.Now())
+	if err == nil {
+		err = media.GrabRefusal(conns, result.Best)
+	}
 	return result.Search, result.Best, err
 }
 
-func (s Searching) prepare(ctx context.Context, search media.WantedSearch) (int, []judge.Conn, error) {
+func (s Searching) prepare(ctx context.Context, search media.WantedSearch, indexers media.ConnsFor) (int, []judge.Conn, error) {
 	work := s.Work
 	if work == "" {
 		work = s.Name
@@ -59,6 +62,6 @@ func (s Searching) prepare(ctx context.Context, search media.WantedSearch) (int,
 			return 0, nil, err
 		}
 	}
-	conns, err := media.SearchConns(ctx, s.Name, s.Conns)
+	conns, err := indexers(ctx, s.Name, s.Conns)
 	return part, conns, err
 }

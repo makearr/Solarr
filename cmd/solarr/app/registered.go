@@ -283,9 +283,6 @@ func (p *process) musicHunt(ctx context.Context, itemID int64) (plan.Outcome, er
 	if err != nil {
 		return plan.OutcomeSearched, err
 	}
-	if len(indexers) == 0 {
-		return plan.OutcomeNoAnswer, nil
-	}
 	result, err := p.musicGrab().SearchAndSend(ctx, itemID, indexers, music.GrabAutomatic, clock.NewSystem().Now())
 	switch {
 	case errors.Is(err, music.ErrTrackSearchNotSupported):

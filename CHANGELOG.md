@@ -7,7 +7,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 - Where providers disagree about a title, the provider order of its library now decides (after a value you set), no longer the newest answer: a higher provider keeps its say when a lower one answered later. Existing titles are re-read once after the update.
 - Linked libraries of paired instances stay in step: titles, their details, your tags and followed artists are taken over, and a title you removed here stays removed. Optionally a pair also takes over removals (files to the recycle bin); a large wave of removals waits for your decision.
-- A missing item a paired instance already has is taken from there, over the network or through a shared folder, without any download client.
+- A missing item a paired instance already has is taken from there, over the network or through a shared folder, without any download client or indexer, also when you press Search or add it.
 - A linked pair can leave searching to one side; an instance without a download client waits for the other and says so.
 - Paired instances do not download the same thing twice: an item another instance is downloading is not searched here, and its page says so.
 - Paired instances share what they computed of the same files: video phashes, preview pictures and audio fingerprints are taken over instead of read again.

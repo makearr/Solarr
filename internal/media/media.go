@@ -3,6 +3,7 @@ package media
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -834,6 +835,9 @@ type WantedSearch struct {
 // ErrNoIndexers reports a search with no enabled indexer to ask.
 var ErrNoIndexers = Refusal("media: no indexer is enabled")
 
+// ConnsFor chooses the indexers of a search a person asked for: SearchConns or GrabConns.
+type ConnsFor func(ctx context.Context, name string, conns func(context.Context) ([]judge.Conn, error)) ([]judge.Conn, error)
+
 // SearchConns answers the indexers a search a person asked for may ask; ErrNoIndexers when none is enabled.
 func SearchConns(ctx context.Context, name string, conns func(context.Context) ([]judge.Conn, error)) ([]judge.Conn, error) {
 	found, err := conns(ctx)
@@ -844,6 +848,23 @@ func SearchConns(ctx context.Context, name string, conns func(context.Context) (
 		return nil, ErrNoIndexers
 	}
 	return found, nil
+}
+
+// GrabConns are the indexers a grab a person asked for may ask. None is no error yet: a paired instance may have the item.
+func GrabConns(ctx context.Context, name string, conns func(context.Context) ([]judge.Conn, error)) ([]judge.Conn, error) {
+	found, err := SearchConns(ctx, name, conns)
+	if errors.Is(err, ErrNoIndexers) {
+		return nil, nil
+	}
+	return found, err
+}
+
+// GrabRefusal is ErrNoIndexers for a grab that had no indexer to ask and was not on its way in another manner.
+func GrabRefusal(conns []judge.Conn, best dispatch.Best) error {
+	if len(conns) == 0 && !best.PeerWait && !best.AlreadyInFlight {
+		return ErrNoIndexers
+	}
+	return nil
 }
 
 // ErrInvalidTerms reports search terms the type cannot search with.

@@ -134,8 +134,7 @@ func (j *SearchCategoryJob) Run(ctx context.Context, job jobs.Job) error {
 		return fmt.Errorf("music: search category %d: indexers: %w", payload.CategoryID, err)
 	}
 	if len(indexers) == 0 {
-		j.logger.Warn("music: search category: no enabled indexers configured", "category_id", payload.CategoryID)
-		return nil
+		j.logger.Warn("music: search category: no enabled indexers configured, only paired instances are asked", "category_id", payload.CategoryID)
 	}
 
 	tally := searchTally{progress: job.Progress}

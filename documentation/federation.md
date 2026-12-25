@@ -78,12 +78,13 @@ The answering instance tells only about files in libraries the calling instance'
 
 ## Not downloading twice
 
-Before Solarr searches the indexers for a wanted item on its own, it asks every online instance that shares files what
-it has of it and what it is getting. While another instance downloads the whole item, it is not searched here; the
+Before Solarr searches the indexers for a wanted item, on its own or because you pressed Search, it asks every online
+instance that shares files what it has of it and what it is getting. No indexer is needed for that. While another instance downloads the whole item, it is not searched here; the
 item's page says which instance. Just before a release is sent to a download client they are asked once more, and when
 both started the same one at the same moment, the instance whose id sorts lower goes on.
 
-An instance that is off or slow is not waited for. A search you start yourself is never held back.
+An instance that is off or slow is not waited for. A release you pick yourself is always sent, and "Who searches" below
+does not hold back a search you start.
 
 ## Who searches
 

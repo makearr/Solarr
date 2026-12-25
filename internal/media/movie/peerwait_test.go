@@ -2,6 +2,7 @@ package movie_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/acquiring/dispatch"
@@ -10,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/db/statistics/statisticstest"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/movie"
 	"github.com/makearr/Solarr/internal/media/works"
 )
@@ -20,7 +22,7 @@ type pairedInstance struct {
 	asked, claimed int
 }
 
-func (p *pairedInstance) Ask(context.Context, int64) (bool, error) {
+func (p *pairedInstance) Ask(context.Context, int64, dispatch.GrabOrigin) (bool, error) {
 	p.asked++
 	return p.wait, nil
 }
@@ -30,7 +32,7 @@ func (p *pairedInstance) Claim(context.Context, int64, []string) (func(), bool, 
 	return func() {}, p.yield, nil
 }
 
-// An item another instance has or is getting is not sent here; a person's own grab never waits.
+// An item another instance has or is getting is not sent here, whoever asked; a person's own grab never yields at the send.
 func TestGrab_LeavesAnItemToAPairedInstance(t *testing.T) {
 	for name, one := range map[string]struct {
 		peer   pairedInstance
@@ -38,10 +40,11 @@ func TestGrab_LeavesAnItemToAPairedInstance(t *testing.T) {
 		sends  int
 		asked  int
 	}{
-		"waits":         {pairedInstance{wait: true}, dispatch.GrabRSS, 0, 1},
-		"yields":        {pairedInstance{yield: true}, dispatch.GrabRSS, 0, 1},
-		"goes on":       {pairedInstance{}, dispatch.GrabRSS, 1, 1},
-		"a person asks": {pairedInstance{wait: true, yield: true}, dispatch.GrabUser, 1, 0},
+		"waits":                  {pairedInstance{wait: true}, dispatch.GrabRSS, 0, 1},
+		"yields":                 {pairedInstance{yield: true}, dispatch.GrabRSS, 0, 1},
+		"goes on":                {pairedInstance{}, dispatch.GrabRSS, 1, 1},
+		"a person asks":          {pairedInstance{yield: true}, dispatch.GrabUser, 1, 1},
+		"a person asks for held": {pairedInstance{wait: true}, dispatch.GrabUser, 0, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			cache := settingsCache(t)
@@ -70,5 +73,30 @@ func TestGrab_LeavesAnItemToAPairedInstance(t *testing.T) {
 				t.Errorf("sends %d, asked %d, waiting %v", len(client.requests), peer.asked, result.PeerWait)
 			}
 		})
+	}
+}
+
+// Without an indexer a person's grab still asks paired instances, and only then says that no indexer is there.
+func TestGrabWanted_AsksPairedInstancesWithoutAnIndexer(t *testing.T) {
+	for held, want := range map[bool]error{true: nil, false: media.ErrNoIndexers} {
+		cache := settingsCache(t)
+		service, opened := newService(t, fakeTMDB{configured: true, movie: theExample()}, nil)
+		added, err := service.Add(t.Context(), movie.AddRequest{IDs: movie.IDs{TMDB: 603}, CategoryID: 5, ProfileID: movieProfile(t, cache, "Movie HD 1080p"), Monitor: movie.MonitorMovieOnly})
+		if err != nil {
+			t.Fatal(err)
+		}
+		pinProfile(t, opened, added.WorkID, movieProfile(t, cache, "Movie HD 1080p"))
+		search := movie.Search{
+			Reader: library.NewSeriesReader(opened),
+			Deps:   works.Deps{Desired: library.NewDesired(opened), Candidates: statistics.NewCandidates(statisticstest.Open(t)), Settings: cache, Clock: atAddNow()},
+		}
+		grab := movieGrab(t, opened, search)
+		peer := pairedInstance{wait: held}
+		grab.Automatic.Dispatch.Peers = &peer
+		searching := movie.NewSearching(grab, func(context.Context) ([]judge.Conn, error) { return nil, nil }, atAddNow())
+		_, best, err := searching.GrabWanted(t.Context(), media.WantedSearch{ItemID: added.ItemID})
+		if !errors.Is(err, want) || best.PeerWait != held || peer.asked != 1 {
+			t.Errorf("held there %v: waits %v, asked %d, %v", held, best.PeerWait, peer.asked, err)
+		}
 	}
 }

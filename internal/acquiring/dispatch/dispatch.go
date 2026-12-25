@@ -141,8 +141,9 @@ type Dispatch struct {
 
 // PeerCheck is what paired instances have and are getting. An instance that does not answer never stops a grab.
 type PeerCheck interface {
-	// Ask says the item is left to another instance for now, so it is not searched here.
-	Ask(ctx context.Context, itemID int64) (wait bool, err error)
+	// Ask says another instance has the item, is getting it or, unless a person asked, is the one to search it, so it is
+	// not searched here.
+	Ask(ctx context.Context, itemID int64, origin GrabOrigin) (wait bool, err error)
 	// Claim notes a release of these parts (none: the whole item) about to be sent; yield means another instance
 	// started the same and this one stands back. done is called once the download is recorded or given up.
 	Claim(ctx context.Context, itemID int64, parts []string) (done func(), yield bool, err error)
