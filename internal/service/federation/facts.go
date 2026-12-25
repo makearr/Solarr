@@ -33,6 +33,7 @@ func (s *Service) AskFacts(ctx context.Context, keys []instancelink.FileKey) []P
 				if err != nil {
 					return err
 				}
+				s.count(peer.ID, Borrowing{Facts: int64(len(answers))})
 				mu.Lock()
 				defer mu.Unlock()
 				for _, one := range answers {

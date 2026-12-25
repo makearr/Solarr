@@ -122,10 +122,16 @@ func (s *Service) Troubled() []instancelink.Unreachable {
 	return troubled
 }
 
+// Transfers lists the files on their way from paired instances.
+func (s *Service) Transfers(ctx context.Context) ([]instancelink.Transfer, error) {
+	return s.config.Catalog.Transfers(ctx)
+}
+
 // Counters is what was taken from one peer.
 func (s *Service) Counters(ctx context.Context, peerID int64) (instancelink.Counters, error) {
 	files, bytes, err := s.config.Catalog.Fetched(ctx, peerID)
-	return instancelink.Counters{MetadataAnswered: s.Borrowed(peerID).Answered, FilesFetched: files, BytesFetched: bytes}, err
+	borrowed := s.Borrowed(peerID)
+	return instancelink.Counters{MetadataAnswered: borrowed.Answered, FactsAnswered: borrowed.Facts, FilesFetched: files, BytesFetched: bytes}, err
 }
 
 // Export asks a peer for the settings a migration may take over.

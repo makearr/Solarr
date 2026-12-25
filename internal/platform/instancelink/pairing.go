@@ -197,7 +197,17 @@ type SyncCounts struct {
 }
 
 // Counters is what this instance took from one other: metadata answers since the start, and the files fetched.
-type Counters struct{ MetadataAnswered, FilesFetched, BytesFetched int64 }
+type Counters struct{ MetadataAnswered, FactsAnswered, FilesFetched, BytesFetched int64 }
+
+// Transfer is one file on its way from a paired instance.
+type Transfer struct {
+	PeerID, WorkID, CategoryID int64
+	Title, Artist, File        string
+	SizeBytes, ReceivedBytes   int64
+	// Importing says the file is here and waits for the import.
+	Importing bool
+	Problem   string
+}
 
 // Unreachable is an active pairing that has not worked for a while.
 type Unreachable struct {

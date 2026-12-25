@@ -12651,9 +12651,12 @@ type Peer struct {
 
 	// ClockSkewSeconds Set when the two clocks disagree by more than five minutes.
 	ClockSkewSeconds *int64 `json:"clock_skew_seconds,omitempty"`
-	FetchFiles       bool   `json:"fetch_files"`
-	FetchLimitKbps   int    `json:"fetch_limit_kbps"`
-	FilesFetched     *int64 `json:"files_fetched,omitempty"`
+
+	// FactsAnswered Files it told the facts of since the start.
+	FactsAnswered  *int64 `json:"facts_answered,omitempty"`
+	FetchFiles     bool   `json:"fetch_files"`
+	FetchLimitKbps int    `json:"fetch_limit_kbps"`
+	FilesFetched   *int64 `json:"files_fetched,omitempty"`
 
 	// HeldRemovals Removals of this instance waiting for a decision here.
 	HeldRemovals *[]PeerHeldRemovals `json:"held_removals,omitempty"`
@@ -12817,6 +12820,30 @@ type PeerSync struct {
 	NoIds     int       `json:"no_ids"`
 	Removed   int       `json:"removed"`
 	Updated   int       `json:"updated"`
+}
+
+// PeerTransfer defines model for PeerTransfer.
+type PeerTransfer struct {
+	Artist string `json:"artist"`
+	File   string `json:"file"`
+
+	// Importing The file is here and waits for the import.
+	Importing bool `json:"importing"`
+
+	// Peer The instance the file comes from.
+	Peer string `json:"peer"`
+
+	// Problem Why the last try failed; empty when it did not.
+	Problem       string `json:"problem"`
+	ReceivedBytes int64  `json:"received_bytes"`
+	SizeBytes     int64  `json:"size_bytes"`
+	Title         string `json:"title"`
+	WorkId        int64  `json:"work_id"`
+}
+
+// PeerTransferList defines model for PeerTransferList.
+type PeerTransferList struct {
+	Items []PeerTransfer `json:"items"`
 }
 
 // PeerUser defines model for PeerUser.
@@ -20443,6 +20470,9 @@ type ServerInterface interface {
 	// AddPeer Offers a pairing to another instance. Administrator only.
 	// (POST /peers)
 	AddPeer(w http.ResponseWriter, r *http.Request)
+	// ListPeerTransfers Files on their way from paired instances. Administrator only.
+	// (GET /peers/transfers)
+	ListPeerTransfers(w http.ResponseWriter, r *http.Request)
 	// RemovePeer Declines or ends a pairing. Administrator only.
 	// (DELETE /peers/{id})
 	RemovePeer(w http.ResponseWriter, r *http.Request, id int64)
@@ -23424,6 +23454,12 @@ func (_ Unimplemented) ListPeers(w http.ResponseWriter, r *http.Request) {
 // AddPeer Offers a pairing to another instance. Administrator only.
 // (POST /peers)
 func (_ Unimplemented) AddPeer(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPeerTransfers Files on their way from paired instances. Administrator only.
+// (GET /peers/transfers)
+func (_ Unimplemented) ListPeerTransfers(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -35166,6 +35202,20 @@ func (siw *ServerInterfaceWrapper) AddPeer(w http.ResponseWriter, r *http.Reques
 	handler.ServeHTTP(w, r)
 }
 
+// ListPeerTransfers operation middleware
+func (siw *ServerInterfaceWrapper) ListPeerTransfers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPeerTransfers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemovePeer operation middleware
 func (siw *ServerInterfaceWrapper) RemovePeer(w http.ResponseWriter, r *http.Request) {
 
@@ -43247,6 +43297,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers", wrapper.AddPeer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/peers/transfers", wrapper.ListPeerTransfers)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/peers/{id}", wrapper.RemovePeer)

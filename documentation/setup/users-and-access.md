@@ -38,6 +38,8 @@ Settings > User lists your keys; Manage > Users shows each account's to an admin
 
 A key can be limited to one purpose (administrators only, field **Reaches**): **Worker node only** or
 **Another instance only**. Such a key reaches nothing else and is answered `403` (`key-purpose`) elsewhere.
+A paired instance sees only the libraries the key's user may read, and watch state is shared only for the accounts an
+administrator matched (documentation/federation.md).
 
 An administrator can list, deactivate, reactivate, edit and revoke any account's keys and create one for
 another account. The text of somebody else's key is never shown to an administrator after it was created.

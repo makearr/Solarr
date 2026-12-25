@@ -43,10 +43,44 @@ export function Queue() {
               <QueueTable items={queue.data.items} />
             )}
             <HeldList held={queue.data.held} />
+            <PeerTransfers />
           </>
         )}
       </div>
     </div>
+  );
+}
+
+/** Files on their way from paired instances, which no download client knows of. */
+function PeerTransfers() {
+  const administrator = useIsAdministrator();
+  const transfers = useQuery({
+    queryKey: ["peers", "transfers"],
+    queryFn: () => ok(api.GET("/peers/transfers")),
+    enabled: administrator === true,
+    refetchInterval: REFRESH_MS,
+    retry: false,
+  });
+  const items = transfers.data?.items ?? [];
+  if (items.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-1">
+      <h2 className="text-sm font-semibold">{t("queue.fromInstances")}</h2>
+      {items.map((item) => (
+        <div key={`${item.work_id} ${item.file}`} className="flex flex-wrap items-center gap-2 text-sm">
+          <Link to="/works/$id" params={{ id: String(item.work_id) }} className="hover:underline">
+            {[item.artist, item.title].filter(Boolean).join(" — ")}
+          </Link>
+          <span className="max-w-64 truncate text-ink-muted" title={item.file}>{item.file}</span>
+          <span className="text-ink-muted">
+            {item.importing
+              ? t("queue.fromInstance.importing", { name: item.peer })
+              : t("queue.fromInstance.receiving", { name: item.peer, percent: Math.floor((item.received_bytes / Math.max(item.size_bytes, 1)) * 100) })}
+          </span>
+          {item.problem && <span className="text-danger">{item.problem}</span>}
+        </div>
+      ))}
+    </section>
   );
 }
 

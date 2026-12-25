@@ -142,9 +142,9 @@ function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
         </fieldset>
       )}
       {peer.state === "active" && peer.fetch_files && <SpeedLimit peer={peer} busy={change.isPending} onSave={(kbps) => change.mutate({ fetch_limit_kbps: kbps })} />}
-      {peer.state === "active" && !!(peer.metadata_answered || peer.files_fetched) && (
+      {peer.state === "active" && !!(peer.metadata_answered || peer.facts_answered || peer.files_fetched) && (
         <span className="text-xs text-ink-muted">
-          {t("instances.counters", { metadata: peer.metadata_answered ?? 0, files: peer.files_fetched ?? 0, size: formatBytes(peer.bytes_fetched ?? 0) })}
+          {t("instances.counters", { metadata: peer.metadata_answered ?? 0, facts: peer.facts_answered ?? 0, files: peer.files_fetched ?? 0, size: formatBytes(peer.bytes_fetched ?? 0) })}
         </span>
       )}
       {peer.state === "active" && (

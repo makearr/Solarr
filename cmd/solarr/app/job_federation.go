@@ -75,7 +75,7 @@ func (p *process) newFederation() *federation.Service {
 				p.logger.Debug("sync pass not queued", slog.Any("error", err))
 			}
 		},
-		Catalog: federationCatalog{library.NewPeers(p.library), library.NewAcquisitions(p.library), p.cache},
+		Catalog: federationCatalog{library.NewPeers(p.library), library.NewAcquisitions(p.library), p.cache, p.peerTransfers},
 		ForgetWatch: func(ctx context.Context, peerID int64) error {
 			return library.NewPlayback(p.library).ClearServer(ctx, -peerID)
 		},

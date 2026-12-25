@@ -84,6 +84,29 @@ func (s *Server) accessiblePeer(w http.ResponseWriter, r *http.Request, id int64
 	return federation, true
 }
 
+// ListPeerTransfers lists the files on their way from paired instances. Administrator only.
+func (s *Server) ListPeerTransfers(w http.ResponseWriter, r *http.Request) {
+	federation, ok := s.peerAccess(w, r)
+	if !ok {
+		return
+	}
+	transfers, err := federation.Transfers(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	snapshot := s.auth.Settings.Snapshot()
+	items := make([]gen.PeerTransfer, 0, len(transfers))
+	for _, one := range transfers {
+		peer, _ := snapshot.Peer(one.PeerID)
+		items = append(items, gen.PeerTransfer{
+			Peer: peer.Name, WorkId: one.WorkID, Title: one.Title, Artist: one.Artist, File: one.File,
+			SizeBytes: one.SizeBytes, ReceivedBytes: one.ReceivedBytes, Importing: one.Importing, Problem: one.Problem,
+		})
+	}
+	writeJSON(w, s.logger, http.StatusOK, gen.PeerTransferList{Items: items})
+}
+
 // GetPeerDetail shows a paired instance's folders and libraries and their links. Administrator only.
 func (s *Server) GetPeerDetail(w http.ResponseWriter, r *http.Request, id int64) {
 	s.writeAccessiblePeerDetail(w, r, id, false)

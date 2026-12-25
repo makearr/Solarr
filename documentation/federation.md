@@ -139,5 +139,7 @@ searching the indexers; no download client is involved.
 - A file that cannot be had in three tries, or that the import refuses, is not asked for again, and the item goes back
   to the indexers. The pair's speed limit applies to these transfers.
 
+Files on their way show in Activity > Queue with their progress; History names the instance they came from.
+
 The other instance hands out only files of libraries the calling instance's key may read, and only while file fetching
 is on for that pair.

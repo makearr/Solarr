@@ -410,6 +410,9 @@ func (fakeCatalog) Watched(context.Context, int64, int64, int64) (instancelink.W
 	return instancelink.WatchPage{Rows: []instancelink.Watch{{UserID: 1, ExternalIDs: map[string]string{"musicbrainz": "x"}, MediaRef: "1-1", Played: true, UpdatedAt: 5}}}, nil
 }
 func (fakeCatalog) Fetched(context.Context, int64) (int64, int64, error) { return 2, 30, nil }
+func (fakeCatalog) Transfers(context.Context) ([]instancelink.Transfer, error) {
+	return []instancelink.Transfer{{WorkID: 4, Title: "The Lantern Keeper", File: "01.flac", SizeBytes: 10, ReceivedBytes: 3}}, nil
+}
 func (fakeCatalog) LibrariesHolding(_ context.Context, works []map[string]string) ([][]int64, error) {
 	return make([][]int64, len(works)), nil
 }
@@ -574,5 +577,28 @@ func TestPeerMetadata(t *testing.T) {
 	}
 	if _, found := here.service.Ask(t.Context(), "kind", "kept", 0); found {
 		t.Error("answered although sharing is off there")
+	}
+}
+
+// The files on their way are an administrator's to see.
+func TestPeerTransfers_AnAdministratorSeesThem(t *testing.T) {
+	here := newInstance(t, "here", func(paired *federation.Config, _ *apiserver.Config) { paired.Catalog = fakeCatalog{} })
+	as := func(username string) *httptest.ResponseRecorder {
+		login := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{"username":"`+username+`","password":"`+testPassword+`"}`))
+		session := httptest.NewRecorder()
+		here.handler.ServeHTTP(session, login)
+		request := httptest.NewRequest(http.MethodGet, "/api/v1/peers/transfers", nil)
+		for _, cookie := range session.Result().Cookies() {
+			request.AddCookie(cookie)
+		}
+		recorded := httptest.NewRecorder()
+		here.handler.ServeHTTP(recorded, request)
+		return recorded
+	}
+	if listed := as("avs"); listed.Code != http.StatusOK || !strings.Contains(listed.Body.String(), `"received_bytes":3`) {
+		t.Errorf("%d %s", listed.Code, listed.Body)
+	}
+	if got := as("housemate"); got.Code != http.StatusForbidden {
+		t.Errorf("another user = %d", got.Code)
 	}
 }
