@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/makearr/Solarr/internal/acquiring/dispatch"
@@ -26,6 +27,9 @@ import (
 )
 
 const peerSyncJobType = jobs.Type("federation.sync")
+
+// peerSyncRounds bounds how often one pass starts over for hints that arrived while it ran.
+const peerSyncRounds = 3
 
 const peerSyncScheduleCron = "17 * * * *"
 
@@ -447,7 +451,18 @@ func duePairs(acceptsChanges bool, links []settings.PeerLibrary) []settings.Peer
 
 // Run passes over every pair that pulls, unless this instance takes no changes from others.
 func (j peerSyncJob) Run(ctx context.Context, _ jobs.Job) error {
-	p := j.p
+	var failed []error
+	for range peerSyncRounds {
+		j.p.peerNotices.again.Store(false)
+		failed = append(failed, j.p.syncPeers(ctx))
+		if !j.p.peerNotices.again.Load() || ctx.Err() != nil {
+			break
+		}
+	}
+	return errors.Join(failed...)
+}
+
+func (p *process) syncPeers(ctx context.Context) error {
 	var failed []error
 	snapshot := p.cache.Snapshot()
 	if err := library.NewPeers(p.library).PruneRemovals(ctx, clock.NewSystem().Now().Add(-removalsKept).Unix()); err != nil {
@@ -605,8 +620,10 @@ func (r peerRemote) Followed(ctx context.Context, libraryID int64) (people []ins
 
 // peerNotices remembers how far each serving pair's peer has been told of changes.
 type peerNotices struct {
-	mu   sync.Mutex
-	told map[federation.Pair]int64
+	// again says a pass was asked for while one was queued or running, which the queue drops as its duplicate.
+	again atomic.Bool
+	mu    sync.Mutex
+	told  map[federation.Pair]int64
 }
 
 // pullsFrom says some library here reads the peer's changes.
@@ -690,7 +707,11 @@ func (p *process) enqueuePeerSync(ctx context.Context) (jobs.EnqueueResult, erro
 	if len(p.cache.Snapshot().PeerLibraries()) == 0 {
 		return jobs.EnqueueResult{}, nil
 	}
-	return p.queue.Enqueue(ctx, jobs.Request{Type: peerSyncJobType, ActionKey: "federation:sync", Priority: jobs.PriorityNormal})
+	queued, err := p.queue.Enqueue(ctx, jobs.Request{Type: peerSyncJobType, ActionKey: "federation:sync", Priority: jobs.PriorityNormal})
+	if queued.Duplicate {
+		p.peerNotices.again.Store(true)
+	}
+	return queued, err
 }
 
 // heldRemovalChecks names each pair whose peer removed too much to follow without a person.

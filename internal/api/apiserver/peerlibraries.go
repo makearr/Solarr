@@ -302,6 +302,10 @@ func (s *Server) LinkPeerLibrary(w http.ResponseWriter, r *http.Request, id, lib
 		writeError(w, s.logger, err)
 		return
 	}
+	// The first pass follows at once; it is also what tells the other side that its changes are read here.
+	if link.Direction.Pulls() {
+		federation.Notified(id)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

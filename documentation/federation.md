@@ -108,7 +108,7 @@ always waits for a paired one that has one, and the item page says so.
 ## Keeping linked libraries in step
 
 A link that pulls (`pull` or `both`) reads the other library's changes: on the other side's hint (also sent when only this
-side made the link, once it has read), when the other side starts answering again, hourly (task "Sync with paired
+side made the link, once it has read), at once after linking, when the other side starts answering again, hourly (task "Sync with paired
 instances") and on request, and once a week from the start again. Only this instance is changed, and not at all while it
 takes no changes from others.
 
