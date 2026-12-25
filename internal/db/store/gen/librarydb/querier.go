@@ -98,6 +98,7 @@ type Querier interface {
 	// Whether any unverified work exists (only local ids, D6), so a scan skips the per-file check on a library with none.
 	// The range is every 'local:' provider over the key, which a LIKE would scan.
 	AnyUnverifiedWork(ctx context.Context) (int64, error)
+	AskPeerSkipAgain(ctx context.Context, arg AskPeerSkipAgainParams) (int64, error)
 	AssignTag(ctx context.Context, arg AssignTagParams) error
 	// A file kept as the original of a conversion beside it is never attached again: a rescan must not make it the item's file.
 	AttachFile(ctx context.Context, arg AttachFileParams) error
@@ -222,6 +223,7 @@ type Querier interface {
 	// What one paired instance has sent for a library's items, and what is still to come.
 	CountPeerFetchesOfPair(ctx context.Context, arg CountPeerFetchesOfPairParams) (CountPeerFetchesOfPairRow, error)
 	CountPeerFollowed(ctx context.Context, arg CountPeerFollowedParams) (int64, error)
+	CountPeerSkips(ctx context.Context, arg CountPeerSkipsParams) ([]CountPeerSkipsRow, error)
 	CountPeerWorkOfWork(ctx context.Context, arg CountPeerWorkOfWorkParams) (int64, error)
 	// A person added this album (Discover, the add dialog), rather than a scan or an artist's expansion.
 	CountPersonAddedItems(ctx context.Context, workID int64) (int64, error)
@@ -422,6 +424,7 @@ type Querier interface {
 	DeletePeerFollowedOfPeer(ctx context.Context, peerID int64) error
 	DeletePeerRemovalHold(ctx context.Context, arg DeletePeerRemovalHoldParams) error
 	DeletePeerRemovalHoldsOfPeer(ctx context.Context, peerID int64) error
+	DeletePeerSkipsOfPeer(ctx context.Context, peerID int64) error
 	DeletePeerWait(ctx context.Context, desiredItemID int64) error
 	DeletePeerWaitsOfPeer(ctx context.Context, peerID int64) error
 	// What the library keeps about paired instances.
@@ -540,6 +543,7 @@ type Querier interface {
 	DropCategorySubscriptions(ctx context.Context, categoryID sql.NullInt64) error
 	DropCategoryTranscodeItems(ctx context.Context, categoryID int64) error
 	DropLibraryPathsByID(ctx context.Context, pathIds any) error
+	DropPeerSkip(ctx context.Context, arg DropPeerSkipParams) error
 	DropPeerWorkOfWork(ctx context.Context, arg DropPeerWorkOfWorkParams) error
 	DropRootLinksOfWorks(ctx context.Context, arg DropRootLinksOfWorksParams) error
 	DropUnpathedMediaObjects(ctx context.Context, objectIds any) error
@@ -1210,6 +1214,8 @@ type Querier interface {
 	ListPeerItemFiles(ctx context.Context, desiredItemID int64) ([]ListPeerItemFilesRow, error)
 	ListPeerItems(ctx context.Context, arg ListPeerItemsParams) ([]int64, error)
 	ListPeerRemovalHolds(ctx context.Context) ([]ListPeerRemovalHoldsRow, error)
+	ListPeerSkips(ctx context.Context, arg ListPeerSkipsParams) ([]ListPeerSkipsRow, error)
+	ListPeerSkipsAskedAgain(ctx context.Context, arg ListPeerSkipsAskedAgainParams) ([]int64, error)
 	// The folders of imports that may still be read: unfinished, failed and not dismissed, or with units waiting in Review.
 	ListPendingImportSources(ctx context.Context) ([]string, error)
 	// The people known by one provider and not yet by another, not asked since the time: the readers of that provider can
@@ -1964,6 +1970,7 @@ type Querier interface {
 	SetPeerFetchState(ctx context.Context, arg SetPeerFetchStateParams) error
 	SetPeerFollowed(ctx context.Context, arg SetPeerFollowedParams) error
 	SetPeerRemovalHold(ctx context.Context, arg SetPeerRemovalHoldParams) error
+	SetPeerSkip(ctx context.Context, arg SetPeerSkipParams) error
 	SetPeerWait(ctx context.Context, arg SetPeerWaitParams) error
 	SetPeerWork(ctx context.Context, arg SetPeerWorkParams) error
 	SetPersonBiography(ctx context.Context, arg SetPersonBiographyParams) error
@@ -2018,6 +2025,8 @@ type Querier interface {
 	// A work is named after its release group once enrichment has it, not after whichever file came first.
 	SetWorkTitle(ctx context.Context, arg SetWorkTitleParams) error
 	SetWorkWriteDigest(ctx context.Context, arg SetWorkWriteDigestParams) error
+	// A person's removal is listed at once, though nothing changed over there to bring a pass to it.
+	SkipRemovedPeerWork(ctx context.Context, arg SkipRemovedPeerWorkParams) error
 	StampPartGrace(ctx context.Context, arg StampPartGraceParams) (int64, error)
 	StartProviderRankPass(ctx context.Context) error
 	// A sweep that starts records only that it started: the watermark must not move

@@ -893,6 +893,8 @@ func New(config Config) (*Server, error) {
 			secured.Post("/peers/{id}/sync", wrapped.SyncPeer)
 			secured.Post("/peers/{id}/migrate", wrapped.MigratePeer)
 			secured.Get("/peers/{id}/migrate", wrapped.GetPeerMigration)
+			secured.Get("/peers/{id}/skipped", wrapped.ListPeerSkipped)
+			secured.Post("/peers/{id}/skipped", wrapped.AddPeerSkippedAgain)
 			secured.Get("/peers/transfers", wrapped.ListPeerTransfers)
 			secured.Get("/peers/{id}/users", wrapped.ListPeerUsers)
 			secured.Put("/peers/{id}/users/{peer_user_id}", wrapped.SetPeerUser)

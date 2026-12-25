@@ -554,6 +554,19 @@ CREATE TABLE peer_work (
 ) WITHOUT ROWID;
 CREATE INDEX peer_work_by_work ON peer_work(work_id) WHERE work_id IS NOT NULL;
 
+-- Titles of a paired instance the sync passed over for a library here, with why; again marks one a person asked for.
+CREATE TABLE peer_skip (
+  peer_id      INTEGER NOT NULL,
+  category_id  INTEGER NOT NULL,
+  peer_work_id INTEGER NOT NULL,
+  reason       TEXT    NOT NULL CHECK (reason IN ('declined', 'ambiguous', 'no_ids', 'failed')),
+  title        TEXT    NOT NULL,
+  year         INTEGER NOT NULL DEFAULT 0,
+  again        INTEGER NOT NULL DEFAULT 0,
+  at           INTEGER NOT NULL,
+  PRIMARY KEY (peer_id, category_id, peer_work_id)
+) WITHOUT ROWID;
+
 -- The library change log: what a paired instance has to look at again. Triggers only mark a work (seq 0); the reader
 -- numbers the marked ones, so seq only rises, is never reused and a write pays for one row.
 CREATE TABLE change_seq (id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER NOT NULL);

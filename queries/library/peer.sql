@@ -209,3 +209,39 @@ SELECT CAST(COALESCE(SUM(f.state = 'done'), 0) AS INTEGER) AS files,
        CAST(COALESCE(SUM(f.state = 'failed'), 0) AS INTEGER) AS failed
 FROM peer_fetch f JOIN desired_item d ON d.id = f.desired_item_id
 WHERE f.peer_id = sqlc.arg(peer_id) AND d.category_id = sqlc.arg(category_id);
+
+-- name: SetPeerSkip :exec
+INSERT INTO peer_skip (peer_id, category_id, peer_work_id, reason, title, year, again, at)
+VALUES (sqlc.arg(peer_id), sqlc.arg(category_id), sqlc.arg(peer_work_id), sqlc.arg(reason), sqlc.arg(title), sqlc.arg(year), 0, sqlc.arg(at))
+ON CONFLICT (peer_id, category_id, peer_work_id) DO UPDATE SET
+  reason = excluded.reason, title = excluded.title, year = excluded.year, again = 0, at = excluded.at;
+
+-- name: DropPeerSkip :exec
+DELETE FROM peer_skip WHERE peer_id = ? AND category_id = ? AND peer_work_id = ?;
+
+-- A person's removal is listed at once, though nothing changed over there to bring a pass to it.
+-- name: SkipRemovedPeerWork :exec
+INSERT INTO peer_skip (peer_id, category_id, peer_work_id, reason, title, year, again, at)
+SELECT p.peer_id, d.category_id, p.peer_work_id, 'declined', w.canonical_title, COALESCE(w.year, 0), 0, sqlc.arg(at)
+FROM peer_work p JOIN work w ON w.id = p.work_id
+JOIN (SELECT DISTINCT work_id, category_id FROM desired_item) d ON d.work_id = p.work_id
+WHERE p.work_id = sqlc.arg(work_id)
+ON CONFLICT (peer_id, category_id, peer_work_id) DO UPDATE SET reason = 'declined', again = 0, at = excluded.at;
+
+-- name: ListPeerSkips :many
+SELECT peer_work_id, reason, title, year, again FROM peer_skip
+WHERE peer_id = sqlc.arg(peer_id) AND category_id = sqlc.arg(category_id)
+  AND (title > sqlc.arg(after_title) OR (title = sqlc.arg(after_title) AND peer_work_id > sqlc.arg(after_id)))
+ORDER BY title, peer_work_id LIMIT sqlc.arg(page);
+
+-- name: CountPeerSkips :many
+SELECT reason, COUNT(*) AS works FROM peer_skip WHERE peer_id = ? AND category_id = ? GROUP BY reason;
+
+-- name: AskPeerSkipAgain :execrows
+UPDATE peer_skip SET again = 1 WHERE peer_id = ? AND category_id = ? AND peer_work_id = ? AND reason = 'declined';
+
+-- name: ListPeerSkipsAskedAgain :many
+SELECT peer_work_id FROM peer_skip WHERE peer_id = ? AND category_id = ? AND again = 1 ORDER BY peer_work_id LIMIT sqlc.arg(page);
+
+-- name: DeletePeerSkipsOfPeer :exec
+DELETE FROM peer_skip WHERE peer_id = ?;

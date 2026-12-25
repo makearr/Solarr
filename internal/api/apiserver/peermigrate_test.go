@@ -249,3 +249,55 @@ func authedRequest(t *testing.T, cookies []*http.Cookie, method, target string) 
 	}
 	return request
 }
+
+// The passed-over titles of a linked library are listed, and one removed here can be asked for again; a library that is
+// not linked has neither.
+func TestPeerSkipped(t *testing.T) {
+	catalog := func(paired *federation.Config, _ *apiserver.Config) { paired.Catalog = fakeCatalog{} }
+	here, there := newInstance(t, "here", catalog), newInstance(t, "there", catalog)
+	if _, err := here.service.Add(t.Context(), there.url, there.key, here.url, here.admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	peerID := here.peer(t).ID
+	if err := here.cache.SetPeerLibrary(t.Context(), settings.PeerLibrary{
+		PeerID: peerID, CategoryID: here.music.ID, PeerCategoryID: 1, Direction: settings.PeerDirectionPull, Files: settings.PeerFilesNone,
+		Acquire: settings.PeerAcquireEither,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cookies := here.login(t, "avs", testPassword).Result().Cookies()
+	path := fmt.Sprintf("/api/v1/peers/%d/skipped", peerID)
+	do := func(request *http.Request) *httptest.ResponseRecorder {
+		recorded := httptest.NewRecorder()
+		here.handler.ServeHTTP(recorded, request)
+		return recorded
+	}
+	listed := do(authedRequest(t, cookies, http.MethodGet, fmt.Sprintf("%s?category_id=%d&after_title=x+&after_id=6", path, here.music.ID)))
+	var page struct {
+		Titles []struct {
+			ID     int64 `json:"peer_work_id"`
+			Title  string
+			Reason string
+		}
+		Declined     int
+		FilesPending int `json:"files_pending"`
+	}
+	if err := json.Unmarshal(listed.Body.Bytes(), &page); err != nil || listed.Code != http.StatusOK {
+		t.Fatalf("%d %s", listed.Code, listed.Body)
+	}
+	if len(page.Titles) != 1 || page.Titles[0].ID != 7 || page.Titles[0].Title != "x a title" || page.Titles[0].Reason != "declined" || page.Declined != 1 || page.FilesPending != 2 {
+		t.Errorf("page %+v", page)
+	}
+	if got := do(authedRequest(t, cookies, http.MethodGet, fmt.Sprintf("%s?category_id=%d", path, here.adult.ID))); got.Code != http.StatusNotFound {
+		t.Errorf("an unlinked library = %d", got.Code)
+	}
+	for body, status := range map[string]int{
+		fmt.Sprintf(`{"category_id":%d,"peer_work_id":7}`, here.music.ID): http.StatusAccepted,
+		fmt.Sprintf(`{"category_id":%d,"peer_work_id":8}`, here.music.ID): http.StatusNotFound,
+		fmt.Sprintf(`{"category_id":%d,"peer_work_id":7}`, here.adult.ID): http.StatusNotFound,
+	} {
+		if got := do(authedPost(t, cookies, path, body)); got.Code != status {
+			t.Errorf("%s = %d %s", body, got.Code, got.Body)
+		}
+	}
+}

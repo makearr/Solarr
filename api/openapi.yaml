@@ -1241,6 +1241,40 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /peers/{id}/skipped:
+    get:
+      operationId: listPeerSkipped
+      tags: [peers]
+      summary: The other instance's titles a library here does not take, with why, by title. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: category_id, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: after_title, in: query, schema: { type: string } }
+        - { name: after_id, in: query, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: One page, with the counts over all of them and the files still to come.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeerSkippedPage" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: addPeerSkippedAgain
+      tags: [peers]
+      summary: Takes over again a title that was removed here, with the next pass. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PeerSkippedAgain" }
+      responses:
+        "202": { description: Noted; a sync pass was asked for. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /peers/{id}/detect:
     post:
       operationId: detectPeer
@@ -16835,6 +16869,37 @@ components:
       properties:
         library_id: { type: integer, format: int64 }
         category_id: { type: integer, format: int64, description: The library here; 0 creates one like theirs. }
+
+    PeerSkippedPage:
+      type: object
+      required: [titles, declined, ambiguous, no_ids, failed, files_pending, more]
+      properties:
+        titles:
+          type: array
+          items: { $ref: "#/components/schemas/PeerSkippedTitle" }
+        more: { type: boolean, description: Ask again with the last title and id as after. }
+        declined: { type: integer, format: int64 }
+        ambiguous: { type: integer, format: int64 }
+        no_ids: { type: integer, format: int64 }
+        failed: { type: integer, format: int64 }
+        files_pending: { type: integer, format: int64 }
+
+    PeerSkippedTitle:
+      type: object
+      required: [peer_work_id, title, year, reason, asked]
+      properties:
+        peer_work_id: { type: integer, format: int64 }
+        title: { type: string }
+        year: { type: integer }
+        reason: { type: string, enum: [declined, ambiguous, no_ids, failed] }
+        asked: { type: boolean, description: It is taken over with the next pass. }
+
+    PeerSkippedAgain:
+      type: object
+      required: [category_id, peer_work_id]
+      properties:
+        category_id: { type: integer, format: int64 }
+        peer_work_id: { type: integer, format: int64 }
 
     PeerMigrationStarted:
       type: object

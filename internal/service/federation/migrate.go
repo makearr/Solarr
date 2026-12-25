@@ -93,3 +93,17 @@ func addCounts(a, b SyncCounts) SyncCounts {
 	a.Failed += b.Failed
 	return a
 }
+
+// Skipped lists a page of the titles a library here does not take from a peer.
+func (s *Service) Skipped(ctx context.Context, peerID, categoryID int64, afterTitle string, afterID int64) (instancelink.Skipped, error) {
+	return s.config.Catalog.Skipped(ctx, peerID, categoryID, afterTitle, afterID)
+}
+
+// SkipAgain takes a title removed here over again, with a pass started now.
+func (s *Service) SkipAgain(ctx context.Context, peerID, categoryID, peerWorkID int64) error {
+	if err := s.config.Catalog.SkipAgain(ctx, peerID, categoryID, peerWorkID); err != nil {
+		return err
+	}
+	s.Notified(peerID)
+	return nil
+}

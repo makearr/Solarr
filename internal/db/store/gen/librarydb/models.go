@@ -936,6 +936,17 @@ type PeerRemovalHold struct {
 	Decision       string
 }
 
+type PeerSkip struct {
+	PeerID     int64
+	CategoryID int64
+	PeerWorkID int64
+	Reason     string
+	Title      string
+	Year       int64
+	Again      int64
+	At         int64
+}
+
 type PeerWait struct {
 	DesiredItemID int64
 	PeerID        int64
