@@ -37,6 +37,29 @@ const GROUP_NAMES: Record<(typeof GROUPS)[number], { name: MessageKey; help: Mes
   files: { name: "nodes.groupFiles", help: "nodes.groupFilesHelp" },
 };
 
+const WORK_NAMES: Record<string, MessageKey> = {
+  "scan.sweep": "nodes.workScan",
+  "scan.directory": "nodes.workScan",
+  "tags.read": "nodes.workTagsRead",
+  "tags.write": "nodes.workTagsWrite",
+  "audio.stream_md5": "nodes.workAudio",
+  "audio.pcm_md5": "nodes.workAudio",
+  "audio.decode": "nodes.workDecode",
+  "audio.mean_volume": "nodes.workAudio",
+  "audio.fingerprint": "nodes.workFingerprint",
+  "audio.acoustic_print": "nodes.workFingerprint",
+  "file.hash": "nodes.workHash",
+  "file.copy": "nodes.workCopy",
+  "picture.embedded": "nodes.workPictures",
+  "video.hash": "nodes.workPictureHash",
+  "video.pictures": "nodes.workPictures",
+  "video.stash_phash": "nodes.workPictureHash",
+  "video.decode_tail": "nodes.workDecode",
+  "subtitle.timing": "nodes.workSubtitles",
+  "transcode.produce": "nodes.workConvert",
+  "comic.pages": "nodes.workPictures",
+};
+
 const PATH_STATES: Record<NodePath["state"], MessageKey> = {
   mapped: "nodes.pathMapped",
   missing: "nodes.pathMissing",
@@ -105,13 +128,13 @@ export function NodesSettings() {
                 <Chip>{t(nodeStatus(node))}</Chip>
                 {node.problem === "new_key" && <span className="text-xs text-warn">{t("nodes.newKey")}</span>}
                 {node.outdated.length > 0 && (
-                  <span className="text-xs text-warn">{t("nodes.outdated", { groups: node.outdated.join(", ") })}</span>
+                  <span className="text-xs text-warn">{t("nodes.outdated", { groups: node.outdated.map((group) => t(GROUP_NAMES[group as (typeof GROUPS)[number]].name)).join(", ") })}</span>
                 )}
                 <span className="text-xs text-ink-muted">
                   {t("nodes.summary", { priority: node.priority, running: node.running.length, limit: node.max_parallel || t("nodes.noLimit") })}
                 </span>
                 {node.version !== "" && <span className="text-xs text-ink-muted">{node.version}</span>}
-                {!node.builtin && node.last_seen_at && (
+                {!node.builtin && node.presence !== "online" && node.last_seen_at && (
                   <span className="text-xs text-ink-muted">{t("nodes.lastSeen", { when: new Date(node.last_seen_at).toLocaleString() })}</span>
                 )}
                 <span className="ml-auto flex flex-wrap items-center gap-2">
@@ -132,7 +155,7 @@ export function NodesSettings() {
                 <ul className="flex flex-col gap-0.5 text-xs text-ink-muted">
                   {node.running.map((work, index) => (
                     <li key={index} className="truncate">
-                      {t("nodes.running", { kind: work.kind, file: work.file })}
+                      {t("nodes.running", { kind: t(WORK_NAMES[work.kind] ?? "nodes.workOther"), file: work.file })}
                       {work.total > 0 && ` ${Math.floor((100 * work.done) / work.total)}%`}
                     </li>
                   ))}
@@ -142,7 +165,7 @@ export function NodesSettings() {
             </li>
           ))}
         </ul>
-        {nodes.data && nodes.data.every((node) => node.builtin) && <HowTo />}
+        {nodes.data && <HowTo />}
         {isTierVisible(tier, "expert") && <NodeWaits />}
       </div>
     </div>
@@ -157,7 +180,7 @@ function HowTo() {
         {t("nodes.addVariables")}
       </pre>
       <p className="text-sm">
-        <Link to="/users" className="text-accent underline">{t("nodes.createKey")}</Link>
+        <Link to="/settings/user" className="text-accent underline">{t("nodes.createKey")}</Link>
       </p>
     </Card>
   );
@@ -228,6 +251,7 @@ function Detail({ node, act, onSaved }: { node: Node; act: (action: "disable" | 
                 </label>
               ))}
             </div>
+            {groups.transcode && LANES.every((lane) => !lanes[lane]) && <p className="text-xs text-warn">{t("nodes.noLanes")}</p>}
           </fieldset>
           <SettingRow label={t("nodes.transfer")} help={t("nodes.transferHelp", { free: formatBytes(node.temp_free) })}>
             <Switch label={t("nodes.transfer")} checked={value("allow_transfer") as boolean} onChange={(on) => edit({ allow_transfer: on })} />

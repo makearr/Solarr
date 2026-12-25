@@ -40,7 +40,7 @@ func (p *process) newFederation() *federation.Service {
 			if name := p.cache.Snapshot().InstanceName(); name != "" {
 				return name
 			}
-			return hostName()
+			return p.defaultName()
 		},
 		Dial: func(dialing federation.Dialing) (federation.Remote, error) {
 			client, err := instancelink.New(instancelink.Config{

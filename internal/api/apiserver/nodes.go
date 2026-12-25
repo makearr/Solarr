@@ -273,7 +273,7 @@ func (s *Server) nodeView(node settings.Node) gen.Node {
 		view.Problem = &problem
 	}
 	if node.Builtin {
-		view.Version = s.build.Version
+		view.Name, view.Version = s.instanceView().Name, s.build.Version
 		if s.nodes != nil {
 			view.Engines = append(view.Engines, s.nodes.Engines()...)
 			view.Running = append(view.Running, workViews(s.nodes.Local(node.ID))...)

@@ -5,7 +5,7 @@ when the others are down. Nothing is shared until a pairing is approved.
 
 ## Pairing
 
-1. On instance B, make an API key under Users with the purpose "Instance".
+1. On instance B, make an API key under Settings > User with Reaches: Another instance only.
 2. On instance A open Connections > Instances (advanced settings), press "Add instance" and enter B's address, that key
    and the address under which B reaches A.
 3. On B the request appears under Connections > Instances. Approve or decline it.

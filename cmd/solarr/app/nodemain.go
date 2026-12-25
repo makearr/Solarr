@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -67,14 +68,13 @@ func serveNode(ctx context.Context, configPath string, out io.Writer, build Buil
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	host, _ := os.Hostname()
+	id := nodeID(fsys, filepath.Dir(configPath), cmp.Or(settings.Name, host), logger)
 	name := settings.Name
 	if name == "" {
-		name, err = os.Hostname()
-		if err != nil {
-			name = "node"
-		}
+		name = readableName(host, "node", id)
 	}
-	agent, err := newNodeAgent(ctx, fsys, logger, settings, build, name, nodeID(fsys, filepath.Dir(configPath), name, logger))
+	agent, err := newNodeAgent(ctx, fsys, logger, settings, build, name, id)
 	if err != nil {
 		return err
 	}
