@@ -951,6 +951,7 @@ type PeerWork struct {
 	DeclinedAt     sql.NullInt64
 	SyncedAt       int64
 	TheirMonitored int64
+	TheirPartsOff  string
 }
 
 type Person struct {

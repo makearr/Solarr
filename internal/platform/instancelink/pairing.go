@@ -145,6 +145,16 @@ type Work struct {
 	Monitored   bool
 	Fields      []Field
 	Tags        []string
+	Parts       []Part
+}
+
+// Part is an episode or a track of a work: by its ids, else its place in the work.
+type Part struct {
+	// ID is this instance's own, 0 for a peer's part.
+	ID          int64
+	Ref         string
+	ExternalIDs map[string]string
+	Monitored   bool
 }
 
 // Followed is a person an instance follows, by their provider ids.

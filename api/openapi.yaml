@@ -16553,7 +16553,7 @@ components:
         fetched_at: { type: integer, format: int64 }
     FederationWork:
       type: object
-      required: [id, media_type, title, year, external_ids, monitored, fields, tags]
+      required: [id, media_type, title, year, external_ids, monitored, fields, tags, parts]
       properties:
         id: { type: integer, format: int64 }
         media_type: { type: string }
@@ -16563,6 +16563,14 @@ components:
         monitored: { type: boolean }
         fields: { type: array, items: { $ref: "#/components/schemas/FederationField" } }
         tags: { type: array, items: { type: string } }
+        parts: { type: array, items: { $ref: "#/components/schemas/FederationPart" } }
+    FederationPart:
+      type: object
+      required: [ref, external_ids, monitored]
+      properties:
+        ref: { type: string }
+        external_ids: { type: object, additionalProperties: { type: string } }
+        monitored: { type: boolean }
     FederationWorks:
       type: object
       required: [works]

@@ -79,6 +79,12 @@ FROM peer_fetch WHERE desired_item_id = ? ORDER BY id;
 SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at
 FROM peer_fetch WHERE state IN ('wanted', 'importing') ORDER BY id LIMIT sqlc.arg(page);
 
+-- name: ListPartsOfWorks :many
+SELECT p.work_id, p.id, p.media_ref, p.monitored, e.provider, e.external_id
+FROM work_part p LEFT JOIN work_part_external_id e ON e.part_id = p.id
+WHERE p.work_id IN (SELECT value FROM json_each(sqlc.arg(ids)))
+ORDER BY p.work_id, p.id, e.provider, e.external_id;
+
 -- Items of works paired with a peer that still lack files, none waiting for the import or refused; one still wanted is
 -- asked about too, since its job may have given up.
 -- name: ListItemsToAskPeersAgain :many
@@ -121,14 +127,15 @@ WHERE s.subject_type = 'person' AND s.enabled = 1 AND s.category_id = sqlc.arg(c
 ORDER BY e.person_id, e.provider;
 
 -- name: GetPeerWork :one
-SELECT work_id, their_seq, declined_at, their_monitored FROM peer_work WHERE peer_id = ? AND peer_work_id = ?;
+SELECT work_id, their_seq, declined_at, their_monitored, their_parts_off FROM peer_work WHERE peer_id = ? AND peer_work_id = ?;
 
 -- name: SetPeerWork :exec
-INSERT INTO peer_work (peer_id, peer_work_id, work_id, their_seq, declined_at, synced_at, their_monitored)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO peer_work (peer_id, peer_work_id, work_id, their_seq, declined_at, synced_at, their_monitored, their_parts_off)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (peer_id, peer_work_id) DO UPDATE SET
   work_id = excluded.work_id, their_seq = excluded.their_seq, declined_at = excluded.declined_at,
-  synced_at = excluded.synced_at, their_monitored = excluded.their_monitored;
+  synced_at = excluded.synced_at, their_monitored = excluded.their_monitored,
+  their_parts_off = excluded.their_parts_off;
 
 -- A person who removes a work keeps paired instances from bringing it back.
 -- name: DeclinePeerWork :exec

@@ -128,7 +128,9 @@ takes no changes from others.
   removed before the switch was on is applied. Such a removal is not passed on to further instances.
 - A wave that would take more than 10 titles and more than 5 % of the library is held as a whole, with everything removed
   after it, until a person answers on the Instances page ("Remove them here too" or "Keep them"); the health page says so.
-- Not synced: whether single parts (episodes, albums, tracks) are monitored.
+- Episodes and tracks: one switched on over there since the last look is switched on here (at the first look, every one
+  monitored there); nothing is switched off here, so one you switched off stays off. A title just added starts with the
+  other side's choice. Not while the title itself is not monitored there.
 - The pairing's row shows the last pass and why titles were skipped (kept until a restart).
 
 ## Taking a file from another instance

@@ -1188,6 +1188,7 @@ type Querier interface {
 	ListPartPaths(ctx context.Context, arg ListPartPathsParams) ([]ListPartPathsRow, error)
 	// The hashed primary video of each episode or part: crossover candidates are tested against each other with it.
 	ListPartVideoHashes(ctx context.Context, partIds []int64) ([]ListPartVideoHashesRow, error)
+	ListPartsOfWorks(ctx context.Context, ids any) ([]ListPartsOfWorksRow, error)
 	// One batch of parts whose stamped wait differs from what the settings now say for their confidence: read first, so a
 	// run with nothing to stamp scans the table on the read pool, not inside the one writer.
 	ListPartsWithStaleGrace(ctx context.Context, arg ListPartsWithStaleGraceParams) ([]int64, error)
