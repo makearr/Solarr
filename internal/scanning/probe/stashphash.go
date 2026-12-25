@@ -2,6 +2,7 @@ package probe
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"sync/atomic"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/platform/iogate"
 )
 
@@ -65,6 +67,10 @@ func (j *Job) stashPhash(ctx context.Context, hasher StashPhasher, file library.
 	})
 	if ctx.Err() != nil {
 		return false, ctx.Err()
+	}
+	// Nobody to hash it is no attempt.
+	if errors.Is(hashErr, nodes.ErrNoRunner) {
+		return false, hashErr
 	}
 	if err := j.physical.RecordStashPhash(ctx, file, phash, hashErr == nil, j.clock.Now()); err != nil {
 		return false, err

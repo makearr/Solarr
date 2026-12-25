@@ -1,0 +1,351 @@
+// Package runner does errands, the same code on the instance and on a worker node: a call names files by ref, Run
+// resolves them on this machine, does the work and keeps the answer in the call.
+package runner
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/makearr/Solarr/internal/identify/subtitlesync"
+	"github.com/makearr/Solarr/internal/nodes"
+	"github.com/makearr/Solarr/internal/platform/mediatool"
+)
+
+// Tool is every read and write of a library file the media tools make.
+type Tool interface {
+	ReadTags(ctx context.Context, paths []string) ([]mediatool.Probe, error)
+	Fingerprint(ctx context.Context, paths []string) ([]mediatool.Fingerprint, error)
+	WriteTags(ctx context.Context, edits []mediatool.TagEdit) ([]mediatool.TagResult, error)
+	AudioStreamMD5(ctx context.Context, path string) (string, error)
+	PCMMD5(ctx context.Context, path string, bitDepth int) (string, error)
+	DecodeAudio(ctx context.Context, path string) (mediatool.DecodeReport, error)
+	MeanVolume(ctx context.Context, path string, start, seconds float64, band mediatool.Band, downsample bool) (float64, error)
+	AudioFingerprint(ctx context.Context, path string) (mediatool.AudioFingerprint, error)
+	PerceptualHash(ctx context.Context, path string) (mediatool.VideoHash, error)
+	HashAndPreview(ctx context.Context, path string, previews bool) (mediatool.VideoHash, mediatool.Preview, error)
+	StashPhash(ctx context.Context, path string) (uint64, error)
+	DecodeTail(ctx context.Context, path string, duration time.Duration) error
+	EmbeddedPicture(ctx context.Context, path string) ([]byte, error)
+}
+
+// Syncer compares a subtitle's cues with a video's speech.
+type Syncer interface {
+	Measure(ctx context.Context, videoPath string, subtitle []byte) (subtitlesync.Result, bool)
+}
+
+// Deps is what the machine running a call brings.
+type Deps struct {
+	Mapping nodes.Mapping
+	Tool    Tool
+	// OSHash takes a file's OpenSubtitles hash.
+	OSHash func(ctx context.Context, path string) (string, error)
+	Syncer Syncer
+}
+
+var errNotHere = errors.New("runner: this machine cannot do that kind of work")
+
+// Call is one operation on files named by ref.
+type Call interface {
+	Kind() nodes.Kind
+	Run(ctx context.Context, deps Deps) error
+}
+
+func paths(mapping nodes.Mapping, refs []nodes.Ref) ([]string, error) {
+	out := make([]string, len(refs))
+	for index, ref := range refs {
+		name, err := mapping.Path(ref)
+		if err != nil {
+			return nil, err
+		}
+		out[index] = name
+	}
+	return out, nil
+}
+
+// one runs work on the single file a ref names.
+func one(mapping nodes.Mapping, ref nodes.Ref, work func(name string) error) error {
+	name, err := mapping.Path(ref)
+	if err != nil {
+		return err
+	}
+	return work(name)
+}
+
+// ReadTags probes files.
+type ReadTags struct {
+	Refs []nodes.Ref
+	Out  []mediatool.Probe
+}
+
+// Kind is tags.read.
+func (*ReadTags) Kind() nodes.Kind { return nodes.KindTagsRead }
+
+// Run probes them in the order asked.
+func (c *ReadTags) Run(ctx context.Context, deps Deps) error {
+	names, err := paths(deps.Mapping, c.Refs)
+	if err != nil {
+		return err
+	}
+	c.Out, err = deps.Tool.ReadTags(ctx, names)
+	return err
+}
+
+// Fingerprint takes the acoustic fingerprints of files for identification.
+type Fingerprint struct {
+	Refs []nodes.Ref
+	Out  []mediatool.Fingerprint
+}
+
+// Kind is audio.fingerprint.
+func (*Fingerprint) Kind() nodes.Kind { return nodes.KindAudioFingerprint }
+
+// Run fingerprints them in the order asked.
+func (c *Fingerprint) Run(ctx context.Context, deps Deps) error {
+	names, err := paths(deps.Mapping, c.Refs)
+	if err != nil {
+		return err
+	}
+	c.Out, err = deps.Tool.Fingerprint(ctx, names)
+	return err
+}
+
+// WriteTags edits files' tags; Edits[i].Path is filled from Refs[i] here. A cover path is a file of the asking machine.
+type WriteTags struct {
+	Refs  []nodes.Ref
+	Edits []mediatool.TagEdit
+	Out   []mediatool.TagResult
+}
+
+// Kind is tags.write.
+func (*WriteTags) Kind() nodes.Kind { return nodes.KindTagsWrite }
+
+// Run writes them, one result per edit.
+func (c *WriteTags) Run(ctx context.Context, deps Deps) error {
+	names, err := paths(deps.Mapping, c.Refs)
+	if err != nil {
+		return err
+	}
+	edits := make([]mediatool.TagEdit, len(c.Edits))
+	for index, edit := range c.Edits {
+		edit.Path = names[index]
+		edits[index] = edit
+	}
+	c.Out, err = deps.Tool.WriteTags(ctx, edits)
+	return err
+}
+
+// AudioStreamMD5 hashes a file's audio packets.
+type AudioStreamMD5 struct {
+	Ref nodes.Ref
+	Out string
+}
+
+// Kind is audio.stream_md5.
+func (*AudioStreamMD5) Kind() nodes.Kind { return nodes.KindAudioStreamMD5 }
+
+// Run hashes it.
+func (c *AudioStreamMD5) Run(ctx context.Context, deps Deps) error {
+	return one(deps.Mapping, c.Ref, func(name string) (err error) {
+		c.Out, err = deps.Tool.AudioStreamMD5(ctx, name)
+		return err
+	})
+}
+
+// PCMMD5 hashes a file's decoded audio.
+type PCMMD5 struct {
+	Ref      nodes.Ref
+	BitDepth int
+	Out      string
+}
+
+// Kind is audio.pcm_md5.
+func (*PCMMD5) Kind() nodes.Kind { return nodes.KindPCMMD5 }
+
+// Run decodes and hashes it.
+func (c *PCMMD5) Run(ctx context.Context, deps Deps) error {
+	return one(deps.Mapping, c.Ref, func(name string) (err error) {
+		c.Out, err = deps.Tool.PCMMD5(ctx, name, c.BitDepth)
+		return err
+	})
+}
+
+// DecodeAudio decodes a whole audio file.
+type DecodeAudio struct {
+	Ref nodes.Ref
+	Out mediatool.DecodeReport
+}
+
+// Kind is audio.decode.
+func (*DecodeAudio) Kind() nodes.Kind { return nodes.KindAudioDecode }
+
+// Run decodes it.
+func (c *DecodeAudio) Run(ctx context.Context, deps Deps) error {
+	return one(deps.Mapping, c.Ref, func(name string) (err error) {
+		c.Out, err = deps.Tool.DecodeAudio(ctx, name)
+		return err
+	})
+}
+
+// MeanVolume measures a stretch of audio in one band.
+type MeanVolume struct {
+	Ref            nodes.Ref
+	Start, Seconds float64
+	Band           mediatool.Band
+	Downsample     bool
+	Out            float64
+}
+
+// Kind is audio.mean_volume.
+func (*MeanVolume) Kind() nodes.Kind { return nodes.KindAudioMeanVolume }
+
+// Run measures it.
+func (c *MeanVolume) Run(ctx context.Context, deps Deps) error {
+	return one(deps.Mapping, c.Ref, func(name string) (err error) {
+		c.Out, err = deps.Tool.MeanVolume(ctx, name, c.Start, c.Seconds, c.Band, c.Downsample)
+		return err
+	})
+}
+
+// AudioFingerprint takes a file's raw fingerprint for the duplicate finder.
+type AudioFingerprint struct {
+	Ref nodes.Ref
+	Out mediatool.AudioFingerprint
+}
+
+// Kind is audio.acoustic_print.
+func (*AudioFingerprint) Kind() nodes.Kind { return nodes.KindAcousticPrint }
+
+// Run fingerprints it.
+func (c *AudioFingerprint) Run(ctx context.Context, deps Deps) error {
+	return one(deps.Mapping, c.Ref, func(name string) (err error) {
+		c.Out, err = deps.Tool.AudioFingerprint(ctx, name)
+		return err
+	})
+}
+
+// PerceptualHash hashes a video's pictures.
+type PerceptualHash struct {
+	Ref nodes.Ref
+	Out mediatool.VideoHash
+}
+
+// Kind is video.hash.
+func (*PerceptualHash) Kind() nodes.Kind { return nodes.KindPictureHash }
+
+// Run hashes it.
+func (c *PerceptualHash) Run(ctx context.Context, deps Deps) error {
+	return one(deps.Mapping, c.Ref, func(name string) (err error) {
+		c.Out, err = deps.Tool.PerceptualHash(ctx, name)
+		return err
+	})
+}
+
+// HashAndPreview hashes a video and, when asked, makes its preview pictures.
+type HashAndPreview struct {
+	Ref      nodes.Ref
+	Previews bool
+	Hash     mediatool.VideoHash
+	Preview  mediatool.Preview
+}
+
+// Kind is video.pictures.
+func (*HashAndPreview) Kind() nodes.Kind { return nodes.KindVideoPictures }
+
+// Run reads the video once for both.
+func (c *HashAndPreview) Run(ctx context.Context, deps Deps) error {
+	return one(deps.Mapping, c.Ref, func(name string) (err error) {
+		c.Hash, c.Preview, err = deps.Tool.HashAndPreview(ctx, name, c.Previews)
+		return err
+	})
+}
+
+// StashPhash takes a video's Stash phash.
+type StashPhash struct {
+	Ref nodes.Ref
+	Out uint64
+}
+
+// Kind is video.stash_phash.
+func (*StashPhash) Kind() nodes.Kind { return nodes.KindStashPhash }
+
+// Run hashes it.
+func (c *StashPhash) Run(ctx context.Context, deps Deps) error {
+	return one(deps.Mapping, c.Ref, func(name string) (err error) {
+		c.Out, err = deps.Tool.StashPhash(ctx, name)
+		return err
+	})
+}
+
+// DecodeTail checks that the end of a file decodes.
+type DecodeTail struct {
+	Ref      nodes.Ref
+	Duration time.Duration
+}
+
+// Kind is video.decode_tail.
+func (*DecodeTail) Kind() nodes.Kind { return nodes.KindDecodeTail }
+
+// Run decodes the end.
+func (c *DecodeTail) Run(ctx context.Context, deps Deps) error {
+	return one(deps.Mapping, c.Ref, func(name string) error { return deps.Tool.DecodeTail(ctx, name, c.Duration) })
+}
+
+// EmbeddedPicture extracts the picture a file carries.
+type EmbeddedPicture struct {
+	Ref nodes.Ref
+	Out []byte
+}
+
+// Kind is picture.embedded.
+func (*EmbeddedPicture) Kind() nodes.Kind { return nodes.KindEmbeddedPicture }
+
+// Run extracts it.
+func (c *EmbeddedPicture) Run(ctx context.Context, deps Deps) error {
+	return one(deps.Mapping, c.Ref, func(name string) (err error) {
+		c.Out, err = deps.Tool.EmbeddedPicture(ctx, name)
+		return err
+	})
+}
+
+// OSHash takes a file's OpenSubtitles hash.
+type OSHash struct {
+	Ref nodes.Ref
+	Out string
+}
+
+// Kind is file.hash.
+func (*OSHash) Kind() nodes.Kind { return nodes.KindFileHash }
+
+// Run hashes it.
+func (c *OSHash) Run(ctx context.Context, deps Deps) error {
+	if deps.OSHash == nil {
+		return errNotHere
+	}
+	return one(deps.Mapping, c.Ref, func(name string) (err error) {
+		c.Out, err = deps.OSHash(ctx, name)
+		return err
+	})
+}
+
+// SubtitleTiming measures how far a subtitle is off a video's speech.
+type SubtitleTiming struct {
+	Ref      nodes.Ref
+	Subtitle []byte
+	Out      subtitlesync.Result
+	OK       bool
+}
+
+// Kind is subtitle.timing.
+func (*SubtitleTiming) Kind() nodes.Kind { return nodes.KindSubtitleTiming }
+
+// Run decodes the audio and compares.
+func (c *SubtitleTiming) Run(ctx context.Context, deps Deps) error {
+	if deps.Syncer == nil {
+		return errNotHere
+	}
+	return one(deps.Mapping, c.Ref, func(name string) error {
+		c.Out, c.OK = deps.Syncer.Measure(ctx, name, c.Subtitle)
+		return ctx.Err()
+	})
+}

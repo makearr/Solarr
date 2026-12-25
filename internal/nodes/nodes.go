@@ -60,6 +60,7 @@ const (
 	KindVideoPictures    Kind = "video.pictures"
 	KindStashPhash       Kind = "video.stash_phash"
 	KindDecodeTail       Kind = "video.decode_tail"
+	KindSubtitleTiming   Kind = "subtitle.timing"
 	KindTranscodeProduce Kind = "transcode.produce"
 )
 

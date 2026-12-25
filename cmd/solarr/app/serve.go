@@ -54,6 +54,7 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/tvmaze"
 	"github.com/makearr/Solarr/internal/metadata/wikidata"
 	"github.com/makearr/Solarr/internal/moving/drainjob"
+	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/platform/artwork"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/config"
@@ -171,6 +172,8 @@ type process struct {
 	subtitles   *subtitles.Fetcher
 	// tool runs the external media tools (ADR-30); one for the process.
 	tool mediatool.Tool
+	// broker hands file work to the nodes; nil until the settings are read.
+	broker *nodes.Broker
 	// transcoder converts files for the built-in player; detection runs at start.
 	transcoder *transcode.Service
 	// pipeline is the conversion pipeline, built on first use.
@@ -309,7 +312,7 @@ func Serve(ctx context.Context, configPath string, out io.Writer, build Build) e
 		transcoder: transcode.NewService(mediatool.ExecRunner{}, transcode.ExecPiper{Dir: filepath.Join(loaded.Paths.CacheDir, "transcode"), IONice: mediatool.IONice{Class: 2, Level: 0}}, fsys).WithStallWatch(clock.NewSystem(), playbackStallAfter),
 	}
 	defer running.close()
-	running.tool = mediatool.New(nil, 0).WithHardwareDecode(running.frameDecodeArgs)
+	running.tool = running.seam().Tool(mediatool.New(nil, 0).WithHardwareDecode(running.frameDecodeArgs))
 	if err := running.transcoder.ClearScratch(filepath.Join(loaded.Paths.CacheDir, "transcode")); err != nil {
 		logger.Warn("clear the transcode cache", "error", err)
 	}
@@ -324,6 +327,7 @@ func Serve(ctx context.Context, configPath string, out io.Writer, build Build) e
 	if err := running.ensureIdentity(ctx); err != nil {
 		return err
 	}
+	running.broker = running.newBroker()
 	if err := running.applyModeEnv(ctx); err != nil {
 		return err
 	}

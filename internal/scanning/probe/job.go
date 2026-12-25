@@ -16,6 +16,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/platform/artwork"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/filekind"
@@ -125,6 +126,7 @@ type Job struct {
 	coverage    library.ProbeCoverage
 	roots       Roots
 	tool        mediatool.Tool
+	oshash      func(ctx context.Context, path string) (string, error)
 	fs          fsx.FS
 	hashing     func() bool
 	verifying   func() bool
@@ -152,6 +154,8 @@ type Config struct {
 	Coverage  library.ProbeCoverage
 	Roots     Roots
 	Tool      mediatool.Tool
+	// OSHash takes a file's OpenSubtitles hash, through the broker when one is wired; nil reads it through FS.
+	OSHash func(ctx context.Context, path string) (string, error)
 	// FS lists the folder of a video for subtitle files beside it; nil leaves those out.
 	FS fsx.FS
 	// PerceptualHashing says whether videos are hashed this run; nil means always.
@@ -190,7 +194,7 @@ func NewJob(config Config) *Job {
 	}
 	return &Job{
 		physical: config.Physical, subtitles: config.Subtitles, coverage: config.Coverage, roots: config.Roots,
-		tool: config.Tool, fs: config.FS, hashing: config.PerceptualHashing, verifying: config.VerifyFiles, previews: config.VideoPreviews, parallel: config.ParallelFiles, pressure: config.RootPressure, previewsDir: config.PreviewsDir, clock: config.Clock, logger: logger, waiting: config.OthersWaiting, diskQuiet: config.DiskQuiet,
+		tool: config.Tool, oshash: config.OSHash, fs: config.FS, hashing: config.PerceptualHashing, verifying: config.VerifyFiles, previews: config.VideoPreviews, parallel: config.ParallelFiles, pressure: config.RootPressure, previewsDir: config.PreviewsDir, clock: config.Clock, logger: logger, waiting: config.OthersWaiting, diskQuiet: config.DiskQuiet,
 		stashRoots: config.StashPhashRoots, stashDone: config.StashPhashed, probed: config.Probed, audio: config.Audio,
 	}
 }
@@ -235,6 +239,10 @@ func (j *Job) Run(ctx context.Context, request jobs.Job) error {
 			}
 			for _, failure := range failures {
 				file, err := failure.file, failure.err
+				// No node to read with says nothing about the file either.
+				if errors.Is(err, nodes.ErrNoRunner) {
+					return jobs.Retryablef("probe.no_node", string(JobType), err)
+				}
 				failed++
 				if !j.withinReach(file) {
 					j.logger.WarnContext(ctx, "probe failed, the file is out of reach", slog.Int64("media_object_id", file.MediaObjectID), slog.Any("error", err))
@@ -530,6 +538,10 @@ func (j *Job) fingerprintAudio(ctx context.Context, fingerprinter AudioFingerpri
 	if err != nil {
 		return err
 	}
+	// Recording "none" for a file nobody read would stop it ever being fingerprinted.
+	if errors.Is(readErr, nodes.ErrNoRunner) {
+		return readErr
+	}
 	if readErr != nil {
 		j.logger.WarnContext(ctx, "audio fingerprint unreadable", slog.Int64("media_object_id", file.MediaObjectID), slog.Any("error", readErr))
 	}
@@ -549,7 +561,11 @@ func (j *Job) hashFile(ctx context.Context, file library.UnmeasuredFile) error {
 			return statErr
 		}
 		var hashErr error
-		oshash, hashErr = library.OSHash(j.fs, absolute, info.Size)
+		if j.oshash != nil {
+			oshash, hashErr = j.oshash(ctx, absolute)
+		} else {
+			oshash, hashErr = library.OSHash(j.fs, absolute, info.Size)
+		}
 		return hashErr
 	})
 	if err != nil || oshash == "" {

@@ -17,7 +17,6 @@ import (
 	"github.com/makearr/Solarr/internal/identify/findings"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
-	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/scanning/audiofacts"
 	"github.com/makearr/Solarr/internal/scanning/scan"
 	"github.com/makearr/Solarr/internal/service/librarycheck"
@@ -29,7 +28,7 @@ func (p *process) libraryChecks() *librarycheck.Engine {
 		return p.checks
 	}
 	clk := clock.NewSystem()
-	tool := mediatool.New(nil, 0)
+	tool := p.fileTool()
 	remover := p.fileRemover().Action
 	p.checks = &librarycheck.Engine{
 		Facts:      library.NewAudioFacts(p.library),

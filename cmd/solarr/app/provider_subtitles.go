@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/metadata/subtitleprovider"
+	"github.com/makearr/Solarr/internal/nodes/delegate"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -91,7 +92,7 @@ func (s *subtitleProviders) provider(key, credentials string) (subtitleprovider.
 func (p *process) subtitleFetcher() *subtitles.Fetcher {
 	if p.subtitles == nil {
 		p.subtitles = &subtitles.Fetcher{
-			Providers: &subtitleProviders{p: p}, Tracks: library.NewSubtitles(p.library), FS: p.fsys, Clock: clock.NewSystem(), Reporter: subtitleReporter{p: p}, Recycle: p.recycleSubtitle, Sync: subtitles.AudioSyncer{Runner: mediatool.ExecRunner{IONice: mediatool.IONice{Class: 3}}},
+			Providers: &subtitleProviders{p: p}, Tracks: library.NewSubtitles(p.library), FS: p.fsys, Clock: clock.NewSystem(), Reporter: subtitleReporter{p: p}, Recycle: p.recycleSubtitle, Sync: delegate.Syncer{Seam: p.seam(), Local: subtitles.AudioSyncer{Runner: mediatool.ExecRunner{IONice: mediatool.IONice{Class: 3}}}},
 			ReadOnly: func(rootFolderID int64) bool {
 				root, found := p.cache.Snapshot().RootFolder(rootFolderID)
 				return found && root.ReadOnly

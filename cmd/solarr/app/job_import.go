@@ -170,7 +170,7 @@ func lookupGroupID(name string) (int, error) {
 
 // mediaTool builds the ffprobe reader every import path needs, so manualCommitter builds the identical instance.
 func (p *process) mediaTool() mediatool.Tool {
-	return mediatool.New(nil, 0)
+	return p.fileTool()
 }
 
 // manualCommitter is the Import screen's commit-what-was-held and place-once-assigned, through each type's importer.
@@ -216,7 +216,7 @@ func (p *process) probeMeasured(ctx context.Context, absolutePath string) (media
 
 // fingerprintVideo takes a downloaded video's Stash phash and reads its length, for the import's duplicate check.
 func (p *process) fingerprintVideo(ctx context.Context, absolutePath string) (uint64, int64, bool) {
-	phash, err := mediatool.New(nil, 0).StashPhash(ctx, absolutePath)
+	phash, err := p.fileTool().StashPhash(ctx, absolutePath)
 	if err != nil {
 		return 0, 0, false
 	}

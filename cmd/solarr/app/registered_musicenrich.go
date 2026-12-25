@@ -20,7 +20,6 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/spotify"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
-	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
 // enrichJobs are the background metadata sweep and its refresh variants: ADR-29's provider (the Servarr proxy first when
@@ -59,7 +58,7 @@ func (p *process) enrichJobs() []media.JobRegistration {
 			_, _ = p.artworkPass(ctx, false)
 			_, _ = p.enqueueTagWriteback(ctx)
 		},
-		Tags:      mediatool.New(nil, 0),
+		Tags:      p.fileTool(),
 		Roots:     settingsview.Roots{Cache: p.cache},
 		HTTP:      imageClient,
 		FS:        p.fsys,

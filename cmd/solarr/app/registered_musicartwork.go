@@ -12,7 +12,6 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
-	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
 // coverArtBaseURL is fixed, not configurable: unlike MusicBrainz (ADR-29's proxy
@@ -27,7 +26,7 @@ func (p *process) artworkJob() media.JobRegistration {
 	job := music.NewArtworkJob(music.ArtworkJobConfig{
 		Artworks:        library.NewArtworks(p.library),
 		CoverArt:        musicbrainz.NewCoverArt(client, coverArtBaseURL),
-		Pictures:        mediatool.New(nil, 0),
+		Pictures:        p.fileTool(),
 		Roots:           settingsview.Roots{Cache: p.cache},
 		HTTP:            client,
 		FS:              p.fsys,

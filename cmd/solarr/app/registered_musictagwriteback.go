@@ -17,7 +17,6 @@ import (
 	"github.com/makearr/Solarr/internal/moving/sidecar"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
-	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/service/librarycheck"
 )
 
@@ -35,7 +34,7 @@ func (p *process) tagRestoreJob() media.JobRegistration {
 
 func (p *process) tagWriter() *music.TagWritebackJob {
 	return music.NewTagWritebackJob(music.TagWritebackConfig{
-		Files: library.NewTagWriteback(p.library), Credits: library.NewRecordingCredits(p.library), Roots: p.tagRoots, Tool: mediatool.New(nil, 0), FS: p.fsys,
+		Files: library.NewTagWriteback(p.library), Credits: library.NewRecordingCredits(p.library), Roots: p.tagRoots, Tool: p.fileTool(), FS: p.fsys,
 		Log:       library.NewTagLog(p.library),
 		Names:     library.NewNamesStore(p.library),
 		ImagesDir: p.config.Paths.MediaCoverDir,

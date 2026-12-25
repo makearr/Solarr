@@ -13,7 +13,6 @@ import (
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/measure"
-	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/scanning/probe"
 	"github.com/makearr/Solarr/internal/service/subtitles"
 )
@@ -28,7 +27,8 @@ func (p *process) registerProbeJob(registry *jobs.Registry, executor *jobs.Execu
 		Subtitles:         library.NewSubtitles(p.library),
 		Coverage:          library.NewProbeCoverage(p.library, clock.NewSystem()),
 		Roots:             settingsview.Roots{Cache: p.cache},
-		Tool:              mediatool.New(nil, 0),
+		Tool:              p.fileTool(),
+		OSHash:            p.seam().OSHash(p.localOSHash),
 		FS:                p.fsys,
 		PerceptualHashing: func() bool { return p.cache.Snapshot().VideoPerceptualHash() },
 		VerifyFiles:       func() bool { return p.cache.Snapshot().VerifyFiles() },
