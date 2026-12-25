@@ -253,7 +253,7 @@ func (q *Queries) GetPeerWait(ctx context.Context, desiredItemID int64) (PeerWai
 }
 
 const getPeerWork = `-- name: GetPeerWork :one
-SELECT work_id, their_seq, declined_at, their_monitored FROM peer_work WHERE peer_id = ? AND peer_work_id = ?
+SELECT work_id, their_seq, declined_at, their_monitored, their_parts_off FROM peer_work WHERE peer_id = ? AND peer_work_id = ?
 `
 
 type GetPeerWorkParams struct {
@@ -266,6 +266,7 @@ type GetPeerWorkRow struct {
 	TheirSeq       int64
 	DeclinedAt     sql.NullInt64
 	TheirMonitored int64
+	TheirPartsOff  string
 }
 
 func (q *Queries) GetPeerWork(ctx context.Context, arg GetPeerWorkParams) (GetPeerWorkRow, error) {
@@ -276,6 +277,7 @@ func (q *Queries) GetPeerWork(ctx context.Context, arg GetPeerWorkParams) (GetPe
 		&i.TheirSeq,
 		&i.DeclinedAt,
 		&i.TheirMonitored,
+		&i.TheirPartsOff,
 	)
 	return i, err
 }
@@ -643,6 +645,52 @@ func (q *Queries) ListOpenPeerFetches(ctx context.Context, page int64) ([]PeerFe
 			&i.LastError,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPartsOfWorks = `-- name: ListPartsOfWorks :many
+SELECT p.work_id, p.id, p.media_ref, p.monitored, e.provider, e.external_id
+FROM work_part p LEFT JOIN work_part_external_id e ON e.part_id = p.id
+WHERE p.work_id IN (SELECT value FROM json_each(?1))
+ORDER BY p.work_id, p.id, e.provider, e.external_id
+`
+
+type ListPartsOfWorksRow struct {
+	WorkID     int64
+	ID         int64
+	MediaRef   string
+	Monitored  int64
+	Provider   sql.NullString
+	ExternalID sql.NullString
+}
+
+func (q *Queries) ListPartsOfWorks(ctx context.Context, ids any) ([]ListPartsOfWorksRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPartsOfWorks, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPartsOfWorksRow{}
+	for rows.Next() {
+		var i ListPartsOfWorksRow
+		if err := rows.Scan(
+			&i.WorkID,
+			&i.ID,
+			&i.MediaRef,
+			&i.Monitored,
+			&i.Provider,
+			&i.ExternalID,
 		); err != nil {
 			return nil, err
 		}
@@ -1128,11 +1176,12 @@ func (q *Queries) SetPeerWait(ctx context.Context, arg SetPeerWaitParams) error 
 }
 
 const setPeerWork = `-- name: SetPeerWork :exec
-INSERT INTO peer_work (peer_id, peer_work_id, work_id, their_seq, declined_at, synced_at, their_monitored)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO peer_work (peer_id, peer_work_id, work_id, their_seq, declined_at, synced_at, their_monitored, their_parts_off)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (peer_id, peer_work_id) DO UPDATE SET
   work_id = excluded.work_id, their_seq = excluded.their_seq, declined_at = excluded.declined_at,
-  synced_at = excluded.synced_at, their_monitored = excluded.their_monitored
+  synced_at = excluded.synced_at, their_monitored = excluded.their_monitored,
+  their_parts_off = excluded.their_parts_off
 `
 
 type SetPeerWorkParams struct {
@@ -1143,6 +1192,7 @@ type SetPeerWorkParams struct {
 	DeclinedAt     sql.NullInt64
 	SyncedAt       int64
 	TheirMonitored int64
+	TheirPartsOff  string
 }
 
 func (q *Queries) SetPeerWork(ctx context.Context, arg SetPeerWorkParams) error {
@@ -1154,6 +1204,7 @@ func (q *Queries) SetPeerWork(ctx context.Context, arg SetPeerWorkParams) error 
 		arg.DeclinedAt,
 		arg.SyncedAt,
 		arg.TheirMonitored,
+		arg.TheirPartsOff,
 	)
 	return err
 }

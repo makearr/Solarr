@@ -9192,6 +9192,13 @@ type FederationOffer struct {
 	Key string `json:"key"`
 }
 
+// FederationPart defines model for FederationPart.
+type FederationPart struct {
+	ExternalIds map[string]string `json:"external_ids"`
+	Monitored   bool              `json:"monitored"`
+	Ref         string            `json:"ref"`
+}
+
 // FederationPlayback defines model for FederationPlayback.
 type FederationPlayback struct {
 	// Next Ask again with this as after; 0 is the end.
@@ -9254,6 +9261,7 @@ type FederationWork struct {
 	Id          int64             `json:"id"`
 	MediaType   string            `json:"media_type"`
 	Monitored   bool              `json:"monitored"`
+	Parts       []FederationPart  `json:"parts"`
 	Tags        []string          `json:"tags"`
 	Title       string            `json:"title"`
 	Year        int               `json:"year"`

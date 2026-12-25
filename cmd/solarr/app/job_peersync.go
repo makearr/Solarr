@@ -64,6 +64,8 @@ type peerSync struct {
 	personKind string
 	// remove takes a work and its files out through the recycle bin, as a person would.
 	remove func(ctx context.Context, workID int64) error
+	// monitorParts is the monitor write path of a work's parts.
+	monitorParts func(ctx context.Context, workID int64, partIDs []int64, monitored bool) error
 	// took runs for each work added or changed here.
 	took   func(ctx context.Context, items []int64)
 	logger *slog.Logger
@@ -141,8 +143,9 @@ func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, c
 	if err != nil {
 		return err
 	}
-	link := library.PeerWorkLink{TheirSeq: seq, TheirMonitored: work.Monitored}
+	link := library.PeerWorkLink{TheirSeq: seq, TheirMonitored: work.Monitored, TheirPartsOff: before.TheirPartsOff}
 	var workID int64
+	added := false
 	var elsewhere []int64
 	if len(held) == 0 {
 		elsewhere = all
@@ -193,8 +196,15 @@ func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, c
 			return err
 		}
 		counts.Added++
+		added = true
 	}
 	link.WorkID = workID
+	// Another library's work is left as it is, and a work not monitored there says nothing of its parts.
+	if work.Monitored && len(work.Parts) > 0 && (len(held) > 0 || added) {
+		if link.TheirPartsOff, err = s.parts(ctx, workID, work.Parts, before.TheirPartsOff, added); err != nil {
+			return err
+		}
+	}
 	if err := s.store.SetPeerWork(ctx, s.link.PeerID, work.ID, link, s.now); err != nil {
 		return err
 	}
@@ -206,6 +216,26 @@ func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, c
 		s.took(ctx, items)
 	}
 	return nil
+}
+
+// parts switches this instance's parts as the peer's say, and answers what to remember of the peer's.
+func (s peerSync) parts(ctx context.Context, workID int64, theirs []instancelink.Part, lastOff []string, added bool) ([]string, error) {
+	ours, err := s.store.Parts(ctx, []int64{workID})
+	if err != nil {
+		return nil, err
+	}
+	on, off, nowOff := federation.PlanParts(theirs, sharedParts(ours[workID]), lastOff, added)
+	if len(on) > 0 {
+		if err := s.monitorParts(ctx, workID, on, true); err != nil {
+			return nil, err
+		}
+	}
+	if len(off) > 0 {
+		if err := s.monitorParts(ctx, workID, off, false); err != nil {
+			return nil, err
+		}
+	}
+	return nowOff, nil
 }
 
 func (s peerSync) merge(ctx context.Context, workID int64, work instancelink.Work, monitor bool) error {
@@ -447,7 +477,7 @@ func (p *process) syncPair(ctx context.Context, peer settings.Peer, link setting
 	pass := peerSync{
 		store: library.NewPeers(p.library), link: link, mediaType: category.MediaType, logger: p.logger, now: now.Unix(),
 		remote:  peerRemote{p: p, peerID: peer.ID},
-		sources: p.cache.Snapshot().MetadataSourcesFor(category),
+		sources: p.cache.Snapshot().MetadataSourcesFor(category), monitorParts: library.NewDesired(p.library).SetPartsMonitored,
 		remove: func(ctx context.Context, workID int64) error {
 			_, err := remover.RemoveWork(ctx, workID, true, false)
 			return err

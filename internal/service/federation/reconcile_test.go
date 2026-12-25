@@ -1,9 +1,11 @@
 package federation
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/instancelink"
 )
 
 func TestPlanWork(t *testing.T) {
@@ -44,6 +46,34 @@ func TestLeftToPeer(t *testing.T) {
 	} {
 		if got := LeftToPeer(one.acquire, one.files, one.self, one.peer); got != one.waits {
 			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+func TestPlanParts(t *testing.T) {
+	part := func(id int64, ref, external string, monitored bool) instancelink.Part {
+		return instancelink.Part{ID: id, Ref: ref, ExternalIDs: map[string]string{"tvdb:episode": external}, Monitored: monitored}
+	}
+	// Ours: 1 on, 2 and 3 off; 4 and 5 share an id.
+	ours := []instancelink.Part{part(1, "s01e01", "a", true), part(2, "s01e02", "b", false), part(3, "s01e03", "c", false),
+		part(4, "s01e04", "d", false), part(5, "s01e05", "d", false)}
+	// Theirs number the second season's way; the ids name the same episodes.
+	theirs := []instancelink.Part{part(0, "s02e01", "a", false), part(0, "s02e02", "b", true), part(0, "s02e03", "c", true),
+		part(0, "s01e05", "d", true), part(0, "s09e09", "z", false)}
+	for name, one := range map[string]struct {
+		lastOff []string
+		added   bool
+		on, off []int64
+	}{
+		"first seen": {nil, false, []int64{2, 3, 5}, nil},
+		// Only what was off there and is on now is taken over: ours switched off since stays off.
+		"turned on there": {[]string{"s02e02"}, false, []int64{2}, nil},
+		"unchanged":       {[]string{}, false, nil, nil},
+		"just added":      {nil, true, nil, []int64{1}},
+	} {
+		on, off, nowOff := PlanParts(theirs, ours, one.lastOff, one.added)
+		if !reflect.DeepEqual(on, one.on) || !reflect.DeepEqual(off, one.off) || !reflect.DeepEqual(nowOff, []string{"s02e01", "s09e09"}) {
+			t.Errorf("%s: on %v off %v then off %v", name, on, off, nowOff)
 		}
 	}
 }

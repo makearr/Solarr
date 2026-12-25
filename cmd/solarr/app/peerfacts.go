@@ -152,8 +152,18 @@ func (c federationCatalog) Works(ctx context.Context, categoryID int64, ids []in
 		for _, field := range one.Fields {
 			works[at].Fields = append(works[at].Fields, instancelink.Field{Field: field.Field, Provider: field.Provider, Value: field.Value, FetchedAt: field.FetchedAt})
 		}
+		works[at].Parts = sharedParts(one.Parts)
 	}
 	return works, nil
+}
+
+// sharedParts are parts as they cross between instances; the ids stay, so a local list is matched by them.
+func sharedParts(parts []library.SharedPart) []instancelink.Part {
+	out := make([]instancelink.Part, len(parts))
+	for at, part := range parts {
+		out[at] = instancelink.Part{ID: part.ID, Ref: part.Ref, ExternalIDs: part.ExternalIDs, Monitored: part.Monitored}
+	}
+	return out
 }
 
 // Followed implements federation.Catalog.

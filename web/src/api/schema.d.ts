@@ -11914,6 +11914,14 @@ export interface components {
             monitored: boolean;
             fields: components["schemas"]["FederationField"][];
             tags: string[];
+            parts: components["schemas"]["FederationPart"][];
+        };
+        FederationPart: {
+            ref: string;
+            external_ids: {
+                [key: string]: string;
+            };
+            monitored: boolean;
         };
         FederationWorks: {
             works: components["schemas"]["FederationWork"][];

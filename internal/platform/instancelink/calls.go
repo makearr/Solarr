@@ -249,6 +249,9 @@ func (c *Client) Works(ctx context.Context, libraryID int64, ids []int64) ([]Wor
 		for _, field := range one.Fields {
 			work.Fields = append(work.Fields, Field{Field: field.Field, Provider: field.Provider, Value: field.Value, FetchedAt: field.FetchedAt})
 		}
+		for _, part := range one.Parts {
+			work.Parts = append(work.Parts, Part{Ref: part.Ref, ExternalIDs: part.ExternalIds, Monitored: part.Monitored})
+		}
 		works[at] = work
 	}
 	return works, nil

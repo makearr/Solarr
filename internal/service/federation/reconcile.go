@@ -1,5 +1,11 @@
 package federation
 
+import (
+	"slices"
+
+	"github.com/makearr/Solarr/internal/platform/instancelink"
+)
+
 // SyncAction is what a pass does with one of a peer's works.
 type SyncAction string
 
@@ -50,4 +56,46 @@ func PlanWork(local Local) SyncAction {
 		return SyncDeclined
 	}
 	return SyncAdd
+}
+
+// PlanParts is which of this instance's parts to switch for a peer's: on for those it switched on since lastOff, or
+// monitors when first seen; off only where the work was just added. nowOff is what to remember of the peer.
+func PlanParts(theirs, ours []instancelink.Part, lastOff []string, added bool) (on, off []int64, nowOff []string) {
+	byRef := map[string]instancelink.Part{}
+	byID := map[string][]instancelink.Part{}
+	for _, part := range ours {
+		byRef[part.Ref] = part
+		for provider, id := range part.ExternalIDs {
+			key := provider + "\x1f" + id
+			byID[key] = append(byID[key], part)
+		}
+	}
+	// An id that names several parts says nothing of which; the place in the work does.
+	find := func(their instancelink.Part) (instancelink.Part, bool) {
+		for provider, id := range their.ExternalIDs {
+			if found := byID[provider+"\x1f"+id]; len(found) == 1 {
+				return found[0], true
+			}
+		}
+		part, found := byRef[their.Ref]
+		return part, found
+	}
+	nowOff = []string{}
+	for _, their := range theirs {
+		if !their.Monitored {
+			nowOff = append(nowOff, their.Ref)
+		}
+		part, found := find(their)
+		if !found {
+			continue
+		}
+		turnedOn := their.Monitored && (lastOff == nil || slices.Contains(lastOff, their.Ref))
+		switch {
+		case added && !their.Monitored && part.Monitored:
+			off = append(off, part.ID)
+		case !added && turnedOn && !part.Monitored:
+			on = append(on, part.ID)
+		}
+	}
+	return on, off, nowOff
 }

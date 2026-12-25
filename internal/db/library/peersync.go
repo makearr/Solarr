@@ -31,6 +31,39 @@ type SharedWork struct {
 	Monitored   bool
 	Fields      []SharedField
 	Tags        []string
+	Parts       []SharedPart
+}
+
+// SharedPart is one part of a work and whether it is monitored.
+type SharedPart struct {
+	ID          int64
+	Ref         string
+	ExternalIDs map[string]string
+	Monitored   bool
+}
+
+// Parts lists the parts of these works, by work.
+func (p Peers) Parts(ctx context.Context, workIDs []int64) (map[int64][]SharedPart, error) {
+	raw, err := jsonList(workIDs)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := librarydb.New(p.store.Read()).ListPartsOfWorks(ctx, raw)
+	if err != nil {
+		return nil, fmt.Errorf("library: shared parts: %w", err)
+	}
+	parts := map[int64][]SharedPart{}
+	for _, row := range rows {
+		own := parts[row.WorkID]
+		if len(own) == 0 || own[len(own)-1].ID != row.ID {
+			own = append(own, SharedPart{ID: row.ID, Ref: row.MediaRef, ExternalIDs: map[string]string{}, Monitored: row.Monitored != 0})
+		}
+		if row.Provider.Valid {
+			own[len(own)-1].ExternalIDs[row.Provider.String] = row.ExternalID.String
+		}
+		parts[row.WorkID] = own
+	}
+	return parts, nil
 }
 
 // Changed lists the works of a library that changed after a place in the log, oldest first.
@@ -88,6 +121,13 @@ func (p Peers) SharedWorks(ctx context.Context, categoryID int64, ids []int64) (
 			field.Value = &value
 		}
 		at[row.WorkID].Fields = append(at[row.WorkID].Fields, field)
+	}
+	parts, err := p.Parts(ctx, held)
+	if err != nil {
+		return nil, err
+	}
+	for id, own := range parts {
+		at[id].Parts = own
 	}
 	tags, err := queries.ListUserTagNamesOfWorks(ctx, heldRaw)
 	if err != nil {
@@ -168,6 +208,8 @@ type PeerWorkLink struct {
 	WorkID, TheirSeq int64
 	Declined         bool
 	TheirMonitored   bool
+	// TheirPartsOff are the peer's parts not monitored when last seen; nil before its parts were first seen.
+	TheirPartsOff []string
 }
 
 // PeerWork is the link of a peer's work, when it was synced before.
@@ -179,7 +221,13 @@ func (p Peers) PeerWork(ctx context.Context, peerID, peerWorkID int64) (PeerWork
 	if err != nil {
 		return PeerWorkLink{}, false, fmt.Errorf("library: peer work %d of %d: %w", peerWorkID, peerID, err)
 	}
-	return PeerWorkLink{WorkID: row.WorkID.Int64, TheirSeq: row.TheirSeq, Declined: row.DeclinedAt.Valid, TheirMonitored: row.TheirMonitored != 0}, true, nil
+	link := PeerWorkLink{WorkID: row.WorkID.Int64, TheirSeq: row.TheirSeq, Declined: row.DeclinedAt.Valid, TheirMonitored: row.TheirMonitored != 0}
+	if row.TheirPartsOff != "" {
+		if err := json.Unmarshal([]byte(row.TheirPartsOff), &link.TheirPartsOff); err != nil {
+			return PeerWorkLink{}, false, fmt.Errorf("library: peer work %d of %d: parts: %w", peerWorkID, peerID, err)
+		}
+	}
+	return link, true, nil
 }
 
 // SetPeerWork remembers a peer's work; a declined one keeps the time it was first seen declined.
@@ -192,9 +240,17 @@ func (p Peers) SetPeerWork(ctx context.Context, peerID, peerWorkID int64, link P
 	if link.TheirMonitored {
 		monitored = 1
 	}
+	partsOff := ""
+	if link.TheirPartsOff != nil {
+		encoded, err := json.Marshal(link.TheirPartsOff)
+		if err != nil {
+			return err
+		}
+		partsOff = string(encoded)
+	}
 	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		return librarydb.New(tx).SetPeerWork(ctx, librarydb.SetPeerWorkParams{PeerID: peerID, PeerWorkID: peerWorkID,
-			WorkID: sql.NullInt64{Int64: link.WorkID, Valid: link.WorkID != 0}, TheirSeq: link.TheirSeq, DeclinedAt: declined, SyncedAt: at, TheirMonitored: monitored})
+			WorkID: sql.NullInt64{Int64: link.WorkID, Valid: link.WorkID != 0}, TheirSeq: link.TheirSeq, DeclinedAt: declined, SyncedAt: at, TheirMonitored: monitored, TheirPartsOff: partsOff})
 	})
 	if err != nil {
 		return fmt.Errorf("library: keep peer work %d of %d: %w", peerWorkID, peerID, err)

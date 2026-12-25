@@ -548,6 +548,8 @@ CREATE TABLE peer_work (
   synced_at    INTEGER NOT NULL,
   -- Whether the peer had the work monitored when last seen, so only a change to monitored is taken over.
   their_monitored INTEGER NOT NULL DEFAULT 0,
+  -- The peer's parts that were not monitored when last seen, as a JSON list; empty before the parts were first seen.
+  their_parts_off TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (peer_id, peer_work_id)
 ) WITHOUT ROWID;
 CREATE INDEX peer_work_by_work ON peer_work(work_id) WHERE work_id IS NOT NULL;

@@ -543,7 +543,10 @@ func (s *Server) LookupFederationWorks(w http.ResponseWriter, r *http.Request, i
 	answer := gen.FederationWorks{Works: []gen.FederationWork{}}
 	for _, work := range works {
 		view := gen.FederationWork{Id: work.ID, MediaType: work.MediaType, Title: work.Title, Year: work.Year, ExternalIds: work.ExternalIDs,
-			Monitored: work.Monitored, Fields: []gen.FederationField{}, Tags: append([]string{}, work.Tags...)}
+			Monitored: work.Monitored, Fields: []gen.FederationField{}, Tags: append([]string{}, work.Tags...), Parts: []gen.FederationPart{}}
+		for _, part := range work.Parts {
+			view.Parts = append(view.Parts, gen.FederationPart{Ref: part.Ref, ExternalIds: part.ExternalIDs, Monitored: part.Monitored})
+		}
 		for _, field := range work.Fields {
 			view.Fields = append(view.Fields, gen.FederationField{Field: field.Field, Provider: field.Provider, Value: field.Value, FetchedAt: field.FetchedAt})
 		}

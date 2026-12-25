@@ -368,3 +368,72 @@ func TestMayHear(t *testing.T) {
 		}
 	}
 }
+
+// Episodes switched on there are switched on here; ones switched off here stay off.
+func TestPeerSync_Parts(t *testing.T) {
+	ctx := t.Context()
+	opened := openSyncLibrary(t)
+	syncExec(t, opened, `INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (1, 'tv', 'Show', 'show', 1, 1)`)
+	syncExec(t, opened, `INSERT INTO work_external_id (provider, external_id, work_id, first_seen_at) VALUES ('tvdb', '10', 1, 1)`)
+	for id, ref := range []string{"s01:e01", "s01:e02"} {
+		syncExec(t, opened, `INSERT INTO work_part (id, work_id, media_ref, monitored) VALUES (?, 1, ?, 0)`, id+1, ref)
+		syncExec(t, opened, `INSERT INTO work_part_external_id (provider, external_id, part_id) VALUES ('tvdb:episode', ?, ?)`, ref, id+1)
+	}
+	syncExec(t, opened, `INSERT INTO desired_item (id, work_id, category_id, profile_id, state, monitored, satisfaction_kind, media_ref) VALUES (1, 1, 7, 1, 'MISSING', 0, 'SET', 's01')`)
+	monitored := func() (parts [2]int, item int) {
+		for id := range parts {
+			if err := opened.Read().QueryRowContext(ctx, `SELECT monitored FROM work_part WHERE id = ?`, id+1).Scan(&parts[id]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := opened.Read().QueryRowContext(ctx, `SELECT monitored FROM desired_item WHERE id = 1`).Scan(&item); err != nil {
+			t.Fatal(err)
+		}
+		return parts, item
+	}
+	theirs := func(first, second bool) []instancelink.Part {
+		return []instancelink.Part{
+			{Ref: "s01:e01", ExternalIDs: map[string]string{"tvdb:episode": "s01:e01"}, Monitored: first},
+			{Ref: "s01:e02", ExternalIDs: map[string]string{"tvdb:episode": "s01:e02"}, Monitored: second},
+		}
+	}
+	other := &otherSide{works: []instancelink.Work{{ID: 4, MediaType: "tv", ExternalIDs: map[string]string{"tvdb": "10"}, Monitored: true}}}
+	pass := peerSync{
+		store: library.NewPeers(opened), remote: other, mediaType: "tv", logger: slog.New(slog.DiscardHandler),
+		link:         settings.PeerLibrary{PeerID: 3, CategoryID: 7, PeerCategoryID: 8},
+		monitorParts: library.NewDesired(opened).SetPartsMonitored,
+	}
+	run := func(first, second bool) {
+		t.Helper()
+		other.works[0].Parts = theirs(first, second)
+		if _, err := pass.run(ctx, 0, func(int64) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(when string, want [2]int, item int) {
+		t.Helper()
+		if parts, got := monitored(); parts != want || got != item {
+			t.Errorf("%s: parts %v, season %d", when, parts, got)
+		}
+	}
+	run(true, false)
+	check("first look", [2]int{1, 0}, 1)
+	// Switched off here, and unchanged there.
+	if err := library.NewDesired(opened).SetPartsMonitored(ctx, 1, []int64{1}, false); err != nil {
+		t.Fatal(err)
+	}
+	run(true, false)
+	check("off here stays off", [2]int{0, 0}, 0)
+	run(true, true)
+	check("switched on there", [2]int{0, 1}, 1)
+	other.works[0].Monitored = false
+	run(false, false)
+	other.works[0].Monitored = true
+	run(true, true)
+	check("an unmonitored title says nothing", [2]int{0, 1}, 1)
+
+	shared, err := library.NewPeers(opened).SharedWorks(ctx, 7, []int64{1})
+	if err != nil || len(shared) != 1 || len(shared[0].Parts) != 2 || shared[0].Parts[1].ExternalIDs["tvdb:episode"] != "s01:e02" || !shared[0].Parts[1].Monitored {
+		t.Errorf("sent %+v %v", shared, err)
+	}
+}

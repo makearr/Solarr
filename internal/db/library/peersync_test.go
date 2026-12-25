@@ -69,11 +69,11 @@ func TestPeersSync(t *testing.T) {
 	if _, found, err := peers.PeerWork(t.Context(), 3, 40); err != nil || found {
 		t.Fatalf("unknown: %v %v", found, err)
 	}
-	link := library.PeerWorkLink{WorkID: 1, TheirSeq: 12, TheirMonitored: true}
+	link := library.PeerWorkLink{WorkID: 1, TheirSeq: 12, TheirMonitored: true, TheirPartsOff: []string{}}
 	if err := peers.SetPeerWork(t.Context(), 3, 40, link, 100); err != nil {
 		t.Fatal(err)
 	}
-	if got, found, err := peers.PeerWork(t.Context(), 3, 40); err != nil || !found || got != link {
+	if got, found, err := peers.PeerWork(t.Context(), 3, 40); err != nil || !found || !reflect.DeepEqual(got, link) {
 		t.Fatalf("link %+v %v %v", got, found, err)
 	}
 }
