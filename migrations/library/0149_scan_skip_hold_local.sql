@@ -673,3 +673,12 @@ WHEN EXISTS (SELECT 1 FROM work_external_id e WHERE e.work_id = OLD.id) BEGIN
   SELECT c.seq, 0, (SELECT json_group_array(json_object('provider', e.provider, 'id', e.external_id))
     FROM work_external_id e WHERE e.work_id = OLD.id), 0, unixepoch() FROM change_seq c;
 END;
+
+-- The order a person put the metadata providers in, per library, as the readers sort by it. Filled only while a library
+-- is linked to a paired instance; empty leaves the newest value winning.
+CREATE TABLE provider_rank (
+  provider    TEXT    NOT NULL,
+  category_id INTEGER NOT NULL,
+  rank        INTEGER NOT NULL,
+  PRIMARY KEY (provider, category_id)
+) WITHOUT ROWID;

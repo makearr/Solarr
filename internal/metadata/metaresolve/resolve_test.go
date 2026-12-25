@@ -30,9 +30,24 @@ func TestResolve(t *testing.T) {
 	}
 }
 
-func TestOrderSQL(t *testing.T) {
-	want := "(f.provider = '__manual__') DESC, f.fetched_at DESC, f.provider"
-	if got := metaresolve.OrderSQL("f"); got != want {
-		t.Errorf("OrderSQL = %q, want %q", got, want)
+// A person's order beats newer answers, only for values the provider still delivers.
+func TestResolveByRank(t *testing.T) {
+	values := []metaresolve.Value{
+		{Field: "status", Provider: "first", Value: "ended", FetchedAt: 10_000, Rank: 1},
+		{Field: "status", Provider: "second", Value: "continuing", FetchedAt: 20_000, Rank: 2},
+		{Field: "network", Provider: "first", Value: "Old Channel", FetchedAt: 1_000, Rank: 1},
+		{Field: "network", Provider: "second", Value: "New Channel", FetchedAt: 19_000, Rank: 2},
+		{Field: "country", Provider: "gone", Value: "gb", FetchedAt: 99_000},
+		{Field: "country", Provider: "second", Value: "ie", FetchedAt: 20_000, Rank: 2},
+		{Field: "overview", Provider: "first", Value: "Theirs", FetchedAt: 10_000, Rank: 1},
+		{Field: "overview", Provider: metaresolve.ManualProvider, Value: "Mine", FetchedAt: 1},
+	}
+	want := map[string]metaresolve.Value{
+		"status": values[0], "country": values[5], "overview": values[7],
+		"network": values[3],
+	}
+	got := metaresolve.Resolve(values)
+	if !maps.Equal(got, want) {
+		t.Errorf("Resolve = %v, want %v", got, want)
 	}
 }

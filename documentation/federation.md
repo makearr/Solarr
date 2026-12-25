@@ -51,3 +51,10 @@ content; the path may differ. It can be set by hand or marked not shared, which 
 
 A library is suggested when the media type matches and the name, a shared folder or at least half of a sample of its
 titles agree. A suggestion links nothing. Folders and libraries are looked at once a day and on "Detect again".
+
+## Differing metadata
+
+While a library is linked to a paired instance, a field two providers answer differently is settled by: a value a person
+set, then the library's provider order (best of the libraries holding the work), then the newest answer. A provider that
+is off or not in the order ranks last, and so does a value its provider no longer delivers. Without a link the newest
+answer wins, as before. The order is stored beside the works once a minute.

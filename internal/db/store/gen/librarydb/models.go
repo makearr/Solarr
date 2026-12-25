@@ -1015,6 +1015,12 @@ type PreferredNameAsked struct {
 	AskedAt int64
 }
 
+type ProviderRank struct {
+	Provider   string
+	CategoryID int64
+	Rank       int64
+}
+
 type ReadingPosition struct {
 	UserID        int64
 	MediaObjectID int64

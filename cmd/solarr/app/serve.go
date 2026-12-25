@@ -866,6 +866,7 @@ func (p *process) startServer(ctx context.Context) error {
 	go p.detectTranscodeHardware(stopping)
 	go p.endOrphanedLibraries(stopping)
 	go p.federation.Run(stopping, server.Handler())
+	go p.federation.Reshare(stopping)
 
 	dispatcherDone := make(chan struct{})
 	go func() {

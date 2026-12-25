@@ -57,6 +57,7 @@ func (p *process) newFederation() *federation.Service {
 			p.bus.Publish(events.Event{Topic: events.TopicPeer, Entity: "peer:" + strconv.FormatInt(peerID, 10), Kind: "updated"})
 		},
 		Forget:      library.NewPeers(p.library).Forget,
+		Rank:        p.rankProviders,
 		Catalog:     library.NewPeers(p.library),
 		FS:          p.fsys,
 		Hash:        library.QuickHash,
@@ -118,6 +119,27 @@ func (p *process) federationAddress(wall clock.Clock) func(context.Context) stri
 			}
 		}
 		return ""
+	}
+}
+
+// rankProviders keeps the order of every library's providers beside the works, so that two linked instances settle a
+// field by it; with nothing linked the newest value wins, as without peers.
+func (p *process) rankProviders(ctx context.Context) {
+	snapshot := p.cache.Snapshot()
+	var ranks []library.ProviderRank
+	linked := slices.ContainsFunc(snapshot.PeerLibraries(), func(link settings.PeerLibrary) bool {
+		peer, found := snapshot.Peer(link.PeerID)
+		return found && peer.State == settings.PeerActive && link.Direction != settings.PeerDirectionOff
+	})
+	if linked {
+		for _, category := range snapshot.Categories() {
+			for at, provider := range snapshot.MetadataSourcesFor(category) {
+				ranks = append(ranks, library.ProviderRank{Provider: provider, CategoryID: category.ID, Rank: int64(at + 1)})
+			}
+		}
+	}
+	if err := library.SetProviderRanks(ctx, p.library, ranks); err != nil {
+		p.logger.Warn("the provider order was not stored", slog.Any("error", err))
 	}
 }
 

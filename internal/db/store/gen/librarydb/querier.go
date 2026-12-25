@@ -40,6 +40,7 @@ type Querier interface {
 	// A further id of a person: the first person to claim it keeps it, so a key never moves between same-named people.
 	AddPersonExternalID(ctx context.Context, arg AddPersonExternalIDParams) error
 	AddPlacedByPartType(ctx context.Context, mediaType string) error
+	AddProviderRank(ctx context.Context, arg AddProviderRankParams) error
 	AddRecommendationCredit(ctx context.Context, arg AddRecommendationCreditParams) error
 	AddRecommendationGenre(ctx context.Context, arg AddRecommendationGenreParams) error
 	// Who recycled what. Column lists follow table order.
@@ -424,6 +425,7 @@ type Querier interface {
 	DeletePreferredNames(ctx context.Context, arg DeletePreferredNamesParams) error
 	DeleteProbeFailure(ctx context.Context, mediaObjectID int64) error
 	DeleteProfilesOfTag(ctx context.Context, tagID int64) error
+	DeleteProviderRanks(ctx context.Context) error
 	DeleteRecommendationAutoAddsOfCategory(ctx context.Context, categoryID int64) error
 	DeleteRecommendationCredits(ctx context.Context, recommendationID int64) error
 	DeleteRecommendationFeedsOfCategory(ctx context.Context, categoryID int64) error
@@ -1197,6 +1199,8 @@ type Querier interface {
 	// One root's present files by name, paged on the unique (root_folder_id, rel_path) index so no page sorts the root.
 	ListPresentRelPathsInRoot(ctx context.Context, arg ListPresentRelPathsInRootParams) ([]ListPresentRelPathsInRootRow, error)
 	ListProfilesOfTag(ctx context.Context, tagID int64) ([]int64, error)
+	ListProviderRanks(ctx context.Context) ([]ProviderRank, error)
+	ListProviderRanksOfWork(ctx context.Context, workID int64) ([]ListProviderRanksOfWorkRow, error)
 	ListProvisionalImportUnits(ctx context.Context, sessionID int64) ([]ListProvisionalImportUnitsRow, error)
 	// Parts nothing holds on to: no file covers them, no event across series lists them, and no broadcast is shared through them.
 	ListPrunableWorkParts(ctx context.Context, workID int64) ([]ListPrunableWorkPartsRow, error)
