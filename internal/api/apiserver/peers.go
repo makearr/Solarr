@@ -45,6 +45,7 @@ type Federation interface {
 	SetAccount(ctx context.Context, peerID, peerUserID, userID int64) error
 	LastSync(pair instancelink.Pair) (instancelink.SyncCounts, bool)
 	Counters(ctx context.Context, peerID int64) (instancelink.Counters, error)
+	Transfers(ctx context.Context) ([]instancelink.Transfer, error)
 	Export(ctx context.Context, peerID int64) (string, error)
 	HeldRemovals(ctx context.Context) ([]instancelink.HeldRemovals, error)
 	DecideRemovals(ctx context.Context, held instancelink.HeldRemovals, keep bool) (bool, error)
@@ -171,7 +172,8 @@ func (s *Server) ListPeers(w http.ResponseWriter, r *http.Request) {
 			writeError(w, s.logger, err)
 			return
 		}
-		view.MetadataAnswered, view.FilesFetched, view.BytesFetched = &counters.MetadataAnswered, &counters.FilesFetched, &counters.BytesFetched
+		view.MetadataAnswered, view.FactsAnswered = &counters.MetadataAnswered, &counters.FactsAnswered
+		view.FilesFetched, view.BytesFetched = &counters.FilesFetched, &counters.BytesFetched
 		views = append(views, view)
 	}
 	writeJSON(w, s.logger, http.StatusOK, views)

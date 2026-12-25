@@ -622,6 +622,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/peers/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Files on their way from paired instances. Administrator only. */
+        get: operations["listPeerTransfers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/peers/{id}": {
         parameters: {
             query?: never;
@@ -12103,6 +12120,26 @@ export interface components {
             /** Format: int64 */
             works: number;
         };
+        PeerTransferList: {
+            items: components["schemas"]["PeerTransfer"][];
+        };
+        PeerTransfer: {
+            /** @description The instance the file comes from. */
+            peer: string;
+            /** Format: int64 */
+            work_id: number;
+            title: string;
+            artist: string;
+            file: string;
+            /** Format: int64 */
+            size_bytes: number;
+            /** Format: int64 */
+            received_bytes: number;
+            /** @description The file is here and waits for the import. */
+            importing: boolean;
+            /** @description Why the last try failed; empty when it did not. */
+            problem: string;
+        };
         PeerRemovalsDecision: {
             /** Format: int64 */
             category_id: number;
@@ -12165,6 +12202,11 @@ export interface components {
              * @description Metadata answers taken since the start.
              */
             metadata_answered?: number;
+            /**
+             * Format: int64
+             * @description Files it told the facts of since the start.
+             */
+            facts_answered?: number;
             /** Format: int64 */
             files_fetched?: number;
             /** Format: int64 */
@@ -19559,6 +19601,27 @@ export interface operations {
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+        };
+    };
+    listPeerTransfers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerTransferList"];
+                };
+            };
+            403: components["responses"]["Problem"];
         };
     };
     removePeer: {

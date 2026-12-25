@@ -765,6 +765,19 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
 
+  /peers/transfers:
+    get:
+      operationId: listPeerTransfers
+      tags: [peers]
+      summary: Files on their way from paired instances. Administrator only.
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeerTransferList" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /peers/{id}:
     patch:
       operationId: updatePeer
@@ -16774,6 +16787,26 @@ components:
         library_name: { type: string }
         works: { type: integer, format: int64 }
 
+    PeerTransferList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/PeerTransfer" } }
+
+    PeerTransfer:
+      type: object
+      required: [peer, work_id, title, artist, file, size_bytes, received_bytes, importing, problem]
+      properties:
+        peer: { type: string, description: The instance the file comes from. }
+        work_id: { type: integer, format: int64 }
+        title: { type: string }
+        artist: { type: string }
+        file: { type: string }
+        size_bytes: { type: integer, format: int64 }
+        received_bytes: { type: integer, format: int64 }
+        importing: { type: boolean, description: The file is here and waits for the import. }
+        problem: { type: string, description: Why the last try failed; empty when it did not. }
+
     PeerRemovalsDecision:
       type: object
       required: [category_id, keep]
@@ -16852,6 +16885,7 @@ components:
         share_metadata, share_facts, fetch_files, sync_watch, fetch_limit_kbps]
       properties:
         metadata_answered: { type: integer, format: int64, description: Metadata answers taken since the start. }
+        facts_answered: { type: integer, format: int64, description: Files it told the facts of since the start. }
         files_fetched: { type: integer, format: int64 }
         bytes_fetched: { type: integer, format: int64 }
         held_removals: { type: array, items: { $ref: "#/components/schemas/PeerHeldRemovals" }, description: Removals of this instance waiting for a decision here. }

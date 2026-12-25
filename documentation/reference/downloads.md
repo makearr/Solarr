@@ -37,6 +37,9 @@ slskd as an indexer and downloading needs it as a download client; each offers t
 the same key, and neither is added unless the person asks: a tick when adding either, or the offer on its row
 (`POST /indexers/{id}/companion`, `POST /downloaders/{id}/companion`), which "Not now" hides.
 
+A wanted item a paired instance already has is taken from there before any indexer is asked, and needs no download
+client (documentation/federation.md, "Taking a file from another instance").
+
 ## Download clients
 
 Every kind of client Lidarr and Sonarr offer is offered here, and none is configured until the person adds one

@@ -294,6 +294,9 @@ at a time, a failing provider is retried after five minutes), and a failed fetch
 answers are kept, the connection test is never answered from it, and what is held or missing is always computed live from the
 library. Entries count toward the Settings cache budget and age out with it.
 
+Paired instances (documentation/federation.md) extend this: before a provider is asked, a paired instance's cached
+answer is used, and instances behind one public address split each provider's pace between them.
+
 ## When a provider fails
 
 A provider's status is on Settings -> Metadata: **Failing** (five failures in a row, its circuit open), **Key rejected** (401 or

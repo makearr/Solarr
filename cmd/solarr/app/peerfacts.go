@@ -19,6 +19,12 @@ type federationCatalog struct {
 	library.Peers
 	acquisitions library.Acquisitions
 	cache        *settings.Cache
+	transfers    func(ctx context.Context) ([]instancelink.Transfer, error)
+}
+
+// Transfers implements federation.Catalog.
+func (c federationCatalog) Transfers(ctx context.Context) ([]instancelink.Transfer, error) {
+	return c.transfers(ctx)
 }
 
 // Facts implements federation.Catalog.

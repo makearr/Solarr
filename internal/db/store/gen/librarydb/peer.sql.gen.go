@@ -571,6 +571,48 @@ func (q *Queries) ListLibraryWorkIDs(ctx context.Context, categoryID int64) ([]i
 	return items, nil
 }
 
+const listOpenPeerFetches = `-- name: ListOpenPeerFetches :many
+SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at
+FROM peer_fetch WHERE state IN ('wanted', 'importing') ORDER BY id LIMIT ?1
+`
+
+func (q *Queries) ListOpenPeerFetches(ctx context.Context, page int64) ([]PeerFetch, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenPeerFetches, page)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PeerFetch{}
+	for rows.Next() {
+		var i PeerFetch
+		if err := rows.Scan(
+			&i.ID,
+			&i.DesiredItemID,
+			&i.PeerID,
+			&i.PeerMediaObjectID,
+			&i.PeerRootID,
+			&i.RelPath,
+			&i.SizeBytes,
+			&i.QuickHash,
+			&i.State,
+			&i.Attempts,
+			&i.LastError,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPeerFetches = `-- name: ListPeerFetches :many
 SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at
 FROM peer_fetch WHERE desired_item_id = ? ORDER BY id

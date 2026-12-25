@@ -75,6 +75,10 @@ ON CONFLICT (desired_item_id, size_bytes, quick_hash) DO NOTHING;
 SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at
 FROM peer_fetch WHERE desired_item_id = ? ORDER BY id;
 
+-- name: ListOpenPeerFetches :many
+SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at
+FROM peer_fetch WHERE state IN ('wanted', 'importing') ORDER BY id LIMIT sqlc.arg(page);
+
 -- name: ListItemsWithImportingFetches :many
 SELECT DISTINCT desired_item_id FROM peer_fetch WHERE state = 'importing' AND desired_item_id > sqlc.arg(after_id) ORDER BY desired_item_id LIMIT sqlc.arg(page);
 

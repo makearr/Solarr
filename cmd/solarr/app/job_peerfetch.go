@@ -11,13 +11,16 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/makearr/Solarr/internal/acquiring/download"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/importing/importjob"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/events"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
 	"github.com/makearr/Solarr/internal/service/federation"
@@ -131,6 +134,7 @@ func (j peerFetchJob) bring(ctx context.Context, categoryID int64, root settings
 		for _, own := range j.p.cache.Snapshot().RootFoldersForCategory(categoryID) {
 			if below, found := strings.CutPrefix(local, own.Path+"/"); found {
 				j.p.rescanDirectories(ctx, own.ID, []string{path.Dir(below)})
+				j.p.recordPeerFetch(ctx, fetch, download.HistoryImported)
 				return library.PeerFetchDone, nil
 			}
 		}
@@ -265,9 +269,9 @@ func (p *process) finishPeerFetches(ctx context.Context) error {
 			if outcome == peerImportOpen {
 				continue
 			}
-			state := library.PeerFetchDone
+			state, kind := library.PeerFetchDone, download.HistoryImported
 			if outcome == peerImportRefused {
-				state = library.PeerFetchFailed
+				state, kind = library.PeerFetchFailed, download.HistoryFailed
 			}
 			fetches, err := store.Fetches(ctx, itemID)
 			if err != nil {
@@ -283,6 +287,7 @@ func (p *process) finishPeerFetches(ctx context.Context) error {
 				if err := store.SetFetch(ctx, fetch.ID, state, false, "", clock.NewSystem().Now().Unix()); err != nil {
 					return err
 				}
+				p.recordPeerFetch(ctx, fetch, kind)
 			}
 			if err := store.Resume(ctx, itemID); err != nil {
 				return err
@@ -292,4 +297,65 @@ func (p *process) finishPeerFetches(ctx context.Context) error {
 			return nil
 		}
 	}
+}
+
+// recordPeerFetch enters a fetched file in the history, the paired instance in the place of a download client.
+func (p *process) recordPeerFetch(ctx context.Context, fetch library.PeerFetch, kind download.HistoryKind) {
+	peer, _ := p.cache.Snapshot().Peer(fetch.PeerID)
+	data, workID := p.describeAcquisition(ctx, library.Acquisition{DesiredItemID: &fetch.ItemID, CandidateTitle: path.Base(fetch.RelPath)})
+	data.Client, data.Detail = peer.Name, "from a paired instance"
+	if kind == download.HistoryFailed {
+		data.Detail = "the file from a paired instance could not be imported"
+	}
+	if _, err := statistics.NewHistory(p.statistics).Append(ctx, historyEntry(clock.NewSystem().Now().Unix(), string(kind), workID, data)); err != nil {
+		p.logger.Warn("fetch history not recorded", slog.Int64("item_id", fetch.ItemID), slog.Any("error", err))
+		return
+	}
+	p.bus.Publish(events.Event{
+		Topic: events.TopicAcquisition, Entity: fmt.Sprintf("work:%d", workID), CategoryID: data.CategoryID, Kind: string(kind), Data: data,
+	})
+}
+
+// transferPage is how many files on their way a list shows.
+const transferPage = 100
+
+// peerTransfers lists the files on their way, with how much of each has arrived.
+func (p *process) peerTransfers(ctx context.Context) ([]instancelink.Transfer, error) {
+	fetches, err := library.NewPeers(p.library).OpenFetches(ctx, transferPage)
+	if err != nil {
+		return nil, err
+	}
+	describe := p.newDescriber(ctx)
+	desired := library.NewDesired(p.library)
+	out := make([]instancelink.Transfer, 0, len(fetches))
+	for _, fetch := range fetches {
+		data, workID := describe(library.Acquisition{DesiredItemID: &fetch.ItemID})
+		one := instancelink.Transfer{
+			PeerID: fetch.PeerID, WorkID: workID, CategoryID: data.CategoryID, Title: data.Album, Artist: data.Artist,
+			File: path.Base(fetch.RelPath), SizeBytes: fetch.SizeBytes, Importing: fetch.State == library.PeerFetchImporting, Problem: fetch.LastError,
+		}
+		if one.Importing {
+			one.ReceivedBytes = fetch.SizeBytes
+		} else if item, err := desired.Get(ctx, fetch.ItemID); err == nil {
+			one.ReceivedBytes = p.receivedBytes(item.CategoryID, fetch)
+		}
+		out = append(out, one)
+	}
+	return out, nil
+}
+
+// receivedBytes is how much of a file lies in the staging folder.
+func (p *process) receivedBytes(categoryID int64, fetch library.PeerFetch) int64 {
+	root, found := p.stagingRoot(categoryID)
+	name, folder, ok := stagedName(fetch.RelPath)
+	if !found || !ok {
+		return 0
+	}
+	target := path.Join(peerStaging(root, fetch.ItemID), folder, name)
+	for _, candidate := range []string{target + ".part", target} {
+		if info, err := p.fsys.Stat(candidate); err == nil {
+			return info.Size
+		}
+	}
+	return 0
 }

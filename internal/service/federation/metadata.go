@@ -16,8 +16,8 @@ const (
 	waitForPeer   = 30 * time.Second
 )
 
-// Borrowing is what one peer answered of this instance's metadata questions since the start.
-type Borrowing struct{ Answered, Missed, Waited int64 }
+// Borrowing is what one peer answered of this instance's metadata questions since the start, and how many files it told the facts of.
+type Borrowing struct{ Answered, Missed, Waited, Facts int64 }
 
 // Ask asks every online peer that shares metadata, side by side, for an answer no older than maxAge; the freshest wins.
 // While the only news is that a peer is fetching it, it is asked again for a while. No peer, no cost.
@@ -87,7 +87,7 @@ func (s *Service) count(peerID int64, more Borrowing) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	have := s.borrowed[peerID]
-	s.borrowed[peerID] = Borrowing{Answered: have.Answered + more.Answered, Missed: have.Missed + more.Missed, Waited: have.Waited + more.Waited}
+	s.borrowed[peerID] = Borrowing{Answered: have.Answered + more.Answered, Missed: have.Missed + more.Missed, Waited: have.Waited + more.Waited, Facts: have.Facts + more.Facts}
 }
 
 // Borrowed is what a peer answered of this instance's questions.

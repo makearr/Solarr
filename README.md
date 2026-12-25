@@ -90,6 +90,7 @@ same tiny 720p file.</sub>
 
 ## Features
 
+- **Paired instances.** Two Solarr instances keep linked libraries in step and take missing files from each other ([how](documentation/federation.md)).
 - **Worker nodes.** Start the same image on the NAS or on a machine with a GPU and let it scan, probe, make previews and convert for your instance ([how](documentation/nodes.md)).
 
 Each feature has its own page: what it does, why you would want it, and how it works underneath.

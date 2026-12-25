@@ -20,6 +20,10 @@ lane and cannot pull a user's request out of the first one.
 "Fresh" reads the hunt queue's release dates, so an episode only the provider knows about becomes fresh once a refresh
 has stored it.
 
+Calls to paired instances (documentation/federation.md) go through `httpx` to the address the administrator typed. While an
+active pairing is on **Detect**, an echo service is asked for the public address, at most every 15 minutes
+(`api.ipify.org`, then `icanhazip.com`; setting `federation.public_ip_url`). Nothing but the request itself is sent.
+
 Media server calls (Test, push, watch state) go through `httpx` on a bucket per connection host, Background unless marked otherwise.
 
 Definition-file metadata providers (documentation/reference/provider-definitions.md) get their own `httpx` client, rate bucket and breaker named

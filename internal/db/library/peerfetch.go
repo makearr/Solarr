@@ -79,13 +79,26 @@ func (p Peers) Fetches(ctx context.Context, itemID int64) ([]PeerFetch, error) {
 	if err != nil {
 		return nil, fmt.Errorf("library: fetches of item %d: %w", itemID, err)
 	}
+	return peerFetches(rows), nil
+}
+
+// OpenFetches lists the oldest files on their way from paired instances.
+func (p Peers) OpenFetches(ctx context.Context, limit int64) ([]PeerFetch, error) {
+	rows, err := librarydb.New(p.store.Read()).ListOpenPeerFetches(ctx, limit)
+	if err != nil {
+		return nil, fmt.Errorf("library: open fetches: %w", err)
+	}
+	return peerFetches(rows), nil
+}
+
+func peerFetches(rows []librarydb.PeerFetch) []PeerFetch {
 	fetches := make([]PeerFetch, len(rows))
 	for at, row := range rows {
 		fetches[at] = PeerFetch{ID: row.ID, ItemID: row.DesiredItemID, PeerID: row.PeerID, PeerMediaObjectID: row.PeerMediaObjectID,
 			PeerRootID: row.PeerRootID, RelPath: row.RelPath, FileKey: FileKey{SizeBytes: row.SizeBytes, QuickHash: row.QuickHash},
 			State: PeerFetchState(row.State), Attempts: row.Attempts, LastError: row.LastError}
 	}
-	return fetches, nil
+	return fetches
 }
 
 // ImportingItems pages the items with a fetched file the import has not yet placed or refused.
