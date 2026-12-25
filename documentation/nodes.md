@@ -53,7 +53,8 @@ takes the processor on a node without one, where that node has CPU places. An in
   another and it stops. A node that shuts down hands its work back at once.
 - **Several instances.** `SOLARR_MASTER_URL` and `SOLARR_MASTER_API_KEY` take comma-separated lists (one key for all,
   or one each). `SOLARR_NODE_MAX_PARALLEL` caps what runs across all of them.
-- **Changes.** With scanning on, a node watches the root folders it has found and reports changed folders.
+- **Changes.** With scanning on, a node watches the root folders it has found and reports changed folders. When it
+  starts watching, it asks for one scan of each, which catches what changed while it was away.
 - **Health.** `solarr healthcheck` is healthy while an instance has answered in the last 90 seconds.
 
 ## Errands and groups
