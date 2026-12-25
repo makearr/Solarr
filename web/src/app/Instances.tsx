@@ -114,6 +114,7 @@ function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
         </span>
       </div>
       {peer.reverse && <span className="text-xs text-ink-muted">{t("instances.reverse")}</span>}
+      {peer.held_removals?.map((held) => <HeldRemovals key={`${held.category_id}-${held.library_id}`} peer={peer} held={held} />)}
       {peer.state === "active" && (
         <label className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
           {t("instances.sameAddress", { answer: t(`instances.address.${peer.same_address}`) })}
@@ -146,6 +147,24 @@ function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
       )}
       {peer.state === "active" && detailed && <PeerDetail peerId={peer.id} />}
     </li>
+  );
+}
+
+function HeldRemovals({ peer, held }: { peer: Peer; held: NonNullable<Peer["held_removals"]>[number] }) {
+  const queryClient = useQueryClient();
+  const decide = useMutation({
+    mutationFn: (keep: boolean) => ok(api.POST("/peers/{id}/libraries/{library_id}/removals", {
+      params: { path: { id: peer.id, library_id: held.library_id } }, body: { category_id: held.category_id, keep },
+    })),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["peers"] }),
+  });
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-warn">
+      <span>{t("instances.removals.waiting", { works: held.works, name: peer.name, library: held.library_name })}</span>
+      <Button variant="danger" disabled={decide.isPending || decide.isSuccess} onClick={() => decide.mutate(false)}>{t("instances.removals.remove")}</Button>
+      <Button disabled={decide.isPending || decide.isSuccess} onClick={() => decide.mutate(true)}>{t("instances.removals.keep")}</Button>
+      {decide.isError && <span className="text-danger">{t("common.saveFailed")}</span>}
+    </div>
   );
 }
 

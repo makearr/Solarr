@@ -34,7 +34,7 @@ func (s *Service) Notified(peerID int64) {
 type SyncCounts struct {
 	At                                          time.Time
 	Added, Updated, Declined, Ambiguous, Failed int
-	NoIDs                                       int
+	NoIDs, Removed                              int
 }
 
 // Pair names one linked pair of libraries.
@@ -61,4 +61,23 @@ func (s *Service) LastSync(pair Pair) (SyncCounts, bool) {
 	defer s.reports.mu.Unlock()
 	counts, found := s.reports.last[pair]
 	return counts, found
+}
+
+// Removals lists what people removed from a library.
+func (s *Service) Removals(ctx context.Context, categoryID, after int64) ([]instancelink.Removal, error) {
+	return s.config.Catalog.Removed(ctx, categoryID, after)
+}
+
+// HeldRemovals lists the waves of removals waiting for a person.
+func (s *Service) HeldRemovals(ctx context.Context) ([]instancelink.HeldRemovals, error) {
+	return s.config.Catalog.Waves(ctx)
+}
+
+// DecideRemovals answers a held wave and starts a pass; false is that none waits.
+func (s *Service) DecideRemovals(ctx context.Context, held instancelink.HeldRemovals, keep bool) (bool, error) {
+	waited, err := s.config.Catalog.DecideWave(ctx, held, keep)
+	if err == nil && waited {
+		s.Notified(held.PeerID)
+	}
+	return waited, err
 }

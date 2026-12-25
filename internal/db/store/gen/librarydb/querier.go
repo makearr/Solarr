@@ -220,6 +220,7 @@ type Querier interface {
 	// Everything not finished through one client: a delete or a change of address would orphan these (DEL-1).
 	CountOpenOnDownloader(ctx context.Context, downloaderID int64) (int64, error)
 	CountPeerFollowed(ctx context.Context, arg CountPeerFollowedParams) (int64, error)
+	CountPeerWorkOfWork(ctx context.Context, arg CountPeerWorkOfWorkParams) (int64, error)
 	// A person added this album (Discover, the add dialog), rather than a scan or an artist's expansion.
 	CountPersonAddedItems(ctx context.Context, workID int64) (int64, error)
 	// kind='unknown' is the cross-media-type placeholder marker an Identifier chain
@@ -349,6 +350,7 @@ type Querier interface {
 	CurrentPathOfTagWrite(ctx context.Context, arg CurrentPathOfTagWriteParams) (string, error)
 	// Moving a subtree: first cut every path from outside the subtree into it, then join it under the new parent.
 	CutTagSubtree(ctx context.Context, tagID int64) error
+	DecidePeerRemovalHold(ctx context.Context, arg DecidePeerRemovalHoldParams) (int64, error)
 	// Guarded on the current state so approving (or declining) twice -- a race between
 	// two admins, or a retried request -- reports that nothing changed rather than
 	// silently overwriting who decided it and when.
@@ -416,6 +418,8 @@ type Querier interface {
 	DeleteOrphanRecommendations(ctx context.Context, arg DeleteOrphanRecommendationsParams) error
 	DeletePeerFetchesOfPeer(ctx context.Context, peerID int64) error
 	DeletePeerFollowedOfPeer(ctx context.Context, peerID int64) error
+	DeletePeerRemovalHold(ctx context.Context, arg DeletePeerRemovalHoldParams) error
+	DeletePeerRemovalHoldsOfPeer(ctx context.Context, peerID int64) error
 	DeletePeerWait(ctx context.Context, desiredItemID int64) error
 	DeletePeerWaitsOfPeer(ctx context.Context, peerID int64) error
 	// What the library keeps about paired instances.
@@ -534,6 +538,7 @@ type Querier interface {
 	DropCategorySubscriptions(ctx context.Context, categoryID sql.NullInt64) error
 	DropCategoryTranscodeItems(ctx context.Context, categoryID int64) error
 	DropLibraryPathsByID(ctx context.Context, pathIds any) error
+	DropPeerWorkOfWork(ctx context.Context, arg DropPeerWorkOfWorkParams) error
 	DropRootLinksOfWorks(ctx context.Context, arg DropRootLinksOfWorksParams) error
 	DropUnpathedMediaObjects(ctx context.Context, objectIds any) error
 	DropUnplacedItemFiles(ctx context.Context, arg DropUnplacedItemFilesParams) error
@@ -661,6 +666,7 @@ type Querier interface {
 	GetOrganisationLogos(ctx context.Context, id int64) (GetOrganisationLogosRow, error)
 	GetPack(ctx context.Context, id int64) (Pack, error)
 	GetPathByLocation(ctx context.Context, arg GetPathByLocationParams) (LibraryPath, error)
+	GetPeerRemovalHold(ctx context.Context, arg GetPeerRemovalHoldParams) (GetPeerRemovalHoldRow, error)
 	GetPeerWait(ctx context.Context, desiredItemID int64) (PeerWait, error)
 	GetPeerWork(ctx context.Context, arg GetPeerWorkParams) (GetPeerWorkRow, error)
 	GetPerson(ctx context.Context, id int64) (Person, error)
@@ -1195,6 +1201,7 @@ type Querier interface {
 	ListPeerFetches(ctx context.Context, desiredItemID int64) ([]PeerFetch, error)
 	ListPeerItemFiles(ctx context.Context, desiredItemID int64) ([]ListPeerItemFilesRow, error)
 	ListPeerItems(ctx context.Context, arg ListPeerItemsParams) ([]int64, error)
+	ListPeerRemovalHolds(ctx context.Context) ([]ListPeerRemovalHoldsRow, error)
 	// The folders of imports that may still be read: unfinished, failed and not dismissed, or with units waiting in Review.
 	ListPendingImportSources(ctx context.Context) ([]string, error)
 	// The people known by one provider and not yet by another, not asked since the time: the readers of that provider can
@@ -1666,6 +1673,7 @@ type Querier interface {
 	MoveUnidentifiedWithPath(ctx context.Context, arg MoveUnidentifiedWithPathParams) error
 	MoveWorkItemsToCategory(ctx context.Context, arg MoveWorkItemsToCategoryParams) (int64, error)
 	NewestChange(ctx context.Context, categoryID int64) (int64, error)
+	NewestGone(ctx context.Context) (int64, error)
 	NextCategoryItemIDs(ctx context.Context, arg NextCategoryItemIDsParams) ([]int64, error)
 	NextChangeSeq(ctx context.Context) (int64, error)
 	// newest_release.
@@ -1944,6 +1952,7 @@ type Querier interface {
 	SetPartRef(ctx context.Context, arg SetPartRefParams) error
 	SetPeerFetchState(ctx context.Context, arg SetPeerFetchStateParams) error
 	SetPeerFollowed(ctx context.Context, arg SetPeerFollowedParams) error
+	SetPeerRemovalHold(ctx context.Context, arg SetPeerRemovalHoldParams) error
 	SetPeerWait(ctx context.Context, arg SetPeerWaitParams) error
 	SetPeerWork(ctx context.Context, arg SetPeerWorkParams) error
 	SetPersonBiography(ctx context.Context, arg SetPersonBiographyParams) error
@@ -2030,6 +2039,8 @@ type Querier interface {
 	UnlinkWorkFilePairs(ctx context.Context, pairs any) error
 	UnlinkWorkFiles(ctx context.Context, workID int64) error
 	UnlinkWorksOfPathFromRoot(ctx context.Context, arg UnlinkWorksOfPathFromRootParams) error
+	// A removal this instance only followed is not a person's: it neither keeps the work away nor travels on.
+	UnmarkFollowedRemoval(ctx context.Context, after int64) error
 	// A library's "Unmonitor Deleted Tracks": items holding a file a full scan just found gone.
 	UnmonitorDesiredItemsWithMissingFiles(ctx context.Context, arg UnmonitorDesiredItemsWithMissingFilesParams) (int64, error)
 	// Every automatic search needs monitored = 1, so this is what keeps a work being removed from being grabbed again.

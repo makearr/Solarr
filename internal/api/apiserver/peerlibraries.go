@@ -553,3 +553,64 @@ func (s *Server) SyncPeer(w http.ResponseWriter, r *http.Request, id int64) {
 	federation.Notified(id)
 	w.WriteHeader(http.StatusAccepted)
 }
+
+// ListFederationRemovals says what people removed from a library after a place in the log.
+func (s *Server) ListFederationRemovals(w http.ResponseWriter, r *http.Request, id int64, params gen.ListFederationRemovalsParams) {
+	if !s.accessibleShared(w, r, id) {
+		return
+	}
+	after := int64(0)
+	if params.After != nil {
+		after = *params.After
+	}
+	removals, err := s.federation.Removals(r.Context(), id, after)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	answer := gen.FederationRemovals{Removals: []gen.FederationRemoval{}}
+	for _, one := range removals {
+		answer.Removals = append(answer.Removals, gen.FederationRemoval{Seq: one.Seq, ExternalIds: one.ExternalIDs})
+	}
+	writeJSON(w, s.logger, http.StatusOK, answer)
+}
+
+// heldViews is what waits on a person for one peer, only for pairs that still take its removals.
+func heldViews(peerID int64, held []instancelink.HeldRemovals, links []settings.PeerLibrary) *[]gen.PeerHeldRemovals {
+	var views []gen.PeerHeldRemovals
+	for _, one := range held {
+		at := slices.IndexFunc(links, func(link settings.PeerLibrary) bool {
+			return link.PeerID == one.PeerID && link.CategoryID == one.CategoryID && link.PeerCategoryID == one.PeerCategoryID
+		})
+		if one.PeerID != peerID || at < 0 || !links[at].SyncRemovals {
+			continue
+		}
+		views = append(views, gen.PeerHeldRemovals{CategoryId: one.CategoryID, LibraryId: one.PeerCategoryID, LibraryName: links[at].PeerName, Works: one.Works})
+	}
+	if views == nil {
+		return nil
+	}
+	return &views
+}
+
+// DecidePeerRemovals removes a held wave of a peer's removals here, or keeps those works. Administrator only.
+func (s *Server) DecidePeerRemovals(w http.ResponseWriter, r *http.Request, id, libraryID int64) {
+	federation, ok := s.accessiblePeer(w, r, id)
+	if !ok {
+		return
+	}
+	var body gen.PeerRemovalsDecision
+	if !s.decodeBody(w, r, maxPeerBody, &body, "expected a JSON object with category_id and keep") {
+		return
+	}
+	waited, err := federation.DecideRemovals(r.Context(), instancelink.HeldRemovals{PeerID: id, CategoryID: body.CategoryId, PeerCategoryID: libraryID}, body.Keep)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	if !waited {
+		s.notFound(w, "nothing waits for this pair")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -145,3 +145,36 @@ DELETE FROM peer_followed WHERE peer_id = ?;
 SELECT COUNT(*) FROM work_gone g, json_each(g.external_ids_json) e
 WHERE g.by_person = 1 AND g.category_id = sqlc.arg(category_id)
   AND json_extract(e.value, '$.provider') = CAST(sqlc.arg(provider) AS TEXT) AND json_extract(e.value, '$.id') = CAST(sqlc.arg(external_id) AS TEXT);
+
+-- name: DropPeerWorkOfWork :exec
+DELETE FROM peer_work WHERE peer_id = sqlc.arg(peer_id) AND work_id = sqlc.arg(work_id);
+
+-- name: CountPeerWorkOfWork :one
+SELECT COUNT(*) FROM peer_work WHERE peer_id = sqlc.arg(peer_id) AND work_id = sqlc.arg(work_id);
+
+-- A removal this instance only followed is not a person's: it neither keeps the work away nor travels on.
+-- name: UnmarkFollowedRemoval :exec
+UPDATE work_gone SET by_person = 0 WHERE by_person = 1 AND seq > sqlc.arg(after);
+
+-- name: NewestGone :one
+SELECT CAST(COALESCE(MAX(seq), 0) AS INTEGER) FROM work_gone;
+
+-- name: GetPeerRemovalHold :one
+SELECT works, through_seq, decision FROM peer_removal_hold WHERE peer_id = ? AND category_id = ? AND peer_category_id = ?;
+
+-- name: SetPeerRemovalHold :exec
+INSERT INTO peer_removal_hold (peer_id, category_id, peer_category_id, works, through_seq, decision) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (peer_id, category_id, peer_category_id) DO UPDATE SET works = excluded.works, through_seq = excluded.through_seq, decision = excluded.decision;
+
+-- name: DecidePeerRemovalHold :execrows
+UPDATE peer_removal_hold SET decision = sqlc.arg(decision)
+WHERE peer_id = sqlc.arg(peer_id) AND category_id = sqlc.arg(category_id) AND peer_category_id = sqlc.arg(peer_category_id);
+
+-- name: DeletePeerRemovalHold :exec
+DELETE FROM peer_removal_hold WHERE peer_id = ? AND category_id = ? AND peer_category_id = ?;
+
+-- name: ListPeerRemovalHolds :many
+SELECT peer_id, category_id, peer_category_id, works FROM peer_removal_hold WHERE decision = '' ORDER BY peer_id, category_id, peer_category_id;
+
+-- name: DeletePeerRemovalHoldsOfPeer :exec
+DELETE FROM peer_removal_hold WHERE peer_id = ?;

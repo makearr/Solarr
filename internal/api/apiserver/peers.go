@@ -38,6 +38,9 @@ type Federation interface {
 	Works(ctx context.Context, categoryID int64, ids []int64) ([]instancelink.Work, error)
 	Followed(ctx context.Context, categoryID int64) ([]instancelink.Followed, error)
 	Notified(peerID int64)
+	Removals(ctx context.Context, categoryID, after int64) ([]instancelink.Removal, error)
+	HeldRemovals(ctx context.Context) ([]instancelink.HeldRemovals, error)
+	DecideRemovals(ctx context.Context, held instancelink.HeldRemovals, keep bool) (bool, error)
 }
 
 const maxPeerBody = 64 << 10
@@ -146,9 +149,17 @@ func (s *Server) ListPeers(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.peerAccess(w, r); !ok {
 		return
 	}
+	held, err := s.federation.HeldRemovals(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
 	views := []gen.Peer{}
+	links := s.auth.Settings.Snapshot().PeerLibraries()
 	for _, peer := range s.auth.Settings.Snapshot().Peers() {
-		views = append(views, s.peerView(peer))
+		view := s.peerView(peer)
+		view.HeldRemovals = heldViews(peer.ID, held, links)
+		views = append(views, view)
 	}
 	writeJSON(w, s.logger, http.StatusOK, views)
 }

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
+	"github.com/makearr/Solarr/internal/scanning/scan"
 	"github.com/makearr/Solarr/internal/service/federation"
 )
 
@@ -31,6 +33,9 @@ const (
 	// fullPassEvery is how often a pair is read from the start again, catching what a failed or missed change left out.
 	fullPassEvery = 7 * 24 * time.Hour
 	syncPage      = 200
+	removalsKept  = 90 * 24 * time.Hour
+	// removalFloor works may always follow in one wave; past it the scan's mass-vanish share of the library decides.
+	removalFloor int64 = 10
 )
 
 // syncRemote is what a pass asks the other instance.
@@ -38,6 +43,7 @@ type syncRemote interface {
 	Changes(ctx context.Context, libraryID, after int64) ([]instancelink.ChangedWork, error)
 	Works(ctx context.Context, libraryID int64, ids []int64) ([]instancelink.Work, error)
 	Followed(ctx context.Context, libraryID int64) ([]instancelink.Followed, error)
+	Removals(ctx context.Context, libraryID, after int64) ([]instancelink.Removal, error)
 }
 
 // peerSync is one pass over one linked pair of libraries. It only ever changes this instance.
@@ -51,6 +57,8 @@ type peerSync struct {
 	// sources are the library's metadata providers in order; personKind is empty where the type follows no people.
 	sources    []string
 	personKind string
+	// remove takes a work and its files out through the recycle bin, as a person would.
+	remove func(ctx context.Context, workID int64) error
 	// took runs for each work added or changed here.
 	took   func(ctx context.Context, items []int64)
 	logger *slog.Logger
@@ -222,12 +230,133 @@ func (s peerSync) follow(ctx context.Context) error {
 	return nil
 }
 
-// parseCursor reads "place:time of the last full pass"; anything else starts over.
-func parseCursor(cursor string) (after, full int64) {
-	if _, err := fmt.Sscanf(strings.Replace(cursor, ":", " ", 1), "%d %d", &after, &full); err != nil {
-		return 0, 0
+// removals reads the peer's removals from after and applies them where the pair says so, and answers how far the pair
+// has read. Otherwise they are only read, so switching it on later takes nothing that happened before. A wave that would
+// take too much of the library waits for a person, and everything after it with it.
+func (s peerSync) removals(ctx context.Context, after int64, apply bool, counts *federation.SyncCounts) (int64, error) {
+	var page, wave []instancelink.Removal
+	var err error
+	for last := after; ; last = page[len(page)-1].Seq {
+		if page, err = s.remote.Removals(ctx, s.link.PeerCategoryID, last); err != nil {
+			return after, err
+		}
+		if len(page) == 0 || page[len(page)-1].Seq <= last {
+			break
+		}
+		wave = append(wave, page...)
 	}
-	return after, full
+	peer, here, there := s.link.PeerID, s.link.CategoryID, s.link.PeerCategoryID
+	hold, held, err := s.store.RemovalHoldOf(ctx, peer, here, there)
+	if err != nil {
+		return after, err
+	}
+	if !apply {
+		if held {
+			err = s.store.ClearRemovalHold(ctx, peer, here, there)
+		}
+		if len(wave) > 0 && err == nil {
+			after = wave[len(wave)-1].Seq
+		}
+		return after, err
+	}
+	if held && hold.Decision != "" {
+		cut := slices.IndexFunc(wave, func(one instancelink.Removal) bool { return one.Seq > hold.Through })
+		if cut < 0 {
+			cut = len(wave)
+		}
+		works, err := s.removable(ctx, wave[:cut])
+		if err != nil {
+			return after, err
+		}
+		for _, work := range works {
+			if hold.Decision == library.HoldKeep {
+				err = s.store.Unpair(ctx, peer, work)
+			} else {
+				err = s.followRemoval(ctx, work, counts)
+			}
+			if err != nil {
+				return after, err
+			}
+		}
+		if err := s.store.ClearRemovalHold(ctx, peer, here, there); err != nil {
+			return after, err
+		}
+		after, wave, held = max(after, hold.Through), wave[cut:], false
+	}
+	works, err := s.removable(ctx, wave)
+	if err != nil {
+		return after, err
+	}
+	total, err := s.store.WorkCount(ctx, here)
+	if err != nil {
+		return after, err
+	}
+	limit := max(removalFloor, total/scan.MassVanishShare)
+	switch {
+	// A wave once held stays held however small it gets, or a later small one would slip past it.
+	case len(works) > 0 && (held || int64(len(works)) > limit):
+		return after, s.store.SetRemovalHold(ctx, library.RemovalHold{PeerID: peer, CategoryID: here, PeerCategoryID: there,
+			Works: int64(len(works)), Through: wave[len(wave)-1].Seq})
+	case held:
+		if err := s.store.ClearRemovalHold(ctx, peer, here, there); err != nil {
+			return after, err
+		}
+	}
+	for _, work := range works {
+		if err := s.followRemoval(ctx, work, counts); err != nil {
+			return after, err
+		}
+	}
+	if len(wave) > 0 {
+		after = wave[len(wave)-1].Seq
+	}
+	return after, nil
+}
+
+// removable is the works held here that these removals would take, each once.
+func (s peerSync) removable(ctx context.Context, removals []instancelink.Removal) ([]int64, error) {
+	var works []int64
+	seen := map[int64]bool{}
+	for _, removal := range removals {
+		_, held, err := s.store.LocalWorks(ctx, s.mediaType, removal.ExternalIDs, s.link.CategoryID)
+		if err != nil {
+			return nil, err
+		}
+		if len(held) != 1 || seen[held[0]] {
+			continue
+		}
+		seen[held[0]] = true
+		may, err := s.store.Removable(ctx, s.link.PeerID, held[0], s.link.CategoryID)
+		if err != nil {
+			return nil, err
+		}
+		if may {
+			works = append(works, held[0])
+		}
+	}
+	return works, nil
+}
+
+// followRemoval removes one work as the peer did.
+func (s peerSync) followRemoval(ctx context.Context, work int64, counts *federation.SyncCounts) error {
+	if err := s.store.Follow(ctx, s.link.PeerID, work, func() error { return s.remove(ctx, work) }); err != nil {
+		return err
+	}
+	counts.Removed++
+	return nil
+}
+
+// parseCursor reads "place:time of the last full pass:place in the removals"; anything else starts over.
+func parseCursor(cursor string) (after, full, gone int64) {
+	places := []*int64{&after, &full, &gone}
+	for at, part := range strings.Split(cursor, ":") {
+		number, err := strconv.ParseInt(part, 10, 64)
+		if err != nil || at >= len(places) {
+			return 0, 0, 0
+		}
+		*places[at] = number
+	}
+	return after, full, gone
 }
 
 func pulls(link settings.PeerLibrary) bool { return link.Direction.Pulls() }
@@ -247,6 +376,9 @@ func (j peerSyncJob) Run(ctx context.Context, _ jobs.Job) error {
 	p := j.p
 	var failed []error
 	snapshot := p.cache.Snapshot()
+	if err := library.NewPeers(p.library).PruneRemovals(ctx, clock.NewSystem().Now().Add(-removalsKept).Unix()); err != nil {
+		failed = append(failed, err)
+	}
 	for _, link := range duePairs(snapshot.AcceptChanges(), snapshot.PeerLibraries()) {
 		peer, found := snapshot.Peer(link.PeerID)
 		category, known := snapshot.Category(link.CategoryID)
@@ -266,11 +398,16 @@ func (p *process) syncPair(ctx context.Context, peer settings.Peer, link setting
 		return err
 	}
 	adder := p.workAdding()
+	remover := webhookWorksMonitor{WorksMonitor: p.worksMonitor(), p: p}
 	now := clock.NewSystem().Now()
 	pass := peerSync{
 		store: library.NewPeers(p.library), link: link, mediaType: category.MediaType, logger: p.logger, now: now.Unix(),
 		remote:  peerRemote{p: p, peerID: peer.ID},
 		sources: p.cache.Snapshot().MetadataSourcesFor(category),
+		remove: func(ctx context.Context, workID int64) error {
+			_, err := remover.RemoveWork(ctx, workID, true, false)
+			return err
+		},
 		add: func(ctx context.Context, kind, provider, externalID string, monitored bool) (int64, error) {
 			result, err := adder.Add(ctx, apiserver.AddWorkRequest{CategoryID: category.ID, UserID: owner, Kind: kind, Provider: provider, ExternalID: externalID, Monitored: monitored})
 			return result.WorkID, err
@@ -291,14 +428,26 @@ func (p *process) syncPair(ctx context.Context, peer settings.Peer, link setting
 			}
 		}
 	}
-	after, full := parseCursor(link.Cursor)
+	after, full, gone := parseCursor(link.Cursor)
+	stored := after
+	keep := func() error { return p.cache.SetPeerCursor(ctx, link, fmt.Sprintf("%d:%d:%d", stored, full, gone)) }
+	// Removals first: a work removed and added again there is then added again here.
+	var removed federation.SyncCounts
+	gone, err = pass.removals(ctx, gone, link.SyncRemovals, &removed)
+	if kept := keep(); err == nil {
+		err = kept
+	}
+	if err != nil {
+		return err
+	}
 	if now.Sub(time.Unix(full, 0)) >= fullPassEvery {
 		after, full = 0, now.Unix()
 	}
 	counts, err := pass.run(ctx, after, func(place int64) error {
-		return p.cache.SetPeerCursor(ctx, link, fmt.Sprintf("%d:%d", place, full))
+		stored = place
+		return keep()
 	})
-	counts.At = now
+	counts.At, counts.Removed = now, removed.Removed
 	p.federation.Synced(federation.Pair{PeerID: link.PeerID, CategoryID: link.CategoryID, PeerCategoryID: link.PeerCategoryID}, counts)
 	if err != nil {
 		return err
@@ -326,6 +475,14 @@ func (r peerRemote) Works(ctx context.Context, libraryID int64, ids []int64) (wo
 		return err
 	})
 	return works, err
+}
+
+func (r peerRemote) Removals(ctx context.Context, libraryID, after int64) (removals []instancelink.Removal, err error) {
+	err = r.p.federation.Call(ctx, r.peerID, func(ctx context.Context, remote federation.Remote) error {
+		removals, err = remote.Removals(ctx, libraryID, after)
+		return err
+	})
+	return removals, err
 }
 
 func (r peerRemote) Followed(ctx context.Context, libraryID int64) (people []instancelink.Followed, err error) {
@@ -375,10 +532,38 @@ func (p *process) tellPeers(ctx context.Context) {
 	}
 }
 
-// enqueuePeerSync asks for one pass, only where some pair pulls.
+// enqueuePeerSync asks for one pass, only where some libraries are linked.
 func (p *process) enqueuePeerSync(ctx context.Context) (jobs.EnqueueResult, error) {
-	if !slices.ContainsFunc(p.cache.Snapshot().PeerLibraries(), pulls) {
+	if len(p.cache.Snapshot().PeerLibraries()) == 0 {
 		return jobs.EnqueueResult{}, nil
 	}
 	return p.queue.Enqueue(ctx, jobs.Request{Type: peerSyncJobType, ActionKey: "federation:sync", Priority: jobs.PriorityNormal})
+}
+
+// heldRemovalChecks names each pair whose peer removed too much to follow without a person.
+func (p *process) heldRemovalChecks(ctx context.Context) []apiserver.HealthCheck {
+	holds, err := library.NewPeers(p.library).HeldRemovals(ctx)
+	if err != nil {
+		p.logger.WarnContext(ctx, "read held removals", slog.Any("error", err))
+		return nil
+	}
+	snapshot := p.cache.Snapshot()
+	var checks []apiserver.HealthCheck
+	for _, hold := range holds {
+		peer, found := snapshot.Peer(hold.PeerID)
+		category, known := snapshot.Category(hold.CategoryID)
+		taken := slices.ContainsFunc(snapshot.PeerLibraries(), func(link settings.PeerLibrary) bool {
+			return link.PeerID == hold.PeerID && link.CategoryID == hold.CategoryID && link.PeerCategoryID == hold.PeerCategoryID && link.SyncRemovals
+		})
+		if !found || !known || !taken {
+			continue
+		}
+		checks = append(checks, apiserver.HealthCheck{
+			ID: fmt.Sprintf("peer_removals_%d_%d_%d", hold.PeerID, hold.CategoryID, hold.PeerCategoryID), Severity: apiserver.HealthWarning,
+			Message: fmt.Sprintf("%s removed %d titles that %s also holds. None is removed here until you decide under Connections > Instances.",
+				peer.Name, hold.Works, category.Name),
+			Link: "/connections/instances",
+		})
+	}
+	return checks
 }

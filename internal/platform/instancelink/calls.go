@@ -281,3 +281,19 @@ func (c *Client) Notify(ctx context.Context, libraryID int64) error {
 	}
 	return nil
 }
+
+// Removals asks what people removed from one of its libraries after a place in its log, oldest first.
+func (c *Client) Removals(ctx context.Context, libraryID, after int64) ([]Removal, error) {
+	answer, err := c.api.ListFederationRemovalsWithResponse(ctx, libraryID, &gen.ListFederationRemovalsParams{After: &after})
+	if err != nil {
+		return nil, fmt.Errorf("instancelink: removals: %w", classify(err))
+	}
+	if answer.JSON200 == nil {
+		return nil, fmt.Errorf("instancelink: removals: %w: status %d", ErrAnswer, answer.StatusCode())
+	}
+	removals := make([]Removal, len(answer.JSON200.Removals))
+	for at, one := range answer.JSON200.Removals {
+		removals[at] = Removal{Seq: one.Seq, ExternalIDs: one.ExternalIds}
+	}
+	return removals, nil
+}

@@ -9184,6 +9184,17 @@ type FederationOffer struct {
 	Key string `json:"key"`
 }
 
+// FederationRemoval defines model for FederationRemoval.
+type FederationRemoval struct {
+	ExternalIds map[string]string `json:"external_ids"`
+	Seq         int64             `json:"seq"`
+}
+
+// FederationRemovals defines model for FederationRemovals.
+type FederationRemovals struct {
+	Removals []FederationRemoval `json:"removals"`
+}
+
 // FederationRoot defines model for FederationRoot.
 type FederationRoot struct {
 	Path         string                 `json:"path"`
@@ -12602,7 +12613,10 @@ type Peer struct {
 	ClockSkewSeconds *int64 `json:"clock_skew_seconds,omitempty"`
 	FetchFiles       bool   `json:"fetch_files"`
 	FetchLimitKbps   int    `json:"fetch_limit_kbps"`
-	Id               int64  `json:"id"`
+
+	// HeldRemovals Removals of this instance waiting for a decision here.
+	HeldRemovals *[]PeerHeldRemovals `json:"held_removals,omitempty"`
+	Id           int64               `json:"id"`
 
 	// Incompatible It speaks another protocol version.
 	Incompatible bool       `json:"incompatible"`
@@ -12677,6 +12691,14 @@ type PeerFolderChange struct {
 	LocalPath *string `json:"local_path,omitempty"`
 }
 
+// PeerHeldRemovals defines model for PeerHeldRemovals.
+type PeerHeldRemovals struct {
+	CategoryId  int64  `json:"category_id"`
+	LibraryId   int64  `json:"library_id"`
+	LibraryName string `json:"library_name"`
+	Works       int64  `json:"works"`
+}
+
 // PeerIPMode defines model for PeerIPMode.
 type PeerIPMode string
 
@@ -12707,6 +12729,12 @@ type PeerRemoteLibrary struct {
 	Name        string           `json:"name"`
 	Suggestions []PeerSuggestion `json:"suggestions"`
 	WorkCount   int64            `json:"work_count"`
+}
+
+// PeerRemovalsDecision defines model for PeerRemovalsDecision.
+type PeerRemovalsDecision struct {
+	CategoryId int64 `json:"category_id"`
+	Keep       bool  `json:"keep"`
 }
 
 // PeerState defines model for PeerState.
@@ -17030,6 +17058,11 @@ type ListFederationChangesParams struct {
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
 }
 
+// ListFederationRemovalsParams defines parameters for ListFederationRemovals.
+type ListFederationRemovalsParams struct {
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+}
+
 // AnswerFederationLinkParams defines parameters for AnswerFederationLink.
 type AnswerFederationLinkParams struct {
 	Status               int     `form:"status" json:"status"`
@@ -18944,6 +18977,9 @@ type SetPeerFolderJSONRequestBody = PeerFolderChange
 // LinkPeerLibraryJSONRequestBody defines body for LinkPeerLibrary for application/json ContentType.
 type LinkPeerLibraryJSONRequestBody = PeerLink
 
+// DecidePeerRemovalsJSONRequestBody defines body for DecidePeerRemovals for application/json ContentType.
+type DecidePeerRemovalsJSONRequestBody = PeerRemovalsDecision
+
 // EditPersonJSONRequestBody defines body for EditPerson for application/json ContentType.
 type EditPersonJSONRequestBody = PersonEdit
 
@@ -19690,6 +19726,9 @@ type ServerInterface interface {
 	// NotifyFederationChange A hint that the caller's library of this id changed.
 	// (POST /federation/libraries/{id}/notify)
 	NotifyFederationChange(w http.ResponseWriter, r *http.Request, id int64)
+	// ListFederationRemovals The works people removed from a library after a place in the log, oldest first, at most 200.
+	// (GET /federation/libraries/{id}/removals)
+	ListFederationRemovals(w http.ResponseWriter, r *http.Request, id int64, params ListFederationRemovalsParams)
 	// SampleFederationLibrary External ids of some works of a library, to see how much of it the caller has.
 	// (GET /federation/libraries/{id}/sample)
 	SampleFederationLibrary(w http.ResponseWriter, r *http.Request, id int64)
@@ -20332,6 +20371,9 @@ type ServerInterface interface {
 	// LinkPeerLibrary Links a library here to one of the instance's. Administrator only.
 	// (PUT /peers/{id}/libraries/{library_id})
 	LinkPeerLibrary(w http.ResponseWriter, r *http.Request, id int64, libraryId int64)
+	// DecidePeerRemovals Removes the held removals of a pair here too, or keeps those works. Administrator only.
+	// (POST /peers/{id}/libraries/{library_id}/removals)
+	DecidePeerRemovals(w http.ResponseWriter, r *http.Request, id int64, libraryId int64)
 	// SyncPeer Starts a sync pass over the linked libraries now. Administrator only.
 	// (POST /peers/{id}/sync)
 	SyncPeer(w http.ResponseWriter, r *http.Request, id int64)
@@ -22029,6 +22071,12 @@ func (_ Unimplemented) NotifyFederationChange(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListFederationRemovals The works people removed from a library after a place in the log, oldest first, at most 200.
+// (GET /federation/libraries/{id}/removals)
+func (_ Unimplemented) ListFederationRemovals(w http.ResponseWriter, r *http.Request, id int64, params ListFederationRemovalsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // SampleFederationLibrary External ids of some works of a library, to see how much of it the caller has.
 // (GET /federation/libraries/{id}/sample)
 func (_ Unimplemented) SampleFederationLibrary(w http.ResponseWriter, r *http.Request, id int64) {
@@ -23310,6 +23358,12 @@ func (_ Unimplemented) UnlinkPeerLibrary(w http.ResponseWriter, r *http.Request,
 // LinkPeerLibrary Links a library here to one of the instance's. Administrator only.
 // (PUT /peers/{id}/libraries/{library_id})
 func (_ Unimplemented) LinkPeerLibrary(w http.ResponseWriter, r *http.Request, id int64, libraryId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DecidePeerRemovals Removes the held removals of a pair here too, or keeps those works. Administrator only.
+// (POST /peers/{id}/libraries/{library_id}/removals)
+func (_ Unimplemented) DecidePeerRemovals(w http.ResponseWriter, r *http.Request, id int64, libraryId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28797,6 +28851,48 @@ func (siw *ServerInterfaceWrapper) NotifyFederationChange(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.NotifyFederationChange(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFederationRemovals operation middleware
+func (siw *ServerInterfaceWrapper) ListFederationRemovals(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFederationRemovalsParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFederationRemovals(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35166,6 +35262,41 @@ func (siw *ServerInterfaceWrapper) LinkPeerLibrary(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.LinkPeerLibrary(w, r, id, libraryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecidePeerRemovals operation middleware
+func (siw *ServerInterfaceWrapper) DecidePeerRemovals(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "library_id" -------------
+	var libraryId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "library_id", chi.URLParam(r, "library_id"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "library_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecidePeerRemovals(w, r, id, libraryId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42837,6 +42968,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/federation/libraries/{id}/works", wrapper.LookupFederationWorks)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/libraries/{id}/removals", wrapper.ListFederationRemovals)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/federation/libraries/{id}/followed", wrapper.ListFederationFollowed)
 	})
 	r.Group(func(r chi.Router) {
@@ -42850,6 +42984,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers/{id}/sync", wrapper.SyncPeer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/peers/{id}/libraries/{library_id}/removals", wrapper.DecidePeerRemovals)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers/{id}/detect", wrapper.DetectPeer)

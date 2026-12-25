@@ -927,6 +927,15 @@ type PeerFollowed struct {
 	ExternalID string
 }
 
+type PeerRemovalHold struct {
+	PeerID         int64
+	CategoryID     int64
+	PeerCategoryID int64
+	Works          int64
+	ThroughSeq     int64
+	Decision       string
+}
+
 type PeerWait struct {
 	DesiredItemID int64
 	PeerID        int64

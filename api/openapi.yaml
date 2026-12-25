@@ -990,6 +990,24 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /federation/libraries/{id}/removals:
+    get:
+      operationId: listFederationRemovals
+      tags: [federation]
+      summary: The works people removed from a library after a place in the log, oldest first, at most 200.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: after, in: query, required: false, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationRemovals" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /federation/libraries/{id}/followed:
     get:
       operationId: listFederationFollowed
@@ -1063,6 +1081,25 @@ paths:
         - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
       responses:
         "202": { description: Queued. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}/libraries/{library_id}/removals:
+    post:
+      operationId: decidePeerRemovals
+      tags: [peers]
+      summary: Removes the held removals of a pair here too, or keeps those works. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: library_id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PeerRemovalsDecision" }
+      responses:
+        "204": { description: Decided. }
+        "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
@@ -16427,6 +16464,17 @@ components:
       required: [external_ids]
       properties:
         external_ids: { type: object, additionalProperties: { type: string } }
+    FederationRemovals:
+      type: object
+      required: [removals]
+      properties:
+        removals: { type: array, items: { $ref: "#/components/schemas/FederationRemoval" } }
+    FederationRemoval:
+      type: object
+      required: [seq, external_ids]
+      properties:
+        seq: { type: integer, format: int64 }
+        external_ids: { type: object, additionalProperties: { type: string } }
     FederationFileKey:
       type: object
       required: [size, quick_hash]
@@ -16537,6 +16585,22 @@ components:
         acquire: { type: string, enum: [either, me, peer] }
         sync_watch: { type: boolean }
 
+    PeerHeldRemovals:
+      type: object
+      required: [category_id, library_id, library_name, works]
+      properties:
+        category_id: { type: integer, format: int64 }
+        library_id: { type: integer, format: int64 }
+        library_name: { type: string }
+        works: { type: integer, format: int64 }
+
+    PeerRemovalsDecision:
+      type: object
+      required: [category_id, keep]
+      properties:
+        category_id: { type: integer, format: int64 }
+        keep: { type: boolean }
+
     PeerSuggestion:
       type: object
       required: [category_id, reasons]
@@ -16607,6 +16671,7 @@ components:
       required: [id, instance_id, name, url, state, online, incompatible, refused, accepts_changes, reverse, ip_mode, same_address,
         share_metadata, share_facts, fetch_files, sync_watch, fetch_limit_kbps]
       properties:
+        held_removals: { type: array, items: { $ref: "#/components/schemas/PeerHeldRemovals" }, description: Removals of this instance waiting for a decision here. }
         id: { type: integer, format: int64 }
         instance_id: { type: string }
         name: { type: string }

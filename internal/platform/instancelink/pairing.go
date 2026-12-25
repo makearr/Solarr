@@ -149,3 +149,14 @@ type Work struct {
 
 // Followed is a person an instance follows, by their provider ids.
 type Followed struct{ ExternalIDs map[string]string }
+
+// Removal is a work a person removed on another instance, by its provider ids.
+type Removal struct {
+	Seq         int64
+	ExternalIDs map[string]string
+}
+
+// HeldRemovals is a wave of a paired instance's removals waiting for a person.
+type HeldRemovals struct {
+	PeerID, CategoryID, PeerCategoryID, Works int64
+}

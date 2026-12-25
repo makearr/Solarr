@@ -51,6 +51,7 @@ type Remote interface {
 	Changes(ctx context.Context, libraryID, after int64) ([]instancelink.ChangedWork, error)
 	Works(ctx context.Context, libraryID int64, ids []int64) ([]instancelink.Work, error)
 	Followed(ctx context.Context, libraryID int64) ([]instancelink.Followed, error)
+	Removals(ctx context.Context, libraryID, after int64) ([]instancelink.Removal, error)
 	Notify(ctx context.Context, libraryID int64) error
 }
 

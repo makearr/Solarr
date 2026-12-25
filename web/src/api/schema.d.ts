@@ -827,6 +827,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/federation/libraries/{id}/removals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The works people removed from a library after a place in the log, oldest first, at most 200. */
+        get: operations["listFederationRemovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/federation/libraries/{id}/followed": {
         parameters: {
             query?: never;
@@ -906,6 +923,23 @@ export interface paths {
         put?: never;
         /** Starts a sync pass over the linked libraries now. Administrator only. */
         post: operations["syncPeer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/peers/{id}/libraries/{library_id}/removals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Removes the held removals of a pair here too, or keeps those works. Administrator only. */
+        post: operations["decidePeerRemovals"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11773,6 +11807,16 @@ export interface components {
                 [key: string]: string;
             };
         };
+        FederationRemovals: {
+            removals: components["schemas"]["FederationRemoval"][];
+        };
+        FederationRemoval: {
+            /** Format: int64 */
+            seq: number;
+            external_ids: {
+                [key: string]: string;
+            };
+        };
         FederationFileKey: {
             /** Format: int64 */
             size: number;
@@ -11871,6 +11915,20 @@ export interface components {
             acquire: "either" | "me" | "peer";
             sync_watch: boolean;
         };
+        PeerHeldRemovals: {
+            /** Format: int64 */
+            category_id: number;
+            /** Format: int64 */
+            library_id: number;
+            library_name: string;
+            /** Format: int64 */
+            works: number;
+        };
+        PeerRemovalsDecision: {
+            /** Format: int64 */
+            category_id: number;
+            keep: boolean;
+        };
         PeerSuggestion: {
             /** Format: int64 */
             category_id: number;
@@ -11923,6 +11981,8 @@ export interface components {
             fetch_limit_kbps?: number;
         };
         Peer: {
+            /** @description Removals of this instance waiting for a decision here. */
+            held_removals?: components["schemas"]["PeerHeldRemovals"][];
             /** Format: int64 */
             id: number;
             instance_id: string;
@@ -19659,6 +19719,33 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    listFederationRemovals: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationRemovals"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     listFederationFollowed: {
         parameters: {
             query?: never;
@@ -19775,6 +19862,34 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    decidePeerRemovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeerRemovalsDecision"];
+            };
+        };
+        responses: {
+            /** @description Decided. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };

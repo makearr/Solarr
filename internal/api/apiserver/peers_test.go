@@ -386,6 +386,16 @@ func (fakeCatalog) Works(context.Context, int64, []int64) ([]instancelink.Work, 
 func (fakeCatalog) Followed(context.Context, int64) ([]instancelink.Followed, error) {
 	return []instancelink.Followed{{ExternalIDs: map[string]string{"musicbrainz": "p"}}}, nil
 }
+func (fakeCatalog) Removed(_ context.Context, _, after int64) ([]instancelink.Removal, error) {
+	if after >= 4 {
+		return nil, nil
+	}
+	return []instancelink.Removal{{Seq: 4, ExternalIDs: map[string]string{"musicbrainz": "r"}}}, nil
+}
+func (fakeCatalog) Waves(context.Context) ([]instancelink.HeldRemovals, error) { return nil, nil }
+func (fakeCatalog) DecideWave(context.Context, instancelink.HeldRemovals, bool) (bool, error) {
+	return false, nil
+}
 func (fakeCatalog) LibrariesHolding(_ context.Context, works []map[string]string) ([][]int64, error) {
 	return make([][]int64, len(works)), nil
 }
@@ -429,7 +439,7 @@ func TestPeerSeesOnlyItsKeysLibraries(t *testing.T) {
 	if got := ask(fmt.Sprintf("/federation/libraries/%d/sample", hidden.ID), "here"); got.Code != http.StatusNotFound {
 		t.Errorf("a hidden library's sample = %d", got.Code)
 	}
-	for _, path := range []string{"changes", "followed"} {
+	for _, path := range []string{"changes", "followed", "removals"} {
 		if got := ask(fmt.Sprintf("/federation/libraries/%d/%s", hidden.ID, path), "here"); got.Code != http.StatusNotFound {
 			t.Errorf("a hidden library's %s = %d", path, got.Code)
 		}
@@ -456,6 +466,10 @@ func TestPeerSeesOnlyItsKeysLibraries(t *testing.T) {
 	people, err := remote.Followed(t.Context(), music)
 	if err != nil || len(people) != 1 || people[0].ExternalIDs["musicbrainz"] != "p" {
 		t.Errorf("followed %+v, %v", people, err)
+	}
+	removals, err := remote.Removals(t.Context(), music, 0)
+	if err != nil || len(removals) != 1 || removals[0].Seq != 4 || removals[0].ExternalIDs["musicbrainz"] != "r" {
+		t.Errorf("removals %+v, %v", removals, err)
 	}
 	if err := remote.Notify(t.Context(), music); err != nil {
 		t.Errorf("notify: %v", err)
