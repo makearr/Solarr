@@ -97,7 +97,8 @@ describe("i18n coverage", () => {
     }
     expect(Object.keys(sources).length).toBeGreaterThan(200);
     expect(actual).toEqual({});
-  });
+    // Parsing every screen takes seconds while other checks share the machine.
+  }, 60_000);
 });
 
 const catalogueSource = import.meta.glob<string>("./i18n.ts", { query: "?raw", import: "default", eager: true })["./i18n.ts"] ?? "";

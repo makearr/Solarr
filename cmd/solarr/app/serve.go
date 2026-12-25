@@ -1236,7 +1236,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		NamingSchemes:  storage.NamingSchemes{Registry: p.media},
 		// time.Local.String() reports "Local"; the name the operator set is the useful one.
 		Timezone: p.timezone,
-		HostName: hostName(),
+		HostName: p.defaultName(),
 		Egress:   connect.Egress{Prober: prober},
 	}
 	// A nil service left as a typed nil would look configured to the server.
