@@ -264,6 +264,11 @@ type FederationChanges struct {
 	Works []FederationChange `json:"works"`
 }
 
+// FederationExport defines model for FederationExport.
+type FederationExport struct {
+	Document string `json:"document"`
+}
+
 // FederationFact defines model for FederationFact.
 type FederationFact struct {
 	Fingerprint        *[]byte `json:"fingerprint,omitempty"`
@@ -895,6 +900,11 @@ type ClientInterface interface {
 	// Corresponds with POST /federation/accepted (the `AcceptFederationPairing` operationId).
 	AcceptFederationPairing(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ExportFederationSettings The quality and language settings, as a settings document. No accounts, keys, paths or addresses.
+	//
+	// Corresponds with GET /federation/export (the `ExportFederationSettings` operationId).
+	ExportFederationSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// LookupFederationFactsWithBody What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
 	//
 	// Takes any type of body and a specified content type.
@@ -1163,6 +1173,21 @@ type ClientInterface interface {
 // Corresponds with POST /federation/accepted (the `AcceptFederationPairing` operationId).
 func (c *Client) AcceptFederationPairing(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAcceptFederationPairingRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExportFederationSettings The quality and language settings, as a settings document. No accounts, keys, paths or addresses.
+//
+// Corresponds with GET /federation/export (the `ExportFederationSettings` operationId).
+func (c *Client) ExportFederationSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExportFederationSettingsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -1875,6 +1900,33 @@ func NewAcceptFederationPairingRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewExportFederationSettingsRequest constructs an http.Request for the ExportFederationSettings method
+func NewExportFederationSettingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/export"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -3230,6 +3282,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /federation/accepted (the `AcceptFederationPairing` operationId).
 	AcceptFederationPairingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*AcceptFederationPairingResponse, error)
 
+	// ExportFederationSettingsWithResponse The quality and language settings, as a settings document. No accounts, keys, paths or addresses.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /federation/export (the `ExportFederationSettings` operationId).
+	ExportFederationSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ExportFederationSettingsResponse, error)
+
 	// LookupFederationFactsWithBodyWithResponse What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -3567,6 +3626,61 @@ func (r AcceptFederationPairingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AcceptFederationPairingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ExportFederationSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FederationExport
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ExportFederationSettingsResponse) GetJSON200() *FederationExport {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ExportFederationSettingsResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ExportFederationSettingsResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ExportFederationSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExportFederationSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExportFederationSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExportFederationSettingsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -5391,6 +5505,19 @@ func (c *ClientWithResponses) AcceptFederationPairingWithResponse(ctx context.Co
 	return ParseAcceptFederationPairingResponse(rsp)
 }
 
+// ExportFederationSettingsWithResponse The quality and language settings, as a settings document. No accounts, keys, paths or addresses.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /federation/export (the `ExportFederationSettings` operationId).
+func (c *ClientWithResponses) ExportFederationSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ExportFederationSettingsResponse, error) {
+	rsp, err := c.ExportFederationSettings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExportFederationSettingsResponse(rsp)
+}
+
 // LookupFederationFactsWithBodyWithResponse What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -5953,6 +6080,46 @@ func ParseAcceptFederationPairingResponse(rsp *http.Response) (*AcceptFederation
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseExportFederationSettingsResponse parses an HTTP response from a ExportFederationSettingsWithResponse call
+func ParseExportFederationSettingsResponse(rsp *http.Response) (*ExportFederationSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExportFederationSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FederationExport
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Problem

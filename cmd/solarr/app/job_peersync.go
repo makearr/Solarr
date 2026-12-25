@@ -561,6 +561,32 @@ func (p *process) enqueuePeerSync(ctx context.Context) (jobs.EnqueueResult, erro
 }
 
 // heldRemovalChecks names each pair whose peer removed too much to follow without a person.
+func (p *process) peerChecks(ctx context.Context) []apiserver.HealthCheck {
+	return append(p.troubledPeerChecks(), p.heldRemovalChecks(ctx)...)
+}
+
+// troubledPeerChecks names each paired instance that is incompatible or has not answered for a day.
+func (p *process) troubledPeerChecks() []apiserver.HealthCheck {
+	if p.federation == nil {
+		return nil
+	}
+	var checks []apiserver.HealthCheck
+	for _, one := range p.federation.Troubled() {
+		peer, found := p.cache.Snapshot().Peer(one.PeerID)
+		if !found {
+			continue
+		}
+		message := fmt.Sprintf("The paired instance %s has not answered for more than a day.", peer.Name)
+		if one.Incompatible {
+			message = fmt.Sprintf("The paired instance %s runs a version this one cannot work with. Update both.", peer.Name)
+		}
+		checks = append(checks, apiserver.HealthCheck{
+			ID: fmt.Sprintf("peer_%d", one.PeerID), Severity: apiserver.HealthWarning, Message: message, Link: "/connections/instances",
+		})
+	}
+	return checks
+}
+
 func (p *process) heldRemovalChecks(ctx context.Context) []apiserver.HealthCheck {
 	holds, err := library.NewPeers(p.library).HeldRemovals(ctx)
 	if err != nil {

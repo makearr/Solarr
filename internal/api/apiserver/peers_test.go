@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -399,6 +400,7 @@ func (fakeCatalog) DecideWave(context.Context, instancelink.HeldRemovals, bool) 
 func (fakeCatalog) Watched(context.Context, int64, int64, int64) (instancelink.WatchPage, error) {
 	return instancelink.WatchPage{Rows: []instancelink.Watch{{UserID: 1, ExternalIDs: map[string]string{"musicbrainz": "x"}, MediaRef: "1-1", Played: true, UpdatedAt: 5}}}, nil
 }
+func (fakeCatalog) Fetched(context.Context, int64) (int64, int64, error) { return 2, 30, nil }
 func (fakeCatalog) LibrariesHolding(_ context.Context, works []map[string]string) ([][]int64, error) {
 	return make([][]int64, len(works)), nil
 }
@@ -495,6 +497,10 @@ func TestPeerSeesOnlyItsKeysLibraries(t *testing.T) {
 	}
 	if got := ask(fmt.Sprintf("/federation/libraries/%d/playback", hidden.ID), "here"); got.Code != http.StatusNotFound {
 		t.Errorf("a hidden library's watch state = %d", got.Code)
+	}
+	document, err := remote.Export(t.Context())
+	if err != nil || !strings.Contains(document, "quality_profiles") || strings.Contains(document, "root_folders") || strings.Contains(document, "settings:") {
+		t.Errorf("export %v:\n%s", err, document)
 	}
 	if err := remote.Notify(t.Context(), music); err != nil {
 		t.Errorf("notify: %v", err)

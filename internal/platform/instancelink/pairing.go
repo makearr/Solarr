@@ -188,3 +188,23 @@ type WatchPage struct {
 
 // ErrNoAccount is a user of another instance that is not known here.
 var ErrNoAccount = errors.New("instancelink: no such user of the instance")
+
+// SyncCounts is what a library sync pass did with the works it looked at.
+type SyncCounts struct {
+	At                                          time.Time
+	Added, Updated, Declined, Ambiguous, Failed int
+	NoIDs, Removed                              int
+}
+
+// Counters is what this instance took from one other: metadata answers since the start, and the files fetched.
+type Counters struct{ MetadataAnswered, FilesFetched, BytesFetched int64 }
+
+// Unreachable is an active pairing that has not worked for a while.
+type Unreachable struct {
+	PeerID       int64
+	Since        time.Time
+	Incompatible bool
+}
+
+// Pair names one linked pair of libraries.
+type Pair struct{ PeerID, CategoryID, PeerCategoryID int64 }

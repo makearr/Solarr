@@ -32,14 +32,10 @@ func (s *Service) Notified(peerID int64) {
 }
 
 // SyncCounts is what a library sync pass did with the works it looked at.
-type SyncCounts struct {
-	At                                          time.Time
-	Added, Updated, Declined, Ambiguous, Failed int
-	NoIDs, Removed                              int
-}
+type SyncCounts = instancelink.SyncCounts
 
 // Pair names one linked pair of libraries.
-type Pair struct{ PeerID, CategoryID, PeerCategoryID int64 }
+type Pair = instancelink.Pair
 
 type syncReports struct {
 	mu   sync.Mutex
@@ -95,4 +91,48 @@ func (s *Service) PeerDownloads(peerID int64) bool {
 // its files come over, and either this side cannot download or the pair prefers the other one.
 func LeftToPeer(acquire settings.PeerAcquire, takesFiles, selfCanDownload, peerDownloads bool) bool {
 	return takesFiles && peerDownloads && (!selfCanDownload || acquire == settings.PeerAcquirePeer)
+}
+
+// longOffline is how long a peer may be away before the health page says so.
+const longOffline = 24 * time.Hour
+
+func troubles(online, incompatible bool, silent time.Duration) bool {
+	return incompatible || (!online && silent > longOffline)
+}
+
+// Troubled lists active pairings that are incompatible, or have not answered for a day, counted from the start where
+// they have not answered since.
+func (s *Service) Troubled() []instancelink.Unreachable {
+	var troubled []instancelink.Unreachable
+	for _, peer := range s.snapshot().Peers() {
+		if peer.State != settings.PeerActive {
+			continue
+		}
+		s.mu.Lock()
+		state := s.stateLocked(peer.ID)
+		online, incompatible, last := s.onlineLocked(state), state.incompatible, state.lastOK
+		s.mu.Unlock()
+		if last.IsZero() {
+			last = s.started
+		}
+		if troubles(online, incompatible, s.config.Clock.Since(last)) {
+			troubled = append(troubled, instancelink.Unreachable{PeerID: peer.ID, Since: last, Incompatible: incompatible})
+		}
+	}
+	return troubled
+}
+
+// Counters is what was taken from one peer.
+func (s *Service) Counters(ctx context.Context, peerID int64) (instancelink.Counters, error) {
+	files, bytes, err := s.config.Catalog.Fetched(ctx, peerID)
+	return instancelink.Counters{MetadataAnswered: s.Borrowed(peerID).Answered, FilesFetched: files, BytesFetched: bytes}, err
+}
+
+// Export asks a peer for the settings a migration may take over.
+func (s *Service) Export(ctx context.Context, peerID int64) (document string, err error) {
+	err = s.Call(ctx, peerID, func(ctx context.Context, remote Remote) error {
+		document, err = remote.Export(ctx)
+		return err
+	})
+	return document, err
 }

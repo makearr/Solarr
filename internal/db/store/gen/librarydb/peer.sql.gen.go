@@ -1072,6 +1072,22 @@ func (q *Queries) SetPeerWork(ctx context.Context, arg SetPeerWorkParams) error 
 	return err
 }
 
+const sumPeerFetched = `-- name: SumPeerFetched :one
+SELECT COUNT(*) AS files, CAST(COALESCE(SUM(size_bytes), 0) AS INTEGER) AS bytes FROM peer_fetch WHERE peer_id = ? AND state = 'done'
+`
+
+type SumPeerFetchedRow struct {
+	Files int64
+	Bytes int64
+}
+
+func (q *Queries) SumPeerFetched(ctx context.Context, peerID int64) (SumPeerFetchedRow, error) {
+	row := q.db.QueryRowContext(ctx, sumPeerFetched, peerID)
+	var i SumPeerFetchedRow
+	err := row.Scan(&i.Files, &i.Bytes)
+	return i, err
+}
+
 const unmarkFollowedRemoval = `-- name: UnmarkFollowedRemoval :exec
 UPDATE work_gone SET by_person = 0 WHERE by_person = 1 AND seq > ?1
 `

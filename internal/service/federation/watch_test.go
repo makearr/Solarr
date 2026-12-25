@@ -3,6 +3,7 @@ package federation
 import (
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
@@ -19,5 +20,22 @@ func TestMapAccounts(t *testing.T) {
 	}
 	if got := MapAccounts(9, theirs, stored, ours); !reflect.DeepEqual(got, want) {
 		t.Fatalf("mapped %+v", got)
+	}
+}
+
+func TestTroubles(t *testing.T) {
+	for name, one := range map[string]struct {
+		online, incompatible bool
+		silent               time.Duration
+		want                 bool
+	}{
+		"answering":        {true, false, 0, false},
+		"away briefly":     {false, false, longOffline, false},
+		"away for a day":   {false, false, longOffline + time.Second, true},
+		"another protocol": {false, true, 0, true},
+	} {
+		if got := troubles(one.online, one.incompatible, one.silent); got != one.want {
+			t.Errorf("%s: %v", name, got)
+		}
 	}
 }

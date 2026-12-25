@@ -85,6 +85,12 @@ both started the same one at the same moment, the instance whose id sorts lower 
 
 An instance that is off or slow is not waited for. A search you start yourself is never held back.
 
+## Migrating from an instance
+
+In an active instance's details, "Migrate from this instance" links the chosen libraries (to one here, or a new one like
+theirs) to take every title and file, and on request copies quality and language settings (same names are overwritten).
+Accounts, keys, connections, naming and paths are not copied. A new library needs a folder before files can arrive.
+
 ## Watch state
 
 With "Watch state" on for the instance (on both sides) and on a pair, what users played there is taken over for the users

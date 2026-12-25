@@ -827,6 +827,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/federation/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The quality and language settings, as a settings document. No accounts, keys, paths or addresses. */
+        get: operations["exportFederationSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/federation/users": {
         parameters: {
             query?: never;
@@ -1008,6 +1025,23 @@ export interface paths {
         /** Says who a user of the other instance is here. Administrator only. */
         put: operations["setPeerUser"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/peers/{id}/migrate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Takes over libraries of the other instance, and optionally its quality and language settings. Administrator only. */
+        post: operations["migratePeer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11885,6 +11919,9 @@ export interface components {
                 [key: string]: string;
             };
         };
+        FederationExport: {
+            document: string;
+        };
         FederationUsers: {
             users: components["schemas"]["FederationUser"][];
         };
@@ -12017,6 +12054,31 @@ export interface components {
             /** @enum {string} */
             acquire: "either" | "me" | "peer";
             sync_watch: boolean;
+            last_sync?: components["schemas"]["PeerSync"];
+        };
+        PeerMigration: {
+            settings: boolean;
+            libraries: components["schemas"]["PeerMigrationLibrary"][];
+        };
+        PeerMigrationLibrary: {
+            /** Format: int64 */
+            library_id: number;
+            /**
+             * Format: int64
+             * @description The library here; 0 creates one like theirs.
+             */
+            category_id: number;
+        };
+        PeerSync: {
+            /** Format: date-time */
+            at: string;
+            added: number;
+            updated: number;
+            removed: number;
+            declined: number;
+            ambiguous: number;
+            no_ids: number;
+            failed: number;
         };
         PeerUser: {
             /** Format: int64 */
@@ -12098,6 +12160,15 @@ export interface components {
             fetch_limit_kbps?: number;
         };
         Peer: {
+            /**
+             * Format: int64
+             * @description Metadata answers taken since the start.
+             */
+            metadata_answered?: number;
+            /** Format: int64 */
+            files_fetched?: number;
+            /** Format: int64 */
+            bytes_fetched?: number;
             /** @description Removals of this instance waiting for a decision here. */
             held_removals?: components["schemas"]["PeerHeldRemovals"][];
             /** Format: int64 */
@@ -19836,6 +19907,28 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    exportFederationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationExport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
     listFederationUsers: {
         parameters: {
             query?: never;
@@ -20111,6 +20204,34 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    migratePeer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeerMigration"];
+            };
+        };
+        responses: {
+            /** @description Linked; the sync pass takes it from here. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
         };
     };
     detectPeer: {

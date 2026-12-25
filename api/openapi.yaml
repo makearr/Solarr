@@ -990,6 +990,20 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /federation/export:
+    get:
+      operationId: exportFederationSettings
+      tags: [federation]
+      summary: The quality and language settings, as a settings document. No accounts, keys, paths or addresses.
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationExport" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /federation/users:
     get:
       operationId: listFederationUsers
@@ -1170,6 +1184,25 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}/migrate:
+    post:
+      operationId: migratePeer
+      tags: [peers]
+      summary: Takes over libraries of the other instance, and optionally its quality and language settings. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PeerMigration" }
+      responses:
+        "202": { description: Linked; the sync pass takes it from here. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
 
   /peers/{id}/detect:
     post:
@@ -16543,6 +16576,11 @@ components:
       properties:
         seq: { type: integer, format: int64 }
         external_ids: { type: object, additionalProperties: { type: string } }
+    FederationExport:
+      type: object
+      required: [document]
+      properties:
+        document: { type: string }
     FederationUsers:
       type: object
       required: [users]
@@ -16682,6 +16720,36 @@ components:
         sync_removals: { type: boolean }
         acquire: { type: string, enum: [either, me, peer] }
         sync_watch: { type: boolean }
+        last_sync: { $ref: "#/components/schemas/PeerSync" }
+
+    PeerMigration:
+      type: object
+      required: [libraries, settings]
+      properties:
+        settings: { type: boolean }
+        libraries:
+          type: array
+          items: { $ref: "#/components/schemas/PeerMigrationLibrary" }
+
+    PeerMigrationLibrary:
+      type: object
+      required: [library_id, category_id]
+      properties:
+        library_id: { type: integer, format: int64 }
+        category_id: { type: integer, format: int64, description: The library here; 0 creates one like theirs. }
+
+    PeerSync:
+      type: object
+      required: [at, added, updated, removed, declined, ambiguous, no_ids, failed]
+      properties:
+        at: { type: string, format: date-time }
+        added: { type: integer }
+        updated: { type: integer }
+        removed: { type: integer }
+        declined: { type: integer }
+        ambiguous: { type: integer }
+        no_ids: { type: integer }
+        failed: { type: integer }
 
     PeerUser:
       type: object
@@ -16783,6 +16851,9 @@ components:
       required: [id, instance_id, name, url, state, online, incompatible, refused, accepts_changes, reverse, ip_mode, same_address,
         share_metadata, share_facts, fetch_files, sync_watch, fetch_limit_kbps]
       properties:
+        metadata_answered: { type: integer, format: int64, description: Metadata answers taken since the start. }
+        files_fetched: { type: integer, format: int64 }
+        bytes_fetched: { type: integer, format: int64 }
         held_removals: { type: array, items: { $ref: "#/components/schemas/PeerHeldRemovals" }, description: Removals of this instance waiting for a decision here. }
         id: { type: integer, format: int64 }
         instance_id: { type: string }

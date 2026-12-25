@@ -115,6 +115,9 @@ func (f peerFileFacts) picture(ctx context.Context, peerID, mediaObjectID int64,
 	if !found || contentType != artwork.ContentTypeOfPath("preview"+artwork.Ext()) {
 		return nil
 	}
+	if f.p.federation.Pace(peerID).Wait(ctx, len(data)) != nil {
+		return nil
+	}
 	return data
 }
 

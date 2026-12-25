@@ -43,6 +43,9 @@ type Federation interface {
 	Users() []instancelink.Account
 	Accounts(ctx context.Context, peerID int64) ([]settings.PeerUser, error)
 	SetAccount(ctx context.Context, peerID, peerUserID, userID int64) error
+	LastSync(pair instancelink.Pair) (instancelink.SyncCounts, bool)
+	Counters(ctx context.Context, peerID int64) (instancelink.Counters, error)
+	Export(ctx context.Context, peerID int64) (string, error)
 	HeldRemovals(ctx context.Context) ([]instancelink.HeldRemovals, error)
 	DecideRemovals(ctx context.Context, held instancelink.HeldRemovals, keep bool) (bool, error)
 }
@@ -163,6 +166,12 @@ func (s *Server) ListPeers(w http.ResponseWriter, r *http.Request) {
 	for _, peer := range s.auth.Settings.Snapshot().Peers() {
 		view := s.peerView(peer)
 		view.HeldRemovals = heldViews(peer.ID, held, links)
+		counters, err := s.federation.Counters(r.Context(), peer.ID)
+		if err != nil {
+			writeError(w, s.logger, err)
+			return
+		}
+		view.MetadataAnswered, view.FilesFetched, view.BytesFetched = &counters.MetadataAnswered, &counters.FilesFetched, &counters.BytesFetched
 		views = append(views, view)
 	}
 	writeJSON(w, s.logger, http.StatusOK, views)

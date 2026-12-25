@@ -574,3 +574,12 @@ func wrapWatch(categoryID int64, err error) error {
 	}
 	return nil
 }
+
+// Fetched counts the files taken from a peer.
+func (p Peers) Fetched(ctx context.Context, peerID int64) (files, bytes int64, err error) {
+	row, err := librarydb.New(p.store.Read()).SumPeerFetched(ctx, peerID)
+	if err != nil {
+		return 0, 0, fmt.Errorf("library: fetched from peer %d: %w", peerID, err)
+	}
+	return row.Files, row.Bytes, nil
+}

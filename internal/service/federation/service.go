@@ -55,6 +55,7 @@ type Remote interface {
 	Accounts(ctx context.Context) ([]instancelink.Account, error)
 	Watched(ctx context.Context, libraryID, since, after int64) (instancelink.WatchPage, error)
 	Notify(ctx context.Context, libraryID int64) error
+	Export(ctx context.Context) (string, error)
 }
 
 // Dialing is one way to reach a peer.
@@ -111,7 +112,9 @@ type Service struct {
 	// fetching counts the provider requests in flight by key, and borrowed what peers answered of this instance's questions.
 	fetching map[string]int
 	claimed  claims
-	reports  syncReports
+	// started stands in for the last answer of a peer not heard from since.
+	started time.Time
+	reports syncReports
 	// paces holds each peer's transfers to its speed limit.
 	paces    map[int64]*boundedio.Pace
 	borrowed map[int64]Borrowing
@@ -127,7 +130,7 @@ func New(config Config) *Service {
 		config.Changed = func(int64) {}
 	}
 	return &Service{config: config, peers: map[int64]*peerState{}, clients: map[clientKey]Remote{}, detected: map[int64]instancelink.Detection{},
-		fetching: map[string]int{}, borrowed: map[int64]Borrowing{}}
+		fetching: map[string]int{}, borrowed: map[int64]Borrowing{}, started: now(config.Clock)}
 }
 
 func (s *Service) snapshot() *settings.Snapshot { return s.config.Settings.Snapshot() }
@@ -329,4 +332,12 @@ func (s *Service) PeerFor(keyID int64, instanceID string) (settings.Peer, bool) 
 		return settings.Peer{}, false
 	}
 	return peer, true
+}
+
+// now is the zero time where a test wires no clock.
+func now(c clock.Clock) time.Time {
+	if c == nil {
+		return time.Time{}
+	}
+	return c.Now()
 }

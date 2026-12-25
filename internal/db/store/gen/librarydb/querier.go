@@ -2017,6 +2017,7 @@ type Querier interface {
 	// until one finishes, or an interrupted scan would look complete.
 	StartScan(ctx context.Context, arg StartScanParams) error
 	SuggestWorkMerge(ctx context.Context, arg SuggestWorkMergeParams) error
+	SumPeerFetched(ctx context.Context, peerID int64) (SumPeerFetchedRow, error)
 	// The global counterpart to RecycledBytesForRoot, for the config.max_bytes
 	// guard (section 10.8) -- a budget across every root, not one at a time.
 	SumRecycledBytes(ctx context.Context) (int64, error)

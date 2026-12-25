@@ -4,6 +4,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
+import { formatBytes } from "@/lib/format";
 import { t, type MessageKey } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
 import { PageHeader } from "@/ui/PageHeader";
@@ -140,13 +141,34 @@ function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
           ))}
         </fieldset>
       )}
+      {peer.state === "active" && peer.fetch_files && <SpeedLimit peer={peer} busy={change.isPending} onSave={(kbps) => change.mutate({ fetch_limit_kbps: kbps })} />}
+      {peer.state === "active" && !!(peer.metadata_answered || peer.files_fetched) && (
+        <span className="text-xs text-ink-muted">
+          {t("instances.counters", { metadata: peer.metadata_answered ?? 0, files: peer.files_fetched ?? 0, size: formatBytes(peer.bytes_fetched ?? 0) })}
+        </span>
+      )}
       {peer.state === "active" && (
         <div>
           <Button aria-expanded={detailed} onClick={() => setDetailed(!detailed)}>{t("instances.detail.open")}</Button>
         </div>
       )}
-      {peer.state === "active" && detailed && <PeerDetail peerId={peer.id} />}
+      {peer.state === "active" && detailed && <PeerDetail peerId={peer.id} name={peer.name} watch={peer.sync_watch} />}
     </li>
+  );
+}
+
+/** The limit is stored in kB/s and shown in MB/s; empty is no limit. */
+function SpeedLimit({ peer, busy, onSave }: { peer: Peer; busy: boolean; onSave: (kbps: number) => void }) {
+  const [value, setValue] = useState(peer.fetch_limit_kbps ? String(peer.fetch_limit_kbps / 1000) : "");
+  const kbps = Math.max(0, Math.round(Number(value || 0) * 1000));
+  return (
+    <form className="flex items-center gap-2 text-xs text-ink-muted" onSubmit={(event) => { event.preventDefault(); onSave(kbps); }}>
+      <label className="flex items-center gap-2">
+        {t("instances.speedLimit")}
+        <input className={inputStyle} type="number" min="0" step="0.1" value={value} placeholder={t("instances.speedLimit.none")} onChange={(event) => setValue(event.target.value)} />
+      </label>
+      <Button type="submit" disabled={busy || Number.isNaN(kbps) || kbps === peer.fetch_limit_kbps}>{t("instances.speedLimit.save")}</Button>
+    </form>
   );
 }
 

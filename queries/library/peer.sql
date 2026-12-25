@@ -178,3 +178,6 @@ SELECT peer_id, category_id, peer_category_id, works FROM peer_removal_hold WHER
 
 -- name: DeletePeerRemovalHoldsOfPeer :exec
 DELETE FROM peer_removal_hold WHERE peer_id = ?;
+
+-- name: SumPeerFetched :one
+SELECT COUNT(*) AS files, CAST(COALESCE(SUM(size_bytes), 0) AS INTEGER) AS bytes FROM peer_fetch WHERE peer_id = ? AND state = 'done';
