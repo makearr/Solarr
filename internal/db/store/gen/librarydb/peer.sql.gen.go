@@ -21,6 +21,15 @@ func (q *Queries) CountLibraryWorks(ctx context.Context, categoryID int64) (int6
 	return total, err
 }
 
+const deletePeerFetchesOfPeer = `-- name: DeletePeerFetchesOfPeer :exec
+DELETE FROM peer_fetch WHERE peer_id = ? AND state IN ('wanted', 'importing')
+`
+
+func (q *Queries) DeletePeerFetchesOfPeer(ctx context.Context, peerID int64) error {
+	_, err := q.db.ExecContext(ctx, deletePeerFetchesOfPeer, peerID)
+	return err
+}
+
 const deletePeerWait = `-- name: DeletePeerWait :exec
 DELETE FROM peer_wait WHERE desired_item_id = ?
 `
@@ -73,6 +82,38 @@ func (q *Queries) GetPeerWait(ctx context.Context, desiredItemID int64) (PeerWai
 		&i.Since,
 	)
 	return i, err
+}
+
+const insertPeerFetch = `-- name: InsertPeerFetch :exec
+INSERT INTO peer_fetch (desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, created_at, updated_at)
+VALUES (?1, ?2, ?3, ?4, ?5,
+        ?6, ?7, 'wanted', ?8, ?8)
+ON CONFLICT (desired_item_id, size_bytes, quick_hash) DO NOTHING
+`
+
+type InsertPeerFetchParams struct {
+	DesiredItemID     int64
+	PeerID            int64
+	PeerMediaObjectID int64
+	PeerRootID        int64
+	RelPath           string
+	SizeBytes         int64
+	QuickHash         string
+	At                int64
+}
+
+func (q *Queries) InsertPeerFetch(ctx context.Context, arg InsertPeerFetchParams) error {
+	_, err := q.db.ExecContext(ctx, insertPeerFetch,
+		arg.DesiredItemID,
+		arg.PeerID,
+		arg.PeerMediaObjectID,
+		arg.PeerRootID,
+		arg.RelPath,
+		arg.SizeBytes,
+		arg.QuickHash,
+		arg.At,
+	)
+	return err
 }
 
 const listFileFacts = `-- name: ListFileFacts :many
@@ -171,6 +212,38 @@ func (q *Queries) ListFileKeys(ctx context.Context, ids any) ([]ListFileKeysRow,
 	return items, nil
 }
 
+const listItemsWithImportingFetches = `-- name: ListItemsWithImportingFetches :many
+SELECT DISTINCT desired_item_id FROM peer_fetch WHERE state = 'importing' AND desired_item_id > ?1 ORDER BY desired_item_id LIMIT ?2
+`
+
+type ListItemsWithImportingFetchesParams struct {
+	AfterID int64
+	Page    int64
+}
+
+func (q *Queries) ListItemsWithImportingFetches(ctx context.Context, arg ListItemsWithImportingFetchesParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listItemsWithImportingFetches, arg.AfterID, arg.Page)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var desired_item_id int64
+		if err := rows.Scan(&desired_item_id); err != nil {
+			return nil, err
+		}
+		items = append(items, desired_item_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLibrariesOfWorks = `-- name: ListLibrariesOfWorks :many
 SELECT DISTINCT work_id, category_id FROM desired_item WHERE work_id IN (SELECT value FROM json_each(?1))
 `
@@ -230,20 +303,64 @@ func (q *Queries) ListLibraryWorkIDs(ctx context.Context, categoryID int64) ([]i
 	return items, nil
 }
 
+const listPeerFetches = `-- name: ListPeerFetches :many
+SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at
+FROM peer_fetch WHERE desired_item_id = ? ORDER BY id
+`
+
+func (q *Queries) ListPeerFetches(ctx context.Context, desiredItemID int64) ([]PeerFetch, error) {
+	rows, err := q.db.QueryContext(ctx, listPeerFetches, desiredItemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PeerFetch{}
+	for rows.Next() {
+		var i PeerFetch
+		if err := rows.Scan(
+			&i.ID,
+			&i.DesiredItemID,
+			&i.PeerID,
+			&i.PeerMediaObjectID,
+			&i.PeerRootID,
+			&i.RelPath,
+			&i.SizeBytes,
+			&i.QuickHash,
+			&i.State,
+			&i.Attempts,
+			&i.LastError,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPeerItemFiles = `-- name: ListPeerItemFiles :many
-SELECT o.id, o.size_bytes, o.quick_hash, f.media_ref
+SELECT o.id, o.size_bytes, o.quick_hash, f.media_ref, lp.root_folder_id, lp.rel_path
 FROM desired_item_file f
 JOIN media_object o ON o.id = f.media_object_id
+JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
 WHERE f.desired_item_id = ?1 AND f.role = 'primary'
-  AND EXISTS (SELECT 1 FROM library_path lp WHERE lp.media_object_id = o.id AND lp.missing_since IS NULL)
 ORDER BY o.id, f.media_ref
 `
 
 type ListPeerItemFilesRow struct {
-	ID        int64
-	SizeBytes int64
-	QuickHash string
-	MediaRef  string
+	ID           int64
+	SizeBytes    int64
+	QuickHash    string
+	MediaRef     string
+	RootFolderID int64
+	RelPath      string
 }
 
 func (q *Queries) ListPeerItemFiles(ctx context.Context, desiredItemID int64) ([]ListPeerItemFilesRow, error) {
@@ -260,6 +377,8 @@ func (q *Queries) ListPeerItemFiles(ctx context.Context, desiredItemID int64) ([
 			&i.SizeBytes,
 			&i.QuickHash,
 			&i.MediaRef,
+			&i.RootFolderID,
+			&i.RelPath,
 		); err != nil {
 			return nil, err
 		}
@@ -366,6 +485,29 @@ func (q *Queries) PeerWantedItem(ctx context.Context, id int64) (PeerWantedItemR
 		&i.State,
 	)
 	return i, err
+}
+
+const setPeerFetchState = `-- name: SetPeerFetchState :exec
+UPDATE peer_fetch SET state = ?1, attempts = attempts + ?2, last_error = ?3, updated_at = ?4 WHERE id = ?5
+`
+
+type SetPeerFetchStateParams struct {
+	State     string
+	Tried     int64
+	LastError string
+	At        int64
+	ID        int64
+}
+
+func (q *Queries) SetPeerFetchState(ctx context.Context, arg SetPeerFetchStateParams) error {
+	_, err := q.db.ExecContext(ctx, setPeerFetchState,
+		arg.State,
+		arg.Tried,
+		arg.LastError,
+		arg.At,
+		arg.ID,
+	)
+	return err
 }
 
 const setPeerWait = `-- name: SetPeerWait :exec

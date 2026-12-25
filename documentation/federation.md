@@ -84,3 +84,19 @@ item's page says which instance. Just before a release is sent to a download cli
 both started the same one at the same moment, the instance whose id sorts lower goes on.
 
 An instance that is off or slow is not waited for. A search you start yourself is never held back.
+
+## Taking a file from another instance
+
+When an instance that shares files already has what a wanted item lacks, Solarr takes it from there instead of
+searching the indexers; no download client is involved.
+
+- A file in a folder both instances see is used where it is: already in one of the library's own folders, that folder is
+  scanned again; elsewhere it is linked (or copied) and imported.
+- Anything else is downloaded into `.solarr-recycle/.federation/` of the library's first folder, carries on after a cut
+  connection, and is accepted only with the size and content hash the other instance stated. Then it is imported like any
+  download, so the library's quality rules apply to it.
+- A file that cannot be had in three tries, or that the import refuses, is not asked for again, and the item goes back
+  to the indexers. The pair's speed limit applies to these transfers.
+
+The other instance hands out only files of libraries the calling instance's key may read, and only while file fetching
+is on for that pair.

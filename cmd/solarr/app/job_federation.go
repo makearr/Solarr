@@ -156,7 +156,7 @@ type federationPresenceJob struct{ p *process }
 
 func (j federationPresenceJob) Run(ctx context.Context, _ jobs.Job) error {
 	j.p.federation.Presence(ctx)
-	return nil
+	return j.p.finishPeerFetches(ctx)
 }
 
 func (p *process) registerFederationJobs(registry *jobs.Registry, executor *jobs.Executor) error {
@@ -164,6 +164,10 @@ func (p *process) registerFederationJobs(registry *jobs.Registry, executor *jobs
 		return err
 	}
 	executor.Handle(federationPresenceJobType, federationPresenceJob{p: p})
+	if err := registry.Register(peerFetchDefinition); err != nil {
+		return err
+	}
+	executor.Handle(peerFetchJobType, peerFetchJob{p: p})
 	return nil
 }
 

@@ -111,7 +111,10 @@ type Item struct {
 type HeldFile struct {
 	MediaObjectID int64
 	FileKey
-	Parts []string
+	// RootFolderID and RelPath are where the holder has it, so a shared folder is used instead of a transfer.
+	RootFolderID int64
+	RelPath      string
+	Parts        []string
 }
 
 // Having is what an instance has of one item and is getting of it.

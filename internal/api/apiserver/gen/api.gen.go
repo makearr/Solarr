@@ -9079,7 +9079,11 @@ type FederationHeldFile struct {
 	MediaObjectId int64    `json:"media_object_id"`
 	Parts         []string `json:"parts"`
 	QuickHash     string   `json:"quick_hash"`
-	Size          int64    `json:"size"`
+
+	// RelPath Below that root folder, for a shared folder.
+	RelPath      string `json:"rel_path"`
+	RootFolderId int64  `json:"root_folder_id"`
+	Size         int64  `json:"size"`
 }
 
 // FederationHello defines model for FederationHello.
@@ -19596,6 +19600,9 @@ type ServerInterface interface {
 	// LookupFederationFacts What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
 	// (POST /federation/facts)
 	LookupFederationFacts(w http.ResponseWriter, r *http.Request)
+	// GetFederationFile A file's bytes for a paired instance, resumable by Range; its size and quick hash are in the X-Solarr headers.
+	// (GET /federation/files/{id})
+	GetFederationFile(w http.ResponseWriter, r *http.Request, id int64)
 	// LookupFederationHave What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
 	// (POST /federation/have)
 	LookupFederationHave(w http.ResponseWriter, r *http.Request)
@@ -21893,6 +21900,12 @@ func (_ Unimplemented) AcceptFederationPairing(w http.ResponseWriter, r *http.Re
 // LookupFederationFacts What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
 // (POST /federation/facts)
 func (_ Unimplemented) LookupFederationFacts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFederationFile A file's bytes for a paired instance, resumable by Range; its size and quick hash are in the X-Solarr headers.
+// (GET /federation/files/{id})
+func (_ Unimplemented) GetFederationFile(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28508,6 +28521,32 @@ func (siw *ServerInterfaceWrapper) LookupFederationFacts(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.LookupFederationFacts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFederationFile operation middleware
+func (siw *ServerInterfaceWrapper) GetFederationFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFederationFile(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42518,6 +42557,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/federation/have", wrapper.LookupFederationHave)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/files/{id}", wrapper.GetFederationFile)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/federation/facts", wrapper.LookupFederationFacts)

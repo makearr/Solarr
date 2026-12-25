@@ -410,6 +410,7 @@ type Querier interface {
 	// A move job that finished or was cancelled long ago; its items and plan go with it.
 	DeleteOldMoveJobs(ctx context.Context, arg DeleteOldMoveJobsParams) (int64, error)
 	DeleteOrphanRecommendations(ctx context.Context, arg DeleteOrphanRecommendationsParams) error
+	DeletePeerFetchesOfPeer(ctx context.Context, peerID int64) error
 	DeletePeerWait(ctx context.Context, desiredItemID int64) error
 	DeletePeerWaitsOfPeer(ctx context.Context, peerID int64) error
 	// What the library keeps about paired instances.
@@ -748,6 +749,7 @@ type Querier interface {
 	InsertMoveItem(ctx context.Context, arg InsertMoveItemParams) error
 	InsertMoveItemCompanion(ctx context.Context, arg InsertMoveItemCompanionParams) error
 	InsertPackItem(ctx context.Context, arg InsertPackItemParams) error
+	InsertPeerFetch(ctx context.Context, arg InsertPeerFetchParams) error
 	InsertSubtitleTrack(ctx context.Context, arg InsertSubtitleTrackParams) error
 	InsertTagWrite(ctx context.Context, arg InsertTagWriteParams) error
 	InsertTranscodeCopy(ctx context.Context, arg InsertTranscodeCopyParams) error
@@ -1076,6 +1078,7 @@ type Querier interface {
 	ListInheritedReleaseFilters(ctx context.Context, arg ListInheritedReleaseFiltersParams) ([]SubjectReleaseFilter, error)
 	// The SET items of works without timed parts whose release-day stamp is missing or has passed, for a re-count.
 	ListItemsAwaitingRelease(ctx context.Context, arg ListItemsAwaitingReleaseParams) ([]ListItemsAwaitingReleaseRow, error)
+	ListItemsWithImportingFetches(ctx context.Context, arg ListItemsWithImportingFetchesParams) ([]int64, error)
 	// The SET items of works with a monitored part whose time or day is recent or still ahead: what a
 	// season owes may change, or have changed, without anything being written to it.
 	ListItemsWithPartsComingOut(ctx context.Context, arg ListItemsWithPartsComingOutParams) ([]ListItemsWithPartsComingOutRow, error)
@@ -1181,6 +1184,7 @@ type Querier interface {
 	// A vanished path is MISSING, not deleted, until the root is confirmed online
 	// (section 10.4), so the scan lists a root rather than removing from it.
 	ListPathsInRoot(ctx context.Context, arg ListPathsInRootParams) ([]LibraryPath, error)
+	ListPeerFetches(ctx context.Context, desiredItemID int64) ([]PeerFetch, error)
 	ListPeerItemFiles(ctx context.Context, desiredItemID int64) ([]ListPeerItemFilesRow, error)
 	ListPeerItems(ctx context.Context, arg ListPeerItemsParams) ([]int64, error)
 	// The folders of imports that may still be read: unfinished, failed and not dismissed, or with units waiting in Review.
@@ -1924,6 +1928,7 @@ type Querier interface {
 	SetOrganisationMonitored(ctx context.Context, arg SetOrganisationMonitoredParams) error
 	SetOshash(ctx context.Context, arg SetOshashParams) error
 	SetPartRef(ctx context.Context, arg SetPartRefParams) error
+	SetPeerFetchState(ctx context.Context, arg SetPeerFetchStateParams) error
 	SetPeerWait(ctx context.Context, arg SetPeerWaitParams) error
 	SetPersonBiography(ctx context.Context, arg SetPersonBiographyParams) error
 	SetPersonGender(ctx context.Context, arg SetPersonGenderParams) error

@@ -904,6 +904,22 @@ type PartCoverage struct {
 	Source         string
 }
 
+type PeerFetch struct {
+	ID                int64
+	DesiredItemID     int64
+	PeerID            int64
+	PeerMediaObjectID int64
+	PeerRootID        int64
+	RelPath           string
+	SizeBytes         int64
+	QuickHash         string
+	State             string
+	Attempts          int64
+	LastError         string
+	CreatedAt         int64
+	UpdatedAt         int64
+}
+
 type PeerWait struct {
 	DesiredItemID int64
 	PeerID        int64

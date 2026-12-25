@@ -39,6 +39,14 @@ func (g Guarded) Create(path string) (io.WriteCloser, error) {
 	return g.FS.Create(path)
 }
 
+// Append refuses a write under a read-only path.
+func (g Guarded) Append(path string) (io.WriteCloser, error) {
+	if err := g.refuse("create", path); err != nil {
+		return nil, err
+	}
+	return g.FS.Append(path)
+}
+
 // CreateSecret refuses a write under a read-only path.
 func (g Guarded) CreateSecret(path string) (io.WriteCloser, error) {
 	if err := g.refuse("create", path); err != nil {

@@ -725,3 +725,23 @@ CREATE TABLE peer_wait (
   reason          TEXT    NOT NULL CHECK (reason IN ('peer_acquiring', 'peer_preferred')),
   since           INTEGER NOT NULL
 );
+
+-- A file a wanted item is being given from a paired instance. A row that is done or failed keeps the same bytes from
+-- being fetched for the item again.
+CREATE TABLE peer_fetch (
+  id                   INTEGER PRIMARY KEY,
+  desired_item_id      INTEGER NOT NULL REFERENCES desired_item(id) ON DELETE CASCADE,
+  peer_id              INTEGER NOT NULL,
+  peer_media_object_id INTEGER NOT NULL,
+  peer_root_id         INTEGER NOT NULL,
+  rel_path             TEXT    NOT NULL,
+  size_bytes           INTEGER NOT NULL,
+  quick_hash           TEXT    NOT NULL,
+  state                TEXT    NOT NULL CHECK (state IN ('wanted', 'importing', 'done', 'failed')),
+  attempts             INTEGER NOT NULL DEFAULT 0,
+  last_error           TEXT    NOT NULL DEFAULT '',
+  created_at           INTEGER NOT NULL,
+  updated_at           INTEGER NOT NULL,
+  UNIQUE (desired_item_id, size_bytes, quick_hash)
+);
+CREATE INDEX peer_fetch_open ON peer_fetch(state, desired_item_id) WHERE state IN ('wanted', 'importing');

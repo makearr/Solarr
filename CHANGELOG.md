@@ -6,6 +6,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 ## Unreleased
 
 - Where providers disagree about a title, the provider order of its library now decides (after a value you set), no longer the newest answer: a higher provider keeps its say when a lower one answered later. Existing titles are re-read once after the update.
+- A missing item a paired instance already has is taken from there, over the network or through a shared folder, without any download client.
 - Paired instances do not download the same thing twice: an item another instance is downloading is not searched here, and its page says so.
 - Paired instances share what they computed of the same files: video phashes, preview pictures and audio fingerprints are taken over instead of read again.
 - Solarr instances can be paired (Connections > Instances, advanced settings): request, approve and switch off per instance what is shared; one side behind a router is enough. An instance can be read-only for the others (Settings > General). Paired instances behind the same public address split each metadata provider's pace between them. Their folders are found on this machine where they are the same ones, and libraries can be linked, with suggestions. A paired instance's cached provider answers are used before asking the provider again.

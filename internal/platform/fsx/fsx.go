@@ -65,6 +65,9 @@ type FS interface {
 	Open(path string) (File, error)
 	Create(path string) (io.WriteCloser, error)
 
+	// Append opens a file to add to its end, creating it when missing, so an interrupted transfer carries on.
+	Append(path string) (io.WriteCloser, error)
+
 	// CreateSecret is Create for a credential. A separate method, not a mode
 	// argument, so the restricted case is named at every call site.
 	CreateSecret(path string) (io.WriteCloser, error)

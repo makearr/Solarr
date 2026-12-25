@@ -320,7 +320,11 @@ type FederationHeldFile struct {
 	MediaObjectId int64    `json:"media_object_id"`
 	Parts         []string `json:"parts"`
 	QuickHash     string   `json:"quick_hash"`
-	Size          int64    `json:"size"`
+
+	// RelPath Below that root folder, for a shared folder.
+	RelPath      string `json:"rel_path"`
+	RootFolderId int64  `json:"root_folder_id"`
+	Size         int64  `json:"size"`
 }
 
 // FederationHello defines model for FederationHello.
@@ -786,6 +790,11 @@ type ClientInterface interface {
 	// Corresponds with POST /federation/facts (the `LookupFederationFacts` operationId).
 	LookupFederationFacts(ctx context.Context, body LookupFederationFactsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetFederationFile A file's bytes for a paired instance, resumable by Range; its size and quick hash are in the X-Solarr headers.
+	//
+	// Corresponds with GET /federation/files/{id} (the `GetFederationFile` operationId).
+	GetFederationFile(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// LookupFederationHaveWithBody What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
 	//
 	// Takes any type of body and a specified content type.
@@ -1025,6 +1034,21 @@ func (c *Client) LookupFederationFactsWithBody(ctx context.Context, contentType 
 // Corresponds with POST /federation/facts (the `LookupFederationFacts` operationId).
 func (c *Client) LookupFederationFacts(ctx context.Context, body LookupFederationFactsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewLookupFederationFactsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetFederationFile A file's bytes for a paired instance, resumable by Range; its size and quick hash are in the X-Solarr headers.
+//
+// Corresponds with GET /federation/files/{id} (the `GetFederationFile` operationId).
+func (c *Client) GetFederationFile(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFederationFileRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -1607,6 +1631,40 @@ func NewLookupFederationFactsRequestWithBody(server string, contentType string, 
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetFederationFileRequest constructs an http.Request for the GetFederationFile method
+func NewGetFederationFileRequest(server string, id int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/files/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -2562,6 +2620,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /federation/facts (the `LookupFederationFacts` operationId).
 	LookupFederationFactsWithResponse(ctx context.Context, body LookupFederationFactsJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupFederationFactsResponse, error)
 
+	// GetFederationFileWithResponse A file's bytes for a paired instance, resumable by Range; its size and quick hash are in the X-Solarr headers.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /federation/files/{id} (the `GetFederationFile` operationId).
+	GetFederationFileWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*GetFederationFileResponse, error)
+
 	// LookupFederationHaveWithBodyWithResponse What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -2884,6 +2949,61 @@ func (r LookupFederationFactsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r LookupFederationFactsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetFederationFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetFederationFileResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetFederationFileResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetFederationFileResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFederationFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFederationFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFederationFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFederationFileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -4197,6 +4317,19 @@ func (c *ClientWithResponses) LookupFederationFactsWithResponse(ctx context.Cont
 	return ParseLookupFederationFactsResponse(rsp)
 }
 
+// GetFederationFileWithResponse A file's bytes for a paired instance, resumable by Range; its size and quick hash are in the X-Solarr headers.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /federation/files/{id} (the `GetFederationFile` operationId).
+func (c *ClientWithResponses) GetFederationFileWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*GetFederationFileResponse, error) {
+	rsp, err := c.GetFederationFile(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFederationFileResponse(rsp)
+}
+
 // LookupFederationHaveWithBodyWithResponse What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -4677,6 +4810,49 @@ func ParseLookupFederationFactsResponse(rsp *http.Response) (*LookupFederationFa
 			return nil, err
 		}
 		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetFederationFileResponse parses an HTTP response from a GetFederationFileWithResponse call
+func ParseGetFederationFileResponse(rsp *http.Response) (*GetFederationFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFederationFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 206:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	}
 

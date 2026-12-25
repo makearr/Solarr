@@ -879,6 +879,24 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /federation/files/{id}:
+    get:
+      operationId: getFederationFile
+      tags: [federation]
+      summary: A file's bytes for a paired instance, resumable by Range; its size and quick hash are in the X-Solarr headers.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The file.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "206": { description: The part asked for. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /federation/facts:
     post:
       operationId: lookupFederationFacts
@@ -16249,12 +16267,14 @@ components:
           items: { $ref: "#/components/schemas/FederationItem" }
     FederationHeldFile:
       type: object
-      required: [media_object_id, size, quick_hash, parts]
+      required: [media_object_id, size, quick_hash, parts, root_folder_id, rel_path]
       properties:
         media_object_id: { type: integer, format: int64 }
         size: { type: integer, format: int64 }
         quick_hash: { type: string }
         parts: { type: array, items: { type: string } }
+        root_folder_id: { type: integer, format: int64 }
+        rel_path: { type: string, description: "Below that root folder, for a shared folder." }
     FederationHaveItem:
       type: object
       required: [files, getting_whole, getting_parts]
@@ -21303,7 +21323,7 @@ components:
       properties:
         id: { type: integer, format: int64 }
         source_path: { type: string }
-        origin: { type: string, enum: [manual, acquisition, watched, adoption] }
+        origin: { type: string, enum: [manual, acquisition, watched, adoption, peer] }
         category_id: { type: integer, format: int64 }
         state:
           type: string

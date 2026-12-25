@@ -423,9 +423,28 @@ func (s *Server) LookupFederationHave(w http.ResponseWriter, r *http.Request) {
 		view.GettingParts = append(view.GettingParts, one.GettingParts...)
 		for _, file := range one.Files {
 			parts := append([]string{}, file.Parts...)
-			view.Files = append(view.Files, gen.FederationHeldFile{MediaObjectId: file.MediaObjectID, Size: file.Size, QuickHash: file.QuickHash, Parts: parts})
+			view.Files = append(view.Files, gen.FederationHeldFile{MediaObjectId: file.MediaObjectID, Size: file.Size, QuickHash: file.QuickHash, Parts: parts,
+				RootFolderId: file.RootFolderID, RelPath: file.RelPath})
 		}
 		answer.Items[at] = view
 	}
 	writeJSON(w, s.logger, http.StatusOK, answer)
+}
+
+// GetFederationFile sends a file of a library the calling instance's key may read.
+func (s *Server) GetFederationFile(w http.ResponseWriter, r *http.Request, id int64) {
+	peer, ok := s.pairedAccess(w, r)
+	if !ok {
+		return
+	}
+	if !peer.FetchFiles {
+		writeProblem(w, s.logger, http.StatusForbidden, TypeForbidden, "Forbidden", "files are not shared with this instance")
+		return
+	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	s.serveLibraryFile(w, r, id, access)
 }

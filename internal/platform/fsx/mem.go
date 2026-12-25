@@ -237,6 +237,21 @@ func (m *Mem) Create(path string) (io.WriteCloser, error) {
 	return &memWriter{content: node.content}, nil
 }
 
+// Append opens a file to add to its end.
+func (m *Mem) Append(path string) (io.WriteCloser, error) {
+	m.mu.RLock()
+	resolved, err := m.resolveLocked(path, 0)
+	var content *memContent
+	if node, found := m.nodes[resolved]; err == nil && found && !node.isDir && !m.writeDenied[filepath.Dir(resolved)] {
+		content = node.content
+	}
+	m.mu.RUnlock()
+	if content != nil {
+		return &memWriter{content: content}, nil
+	}
+	return m.Create(path)
+}
+
 // CreateSecret mirrors Create with the restricted mode, so the conformance
 // suite can assert it on both implementations.
 func (m *Mem) CreateSecret(path string) (io.WriteCloser, error) {

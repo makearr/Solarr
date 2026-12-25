@@ -60,6 +60,11 @@ func (OS) Create(path string) (io.WriteCloser, error) {
 	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, filePerm)
 }
 
+// Append opens a file to add to its end.
+func (OS) Append(path string) (io.WriteCloser, error) {
+	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, filePerm)
+}
+
 // Created restricted, never chmod-ed after: that would leave a window open
 // exactly while the file holds the key.
 func (OS) CreateSecret(path string) (io.WriteCloser, error) {

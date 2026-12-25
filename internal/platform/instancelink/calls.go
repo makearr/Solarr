@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 
 	"github.com/makearr/Solarr/internal/api/apiclient/gen"
 	"github.com/makearr/Solarr/internal/platform/httpx"
@@ -184,9 +185,35 @@ func (c *Client) Have(ctx context.Context, items []Item) ([]Having, error) {
 	for at, one := range answer.JSON200.Items {
 		have := Having{GettingWhole: one.GettingWhole, GettingParts: one.GettingParts}
 		for _, file := range one.Files {
-			have.Files = append(have.Files, HeldFile{MediaObjectID: file.MediaObjectId, FileKey: FileKey{Size: file.Size, QuickHash: file.QuickHash}, Parts: file.Parts})
+			have.Files = append(have.Files, HeldFile{MediaObjectID: file.MediaObjectId, FileKey: FileKey{Size: file.Size, QuickHash: file.QuickHash},
+				RootFolderID: file.RootFolderId, RelPath: file.RelPath, Parts: file.Parts})
 		}
 		having[at] = have
 	}
 	return having, nil
+}
+
+// File opens a file there from byte from on; the body is the caller's to close.
+func (c *Client) File(ctx context.Context, mediaObjectID, from int64) (Incoming, error) {
+	var editors []gen.RequestEditorFn
+	if from > 0 {
+		editors = append(editors, func(_ context.Context, request *http.Request) error {
+			request.Header.Set("Range", "bytes="+strconv.FormatInt(from, 10)+"-")
+			return nil
+		})
+	}
+	response, err := c.api.GetFederationFile(ctx, mediaObjectID, editors...)
+	if err != nil {
+		return Incoming{}, fmt.Errorf("instancelink: file: %w", classify(err))
+	}
+	want := http.StatusOK
+	if from > 0 {
+		want = http.StatusPartialContent
+	}
+	size, sizeErr := strconv.ParseInt(response.Header.Get("X-Solarr-Size"), 10, 64)
+	if response.StatusCode != want || sizeErr != nil {
+		_ = response.Body.Close()
+		return Incoming{}, fmt.Errorf("instancelink: file: %w: status %d", ErrAnswer, response.StatusCode)
+	}
+	return Incoming{Body: response.Body, Size: size, QuickHash: response.Header.Get("X-Solarr-Quick-Hash")}, nil
 }

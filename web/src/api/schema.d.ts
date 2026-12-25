@@ -725,6 +725,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/federation/files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A file's bytes for a paired instance, resumable by Range; its size and quick hash are in the X-Solarr headers. */
+        get: operations["getFederationFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/federation/facts": {
         parameters: {
             query?: never;
@@ -11608,6 +11625,10 @@ export interface components {
             size: number;
             quick_hash: string;
             parts: string[];
+            /** Format: int64 */
+            root_folder_id: number;
+            /** @description Below that root folder, for a shared folder. */
+            rel_path: string;
         };
         FederationHaveItem: {
             files: components["schemas"]["FederationHeldFile"][];
@@ -19339,6 +19360,38 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    getFederationFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description The part asked for. */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     lookupFederationFacts: {
