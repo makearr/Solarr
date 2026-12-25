@@ -7,11 +7,13 @@ import (
 	"path"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiclient/gen"
 	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
+	"github.com/makearr/Solarr/internal/platform/pathmatch"
 )
 
 const (
@@ -21,6 +23,10 @@ const (
 	idleWait = 30 * time.Second
 	// detectEvery is how often folders are looked for without being asked.
 	detectEvery = 24 * time.Hour
+	// detectNew is how soon a root folder without files yet is looked for again.
+	detectNew = time.Minute
+	// detectLost is how soon folders are looked for again after files were not where they had been.
+	detectLost = 10 * time.Second
 	// awayMargin is added to the instance's offline wait before running work is given up.
 	awayMargin = 60 * time.Second
 	// defaultGrace holds until the instance has said its own.
@@ -45,7 +51,12 @@ type master struct {
 	rootsVersion string
 	verified     string
 	detected     time.Time
-	watcher      *watching
+	// empty says a root folder had no files to be recognised by.
+	empty bool
+	// samples are the files each found root folder was recognised by; lost says some work did not find its files.
+	samples map[int64][]pathmatch.Sample
+	lost    atomic.Bool
+	watcher *watching
 }
 
 func newMaster(agent *Agent, one Master, temp string) *master {

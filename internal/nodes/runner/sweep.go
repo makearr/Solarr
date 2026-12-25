@@ -166,6 +166,12 @@ type ReadDirectory struct {
 	Out      scan.Batch
 }
 
+// Walks implements Walking.
+func (c *Sweep) Walks() int64 { return c.Root }
+
+// Walks implements Walking.
+func (c *ReadDirectory) Walks() int64 { return c.Root }
+
 // Kind is scan.directory.
 func (*ReadDirectory) Kind() nodes.Kind { return nodes.KindScanDirectory }
 

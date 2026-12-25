@@ -146,6 +146,9 @@ func (m *master) execute(ctx context.Context, token, folder string, call runner.
 	if err != nil {
 		return nil, err
 	}
+	if !m.sees(call, roots, sent) {
+		return nil, nodes.ErrUnseen
+	}
 	if attaching, ok := call.(runner.Attaching); ok {
 		for _, attachment := range attaching.Attachments() {
 			target := path.Join(folder, attachment.Name+path.Ext(*attachment.Path))
@@ -168,6 +171,9 @@ func (m *master) execute(ctx context.Context, token, folder string, call runner.
 	if streamer, ok := call.(runner.Streamer); ok {
 		sequence := 0
 		streamer.Relay(func(ctx context.Context, piece runner.Part) error {
+			if !m.sees(call, roots, sent) {
+				return lostSight(nil)
+			}
 			body := gen.NodePart{Seq: sequence, Name: piece.Name, Data: string(piece.Data)}
 			sequence++
 			err := m.retry(ctx, func() error { return m.calls.Part(ctx, token, body) })
@@ -188,7 +194,14 @@ func (m *master) execute(ctx context.Context, token, folder string, call runner.
 	}
 	mapping := nodes.Mapping{Roots: roots, Resolve: m.agent.config.Resolve}
 	if err := call.Run(ctx, m.agent.config.Deps(mapping, writable)); err != nil {
+		if ctx.Err() == nil && !m.sees(call, roots, sent) {
+			err = lostSight(err)
+		}
 		return nil, err
+	}
+	// A listing that ended without an error may still be of a folder that emptied under it.
+	if _, ok := call.(runner.Walking); ok && !m.sees(call, roots, sent) {
+		return nil, lostSight(nil)
 	}
 	if err := m.sendOutputs(ctx, token, call, mapping, sent); err != nil {
 		return nil, err

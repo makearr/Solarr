@@ -5557,7 +5557,7 @@ const catalogue = {
   "nodes.automatic": "Back to automatic",
   "nodes.pathMapped": "Found",
   "nodes.pathMissing": "Not found on the node",
-  "nodes.pathUnknown": "Not looked for yet",
+  "nodes.pathUnknown": "Not recognised: no files to compare yet, or several copies. Set the path by hand.",
   "nodes.pathDisabled": "Kept off this folder",
   "nodes.pathAuto": "Found automatically",
   "nodes.pathManual": "Set by hand",

@@ -411,11 +411,18 @@ func (h *Hub) Working(node int64) []Work {
 	defer h.mu.Unlock()
 	var out []Work
 	for _, a := range h.of(node) {
-		work := Work{Kind: a.errand.Kind, Group: a.errand.Group, Done: a.done, Total: a.total}
-		if refs, ok := a.call.(runner.Referring); ok && len(refs.Inputs()) > 0 {
-			work.File = refs.Inputs()[0].Rel
-		}
+		work := WorkOf(a.errand.Kind, a.errand.Group, a.call)
+		work.Done, work.Total = a.done, a.total
 		out = append(out, work)
 	}
 	return out
+}
+
+// WorkOf describes a call by the first file it reads.
+func WorkOf(kind nodes.Kind, group nodes.Group, call any) Work {
+	work := Work{Kind: kind, Group: group}
+	if refs, ok := call.(runner.Referring); ok && len(refs.Inputs()) > 0 {
+		work.File = refs.Inputs()[0].Rel
+	}
+	return work
 }

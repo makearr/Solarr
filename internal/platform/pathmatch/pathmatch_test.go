@@ -91,9 +91,11 @@ func TestMatch(t *testing.T) {
 				write(t, f, "/media/films/"+one, "CONTENT OF "+one)
 			}
 		}, []string{"/media/films"}, pathmatch.Finding{State: pathmatch.Unmapped}},
-		"two copies, the same path wins": {func(f *fsx.Mem) { copyOf(f, "/a"); copyOf(f, "/media/films") }, []string{"/a", "/media/films"}, pathmatch.Finding{State: pathmatch.Mapped, Path: "/media/films", Ambiguous: true}},
-		"two copies, the shortest":       {func(f *fsx.Mem) { copyOf(f, "/long/folder"); copyOf(f, "/b") }, []string{"/long/folder", "/b"}, pathmatch.Finding{State: pathmatch.Mapped, Path: "/b", Ambiguous: true}},
-		"nothing there":                  {func(*fsx.Mem) {}, []string{"/media/films"}, pathmatch.Finding{State: pathmatch.Unmapped}},
+		"two copies, the same path wins":       {func(f *fsx.Mem) { copyOf(f, "/a"); copyOf(f, "/media/films") }, []string{"/a", "/media/films"}, pathmatch.Finding{State: pathmatch.Mapped, Path: "/media/films", Ambiguous: true}},
+		"two copies, nothing tells them apart": {func(f *fsx.Mem) { copyOf(f, "/long/folder"); copyOf(f, "/b") }, []string{"/long/folder", "/b"}, pathmatch.Finding{State: pathmatch.Unknown, Ambiguous: true}},
+		"a library and its backup":             {func(f *fsx.Mem) { copyOf(f, "/mnt/media/films"); copyOf(f, "/backup/media/films") }, []string{"/mnt/media/films", "/backup/media/films"}, pathmatch.Finding{State: pathmatch.Unknown, Ambiguous: true}},
+		"two copies, the one named alike wins": {func(f *fsx.Mem) { copyOf(f, "/n/films"); copyOf(f, "/net/media/films") }, []string{"/n/films", "/net/media/films"}, pathmatch.Finding{State: pathmatch.Mapped, Path: "/net/media/films", Ambiguous: true}},
+		"nothing there":                        {func(*fsx.Mem) {}, []string{"/media/films"}, pathmatch.Finding{State: pathmatch.Unmapped}},
 	} {
 		origin := fsx.NewMem(clock.NewFakeAtEpoch())
 		root := sample(t, origin, "/media/films")

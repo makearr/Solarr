@@ -19,6 +19,8 @@ type Running struct {
 	Kind  Kind
 	Group Group
 	Lane  string
+	// Work is the errand's call, for the screens.
+	Work any
 }
 
 // NodeState is what the broker knows of one node.
@@ -72,7 +74,7 @@ func (n NodeState) access(root int64) RootAccess {
 
 // could says whether the node takes the errand at all, leaving aside whether it is free or here now.
 func could(node NodeState, errand Errand) (transfer, ok bool) {
-	if !node.Enabled || !node.Groups[errand.Group] {
+	if !node.Enabled || !node.Groups[errand.Group] || slices.Contains(errand.refused, node.ID) {
 		return false, false
 	}
 	if errand.place == BuiltinOnly && !node.Builtin {

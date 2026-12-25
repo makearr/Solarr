@@ -46,6 +46,8 @@ type nodeTool struct {
 	cancelled chan struct{}
 	// last is the path the latest read was given.
 	last atomic.Value
+	// vanish, once set, is run during the next read, which then fails.
+	vanish atomic.Pointer[func()]
 }
 
 func (t *nodeTool) ReadTags(ctx context.Context, names []string) ([]mediatool.Probe, error) {
@@ -56,6 +58,10 @@ func (t *nodeTool) ReadTags(ctx context.Context, names []string) ([]mediatool.Pr
 		return nil, ctx.Err()
 	}
 	t.last.Store(names[0])
+	if remove := t.vanish.Swap(nil); remove != nil {
+		(*remove)()
+		return nil, errors.New("read error")
+	}
 	return []mediatool.Probe{{Path: names[0], Measured: mediatool.Measured{FormatName: "flac"}}}, nil
 }
 
@@ -68,6 +74,8 @@ type nodeMain struct {
 	cut  atomic.Bool
 	key  secrets.Secret
 	root int64
+	// shelf is the root folder.
+	shelf string
 }
 
 func newNodeMain(t *testing.T) *nodeMain {
@@ -93,7 +101,7 @@ func newNodeMain(t *testing.T) *nodeMain {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := &nodeMain{authFixture: fixture, root: root.ID}
+	m := &nodeMain{authFixture: fixture, root: root.ID, shelf: shelf}
 	m.hub = hub.New(hub.Config{
 		Clock: wall, FS: fsx.NewOS(), Roots: func() map[int64]string { return map[int64]string{root.ID: shelf} },
 		Waits: func() (time.Duration, time.Duration, time.Duration) {
@@ -116,7 +124,7 @@ func newNodeMain(t *testing.T) *nodeMain {
 			},
 			Changed:    func(context.Context, int64, []string, bool) error { return nil },
 			Reschedule: func() {}, Tools: func() map[string]string { return map[string]string{} },
-			Engines: func() []string { return nil }, ReadOnly: func() bool { return false },
+			Engines: func() []string { return nil }, Local: func(int64) []hub.Work { return nil }, ReadOnly: func() bool { return false },
 		},
 	})
 	if err != nil {
@@ -298,6 +306,36 @@ func TestNodeAgent(t *testing.T) {
 	stop()
 	if err := ended(t, done); !errors.Is(err, nodes.ErrLost) {
 		t.Fatalf("interrupted: %v", err)
+	}
+}
+
+// A share that dropped out is not an empty folder: nothing is read there, and work it dropped out under is handed on.
+func TestNodeAgent_LostShare(t *testing.T) {
+	main := newNodeMain(t)
+	tool := &nodeTool{started: make(chan struct{}, 4), cancelled: make(chan struct{}, 4)}
+	startNode(t, tool, 1, main)
+	node := main.approve(t)
+	away := main.shelf + "-away"
+	disconnect := func() {
+		if err := fsx.NewOS().Rename(main.shelf, away); err != nil {
+			t.Error(err)
+		}
+	}
+
+	tool.vanish.Store(&disconnect)
+	_, done := main.readTags(t.Context(), node, "tags:1")
+	if err := ended(t, done); !errors.Is(err, nodes.ErrLost) {
+		t.Fatalf("the share dropped out during a read: %v", err)
+	}
+	tool.last.Store("")
+	_, done = main.readTags(t.Context(), node, "tags:2")
+	if err := ended(t, done); !errors.Is(err, nodes.ErrUnseen) || tool.last.Load() != "" {
+		t.Fatalf("the share is away: %v, read %q", err, tool.last.Load())
+	}
+	walk := &runner.ReadDirectory{Root: main.root}
+	err := main.hub.Runner(node).Run(t.Context(), nodes.Errand{ID: "dir:1", Kind: nodes.KindScanDirectory, Group: nodes.GroupScan, Work: walk})
+	if !errors.Is(err, nodes.ErrUnseen) {
+		t.Fatalf("a listing while the share is away: %v", err)
 	}
 }
 
