@@ -16,6 +16,7 @@ type RootAccess struct {
 // Running is one errand a node holds.
 type Running struct {
 	ID    string
+	Kind  Kind
 	Group Group
 	Lane  string
 }
@@ -81,6 +82,10 @@ func could(node NodeState, errand Errand) (transfer, ok bool) {
 }
 
 func free(node NodeState, errand Errand) bool {
+	// A sweep waits for the reads of what it finds, so it takes no slot: with one slot they would wait for each other.
+	if errand.Group == GroupScan && errand.Kind == KindScanSweep {
+		return true
+	}
 	if errand.Group == GroupTranscode {
 		limit, named := node.Lanes[errand.Lane]
 		if !named {
@@ -100,7 +105,7 @@ func free(node NodeState, errand Errand) bool {
 	}
 	running := 0
 	for _, one := range node.Running {
-		if one.Group != GroupTranscode {
+		if one.Group != GroupTranscode && one.Kind != KindScanSweep {
 			running++
 		}
 	}
@@ -136,7 +141,7 @@ func Assign(waiting []Errand, nodes []NodeState) []Assignment {
 		if best < 0 {
 			continue
 		}
-		held[best].Running = append(held[best].Running, Running{ID: errand.ID, Group: errand.Group, Lane: errand.Lane})
+		held[best].Running = append(held[best].Running, Running{ID: errand.ID, Kind: errand.Kind, Group: errand.Group, Lane: errand.Lane})
 		assigned = append(assigned, Assignment{Errand: at, Node: held[best].ID, Transfer: bestTransfer})
 	}
 	return assigned

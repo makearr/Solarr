@@ -55,7 +55,7 @@ func (b *Broker) Do(ctx context.Context, errand Errand) error {
 		}
 		err = b.runner(node).Run(ctx, errand)
 		b.done(node, errand)
-		if !errors.Is(err, ErrLost) || ctx.Err() != nil {
+		if !errors.Is(err, ErrLost) || errand.Once || ctx.Err() != nil {
 			return err
 		}
 	}
@@ -139,7 +139,7 @@ func (b *Broker) schedule() {
 	gone := make([]bool, len(b.waiting))
 	for _, assignment := range Assign(waiting, states) {
 		errand := waiting[assignment.Errand]
-		b.running[assignment.Node] = append(b.running[assignment.Node], Running{ID: errand.ID, Group: errand.Group, Lane: errand.Lane})
+		b.running[assignment.Node] = append(b.running[assignment.Node], Running{ID: errand.ID, Kind: errand.Kind, Group: errand.Group, Lane: errand.Lane})
 		b.waiting[assignment.Errand].assigned <- assignment.Node
 		gone[assignment.Errand] = true
 	}

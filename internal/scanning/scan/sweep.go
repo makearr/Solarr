@@ -366,6 +366,11 @@ func (w *sweep) flushGathered(ctx context.Context) error {
 	return w.commit(ctx, batch)
 }
 
+// Directory implements Walker.
+func (s Sweeper) Directory(_ context.Context, root, relative string, include func(relPath string) bool) (Batch, error) {
+	return s.ReadDirectory(root, relative, include)
+}
+
 // ReadDirectory lists the files directly inside one directory under root, the
 // way a sweep would, but alone: no watermark, no cursor, no subdirectories. A
 // directory that no longer exists is an empty batch marked Vanished, not an error.

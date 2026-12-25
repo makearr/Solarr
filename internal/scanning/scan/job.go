@@ -119,9 +119,17 @@ type Sweeps interface {
 	SweepFor(categoryID int64) (Sweep, bool)
 }
 
+// Walker lists a root folder's files, on this machine or through the node broker.
+type Walker interface {
+	Sweep(ctx context.Context, root string, state State, options Options, emit func(context.Context, Batch) error) (Result, error)
+	Directory(ctx context.Context, root, relative string, include func(relPath string) bool) (Batch, error)
+}
+
 // Job sweeps one root folder per run: the first job handler in the codebase.
 type Job struct {
-	sweeper  Sweeper
+	sweeper Walker
+	// local answers the quick looks main takes itself.
+	local    Sweeper
 	scans    library.Scans
 	roots    Roots
 	tool     mediatool.Tool
@@ -147,6 +155,8 @@ type Config struct {
 	Physical library.Physical
 	Clock    clock.Clock
 	Logger   *slog.Logger
+	// Walker wraps the sweep, e.g. to run it as an errand; nil walks FS directly.
+	Walker func(Sweeper) Walker
 	// SliceBudget is how long one run walks a root before it yields its pool slot; zero takes DefaultSliceBudget.
 	SliceBudget time.Duration
 	// Measurements keeps what the scan's probe measured; nil leaves every file to the probe sweep.
@@ -170,13 +180,18 @@ func NewJob(config Config) *Job {
 	if budget <= 0 {
 		budget = DefaultSliceBudget
 	}
+	var walker Walker = NewSweeper(config.FS, config.Clock)
+	if config.Walker != nil {
+		walker = config.Walker(NewSweeper(config.FS, config.Clock))
+	}
 	return &Job{
 		measurements: config.Measurements,
 		waiting:      config.Waiting,
 		releaseName:  config.ReleaseName,
 		fsys:         config.FS,
 		sliceBudget:  budget,
-		sweeper:      NewSweeper(config.FS, config.Clock),
+		sweeper:      walker,
+		local:        NewSweeper(config.FS, config.Clock),
 		scans:        config.Scans,
 		roots:        config.Roots,
 		tool:         config.Tool,
@@ -358,7 +373,7 @@ func (j *Job) rescanDirectories(
 		if err := ctx.Err(); err != nil {
 			return jobs.Retryablef("scan.context", string(JobType), err)
 		}
-		batch, err := j.sweeper.ReadDirectory(root.Path, directory, sweep.Include)
+		batch, err := j.sweeper.Directory(ctx, root.Path, directory, sweep.Include)
 		if err != nil {
 			return err
 		}

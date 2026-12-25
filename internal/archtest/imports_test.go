@@ -22,8 +22,8 @@ var allowedInternalImports = map[string][]string{
 	"internal/api/apiclient/gen":     {},
 	"internal/platform/instancelink": {"internal/api/apiclient/gen", "internal/nodes", "internal/platform/clock", "internal/platform/httpx", "internal/platform/secrets"},
 	"internal/nodes":                 {},
-	"internal/nodes/runner":          {"internal/identify/subtitlesync", "internal/nodes", "internal/platform/mediatool"},
-	"internal/nodes/delegate":        {"internal/identify/subtitlesync", "internal/nodes", "internal/nodes/runner", "internal/platform/mediatool"},
+	"internal/nodes/runner":          {"internal/scanning/scan", "internal/identify/subtitlesync", "internal/nodes", "internal/platform/mediatool"},
+	"internal/nodes/delegate":        {"internal/scanning/scan", "internal/identify/subtitlesync", "internal/nodes", "internal/nodes/runner", "internal/platform/mediatool"},
 	"cmd/solarr": {
 		"cmd/solarr/app", "internal/api/apiserver", "internal/api/auth", "internal/db/settings",
 		"internal/db/store", "internal/platform/clock", "internal/platform/config", "internal/platform/fsx",

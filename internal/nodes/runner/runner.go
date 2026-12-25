@@ -5,11 +5,13 @@ package runner
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/makearr/Solarr/internal/identify/subtitlesync"
 	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
+	"github.com/makearr/Solarr/internal/scanning/scan"
 )
 
 // Tool is every read and write of a library file the media tools make.
@@ -41,6 +43,7 @@ type Deps struct {
 	// OSHash takes a file's OpenSubtitles hash.
 	OSHash func(ctx context.Context, path string) (string, error)
 	Syncer Syncer
+	Walker scan.Walker
 	// Place puts a copy of a file at a new path by the first rung of the ladder that works.
 	Place func(ctx context.Context, sourcePath, destPath string, sizeBytes int64, ladder []string) (string, error)
 }
@@ -374,4 +377,67 @@ func (c *Copy) Run(ctx context.Context, deps Deps) error {
 	}
 	c.Out, err = deps.Place(ctx, names[0], names[1], c.Size, c.Ladder)
 	return err
+}
+
+// Sweep walks a whole root folder; what it finds goes to Emit and the callbacks of Options as it goes.
+type Sweep struct {
+	Root    int64
+	State   scan.State
+	Options scan.Options
+	Emit    func(context.Context, scan.Batch) error
+	Out     scan.Result
+}
+
+// Kind is scan.sweep.
+func (*Sweep) Kind() nodes.Kind { return nodes.KindScanSweep }
+
+// Run walks the root.
+func (c *Sweep) Run(ctx context.Context, deps Deps) (err error) {
+	root, err := rootPath(deps.Mapping, c.Root)
+	if err != nil {
+		return err
+	}
+	if deps.Walker == nil {
+		return errNotHere
+	}
+	c.Out, err = deps.Walker.Sweep(ctx, root, c.State, c.Options, c.Emit)
+	return err
+}
+
+// ReadDirectory lists one directory of a root folder.
+type ReadDirectory struct {
+	Root int64
+	// Relative is the directory below the root, "" for the root itself.
+	Relative string
+	Include  func(relPath string) bool
+	Out      scan.Batch
+}
+
+// Kind is scan.sweep.
+func (*ReadDirectory) Kind() nodes.Kind { return nodes.KindScanSweep }
+
+// Run lists it.
+func (c *ReadDirectory) Run(ctx context.Context, deps Deps) (err error) {
+	root, err := rootPath(deps.Mapping, c.Root)
+	if err != nil {
+		return err
+	}
+	if deps.Walker == nil {
+		return errNotHere
+	}
+	if c.Relative != "" {
+		if _, err := deps.Mapping.Path(nodes.Ref{Root: c.Root, Rel: c.Relative}); err != nil {
+			return err
+		}
+	}
+	c.Out, err = deps.Walker.Directory(ctx, root, c.Relative, c.Include)
+	return err
+}
+
+func rootPath(mapping nodes.Mapping, root int64) (string, error) {
+	name, found := mapping.Roots[root]
+	if !found {
+		return "", fmt.Errorf("%w: %d", nodes.ErrUnmapped, root)
+	}
+	return name, nil
 }

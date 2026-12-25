@@ -51,7 +51,7 @@ func (d *departures) mark(ctx context.Context, gone []int64) error {
 
 // vanished handles a directory that no longer exists: every file below it is gone, unless the whole root looks unmounted.
 func (d *departures) vanished(ctx context.Context, directory string) error {
-	if directory == "" || d.refused || !d.root.Online || !d.job.sweeper.HasEntries(d.root.Path) {
+	if directory == "" || d.refused || !d.root.Online || !d.job.local.HasEntries(d.root.Path) {
 		return nil
 	}
 	below, err := d.job.physical.PresentPathsBelow(ctx, d.root.ID, directory)
