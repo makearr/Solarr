@@ -124,6 +124,17 @@ function LibraryRow({ peerId, library, onChanged }: { peerId: number; library: R
   );
 }
 
+function LastSync({ counts }: { counts: NonNullable<Link["last_sync"]> }) {
+  const skipped = counts.declined + counts.ambiguous + counts.no_ids + counts.failed;
+  return (
+    <p className="w-full text-xs text-ink-muted">
+      {t("instances.sync.last", { when: new Date(counts.at).toLocaleString(), added: counts.added, updated: counts.updated, skipped })}
+      {skipped > 0 && " " + t("instances.sync.skipped", { declined: counts.declined, ambiguous: counts.ambiguous, noIds: counts.no_ids, failed: counts.failed })}
+      {counts.removed > 0 && " " + t("instances.sync.removed", { removed: counts.removed })}
+    </p>
+  );
+}
+
 function LinkRow({ name, link, busy, onChange, onUnlink }: { name: string; link: Link; busy: boolean; onChange: (link: Link) => void; onUnlink: () => void }) {
   const choice = <K extends "direction" | "files" | "acquire">(field: K, values: readonly Link[K][]) => (
     <label className="flex items-center gap-1 text-xs">
@@ -146,16 +157,8 @@ function LinkRow({ name, link, busy, onChange, onUnlink }: { name: string; link:
         </label>
       ))}
       <Button disabled={busy} onClick={onUnlink}>{t("instances.library.unlink")}</Button>
-      {link.last_sync && (
-        <p className="w-full text-xs text-ink-muted">
-          {t("instances.sync.last", {
-            when: new Date(link.last_sync.at).toLocaleString(), added: link.last_sync.added, updated: link.last_sync.updated, removed: link.last_sync.removed,
-          })}
-          {link.last_sync.declined + link.last_sync.ambiguous + link.last_sync.no_ids + link.last_sync.failed > 0 && " " + t("instances.sync.skipped", {
-            declined: link.last_sync.declined, ambiguous: link.last_sync.ambiguous, noIds: link.last_sync.no_ids, failed: link.last_sync.failed,
-          })}
-        </p>
-      )}
+      {link.last_sync && <LastSync counts={link.last_sync} />}
+      {!link.last_sync && (link.direction === "pull" || link.direction === "both") && <p className="w-full text-xs text-ink-muted">{t("instances.sync.none")}</p>}
       {link.sync_removals && <p className="w-full text-xs text-ink-muted">{t("instances.link.sync_removals.hint")}</p>}
     </div>
   );

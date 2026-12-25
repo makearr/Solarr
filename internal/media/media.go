@@ -71,6 +71,9 @@ type FollowOption struct {
 // ProgramExtensions are files that run: in a release of pictures, sound or video they are never what was asked for.
 var ProgramExtensions = []string{".exe", ".lnk", ".scr", ".bat", ".cmd", ".msi", ".com", ".pif", ".vbs", ".js", ".jar", ".ps1"}
 
+// AddID names one stored id key an add takes, and the metadata source whose id it is.
+type AddID struct{ Source, Key string }
+
 // Descriptor is everything about a media type that is data: sent to the web interface as it is.
 type Descriptor struct {
 	Key   Key
@@ -99,6 +102,8 @@ type Descriptor struct {
 	TakesSpokenRecordings bool `json:"-"`
 	// FetchesOwnPictures says the type queues its pictures itself, so no sweep is queued after other jobs.
 	FetchesOwnPictures bool `json:"-"`
+	// AddIDs are, per add kind and best first, the stored id keys an add of it takes; no other key names the thing.
+	AddIDs map[string][]AddID `json:"-"`
 	// Adult says every library of the type holds adult content, which the interface hides and confirms.
 	Adult bool
 	// OptionalVideoSubtypes are the video subtypes a library of the type may switch on as wanted (music videos beside albums).

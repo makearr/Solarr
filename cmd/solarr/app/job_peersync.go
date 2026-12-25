@@ -12,11 +12,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
 	"github.com/makearr/Solarr/internal/scanning/scan"
@@ -54,8 +54,11 @@ type peerSync struct {
 	mediaType string
 	// add adds a work or, with a kind, a person to the library; 0 is no work.
 	add func(ctx context.Context, kind, provider, externalID string, monitored bool) (int64, error)
-	// sources are the library's metadata providers in order; personKind is empty where the type follows no people.
-	sources    []string
+	// sources are the library's metadata providers in order; addIDs says which stored ids an add takes, per kind.
+	sources []string
+	addIDs  map[string][]media.AddID
+	// workKind is the add kind of works; personKind is empty where the type follows no people.
+	workKind   string
 	personKind string
 	// remove takes a work and its files out through the recycle bin, as a person would.
 	remove func(ctx context.Context, workID int64) error
@@ -138,7 +141,7 @@ func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, c
 		}
 		counts.Updated++
 	case federation.SyncAdd:
-		provider := s.provider(work.ExternalIDs)
+		provider := s.provider(s.workKind, work.ExternalIDs)
 		if provider == "" {
 			counts.NoIDs++
 			return nil
@@ -179,17 +182,24 @@ func (s peerSync) merge(ctx context.Context, workID int64, work instancelink.Wor
 	return s.store.Merge(ctx, workID, s.link.CategoryID, fields, work.Tags, monitor)
 }
 
-// provider is the library's first metadata source that knows the thing.
-func (s peerSync) provider(externalIDs map[string]string) string {
+// provider is the stored id key to add the thing by: the library's metadata sources first, then the type's order.
+func (s peerSync) provider(kind string, externalIDs map[string]string) string {
+	takes := s.addIDs[kind]
 	for _, source := range s.sources {
-		if externalIDs[source] != "" {
-			return source
+		for _, one := range takes {
+			if one.Source == source && externalIDs[one.Key] != "" {
+				return one.Key
+			}
+		}
+	}
+	for _, one := range takes {
+		if externalIDs[one.Key] != "" {
+			return one.Key
 		}
 	}
 	return ""
 }
 
-// follow takes over the people the other side follows, each once: an unfollow here stays.
 func (s peerSync) follow(ctx context.Context) error {
 	if s.personKind == "" {
 		return nil
@@ -214,7 +224,7 @@ func (s peerSync) follow(ctx context.Context) error {
 			return slices.ContainsFunc(slices.Collect(maps.Keys(ours)), func(provider string) bool { return person.ExternalIDs[provider] == ours[provider] })
 		})
 		if !followed {
-			provider := s.provider(person.ExternalIDs)
+			provider := s.provider(s.personKind, person.ExternalIDs)
 			if provider == "" {
 				continue
 			}
@@ -413,9 +423,16 @@ func (p *process) syncPair(ctx context.Context, peer settings.Peer, link setting
 			return result.WorkID, err
 		},
 	}
-	// Only a type that adds people by a kind of its own has followed people to take over.
-	if kinds := (workcatalog.MediaTypes{Registry: p.media}).AddKinds(category.MediaType); len(kinds) > 1 {
-		pass.personKind = kinds[1].Key
+	// The first add kind is the works'; only a type that adds people by a second one has followed people to take over.
+	if module, ok := p.media.Module(media.Key(category.MediaType)); ok {
+		descriptor := module.Descriptor()
+		pass.addIDs = descriptor.AddIDs
+		if len(descriptor.AddKinds) > 0 {
+			pass.workKind = descriptor.AddKinds[0].Key
+		}
+		if len(descriptor.AddKinds) > 1 {
+			pass.personKind = descriptor.AddKinds[1].Key
+		}
 	}
 	if link.Files == settings.PeerFilesAll {
 		hunt := peerHunt{p: p}

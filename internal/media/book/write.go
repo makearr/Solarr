@@ -8,6 +8,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/media"
 )
 
 // MonitorOption is Readarr's "Monitor" choice when a book is added.
@@ -152,6 +153,25 @@ func (f Format) Provider(base string) string {
 		return base
 	}
 	return base + ":" + f.MediaType
+}
+
+// addIDs are the keys NamedIDs takes for this format, under the names the metadata sources go by.
+func (f Format) addIDs() []media.AddID {
+	bases := []struct{ source, base string }{
+		{ProviderOpenLibrary, ProviderOpenLibrary}, {ProviderHardcover, ProviderHardcover}, {ProviderGoogleBooks, ProviderGoogleBooks},
+		{ProviderGoodreads, ProviderGoodreads}, {ProviderFantLab, ProviderFantLab}, {ProviderBookBrainz, ProviderBookBrainz},
+	}
+	if f.ByFolder {
+		bases = append(bases, []struct{ source, base string }{
+			{ProviderAudible, ProviderAudible}, {ProviderITunes, ProviderITunes}, {"musicbrainz", ProviderMusicBrainz},
+		}...)
+	}
+	bases = append(bases, struct{ source, base string }{ProviderISBN, ProviderISBN})
+	out := make([]media.AddID, 0, len(bases))
+	for _, one := range bases {
+		out = append(out, media.AddID{Source: one.source, Key: f.Provider(one.base)})
+	}
+	return out
 }
 
 func (f Format) idWrites(ids IDs) []library.ExternalIDWrite {

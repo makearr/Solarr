@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
 	"github.com/makearr/Solarr/internal/service/federation"
@@ -63,23 +64,24 @@ func TestPeerSync(t *testing.T) {
 	}
 	held := func(id int64, externalID string, monitored int) {
 		execute(`INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (?, 'movie', 'Film', 'film', 1, 1)`, id)
-		execute(`INSERT INTO work_external_id (provider, external_id, work_id, first_seen_at) VALUES ('tmdb', ?, ?, 1)`, externalID, id)
+		execute(`INSERT INTO work_external_id (provider, external_id, work_id, first_seen_at) VALUES ('tmdb:movie', ?, ?, 1)`, externalID, id)
 		execute(`INSERT INTO desired_item (id, work_id, category_id, profile_id, state, monitored) VALUES (?, ?, 7, 1, 'MISSING', ?)`, id, id, monitored)
 	}
 	held(1, "10", 0)
 
 	film := func(id int64, externalID string) instancelink.Work {
-		return instancelink.Work{ID: id, MediaType: "movie", Title: "Film", ExternalIDs: map[string]string{"tmdb": externalID}, Monitored: true}
+		return instancelink.Work{ID: id, MediaType: "movie", Title: "Film", ExternalIDs: map[string]string{"tmdb:movie": externalID}, Monitored: true}
 	}
 	other := &otherSide{
-		works:    []instancelink.Work{film(1, "10"), film(2, "20"), {ID: 3, MediaType: "movie"}, film(4, "40"), {ID: 5, MediaType: "tv", ExternalIDs: map[string]string{"tmdb": "50"}}},
+		works:    []instancelink.Work{film(1, "10"), film(2, "20"), {ID: 3, MediaType: "movie"}, film(4, "40"), {ID: 5, MediaType: "tv", ExternalIDs: map[string]string{"tmdb:movie": "50"}}},
 		followed: []instancelink.Followed{{ExternalIDs: map[string]string{"tmdb": "900"}}},
 	}
 	var added []string
 	next := int64(100)
 	pass := peerSync{
-		store: library.NewPeers(opened), remote: other, mediaType: "movie", sources: []string{"tvdb", "tmdb"}, personKind: "person", logger: slog.New(slog.DiscardHandler), now: 50,
-		link: settings.PeerLibrary{PeerID: 3, CategoryID: 7, PeerCategoryID: 8},
+		store: library.NewPeers(opened), remote: other, mediaType: "movie", sources: []string{"tvdb", "tmdb"}, workKind: "movie", personKind: "person", logger: slog.New(slog.DiscardHandler), now: 50,
+		link:   settings.PeerLibrary{PeerID: 3, CategoryID: 7, PeerCategoryID: 8},
+		addIDs: map[string][]media.AddID{"movie": {{Source: "tmdb", Key: "tmdb:movie"}}, "person": {{Source: "tmdb", Key: "tmdb"}}},
 		add: func(_ context.Context, kind, provider, externalID string, _ bool) (int64, error) {
 			added = append(added, kind+":"+provider+":"+externalID)
 			if kind != "" {
@@ -104,7 +106,7 @@ func TestPeerSync(t *testing.T) {
 	if err != nil || counts.Added != 2 || counts.Updated != 1 || counts.NoIDs != 1 || !reflect.DeepEqual(places, []int64{5}) {
 		t.Fatalf("first pass %+v %v %v", counts, places, err)
 	}
-	if !reflect.DeepEqual(added, []string{":tmdb:20", ":tmdb:40"}) || !monitored(1) {
+	if !reflect.DeepEqual(added, []string{":tmdb:movie:20", ":tmdb:movie:40"}) || !monitored(1) {
 		t.Fatalf("added %v, monitored %v", added, monitored(1))
 	}
 
@@ -133,8 +135,8 @@ func TestPeerSync(t *testing.T) {
 	}
 	held(300, "300", 1)
 	held(400, "400", 1)
-	other.removals = []instancelink.Removal{{Seq: 1, ExternalIDs: map[string]string{"tmdb": "10"}}, {Seq: 2, ExternalIDs: map[string]string{"tmdb": "40"}},
-		{Seq: 3, ExternalIDs: map[string]string{"tmdb": "300"}}, {Seq: 4, ExternalIDs: map[string]string{"tmdb": "400"}}}
+	other.removals = []instancelink.Removal{{Seq: 1, ExternalIDs: map[string]string{"tmdb:movie": "10"}}, {Seq: 2, ExternalIDs: map[string]string{"tmdb:movie": "40"}},
+		{Seq: 3, ExternalIDs: map[string]string{"tmdb:movie": "300"}}, {Seq: 4, ExternalIDs: map[string]string{"tmdb:movie": "400"}}}
 	execute(`INSERT INTO peer_work (peer_id, peer_work_id, work_id, their_seq, synced_at) VALUES (3, 30, 400, 1, 1)`)
 	execute(`INSERT INTO desired_item (work_id, category_id, profile_id, state) VALUES (400, 9, 1, 'MISSING')`)
 	var tally federation.SyncCounts
@@ -147,7 +149,7 @@ func TestPeerSync(t *testing.T) {
 	// Followed, not decided here: added again there, it comes back.
 	added = nil
 	counts, err = pass.run(ctx, 0, moved)
-	if err != nil || !slices.Contains(added, ":tmdb:10") || !slices.Contains(added, ":tmdb:40") {
+	if err != nil || !slices.Contains(added, ":tmdb:movie:10") || !slices.Contains(added, ":tmdb:movie:40") {
 		t.Fatalf("back again %+v %v %v", counts, added, err)
 	}
 	added = nil

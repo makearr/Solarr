@@ -76,10 +76,13 @@ func performerSubtitle(performer stashbox.Performer) string {
 	return strings.Join(parts, " - ")
 }
 
+// performerSuffix marks a server's performer ids apart from its scene ids.
+const performerSuffix = ":performer"
+
 // Add makes the performer a person of the library with their details and, when monitored, follows them: their scenes are
 // added as the follow runs.
 func (a PerformerAdds) Add(ctx context.Context, service Service, categoryID int64, request media.AddRequest) (media.AddResult, error) {
-	server, known := strings.CutSuffix(request.Provider, ":performer")
+	server, known := strings.CutSuffix(request.Provider, performerSuffix)
 	if !known || service.Servers[server] == nil {
 		return media.AddResult{}, fmt.Errorf("%w: %s is not a performer provider", media.ErrInvalidAdd, request.Provider)
 	}

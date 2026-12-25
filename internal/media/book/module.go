@@ -205,6 +205,7 @@ func (m Module) Descriptor() media.Descriptor {
 		},
 		WorkImage: workImage,
 		AddKinds:  []media.Choice{{Key: format.MediaType, Label: format.Many}},
+		AddIDs:    map[string][]media.AddID{format.MediaType: format.addIDs()},
 		Kinds:     format.kinds(),
 		// A held import folder is committed by hand, and a removed book's files are left out by the scan.
 		CommitsHeldImports:    true,
