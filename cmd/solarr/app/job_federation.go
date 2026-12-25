@@ -57,6 +57,9 @@ func (p *process) newFederation() *federation.Service {
 			p.bus.Publish(events.Event{Topic: events.TopicPeer, Entity: "peer:" + strconv.FormatInt(peerID, 10), Kind: "updated"})
 		},
 		Forget:      library.NewPeers(p.library).Forget,
+		Catalog:     library.NewPeers(p.library),
+		FS:          p.fsys,
+		Hash:        library.QuickHash,
 		Providers:   p.askedProviders,
 		CanDownload: p.canDownload,
 		PublicIP:    p.federationAddress(wall),

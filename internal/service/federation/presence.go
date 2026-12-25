@@ -60,6 +60,7 @@ func (s *Service) drop(id int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.peers, id)
+	delete(s.detected, id)
 	for key := range s.clients {
 		if key.peerID == id {
 			delete(s.clients, key)
@@ -192,7 +193,10 @@ func (s *Service) Presence(ctx context.Context) {
 	for _, peer := range s.snapshot().Peers() {
 		switch peer.State {
 		case settings.PeerActive:
-			asked.Go(func() { s.greet(ctx, peer) })
+			asked.Go(func() {
+				s.greet(ctx, peer)
+				s.detectDue(ctx, peer.ID)
+			})
 		case settings.PeerWaiting:
 			asked.Go(func() { s.ask(ctx, peer) })
 		}

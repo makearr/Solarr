@@ -228,6 +228,13 @@ func (e ProviderDefinitionKind) Valid() bool {
 // FavoriteSubject What a heart can be on; work_part is a song or an episode, organisation a studio or a network.
 type FavoriteSubject string
 
+// FederationFileSample defines model for FederationFileSample.
+type FederationFileSample struct {
+	QuickHash string `json:"quick_hash"`
+	RelPath   string `json:"rel_path"`
+	SizeBytes int64  `json:"size_bytes"`
+}
+
 // FederationHello defines model for FederationHello.
 type FederationHello struct {
 	// AcceptChanges False for an instance other instances may not change.
@@ -248,6 +255,20 @@ type FederationHello struct {
 	// Time The answering clock
 	Time    time.Time `json:"time"`
 	Version string    `json:"version"`
+}
+
+// FederationLibraries defines model for FederationLibraries.
+type FederationLibraries struct {
+	Libraries []FederationLibrary `json:"libraries"`
+}
+
+// FederationLibrary defines model for FederationLibrary.
+type FederationLibrary struct {
+	Id        int64            `json:"id"`
+	MediaType string           `json:"media_type"`
+	Name      string           `json:"name"`
+	Roots     []FederationRoot `json:"roots"`
+	WorkCount int64            `json:"work_count"`
 }
 
 // FederationLinkRequest defines model for FederationLinkRequest.
@@ -271,6 +292,19 @@ type FederationOffer struct {
 
 	// Key A federation key of the offering instance.
 	Key string `json:"key"`
+}
+
+// FederationRoot defines model for FederationRoot.
+type FederationRoot struct {
+	Path         string                 `json:"path"`
+	RootFolderId int64                  `json:"root_folder_id"`
+	Samples      []FederationFileSample `json:"samples"`
+}
+
+// FederationSample defines model for FederationSample.
+type FederationSample struct {
+	// Works Per work its external ids by provider.
+	Works []map[string]string `json:"works"`
 }
 
 // Library A category as a navigation root (ADR-54): its declared entity levels replace the old flat works/files pair -- see LibraryLevel.
@@ -633,6 +667,16 @@ type ClientInterface interface {
 	// Corresponds with GET /federation/hello (the `GetFederationHello` operationId).
 	GetFederationHello(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListFederationLibraries The libraries the calling instance's key may read, with a sample of each folder.
+	//
+	// Corresponds with GET /federation/libraries (the `ListFederationLibraries` operationId).
+	ListFederationLibraries(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SampleFederationLibrary External ids of some works of a library, to see how much of it the caller has.
+	//
+	// Corresponds with GET /federation/libraries/{id}/sample (the `SampleFederationLibrary` operationId).
+	SampleFederationLibrary(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// AnswerFederationLinkWithBody The answer to a fetched call; the body is the answer's body, streamed.
 	//
 	// Takes any type of body and a specified content type.
@@ -814,6 +858,36 @@ func (c *Client) AcceptFederationPairing(ctx context.Context, reqEditors ...Requ
 // Corresponds with GET /federation/hello (the `GetFederationHello` operationId).
 func (c *Client) GetFederationHello(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetFederationHelloRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListFederationLibraries The libraries the calling instance's key may read, with a sample of each folder.
+//
+// Corresponds with GET /federation/libraries (the `ListFederationLibraries` operationId).
+func (c *Client) ListFederationLibraries(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFederationLibrariesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SampleFederationLibrary External ids of some works of a library, to see how much of it the caller has.
+//
+// Corresponds with GET /federation/libraries/{id}/sample (the `SampleFederationLibrary` operationId).
+func (c *Client) SampleFederationLibrary(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSampleFederationLibraryRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -1261,6 +1335,67 @@ func NewGetFederationHelloRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/federation/hello"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListFederationLibrariesRequest constructs an http.Request for the ListFederationLibraries method
+func NewListFederationLibrariesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/libraries"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSampleFederationLibraryRequest constructs an http.Request for the SampleFederationLibrary method
+func NewSampleFederationLibraryRequest(server string, id int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/libraries/" + pathParam0 + "/sample"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -1995,6 +2130,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /federation/hello (the `GetFederationHello` operationId).
 	GetFederationHelloWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFederationHelloResponse, error)
 
+	// ListFederationLibrariesWithResponse The libraries the calling instance's key may read, with a sample of each folder.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /federation/libraries (the `ListFederationLibraries` operationId).
+	ListFederationLibrariesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListFederationLibrariesResponse, error)
+
+	// SampleFederationLibraryWithResponse External ids of some works of a library, to see how much of it the caller has.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /federation/libraries/{id}/sample (the `SampleFederationLibrary` operationId).
+	SampleFederationLibraryWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*SampleFederationLibraryResponse, error)
+
 	// AnswerFederationLinkWithBodyWithResponse The answer to a fetched call; the body is the answer's body, streamed.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -2261,6 +2410,123 @@ func (r GetFederationHelloResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetFederationHelloResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListFederationLibrariesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FederationLibraries
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListFederationLibrariesResponse) GetJSON200() *FederationLibraries {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListFederationLibrariesResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListFederationLibrariesResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ListFederationLibrariesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFederationLibrariesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFederationLibrariesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListFederationLibrariesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SampleFederationLibraryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FederationSample
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SampleFederationLibraryResponse) GetJSON200() *FederationSample {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SampleFederationLibraryResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SampleFederationLibraryResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SampleFederationLibraryResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r SampleFederationLibraryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SampleFederationLibraryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SampleFederationLibraryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SampleFederationLibraryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3210,6 +3476,32 @@ func (c *ClientWithResponses) GetFederationHelloWithResponse(ctx context.Context
 	return ParseGetFederationHelloResponse(rsp)
 }
 
+// ListFederationLibrariesWithResponse The libraries the calling instance's key may read, with a sample of each folder.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /federation/libraries (the `ListFederationLibraries` operationId).
+func (c *ClientWithResponses) ListFederationLibrariesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListFederationLibrariesResponse, error) {
+	rsp, err := c.ListFederationLibraries(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFederationLibrariesResponse(rsp)
+}
+
+// SampleFederationLibraryWithResponse External ids of some works of a library, to see how much of it the caller has.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /federation/libraries/{id}/sample (the `SampleFederationLibrary` operationId).
+func (c *ClientWithResponses) SampleFederationLibraryWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*SampleFederationLibraryResponse, error) {
+	rsp, err := c.SampleFederationLibrary(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSampleFederationLibraryResponse(rsp)
+}
+
 // AnswerFederationLinkWithBodyWithResponse The answer to a fetched call; the body is the answer's body, streamed.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -3592,6 +3884,93 @@ func ParseGetFederationHelloResponse(rsp *http.Response) (*GetFederationHelloRes
 			return nil, err
 		}
 		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListFederationLibrariesResponse parses an HTTP response from a ListFederationLibrariesWithResponse call
+func ParseListFederationLibrariesResponse(rsp *http.Response) (*ListFederationLibrariesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFederationLibrariesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FederationLibraries
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSampleFederationLibraryResponse parses an HTTP response from a SampleFederationLibraryWithResponse call
+func ParseSampleFederationLibraryResponse(rsp *http.Response) (*SampleFederationLibraryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SampleFederationLibraryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FederationSample
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	}
 

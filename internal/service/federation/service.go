@@ -15,7 +15,9 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiclient/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
+	"github.com/makearr/Solarr/internal/platform/pathmatch"
 	"github.com/makearr/Solarr/internal/platform/secrets"
 )
 
@@ -38,6 +40,8 @@ type Remote interface {
 	Accepted(ctx context.Context) error
 	LinkPoll(ctx context.Context) ([]instancelink.Request, error)
 	LinkAnswer(ctx context.Context, id string, status int, header http.Header, body io.Reader) error
+	Libraries(ctx context.Context) ([]gen.FederationLibrary, error)
+	LibrarySample(ctx context.Context, libraryID int64) ([]map[string]string, error)
 }
 
 // Dialing is one way to reach a peer.
@@ -68,6 +72,10 @@ type Config struct {
 	CanDownload func(context.Context) bool
 	PublicIP    func(context.Context) string
 	Divide      func(map[string]int)
+	// Catalog is the library database as pairing needs it; FS and Hash look a peer's files up here.
+	Catalog Catalog
+	FS      fsx.FS
+	Hash    pathmatch.Hasher
 }
 
 // Service is this instance's side of every pairing.
@@ -77,9 +85,11 @@ type Service struct {
 	mu    sync.Mutex
 	peers map[int64]*peerState
 	// ownIP and parts are the last split of the provider paces.
-	ownIP   string
-	parts   map[string]int
-	clients map[clientKey]Remote
+	ownIP string
+	parts map[string]int
+	// detected is what was last found of each peer's libraries, gone at a restart.
+	detected map[int64]instancelink.Detection
+	clients  map[clientKey]Remote
 }
 
 // New builds it.
@@ -90,7 +100,7 @@ func New(config Config) *Service {
 	if config.Changed == nil {
 		config.Changed = func(int64) {}
 	}
-	return &Service{config: config, peers: map[int64]*peerState{}, clients: map[clientKey]Remote{}}
+	return &Service{config: config, peers: map[int64]*peerState{}, clients: map[clientKey]Remote{}, detected: map[int64]instancelink.Detection{}}
 }
 
 func (s *Service) snapshot() *settings.Snapshot { return s.config.Settings.Snapshot() }

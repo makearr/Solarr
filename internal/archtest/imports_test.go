@@ -20,10 +20,10 @@ import (
 var allowedInternalImports = map[string][]string{
 	"internal/platform/pathmatch":    {"internal/platform/clock", "internal/platform/fsx"},
 	"internal/api/apiclient/gen":     {},
-	"internal/platform/instancelink": {"internal/api/apiclient/gen", "internal/nodes", "internal/platform/clock", "internal/platform/httpx", "internal/platform/secrets"},
+	"internal/platform/instancelink": {"internal/api/apiclient/gen", "internal/platform/pathmatch", "internal/nodes", "internal/platform/clock", "internal/platform/httpx", "internal/platform/secrets"},
 	"internal/nodes":                 {},
 	"internal/nodes/hub":             {"internal/nodes", "internal/nodes/runner", "internal/platform/clock", "internal/platform/fsx"},
-	"internal/service/federation":    {"internal/api/apiclient/gen", "internal/db/settings", "internal/platform/clock", "internal/platform/instancelink", "internal/platform/secrets"},
+	"internal/service/federation":    {"internal/api/apiclient/gen", "internal/db/settings", "internal/platform/clock", "internal/platform/fsx", "internal/platform/instancelink", "internal/platform/pathmatch", "internal/platform/secrets"},
 	"internal/nodes/runner":          {"internal/jobs", "internal/platform/transcode", "internal/service/transcoder", "internal/scanning/scan", "internal/identify/subtitlesync", "internal/nodes", "internal/platform/mediatool"},
 	"internal/nodes/delegate":        {"internal/platform/transcode", "internal/service/transcoder", "internal/scanning/scan", "internal/identify/subtitlesync", "internal/nodes", "internal/nodes/runner", "internal/platform/mediatool"},
 	"cmd/solarr": {

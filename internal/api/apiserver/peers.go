@@ -28,6 +28,9 @@ type Federation interface {
 	Self(ctx context.Context) (instancelink.Member, bool)
 	Reshare(ctx context.Context)
 	SharedWith(provider string) int
+	Libraries(ctx context.Context, categories []settings.Category) ([]instancelink.OwnLibrary, error)
+	SampleLibrary(ctx context.Context, categoryID int64) ([]map[string]string, error)
+	Detected(ctx context.Context, peerID int64, again bool) (instancelink.Detection, error)
 }
 
 const maxPeerBody = 64 << 10

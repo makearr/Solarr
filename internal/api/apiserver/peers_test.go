@@ -2,20 +2,27 @@ package apiserver_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/api/auth"
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
+	"github.com/makearr/Solarr/internal/platform/pathmatch"
 	"github.com/makearr/Solarr/internal/platform/secrets"
 	"github.com/makearr/Solarr/internal/service/federation"
 )
@@ -30,7 +37,7 @@ type instance struct {
 	key secrets.Secret
 }
 
-func newInstance(t *testing.T, id string) instance {
+func newInstance(t *testing.T, id string, options ...func(*federation.Config, *apiserver.Config)) instance {
 	t.Helper()
 	fixture := newAuthFixture(t, apiserver.AuthLocal)
 	cipher, err := secrets.New([]byte("0123456789abcdef0123456789abcdef"))
@@ -44,7 +51,7 @@ func newInstance(t *testing.T, id string) instance {
 	}
 	limiter := httpx.NewLimiter(wall, httpx.Config{}, nil)
 	breaker := httpx.NewBreaker(wall, httpx.BreakerConfig{FailureThreshold: math.MaxInt32})
-	service := federation.New(federation.Config{
+	paired := federation.Config{
 		Settings: fixture.cache, Clock: wall, Name: func() string { return id },
 		Dial: func(dialing federation.Dialing) (federation.Remote, error) {
 			return instancelink.New(instancelink.Config{
@@ -53,8 +60,14 @@ func newInstance(t *testing.T, id string) instance {
 			})
 		},
 		NewKey: auth.GenerateAPIKey,
-	})
+	}
+	served := apiserver.Config{}
+	for _, option := range options {
+		option(&paired, &served)
+	}
+	service := federation.New(paired)
 	server, err := apiserver.New(apiserver.Config{
+		FS:   served.FS,
 		Bind: "127.0.0.1", BaseURL: "/", Checker: fakeChecker{}, TVProviders: fakeTVProviders{}, Events: fixture.bus,
 		Clock: fixture.clock, Logger: slog.New(slog.DiscardHandler), Federation: service,
 		Auth: apiserver.AuthConfig{
@@ -181,5 +194,134 @@ func TestPairingOverOneDirection(t *testing.T) {
 	status := reachable.service.Status(reachable.peer(t).ID)
 	if !status.Online || !status.Reverse {
 		t.Errorf("status = %+v", status)
+	}
+}
+
+// The peer's folder is found here by its files, and its library is then suggested for the one on the same folder.
+func TestPeerFoldersAndLibraries(t *testing.T) {
+	content := []byte("some film")
+	disk := fsx.NewMem(clock.NewFakeAtEpoch())
+	if err := disk.MkdirAll("/library/films", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file, err := disk.Create("/library/films/one.mkv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.Write(content); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	sum, err := library.QuickHash(disk, "/library/films/one.mkv", int64(len(content)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog := func(samples ...pathmatch.Sample) func(*federation.Config, *apiserver.Config) {
+		return func(paired *federation.Config, served *apiserver.Config) {
+			paired.Catalog, paired.FS, paired.Hash = fakeCatalog{samples}, disk, library.QuickHash
+			served.FS = disk
+		}
+	}
+	here := newInstance(t, "here", catalog())
+	there := newInstance(t, "there", catalog(pathmatch.Sample{RelPath: "one.mkv", SizeBytes: int64(len(content)), QuickHash: sum}))
+	attach := func(on instance, path string) int64 {
+		t.Helper()
+		category := on.cache.Snapshot().Categories()[0]
+		root, err := on.cache.CreateRootFolder(t.Context(), path, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := on.cache.AttachRootFolder(t.Context(), settings.CategoryRoot{CategoryID: category.ID, RootFolderID: root.ID, AcceptsNew: true}); err != nil {
+			t.Fatal(err)
+		}
+		return category.ID
+	}
+	mine, theirs := attach(here, "/library/films"), attach(there, "/data/films")
+	if _, err := here.service.Add(t.Context(), there.url, there.key, here.url, here.admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := there.service.Approve(t.Context(), there.peer(t).ID); err != nil {
+		t.Fatal(err)
+	}
+	here.service.Presence(t.Context())
+
+	peerID := here.peer(t).ID
+	paths, err := here.cache.PeerPaths(t.Context(), peerID)
+	if err != nil || len(paths) != 1 || paths[0].State != settings.PeerPathShared || paths[0].LocalPath != "/library/films" {
+		t.Fatalf("folders %+v, %v", paths, err)
+	}
+	found, err := here.service.Detected(t.Context(), peerID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := slices.IndexFunc(found.Libraries, func(one instancelink.RemoteLibrary) bool { return one.ID == theirs })
+	if at < 0 {
+		t.Fatalf("libraries %+v", found.Libraries)
+	}
+	want := []instancelink.Suggestion{{CategoryID: mine, Reasons: []string{"name", "folder"}}}
+	if got := found.Libraries[at].Suggestions; !reflect.DeepEqual(got, want) {
+		t.Errorf("suggestions %+v, want %+v", got, want)
+	}
+	if len(here.cache.Snapshot().PeerLibraries()) != 0 {
+		t.Error("a suggestion linked something")
+	}
+}
+
+type fakeCatalog struct{ samples []pathmatch.Sample }
+
+func (c fakeCatalog) Sample(context.Context, int64, int) ([]pathmatch.Sample, error) {
+	return c.samples, nil
+}
+func (fakeCatalog) WorkCount(context.Context, int64) (int64, error) { return 1, nil }
+func (fakeCatalog) SampleWorks(context.Context, int64, int) ([]map[string]string, error) {
+	return []map[string]string{{"tmdb": "1"}}, nil
+}
+func (fakeCatalog) LibrariesHolding(_ context.Context, works []map[string]string) ([][]int64, error) {
+	return make([][]int64, len(works)), nil
+}
+
+// A paired instance sees the libraries the account behind its key may read, and no other (G12).
+func TestPeerSeesOnlyItsKeysLibraries(t *testing.T) {
+	catalog := func(paired *federation.Config, _ *apiserver.Config) { paired.Catalog = fakeCatalog{} }
+	here, there := newInstance(t, "here"), newInstance(t, "there", catalog)
+	key, hash, err := auth.GenerateAPIKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := there.cache.CreateAPIKey(t.Context(), clock.NewSystem(), settings.NewAPIKey{
+		UserID: there.housemate.ID, Name: "limited", Hash: hash, Key: key, Purpose: settings.KeyFederation,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := here.service.Add(t.Context(), there.url, key, here.url, here.admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := there.service.Approve(t.Context(), there.peer(t).ID); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(path, instanceID string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodGet, "/api/v1"+path, nil)
+		request.Header.Set("X-Api-Key", key.Reveal())
+		request.Header.Set(instancelink.HeaderInstance, instanceID)
+		recorded := httptest.NewRecorder()
+		there.handler.ServeHTTP(recorded, request)
+		return recorded
+	}
+	listed := ask("/federation/libraries", "here")
+	var answer struct{ Libraries []struct{ Name string } }
+	if err := json.Unmarshal(listed.Body.Bytes(), &answer); err != nil || listed.Code != http.StatusOK {
+		t.Fatalf("%d %s", listed.Code, listed.Body)
+	}
+	if len(answer.Libraries) != 1 || answer.Libraries[0].Name != "Music" {
+		t.Errorf("libraries %+v", answer.Libraries)
+	}
+	hidden := there.cache.Snapshot().Categories()[1]
+	if got := ask(fmt.Sprintf("/federation/libraries/%d/sample", hidden.ID), "here"); got.Code != http.StatusNotFound {
+		t.Errorf("a hidden library's sample = %d", got.Code)
+	}
+	if got := ask("/federation/libraries", "somebody-else"); got.Code != http.StatusForbidden {
+		t.Errorf("an unpaired caller = %d", got.Code)
 	}
 }

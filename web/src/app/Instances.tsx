@@ -10,6 +10,8 @@ import { PageHeader } from "@/ui/PageHeader";
 import { RemoveButton } from "@/ui/RemoveButton";
 import { inputStyle, labelStyle } from "@/ui/form";
 
+import { PeerDetail } from "./PeerDetail";
+
 type Peer = components["schemas"]["Peer"];
 
 export const PEERS_KEY = ["peers"];
@@ -68,6 +70,7 @@ export function Instances() {
 }
 
 function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
+  const [detailed, setDetailed] = useState(false);
   const path = { params: { path: { id: peer.id } } };
   const act = useMutation({
     mutationFn: (action: "approve" | "enable" | "disable" | "remove") => {
@@ -136,6 +139,12 @@ function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
           ))}
         </fieldset>
       )}
+      {peer.state === "active" && (
+        <div>
+          <Button aria-expanded={detailed} onClick={() => setDetailed(!detailed)}>{t("instances.detail.open")}</Button>
+        </div>
+      )}
+      {peer.state === "active" && detailed && <PeerDetail peerId={peer.id} />}
     </li>
   );
 }
