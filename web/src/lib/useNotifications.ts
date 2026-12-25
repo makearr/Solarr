@@ -99,8 +99,8 @@ export function useNotifications(): Stream {
       topics: [],
       onConnection: setConnection,
       onEvents: (all) => {
-        // A conversion's progress is the status bar's own item, not news.
-        const events = all.filter((event) => !event.entity.startsWith("transcode_progress:"));
+        // A conversion's progress is the status bar's own item, and a paired instance's state is on its page: neither is news.
+        const events = all.filter((event) => !event.entity.startsWith("transcode_progress:") && event.topic !== "peer");
         if (events.length === 0) return;
         // The bus does not order one flush's own batch, so oldest-to-newest is
         // sorted here before reversing it into "most recent first".

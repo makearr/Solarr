@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/makearr/Solarr/internal/acquiring/dispatch"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -439,7 +440,7 @@ func (p *process) syncPair(ctx context.Context, peer settings.Peer, link setting
 		pass.took = func(ctx context.Context, items []int64) {
 			for _, item := range items {
 				// Not waited on as a hunt would: a file that cannot be had is left to the next pass.
-				if _, err := hunt.Ask(ctx, item); err != nil {
+				if _, err := hunt.Ask(ctx, item, dispatch.GrabAutomatic); err != nil {
 					p.logger.WarnContext(ctx, "ask paired instances for a synced file", slog.Any("error", err))
 				}
 			}

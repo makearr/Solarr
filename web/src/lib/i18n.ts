@@ -5149,7 +5149,7 @@ const catalogue = {
   "instances.addTitle": "Add an instance",
   "instances.address": "Address of the other instance",
   "instances.key": "API key of the other instance",
-  "instances.keyHelp": "Made there under Users. It decides what this instance can see.",
+  "instances.keyHelp": "Made there under Settings > User with Reaches: Another instance only. It decides what this instance can see.",
   "instances.ownAddress": "Address of this instance, as the other one reaches it",
   "instances.ownAddressHelp": "Leave empty when the other one cannot connect here; calls then go through this instance's own connection.",
   "instances.send": "Send request",

@@ -268,6 +268,9 @@ func (s *Service) Approve(ctx context.Context, id int64) error {
 		if remote, err := s.remote(peer, false, s.snapshot().PeerTimeout()); err == nil {
 			if err := remote.Accepted(ctx); err != nil {
 				s.config.Logger.Info("the paired instance was not told of the approval; it asks again", slog.String("instance", peer.Name), slog.Any("error", err))
+			} else {
+				// It reads as online and can be asked at once, not only after the next round of greetings.
+				s.greet(ctx, peer)
 			}
 		}
 	}
@@ -283,7 +286,12 @@ func (s *Service) SetEnabled(ctx context.Context, id int64, enabled bool) error 
 	}
 	switch {
 	case enabled && peer.State == settings.PeerDisabled:
-		return s.setState(ctx, id, settings.PeerActive)
+		if err := s.setState(ctx, id, settings.PeerActive); err != nil {
+			return err
+		}
+		peer.State = settings.PeerActive
+		s.greet(ctx, peer)
+		return nil
 	case !enabled && peer.State == settings.PeerActive:
 		s.drop(id)
 		return s.setState(ctx, id, settings.PeerDisabled)

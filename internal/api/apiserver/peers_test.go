@@ -125,6 +125,9 @@ func TestPairing(t *testing.T) {
 	if here.peer(t).State != settings.PeerActive || there.peer(t).State != settings.PeerActive {
 		t.Fatalf("states %s / %s", here.peer(t).State, there.peer(t).State)
 	}
+	if !there.service.Online(there.peer(t).ID) {
+		t.Error("the approving side reads as offline until the next presence round")
+	}
 	here.service.Presence(t.Context())
 	there.service.Presence(t.Context())
 	if !here.service.Online(here.peer(t).ID) || !there.service.Online(there.peer(t).ID) {
