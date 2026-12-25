@@ -16,13 +16,18 @@ const observeConcurrency = 8
 // no longer idles every other slot while the cursor waits for it (head-of-line blocking).
 const observeWindow = 8 * observeConcurrency
 
+// maxWindow bounds the batches in flight however many nodes help.
+const maxWindow = observeWindow + 256
+
 // pipeline observes up to observeConcurrency batches at once and advances the cursor strictly in
 // walk order, so a restart resumes after the last batch that, with every one before it, committed.
 type pipeline struct {
 	// work is what batches are identified and the cursor advanced under: the job's own context, which outlives the
 	// slice, so a slice that ends starts nothing new but finishes what it began instead of throwing the lookups away.
-	work     context.Context
-	observe  func(ctx context.Context, batch Batch) error
+	work    context.Context
+	observe func(ctx context.Context, batch Batch) error
+	// extra is how many more batches can be read at once because other nodes read some; nil is none.
+	extra    func() int
 	advance  func(ctx context.Context, directory string, files int64) error
 	window   []pending
 	running  int
@@ -48,7 +53,7 @@ type pending struct {
 // batch at the head of the window on the way; ctx is the walk's, and once it ends no batch is started.
 func (p *pipeline) submit(ctx context.Context, batch Batch) error {
 	if p.finished == nil {
-		p.finished = make(chan struct{}, observeWindow)
+		p.finished = make(chan struct{}, maxWindow)
 	}
 	for {
 		if err := p.advanceFinished(p.work); err != nil {
@@ -57,7 +62,11 @@ func (p *pipeline) submit(ctx context.Context, batch Batch) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if p.running < observeConcurrency && len(p.window) < observeWindow {
+		more := 0
+		if p.extra != nil {
+			more = min(p.extra(), maxWindow-observeWindow)
+		}
+		if p.running < observeConcurrency+more && len(p.window) < observeWindow+more {
 			break
 		}
 		select {

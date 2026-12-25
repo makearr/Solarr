@@ -43,6 +43,7 @@ func (p *process) registerProbeJob(registry *jobs.Registry, executor *jobs.Execu
 			return err != nil || waiting > 0
 		},
 		DiskQuiet:       p.diskTurns.rootQuietForProbe,
+		Slots:           p.nodeSlots,
 		Audio:           p.libraryChecks(),
 		StashPhashRoots: p.stashPhashRoots,
 		Probed: func(ctx context.Context) {

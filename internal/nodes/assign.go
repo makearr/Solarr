@@ -75,6 +75,13 @@ func could(node NodeState, errand Errand) (transfer, ok bool) {
 	if !node.Enabled || !node.Groups[errand.Group] {
 		return false, false
 	}
+	if errand.place == BuiltinOnly && !node.Builtin {
+		return false, false
+	}
+	// Work meant for other nodes is handed back when none is here, rather than waiting while this machine could do it.
+	if errand.place == RemoteOnly && (node.Builtin || node.Paused || !node.Online) {
+		return false, false
+	}
 	access := node.access(errand.Root)
 	from := errand.Also == 0 || node.access(errand.Also).Mapped
 	if access.Mapped && from && (!errand.NeedsWrite || access.Writable) {

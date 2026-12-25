@@ -38,6 +38,7 @@ func (p *process) registerScanJob(ctx context.Context, registry *jobs.Registry, 
 		Measurements: scanMeasurements{p},
 		Waiting:      library.NewUnidentified(p.library),
 		ReleaseName:  releasefacts.FromName,
+		Slots:        p.nodeSlots,
 		Clock:        clock.NewSystem(),
 		Logger:       p.logger,
 	})

@@ -51,6 +51,7 @@ func NewBroker(states func() []NodeState, runner func(node int64) Runner) *Broke
 
 // Do runs the errand on the best node and returns when it is done. A cancelled ctx withdraws it.
 func (b *Broker) Do(ctx context.Context, errand Errand) error {
+	errand.place = placeOf(ctx)
 	for lost := 1; ; lost++ {
 		node, err := b.take(ctx, errand)
 		if err != nil {
@@ -168,4 +169,27 @@ func (b *Broker) schedule() {
 	}
 	clear(b.waiting[len(kept):])
 	b.waiting = kept
+}
+
+// Slots says who could take errands of a group for a root now: the built-in node, and how many at once the others.
+func (b *Broker) Slots(group Group, root int64) (builtin bool, remote int) {
+	b.mu.Lock()
+	states := b.states()
+	b.mu.Unlock()
+	errand := Errand{Group: group, Root: root, Transferable: group != GroupFiles}
+	for _, node := range states {
+		if _, ok := could(node, errand); !ok || node.Paused || !node.Online {
+			continue
+		}
+		if node.Builtin {
+			builtin = true
+			continue
+		}
+		slots := node.MaxParallel
+		if node.Capped {
+			slots = min(slots, node.Cap)
+		}
+		remote += max(0, slots)
+	}
+	return builtin, remote
 }

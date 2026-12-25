@@ -47,6 +47,17 @@ func (l *adaptiveLimit) acquire(ctx context.Context) bool {
 	return ctx.Err() == nil
 }
 
+// tryAcquire takes a slot if one is free.
+func (l *adaptiveLimit) tryAcquire() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.running >= l.allowed {
+		return false
+	}
+	l.running++
+	return true
+}
+
 // release frees a slot and adapts the limit to the root's latency.
 func (l *adaptiveLimit) release() {
 	load := 1.0

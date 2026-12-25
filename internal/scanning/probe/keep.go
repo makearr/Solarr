@@ -27,7 +27,7 @@ func (j *Job) Keep(ctx context.Context, rootFolderID int64, probes map[string]me
 	}
 	folders := folderListings{fsys: j.fs}
 	for _, file := range files {
-		if err := j.record(ctx, file, path.Join(root, file.RelPath), probes[file.RelPath], &folders); err != nil {
+		if err := j.record(ctx, file, path.Join(root, file.RelPath), probes[file.RelPath], &folders, nil); err != nil {
 			// The sweep takes up what is left unmeasured.
 			j.logger.WarnContext(ctx, "keeping a scan's probe failed", slog.Int64("media_object_id", file.MediaObjectID), slog.Any("error", err))
 		}

@@ -303,3 +303,11 @@ func (p *process) localOSHash(_ context.Context, name string) (string, error) {
 func (p *process) localPlace(ctx context.Context, sourcePath, destPath string, sizeBytes int64, ladder []mover.PlaceMethod) (mover.PlaceMethod, error) {
 	return mover.PlaceOne(ctx, p.fsys, sourcePath, destPath, sizeBytes, ladder)
 }
+
+// nodeSlots says who could take a job's reads of a root now.
+func (p *process) nodeSlots(group nodes.Group, root int64) (builtin bool, remote int) {
+	if p.broker == nil {
+		return true, 0
+	}
+	return p.broker.Slots(group, root)
+}
