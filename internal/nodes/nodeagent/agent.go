@@ -44,6 +44,12 @@ type Master struct {
 	Calls Calls
 }
 
+// Encoder is one encoder that works on the node's machine.
+type Encoder struct {
+	Engine, Codec string
+	TenBit        bool
+}
+
 // Config is what the node is made of.
 type Config struct {
 	ID, Name, Version string
@@ -51,7 +57,7 @@ type Config struct {
 	TempDir string
 	// MaxParallel caps what runs at once across all masters; zero is no cap of its own.
 	MaxParallel int
-	Engines     []string
+	Encoders    []Encoder
 	Tools       map[string]string
 	// ExtraPaths are folders to look for the libraries in beside the mounts.
 	ExtraPaths []string

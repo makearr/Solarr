@@ -280,9 +280,9 @@ func (s *Server) nodeView(node settings.Node) gen.Node {
 		}
 		return view
 	}
-	var hardware nodeHardware
+	var hardware NodeHardware
 	if json.Unmarshal([]byte(node.Hardware), &hardware) == nil {
-		view.Engines = append(view.Engines, hardware.Engines...)
+		view.Engines = append(view.Engines, hardware.Engines()...)
 	}
 	view.Presence = gen.NodePresenceOffline
 	if !node.LastSeenAt.IsZero() {

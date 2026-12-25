@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/nodes/delegate"
+	"github.com/makearr/Solarr/internal/platform/transcode"
 	"github.com/makearr/Solarr/internal/service/transcoder"
 )
 
@@ -33,7 +35,8 @@ func (p *pipeline) throughBroker(node *converting, groups ...nodes.Group) {
 	broker := nodes.NewBroker(func() []nodes.NodeState {
 		return []nodes.NodeState{{ID: 1, Builtin: true, Online: true, Enabled: true, Groups: on}}
 	}, func(int64) nodes.Runner { return node })
-	seam := delegate.Seam{Broker: func() *nodes.Broker { return broker }, Roots: func() map[int64]string { return map[int64]string{1: "/lib"} }}
+	seam := delegate.Seam{Broker: func() *nodes.Broker { return broker }, Roots: func() map[int64]string { return map[int64]string{1: "/lib"} },
+		Hardware: func(int64) transcoder.Hardware { return p.svc.Hardware }}
 	p.svc.Delegate = func(ctx context.Context, conversion transcoder.Conversion) (transcoder.Product, error) {
 		return seam.Convert(ctx, conversion.Order.MediaObjectID, conversion, nil, p.svc.Convert)
 	}
@@ -110,6 +113,36 @@ func TestRunFile_ALostNodeSpendsAnAttemptOnlyWhenItHappensTwiceInARow(t *testing
 		}
 		if item := p.item(1); item.State != library.TranscodeNeeded || item.Attempts != want.attempts || item.Interrupted != want.interrupted {
 			t.Errorf("run %d: item = %+v, want needed with %+v", run+1, item, want)
+		}
+	}
+}
+
+// The place a machine gives decides the engine: a GPU with no places leaves the file to the processor.
+func TestRunFile_TheLaneGivenDecidesTheEngine(t *testing.T) {
+	for name, c := range map[string]struct {
+		lanes  map[string]int
+		engine string
+	}{"a GPU place": {map[string]int{"cpu": 0, "gpu": 1}, "qsv"}, "only processor places": {map[string]int{"cpu": 1, "gpu": 0}, "software"}} {
+		p := gpuFilm(t, true)
+		scriptedStarts(t, p, func(out string) transcode.FakeRun {
+			p.writeFile(t, out, 4_000_000)
+			p.prober.set(out, mp4Result(4_000_000))
+			return transcode.FakeRun{Reports: []transcode.Progress{{OutTime: 20 * time.Second}}}
+		})
+		broker := nodes.NewBroker(func() []nodes.NodeState {
+			return []nodes.NodeState{{ID: 7, Online: true, Enabled: true, Groups: map[nodes.Group]bool{nodes.GroupTranscode: true},
+				Roots: map[int64]nodes.RootAccess{1: {Mapped: true, Writable: true}}, Lanes: c.lanes}}
+		}, func(int64) nodes.Runner { return &converting{} })
+		seam := delegate.Seam{Broker: func() *nodes.Broker { return broker }, Roots: func() map[int64]string { return map[int64]string{1: "/lib"} },
+			Hardware: func(int64) transcoder.Hardware { return p.svc.Hardware }}
+		p.svc.Delegate = func(ctx context.Context, conversion transcoder.Conversion) (transcoder.Product, error) {
+			return seam.Convert(ctx, conversion.Order.MediaObjectID, conversion, nil, p.svc.Convert)
+		}
+		if err := p.run(t, 1); err != nil {
+			t.Fatal(err)
+		}
+		if item := p.item(1); item.State != library.TranscodeDone || item.Engine != c.engine || len(p.starter.Started()) != 1 {
+			t.Errorf("%s: item = %+v after %d starts, want done by %s at once", name, item, len(p.starter.Started()), c.engine)
 		}
 	}
 }

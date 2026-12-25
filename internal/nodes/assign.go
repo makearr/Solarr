@@ -54,6 +54,7 @@ type NodeState struct {
 type Assignment struct {
 	Errand   int
 	Node     int64
+	Lane     string
 	Transfer bool
 }
 
@@ -84,6 +85,9 @@ func could(node NodeState, errand Errand) (transfer, ok bool) {
 	if errand.place == RemoteOnly && (node.Builtin || node.Paused || !node.Online) {
 		return false, false
 	}
+	if _, ok := laneOn(node, errand); !ok {
+		return false, false
+	}
 	access := node.access(errand.Root)
 	from := errand.Also == 0 || node.access(errand.Also).Mapped
 	if access.Mapped && from && (!errand.NeedsWrite || access.Writable) {
@@ -93,6 +97,30 @@ func could(node NodeState, errand Errand) (transfer, ok bool) {
 		return true, true
 	}
 	return false, false
+}
+
+// laneOn is the lane the errand would take on the node: the best one its hardware offers that has any places at all.
+func laneOn(node NodeState, errand Errand) (string, bool) {
+	if errand.LanesOn == nil {
+		return errand.Lane, true
+	}
+	lanes := errand.LanesOn(node.ID)
+	for _, lane := range lanes {
+		if len(node.Ceilings) > 0 {
+			if Room(node.Ceilings, node.Lanes, nil, lane) > 0 {
+				return lane, true
+			}
+			continue
+		}
+		if limit, named := node.Lanes[lane]; limit > 0 || (!named && node.Builtin) {
+			return lane, true
+		}
+	}
+	// This machine's limits drop to nothing while somebody watches, which is a wait and not a refusal.
+	if node.Builtin && len(lanes) > 0 {
+		return lanes[0], true
+	}
+	return "", false
 }
 
 func free(node NodeState, errand Errand) bool {
@@ -172,6 +200,7 @@ func Assign(waiting []Errand, nodes []NodeState) []Assignment {
 		for index := range held {
 			node := held[index]
 			transfer, ok := could(node, errand)
+			errand.Lane, _ = laneOn(node, waiting[at])
 			if !ok || node.Paused || !node.Online || (transfer && node.TempFreeBytes < 2*errand.SizeBytes) || !free(node, errand) {
 				continue
 			}
@@ -182,8 +211,9 @@ func Assign(waiting []Errand, nodes []NodeState) []Assignment {
 		if best < 0 {
 			continue
 		}
-		held[best].Running = append(held[best].Running, Running{ID: errand.ID, Kind: errand.Kind, Group: errand.Group, Lane: errand.Lane})
-		assigned = append(assigned, Assignment{Errand: at, Node: held[best].ID, Transfer: bestTransfer})
+		lane, _ := laneOn(held[best], waiting[at])
+		held[best].Running = append(held[best].Running, Running{ID: errand.ID, Kind: errand.Kind, Group: errand.Group, Lane: lane})
+		assigned = append(assigned, Assignment{Errand: at, Node: held[best].ID, Lane: lane, Transfer: bestTransfer})
 	}
 	return assigned
 }

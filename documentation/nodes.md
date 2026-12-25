@@ -32,7 +32,8 @@ it looks for each root folder at the same path, at every mount and two levels be
 further places in `SOLARR_NODE_PATHS`, or set the path by hand on the node's page. Where the machine also holds a copy of
 the library (a backup), the folder at the same path or with the most alike folder names is taken; when that does not
 tell them apart, none is, until you set the path. Give a GPU node the devices as for
-the instance (`container-runtime.md`) and set its conversion lanes, which start at zero.
+the instance (`container-runtime.md`) and set its conversion lanes, which start at zero. Every machine converts with what it has: a file that would take the GPU on one
+takes the processor on a node without one, where that node has CPU places. An instance without a GPU uses a node's.
 
 - **Writing.** A node writes only where the root folder allows it, and only for the groups *converting* and *moving
   files*, both off for a new node. Turn *moving files* on only where the node reaches the library as reliably as the

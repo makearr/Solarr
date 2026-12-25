@@ -1,6 +1,7 @@
 package transcoder_test
 
 import (
+	"maps"
 	"sync"
 	"testing"
 	"time"
@@ -173,5 +174,18 @@ func TestSlots_LimitsAreCeilingsDownTheLaneOrder(t *testing.T) {
 	}
 	if free := slots.Free(); free[transcoder.LaneCPU] != 0 || free[transcoder.LaneGPU] != 0 || free[transcoder.LaneAudio] != 0 || free[transcoder.LaneBooks] != 0 {
 		t.Errorf("free = %v, want none", free)
+	}
+}
+
+func TestSlots_WithConvertingOffHereOnlyTheNodesPlacesAreFree(t *testing.T) {
+	limits := map[transcoder.Lane]int{transcoder.LaneCPU: 1, transcoder.LaneGPU: 2, transcoder.LaneAudio: 8, transcoder.LaneBooks: 8}
+	slots := transcoder.NewSlots(func(bool) map[transcoder.Lane]int { return maps.Clone(limits) }, func() int { return 0 }, clock.NewFakeAtEpoch())
+	slots.Here = func() bool { return false }
+	if got, want := slots.Free(), (map[transcoder.Lane]int{transcoder.LaneCPU: 0, transcoder.LaneGPU: 0, transcoder.LaneAudio: 0, transcoder.LaneBooks: 8}); !maps.Equal(got, want) {
+		t.Errorf("free = %v, want %v", got, want)
+	}
+	slots.Elsewhere = func() map[transcoder.Lane]int { return map[transcoder.Lane]int{transcoder.LaneCPU: 3} }
+	if got, want := slots.Free(), (map[transcoder.Lane]int{transcoder.LaneCPU: 3, transcoder.LaneGPU: 3, transcoder.LaneAudio: 3, transcoder.LaneBooks: 11}); !maps.Equal(got, want) {
+		t.Errorf("free with a node = %v, want %v", got, want)
 	}
 }

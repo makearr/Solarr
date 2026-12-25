@@ -11516,10 +11516,15 @@ export interface components {
             name: string;
             version: string;
             protocol: number;
-            engines: string[];
+            encoders: components["schemas"]["NodeEncoder"][];
             tools: {
                 [key: string]: string;
             };
+        };
+        NodeEncoder: {
+            engine: string;
+            codec: string;
+            ten_bit: boolean;
         };
         NodeRegistered: {
             /** Format: int64 */

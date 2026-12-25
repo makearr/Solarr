@@ -12141,6 +12141,13 @@ type NodeChanges struct {
 	RootFolderId int64    `json:"root_folder_id"`
 }
 
+// NodeEncoder defines model for NodeEncoder.
+type NodeEncoder struct {
+	Codec  string `json:"codec"`
+	Engine string `json:"engine"`
+	TenBit bool   `json:"ten_bit"`
+}
+
 // NodeErrand defines model for NodeErrand.
 type NodeErrand struct {
 	Group   string `json:"group"`
@@ -12261,7 +12268,7 @@ type NodeRegisteredState string
 
 // NodeRegistration defines model for NodeRegistration.
 type NodeRegistration struct {
-	Engines    []string          `json:"engines"`
+	Encoders   []NodeEncoder     `json:"encoders"`
 	InstanceId string            `json:"instance_id"`
 	Name       string            `json:"name"`
 	Protocol   int               `json:"protocol"`

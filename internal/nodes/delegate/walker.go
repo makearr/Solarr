@@ -38,7 +38,7 @@ func (w walker) do(ctx context.Context, broker *nodes.Broker, mapping nodes.Mapp
 		Run: func(ctx context.Context) error { return call.Run(ctx, deps) }, Work: call,
 	}
 	if w.seam.Sweeping != nil && call.Kind() == nodes.KindScanSweep {
-		one.Assigned = func(node int64) { w.seam.Sweeping.Store(root, node) }
+		one.Assigned = func(node int64, _ string) { w.seam.Sweeping.Store(root, node) }
 		defer w.seam.Sweeping.Delete(root)
 	}
 	return broker.Do(ctx, one)

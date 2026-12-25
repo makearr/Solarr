@@ -81,6 +81,17 @@ func serveNode(ctx context.Context, configPath string, out io.Writer, build Buil
 	return agent.Run(ctx)
 }
 
+// nodeEncoders are the encoders that work on this machine, as a node reports them.
+func nodeEncoders(service *transcode.Service) []nodeagent.Encoder {
+	var encoders []nodeagent.Encoder
+	for _, row := range service.Encoders() {
+		if row.Working {
+			encoders = append(encoders, nodeagent.Encoder{Engine: string(row.Engine), Codec: string(row.Codec), TenBit: row.TenBit})
+		}
+	}
+	return encoders
+}
+
 // nodeID is what the instance knows this node by, kept beside the configuration so it survives a new container.
 func nodeID(fsys fsx.FS, configDir, name string, logger *slog.Logger) string {
 	file := filepath.Join(configDir, "node-id")
@@ -145,7 +156,7 @@ func newNodeAgent(ctx context.Context, fsys fsx.FS, logger *slog.Logger, setting
 
 	return nodeagent.New(nodeagent.Config{
 		ID: id, Name: name, Version: build.Version, TempDir: settings.TempDir, MaxParallel: settings.MaxParallel,
-		Engines: engineNames(converter), Tools: toolVersions(ctx, mediatool.ExecRunner{}), ExtraPaths: settings.ExtraPaths,
+		Encoders: nodeEncoders(converter), Tools: toolVersions(ctx, mediatool.ExecRunner{}), ExtraPaths: settings.ExtraPaths,
 		Masters: masters, FS: fsys, Clock: cl, Logger: logger,
 		Deps:    nodeDeps(fsys, cl, tool, pipeline),
 		Resolve: fsx.NewOS().Resolve,

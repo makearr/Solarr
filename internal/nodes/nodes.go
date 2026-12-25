@@ -87,7 +87,9 @@ type Errand struct {
 	// Also is a second root the errand needs, e.g. where a copy reads from; zero is none.
 	Also int64
 	// Lane is the transcode lane the errand takes; empty for every other kind.
-	Lane       string
+	Lane string
+	// LanesOn names the lanes a node could do the errand in, best first, where that depends on its hardware; nil is Lane anywhere.
+	LanesOn    func(node int64) []string
 	NeedsWrite bool
 	// Transferable says the files can be sent to a node that lacks the folder.
 	Transferable bool
@@ -99,8 +101,8 @@ type Errand struct {
 	Run func(ctx context.Context) error
 	// Work is the same call as a node receives it; nil keeps the errand on this machine.
 	Work Work
-	// Assigned is told which node got the errand, each time it is given to one.
-	Assigned func(node int64)
+	// Assigned is told which node got the errand, and in which lane, each time it is given to one.
+	Assigned func(node int64, lane string)
 	// place is what the caller's context restricted the errand to.
 	place Place
 	// refused are the nodes that did not see its files.
