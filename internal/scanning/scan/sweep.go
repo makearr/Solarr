@@ -140,7 +140,7 @@ func (s Sweeper) Sweep(
 	}
 
 	walk.ahead = newReadAhead(ctx, walk)
-	walk.ahead.schedule([]string{""})
+	walk.ahead.schedule(&listing{}, []string{""})
 	err := walk.directory(ctx, "")
 	walk.ahead.close()
 	if err == nil {
@@ -244,7 +244,7 @@ func (w *sweep) directory(ctx context.Context, relative string) error {
 		}
 		children = append(children, child)
 	}
-	w.ahead.schedule(children)
+	w.ahead.schedule(listed, children)
 
 	if err := w.filesIn(ctx, relative, absolute, listed); err != nil {
 		return err
@@ -264,18 +264,20 @@ func (w *sweep) finishedBefore(relative string) bool {
 
 // reads answers whether the walk reads a directory's files, or the watermark or the resume cursor says they were
 // already dealt with.
-func (w *sweep) reads(relative string, info fsx.FileInfo) bool {
+func (w *sweep) reads(next *listing) bool {
 	// Already committed by the interrupted run this is resuming.
-	if w.resumeFrom != "" && comparePaths(relative, w.resumeFrom) <= 0 {
+	if w.resumeFrom != "" && comparePaths(next.relative, w.resumeFrom) <= 0 {
 		return false
 	}
 	// A directory whose mtime predates the last sweep's start gained, lost and renamed nothing, so nothing is read; not-after rather than before, since over-reading is recoverable and missing a change is not.
-	return w.options.Full || !info.ModTime.Before(w.watermark)
+	return w.options.Full || next.arrived || w.changedSince(next.info.ModTime)
 }
+
+func (w *sweep) changedSince(at time.Time) bool { return !at.Before(w.watermark) }
 
 // filesIn emits this directory's files when the walk reads it.
 func (w *sweep) filesIn(ctx context.Context, relative, absolute string, listed *listing) error {
-	if !w.reads(relative, listed.info) {
+	if !w.reads(listed) {
 		// Passing an unread directory is progress too, or a long walk over unchanged directories never resumes past them.
 		return w.passed(ctx, relative)
 	}

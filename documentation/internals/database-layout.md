@@ -324,6 +324,10 @@ still traversed — a directory's mtime moves when its **own** entries change, n
 when a grandchild's do — but traversal is stat calls and reading is the expensive
 half.
 
+A folder moved into the library keeps its old mtime, and so does everything in it. Its **change time** does move, so
+a directory whose parent changed and whose own change time is not before the watermark has arrived: it is read with
+everything below it.
+
 **The watermark is when the last completed sweep started**, not when it finished and
 not the newest mtime it saw. A sweep over 500k files takes minutes and the library is
 live throughout; a directory written after the walk has already passed it would sit

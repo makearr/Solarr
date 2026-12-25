@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -24,8 +25,12 @@ const readAheadLimit = 512
 // listing is one directory as the walk needs it, read by a worker or by the walk itself.
 type listing struct {
 	relative string
-	started  bool
-	done     chan struct{}
+	// inChanged says the parent directory gained, lost or renamed something since the watermark.
+	inChanged bool
+	// arrived says the directory, or one above it, was moved in since the watermark: its own date may be years old.
+	arrived bool
+	started bool
+	done    chan struct{}
 
 	// gone is a directory that vanished before its stat: the walk skips it without counting a visit.
 	gone    bool
@@ -49,7 +54,9 @@ type readAhead struct {
 	root    string
 	include func(relPath string) bool
 	// reads answers whether the walk will read a directory's files, so their stats are taken here too.
-	reads func(relative string, info fsx.FileInfo) bool
+	reads func(next *listing) bool
+	// changedSince answers whether a time is not before the watermark.
+	changedSince func(at time.Time) bool
 	// removeStale lets the read delete an orphaned in-flight file, judged against clock.
 	removeStale bool
 	clock       clock.Clock
@@ -65,7 +72,7 @@ type readAhead struct {
 
 func newReadAhead(ctx context.Context, w *sweep) *readAhead {
 	r := &readAhead{
-		fsys: w.sweeper.fsys, root: w.root, include: w.options.Include, reads: w.reads,
+		fsys: w.sweeper.fsys, root: w.root, include: w.options.Include, reads: w.reads, changedSince: w.changedSince,
 		removeStale: w.options.RemoveStaleInFlight, clock: w.sweeper.clock,
 		known: map[string]*listing{},
 	}
@@ -78,11 +85,12 @@ func newReadAhead(ctx context.Context, w *sweep) *readAhead {
 }
 
 // schedule queues a directory's subdirectories, which the walk visits before anything already queued.
-func (r *readAhead) schedule(children []string) {
+func (r *readAhead) schedule(parent *listing, children []string) {
+	inChanged := r.changedSince(parent.info.ModTime)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, relative := range slices.Backward(children) {
-		next := &listing{relative: relative, done: make(chan struct{})}
+		next := &listing{relative: relative, inChanged: inChanged, arrived: parent.arrived, done: make(chan struct{})}
 		r.known[relative] = next
 		r.pending = append(r.pending, next)
 	}
@@ -168,6 +176,7 @@ func (r *readAhead) read(next *listing, absolute string) {
 		return
 	}
 	next.info = info
+	next.arrived = next.arrived || (next.inChanged && r.changedSince(info.ChangeTime))
 	entries, err := r.fsys.ReadDir(absolute)
 	if err != nil {
 		next.readErr = err
@@ -176,7 +185,7 @@ func (r *readAhead) read(next *listing, absolute string) {
 	// Lexical order is what makes Cursor enough to resume: the walk has to visit directories in the same order every time.
 	slices.SortFunc(entries, func(a, b fsx.DirEntry) int { return strings.Compare(a.Name, b.Name) })
 	next.entries = entries
-	if !r.reads(next.relative, info) {
+	if !r.reads(next) {
 		return
 	}
 	for _, entry := range entries {

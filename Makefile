@@ -159,6 +159,8 @@ bench-drivers: cache-init  ## ADR-5: the same measurements under modernc and ncr
 
 vet: cache-init
 	$(RUN_GO) go vet ./...
+	@# The release is built for arm64 too, where some syscall fields have another width.
+	$(RUN_GO) sh -c 'GOARCH=arm64 go build -o /dev/null ./...'
 
 lint: cache-init
 	docker run --rm -u $(UID):$(GID) $(MOUNT) $(CACHE) -e HOME=/tmp $(LINT_IMAGE) golangci-lint run

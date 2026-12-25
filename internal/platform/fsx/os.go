@@ -198,7 +198,8 @@ func infoFrom(info fs.FileInfo) FileInfo {
 		converted.UID = int(stat.Uid)
 		converted.GID = int(stat.Gid)
 		converted.Inode = stat.Ino
-		converted.Nlink = stat.Nlink
+		converted.ChangeTime = time.Unix(stat.Ctim.Unix())
+		converted.Nlink = uint64(stat.Nlink) //nolint:unconvert // 32 bits wide on arm64
 	}
 	return converted
 }

@@ -42,6 +42,8 @@ type memNode struct {
 	// Each path keeps its own timestamp even when two of them share content,
 	// because a hardlink is a directory entry, not a second file.
 	modTime time.Time
+	// changedAt is when the entry was last moved or had its timestamp set, which modTime does not show.
+	changedAt time.Time
 
 	// Unowned (-1) to start, matching what OS reports when unavailable.
 	uid int
@@ -169,12 +171,16 @@ func (m *Mem) statLocked(op, path string) (FileInfo, error) {
 		return FileInfo{}, pathError(op, path, fs.ErrNotExist)
 	}
 	info := FileInfo{
-		Name:    filepath.Base(path),
-		Mode:    node.mode,
-		ModTime: node.modTime,
-		IsDir:   node.isDir,
-		UID:     node.uid,
-		GID:     node.gid,
+		Name:       filepath.Base(path),
+		Mode:       node.mode,
+		ModTime:    node.modTime,
+		ChangeTime: node.changedAt,
+		IsDir:      node.isDir,
+		UID:        node.uid,
+		GID:        node.gid,
+	}
+	if info.ChangeTime.Before(node.modTime) {
+		info.ChangeTime = node.modTime
 	}
 	if node.content != nil {
 		node.content.mu.Lock()
@@ -309,7 +315,7 @@ func (m *Mem) Chmod(path string, mode fs.FileMode) error {
 
 // Chtimes records the modification time.
 func (m *Mem) Chtimes(path string, modTime time.Time) error {
-	return m.updateNode("chtimes", path, func(node *memNode) { node.modTime = modTime })
+	return m.updateNode("chtimes", path, func(node *memNode) { node.modTime, node.changedAt = modTime, m.now() })
 }
 
 func (m *Mem) updateNode(op, path string, update func(*memNode)) error {
@@ -413,6 +419,7 @@ func (m *Mem) Rename(oldPath, newPath string) error {
 			delete(m.nodes, candidate)
 		}
 	}
+	node.changedAt = m.now()
 	m.nodes[to] = node
 	delete(m.nodes, from)
 	m.touchParent(from)
