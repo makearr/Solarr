@@ -17,6 +17,11 @@ func WithTurns(ctx context.Context, turns Turns) context.Context {
 	return context.WithValue(ctx, turnsKey{}, turns)
 }
 
+// Ungated takes the disk turns off ctx, for work another machine does.
+func Ungated(ctx context.Context) context.Context {
+	return context.WithValue(ctx, turnsKey{}, nil)
+}
+
 // OnDisk runs fn while holding a turn on the disks under paths, so one batch of a long job waits its turn without the
 // job holding a disk for hours. fn must not call OnDisk again: two nested turns on one disk could wait on themselves.
 // Without turns in ctx (a test, work outside a job) fn simply runs.

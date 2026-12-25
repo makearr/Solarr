@@ -101,4 +101,6 @@ type Errand struct {
 	Work Work
 	// Assigned is told which node got the errand, each time it is given to one.
 	Assigned func(node int64)
+	// place is what the caller's context restricted the errand to.
+	place Place
 }

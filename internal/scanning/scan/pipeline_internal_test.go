@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/makearr/Solarr/internal/nodes"
 )
 
 // Directories are identified side by side, but the cursor only ever moves in walk order.
@@ -236,4 +238,63 @@ func TestPipeline_AnEndedSliceFinishesWhatItBegan(t *testing.T) {
 	if cancelled.Load() || !slices.Equal(advanced, []string{"a"}) {
 		t.Errorf("cancelled = %v, advanced %q, want the begun directory finished and passed", cancelled.Load(), advanced)
 	}
+}
+
+// Other nodes' room is added to this machine's own eight.
+func TestPipeline_ReadsMoreWhereOtherNodesHelp(t *testing.T) {
+	const extra = 5
+	var running atomic.Int32
+	release := make(chan struct{})
+	flow := pipeline{
+		work:  t.Context(),
+		extra: func() int { return extra },
+		observe: func(context.Context, Batch) error {
+			if running.Add(1) == observeConcurrency+extra {
+				close(release)
+			}
+			select {
+			case <-release:
+				return nil
+			case <-time.After(10 * time.Second):
+				return errors.New("never that many at once")
+			}
+		},
+		advance: func(context.Context, string, int64) error { return nil },
+	}
+	for index := range observeConcurrency + extra {
+		if err := flow.submit(t.Context(), Batch{Directory: fmt.Sprint(index)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := flow.wait(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Tag reads run eight at once here plus what the other nodes have room for.
+func TestJob_SharedReadsUseEverySlot(t *testing.T) {
+	const extra = 3
+	job := &Job{slots: func(nodes.Group, int64) (bool, int) { return true, extra }}
+	var running atomic.Int32
+	release := make(chan struct{})
+	var group sync.WaitGroup
+	for range observeConcurrency + extra {
+		group.Go(func() {
+			err := job.shared(t.Context(), 1, func(context.Context) error {
+				if running.Add(1) == observeConcurrency+extra {
+					close(release)
+				}
+				select {
+				case <-release:
+					return nil
+				case <-time.After(10 * time.Second):
+					return errors.New("never that many at once")
+				}
+			})
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	group.Wait()
 }

@@ -12,11 +12,13 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/filekind"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -143,6 +145,9 @@ type Job struct {
 	fsys         fsx.FS
 	waiting      Waiting
 	releaseName  func(relPath string) (library.NameRelease, bool)
+	slots        nodes.Slots
+	// reads holds a *rootReads per root folder that other nodes help read.
+	reads sync.Map
 }
 
 // Config is what a Job needs. Every field is required except Logger.
@@ -163,6 +168,8 @@ type Config struct {
 	Measurements Measurements
 	// Waiting lists the files ffprobe cannot read and asks again later; nil leaves them unrecorded.
 	Waiting Waiting
+	// Slots says what worker nodes can read beside this machine; nil is none.
+	Slots nodes.Slots
 	// ReleaseName reads the release a file name still states; nil reads none.
 	ReleaseName func(relPath string) (library.NameRelease, bool)
 }
@@ -269,6 +276,7 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 			job.Progress.Add(int64(len(batch.Files)))
 			return nil
 		},
+		extra: func() int { return j.elsewhere(root.ID) },
 		advance: func(ctx context.Context, directory string, files int64) error {
 			return j.scans.Advance(ctx, root.ID, directory, files)
 		},
@@ -393,7 +401,7 @@ func (j *Job) rescanDirectories(
 		files += len(batch.Files)
 	}
 	// Identified side by side as a sweep's are: one lookup after another, a few dozen waiting folders took many minutes.
-	failed := parallel.Do(ctx, len(changed), observeConcurrency, func(ctx context.Context, index int) error {
+	failed := parallel.Do(ctx, len(changed), observeConcurrency+j.elsewhere(root.ID), func(ctx context.Context, index int) error {
 		defer progress.Add(1)
 		return j.observe(ctx, root, sweep, payload.CategoryID, changed[index], &timing{}, false)
 	})
@@ -529,12 +537,14 @@ func (j *Job) observe(ctx context.Context, root settings.RootFolder, sweep Sweep
 
 	var probes []mediatool.Probe
 	asked := j.clock.Now()
-	err = iogate.OnDisk(ctx, "", paths, func() (readErr error) {
-		started := j.clock.Now()
-		spent.diskWait.Add(int64(started.Sub(asked)))
-		probes, readErr = j.tool.ReadTags(ctx, paths)
-		spent.probing.Add(int64(j.clock.Now().Sub(started)))
-		return readErr
+	err = j.shared(ctx, root.ID, func(ctx context.Context) error {
+		return iogate.OnDisk(ctx, "", paths, func() (readErr error) {
+			started := j.clock.Now()
+			spent.diskWait.Add(int64(started.Sub(asked)))
+			probes, readErr = j.tool.ReadTags(ctx, paths)
+			spent.probing.Add(int64(j.clock.Now().Sub(started)))
+			return readErr
+		})
 	})
 	if err != nil {
 		return fmt.Errorf("scan: probe %s: %w", batch.Directory, err)

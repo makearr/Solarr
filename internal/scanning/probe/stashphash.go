@@ -34,7 +34,7 @@ func (j *Job) stashPhashPass(ctx context.Context, started time.Time, progress *j
 	list := func(ctx context.Context, afterID, pageSize int64) ([]library.UnmeasuredFile, error) {
 		return j.physical.ListUnplacedVideoWithoutStashPhash(ctx, roots, afterID, pageSize)
 	}
-	err := j.backfill(ctx, started, stashPhashPass, "stash phash", 1, list, func(ctx context.Context, file library.UnmeasuredFile) error {
+	err := j.backfill(ctx, started, stashPhashPass, "stash phash", nodes.GroupPictures, false, 1, list, func(ctx context.Context, file library.UnmeasuredFile) error {
 		took, err := j.stashPhash(ctx, hasher, file)
 		if took {
 			hashed.Add(1)
