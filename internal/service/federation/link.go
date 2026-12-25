@@ -93,6 +93,17 @@ func (s *Service) poll(ctx context.Context, peerID int64, handler http.Handler) 
 	}
 }
 
+// Fetched answers a peer's poll. One that did not answer so far is greeted over it at once, not only in the next round.
+func (s *Service) Fetched(ctx context.Context, peerID int64) ([]instancelink.Request, error) {
+	link := s.Link(peerID)
+	if peer, found := s.snapshot().Peer(peerID); found && peer.State == settings.PeerActive && !s.Online(peerID) {
+		link.Opening()
+		// The greeting is one of the calls this poll fetches, so it outlives the poll; the peer deadline bounds it.
+		go s.greet(context.WithoutCancel(ctx), peer)
+	}
+	return link.Poll(ctx)
+}
+
 func (s *Service) fetch(ctx context.Context, peer settings.Peer) ([]instancelink.Request, error) {
 	remote, err := s.remote(peer, false, pollTimeout)
 	if err != nil {

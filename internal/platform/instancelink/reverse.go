@@ -72,6 +72,13 @@ func (r *Reverse) Open() bool {
 	return r.polls > 0 || (!r.lastPoll.IsZero() && r.clock.Since(r.lastPoll) < openGrace)
 }
 
+// Opening notes a poll about to begin, so a call may be queued for it.
+func (r *Reverse) Opening() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.lastPoll = r.clock.Now()
+}
+
 // RoundTrip queues the request and waits for the other side's answer, so a Client works over it unchanged.
 func (r *Reverse) RoundTrip(request *http.Request) (*http.Response, error) {
 	var body []byte

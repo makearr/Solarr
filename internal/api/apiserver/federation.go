@@ -89,7 +89,7 @@ func (s *Server) PollFederationLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.clearWriteDeadline(w)
-	calls, err := s.federation.Link(peer.ID).Poll(r.Context())
+	calls, err := s.federation.Fetched(r.Context(), peer.ID)
 	if err != nil {
 		if errors.Is(err, instancelink.ErrLinkBusy) {
 			writeProblem(w, s.logger, http.StatusTooManyRequests, TypePeerBusy, "Too Many Requests", "too many polls are open")
