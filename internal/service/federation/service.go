@@ -15,7 +15,9 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiclient/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
+	"github.com/makearr/Solarr/internal/platform/pathmatch"
 	"github.com/makearr/Solarr/internal/platform/secrets"
 )
 
@@ -38,6 +40,8 @@ type Remote interface {
 	Accepted(ctx context.Context) error
 	LinkPoll(ctx context.Context) ([]instancelink.Request, error)
 	LinkAnswer(ctx context.Context, id string, status int, header http.Header, body io.Reader) error
+	Libraries(ctx context.Context) ([]gen.FederationLibrary, error)
+	LibrarySample(ctx context.Context, libraryID int64) ([]map[string]string, error)
 }
 
 // Dialing is one way to reach a peer.
@@ -63,15 +67,29 @@ type Config struct {
 	Changed func(peerID int64)
 	// Forget drops what the library keeps about a removed peer.
 	Forget func(ctx context.Context, peerID int64) error
+	// Providers, CanDownload and PublicIP are what this instance says of itself; Divide applies the split of its paces.
+	Providers   func() []string
+	CanDownload func(context.Context) bool
+	PublicIP    func(context.Context) string
+	Divide      func(map[string]int)
+	// Catalog is the library database as pairing needs it; FS and Hash look a peer's files up here.
+	Catalog Catalog
+	FS      fsx.FS
+	Hash    pathmatch.Hasher
 }
 
 // Service is this instance's side of every pairing.
 type Service struct {
 	config Config
 
-	mu      sync.Mutex
-	peers   map[int64]*peerState
-	clients map[clientKey]Remote
+	mu    sync.Mutex
+	peers map[int64]*peerState
+	// ownIP and parts are the last split of the provider paces.
+	ownIP string
+	parts map[string]int
+	// detected is what was last found of each peer's libraries, gone at a restart.
+	detected map[int64]instancelink.Detection
+	clients  map[clientKey]Remote
 }
 
 // New builds it.
@@ -82,7 +100,7 @@ func New(config Config) *Service {
 	if config.Changed == nil {
 		config.Changed = func(int64) {}
 	}
-	return &Service{config: config, peers: map[int64]*peerState{}, clients: map[clientKey]Remote{}}
+	return &Service{config: config, peers: map[int64]*peerState{}, clients: map[clientKey]Remote{}, detected: map[int64]instancelink.Detection{}}
 }
 
 func (s *Service) snapshot() *settings.Snapshot { return s.config.Settings.Snapshot() }
@@ -228,6 +246,7 @@ func (s *Service) Approve(ctx context.Context, id int64) error {
 
 // SetEnabled stops or resumes using a pairing.
 func (s *Service) SetEnabled(ctx context.Context, id int64, enabled bool) error {
+	defer s.Reshare(ctx)
 	peer, found := s.snapshot().Peer(id)
 	if !found {
 		return fmt.Errorf("%w: peer %d", settings.ErrNotFound, id)
@@ -246,6 +265,7 @@ func (s *Service) SetEnabled(ctx context.Context, id int64, enabled bool) error 
 
 // Remove ends a pairing: what the library keeps about it first, then the row, then the key made for it alone.
 func (s *Service) Remove(ctx context.Context, id int64) error {
+	defer s.Reshare(ctx)
 	peer, found := s.snapshot().Peer(id)
 	if !found {
 		return fmt.Errorf("%w: peer %d", settings.ErrNotFound, id)

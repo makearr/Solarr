@@ -66,3 +66,27 @@ func (c *Client) LinkAnswer(ctx context.Context, id string, status int, header h
 	}
 	return nil
 }
+
+// Libraries asks which libraries this instance may read there.
+func (c *Client) Libraries(ctx context.Context) ([]gen.FederationLibrary, error) {
+	answer, err := c.api.ListFederationLibrariesWithResponse(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("instancelink: libraries: %w", classify(err))
+	}
+	if answer.JSON200 == nil {
+		return nil, fmt.Errorf("instancelink: libraries: %w: status %d", ErrAnswer, answer.StatusCode())
+	}
+	return answer.JSON200.Libraries, nil
+}
+
+// LibrarySample asks for the external ids of some works of one of its libraries.
+func (c *Client) LibrarySample(ctx context.Context, libraryID int64) ([]map[string]string, error) {
+	answer, err := c.api.SampleFederationLibraryWithResponse(ctx, libraryID)
+	if err != nil {
+		return nil, fmt.Errorf("instancelink: sample: %w", classify(err))
+	}
+	if answer.JSON200 == nil {
+		return nil, fmt.Errorf("instancelink: sample: %w: status %d", ErrAnswer, answer.StatusCode())
+	}
+	return answer.JSON200.Works, nil
+}

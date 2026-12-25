@@ -840,6 +840,134 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /federation/libraries:
+    get:
+      operationId: listFederationLibraries
+      tags: [federation]
+      summary: The libraries the calling instance's key may read, with a sample of each folder.
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationLibraries" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /federation/libraries/{id}/sample:
+    get:
+      operationId: sampleFederationLibrary
+      tags: [federation]
+      summary: External ids of some works of a library, to see how much of it the caller has.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationSample" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}/detail:
+    get:
+      operationId: getPeerDetail
+      tags: [peers]
+      summary: A paired instance's folders and libraries and how they are linked here. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeerDetail" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}/detect:
+    post:
+      operationId: detectPeer
+      tags: [peers]
+      summary: Looks at the instance's folders and libraries again. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeerDetail" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}/folders/{root_id}:
+    put:
+      operationId: setPeerFolder
+      tags: [peers]
+      summary: Says where an instance's folder is here, or that it is not shared. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: root_id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PeerFolderChange" }
+      responses:
+        "204": { description: Done. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: resetPeerFolder
+      tags: [peers]
+      summary: Leaves a folder to detection again. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: root_id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "204": { description: Done. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}/libraries/{library_id}:
+    put:
+      operationId: linkPeerLibrary
+      tags: [peers]
+      summary: Links a library here to one of the instance's. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: library_id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PeerLink" }
+      responses:
+        "204": { description: Done. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: unlinkPeerLibrary
+      tags: [peers]
+      summary: Unlinks a pair of libraries. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: library_id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: category_id, in: query, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "204": { description: Done. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /system/health:
     get:
       operationId: getSystemHealth
@@ -15284,6 +15412,7 @@ components:
       type: object
       required: [key, label, carries, needs_key, enabled, can_disable, media_types, also_for, key_stored, per_minute, default_per_minute, max_per_minute, published, status, calls]
       properties:
+        shared_with: { type: integer, description: Paired instances this provider's pace is split with. }
         calls: { type: array, items: { type: integer, format: int64 }, description: "Requests sent in each of the last 24 hours, this hour last." }
         status:
           type: string
@@ -16026,6 +16155,99 @@ components:
             url: { type: string, description: "Where the offering instance is reached; empty when it cannot be." }
         key: { type: string, description: A federation key of the offering instance. }
 
+    FederationFileSample:
+      type: object
+      required: [rel_path, size_bytes, quick_hash]
+      properties:
+        rel_path: { type: string }
+        size_bytes: { type: integer, format: int64 }
+        quick_hash: { type: string }
+
+    FederationRoot:
+      type: object
+      required: [root_folder_id, path, samples]
+      properties:
+        root_folder_id: { type: integer, format: int64 }
+        path: { type: string }
+        samples: { type: array, items: { $ref: "#/components/schemas/FederationFileSample" } }
+
+    FederationLibrary:
+      type: object
+      required: [id, name, media_type, work_count, roots]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        media_type: { type: string }
+        work_count: { type: integer, format: int64 }
+        roots: { type: array, items: { $ref: "#/components/schemas/FederationRoot" } }
+
+    FederationLibraries:
+      type: object
+      required: [libraries]
+      properties:
+        libraries: { type: array, items: { $ref: "#/components/schemas/FederationLibrary" } }
+
+    FederationSample:
+      type: object
+      required: [works]
+      properties:
+        works:
+          type: array
+          description: Per work its external ids by provider.
+          items: { type: object, additionalProperties: { type: string } }
+
+    PeerFolder:
+      type: object
+      required: [root_id, path, state, source]
+      properties:
+        root_id: { type: integer, format: int64 }
+        path: { type: string }
+        state: { type: string, enum: [shared, unique, unknown, disabled] }
+        source: { type: string, enum: [auto, manual] }
+        local_path: { type: string }
+
+    PeerFolderChange:
+      type: object
+      properties:
+        local_path: { type: string, description: The folder here; empty says it is not shared. }
+
+    PeerLink:
+      type: object
+      required: [category_id, direction, files, sync_removals, acquire, sync_watch]
+      properties:
+        category_id: { type: integer, format: int64 }
+        direction: { type: string, enum: ["off", pull, serve, both] }
+        files: { type: string, enum: [none, wanted, all] }
+        sync_removals: { type: boolean }
+        acquire: { type: string, enum: [either, me, peer] }
+        sync_watch: { type: boolean }
+
+    PeerSuggestion:
+      type: object
+      required: [category_id, reasons]
+      properties:
+        category_id: { type: integer, format: int64 }
+        reasons: { type: array, items: { type: string, enum: [name, folder, overlap] } }
+
+    PeerRemoteLibrary:
+      type: object
+      required: [id, name, media_type, work_count, links, suggestions]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        media_type: { type: string }
+        work_count: { type: integer, format: int64 }
+        links: { type: array, items: { $ref: "#/components/schemas/PeerLink" } }
+        suggestions: { type: array, items: { $ref: "#/components/schemas/PeerSuggestion" } }
+
+    PeerDetail:
+      type: object
+      required: [folders, libraries]
+      properties:
+        folders: { type: array, items: { $ref: "#/components/schemas/PeerFolder" } }
+        libraries: { type: array, items: { $ref: "#/components/schemas/PeerRemoteLibrary" } }
+        detected_at: { type: string, format: date-time }
+
     FederationLinkRequest:
       type: object
       required: [id, method, path, headers]
@@ -16067,7 +16289,7 @@ components:
 
     Peer:
       type: object
-      required: [id, instance_id, name, url, state, online, incompatible, refused, accepts_changes, reverse, ip_mode,
+      required: [id, instance_id, name, url, state, online, incompatible, refused, accepts_changes, reverse, ip_mode, same_address,
         share_metadata, share_facts, fetch_files, sync_watch, fetch_limit_kbps]
       properties:
         id: { type: integer, format: int64 }
@@ -16082,6 +16304,7 @@ components:
         reverse: { type: boolean, description: It is reached through its own connection. }
         version: { type: string }
         clock_skew_seconds: { type: integer, format: int64, description: Set when the two clocks disagree by more than five minutes. }
+        same_address: { type: string, enum: [same, different, unknown] }
         ip_mode: { $ref: "#/components/schemas/PeerIPMode" }
         share_metadata: { type: boolean }
         share_facts: { type: boolean }

@@ -24,6 +24,13 @@ type Federation interface {
 	Status(id int64) instancelink.PeerStatus
 	PeerFor(keyID int64, instanceID string) (settings.Peer, bool)
 	Link(peerID int64) *instancelink.Reverse
+	// Self is this instance's public address, providers and whether it can download; Reshare splits the paces anew.
+	Self(ctx context.Context) (instancelink.Member, bool)
+	Reshare(ctx context.Context)
+	SharedWith(provider string) int
+	Libraries(ctx context.Context, categories []settings.Category) ([]instancelink.OwnLibrary, error)
+	SampleLibrary(ctx context.Context, categoryID int64) ([]map[string]string, error)
+	Detected(ctx context.Context, peerID int64, again bool) (instancelink.Detection, error)
 }
 
 const maxPeerBody = 64 << 10
@@ -56,6 +63,16 @@ func (s *Server) callingPeer(w http.ResponseWriter, r *http.Request) (settings.P
 	return peer, true
 }
 
+// pairedCall says the caller is an active pairing.
+func (s *Server) pairedCall(r *http.Request) bool {
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		return false
+	}
+	_, found := s.federation.PeerFor(access.KeyID(), r.Header.Get(instancelink.HeaderInstance))
+	return found
+}
+
 func (s *Server) peerAccess(w http.ResponseWriter, r *http.Request) (Federation, bool) {
 	if !s.requireAdministrator(w, r) {
 		return nil, false
@@ -77,6 +94,10 @@ func (s *Server) peerView(peer settings.Peer) gen.Peer {
 	if status.Skew != 0 {
 		seconds := int64(status.Skew.Seconds())
 		view.ClockSkewSeconds = &seconds
+	}
+	view.SameAddress = gen.PeerSameAddressUnknown
+	if status.SameAddress != "" {
+		view.SameAddress = gen.PeerSameAddress(status.SameAddress)
 	}
 	return view
 }
@@ -249,6 +270,9 @@ func (s *Server) UpdatePeer(w http.ResponseWriter, r *http.Request, id int64) {
 	if err := s.auth.Settings.SetPeerOptions(r.Context(), peer); err != nil {
 		writeError(w, s.logger, err)
 		return
+	}
+	if s.federation != nil {
+		s.federation.Reshare(r.Context())
 	}
 	s.writePeer(w, http.StatusOK, id)
 }

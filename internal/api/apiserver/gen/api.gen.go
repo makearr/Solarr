@@ -2998,6 +2998,69 @@ func (e PackItemState) Valid() bool {
 	}
 }
 
+// Defines values for PeerSameAddress.
+const (
+	PeerSameAddressDifferent PeerSameAddress = "different"
+	PeerSameAddressSame      PeerSameAddress = "same"
+	PeerSameAddressUnknown   PeerSameAddress = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the PeerSameAddress enum.
+func (e PeerSameAddress) Valid() bool {
+	switch e {
+	case PeerSameAddressDifferent:
+		return true
+	case PeerSameAddressSame:
+		return true
+	case PeerSameAddressUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerFolderSource.
+const (
+	PeerFolderSourceAuto   PeerFolderSource = "auto"
+	PeerFolderSourceManual PeerFolderSource = "manual"
+)
+
+// Valid indicates whether the value is a known member of the PeerFolderSource enum.
+func (e PeerFolderSource) Valid() bool {
+	switch e {
+	case PeerFolderSourceAuto:
+		return true
+	case PeerFolderSourceManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerFolderState.
+const (
+	PeerFolderStateDisabled PeerFolderState = "disabled"
+	PeerFolderStateShared   PeerFolderState = "shared"
+	PeerFolderStateUnique   PeerFolderState = "unique"
+	PeerFolderStateUnknown  PeerFolderState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the PeerFolderState enum.
+func (e PeerFolderState) Valid() bool {
+	switch e {
+	case PeerFolderStateDisabled:
+		return true
+	case PeerFolderStateShared:
+		return true
+	case PeerFolderStateUnique:
+		return true
+	case PeerFolderStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PeerIPMode.
 const (
 	PeerIPModeAuto      PeerIPMode = "auto"
@@ -3013,6 +3076,72 @@ func (e PeerIPMode) Valid() bool {
 	case PeerIPModeDifferent:
 		return true
 	case PeerIPModeSame:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerLinkAcquire.
+const (
+	PeerLinkAcquireEither PeerLinkAcquire = "either"
+	PeerLinkAcquireMe     PeerLinkAcquire = "me"
+	PeerLinkAcquirePeer   PeerLinkAcquire = "peer"
+)
+
+// Valid indicates whether the value is a known member of the PeerLinkAcquire enum.
+func (e PeerLinkAcquire) Valid() bool {
+	switch e {
+	case PeerLinkAcquireEither:
+		return true
+	case PeerLinkAcquireMe:
+		return true
+	case PeerLinkAcquirePeer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerLinkDirection.
+const (
+	PeerLinkDirectionBoth  PeerLinkDirection = "both"
+	PeerLinkDirectionOff   PeerLinkDirection = "off"
+	PeerLinkDirectionPull  PeerLinkDirection = "pull"
+	PeerLinkDirectionServe PeerLinkDirection = "serve"
+)
+
+// Valid indicates whether the value is a known member of the PeerLinkDirection enum.
+func (e PeerLinkDirection) Valid() bool {
+	switch e {
+	case PeerLinkDirectionBoth:
+		return true
+	case PeerLinkDirectionOff:
+		return true
+	case PeerLinkDirectionPull:
+		return true
+	case PeerLinkDirectionServe:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerLinkFiles.
+const (
+	PeerLinkFilesAll    PeerLinkFiles = "all"
+	PeerLinkFilesNone   PeerLinkFiles = "none"
+	PeerLinkFilesWanted PeerLinkFiles = "wanted"
+)
+
+// Valid indicates whether the value is a known member of the PeerLinkFiles enum.
+func (e PeerLinkFiles) Valid() bool {
+	switch e {
+	case PeerLinkFilesAll:
+		return true
+	case PeerLinkFilesNone:
+		return true
+	case PeerLinkFilesWanted:
 		return true
 	default:
 		return false
@@ -3037,6 +3166,27 @@ func (e PeerState) Valid() bool {
 	case PeerStateOffered:
 		return true
 	case PeerStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerSuggestionReasons.
+const (
+	PeerSuggestionReasonsFolder  PeerSuggestionReasons = "folder"
+	PeerSuggestionReasonsName    PeerSuggestionReasons = "name"
+	PeerSuggestionReasonsOverlap PeerSuggestionReasons = "overlap"
+)
+
+// Valid indicates whether the value is a known member of the PeerSuggestionReasons enum.
+func (e PeerSuggestionReasons) Valid() bool {
+	switch e {
+	case PeerSuggestionReasonsFolder:
+		return true
+	case PeerSuggestionReasonsName:
+		return true
+	case PeerSuggestionReasonsOverlap:
 		return true
 	default:
 		return false
@@ -8831,6 +8981,13 @@ type FacetKind string
 // FavoriteSubject What a heart can be on; work_part is a song or an episode, organisation a studio or a network.
 type FavoriteSubject string
 
+// FederationFileSample defines model for FederationFileSample.
+type FederationFileSample struct {
+	QuickHash string `json:"quick_hash"`
+	RelPath   string `json:"rel_path"`
+	SizeBytes int64  `json:"size_bytes"`
+}
+
 // FederationHello defines model for FederationHello.
 type FederationHello struct {
 	// AcceptChanges False for an instance other instances may not change.
@@ -8851,6 +9008,20 @@ type FederationHello struct {
 	// Time The answering clock
 	Time    time.Time `json:"time"`
 	Version string    `json:"version"`
+}
+
+// FederationLibraries defines model for FederationLibraries.
+type FederationLibraries struct {
+	Libraries []FederationLibrary `json:"libraries"`
+}
+
+// FederationLibrary defines model for FederationLibrary.
+type FederationLibrary struct {
+	Id        int64            `json:"id"`
+	MediaType string           `json:"media_type"`
+	Name      string           `json:"name"`
+	Roots     []FederationRoot `json:"roots"`
+	WorkCount int64            `json:"work_count"`
 }
 
 // FederationLinkRequest defines model for FederationLinkRequest.
@@ -8874,6 +9045,19 @@ type FederationOffer struct {
 
 	// Key A federation key of the offering instance.
 	Key string `json:"key"`
+}
+
+// FederationRoot defines model for FederationRoot.
+type FederationRoot struct {
+	Path         string                 `json:"path"`
+	RootFolderId int64                  `json:"root_folder_id"`
+	Samples      []FederationFileSample `json:"samples"`
+}
+
+// FederationSample defines model for FederationSample.
+type FederationSample struct {
+	// Works Per work its external ids by provider.
+	Works []map[string]string `json:"works"`
 }
 
 // FileManagement Sonarr's File Management and Permissions for one library. The recycling bin is Solarr's recycle bin: nothing is deleted directly, so only how long it keeps what this library removes is set here.
@@ -11460,6 +11644,9 @@ type MetadataProviderInfo struct {
 	// Published What the provider says it can take.
 	Published string `json:"published"`
 
+	// SharedWith Paired instances this provider's pace is split with.
+	SharedWith *int `json:"shared_with,omitempty"`
+
 	// Status How it stands now. failing is repeated errors, paused is its own rate limit or daily quota.
 	Status MetadataProviderInfoStatus `json:"status"`
 
@@ -12259,14 +12446,18 @@ type Peer struct {
 	Refused bool `json:"refused"`
 
 	// Reverse It is reached through its own connection.
-	Reverse       bool      `json:"reverse"`
-	ShareFacts    bool      `json:"share_facts"`
-	ShareMetadata bool      `json:"share_metadata"`
-	State         PeerState `json:"state"`
-	SyncWatch     bool      `json:"sync_watch"`
-	Url           string    `json:"url"`
-	Version       *string   `json:"version,omitempty"`
+	Reverse       bool            `json:"reverse"`
+	SameAddress   PeerSameAddress `json:"same_address"`
+	ShareFacts    bool            `json:"share_facts"`
+	ShareMetadata bool            `json:"share_metadata"`
+	State         PeerState       `json:"state"`
+	SyncWatch     bool            `json:"sync_watch"`
+	Url           string          `json:"url"`
+	Version       *string         `json:"version,omitempty"`
 }
+
+// PeerSameAddress defines model for Peer.SameAddress.
+type PeerSameAddress string
 
 // PeerAdd defines model for PeerAdd.
 type PeerAdd struct {
@@ -12289,11 +12480,77 @@ type PeerChange struct {
 	Url            *string     `json:"url,omitempty"`
 }
 
+// PeerDetail defines model for PeerDetail.
+type PeerDetail struct {
+	DetectedAt *time.Time          `json:"detected_at,omitempty"`
+	Folders    []PeerFolder        `json:"folders"`
+	Libraries  []PeerRemoteLibrary `json:"libraries"`
+}
+
+// PeerFolder defines model for PeerFolder.
+type PeerFolder struct {
+	LocalPath *string          `json:"local_path,omitempty"`
+	Path      string           `json:"path"`
+	RootId    int64            `json:"root_id"`
+	Source    PeerFolderSource `json:"source"`
+	State     PeerFolderState  `json:"state"`
+}
+
+// PeerFolderSource defines model for PeerFolder.Source.
+type PeerFolderSource string
+
+// PeerFolderState defines model for PeerFolder.State.
+type PeerFolderState string
+
+// PeerFolderChange defines model for PeerFolderChange.
+type PeerFolderChange struct {
+	// LocalPath The folder here; empty says it is not shared.
+	LocalPath *string `json:"local_path,omitempty"`
+}
+
 // PeerIPMode defines model for PeerIPMode.
 type PeerIPMode string
 
+// PeerLink defines model for PeerLink.
+type PeerLink struct {
+	Acquire      PeerLinkAcquire   `json:"acquire"`
+	CategoryId   int64             `json:"category_id"`
+	Direction    PeerLinkDirection `json:"direction"`
+	Files        PeerLinkFiles     `json:"files"`
+	SyncRemovals bool              `json:"sync_removals"`
+	SyncWatch    bool              `json:"sync_watch"`
+}
+
+// PeerLinkAcquire defines model for PeerLink.Acquire.
+type PeerLinkAcquire string
+
+// PeerLinkDirection defines model for PeerLink.Direction.
+type PeerLinkDirection string
+
+// PeerLinkFiles defines model for PeerLink.Files.
+type PeerLinkFiles string
+
+// PeerRemoteLibrary defines model for PeerRemoteLibrary.
+type PeerRemoteLibrary struct {
+	Id          int64            `json:"id"`
+	Links       []PeerLink       `json:"links"`
+	MediaType   string           `json:"media_type"`
+	Name        string           `json:"name"`
+	Suggestions []PeerSuggestion `json:"suggestions"`
+	WorkCount   int64            `json:"work_count"`
+}
+
 // PeerState defines model for PeerState.
 type PeerState string
+
+// PeerSuggestion defines model for PeerSuggestion.
+type PeerSuggestion struct {
+	CategoryId int64                   `json:"category_id"`
+	Reasons    []PeerSuggestionReasons `json:"reasons"`
+}
+
+// PeerSuggestionReasons defines model for PeerSuggestion.Reasons.
+type PeerSuggestionReasons string
 
 // Permission `none` is never returned: a category a caller cannot read is absent entirely, and reaching it directly is a 404 rather than a 403.
 type Permission string
@@ -17160,6 +17417,11 @@ type LinkSameContentJSONBody struct {
 	PartId int64 `json:"part_id"`
 }
 
+// UnlinkPeerLibraryParams defines parameters for UnlinkPeerLibrary.
+type UnlinkPeerLibraryParams struct {
+	CategoryId int64 `form:"category_id" json:"category_id"`
+}
+
 // ListPeopleParams defines parameters for ListPeople.
 type ListPeopleParams struct {
 	// Category One library; absent is every library the caller may read.
@@ -18481,6 +18743,12 @@ type AddPeerJSONRequestBody = PeerAdd
 // UpdatePeerJSONRequestBody defines body for UpdatePeer for application/json ContentType.
 type UpdatePeerJSONRequestBody = PeerChange
 
+// SetPeerFolderJSONRequestBody defines body for SetPeerFolder for application/json ContentType.
+type SetPeerFolderJSONRequestBody = PeerFolderChange
+
+// LinkPeerLibraryJSONRequestBody defines body for LinkPeerLibrary for application/json ContentType.
+type LinkPeerLibraryJSONRequestBody = PeerLink
+
 // EditPersonJSONRequestBody defines body for EditPerson for application/json ContentType.
 type EditPersonJSONRequestBody = PersonEdit
 
@@ -19206,6 +19474,12 @@ type ServerInterface interface {
 	// GetFederationHello Who answers, and which wire version it speaks. The first call of a node or another instance.
 	// (GET /federation/hello)
 	GetFederationHello(w http.ResponseWriter, r *http.Request)
+	// ListFederationLibraries The libraries the calling instance's key may read, with a sample of each folder.
+	// (GET /federation/libraries)
+	ListFederationLibraries(w http.ResponseWriter, r *http.Request)
+	// SampleFederationLibrary External ids of some works of a library, to see how much of it the caller has.
+	// (GET /federation/libraries/{id}/sample)
+	SampleFederationLibrary(w http.ResponseWriter, r *http.Request, id int64)
 	// AnswerFederationLink The answer to a fetched call; the body is the answer's body, streamed.
 	// (POST /federation/link/answer/{id})
 	AnswerFederationLink(w http.ResponseWriter, r *http.Request, id string, params AnswerFederationLinkParams)
@@ -19812,12 +20086,30 @@ type ServerInterface interface {
 	// ApprovePeer Accepts an offered pairing. Administrator only.
 	// (POST /peers/{id}/approve)
 	ApprovePeer(w http.ResponseWriter, r *http.Request, id int64)
+	// GetPeerDetail A paired instance's folders and libraries and how they are linked here. Administrator only.
+	// (GET /peers/{id}/detail)
+	GetPeerDetail(w http.ResponseWriter, r *http.Request, id int64)
+	// DetectPeer Looks at the instance's folders and libraries again. Administrator only.
+	// (POST /peers/{id}/detect)
+	DetectPeer(w http.ResponseWriter, r *http.Request, id int64)
 	// DisablePeer Stops using a pairing without forgetting it. Administrator only.
 	// (POST /peers/{id}/disable)
 	DisablePeer(w http.ResponseWriter, r *http.Request, id int64)
 	// EnablePeer Uses a disabled pairing again. Administrator only.
 	// (POST /peers/{id}/enable)
 	EnablePeer(w http.ResponseWriter, r *http.Request, id int64)
+	// ResetPeerFolder Leaves a folder to detection again. Administrator only.
+	// (DELETE /peers/{id}/folders/{root_id})
+	ResetPeerFolder(w http.ResponseWriter, r *http.Request, id int64, rootId int64)
+	// SetPeerFolder Says where an instance's folder is here, or that it is not shared. Administrator only.
+	// (PUT /peers/{id}/folders/{root_id})
+	SetPeerFolder(w http.ResponseWriter, r *http.Request, id int64, rootId int64)
+	// UnlinkPeerLibrary Unlinks a pair of libraries. Administrator only.
+	// (DELETE /peers/{id}/libraries/{library_id})
+	UnlinkPeerLibrary(w http.ResponseWriter, r *http.Request, id int64, libraryId int64, params UnlinkPeerLibraryParams)
+	// LinkPeerLibrary Links a library here to one of the instance's. Administrator only.
+	// (PUT /peers/{id}/libraries/{library_id})
+	LinkPeerLibrary(w http.ResponseWriter, r *http.Request, id int64, libraryId int64)
 	// ListPeople A page of people of one library, or of every library the caller may read (ADR-32).
 	// (GET /people)
 	ListPeople(w http.ResponseWriter, r *http.Request, params ListPeopleParams)
@@ -21470,6 +21762,18 @@ func (_ Unimplemented) GetFederationHello(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListFederationLibraries The libraries the calling instance's key may read, with a sample of each folder.
+// (GET /federation/libraries)
+func (_ Unimplemented) ListFederationLibraries(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SampleFederationLibrary External ids of some works of a library, to see how much of it the caller has.
+// (GET /federation/libraries/{id}/sample)
+func (_ Unimplemented) SampleFederationLibrary(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // AnswerFederationLink The answer to a fetched call; the body is the answer's body, streamed.
 // (POST /federation/link/answer/{id})
 func (_ Unimplemented) AnswerFederationLink(w http.ResponseWriter, r *http.Request, id string, params AnswerFederationLinkParams) {
@@ -22682,6 +22986,18 @@ func (_ Unimplemented) ApprovePeer(w http.ResponseWriter, r *http.Request, id in
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetPeerDetail A paired instance's folders and libraries and how they are linked here. Administrator only.
+// (GET /peers/{id}/detail)
+func (_ Unimplemented) GetPeerDetail(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DetectPeer Looks at the instance's folders and libraries again. Administrator only.
+// (POST /peers/{id}/detect)
+func (_ Unimplemented) DetectPeer(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DisablePeer Stops using a pairing without forgetting it. Administrator only.
 // (POST /peers/{id}/disable)
 func (_ Unimplemented) DisablePeer(w http.ResponseWriter, r *http.Request, id int64) {
@@ -22691,6 +23007,30 @@ func (_ Unimplemented) DisablePeer(w http.ResponseWriter, r *http.Request, id in
 // EnablePeer Uses a disabled pairing again. Administrator only.
 // (POST /peers/{id}/enable)
 func (_ Unimplemented) EnablePeer(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResetPeerFolder Leaves a folder to detection again. Administrator only.
+// (DELETE /peers/{id}/folders/{root_id})
+func (_ Unimplemented) ResetPeerFolder(w http.ResponseWriter, r *http.Request, id int64, rootId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetPeerFolder Says where an instance's folder is here, or that it is not shared. Administrator only.
+// (PUT /peers/{id}/folders/{root_id})
+func (_ Unimplemented) SetPeerFolder(w http.ResponseWriter, r *http.Request, id int64, rootId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnlinkPeerLibrary Unlinks a pair of libraries. Administrator only.
+// (DELETE /peers/{id}/libraries/{library_id})
+func (_ Unimplemented) UnlinkPeerLibrary(w http.ResponseWriter, r *http.Request, id int64, libraryId int64, params UnlinkPeerLibraryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LinkPeerLibrary Links a library here to one of the instance's. Administrator only.
+// (PUT /peers/{id}/libraries/{library_id})
+func (_ Unimplemented) LinkPeerLibrary(w http.ResponseWriter, r *http.Request, id int64, libraryId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28010,6 +28350,46 @@ func (siw *ServerInterfaceWrapper) GetFederationHello(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetFederationHello(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFederationLibraries operation middleware
+func (siw *ServerInterfaceWrapper) ListFederationLibraries(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFederationLibraries(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SampleFederationLibrary operation middleware
+func (siw *ServerInterfaceWrapper) SampleFederationLibrary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SampleFederationLibrary(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33995,6 +34375,58 @@ func (siw *ServerInterfaceWrapper) ApprovePeer(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetPeerDetail operation middleware
+func (siw *ServerInterfaceWrapper) GetPeerDetail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPeerDetail(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DetectPeer operation middleware
+func (siw *ServerInterfaceWrapper) DetectPeer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DetectPeer(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DisablePeer operation middleware
 func (siw *ServerInterfaceWrapper) DisablePeer(w http.ResponseWriter, r *http.Request) {
 
@@ -34038,6 +34470,162 @@ func (siw *ServerInterfaceWrapper) EnablePeer(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.EnablePeer(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetPeerFolder operation middleware
+func (siw *ServerInterfaceWrapper) ResetPeerFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "root_id" -------------
+	var rootId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "root_id", chi.URLParam(r, "root_id"), &rootId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "root_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetPeerFolder(w, r, id, rootId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPeerFolder operation middleware
+func (siw *ServerInterfaceWrapper) SetPeerFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "root_id" -------------
+	var rootId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "root_id", chi.URLParam(r, "root_id"), &rootId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "root_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPeerFolder(w, r, id, rootId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnlinkPeerLibrary operation middleware
+func (siw *ServerInterfaceWrapper) UnlinkPeerLibrary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "library_id" -------------
+	var libraryId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "library_id", chi.URLParam(r, "library_id"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "library_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UnlinkPeerLibraryParams
+
+	// ------------- Required query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnlinkPeerLibrary(w, r, id, libraryId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LinkPeerLibrary operation middleware
+func (siw *ServerInterfaceWrapper) LinkPeerLibrary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "library_id" -------------
+	var libraryId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "library_id", chi.URLParam(r, "library_id"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "library_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LinkPeerLibrary(w, r, id, libraryId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41657,6 +42245,30 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers/{id}/disable", wrapper.DisablePeer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/libraries", wrapper.ListFederationLibraries)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/libraries/{id}/sample", wrapper.SampleFederationLibrary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/peers/{id}/detail", wrapper.GetPeerDetail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/peers/{id}/detect", wrapper.DetectPeer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/peers/{id}/folders/{root_id}", wrapper.ResetPeerFolder)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/peers/{id}/folders/{root_id}", wrapper.SetPeerFolder)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/peers/{id}/libraries/{library_id}", wrapper.UnlinkPeerLibrary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/peers/{id}/libraries/{library_id}", wrapper.LinkPeerLibrary)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/system/health", wrapper.GetSystemHealth)

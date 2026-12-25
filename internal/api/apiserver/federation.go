@@ -14,12 +14,18 @@ import (
 )
 
 // GetFederationHello says who answers and what it speaks.
-func (s *Server) GetFederationHello(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) GetFederationHello(w http.ResponseWriter, r *http.Request) {
 	view := s.instanceView()
-	writeJSON(w, s.logger, http.StatusOK, gen.FederationHello{
+	hello := gen.FederationHello{
 		Id: view.Id, Name: view.Name, Version: view.Version, Protocol: nodes.Protocol,
 		Time: s.wall.Now().UTC(), AcceptChanges: s.auth.Settings.Snapshot().AcceptChanges(),
-	})
+	}
+	// A worker node asks too; only a paired instance is told where this one calls from.
+	if s.federation != nil && s.pairedCall(r) {
+		self, canDownload := s.federation.Self(r.Context())
+		hello.PublicIp, hello.MetadataProviders, hello.CanDownload = &self.IP, &self.Providers, &canDownload
+	}
+	writeJSON(w, s.logger, http.StatusOK, hello)
 }
 
 // OfferFederationPairing stores another instance's request to pair, or says where one already made stands. Only a key

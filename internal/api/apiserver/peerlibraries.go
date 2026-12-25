@@ -1,0 +1,287 @@
+package apiserver
+
+import (
+	"errors"
+	"net/http"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/makearr/Solarr/internal/api/apiserver/gen"
+	"github.com/makearr/Solarr/internal/api/authz"
+	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/instancelink"
+)
+
+// ListFederationLibraries describes the libraries the calling instance's key may read (G12).
+func (s *Server) ListFederationLibraries(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.callingPeer(w, r); !ok {
+		return
+	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	libraries, err := s.federation.Libraries(r.Context(), access.Categories(settings.PermissionRead))
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	answer := gen.FederationLibraries{Libraries: []gen.FederationLibrary{}}
+	for _, library := range libraries {
+		view := gen.FederationLibrary{Id: library.ID, Name: library.Name, MediaType: library.MediaType, WorkCount: library.WorkCount, Roots: []gen.FederationRoot{}}
+		for _, root := range library.Roots {
+			folder := gen.FederationRoot{RootFolderId: root.RootFolderID, Path: root.Path, Samples: []gen.FederationFileSample{}}
+			for _, sample := range root.Samples {
+				folder.Samples = append(folder.Samples, gen.FederationFileSample{RelPath: sample.RelPath, SizeBytes: sample.SizeBytes, QuickHash: sample.QuickHash})
+			}
+			view.Roots = append(view.Roots, folder)
+		}
+		answer.Libraries = append(answer.Libraries, view)
+	}
+	writeJSON(w, s.logger, http.StatusOK, answer)
+}
+
+// SampleFederationLibrary answers external ids of some works of a library the calling instance may read.
+func (s *Server) SampleFederationLibrary(w http.ResponseWriter, r *http.Request, id int64) {
+	if _, ok := s.callingPeer(w, r); !ok {
+		return
+	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	if _, err := access.Category(id, settings.PermissionRead); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	works, err := s.federation.SampleLibrary(r.Context(), id)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	if works == nil {
+		works = []map[string]string{}
+	}
+	writeJSON(w, s.logger, http.StatusOK, gen.FederationSample{Works: works})
+}
+
+// accessiblePeer is an administrator's request about one pairing that exists.
+func (s *Server) accessiblePeer(w http.ResponseWriter, r *http.Request, id int64) (Federation, bool) {
+	federation, ok := s.peerAccess(w, r)
+	if !ok {
+		return nil, false
+	}
+	if _, found := s.auth.Settings.Snapshot().Peer(id); !found {
+		s.notFound(w, "no such instance")
+		return nil, false
+	}
+	return federation, true
+}
+
+// GetPeerDetail shows a paired instance's folders and libraries and their links. Administrator only.
+func (s *Server) GetPeerDetail(w http.ResponseWriter, r *http.Request, id int64) {
+	s.writeAccessiblePeerDetail(w, r, id, false)
+}
+
+// DetectPeer looks at a paired instance again. Administrator only.
+func (s *Server) DetectPeer(w http.ResponseWriter, r *http.Request, id int64) {
+	s.writeAccessiblePeerDetail(w, r, id, true)
+}
+
+func (s *Server) writeAccessiblePeerDetail(w http.ResponseWriter, r *http.Request, id int64, again bool) {
+	federation, ok := s.accessiblePeer(w, r, id)
+	if !ok {
+		return
+	}
+	detection, err := federation.Detected(r.Context(), id, again)
+	// The stored mappings and links stand without the peer; only its libraries are unknown.
+	if err != nil && again {
+		s.peerError(w, err)
+		return
+	}
+	paths, err := s.auth.Settings.PeerPaths(r.Context(), id)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	detail := gen.PeerDetail{Folders: []gen.PeerFolder{}, Libraries: []gen.PeerRemoteLibrary{}}
+	if !detection.At.IsZero() {
+		detail.DetectedAt = &detection.At
+	}
+	for _, one := range paths {
+		folder := gen.PeerFolder{RootId: one.PeerRootID, Path: one.PeerPath, State: gen.PeerFolderState(one.State), Source: gen.PeerFolderSource(one.Source)}
+		if one.LocalPath != "" {
+			folder.LocalPath = &one.LocalPath
+		}
+		detail.Folders = append(detail.Folders, folder)
+	}
+	var linked []settings.PeerLibrary
+	for _, link := range s.auth.Settings.Snapshot().PeerLibraries() {
+		if link.PeerID == id {
+			linked = append(linked, link)
+		}
+	}
+	for _, library := range detection.Libraries {
+		view := gen.PeerRemoteLibrary{
+			Id: library.ID, Name: library.Name, MediaType: library.MediaType, WorkCount: library.WorkCount,
+			Links: []gen.PeerLink{}, Suggestions: []gen.PeerSuggestion{},
+		}
+		for _, suggestion := range library.Suggestions {
+			reasons := make([]gen.PeerSuggestionReasons, len(suggestion.Reasons))
+			for at, reason := range suggestion.Reasons {
+				reasons[at] = gen.PeerSuggestionReasons(reason)
+			}
+			view.Suggestions = append(view.Suggestions, gen.PeerSuggestion{CategoryId: suggestion.CategoryID, Reasons: reasons})
+		}
+		for _, link := range linked {
+			if link.PeerCategoryID == library.ID {
+				view.Links = append(view.Links, peerLinkView(link))
+			}
+		}
+		detail.Libraries = append(detail.Libraries, view)
+	}
+	// A link stays listed while the peer cannot say what its library is called.
+	for _, link := range linked {
+		if slices.ContainsFunc(detection.Libraries, func(one instancelink.RemoteLibrary) bool { return one.ID == link.PeerCategoryID }) {
+			continue
+		}
+		at := slices.IndexFunc(detail.Libraries, func(one gen.PeerRemoteLibrary) bool { return one.Id == link.PeerCategoryID })
+		if at < 0 {
+			at = len(detail.Libraries)
+			detail.Libraries = append(detail.Libraries, gen.PeerRemoteLibrary{Id: link.PeerCategoryID, Name: link.PeerName, Links: []gen.PeerLink{}, Suggestions: []gen.PeerSuggestion{}})
+		}
+		detail.Libraries[at].Links = append(detail.Libraries[at].Links, peerLinkView(link))
+	}
+	writeJSON(w, s.logger, http.StatusOK, detail)
+}
+
+func peerLinkView(link settings.PeerLibrary) gen.PeerLink {
+	return gen.PeerLink{
+		CategoryId: link.CategoryID, Direction: gen.PeerLinkDirection(link.Direction), Files: gen.PeerLinkFiles(link.Files),
+		SyncRemovals: link.SyncRemovals, Acquire: gen.PeerLinkAcquire(link.Acquire), SyncWatch: link.SyncWatch,
+	}
+}
+
+// accessiblePeerFolder is one folder a detection found on the peer.
+func (s *Server) accessiblePeerFolder(w http.ResponseWriter, r *http.Request, id, rootID int64) (settings.PeerPath, bool) {
+	if _, ok := s.accessiblePeer(w, r, id); !ok {
+		return settings.PeerPath{}, false
+	}
+	paths, err := s.auth.Settings.PeerPaths(r.Context(), id)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return settings.PeerPath{}, false
+	}
+	at := slices.IndexFunc(paths, func(one settings.PeerPath) bool { return one.PeerRootID == rootID })
+	if at < 0 {
+		s.notFound(w, "no such folder")
+		return settings.PeerPath{}, false
+	}
+	return paths[at], true
+}
+
+// SetPeerFolder maps a paired instance's folder by hand, or says it is not shared. Administrator only.
+func (s *Server) SetPeerFolder(w http.ResponseWriter, r *http.Request, id, rootID int64) {
+	folder, ok := s.accessiblePeerFolder(w, r, id, rootID)
+	if !ok {
+		return
+	}
+	var body gen.PeerFolderChange
+	if !s.decodeBody(w, r, maxPeerBody, &body, "expected a JSON object with local_path") {
+		return
+	}
+	folder.Source, folder.State, folder.LocalPath, folder.CheckedAt = settings.PeerPathManual, settings.PeerPathDisabled, "", s.wall.Now()
+	if body.LocalPath != nil && strings.TrimSpace(*body.LocalPath) != "" {
+		local := path.Clean(strings.TrimSpace(*body.LocalPath))
+		if info, err := s.fsys.Stat(local); err != nil || !info.IsDir || !path.IsAbs(local) {
+			s.badRequest(w, "local_path is not a folder here")
+			return
+		}
+		folder.State, folder.LocalPath = settings.PeerPathShared, local
+	}
+	if err := s.auth.Settings.SetPeerPath(r.Context(), folder); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ResetPeerFolder leaves a folder to detection again. Administrator only.
+func (s *Server) ResetPeerFolder(w http.ResponseWriter, r *http.Request, id, rootID int64) {
+	if _, ok := s.accessiblePeerFolder(w, r, id, rootID); !ok {
+		return
+	}
+	if err := s.auth.Settings.ForgetPeerPath(r.Context(), id, rootID); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+var errLinkValue = errors.New("direction is off, pull, serve or both; files none, wanted or all; acquire either, me or peer")
+
+// LinkPeerLibrary links a library here to one of a paired instance's. Administrator only.
+func (s *Server) LinkPeerLibrary(w http.ResponseWriter, r *http.Request, id, libraryID int64) {
+	federation, ok := s.accessiblePeer(w, r, id)
+	if !ok {
+		return
+	}
+	var body gen.PeerLink
+	if !s.decodeBody(w, r, maxPeerBody, &body, "expected a link") {
+		return
+	}
+	if !body.Direction.Valid() || !body.Files.Valid() || !body.Acquire.Valid() {
+		s.badRequest(w, errLinkValue.Error())
+		return
+	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	category, err := access.Category(body.CategoryId, settings.PermissionManage)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	link := settings.PeerLibrary{
+		PeerID: id, CategoryID: body.CategoryId, PeerCategoryID: libraryID,
+		Direction: settings.PeerDirection(body.Direction), Files: settings.PeerFiles(body.Files), SyncRemovals: body.SyncRemovals,
+		Acquire: settings.PeerAcquire(body.Acquire), SyncWatch: body.SyncWatch,
+	}
+	detection, err := federation.Detected(r.Context(), id, false)
+	if err != nil {
+		s.peerError(w, err)
+		return
+	}
+	at := slices.IndexFunc(detection.Libraries, func(one instancelink.RemoteLibrary) bool { return one.ID == libraryID })
+	if at < 0 {
+		s.notFound(w, "the instance has no such library")
+		return
+	}
+	if detection.Libraries[at].MediaType != category.MediaType {
+		s.badRequest(w, "the two libraries hold different media types")
+		return
+	}
+	link.PeerName = detection.Libraries[at].Name
+	if err := s.auth.Settings.SetPeerLibrary(r.Context(), link); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// UnlinkPeerLibrary ends a link; nothing in either library changes. Administrator only.
+func (s *Server) UnlinkPeerLibrary(w http.ResponseWriter, r *http.Request, id, libraryID int64, params gen.UnlinkPeerLibraryParams) {
+	if _, ok := s.accessiblePeer(w, r, id); !ok {
+		return
+	}
+	if err := s.auth.Settings.DeletePeerLibrary(r.Context(), id, params.CategoryId, libraryID); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -288,6 +288,7 @@ function ProviderRow({
             {provider.per_minute !== provider.default_per_minute && t("metadataSettings.yours")}
           </span>
         )}
+        {!!provider.shared_with && <span className="text-xs text-ink-muted">{t("settings.providers.sharedWith", { count: provider.shared_with })}</span>}
         {provider.can_disable ? (
           <Toggle label={provider.enabled ? t("metadataSettings.on") : t("player.subtitles.off")} checked={provider.enabled} disabled={busy} onChange={onSwitch} />
         ) : (

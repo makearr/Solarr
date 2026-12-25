@@ -206,6 +206,7 @@ type Querier interface {
 	CountItemsPinnedToTarget(ctx context.Context, targetID int64) (int64, error)
 	// The root_folder_id half of the ADR-25 orphan check. See CountDesiredItemsByCategory.
 	CountLibraryPathsByRootFolder(ctx context.Context) ([]CountLibraryPathsByRootFolderRow, error)
+	CountLibraryWorks(ctx context.Context, categoryID int64) (int64, error)
 	// Probe coverage, the same per-root shape CountLibraryPathsByRootFolder already
 	// answers for the denominator (library.CategoryCounters' own precedent) --
 	// "probed" is the numerator a coverage counter reconciles against it.
@@ -1071,6 +1072,8 @@ type Querier interface {
 	// Works of a media type with a lead person, in id order, with the lead's name and one id of a provider (an ISBN) when held,
 	// for a pass that matches their titles against what other providers list.
 	ListLeadWorks(ctx context.Context, arg ListLeadWorksParams) ([]ListLeadWorksRow, error)
+	ListLibrariesOfWorks(ctx context.Context, workIds any) ([]ListLibrariesOfWorksRow, error)
+	ListLibraryWorkIDs(ctx context.Context, categoryID int64) ([]int64, error)
 	ListLinkableCollectionIDs(ctx context.Context) ([]ListLinkableCollectionIDsRow, error)
 	// Every franchise collection of every media type with the ids it is known by, for the pass that links collections across libraries.
 	ListLinkableCollections(ctx context.Context) ([]ListLinkableCollectionsRow, error)

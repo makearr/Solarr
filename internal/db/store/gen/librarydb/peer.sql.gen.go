@@ -9,6 +9,17 @@ import (
 	"context"
 )
 
+const countLibraryWorks = `-- name: CountLibraryWorks :one
+SELECT CAST(COUNT(DISTINCT work_id) AS INTEGER) AS total FROM desired_item WHERE category_id = ?1
+`
+
+func (q *Queries) CountLibraryWorks(ctx context.Context, categoryID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countLibraryWorks, categoryID)
+	var total int64
+	err := row.Scan(&total)
+	return total, err
+}
+
 const deletePeerWorks = `-- name: DeletePeerWorks :execrows
 
 DELETE FROM peer_work WHERE (peer_id, peer_work_id) IN
@@ -27,4 +38,63 @@ func (q *Queries) DeletePeerWorks(ctx context.Context, arg DeletePeerWorksParams
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const listLibrariesOfWorks = `-- name: ListLibrariesOfWorks :many
+SELECT DISTINCT work_id, category_id FROM desired_item WHERE work_id IN (SELECT value FROM json_each(?1))
+`
+
+type ListLibrariesOfWorksRow struct {
+	WorkID     int64
+	CategoryID int64
+}
+
+func (q *Queries) ListLibrariesOfWorks(ctx context.Context, workIds any) ([]ListLibrariesOfWorksRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLibrariesOfWorks, workIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLibrariesOfWorksRow{}
+	for rows.Next() {
+		var i ListLibrariesOfWorksRow
+		if err := rows.Scan(&i.WorkID, &i.CategoryID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLibraryWorkIDs = `-- name: ListLibraryWorkIDs :many
+SELECT DISTINCT work_id FROM desired_item WHERE category_id = ?1 ORDER BY work_id
+`
+
+func (q *Queries) ListLibraryWorkIDs(ctx context.Context, categoryID int64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listLibraryWorkIDs, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var work_id int64
+		if err := rows.Scan(&work_id); err != nil {
+			return nil, err
+		}
+		items = append(items, work_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

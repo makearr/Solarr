@@ -3,6 +3,7 @@ package httpx
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"sync"
 	"time"
@@ -18,6 +19,8 @@ type Limiter struct {
 
 	mu        sync.Mutex
 	providers map[string]*providerBudget
+	// divisors split a provider's pace with others that ask it from the same address.
+	divisors map[string]int
 }
 
 type providerBudget struct {
@@ -47,6 +50,13 @@ func NewLimiter(c clock.Clock, config Config, jitter func(time.Duration) time.Du
 		config:    config,
 		providers: make(map[string]*providerBudget),
 	}
+}
+
+// SetDivisors replaces how many ways each provider's pace is split; one not named is not split.
+func (l *Limiter) SetDivisors(divisors map[string]int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.divisors = maps.Clone(divisors)
 }
 
 // Acquire blocks until the provider may be called, then returns a release function the caller
@@ -154,6 +164,9 @@ func (l *Limiter) tryTake(provider string, priority Priority) (time.Duration, er
 		if pace, own := l.config.LivePace(provider); own {
 			interval = pace
 		}
+	}
+	if ways := l.divisors[provider]; ways > 1 {
+		interval *= time.Duration(ways)
 	}
 	if !budget.lastRequest.IsZero() && interval > 0 {
 		if elapsed := now.Sub(budget.lastRequest); elapsed < interval {

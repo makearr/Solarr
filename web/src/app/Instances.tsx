@@ -10,6 +10,8 @@ import { PageHeader } from "@/ui/PageHeader";
 import { RemoveButton } from "@/ui/RemoveButton";
 import { inputStyle, labelStyle } from "@/ui/form";
 
+import { PeerDetail } from "./PeerDetail";
+
 type Peer = components["schemas"]["Peer"];
 
 export const PEERS_KEY = ["peers"];
@@ -68,6 +70,7 @@ export function Instances() {
 }
 
 function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
+  const [detailed, setDetailed] = useState(false);
   const path = { params: { path: { id: peer.id } } };
   const act = useMutation({
     mutationFn: (action: "approve" | "enable" | "disable" | "remove") => {
@@ -111,6 +114,17 @@ function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
         </span>
       </div>
       {peer.reverse && <span className="text-xs text-ink-muted">{t("instances.reverse")}</span>}
+      {peer.state === "active" && (
+        <label className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+          {t("instances.sameAddress", { answer: t(`instances.address.${peer.same_address}`) })}
+          <select
+            className={inputStyle} value={peer.ip_mode} disabled={change.isPending} aria-label={t("instances.addressMode")}
+            onChange={(event) => change.mutate({ ip_mode: event.target.value as Peer["ip_mode"] })}
+          >
+            {(["auto", "same", "different"] as const).map((mode) => <option key={mode} value={mode}>{t(`instances.mode.${mode}`)}</option>)}
+          </select>
+        </label>
+      )}
       {peer.clock_skew_seconds !== undefined && (
         <span className="text-xs text-warn">{t("instances.skew", { minutes: Math.round(Math.abs(peer.clock_skew_seconds) / 60) })}</span>
       )}
@@ -125,6 +139,12 @@ function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
           ))}
         </fieldset>
       )}
+      {peer.state === "active" && (
+        <div>
+          <Button aria-expanded={detailed} onClick={() => setDetailed(!detailed)}>{t("instances.detail.open")}</Button>
+        </div>
+      )}
+      {peer.state === "active" && detailed && <PeerDetail peerId={peer.id} />}
     </li>
   );
 }

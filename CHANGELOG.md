@@ -6,8 +6,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 ## Unreleased
 
 - Worker nodes: the same image started with `SOLARR_MODE=node` on another machine (the NAS holding the files, a GPU server, a laptop) registers with your instance, finds the library folders by itself and takes over the work you allow: scanning, probing, pictures, fingerprints, converting, moving files. A machine without the folder can be sent the files.
+- Solarr instances can be paired (Connections > Instances, advanced settings): request, approve and switch off per instance what is shared; one side behind a router is enough. An instance can be read-only for the others (Settings > General). Paired instances behind the same public address split each metadata provider's pace between them. Their folders are found on this machine where they are the same ones, and libraries can be linked, with suggestions.
 - Settings > Nodes lists the machines that take work from this instance, with their priority, the kinds of work each may do, how much at once and where each library folder is on them.
-- Solarr instances can be paired (Connections > Instances, advanced settings): request, approve and switch off per instance what is shared; one side behind a router is enough. An instance can be read-only for the others (Settings > General). Nothing is shared between them yet.
 - Settings > General has a name for this instance, shown to worker nodes and other Solarr instances (both still to come).
 - API keys can be deactivated and reactivated, renamed and given another end date, and limited to one purpose (worker node or another instance); an administrator can do all of it for any account.
 - Fixed: a SABnzbd, NZBGet or Soulseek client added in the web interface kept finished downloads in its list although Remove completed was on. Clients added before are covered too.

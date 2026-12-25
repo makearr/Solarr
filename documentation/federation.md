@@ -35,3 +35,19 @@ instance still asks the others for its own requests.
 ## Per pairing
 
 Metadata, file facts, fetch files and watch state can each be switched off per instance.
+
+## Public address and provider paces
+
+Providers limit by address. While a pairing is set to "Detect", each side looks up its public address (at most every
+15 minutes, `federation.public_ip_url`, tried in order) and tells it to the other. Online peers that ask the same
+provider from the same address split its pace: two instances each use half. An unknown address counts as the same one.
+The pairing can also be set to "Same address" or "Another address". Without peers nothing changes.
+
+## Folders and libraries
+
+"Folders and libraries" under a pairing shows the other side's root folders and libraries, as far as its key's account
+may read. A folder counts as the same one here when most of a sample of its files is found at the right size with equal
+content; the path may differ. It can be set by hand or marked not shared, which detection then leaves alone.
+
+A library is suggested when the media type matches and the name, a shared folder or at least half of a sample of its
+titles agree. A suggestion links nothing. Folders and libraries are looked at once a day and on "Detect again".

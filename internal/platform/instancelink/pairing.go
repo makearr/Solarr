@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/makearr/Solarr/internal/platform/pathmatch"
 	"github.com/makearr/Solarr/internal/platform/secrets"
 )
 
@@ -26,10 +27,48 @@ type OfferedPairing struct {
 	Key                   secrets.Secret
 }
 
-// PeerStatus is how one paired instance stands right now.
+// Member is an instance as far as a provider can tell it apart: the address it calls from and what it asks.
+type Member struct {
+	IP        string
+	Providers []string
+}
+
+// PeerStatus is how a peer stands.
 type PeerStatus struct {
+	// SameAddress is "same" or "different" when both public addresses are known, else empty.
+	SameAddress                            string
 	Online, Incompatible, Refused, Reverse bool
 	Version                                string
 	// Skew is set when the clocks disagree by more than is tolerated.
 	Skew time.Duration
+}
+
+// OwnLibrary is a library as this instance describes it to a paired one.
+type OwnLibrary struct {
+	ID        int64
+	Name      string
+	MediaType string
+	WorkCount int64
+	Roots     []pathmatch.RootSample
+}
+
+// Suggestion is a library here that looks like one of a peer's, and why.
+type Suggestion struct {
+	CategoryID int64
+	Reasons    []string
+}
+
+// RemoteLibrary is one of a peer's libraries with what resembles it here.
+type RemoteLibrary struct {
+	ID          int64
+	Name        string
+	MediaType   string
+	WorkCount   int64
+	Suggestions []Suggestion
+}
+
+// Detection is what was last found of a peer's libraries.
+type Detection struct {
+	At        time.Time
+	Libraries []RemoteLibrary
 }

@@ -691,6 +691,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/federation/libraries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The libraries the calling instance's key may read, with a sample of each folder. */
+        get: operations["listFederationLibraries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/federation/libraries/{id}/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** External ids of some works of a library, to see how much of it the caller has. */
+        get: operations["sampleFederationLibrary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/peers/{id}/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A paired instance's folders and libraries and how they are linked here. Administrator only. */
+        get: operations["getPeerDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/peers/{id}/detect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Looks at the instance's folders and libraries again. Administrator only. */
+        post: operations["detectPeer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/peers/{id}/folders/{root_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Says where an instance's folder is here, or that it is not shared. Administrator only. */
+        put: operations["setPeerFolder"];
+        post?: never;
+        /** Leaves a folder to detection again. Administrator only. */
+        delete: operations["resetPeerFolder"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/peers/{id}/libraries/{library_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Links a library here to one of the instance's. Administrator only. */
+        put: operations["linkPeerLibrary"];
+        post?: never;
+        /** Unlinks a pair of libraries. Administrator only. */
+        delete: operations["unlinkPeerLibrary"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/health": {
         parameters: {
             query?: never;
@@ -10696,6 +10800,8 @@ export interface components {
             search_held: boolean;
         };
         MetadataProviderInfo: {
+            /** @description Paired instances this provider's pace is split with. */
+            shared_with?: number;
             /** @description Requests sent in each of the last 24 hours, this hour last. */
             calls: number[];
             /**
@@ -11417,6 +11523,83 @@ export interface components {
             /** @description A federation key of the offering instance. */
             key: string;
         };
+        FederationFileSample: {
+            rel_path: string;
+            /** Format: int64 */
+            size_bytes: number;
+            quick_hash: string;
+        };
+        FederationRoot: {
+            /** Format: int64 */
+            root_folder_id: number;
+            path: string;
+            samples: components["schemas"]["FederationFileSample"][];
+        };
+        FederationLibrary: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            media_type: string;
+            /** Format: int64 */
+            work_count: number;
+            roots: components["schemas"]["FederationRoot"][];
+        };
+        FederationLibraries: {
+            libraries: components["schemas"]["FederationLibrary"][];
+        };
+        FederationSample: {
+            /** @description Per work its external ids by provider. */
+            works: {
+                [key: string]: string;
+            }[];
+        };
+        PeerFolder: {
+            /** Format: int64 */
+            root_id: number;
+            path: string;
+            /** @enum {string} */
+            state: "shared" | "unique" | "unknown" | "disabled";
+            /** @enum {string} */
+            source: "auto" | "manual";
+            local_path?: string;
+        };
+        PeerFolderChange: {
+            /** @description The folder here; empty says it is not shared. */
+            local_path?: string;
+        };
+        PeerLink: {
+            /** Format: int64 */
+            category_id: number;
+            /** @enum {string} */
+            direction: "off" | "pull" | "serve" | "both";
+            /** @enum {string} */
+            files: "none" | "wanted" | "all";
+            sync_removals: boolean;
+            /** @enum {string} */
+            acquire: "either" | "me" | "peer";
+            sync_watch: boolean;
+        };
+        PeerSuggestion: {
+            /** Format: int64 */
+            category_id: number;
+            reasons: ("name" | "folder" | "overlap")[];
+        };
+        PeerRemoteLibrary: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            media_type: string;
+            /** Format: int64 */
+            work_count: number;
+            links: components["schemas"]["PeerLink"][];
+            suggestions: components["schemas"]["PeerSuggestion"][];
+        };
+        PeerDetail: {
+            folders: components["schemas"]["PeerFolder"][];
+            libraries: components["schemas"]["PeerRemoteLibrary"][];
+            /** Format: date-time */
+            detected_at?: string;
+        };
         FederationLinkRequest: {
             id: string;
             method: string;
@@ -11469,6 +11652,8 @@ export interface components {
              * @description Set when the two clocks disagree by more than five minutes.
              */
             clock_skew_seconds?: number;
+            /** @enum {string} */
+            same_address: "same" | "different" | "unknown";
             ip_mode: components["schemas"]["PeerIPMode"];
             share_metadata: boolean;
             share_facts: boolean;
@@ -18952,6 +19137,209 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    listFederationLibraries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationLibraries"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    sampleFederationLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationSample"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getPeerDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerDetail"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    detectPeer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerDetail"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    setPeerFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                root_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeerFolderChange"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    resetPeerFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                root_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    linkPeerLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeerLink"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    unlinkPeerLibrary: {
+        parameters: {
+            query: {
+                category_id: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getSystemHealth: {
