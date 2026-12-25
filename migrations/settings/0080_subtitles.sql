@@ -208,3 +208,23 @@ CREATE TABLE peer_user (
   PRIMARY KEY (peer_id, peer_user_id)
 ) WITHOUT ROWID;
 CREATE INDEX peer_user_by_user ON peer_user(user_id) WHERE user_id IS NOT NULL;
+
+-- Worker nodes: the key a node is approved with, why it is held back, and what its tools are.
+ALTER TABLE node ADD COLUMN key_id INTEGER;
+ALTER TABLE node ADD COLUMN problem TEXT;
+ALTER TABLE node ADD COLUMN tools_json TEXT NOT NULL DEFAULT '{}';
+
+-- Where each root folder is on a node; a row a person set is never replaced by detection.
+CREATE TABLE node_path (
+  node_id        INTEGER NOT NULL REFERENCES node(id) ON DELETE CASCADE,
+  root_folder_id INTEGER NOT NULL REFERENCES root_folder(id) ON DELETE CASCADE,
+  path           TEXT,
+  source         TEXT    NOT NULL CHECK (source IN ('auto', 'manual')),
+  state          TEXT    NOT NULL CHECK (state IN ('mapped', 'missing', 'unknown', 'disabled')),
+  writable       INTEGER NOT NULL DEFAULT 0 CHECK (writable IN (0, 1)),
+  verified       INTEGER NOT NULL DEFAULT 0 CHECK (verified IN (0, 1)),
+  local          INTEGER NOT NULL DEFAULT 0 CHECK (local IN (0, 1)),
+  checked_at     INTEGER,
+  PRIMARY KEY (node_id, root_folder_id)
+) WITHOUT ROWID;
+CREATE INDEX node_path_root ON node_path (root_folder_id);

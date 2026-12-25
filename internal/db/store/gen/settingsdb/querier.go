@@ -17,6 +17,7 @@ type Querier interface {
 	AddMediaServerUser(ctx context.Context, arg AddMediaServerUserParams) error
 	ApproveProviderDefinition(ctx context.Context, arg ApproveProviderDefinitionParams) error
 	AttachRootFolderToCategory(ctx context.Context, arg AttachRootFolderToCategoryParams) error
+	CheckManualNodePath(ctx context.Context, arg CheckManualNodePathParams) error
 	ClearCategoryAdvisory(ctx context.Context, categoryID int64) error
 	ClearCategoryBootlegOnly(ctx context.Context, categoryID int64) error
 	ClearCategoryTarget(ctx context.Context, categoryID int64) error
@@ -87,6 +88,8 @@ type Querier interface {
 	DeleteMediaServerUsers(ctx context.Context, serverID int64) error
 	DeleteNamingFormats(ctx context.Context, namingProfileID int64) error
 	DeleteNamingProfile(ctx context.Context, id int64) error
+	DeleteNode(ctx context.Context, id int64) (int64, error)
+	DeleteNodePath(ctx context.Context, arg DeleteNodePathParams) error
 	DeletePeer(ctx context.Context, id int64) error
 	DeletePeerLibrary(ctx context.Context, arg DeletePeerLibraryParams) error
 	DeletePeerPath(ctx context.Context, arg DeletePeerPathParams) error
@@ -134,6 +137,7 @@ type Querier interface {
 	InsertBuiltinNode(ctx context.Context, arg InsertBuiltinNodeParams) error
 	InsertCategoryMetadataSource(ctx context.Context, arg InsertCategoryMetadataSourceParams) error
 	InsertNamingFormat(ctx context.Context, arg InsertNamingFormatParams) error
+	InsertNode(ctx context.Context, arg InsertNodeParams) error
 	InsertRule(ctx context.Context, arg InsertRuleParams) (int64, error)
 	InsertUserBlockedTag(ctx context.Context, arg InsertUserBlockedTagParams) error
 	InsertWebhook(ctx context.Context, arg InsertWebhookParams) (int64, error)
@@ -177,6 +181,7 @@ type Querier interface {
 	ListNamingFormats(ctx context.Context) ([]NamingFormat, error)
 	// One naming profile per library (category.naming_profile_id), its templates per slot.
 	ListNamingProfiles(ctx context.Context) ([]NamingProfile, error)
+	ListNodePaths(ctx context.Context) ([]NodePath, error)
 	// The machines that take delegable work.
 	ListNodes(ctx context.Context) ([]Node, error)
 	ListPeerLibraries(ctx context.Context) ([]PeerLibrary, error)
@@ -217,6 +222,7 @@ type Querier interface {
 	RenameLeftoverImportLists(ctx context.Context, arg RenameLeftoverImportListsParams) error
 	RepointImportListsQualityProfile(ctx context.Context, arg RepointImportListsQualityProfileParams) error
 	RevokeCategoryAccess(ctx context.Context, arg RevokeCategoryAccessParams) error
+	SaveDetectedNodePath(ctx context.Context, arg SaveDetectedNodePathParams) error
 	SetAPIKeyDisabled(ctx context.Context, arg SetAPIKeyDisabledParams) error
 	// A separate statement from UpdateArrInstance so a caller that is not
 	// changing the key never re-seals and rewrites it -- Seal generates a fresh
@@ -249,9 +255,13 @@ type Querier interface {
 	SetIndexerAPIKey(ctx context.Context, arg SetIndexerAPIKeyParams) error
 	SetIndexerCaps(ctx context.Context, arg SetIndexerCapsParams) error
 	SetInstanceSetting(ctx context.Context, arg SetInstanceSettingParams) error
+	SetManualNodePath(ctx context.Context, arg SetManualNodePathParams) error
 	// A separate statement so an edit that keeps the credential never reseals it (a fresh nonce every call).
 	SetMediaServerCredential(ctx context.Context, arg SetMediaServerCredentialParams) error
 	SetMediaServerResult(ctx context.Context, arg SetMediaServerResultParams) error
+	SetNodePaused(ctx context.Context, arg SetNodePausedParams) error
+	SetNodeSeen(ctx context.Context, arg SetNodeSeenParams) error
+	SetNodeState(ctx context.Context, arg SetNodeStateParams) error
 	SetPeerHello(ctx context.Context, arg SetPeerHelloParams) error
 	SetPeerLibrary(ctx context.Context, arg SetPeerLibraryParams) error
 	SetPeerLibraryCursor(ctx context.Context, arg SetPeerLibraryCursorParams) error
@@ -297,6 +307,8 @@ type Querier interface {
 	UpdateLanguageProfile(ctx context.Context, arg UpdateLanguageProfileParams) error
 	UpdateMediaServer(ctx context.Context, arg UpdateMediaServerParams) error
 	UpdateNamingProfile(ctx context.Context, arg UpdateNamingProfileParams) error
+	UpdateNodeRegistration(ctx context.Context, arg UpdateNodeRegistrationParams) error
+	UpdateNodeSettings(ctx context.Context, arg UpdateNodeSettingsParams) error
 	UpdatePeerOptions(ctx context.Context, arg UpdatePeerOptionsParams) error
 	UpdateProxy(ctx context.Context, arg UpdateProxyParams) error
 	UpdateQualityProfile(ctx context.Context, arg UpdateQualityProfileParams) error

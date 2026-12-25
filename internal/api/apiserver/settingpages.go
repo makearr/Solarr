@@ -32,6 +32,7 @@ var settingPagePrefixes = []struct{ prefix, page string }{
 	{"metadata.", "/settings/metadata"},
 	{"network.request_share.", "/settings/libraries?page=priority"},
 	{"network.", "/settings/network"},
+	{"nodes.", "/settings/nodes"},
 	{"priority.", "/settings/libraries?page=priority"},
 	{"recycle_bin.", "/files?page=recycle-bin"},
 	{"scan.interval_hours", "/settings/disk"},

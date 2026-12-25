@@ -2,40 +2,272 @@ package app
 
 import (
 	"context"
+	"slices"
+	"strings"
+	"time"
 
+	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/nodes/delegate"
+	"github.com/makearr/Solarr/internal/nodes/hub"
+	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
+	"github.com/makearr/Solarr/internal/platform/pathmatch"
+	"github.com/makearr/Solarr/internal/platform/transcode"
+	"github.com/makearr/Solarr/internal/scanning/scan"
+	"github.com/makearr/Solarr/internal/service/transcoder"
 )
 
-// newBroker hands errands to the nodes the settings list; only the built-in one can be reached in this build.
+// The bounds of the pool conversions run in: one machine's, and with every node's lanes.
+const (
+	transcodeJobs    = 16
+	maxTranscodeJobs = 64
+)
+
+// nodeSamples is how many known files of a root folder a node looks its own path up by.
+const nodeSamples = 12
+
+// newBroker hands errands to the nodes the settings list.
 func (p *process) newBroker() *nodes.Broker {
-	return nodes.NewBroker(func() []nodes.NodeState { return nodeStates(p.cache.Snapshot().Nodes()) },
-		func(int64) nodes.Runner { return nodes.Local{} })
+	return nodes.NewBroker(p.nodeStates, func(node int64) nodes.Runner {
+		if row, found := p.cache.Snapshot().NodeByID(node); found && !row.Builtin {
+			return p.hub.Runner(node)
+		}
+		return nodes.Local{}
+	})
 }
 
-func nodeStates(rows []settings.Node) []nodes.NodeState {
+func (p *process) newHub() *hub.Hub {
+	cl := clock.NewSystem()
+	return hub.New(hub.Config{
+		Clock: cl, FS: p.fsys, Roots: p.rootPaths,
+		Waits: func() (time.Duration, time.Duration, time.Duration) {
+			snapshot := p.cache.Snapshot()
+			return snapshot.NodePollWait(), snapshot.NodeUnreachable(), snapshot.NodeOfflineGrace()
+		},
+		QuickHash: func(name string, size int64) (string, error) { return library.QuickHash(p.fsys, name, size) },
+		Changed: func() {
+			if p.broker != nil {
+				p.broker.Changed()
+			}
+		},
+		Seen: func(node int64, at time.Time) {
+			if err := p.cache.SetNodeSeen(p.background, node, at); err != nil {
+				p.logger.Warn("node contact not noted", "node", node, "error", err)
+			}
+		},
+	})
+}
+
+func (p *process) rootPaths() map[int64]string {
+	folders := p.cache.Snapshot().RootFolders()
+	roots := make(map[int64]string, len(folders))
+	for _, folder := range folders {
+		roots[folder.ID] = folder.Path
+	}
+	return roots
+}
+
+// remoteState is a worker node as the broker sees it now.
+func remoteState(row settings.Node, paths []settings.NodePath, status hub.Status, running int, tools map[string]string) nodes.NodeState {
+	state := nodes.NodeState{
+		ID: row.ID, Priority: row.Priority, Priorities: map[nodes.Group]int{}, Groups: map[nodes.Group]bool{},
+		Enabled: row.State == settings.NodeEnabled && status.Presence != nodes.Offline, Paused: row.Paused,
+		Online: status.Presence == nodes.Online && status.Ready, MaxParallel: max(1, row.MaxParallel), Lanes: map[string]int{},
+		AllowTransfer: row.AllowTransfer, TempFreeBytes: status.TempFree, Roots: map[int64]nodes.RootAccess{},
+		Capped: status.Capped, Cap: running + status.Free,
+	}
+	for _, group := range nodes.Groups {
+		// A group whose tools differ from this instance's would answer differently.
+		state.Groups[group] = row.Groups[string(group)] && row.Tools[string(group)] == tools[string(group)]
+		if priority, set := row.Priorities[string(group)]; set {
+			state.Priorities[group] = priority
+		}
+	}
+	gpu := strings.Contains(row.Hardware, `"`+string(transcode.NVENC)+`"`) || strings.Contains(row.Hardware, `"`+string(transcode.QSV)+`"`) ||
+		strings.Contains(row.Hardware, `"`+string(transcode.VAAPI)+`"`)
+	for lane, limit := range row.Lanes {
+		if lane != string(transcoder.LaneGPU) || gpu {
+			state.Lanes[lane] = limit
+		}
+	}
+	for _, path := range paths {
+		if path.State == settings.PathMapped {
+			state.Roots[path.RootFolderID] = nodes.RootAccess{Mapped: true, Writable: path.Writable, Local: path.Local}
+		}
+	}
+	return state
+}
+
+func (p *process) nodeStates() []nodes.NodeState {
+	snapshot := p.cache.Snapshot()
 	var states []nodes.NodeState
-	for _, row := range rows {
-		if !row.Builtin {
+	lanes := false
+	for _, row := range snapshot.Nodes() {
+		if row.Builtin {
+			states = append(states, builtinState(row))
 			continue
 		}
-		state := nodes.NodeState{
-			ID: row.ID, Builtin: true, Online: true, Enabled: row.State == settings.NodeEnabled, Paused: row.Paused,
-			Priority: row.Priority, Priorities: map[nodes.Group]int{}, Groups: map[nodes.Group]bool{}, MaxParallel: row.MaxParallel,
-		}
-		for _, group := range nodes.Groups {
-			state.Groups[group] = row.Groups[string(group)]
-			if priority, set := row.Priorities[string(group)]; set {
-				state.Priorities[group] = priority
-			}
-		}
+		status := p.hub.Status(row.ID)
+		state := remoteState(row, snapshot.NodePaths(row.ID), status, len(p.hub.Working(row.ID)), p.toolVersions())
+		lanes = lanes || (state.Enabled && state.Groups[nodes.GroupTranscode] && len(state.Lanes) > 0)
 		states = append(states, state)
 	}
+	// With another machine converting, this one's limits have to hold here too, not only in the transcoder's slots.
+	if lanes && p.pipeline != nil {
+		for index := range states {
+			if states[index].Builtin {
+				states[index].Ceilings, states[index].Lanes = laneOrder(), p.localLanes()
+			}
+		}
+	}
 	return states
+}
+
+func builtinState(row settings.Node) nodes.NodeState {
+	state := nodes.NodeState{
+		ID: row.ID, Builtin: true, Online: true, Enabled: row.State == settings.NodeEnabled, Paused: row.Paused,
+		Priority: row.Priority, Priorities: map[nodes.Group]int{}, Groups: map[nodes.Group]bool{}, MaxParallel: row.MaxParallel,
+	}
+	for _, group := range nodes.Groups {
+		state.Groups[group] = row.Groups[string(group)]
+		if priority, set := row.Priorities[string(group)]; set {
+			state.Priorities[group] = priority
+		}
+	}
+	return state
+}
+
+func laneOrder() []string {
+	order := make([]string, len(transcoder.LaneOrder))
+	for index, lane := range transcoder.LaneOrder {
+		order[index] = string(lane)
+	}
+	return order
+}
+
+// localLanes are this machine's conversion limits as they stand.
+func (p *process) localLanes() map[string]int {
+	global := transcodeSettings{cache: p.cache, hardware: p.transcoder}.Global()
+	limits := global.Parallel
+	if p.transcoder.Active() > 0 {
+		limits = global.PlaybackParallel
+	}
+	return map[string]int{
+		string(transcoder.LaneCPU): int(limits.CPU), string(transcoder.LaneGPU): int(limits.GPU),
+		string(transcoder.LaneAudio): int(limits.Audio), string(transcoder.LaneBooks): int(limits.Books),
+	}
+}
+
+// nodeLanes are the conversions worker nodes can run beside this machine's.
+func (p *process) nodeLanes() map[transcoder.Lane]int {
+	added := map[transcoder.Lane]int{}
+	for _, state := range p.workerStates() {
+		if !state.Enabled || state.Paused || !state.Online || !state.Groups[nodes.GroupTranscode] {
+			continue
+		}
+		for lane, limit := range state.Lanes {
+			added[transcoder.Lane(lane)] += limit
+		}
+	}
+	return added
+}
+
+// workerStates are the worker nodes alone, without what depends on the transcoder.
+func (p *process) workerStates() []nodes.NodeState {
+	snapshot := p.cache.Snapshot()
+	var states []nodes.NodeState
+	for _, row := range snapshot.Nodes() {
+		if !row.Builtin {
+			states = append(states, remoteState(row, snapshot.NodePaths(row.ID), p.hub.Status(row.ID), 0, p.toolVersions()))
+		}
+	}
+	return states
+}
+
+// nodesConvert says a worker node may convert what this machine cannot.
+func (p *process) nodesConvert() bool {
+	return slices.ContainsFunc(p.workerStates(), func(state nodes.NodeState) bool {
+		return state.Enabled && state.Groups[nodes.GroupTranscode]
+	})
+}
+
+func (p *process) convertDelegated(ctx context.Context, conversion transcoder.Conversion) (transcoder.Product, error) {
+	// A conversion a node makes takes none of this machine's slots, so it is counted here while one might.
+	release := func() {}
+	if len(p.nodeLanes()) > 0 {
+		release = p.pipeline.Slots.Reserve(conversion.Lane)
+	}
+	defer release()
+	return p.seam().Convert(ctx, conversion.Order.MediaObjectID, conversion, func(node int64) {
+		if row, found := p.cache.Snapshot().NodeByID(node); !found || row.Builtin {
+			release()
+		}
+	}, p.pipeline.Convert)
+}
+
+// sizeTranscodePool lets as many conversion jobs run as every lane of every node holds.
+func (p *process) sizeTranscodePool() {
+	if p.dispatcher == nil {
+		return
+	}
+	total := 0
+	for _, limit := range p.nodeLanes() {
+		total += limit
+	}
+	p.dispatcher.SetLimit(jobs.PoolTranscode, min(maxTranscodeJobs, transcodeJobs+total))
+}
+
+// toolVersions are what a node's answers have to match, by group of work; they are asked of the tools once.
+func (p *process) toolVersions() map[string]string {
+	p.toolsOnce.Do(func() { p.tools = toolVersions(context.Background(), mediatool.ExecRunner{}) })
+	return p.tools
+}
+
+// nodeServices is the worker node side of the API.
+func (p *process) nodeServices() *apiserver.Nodes {
+	return &apiserver.Nodes{
+		Hub: p.hub,
+		Samples: func(ctx context.Context, root int64) ([]pathmatch.Sample, error) {
+			return library.NewPhysical(p.library).SampleFilesForRoot(ctx, root, nodeSamples)
+		},
+		Changed: func(ctx context.Context, root int64, directories []string, full bool) error {
+			for _, categoryID := range p.scannedRoots()[root] {
+				var err error
+				if full {
+					_, err = scan.Enqueue(ctx, p.queue, root, categoryID, false)
+				} else {
+					_, err = scan.EnqueueDirectories(ctx, p.queue, root, categoryID, directories)
+				}
+				if err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+		Reschedule: func() {
+			p.broker.Changed()
+			p.sizeTranscodePool()
+		},
+		Tools:    p.toolVersions,
+		Engines:  func() []string { return engineNames(p.transcoder) },
+		ReadOnly: func() bool { return p.solarrMode().LibrariesReadOnly() },
+	}
+}
+
+// engineNames are the encoders that work on this machine.
+func engineNames(service *transcode.Service) []string {
+	names := []string{}
+	for _, row := range service.Encoders() {
+		if row.Working && !slices.Contains(names, string(row.Engine)) {
+			names = append(names, string(row.Engine))
+		}
+	}
+	return names
 }
 
 // seam is where jobs hand their file work to the broker.
@@ -43,14 +275,7 @@ func (p *process) seam() delegate.Seam {
 	return delegate.Seam{
 		Sweeping: &p.sweeping,
 		Broker:   func() *nodes.Broker { return p.broker },
-		Roots: func() map[int64]string {
-			folders := p.cache.Snapshot().RootFolders()
-			roots := make(map[int64]string, len(folders))
-			for _, folder := range folders {
-				roots[folder.ID] = folder.Path
-			}
-			return roots
-		},
+		Roots:    p.rootPaths,
 	}
 }
 

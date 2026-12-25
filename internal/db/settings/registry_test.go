@@ -133,6 +133,7 @@ func TestNewDefaultRegistry_CoversEveryKnownScalarSetting(t *testing.T) {
 		settings.KeyTranscodeOriginalsRetainDays, settings.KeyTranscodeOriginalsCapGB,
 		settings.KeyImageFormat, settings.KeyDiscoverClassicYears, settings.KeyDiscoverMinRating, settings.KeyDiscoverMinVotes, settings.KeyDiscoverAutoAddPerDay, settings.KeyDiscoverAutoAddSearch,
 		settings.KeyActivityKeepDays,
+		settings.KeyNodePollWait, settings.KeyNodeUnreachable, settings.KeyNodeOfflineGrace,
 	}
 	for _, def := range settings.PoolSizeDefs {
 		known = append(known, def.Key)

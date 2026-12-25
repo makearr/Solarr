@@ -19,8 +19,13 @@ type Slots struct {
 	active func() int
 	clock  clock.Clock
 
+	// Elsewhere is what worker nodes take on top of this machine's limits; nil is none. The governor ignores it.
+	Elsewhere func() map[Lane]int
+
 	mu       sync.Mutex
 	acquired map[Lane]int
+	// reserved are conversions on their way to a node.
+	reserved map[Lane]int
 	tracked  []*trackedProcess
 	order    int64
 }
@@ -33,10 +38,41 @@ type trackedProcess struct {
 
 // NewSlots builds it; limits answers the lane limits for normal use or while a viewer is converting, and active how many viewers are.
 func NewSlots(limits func(playing bool) map[Lane]int, active func() int, cl clock.Clock) *Slots {
-	return &Slots{limits: limits, active: active, clock: cl, acquired: map[Lane]int{}}
+	return &Slots{limits: limits, active: active, clock: cl, acquired: map[Lane]int{}, reserved: map[Lane]int{}}
 }
 
 func (s *Slots) limitsNow() map[Lane]int { return s.limits(s.active() > 0) }
+
+// totalNow is the limits with what nodes add: a limit covers its lane and the earlier ones, so it gains theirs too.
+func (s *Slots) totalNow() map[Lane]int {
+	limits := s.limitsNow()
+	if s.Elsewhere == nil {
+		return limits
+	}
+	added, total := s.Elsewhere(), 0
+	for _, lane := range LaneOrder {
+		total += added[lane]
+		if limit, set := limits[lane]; set {
+			limits[lane] = limit + total
+		}
+	}
+	return limits
+}
+
+// Reserve counts a conversion that is on its way to a node as taking a place in the lane until released.
+func (s *Slots) Reserve(lane Lane) (release func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.reserved[lane]++
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			s.reserved[lane]--
+		})
+	}
+}
 
 // ceilingsOk says whether one more conversion of the lane fits: it counts against its own lane's limit and every later
 // one, each of which counts every lane up to itself.
@@ -68,7 +104,7 @@ func roomIn(limits map[Lane]int, acquired map[Lane]int, lane Lane) int {
 
 // Acquire takes a place in the lane; false when it or a later ceiling is full. The release gives it back.
 func (s *Slots) Acquire(lane Lane) (release func(), ok bool) {
-	limits := s.limitsNow()
+	limits := s.totalNow()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !ceilingsOk(limits, s.acquired, lane) {
@@ -87,12 +123,16 @@ func (s *Slots) Acquire(lane Lane) (release func(), ok bool) {
 
 // Free is how many more files each lane may start.
 func (s *Slots) Free() map[Lane]int {
-	limits := s.limitsNow()
+	limits := s.totalNow()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	taken := map[Lane]int{}
+	for _, lane := range LaneOrder {
+		taken[lane] = s.acquired[lane] + s.reserved[lane]
+	}
 	free := map[Lane]int{}
 	for _, lane := range LaneOrder {
-		free[lane] = roomIn(limits, s.acquired, lane)
+		free[lane] = roomIn(limits, taken, lane)
 	}
 	return free
 }

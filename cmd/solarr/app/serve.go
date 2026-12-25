@@ -55,6 +55,7 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/wikidata"
 	"github.com/makearr/Solarr/internal/moving/drainjob"
 	"github.com/makearr/Solarr/internal/nodes"
+	"github.com/makearr/Solarr/internal/nodes/hub"
 	"github.com/makearr/Solarr/internal/platform/artwork"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/config"
@@ -174,6 +175,11 @@ type process struct {
 	tool mediatool.Tool
 	// broker hands file work to the nodes; nil until the settings are read.
 	broker *nodes.Broker
+	// hub is what the worker nodes talk to.
+	hub *hub.Hub
+	// tools are the tool versions nodes are held to, asked once.
+	toolsOnce sync.Once
+	tools     map[string]string
 	// sweeping is which node walks which root folder.
 	sweeping sync.Map
 	// transcoder converts files for the built-in player; detection runs at start.
@@ -329,6 +335,7 @@ func Serve(ctx context.Context, configPath string, out io.Writer, build Build) e
 	if err := running.ensureIdentity(ctx); err != nil {
 		return err
 	}
+	running.hub = running.newHub()
 	running.broker = running.newBroker()
 	if err := running.applyModeEnv(ctx); err != nil {
 		return err
@@ -769,10 +776,11 @@ func (p *process) startJobs(ctx context.Context) error {
 			{Pool: jobs.PoolMove, Capacity: 1},
 			{Pool: jobs.PoolHousekeeping, Capacity: p.poolSize("housekeeping", housekeepingWorkers)},
 			{Pool: jobs.PoolMaintenance, Capacity: 1},
-			{Pool: jobs.PoolTranscode, Capacity: 16},
+			{Pool: jobs.PoolTranscode, Capacity: maxTranscodeJobs},
 		},
 		Logger: p.logger,
 	})
+	p.sizeTranscodePool()
 	return nil
 }
 
@@ -808,6 +816,7 @@ func (p *process) startServer(ctx context.Context) error {
 	p.closeOrphanedImportSessions(ctx)
 	p.startTaskHistory(background)
 	p.startMetrics(background)
+	go p.hub.Run(background)
 	p.startLibraryWatch(background)
 	p.startRestoreGate(background)
 	p.startSchedulers(background)
@@ -910,6 +919,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		setupCode, _ = p.env("SOLARR_SETUP_CODE")
 	}
 	return apiserver.New(apiserver.Config{
+		Nodes:     p.nodeServices(),
 		SetupCode: strings.TrimSpace(setupCode),
 		Bind:      p.config.Server.Bind,
 		Port:      p.effectivePort,

@@ -21,6 +21,8 @@ tags:
     description: First-run wizard. Skippable and resumable; a convenience, not a gate.
   - name: settings
     description: Configuration, exportable and importable as YAML (F9).
+  - name: node
+    description: The protocol of worker nodes; a key of purpose node reaches these.
   - name: jobs
     description: The job queue.
   - name: events
@@ -1672,6 +1674,38 @@ paths:
         "409":
           $ref: "#/components/responses/Problem"
           description: A fire is already in flight for this task.
+
+  /settings/nodes:
+    get:
+      operationId: getNodeSettings
+      tags: [node]
+      summary: The waits of the worker-node protocol. Administrator only.
+      responses:
+        "200":
+          description: The waits in seconds.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NodeSettings" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: saveNodeSettings
+      tags: [node]
+      summary: Changes the waits of the worker-node protocol. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NodeSettings" }
+      responses:
+        "200":
+          description: The waits as stored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NodeSettings" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
 
   /settings/registry:
     get:
@@ -13286,6 +13320,412 @@ paths:
               schema: { type: string }
         "401": { $ref: "#/components/responses/Problem" }
 
+  /node/register:
+    post:
+      operationId: registerNode
+      tags: [node]
+      summary: A worker node says who it is; an unknown one waits for approval.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NodeRegistration" }
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NodeRegistered" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /node/roots:
+    get:
+      operationId: listNodeRoots
+      tags: [node]
+      summary: Every root folder with known files, for a node to find its own path to it.
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/NodeRoot" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /node/paths:
+    post:
+      operationId: reportNodePaths
+      tags: [node]
+      summary: Where the node found the root folders.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NodeFindings" }
+      responses:
+        "204":
+          description: Done.
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "400": { $ref: "#/components/responses/Problem" }
+
+  /node/poll:
+    post:
+      operationId: pollNode
+      tags: [node]
+      summary: Ask for work; waits until there is something to say or the poll wait passed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NodePoll" }
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NodeOrders" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "400": { $ref: "#/components/responses/Problem" }
+
+  /node/changes:
+    post:
+      operationId: reportNodeChanges
+      tags: [node]
+      summary: Folders the node saw change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NodeChanges" }
+      responses:
+        "204":
+          description: Done.
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "400": { $ref: "#/components/responses/Problem" }
+
+  /node/errands/{token}/progress:
+    post:
+      operationId: reportErrandProgress
+      tags: [node]
+      summary: How far an errand is.
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, maxLength: 64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NodeProgress" }
+      responses:
+        "204":
+          description: Done.
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /node/errands/{token}/parts:
+    post:
+      operationId: sendErrandPart
+      tags: [node]
+      summary: One piece of an errand; the answer acknowledges that it is applied.
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, maxLength: 64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NodePart" }
+      responses:
+        "204":
+          description: Done.
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /node/errands/{token}/result:
+    post:
+      operationId: sendErrandResult
+      tags: [node]
+      summary: How an errand ended.
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, maxLength: 64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NodeResult" }
+      responses:
+        "204":
+          description: Done.
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /node/errands/{token}/files/{name}:
+    get:
+      operationId: getErrandFile
+      tags: [node]
+      summary: A file the errand needs; Range resumes it.
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, maxLength: 64 } }
+        - { name: name, in: path, required: true, schema: { type: string, maxLength: 64 } }
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: putErrandFile
+      tags: [node]
+      summary: A file the errand produced.
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, maxLength: 64 } }
+        - { name: name, in: path, required: true, schema: { type: string, maxLength: 64 } }
+        - { name: root_folder_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: rel_path, in: query, schema: { type: string, maxLength: 4096 } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "204":
+          description: Done.
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /nodes:
+    get:
+      operationId: listNodes
+      tags: [settings]
+      summary: Every node, this instance first. Administrator only.
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Node" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /nodes/{id}:
+    get:
+      operationId: getNode
+      tags: [settings]
+      summary: One node. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Node" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateNode
+      tags: [settings]
+      summary: What a node may do. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NodeUpdate" }
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Node" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteNode
+      tags: [settings]
+      summary: Forget a node. Administrator only; refused for this instance and while the node holds work.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "204":
+          description: Done.
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /nodes/{id}/approve:
+    post:
+      operationId: approveNode
+      tags: [settings]
+      summary: Let a node work. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Node" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /nodes/{id}/disable:
+    post:
+      operationId: disableNode
+      tags: [settings]
+      summary: Stop using a node. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Node" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /nodes/{id}/pause:
+    post:
+      operationId: pauseNode
+      tags: [settings]
+      summary: Give a node no new work. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Node" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /nodes/{id}/resume:
+    post:
+      operationId: resumeNode
+      tags: [settings]
+      summary: Give a paused node work again. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Node" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /nodes/{id}/stop-work:
+    post:
+      operationId: stopWorkNode
+      tags: [settings]
+      summary: Take what a node runs away from it, for other nodes. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Node" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /nodes/{id}/detect:
+    post:
+      operationId: detectNode
+      tags: [settings]
+      summary: Have a node look for its folders again. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Node" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /nodes/{id}/paths/{rootFolderId}:
+    put:
+      operationId: setNodePath
+      tags: [settings]
+      summary: Name a root folder on a node by hand, or keep the node off it. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: rootFolderId, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NodePathUpdate" }
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Node" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: resetNodePath
+      tags: [settings]
+      summary: Give a root folder back to detection. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: rootFolderId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Node" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     session:
@@ -15181,6 +15621,195 @@ components:
         protocol: { type: integer, description: The wire version of the node and federation calls. }
         role: { type: string, enum: [main, node] }
 
+    NodeRegistration:
+      type: object
+      required: [instance_id, name, version, protocol, engines, tools]
+      properties:
+        instance_id: { type: string, minLength: 8, maxLength: 64 }
+        name: { type: string, maxLength: 80 }
+        version: { type: string }
+        protocol: { type: integer }
+        engines: { type: array, items: { type: string } }
+        tools: { type: object, additionalProperties: { type: string } }
+    NodeRegistered:
+      type: object
+      required: [node_id, state]
+      properties:
+        node_id: { type: integer, format: int64 }
+        state: { type: string, enum: [pending, enabled, disabled] }
+    NodeSample:
+      type: object
+      required: [rel_path, size_bytes, quick_hash]
+      properties:
+        rel_path: { type: string }
+        size_bytes: { type: integer, format: int64 }
+        quick_hash: { type: string }
+    NodeRoot:
+      type: object
+      required: [root_folder_id, path, writable, samples]
+      properties:
+        root_folder_id: { type: integer, format: int64 }
+        path: { type: string }
+        writable: { type: boolean }
+        samples: { type: array, items: { $ref: "#/components/schemas/NodeSample" } }
+    NodeFinding:
+      type: object
+      required: [root_folder_id, state, path, writable, verified, local, manual]
+      properties:
+        root_folder_id: { type: integer, format: int64 }
+        state: { type: string, enum: [mapped, missing, unknown] }
+        path: { type: string }
+        writable: { type: boolean }
+        verified: { type: boolean }
+        local: { type: boolean }
+        manual: { type: boolean }
+    NodeFindings:
+      type: object
+      required: [instance_id, findings]
+      properties:
+        instance_id: { type: string }
+        findings: { type: array, items: { $ref: "#/components/schemas/NodeFinding" } }
+    NodeHeld:
+      type: object
+      required: [token, id]
+      properties:
+        token: { type: string }
+        id: { type: string }
+    NodePoll:
+      type: object
+      required: [instance_id, running, temp_free]
+      properties:
+        instance_id: { type: string }
+        running: { type: array, items: { $ref: "#/components/schemas/NodeHeld" } }
+        temp_free: { type: integer, format: int64 }
+        free: { type: integer, description: "Room under the node's own cap; absent without one." }
+    NodeErrand:
+      type: object
+      required: [token, id, kind, group, payload]
+      properties:
+        token: { type: string }
+        id: { type: string }
+        kind: { type: string }
+        group: { type: string }
+        payload: { type: string }
+    NodeMapping:
+      type: object
+      required: [root_folder_id, path, writable]
+      properties:
+        root_folder_id: { type: integer, format: int64 }
+        path: { type: string }
+        writable: { type: boolean }
+    NodeOrders:
+      type: object
+      required: [state, errands, cancel, mappings, verify, detect, roots_version, watch, offline_grace_seconds]
+      properties:
+        state: { type: string, enum: [pending, enabled, disabled] }
+        errands: { type: array, items: { $ref: "#/components/schemas/NodeErrand" } }
+        cancel: { type: array, items: { type: string } }
+        mappings: { type: array, items: { $ref: "#/components/schemas/NodeMapping" } }
+        verify: { type: array, items: { $ref: "#/components/schemas/NodeMapping" } }
+        detect: { type: boolean }
+        roots_version: { type: string }
+        watch: { type: array, items: { type: integer, format: int64 } }
+        offline_grace_seconds: { type: integer }
+    NodeChanges:
+      type: object
+      required: [instance_id, root_folder_id, directories, full]
+      properties:
+        instance_id: { type: string }
+        root_folder_id: { type: integer, format: int64 }
+        directories: { type: array, items: { type: string } }
+        full: { type: boolean }
+    NodeProgress:
+      type: object
+      required: [done, total]
+      properties:
+        done: { type: integer, format: int64 }
+        total: { type: integer, format: int64 }
+    NodePart:
+      type: object
+      required: [seq, name, data]
+      properties:
+        seq: { type: integer }
+        name: { type: string }
+        data: { type: string }
+    NodeFault:
+      type: object
+      required: [message, codes]
+      properties:
+        message: { type: string }
+        codes: { type: array, items: { type: string } }
+    NodeResult:
+      type: object
+      properties:
+        answer: { type: string }
+        error: { $ref: "#/components/schemas/NodeFault" }
+    NodeWork:
+      type: object
+      required: [kind, group, file, done, total]
+      properties:
+        kind: { type: string }
+        group: { type: string }
+        file: { type: string }
+        done: { type: integer, format: int64 }
+        total: { type: integer, format: int64 }
+    NodePath:
+      type: object
+      required: [root_folder_id, root_path, path, source, state, writable, verified]
+      properties:
+        root_folder_id: { type: integer, format: int64 }
+        root_path: { type: string }
+        path: { type: string }
+        source: { type: string, enum: [auto, manual, none] }
+        state: { type: string, enum: [mapped, missing, unknown, disabled] }
+        writable: { type: boolean }
+        verified: { type: boolean }
+    Node:
+      type: object
+      required: [id, name, builtin, state, paused, presence, priority, priorities, max_parallel, groups, lanes, allow_transfer, version, engines, outdated, temp_free, running, paths]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        builtin: { type: boolean }
+        state: { type: string, enum: [pending, enabled, disabled] }
+        problem: { type: string, enum: [new_key, incompatible, older_tools] }
+        paused: { type: boolean }
+        presence: { type: string, enum: [online, unreachable, offline] }
+        priority: { type: integer }
+        priorities: { type: object, additionalProperties: { type: integer } }
+        max_parallel: { type: integer }
+        groups: { type: object, additionalProperties: { type: boolean } }
+        lanes: { type: object, additionalProperties: { type: integer } }
+        allow_transfer: { type: boolean }
+        version: { type: string }
+        engines: { type: array, items: { type: string } }
+        outdated: { type: array, items: { type: string }, description: "Groups this node is given no work of, its tools differing from the instance's." }
+        last_seen_at: { type: string, format: date-time }
+        temp_free: { type: integer, format: int64 }
+        running: { type: array, items: { $ref: "#/components/schemas/NodeWork" } }
+        paths: { type: array, items: { $ref: "#/components/schemas/NodePath" } }
+    NodeSettings:
+      type: object
+      required: [poll_wait_seconds, unreachable_seconds, offline_grace_seconds]
+      properties:
+        poll_wait_seconds: { type: integer, minimum: 1, maximum: 50 }
+        unreachable_seconds: { type: integer, minimum: 10, maximum: 3600 }
+        offline_grace_seconds: { type: integer, minimum: 30, maximum: 86400 }
+    NodeUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        priority: { type: integer, minimum: -1000, maximum: 1000 }
+        priorities: { type: object, additionalProperties: { type: integer } }
+        max_parallel: { type: integer, minimum: 0, maximum: 64 }
+        groups: { type: object, additionalProperties: { type: boolean } }
+        lanes: { type: object, additionalProperties: { type: integer } }
+        allow_transfer: { type: boolean }
+    NodePathUpdate:
+      type: object
+      properties:
+        path: { type: string, maxLength: 4096 }
+        disabled: { type: boolean }
     FederationHello:
       type: object
       required: [id, name, version, protocol, time, accept_changes]

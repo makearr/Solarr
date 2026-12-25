@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/makearr/Solarr/internal/api/authz"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
 // The headers a fetched file is checked against.
@@ -33,10 +34,15 @@ func (s *Server) serveLibraryFile(w http.ResponseWriter, r *http.Request, mediaO
 		s.notFound(w, "the file is not on disk")
 		return
 	}
-	if file.QuickHash != "" {
-		w.Header().Set("ETag", fmt.Sprintf(`"%d-%s"`, info.Size, file.QuickHash))
-		w.Header().Set(HeaderQuickHash, file.QuickHash)
+	s.sendIdentified(w, r, file.AbsolutePath, opened, info, file.QuickHash)
+}
+
+// sendIdentified sends an opened file with what the receiver checks it against.
+func (s *Server) sendIdentified(w http.ResponseWriter, r *http.Request, name string, opened fsx.File, info fsx.FileInfo, quickHash string) {
+	if quickHash != "" {
+		w.Header().Set("ETag", fmt.Sprintf(`"%d-%s"`, info.Size, quickHash))
+		w.Header().Set(HeaderQuickHash, quickHash)
 	}
 	w.Header().Set(HeaderFileSize, strconv.FormatInt(info.Size, 10))
-	s.sendFile(w, r, file.AbsolutePath, opened, info)
+	s.sendFile(w, r, name, opened, info)
 }

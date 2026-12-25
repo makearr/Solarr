@@ -2695,6 +2695,177 @@ func (e NamingSettingsRenameExisting) Valid() bool {
 	}
 }
 
+// Defines values for NodePresence.
+const (
+	NodePresenceOffline     NodePresence = "offline"
+	NodePresenceOnline      NodePresence = "online"
+	NodePresenceUnreachable NodePresence = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the NodePresence enum.
+func (e NodePresence) Valid() bool {
+	switch e {
+	case NodePresenceOffline:
+		return true
+	case NodePresenceOnline:
+		return true
+	case NodePresenceUnreachable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NodeProblem.
+const (
+	NodeProblemIncompatible NodeProblem = "incompatible"
+	NodeProblemNewKey       NodeProblem = "new_key"
+	NodeProblemOlderTools   NodeProblem = "older_tools"
+)
+
+// Valid indicates whether the value is a known member of the NodeProblem enum.
+func (e NodeProblem) Valid() bool {
+	switch e {
+	case NodeProblemIncompatible:
+		return true
+	case NodeProblemNewKey:
+		return true
+	case NodeProblemOlderTools:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NodeState.
+const (
+	NodeStateDisabled NodeState = "disabled"
+	NodeStateEnabled  NodeState = "enabled"
+	NodeStatePending  NodeState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the NodeState enum.
+func (e NodeState) Valid() bool {
+	switch e {
+	case NodeStateDisabled:
+		return true
+	case NodeStateEnabled:
+		return true
+	case NodeStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NodeFindingState.
+const (
+	NodeFindingStateMapped  NodeFindingState = "mapped"
+	NodeFindingStateMissing NodeFindingState = "missing"
+	NodeFindingStateUnknown NodeFindingState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the NodeFindingState enum.
+func (e NodeFindingState) Valid() bool {
+	switch e {
+	case NodeFindingStateMapped:
+		return true
+	case NodeFindingStateMissing:
+		return true
+	case NodeFindingStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NodeOrdersState.
+const (
+	NodeOrdersStateDisabled NodeOrdersState = "disabled"
+	NodeOrdersStateEnabled  NodeOrdersState = "enabled"
+	NodeOrdersStatePending  NodeOrdersState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the NodeOrdersState enum.
+func (e NodeOrdersState) Valid() bool {
+	switch e {
+	case NodeOrdersStateDisabled:
+		return true
+	case NodeOrdersStateEnabled:
+		return true
+	case NodeOrdersStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NodePathSource.
+const (
+	NodePathSourceAuto   NodePathSource = "auto"
+	NodePathSourceManual NodePathSource = "manual"
+	NodePathSourceNone   NodePathSource = "none"
+)
+
+// Valid indicates whether the value is a known member of the NodePathSource enum.
+func (e NodePathSource) Valid() bool {
+	switch e {
+	case NodePathSourceAuto:
+		return true
+	case NodePathSourceManual:
+		return true
+	case NodePathSourceNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NodePathState.
+const (
+	NodePathStateDisabled NodePathState = "disabled"
+	NodePathStateMapped   NodePathState = "mapped"
+	NodePathStateMissing  NodePathState = "missing"
+	NodePathStateUnknown  NodePathState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the NodePathState enum.
+func (e NodePathState) Valid() bool {
+	switch e {
+	case NodePathStateDisabled:
+		return true
+	case NodePathStateMapped:
+		return true
+	case NodePathStateMissing:
+		return true
+	case NodePathStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NodeRegisteredState.
+const (
+	NodeRegisteredStateDisabled NodeRegisteredState = "disabled"
+	NodeRegisteredStateEnabled  NodeRegisteredState = "enabled"
+	NodeRegisteredStatePending  NodeRegisteredState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the NodeRegisteredState enum.
+func (e NodeRegisteredState) Valid() bool {
+	switch e {
+	case NodeRegisteredStateDisabled:
+		return true
+	case NodeRegisteredStateEnabled:
+		return true
+	case NodeRegisteredStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OrphanPreviewBlocked.
 const (
 	OrphanPreviewBlockedClientListsNothing OrphanPreviewBlocked = "client_lists_nothing"
@@ -11481,6 +11652,225 @@ type NetworkSettingsUpdate struct {
 	ProxyUrl          *string  `json:"proxy_url,omitempty"`
 }
 
+// Node defines model for Node.
+type Node struct {
+	AllowTransfer bool            `json:"allow_transfer"`
+	Builtin       bool            `json:"builtin"`
+	Engines       []string        `json:"engines"`
+	Groups        map[string]bool `json:"groups"`
+	Id            int64           `json:"id"`
+	Lanes         map[string]int  `json:"lanes"`
+	LastSeenAt    *time.Time      `json:"last_seen_at,omitempty"`
+	MaxParallel   int             `json:"max_parallel"`
+	Name          string          `json:"name"`
+
+	// Outdated Groups this node is given no work of, its tools differing from the instance's.
+	Outdated   []string       `json:"outdated"`
+	Paths      []NodePath     `json:"paths"`
+	Paused     bool           `json:"paused"`
+	Presence   NodePresence   `json:"presence"`
+	Priorities map[string]int `json:"priorities"`
+	Priority   int            `json:"priority"`
+	Problem    *NodeProblem   `json:"problem,omitempty"`
+	Running    []NodeWork     `json:"running"`
+	State      NodeState      `json:"state"`
+	TempFree   int64          `json:"temp_free"`
+	Version    string         `json:"version"`
+}
+
+// NodePresence defines model for Node.Presence.
+type NodePresence string
+
+// NodeProblem defines model for Node.Problem.
+type NodeProblem string
+
+// NodeState defines model for Node.State.
+type NodeState string
+
+// NodeChanges defines model for NodeChanges.
+type NodeChanges struct {
+	Directories  []string `json:"directories"`
+	Full         bool     `json:"full"`
+	InstanceId   string   `json:"instance_id"`
+	RootFolderId int64    `json:"root_folder_id"`
+}
+
+// NodeErrand defines model for NodeErrand.
+type NodeErrand struct {
+	Group   string `json:"group"`
+	Id      string `json:"id"`
+	Kind    string `json:"kind"`
+	Payload string `json:"payload"`
+	Token   string `json:"token"`
+}
+
+// NodeFault defines model for NodeFault.
+type NodeFault struct {
+	Codes   []string `json:"codes"`
+	Message string   `json:"message"`
+}
+
+// NodeFinding defines model for NodeFinding.
+type NodeFinding struct {
+	Local        bool             `json:"local"`
+	Manual       bool             `json:"manual"`
+	Path         string           `json:"path"`
+	RootFolderId int64            `json:"root_folder_id"`
+	State        NodeFindingState `json:"state"`
+	Verified     bool             `json:"verified"`
+	Writable     bool             `json:"writable"`
+}
+
+// NodeFindingState defines model for NodeFinding.State.
+type NodeFindingState string
+
+// NodeFindings defines model for NodeFindings.
+type NodeFindings struct {
+	Findings   []NodeFinding `json:"findings"`
+	InstanceId string        `json:"instance_id"`
+}
+
+// NodeHeld defines model for NodeHeld.
+type NodeHeld struct {
+	Id    string `json:"id"`
+	Token string `json:"token"`
+}
+
+// NodeMapping defines model for NodeMapping.
+type NodeMapping struct {
+	Path         string `json:"path"`
+	RootFolderId int64  `json:"root_folder_id"`
+	Writable     bool   `json:"writable"`
+}
+
+// NodeOrders defines model for NodeOrders.
+type NodeOrders struct {
+	Cancel              []string        `json:"cancel"`
+	Detect              bool            `json:"detect"`
+	Errands             []NodeErrand    `json:"errands"`
+	Mappings            []NodeMapping   `json:"mappings"`
+	OfflineGraceSeconds int             `json:"offline_grace_seconds"`
+	RootsVersion        string          `json:"roots_version"`
+	State               NodeOrdersState `json:"state"`
+	Verify              []NodeMapping   `json:"verify"`
+	Watch               []int64         `json:"watch"`
+}
+
+// NodeOrdersState defines model for NodeOrders.State.
+type NodeOrdersState string
+
+// NodePart defines model for NodePart.
+type NodePart struct {
+	Data string `json:"data"`
+	Name string `json:"name"`
+	Seq  int    `json:"seq"`
+}
+
+// NodePath defines model for NodePath.
+type NodePath struct {
+	Path         string         `json:"path"`
+	RootFolderId int64          `json:"root_folder_id"`
+	RootPath     string         `json:"root_path"`
+	Source       NodePathSource `json:"source"`
+	State        NodePathState  `json:"state"`
+	Verified     bool           `json:"verified"`
+	Writable     bool           `json:"writable"`
+}
+
+// NodePathSource defines model for NodePath.Source.
+type NodePathSource string
+
+// NodePathState defines model for NodePath.State.
+type NodePathState string
+
+// NodePathUpdate defines model for NodePathUpdate.
+type NodePathUpdate struct {
+	Disabled *bool   `json:"disabled,omitempty"`
+	Path     *string `json:"path,omitempty"`
+}
+
+// NodePoll defines model for NodePoll.
+type NodePoll struct {
+	// Free Room under the node's own cap; absent without one.
+	Free       *int       `json:"free,omitempty"`
+	InstanceId string     `json:"instance_id"`
+	Running    []NodeHeld `json:"running"`
+	TempFree   int64      `json:"temp_free"`
+}
+
+// NodeProgress defines model for NodeProgress.
+type NodeProgress struct {
+	Done  int64 `json:"done"`
+	Total int64 `json:"total"`
+}
+
+// NodeRegistered defines model for NodeRegistered.
+type NodeRegistered struct {
+	NodeId int64               `json:"node_id"`
+	State  NodeRegisteredState `json:"state"`
+}
+
+// NodeRegisteredState defines model for NodeRegistered.State.
+type NodeRegisteredState string
+
+// NodeRegistration defines model for NodeRegistration.
+type NodeRegistration struct {
+	Engines    []string          `json:"engines"`
+	InstanceId string            `json:"instance_id"`
+	Name       string            `json:"name"`
+	Protocol   int               `json:"protocol"`
+	Tools      map[string]string `json:"tools"`
+	Version    string            `json:"version"`
+}
+
+// NodeResult defines model for NodeResult.
+type NodeResult struct {
+	Answer *string    `json:"answer,omitempty"`
+	Error  *NodeFault `json:"error,omitempty"`
+}
+
+// NodeRoot defines model for NodeRoot.
+type NodeRoot struct {
+	Path         string       `json:"path"`
+	RootFolderId int64        `json:"root_folder_id"`
+	Samples      []NodeSample `json:"samples"`
+	Writable     bool         `json:"writable"`
+}
+
+// NodeSample defines model for NodeSample.
+type NodeSample struct {
+	QuickHash string `json:"quick_hash"`
+	RelPath   string `json:"rel_path"`
+	SizeBytes int64  `json:"size_bytes"`
+}
+
+// NodeSettings defines model for NodeSettings.
+type NodeSettings struct {
+	OfflineGraceSeconds int `json:"offline_grace_seconds"`
+	PollWaitSeconds     int `json:"poll_wait_seconds"`
+	UnreachableSeconds  int `json:"unreachable_seconds"`
+}
+
+// NodeUpdate defines model for NodeUpdate.
+type NodeUpdate struct {
+	AllowTransfer *bool            `json:"allow_transfer,omitempty"`
+	Groups        *map[string]bool `json:"groups,omitempty"`
+	Lanes         *map[string]int  `json:"lanes,omitempty"`
+	MaxParallel   *int             `json:"max_parallel,omitempty"`
+	Name          *string          `json:"name,omitempty"`
+	Priorities    *map[string]int  `json:"priorities,omitempty"`
+	Priority      *int             `json:"priority,omitempty"`
+}
+
+// NodeWork defines model for NodeWork.
+type NodeWork struct {
+	Done  int64  `json:"done"`
+	File  string `json:"file"`
+	Group string `json:"group"`
+	Kind  string `json:"kind"`
+	Total int64  `json:"total"`
+}
+
 // NumberingMove defines model for NumberingMove.
 type NumberingMove struct {
 	// From Example: S01E05
@@ -16540,6 +16930,12 @@ type ListMoveJobsParamsReason string
 // ListMoveJobsParamsState defines parameters for ListMoveJobs.
 type ListMoveJobsParamsState string
 
+// PutErrandFileParams defines parameters for PutErrandFile.
+type PutErrandFileParams struct {
+	RootFolderId *int64  `form:"root_folder_id,omitempty" json:"root_folder_id,omitempty"`
+	RelPath      *string `form:"rel_path,omitempty" json:"rel_path,omitempty"`
+}
+
 // ListOrganisationsParams defines parameters for ListOrganisations.
 type ListOrganisationsParams struct {
 	Category *int64 `form:"category,omitempty" json:"category,omitempty"`
@@ -17880,6 +18276,33 @@ type UpdateMetadataSettingsJSONRequestBody = MetadataSettings
 // UpdateNetworkSettingsJSONRequestBody defines body for UpdateNetworkSettings for application/json ContentType.
 type UpdateNetworkSettingsJSONRequestBody = NetworkSettingsUpdate
 
+// ReportNodeChangesJSONRequestBody defines body for ReportNodeChanges for application/json ContentType.
+type ReportNodeChangesJSONRequestBody = NodeChanges
+
+// SendErrandPartJSONRequestBody defines body for SendErrandPart for application/json ContentType.
+type SendErrandPartJSONRequestBody = NodePart
+
+// ReportErrandProgressJSONRequestBody defines body for ReportErrandProgress for application/json ContentType.
+type ReportErrandProgressJSONRequestBody = NodeProgress
+
+// SendErrandResultJSONRequestBody defines body for SendErrandResult for application/json ContentType.
+type SendErrandResultJSONRequestBody = NodeResult
+
+// ReportNodePathsJSONRequestBody defines body for ReportNodePaths for application/json ContentType.
+type ReportNodePathsJSONRequestBody = NodeFindings
+
+// PollNodeJSONRequestBody defines body for PollNode for application/json ContentType.
+type PollNodeJSONRequestBody = NodePoll
+
+// RegisterNodeJSONRequestBody defines body for RegisterNode for application/json ContentType.
+type RegisterNodeJSONRequestBody = NodeRegistration
+
+// UpdateNodeJSONRequestBody defines body for UpdateNode for application/json ContentType.
+type UpdateNodeJSONRequestBody = NodeUpdate
+
+// SetNodePathJSONRequestBody defines body for SetNodePath for application/json ContentType.
+type SetNodePathJSONRequestBody = NodePathUpdate
+
 // ChooseOrganisationArtworkJSONRequestBody defines body for ChooseOrganisationArtwork for application/json ContentType.
 type ChooseOrganisationArtworkJSONRequestBody = ImagePick
 
@@ -18029,6 +18452,9 @@ type PatchGeneralSettingsJSONRequestBody = GeneralSettings
 
 // SetImportDuplicatesJSONRequestBody defines body for SetImportDuplicates for application/json ContentType.
 type SetImportDuplicatesJSONRequestBody = ImportDuplicates
+
+// SaveNodeSettingsJSONRequestBody defines body for SaveNodeSettings for application/json ContentType.
+type SaveNodeSettingsJSONRequestBody = NodeSettings
 
 // SetOrphanCleanupJSONRequestBody defines body for SetOrphanCleanup for application/json ContentType.
 type SetOrphanCleanupJSONRequestBody = OrphanCleanup
@@ -19079,6 +19505,72 @@ type ServerInterface interface {
 	// UpdateNetworkSettings Change the port, proxy or IP whitelist. Administrator only.
 	// (PATCH /network)
 	UpdateNetworkSettings(w http.ResponseWriter, r *http.Request)
+	// ReportNodeChanges Folders the node saw change.
+	// (POST /node/changes)
+	ReportNodeChanges(w http.ResponseWriter, r *http.Request)
+	// GetErrandFile A file the errand needs; Range resumes it.
+	// (GET /node/errands/{token}/files/{name})
+	GetErrandFile(w http.ResponseWriter, r *http.Request, token string, name string)
+	// PutErrandFile A file the errand produced.
+	// (PUT /node/errands/{token}/files/{name})
+	PutErrandFile(w http.ResponseWriter, r *http.Request, token string, name string, params PutErrandFileParams)
+	// SendErrandPart One piece of an errand; the answer acknowledges that it is applied.
+	// (POST /node/errands/{token}/parts)
+	SendErrandPart(w http.ResponseWriter, r *http.Request, token string)
+	// ReportErrandProgress How far an errand is.
+	// (POST /node/errands/{token}/progress)
+	ReportErrandProgress(w http.ResponseWriter, r *http.Request, token string)
+	// SendErrandResult How an errand ended.
+	// (POST /node/errands/{token}/result)
+	SendErrandResult(w http.ResponseWriter, r *http.Request, token string)
+	// ReportNodePaths Where the node found the root folders.
+	// (POST /node/paths)
+	ReportNodePaths(w http.ResponseWriter, r *http.Request)
+	// PollNode Ask for work; waits until there is something to say or the poll wait passed.
+	// (POST /node/poll)
+	PollNode(w http.ResponseWriter, r *http.Request)
+	// RegisterNode A worker node says who it is; an unknown one waits for approval.
+	// (POST /node/register)
+	RegisterNode(w http.ResponseWriter, r *http.Request)
+	// ListNodeRoots Every root folder with known files, for a node to find its own path to it.
+	// (GET /node/roots)
+	ListNodeRoots(w http.ResponseWriter, r *http.Request)
+	// ListNodes Every node, this instance first. Administrator only.
+	// (GET /nodes)
+	ListNodes(w http.ResponseWriter, r *http.Request)
+	// DeleteNode Forget a node. Administrator only; refused for this instance and while the node holds work.
+	// (DELETE /nodes/{id})
+	DeleteNode(w http.ResponseWriter, r *http.Request, id int64)
+	// GetNode One node. Administrator only.
+	// (GET /nodes/{id})
+	GetNode(w http.ResponseWriter, r *http.Request, id int64)
+	// UpdateNode What a node may do. Administrator only.
+	// (PATCH /nodes/{id})
+	UpdateNode(w http.ResponseWriter, r *http.Request, id int64)
+	// ApproveNode Let a node work. Administrator only.
+	// (POST /nodes/{id}/approve)
+	ApproveNode(w http.ResponseWriter, r *http.Request, id int64)
+	// DetectNode Have a node look for its folders again. Administrator only.
+	// (POST /nodes/{id}/detect)
+	DetectNode(w http.ResponseWriter, r *http.Request, id int64)
+	// DisableNode Stop using a node. Administrator only.
+	// (POST /nodes/{id}/disable)
+	DisableNode(w http.ResponseWriter, r *http.Request, id int64)
+	// ResetNodePath Give a root folder back to detection. Administrator only.
+	// (DELETE /nodes/{id}/paths/{rootFolderId})
+	ResetNodePath(w http.ResponseWriter, r *http.Request, id int64, rootFolderId int64)
+	// SetNodePath Name a root folder on a node by hand, or keep the node off it. Administrator only.
+	// (PUT /nodes/{id}/paths/{rootFolderId})
+	SetNodePath(w http.ResponseWriter, r *http.Request, id int64, rootFolderId int64)
+	// PauseNode Give a node no new work. Administrator only.
+	// (POST /nodes/{id}/pause)
+	PauseNode(w http.ResponseWriter, r *http.Request, id int64)
+	// ResumeNode Give a paused node work again. Administrator only.
+	// (POST /nodes/{id}/resume)
+	ResumeNode(w http.ResponseWriter, r *http.Request, id int64)
+	// StopWorkNode Take what a node runs away from it, for other nodes. Administrator only.
+	// (POST /nodes/{id}/stop-work)
+	StopWorkNode(w http.ResponseWriter, r *http.Request, id int64)
 	// ListOrganisations A page of the labels, networks, studios and publishers of one library, or of every library the caller may read.
 	// (GET /organisations)
 	ListOrganisations(w http.ResponseWriter, r *http.Request, params ListOrganisationsParams)
@@ -19466,6 +19958,12 @@ type ServerInterface interface {
 	// SetImportDuplicates Set the import's duplicate check and whether such releases are blocklisted. Administrator only.
 	// (PUT /settings/import-duplicates)
 	SetImportDuplicates(w http.ResponseWriter, r *http.Request)
+	// GetNodeSettings The waits of the worker-node protocol. Administrator only.
+	// (GET /settings/nodes)
+	GetNodeSettings(w http.ResponseWriter, r *http.Request)
+	// SaveNodeSettings Changes the waits of the worker-node protocol. Administrator only.
+	// (PUT /settings/nodes)
+	SaveNodeSettings(w http.ResponseWriter, r *http.Request)
 	// GetOrphanCleanup Whether unclaimed downloads in Solarr's own categories are recycled. Administrator only.
 	// (GET /settings/orphan-cleanup)
 	GetOrphanCleanup(w http.ResponseWriter, r *http.Request)
@@ -21694,6 +22192,138 @@ func (_ Unimplemented) UpdateNetworkSettings(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ReportNodeChanges Folders the node saw change.
+// (POST /node/changes)
+func (_ Unimplemented) ReportNodeChanges(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetErrandFile A file the errand needs; Range resumes it.
+// (GET /node/errands/{token}/files/{name})
+func (_ Unimplemented) GetErrandFile(w http.ResponseWriter, r *http.Request, token string, name string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutErrandFile A file the errand produced.
+// (PUT /node/errands/{token}/files/{name})
+func (_ Unimplemented) PutErrandFile(w http.ResponseWriter, r *http.Request, token string, name string, params PutErrandFileParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SendErrandPart One piece of an errand; the answer acknowledges that it is applied.
+// (POST /node/errands/{token}/parts)
+func (_ Unimplemented) SendErrandPart(w http.ResponseWriter, r *http.Request, token string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReportErrandProgress How far an errand is.
+// (POST /node/errands/{token}/progress)
+func (_ Unimplemented) ReportErrandProgress(w http.ResponseWriter, r *http.Request, token string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SendErrandResult How an errand ended.
+// (POST /node/errands/{token}/result)
+func (_ Unimplemented) SendErrandResult(w http.ResponseWriter, r *http.Request, token string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReportNodePaths Where the node found the root folders.
+// (POST /node/paths)
+func (_ Unimplemented) ReportNodePaths(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PollNode Ask for work; waits until there is something to say or the poll wait passed.
+// (POST /node/poll)
+func (_ Unimplemented) PollNode(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RegisterNode A worker node says who it is; an unknown one waits for approval.
+// (POST /node/register)
+func (_ Unimplemented) RegisterNode(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListNodeRoots Every root folder with known files, for a node to find its own path to it.
+// (GET /node/roots)
+func (_ Unimplemented) ListNodeRoots(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListNodes Every node, this instance first. Administrator only.
+// (GET /nodes)
+func (_ Unimplemented) ListNodes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteNode Forget a node. Administrator only; refused for this instance and while the node holds work.
+// (DELETE /nodes/{id})
+func (_ Unimplemented) DeleteNode(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetNode One node. Administrator only.
+// (GET /nodes/{id})
+func (_ Unimplemented) GetNode(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateNode What a node may do. Administrator only.
+// (PATCH /nodes/{id})
+func (_ Unimplemented) UpdateNode(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveNode Let a node work. Administrator only.
+// (POST /nodes/{id}/approve)
+func (_ Unimplemented) ApproveNode(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DetectNode Have a node look for its folders again. Administrator only.
+// (POST /nodes/{id}/detect)
+func (_ Unimplemented) DetectNode(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DisableNode Stop using a node. Administrator only.
+// (POST /nodes/{id}/disable)
+func (_ Unimplemented) DisableNode(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResetNodePath Give a root folder back to detection. Administrator only.
+// (DELETE /nodes/{id}/paths/{rootFolderId})
+func (_ Unimplemented) ResetNodePath(w http.ResponseWriter, r *http.Request, id int64, rootFolderId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetNodePath Name a root folder on a node by hand, or keep the node off it. Administrator only.
+// (PUT /nodes/{id}/paths/{rootFolderId})
+func (_ Unimplemented) SetNodePath(w http.ResponseWriter, r *http.Request, id int64, rootFolderId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PauseNode Give a node no new work. Administrator only.
+// (POST /nodes/{id}/pause)
+func (_ Unimplemented) PauseNode(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResumeNode Give a paused node work again. Administrator only.
+// (POST /nodes/{id}/resume)
+func (_ Unimplemented) ResumeNode(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StopWorkNode Take what a node runs away from it, for other nodes. Administrator only.
+// (POST /nodes/{id}/stop-work)
+func (_ Unimplemented) StopWorkNode(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListOrganisations A page of the labels, networks, studios and publishers of one library, or of every library the caller may read.
 // (GET /organisations)
 func (_ Unimplemented) ListOrganisations(w http.ResponseWriter, r *http.Request, params ListOrganisationsParams) {
@@ -22465,6 +23095,18 @@ func (_ Unimplemented) GetImportDuplicates(w http.ResponseWriter, r *http.Reques
 // SetImportDuplicates Set the import's duplicate check and whether such releases are blocklisted. Administrator only.
 // (PUT /settings/import-duplicates)
 func (_ Unimplemented) SetImportDuplicates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetNodeSettings The waits of the worker-node protocol. Administrator only.
+// (GET /settings/nodes)
+func (_ Unimplemented) GetNodeSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveNodeSettings Changes the waits of the worker-node protocol. Administrator only.
+// (PUT /settings/nodes)
+func (_ Unimplemented) SaveNodeSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -31593,6 +32235,571 @@ func (siw *ServerInterfaceWrapper) UpdateNetworkSettings(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// ReportNodeChanges operation middleware
+func (siw *ServerInterfaceWrapper) ReportNodeChanges(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReportNodeChanges(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetErrandFile operation middleware
+func (siw *ServerInterfaceWrapper) GetErrandFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "token" -------------
+	var token string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", chi.URLParam(r, "token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetErrandFile(w, r, token, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutErrandFile operation middleware
+func (siw *ServerInterfaceWrapper) PutErrandFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "token" -------------
+	var token string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", chi.URLParam(r, "token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutErrandFileParams
+
+	// ------------- Optional query parameter "root_folder_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "root_folder_id", r.URL.Query(), &params.RootFolderId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "root_folder_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "root_folder_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "rel_path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "rel_path", r.URL.Query(), &params.RelPath, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "rel_path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rel_path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutErrandFile(w, r, token, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendErrandPart operation middleware
+func (siw *ServerInterfaceWrapper) SendErrandPart(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "token" -------------
+	var token string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", chi.URLParam(r, "token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendErrandPart(w, r, token)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReportErrandProgress operation middleware
+func (siw *ServerInterfaceWrapper) ReportErrandProgress(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "token" -------------
+	var token string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", chi.URLParam(r, "token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReportErrandProgress(w, r, token)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendErrandResult operation middleware
+func (siw *ServerInterfaceWrapper) SendErrandResult(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "token" -------------
+	var token string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", chi.URLParam(r, "token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendErrandResult(w, r, token)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReportNodePaths operation middleware
+func (siw *ServerInterfaceWrapper) ReportNodePaths(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReportNodePaths(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PollNode operation middleware
+func (siw *ServerInterfaceWrapper) PollNode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PollNode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegisterNode operation middleware
+func (siw *ServerInterfaceWrapper) RegisterNode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterNode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNodeRoots operation middleware
+func (siw *ServerInterfaceWrapper) ListNodeRoots(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNodeRoots(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNodes operation middleware
+func (siw *ServerInterfaceWrapper) ListNodes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNodes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNode operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNode(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNode operation middleware
+func (siw *ServerInterfaceWrapper) GetNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNode(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNode operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNode(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveNode operation middleware
+func (siw *ServerInterfaceWrapper) ApproveNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveNode(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DetectNode operation middleware
+func (siw *ServerInterfaceWrapper) DetectNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DetectNode(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisableNode operation middleware
+func (siw *ServerInterfaceWrapper) DisableNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisableNode(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetNodePath operation middleware
+func (siw *ServerInterfaceWrapper) ResetNodePath(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rootFolderId" -------------
+	var rootFolderId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rootFolderId", chi.URLParam(r, "rootFolderId"), &rootFolderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rootFolderId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetNodePath(w, r, id, rootFolderId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetNodePath operation middleware
+func (siw *ServerInterfaceWrapper) SetNodePath(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rootFolderId" -------------
+	var rootFolderId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rootFolderId", chi.URLParam(r, "rootFolderId"), &rootFolderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rootFolderId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetNodePath(w, r, id, rootFolderId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PauseNode operation middleware
+func (siw *ServerInterfaceWrapper) PauseNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PauseNode(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResumeNode operation middleware
+func (siw *ServerInterfaceWrapper) ResumeNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeNode(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StopWorkNode operation middleware
+func (siw *ServerInterfaceWrapper) StopWorkNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopWorkNode(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListOrganisations operation middleware
 func (siw *ServerInterfaceWrapper) ListOrganisations(w http.ResponseWriter, r *http.Request) {
 
@@ -35106,6 +36313,34 @@ func (siw *ServerInterfaceWrapper) SetImportDuplicates(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetImportDuplicates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNodeSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetNodeSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNodeSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveNodeSettings operation middleware
+func (siw *ServerInterfaceWrapper) SaveNodeSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveNodeSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -40001,6 +41236,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/schedules/{key}/run", wrapper.RunSchedule)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/settings/nodes", wrapper.GetNodeSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/settings/nodes", wrapper.SaveNodeSettings)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/settings/registry", wrapper.ListSettingDefinitions)
 	})
 	r.Group(func(r chi.Router) {
@@ -41496,6 +42737,72 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/events", wrapper.StreamEvents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/node/register", wrapper.RegisterNode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/node/roots", wrapper.ListNodeRoots)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/node/paths", wrapper.ReportNodePaths)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/node/poll", wrapper.PollNode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/node/changes", wrapper.ReportNodeChanges)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/node/errands/{token}/progress", wrapper.ReportErrandProgress)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/node/errands/{token}/parts", wrapper.SendErrandPart)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/node/errands/{token}/result", wrapper.SendErrandResult)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/node/errands/{token}/files/{name}", wrapper.GetErrandFile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/node/errands/{token}/files/{name}", wrapper.PutErrandFile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/nodes", wrapper.ListNodes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/nodes/{id}", wrapper.DeleteNode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/nodes/{id}", wrapper.GetNode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/nodes/{id}", wrapper.UpdateNode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/nodes/{id}/approve", wrapper.ApproveNode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/nodes/{id}/disable", wrapper.DisableNode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/nodes/{id}/pause", wrapper.PauseNode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/nodes/{id}/resume", wrapper.ResumeNode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/nodes/{id}/stop-work", wrapper.StopWorkNode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/nodes/{id}/detect", wrapper.DetectNode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/nodes/{id}/paths/{rootFolderId}", wrapper.ResetNodePath)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/nodes/{id}/paths/{rootFolderId}", wrapper.SetNodePath)
 	})
 
 	return r

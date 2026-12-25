@@ -393,6 +393,7 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/libraries", component: lazyRouteComponent(() => import("./Settings"), "LibrariesSettings") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/blocklists", component: lazyRouteComponent(() => import("./Settings"), "BlocklistsSettings") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/tags", component: lazyRouteComponent(() => import("./Settings"), "TagsSettings") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/nodes", component: lazyRouteComponent(() => import("./Nodes"), "NodesSettings") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/network", component: lazyRouteComponent(() => import("./Settings"), "NetworkSettings") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/player", component: lazyRouteComponent(() => import("./Settings"), "PlayerSettings") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/webui", component: lazyRouteComponent(() => import("./Settings"), "WebUISettings") }),

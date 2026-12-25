@@ -322,6 +322,11 @@ func (c *Cache) build(ctx context.Context) (*Snapshot, error) {
 	if snapshot.nodes, err = convertNodes(nodeRows); err != nil {
 		return nil, err
 	}
+	pathRows, err := c.queries.ListNodePaths(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("settings: list node paths: %w", err)
+	}
+	snapshot.nodePaths = convertNodePaths(pathRows)
 	if err := c.loadPeers(ctx, snapshot); err != nil {
 		return nil, err
 	}

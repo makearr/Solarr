@@ -4,6 +4,7 @@
 package gen
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"net/http"
@@ -68,6 +69,69 @@ func (e LibraryLevelEntity) Valid() bool {
 	case LibraryLevelEntityWork:
 		return true
 	case LibraryLevelEntityWorkPart:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NodeFindingState.
+const (
+	NodeFindingStateMapped  NodeFindingState = "mapped"
+	NodeFindingStateMissing NodeFindingState = "missing"
+	NodeFindingStateUnknown NodeFindingState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the NodeFindingState enum.
+func (e NodeFindingState) Valid() bool {
+	switch e {
+	case NodeFindingStateMapped:
+		return true
+	case NodeFindingStateMissing:
+		return true
+	case NodeFindingStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NodeOrdersState.
+const (
+	NodeOrdersStateDisabled NodeOrdersState = "disabled"
+	NodeOrdersStateEnabled  NodeOrdersState = "enabled"
+	NodeOrdersStatePending  NodeOrdersState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the NodeOrdersState enum.
+func (e NodeOrdersState) Valid() bool {
+	switch e {
+	case NodeOrdersStateDisabled:
+		return true
+	case NodeOrdersStateEnabled:
+		return true
+	case NodeOrdersStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NodeRegisteredState.
+const (
+	NodeRegisteredStateDisabled NodeRegisteredState = "disabled"
+	NodeRegisteredStateEnabled  NodeRegisteredState = "enabled"
+	NodeRegisteredStatePending  NodeRegisteredState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the NodeRegisteredState enum.
+func (e NodeRegisteredState) Valid() bool {
+	switch e {
+	case NodeRegisteredStateDisabled:
+		return true
+	case NodeRegisteredStateEnabled:
+		return true
+	case NodeRegisteredStatePending:
 		return true
 	default:
 		return false
@@ -235,6 +299,147 @@ type LibraryLevel struct {
 // LibraryLevelEntity defines model for LibraryLevel.Entity.
 type LibraryLevelEntity string
 
+// NodeChanges defines model for NodeChanges.
+type NodeChanges struct {
+	Directories  []string `json:"directories"`
+	Full         bool     `json:"full"`
+	InstanceId   string   `json:"instance_id"`
+	RootFolderId int64    `json:"root_folder_id"`
+}
+
+// NodeErrand defines model for NodeErrand.
+type NodeErrand struct {
+	Group   string `json:"group"`
+	Id      string `json:"id"`
+	Kind    string `json:"kind"`
+	Payload string `json:"payload"`
+	Token   string `json:"token"`
+}
+
+// NodeFault defines model for NodeFault.
+type NodeFault struct {
+	Codes   []string `json:"codes"`
+	Message string   `json:"message"`
+}
+
+// NodeFinding defines model for NodeFinding.
+type NodeFinding struct {
+	Local        bool             `json:"local"`
+	Manual       bool             `json:"manual"`
+	Path         string           `json:"path"`
+	RootFolderId int64            `json:"root_folder_id"`
+	State        NodeFindingState `json:"state"`
+	Verified     bool             `json:"verified"`
+	Writable     bool             `json:"writable"`
+}
+
+// NodeFindingState defines model for NodeFinding.State.
+type NodeFindingState string
+
+// NodeFindings defines model for NodeFindings.
+type NodeFindings struct {
+	Findings   []NodeFinding `json:"findings"`
+	InstanceId string        `json:"instance_id"`
+}
+
+// NodeHeld defines model for NodeHeld.
+type NodeHeld struct {
+	Id    string `json:"id"`
+	Token string `json:"token"`
+}
+
+// NodeMapping defines model for NodeMapping.
+type NodeMapping struct {
+	Path         string `json:"path"`
+	RootFolderId int64  `json:"root_folder_id"`
+	Writable     bool   `json:"writable"`
+}
+
+// NodeOrders defines model for NodeOrders.
+type NodeOrders struct {
+	Cancel              []string        `json:"cancel"`
+	Detect              bool            `json:"detect"`
+	Errands             []NodeErrand    `json:"errands"`
+	Mappings            []NodeMapping   `json:"mappings"`
+	OfflineGraceSeconds int             `json:"offline_grace_seconds"`
+	RootsVersion        string          `json:"roots_version"`
+	State               NodeOrdersState `json:"state"`
+	Verify              []NodeMapping   `json:"verify"`
+	Watch               []int64         `json:"watch"`
+}
+
+// NodeOrdersState defines model for NodeOrders.State.
+type NodeOrdersState string
+
+// NodePart defines model for NodePart.
+type NodePart struct {
+	Data string `json:"data"`
+	Name string `json:"name"`
+	Seq  int    `json:"seq"`
+}
+
+// NodePoll defines model for NodePoll.
+type NodePoll struct {
+	// Free Room under the node's own cap; absent without one.
+	Free       *int       `json:"free,omitempty"`
+	InstanceId string     `json:"instance_id"`
+	Running    []NodeHeld `json:"running"`
+	TempFree   int64      `json:"temp_free"`
+}
+
+// NodeProgress defines model for NodeProgress.
+type NodeProgress struct {
+	Done  int64 `json:"done"`
+	Total int64 `json:"total"`
+}
+
+// NodeRegistered defines model for NodeRegistered.
+type NodeRegistered struct {
+	NodeId int64               `json:"node_id"`
+	State  NodeRegisteredState `json:"state"`
+}
+
+// NodeRegisteredState defines model for NodeRegistered.State.
+type NodeRegisteredState string
+
+// NodeRegistration defines model for NodeRegistration.
+type NodeRegistration struct {
+	Engines    []string          `json:"engines"`
+	InstanceId string            `json:"instance_id"`
+	Name       string            `json:"name"`
+	Protocol   int               `json:"protocol"`
+	Tools      map[string]string `json:"tools"`
+	Version    string            `json:"version"`
+}
+
+// NodeResult defines model for NodeResult.
+type NodeResult struct {
+	Answer *string    `json:"answer,omitempty"`
+	Error  *NodeFault `json:"error,omitempty"`
+}
+
+// NodeRoot defines model for NodeRoot.
+type NodeRoot struct {
+	Path         string       `json:"path"`
+	RootFolderId int64        `json:"root_folder_id"`
+	Samples      []NodeSample `json:"samples"`
+	Writable     bool         `json:"writable"`
+}
+
+// NodeSample defines model for NodeSample.
+type NodeSample struct {
+	QuickHash string `json:"quick_hash"`
+	RelPath   string `json:"rel_path"`
+	SizeBytes int64  `json:"size_bytes"`
+}
+
+// NodeSettings defines model for NodeSettings.
+type NodeSettings struct {
+	OfflineGraceSeconds int `json:"offline_grace_seconds"`
+	PollWaitSeconds     int `json:"poll_wait_seconds"`
+	UnreachableSeconds  int `json:"unreachable_seconds"`
+}
+
 // Permission `none` is never returned: a category a caller cannot read is absent entirely, and reaching it directly is a 404 rather than a 403.
 type Permission string
 
@@ -272,6 +477,36 @@ type SearchGroup = string
 
 // SearchPart defines model for SearchPart.
 type SearchPart = int64
+
+// PutErrandFileParams defines parameters for PutErrandFile.
+type PutErrandFileParams struct {
+	RootFolderId *int64  `form:"root_folder_id,omitempty" json:"root_folder_id,omitempty"`
+	RelPath      *string `form:"rel_path,omitempty" json:"rel_path,omitempty"`
+}
+
+// ReportNodeChangesJSONRequestBody defines body for ReportNodeChanges for application/json ContentType.
+type ReportNodeChangesJSONRequestBody = NodeChanges
+
+// SendErrandPartJSONRequestBody defines body for SendErrandPart for application/json ContentType.
+type SendErrandPartJSONRequestBody = NodePart
+
+// ReportErrandProgressJSONRequestBody defines body for ReportErrandProgress for application/json ContentType.
+type ReportErrandProgressJSONRequestBody = NodeProgress
+
+// SendErrandResultJSONRequestBody defines body for SendErrandResult for application/json ContentType.
+type SendErrandResultJSONRequestBody = NodeResult
+
+// ReportNodePathsJSONRequestBody defines body for ReportNodePaths for application/json ContentType.
+type ReportNodePathsJSONRequestBody = NodeFindings
+
+// PollNodeJSONRequestBody defines body for PollNode for application/json ContentType.
+type PollNodeJSONRequestBody = NodePoll
+
+// RegisterNodeJSONRequestBody defines body for RegisterNode for application/json ContentType.
+type RegisterNodeJSONRequestBody = NodeRegistration
+
+// SaveNodeSettingsJSONRequestBody defines body for SaveNodeSettings for application/json ContentType.
+type SaveNodeSettingsJSONRequestBody = NodeSettings
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -351,6 +586,140 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /federation/hello (the `GetFederationHello` operationId).
 	GetFederationHello(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportNodeChangesWithBody Folders the node saw change.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /node/changes (the `ReportNodeChanges` operationId).
+	ReportNodeChangesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportNodeChanges Folders the node saw change.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /node/changes (the `ReportNodeChanges` operationId).
+	ReportNodeChanges(ctx context.Context, body ReportNodeChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetErrandFile A file the errand needs; Range resumes it.
+	//
+	// Corresponds with GET /node/errands/{token}/files/{name} (the `GetErrandFile` operationId).
+	GetErrandFile(ctx context.Context, token string, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutErrandFileWithBody A file the errand produced.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /node/errands/{token}/files/{name} (the `PutErrandFile` operationId).
+	PutErrandFileWithBody(ctx context.Context, token string, name string, params *PutErrandFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendErrandPartWithBody One piece of an errand; the answer acknowledges that it is applied.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /node/errands/{token}/parts (the `SendErrandPart` operationId).
+	SendErrandPartWithBody(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendErrandPart One piece of an errand; the answer acknowledges that it is applied.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /node/errands/{token}/parts (the `SendErrandPart` operationId).
+	SendErrandPart(ctx context.Context, token string, body SendErrandPartJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportErrandProgressWithBody How far an errand is.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /node/errands/{token}/progress (the `ReportErrandProgress` operationId).
+	ReportErrandProgressWithBody(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportErrandProgress How far an errand is.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /node/errands/{token}/progress (the `ReportErrandProgress` operationId).
+	ReportErrandProgress(ctx context.Context, token string, body ReportErrandProgressJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendErrandResultWithBody How an errand ended.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /node/errands/{token}/result (the `SendErrandResult` operationId).
+	SendErrandResultWithBody(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendErrandResult How an errand ended.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /node/errands/{token}/result (the `SendErrandResult` operationId).
+	SendErrandResult(ctx context.Context, token string, body SendErrandResultJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportNodePathsWithBody Where the node found the root folders.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /node/paths (the `ReportNodePaths` operationId).
+	ReportNodePathsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportNodePaths Where the node found the root folders.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /node/paths (the `ReportNodePaths` operationId).
+	ReportNodePaths(ctx context.Context, body ReportNodePathsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PollNodeWithBody Ask for work; waits until there is something to say or the poll wait passed.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /node/poll (the `PollNode` operationId).
+	PollNodeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PollNode Ask for work; waits until there is something to say or the poll wait passed.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /node/poll (the `PollNode` operationId).
+	PollNode(ctx context.Context, body PollNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RegisterNodeWithBody A worker node says who it is; an unknown one waits for approval.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /node/register (the `RegisterNode` operationId).
+	RegisterNodeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RegisterNode A worker node says who it is; an unknown one waits for approval.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /node/register (the `RegisterNode` operationId).
+	RegisterNode(ctx context.Context, body RegisterNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListNodeRoots Every root folder with known files, for a node to find its own path to it.
+	//
+	// Corresponds with GET /node/roots (the `ListNodeRoots` operationId).
+	ListNodeRoots(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetNodeSettings The waits of the worker-node protocol. Administrator only.
+	//
+	// Corresponds with GET /settings/nodes (the `GetNodeSettings` operationId).
+	GetNodeSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SaveNodeSettingsWithBody Changes the waits of the worker-node protocol. Administrator only.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /settings/nodes (the `SaveNodeSettings` operationId).
+	SaveNodeSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SaveNodeSettings Changes the waits of the worker-node protocol. Administrator only.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /settings/nodes (the `SaveNodeSettings` operationId).
+	SaveNodeSettings(ctx context.Context, body SaveNodeSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetFederationHello Who answers, and which wire version it speaks. The first call of a node or another instance.
@@ -358,6 +727,340 @@ type ClientInterface interface {
 // Corresponds with GET /federation/hello (the `GetFederationHello` operationId).
 func (c *Client) GetFederationHello(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetFederationHelloRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportNodeChangesWithBody Folders the node saw change.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /node/changes (the `ReportNodeChanges` operationId).
+func (c *Client) ReportNodeChangesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportNodeChangesRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportNodeChanges Folders the node saw change.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /node/changes (the `ReportNodeChanges` operationId).
+func (c *Client) ReportNodeChanges(ctx context.Context, body ReportNodeChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportNodeChangesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetErrandFile A file the errand needs; Range resumes it.
+//
+// Corresponds with GET /node/errands/{token}/files/{name} (the `GetErrandFile` operationId).
+func (c *Client) GetErrandFile(ctx context.Context, token string, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetErrandFileRequest(c.Server, token, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutErrandFileWithBody A file the errand produced.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /node/errands/{token}/files/{name} (the `PutErrandFile` operationId).
+func (c *Client) PutErrandFileWithBody(ctx context.Context, token string, name string, params *PutErrandFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutErrandFileRequestWithBody(c.Server, token, name, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendErrandPartWithBody One piece of an errand; the answer acknowledges that it is applied.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /node/errands/{token}/parts (the `SendErrandPart` operationId).
+func (c *Client) SendErrandPartWithBody(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendErrandPartRequestWithBody(c.Server, token, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendErrandPart One piece of an errand; the answer acknowledges that it is applied.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /node/errands/{token}/parts (the `SendErrandPart` operationId).
+func (c *Client) SendErrandPart(ctx context.Context, token string, body SendErrandPartJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendErrandPartRequest(c.Server, token, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportErrandProgressWithBody How far an errand is.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /node/errands/{token}/progress (the `ReportErrandProgress` operationId).
+func (c *Client) ReportErrandProgressWithBody(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportErrandProgressRequestWithBody(c.Server, token, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportErrandProgress How far an errand is.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /node/errands/{token}/progress (the `ReportErrandProgress` operationId).
+func (c *Client) ReportErrandProgress(ctx context.Context, token string, body ReportErrandProgressJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportErrandProgressRequest(c.Server, token, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendErrandResultWithBody How an errand ended.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /node/errands/{token}/result (the `SendErrandResult` operationId).
+func (c *Client) SendErrandResultWithBody(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendErrandResultRequestWithBody(c.Server, token, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendErrandResult How an errand ended.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /node/errands/{token}/result (the `SendErrandResult` operationId).
+func (c *Client) SendErrandResult(ctx context.Context, token string, body SendErrandResultJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendErrandResultRequest(c.Server, token, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportNodePathsWithBody Where the node found the root folders.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /node/paths (the `ReportNodePaths` operationId).
+func (c *Client) ReportNodePathsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportNodePathsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportNodePaths Where the node found the root folders.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /node/paths (the `ReportNodePaths` operationId).
+func (c *Client) ReportNodePaths(ctx context.Context, body ReportNodePathsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportNodePathsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PollNodeWithBody Ask for work; waits until there is something to say or the poll wait passed.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /node/poll (the `PollNode` operationId).
+func (c *Client) PollNodeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPollNodeRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PollNode Ask for work; waits until there is something to say or the poll wait passed.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /node/poll (the `PollNode` operationId).
+func (c *Client) PollNode(ctx context.Context, body PollNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPollNodeRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RegisterNodeWithBody A worker node says who it is; an unknown one waits for approval.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /node/register (the `RegisterNode` operationId).
+func (c *Client) RegisterNodeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterNodeRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RegisterNode A worker node says who it is; an unknown one waits for approval.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /node/register (the `RegisterNode` operationId).
+func (c *Client) RegisterNode(ctx context.Context, body RegisterNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterNodeRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListNodeRoots Every root folder with known files, for a node to find its own path to it.
+//
+// Corresponds with GET /node/roots (the `ListNodeRoots` operationId).
+func (c *Client) ListNodeRoots(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListNodeRootsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetNodeSettings The waits of the worker-node protocol. Administrator only.
+//
+// Corresponds with GET /settings/nodes (the `GetNodeSettings` operationId).
+func (c *Client) GetNodeSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetNodeSettingsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SaveNodeSettingsWithBody Changes the waits of the worker-node protocol. Administrator only.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /settings/nodes (the `SaveNodeSettings` operationId).
+func (c *Client) SaveNodeSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSaveNodeSettingsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SaveNodeSettings Changes the waits of the worker-node protocol. Administrator only.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /settings/nodes (the `SaveNodeSettings` operationId).
+func (c *Client) SaveNodeSettings(ctx context.Context, body SaveNodeSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSaveNodeSettingsRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -391,6 +1094,524 @@ func NewGetFederationHelloRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewReportNodeChangesRequest calls the generic ReportNodeChanges builder with application/json body
+func NewReportNodeChangesRequest(server string, body ReportNodeChangesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportNodeChangesRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReportNodeChangesRequestWithBody constructs an http.Request for the ReportNodeChanges method, with any body, and a specified content type
+func NewReportNodeChangesRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/node/changes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetErrandFileRequest constructs an http.Request for the GetErrandFile method
+func NewGetErrandFileRequest(server string, token string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "token", token, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/node/errands/" + pathParam0 + "/files/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutErrandFileRequestWithBody constructs an http.Request for the PutErrandFile method, with any body, and a specified content type
+func NewPutErrandFileRequestWithBody(server string, token string, name string, params *PutErrandFileParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "token", token, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/node/errands/" + pathParam0 + "/files/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.RootFolderId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "root_folder_id", *params.RootFolderId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RelPath != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "rel_path", *params.RelPath, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSendErrandPartRequest calls the generic SendErrandPart builder with application/json body
+func NewSendErrandPartRequest(server string, token string, body SendErrandPartJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSendErrandPartRequestWithBody(server, token, "application/json", bodyReader)
+}
+
+// NewSendErrandPartRequestWithBody constructs an http.Request for the SendErrandPart method, with any body, and a specified content type
+func NewSendErrandPartRequestWithBody(server string, token string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "token", token, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/node/errands/" + pathParam0 + "/parts"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReportErrandProgressRequest calls the generic ReportErrandProgress builder with application/json body
+func NewReportErrandProgressRequest(server string, token string, body ReportErrandProgressJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportErrandProgressRequestWithBody(server, token, "application/json", bodyReader)
+}
+
+// NewReportErrandProgressRequestWithBody constructs an http.Request for the ReportErrandProgress method, with any body, and a specified content type
+func NewReportErrandProgressRequestWithBody(server string, token string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "token", token, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/node/errands/" + pathParam0 + "/progress"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSendErrandResultRequest calls the generic SendErrandResult builder with application/json body
+func NewSendErrandResultRequest(server string, token string, body SendErrandResultJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSendErrandResultRequestWithBody(server, token, "application/json", bodyReader)
+}
+
+// NewSendErrandResultRequestWithBody constructs an http.Request for the SendErrandResult method, with any body, and a specified content type
+func NewSendErrandResultRequestWithBody(server string, token string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "token", token, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/node/errands/" + pathParam0 + "/result"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReportNodePathsRequest calls the generic ReportNodePaths builder with application/json body
+func NewReportNodePathsRequest(server string, body ReportNodePathsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportNodePathsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReportNodePathsRequestWithBody constructs an http.Request for the ReportNodePaths method, with any body, and a specified content type
+func NewReportNodePathsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/node/paths"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPollNodeRequest calls the generic PollNode builder with application/json body
+func NewPollNodeRequest(server string, body PollNodeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPollNodeRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPollNodeRequestWithBody constructs an http.Request for the PollNode method, with any body, and a specified content type
+func NewPollNodeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/node/poll"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRegisterNodeRequest calls the generic RegisterNode builder with application/json body
+func NewRegisterNodeRequest(server string, body RegisterNodeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRegisterNodeRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRegisterNodeRequestWithBody constructs an http.Request for the RegisterNode method, with any body, and a specified content type
+func NewRegisterNodeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/node/register"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListNodeRootsRequest constructs an http.Request for the ListNodeRoots method
+func NewListNodeRootsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/node/roots"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetNodeSettingsRequest constructs an http.Request for the GetNodeSettings method
+func NewGetNodeSettingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/settings/nodes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSaveNodeSettingsRequest calls the generic SaveNodeSettings builder with application/json body
+func NewSaveNodeSettingsRequest(server string, body SaveNodeSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSaveNodeSettingsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSaveNodeSettingsRequestWithBody constructs an http.Request for the SaveNodeSettings method, with any body, and a specified content type
+func NewSaveNodeSettingsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/settings/nodes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -445,6 +1666,146 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /federation/hello (the `GetFederationHello` operationId).
 	GetFederationHelloWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFederationHelloResponse, error)
+
+	// ReportNodeChangesWithBodyWithResponse Folders the node saw change.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /node/changes (the `ReportNodeChanges` operationId).
+	ReportNodeChangesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportNodeChangesResponse, error)
+
+	// ReportNodeChangesWithResponse Folders the node saw change.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /node/changes (the `ReportNodeChanges` operationId).
+	ReportNodeChangesWithResponse(ctx context.Context, body ReportNodeChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportNodeChangesResponse, error)
+
+	// GetErrandFileWithResponse A file the errand needs; Range resumes it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /node/errands/{token}/files/{name} (the `GetErrandFile` operationId).
+	GetErrandFileWithResponse(ctx context.Context, token string, name string, reqEditors ...RequestEditorFn) (*GetErrandFileResponse, error)
+
+	// PutErrandFileWithBodyWithResponse A file the errand produced.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /node/errands/{token}/files/{name} (the `PutErrandFile` operationId).
+	PutErrandFileWithBodyWithResponse(ctx context.Context, token string, name string, params *PutErrandFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutErrandFileResponse, error)
+
+	// SendErrandPartWithBodyWithResponse One piece of an errand; the answer acknowledges that it is applied.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /node/errands/{token}/parts (the `SendErrandPart` operationId).
+	SendErrandPartWithBodyWithResponse(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendErrandPartResponse, error)
+
+	// SendErrandPartWithResponse One piece of an errand; the answer acknowledges that it is applied.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /node/errands/{token}/parts (the `SendErrandPart` operationId).
+	SendErrandPartWithResponse(ctx context.Context, token string, body SendErrandPartJSONRequestBody, reqEditors ...RequestEditorFn) (*SendErrandPartResponse, error)
+
+	// ReportErrandProgressWithBodyWithResponse How far an errand is.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /node/errands/{token}/progress (the `ReportErrandProgress` operationId).
+	ReportErrandProgressWithBodyWithResponse(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportErrandProgressResponse, error)
+
+	// ReportErrandProgressWithResponse How far an errand is.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /node/errands/{token}/progress (the `ReportErrandProgress` operationId).
+	ReportErrandProgressWithResponse(ctx context.Context, token string, body ReportErrandProgressJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportErrandProgressResponse, error)
+
+	// SendErrandResultWithBodyWithResponse How an errand ended.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /node/errands/{token}/result (the `SendErrandResult` operationId).
+	SendErrandResultWithBodyWithResponse(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendErrandResultResponse, error)
+
+	// SendErrandResultWithResponse How an errand ended.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /node/errands/{token}/result (the `SendErrandResult` operationId).
+	SendErrandResultWithResponse(ctx context.Context, token string, body SendErrandResultJSONRequestBody, reqEditors ...RequestEditorFn) (*SendErrandResultResponse, error)
+
+	// ReportNodePathsWithBodyWithResponse Where the node found the root folders.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /node/paths (the `ReportNodePaths` operationId).
+	ReportNodePathsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportNodePathsResponse, error)
+
+	// ReportNodePathsWithResponse Where the node found the root folders.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /node/paths (the `ReportNodePaths` operationId).
+	ReportNodePathsWithResponse(ctx context.Context, body ReportNodePathsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportNodePathsResponse, error)
+
+	// PollNodeWithBodyWithResponse Ask for work; waits until there is something to say or the poll wait passed.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /node/poll (the `PollNode` operationId).
+	PollNodeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PollNodeResponse, error)
+
+	// PollNodeWithResponse Ask for work; waits until there is something to say or the poll wait passed.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /node/poll (the `PollNode` operationId).
+	PollNodeWithResponse(ctx context.Context, body PollNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*PollNodeResponse, error)
+
+	// RegisterNodeWithBodyWithResponse A worker node says who it is; an unknown one waits for approval.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /node/register (the `RegisterNode` operationId).
+	RegisterNodeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterNodeResponse, error)
+
+	// RegisterNodeWithResponse A worker node says who it is; an unknown one waits for approval.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /node/register (the `RegisterNode` operationId).
+	RegisterNodeWithResponse(ctx context.Context, body RegisterNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterNodeResponse, error)
+
+	// ListNodeRootsWithResponse Every root folder with known files, for a node to find its own path to it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /node/roots (the `ListNodeRoots` operationId).
+	ListNodeRootsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListNodeRootsResponse, error)
+
+	// GetNodeSettingsWithResponse The waits of the worker-node protocol. Administrator only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /settings/nodes (the `GetNodeSettings` operationId).
+	GetNodeSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNodeSettingsResponse, error)
+
+	// SaveNodeSettingsWithBodyWithResponse Changes the waits of the worker-node protocol. Administrator only.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /settings/nodes (the `SaveNodeSettings` operationId).
+	SaveNodeSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveNodeSettingsResponse, error)
+
+	// SaveNodeSettingsWithResponse Changes the waits of the worker-node protocol. Administrator only.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /settings/nodes (the `SaveNodeSettings` operationId).
+	SaveNodeSettingsWithResponse(ctx context.Context, body SaveNodeSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveNodeSettingsResponse, error)
 }
 
 type GetFederationHelloResponse struct {
@@ -502,6 +1863,729 @@ func (r GetFederationHelloResponse) ContentType() string {
 	return ""
 }
 
+type ReportNodeChangesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ReportNodeChangesResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ReportNodeChangesResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ReportNodeChangesResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ReportNodeChangesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportNodeChangesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportNodeChangesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReportNodeChangesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetErrandFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetErrandFileResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetErrandFileResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetErrandFileResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r GetErrandFileResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r GetErrandFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetErrandFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetErrandFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetErrandFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutErrandFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutErrandFileResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutErrandFileResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PutErrandFileResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r PutErrandFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutErrandFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutErrandFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutErrandFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SendErrandPartResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Problem
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SendErrandPartResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SendErrandPartResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SendErrandPartResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SendErrandPartResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SendErrandPartResponse) GetApplicationproblemJSON503() *Problem {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SendErrandPartResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendErrandPartResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendErrandPartResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendErrandPartResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReportErrandProgressResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ReportErrandProgressResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ReportErrandProgressResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ReportErrandProgressResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r ReportErrandProgressResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportErrandProgressResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportErrandProgressResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReportErrandProgressResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SendErrandResultResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Problem
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SendErrandResultResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SendErrandResultResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SendErrandResultResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SendErrandResultResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SendErrandResultResponse) GetApplicationproblemJSON503() *Problem {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SendErrandResultResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendErrandResultResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendErrandResultResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendErrandResultResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReportNodePathsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ReportNodePathsResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ReportNodePathsResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ReportNodePathsResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ReportNodePathsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportNodePathsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportNodePathsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReportNodePathsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PollNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NodeOrders
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PollNodeResponse) GetJSON200() *NodeOrders {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PollNodeResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PollNodeResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PollNodeResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r PollNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PollNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PollNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PollNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RegisterNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NodeRegistered
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RegisterNodeResponse) GetJSON200() *NodeRegistered {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r RegisterNodeResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RegisterNodeResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RegisterNodeResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RegisterNodeResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r RegisterNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RegisterNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RegisterNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RegisterNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListNodeRootsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]NodeRoot
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListNodeRootsResponse) GetJSON200() *[]NodeRoot {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListNodeRootsResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListNodeRootsResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ListNodeRootsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListNodeRootsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListNodeRootsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListNodeRootsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetNodeSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NodeSettings
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetNodeSettingsResponse) GetJSON200() *NodeSettings {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetNodeSettingsResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetNodeSettingsResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r GetNodeSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetNodeSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetNodeSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetNodeSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SaveNodeSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NodeSettings
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SaveNodeSettingsResponse) GetJSON200() *NodeSettings {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SaveNodeSettingsResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SaveNodeSettingsResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SaveNodeSettingsResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r SaveNodeSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SaveNodeSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SaveNodeSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SaveNodeSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetFederationHelloWithResponse Who answers, and which wire version it speaks. The first call of a node or another instance.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -513,6 +2597,266 @@ func (c *ClientWithResponses) GetFederationHelloWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetFederationHelloResponse(rsp)
+}
+
+// ReportNodeChangesWithBodyWithResponse Folders the node saw change.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /node/changes (the `ReportNodeChanges` operationId).
+func (c *ClientWithResponses) ReportNodeChangesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportNodeChangesResponse, error) {
+	rsp, err := c.ReportNodeChangesWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportNodeChangesResponse(rsp)
+}
+
+// ReportNodeChangesWithResponse Folders the node saw change.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /node/changes (the `ReportNodeChanges` operationId).
+func (c *ClientWithResponses) ReportNodeChangesWithResponse(ctx context.Context, body ReportNodeChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportNodeChangesResponse, error) {
+	rsp, err := c.ReportNodeChanges(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportNodeChangesResponse(rsp)
+}
+
+// GetErrandFileWithResponse A file the errand needs; Range resumes it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /node/errands/{token}/files/{name} (the `GetErrandFile` operationId).
+func (c *ClientWithResponses) GetErrandFileWithResponse(ctx context.Context, token string, name string, reqEditors ...RequestEditorFn) (*GetErrandFileResponse, error) {
+	rsp, err := c.GetErrandFile(ctx, token, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetErrandFileResponse(rsp)
+}
+
+// PutErrandFileWithBodyWithResponse A file the errand produced.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /node/errands/{token}/files/{name} (the `PutErrandFile` operationId).
+func (c *ClientWithResponses) PutErrandFileWithBodyWithResponse(ctx context.Context, token string, name string, params *PutErrandFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutErrandFileResponse, error) {
+	rsp, err := c.PutErrandFileWithBody(ctx, token, name, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutErrandFileResponse(rsp)
+}
+
+// SendErrandPartWithBodyWithResponse One piece of an errand; the answer acknowledges that it is applied.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /node/errands/{token}/parts (the `SendErrandPart` operationId).
+func (c *ClientWithResponses) SendErrandPartWithBodyWithResponse(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendErrandPartResponse, error) {
+	rsp, err := c.SendErrandPartWithBody(ctx, token, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendErrandPartResponse(rsp)
+}
+
+// SendErrandPartWithResponse One piece of an errand; the answer acknowledges that it is applied.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /node/errands/{token}/parts (the `SendErrandPart` operationId).
+func (c *ClientWithResponses) SendErrandPartWithResponse(ctx context.Context, token string, body SendErrandPartJSONRequestBody, reqEditors ...RequestEditorFn) (*SendErrandPartResponse, error) {
+	rsp, err := c.SendErrandPart(ctx, token, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendErrandPartResponse(rsp)
+}
+
+// ReportErrandProgressWithBodyWithResponse How far an errand is.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /node/errands/{token}/progress (the `ReportErrandProgress` operationId).
+func (c *ClientWithResponses) ReportErrandProgressWithBodyWithResponse(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportErrandProgressResponse, error) {
+	rsp, err := c.ReportErrandProgressWithBody(ctx, token, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportErrandProgressResponse(rsp)
+}
+
+// ReportErrandProgressWithResponse How far an errand is.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /node/errands/{token}/progress (the `ReportErrandProgress` operationId).
+func (c *ClientWithResponses) ReportErrandProgressWithResponse(ctx context.Context, token string, body ReportErrandProgressJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportErrandProgressResponse, error) {
+	rsp, err := c.ReportErrandProgress(ctx, token, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportErrandProgressResponse(rsp)
+}
+
+// SendErrandResultWithBodyWithResponse How an errand ended.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /node/errands/{token}/result (the `SendErrandResult` operationId).
+func (c *ClientWithResponses) SendErrandResultWithBodyWithResponse(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendErrandResultResponse, error) {
+	rsp, err := c.SendErrandResultWithBody(ctx, token, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendErrandResultResponse(rsp)
+}
+
+// SendErrandResultWithResponse How an errand ended.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /node/errands/{token}/result (the `SendErrandResult` operationId).
+func (c *ClientWithResponses) SendErrandResultWithResponse(ctx context.Context, token string, body SendErrandResultJSONRequestBody, reqEditors ...RequestEditorFn) (*SendErrandResultResponse, error) {
+	rsp, err := c.SendErrandResult(ctx, token, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendErrandResultResponse(rsp)
+}
+
+// ReportNodePathsWithBodyWithResponse Where the node found the root folders.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /node/paths (the `ReportNodePaths` operationId).
+func (c *ClientWithResponses) ReportNodePathsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportNodePathsResponse, error) {
+	rsp, err := c.ReportNodePathsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportNodePathsResponse(rsp)
+}
+
+// ReportNodePathsWithResponse Where the node found the root folders.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /node/paths (the `ReportNodePaths` operationId).
+func (c *ClientWithResponses) ReportNodePathsWithResponse(ctx context.Context, body ReportNodePathsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportNodePathsResponse, error) {
+	rsp, err := c.ReportNodePaths(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportNodePathsResponse(rsp)
+}
+
+// PollNodeWithBodyWithResponse Ask for work; waits until there is something to say or the poll wait passed.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /node/poll (the `PollNode` operationId).
+func (c *ClientWithResponses) PollNodeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PollNodeResponse, error) {
+	rsp, err := c.PollNodeWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePollNodeResponse(rsp)
+}
+
+// PollNodeWithResponse Ask for work; waits until there is something to say or the poll wait passed.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /node/poll (the `PollNode` operationId).
+func (c *ClientWithResponses) PollNodeWithResponse(ctx context.Context, body PollNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*PollNodeResponse, error) {
+	rsp, err := c.PollNode(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePollNodeResponse(rsp)
+}
+
+// RegisterNodeWithBodyWithResponse A worker node says who it is; an unknown one waits for approval.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /node/register (the `RegisterNode` operationId).
+func (c *ClientWithResponses) RegisterNodeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterNodeResponse, error) {
+	rsp, err := c.RegisterNodeWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterNodeResponse(rsp)
+}
+
+// RegisterNodeWithResponse A worker node says who it is; an unknown one waits for approval.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /node/register (the `RegisterNode` operationId).
+func (c *ClientWithResponses) RegisterNodeWithResponse(ctx context.Context, body RegisterNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterNodeResponse, error) {
+	rsp, err := c.RegisterNode(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterNodeResponse(rsp)
+}
+
+// ListNodeRootsWithResponse Every root folder with known files, for a node to find its own path to it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /node/roots (the `ListNodeRoots` operationId).
+func (c *ClientWithResponses) ListNodeRootsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListNodeRootsResponse, error) {
+	rsp, err := c.ListNodeRoots(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListNodeRootsResponse(rsp)
+}
+
+// GetNodeSettingsWithResponse The waits of the worker-node protocol. Administrator only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /settings/nodes (the `GetNodeSettings` operationId).
+func (c *ClientWithResponses) GetNodeSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNodeSettingsResponse, error) {
+	rsp, err := c.GetNodeSettings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetNodeSettingsResponse(rsp)
+}
+
+// SaveNodeSettingsWithBodyWithResponse Changes the waits of the worker-node protocol. Administrator only.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /settings/nodes (the `SaveNodeSettings` operationId).
+func (c *ClientWithResponses) SaveNodeSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveNodeSettingsResponse, error) {
+	rsp, err := c.SaveNodeSettingsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSaveNodeSettingsResponse(rsp)
+}
+
+// SaveNodeSettingsWithResponse Changes the waits of the worker-node protocol. Administrator only.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /settings/nodes (the `SaveNodeSettings` operationId).
+func (c *ClientWithResponses) SaveNodeSettingsWithResponse(ctx context.Context, body SaveNodeSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveNodeSettingsResponse, error) {
+	rsp, err := c.SaveNodeSettings(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSaveNodeSettingsResponse(rsp)
 }
 
 // ParseGetFederationHelloResponse parses an HTTP response from a GetFederationHelloWithResponse call
@@ -535,6 +2879,567 @@ func ParseGetFederationHelloResponse(rsp *http.Response) (*GetFederationHelloRes
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReportNodeChangesResponse parses an HTTP response from a ReportNodeChangesWithResponse call
+func ParseReportNodeChangesResponse(rsp *http.Response) (*ReportNodeChangesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportNodeChangesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetErrandFileResponse parses an HTTP response from a GetErrandFileWithResponse call
+func ParseGetErrandFileResponse(rsp *http.Response) (*GetErrandFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetErrandFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutErrandFileResponse parses an HTTP response from a PutErrandFileWithResponse call
+func ParsePutErrandFileResponse(rsp *http.Response) (*PutErrandFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutErrandFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSendErrandPartResponse parses an HTTP response from a SendErrandPartWithResponse call
+func ParseSendErrandPartResponse(rsp *http.Response) (*SendErrandPartResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendErrandPartResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReportErrandProgressResponse parses an HTTP response from a ReportErrandProgressWithResponse call
+func ParseReportErrandProgressResponse(rsp *http.Response) (*ReportErrandProgressResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportErrandProgressResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSendErrandResultResponse parses an HTTP response from a SendErrandResultWithResponse call
+func ParseSendErrandResultResponse(rsp *http.Response) (*SendErrandResultResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendErrandResultResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReportNodePathsResponse parses an HTTP response from a ReportNodePathsWithResponse call
+func ParseReportNodePathsResponse(rsp *http.Response) (*ReportNodePathsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportNodePathsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePollNodeResponse parses an HTTP response from a PollNodeWithResponse call
+func ParsePollNodeResponse(rsp *http.Response) (*PollNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PollNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NodeOrders
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRegisterNodeResponse parses an HTTP response from a RegisterNodeWithResponse call
+func ParseRegisterNodeResponse(rsp *http.Response) (*RegisterNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RegisterNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NodeRegistered
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListNodeRootsResponse parses an HTTP response from a ListNodeRootsWithResponse call
+func ParseListNodeRootsResponse(rsp *http.Response) (*ListNodeRootsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListNodeRootsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []NodeRoot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetNodeSettingsResponse parses an HTTP response from a GetNodeSettingsWithResponse call
+func ParseGetNodeSettingsResponse(rsp *http.Response) (*GetNodeSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetNodeSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NodeSettings
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSaveNodeSettingsResponse parses an HTTP response from a SaveNodeSettingsWithResponse call
+func ParseSaveNodeSettingsResponse(rsp *http.Response) (*SaveNodeSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SaveNodeSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NodeSettings
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Problem
