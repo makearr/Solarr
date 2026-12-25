@@ -793,6 +793,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/federation/libraries/{id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The works of a library that changed after a place in the change log, oldest first, at most 200. */
+        get: operations["listFederationChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/federation/libraries/{id}/works": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What this instance knows of some works of a library. */
+        post: operations["lookupFederationWorks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/federation/libraries/{id}/followed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The people followed in a library. */
+        get: operations["listFederationFollowed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/federation/libraries/{id}/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A hint that the caller's library of this id changed. */
+        post: operations["notifyFederationChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/federation/libraries/{id}/sample": {
         parameters: {
             query?: never;
@@ -821,6 +889,23 @@ export interface paths {
         get: operations["getPeerDetail"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/peers/{id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts a sync pass over the linked libraries now. Administrator only. */
+        post: operations["syncPeer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11640,6 +11725,49 @@ export interface components {
         FederationHave: {
             items: components["schemas"]["FederationHaveItem"][];
         };
+        FederationChanges: {
+            works: components["schemas"]["FederationChange"][];
+        };
+        FederationChange: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            seq: number;
+        };
+        FederationWorksRequest: {
+            ids: number[];
+        };
+        FederationField: {
+            field: string;
+            provider: string;
+            value?: string;
+            /** Format: int64 */
+            fetched_at: number;
+        };
+        FederationWork: {
+            /** Format: int64 */
+            id: number;
+            media_type: string;
+            title: string;
+            year: number;
+            external_ids: {
+                [key: string]: string;
+            };
+            monitored: boolean;
+            fields: components["schemas"]["FederationField"][];
+            tags: string[];
+        };
+        FederationWorks: {
+            works: components["schemas"]["FederationWork"][];
+        };
+        FederationFollowed: {
+            people: components["schemas"]["FederationFollowedPerson"][];
+        };
+        FederationFollowedPerson: {
+            external_ids: {
+                [key: string]: string;
+            };
+        };
         FederationFileKey: {
             /** Format: int64 */
             size: number;
@@ -16177,7 +16305,7 @@ export interface components {
             id: number;
             source_path: string;
             /** @enum {string} */
-            origin: "manual" | "acquisition" | "watched" | "adoption";
+            origin: "manual" | "acquisition" | "watched" | "adoption" | "peer";
             /** Format: int64 */
             category_id?: number;
             /** @enum {string} */
@@ -19469,6 +19597,110 @@ export interface operations {
             403: components["responses"]["Problem"];
         };
     };
+    listFederationChanges: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationChanges"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    lookupFederationWorks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FederationWorksRequest"];
+            };
+        };
+        responses: {
+            /** @description The works; one that is gone is left out. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationWorks"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listFederationFollowed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationFollowed"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    notifyFederationChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
     sampleFederationLibrary: {
         parameters: {
             query?: never;
@@ -19518,6 +19750,28 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+        };
+    };
+    syncPeer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     detectPeer: {

@@ -101,4 +101,18 @@ func TestChangeLogRemovals(t *testing.T) {
 			t.Errorf("library %d: %+v", category, rows)
 		}
 	}
+	peers := library.NewPeers(opened)
+	for name, one := range map[string]struct {
+		category int64
+		ids      map[string]string
+		want     bool
+	}{
+		"removed":         {7, map[string]string{"imdb": "x", "tmdb": "2"}, true},
+		"cleaned up":      {7, map[string]string{"tmdb": "1"}, false},
+		"another library": {9, map[string]string{"tmdb": "2"}, false},
+	} {
+		if got, err := peers.RemovedByPerson(t.Context(), one.category, one.ids); err != nil || got != one.want {
+			t.Errorf("%s: %v, %v", name, got, err)
+		}
+	}
 }

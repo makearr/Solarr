@@ -920,6 +920,13 @@ type PeerFetch struct {
 	UpdatedAt         int64
 }
 
+type PeerFollowed struct {
+	PeerID     int64
+	CategoryID int64
+	Provider   string
+	ExternalID string
+}
+
 type PeerWait struct {
 	DesiredItemID int64
 	PeerID        int64
@@ -928,12 +935,13 @@ type PeerWait struct {
 }
 
 type PeerWork struct {
-	PeerID     int64
-	PeerWorkID int64
-	WorkID     sql.NullInt64
-	TheirSeq   int64
-	DeclinedAt sql.NullInt64
-	SyncedAt   int64
+	PeerID         int64
+	PeerWorkID     int64
+	WorkID         sql.NullInt64
+	TheirSeq       int64
+	DeclinedAt     sql.NullInt64
+	SyncedAt       int64
+	TheirMonitored int64
 }
 
 type Person struct {

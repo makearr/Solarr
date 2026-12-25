@@ -123,3 +123,29 @@ type Having struct {
 	GettingWhole bool
 	GettingParts []string
 }
+
+// ChangedWork is a work of a library that changed, by the other instance's id for it.
+type ChangedWork struct{ ID, Seq int64 }
+
+// Field is one stored value of a work as its source stated it.
+type Field struct {
+	Field, Provider string
+	// Value is nil where the source said there is none.
+	Value     *string
+	FetchedAt int64
+}
+
+// Work is what one instance tells another of a work it holds.
+type Work struct {
+	ID          int64
+	MediaType   string
+	Title       string
+	Year        int
+	ExternalIDs map[string]string
+	Monitored   bool
+	Fields      []Field
+	Tags        []string
+}
+
+// Followed is a person an instance follows, by their provider ids.
+type Followed struct{ ExternalIDs map[string]string }

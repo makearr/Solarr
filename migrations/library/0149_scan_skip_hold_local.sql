@@ -546,6 +546,8 @@ CREATE TABLE peer_work (
   their_seq    INTEGER NOT NULL DEFAULT 0,
   declined_at  INTEGER,
   synced_at    INTEGER NOT NULL,
+  -- Whether the peer had the work monitored when last seen, so only a change to monitored is taken over.
+  their_monitored INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (peer_id, peer_work_id)
 ) WITHOUT ROWID;
 CREATE INDEX peer_work_by_work ON peer_work(work_id) WHERE work_id IS NOT NULL;
@@ -745,3 +747,12 @@ CREATE TABLE peer_fetch (
   UNIQUE (desired_item_id, size_bytes, quick_hash)
 );
 CREATE INDEX peer_fetch_open ON peer_fetch(state, desired_item_id) WHERE state IN ('wanted', 'importing');
+
+-- People a paired instance followed that were taken over once, so an unfollow here stays.
+CREATE TABLE peer_followed (
+  peer_id     INTEGER NOT NULL,
+  category_id INTEGER NOT NULL,
+  provider    TEXT NOT NULL,
+  external_id TEXT NOT NULL,
+  PRIMARY KEY (peer_id, category_id, provider, external_id)
+);

@@ -116,3 +116,45 @@ func (f peerFileFacts) picture(ctx context.Context, peerID, mediaObjectID int64,
 	}
 	return data
 }
+
+// Changes implements federation.Catalog.
+func (c federationCatalog) Changes(ctx context.Context, categoryID, after int64) ([]instancelink.ChangedWork, error) {
+	works, seqs, err := c.Changed(ctx, categoryID, after, syncPage)
+	if err != nil {
+		return nil, err
+	}
+	changed := make([]instancelink.ChangedWork, len(works))
+	for at := range works {
+		changed[at] = instancelink.ChangedWork{ID: works[at], Seq: seqs[at]}
+	}
+	return changed, nil
+}
+
+// Works implements federation.Catalog.
+func (c federationCatalog) Works(ctx context.Context, categoryID int64, ids []int64) ([]instancelink.Work, error) {
+	known, err := c.SharedWorks(ctx, categoryID, ids)
+	if err != nil {
+		return nil, err
+	}
+	works := make([]instancelink.Work, len(known))
+	for at, one := range known {
+		works[at] = instancelink.Work{ID: one.ID, MediaType: one.MediaType, Title: one.Title, Year: one.Year, ExternalIDs: one.ExternalIDs, Monitored: one.Monitored, Tags: one.Tags}
+		for _, field := range one.Fields {
+			works[at].Fields = append(works[at].Fields, instancelink.Field{Field: field.Field, Provider: field.Provider, Value: field.Value, FetchedAt: field.FetchedAt})
+		}
+	}
+	return works, nil
+}
+
+// Followed implements federation.Catalog.
+func (c federationCatalog) Followed(ctx context.Context, categoryID int64) ([]instancelink.Followed, error) {
+	people, err := c.Peers.Followed(ctx, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	followed := make([]instancelink.Followed, len(people))
+	for at, one := range people {
+		followed[at] = instancelink.Followed{ExternalIDs: one}
+	}
+	return followed, nil
+}

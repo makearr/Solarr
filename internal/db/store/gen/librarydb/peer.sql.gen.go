@@ -21,12 +21,78 @@ func (q *Queries) CountLibraryWorks(ctx context.Context, categoryID int64) (int6
 	return total, err
 }
 
+const countPeerFollowed = `-- name: CountPeerFollowed :one
+SELECT COUNT(*) FROM peer_followed WHERE peer_id = ? AND category_id = ? AND provider = ? AND external_id = ?
+`
+
+type CountPeerFollowedParams struct {
+	PeerID     int64
+	CategoryID int64
+	Provider   string
+	ExternalID string
+}
+
+func (q *Queries) CountPeerFollowed(ctx context.Context, arg CountPeerFollowedParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countPeerFollowed,
+		arg.PeerID,
+		arg.CategoryID,
+		arg.Provider,
+		arg.ExternalID,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countRemovedByPerson = `-- name: CountRemovedByPerson :one
+SELECT COUNT(*) FROM work_gone g, json_each(g.external_ids_json) e
+WHERE g.by_person = 1 AND g.category_id = ?1
+  AND json_extract(e.value, '$.provider') = CAST(?2 AS TEXT) AND json_extract(e.value, '$.id') = CAST(?3 AS TEXT)
+`
+
+type CountRemovedByPersonParams struct {
+	CategoryID int64
+	Provider   string
+	ExternalID string
+}
+
+func (q *Queries) CountRemovedByPerson(ctx context.Context, arg CountRemovedByPersonParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countRemovedByPerson, arg.CategoryID, arg.Provider, arg.ExternalID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const declinePeerWork = `-- name: DeclinePeerWork :exec
+UPDATE peer_work SET declined_at = ?1 WHERE work_id = ?2
+`
+
+type DeclinePeerWorkParams struct {
+	At     sql.NullInt64
+	WorkID sql.NullInt64
+}
+
+// A person who removes a work keeps paired instances from bringing it back.
+func (q *Queries) DeclinePeerWork(ctx context.Context, arg DeclinePeerWorkParams) error {
+	_, err := q.db.ExecContext(ctx, declinePeerWork, arg.At, arg.WorkID)
+	return err
+}
+
 const deletePeerFetchesOfPeer = `-- name: DeletePeerFetchesOfPeer :exec
 DELETE FROM peer_fetch WHERE peer_id = ? AND state IN ('wanted', 'importing')
 `
 
 func (q *Queries) DeletePeerFetchesOfPeer(ctx context.Context, peerID int64) error {
 	_, err := q.db.ExecContext(ctx, deletePeerFetchesOfPeer, peerID)
+	return err
+}
+
+const deletePeerFollowedOfPeer = `-- name: DeletePeerFollowedOfPeer :exec
+DELETE FROM peer_followed WHERE peer_id = ?
+`
+
+func (q *Queries) DeletePeerFollowedOfPeer(ctx context.Context, peerID int64) error {
+	_, err := q.db.ExecContext(ctx, deletePeerFollowedOfPeer, peerID)
 	return err
 }
 
@@ -84,6 +150,34 @@ func (q *Queries) GetPeerWait(ctx context.Context, desiredItemID int64) (PeerWai
 	return i, err
 }
 
+const getPeerWork = `-- name: GetPeerWork :one
+SELECT work_id, their_seq, declined_at, their_monitored FROM peer_work WHERE peer_id = ? AND peer_work_id = ?
+`
+
+type GetPeerWorkParams struct {
+	PeerID     int64
+	PeerWorkID int64
+}
+
+type GetPeerWorkRow struct {
+	WorkID         sql.NullInt64
+	TheirSeq       int64
+	DeclinedAt     sql.NullInt64
+	TheirMonitored int64
+}
+
+func (q *Queries) GetPeerWork(ctx context.Context, arg GetPeerWorkParams) (GetPeerWorkRow, error) {
+	row := q.db.QueryRowContext(ctx, getPeerWork, arg.PeerID, arg.PeerWorkID)
+	var i GetPeerWorkRow
+	err := row.Scan(
+		&i.WorkID,
+		&i.TheirSeq,
+		&i.DeclinedAt,
+		&i.TheirMonitored,
+	)
+	return i, err
+}
+
 const insertPeerFetch = `-- name: InsertPeerFetch :exec
 INSERT INTO peer_fetch (desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, created_at, updated_at)
 VALUES (?1, ?2, ?3, ?4, ?5,
@@ -114,6 +208,42 @@ func (q *Queries) InsertPeerFetch(ctx context.Context, arg InsertPeerFetchParams
 		arg.At,
 	)
 	return err
+}
+
+const listChangedWorks = `-- name: ListChangedWorks :many
+SELECT c.work_id, c.seq FROM work_change c
+WHERE c.seq > ?1
+  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = c.work_id AND d.category_id = ?2)
+ORDER BY c.seq LIMIT ?3
+`
+
+type ListChangedWorksParams struct {
+	After      int64
+	CategoryID int64
+	Page       int64
+}
+
+func (q *Queries) ListChangedWorks(ctx context.Context, arg ListChangedWorksParams) ([]WorkChange, error) {
+	rows, err := q.db.QueryContext(ctx, listChangedWorks, arg.After, arg.CategoryID, arg.Page)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkChange{}
+	for rows.Next() {
+		var i WorkChange
+		if err := rows.Scan(&i.WorkID, &i.Seq); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listFileFacts = `-- name: ListFileFacts :many
@@ -199,6 +329,42 @@ func (q *Queries) ListFileKeys(ctx context.Context, ids any) ([]ListFileKeysRow,
 	for rows.Next() {
 		var i ListFileKeysRow
 		if err := rows.Scan(&i.ID, &i.SizeBytes, &i.QuickHash); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFollowedPeople = `-- name: ListFollowedPeople :many
+SELECT DISTINCT e.person_id, e.provider, e.external_id FROM subscription s
+JOIN person_external_id e ON e.person_id = s.subject_id
+WHERE s.subject_type = 'person' AND s.enabled = 1 AND s.category_id = ?1
+ORDER BY e.person_id, e.provider
+`
+
+type ListFollowedPeopleRow struct {
+	PersonID   int64
+	Provider   string
+	ExternalID string
+}
+
+func (q *Queries) ListFollowedPeople(ctx context.Context, categoryID sql.NullInt64) ([]ListFollowedPeopleRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFollowedPeople, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFollowedPeopleRow{}
+	for rows.Next() {
+		var i ListFollowedPeopleRow
+		if err := rows.Scan(&i.PersonID, &i.Provider, &i.ExternalID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -427,6 +593,90 @@ func (q *Queries) ListPeerItems(ctx context.Context, arg ListPeerItemsParams) ([
 	return items, nil
 }
 
+const listSharedWorks = `-- name: ListSharedWorks :many
+SELECT w.id, w.media_type, w.canonical_title, w.year, CAST(MAX(d.monitored) AS INTEGER) AS monitored
+FROM work w JOIN desired_item d ON d.work_id = w.id
+WHERE d.category_id = ?1 AND w.id IN (SELECT value FROM json_each(?2))
+GROUP BY w.id ORDER BY w.id
+`
+
+type ListSharedWorksParams struct {
+	CategoryID int64
+	Ids        any
+}
+
+type ListSharedWorksRow struct {
+	ID             int64
+	MediaType      string
+	CanonicalTitle string
+	Year           sql.NullInt64
+	Monitored      int64
+}
+
+// The works of the ids that the library holds, with whether any of their items there is monitored.
+func (q *Queries) ListSharedWorks(ctx context.Context, arg ListSharedWorksParams) ([]ListSharedWorksRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSharedWorks, arg.CategoryID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSharedWorksRow{}
+	for rows.Next() {
+		var i ListSharedWorksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.MediaType,
+			&i.CanonicalTitle,
+			&i.Year,
+			&i.Monitored,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserTagNamesOfWorks = `-- name: ListUserTagNamesOfWorks :many
+SELECT a.subject_id, t.name FROM tag_assignment a JOIN tag t ON t.id = a.tag_id
+WHERE a.subject_type = 'work' AND a.source = 'user' AND a.subject_id IN (SELECT value FROM json_each(?1))
+ORDER BY a.subject_id, t.name
+`
+
+type ListUserTagNamesOfWorksRow struct {
+	SubjectID int64
+	Name      string
+}
+
+func (q *Queries) ListUserTagNamesOfWorks(ctx context.Context, ids any) ([]ListUserTagNamesOfWorksRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUserTagNamesOfWorks, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserTagNamesOfWorksRow{}
+	for rows.Next() {
+		var i ListUserTagNamesOfWorksRow
+		if err := rows.Scan(&i.SubjectID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkExternalIDsByType = `-- name: ListWorkExternalIDsByType :many
 SELECT e.work_id FROM work_external_id e JOIN work w ON w.id = e.work_id
 WHERE e.provider = ?1 AND e.external_id = ?2 AND w.media_type = ?3
@@ -459,6 +709,64 @@ func (q *Queries) ListWorkExternalIDsByType(ctx context.Context, arg ListWorkExt
 		return nil, err
 	}
 	return items, nil
+}
+
+const listWorkItemsInLibrary = `-- name: ListWorkItemsInLibrary :many
+SELECT id FROM desired_item WHERE work_id = ?1 AND category_id = ?2 ORDER BY id
+`
+
+type ListWorkItemsInLibraryParams struct {
+	WorkID     int64
+	CategoryID int64
+}
+
+func (q *Queries) ListWorkItemsInLibrary(ctx context.Context, arg ListWorkItemsInLibraryParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkItemsInLibrary, arg.WorkID, arg.CategoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const monitorWorkInLibrary = `-- name: MonitorWorkInLibrary :exec
+UPDATE desired_item SET monitored = 1, dirty = 1 WHERE work_id = ?1 AND category_id = ?2 AND monitored = 0
+`
+
+type MonitorWorkInLibraryParams struct {
+	WorkID     int64
+	CategoryID int64
+}
+
+func (q *Queries) MonitorWorkInLibrary(ctx context.Context, arg MonitorWorkInLibraryParams) error {
+	_, err := q.db.ExecContext(ctx, monitorWorkInLibrary, arg.WorkID, arg.CategoryID)
+	return err
+}
+
+const newestChange = `-- name: NewestChange :one
+SELECT CAST(COALESCE(MAX(c.seq), 0) AS INTEGER) FROM work_change c
+WHERE EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = c.work_id AND d.category_id = ?1)
+`
+
+func (q *Queries) NewestChange(ctx context.Context, categoryID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, newestChange, categoryID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const peerWantedItem = `-- name: PeerWantedItem :one
@@ -510,6 +818,27 @@ func (q *Queries) SetPeerFetchState(ctx context.Context, arg SetPeerFetchStatePa
 	return err
 }
 
+const setPeerFollowed = `-- name: SetPeerFollowed :exec
+INSERT INTO peer_followed (peer_id, category_id, provider, external_id) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING
+`
+
+type SetPeerFollowedParams struct {
+	PeerID     int64
+	CategoryID int64
+	Provider   string
+	ExternalID string
+}
+
+func (q *Queries) SetPeerFollowed(ctx context.Context, arg SetPeerFollowedParams) error {
+	_, err := q.db.ExecContext(ctx, setPeerFollowed,
+		arg.PeerID,
+		arg.CategoryID,
+		arg.Provider,
+		arg.ExternalID,
+	)
+	return err
+}
+
 const setPeerWait = `-- name: SetPeerWait :exec
 INSERT INTO peer_wait (desired_item_id, peer_id, reason, since) VALUES (?, ?, ?, ?)
 ON CONFLICT (desired_item_id) DO UPDATE SET
@@ -530,6 +859,37 @@ func (q *Queries) SetPeerWait(ctx context.Context, arg SetPeerWaitParams) error 
 		arg.PeerID,
 		arg.Reason,
 		arg.Since,
+	)
+	return err
+}
+
+const setPeerWork = `-- name: SetPeerWork :exec
+INSERT INTO peer_work (peer_id, peer_work_id, work_id, their_seq, declined_at, synced_at, their_monitored)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (peer_id, peer_work_id) DO UPDATE SET
+  work_id = excluded.work_id, their_seq = excluded.their_seq, declined_at = excluded.declined_at,
+  synced_at = excluded.synced_at, their_monitored = excluded.their_monitored
+`
+
+type SetPeerWorkParams struct {
+	PeerID         int64
+	PeerWorkID     int64
+	WorkID         sql.NullInt64
+	TheirSeq       int64
+	DeclinedAt     sql.NullInt64
+	SyncedAt       int64
+	TheirMonitored int64
+}
+
+func (q *Queries) SetPeerWork(ctx context.Context, arg SetPeerWorkParams) error {
+	_, err := q.db.ExecContext(ctx, setPeerWork,
+		arg.PeerID,
+		arg.PeerWorkID,
+		arg.WorkID,
+		arg.TheirSeq,
+		arg.DeclinedAt,
+		arg.SyncedAt,
+		arg.TheirMonitored,
 	)
 	return err
 }

@@ -1,0 +1,326 @@
+package library
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+
+	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+)
+
+// SharedField is one stored value of a work.
+type SharedField struct {
+	Field, Provider string
+	// Value is nil where the source said there is none.
+	Value     *string
+	FetchedAt int64
+}
+
+// SharedWork is what a paired instance is told of a work.
+type SharedWork struct {
+	ID          int64
+	MediaType   string
+	Title       string
+	Year        int
+	ExternalIDs map[string]string
+	Monitored   bool
+	Fields      []SharedField
+	Tags        []string
+}
+
+// Changed lists the works of a library that changed after a place in the log, oldest first.
+func (p Peers) Changed(ctx context.Context, categoryID, after, limit int64) (works []int64, seqs []int64, err error) {
+	if _, err := NewChangeLog(p.store).Number(ctx); err != nil {
+		return nil, nil, err
+	}
+	rows, err := librarydb.New(p.store.Read()).ListChangedWorks(ctx, librarydb.ListChangedWorksParams{After: after, CategoryID: categoryID, Page: limit})
+	if err != nil {
+		return nil, nil, fmt.Errorf("library: changes of library %d: %w", categoryID, err)
+	}
+	for _, row := range rows {
+		works, seqs = append(works, row.WorkID), append(seqs, row.Seq)
+	}
+	return works, seqs, nil
+}
+
+// SharedWorks describes the works of these ids that the library holds.
+func (p Peers) SharedWorks(ctx context.Context, categoryID int64, ids []int64) ([]SharedWork, error) {
+	queries := librarydb.New(p.store.Read())
+	raw, err := jsonList(ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.ListSharedWorks(ctx, librarydb.ListSharedWorksParams{CategoryID: categoryID, Ids: raw})
+	if err != nil {
+		return nil, fmt.Errorf("library: shared works: %w", err)
+	}
+	works := make([]SharedWork, len(rows))
+	at := map[int64]*SharedWork{}
+	held := make([]int64, len(rows))
+	for i, row := range rows {
+		works[i] = SharedWork{ID: row.ID, MediaType: row.MediaType, Title: row.CanonicalTitle, Year: int(row.Year.Int64), Monitored: row.Monitored != 0, ExternalIDs: map[string]string{}}
+		at[row.ID], held[i] = &works[i], row.ID
+	}
+	heldRaw, err := jsonList(held)
+	if err != nil {
+		return nil, err
+	}
+	external, err := queries.ListWorkExternalIDsOfWorks(ctx, heldRaw)
+	if err != nil {
+		return nil, fmt.Errorf("library: shared works: %w", err)
+	}
+	for _, row := range external {
+		at[row.WorkID].ExternalIDs[row.Provider] = row.ExternalID
+	}
+	fields, err := queries.ListWorkFieldsOf(ctx, heldRaw)
+	if err != nil {
+		return nil, fmt.Errorf("library: shared works: %w", err)
+	}
+	for _, row := range fields {
+		field := SharedField{Field: row.Field, Provider: row.Provider, FetchedAt: row.FetchedAt}
+		if row.Value.Valid {
+			value := row.Value.String
+			field.Value = &value
+		}
+		at[row.WorkID].Fields = append(at[row.WorkID].Fields, field)
+	}
+	tags, err := queries.ListUserTagNamesOfWorks(ctx, heldRaw)
+	if err != nil {
+		return nil, fmt.Errorf("library: shared works: %w", err)
+	}
+	for _, row := range tags {
+		at[row.SubjectID].Tags = append(at[row.SubjectID].Tags, row.Name)
+	}
+	return works, nil
+}
+
+// Followed lists the provider ids of the people followed in a library.
+func (p Peers) Followed(ctx context.Context, categoryID int64) ([]map[string]string, error) {
+	rows, err := librarydb.New(p.store.Read()).ListFollowedPeople(ctx, sql.NullInt64{Int64: categoryID, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("library: followed in library %d: %w", categoryID, err)
+	}
+	var people []map[string]string
+	last := int64(0)
+	for _, row := range rows {
+		if row.PersonID != last {
+			people, last = append(people, map[string]string{}), row.PersonID
+		}
+		people[len(people)-1][row.Provider] = row.ExternalID
+	}
+	return people, nil
+}
+
+// LocalWorks is the works of a media type that any of the ids name, and those of them the library holds.
+func (p Peers) LocalWorks(ctx context.Context, mediaType string, externalIDs map[string]string, categoryID int64) (all, held []int64, err error) {
+	queries := librarydb.New(p.store.Read())
+	found := map[int64]bool{}
+	for _, provider := range slices.Sorted(maps.Keys(externalIDs)) {
+		ids, err := queries.ListWorkExternalIDsByType(ctx, librarydb.ListWorkExternalIDsByTypeParams{Provider: provider, ExternalID: externalIDs[provider], MediaType: mediaType})
+		if err != nil {
+			return nil, nil, fmt.Errorf("library: local works: %w", err)
+		}
+		for _, id := range ids {
+			found[id] = true
+		}
+	}
+	all = slices.Sorted(maps.Keys(found))
+	for _, id := range all {
+		items, err := p.ItemsOfWork(ctx, id, categoryID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(items) > 0 {
+			held = append(held, id)
+		}
+	}
+	return all, held, nil
+}
+
+// ItemsOfWork is a work's wanted items in a library.
+func (p Peers) ItemsOfWork(ctx context.Context, workID, categoryID int64) ([]int64, error) {
+	ids, err := librarydb.New(p.store.Read()).ListWorkItemsInLibrary(ctx, librarydb.ListWorkItemsInLibraryParams{WorkID: workID, CategoryID: categoryID})
+	if err != nil {
+		return nil, fmt.Errorf("library: items of work %d: %w", workID, err)
+	}
+	return ids, nil
+}
+
+// PeerWorkLink is what is remembered of one work of a paired instance.
+type PeerWorkLink struct {
+	// WorkID is 0 once the local work is gone.
+	WorkID, TheirSeq int64
+	Declined         bool
+	TheirMonitored   bool
+}
+
+// PeerWork is the link of a peer's work, when it was synced before.
+func (p Peers) PeerWork(ctx context.Context, peerID, peerWorkID int64) (PeerWorkLink, bool, error) {
+	row, err := librarydb.New(p.store.Read()).GetPeerWork(ctx, librarydb.GetPeerWorkParams{PeerID: peerID, PeerWorkID: peerWorkID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return PeerWorkLink{}, false, nil
+	}
+	if err != nil {
+		return PeerWorkLink{}, false, fmt.Errorf("library: peer work %d of %d: %w", peerWorkID, peerID, err)
+	}
+	return PeerWorkLink{WorkID: row.WorkID.Int64, TheirSeq: row.TheirSeq, Declined: row.DeclinedAt.Valid, TheirMonitored: row.TheirMonitored != 0}, true, nil
+}
+
+// SetPeerWork remembers a peer's work; a declined one keeps the time it was first seen declined.
+func (p Peers) SetPeerWork(ctx context.Context, peerID, peerWorkID int64, link PeerWorkLink, at int64) error {
+	declined := sql.NullInt64{}
+	if link.Declined {
+		declined = sql.NullInt64{Int64: at, Valid: true}
+	}
+	monitored := int64(0)
+	if link.TheirMonitored {
+		monitored = 1
+	}
+	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).SetPeerWork(ctx, librarydb.SetPeerWorkParams{PeerID: peerID, PeerWorkID: peerWorkID,
+			WorkID: sql.NullInt64{Int64: link.WorkID, Valid: link.WorkID != 0}, TheirSeq: link.TheirSeq, DeclinedAt: declined, SyncedAt: at, TheirMonitored: monitored})
+	})
+	if err != nil {
+		return fmt.Errorf("library: keep peer work %d of %d: %w", peerWorkID, peerID, err)
+	}
+	return nil
+}
+
+// Merge takes over a peer's values and tags for one work: the newer statement of a source wins, nothing is removed, and
+// monitor turns the library's items of the work on.
+func (p Peers) Merge(ctx context.Context, workID, categoryID int64, fields []SharedField, tags []string, monitor bool) error {
+	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		have, err := queries.ListWorkFields(ctx, workID)
+		if err != nil {
+			return err
+		}
+		var rows []librarydb.SetWorkFieldParams
+		for _, field := range NewerFields(sharedFields(have), fields) {
+			row := librarydb.SetWorkFieldParams{WorkID: workID, Field: field.Field, Provider: field.Provider, FetchedAt: field.FetchedAt}
+			if field.Value != nil {
+				row.Value = sql.NullString{String: *field.Value, Valid: true}
+			}
+			rows = append(rows, row)
+		}
+		if len(rows) > 0 {
+			if err := writeWorkFields(ctx, queries, workID, rows...); err != nil {
+				return err
+			}
+		}
+		for _, name := range tags {
+			ids, err := userTag(ctx, queries, "", name)
+			if errors.Is(err, ErrTagName) {
+				continue
+			}
+			if err != nil {
+				return fmt.Errorf("tag %q: %w", name, err)
+			}
+			for _, id := range ids {
+				if err := queries.AssignTag(ctx, librarydb.AssignTagParams{TagID: id, SubjectType: "work", SubjectID: workID, Source: userTagSource}); err != nil {
+					return err
+				}
+			}
+		}
+		if !monitor {
+			return nil
+		}
+		return queries.MonitorWorkInLibrary(ctx, librarydb.MonitorWorkInLibraryParams{WorkID: workID, CategoryID: categoryID})
+	})
+	if err != nil {
+		return fmt.Errorf("library: merge into work %d: %w", workID, err)
+	}
+	return nil
+}
+
+func sharedFields(rows []librarydb.WorkField) []SharedField {
+	fields := make([]SharedField, len(rows))
+	for at, row := range rows {
+		fields[at] = SharedField{Field: row.Field, Provider: row.Provider, FetchedAt: row.FetchedAt}
+		if row.Value.Valid {
+			value := row.Value.String
+			fields[at].Value = &value
+		}
+	}
+	return fields
+}
+
+// NewerFields is what of theirs says something this side has not: a source's value it lacks, or a newer and other one.
+func NewerFields(ours, theirs []SharedField) []SharedField {
+	type key struct{ field, provider string }
+	have := map[key]SharedField{}
+	for _, one := range ours {
+		have[key{one.Field, one.Provider}] = one
+	}
+	var newer []SharedField
+	for _, one := range theirs {
+		mine, known := have[key{one.Field, one.Provider}]
+		same := known && (mine.Value == nil) == (one.Value == nil) && (mine.Value == nil || *mine.Value == *one.Value)
+		if !known || (!same && one.FetchedAt > mine.FetchedAt) {
+			newer = append(newer, one)
+		}
+	}
+	return newer
+}
+
+// Newest is the latest place in the change log of a library.
+func (p Peers) Newest(ctx context.Context, categoryID int64) (int64, error) {
+	if _, err := NewChangeLog(p.store).Number(ctx); err != nil {
+		return 0, err
+	}
+	seq, err := librarydb.New(p.store.Read()).NewestChange(ctx, categoryID)
+	if err != nil {
+		return 0, fmt.Errorf("library: newest change of library %d: %w", categoryID, err)
+	}
+	return seq, nil
+}
+
+// TookFollowed says a person of a paired instance was taken over before, under any of their ids.
+func (p Peers) TookFollowed(ctx context.Context, peerID, categoryID int64, externalIDs map[string]string) (bool, error) {
+	queries := librarydb.New(p.store.Read())
+	for provider, id := range externalIDs {
+		count, err := queries.CountPeerFollowed(ctx, librarydb.CountPeerFollowedParams{PeerID: peerID, CategoryID: categoryID, Provider: provider, ExternalID: id})
+		if err != nil {
+			return false, fmt.Errorf("library: followed of peer %d: %w", peerID, err)
+		}
+		if count > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// SetTookFollowed remembers it.
+func (p Peers) SetTookFollowed(ctx context.Context, peerID, categoryID int64, externalIDs map[string]string) error {
+	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		for provider, id := range externalIDs {
+			if err := librarydb.New(tx).SetPeerFollowed(ctx, librarydb.SetPeerFollowedParams{PeerID: peerID, CategoryID: categoryID, Provider: provider, ExternalID: id}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("library: followed of peer %d: %w", peerID, err)
+	}
+	return nil
+}
+
+// RemovedByPerson says a person took a work of one of these ids out of a library, whether or not a peer was known then.
+func (p Peers) RemovedByPerson(ctx context.Context, categoryID int64, externalIDs map[string]string) (bool, error) {
+	queries := librarydb.New(p.store.Read())
+	for provider, id := range externalIDs {
+		count, err := queries.CountRemovedByPerson(ctx, librarydb.CountRemovedByPersonParams{CategoryID: categoryID, Provider: provider, ExternalID: id})
+		if err != nil {
+			return false, fmt.Errorf("library: removed from library %d: %w", categoryID, err)
+		}
+		if count > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
+}

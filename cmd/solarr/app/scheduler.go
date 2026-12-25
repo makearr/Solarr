@@ -257,6 +257,11 @@ func (p *process) buildTaskRegistry() *jobs.TaskRegistry {
 		Enqueue: p.enqueueFederationPresence,
 	})
 	registry.MustRegister(jobs.Task{
+		Key: "federation_sync", Name: "Sync with paired instances", DefaultCadence: peerSyncScheduleCron,
+		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMaintenance, Startup: jobs.StartupOn,
+		Enqueue: p.enqueuePeerSync,
+	})
+	registry.MustRegister(jobs.Task{
 		Key: "provider_order", Name: "Apply metadata provider order", DefaultCadence: providerOrderScheduleCron,
 		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMaintenance, Startup: jobs.StartupOn,
 		Enqueue: p.enqueueProviderOrder,

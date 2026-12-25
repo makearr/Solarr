@@ -372,6 +372,20 @@ func (fakeCatalog) Having(_ context.Context, item instancelink.Item, categories 
 	return instancelink.Having{Files: []instancelink.HeldFile{{MediaObjectID: 1, FileKey: instancelink.FileKey{Size: 7, QuickHash: "aa"}, RootFolderID: 1, RelPath: "one.mkv", Parts: []string{"s01e01"}}},
 		GettingParts: []string{"s01e02"}}, []int64{11}, nil
 }
+func (fakeCatalog) Changes(_ context.Context, _, after int64) ([]instancelink.ChangedWork, error) {
+	if after >= 3 {
+		return nil, nil
+	}
+	return []instancelink.ChangedWork{{ID: 9, Seq: 3}}, nil
+}
+func (fakeCatalog) Works(context.Context, int64, []int64) ([]instancelink.Work, error) {
+	value := "Example"
+	return []instancelink.Work{{ID: 9, MediaType: "music", Title: "Example", Year: 1999, ExternalIDs: map[string]string{"musicbrainz": "x"}, Monitored: true,
+		Fields: []instancelink.Field{{Field: "title", Provider: "musicbrainz", Value: &value, FetchedAt: 5}}, Tags: []string{"kept"}}}, nil
+}
+func (fakeCatalog) Followed(context.Context, int64) ([]instancelink.Followed, error) {
+	return []instancelink.Followed{{ExternalIDs: map[string]string{"musicbrainz": "p"}}}, nil
+}
 func (fakeCatalog) LibrariesHolding(_ context.Context, works []map[string]string) ([][]int64, error) {
 	return make([][]int64, len(works)), nil
 }
@@ -414,6 +428,37 @@ func TestPeerSeesOnlyItsKeysLibraries(t *testing.T) {
 	hidden := there.cache.Snapshot().Categories()[1]
 	if got := ask(fmt.Sprintf("/federation/libraries/%d/sample", hidden.ID), "here"); got.Code != http.StatusNotFound {
 		t.Errorf("a hidden library's sample = %d", got.Code)
+	}
+	for _, path := range []string{"changes", "followed"} {
+		if got := ask(fmt.Sprintf("/federation/libraries/%d/%s", hidden.ID, path), "here"); got.Code != http.StatusNotFound {
+			t.Errorf("a hidden library's %s = %d", path, got.Code)
+		}
+	}
+	wall := clock.NewSystem()
+	remote, err := instancelink.New(instancelink.Config{BaseURL: there.url, Key: key, Clock: wall, InstanceID: "here",
+		Limiter: httpx.NewLimiter(wall, httpx.Config{}, nil), Breaker: httpx.NewBreaker(wall, httpx.BreakerConfig{FailureThreshold: math.MaxInt32})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	music := there.cache.Snapshot().Categories()[0].ID
+	changed, err := remote.Changes(t.Context(), music, 0)
+	if err != nil || !reflect.DeepEqual(changed, []instancelink.ChangedWork{{ID: 9, Seq: 3}}) {
+		t.Errorf("changes %+v, %v", changed, err)
+	}
+	if changed, err := remote.Changes(t.Context(), music, 3); err != nil || len(changed) != 0 {
+		t.Errorf("changes after the last %+v, %v", changed, err)
+	}
+	works, err := remote.Works(t.Context(), music, []int64{9})
+	want, _ := fakeCatalog{}.Works(t.Context(), music, nil)
+	if err != nil || !reflect.DeepEqual(works, want) {
+		t.Errorf("works %+v, %v", works, err)
+	}
+	people, err := remote.Followed(t.Context(), music)
+	if err != nil || len(people) != 1 || people[0].ExternalIDs["musicbrainz"] != "p" {
+		t.Errorf("followed %+v, %v", people, err)
+	}
+	if err := remote.Notify(t.Context(), music); err != nil {
+		t.Errorf("notify: %v", err)
 	}
 	if got := ask("/federation/libraries", "somebody-else"); got.Code != http.StatusForbidden {
 		t.Errorf("an unpaired caller = %d", got.Code)

@@ -1626,6 +1626,7 @@ const (
 	ImportSessionOriginAcquisition ImportSessionOrigin = "acquisition"
 	ImportSessionOriginAdoption    ImportSessionOrigin = "adoption"
 	ImportSessionOriginManual      ImportSessionOrigin = "manual"
+	ImportSessionOriginPeer        ImportSessionOrigin = "peer"
 	ImportSessionOriginWatched     ImportSessionOrigin = "watched"
 )
 
@@ -1637,6 +1638,8 @@ func (e ImportSessionOrigin) Valid() bool {
 	case ImportSessionOriginAdoption:
 		return true
 	case ImportSessionOriginManual:
+		return true
+	case ImportSessionOriginPeer:
 		return true
 	case ImportSessionOriginWatched:
 		return true
@@ -9012,6 +9015,17 @@ type FederationCachedAnswer struct {
 	Source    string    `json:"source"`
 }
 
+// FederationChange defines model for FederationChange.
+type FederationChange struct {
+	Id  int64 `json:"id"`
+	Seq int64 `json:"seq"`
+}
+
+// FederationChanges defines model for FederationChanges.
+type FederationChanges struct {
+	Works []FederationChange `json:"works"`
+}
+
 // FederationFact defines model for FederationFact.
 type FederationFact struct {
 	Fingerprint        *[]byte `json:"fingerprint,omitempty"`
@@ -9040,6 +9054,14 @@ type FederationFactsRequest struct {
 	Files []FederationFileKey `json:"files"`
 }
 
+// FederationField defines model for FederationField.
+type FederationField struct {
+	FetchedAt int64   `json:"fetched_at"`
+	Field     string  `json:"field"`
+	Provider  string  `json:"provider"`
+	Value     *string `json:"value,omitempty"`
+}
+
 // FederationFileKey defines model for FederationFileKey.
 type FederationFileKey struct {
 	QuickHash string `json:"quick_hash"`
@@ -9051,6 +9073,16 @@ type FederationFileSample struct {
 	QuickHash string `json:"quick_hash"`
 	RelPath   string `json:"rel_path"`
 	SizeBytes int64  `json:"size_bytes"`
+}
+
+// FederationFollowed defines model for FederationFollowed.
+type FederationFollowed struct {
+	People []FederationFollowedPerson `json:"people"`
+}
+
+// FederationFollowedPerson defines model for FederationFollowedPerson.
+type FederationFollowedPerson struct {
+	ExternalIds map[string]string `json:"external_ids"`
 }
 
 // FederationHave defines model for FederationHave.
@@ -9163,6 +9195,28 @@ type FederationRoot struct {
 type FederationSample struct {
 	// Works Per work its external ids by provider.
 	Works []map[string]string `json:"works"`
+}
+
+// FederationWork defines model for FederationWork.
+type FederationWork struct {
+	ExternalIds map[string]string `json:"external_ids"`
+	Fields      []FederationField `json:"fields"`
+	Id          int64             `json:"id"`
+	MediaType   string            `json:"media_type"`
+	Monitored   bool              `json:"monitored"`
+	Tags        []string          `json:"tags"`
+	Title       string            `json:"title"`
+	Year        int               `json:"year"`
+}
+
+// FederationWorks defines model for FederationWorks.
+type FederationWorks struct {
+	Works []FederationWork `json:"works"`
+}
+
+// FederationWorksRequest defines model for FederationWorksRequest.
+type FederationWorksRequest struct {
+	Ids []int64 `json:"ids"`
 }
 
 // FileManagement Sonarr's File Management and Permissions for one library. The recycling bin is Solarr's recycle bin: nothing is deleted directly, so only how long it keeps what this library removes is set here.
@@ -16964,6 +17018,11 @@ type ListFavoritesParams struct {
 	SubjectType FavoriteSubject `form:"subject_type" json:"subject_type"`
 }
 
+// ListFederationChangesParams defines parameters for ListFederationChanges.
+type ListFederationChangesParams struct {
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+}
+
 // AnswerFederationLinkParams defines parameters for AnswerFederationLink.
 type AnswerFederationLinkParams struct {
 	Status               int     `form:"status" json:"status"`
@@ -18635,6 +18694,9 @@ type LookupFederationFactsJSONRequestBody = FederationFactsRequest
 // LookupFederationHaveJSONRequestBody defines body for LookupFederationHave for application/json ContentType.
 type LookupFederationHaveJSONRequestBody = FederationHaveRequest
 
+// LookupFederationWorksJSONRequestBody defines body for LookupFederationWorks for application/json ContentType.
+type LookupFederationWorksJSONRequestBody = FederationWorksRequest
+
 // OfferFederationPairingJSONRequestBody defines body for OfferFederationPairing for application/json ContentType.
 type OfferFederationPairingJSONRequestBody = FederationOffer
 
@@ -19612,9 +19674,21 @@ type ServerInterface interface {
 	// ListFederationLibraries The libraries the calling instance's key may read, with a sample of each folder.
 	// (GET /federation/libraries)
 	ListFederationLibraries(w http.ResponseWriter, r *http.Request)
+	// ListFederationChanges The works of a library that changed after a place in the change log, oldest first, at most 200.
+	// (GET /federation/libraries/{id}/changes)
+	ListFederationChanges(w http.ResponseWriter, r *http.Request, id int64, params ListFederationChangesParams)
+	// ListFederationFollowed The people followed in a library.
+	// (GET /federation/libraries/{id}/followed)
+	ListFederationFollowed(w http.ResponseWriter, r *http.Request, id int64)
+	// NotifyFederationChange A hint that the caller's library of this id changed.
+	// (POST /federation/libraries/{id}/notify)
+	NotifyFederationChange(w http.ResponseWriter, r *http.Request, id int64)
 	// SampleFederationLibrary External ids of some works of a library, to see how much of it the caller has.
 	// (GET /federation/libraries/{id}/sample)
 	SampleFederationLibrary(w http.ResponseWriter, r *http.Request, id int64)
+	// LookupFederationWorks What this instance knows of some works of a library.
+	// (POST /federation/libraries/{id}/works)
+	LookupFederationWorks(w http.ResponseWriter, r *http.Request, id int64)
 	// AnswerFederationLink The answer to a fetched call; the body is the answer's body, streamed.
 	// (POST /federation/link/answer/{id})
 	AnswerFederationLink(w http.ResponseWriter, r *http.Request, id string, params AnswerFederationLinkParams)
@@ -20251,6 +20325,9 @@ type ServerInterface interface {
 	// LinkPeerLibrary Links a library here to one of the instance's. Administrator only.
 	// (PUT /peers/{id}/libraries/{library_id})
 	LinkPeerLibrary(w http.ResponseWriter, r *http.Request, id int64, libraryId int64)
+	// SyncPeer Starts a sync pass over the linked libraries now. Administrator only.
+	// (POST /peers/{id}/sync)
+	SyncPeer(w http.ResponseWriter, r *http.Request, id int64)
 	// ListPeople A page of people of one library, or of every library the caller may read (ADR-32).
 	// (GET /people)
 	ListPeople(w http.ResponseWriter, r *http.Request, params ListPeopleParams)
@@ -21927,9 +22004,33 @@ func (_ Unimplemented) ListFederationLibraries(w http.ResponseWriter, r *http.Re
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListFederationChanges The works of a library that changed after a place in the change log, oldest first, at most 200.
+// (GET /federation/libraries/{id}/changes)
+func (_ Unimplemented) ListFederationChanges(w http.ResponseWriter, r *http.Request, id int64, params ListFederationChangesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListFederationFollowed The people followed in a library.
+// (GET /federation/libraries/{id}/followed)
+func (_ Unimplemented) ListFederationFollowed(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// NotifyFederationChange A hint that the caller's library of this id changed.
+// (POST /federation/libraries/{id}/notify)
+func (_ Unimplemented) NotifyFederationChange(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // SampleFederationLibrary External ids of some works of a library, to see how much of it the caller has.
 // (GET /federation/libraries/{id}/sample)
 func (_ Unimplemented) SampleFederationLibrary(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LookupFederationWorks What this instance knows of some works of a library.
+// (POST /federation/libraries/{id}/works)
+func (_ Unimplemented) LookupFederationWorks(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23202,6 +23303,12 @@ func (_ Unimplemented) UnlinkPeerLibrary(w http.ResponseWriter, r *http.Request,
 // LinkPeerLibrary Links a library here to one of the instance's. Administrator only.
 // (PUT /peers/{id}/libraries/{library_id})
 func (_ Unimplemented) LinkPeerLibrary(w http.ResponseWriter, r *http.Request, id int64, libraryId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SyncPeer Starts a sync pass over the linked libraries now. Administrator only.
+// (POST /peers/{id}/sync)
+func (_ Unimplemented) SyncPeer(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28598,6 +28705,100 @@ func (siw *ServerInterfaceWrapper) ListFederationLibraries(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// ListFederationChanges operation middleware
+func (siw *ServerInterfaceWrapper) ListFederationChanges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFederationChangesParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFederationChanges(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFederationFollowed operation middleware
+func (siw *ServerInterfaceWrapper) ListFederationFollowed(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFederationFollowed(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// NotifyFederationChange operation middleware
+func (siw *ServerInterfaceWrapper) NotifyFederationChange(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.NotifyFederationChange(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SampleFederationLibrary operation middleware
 func (siw *ServerInterfaceWrapper) SampleFederationLibrary(w http.ResponseWriter, r *http.Request) {
 
@@ -28615,6 +28816,32 @@ func (siw *ServerInterfaceWrapper) SampleFederationLibrary(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SampleFederationLibrary(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LookupFederationWorks operation middleware
+func (siw *ServerInterfaceWrapper) LookupFederationWorks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LookupFederationWorks(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34932,6 +35159,32 @@ func (siw *ServerInterfaceWrapper) LinkPeerLibrary(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.LinkPeerLibrary(w, r, id, libraryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SyncPeer operation middleware
+func (siw *ServerInterfaceWrapper) SyncPeer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SyncPeer(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42571,10 +42824,25 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/federation/libraries", wrapper.ListFederationLibraries)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/libraries/{id}/changes", wrapper.ListFederationChanges)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/federation/libraries/{id}/works", wrapper.LookupFederationWorks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/libraries/{id}/followed", wrapper.ListFederationFollowed)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/federation/libraries/{id}/notify", wrapper.NotifyFederationChange)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/federation/libraries/{id}/sample", wrapper.SampleFederationLibrary)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/peers/{id}/detail", wrapper.GetPeerDetail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/peers/{id}/sync", wrapper.SyncPeer)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers/{id}/detect", wrapper.DetectPeer)
