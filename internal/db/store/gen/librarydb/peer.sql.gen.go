@@ -483,7 +483,7 @@ func (q *Queries) ListFollowedPeople(ctx context.Context, categoryID sql.NullInt
 const listItemsToAskPeersAgain = `-- name: ListItemsToAskPeersAgain :many
 SELECT DISTINCT d.id FROM peer_work p JOIN desired_item d ON d.work_id = p.work_id AND d.category_id = ?1
 WHERE p.peer_id = ?2 AND p.declined_at IS NULL AND d.state IN ('MISSING', 'PARTIAL') AND d.id > ?3
-  AND NOT EXISTS (SELECT 1 FROM peer_fetch f WHERE f.desired_item_id = d.id AND f.state <> 'done')
+  AND NOT EXISTS (SELECT 1 FROM peer_fetch f WHERE f.desired_item_id = d.id AND f.state IN ('importing', 'failed'))
 ORDER BY d.id LIMIT ?4
 `
 
@@ -494,7 +494,8 @@ type ListItemsToAskPeersAgainParams struct {
 	Page       int64
 }
 
-// Items of works paired with a peer that still lack files, none of them on its way or refused.
+// Items of works paired with a peer that still lack files, none waiting for the import or refused; one still wanted is
+// asked about too, since its job may have given up.
 func (q *Queries) ListItemsToAskPeersAgain(ctx context.Context, arg ListItemsToAskPeersAgainParams) ([]int64, error) {
 	rows, err := q.db.QueryContext(ctx, listItemsToAskPeersAgain,
 		arg.CategoryID,

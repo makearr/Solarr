@@ -602,3 +602,41 @@ func TestPeerTransfers_AnAdministratorSeesThem(t *testing.T) {
 		t.Errorf("another user = %d", got.Code)
 	}
 }
+
+// A folder attached to a library that copies a paired one starts a sync; any other attach does not.
+func TestAttachRootFolder_SyncsACopiedLibrary(t *testing.T) {
+	for files, want := range map[settings.PeerFiles]int{settings.PeerFilesAll: 1, settings.PeerFilesWanted: 0} {
+		t.Run(string(files), func(t *testing.T) {
+			started := 0
+			here := newInstance(t, "here", func(paired *federation.Config, _ *apiserver.Config) {
+				paired.Notified = func(int64) { started++ }
+			})
+			there := newInstance(t, "there")
+			if _, err := here.service.Add(t.Context(), there.url, there.key, here.url, here.admin.ID); err != nil {
+				t.Fatal(err)
+			}
+			category := here.cache.Snapshot().Categories()[0].ID
+			if err := here.cache.SetPeerLibrary(t.Context(), settings.PeerLibrary{PeerID: here.peer(t).ID, CategoryID: category, PeerCategoryID: 1,
+				PeerName: "Music", Direction: settings.PeerDirectionPull, Files: files, Acquire: settings.PeerAcquireEither}); err != nil {
+				t.Fatal(err)
+			}
+			root, err := here.cache.CreateRootFolder(t.Context(), "/library/copied", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			login := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{"username":"avs","password":"`+testPassword+`"}`))
+			session := httptest.NewRecorder()
+			here.handler.ServeHTTP(session, login)
+			request := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/categories/%d/rootfolders", category),
+				strings.NewReader(fmt.Sprintf(`{"root_folder_id":%d}`, root.ID)))
+			for _, cookie := range session.Result().Cookies() {
+				request.AddCookie(cookie)
+			}
+			recorded := httptest.NewRecorder()
+			here.handler.ServeHTTP(recorded, request)
+			if recorded.Code != http.StatusOK || started != want {
+				t.Errorf("%d %s, started %d", recorded.Code, recorded.Body, started)
+			}
+		})
+	}
+}

@@ -119,7 +119,7 @@ takes no changes from others.
   providers first. Without one it is skipped.
 - A work a person removed here stays removed until a person adds it again.
 - With `all`, every pass also asks again for up to 200 items of synced titles that still lack files, going round: the
-  other side may only now have the file, or this library only now a folder.
+  other side may only now have the file, or this library only now a folder. Attaching a folder to such a library starts a pass.
 - People followed there are followed here once (music artists, performers); an unfollow here stays.
 - Files: `all` takes every file the other side has and this one lacks, `wanted` only what is being hunted anyway, `none` no file.
 - With "Removals too" on a pair, a title a person removes there is removed here: its files go to the recycle bin. Only a

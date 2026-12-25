@@ -151,7 +151,7 @@ func (p Peers) ItemsOfWork(ctx context.Context, workID, categoryID int64) ([]int
 	return ids, nil
 }
 
-// ItemsToAskAgain pages the items of a library paired with a peer that still lack files and have none on the way.
+// ItemsToAskAgain pages the items of a library paired with a peer that still lack files and have none waiting for the import or refused.
 func (p Peers) ItemsToAskAgain(ctx context.Context, peerID, categoryID, afterID, limit int64) ([]int64, error) {
 	ids, err := librarydb.New(p.store.Read()).ListItemsToAskPeersAgain(ctx, librarydb.ListItemsToAskPeersAgainParams{
 		CategoryID: categoryID, PeerID: peerID, AfterID: afterID, Page: limit,

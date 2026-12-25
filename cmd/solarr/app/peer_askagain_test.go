@@ -70,10 +70,16 @@ func TestPeerSync_AsksAgainForWhatIsLacking(t *testing.T) {
 			t.Fatal(next, err)
 		}
 	}
-	if !reflect.DeepEqual(asked, [][]int64{{1, 3}, {1, 3}}) {
+	// Item 1 and 3 are still wanted, so asked again: the job that was to bring them may have given up.
+	if !reflect.DeepEqual(asked, [][]int64{{1, 3, 5}, {1, 3, 5}, {1, 3, 5}}) {
 		t.Errorf("asked %v", asked)
 	}
 	syncExec(t, opened, `UPDATE peer_fetch SET state = 'done' WHERE desired_item_id = 1`)
+	syncExec(t, opened, `UPDATE peer_fetch SET state = 'importing' WHERE desired_item_id = 3`)
+	syncExec(t, opened, `UPDATE peer_fetch SET state = 'failed' WHERE desired_item_id = 5`)
+	if items, err := peers.ItemsToAskAgain(ctx, 3, 7, 0, 9); err != nil || !reflect.DeepEqual(items, []int64{1}) {
+		t.Errorf("one waiting for the import or refused is asked again: %v %v", items, err)
+	}
 	if items, err := peers.ItemsToAskAgain(ctx, 3, 7, 0, 1); err != nil || !reflect.DeepEqual(items, []int64{1}) {
 		t.Errorf("a fetched one still lacking is asked again: %v %v", items, err)
 	}

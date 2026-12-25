@@ -464,7 +464,21 @@ func (s *Server) AttachRootFolderToCategory(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	s.scanAttachedRoot(r.Context(), body.RootFolderId)
+	s.syncAttached(id)
 	writeJSON(w, s.logger, http.StatusOK, s.rootFolderView(folder))
+}
+
+// syncAttached starts a sync where a library that copies a paired one may only now have somewhere to put the files.
+func (s *Server) syncAttached(categoryID int64) {
+	if s.federation == nil {
+		return
+	}
+	for _, link := range s.auth.Settings.Snapshot().PeerLibraries() {
+		if link.CategoryID == categoryID && link.Files == settings.PeerFilesAll {
+			s.federation.Notified(link.PeerID)
+			return
+		}
+	}
 }
 
 // attachmentFor is a root folder's place in a category: the one it has, else the last with an even share.
