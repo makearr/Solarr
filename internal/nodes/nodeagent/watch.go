@@ -63,13 +63,7 @@ func (m *master) watch(working context.Context, ids []int64) {
 		Subdirectories: m.subdirectories,
 		Budget:         func() int { return watchBudget },
 		Dirty: func(ctx context.Context, id int64, directories []string) {
-			body := gen.NodeChanges{InstanceId: m.agent.config.ID, RootFolderId: id, Directories: directories}
-			if len(directories) > maxChanged {
-				body.Directories, body.Full = []string{}, true
-			}
-			if err := m.calls.Changes(ctx, body); err != nil {
-				m.agent.logger.Warn("changes not reported", "master", m.name, "error", err)
-			}
+			m.reportChanged(ctx, id, directories, len(directories) > maxChanged)
 		},
 	})
 	go func() {
@@ -78,9 +72,15 @@ func (m *master) watch(working context.Context, ids []int64) {
 		replanned := make(chan struct{})
 		go func() {
 			defer close(replanned)
-			for {
+			for first := true; ; first = false {
 				if err := service.Replan(ctx); err != nil && ctx.Err() == nil {
 					m.agent.logger.Warn("folders not watched", "master", m.name, "error", err)
+				}
+				// What changed before the watch began, or while the node was away, was seen by nobody.
+				for _, root := range roots {
+					if first && ctx.Err() == nil {
+						m.reportChanged(ctx, root.ID, nil, true)
+					}
 				}
 				if m.agent.config.Clock.Sleep(ctx, replanEvery) != nil {
 					return
@@ -90,6 +90,17 @@ func (m *master) watch(working context.Context, ids []int64) {
 		service.Run(ctx)
 		<-replanned
 	}()
+}
+
+// reportChanged tells the instance of changed folders, or to look through the whole root.
+func (m *master) reportChanged(ctx context.Context, root int64, directories []string, whole bool) {
+	body := gen.NodeChanges{InstanceId: m.agent.config.ID, RootFolderId: root, Directories: directories, Full: whole}
+	if whole {
+		body.Directories = []string{}
+	}
+	if err := m.calls.Changes(ctx, body); err != nil && ctx.Err() == nil {
+		m.agent.logger.Warn("changes not reported", "master", m.name, "error", err)
+	}
 }
 
 func (m *master) stopWatching() {
