@@ -36,7 +36,7 @@ Settings > User lists your keys; Manage > Users shows each account's to an admin
 | Edit | Name and end date; no date means it never ends. |
 | Revoke | The key is deleted and cannot come back. |
 
-A key can be limited to one purpose (administrators only, advanced view): **Worker node only** or
+A key can be limited to one purpose (administrators only, field **Reaches**): **Worker node only** or
 **Another instance only**. Such a key reaches nothing else and is answered `403` (`key-purpose`) elsewhere.
 
 An administrator can list, deactivate, reactivate, edit and revoke any account's keys and create one for

@@ -10,7 +10,7 @@ import { Copy, Eye, EyeOff, ShieldAlert, ShieldCheck } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import { useAuthPolicy, useSetAuthRequired } from "@/lib/useAuthPolicy";
-import { isTierVisible, useSetMyTier, useTier } from "@/lib/useTier";
+import { useSetMyTier } from "@/lib/useTier";
 import type { components } from "@/api/schema";
 import { useCategories, useTagTree, useUserDefaults } from "@/lib/resources";
 import { Button } from "@/ui/Button";
@@ -184,9 +184,8 @@ function APIKeysPanel({ userId }: { userId?: number }) {
   const [lifetime, setLifetime] = useState("365");
   const [customDate, setCustomDate] = useState("");
   const [purpose, setPurpose] = useState<KeyPurpose>("full");
-  const tier = useTier();
   const me = useQuery({ queryKey: ["me"], queryFn: () => ok(api.GET("/me")) });
-  const mayChoosePurpose = me.data?.role === "admin" && isTierVisible(tier, "advanced");
+  const mayChoosePurpose = me.data?.role === "admin";
 
   const create = useMutation({
     meta: { handlesErrors: true },
@@ -269,7 +268,6 @@ function APIKeysPanel({ userId }: { userId?: number }) {
               key={key.id}
               apiKey={key}
               canReveal={userId === undefined}
-              showPurpose={isTierVisible(tier, "advanced")}
               busy={revoke.isPending || switchKey.isPending || change.isPending}
               onRevoke={() => revoke.mutate(key.id)}
               onSwitch={(active) => switchKey.mutate({ id: key.id, active })}
@@ -359,7 +357,6 @@ function APIKeysSection() {
 function APIKeyRow({
   apiKey,
   canReveal,
-  showPurpose,
   busy,
   onRevoke,
   onSwitch,
@@ -367,7 +364,6 @@ function APIKeyRow({
 }: {
   apiKey: APIKey;
   canReveal: boolean;
-  showPurpose: boolean;
   busy: boolean;
   onRevoke: () => void;
   onSwitch: (active: boolean) => void;
@@ -405,7 +401,7 @@ function APIKeyRow({
             {apiKey.state === "active" && ends !== null && ends - now < EXPIRING_SOON_MS && (
               <Chip tone="caution">{t("users.keyExpiresSoon")}</Chip>
             )}
-            {showPurpose && apiKey.purpose !== "full" && (
+            {apiKey.purpose !== "full" && (
               <Chip>{KEY_PURPOSES.find((option) => option.id === apiKey.purpose)?.label}</Chip>
             )}
           </span>
