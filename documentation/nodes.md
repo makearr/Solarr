@@ -35,6 +35,7 @@ tell them apart, none is, until you set the path. Give a GPU node the devices as
 the instance (`container-runtime.md`) and set its conversion lanes, which start at zero. Every machine converts with what it has: a file that would take the GPU on one
 takes the processor on a node without one, where that node has CPU places. An instance without a GPU uses a node's.
 
+- **Size.** A node keeps no database and no web page. Waiting for work it takes 10-20 MB of memory and next to no processor time.
 - **Writing.** A node writes only where the root folder allows it, and only for the groups *converting* and *moving
   files*, both off for a new node. Turn *moving files* on only where the node reaches the library as reliably as the
   instance does.
