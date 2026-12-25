@@ -135,6 +135,17 @@ type Dispatch struct {
 	// Locks is optional: one send per item at a time, shared by every Dispatch of the process, so two senders cannot
 	// both pass the in-flight check and put the same release in the client twice.
 	Locks *keyedlock.Locks
+	// Peers is optional: paired instances, asked before an automatic grab searches or sends.
+	Peers PeerCheck
+}
+
+// PeerCheck is what paired instances have and are getting. An instance that does not answer never stops a grab.
+type PeerCheck interface {
+	// Ask says the item is left to another instance for now, so it is not searched here.
+	Ask(ctx context.Context, itemID int64) (wait bool, err error)
+	// Claim notes a release of these parts (none: the whole item) about to be sent; yield means another instance
+	// started the same and this one stands back. done is called once the download is recorded or given up.
+	Claim(ctx context.Context, itemID int64, parts []string) (done func(), yield bool, err error)
 }
 
 // ErrNoSuchChoice reports parts the decision did not offer as what the release may hold.

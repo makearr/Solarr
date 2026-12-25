@@ -410,6 +410,9 @@ type Querier interface {
 	// A move job that finished or was cancelled long ago; its items and plan go with it.
 	DeleteOldMoveJobs(ctx context.Context, arg DeleteOldMoveJobsParams) (int64, error)
 	DeleteOrphanRecommendations(ctx context.Context, arg DeleteOrphanRecommendationsParams) error
+	DeletePeerFetchesOfPeer(ctx context.Context, peerID int64) error
+	DeletePeerWait(ctx context.Context, desiredItemID int64) error
+	DeletePeerWaitsOfPeer(ctx context.Context, peerID int64) error
 	// What the library keeps about paired instances.
 	DeletePeerWorks(ctx context.Context, arg DeletePeerWorksParams) (int64, error)
 	DeletePerson(ctx context.Context, id int64) error
@@ -653,6 +656,7 @@ type Querier interface {
 	GetOrganisationLogos(ctx context.Context, id int64) (GetOrganisationLogosRow, error)
 	GetPack(ctx context.Context, id int64) (Pack, error)
 	GetPathByLocation(ctx context.Context, arg GetPathByLocationParams) (LibraryPath, error)
+	GetPeerWait(ctx context.Context, desiredItemID int64) (PeerWait, error)
 	GetPerson(ctx context.Context, id int64) (Person, error)
 	GetPersonArtistMBID(ctx context.Context, personID int64) (string, error)
 	GetPersonByExternalID(ctx context.Context, arg GetPersonByExternalIDParams) (Person, error)
@@ -745,6 +749,7 @@ type Querier interface {
 	InsertMoveItem(ctx context.Context, arg InsertMoveItemParams) error
 	InsertMoveItemCompanion(ctx context.Context, arg InsertMoveItemCompanionParams) error
 	InsertPackItem(ctx context.Context, arg InsertPackItemParams) error
+	InsertPeerFetch(ctx context.Context, arg InsertPeerFetchParams) error
 	InsertSubtitleTrack(ctx context.Context, arg InsertSubtitleTrackParams) error
 	InsertTagWrite(ctx context.Context, arg InsertTagWriteParams) error
 	InsertTranscodeCopy(ctx context.Context, arg InsertTranscodeCopyParams) error
@@ -1073,6 +1078,7 @@ type Querier interface {
 	ListInheritedReleaseFilters(ctx context.Context, arg ListInheritedReleaseFiltersParams) ([]SubjectReleaseFilter, error)
 	// The SET items of works without timed parts whose release-day stamp is missing or has passed, for a re-count.
 	ListItemsAwaitingRelease(ctx context.Context, arg ListItemsAwaitingReleaseParams) ([]ListItemsAwaitingReleaseRow, error)
+	ListItemsWithImportingFetches(ctx context.Context, arg ListItemsWithImportingFetchesParams) ([]int64, error)
 	// The SET items of works with a monitored part whose time or day is recent or still ahead: what a
 	// season owes may change, or have changed, without anything being written to it.
 	ListItemsWithPartsComingOut(ctx context.Context, arg ListItemsWithPartsComingOutParams) ([]ListItemsWithPartsComingOutRow, error)
@@ -1178,6 +1184,9 @@ type Querier interface {
 	// A vanished path is MISSING, not deleted, until the root is confirmed online
 	// (section 10.4), so the scan lists a root rather than removing from it.
 	ListPathsInRoot(ctx context.Context, arg ListPathsInRootParams) ([]LibraryPath, error)
+	ListPeerFetches(ctx context.Context, desiredItemID int64) ([]PeerFetch, error)
+	ListPeerItemFiles(ctx context.Context, desiredItemID int64) ([]ListPeerItemFilesRow, error)
+	ListPeerItems(ctx context.Context, arg ListPeerItemsParams) ([]int64, error)
 	// The folders of imports that may still be read: unfinished, failed and not dismissed, or with units waiting in Review.
 	ListPendingImportSources(ctx context.Context) ([]string, error)
 	// The people known by one provider and not yet by another, not asked since the time: the readers of that provider can
@@ -1429,6 +1438,7 @@ type Querier interface {
 	// Which of several external ids carry an exclusion, for ids given as a JSON array; the caller matches the provider.
 	ListWorkExclusionsOfIDs(ctx context.Context, ids any) ([]ListWorkExclusionsOfIDsRow, error)
 	ListWorkExternalIDs(ctx context.Context, workID int64) ([]WorkExternalID, error)
+	ListWorkExternalIDsByType(ctx context.Context, arg ListWorkExternalIDsByTypeParams) ([]int64, error)
 	// Every external id of several works at once, work ids given as a JSON array.
 	ListWorkExternalIDsOfWorks(ctx context.Context, workIds any) ([]WorkExternalID, error)
 	ListWorkFields(ctx context.Context, workID int64) ([]WorkField, error)
@@ -1668,6 +1678,8 @@ type Querier interface {
 	ObjectHasRecycleEntry(ctx context.Context, mediaObjectID sql.NullInt64) (bool, error)
 	// Pause, resume and cancel say how many rows changed so a job in the wrong state is told apart from a missing one.
 	PauseMoveJob(ctx context.Context, id int64) (int64, error)
+	// The work and part of a wanted item, as paired instances are asked about it.
+	PeerWantedItem(ctx context.Context, id int64) (PeerWantedItemRow, error)
 	// What stands on a person, shown before one of their ids is forgotten.
 	PersonDependents(ctx context.Context, personID int64) (PersonDependentsRow, error)
 	PickNeededAlphabetical(ctx context.Context, arg PickNeededAlphabeticalParams) ([]PickNeededAlphabeticalRow, error)
@@ -1916,6 +1928,8 @@ type Querier interface {
 	SetOrganisationMonitored(ctx context.Context, arg SetOrganisationMonitoredParams) error
 	SetOshash(ctx context.Context, arg SetOshashParams) error
 	SetPartRef(ctx context.Context, arg SetPartRefParams) error
+	SetPeerFetchState(ctx context.Context, arg SetPeerFetchStateParams) error
+	SetPeerWait(ctx context.Context, arg SetPeerWaitParams) error
 	SetPersonBiography(ctx context.Context, arg SetPersonBiographyParams) error
 	SetPersonGender(ctx context.Context, arg SetPersonGenderParams) error
 	SetPersonImageAddress(ctx context.Context, arg SetPersonImageAddressParams) error

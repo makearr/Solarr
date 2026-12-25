@@ -94,6 +94,15 @@ func (m Metered) Create(path string) (io.WriteCloser, error) {
 	return meteredWriter{WriteCloser: w, path: path, m: m}, nil
 }
 
+// Append times the writes that follow.
+func (m Metered) Append(path string) (io.WriteCloser, error) {
+	w, err := m.FS.Append(path)
+	if err != nil {
+		return nil, err
+	}
+	return meteredWriter{WriteCloser: w, path: path, m: m}, nil
+}
+
 type meteredFile struct {
 	File
 	path string

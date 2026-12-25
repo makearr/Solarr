@@ -31,6 +31,7 @@ const (
 	ImportOriginAcquisition = "acquisition"
 	ImportOriginWatched     = "watched"
 	ImportOriginAdoption    = "adoption"
+	ImportOriginPeer        = "peer"
 )
 
 // Import unit shapes (import_unit.shape) re-export inspect.Shape values as strings; UnitPack has no equivalent because PACK is a cross-unit fact (ADR-50).

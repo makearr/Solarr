@@ -23,7 +23,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/platform/instancelink": {"internal/api/apiclient/gen", "internal/platform/pathmatch", "internal/nodes", "internal/platform/clock", "internal/platform/httpx", "internal/platform/secrets"},
 	"internal/nodes":                 {},
 	"internal/nodes/hub":             {"internal/nodes", "internal/nodes/runner", "internal/platform/clock", "internal/platform/fsx"},
-	"internal/service/federation":    {"internal/api/apiclient/gen", "internal/db/settings", "internal/platform/clock", "internal/platform/fsx", "internal/platform/instancelink", "internal/platform/pathmatch", "internal/platform/secrets"},
+	"internal/service/federation":    {"internal/api/apiclient/gen", "internal/db/settings", "internal/platform/clock", "internal/platform/fsx", "internal/platform/instancelink", "internal/platform/pathmatch", "internal/platform/secrets", "internal/platform/boundedio"},
 	"internal/nodes/nodeagent":       {"internal/api/apiclient/gen", "internal/jobs", "internal/nodes", "internal/nodes/runner", "internal/platform/clock", "internal/platform/fsx", "internal/platform/instancelink", "internal/platform/pathmatch", "internal/scanning/watch"},
 	"internal/nodes/runner":          {"internal/jobs", "internal/platform/transcode", "internal/service/transcoder", "internal/scanning/scan", "internal/identify/subtitlesync", "internal/nodes", "internal/platform/mediatool"},
 	"internal/nodes/delegate":        {"internal/platform/transcode", "internal/service/transcoder", "internal/scanning/scan", "internal/identify/subtitlesync", "internal/nodes", "internal/nodes/runner", "internal/platform/mediatool"},
@@ -360,7 +360,7 @@ var allowedInternalImports = map[string][]string{
 	// files next to the path given, not an abstraction over them.
 	"internal/platform/archive":     {"internal/platform/fsx"},
 	"internal/platform/ebookconv":   {"internal/platform/boundedio", "internal/platform/zipbest"},
-	"internal/platform/boundedio":   {},
+	"internal/platform/boundedio":   {"internal/platform/clock"},
 	"internal/platform/zipbest":     {},
 	"internal/platform/natsort":     {},
 	"internal/platform/comicrepack": {"internal/platform/natsort", "internal/platform/archive", "internal/platform/artwork", "internal/platform/fsx", "internal/platform/zipbest"},

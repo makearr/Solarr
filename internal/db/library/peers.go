@@ -20,6 +20,16 @@ func NewPeers(opened *store.Store) Peers { return Peers{store: opened} }
 
 // Forget drops everything about one paired instance, a chunk per write.
 func (p Peers) Forget(ctx context.Context, peerID int64) error {
+	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		if err := queries.DeletePeerFetchesOfPeer(ctx, peerID); err != nil {
+			return err
+		}
+		return queries.DeletePeerWaitsOfPeer(ctx, peerID)
+	})
+	if err != nil {
+		return fmt.Errorf("library: forget peer %d: %w", peerID, err)
+	}
 	for {
 		var removed int64
 		err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {

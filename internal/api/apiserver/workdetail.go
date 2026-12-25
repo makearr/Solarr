@@ -168,6 +168,8 @@ type WantedRow struct {
 	NextSearchAt    int64
 	SearchCount     int64
 	AutomaticSearch string
+	// PeerName is the paired instance the item is left to, when AutomaticSearch says so.
+	PeerName string
 	// AvailableFrom is when the next part comes out while nothing is owed yet; 0 otherwise.
 	AvailableFrom int64
 }
@@ -849,6 +851,9 @@ func buildWantedView(row WantedRow) gen.Wanted {
 	if row.AutomaticSearch != "" {
 		why := gen.WantedAutomaticSearch(row.AutomaticSearch)
 		view.AutomaticSearch = &why
+	}
+	if row.PeerName != "" {
+		view.PeerName = &row.PeerName
 	}
 	return view
 }

@@ -28,6 +28,8 @@ type Best struct {
 	NoRoom int
 	// Refusals says why each refused release was refused, in the order they were tried.
 	Refusals []string
+	// PeerWait means a paired instance holds or is getting it, so nothing was searched or sent here.
+	PeerWait bool
 	// AboveRating means the work exceeds its library's maximum rating, so an automatic grab sent nothing.
 	AboveRating bool
 }
@@ -110,7 +112,16 @@ func (d Dispatch) SendBest(
 			best.Held = true
 			return best, nil
 		}
+		done, yield, err := d.claim(ctx, itemID, parts, origin)
+		if err != nil {
+			return best, err
+		}
+		if yield {
+			best.PeerWait = true
+			return best, nil
+		}
 		sent, err := d.SendRelease(ctx, itemID, detail.ReleaseCandidate, at)
+		done()
 		switch {
 		case errors.Is(err, ErrDownloadsPaused):
 			return best, nil
@@ -187,4 +198,12 @@ func (d Dispatch) blocklistUnavailable(ctx context.Context, itemID int64, releas
 		ExpiresAt: &expires, CreatedAt: at.Unix(),
 	})
 	return err
+}
+
+// claim tells paired instances of a release about to be sent; a person's own grab is never held back.
+func (d Dispatch) claim(ctx context.Context, itemID int64, parts []string, origin GrabOrigin) (done func(), yield bool, err error) {
+	if d.Peers == nil || origin == GrabUser {
+		return func() {}, false, nil
+	}
+	return d.Peers.Claim(ctx, itemID, parts)
 }

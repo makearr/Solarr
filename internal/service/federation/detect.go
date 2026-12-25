@@ -30,6 +30,8 @@ type Catalog interface {
 	SampleWorks(ctx context.Context, categoryID int64, n int) ([]map[string]string, error)
 	LibrariesHolding(ctx context.Context, works []map[string]string) ([][]int64, error)
 	Facts(ctx context.Context, keys []instancelink.FileKey, rootFolderIDs []int64) ([]instancelink.FileFact, error)
+	// Having answers one item from these libraries, with the ids of the wanted items it is here.
+	Having(ctx context.Context, item instancelink.Item, categoryIDs []int64) (instancelink.Having, []int64, error)
 }
 
 // Libraries describes these libraries to a paired instance.

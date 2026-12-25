@@ -14,6 +14,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/api/apiclient/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/boundedio"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
@@ -45,6 +46,8 @@ type Remote interface {
 	Metadata(ctx context.Context, kind, externalID string) (instancelink.CachedAnswer, bool, error)
 	Facts(ctx context.Context, keys []instancelink.FileKey) ([]instancelink.FileFact, error)
 	Preview(ctx context.Context, mediaObjectID int64, kind string) ([]byte, string, bool, error)
+	Have(ctx context.Context, items []instancelink.Item) ([]instancelink.Having, error)
+	File(ctx context.Context, mediaObjectID, from int64) (instancelink.Incoming, error)
 }
 
 // Dialing is one way to reach a peer.
@@ -96,6 +99,9 @@ type Service struct {
 	detected map[int64]instancelink.Detection
 	// fetching counts the provider requests in flight by key, and borrowed what peers answered of this instance's questions.
 	fetching map[string]int
+	claimed  claims
+	// paces holds each peer's transfers to its speed limit.
+	paces    map[int64]*boundedio.Pace
 	borrowed map[int64]Borrowing
 	clients  map[clientKey]Remote
 }

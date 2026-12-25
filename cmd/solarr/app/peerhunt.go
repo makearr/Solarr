@@ -1,0 +1,143 @@
+package app
+
+import (
+	"context"
+	"log/slog"
+	"maps"
+	"slices"
+
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/instancelink"
+	"github.com/makearr/Solarr/internal/service/federation"
+)
+
+// Having implements federation.Catalog.
+func (c federationCatalog) Having(ctx context.Context, item instancelink.Item, categoryIDs []int64) (instancelink.Having, []int64, error) {
+	held, err := c.Held(ctx, library.PeerItem{MediaType: item.MediaType, ExternalIDs: item.ExternalIDs, MediaRef: item.MediaRef}, categoryIDs)
+	if err != nil {
+		return instancelink.Having{}, nil, err
+	}
+	var having instancelink.Having
+	for _, file := range held.Files {
+		having.Files = append(having.Files, instancelink.HeldFile{MediaObjectID: file.MediaObjectID,
+			FileKey:      instancelink.FileKey{Size: file.SizeBytes, QuickHash: file.QuickHash},
+			RootFolderID: file.RootFolderID, RelPath: file.RelPath, Parts: file.Parts})
+	}
+	for _, id := range held.ItemIDs {
+		parts, whole, err := c.acquisitions.InFlightParts(ctx, id)
+		if err != nil {
+			return instancelink.Having{}, nil, err
+		}
+		having.GettingWhole = having.GettingWhole || whole
+		having.GettingParts = append(having.GettingParts, slices.Sorted(maps.Keys(parts))...)
+	}
+	return having, held.ItemIDs, nil
+}
+
+// peerHunt asks paired instances about a wanted item before an automatic grab searches or sends.
+type peerHunt struct{ p *process }
+
+// paired says any pairing exists; without one a grab does nothing more than before.
+func (h peerHunt) paired() bool {
+	return h.p.federation != nil && len(h.p.cache.Snapshot().Peers()) > 0
+}
+
+// Ask implements dispatch.PeerCheck.
+func (h peerHunt) Ask(ctx context.Context, itemID int64) (bool, error) {
+	if !h.paired() {
+		return false, nil
+	}
+	store := library.NewPeers(h.p.library)
+	if h.p.federation.Fetchable() {
+		item, found, err := store.PeerItem(ctx, itemID)
+		if err != nil {
+			return false, err
+		}
+		if found {
+			answers := h.p.federation.AskHave(ctx, instancelink.Item{MediaType: item.MediaType, ExternalIDs: item.ExternalIDs, MediaRef: item.MediaRef})
+			if peer, getting := federation.Getting(answers); getting {
+				return true, store.Wait(ctx, itemID, peer, library.PeerAcquiring, clock.NewSystem().Now().Unix())
+			}
+			if peer, fetching, err := h.fetch(ctx, itemID, answers); err != nil || fetching {
+				if err != nil {
+					return false, err
+				}
+				return true, store.Wait(ctx, itemID, peer, library.PeerAcquiring, clock.NewSystem().Now().Unix())
+			}
+		}
+	}
+	return false, store.Resume(ctx, itemID)
+}
+
+// Claim implements dispatch.PeerCheck.
+func (h peerHunt) Claim(ctx context.Context, itemID int64, parts []string) (func(), bool, error) {
+	if !h.paired() {
+		return func() {}, false, nil
+	}
+	done := h.p.federation.Claim(itemID, parts)
+	if !h.p.federation.Fetchable() {
+		return done, false, nil
+	}
+	store := library.NewPeers(h.p.library)
+	item, found, err := store.PeerItem(ctx, itemID)
+	if err != nil || !found {
+		if err != nil {
+			h.p.logger.WarnContext(ctx, "ask paired instances before sending", slog.Any("error", err))
+		}
+		return done, false, nil
+	}
+	answers := h.p.federation.AskHave(ctx, instancelink.Item{MediaType: item.MediaType, ExternalIDs: item.ExternalIDs, MediaRef: item.MediaRef})
+	peer, yields := federation.Yields(h.p.cache.Snapshot().InstanceID(), answers, parts)
+	if !yields {
+		return done, false, nil
+	}
+	done()
+	return func() {}, true, store.Wait(ctx, itemID, peer, library.PeerAcquiring, clock.NewSystem().Now().Unix())
+}
+
+// fetch queues the transfer of what a peer has and the item lacks; true while one for the item is under way.
+func (h peerHunt) fetch(ctx context.Context, itemID int64, answers []federation.PeerHaving) (int64, bool, error) {
+	store := library.NewPeers(h.p.library)
+	fetches, err := store.Fetches(ctx, itemID)
+	if err != nil {
+		return 0, false, err
+	}
+	tried := map[instancelink.FileKey]bool{}
+	for _, fetch := range fetches {
+		if fetch.State == library.PeerFetchWanted {
+			// Queued again: a job given up on leaves the row behind.
+			return fetch.PeerID, true, h.p.enqueuePeerFetch(ctx, itemID)
+		}
+		if fetch.State == library.PeerFetchImporting {
+			return fetch.PeerID, true, nil
+		}
+		tried[instancelink.FileKey{Size: fetch.SizeBytes, QuickHash: fetch.QuickHash}] = true
+	}
+	item, err := library.NewDesired(h.p.library).Get(ctx, itemID)
+	if err != nil || (item.State != string(model.ItemStateMissing) && item.State != string(model.ItemStatePartial)) {
+		return 0, false, err
+	}
+	own, err := store.ItemFiles(ctx, itemID)
+	if err != nil {
+		return 0, false, err
+	}
+	var parts []string
+	for _, file := range own {
+		parts = append(parts, file.Parts...)
+	}
+	peer, files := federation.Choose(answers, len(own), parts, func(key instancelink.FileKey) bool { return tried[key] })
+	if len(files) == 0 {
+		return 0, false, nil
+	}
+	wanted := make([]library.PeerFile, len(files))
+	for at, file := range files {
+		wanted[at] = library.PeerFile{MediaObjectID: file.MediaObjectID, FileKey: library.FileKey{SizeBytes: file.Size, QuickHash: file.QuickHash},
+			RootFolderID: file.RootFolderID, RelPath: file.RelPath}
+	}
+	if err := store.Want(ctx, itemID, peer.PeerID, wanted, clock.NewSystem().Now().Unix()); err != nil {
+		return 0, false, err
+	}
+	return peer.PeerID, true, h.p.enqueuePeerFetch(ctx, itemID)
+}

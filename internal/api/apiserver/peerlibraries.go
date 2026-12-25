@@ -385,3 +385,66 @@ func (s *Server) GetFederationPreview(w http.ResponseWriter, r *http.Request, id
 		s.notFound(w, "no such preview")
 	}
 }
+
+// LookupFederationHave says what this instance has, or is getting, of items the caller wants.
+func (s *Server) LookupFederationHave(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.pairedAccess(w, r); !ok {
+		return
+	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	var body gen.FederationHaveRequest
+	if !s.decodeBody(w, r, maxPeerBody, &body, "expected a JSON object with items") {
+		return
+	}
+	if len(body.Items) > 50 {
+		s.badRequest(w, "at most 50 items at once")
+		return
+	}
+	items := make([]instancelink.Item, len(body.Items))
+	for at, item := range body.Items {
+		items[at] = instancelink.Item{MediaType: item.MediaType, ExternalIDs: item.ExternalIds, MediaRef: item.MediaRef}
+	}
+	var readable []int64
+	for _, category := range access.Categories(settings.PermissionRead) {
+		readable = append(readable, category.ID)
+	}
+	having, err := s.federation.Having(r.Context(), items, readable)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	answer := gen.FederationHave{Items: make([]gen.FederationHaveItem, len(having))}
+	for at, one := range having {
+		view := gen.FederationHaveItem{Files: []gen.FederationHeldFile{}, GettingWhole: one.GettingWhole, GettingParts: []string{}}
+		view.GettingParts = append(view.GettingParts, one.GettingParts...)
+		for _, file := range one.Files {
+			parts := append([]string{}, file.Parts...)
+			view.Files = append(view.Files, gen.FederationHeldFile{MediaObjectId: file.MediaObjectID, Size: file.Size, QuickHash: file.QuickHash, Parts: parts,
+				RootFolderId: file.RootFolderID, RelPath: file.RelPath})
+		}
+		answer.Items[at] = view
+	}
+	writeJSON(w, s.logger, http.StatusOK, answer)
+}
+
+// GetFederationFile sends a file of a library the calling instance's key may read.
+func (s *Server) GetFederationFile(w http.ResponseWriter, r *http.Request, id int64) {
+	peer, ok := s.pairedAccess(w, r)
+	if !ok {
+		return
+	}
+	if !peer.FetchFiles {
+		writeProblem(w, s.logger, http.StatusForbidden, TypeForbidden, "Forbidden", "files are not shared with this instance")
+		return
+	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	s.serveLibraryFile(w, r, id, access)
+}

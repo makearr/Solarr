@@ -184,6 +184,8 @@ function AutomaticSearchLine({ wanted }: { wanted: Wanted }) {
     not_wanted: "",
     downloading: t("workSearchTab.aDownloadForItIsOn"),
     held: t("workSearchTab.aReleaseWasFoundAnd"),
+    peer_acquiring: t("workSearchTab.beingDownloadedBy", { name: wanted.peer_name ?? "" }),
+    peer_preferred: t("workSearchTab.leftTo", { name: wanted.peer_name ?? "" }),
     no_indexer: t("workSearchTab.nothingIsSearchedAutomaticallyNo"),
     off: t("workSearchTab.automaticSearchingIsOffSettingsPriority"),
     no_room: t("workSearchTab.automaticDownloadsForThisLibrary"),
