@@ -14,6 +14,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/acquiring/dispatch"
 	"github.com/makearr/Solarr/internal/api/apiserver"
+	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -578,28 +579,71 @@ type peerNotices struct {
 	told map[federation.Pair]int64
 }
 
-// tellPeers hints to the peers of serving pairs that something changed; their own schedule covers a lost hint.
+// pullsFrom says some library here reads the peer's changes.
+func pullsFrom(links []settings.PeerLibrary, peerID int64) bool {
+	return slices.ContainsFunc(links, func(link settings.PeerLibrary) bool { return link.PeerID == peerID && pulls(link) })
+}
+
+// noticeTargets are the peers and libraries to hint of changes: the pairs that serve, and what a peer reads though only
+// its side linked it.
+func noticeTargets(links []settings.PeerLibrary, pulled []federation.Pair) []federation.Pair {
+	var targets []federation.Pair
+	seen := map[[2]int64]bool{}
+	add := func(pair federation.Pair) {
+		if key := [2]int64{pair.PeerID, pair.CategoryID}; !seen[key] {
+			seen[key] = true
+			targets = append(targets, pair)
+		}
+	}
+	for _, link := range links {
+		if link.Direction.Serves() {
+			add(federation.Pair{PeerID: link.PeerID, CategoryID: link.CategoryID, PeerCategoryID: link.PeerCategoryID})
+		}
+	}
+	for _, pair := range pulled {
+		add(pair)
+	}
+	return targets
+}
+
+// mayHear says a peer takes a hint about a library: an answering pairing that takes changes, whose key's owner reads it.
+func mayHear(snapshot *settings.Snapshot, peer settings.Peer, online bool, keyOwner, categoryID int64) bool {
+	if !online || peer.State != settings.PeerActive || !peer.AcceptsChanges {
+		return false
+	}
+	user, found := snapshot.User(keyOwner)
+	if !found {
+		return false
+	}
+	_, err := authz.ForUser(snapshot, user).Category(categoryID, settings.PermissionRead)
+	return err == nil
+}
+
+// tellPeers hints to the peers that something changed; their own schedule covers a lost hint.
 func (p *process) tellPeers(ctx context.Context) {
 	snapshot := p.cache.Snapshot()
 	store := library.NewPeers(p.library)
-	for _, link := range snapshot.PeerLibraries() {
-		peer, found := snapshot.Peer(link.PeerID)
-		if !found || !link.Direction.Serves() || peer.State != settings.PeerActive || !peer.AcceptsChanges || !p.federation.Online(peer.ID) {
+	for _, pair := range noticeTargets(snapshot.PeerLibraries(), p.federation.Pulls()) {
+		peer, found := snapshot.Peer(pair.PeerID)
+		if !found {
 			continue
 		}
-		newest, err := store.Newest(ctx, link.CategoryID)
+		owner, _, _, err := p.cache.InboundKey(ctx, peer.InboundKeyID)
+		if err != nil || !mayHear(snapshot, peer, p.federation.Online(peer.ID), owner, pair.CategoryID) {
+			continue
+		}
+		newest, err := store.Newest(ctx, pair.CategoryID)
 		if err != nil {
 			p.logger.WarnContext(ctx, "look for changes to tell of", slog.Any("error", err))
 			return
 		}
-		pair := federation.Pair{PeerID: link.PeerID, CategoryID: link.CategoryID, PeerCategoryID: link.PeerCategoryID}
 		p.peerNotices.mu.Lock()
 		told := p.peerNotices.told[pair]
 		p.peerNotices.mu.Unlock()
 		if newest <= told {
 			continue
 		}
-		if err := p.federation.Call(ctx, peer.ID, func(ctx context.Context, remote federation.Remote) error { return remote.Notify(ctx, link.CategoryID) }); err != nil {
+		if err := p.federation.Call(ctx, peer.ID, func(ctx context.Context, remote federation.Remote) error { return remote.Notify(ctx, pair.CategoryID) }); err != nil {
 			continue
 		}
 		p.peerNotices.mu.Lock()

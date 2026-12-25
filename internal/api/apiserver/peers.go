@@ -47,6 +47,7 @@ type Federation interface {
 	LastSync(pair instancelink.Pair) (instancelink.SyncCounts, bool)
 	Counters(ctx context.Context, peerID int64) (instancelink.Counters, error)
 	Transfers(ctx context.Context) ([]instancelink.Transfer, error)
+	Pulled(peerID, categoryID int64)
 	Export(ctx context.Context, peerID int64) (string, error)
 	HeldRemovals(ctx context.Context) ([]instancelink.HeldRemovals, error)
 	DecideRemovals(ctx context.Context, held instancelink.HeldRemovals, keep bool) (bool, error)

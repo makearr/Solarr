@@ -57,6 +57,15 @@ func (p *process) newFederation() *federation.Service {
 		Changed: func(peerID int64) {
 			p.bus.Publish(events.Event{Topic: events.TopicPeer, Entity: "peer:" + strconv.FormatInt(peerID, 10), Kind: "updated"})
 		},
+		// What changed there while it was away, or before this start, is read now rather than within the hour.
+		Returned: func(peerID int64) {
+			if !pullsFrom(p.cache.Snapshot().PeerLibraries(), peerID) {
+				return
+			}
+			if _, err := p.enqueuePeerSync(context.Background()); err != nil {
+				p.logger.Debug("sync pass not queued", slog.Any("error", err))
+			}
+		},
 		Forget: func(ctx context.Context, peerID int64) error {
 			if err := library.NewPlayback(p.library).ClearServer(ctx, -peerID); err != nil {
 				return err

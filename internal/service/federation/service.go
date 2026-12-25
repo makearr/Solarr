@@ -79,6 +79,8 @@ type Config struct {
 	NewKey func() (secrets.Secret, string, error)
 	// Changed is told when what a peer's row shows has changed.
 	Changed func(peerID int64)
+	// Returned runs when a peer starts answering, the first time since the start included.
+	Returned func(peerID int64)
 	// Forget drops what the library keeps about a removed peer.
 	Forget func(ctx context.Context, peerID int64) error
 	// Providers, CanDownload and PublicIP are what this instance says of itself; Divide applies the split of its paces.
@@ -125,6 +127,9 @@ type Service struct {
 func New(config Config) *Service {
 	if config.Logger == nil {
 		config.Logger = slog.New(slog.DiscardHandler)
+	}
+	if config.Returned == nil {
+		config.Returned = func(int64) {}
 	}
 	if config.Changed == nil {
 		config.Changed = func(int64) {}

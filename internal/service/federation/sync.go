@@ -2,6 +2,8 @@ package federation
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -29,6 +31,30 @@ func (s *Service) Notified(peerID int64) {
 	if s.config.Notified != nil {
 		s.config.Notified(peerID)
 	}
+}
+
+// Pulled notes that a peer reads a library's changes, so it is told of them though no pair here serves it.
+func (s *Service) Pulled(peerID, categoryID int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	state := s.stateLocked(peerID)
+	if state.pulls == nil {
+		state.pulls = map[int64]bool{}
+	}
+	state.pulls[categoryID] = true
+}
+
+// Pulls lists what peers have read since the start, by peer and library.
+func (s *Service) Pulls() []Pair {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var pulls []Pair
+	for _, peerID := range slices.Sorted(maps.Keys(s.peers)) {
+		for _, categoryID := range slices.Sorted(maps.Keys(s.peers[peerID].pulls)) {
+			pulls = append(pulls, Pair{PeerID: peerID, CategoryID: categoryID})
+		}
+	}
+	return pulls
 }
 
 // SyncCounts is what a library sync pass did with the works it looked at.
