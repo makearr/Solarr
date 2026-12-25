@@ -396,6 +396,9 @@ func (fakeCatalog) Waves(context.Context) ([]instancelink.HeldRemovals, error) {
 func (fakeCatalog) DecideWave(context.Context, instancelink.HeldRemovals, bool) (bool, error) {
 	return false, nil
 }
+func (fakeCatalog) Watched(context.Context, int64, int64, int64) (instancelink.WatchPage, error) {
+	return instancelink.WatchPage{Rows: []instancelink.Watch{{UserID: 1, ExternalIDs: map[string]string{"musicbrainz": "x"}, MediaRef: "1-1", Played: true, UpdatedAt: 5}}}, nil
+}
 func (fakeCatalog) LibrariesHolding(_ context.Context, works []map[string]string) ([][]int64, error) {
 	return make([][]int64, len(works)), nil
 }
@@ -470,6 +473,28 @@ func TestPeerSeesOnlyItsKeysLibraries(t *testing.T) {
 	removals, err := remote.Removals(t.Context(), music, 0)
 	if err != nil || len(removals) != 1 || removals[0].Seq != 4 || removals[0].ExternalIDs["musicbrainz"] != "r" {
 		t.Errorf("removals %+v, %v", removals, err)
+	}
+	// Watch state only where the pairing shares it.
+	for _, path := range []string{"/federation/users", fmt.Sprintf("/federation/libraries/%d/playback", music)} {
+		if got := ask(path, "here"); got.Code != http.StatusForbidden {
+			t.Errorf("%s without the switch = %d", path, got.Code)
+		}
+	}
+	shared := there.peer(t)
+	shared.SyncWatch = true
+	if err := there.cache.SetPeerOptions(t.Context(), shared); err != nil {
+		t.Fatal(err)
+	}
+	accounts, err := remote.Accounts(t.Context())
+	if err != nil || len(accounts) == 0 {
+		t.Errorf("accounts %+v, %v", accounts, err)
+	}
+	page, err := remote.Watched(t.Context(), music, 0, 0)
+	if err != nil || len(page.Rows) != 1 || !page.Rows[0].Played || page.Rows[0].MediaRef != "1-1" {
+		t.Errorf("watched %+v, %v", page, err)
+	}
+	if got := ask(fmt.Sprintf("/federation/libraries/%d/playback", hidden.ID), "here"); got.Code != http.StatusNotFound {
+		t.Errorf("a hidden library's watch state = %d", got.Code)
 	}
 	if err := remote.Notify(t.Context(), music); err != nil {
 		t.Errorf("notify: %v", err)

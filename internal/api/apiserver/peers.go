@@ -39,6 +39,10 @@ type Federation interface {
 	Followed(ctx context.Context, categoryID int64) ([]instancelink.Followed, error)
 	Notified(peerID int64)
 	Removals(ctx context.Context, categoryID, after int64) ([]instancelink.Removal, error)
+	Watched(ctx context.Context, categoryID, since, after int64) (instancelink.WatchPage, error)
+	Users() []instancelink.Account
+	Accounts(ctx context.Context, peerID int64) ([]settings.PeerUser, error)
+	SetAccount(ctx context.Context, peerID, peerUserID, userID int64) error
 	HeldRemovals(ctx context.Context) ([]instancelink.HeldRemovals, error)
 	DecideRemovals(ctx context.Context, held instancelink.HeldRemovals, keep bool) (bool, error)
 }

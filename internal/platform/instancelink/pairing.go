@@ -160,3 +160,31 @@ type Removal struct {
 type HeldRemovals struct {
 	PeerID, CategoryID, PeerCategoryID, Works int64
 }
+
+// Account is a user of another instance.
+type Account struct {
+	ID   int64
+	Name string
+}
+
+// Watch is what one user of another instance played of a work or one of its parts (no reference: the whole work).
+type Watch struct {
+	UserID       int64
+	ExternalIDs  map[string]string
+	MediaRef     string
+	Played       bool
+	PlayCount    int64
+	PositionMS   int64
+	DurationMS   int64
+	LastPlayedAt int64
+	UpdatedAt    int64
+}
+
+// WatchPage is one answer of watch state; Next is where the following one starts, 0 at the end.
+type WatchPage struct {
+	Rows []Watch
+	Next int64
+}
+
+// ErrNoAccount is a user of another instance that is not known here.
+var ErrNoAccount = errors.New("instancelink: no such user of the instance")

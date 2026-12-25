@@ -85,6 +85,13 @@ both started the same one at the same moment, the instance whose id sorts lower 
 
 An instance that is off or slow is not waited for. A search you start yourself is never held back.
 
+## Watch state
+
+With "Watch state" on for the instance (on both sides) and on a pair, what users played there is taken over for the users
+who stand for someone here: by name at first, changed in the instance's details. It covers what the other instance read from
+its media servers, for works both libraries hold; it shows as that person's own watch state and is never passed on. What
+counts for "watched by everyone" in the clean-up list stays the media servers here.
+
 ## Who searches
 
 "Who searches" on a pair: `either` (both may; the guard above keeps them apart), `me`, or `peer`: a missing item is left to

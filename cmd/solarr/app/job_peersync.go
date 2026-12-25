@@ -452,7 +452,27 @@ func (p *process) syncPair(ctx context.Context, peer settings.Peer, link setting
 	if err != nil {
 		return err
 	}
-	return pass.follow(ctx)
+	if err := pass.follow(ctx); err != nil {
+		return err
+	}
+	if !link.SyncWatch || !peer.SyncWatch {
+		return nil
+	}
+	users, err := p.federation.Accounts(ctx, peer.ID)
+	if err != nil {
+		return err
+	}
+	watch := peerWatch{
+		store: library.NewPeers(p.library), play: library.NewPlayback(p.library), users: users, link: link, mediaType: category.MediaType,
+		watched: func(ctx context.Context, since, after int64) (page instancelink.WatchPage, err error) {
+			err = p.federation.Call(ctx, peer.ID, func(ctx context.Context, remote federation.Remote) error {
+				page, err = remote.Watched(ctx, link.PeerCategoryID, since, after)
+				return err
+			})
+			return page, err
+		},
+	}
+	return watch.run(ctx)
 }
 
 // peerRemote asks a peer by whichever way reaches it.

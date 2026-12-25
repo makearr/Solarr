@@ -35,6 +35,7 @@ type Catalog interface {
 	Changes(ctx context.Context, categoryID, after int64) ([]instancelink.ChangedWork, error)
 	Works(ctx context.Context, categoryID int64, ids []int64) ([]instancelink.Work, error)
 	Followed(ctx context.Context, categoryID int64) ([]instancelink.Followed, error)
+	Watched(ctx context.Context, categoryID, since, after int64) (instancelink.WatchPage, error)
 	Removed(ctx context.Context, categoryID, after int64) ([]instancelink.Removal, error)
 	Waves(ctx context.Context) ([]instancelink.HeldRemovals, error)
 	DecideWave(ctx context.Context, held instancelink.HeldRemovals, keep bool) (bool, error)

@@ -614,3 +614,94 @@ func (s *Server) DecidePeerRemovals(w http.ResponseWriter, r *http.Request, id, 
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// accessibleWatch is a pairing that may be told what was watched.
+func (s *Server) accessibleWatch(w http.ResponseWriter, r *http.Request) bool {
+	peer, ok := s.pairedAccess(w, r)
+	if ok && !peer.SyncWatch {
+		writeProblem(w, s.logger, http.StatusForbidden, TypeForbidden, "Forbidden", "watch state is not shared with this instance")
+		return false
+	}
+	return ok
+}
+
+// ListFederationUsers says who the users here are.
+func (s *Server) ListFederationUsers(w http.ResponseWriter, r *http.Request) {
+	if !s.accessibleWatch(w, r) {
+		return
+	}
+	answer := gen.FederationUsers{Users: []gen.FederationUser{}}
+	for _, one := range s.federation.Users() {
+		answer.Users = append(answer.Users, gen.FederationUser{Id: one.ID, Name: one.Name})
+	}
+	writeJSON(w, s.logger, http.StatusOK, answer)
+}
+
+// ListFederationPlayback says what users here played in a library.
+func (s *Server) ListFederationPlayback(w http.ResponseWriter, r *http.Request, id int64, params gen.ListFederationPlaybackParams) {
+	if !s.accessibleWatch(w, r) || !s.accessibleShared(w, r, id) {
+		return
+	}
+	since, after := int64(0), int64(0)
+	if params.Since != nil {
+		since = *params.Since
+	}
+	if params.After != nil {
+		after = *params.After
+	}
+	page, err := s.federation.Watched(r.Context(), id, since, after)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	answer := gen.FederationPlayback{Next: page.Next, Rows: []gen.FederationWatch{}}
+	for _, one := range page.Rows {
+		answer.Rows = append(answer.Rows, gen.FederationWatch{UserId: one.UserID, ExternalIds: one.ExternalIDs, MediaRef: one.MediaRef, Played: one.Played,
+			PlayCount: one.PlayCount, PositionMs: one.PositionMS, DurationMs: one.DurationMS, LastPlayedAt: one.LastPlayedAt, UpdatedAt: one.UpdatedAt})
+	}
+	writeJSON(w, s.logger, http.StatusOK, answer)
+}
+
+// ListPeerUsers shows the other instance's users and whom they stand for here. Administrator only.
+func (s *Server) ListPeerUsers(w http.ResponseWriter, r *http.Request, id int64) {
+	federation, ok := s.accessiblePeer(w, r, id)
+	if !ok {
+		return
+	}
+	accounts, err := federation.Accounts(r.Context(), id)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	views := []gen.PeerUser{}
+	for _, one := range accounts {
+		views = append(views, gen.PeerUser{PeerUserId: one.PeerUserID, Name: one.PeerUsername, UserId: one.UserID})
+	}
+	writeJSON(w, s.logger, http.StatusOK, views)
+}
+
+// SetPeerUser says who a user of the other instance is here. Administrator only.
+func (s *Server) SetPeerUser(w http.ResponseWriter, r *http.Request, id, peerUserID int64) {
+	federation, ok := s.accessiblePeer(w, r, id)
+	if !ok {
+		return
+	}
+	var body gen.PeerUserChange
+	if !s.decodeBody(w, r, maxPeerBody, &body, "expected a JSON object with user_id") {
+		return
+	}
+	if body.UserId != 0 && !slices.ContainsFunc(s.auth.Settings.Snapshot().Users(), func(user settings.User) bool { return user.ID == body.UserId }) {
+		s.badRequest(w, "no such user")
+		return
+	}
+	err := federation.SetAccount(r.Context(), id, peerUserID, body.UserId)
+	if errors.Is(err, instancelink.ErrNoAccount) {
+		s.notFound(w, "no such user of the instance")
+		return
+	}
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

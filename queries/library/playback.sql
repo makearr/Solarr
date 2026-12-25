@@ -38,3 +38,19 @@ SELECT work_id FROM work_external_id WHERE provider = ? AND external_id = ?;
 -- name: ResolvePlaybackPartByExternalID :one
 SELECT wp.work_id, wp.id AS part_id FROM work_part_external_id wpe JOIN work_part wp ON wp.id = wpe.part_id
 WHERE wpe.provider = ? AND wpe.external_id = ? ORDER BY wp.id LIMIT 1;
+
+-- Rows of a paired instance are kept under its id negated, and are never told on.
+-- name: ListWatchedWorkIDs :many
+SELECT DISTINCT p.work_id FROM playback_state p
+WHERE p.server_id > 0 AND p.work_id > sqlc.arg(after) AND p.updated_at >= sqlc.arg(since)
+  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = p.work_id AND d.category_id = sqlc.arg(category_id))
+ORDER BY p.work_id LIMIT sqlc.arg(page);
+
+-- name: ListWatchRowsOfWorks :many
+SELECT p.server_id, p.server_user_id, p.work_id, CAST(COALESCE(wp.media_ref, '') AS TEXT) AS media_ref,
+  p.played, p.play_count, p.position_ms, p.duration_ms, p.last_played_at, p.updated_at
+FROM playback_state p LEFT JOIN work_part wp ON wp.id = p.part_id
+WHERE p.server_id > 0 AND p.work_id IN (SELECT value FROM json_each(sqlc.arg(ids)));
+
+-- name: GetWorkPartByRef :one
+SELECT id FROM work_part WHERE work_id = ? AND media_ref = ? ORDER BY id LIMIT 1;

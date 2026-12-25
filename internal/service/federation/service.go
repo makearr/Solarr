@@ -52,6 +52,8 @@ type Remote interface {
 	Works(ctx context.Context, libraryID int64, ids []int64) ([]instancelink.Work, error)
 	Followed(ctx context.Context, libraryID int64) ([]instancelink.Followed, error)
 	Removals(ctx context.Context, libraryID, after int64) ([]instancelink.Removal, error)
+	Accounts(ctx context.Context) ([]instancelink.Account, error)
+	Watched(ctx context.Context, libraryID, since, after int64) (instancelink.WatchPage, error)
 	Notify(ctx context.Context, libraryID int64) error
 }
 
@@ -85,6 +87,8 @@ type Config struct {
 	Divide      func(map[string]int)
 	// Answers reads the metadata cache for a peer's question.
 	Answers func(ctx context.Context, kind, externalID string) (instancelink.CachedAnswer, bool)
+	// ForgetWatch drops what was taken over of a peer's watch state, when who is who changes.
+	ForgetWatch func(ctx context.Context, peerID int64) error
 	// Notified is told when a peer says one of its libraries changed.
 	Notified func(peerID int64)
 	// Catalog is the library database as pairing needs it; FS and Hash look a peer's files up here.
