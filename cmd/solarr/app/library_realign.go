@@ -41,7 +41,7 @@ func (r realigner) RealignWorks(ctx context.Context, workIDs []int64, manual boo
 		if !found || !rescanAfterRefresh(r.p.cache.Snapshot(), categoryID, manual) {
 			continue
 		}
-		if _, err := scan.EnqueueDirectories(ctx, r.p.queue, rootFolderID, categoryID, directories); err != nil {
+		if _, err := scan.EnqueueRealign(ctx, r.p.queue, rootFolderID, categoryID, directories); err != nil {
 			errs = append(errs, err)
 			continue
 		}

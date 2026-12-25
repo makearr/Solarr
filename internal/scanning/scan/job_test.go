@@ -313,6 +313,22 @@ func TestJob_TellsOnSweptAfterASweep(t *testing.T) {
 	if told != 1 {
 		t.Errorf("OnSwept called %d times, want 1", told)
 	}
+
+	// Single directories say so too, or a watched folder's new album waits for the periodic runs.
+	directories := []string{"Vessa Lund/Quiet Harbour"}
+	if err := fixture.run(t, handler, scan.Payload{RootFolderID: 1, Directories: directories}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if told != 2 {
+		t.Errorf("OnSwept called %d times after a rescan of one directory, want 2", told)
+	}
+	// Except when a refresh asked for the rescan: telling it would start that refresh again.
+	if err := fixture.run(t, handler, scan.Payload{RootFolderID: 1, Directories: directories, Realign: true}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if told != 2 {
+		t.Errorf("OnSwept called %d times after a realigning rescan, want still 2", told)
+	}
 }
 
 // The category a scan is scoped to travels through to the consumer, batch by
