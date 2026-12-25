@@ -3678,6 +3678,7 @@ const catalogue = {
   "workSearchTab.aReleaseWasFoundAnd": "A release was found and waits for room in the download client.",
   "workSearchTab.beingDownloadedBy": "Being downloaded by {name}.",
   "workSearchTab.leftTo": "Left to {name} to download.",
+  "workSearchTab.noClientHere": "No download client here — waiting for {name}.",
   "workSearchTab.nothingIsSearchedAutomaticallyNo": "Nothing is searched automatically: no indexer is enabled.",
   "workSearchTab.automaticDownloadsForThisLibrary": "Automatic downloads for this library are paused: no free space above the reserve.",
   "workSearchTab.itWillBeScheduledFor": "It will be scheduled for an automatic search within 5 minutes.",

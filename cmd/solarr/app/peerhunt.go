@@ -69,7 +69,38 @@ func (h peerHunt) Ask(ctx context.Context, itemID int64) (bool, error) {
 			}
 		}
 	}
+	if peer, reason, leaves, err := h.leftTo(ctx, itemID); err != nil || leaves {
+		if err != nil {
+			return false, err
+		}
+		return true, store.Wait(ctx, itemID, peer, reason, clock.NewSystem().Now().Unix())
+	}
 	return false, store.Resume(ctx, itemID)
+}
+
+// leftTo is the peer a pair of the item's library leaves its search to.
+func (h peerHunt) leftTo(ctx context.Context, itemID int64) (int64, library.PeerWaitReason, bool, error) {
+	item, err := library.NewDesired(h.p.library).Get(ctx, itemID)
+	if err != nil {
+		return 0, "", false, err
+	}
+	snapshot := h.p.cache.Snapshot()
+	self := h.p.canDownload(ctx)
+	for _, link := range snapshot.PeerLibraries() {
+		peer, found := snapshot.Peer(link.PeerID)
+		if !found || link.CategoryID != item.CategoryID || peer.State != settings.PeerActive {
+			continue
+		}
+		takes := link.Files != settings.PeerFilesNone && peer.FetchFiles
+		if !federation.LeftToPeer(link.Acquire, takes, self, h.p.federation.PeerDownloads(peer.ID)) {
+			continue
+		}
+		if !self {
+			return peer.ID, library.PeerNoClient, true, nil
+		}
+		return peer.ID, library.PeerPreferred, true, nil
+	}
+	return 0, "", false, nil
 }
 
 // Claim implements dispatch.PeerCheck.

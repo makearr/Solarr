@@ -20380,8 +20380,8 @@ components:
             searches per hour), no_room (library below its free-space reserve), not_planned (just
             added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it
             is unmonitored or complete. Before no_indexer: peer_acquiring (a paired instance is getting it)
-            and peer_preferred (the pair leaves it to the other instance).
-          enum: [not_wanted, downloading, held, peer_acquiring, peer_preferred, no_indexer, off, no_room, not_planned, waiting_for_release, scheduled]
+            peer_preferred (the pair leaves it to the other instance) and peer_no_client (no download client here).
+          enum: [not_wanted, downloading, held, peer_acquiring, peer_preferred, peer_no_client, no_indexer, off, no_room, not_planned, waiting_for_release, scheduled]
         peer_name: { type: string, description: "The paired instance, with the two peer reasons." }
         monitored: { type: boolean }
         required_count:

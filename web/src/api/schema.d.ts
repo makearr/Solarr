@@ -15544,10 +15544,10 @@ export interface components {
              */
             next_search_at?: number;
             /**
-             * @description Why the album is or is not searched on its own (F2), for an album only: the first of downloading, held (found, waiting for room in the client), no_indexer, off (no searches per hour), no_room (library below its free-space reserve), not_planned (just added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it is unmonitored or complete. Before no_indexer: peer_acquiring (a paired instance is getting it) and peer_preferred (the pair leaves it to the other instance).
+             * @description Why the album is or is not searched on its own (F2), for an album only: the first of downloading, held (found, waiting for room in the client), no_indexer, off (no searches per hour), no_room (library below its free-space reserve), not_planned (just added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it is unmonitored or complete. Before no_indexer: peer_acquiring (a paired instance is getting it) peer_preferred (the pair leaves it to the other instance) and peer_no_client (no download client here).
              * @enum {string}
              */
-            automatic_search?: "not_wanted" | "downloading" | "held" | "peer_acquiring" | "peer_preferred" | "no_indexer" | "off" | "no_room" | "not_planned" | "waiting_for_release" | "scheduled";
+            automatic_search?: "not_wanted" | "downloading" | "held" | "peer_acquiring" | "peer_preferred" | "peer_no_client" | "no_indexer" | "off" | "no_room" | "not_planned" | "waiting_for_release" | "scheduled";
             /** @description The paired instance, with the two peer reasons. */
             peer_name?: string;
             monitored: boolean;

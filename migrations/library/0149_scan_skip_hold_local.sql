@@ -724,7 +724,7 @@ END;
 CREATE TABLE peer_wait (
   desired_item_id INTEGER PRIMARY KEY REFERENCES desired_item(id) ON DELETE CASCADE,
   peer_id         INTEGER NOT NULL,
-  reason          TEXT    NOT NULL CHECK (reason IN ('peer_acquiring', 'peer_preferred')),
+  reason          TEXT    NOT NULL CHECK (reason IN ('peer_acquiring', 'peer_preferred', 'peer_no_client')),
   since           INTEGER NOT NULL
 );
 

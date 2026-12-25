@@ -5396,6 +5396,7 @@ const (
 	WantedAutomaticSearchNotWanted         WantedAutomaticSearch = "not_wanted"
 	WantedAutomaticSearchOff               WantedAutomaticSearch = "off"
 	WantedAutomaticSearchPeerAcquiring     WantedAutomaticSearch = "peer_acquiring"
+	WantedAutomaticSearchPeerNoClient      WantedAutomaticSearch = "peer_no_client"
 	WantedAutomaticSearchPeerPreferred     WantedAutomaticSearch = "peer_preferred"
 	WantedAutomaticSearchScheduled         WantedAutomaticSearch = "scheduled"
 	WantedAutomaticSearchWaitingForRelease WantedAutomaticSearch = "waiting_for_release"
@@ -5419,6 +5420,8 @@ func (e WantedAutomaticSearch) Valid() bool {
 	case WantedAutomaticSearchOff:
 		return true
 	case WantedAutomaticSearchPeerAcquiring:
+		return true
+	case WantedAutomaticSearchPeerNoClient:
 		return true
 	case WantedAutomaticSearchPeerPreferred:
 		return true
@@ -15992,7 +15995,7 @@ type VideoHashing struct {
 
 // Wanted The work's own album-level SET desired_item (section 19.6) -- what makes "9 of 12 tracks" a fact rather than on_disk's coarse badge.
 type Wanted struct {
-	// AutomaticSearch Why the album is or is not searched on its own (F2), for an album only: the first of downloading, held (found, waiting for room in the client), no_indexer, off (no searches per hour), no_room (library below its free-space reserve), not_planned (just added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it is unmonitored or complete. Before no_indexer: peer_acquiring (a paired instance is getting it) and peer_preferred (the pair leaves it to the other instance).
+	// AutomaticSearch Why the album is or is not searched on its own (F2), for an album only: the first of downloading, held (found, waiting for room in the client), no_indexer, off (no searches per hour), no_room (library below its free-space reserve), not_planned (just added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it is unmonitored or complete. Before no_indexer: peer_acquiring (a paired instance is getting it) peer_preferred (the pair leaves it to the other instance) and peer_no_client (no download client here).
 	AutomaticSearch *WantedAutomaticSearch `json:"automatic_search,omitempty"`
 	Id              int64                  `json:"id"`
 
@@ -16015,7 +16018,7 @@ type Wanted struct {
 	State       WantedState `json:"state"`
 }
 
-// WantedAutomaticSearch Why the album is or is not searched on its own (F2), for an album only: the first of downloading, held (found, waiting for room in the client), no_indexer, off (no searches per hour), no_room (library below its free-space reserve), not_planned (just added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it is unmonitored or complete. Before no_indexer: peer_acquiring (a paired instance is getting it) and peer_preferred (the pair leaves it to the other instance).
+// WantedAutomaticSearch Why the album is or is not searched on its own (F2), for an album only: the first of downloading, held (found, waiting for room in the client), no_indexer, off (no searches per hour), no_room (library below its free-space reserve), not_planned (just added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it is unmonitored or complete. Before no_indexer: peer_acquiring (a paired instance is getting it) peer_preferred (the pair leaves it to the other instance) and peer_no_client (no download client here).
 type WantedAutomaticSearch string
 
 // WantedState defines model for Wanted.State.
