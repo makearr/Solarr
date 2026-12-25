@@ -812,7 +812,7 @@ func (j *Job) encoderCRF(absolute string, measured mediatool.Measured) float64 {
 // Enqueue submits one probe sweep, deduplicated by ActionKey.
 func Enqueue(ctx context.Context, queue *jobs.Queue) (jobs.EnqueueResult, error) {
 	return queue.Enqueue(ctx, jobs.Request{
-		Type: JobType, ActionKey: ActionKey, Priority: jobs.PriorityLow,
+		Type: JobType, ActionKey: ActionKey, Priority: jobs.PriorityLow, Repeat: true,
 		Payload: []byte("{}"),
 	})
 }

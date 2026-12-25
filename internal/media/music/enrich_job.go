@@ -1147,7 +1147,7 @@ func EnqueueEnrichment(ctx context.Context, queue *jobs.Queue, manual bool) (job
 		return jobs.EnqueueResult{}, err
 	}
 	return queue.Enqueue(ctx, jobs.Request{
-		Type: EnrichJobType, ActionKey: EnrichActionKey, Priority: jobs.PriorityLow, Payload: payload,
+		Type: EnrichJobType, ActionKey: EnrichActionKey, Priority: jobs.PriorityLow, Payload: payload, Repeat: true,
 	})
 }
 

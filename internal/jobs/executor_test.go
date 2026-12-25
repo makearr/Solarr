@@ -616,6 +616,35 @@ func TestEnqueue_AMinGapKeepsAnEventDrivenJobAwayFromTheLastFinish(t *testing.T)
 	}
 }
 
+// A request made while the same job runs is not lost when it says so: the job runs once more, whatever the outcome.
+func TestEnqueue_ARepeatAskedForDuringTheRunFollowsIt(t *testing.T) {
+	for name, outcome := range map[string]error{"succeeded": nil, "failed": jobs.Terminalf("test", "backup", errors.New("no"))} {
+		for repeat, want := range map[bool]bool{true: true, false: false} {
+			queue, fake := newQueue(t)
+			executor := newExecutor(t, queue, fake, jobs.ModeNormal)
+			request := jobs.Request{Type: typeBackup, ActionKey: "sweep", Repeat: repeat}
+			executor.Handle(typeBackup, jobs.HandlerFunc(func(ctx context.Context, _ jobs.Job) error {
+				for range 2 {
+					if result, err := queue.Enqueue(ctx, request); err != nil || !result.Duplicate {
+						t.Errorf("%s: asked during the run: %+v, %v", name, result, err)
+					}
+				}
+				return outcome
+			}))
+			// Asked twice before it starts is still one run.
+			mustEnqueue(t, queue, request)
+			if _, err := queue.Enqueue(t.Context(), request); err != nil {
+				t.Fatal(err)
+			}
+			executor.Execute(t.Context(), claimOne(t, queue, jobs.PoolMaintenance, "worker-1"))
+			waiting, err := queue.HasActive(t.Context(), "sweep")
+			if err != nil || waiting != want {
+				t.Errorf("%s, repeat %v: another run waits: %v, %v", name, repeat, waiting, err)
+			}
+		}
+	}
+}
+
 func TestExecute_AFailedJobWhoseSubjectIsGoneSucceeds(t *testing.T) {
 	queue, fake := newQueue(t)
 	executor := jobs.NewExecutor(queue, fake, jobs.ExecutorConfig{

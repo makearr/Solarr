@@ -19,6 +19,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Settings > Nodes lists the machines that take work from this instance, with their priority, the kinds of work each may do, how much at once and where each library folder is on them.
 - Settings > General has a name for this instance, shown to worker nodes and other Solarr instances.
 - API keys can be deactivated and reactivated, renamed and given another end date, and limited to one purpose (worker node or another instance); an administrator can do all of it for any account.
+- Fixed: a new album that arrived while the music details were just being read could stay without its track list until the next hourly run.
 - Fixed: an album or episode noticed by the folder watch (or a shared folder) waited up to an hour for its details and file facts; they now follow at once, as after a full scan.
 - Fixed: a folder moved into a library on the same disk was only found by a full scan, because it keeps its old date. The quick scan now reads it with everything below it.
 - Fixed: a SABnzbd, NZBGet or Soulseek client added in the web interface kept finished downloads in its list although Remove completed was on. Clients added before are covered too.

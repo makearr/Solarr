@@ -52,6 +52,38 @@ type Queue struct {
 	// finishedAt is when a job of each type last ended in this process, for Request.MinGap.
 	finishedMu sync.Mutex
 	finishedAt map[Type]time.Time
+	// repeats holds, per action key, a Request.Repeat made while that job ran. Memory is enough: a job a restart cuts
+	// short runs again as a whole.
+	repeatsMu sync.Mutex
+	repeats   map[string]Request
+}
+
+func (q *Queue) keepRepeat(request Request) {
+	q.repeatsMu.Lock()
+	defer q.repeatsMu.Unlock()
+	if q.repeats == nil {
+		q.repeats = map[string]Request{}
+	}
+	q.repeats[request.ActionKey] = request
+}
+
+// takeRepeat answers and forgets the request kept for an action key.
+func (q *Queue) takeRepeat(actionKey string) (Request, bool) {
+	q.repeatsMu.Lock()
+	defer q.repeatsMu.Unlock()
+	request, kept := q.repeats[actionKey]
+	delete(q.repeats, actionKey)
+	return request, kept
+}
+
+// runRepeat queues the request made while the job that just ended was running.
+func (q *Queue) runRepeat(ctx context.Context, ended Job) error {
+	request, kept := q.takeRepeat(ended.ActionKey)
+	if !kept {
+		return nil
+	}
+	_, err := q.Enqueue(ctx, request)
+	return err
 }
 
 func (q *Queue) noteFinished(jobType Type) {
@@ -179,6 +211,9 @@ func (q *Queue) enqueueIn(ctx context.Context, queries *jobsdb.Queries, request 
 			}
 			if State(existing.State) == StatePending || State(existing.State) == StatePendingRetry {
 				existing.Priority, existing.RunAfter = max(existing.Priority, int64(priority)), due
+			}
+			if request.Repeat && State(existing.State) == StateRunning {
+				q.keepRepeat(request)
 			}
 			return EnqueueResult{Job: convertJob(existing), Duplicate: true}, nil
 		}

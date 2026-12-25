@@ -61,7 +61,7 @@ func (q *Queue) Complete(ctx context.Context, job Job, owner string, attempt Att
 	}
 	q.clearIdleYields(job)
 	q.noteFinished(job.Type)
-	return nil
+	return q.runRepeat(ctx, job)
 }
 
 // A job that yields without having advanced waits before its remainder runs, and longer each time it repeats, so a
@@ -133,6 +133,7 @@ func (q *Queue) CompleteAndContinue(ctx context.Context, job Job, owner string, 
 	if affected == 0 {
 		return fmt.Errorf("%w: job %d", ErrLeaseLost, job.ID)
 	}
+	q.takeRepeat(job.ActionKey) // the continuation covers it
 	q.Nudge()
 	return nil
 }
@@ -217,11 +218,12 @@ func (q *Queue) Fail(ctx context.Context, job Job, owner string, attempt Attempt
 	if affected == 0 {
 		return Resolution{}, fmt.Errorf("%w: job %d", ErrLeaseLost, job.ID)
 	}
+	q.noteFinished(job.Type)
 	if resolution.Retrying {
 		q.Nudge()
+		return resolution, nil
 	}
-	q.noteFinished(job.Type)
-	return resolution, nil
+	return resolution, q.runRepeat(ctx, job)
 }
 
 // Release puts a job whose run shutdown cut short back in the queue, its attempt given back.
