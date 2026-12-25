@@ -68,3 +68,23 @@ func TestRunFile_WithNoNodeToConvertTheFileWaits(t *testing.T) {
 		t.Errorf("item = %+v after %d starts, want it waiting with no attempt counted", item, len(p.starter.Started()))
 	}
 }
+
+// A conversion safe mode or a read-only mode holds back issues no errand, so no node changes a file.
+func TestRunFile_AHeldBackConversionIssuesNoErrand(t *testing.T) {
+	for name, hold := range map[string]func(*pipeline){
+		"safe mode":      func(p *pipeline) { p.svc.SafeMode = true },
+		"read-only mode": func(p *pipeline) { p.svc.HeldReason = func() string { return "read_only_mode" } },
+	} {
+		p := musicPipeline(t)
+		p.outputs(t, []int{800_000}, m4aResult)
+		node := &converting{}
+		p.throughBroker(node, nodes.GroupTranscode)
+		hold(p)
+		if err := p.run(t, 1); err != nil {
+			t.Fatal(err)
+		}
+		if len(node.kinds) != 0 || len(p.starter.Started()) != 0 {
+			t.Errorf("%s: errands %v, %d conversions started", name, node.kinds, len(p.starter.Started()))
+		}
+	}
+}

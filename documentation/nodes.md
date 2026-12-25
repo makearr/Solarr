@@ -40,6 +40,8 @@ the instance (`container-runtime.md`) and set its conversion lanes, which start 
 - **Side by side.** Reading tags, hashing, pictures and fingerprints run on every node's free slots at the same time
   as on the instance, which keeps reading as much as it does alone. A busy disk or the background limits of the
   instance hold back only its own share. A node's *parallel tasks* setting is what it is given at once.
+- **Read only.** A root folder marked read only, and every folder while the instance is in read-only, observe or
+  safe mode, is never written by a node either.
 - **Offline.** A node that loses the instance keeps working for the offline wait; after that its work is given to
   another and it stops. A node that shuts down hands its work back at once.
 - **Several instances.** `SOLARR_MASTER_URL` and `SOLARR_MASTER_API_KEY` take comma-separated lists (one key for all,

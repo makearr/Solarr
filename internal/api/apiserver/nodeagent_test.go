@@ -3,6 +3,7 @@ package apiserver_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -417,5 +418,52 @@ func TestNodeErrandFiles_AreTheOwnersOnly(t *testing.T) {
 	_ = got.Body.Close()
 	if _, err := stranger.Fetch(t.Context(), token, "ref-0", 0); !errors.Is(err, instancelink.ErrConflict) {
 		t.Errorf("another node's file: %v", err)
+	}
+}
+
+// This instance's own parallel work can be bounded or left unbounded; another node always has a bound.
+func TestUpdateNode_OnlyThisInstanceMayBeUnbounded(t *testing.T) {
+	main := newNodeMain(t)
+	if err := main.cache.EnsureIdentity(t.Context(), main.clock, "here", []string{string(nodes.GroupProbe)}); err != nil {
+		t.Fatal(err)
+	}
+	stop := startNode(t, &nodeTool{}, 1, main)
+	defer stop()
+	remote := main.approve(t)
+	var builtin int64
+	for _, node := range main.cache.Snapshot().Nodes() {
+		if node.Builtin {
+			builtin = node.ID
+			if node.MaxParallel != 0 {
+				t.Errorf("this instance starts with a limit of %d", node.MaxParallel)
+			}
+		}
+	}
+	key, hash, err := auth.GenerateAPIKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := main.cache.CreateAPIKey(t.Context(), main.clock, settings.NewAPIKey{UserID: main.admin.ID, Name: "me", Hash: hash, Key: key}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		node  int64
+		limit int
+		want  int
+	}{{builtin, 3, http.StatusOK}, {builtin, 0, http.StatusOK}, {builtin, 65, http.StatusBadRequest}, {remote, 0, http.StatusBadRequest}, {remote, 2, http.StatusOK}} {
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodPatch, fmt.Sprintf("%s/api/v1/nodes/%d", main.url, c.node),
+			strings.NewReader(fmt.Sprintf(`{"max_parallel":%d}`, c.limit)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("X-Api-Key", key.Reveal())
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != c.want {
+			t.Errorf("node %d limit %d: status %d, want %d", c.node, c.limit, response.StatusCode, c.want)
+		}
 	}
 }

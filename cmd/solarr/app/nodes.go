@@ -72,8 +72,21 @@ func (p *process) rootPaths() map[int64]string {
 	return roots
 }
 
+// lockedRoots are the root folders nothing may be written to; this instance's file system guard does not reach a node.
+func (p *process) lockedRoots() map[int64]bool {
+	return lockedOf(p.cache.Snapshot().RootFolders(), p.config.SafeMode || p.solarrMode().LibrariesReadOnly())
+}
+
+func lockedOf(folders []settings.RootFolder, all bool) map[int64]bool {
+	locked := map[int64]bool{}
+	for _, folder := range folders {
+		locked[folder.ID] = all || folder.ReadOnly
+	}
+	return locked
+}
+
 // remoteState is a worker node as the broker sees it now.
-func remoteState(row settings.Node, paths []settings.NodePath, status hub.Status, running int, tools map[string]string) nodes.NodeState {
+func remoteState(row settings.Node, paths []settings.NodePath, status hub.Status, running int, tools map[string]string, locked map[int64]bool) nodes.NodeState {
 	state := nodes.NodeState{
 		ID: row.ID, Priority: row.Priority, Priorities: map[nodes.Group]int{}, Groups: map[nodes.Group]bool{},
 		Enabled: row.State == settings.NodeEnabled && status.Presence != nodes.Offline, Paused: row.Paused,
@@ -97,7 +110,7 @@ func remoteState(row settings.Node, paths []settings.NodePath, status hub.Status
 	}
 	for _, path := range paths {
 		if path.State == settings.PathMapped {
-			state.Roots[path.RootFolderID] = nodes.RootAccess{Mapped: true, Writable: path.Writable, Local: path.Local}
+			state.Roots[path.RootFolderID] = nodes.RootAccess{Mapped: true, Writable: path.Writable && !locked[path.RootFolderID], Local: path.Local}
 		}
 	}
 	return state
@@ -113,7 +126,7 @@ func (p *process) nodeStates() []nodes.NodeState {
 			continue
 		}
 		status := p.hub.Status(row.ID)
-		state := remoteState(row, snapshot.NodePaths(row.ID), status, len(p.hub.Working(row.ID)), p.toolVersions())
+		state := remoteState(row, snapshot.NodePaths(row.ID), status, len(p.hub.Working(row.ID)), p.toolVersions(), p.lockedRoots())
 		lanes = lanes || (state.Enabled && state.Groups[nodes.GroupTranscode] && len(state.Lanes) > 0)
 		states = append(states, state)
 	}
@@ -183,7 +196,7 @@ func (p *process) workerStates() []nodes.NodeState {
 	var states []nodes.NodeState
 	for _, row := range snapshot.Nodes() {
 		if !row.Builtin {
-			states = append(states, remoteState(row, snapshot.NodePaths(row.ID), p.hub.Status(row.ID), 0, p.toolVersions()))
+			states = append(states, remoteState(row, snapshot.NodePaths(row.ID), p.hub.Status(row.ID), 0, p.toolVersions(), p.lockedRoots()))
 		}
 	}
 	return states
