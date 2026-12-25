@@ -25,7 +25,9 @@ const (
 )
 
 type peerState struct {
-	lastOK       time.Time
+	lastOK time.Time
+	// pulls are the libraries the peer has read the changes of since the start.
+	pulls        map[int64]bool
 	failures     int
 	incompatible bool
 	refused      bool
@@ -125,10 +127,14 @@ func (s *Service) record(id int64, hello *gen.FederationHello, err error) {
 	default:
 		state.failures++
 	}
-	changed := before != [3]bool{s.onlineLocked(state), state.incompatible, state.refused}
+	online := s.onlineLocked(state)
+	changed := before != [3]bool{online, state.incompatible, state.refused}
 	s.mu.Unlock()
 	if changed {
 		s.config.Changed(id)
+	}
+	if online && !before[0] {
+		s.config.Returned(id)
 	}
 }
 

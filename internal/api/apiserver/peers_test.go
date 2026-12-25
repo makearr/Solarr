@@ -640,3 +640,44 @@ func TestAttachRootFolder_SyncsACopiedLibrary(t *testing.T) {
 		})
 	}
 }
+
+// A peer that starts answering is noticed once per absence, and what it reads is remembered.
+func TestPresence_NoticesAReturningPeerAndItsPulls(t *testing.T) {
+	returned := 0
+	here := newInstance(t, "here", func(paired *federation.Config, _ *apiserver.Config) {
+		paired.Returned = func(int64) { returned++ }
+	})
+	there := newInstance(t, "there", func(paired *federation.Config, _ *apiserver.Config) { paired.Catalog = fakeCatalog{} })
+	if _, err := here.service.Add(t.Context(), there.url, there.key, here.url, here.admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := there.service.Approve(t.Context(), there.peer(t).ID); err != nil {
+		t.Fatal(err)
+	}
+	here.service.Presence(t.Context())
+	here.service.Presence(t.Context())
+	if returned != 1 {
+		t.Fatalf("noticed %d times", returned)
+	}
+	for range 2 {
+		_ = here.service.Call(t.Context(), here.peer(t).ID, func(context.Context, federation.Remote) error { return errors.New("gone") })
+	}
+	here.service.Presence(t.Context())
+	if returned != 2 {
+		t.Errorf("back again, noticed %d times", returned)
+	}
+
+	if pulls := there.service.Pulls(); len(pulls) != 0 {
+		t.Fatalf("before reading %+v", pulls)
+	}
+	music := there.cache.Snapshot().Categories()[0].ID
+	if err := here.service.Call(t.Context(), here.peer(t).ID, func(ctx context.Context, remote federation.Remote) error {
+		_, err := remote.(*instancelink.Client).Changes(ctx, music, 0)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if pulls := there.service.Pulls(); !reflect.DeepEqual(pulls, []federation.Pair{{PeerID: there.peer(t).ID, CategoryID: music}}) {
+		t.Errorf("pulls %+v", pulls)
+	}
+}

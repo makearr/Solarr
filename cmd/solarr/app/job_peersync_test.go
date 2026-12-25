@@ -316,3 +316,55 @@ func openSyncLibrary(t *testing.T) *store.Store {
 	}
 	return opened
 }
+
+// A pair only the other side linked is told too, once it has read; a serving pair is told once.
+func TestNoticeTargets(t *testing.T) {
+	links := []settings.PeerLibrary{
+		{PeerID: 1, CategoryID: 7, PeerCategoryID: 8, Direction: settings.PeerDirectionServe},
+		{PeerID: 1, CategoryID: 9, PeerCategoryID: 4, Direction: settings.PeerDirectionPull},
+	}
+	got := noticeTargets(links, []federation.Pair{{PeerID: 1, CategoryID: 7}, {PeerID: 2, CategoryID: 3}})
+	want := []federation.Pair{{PeerID: 1, CategoryID: 7, PeerCategoryID: 8}, {PeerID: 2, CategoryID: 3}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("told %+v", got)
+	}
+	if !pullsFrom(links, 1) || pullsFrom(links[:1], 1) || pullsFrom(links, 2) {
+		t.Error("which peers are read from")
+	}
+}
+
+func TestMayHear(t *testing.T) {
+	server := newGoldenServer(t)
+	server.seedLibraries(t)
+	p := server.process
+	stranger, err := p.cache.CreateUser(t.Context(), clock.NewSystem(), "stranger", "x", settings.RoleUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := p.cache.Snapshot()
+	category := snapshot.Categories()[0].ID
+	var admin int64
+	for _, user := range snapshot.Users() {
+		if user.Role == settings.RoleAdmin {
+			admin = user.ID
+		}
+	}
+	paired := settings.Peer{State: settings.PeerActive, AcceptsChanges: true}
+	for name, one := range map[string]struct {
+		peer   settings.Peer
+		online bool
+		owner  int64
+		want   bool
+	}{
+		"hears":            {paired, true, admin, true},
+		"offline":          {paired, false, admin, false},
+		"takes no changes": {settings.Peer{State: settings.PeerActive}, true, admin, false},
+		"not active":       {settings.Peer{State: settings.PeerWaiting, AcceptsChanges: true}, true, admin, false},
+		"may not read":     {paired, true, stranger.ID, false},
+		"no such owner":    {paired, true, 9999, false},
+	} {
+		if got := mayHear(snapshot, one.peer, one.online, one.owner, category); got != one.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}

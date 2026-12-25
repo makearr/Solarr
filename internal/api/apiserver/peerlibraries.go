@@ -505,6 +505,11 @@ func (s *Server) ListFederationChanges(w http.ResponseWriter, r *http.Request, i
 	if params.After != nil {
 		after = *params.After
 	}
+	if caller, err := authz.FromContext(r.Context()); err == nil {
+		if peer, found := s.federation.PeerFor(caller.KeyID(), r.Header.Get(instancelink.HeaderInstance)); found {
+			s.federation.Pulled(peer.ID, id)
+		}
+	}
 	changed, err := s.federation.Changes(r.Context(), id, after)
 	if err != nil {
 		writeError(w, s.logger, err)
