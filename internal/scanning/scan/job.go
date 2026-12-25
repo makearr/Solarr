@@ -418,10 +418,10 @@ func (j *Job) rescanDirectories(
 }
 
 // A full sweep that would mark more than this many of a root's paths missing, and more than one in
-// massVanishShare of them, holds the marking back: a mount that failed for one sweep is not a deleted library.
+// MassVanishShare of them, holds the marking back: a mount that failed for one sweep is not a deleted library.
 const (
 	massVanishFloor = 50
-	massVanishShare = 20
+	MassVanishShare = 20
 )
 
 // A folder below the root with more than subtreeFloor files that loses more than half of them is held the same way,
@@ -430,7 +430,7 @@ const subtreeFloor = 100
 
 // MassVanish reports whether vanishing paths out of a root's total are too many to believe without a person.
 func MassVanish(vanishing, total int64) bool {
-	return vanishing > massVanishFloor && vanishing*massVanishShare > total
+	return vanishing > massVanishFloor && vanishing*MassVanishShare > total
 }
 
 // lostSubtree names the outermost folder below the root that lost more than half of its more than subtreeFloor files,

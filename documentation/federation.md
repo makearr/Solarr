@@ -100,6 +100,8 @@ takes no changes from others.
 - With "Removals too" on a pair, a title a person removes there is removed here: its files go to the recycle bin. Only a
   title paired with that instance and in no other library here; a file that went missing is not a removal, and nothing
   removed before the switch was on is applied. Such a removal is not passed on to further instances.
+- A wave that would take more than 10 titles and more than 5 % of the library is held as a whole, with everything removed
+  after it, until a person answers on the Instances page ("Remove them here too" or "Keep them"); the health page says so.
 - Not synced: whether single parts (episodes, albums, tracks) are monitored.
 
 ## Taking a file from another instance

@@ -171,3 +171,25 @@ func (c federationCatalog) Removed(ctx context.Context, categoryID, after int64)
 	}
 	return removals, nil
 }
+
+// Waves implements federation.Catalog.
+func (c federationCatalog) Waves(ctx context.Context) ([]instancelink.HeldRemovals, error) {
+	holds, err := c.HeldRemovals(ctx)
+	if err != nil {
+		return nil, err
+	}
+	held := make([]instancelink.HeldRemovals, len(holds))
+	for at, one := range holds {
+		held[at] = instancelink.HeldRemovals{PeerID: one.PeerID, CategoryID: one.CategoryID, PeerCategoryID: one.PeerCategoryID, Works: one.Works}
+	}
+	return held, nil
+}
+
+// DecideWave implements federation.Catalog.
+func (c federationCatalog) DecideWave(ctx context.Context, held instancelink.HeldRemovals, keep bool) (bool, error) {
+	decision := library.HoldRemove
+	if keep {
+		decision = library.HoldKeep
+	}
+	return c.DecideRemovals(ctx, held.PeerID, held.CategoryID, held.PeerCategoryID, decision)
+}

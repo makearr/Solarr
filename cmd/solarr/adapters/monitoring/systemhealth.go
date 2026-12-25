@@ -32,6 +32,8 @@ type SystemHealth struct {
 	ClientQueues func(ctx context.Context) ([]poll.ClientStatus, error)
 	// Vanished finds full scans that held a mass vanish back; nil skips that check.
 	Vanished apiserver.VanishedFiles
+	// PeerRemovals reports waves of a paired instance's removals held for a person; nil skips that check.
+	PeerRemovals func(ctx context.Context) []apiserver.HealthCheck
 	// Registry lets each media type add its own checks; nil adds none.
 	Registry *media.Registry
 	// AboveRating counts a library's works its maximum rating does not admit; nil skips that check.
@@ -108,6 +110,9 @@ func (a SystemHealth) Checks(ctx context.Context) []apiserver.HealthCheck {
 	checks = append(checks, a.pausedClients(ctx, active)...)
 	snapshot := a.Cache.Snapshot()
 	checks = append(checks, a.vanishedHeld(ctx, snapshot)...)
+	if a.PeerRemovals != nil {
+		checks = append(checks, a.PeerRemovals(ctx)...)
+	}
 	checks = append(checks, a.mediaChecks(snapshot)...)
 	checks = append(checks, a.heldByRating(ctx, snapshot)...)
 	checks = append(checks, a.pausedProviders(ctx)...)

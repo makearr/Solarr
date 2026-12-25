@@ -929,6 +929,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/peers/{id}/libraries/{library_id}/removals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Removes the held removals of a pair here too, or keeps those works. Administrator only. */
+        post: operations["decidePeerRemovals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/peers/{id}/detect": {
         parameters: {
             query?: never;
@@ -11893,6 +11910,20 @@ export interface components {
             acquire: "either" | "me" | "peer";
             sync_watch: boolean;
         };
+        PeerHeldRemovals: {
+            /** Format: int64 */
+            category_id: number;
+            /** Format: int64 */
+            library_id: number;
+            library_name: string;
+            /** Format: int64 */
+            works: number;
+        };
+        PeerRemovalsDecision: {
+            /** Format: int64 */
+            category_id: number;
+            keep: boolean;
+        };
         PeerSuggestion: {
             /** Format: int64 */
             category_id: number;
@@ -11945,6 +11976,8 @@ export interface components {
             fetch_limit_kbps?: number;
         };
         Peer: {
+            /** @description Removals of this instance waiting for a decision here. */
+            held_removals?: components["schemas"]["PeerHeldRemovals"][];
             /** Format: int64 */
             id: number;
             instance_id: string;
@@ -19824,6 +19857,34 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    decidePeerRemovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeerRemovalsDecision"];
+            };
+        };
+        responses: {
+            /** @description Decided. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };

@@ -79,6 +79,31 @@ func (q *Queries) CountRemovedByPerson(ctx context.Context, arg CountRemovedByPe
 	return count, err
 }
 
+const decidePeerRemovalHold = `-- name: DecidePeerRemovalHold :execrows
+UPDATE peer_removal_hold SET decision = ?1
+WHERE peer_id = ?2 AND category_id = ?3 AND peer_category_id = ?4
+`
+
+type DecidePeerRemovalHoldParams struct {
+	Decision       string
+	PeerID         int64
+	CategoryID     int64
+	PeerCategoryID int64
+}
+
+func (q *Queries) DecidePeerRemovalHold(ctx context.Context, arg DecidePeerRemovalHoldParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, decidePeerRemovalHold,
+		arg.Decision,
+		arg.PeerID,
+		arg.CategoryID,
+		arg.PeerCategoryID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const declinePeerWork = `-- name: DeclinePeerWork :exec
 UPDATE peer_work SET declined_at = ?1 WHERE work_id = ?2
 `
@@ -109,6 +134,30 @@ DELETE FROM peer_followed WHERE peer_id = ?
 
 func (q *Queries) DeletePeerFollowedOfPeer(ctx context.Context, peerID int64) error {
 	_, err := q.db.ExecContext(ctx, deletePeerFollowedOfPeer, peerID)
+	return err
+}
+
+const deletePeerRemovalHold = `-- name: DeletePeerRemovalHold :exec
+DELETE FROM peer_removal_hold WHERE peer_id = ? AND category_id = ? AND peer_category_id = ?
+`
+
+type DeletePeerRemovalHoldParams struct {
+	PeerID         int64
+	CategoryID     int64
+	PeerCategoryID int64
+}
+
+func (q *Queries) DeletePeerRemovalHold(ctx context.Context, arg DeletePeerRemovalHoldParams) error {
+	_, err := q.db.ExecContext(ctx, deletePeerRemovalHold, arg.PeerID, arg.CategoryID, arg.PeerCategoryID)
+	return err
+}
+
+const deletePeerRemovalHoldsOfPeer = `-- name: DeletePeerRemovalHoldsOfPeer :exec
+DELETE FROM peer_removal_hold WHERE peer_id = ?
+`
+
+func (q *Queries) DeletePeerRemovalHoldsOfPeer(ctx context.Context, peerID int64) error {
+	_, err := q.db.ExecContext(ctx, deletePeerRemovalHoldsOfPeer, peerID)
 	return err
 }
 
@@ -162,6 +211,29 @@ type DropPeerWorkOfWorkParams struct {
 func (q *Queries) DropPeerWorkOfWork(ctx context.Context, arg DropPeerWorkOfWorkParams) error {
 	_, err := q.db.ExecContext(ctx, dropPeerWorkOfWork, arg.PeerID, arg.WorkID)
 	return err
+}
+
+const getPeerRemovalHold = `-- name: GetPeerRemovalHold :one
+SELECT works, through_seq, decision FROM peer_removal_hold WHERE peer_id = ? AND category_id = ? AND peer_category_id = ?
+`
+
+type GetPeerRemovalHoldParams struct {
+	PeerID         int64
+	CategoryID     int64
+	PeerCategoryID int64
+}
+
+type GetPeerRemovalHoldRow struct {
+	Works      int64
+	ThroughSeq int64
+	Decision   string
+}
+
+func (q *Queries) GetPeerRemovalHold(ctx context.Context, arg GetPeerRemovalHoldParams) (GetPeerRemovalHoldRow, error) {
+	row := q.db.QueryRowContext(ctx, getPeerRemovalHold, arg.PeerID, arg.CategoryID, arg.PeerCategoryID)
+	var i GetPeerRemovalHoldRow
+	err := row.Scan(&i.Works, &i.ThroughSeq, &i.Decision)
+	return i, err
 }
 
 const getPeerWait = `-- name: GetPeerWait :one
@@ -623,6 +695,45 @@ func (q *Queries) ListPeerItems(ctx context.Context, arg ListPeerItemsParams) ([
 	return items, nil
 }
 
+const listPeerRemovalHolds = `-- name: ListPeerRemovalHolds :many
+SELECT peer_id, category_id, peer_category_id, works FROM peer_removal_hold WHERE decision = '' ORDER BY peer_id, category_id, peer_category_id
+`
+
+type ListPeerRemovalHoldsRow struct {
+	PeerID         int64
+	CategoryID     int64
+	PeerCategoryID int64
+	Works          int64
+}
+
+func (q *Queries) ListPeerRemovalHolds(ctx context.Context) ([]ListPeerRemovalHoldsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPeerRemovalHolds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPeerRemovalHoldsRow{}
+	for rows.Next() {
+		var i ListPeerRemovalHoldsRow
+		if err := rows.Scan(
+			&i.PeerID,
+			&i.CategoryID,
+			&i.PeerCategoryID,
+			&i.Works,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSharedWorks = `-- name: ListSharedWorks :many
 SELECT w.id, w.media_type, w.canonical_title, w.year, CAST(MAX(d.monitored) AS INTEGER) AS monitored
 FROM work w JOIN desired_item d ON d.work_id = w.id
@@ -876,6 +987,32 @@ func (q *Queries) SetPeerFollowed(ctx context.Context, arg SetPeerFollowedParams
 		arg.CategoryID,
 		arg.Provider,
 		arg.ExternalID,
+	)
+	return err
+}
+
+const setPeerRemovalHold = `-- name: SetPeerRemovalHold :exec
+INSERT INTO peer_removal_hold (peer_id, category_id, peer_category_id, works, through_seq, decision) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (peer_id, category_id, peer_category_id) DO UPDATE SET works = excluded.works, through_seq = excluded.through_seq, decision = excluded.decision
+`
+
+type SetPeerRemovalHoldParams struct {
+	PeerID         int64
+	CategoryID     int64
+	PeerCategoryID int64
+	Works          int64
+	ThroughSeq     int64
+	Decision       string
+}
+
+func (q *Queries) SetPeerRemovalHold(ctx context.Context, arg SetPeerRemovalHoldParams) error {
+	_, err := q.db.ExecContext(ctx, setPeerRemovalHold,
+		arg.PeerID,
+		arg.CategoryID,
+		arg.PeerCategoryID,
+		arg.Works,
+		arg.ThroughSeq,
+		arg.Decision,
 	)
 	return err
 }

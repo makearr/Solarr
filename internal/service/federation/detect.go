@@ -36,6 +36,8 @@ type Catalog interface {
 	Works(ctx context.Context, categoryID int64, ids []int64) ([]instancelink.Work, error)
 	Followed(ctx context.Context, categoryID int64) ([]instancelink.Followed, error)
 	Removed(ctx context.Context, categoryID, after int64) ([]instancelink.Removal, error)
+	Waves(ctx context.Context) ([]instancelink.HeldRemovals, error)
+	DecideWave(ctx context.Context, held instancelink.HeldRemovals, keep bool) (bool, error)
 }
 
 // Libraries describes these libraries to a paired instance.

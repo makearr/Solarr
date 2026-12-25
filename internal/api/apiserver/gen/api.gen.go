@@ -12606,7 +12606,10 @@ type Peer struct {
 	ClockSkewSeconds *int64 `json:"clock_skew_seconds,omitempty"`
 	FetchFiles       bool   `json:"fetch_files"`
 	FetchLimitKbps   int    `json:"fetch_limit_kbps"`
-	Id               int64  `json:"id"`
+
+	// HeldRemovals Removals of this instance waiting for a decision here.
+	HeldRemovals *[]PeerHeldRemovals `json:"held_removals,omitempty"`
+	Id           int64               `json:"id"`
 
 	// Incompatible It speaks another protocol version.
 	Incompatible bool       `json:"incompatible"`
@@ -12681,6 +12684,14 @@ type PeerFolderChange struct {
 	LocalPath *string `json:"local_path,omitempty"`
 }
 
+// PeerHeldRemovals defines model for PeerHeldRemovals.
+type PeerHeldRemovals struct {
+	CategoryId  int64  `json:"category_id"`
+	LibraryId   int64  `json:"library_id"`
+	LibraryName string `json:"library_name"`
+	Works       int64  `json:"works"`
+}
+
 // PeerIPMode defines model for PeerIPMode.
 type PeerIPMode string
 
@@ -12711,6 +12722,12 @@ type PeerRemoteLibrary struct {
 	Name        string           `json:"name"`
 	Suggestions []PeerSuggestion `json:"suggestions"`
 	WorkCount   int64            `json:"work_count"`
+}
+
+// PeerRemovalsDecision defines model for PeerRemovalsDecision.
+type PeerRemovalsDecision struct {
+	CategoryId int64 `json:"category_id"`
+	Keep       bool  `json:"keep"`
 }
 
 // PeerState defines model for PeerState.
@@ -18953,6 +18970,9 @@ type SetPeerFolderJSONRequestBody = PeerFolderChange
 // LinkPeerLibraryJSONRequestBody defines body for LinkPeerLibrary for application/json ContentType.
 type LinkPeerLibraryJSONRequestBody = PeerLink
 
+// DecidePeerRemovalsJSONRequestBody defines body for DecidePeerRemovals for application/json ContentType.
+type DecidePeerRemovalsJSONRequestBody = PeerRemovalsDecision
+
 // EditPersonJSONRequestBody defines body for EditPerson for application/json ContentType.
 type EditPersonJSONRequestBody = PersonEdit
 
@@ -20344,6 +20364,9 @@ type ServerInterface interface {
 	// LinkPeerLibrary Links a library here to one of the instance's. Administrator only.
 	// (PUT /peers/{id}/libraries/{library_id})
 	LinkPeerLibrary(w http.ResponseWriter, r *http.Request, id int64, libraryId int64)
+	// DecidePeerRemovals Removes the held removals of a pair here too, or keeps those works. Administrator only.
+	// (POST /peers/{id}/libraries/{library_id}/removals)
+	DecidePeerRemovals(w http.ResponseWriter, r *http.Request, id int64, libraryId int64)
 	// SyncPeer Starts a sync pass over the linked libraries now. Administrator only.
 	// (POST /peers/{id}/sync)
 	SyncPeer(w http.ResponseWriter, r *http.Request, id int64)
@@ -23328,6 +23351,12 @@ func (_ Unimplemented) UnlinkPeerLibrary(w http.ResponseWriter, r *http.Request,
 // LinkPeerLibrary Links a library here to one of the instance's. Administrator only.
 // (PUT /peers/{id}/libraries/{library_id})
 func (_ Unimplemented) LinkPeerLibrary(w http.ResponseWriter, r *http.Request, id int64, libraryId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DecidePeerRemovals Removes the held removals of a pair here too, or keeps those works. Administrator only.
+// (POST /peers/{id}/libraries/{library_id}/removals)
+func (_ Unimplemented) DecidePeerRemovals(w http.ResponseWriter, r *http.Request, id int64, libraryId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -35235,6 +35264,41 @@ func (siw *ServerInterfaceWrapper) LinkPeerLibrary(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// DecidePeerRemovals operation middleware
+func (siw *ServerInterfaceWrapper) DecidePeerRemovals(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "library_id" -------------
+	var libraryId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "library_id", chi.URLParam(r, "library_id"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "library_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecidePeerRemovals(w, r, id, libraryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SyncPeer operation middleware
 func (siw *ServerInterfaceWrapper) SyncPeer(w http.ResponseWriter, r *http.Request) {
 
@@ -42913,6 +42977,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers/{id}/sync", wrapper.SyncPeer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/peers/{id}/libraries/{library_id}/removals", wrapper.DecidePeerRemovals)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers/{id}/detect", wrapper.DetectPeer)

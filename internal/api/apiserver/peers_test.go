@@ -392,6 +392,10 @@ func (fakeCatalog) Removed(_ context.Context, _, after int64) ([]instancelink.Re
 	}
 	return []instancelink.Removal{{Seq: 4, ExternalIDs: map[string]string{"musicbrainz": "r"}}}, nil
 }
+func (fakeCatalog) Waves(context.Context) ([]instancelink.HeldRemovals, error) { return nil, nil }
+func (fakeCatalog) DecideWave(context.Context, instancelink.HeldRemovals, bool) (bool, error) {
+	return false, nil
+}
 func (fakeCatalog) LibrariesHolding(_ context.Context, works []map[string]string) ([][]int64, error) {
 	return make([][]int64, len(works)), nil
 }

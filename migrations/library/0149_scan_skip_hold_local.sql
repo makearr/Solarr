@@ -756,3 +756,15 @@ CREATE TABLE peer_followed (
   external_id TEXT NOT NULL,
   PRIMARY KEY (peer_id, category_id, provider, external_id)
 );
+
+-- Removals of a paired instance too many to follow without a person: how many held works, up to which place in its log,
+-- and what was decided.
+CREATE TABLE peer_removal_hold (
+  peer_id          INTEGER NOT NULL,
+  category_id      INTEGER NOT NULL,
+  peer_category_id INTEGER NOT NULL,
+  works            INTEGER NOT NULL,
+  through_seq      INTEGER NOT NULL,
+  decision         TEXT NOT NULL DEFAULT '' CHECK (decision IN ('', 'remove', 'keep')),
+  PRIMARY KEY (peer_id, category_id, peer_category_id)
+);

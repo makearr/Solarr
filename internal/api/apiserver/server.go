@@ -888,6 +888,7 @@ func New(config Config) (*Server, error) {
 			secured.Get("/peers/{id}/detail", wrapped.GetPeerDetail)
 			secured.Post("/peers/{id}/detect", wrapped.DetectPeer)
 			secured.Post("/peers/{id}/sync", wrapped.SyncPeer)
+			secured.Post("/peers/{id}/libraries/{library_id}/removals", wrapped.DecidePeerRemovals)
 			secured.Put("/peers/{id}/folders/{root_id}", wrapped.SetPeerFolder)
 			secured.Delete("/peers/{id}/folders/{root_id}", wrapped.ResetPeerFolder)
 			secured.Put("/peers/{id}/libraries/{library_id}", wrapped.LinkPeerLibrary)

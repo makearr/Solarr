@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -50,23 +51,7 @@ func (o *otherSide) Followed(context.Context, int64) ([]instancelink.Followed, e
 
 func TestPeerSync(t *testing.T) {
 	ctx := t.Context()
-	directory := t.TempDir()
-	opened, err := store.Open(ctx, clock.NewSystem(), store.Config{Name: "library", Path: filepath.Join(directory, "library.db"), Logger: slog.New(slog.DiscardHandler)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = opened.Close() })
-	owner, err := migrations.Library()
-	if err != nil {
-		t.Fatal(err)
-	}
-	backups := filepath.Join(directory, "backups")
-	if err := os.MkdirAll(backups, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Migrate(ctx, opened, backups, owner); err != nil {
-		t.Fatal(err)
-	}
+	opened := openSyncLibrary(t)
 	execute := func(statement string, args ...any) {
 		t.Helper()
 		if err := opened.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
@@ -196,4 +181,136 @@ func TestDuePairs(t *testing.T) {
 	if got := duePairs(false, links); got != nil {
 		t.Errorf("an instance taking no changes reads %+v", got)
 	}
+}
+
+// A wave past both ten works and a twentieth of the library waits as a whole for a person.
+func TestPeerSync_LargeRemovalsWait(t *testing.T) {
+	for name, one := range map[string]struct {
+		library, removed int
+		keep             bool
+		wantHeld         bool
+	}{
+		"ten of few":          {20, 10, false, false},
+		"eleven of few":       {20, 11, false, true},
+		"a twentieth of many": {400, 20, false, false},
+		"past a twentieth":    {400, 21, false, true},
+		"kept":                {20, 11, true, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := t.Context()
+			opened := openSyncLibrary(t)
+			other := &otherSide{}
+			var gone []int64
+			pass := peerSync{
+				store: library.NewPeers(opened), remote: other, mediaType: "movie", logger: slog.New(slog.DiscardHandler),
+				link: settings.PeerLibrary{PeerID: 3, CategoryID: 7, PeerCategoryID: 8},
+				remove: func(_ context.Context, workID int64) error {
+					gone = append(gone, workID)
+					_, err := library.NewIdentity(opened).RemoveWork(ctx, workID, false)
+					return err
+				},
+			}
+			if err := opened.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+				for id := 1; id <= one.library; id++ {
+					for _, statement := range []string{
+						`INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (?1, 'movie', 'Film', 'film', 1, 1)`,
+						`INSERT INTO work_external_id (provider, external_id, work_id, first_seen_at) VALUES ('tmdb', CAST(?1 AS TEXT), ?1, 1)`,
+						`INSERT INTO desired_item (work_id, category_id, profile_id, state) VALUES (?1, 7, 1, 'MISSING')`,
+						`INSERT INTO peer_work (peer_id, peer_work_id, work_id, their_seq, synced_at) VALUES (3, ?1, ?1, 1, 1)`,
+					} {
+						if _, err := tx.ExecContext(ctx, statement, id); err != nil {
+							return err
+						}
+					}
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			removal := func(seq int) instancelink.Removal {
+				return instancelink.Removal{Seq: int64(seq), ExternalIDs: map[string]string{"tmdb": strconv.Itoa(seq)}}
+			}
+			for seq := 1; seq <= one.removed; seq++ {
+				other.removals = append(other.removals, removal(seq))
+			}
+			var counts federation.SyncCounts
+			run := func(after int64) int64 {
+				t.Helper()
+				place, err := pass.removals(ctx, after, true, &counts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return place
+			}
+			place := run(0)
+			if !one.wantHeld {
+				if place != int64(one.removed) || len(gone) != one.removed {
+					t.Fatalf("followed %d at %d", len(gone), place)
+				}
+				return
+			}
+			held, err := pass.store.HeldRemovals(ctx)
+			if err != nil || place != 0 || len(gone) != 0 || len(held) != 1 || held[0].Works != int64(one.removed) {
+				t.Fatalf("held %+v at %d, gone %d, %v", held, place, len(gone), err)
+			}
+			// A small later wave waits behind the big one, and is decided with it.
+			other.removals = append(other.removals, removal(one.removed+1))
+			if place = run(0); place != 0 || len(gone) != 0 {
+				t.Fatalf("slipped through: %v", gone)
+			}
+			// Removed by hand meanwhile, the wave is small; it still waits for the answer.
+			for work := int64(1); work <= 3; work++ {
+				if _, err := library.NewIdentity(opened).RemoveWork(ctx, work, false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if place = run(0); place != 0 || len(gone) != 0 {
+				t.Fatalf("a shrunk wave went through: %v", gone)
+			}
+			decision := library.HoldRemove
+			if one.keep {
+				decision = library.HoldKeep
+			}
+			if waited, err := pass.store.DecideRemovals(ctx, 3, 7, 8, decision); err != nil || !waited {
+				t.Fatal(waited, err)
+			}
+			place = run(0)
+			want := one.removed + 1 - 3
+			if one.keep {
+				want = 0
+			}
+			held, err = pass.store.HeldRemovals(ctx)
+			if err != nil || place != int64(one.removed+1) || len(gone) != want || len(held) != 0 {
+				t.Fatalf("after %s: at %d, gone %d, %+v %v", decision, place, len(gone), held, err)
+			}
+			// What was kept is not asked about again.
+			gone = nil
+			if run(0); len(gone) != 0 {
+				t.Fatalf("asked again: %v", gone)
+			}
+		})
+	}
+}
+
+func openSyncLibrary(t *testing.T) *store.Store {
+	t.Helper()
+	ctx := t.Context()
+	directory := t.TempDir()
+	opened, err := store.Open(ctx, clock.NewSystem(), store.Config{Name: "library", Path: filepath.Join(directory, "library.db"), Logger: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = opened.Close() })
+	owner, err := migrations.Library()
+	if err != nil {
+		t.Fatal(err)
+	}
+	backups := filepath.Join(directory, "backups")
+	if err := os.MkdirAll(backups, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Migrate(ctx, opened, backups, owner); err != nil {
+		t.Fatal(err)
+	}
+	return opened
 }

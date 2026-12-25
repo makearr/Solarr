@@ -350,6 +350,7 @@ type Querier interface {
 	CurrentPathOfTagWrite(ctx context.Context, arg CurrentPathOfTagWriteParams) (string, error)
 	// Moving a subtree: first cut every path from outside the subtree into it, then join it under the new parent.
 	CutTagSubtree(ctx context.Context, tagID int64) error
+	DecidePeerRemovalHold(ctx context.Context, arg DecidePeerRemovalHoldParams) (int64, error)
 	// Guarded on the current state so approving (or declining) twice -- a race between
 	// two admins, or a retried request -- reports that nothing changed rather than
 	// silently overwriting who decided it and when.
@@ -417,6 +418,8 @@ type Querier interface {
 	DeleteOrphanRecommendations(ctx context.Context, arg DeleteOrphanRecommendationsParams) error
 	DeletePeerFetchesOfPeer(ctx context.Context, peerID int64) error
 	DeletePeerFollowedOfPeer(ctx context.Context, peerID int64) error
+	DeletePeerRemovalHold(ctx context.Context, arg DeletePeerRemovalHoldParams) error
+	DeletePeerRemovalHoldsOfPeer(ctx context.Context, peerID int64) error
 	DeletePeerWait(ctx context.Context, desiredItemID int64) error
 	DeletePeerWaitsOfPeer(ctx context.Context, peerID int64) error
 	// What the library keeps about paired instances.
@@ -663,6 +666,7 @@ type Querier interface {
 	GetOrganisationLogos(ctx context.Context, id int64) (GetOrganisationLogosRow, error)
 	GetPack(ctx context.Context, id int64) (Pack, error)
 	GetPathByLocation(ctx context.Context, arg GetPathByLocationParams) (LibraryPath, error)
+	GetPeerRemovalHold(ctx context.Context, arg GetPeerRemovalHoldParams) (GetPeerRemovalHoldRow, error)
 	GetPeerWait(ctx context.Context, desiredItemID int64) (PeerWait, error)
 	GetPeerWork(ctx context.Context, arg GetPeerWorkParams) (GetPeerWorkRow, error)
 	GetPerson(ctx context.Context, id int64) (Person, error)
@@ -1197,6 +1201,7 @@ type Querier interface {
 	ListPeerFetches(ctx context.Context, desiredItemID int64) ([]PeerFetch, error)
 	ListPeerItemFiles(ctx context.Context, desiredItemID int64) ([]ListPeerItemFilesRow, error)
 	ListPeerItems(ctx context.Context, arg ListPeerItemsParams) ([]int64, error)
+	ListPeerRemovalHolds(ctx context.Context) ([]ListPeerRemovalHoldsRow, error)
 	// The folders of imports that may still be read: unfinished, failed and not dismissed, or with units waiting in Review.
 	ListPendingImportSources(ctx context.Context) ([]string, error)
 	// The people known by one provider and not yet by another, not asked since the time: the readers of that provider can
@@ -1947,6 +1952,7 @@ type Querier interface {
 	SetPartRef(ctx context.Context, arg SetPartRefParams) error
 	SetPeerFetchState(ctx context.Context, arg SetPeerFetchStateParams) error
 	SetPeerFollowed(ctx context.Context, arg SetPeerFollowedParams) error
+	SetPeerRemovalHold(ctx context.Context, arg SetPeerRemovalHoldParams) error
 	SetPeerWait(ctx context.Context, arg SetPeerWaitParams) error
 	SetPeerWork(ctx context.Context, arg SetPeerWorkParams) error
 	SetPersonBiography(ctx context.Context, arg SetPersonBiographyParams) error

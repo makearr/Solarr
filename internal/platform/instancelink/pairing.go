@@ -155,3 +155,8 @@ type Removal struct {
 	Seq         int64
 	ExternalIDs map[string]string
 }
+
+// HeldRemovals is a wave of a paired instance's removals waiting for a person.
+type HeldRemovals struct {
+	PeerID, CategoryID, PeerCategoryID, Works int64
+}

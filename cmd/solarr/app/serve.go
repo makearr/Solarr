@@ -1467,7 +1467,7 @@ func (p *process) partListingTypes() []string {
 // systemHealth is the health check set the System page and the health webhooks read.
 func (p *process) systemHealth() monitoring.SystemHealth {
 	return monitoring.SystemHealth{
-		Cache: p.cache, Acquisitions: library.NewAcquisitions(p.library), Vanished: p.vanishedFiles(), ClientQueues: func(ctx context.Context) ([]poll.ClientStatus, error) {
+		Cache: p.cache, Acquisitions: library.NewAcquisitions(p.library), Vanished: p.vanishedFiles(), PeerRemovals: p.heldRemovalChecks, ClientQueues: func(ctx context.Context) ([]poll.ClientStatus, error) {
 			_, statuses, err := p.pollJob().Queue(ctx)
 			return statuses, err
 		}, Registry: p.media,

@@ -419,3 +419,84 @@ func wrapRemoval(workID int64, err error) error {
 	}
 	return nil
 }
+
+// RemovalHold is a wave of a peer's removals waiting for a person.
+type RemovalHold struct {
+	PeerID, CategoryID, PeerCategoryID int64
+	// Works is how many works held here it would remove; Through is the last removal it covers.
+	Works, Through int64
+	// Decision is empty while nobody answered, then "remove" or "keep".
+	Decision string
+}
+
+// The answers to a held wave.
+const (
+	HoldRemove = "remove"
+	HoldKeep   = "keep"
+)
+
+// RemovalHoldOf is the held wave of a pair, when there is one.
+func (p Peers) RemovalHoldOf(ctx context.Context, peerID, categoryID, peerCategoryID int64) (RemovalHold, bool, error) {
+	row, err := librarydb.New(p.store.Read()).GetPeerRemovalHold(ctx, librarydb.GetPeerRemovalHoldParams{PeerID: peerID, CategoryID: categoryID, PeerCategoryID: peerCategoryID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return RemovalHold{}, false, nil
+	}
+	if err != nil {
+		return RemovalHold{}, false, fmt.Errorf("library: held removals of peer %d: %w", peerID, err)
+	}
+	return RemovalHold{PeerID: peerID, CategoryID: categoryID, PeerCategoryID: peerCategoryID, Works: row.Works, Through: row.ThroughSeq, Decision: row.Decision}, true, nil
+}
+
+// SetRemovalHold keeps a wave for a person.
+func (p Peers) SetRemovalHold(ctx context.Context, hold RemovalHold) error {
+	return p.writeHold(ctx, hold.PeerID, func(ctx context.Context, queries *librarydb.Queries) error {
+		return queries.SetPeerRemovalHold(ctx, librarydb.SetPeerRemovalHoldParams{PeerID: hold.PeerID, CategoryID: hold.CategoryID,
+			PeerCategoryID: hold.PeerCategoryID, Works: hold.Works, ThroughSeq: hold.Through, Decision: hold.Decision})
+	})
+}
+
+// DecideRemovals answers a held wave; false is that none waits.
+func (p Peers) DecideRemovals(ctx context.Context, peerID, categoryID, peerCategoryID int64, decision string) (bool, error) {
+	var changed int64
+	err := p.writeHold(ctx, peerID, func(ctx context.Context, queries *librarydb.Queries) error {
+		var err error
+		changed, err = queries.DecidePeerRemovalHold(ctx, librarydb.DecidePeerRemovalHoldParams{Decision: decision, PeerID: peerID, CategoryID: categoryID, PeerCategoryID: peerCategoryID})
+		return err
+	})
+	return changed > 0, err
+}
+
+// ClearRemovalHold forgets a pair's held wave.
+func (p Peers) ClearRemovalHold(ctx context.Context, peerID, categoryID, peerCategoryID int64) error {
+	return p.writeHold(ctx, peerID, func(ctx context.Context, queries *librarydb.Queries) error {
+		return queries.DeletePeerRemovalHold(ctx, librarydb.DeletePeerRemovalHoldParams{PeerID: peerID, CategoryID: categoryID, PeerCategoryID: peerCategoryID})
+	})
+}
+
+// HeldRemovals lists the waves nobody answered yet.
+func (p Peers) HeldRemovals(ctx context.Context) ([]RemovalHold, error) {
+	rows, err := librarydb.New(p.store.Read()).ListPeerRemovalHolds(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("library: held removals: %w", err)
+	}
+	holds := make([]RemovalHold, len(rows))
+	for at, row := range rows {
+		holds[at] = RemovalHold{PeerID: row.PeerID, CategoryID: row.CategoryID, PeerCategoryID: row.PeerCategoryID, Works: row.Works}
+	}
+	return holds, nil
+}
+
+// Unpair forgets that a work is a peer's too, so its removals there no longer reach it.
+func (p Peers) Unpair(ctx context.Context, peerID, workID int64) error {
+	return p.writeHold(ctx, peerID, func(ctx context.Context, queries *librarydb.Queries) error {
+		return queries.DropPeerWorkOfWork(ctx, librarydb.DropPeerWorkOfWorkParams{PeerID: peerID, WorkID: sql.NullInt64{Int64: workID, Valid: true}})
+	})
+}
+
+func (p Peers) writeHold(ctx context.Context, peerID int64, write func(context.Context, *librarydb.Queries) error) error {
+	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error { return write(ctx, librarydb.New(tx)) })
+	if err != nil {
+		return fmt.Errorf("library: held removals of peer %d: %w", peerID, err)
+	}
+	return nil
+}
