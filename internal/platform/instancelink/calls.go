@@ -166,3 +166,27 @@ func (c *Client) Preview(ctx context.Context, mediaObjectID int64, kind string) 
 	}
 	return nil, "", false, fmt.Errorf("instancelink: preview: %w: status %d", ErrAnswer, answer.StatusCode())
 }
+
+// Have asks what the other side has of these items, and is getting.
+func (c *Client) Have(ctx context.Context, items []Item) ([]Having, error) {
+	request := gen.FederationHaveRequest{Items: make([]gen.FederationItem, len(items))}
+	for at, item := range items {
+		request.Items[at] = gen.FederationItem{MediaType: item.MediaType, ExternalIds: item.ExternalIDs, MediaRef: item.MediaRef}
+	}
+	answer, err := c.api.LookupFederationHaveWithResponse(ctx, request)
+	if err != nil {
+		return nil, fmt.Errorf("instancelink: have: %w", classify(err))
+	}
+	if answer.JSON200 == nil || len(answer.JSON200.Items) != len(items) {
+		return nil, fmt.Errorf("instancelink: have: %w: status %d", ErrAnswer, answer.StatusCode())
+	}
+	having := make([]Having, len(items))
+	for at, one := range answer.JSON200.Items {
+		have := Having{GettingWhole: one.GettingWhole, GettingParts: one.GettingParts}
+		for _, file := range one.Files {
+			have.Files = append(have.Files, HeldFile{MediaObjectID: file.MediaObjectId, FileKey: FileKey{Size: file.Size, QuickHash: file.QuickHash}, Parts: file.Parts})
+		}
+		having[at] = have
+	}
+	return having, nil
+}

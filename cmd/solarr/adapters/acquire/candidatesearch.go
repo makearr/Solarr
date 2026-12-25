@@ -163,6 +163,9 @@ func (c CandidateSearch) grabOne(ctx context.Context, workID int64, scope apiser
 		return apiserver.GrabResult{}, c.SearchError(err)
 	}
 	view := apiserver.GrabResult{Found: len(found.Decisions), AlreadyDownloading: best.AlreadyInFlight, Held: best.Held, Refused: best.Refused}
+	if best.PeerWait {
+		view.PeerWait = true
+	}
 	if best.Sent != nil {
 		sent := acquisitionView(*best.Sent)
 		view.Sent = &sent

@@ -42,7 +42,7 @@ func (p *process) huntWith(
 			return plan.OutcomeNotWanted, nil
 		case err != nil:
 			return plan.OutcomeSearched, err
-		case result.AlreadyInFlight:
+		case result.AlreadyInFlight || result.PeerWait:
 			return plan.OutcomeInFlight, nil
 		case result.Search.Answered == 0:
 			return plan.OutcomeNoAnswer, nil

@@ -859,6 +859,26 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /federation/have:
+    post:
+      operationId: lookupFederationHave
+      tags: [federation]
+      summary: What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FederationHaveRequest" }
+      responses:
+        "200":
+          description: One answer per item asked, in order.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationHave" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /federation/facts:
     post:
       operationId: lookupFederationFacts
@@ -16212,6 +16232,41 @@ components:
             url: { type: string, description: "Where the offering instance is reached; empty when it cannot be." }
         key: { type: string, description: A federation key of the offering instance. }
 
+    FederationItem:
+      type: object
+      required: [media_type, external_ids, media_ref]
+      properties:
+        media_type: { type: string }
+        external_ids: { type: object, additionalProperties: { type: string } }
+        media_ref: { type: string }
+    FederationHaveRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/FederationItem" }
+    FederationHeldFile:
+      type: object
+      required: [media_object_id, size, quick_hash, parts]
+      properties:
+        media_object_id: { type: integer, format: int64 }
+        size: { type: integer, format: int64 }
+        quick_hash: { type: string }
+        parts: { type: array, items: { type: string } }
+    FederationHaveItem:
+      type: object
+      required: [files, getting_whole, getting_parts]
+      properties:
+        files: { type: array, items: { $ref: "#/components/schemas/FederationHeldFile" } }
+        getting_whole: { type: boolean, description: "A download of the whole item is on its way there." }
+        getting_parts: { type: array, items: { type: string }, description: "Parts of the item on their way there." }
+    FederationHave:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/FederationHaveItem" } }
     FederationFileKey:
       type: object
       required: [size, quick_hash]
@@ -17370,6 +17425,9 @@ components:
         already_downloading:
           type: boolean
           description: A download for the album was on its way, so nothing was searched.
+        peer_wait:
+          type: boolean
+          description: A paired instance has it or is getting it, so nothing was sent here.
         held:
           type: boolean
           description: >-
@@ -20103,8 +20161,10 @@ components:
             downloading, held (found, waiting for room in the client), no_indexer, off (no
             searches per hour), no_room (library below its free-space reserve), not_planned (just
             added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it
-            is unmonitored or complete.
-          enum: [not_wanted, downloading, held, no_indexer, off, no_room, not_planned, waiting_for_release, scheduled]
+            is unmonitored or complete. Before no_indexer: peer_acquiring (a paired instance is getting it)
+            and peer_preferred (the pair leaves it to the other instance).
+          enum: [not_wanted, downloading, held, peer_acquiring, peer_preferred, no_indexer, off, no_room, not_planned, waiting_for_release, scheduled]
+        peer_name: { type: string, description: "The paired instance, with the two peer reasons." }
         monitored: { type: boolean }
         required_count:
           type: integer

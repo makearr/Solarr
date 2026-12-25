@@ -10,6 +10,8 @@ const (
 	WhyNotWanted         Why = "not_wanted"
 	WhyDownloading       Why = "downloading"
 	WhyHeld              Why = "held"
+	WhyPeerAcquiring     Why = "peer_acquiring"
+	WhyPeerPreferred     Why = "peer_preferred"
 	WhyNoIndexer         Why = "no_indexer"
 	WhyOff               Why = "off"
 	WhyNoRoom            Why = "no_room"
@@ -25,8 +27,10 @@ type Circumstances struct {
 	Searchable bool
 	InFlight   bool
 	Held       bool
-	Indexers   int
-	PerHour    int
+	// Peer is why the item is left to a paired instance; empty when it is not.
+	Peer     Why
+	Indexers int
+	PerHour  int
 	// NoRoom is a measured library with no headroom (ADR-12).
 	NoRoom bool
 	// Planned is false until the planner has written the item's hunt entry.
@@ -44,6 +48,8 @@ func Explain(c Circumstances, now time.Time) Why {
 		return WhyDownloading
 	case c.Held:
 		return WhyHeld
+	case c.Peer != "":
+		return c.Peer
 	case c.Indexers == 0:
 		return WhyNoIndexer
 	case c.PerHour <= 0:

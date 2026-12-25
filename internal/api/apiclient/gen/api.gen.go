@@ -261,9 +261,6 @@ type FederationFact struct {
 	HasSheet           bool    `json:"has_sheet"`
 	MediaObjectId      int64   `json:"media_object_id"`
 
-	// PreviewExt The picture format of the previews.
-	PreviewExt string `json:"preview_ext"`
-
 	// PreviewVersion 0 when the file has no previews here.
 	PreviewVersion int64  `json:"preview_version"`
 	QuickHash      string `json:"quick_hash"`
@@ -297,6 +294,35 @@ type FederationFileSample struct {
 	SizeBytes int64  `json:"size_bytes"`
 }
 
+// FederationHave defines model for FederationHave.
+type FederationHave struct {
+	Items []FederationHaveItem `json:"items"`
+}
+
+// FederationHaveItem defines model for FederationHaveItem.
+type FederationHaveItem struct {
+	Files []FederationHeldFile `json:"files"`
+
+	// GettingParts Parts of the item on their way there.
+	GettingParts []string `json:"getting_parts"`
+
+	// GettingWhole A download of the whole item is on its way there.
+	GettingWhole bool `json:"getting_whole"`
+}
+
+// FederationHaveRequest defines model for FederationHaveRequest.
+type FederationHaveRequest struct {
+	Items []FederationItem `json:"items"`
+}
+
+// FederationHeldFile defines model for FederationHeldFile.
+type FederationHeldFile struct {
+	MediaObjectId int64    `json:"media_object_id"`
+	Parts         []string `json:"parts"`
+	QuickHash     string   `json:"quick_hash"`
+	Size          int64    `json:"size"`
+}
+
 // FederationHello defines model for FederationHello.
 type FederationHello struct {
 	// AcceptChanges False for an instance other instances may not change.
@@ -317,6 +343,13 @@ type FederationHello struct {
 	// Time The answering clock
 	Time    time.Time `json:"time"`
 	Version string    `json:"version"`
+}
+
+// FederationItem defines model for FederationItem.
+type FederationItem struct {
+	ExternalIds map[string]string `json:"external_ids"`
+	MediaRef    string            `json:"media_ref"`
+	MediaType   string            `json:"media_type"`
 }
 
 // FederationLibraries defines model for FederationLibraries.
@@ -630,6 +663,9 @@ type PutErrandFileParams struct {
 // LookupFederationFactsJSONRequestBody defines body for LookupFederationFacts for application/json ContentType.
 type LookupFederationFactsJSONRequestBody = FederationFactsRequest
 
+// LookupFederationHaveJSONRequestBody defines body for LookupFederationHave for application/json ContentType.
+type LookupFederationHaveJSONRequestBody = FederationHaveRequest
+
 // OfferFederationPairingJSONRequestBody defines body for OfferFederationPairing for application/json ContentType.
 type OfferFederationPairingJSONRequestBody = FederationOffer
 
@@ -749,6 +785,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /federation/facts (the `LookupFederationFacts` operationId).
 	LookupFederationFacts(ctx context.Context, body LookupFederationFactsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LookupFederationHaveWithBody What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /federation/have (the `LookupFederationHave` operationId).
+	LookupFederationHaveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LookupFederationHave What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /federation/have (the `LookupFederationHave` operationId).
+	LookupFederationHave(ctx context.Context, body LookupFederationHaveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetFederationHello Who answers, and which wire version it speaks. The first call of a node or another instance.
 	//
@@ -975,6 +1025,40 @@ func (c *Client) LookupFederationFactsWithBody(ctx context.Context, contentType 
 // Corresponds with POST /federation/facts (the `LookupFederationFacts` operationId).
 func (c *Client) LookupFederationFacts(ctx context.Context, body LookupFederationFactsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewLookupFederationFactsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LookupFederationHaveWithBody What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /federation/have (the `LookupFederationHave` operationId).
+func (c *Client) LookupFederationHaveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLookupFederationHaveRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LookupFederationHave What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /federation/have (the `LookupFederationHave` operationId).
+func (c *Client) LookupFederationHave(ctx context.Context, body LookupFederationHaveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLookupFederationHaveRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1508,6 +1592,46 @@ func NewLookupFederationFactsRequestWithBody(server string, contentType string, 
 	}
 
 	operationPath := "/federation/facts"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewLookupFederationHaveRequest calls the generic LookupFederationHave builder with application/json body
+func NewLookupFederationHaveRequest(server string, body LookupFederationHaveJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewLookupFederationHaveRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewLookupFederationHaveRequestWithBody constructs an http.Request for the LookupFederationHave method, with any body, and a specified content type
+func NewLookupFederationHaveRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/have"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2438,6 +2562,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /federation/facts (the `LookupFederationFacts` operationId).
 	LookupFederationFactsWithResponse(ctx context.Context, body LookupFederationFactsJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupFederationFactsResponse, error)
 
+	// LookupFederationHaveWithBodyWithResponse What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /federation/have (the `LookupFederationHave` operationId).
+	LookupFederationHaveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LookupFederationHaveResponse, error)
+
+	// LookupFederationHaveWithResponse What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /federation/have (the `LookupFederationHave` operationId).
+	LookupFederationHaveWithResponse(ctx context.Context, body LookupFederationHaveJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupFederationHaveResponse, error)
+
 	// GetFederationHelloWithResponse Who answers, and which wire version it speaks. The first call of a node or another instance.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -2746,6 +2884,68 @@ func (r LookupFederationFactsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r LookupFederationFactsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LookupFederationHaveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FederationHave
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r LookupFederationHaveResponse) GetJSON200() *FederationHave {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r LookupFederationHaveResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r LookupFederationHaveResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r LookupFederationHaveResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r LookupFederationHaveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LookupFederationHaveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LookupFederationHaveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LookupFederationHaveResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3997,6 +4197,32 @@ func (c *ClientWithResponses) LookupFederationFactsWithResponse(ctx context.Cont
 	return ParseLookupFederationFactsResponse(rsp)
 }
 
+// LookupFederationHaveWithBodyWithResponse What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /federation/have (the `LookupFederationHave` operationId).
+func (c *ClientWithResponses) LookupFederationHaveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LookupFederationHaveResponse, error) {
+	rsp, err := c.LookupFederationHaveWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLookupFederationHaveResponse(rsp)
+}
+
+// LookupFederationHaveWithResponse What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /federation/have (the `LookupFederationHave` operationId).
+func (c *ClientWithResponses) LookupFederationHaveWithResponse(ctx context.Context, body LookupFederationHaveJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupFederationHaveResponse, error) {
+	rsp, err := c.LookupFederationHave(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLookupFederationHaveResponse(rsp)
+}
+
 // GetFederationHelloWithResponse Who answers, and which wire version it speaks. The first call of a node or another instance.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -4426,6 +4652,53 @@ func ParseLookupFederationFactsResponse(rsp *http.Response) (*LookupFederationFa
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest FederationFacts
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLookupFederationHaveResponse parses an HTTP response from a LookupFederationHaveWithResponse call
+func ParseLookupFederationHaveResponse(rsp *http.Response) (*LookupFederationHaveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LookupFederationHaveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FederationHave
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

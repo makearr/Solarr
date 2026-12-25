@@ -875,6 +875,7 @@ func New(config Config) (*Server, error) {
 			secured.Get("/federation/metadata", wrapped.GetFederationMetadata)
 			secured.Get("/federation/libraries", server.ListFederationLibraries)
 			secured.Post("/federation/facts", wrapped.LookupFederationFacts)
+			secured.Post("/federation/have", wrapped.LookupFederationHave)
 			secured.Get("/federation/previews/{id}/{kind}", wrapped.GetFederationPreview)
 			secured.Get("/federation/libraries/{id}/sample", wrapped.SampleFederationLibrary)
 			secured.Get("/peers", server.ListPeers)

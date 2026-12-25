@@ -708,6 +708,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/federation/have": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What this instance has of these items, or is getting, in the libraries the calling instance's key reads. */
+        post: operations["lookupFederationHave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/federation/facts": {
         parameters: {
             query?: never;
@@ -11574,6 +11591,34 @@ export interface components {
             /** @description A federation key of the offering instance. */
             key: string;
         };
+        FederationItem: {
+            media_type: string;
+            external_ids: {
+                [key: string]: string;
+            };
+            media_ref: string;
+        };
+        FederationHaveRequest: {
+            items: components["schemas"]["FederationItem"][];
+        };
+        FederationHeldFile: {
+            /** Format: int64 */
+            media_object_id: number;
+            /** Format: int64 */
+            size: number;
+            quick_hash: string;
+            parts: string[];
+        };
+        FederationHaveItem: {
+            files: components["schemas"]["FederationHeldFile"][];
+            /** @description A download of the whole item is on its way there. */
+            getting_whole: boolean;
+            /** @description Parts of the item on their way there. */
+            getting_parts: string[];
+        };
+        FederationHave: {
+            items: components["schemas"]["FederationHaveItem"][];
+        };
         FederationFileKey: {
             /** Format: int64 */
             size: number;
@@ -11606,8 +11651,6 @@ export interface components {
             preview_version: number;
             has_frame: boolean;
             has_sheet: boolean;
-            /** @description The picture format of the previews. */
-            preview_ext: string;
         };
         FederationFacts: {
             facts: components["schemas"]["FederationFact"][];
@@ -12637,6 +12680,8 @@ export interface components {
             sent?: components["schemas"]["Acquisition"];
             /** @description A download for the album was on its way, so nothing was searched. */
             already_downloading: boolean;
+            /** @description A paired instance has it or is getting it, so nothing was sent here. */
+            peer_wait?: boolean;
             /** @description The best release waits for room: its client already holds as many of Solarr's downloads as it may (ADR-57), and it goes when one finishes. */
             held?: boolean;
             /** @description Releases the download client declined before one was taken (or none was), each passed over for the next best. */
@@ -15290,10 +15335,12 @@ export interface components {
              */
             next_search_at?: number;
             /**
-             * @description Why the album is or is not searched on its own (F2), for an album only: the first of downloading, held (found, waiting for room in the client), no_indexer, off (no searches per hour), no_room (library below its free-space reserve), not_planned (just added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it is unmonitored or complete.
+             * @description Why the album is or is not searched on its own (F2), for an album only: the first of downloading, held (found, waiting for room in the client), no_indexer, off (no searches per hour), no_room (library below its free-space reserve), not_planned (just added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it is unmonitored or complete. Before no_indexer: peer_acquiring (a paired instance is getting it) and peer_preferred (the pair leaves it to the other instance).
              * @enum {string}
              */
-            automatic_search?: "not_wanted" | "downloading" | "held" | "no_indexer" | "off" | "no_room" | "not_planned" | "waiting_for_release" | "scheduled";
+            automatic_search?: "not_wanted" | "downloading" | "held" | "peer_acquiring" | "peer_preferred" | "no_indexer" | "off" | "no_room" | "not_planned" | "waiting_for_release" | "scheduled";
+            /** @description The paired instance, with the two peer reasons. */
+            peer_name?: string;
             monitored: boolean;
             /**
              * Format: int64
@@ -19265,6 +19312,33 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    lookupFederationHave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FederationHaveRequest"];
+            };
+        };
+        responses: {
+            /** @description One answer per item asked, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationHave"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     lookupFederationFacts: {

@@ -75,3 +75,12 @@ What a peer does not know is made here as before, and a peer that is off or slow
 The technical details of a file (codecs, resolution, tracks) are always read locally: that reads only the file's header.
 
 The answering instance tells only about files in libraries the calling instance's key may read.
+
+## Not downloading twice
+
+Before Solarr searches the indexers for a wanted item on its own, it asks every online instance that shares files what
+it has of it and what it is getting. While another instance downloads the whole item, it is not searched here; the
+item's page says which instance. Just before a release is sent to a download client they are asked once more, and when
+both started the same one at the same moment, the instance whose id sorts lower goes on.
+
+An instance that is off or slow is not waited for. A search you start yourself is never held back.

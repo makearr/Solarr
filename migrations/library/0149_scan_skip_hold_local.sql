@@ -717,3 +717,11 @@ WHEN OLD.category_id <> NEW.category_id OR OLD.work_id <> NEW.work_id BEGIN
   UPDATE work_field SET place = (SELECT v.place FROM work_field_place v WHERE v.work_id = work_field.work_id AND v.field = work_field.field AND v.provider = work_field.provider)
   WHERE work_id IN (OLD.work_id, NEW.work_id);
 END;
+
+-- Why a wanted item is left to a paired instance for now; reason_peer is who.
+CREATE TABLE peer_wait (
+  desired_item_id INTEGER PRIMARY KEY REFERENCES desired_item(id) ON DELETE CASCADE,
+  peer_id         INTEGER NOT NULL,
+  reason          TEXT    NOT NULL CHECK (reason IN ('peer_acquiring', 'peer_preferred')),
+  since           INTEGER NOT NULL
+);

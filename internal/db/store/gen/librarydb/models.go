@@ -904,6 +904,13 @@ type PartCoverage struct {
 	Source         string
 }
 
+type PeerWait struct {
+	DesiredItemID int64
+	PeerID        int64
+	Reason        string
+	Since         int64
+}
+
 type PeerWork struct {
 	PeerID     int64
 	PeerWorkID int64

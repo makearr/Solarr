@@ -65,7 +65,7 @@ func (p *process) newFederation() *federation.Service {
 			}
 			return instancelink.CachedAnswer{Source: entry.Source, Body: entry.Body, FetchedAt: entry.FetchedAt}, true
 		},
-		Catalog:     federationCatalog{library.NewPeers(p.library)},
+		Catalog:     federationCatalog{library.NewPeers(p.library), library.NewAcquisitions(p.library)},
 		FS:          p.fsys,
 		Hash:        library.QuickHash,
 		Providers:   p.askedProviders,

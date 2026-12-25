@@ -33,6 +33,11 @@ func (a Automatic) Run(
 	if held, err := a.aboveRating(ctx, itemID, origin); err != nil || held {
 		return Best{AboveRating: held}, err
 	}
+	if peers := a.Dispatch.Peers; peers != nil && origin != GrabUser {
+		if wait, err := peers.Ask(ctx, itemID); err != nil || wait {
+			return Best{PeerWait: wait}, err
+		}
+	}
 	decisions, err := search(ctx)
 	if err != nil {
 		return Best{}, err

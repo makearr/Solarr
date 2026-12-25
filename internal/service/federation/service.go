@@ -45,6 +45,7 @@ type Remote interface {
 	Metadata(ctx context.Context, kind, externalID string) (instancelink.CachedAnswer, bool, error)
 	Facts(ctx context.Context, keys []instancelink.FileKey) ([]instancelink.FileFact, error)
 	Preview(ctx context.Context, mediaObjectID int64, kind string) ([]byte, string, bool, error)
+	Have(ctx context.Context, items []instancelink.Item) ([]instancelink.Having, error)
 }
 
 // Dialing is one way to reach a peer.
@@ -96,6 +97,7 @@ type Service struct {
 	detected map[int64]instancelink.Detection
 	// fetching counts the provider requests in flight by key, and borrowed what peers answered of this instance's questions.
 	fetching map[string]int
+	claimed  claims
 	borrowed map[int64]Borrowing
 	clients  map[clientKey]Remote
 }

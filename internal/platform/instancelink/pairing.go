@@ -99,3 +99,24 @@ type FileFact struct {
 	PreviewVersion                        int64
 	HasFrame, HasSheet                    bool
 }
+
+// Item is a wanted item as one instance asks another about it.
+type Item struct {
+	MediaType   string
+	ExternalIDs map[string]string
+	MediaRef    string
+}
+
+// HeldFile is a file of an item and the parts it holds.
+type HeldFile struct {
+	MediaObjectID int64
+	FileKey
+	Parts []string
+}
+
+// Having is what an instance has of one item and is getting of it.
+type Having struct {
+	Files        []HeldFile
+	GettingWhole bool
+	GettingParts []string
+}

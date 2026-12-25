@@ -5392,6 +5392,8 @@ const (
 	WantedAutomaticSearchNotPlanned        WantedAutomaticSearch = "not_planned"
 	WantedAutomaticSearchNotWanted         WantedAutomaticSearch = "not_wanted"
 	WantedAutomaticSearchOff               WantedAutomaticSearch = "off"
+	WantedAutomaticSearchPeerAcquiring     WantedAutomaticSearch = "peer_acquiring"
+	WantedAutomaticSearchPeerPreferred     WantedAutomaticSearch = "peer_preferred"
 	WantedAutomaticSearchScheduled         WantedAutomaticSearch = "scheduled"
 	WantedAutomaticSearchWaitingForRelease WantedAutomaticSearch = "waiting_for_release"
 )
@@ -5412,6 +5414,10 @@ func (e WantedAutomaticSearch) Valid() bool {
 	case WantedAutomaticSearchNotWanted:
 		return true
 	case WantedAutomaticSearchOff:
+		return true
+	case WantedAutomaticSearchPeerAcquiring:
+		return true
+	case WantedAutomaticSearchPeerPreferred:
 		return true
 	case WantedAutomaticSearchScheduled:
 		return true
@@ -9014,9 +9020,6 @@ type FederationFact struct {
 	HasSheet           bool    `json:"has_sheet"`
 	MediaObjectId      int64   `json:"media_object_id"`
 
-	// PreviewExt The picture format of the previews.
-	PreviewExt string `json:"preview_ext"`
-
 	// PreviewVersion 0 when the file has no previews here.
 	PreviewVersion int64  `json:"preview_version"`
 	QuickHash      string `json:"quick_hash"`
@@ -9050,6 +9053,35 @@ type FederationFileSample struct {
 	SizeBytes int64  `json:"size_bytes"`
 }
 
+// FederationHave defines model for FederationHave.
+type FederationHave struct {
+	Items []FederationHaveItem `json:"items"`
+}
+
+// FederationHaveItem defines model for FederationHaveItem.
+type FederationHaveItem struct {
+	Files []FederationHeldFile `json:"files"`
+
+	// GettingParts Parts of the item on their way there.
+	GettingParts []string `json:"getting_parts"`
+
+	// GettingWhole A download of the whole item is on its way there.
+	GettingWhole bool `json:"getting_whole"`
+}
+
+// FederationHaveRequest defines model for FederationHaveRequest.
+type FederationHaveRequest struct {
+	Items []FederationItem `json:"items"`
+}
+
+// FederationHeldFile defines model for FederationHeldFile.
+type FederationHeldFile struct {
+	MediaObjectId int64    `json:"media_object_id"`
+	Parts         []string `json:"parts"`
+	QuickHash     string   `json:"quick_hash"`
+	Size          int64    `json:"size"`
+}
+
 // FederationHello defines model for FederationHello.
 type FederationHello struct {
 	// AcceptChanges False for an instance other instances may not change.
@@ -9070,6 +9102,13 @@ type FederationHello struct {
 	// Time The answering clock
 	Time    time.Time `json:"time"`
 	Version string    `json:"version"`
+}
+
+// FederationItem defines model for FederationItem.
+type FederationItem struct {
+	ExternalIds map[string]string `json:"external_ids"`
+	MediaRef    string            `json:"media_ref"`
+	MediaType   string            `json:"media_type"`
 }
 
 // FederationLibraries defines model for FederationLibraries.
@@ -9664,6 +9703,9 @@ type GrabResult struct {
 
 	// Held The best release waits for room: its client already holds as many of Solarr's downloads as it may (ADR-57), and it goes when one finishes.
 	Held *bool `json:"held,omitempty"`
+
+	// PeerWait A paired instance has it or is getting it, so nothing was sent here.
+	PeerWait *bool `json:"peer_wait,omitempty"`
 
 	// Refused Releases the download client declined before one was taken (or none was), each passed over for the next best.
 	Refused *int `json:"refused,omitempty"`
@@ -15864,7 +15906,7 @@ type VideoHashing struct {
 
 // Wanted The work's own album-level SET desired_item (section 19.6) -- what makes "9 of 12 tracks" a fact rather than on_disk's coarse badge.
 type Wanted struct {
-	// AutomaticSearch Why the album is or is not searched on its own (F2), for an album only: the first of downloading, held (found, waiting for room in the client), no_indexer, off (no searches per hour), no_room (library below its free-space reserve), not_planned (just added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it is unmonitored or complete.
+	// AutomaticSearch Why the album is or is not searched on its own (F2), for an album only: the first of downloading, held (found, waiting for room in the client), no_indexer, off (no searches per hour), no_room (library below its free-space reserve), not_planned (just added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it is unmonitored or complete. Before no_indexer: peer_acquiring (a paired instance is getting it) and peer_preferred (the pair leaves it to the other instance).
 	AutomaticSearch *WantedAutomaticSearch `json:"automatic_search,omitempty"`
 	Id              int64                  `json:"id"`
 
@@ -15874,7 +15916,10 @@ type Wanted struct {
 
 	// NextSearchAt Unix seconds from when the automatic search may search this album again; absent when it will not (see automatic_search). Searched at the first hunt run after it, budget allowing.
 	NextSearchAt *int64 `json:"next_search_at,omitempty"`
-	PresentCount int64  `json:"present_count"`
+
+	// PeerName The paired instance, with the two peer reasons.
+	PeerName     *string `json:"peer_name,omitempty"`
+	PresentCount int64   `json:"present_count"`
 
 	// RequiredCount Null until a tracklist has been enriched -- never a guessed zero.
 	RequiredCount *int64 `json:"required_count"`
@@ -15884,7 +15929,7 @@ type Wanted struct {
 	State       WantedState `json:"state"`
 }
 
-// WantedAutomaticSearch Why the album is or is not searched on its own (F2), for an album only: the first of downloading, held (found, waiting for room in the client), no_indexer, off (no searches per hour), no_room (library below its free-space reserve), not_planned (just added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it is unmonitored or complete.
+// WantedAutomaticSearch Why the album is or is not searched on its own (F2), for an album only: the first of downloading, held (found, waiting for room in the client), no_indexer, off (no searches per hour), no_room (library below its free-space reserve), not_planned (just added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it is unmonitored or complete. Before no_indexer: peer_acquiring (a paired instance is getting it) and peer_preferred (the pair leaves it to the other instance).
 type WantedAutomaticSearch string
 
 // WantedState defines model for Wanted.State.
@@ -18583,6 +18628,9 @@ type UpdateExclusionPatternJSONRequestBody = ExclusionPatternWrite
 // LookupFederationFactsJSONRequestBody defines body for LookupFederationFacts for application/json ContentType.
 type LookupFederationFactsJSONRequestBody = FederationFactsRequest
 
+// LookupFederationHaveJSONRequestBody defines body for LookupFederationHave for application/json ContentType.
+type LookupFederationHaveJSONRequestBody = FederationHaveRequest
+
 // OfferFederationPairingJSONRequestBody defines body for OfferFederationPairing for application/json ContentType.
 type OfferFederationPairingJSONRequestBody = FederationOffer
 
@@ -19548,6 +19596,9 @@ type ServerInterface interface {
 	// LookupFederationFacts What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
 	// (POST /federation/facts)
 	LookupFederationFacts(w http.ResponseWriter, r *http.Request)
+	// LookupFederationHave What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
+	// (POST /federation/have)
+	LookupFederationHave(w http.ResponseWriter, r *http.Request)
 	// GetFederationHello Who answers, and which wire version it speaks. The first call of a node or another instance.
 	// (GET /federation/hello)
 	GetFederationHello(w http.ResponseWriter, r *http.Request)
@@ -21842,6 +21893,12 @@ func (_ Unimplemented) AcceptFederationPairing(w http.ResponseWriter, r *http.Re
 // LookupFederationFacts What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
 // (POST /federation/facts)
 func (_ Unimplemented) LookupFederationFacts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LookupFederationHave What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
+// (POST /federation/have)
+func (_ Unimplemented) LookupFederationHave(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28451,6 +28508,20 @@ func (siw *ServerInterfaceWrapper) LookupFederationFacts(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.LookupFederationFacts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LookupFederationHave operation middleware
+func (siw *ServerInterfaceWrapper) LookupFederationHave(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LookupFederationHave(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42444,6 +42515,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/federation/metadata", wrapper.GetFederationMetadata)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/federation/have", wrapper.LookupFederationHave)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/federation/facts", wrapper.LookupFederationFacts)

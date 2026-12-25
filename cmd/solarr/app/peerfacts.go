@@ -15,7 +15,10 @@ import (
 )
 
 // federationCatalog is what the library tells paired instances.
-type federationCatalog struct{ library.Peers }
+type federationCatalog struct {
+	library.Peers
+	acquisitions library.Acquisitions
+}
 
 // Facts implements federation.Catalog.
 func (c federationCatalog) Facts(ctx context.Context, keys []instancelink.FileKey, rootFolderIDs []int64) ([]instancelink.FileFact, error) {

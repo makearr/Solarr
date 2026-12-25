@@ -249,12 +249,25 @@ func (p *process) searchStatus(ctx context.Context, itemID int64) (apiserver.Wan
 	snapshot := p.cache.Snapshot()
 	room, measured := snapshot.AcquisitionHeadroom(item.CategoryID)
 	now := clock.NewSystem().Now()
+	peerID, peerReason, _, waiting, err := library.NewPeers(p.library).Waiting(ctx, itemID)
+	if err != nil {
+		return apiserver.WantedRow{}, err
+	}
+	var peerWhy plan.Why
+	var peerName string
+	// A wait for a pairing that is gone says nothing.
+	if peer, found := snapshot.Peer(peerID); waiting && found {
+		peerWhy, peerName = plan.Why(peerReason), peer.Name
+	}
 	why := plan.Explain(plan.Circumstances{
 		Monitored: item.Monitored == 1, State: item.State, Searchable: plan.SearchedOnItsOwn(item.SatisfactionKind),
-		InFlight: inFlight, Held: held, Indexers: enabled, PerHour: int(*snapshot.PrioritySettings().SearchesPerHour),
+		InFlight: inFlight, Held: held, Peer: peerWhy, Indexers: enabled, PerHour: int(*snapshot.PrioritySettings().SearchesPerHour),
 		NoRoom: measured && room <= 0, Planned: planned && entry.EligibleAfter != plan.Never, ReleaseDate: entry.ReleaseDate,
 	}, now)
 	status := apiserver.WantedRow{LastSearchedAt: entry.LastSearchedAt, SearchCount: entry.SearchCount, AutomaticSearch: string(why)}
+	if why == peerWhy {
+		status.PeerName = peerName
+	}
 	if why == plan.WhyScheduled || why == plan.WhyWaitingForRelease {
 		// A search the planner has not replanned since still counts toward the backoff.
 		status.NextSearchAt = max(entry.EligibleAfter, plan.RetryAfter(entry.LastSearchedAt, entry.SearchCount, entry.AfterFailure), now.Unix())

@@ -21,6 +21,24 @@ func (q *Queries) CountLibraryWorks(ctx context.Context, categoryID int64) (int6
 	return total, err
 }
 
+const deletePeerWait = `-- name: DeletePeerWait :exec
+DELETE FROM peer_wait WHERE desired_item_id = ?
+`
+
+func (q *Queries) DeletePeerWait(ctx context.Context, desiredItemID int64) error {
+	_, err := q.db.ExecContext(ctx, deletePeerWait, desiredItemID)
+	return err
+}
+
+const deletePeerWaitsOfPeer = `-- name: DeletePeerWaitsOfPeer :exec
+DELETE FROM peer_wait WHERE peer_id = ?
+`
+
+func (q *Queries) DeletePeerWaitsOfPeer(ctx context.Context, peerID int64) error {
+	_, err := q.db.ExecContext(ctx, deletePeerWaitsOfPeer, peerID)
+	return err
+}
+
 const deletePeerWorks = `-- name: DeletePeerWorks :execrows
 
 DELETE FROM peer_work WHERE (peer_id, peer_work_id) IN
@@ -39,6 +57,22 @@ func (q *Queries) DeletePeerWorks(ctx context.Context, arg DeletePeerWorksParams
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const getPeerWait = `-- name: GetPeerWait :one
+SELECT desired_item_id, peer_id, reason, since FROM peer_wait WHERE desired_item_id = ?
+`
+
+func (q *Queries) GetPeerWait(ctx context.Context, desiredItemID int64) (PeerWait, error) {
+	row := q.db.QueryRowContext(ctx, getPeerWait, desiredItemID)
+	var i PeerWait
+	err := row.Scan(
+		&i.DesiredItemID,
+		&i.PeerID,
+		&i.Reason,
+		&i.Since,
+	)
+	return i, err
 }
 
 const listFileFacts = `-- name: ListFileFacts :many
@@ -194,4 +228,166 @@ func (q *Queries) ListLibraryWorkIDs(ctx context.Context, categoryID int64) ([]i
 		return nil, err
 	}
 	return items, nil
+}
+
+const listPeerItemFiles = `-- name: ListPeerItemFiles :many
+SELECT o.id, o.size_bytes, o.quick_hash, f.media_ref
+FROM desired_item_file f
+JOIN media_object o ON o.id = f.media_object_id
+WHERE f.desired_item_id = ?1 AND f.role = 'primary'
+  AND EXISTS (SELECT 1 FROM library_path lp WHERE lp.media_object_id = o.id AND lp.missing_since IS NULL)
+ORDER BY o.id, f.media_ref
+`
+
+type ListPeerItemFilesRow struct {
+	ID        int64
+	SizeBytes int64
+	QuickHash string
+	MediaRef  string
+}
+
+func (q *Queries) ListPeerItemFiles(ctx context.Context, desiredItemID int64) ([]ListPeerItemFilesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPeerItemFiles, desiredItemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPeerItemFilesRow{}
+	for rows.Next() {
+		var i ListPeerItemFilesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SizeBytes,
+			&i.QuickHash,
+			&i.MediaRef,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPeerItems = `-- name: ListPeerItems :many
+SELECT id FROM desired_item
+WHERE work_id = ?1 AND media_ref = ?2 AND category_id IN (SELECT value FROM json_each(?3))
+`
+
+type ListPeerItemsParams struct {
+	WorkID      int64
+	MediaRef    string
+	CategoryIds any
+}
+
+func (q *Queries) ListPeerItems(ctx context.Context, arg ListPeerItemsParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listPeerItems, arg.WorkID, arg.MediaRef, arg.CategoryIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkExternalIDsByType = `-- name: ListWorkExternalIDsByType :many
+SELECT e.work_id FROM work_external_id e JOIN work w ON w.id = e.work_id
+WHERE e.provider = ?1 AND e.external_id = ?2 AND w.media_type = ?3
+`
+
+type ListWorkExternalIDsByTypeParams struct {
+	Provider   string
+	ExternalID string
+	MediaType  string
+}
+
+func (q *Queries) ListWorkExternalIDsByType(ctx context.Context, arg ListWorkExternalIDsByTypeParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkExternalIDsByType, arg.Provider, arg.ExternalID, arg.MediaType)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var work_id int64
+		if err := rows.Scan(&work_id); err != nil {
+			return nil, err
+		}
+		items = append(items, work_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const peerWantedItem = `-- name: PeerWantedItem :one
+SELECT w.media_type, d.work_id, d.media_ref, d.category_id, d.state FROM desired_item d JOIN work w ON w.id = d.work_id WHERE d.id = ?
+`
+
+type PeerWantedItemRow struct {
+	MediaType  string
+	WorkID     int64
+	MediaRef   string
+	CategoryID int64
+	State      string
+}
+
+// The work and part of a wanted item, as paired instances are asked about it.
+func (q *Queries) PeerWantedItem(ctx context.Context, id int64) (PeerWantedItemRow, error) {
+	row := q.db.QueryRowContext(ctx, peerWantedItem, id)
+	var i PeerWantedItemRow
+	err := row.Scan(
+		&i.MediaType,
+		&i.WorkID,
+		&i.MediaRef,
+		&i.CategoryID,
+		&i.State,
+	)
+	return i, err
+}
+
+const setPeerWait = `-- name: SetPeerWait :exec
+INSERT INTO peer_wait (desired_item_id, peer_id, reason, since) VALUES (?, ?, ?, ?)
+ON CONFLICT (desired_item_id) DO UPDATE SET
+  since = CASE WHEN peer_wait.peer_id = excluded.peer_id AND peer_wait.reason = excluded.reason THEN peer_wait.since ELSE excluded.since END,
+  peer_id = excluded.peer_id, reason = excluded.reason
+`
+
+type SetPeerWaitParams struct {
+	DesiredItemID int64
+	PeerID        int64
+	Reason        string
+	Since         int64
+}
+
+func (q *Queries) SetPeerWait(ctx context.Context, arg SetPeerWaitParams) error {
+	_, err := q.db.ExecContext(ctx, setPeerWait,
+		arg.DesiredItemID,
+		arg.PeerID,
+		arg.Reason,
+		arg.Since,
+	)
+	return err
 }

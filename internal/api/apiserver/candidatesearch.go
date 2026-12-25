@@ -401,6 +401,8 @@ type GrabResult struct {
 	AlreadyDownloading bool
 	Held               bool
 	Refused            int
+	// PeerWait means a paired instance has it or is getting it.
+	PeerWait bool
 }
 
 func (s *Server) routeGrabWork(w http.ResponseWriter, r *http.Request) {
@@ -430,7 +432,7 @@ func (s *Server) grabWork(w http.ResponseWriter, r *http.Request, id int64, scop
 		return
 	}
 	view := gen.GrabResult{
-		Found: result.Found, AlreadyDownloading: result.AlreadyDownloading, Held: &result.Held, Refused: &result.Refused,
+		Found: result.Found, AlreadyDownloading: result.AlreadyDownloading, Held: &result.Held, Refused: &result.Refused, PeerWait: &result.PeerWait,
 	}
 	if result.Sent != nil {
 		sent := acquisitionView(*result.Sent)

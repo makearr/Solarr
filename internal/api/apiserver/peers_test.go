@@ -301,6 +301,25 @@ func TestPeerFoldersAndLibraries(t *testing.T) {
 		t.Errorf("a missing preview: found %v, online %v", ok, here.service.Online(peerID))
 	}
 
+	// What the peer has and is getting, with a release it is about to send counted as getting.
+	options := here.peer(t)
+	options.FetchFiles = true
+	if err := here.cache.SetPeerOptions(t.Context(), options); err != nil {
+		t.Fatal(err)
+	}
+	release := there.service.Claim(11, []string{"s01e03"})
+	item := instancelink.Item{MediaType: "tv", ExternalIDs: map[string]string{"tmdb": "1"}, MediaRef: ""}
+	want1 := []federation.PeerHaving{{PeerID: peerID, InstanceID: "there", Having: instancelink.Having{
+		Files:        []instancelink.HeldFile{{MediaObjectID: 1, FileKey: instancelink.FileKey{Size: 7, QuickHash: "aa"}, Parts: []string{"s01e01"}}},
+		GettingParts: []string{"s01e02", "s01e03"}}}}
+	if got := here.service.AskHave(t.Context(), item); !reflect.DeepEqual(got, want1) {
+		t.Errorf("having = %+v", got)
+	}
+	release()
+	if got := here.service.AskHave(t.Context(), item); len(got) != 1 || !reflect.DeepEqual(got[0].GettingParts, []string{"s01e02"}) {
+		t.Errorf("after the claim = %+v", got)
+	}
+
 	// Switched off on the answering side, nothing is told.
 	paired := there.peer(t)
 	paired.ShareFacts = false
@@ -331,6 +350,13 @@ func (fakeCatalog) Facts(_ context.Context, keys []instancelink.FileKey, roots [
 		facts[at] = instancelink.FileFact{FileKey: key, MediaObjectID: int64(at + 1), StashPhash: &phash, Fingerprint: []byte{1, 2}, StashPhashVersion: 1}
 	}
 	return facts, nil
+}
+func (fakeCatalog) Having(_ context.Context, item instancelink.Item, categories []int64) (instancelink.Having, []int64, error) {
+	if len(categories) == 0 || item.ExternalIDs["tmdb"] != "1" {
+		return instancelink.Having{}, nil, nil
+	}
+	return instancelink.Having{Files: []instancelink.HeldFile{{MediaObjectID: 1, FileKey: instancelink.FileKey{Size: 7, QuickHash: "aa"}, Parts: []string{"s01e01"}}},
+		GettingParts: []string{"s01e02"}}, []int64{11}, nil
 }
 func (fakeCatalog) LibrariesHolding(_ context.Context, works []map[string]string) ([][]int64, error) {
 	return make([][]int64, len(works)), nil
