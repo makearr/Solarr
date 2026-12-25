@@ -182,7 +182,9 @@ type process struct {
 	toolsOnce sync.Once
 	tools     map[string]string
 	// federation is this instance's side of its pairings; nil until startServer builds it.
-	federation  *federation.Service
+	federation *federation.Service
+	// peerAsked is, per linked pair, the last lacking item the peer was asked about again.
+	peerAsked   sync.Map
 	peerNotices peerNotices
 	// sweeping is which node walks which root folder.
 	sweeping sync.Map

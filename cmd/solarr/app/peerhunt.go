@@ -155,6 +155,10 @@ func (h peerHunt) fetch(ctx context.Context, itemID int64, answers []federation.
 	if err != nil || (item.State != string(model.ItemStateMissing) && item.State != string(model.ItemStatePartial)) {
 		return 0, false, err
 	}
+	// Without a folder nothing can be staged: asked again once the library has one.
+	if _, found := h.p.stagingRoot(item.CategoryID); !found {
+		return 0, false, nil
+	}
 	own, err := store.ItemFiles(ctx, itemID)
 	if err != nil {
 		return 0, false, err

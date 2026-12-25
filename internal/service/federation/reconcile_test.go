@@ -18,6 +18,10 @@ func TestPlanWork(t *testing.T) {
 		"declined":              {Local{HasIDs: true, Declined: true}, SyncDeclined},
 		"added again by hand":   {Local{HasIDs: true, Declined: true, Seen: true, Held: []int64{3}}, SyncUpdate},
 		"nothing to know it by": {Local{}, SyncNoIDs},
+		"in another library":    {Local{HasIDs: true, Elsewhere: []int64{1}}, SyncElsewhere},
+		"copied from another":   {Local{HasIDs: true, Elsewhere: []int64{1}, Copy: true, Seen: true, Declined: true}, SyncAdd},
+		"two elsewhere":         {Local{HasIDs: true, Elsewhere: []int64{1, 2}, Copy: true}, SyncAmbiguous},
+		"copy, removed here":    {Local{HasIDs: true, Elsewhere: []int64{1}, Copy: true, Removed: true}, SyncDeclined},
 	} {
 		if got := PlanWork(one.local); got != one.want {
 			t.Errorf("%s: %s", name, got)

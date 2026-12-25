@@ -151,6 +151,17 @@ func (p Peers) ItemsOfWork(ctx context.Context, workID, categoryID int64) ([]int
 	return ids, nil
 }
 
+// ItemsToAskAgain pages the items of a library paired with a peer that still lack files and have none on the way.
+func (p Peers) ItemsToAskAgain(ctx context.Context, peerID, categoryID, afterID, limit int64) ([]int64, error) {
+	ids, err := librarydb.New(p.store.Read()).ListItemsToAskPeersAgain(ctx, librarydb.ListItemsToAskPeersAgainParams{
+		CategoryID: categoryID, PeerID: peerID, AfterID: afterID, Page: limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: items to ask paired instances again: %w", err)
+	}
+	return ids, nil
+}
+
 // PeerWorkLink is what is remembered of one work of a paired instance.
 type PeerWorkLink struct {
 	// WorkID is 0 once the local work is gone.

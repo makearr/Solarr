@@ -79,6 +79,13 @@ FROM peer_fetch WHERE desired_item_id = ? ORDER BY id;
 SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at
 FROM peer_fetch WHERE state IN ('wanted', 'importing') ORDER BY id LIMIT sqlc.arg(page);
 
+-- Items of works paired with a peer that still lack files, none of them on its way or refused.
+-- name: ListItemsToAskPeersAgain :many
+SELECT DISTINCT d.id FROM peer_work p JOIN desired_item d ON d.work_id = p.work_id AND d.category_id = sqlc.arg(category_id)
+WHERE p.peer_id = sqlc.arg(peer_id) AND p.declined_at IS NULL AND d.state IN ('MISSING', 'PARTIAL') AND d.id > sqlc.arg(after_id)
+  AND NOT EXISTS (SELECT 1 FROM peer_fetch f WHERE f.desired_item_id = d.id AND f.state <> 'done')
+ORDER BY d.id LIMIT sqlc.arg(page);
+
 -- name: ListItemsWithImportingFetches :many
 SELECT DISTINCT desired_item_id FROM peer_fetch WHERE state = 'importing' AND desired_item_id > sqlc.arg(after_id) ORDER BY desired_item_id LIMIT sqlc.arg(page);
 

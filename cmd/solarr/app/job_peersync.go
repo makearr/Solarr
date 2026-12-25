@@ -104,6 +104,25 @@ func (s peerSync) run(ctx context.Context, after int64, moved func(int64) error)
 	}
 }
 
+// askAgainPage is how many lacking items one pass asks the peer about again.
+const askAgainPage = 200
+
+// askAgain goes round the items the peer had nothing for when last asked: nothing may change there once it has the file.
+func (s peerSync) askAgain(ctx context.Context, after int64) (int64, error) {
+	if s.took == nil {
+		return 0, nil
+	}
+	items, err := s.store.ItemsToAskAgain(ctx, s.link.PeerID, s.link.CategoryID, after, askAgainPage)
+	if err != nil || len(items) == 0 {
+		return 0, err
+	}
+	s.took(ctx, items)
+	if len(items) < askAgainPage {
+		return 0, nil
+	}
+	return items[len(items)-1], nil
+}
+
 // work takes over one work; an error stops the pass, so the page is read again.
 func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, counts *federation.SyncCounts) error {
 	if work.MediaType != s.mediaType {
@@ -123,7 +142,14 @@ func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, c
 	}
 	link := library.PeerWorkLink{TheirSeq: seq, TheirMonitored: work.Monitored}
 	var workID int64
-	switch federation.PlanWork(federation.Local{Held: held, Seen: seen, Declined: before.Declined || removed, HasIDs: len(work.ExternalIDs) > 0}) {
+	var elsewhere []int64
+	if len(held) == 0 {
+		elsewhere = all
+	}
+	switch federation.PlanWork(federation.Local{
+		Held: held, Elsewhere: elsewhere, Copy: s.link.Files == settings.PeerFilesAll,
+		Seen: seen, Declined: before.Declined, Removed: removed, HasIDs: len(work.ExternalIDs) > 0,
+	}) {
 	case federation.SyncNoIDs:
 		counts.NoIDs++
 		return nil
@@ -138,6 +164,12 @@ func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, c
 		workID = held[0]
 		// Only a change to monitored over there turns it on here, so switching it off here lasts.
 		if err := s.merge(ctx, workID, work, work.Monitored && !before.TheirMonitored); err != nil {
+			return err
+		}
+		counts.Updated++
+	case federation.SyncElsewhere:
+		workID = elsewhere[0]
+		if err := s.merge(ctx, workID, work, false); err != nil {
 			return err
 		}
 		counts.Updated++
@@ -466,13 +498,22 @@ func (p *process) syncPair(ctx context.Context, peer settings.Peer, link setting
 		return keep()
 	})
 	counts.At, counts.Removed = now, removed.Removed
-	p.federation.Synced(federation.Pair{PeerID: link.PeerID, CategoryID: link.CategoryID, PeerCategoryID: link.PeerCategoryID}, counts)
+	pair := federation.Pair{PeerID: link.PeerID, CategoryID: link.CategoryID, PeerCategoryID: link.PeerCategoryID}
+	p.federation.Synced(pair, counts)
 	if err != nil {
 		return err
 	}
 	if err := pass.follow(ctx); err != nil {
 		return err
 	}
+	// The place is kept in memory: after a restart the round starts over.
+	place, _ := p.peerAsked.Load(pair)
+	from, _ := place.(int64)
+	next, err := pass.askAgain(ctx, from)
+	if err != nil {
+		return err
+	}
+	p.peerAsked.Store(pair, next)
 	if !link.SyncWatch || !peer.SyncWatch {
 		return nil
 	}

@@ -480,6 +480,49 @@ func (q *Queries) ListFollowedPeople(ctx context.Context, categoryID sql.NullInt
 	return items, nil
 }
 
+const listItemsToAskPeersAgain = `-- name: ListItemsToAskPeersAgain :many
+SELECT DISTINCT d.id FROM peer_work p JOIN desired_item d ON d.work_id = p.work_id AND d.category_id = ?1
+WHERE p.peer_id = ?2 AND p.declined_at IS NULL AND d.state IN ('MISSING', 'PARTIAL') AND d.id > ?3
+  AND NOT EXISTS (SELECT 1 FROM peer_fetch f WHERE f.desired_item_id = d.id AND f.state <> 'done')
+ORDER BY d.id LIMIT ?4
+`
+
+type ListItemsToAskPeersAgainParams struct {
+	CategoryID int64
+	PeerID     int64
+	AfterID    int64
+	Page       int64
+}
+
+// Items of works paired with a peer that still lack files, none of them on its way or refused.
+func (q *Queries) ListItemsToAskPeersAgain(ctx context.Context, arg ListItemsToAskPeersAgainParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listItemsToAskPeersAgain,
+		arg.CategoryID,
+		arg.PeerID,
+		arg.AfterID,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listItemsWithImportingFetches = `-- name: ListItemsWithImportingFetches :many
 SELECT DISTINCT desired_item_id FROM peer_fetch WHERE state = 'importing' AND desired_item_id > ?1 ORDER BY desired_item_id LIMIT ?2
 `
