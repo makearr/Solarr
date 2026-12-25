@@ -688,3 +688,42 @@ func TestPresence_NoticesAReturningPeerAndItsPulls(t *testing.T) {
 		t.Errorf("pulls %+v", pulls)
 	}
 }
+
+// Linking a library that reads from the other side starts its first pass; one that only serves has nothing to read.
+func TestLinkPeerLibrary_ReadsAtOnce(t *testing.T) {
+	asked := 0
+	here := newInstance(t, "here", func(paired *federation.Config, _ *apiserver.Config) {
+		paired.Notified = func(int64) { asked++ }
+		paired.Catalog = fakeCatalog{}
+	})
+	there := newInstance(t, "there", func(paired *federation.Config, _ *apiserver.Config) { paired.Catalog = fakeCatalog{} })
+	if _, err := here.service.Add(t.Context(), there.url, there.key, here.url, here.admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := there.service.Approve(t.Context(), there.peer(t).ID); err != nil {
+		t.Fatal(err)
+	}
+	here.service.Presence(t.Context())
+	key, hash, err := auth.GenerateAPIKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := here.cache.CreateAPIKey(t.Context(), here.clock, settings.NewAPIKey{UserID: here.admin.ID, Name: "script", Hash: hash, Key: key}); err != nil {
+		t.Fatal(err)
+	}
+	theirs, ours := there.cache.Snapshot().Categories()[0].ID, here.cache.Snapshot().Categories()[0].ID
+	for _, one := range []struct {
+		direction string
+		want      int
+	}{{"serve", 0}, {"pull", 1}} {
+		body := fmt.Sprintf(`{"category_id":%d,"direction":%q,"files":"wanted","acquire":"either","sync_removals":false,"sync_watch":false}`, ours, one.direction)
+		request := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/v1/peers/%d/libraries/%d", here.peer(t).ID, theirs), strings.NewReader(body))
+		request.Header.Set("X-Api-Key", key.Reveal())
+		request.Header.Set("Content-Type", "application/json")
+		recorded := httptest.NewRecorder()
+		here.handler.ServeHTTP(recorded, request)
+		if recorded.Code != http.StatusNoContent || asked != one.want {
+			t.Errorf("%s: %d %s, asked for %d passes, want %d", one.direction, recorded.Code, recorded.Body, asked, one.want)
+		}
+	}
+}

@@ -58,6 +58,8 @@ type Payload struct {
 	// root) and leaves the root's watermark and cursor alone. Used once an
 	// album's tracklist exists, so files seen before it can be matched to tracks.
 	Directories []string `json:"directories,omitempty"`
+	// Realign says a refresh of these files' titles asked for this rescan, so OnSwept is not told and starts no other.
+	Realign bool `json:"realign,omitempty"`
 }
 
 // ActionKeyFor deduplicates scans of one root: at most one may be active at a time
@@ -112,7 +114,8 @@ type Sweep struct {
 	Claim func(relPath string) Claim
 	// Housekeeping is optional.
 	Housekeeping Housekeeping
-	// OnSwept is optional: told after every sweep of a root, so derived counts catch up at once.
+	// OnSwept is optional: told after every sweep of a root and every rescan of single directories, so what follows from
+	// new files (counts, probing, a new title's details) does not wait for its periodic run.
 	OnSwept func(context.Context)
 }
 
@@ -414,6 +417,9 @@ func (j *Job) rescanDirectories(
 	j.logger.Info("library directories rescanned",
 		slog.Int64("root_folder_id", root.ID), slog.Int("directories", len(payload.Directories)),
 		slog.Int("files", files))
+	if sweep.OnSwept != nil && !payload.Realign {
+		sweep.OnSwept(ctx)
+	}
 	return nil
 }
 
@@ -606,17 +612,29 @@ func IsAudio(relPath string) bool { return filekind.Of(relPath) == filekind.Audi
 func EnqueueDirectories(
 	ctx context.Context, queue *jobs.Queue, rootFolderID, categoryID int64, directories []string,
 ) (jobs.EnqueueResult, error) {
-	sorted := slices.Clone(directories)
+	return enqueueDirectories(ctx, queue, Payload{RootFolderID: rootFolderID, CategoryID: categoryID, Directories: directories})
+}
+
+// EnqueueRealign is EnqueueDirectories for files whose title was just refreshed: see Payload.Realign.
+func EnqueueRealign(
+	ctx context.Context, queue *jobs.Queue, rootFolderID, categoryID int64, directories []string,
+) (jobs.EnqueueResult, error) {
+	return enqueueDirectories(ctx, queue, Payload{RootFolderID: rootFolderID, CategoryID: categoryID, Directories: directories, Realign: true})
+}
+
+func enqueueDirectories(ctx context.Context, queue *jobs.Queue, rescan Payload) (jobs.EnqueueResult, error) {
+	sorted := slices.Clone(rescan.Directories)
 	slices.Sort(sorted)
 	sorted = slices.Compact(sorted)
-	payload, err := json.Marshal(Payload{RootFolderID: rootFolderID, CategoryID: categoryID, Directories: sorted})
+	rescan.Directories = sorted
+	payload, err := json.Marshal(rescan)
 	if err != nil {
 		return jobs.EnqueueResult{}, fmt.Errorf("scan: encode payload: %w", err)
 	}
 	digest := sha256.Sum256([]byte(strings.Join(sorted, "\x00")))
 	return queue.Enqueue(ctx, jobs.Request{
 		Type:      RescanJobType,
-		ActionKey: fmt.Sprintf("%s:directories:%x", ActionKeyFor(rootFolderID), digest[:8]),
+		ActionKey: fmt.Sprintf("%s:directories:%x", ActionKeyFor(rescan.RootFolderID), digest[:8]),
 		Priority:  jobs.PriorityLow,
 		Payload:   payload,
 	})
