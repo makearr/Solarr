@@ -14,9 +14,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/makearr/Solarr/cmd/solarr/app"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/nodes/nodeagent"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/config"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -37,6 +39,10 @@ func runHealthcheck(args []string, out, errOut io.Writer) error {
 	configPath := flags.String("config", defaultConfigPath(), "path to config.yml")
 	if err := flags.Parse(args); err != nil {
 		return err
+	}
+
+	if config.RoleFrom(os.LookupEnv) == config.RoleNode {
+		return nodeHealthcheck(*configPath, out)
 	}
 
 	loaded, err := config.Load(fsx.NewOS(), *configPath)
@@ -65,6 +71,31 @@ func runHealthcheck(args []string, out, errOut io.Writer) error {
 		if _, err := net.DefaultResolver.LookupHost(lookup, host); err != nil {
 			return fmt.Errorf("healthcheck: cannot resolve %s (%s): %w", host, healthcheckDNSEnv, err)
 		}
+	}
+	_, err = fmt.Fprintln(out, "healthy")
+	return err
+}
+
+// nodeHealthy is how old a node's last answered poll may be; it polls at least every half minute.
+const nodeHealthy = 90 * time.Second
+
+// nodeHealthcheck reads the age of the file a node touches after each poll: it listens on no port.
+func nodeHealthcheck(configPath string, out io.Writer) error {
+	fsys := fsx.NewOS()
+	env, err := config.OSEnv(fsys)
+	if err != nil {
+		return err
+	}
+	settings, err := config.NodeFrom(env, app.NodeTempDir(configPath))
+	if err != nil {
+		return err
+	}
+	info, err := fsys.Stat(nodeagent.HealthPath(settings.TempDir))
+	if err != nil {
+		return fmt.Errorf("healthcheck: no instance has answered yet: %w", err)
+	}
+	if age := clock.NewSystem().Now().Sub(info.ModTime); age > nodeHealthy {
+		return fmt.Errorf("healthcheck: no instance has answered for %s", age.Round(time.Second))
 	}
 	_, err = fmt.Fprintln(out, "healthy")
 	return err

@@ -90,6 +90,8 @@ same tiny 720p file.</sub>
 
 ## Features
 
+- **Worker nodes.** Start the same image on the NAS or on a machine with a GPU and let it scan, probe, make previews and convert for your instance ([how](documentation/nodes.md)).
+
 Each feature has its own page: what it does, why you would want it, and how it works underneath.
 The full list: [documentation/features](documentation/features/README.md).
 
@@ -217,7 +219,7 @@ The ideas, the taste and the stubbornness are human; the typing is very much not
 Bigger features under consideration, in no particular order and with no promises:
 
 - **More media types**: music videos, sports videos and magazines.
-- **Worker nodes**: federated Solarr instances sharing the work (recognition, transcoding) across several machines.
+- **Federation**: paired Solarr instances sharing libraries and work.
 - **Arr-compatible API endpoints**, so tools written for the Arr stack can talk to Solarr.
 - **A better built-in media player.**
 

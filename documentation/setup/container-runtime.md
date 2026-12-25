@@ -59,6 +59,12 @@ None need adding. Docker's default set already contains `CHOWN`, `DAC_OVERRIDE`,
 
 `cap_drop: ALL` still works with those four added back.
 
+## Worker node
+
+With `SOLARR_MODE=node` only the node's temporary folder is chowned: no `config.yml` is written, no port is opened and
+library folders are never touched by ownership changes. The image's health check works for both roles. The node keeps
+its id in `node-id` beside the configuration; without a volume there it is derived from the node's name.
+
 ## `--user`
 
 The one thing that defeats `PUID`/`PGID`. Changing uid needs root, and a container handed to us

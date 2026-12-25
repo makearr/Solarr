@@ -3,6 +3,47 @@
 Work on library files is handed out as **errands**, to the instance itself or to worker nodes approved under
 Settings > Nodes.
 
+## A node
+
+A node is the same image started with `SOLARR_MODE=node`. It has no database, no web interface and no open port: it
+connects out to the instance, asks for work and reports. It needs the instance's address and an API key of purpose
+**Worker node** (Users). It appears under **Settings > Nodes** and does nothing until approved there.
+
+A node beside the files (for example on the NAS that holds them):
+
+```yaml
+services:
+  solarr-node:
+    image: ghcr.io/makearr/solarr:latest
+    restart: unless-stopped
+    environment:
+      PUID: 1000
+      PGID: 1000
+      SOLARR_MODE: node
+      SOLARR_MASTER_URL: http://solarr:5454
+      SOLARR_MASTER_API_KEY_FILE: /run/secrets/solarr_node_key
+    volumes:
+      - ./node-config:/config
+      - /mnt/media:/media
+```
+
+A node that mounts the library somewhere else (a GPU server or a laptop on a network share) needs no path settings:
+it looks for each root folder at the same path, at every mount and two levels below, by comparing sample files. Name
+further places in `SOLARR_NODE_PATHS`, or set the path by hand on the node's page. Give a GPU node the devices as for
+the instance (`container-runtime.md`) and set its conversion lanes, which start at zero.
+
+- **Writing.** A node writes only where the root folder allows it, and only for the groups *converting* and *moving
+  files*, both off for a new node. Turn *moving files* on only where the node reaches the library as reliably as the
+  instance does.
+- **Without the folder.** With *Work on files it does not have* on, the instance sends a file, the node works in its
+  temporary folder and sends the result back. It costs a full copy over the network each way.
+- **Offline.** A node that loses the instance keeps working for the offline wait; after that its work is given to
+  another and it stops. A node that shuts down hands its work back at once.
+- **Several instances.** `SOLARR_MASTER_URL` and `SOLARR_MASTER_API_KEY` take comma-separated lists (one key for all,
+  or one each). `SOLARR_NODE_MAX_PARALLEL` caps what runs across all of them.
+- **Changes.** With scanning on, a node watches the root folders it has found and reports changed folders.
+- **Health.** `solarr healthcheck` is healthy while an instance has answered in the last 90 seconds.
+
 ## Errands and groups
 
 | Group | Errands |

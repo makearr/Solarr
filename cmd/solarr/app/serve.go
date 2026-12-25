@@ -272,7 +272,7 @@ func Serve(ctx context.Context, configPath string, out io.Writer, build Build) e
 
 	// A node has no database and no web interface, so it is told apart before any of that is read.
 	if config.RoleFrom(os.LookupEnv) == config.RoleNode {
-		return errors.New("node mode is not available in this build")
+		return serveNode(ctx, configPath, out, build)
 	}
 
 	// Before anything logs a timestamp or reads a directory.

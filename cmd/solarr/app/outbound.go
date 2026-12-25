@@ -270,3 +270,9 @@ func (p *process) providerState(key string) apiserver.MetadataProviderStatus {
 	}
 	return apiserver.MetadataProviderStatus{State: apiserver.ProviderAnswering}
 }
+
+// nodeBudget is a worker node's own pacing for the instances it calls; the agent backs off by itself, so a breaker
+// would only keep it away from one that is back.
+func nodeBudget(cl clock.Clock) (*httpx.Limiter, *httpx.Breaker) {
+	return httpx.NewLimiter(cl, httpx.Config{}, httpx.NoJitter), httpx.NewBreaker(cl, httpx.BreakerConfig{FailureThreshold: 1 << 30})
+}
