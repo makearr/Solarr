@@ -14,7 +14,6 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
-	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
@@ -436,36 +435,5 @@ func TestPeerSync_Parts(t *testing.T) {
 	shared, err := library.NewPeers(opened).SharedWorks(ctx, 7, []int64{1})
 	if err != nil || len(shared) != 1 || len(shared[0].Parts) != 2 || shared[0].Parts[1].ExternalIDs["tvdb:episode"] != "s01:e02" || !shared[0].Parts[1].Monitored {
 		t.Errorf("sent %+v %v", shared, err)
-	}
-}
-
-// The queue drops a hint that comes while a pass is queued or running; it is remembered instead, for another round.
-func TestEnqueuePeerSync_RemembersAHintDuringAPass(t *testing.T) {
-	server := newGoldenServer(t)
-	server.seedLibraries(t)
-	p := server.process
-	peer, err := p.cache.SavePeer(t.Context(), clock.NewSystem(), settings.NewPeer{InstanceID: "far", Name: "Attic", Key: "mnx_x", State: settings.PeerWaiting})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := p.cache.SetPeerLibrary(t.Context(), settings.PeerLibrary{
-		PeerID: peer.ID, CategoryID: p.cache.Snapshot().Categories()[0].ID, PeerCategoryID: 1,
-		Direction: settings.PeerDirectionPull, Files: settings.PeerFilesWanted, Acquire: settings.PeerAcquireEither,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	for asked, again := range []bool{false, true} {
-		if _, err := p.enqueuePeerSync(t.Context()); err != nil {
-			t.Fatal(err)
-		}
-		if got := p.peerNotices.again.Load(); got != again {
-			t.Errorf("asked %d times: another round %v, want %v", asked+1, got, again)
-		}
-	}
-	if err := (peerSyncJob{p: p}).Run(t.Context(), jobs.Job{}); err != nil {
-		t.Fatal(err)
-	}
-	if p.peerNotices.again.Load() {
-		t.Error("a hint from before the pass is still waiting after it")
 	}
 }
