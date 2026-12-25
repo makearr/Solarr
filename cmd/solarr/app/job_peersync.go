@@ -93,7 +93,7 @@ func (s peerSync) run(ctx context.Context, after int64, moved func(int64) error)
 			return counts, err
 		}
 		for _, work := range works {
-			if err := s.work(ctx, work, seqs[work.ID], &counts); err != nil {
+			if err := s.work(ctx, work, seqs[work.ID], false, &counts); err != nil {
 				return counts, err
 			}
 		}
@@ -131,8 +131,44 @@ func (s peerSync) askAgain(ctx context.Context, after int64) (int64, error) {
 	return items[len(items)-1], nil
 }
 
-// work takes over one work; an error stops the pass, so the page is read again.
-func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, counts *federation.SyncCounts) error {
+// again takes over the titles a person asked for after removing them here; one the peer no longer has is forgotten.
+func (s peerSync) again(ctx context.Context, counts *federation.SyncCounts) error {
+	ids, err := s.store.PeerSkipsAskedAgain(ctx, s.link.PeerID, s.link.CategoryID, syncPage)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	works, err := s.remote.Works(ctx, s.link.PeerCategoryID, ids)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		at := slices.IndexFunc(works, func(work instancelink.Work) bool { return work.ID == id })
+		if at < 0 {
+			if err := s.skip(ctx, instancelink.Work{ID: id}, ""); err != nil {
+				return err
+			}
+			continue
+		}
+		before, _, err := s.store.PeerWork(ctx, s.link.PeerID, id)
+		if err != nil {
+			return err
+		}
+		if err := s.work(ctx, works[at], before.TheirSeq, true, counts); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// skip lists a title as passed over, or with no reason takes it off the list.
+func (s peerSync) skip(ctx context.Context, work instancelink.Work, reason library.SkipReason) error {
+	return s.store.SetPeerSkip(ctx, s.link.PeerID, s.link.CategoryID,
+		library.PeerSkip{PeerWorkID: work.ID, Reason: reason, Title: work.Title, Year: work.Year}, s.now)
+}
+
+// work takes over one work, asked saying a person wants it though it was removed here; an error stops the pass, so the
+// page is read again.
+func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, asked bool, counts *federation.SyncCounts) error {
 	if work.MediaType != s.mediaType {
 		return nil
 	}
@@ -157,17 +193,20 @@ func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, c
 	}
 	switch federation.PlanWork(federation.Local{
 		Held: held, Elsewhere: elsewhere, Copy: s.link.Files == settings.PeerFilesAll,
-		Seen: seen, Declined: before.Declined, Removed: removed, HasIDs: len(work.ExternalIDs) > 0,
+		Seen: seen && !asked, Declined: before.Declined && !asked, Removed: removed && !asked, HasIDs: len(work.ExternalIDs) > 0,
 	}) {
 	case federation.SyncNoIDs:
 		counts.NoIDs++
-		return nil
+		return s.skip(ctx, work, library.SkipNoIDs)
 	case federation.SyncAmbiguous:
 		counts.Ambiguous++
-		return nil
+		return s.skip(ctx, work, library.SkipAmbiguous)
 	case federation.SyncDeclined:
 		counts.Declined++
 		link.Declined = true
+		if err := s.skip(ctx, work, library.SkipDeclined); err != nil {
+			return err
+		}
 		return s.store.SetPeerWork(ctx, s.link.PeerID, work.ID, link, s.now)
 	case federation.SyncUpdate:
 		workID = held[0]
@@ -186,7 +225,7 @@ func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, c
 		provider := s.provider(s.workKind, work.ExternalIDs)
 		if provider == "" {
 			counts.NoIDs++
-			return nil
+			return s.skip(ctx, work, library.SkipNoIDs)
 		}
 		workID, err = s.add(ctx, "", provider, work.ExternalIDs[provider], work.Monitored)
 		if errors.Is(err, apiserver.ErrSeriesSourceUnavailable) {
@@ -195,7 +234,7 @@ func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, c
 		if err != nil || workID == 0 {
 			counts.Failed++
 			s.logger.WarnContext(ctx, "a work of a paired instance was not added", slog.String("title", work.Title), slog.Int("known_already", len(all)), slog.Any("error", err))
-			return nil
+			return s.skip(ctx, work, library.SkipFailed)
 		}
 		if err := s.merge(ctx, workID, work, false); err != nil {
 			return err
@@ -211,6 +250,9 @@ func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, c
 		}
 	}
 	if err := s.store.SetPeerWork(ctx, s.link.PeerID, work.ID, link, s.now); err != nil {
+		return err
+	}
+	if err := s.skip(ctx, work, ""); err != nil {
 		return err
 	}
 	if s.took != nil {
@@ -535,6 +577,9 @@ func (p *process) syncPair(ctx context.Context, peer settings.Peer, link setting
 		stored = place
 		return keep()
 	})
+	if err == nil {
+		err = pass.again(ctx, &counts)
+	}
 	counts.At, counts.Removed = now, removed.Removed
 	p.federation.Synced(pair, counts)
 	p.federation.Passing(pair, counts, true, err == nil)

@@ -8,6 +8,7 @@ import { useCategories } from "@/lib/resources";
 import { Button } from "@/ui/Button";
 import { inputStyle } from "@/ui/form";
 import { PeerMigrate } from "./PeerMigrate";
+import { PeerSkipped } from "./PeerSkipped";
 
 type Folder = components["schemas"]["PeerFolder"];
 type RemoteLibrary = components["schemas"]["PeerRemoteLibrary"];
@@ -103,8 +104,11 @@ function LibraryRow({ peerId, library, onChanged }: { peerId: number; library: R
         <span className="text-xs text-ink-muted">{t("instances.library.works", { count: library.work_count })}</span>
       </div>
       {library.links.map((link) => (
-        <LinkRow key={link.category_id} name={nameOf(link.category_id)} link={link} busy={save.isPending || unlink.isPending}
-          onChange={(next) => save.mutate(next)} onUnlink={() => unlink.mutate(link.category_id)} />
+        <div key={link.category_id} className="flex flex-col gap-1">
+          <LinkRow name={nameOf(link.category_id)} link={link} busy={save.isPending || unlink.isPending}
+            onChange={(next) => save.mutate(next)} onUnlink={() => unlink.mutate(link.category_id)} />
+          {(link.direction === "pull" || link.direction === "both") && <PeerSkipped peerId={peerId} categoryId={link.category_id} />}
+        </div>
       ))}
       {library.suggestions.filter((one) => !linked.has(one.category_id)).map((suggestion) => (
         <div key={suggestion.category_id} className="flex flex-wrap items-center gap-2">

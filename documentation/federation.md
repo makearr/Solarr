@@ -149,6 +149,10 @@ takes no changes from others.
   other side's choice. Not while the title itself is not monitored there.
 - The pairing's row shows the last pass and why titles were skipped (kept until a restart).
 
+Each linked library on the Instances page lists the titles it does not take and why: removed here, matching several
+titles here, without a usable id, or not addable. "Add again" takes a title removed here over with a sync started at once.
+The files still on their way are counted beside it.
+
 ## Taking a file from another instance
 
 When an instance that shares files already has what a wanted item lacks, Solarr takes it from there instead of

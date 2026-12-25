@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 
@@ -31,6 +32,43 @@ func (c federationCatalog) Transfers(ctx context.Context) ([]instancelink.Transf
 func (c federationCatalog) PairFetches(ctx context.Context, peerID, categoryID int64) (instancelink.PairFetches, error) {
 	count, err := c.CountPairFetches(ctx, peerID, categoryID)
 	return instancelink.PairFetches(count), err
+}
+
+// skippedPage is how many passed-over titles one answer holds.
+const skippedPage = 200
+
+// Skipped implements federation.Catalog.
+func (c federationCatalog) Skipped(ctx context.Context, peerID, categoryID int64, afterTitle string, afterID int64) (instancelink.Skipped, error) {
+	titles, err := c.PeerSkips(ctx, peerID, categoryID, afterTitle, afterID, skippedPage+1)
+	if err != nil {
+		return instancelink.Skipped{}, err
+	}
+	counts, err := c.CountPeerSkips(ctx, peerID, categoryID)
+	if err != nil {
+		return instancelink.Skipped{}, err
+	}
+	fetches, err := c.CountPairFetches(ctx, peerID, categoryID)
+	if err != nil {
+		return instancelink.Skipped{}, err
+	}
+	page := instancelink.Skipped{
+		More:     len(titles) > skippedPage,
+		Declined: counts[library.SkipDeclined], Ambiguous: counts[library.SkipAmbiguous], NoIDs: counts[library.SkipNoIDs], Failed: counts[library.SkipFailed],
+		FilesPending: fetches.Pending,
+	}
+	for _, one := range titles[:min(len(titles), skippedPage)] {
+		page.Titles = append(page.Titles, instancelink.SkippedTitle{PeerWorkID: one.PeerWorkID, Title: one.Title, Year: one.Year, Reason: string(one.Reason), Asked: one.Again})
+	}
+	return page, nil
+}
+
+// SkipAgain implements federation.Catalog.
+func (c federationCatalog) SkipAgain(ctx context.Context, peerID, categoryID, peerWorkID int64) error {
+	err := c.AskPeerSkipAgain(ctx, peerID, categoryID, peerWorkID)
+	if errors.Is(err, library.ErrNoSkip) {
+		return instancelink.ErrNoSkipped
+	}
+	return err
 }
 
 // Facts implements federation.Catalog.

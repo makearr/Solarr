@@ -51,6 +51,8 @@ type Federation interface {
 	Export(ctx context.Context, peerID int64) (string, error)
 	Secrets(ctx context.Context, peerID int64, adminKey secrets.Secret, confirmPlain bool) (instancelink.SecretSet, error)
 	Migrating(peerID int64, pairs []instancelink.Pair)
+	Skipped(ctx context.Context, peerID, categoryID int64, afterTitle string, afterID int64) (instancelink.Skipped, error)
+	SkipAgain(ctx context.Context, peerID, categoryID, peerWorkID int64) error
 	Migration(ctx context.Context, peerID int64) ([]instancelink.Migrated, error)
 	HeldRemovals(ctx context.Context) ([]instancelink.HeldRemovals, error)
 	DecideRemovals(ctx context.Context, held instancelink.HeldRemovals, keep bool) (bool, error)

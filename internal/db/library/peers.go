@@ -28,6 +28,9 @@ func (p Peers) Forget(ctx context.Context, peerID int64) error {
 		if err := queries.DeletePeerRemovalHoldsOfPeer(ctx, peerID); err != nil {
 			return err
 		}
+		if err := queries.DeletePeerSkipsOfPeer(ctx, peerID); err != nil {
+			return err
+		}
 		if err := queries.DeletePeerFollowedOfPeer(ctx, peerID); err != nil {
 			return err
 		}

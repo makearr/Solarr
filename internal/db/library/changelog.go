@@ -59,6 +59,9 @@ func wrapChange(err error) error {
 
 // recordRemoval logs that a person took a work out of its libraries, which a paired instance may follow.
 func recordRemoval(ctx context.Context, queries *librarydb.Queries, workID int64, at time.Time) error {
+	if err := queries.SkipRemovedPeerWork(ctx, librarydb.SkipRemovedPeerWorkParams{At: at.Unix(), WorkID: sql.NullInt64{Int64: workID, Valid: true}}); err != nil {
+		return err
+	}
 	if err := queries.DeclinePeerWork(ctx, librarydb.DeclinePeerWorkParams{At: sql.NullInt64{Int64: at.Unix(), Valid: true}, WorkID: sql.NullInt64{Int64: workID, Valid: true}}); err != nil {
 		return err
 	}

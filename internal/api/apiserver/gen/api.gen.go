@@ -3172,6 +3172,30 @@ func (e PeerMigrationProgressState) Valid() bool {
 	}
 }
 
+// Defines values for PeerSkippedTitleReason.
+const (
+	PeerSkippedTitleReasonAmbiguous PeerSkippedTitleReason = "ambiguous"
+	PeerSkippedTitleReasonDeclined  PeerSkippedTitleReason = "declined"
+	PeerSkippedTitleReasonFailed    PeerSkippedTitleReason = "failed"
+	PeerSkippedTitleReasonNoIds     PeerSkippedTitleReason = "no_ids"
+)
+
+// Valid indicates whether the value is a known member of the PeerSkippedTitleReason enum.
+func (e PeerSkippedTitleReason) Valid() bool {
+	switch e {
+	case PeerSkippedTitleReasonAmbiguous:
+		return true
+	case PeerSkippedTitleReasonDeclined:
+		return true
+	case PeerSkippedTitleReasonFailed:
+		return true
+	case PeerSkippedTitleReasonNoIds:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PeerState.
 const (
 	PeerStateActive   PeerState = "active"
@@ -12912,6 +12936,38 @@ type PeerRemovalsDecision struct {
 	Keep       bool  `json:"keep"`
 }
 
+// PeerSkippedAgain defines model for PeerSkippedAgain.
+type PeerSkippedAgain struct {
+	CategoryId int64 `json:"category_id"`
+	PeerWorkId int64 `json:"peer_work_id"`
+}
+
+// PeerSkippedPage defines model for PeerSkippedPage.
+type PeerSkippedPage struct {
+	Ambiguous    int64 `json:"ambiguous"`
+	Declined     int64 `json:"declined"`
+	Failed       int64 `json:"failed"`
+	FilesPending int64 `json:"files_pending"`
+
+	// More Ask again with the last title and id as after.
+	More   bool               `json:"more"`
+	NoIds  int64              `json:"no_ids"`
+	Titles []PeerSkippedTitle `json:"titles"`
+}
+
+// PeerSkippedTitle defines model for PeerSkippedTitle.
+type PeerSkippedTitle struct {
+	// Asked It is taken over with the next pass.
+	Asked      bool                   `json:"asked"`
+	PeerWorkId int64                  `json:"peer_work_id"`
+	Reason     PeerSkippedTitleReason `json:"reason"`
+	Title      string                 `json:"title"`
+	Year       int                    `json:"year"`
+}
+
+// PeerSkippedTitleReason defines model for PeerSkippedTitle.Reason.
+type PeerSkippedTitleReason string
+
 // PeerState defines model for PeerState.
 type PeerState string
 
@@ -17878,6 +17934,13 @@ type UnlinkPeerLibraryParams struct {
 	CategoryId int64 `form:"category_id" json:"category_id"`
 }
 
+// ListPeerSkippedParams defines parameters for ListPeerSkipped.
+type ListPeerSkippedParams struct {
+	CategoryId int64   `form:"category_id" json:"category_id"`
+	AfterTitle *string `form:"after_title,omitempty" json:"after_title,omitempty"`
+	AfterId    *int64  `form:"after_id,omitempty" json:"after_id,omitempty"`
+}
+
 // ListPeopleParams defines parameters for ListPeople.
 type ListPeopleParams struct {
 	// Category One library; absent is every library the caller may read.
@@ -19219,6 +19282,9 @@ type DecidePeerRemovalsJSONRequestBody = PeerRemovalsDecision
 
 // MigratePeerJSONRequestBody defines body for MigratePeer for application/json ContentType.
 type MigratePeerJSONRequestBody = PeerMigration
+
+// AddPeerSkippedAgainJSONRequestBody defines body for AddPeerSkippedAgain for application/json ContentType.
+type AddPeerSkippedAgainJSONRequestBody = PeerSkippedAgain
 
 // SetPeerUserJSONRequestBody defines body for SetPeerUser for application/json ContentType.
 type SetPeerUserJSONRequestBody = PeerUserChange
@@ -20635,6 +20701,12 @@ type ServerInterface interface {
 	// MigratePeer Takes over libraries of the other instance, and optionally its settings, accounts and connections. Administrator only.
 	// (POST /peers/{id}/migrate)
 	MigratePeer(w http.ResponseWriter, r *http.Request, id int64)
+	// ListPeerSkipped The other instance's titles a library here does not take, with why, by title. Administrator only.
+	// (GET /peers/{id}/skipped)
+	ListPeerSkipped(w http.ResponseWriter, r *http.Request, id int64, params ListPeerSkippedParams)
+	// AddPeerSkippedAgain Takes over again a title that was removed here, with the next pass. Administrator only.
+	// (POST /peers/{id}/skipped)
+	AddPeerSkippedAgain(w http.ResponseWriter, r *http.Request, id int64)
 	// SyncPeer Starts a sync pass over the linked libraries now. Administrator only.
 	// (POST /peers/{id}/sync)
 	SyncPeer(w http.ResponseWriter, r *http.Request, id int64)
@@ -23667,6 +23739,18 @@ func (_ Unimplemented) GetPeerMigration(w http.ResponseWriter, r *http.Request, 
 // MigratePeer Takes over libraries of the other instance, and optionally its settings, accounts and connections. Administrator only.
 // (POST /peers/{id}/migrate)
 func (_ Unimplemented) MigratePeer(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPeerSkipped The other instance's titles a library here does not take, with why, by title. Administrator only.
+// (GET /peers/{id}/skipped)
+func (_ Unimplemented) ListPeerSkipped(w http.ResponseWriter, r *http.Request, id int64, params ListPeerSkippedParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddPeerSkippedAgain Takes over again a title that was removed here, with the next pass. Administrator only.
+// (POST /peers/{id}/skipped)
+func (_ Unimplemented) AddPeerSkippedAgain(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -35802,6 +35886,100 @@ func (siw *ServerInterfaceWrapper) MigratePeer(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListPeerSkipped operation middleware
+func (siw *ServerInterfaceWrapper) ListPeerSkipped(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPeerSkippedParams
+
+	// ------------- Required query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after_title" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after_title", r.URL.Query(), &params.AfterTitle, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after_title"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after_title", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after_id", r.URL.Query(), &params.AfterId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPeerSkipped(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddPeerSkippedAgain operation middleware
+func (siw *ServerInterfaceWrapper) AddPeerSkippedAgain(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddPeerSkippedAgain(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SyncPeer operation middleware
 func (siw *ServerInterfaceWrapper) SyncPeer(w http.ResponseWriter, r *http.Request) {
 
@@ -43568,6 +43746,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers/{id}/migrate", wrapper.MigratePeer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/peers/{id}/skipped", wrapper.ListPeerSkipped)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/peers/{id}/skipped", wrapper.AddPeerSkippedAgain)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers/{id}/detect", wrapper.DetectPeer)

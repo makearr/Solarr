@@ -1069,6 +1069,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/peers/{id}/skipped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The other instance's titles a library here does not take, with why, by title. Administrator only. */
+        get: operations["listPeerSkipped"];
+        put?: never;
+        /** Takes over again a title that was removed here, with the next pass. Administrator only. */
+        post: operations["addPeerSkippedAgain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/peers/{id}/detect": {
         parameters: {
             query?: never;
@@ -12142,6 +12160,37 @@ export interface components {
              */
             category_id: number;
         };
+        PeerSkippedPage: {
+            titles: components["schemas"]["PeerSkippedTitle"][];
+            /** @description Ask again with the last title and id as after. */
+            more: boolean;
+            /** Format: int64 */
+            declined: number;
+            /** Format: int64 */
+            ambiguous: number;
+            /** Format: int64 */
+            no_ids: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            files_pending: number;
+        };
+        PeerSkippedTitle: {
+            /** Format: int64 */
+            peer_work_id: number;
+            title: string;
+            year: number;
+            /** @enum {string} */
+            reason: "declined" | "ambiguous" | "no_ids" | "failed";
+            /** @description It is taken over with the next pass. */
+            asked: boolean;
+        };
+        PeerSkippedAgain: {
+            /** Format: int64 */
+            category_id: number;
+            /** Format: int64 */
+            peer_work_id: number;
+        };
         PeerMigrationStarted: {
             users: number;
             indexers: number;
@@ -20410,6 +20459,60 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+        };
+    };
+    listPeerSkipped: {
+        parameters: {
+            query: {
+                category_id: number;
+                after_title?: string;
+                after_id?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page, with the counts over all of them and the files still to come. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerSkippedPage"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    addPeerSkippedAgain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeerSkippedAgain"];
+            };
+        };
+        responses: {
+            /** @description Noted; a sync pass was asked for. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     detectPeer: {

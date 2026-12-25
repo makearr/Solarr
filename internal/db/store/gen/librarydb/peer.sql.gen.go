@@ -10,6 +10,24 @@ import (
 	"database/sql"
 )
 
+const askPeerSkipAgain = `-- name: AskPeerSkipAgain :execrows
+UPDATE peer_skip SET again = 1 WHERE peer_id = ? AND category_id = ? AND peer_work_id = ? AND reason = 'declined'
+`
+
+type AskPeerSkipAgainParams struct {
+	PeerID     int64
+	CategoryID int64
+	PeerWorkID int64
+}
+
+func (q *Queries) AskPeerSkipAgain(ctx context.Context, arg AskPeerSkipAgainParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, askPeerSkipAgain, arg.PeerID, arg.CategoryID, arg.PeerWorkID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const countLibraryWorks = `-- name: CountLibraryWorks :one
 SELECT CAST(COUNT(DISTINCT work_id) AS INTEGER) AS total FROM desired_item WHERE category_id = ?1
 `
@@ -76,6 +94,43 @@ func (q *Queries) CountPeerFollowed(ctx context.Context, arg CountPeerFollowedPa
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const countPeerSkips = `-- name: CountPeerSkips :many
+SELECT reason, COUNT(*) AS works FROM peer_skip WHERE peer_id = ? AND category_id = ? GROUP BY reason
+`
+
+type CountPeerSkipsParams struct {
+	PeerID     int64
+	CategoryID int64
+}
+
+type CountPeerSkipsRow struct {
+	Reason string
+	Works  int64
+}
+
+func (q *Queries) CountPeerSkips(ctx context.Context, arg CountPeerSkipsParams) ([]CountPeerSkipsRow, error) {
+	rows, err := q.db.QueryContext(ctx, countPeerSkips, arg.PeerID, arg.CategoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountPeerSkipsRow{}
+	for rows.Next() {
+		var i CountPeerSkipsRow
+		if err := rows.Scan(&i.Reason, &i.Works); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const countPeerWorkOfWork = `-- name: CountPeerWorkOfWork :one
@@ -195,6 +250,15 @@ func (q *Queries) DeletePeerRemovalHoldsOfPeer(ctx context.Context, peerID int64
 	return err
 }
 
+const deletePeerSkipsOfPeer = `-- name: DeletePeerSkipsOfPeer :exec
+DELETE FROM peer_skip WHERE peer_id = ?
+`
+
+func (q *Queries) DeletePeerSkipsOfPeer(ctx context.Context, peerID int64) error {
+	_, err := q.db.ExecContext(ctx, deletePeerSkipsOfPeer, peerID)
+	return err
+}
+
 const deletePeerWait = `-- name: DeletePeerWait :exec
 DELETE FROM peer_wait WHERE desired_item_id = ?
 `
@@ -231,6 +295,21 @@ func (q *Queries) DeletePeerWorks(ctx context.Context, arg DeletePeerWorksParams
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const dropPeerSkip = `-- name: DropPeerSkip :exec
+DELETE FROM peer_skip WHERE peer_id = ? AND category_id = ? AND peer_work_id = ?
+`
+
+type DropPeerSkipParams struct {
+	PeerID     int64
+	CategoryID int64
+	PeerWorkID int64
+}
+
+func (q *Queries) DropPeerSkip(ctx context.Context, arg DropPeerSkipParams) error {
+	_, err := q.db.ExecContext(ctx, dropPeerSkip, arg.PeerID, arg.CategoryID, arg.PeerWorkID)
+	return err
 }
 
 const dropPeerWorkOfWork = `-- name: DropPeerWorkOfWork :exec
@@ -902,6 +981,97 @@ func (q *Queries) ListPeerRemovalHolds(ctx context.Context) ([]ListPeerRemovalHo
 	return items, nil
 }
 
+const listPeerSkips = `-- name: ListPeerSkips :many
+SELECT peer_work_id, reason, title, year, again FROM peer_skip
+WHERE peer_id = ?1 AND category_id = ?2
+  AND (title > ?3 OR (title = ?3 AND peer_work_id > ?4))
+ORDER BY title, peer_work_id LIMIT ?5
+`
+
+type ListPeerSkipsParams struct {
+	PeerID     int64
+	CategoryID int64
+	AfterTitle string
+	AfterID    int64
+	Page       int64
+}
+
+type ListPeerSkipsRow struct {
+	PeerWorkID int64
+	Reason     string
+	Title      string
+	Year       int64
+	Again      int64
+}
+
+func (q *Queries) ListPeerSkips(ctx context.Context, arg ListPeerSkipsParams) ([]ListPeerSkipsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPeerSkips,
+		arg.PeerID,
+		arg.CategoryID,
+		arg.AfterTitle,
+		arg.AfterID,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPeerSkipsRow{}
+	for rows.Next() {
+		var i ListPeerSkipsRow
+		if err := rows.Scan(
+			&i.PeerWorkID,
+			&i.Reason,
+			&i.Title,
+			&i.Year,
+			&i.Again,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPeerSkipsAskedAgain = `-- name: ListPeerSkipsAskedAgain :many
+SELECT peer_work_id FROM peer_skip WHERE peer_id = ? AND category_id = ? AND again = 1 ORDER BY peer_work_id LIMIT ?
+`
+
+type ListPeerSkipsAskedAgainParams struct {
+	PeerID     int64
+	CategoryID int64
+	Page       int64
+}
+
+func (q *Queries) ListPeerSkipsAskedAgain(ctx context.Context, arg ListPeerSkipsAskedAgainParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listPeerSkipsAskedAgain, arg.PeerID, arg.CategoryID, arg.Page)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var peer_work_id int64
+		if err := rows.Scan(&peer_work_id); err != nil {
+			return nil, err
+		}
+		items = append(items, peer_work_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSharedWorks = `-- name: ListSharedWorks :many
 SELECT w.id, w.media_type, w.canonical_title, w.year, CAST(MAX(d.monitored) AS INTEGER) AS monitored
 FROM work w JOIN desired_item d ON d.work_id = w.id
@@ -1185,6 +1355,36 @@ func (q *Queries) SetPeerRemovalHold(ctx context.Context, arg SetPeerRemovalHold
 	return err
 }
 
+const setPeerSkip = `-- name: SetPeerSkip :exec
+INSERT INTO peer_skip (peer_id, category_id, peer_work_id, reason, title, year, again, at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7)
+ON CONFLICT (peer_id, category_id, peer_work_id) DO UPDATE SET
+  reason = excluded.reason, title = excluded.title, year = excluded.year, again = 0, at = excluded.at
+`
+
+type SetPeerSkipParams struct {
+	PeerID     int64
+	CategoryID int64
+	PeerWorkID int64
+	Reason     string
+	Title      string
+	Year       int64
+	At         int64
+}
+
+func (q *Queries) SetPeerSkip(ctx context.Context, arg SetPeerSkipParams) error {
+	_, err := q.db.ExecContext(ctx, setPeerSkip,
+		arg.PeerID,
+		arg.CategoryID,
+		arg.PeerWorkID,
+		arg.Reason,
+		arg.Title,
+		arg.Year,
+		arg.At,
+	)
+	return err
+}
+
 const setPeerWait = `-- name: SetPeerWait :exec
 INSERT INTO peer_wait (desired_item_id, peer_id, reason, since) VALUES (?, ?, ?, ?)
 ON CONFLICT (desired_item_id) DO UPDATE SET
@@ -1240,6 +1440,26 @@ func (q *Queries) SetPeerWork(ctx context.Context, arg SetPeerWorkParams) error 
 		arg.TheirMonitored,
 		arg.TheirPartsOff,
 	)
+	return err
+}
+
+const skipRemovedPeerWork = `-- name: SkipRemovedPeerWork :exec
+INSERT INTO peer_skip (peer_id, category_id, peer_work_id, reason, title, year, again, at)
+SELECT p.peer_id, d.category_id, p.peer_work_id, 'declined', w.canonical_title, COALESCE(w.year, 0), 0, ?1
+FROM peer_work p JOIN work w ON w.id = p.work_id
+JOIN (SELECT DISTINCT work_id, category_id FROM desired_item) d ON d.work_id = p.work_id
+WHERE p.work_id = ?2
+ON CONFLICT (peer_id, category_id, peer_work_id) DO UPDATE SET reason = 'declined', again = 0, at = excluded.at
+`
+
+type SkipRemovedPeerWorkParams struct {
+	At     int64
+	WorkID sql.NullInt64
+}
+
+// A person's removal is listed at once, though nothing changed over there to bring a pass to it.
+func (q *Queries) SkipRemovedPeerWork(ctx context.Context, arg SkipRemovedPeerWorkParams) error {
+	_, err := q.db.ExecContext(ctx, skipRemovedPeerWork, arg.At, arg.WorkID)
 	return err
 }
 
