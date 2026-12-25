@@ -37,6 +37,7 @@ type Catalog interface {
 	Followed(ctx context.Context, categoryID int64) ([]instancelink.Followed, error)
 	Watched(ctx context.Context, categoryID, since, after int64) (instancelink.WatchPage, error)
 	Fetched(ctx context.Context, peerID int64) (files, bytes int64, err error)
+	PairFetches(ctx context.Context, peerID, categoryID int64) (instancelink.PairFetches, error)
 	Transfers(ctx context.Context) ([]instancelink.Transfer, error)
 	Removed(ctx context.Context, categoryID, after int64) ([]instancelink.Removal, error)
 	Waves(ctx context.Context) ([]instancelink.HeldRemovals, error)

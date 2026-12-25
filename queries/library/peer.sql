@@ -200,3 +200,12 @@ DELETE FROM peer_removal_hold WHERE peer_id = ?;
 
 -- name: SumPeerFetched :one
 SELECT COUNT(*) AS files, CAST(COALESCE(SUM(size_bytes), 0) AS INTEGER) AS bytes FROM peer_fetch WHERE peer_id = ? AND state = 'done';
+
+-- What one paired instance has sent for a library's items, and what is still to come.
+-- name: CountPeerFetchesOfPair :one
+SELECT CAST(COALESCE(SUM(f.state = 'done'), 0) AS INTEGER) AS files,
+       CAST(COALESCE(SUM(CASE WHEN f.state = 'done' THEN f.size_bytes ELSE 0 END), 0) AS INTEGER) AS bytes,
+       CAST(COALESCE(SUM(f.state IN ('wanted', 'importing')), 0) AS INTEGER) AS pending,
+       CAST(COALESCE(SUM(f.state = 'failed'), 0) AS INTEGER) AS failed
+FROM peer_fetch f JOIN desired_item d ON d.id = f.desired_item_id
+WHERE f.peer_id = sqlc.arg(peer_id) AND d.category_id = sqlc.arg(category_id);

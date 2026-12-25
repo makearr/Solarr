@@ -56,6 +56,7 @@ type Remote interface {
 	Watched(ctx context.Context, libraryID, since, after int64) (instancelink.WatchPage, error)
 	Notify(ctx context.Context, libraryID int64) error
 	Export(ctx context.Context) (string, error)
+	Secrets(ctx context.Context, confirmPlain bool) (instancelink.SecretSet, error)
 }
 
 // Dialing is one way to reach a peer.

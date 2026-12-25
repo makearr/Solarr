@@ -191,6 +191,10 @@ func TestPairingOverOneDirection(t *testing.T) {
 		hidden.service.Run(ctx, hidden.handler)
 	}()
 	defer func() { stop(); <-done }()
+	// No administrator's key is ever sent over the reverse link.
+	if _, err := reachable.service.Secrets(t.Context(), reachable.peer(t).ID, "a-key", true); !errors.Is(err, instancelink.ErrNoDirect) {
+		t.Errorf("secrets of a hidden instance = %v", err)
+	}
 	link := reachable.service.Link(reachable.peer(t).ID)
 	for waited := 0; !link.Open(); waited++ {
 		if waited > 500 {
@@ -410,6 +414,9 @@ func (fakeCatalog) Watched(context.Context, int64, int64, int64) (instancelink.W
 	return instancelink.WatchPage{Rows: []instancelink.Watch{{UserID: 1, ExternalIDs: map[string]string{"musicbrainz": "x"}, MediaRef: "1-1", Played: true, UpdatedAt: 5}}}, nil
 }
 func (fakeCatalog) Fetched(context.Context, int64) (int64, int64, error) { return 2, 30, nil }
+func (fakeCatalog) PairFetches(context.Context, int64, int64) (instancelink.PairFetches, error) {
+	return instancelink.PairFetches{Files: 4, Bytes: 900, Pending: 1}, nil
+}
 func (fakeCatalog) Transfers(context.Context) ([]instancelink.Transfer, error) {
 	return []instancelink.Transfer{{WorkID: 4, Title: "The Lantern Keeper", File: "01.flac", SizeBytes: 10, ReceivedBytes: 3}}, nil
 }

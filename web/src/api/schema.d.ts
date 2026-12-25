@@ -851,7 +851,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The quality and language settings, as a settings document. No accounts, keys, paths or addresses. */
+        /**
+         * The quality, language and library settings, as a settings document. No accounts, keys, paths or addresses.
+         * @description With secrets=1, answers accounts and connections with their keys instead, and only to a full-purpose key of an administrator, over HTTPS or with confirm_plain=1. A federation key never gets them.
+         */
         get: operations["exportFederationSettings"];
         put?: never;
         post?: never;
@@ -1055,9 +1058,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** How far the migration from this instance is, since the last start. Administrator only. */
+        get: operations["getPeerMigration"];
         put?: never;
-        /** Takes over libraries of the other instance, and optionally its quality and language settings. Administrator only. */
+        /** Takes over libraries of the other instance, and optionally its settings, accounts and connections. Administrator only. */
         post: operations["migratePeer"];
         delete?: never;
         options?: never;
@@ -11946,6 +11950,44 @@ export interface components {
         };
         FederationExport: {
             document: string;
+            users?: components["schemas"]["FederationAccount"][];
+            indexers?: components["schemas"]["FederationIndexer"][];
+            download_clients?: components["schemas"]["FederationDownloadClient"][];
+            provider_keys?: components["schemas"]["FederationProviderKey"][];
+        };
+        FederationAccount: {
+            name: string;
+            role: string;
+            access: components["schemas"]["FederationAccountAccess"][];
+        };
+        FederationAccountAccess: {
+            /** Format: int64 */
+            library_id: number;
+            permission: string;
+        };
+        FederationIndexer: {
+            name: string;
+            impl: string;
+            base_url: string;
+            /** Format: int64 */
+            priority: number;
+            music_categories?: number[];
+            definition?: string;
+            /** Format: int64 */
+            queries_per_hour: number;
+            api_key?: string;
+        };
+        FederationDownloadClient: {
+            name: string;
+            impl: string;
+            base_url: string;
+            protocol: string;
+            settings_json: string;
+            credential?: string;
+        };
+        FederationProviderKey: {
+            provider: string;
+            key: string;
         };
         FederationUsers: {
             users: components["schemas"]["FederationUser"][];
@@ -12083,6 +12125,12 @@ export interface components {
         };
         PeerMigration: {
             settings: boolean;
+            users?: boolean;
+            connections?: boolean;
+            /** @description A full-purpose key of an administrator of the other instance, for users or connections; not kept. */
+            api_key?: string;
+            /** @description Send keys although the connection is not encrypted. */
+            confirm_plain?: boolean;
             libraries: components["schemas"]["PeerMigrationLibrary"][];
         };
         PeerMigrationLibrary: {
@@ -12093,6 +12141,36 @@ export interface components {
              * @description The library here; 0 creates one like theirs.
              */
             category_id: number;
+        };
+        PeerMigrationStarted: {
+            users: number;
+            indexers: number;
+            download_clients: number;
+            provider_keys: number;
+        };
+        PeerMigrationState: {
+            libraries: components["schemas"]["PeerMigrationProgress"][];
+        };
+        PeerMigrationProgress: {
+            /** Format: int64 */
+            category_id: number;
+            name: string;
+            /** @enum {string} */
+            state: "waiting" | "syncing" | "done";
+            added: number;
+            updated: number;
+            declined: number;
+            ambiguous: number;
+            no_ids: number;
+            failed: number;
+            /** Format: int64 */
+            files: number;
+            /** Format: int64 */
+            bytes: number;
+            /** Format: int64 */
+            files_pending: number;
+            /** Format: int64 */
+            files_failed: number;
         };
         PeerSync: {
             /** Format: date-time */
@@ -19980,7 +20058,10 @@ export interface operations {
     };
     exportFederationSettings: {
         parameters: {
-            query?: never;
+            query?: {
+                secrets?: boolean;
+                confirm_plain?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -20277,6 +20358,30 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    getPeerMigration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The libraries being taken over; none when no migration was started. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerMigrationState"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     migratePeer: {
         parameters: {
             query?: never;
@@ -20297,7 +20402,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PeerMigrationStarted"];
+                };
             };
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];

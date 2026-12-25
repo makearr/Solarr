@@ -246,6 +246,19 @@ func (e GetFederationPreviewParamsKind) Valid() bool {
 // FavoriteSubject What a heart can be on; work_part is a song or an episode, organisation a studio or a network.
 type FavoriteSubject string
 
+// FederationAccount defines model for FederationAccount.
+type FederationAccount struct {
+	Access []FederationAccountAccess `json:"access"`
+	Name   string                    `json:"name"`
+	Role   string                    `json:"role"`
+}
+
+// FederationAccountAccess defines model for FederationAccountAccess.
+type FederationAccountAccess struct {
+	LibraryId  int64  `json:"library_id"`
+	Permission string `json:"permission"`
+}
+
 // FederationCachedAnswer defines model for FederationCachedAnswer.
 type FederationCachedAnswer struct {
 	Body      string    `json:"body"`
@@ -264,9 +277,23 @@ type FederationChanges struct {
 	Works []FederationChange `json:"works"`
 }
 
+// FederationDownloadClient defines model for FederationDownloadClient.
+type FederationDownloadClient struct {
+	BaseUrl      string  `json:"base_url"`
+	Credential   *string `json:"credential,omitempty"`
+	Impl         string  `json:"impl"`
+	Name         string  `json:"name"`
+	Protocol     string  `json:"protocol"`
+	SettingsJson string  `json:"settings_json"`
+}
+
 // FederationExport defines model for FederationExport.
 type FederationExport struct {
-	Document string `json:"document"`
+	Document        string                      `json:"document"`
+	DownloadClients *[]FederationDownloadClient `json:"download_clients,omitempty"`
+	Indexers        *[]FederationIndexer        `json:"indexers,omitempty"`
+	ProviderKeys    *[]FederationProviderKey    `json:"provider_keys,omitempty"`
+	Users           *[]FederationAccount        `json:"users,omitempty"`
 }
 
 // FederationFact defines model for FederationFact.
@@ -383,6 +410,18 @@ type FederationHello struct {
 	Version string    `json:"version"`
 }
 
+// FederationIndexer defines model for FederationIndexer.
+type FederationIndexer struct {
+	ApiKey          *string `json:"api_key,omitempty"`
+	BaseUrl         string  `json:"base_url"`
+	Definition      *string `json:"definition,omitempty"`
+	Impl            string  `json:"impl"`
+	MusicCategories *[]int  `json:"music_categories,omitempty"`
+	Name            string  `json:"name"`
+	Priority        int64   `json:"priority"`
+	QueriesPerHour  int64   `json:"queries_per_hour"`
+}
+
 // FederationItem defines model for FederationItem.
 type FederationItem struct {
 	ExternalIds map[string]string `json:"external_ids"`
@@ -439,6 +478,12 @@ type FederationPlayback struct {
 	// Next Ask again with this as after; 0 is the end.
 	Next int64             `json:"next"`
 	Rows []FederationWatch `json:"rows"`
+}
+
+// FederationProviderKey defines model for FederationProviderKey.
+type FederationProviderKey struct {
+	Key      string `json:"key"`
+	Provider string `json:"provider"`
 }
 
 // FederationRemoval defines model for FederationRemoval.
@@ -756,6 +801,12 @@ type SearchGroup = string
 // SearchPart defines model for SearchPart.
 type SearchPart = int64
 
+// ExportFederationSettingsParams defines parameters for ExportFederationSettings.
+type ExportFederationSettingsParams struct {
+	Secrets      *bool `form:"secrets,omitempty" json:"secrets,omitempty"`
+	ConfirmPlain *bool `form:"confirm_plain,omitempty" json:"confirm_plain,omitempty"`
+}
+
 // ListFederationChangesParams defines parameters for ListFederationChanges.
 type ListFederationChangesParams struct {
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
@@ -908,10 +959,12 @@ type ClientInterface interface {
 	// Corresponds with POST /federation/accepted (the `AcceptFederationPairing` operationId).
 	AcceptFederationPairing(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ExportFederationSettings The quality and language settings, as a settings document. No accounts, keys, paths or addresses.
+	// ExportFederationSettings The quality, language and library settings, as a settings document. No accounts, keys, paths or addresses.
+	//
+	// With secrets=1, answers accounts and connections with their keys instead, and only to a full-purpose key of an administrator, over HTTPS or with confirm_plain=1. A federation key never gets them.
 	//
 	// Corresponds with GET /federation/export (the `ExportFederationSettings` operationId).
-	ExportFederationSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ExportFederationSettings(ctx context.Context, params *ExportFederationSettingsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LookupFederationFactsWithBody What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
 	//
@@ -1191,11 +1244,13 @@ func (c *Client) AcceptFederationPairing(ctx context.Context, reqEditors ...Requ
 	return c.Client.Do(req)
 }
 
-// ExportFederationSettings The quality and language settings, as a settings document. No accounts, keys, paths or addresses.
+// ExportFederationSettings The quality, language and library settings, as a settings document. No accounts, keys, paths or addresses.
+//
+// With secrets=1, answers accounts and connections with their keys instead, and only to a full-purpose key of an administrator, over HTTPS or with confirm_plain=1. A federation key never gets them.
 //
 // Corresponds with GET /federation/export (the `ExportFederationSettings` operationId).
-func (c *Client) ExportFederationSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewExportFederationSettingsRequest(c.Server)
+func (c *Client) ExportFederationSettings(ctx context.Context, params *ExportFederationSettingsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExportFederationSettingsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1916,7 +1971,7 @@ func NewAcceptFederationPairingRequest(server string) (*http.Request, error) {
 }
 
 // NewExportFederationSettingsRequest constructs an http.Request for the ExportFederationSettings method
-func NewExportFederationSettingsRequest(server string) (*http.Request, error) {
+func NewExportFederationSettingsRequest(server string, params *ExportFederationSettingsParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -1932,6 +1987,45 @@ func NewExportFederationSettingsRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Secrets != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "secrets", *params.Secrets, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ConfirmPlain != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "confirm_plain", *params.ConfirmPlain, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -3290,12 +3384,14 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /federation/accepted (the `AcceptFederationPairing` operationId).
 	AcceptFederationPairingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*AcceptFederationPairingResponse, error)
 
-	// ExportFederationSettingsWithResponse The quality and language settings, as a settings document. No accounts, keys, paths or addresses.
+	// ExportFederationSettingsWithResponse The quality, language and library settings, as a settings document. No accounts, keys, paths or addresses.
+	//
+	// With secrets=1, answers accounts and connections with their keys instead, and only to a full-purpose key of an administrator, over HTTPS or with confirm_plain=1. A federation key never gets them.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /federation/export (the `ExportFederationSettings` operationId).
-	ExportFederationSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ExportFederationSettingsResponse, error)
+	ExportFederationSettingsWithResponse(ctx context.Context, params *ExportFederationSettingsParams, reqEditors ...RequestEditorFn) (*ExportFederationSettingsResponse, error)
 
 	// LookupFederationFactsWithBodyWithResponse What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
 	//
@@ -5513,13 +5609,15 @@ func (c *ClientWithResponses) AcceptFederationPairingWithResponse(ctx context.Co
 	return ParseAcceptFederationPairingResponse(rsp)
 }
 
-// ExportFederationSettingsWithResponse The quality and language settings, as a settings document. No accounts, keys, paths or addresses.
+// ExportFederationSettingsWithResponse The quality, language and library settings, as a settings document. No accounts, keys, paths or addresses.
+//
+// With secrets=1, answers accounts and connections with their keys instead, and only to a full-purpose key of an administrator, over HTTPS or with confirm_plain=1. A federation key never gets them.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /federation/export (the `ExportFederationSettings` operationId).
-func (c *ClientWithResponses) ExportFederationSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ExportFederationSettingsResponse, error) {
-	rsp, err := c.ExportFederationSettings(ctx, reqEditors...)
+func (c *ClientWithResponses) ExportFederationSettingsWithResponse(ctx context.Context, params *ExportFederationSettingsParams, reqEditors ...RequestEditorFn) (*ExportFederationSettingsResponse, error) {
+	rsp, err := c.ExportFederationSettings(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

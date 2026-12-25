@@ -1007,7 +1007,13 @@ paths:
     get:
       operationId: exportFederationSettings
       tags: [federation]
-      summary: The quality and language settings, as a settings document. No accounts, keys, paths or addresses.
+      summary: The quality, language and library settings, as a settings document. No accounts, keys, paths or addresses.
+      description: >-
+        With secrets=1, answers accounts and connections with their keys instead, and only to a full-purpose key of an
+        administrator, over HTTPS or with confirm_plain=1. A federation key never gets them.
+      parameters:
+        - { name: secrets, in: query, schema: { type: boolean } }
+        - { name: confirm_plain, in: query, schema: { type: boolean } }
       responses:
         "200":
           description: The answer.
@@ -1202,7 +1208,7 @@ paths:
     post:
       operationId: migratePeer
       tags: [peers]
-      summary: Takes over libraries of the other instance, and optionally its quality and language settings. Administrator only.
+      summary: Takes over libraries of the other instance, and optionally its settings, accounts and connections. Administrator only.
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
       requestBody:
@@ -1211,11 +1217,29 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/PeerMigration" }
       responses:
-        "202": { description: Linked; the sync pass takes it from here. }
+        "202":
+          description: Linked; the sync pass takes it from here.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeerMigrationStarted" }
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
+    get:
+      operationId: getPeerMigration
+      tags: [peers]
+      summary: How far the migration from this instance is, since the last start. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The libraries being taken over; none when no migration was started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeerMigrationState" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
 
   /peers/{id}/detect:
     post:
@@ -16602,6 +16626,53 @@ components:
       required: [document]
       properties:
         document: { type: string }
+        users: { type: array, items: { $ref: "#/components/schemas/FederationAccount" } }
+        indexers: { type: array, items: { $ref: "#/components/schemas/FederationIndexer" } }
+        download_clients: { type: array, items: { $ref: "#/components/schemas/FederationDownloadClient" } }
+        provider_keys: { type: array, items: { $ref: "#/components/schemas/FederationProviderKey" } }
+    FederationAccount:
+      type: object
+      required: [name, role, access]
+      properties:
+        name: { type: string }
+        role: { type: string }
+        access:
+          type: array
+          items: { $ref: "#/components/schemas/FederationAccountAccess" }
+    FederationAccountAccess:
+      type: object
+      required: [library_id, permission]
+      properties:
+        library_id: { type: integer, format: int64 }
+        permission: { type: string }
+    FederationIndexer:
+      type: object
+      required: [name, impl, base_url, priority, queries_per_hour]
+      properties:
+        name: { type: string }
+        impl: { type: string }
+        base_url: { type: string }
+        priority: { type: integer, format: int64 }
+        music_categories: { type: array, items: { type: integer } }
+        definition: { type: string }
+        queries_per_hour: { type: integer, format: int64 }
+        api_key: { type: string }
+    FederationDownloadClient:
+      type: object
+      required: [name, impl, base_url, protocol, settings_json]
+      properties:
+        name: { type: string }
+        impl: { type: string }
+        base_url: { type: string }
+        protocol: { type: string }
+        settings_json: { type: string }
+        credential: { type: string }
+    FederationProviderKey:
+      type: object
+      required: [provider, key]
+      properties:
+        provider: { type: string }
+        key: { type: string }
     FederationUsers:
       type: object
       required: [users]
@@ -16748,6 +16819,12 @@ components:
       required: [libraries, settings]
       properties:
         settings: { type: boolean }
+        users: { type: boolean }
+        connections: { type: boolean }
+        api_key:
+          type: string
+          description: A full-purpose key of an administrator of the other instance, for users or connections; not kept.
+        confirm_plain: { type: boolean, description: Send keys although the connection is not encrypted. }
         libraries:
           type: array
           items: { $ref: "#/components/schemas/PeerMigrationLibrary" }
@@ -16758,6 +16835,41 @@ components:
       properties:
         library_id: { type: integer, format: int64 }
         category_id: { type: integer, format: int64, description: The library here; 0 creates one like theirs. }
+
+    PeerMigrationStarted:
+      type: object
+      required: [users, indexers, download_clients, provider_keys]
+      properties:
+        users: { type: integer }
+        indexers: { type: integer }
+        download_clients: { type: integer }
+        provider_keys: { type: integer }
+
+    PeerMigrationState:
+      type: object
+      required: [libraries]
+      properties:
+        libraries:
+          type: array
+          items: { $ref: "#/components/schemas/PeerMigrationProgress" }
+
+    PeerMigrationProgress:
+      type: object
+      required: [category_id, name, state, added, updated, declined, ambiguous, no_ids, failed, files, bytes, files_pending, files_failed]
+      properties:
+        category_id: { type: integer, format: int64 }
+        name: { type: string }
+        state: { type: string, enum: [waiting, syncing, done] }
+        added: { type: integer }
+        updated: { type: integer }
+        declined: { type: integer }
+        ambiguous: { type: integer }
+        no_ids: { type: integer }
+        failed: { type: integer }
+        files: { type: integer, format: int64 }
+        bytes: { type: integer, format: int64 }
+        files_pending: { type: integer, format: int64 }
+        files_failed: { type: integer, format: int64 }
 
     PeerSync:
       type: object
