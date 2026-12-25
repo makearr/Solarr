@@ -7,6 +7,7 @@ import { t, type MessageKey } from "@/lib/i18n";
 import { useCategories } from "@/lib/resources";
 import { Button } from "@/ui/Button";
 import { inputStyle } from "@/ui/form";
+import { PeerMigrate } from "./PeerMigrate";
 
 type Folder = components["schemas"]["PeerFolder"];
 type RemoteLibrary = components["schemas"]["PeerRemoteLibrary"];
@@ -18,7 +19,7 @@ export const newLink = (categoryId: number): Link => ({
 });
 
 /** The paired instance's folders, and which of its libraries go with which here. */
-export function PeerDetail({ peerId, name, watch }: { peerId: number; name: string; watch: boolean }) {
+export function PeerDetail({ peerId, name, url, watch }: { peerId: number; name: string; url: string; watch: boolean }) {
   const queryClient = useQueryClient();
   const key = ["peers", peerId, "detail"];
   const path = { params: { path: { id: peerId } } };
@@ -47,7 +48,7 @@ export function PeerDetail({ peerId, name, watch }: { peerId: number; name: stri
       </ul>
       {detail.data.libraries.length === 0 && <p className="text-sm text-ink-muted">{t("instances.detail.noLibraries")}</p>}
       {detail.data.libraries.some((library) => library.links.length > 0) && <SyncNow peerId={peerId} onDone={changed} />}
-      {detail.data.libraries.length > 0 && <Migrate peerId={peerId} name={name} libraries={detail.data.libraries} onDone={changed} />}
+      {detail.data.libraries.length > 0 && <PeerMigrate peerId={peerId} name={name} url={url} libraries={detail.data.libraries} onDone={changed} />}
       {watch && <Accounts peerId={peerId} />}
     </div>
   );
@@ -175,64 +176,6 @@ function SyncNow({ peerId, onDone }: { peerId: number; onDone: () => void }) {
       <Button disabled={sync.isPending} onClick={() => sync.mutate()}>{t("instances.sync.now")}</Button>
       {sync.isSuccess && <span className="text-ink-muted">{t("instances.sync.started")}</span>}
       {sync.isError && <span className="text-danger">{t("common.saveFailed")}</span>}
-    </div>
-  );
-}
-
-/** Takes everything of chosen libraries over at once: each is linked to pull, with all files. */
-function Migrate({ peerId, name, libraries, onDone }: { peerId: number; name: string; libraries: RemoteLibrary[]; onDone: () => void }) {
-  const categories = useCategories();
-  const [open, setOpen] = useState(false);
-  // By their library id: a library here, 0 for a new one, absent to leave it.
-  const [chosen, setChosen] = useState<Record<number, number>>({});
-  const [settings, setSettings] = useState(false);
-  const migrate = useMutation({
-    mutationFn: () => ok(api.POST("/peers/{id}/migrate", {
-      params: { path: { id: peerId } },
-      body: { settings, libraries: Object.entries(chosen).map(([library, category]) => ({ library_id: Number(library), category_id: category })) },
-    })),
-    onSuccess: () => { onDone(); setChosen({}); },
-  });
-  const choose = (library: number, value: string) => {
-    const next = { ...chosen };
-    if (value === "") delete next[library];
-    else next[library] = Number(value);
-    setChosen(next);
-  };
-  return (
-    <div className="flex flex-col gap-2">
-      <div>
-        <Button aria-expanded={open} onClick={() => setOpen(!open)}>{t("instances.migrate.open")}</Button>
-      </div>
-      {open && (
-        <fieldset className="flex flex-col gap-2 text-sm">
-          <legend className="sr-only">{t("instances.migrate.open")}</legend>
-          <p className="text-ink-muted">{t("instances.migrate.explain", { name })}</p>
-          {libraries.map((library) => (
-            <label key={library.id} className="flex flex-wrap items-center gap-2">
-              <span>{library.name}</span>
-              <select className={inputStyle} value={chosen[library.id] ?? ""} onChange={(event) => choose(library.id, event.target.value)}>
-                <option value="">{t("instances.migrate.leave")}</option>
-                <option value="0">{t("instances.migrate.create")}</option>
-                {(categories.data ?? []).filter((category) => category.media_type === library.media_type).map((category) => (
-                  <option key={category.id} value={category.id}>{category.name}</option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={settings} onChange={(event) => setSettings(event.target.checked)} />
-            {t("instances.migrate.settings")}
-          </label>
-          <div>
-            <Button variant="primary" disabled={migrate.isPending || Object.keys(chosen).length === 0} onClick={() => migrate.mutate()}>
-              {t("instances.migrate.start")}
-            </Button>
-          </div>
-          {migrate.isSuccess && <p className="text-ink-muted">{t("instances.migrate.started")}</p>}
-          {migrate.isError && <p className="text-danger">{migrate.error.message || t("common.saveFailed")}</p>}
-        </fieldset>
-      )}
     </div>
   );
 }

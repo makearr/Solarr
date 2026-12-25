@@ -209,6 +209,9 @@ type SyncCounts struct {
 // Counters is what this instance took from one other: metadata answers since the start, and the files fetched.
 type Counters struct{ MetadataAnswered, FactsAnswered, FilesFetched, BytesFetched int64 }
 
+// PairFetches is what one peer has sent for a library's items and what is still to come.
+type PairFetches struct{ Files, Bytes, Pending, Failed int64 }
+
 // Transfer is one file on its way from a paired instance.
 type Transfer struct {
 	PeerID, WorkID, CategoryID int64

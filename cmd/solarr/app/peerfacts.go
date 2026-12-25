@@ -27,6 +27,12 @@ func (c federationCatalog) Transfers(ctx context.Context) ([]instancelink.Transf
 	return c.transfers(ctx)
 }
 
+// PairFetches implements federation.Catalog.
+func (c federationCatalog) PairFetches(ctx context.Context, peerID, categoryID int64) (instancelink.PairFetches, error) {
+	count, err := c.CountPairFetches(ctx, peerID, categoryID)
+	return instancelink.PairFetches(count), err
+}
+
 // Facts implements federation.Catalog.
 func (c federationCatalog) Facts(ctx context.Context, keys []instancelink.FileKey, rootFolderIDs []int64) ([]instancelink.FileFact, error) {
 	asked := make([]library.FileKey, len(keys))

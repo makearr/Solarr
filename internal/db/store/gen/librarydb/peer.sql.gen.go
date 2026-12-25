@@ -21,6 +21,40 @@ func (q *Queries) CountLibraryWorks(ctx context.Context, categoryID int64) (int6
 	return total, err
 }
 
+const countPeerFetchesOfPair = `-- name: CountPeerFetchesOfPair :one
+SELECT CAST(COALESCE(SUM(f.state = 'done'), 0) AS INTEGER) AS files,
+       CAST(COALESCE(SUM(CASE WHEN f.state = 'done' THEN f.size_bytes ELSE 0 END), 0) AS INTEGER) AS bytes,
+       CAST(COALESCE(SUM(f.state IN ('wanted', 'importing')), 0) AS INTEGER) AS pending,
+       CAST(COALESCE(SUM(f.state = 'failed'), 0) AS INTEGER) AS failed
+FROM peer_fetch f JOIN desired_item d ON d.id = f.desired_item_id
+WHERE f.peer_id = ?1 AND d.category_id = ?2
+`
+
+type CountPeerFetchesOfPairParams struct {
+	PeerID     int64
+	CategoryID int64
+}
+
+type CountPeerFetchesOfPairRow struct {
+	Files   int64
+	Bytes   int64
+	Pending int64
+	Failed  int64
+}
+
+// What one paired instance has sent for a library's items, and what is still to come.
+func (q *Queries) CountPeerFetchesOfPair(ctx context.Context, arg CountPeerFetchesOfPairParams) (CountPeerFetchesOfPairRow, error) {
+	row := q.db.QueryRowContext(ctx, countPeerFetchesOfPair, arg.PeerID, arg.CategoryID)
+	var i CountPeerFetchesOfPairRow
+	err := row.Scan(
+		&i.Files,
+		&i.Bytes,
+		&i.Pending,
+		&i.Failed,
+	)
+	return i, err
+}
+
 const countPeerFollowed = `-- name: CountPeerFollowed :one
 SELECT COUNT(*) FROM peer_followed WHERE peer_id = ? AND category_id = ? AND provider = ? AND external_id = ?
 `

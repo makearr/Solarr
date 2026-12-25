@@ -3151,6 +3151,27 @@ func (e PeerLinkFiles) Valid() bool {
 	}
 }
 
+// Defines values for PeerMigrationProgressState.
+const (
+	PeerMigrationProgressStateDone    PeerMigrationProgressState = "done"
+	PeerMigrationProgressStateSyncing PeerMigrationProgressState = "syncing"
+	PeerMigrationProgressStateWaiting PeerMigrationProgressState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the PeerMigrationProgressState enum.
+func (e PeerMigrationProgressState) Valid() bool {
+	switch e {
+	case PeerMigrationProgressStateDone:
+		return true
+	case PeerMigrationProgressStateSyncing:
+		return true
+	case PeerMigrationProgressStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PeerState.
 const (
 	PeerStateActive   PeerState = "active"
@@ -9011,6 +9032,19 @@ type FacetKind string
 // FavoriteSubject What a heart can be on; work_part is a song or an episode, organisation a studio or a network.
 type FavoriteSubject string
 
+// FederationAccount defines model for FederationAccount.
+type FederationAccount struct {
+	Access []FederationAccountAccess `json:"access"`
+	Name   string                    `json:"name"`
+	Role   string                    `json:"role"`
+}
+
+// FederationAccountAccess defines model for FederationAccountAccess.
+type FederationAccountAccess struct {
+	LibraryId  int64  `json:"library_id"`
+	Permission string `json:"permission"`
+}
+
 // FederationCachedAnswer defines model for FederationCachedAnswer.
 type FederationCachedAnswer struct {
 	Body      string    `json:"body"`
@@ -9029,9 +9063,23 @@ type FederationChanges struct {
 	Works []FederationChange `json:"works"`
 }
 
+// FederationDownloadClient defines model for FederationDownloadClient.
+type FederationDownloadClient struct {
+	BaseUrl      string  `json:"base_url"`
+	Credential   *string `json:"credential,omitempty"`
+	Impl         string  `json:"impl"`
+	Name         string  `json:"name"`
+	Protocol     string  `json:"protocol"`
+	SettingsJson string  `json:"settings_json"`
+}
+
 // FederationExport defines model for FederationExport.
 type FederationExport struct {
-	Document string `json:"document"`
+	Document        string                      `json:"document"`
+	DownloadClients *[]FederationDownloadClient `json:"download_clients,omitempty"`
+	Indexers        *[]FederationIndexer        `json:"indexers,omitempty"`
+	ProviderKeys    *[]FederationProviderKey    `json:"provider_keys,omitempty"`
+	Users           *[]FederationAccount        `json:"users,omitempty"`
 }
 
 // FederationFact defines model for FederationFact.
@@ -9148,6 +9196,18 @@ type FederationHello struct {
 	Version string    `json:"version"`
 }
 
+// FederationIndexer defines model for FederationIndexer.
+type FederationIndexer struct {
+	ApiKey          *string `json:"api_key,omitempty"`
+	BaseUrl         string  `json:"base_url"`
+	Definition      *string `json:"definition,omitempty"`
+	Impl            string  `json:"impl"`
+	MusicCategories *[]int  `json:"music_categories,omitempty"`
+	Name            string  `json:"name"`
+	Priority        int64   `json:"priority"`
+	QueriesPerHour  int64   `json:"queries_per_hour"`
+}
+
 // FederationItem defines model for FederationItem.
 type FederationItem struct {
 	ExternalIds map[string]string `json:"external_ids"`
@@ -9204,6 +9264,12 @@ type FederationPlayback struct {
 	// Next Ask again with this as after; 0 is the end.
 	Next int64             `json:"next"`
 	Rows []FederationWatch `json:"rows"`
+}
+
+// FederationProviderKey defines model for FederationProviderKey.
+type FederationProviderKey struct {
+	Key      string `json:"key"`
+	Provider string `json:"provider"`
 }
 
 // FederationRemoval defines model for FederationRemoval.
@@ -12779,8 +12845,15 @@ type PeerLinkFiles string
 
 // PeerMigration defines model for PeerMigration.
 type PeerMigration struct {
-	Libraries []PeerMigrationLibrary `json:"libraries"`
-	Settings  bool                   `json:"settings"`
+	// ApiKey A full-purpose key of an administrator of the other instance, for users or connections; not kept.
+	ApiKey *string `json:"api_key,omitempty"`
+
+	// ConfirmPlain Send keys although the connection is not encrypted.
+	ConfirmPlain *bool                  `json:"confirm_plain,omitempty"`
+	Connections  *bool                  `json:"connections,omitempty"`
+	Libraries    []PeerMigrationLibrary `json:"libraries"`
+	Settings     bool                   `json:"settings"`
+	Users        *bool                  `json:"users,omitempty"`
 }
 
 // PeerMigrationLibrary defines model for PeerMigrationLibrary.
@@ -12788,6 +12861,39 @@ type PeerMigrationLibrary struct {
 	// CategoryId The library here; 0 creates one like theirs.
 	CategoryId int64 `json:"category_id"`
 	LibraryId  int64 `json:"library_id"`
+}
+
+// PeerMigrationProgress defines model for PeerMigrationProgress.
+type PeerMigrationProgress struct {
+	Added        int                        `json:"added"`
+	Ambiguous    int                        `json:"ambiguous"`
+	Bytes        int64                      `json:"bytes"`
+	CategoryId   int64                      `json:"category_id"`
+	Declined     int                        `json:"declined"`
+	Failed       int                        `json:"failed"`
+	Files        int64                      `json:"files"`
+	FilesFailed  int64                      `json:"files_failed"`
+	FilesPending int64                      `json:"files_pending"`
+	Name         string                     `json:"name"`
+	NoIds        int                        `json:"no_ids"`
+	State        PeerMigrationProgressState `json:"state"`
+	Updated      int                        `json:"updated"`
+}
+
+// PeerMigrationProgressState defines model for PeerMigrationProgress.State.
+type PeerMigrationProgressState string
+
+// PeerMigrationStarted defines model for PeerMigrationStarted.
+type PeerMigrationStarted struct {
+	DownloadClients int `json:"download_clients"`
+	Indexers        int `json:"indexers"`
+	ProviderKeys    int `json:"provider_keys"`
+	Users           int `json:"users"`
+}
+
+// PeerMigrationState defines model for PeerMigrationState.
+type PeerMigrationState struct {
+	Libraries []PeerMigrationProgress `json:"libraries"`
 }
 
 // PeerRemoteLibrary defines model for PeerRemoteLibrary.
@@ -17172,6 +17278,12 @@ type ListFavoritesParams struct {
 	SubjectType FavoriteSubject `form:"subject_type" json:"subject_type"`
 }
 
+// ExportFederationSettingsParams defines parameters for ExportFederationSettings.
+type ExportFederationSettingsParams struct {
+	Secrets      *bool `form:"secrets,omitempty" json:"secrets,omitempty"`
+	ConfirmPlain *bool `form:"confirm_plain,omitempty" json:"confirm_plain,omitempty"`
+}
+
 // ListFederationChangesParams defines parameters for ListFederationChanges.
 type ListFederationChangesParams struct {
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
@@ -19833,9 +19945,9 @@ type ServerInterface interface {
 	// AcceptFederationPairing The instance that was offered to says an administrator approved.
 	// (POST /federation/accepted)
 	AcceptFederationPairing(w http.ResponseWriter, r *http.Request)
-	// ExportFederationSettings The quality and language settings, as a settings document. No accounts, keys, paths or addresses.
+	// ExportFederationSettings The quality, language and library settings, as a settings document. No accounts, keys, paths or addresses.
 	// (GET /federation/export)
-	ExportFederationSettings(w http.ResponseWriter, r *http.Request)
+	ExportFederationSettings(w http.ResponseWriter, r *http.Request, params ExportFederationSettingsParams)
 	// LookupFederationFacts What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
 	// (POST /federation/facts)
 	LookupFederationFacts(w http.ResponseWriter, r *http.Request)
@@ -20517,7 +20629,10 @@ type ServerInterface interface {
 	// DecidePeerRemovals Removes the held removals of a pair here too, or keeps those works. Administrator only.
 	// (POST /peers/{id}/libraries/{library_id}/removals)
 	DecidePeerRemovals(w http.ResponseWriter, r *http.Request, id int64, libraryId int64)
-	// MigratePeer Takes over libraries of the other instance, and optionally its quality and language settings. Administrator only.
+	// GetPeerMigration How far the migration from this instance is, since the last start. Administrator only.
+	// (GET /peers/{id}/migrate)
+	GetPeerMigration(w http.ResponseWriter, r *http.Request, id int64)
+	// MigratePeer Takes over libraries of the other instance, and optionally its settings, accounts and connections. Administrator only.
 	// (POST /peers/{id}/migrate)
 	MigratePeer(w http.ResponseWriter, r *http.Request, id int64)
 	// SyncPeer Starts a sync pass over the linked libraries now. Administrator only.
@@ -22175,9 +22290,9 @@ func (_ Unimplemented) AcceptFederationPairing(w http.ResponseWriter, r *http.Re
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ExportFederationSettings The quality and language settings, as a settings document. No accounts, keys, paths or addresses.
+// ExportFederationSettings The quality, language and library settings, as a settings document. No accounts, keys, paths or addresses.
 // (GET /federation/export)
-func (_ Unimplemented) ExportFederationSettings(w http.ResponseWriter, r *http.Request) {
+func (_ Unimplemented) ExportFederationSettings(w http.ResponseWriter, r *http.Request, params ExportFederationSettingsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23543,7 +23658,13 @@ func (_ Unimplemented) DecidePeerRemovals(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// MigratePeer Takes over libraries of the other instance, and optionally its quality and language settings. Administrator only.
+// GetPeerMigration How far the migration from this instance is, since the last start. Administrator only.
+// (GET /peers/{id}/migrate)
+func (_ Unimplemented) GetPeerMigration(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MigratePeer Takes over libraries of the other instance, and optionally its settings, accounts and connections. Administrator only.
 // (POST /peers/{id}/migrate)
 func (_ Unimplemented) MigratePeer(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -28881,8 +29002,40 @@ func (siw *ServerInterfaceWrapper) AcceptFederationPairing(w http.ResponseWriter
 // ExportFederationSettings operation middleware
 func (siw *ServerInterfaceWrapper) ExportFederationSettings(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportFederationSettingsParams
+
+	// ------------- Optional query parameter "secrets" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "secrets", r.URL.Query(), &params.Secrets, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "secrets"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "secrets", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "confirm_plain" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "confirm_plain", r.URL.Query(), &params.ConfirmPlain, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "confirm_plain"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "confirm_plain", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ExportFederationSettings(w, r)
+		siw.Handler.ExportFederationSettings(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35588,6 +35741,32 @@ func (siw *ServerInterfaceWrapper) DecidePeerRemovals(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DecidePeerRemovals(w, r, id, libraryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPeerMigration operation middleware
+func (siw *ServerInterfaceWrapper) GetPeerMigration(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPeerMigration(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -43383,6 +43562,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/peers/{id}/users/{peer_user_id}", wrapper.SetPeerUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/peers/{id}/migrate", wrapper.GetPeerMigration)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers/{id}/migrate", wrapper.MigratePeer)

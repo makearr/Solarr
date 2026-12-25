@@ -152,7 +152,7 @@ function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
           <Button aria-expanded={detailed} onClick={() => setDetailed(!detailed)}>{t("instances.detail.open")}</Button>
         </div>
       )}
-      {peer.state === "active" && detailed && <PeerDetail peerId={peer.id} name={peer.name} watch={peer.sync_watch} />}
+      {peer.state === "active" && detailed && <PeerDetail peerId={peer.id} name={peer.name} url={peer.url} watch={peer.sync_watch} />}
     </li>
   );
 }

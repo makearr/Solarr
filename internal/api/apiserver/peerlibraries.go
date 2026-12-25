@@ -7,8 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/goccy/go-yaml"
-
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -742,110 +740,4 @@ func (s *Server) SetPeerUser(w http.ResponseWriter, r *http.Request, id, peerUse
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// sharedSettings is the part of a settings document a migration takes over: how quality and language are judged.
-func sharedSettings(document settings.Document) settings.Document {
-	return settings.Document{Version: document.Version, QualityProfiles: document.QualityProfiles, QualityTargets: document.QualityTargets,
-		TargetProfiles: document.TargetProfiles, DefaultLanguages: document.DefaultLanguages, LanguageProfiles: document.LanguageProfiles}
-}
-
-// ExportFederationSettings answers a paired instance that migrates from this one.
-func (s *Server) ExportFederationSettings(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.pairedAccess(w, r); !ok {
-		return
-	}
-	encoded, err := yaml.Marshal(sharedSettings(s.auth.Settings.Export()))
-	if err != nil {
-		writeError(w, s.logger, err)
-		return
-	}
-	writeJSON(w, s.logger, http.StatusOK, gen.FederationExport{Document: string(encoded)})
-}
-
-// MigratePeer links libraries to take everything from, after taking over the settings where asked. Administrator only.
-func (s *Server) MigratePeer(w http.ResponseWriter, r *http.Request, id int64) {
-	federation, ok := s.accessiblePeer(w, r, id)
-	if !ok {
-		return
-	}
-	var body gen.PeerMigration
-	if !s.decodeBody(w, r, maxPeerBody, &body, "expected a JSON object with libraries and settings") {
-		return
-	}
-	access, err := authz.FromContext(r.Context())
-	if err != nil {
-		writeError(w, s.logger, err)
-		return
-	}
-	detection, err := federation.Detected(r.Context(), id, false)
-	if err != nil {
-		s.peerError(w, err)
-		return
-	}
-	// Everything is checked before anything is made.
-	theirs := make([]instancelink.RemoteLibrary, len(body.Libraries))
-	for at, one := range body.Libraries {
-		found := slices.IndexFunc(detection.Libraries, func(library instancelink.RemoteLibrary) bool { return library.ID == one.LibraryId })
-		if found < 0 {
-			s.notFound(w, "the instance has no such library")
-			return
-		}
-		theirs[at] = detection.Libraries[found]
-		if one.CategoryId == 0 {
-			if slices.ContainsFunc(access.Categories(settings.PermissionManage), func(category settings.Category) bool {
-				return category.MediaType == theirs[at].MediaType && strings.EqualFold(category.Name, theirs[at].Name)
-			}) {
-				s.badRequest(w, "a library of that name exists here; choose it")
-				return
-			}
-			continue
-		}
-		category, err := access.Category(one.CategoryId, settings.PermissionManage)
-		if err != nil {
-			writeError(w, s.logger, err)
-			return
-		}
-		if category.MediaType != theirs[at].MediaType {
-			s.badRequest(w, "the two libraries hold different media types")
-			return
-		}
-	}
-	if body.Settings {
-		raw, err := federation.Export(r.Context(), id)
-		if err != nil {
-			s.peerError(w, err)
-			return
-		}
-		var document settings.Document
-		if err := yaml.Unmarshal([]byte(raw), &document); err != nil {
-			s.badRequest(w, "the instance's settings could not be read")
-			return
-		}
-		// Only what a migration takes over, whatever the other side sent.
-		if err := s.auth.Settings.Import(r.Context(), s.wall, s.resolvedClientAddress(r), sharedSettings(document)); err != nil {
-			s.writeSettingsProblem(w, err, "The other instance's settings have problems", "the document", "Nothing was changed.")
-			return
-		}
-	}
-	for at, one := range body.Libraries {
-		categoryID := one.CategoryId
-		if categoryID == 0 {
-			created, err := s.auth.Settings.CreateCategory(r.Context(), theirs[at].MediaType, theirs[at].Name, 0)
-			if err != nil {
-				writeError(w, s.logger, err)
-				return
-			}
-			categoryID = created.ID
-		}
-		if err := s.auth.Settings.SetPeerLibrary(r.Context(), settings.PeerLibrary{
-			PeerID: id, CategoryID: categoryID, PeerCategoryID: theirs[at].ID, PeerName: theirs[at].Name,
-			Direction: settings.PeerDirectionPull, Files: settings.PeerFilesAll, Acquire: settings.PeerAcquireEither, SyncWatch: true,
-		}); err != nil {
-			writeError(w, s.logger, err)
-			return
-		}
-	}
-	federation.Notified(id)
-	w.WriteHeader(http.StatusAccepted)
 }

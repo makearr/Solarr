@@ -89,8 +89,24 @@ does not hold back a search you start.
 ## Migrating from an instance
 
 In an active instance's details, "Migrate from this instance" links the chosen libraries (to one here, or a new one like
-theirs) to take every title and file, and on request copies quality and language settings (same names are overwritten).
-Accounts, keys, connections, naming and paths are not copied. A new library needs a folder before files can arrive.
+theirs) with direction pull and all files, so titles and files arrive with the sync. Nothing changes over there.
+
+What else is taken over is ticked:
+
+- **Library settings**: quality profiles and targets, language profiles, naming, file management and the per-library
+  settings. A library the migration creates takes all of theirs; an existing one only takes what it has not chosen.
+  Profiles that exist here by name are kept.
+- **Users and access**: accounts that do not exist here, with their role and their access to the chosen libraries. No
+  password or API key is copied, so each needs a new password.
+- **Connections**: indexers, download clients and provider keys that are not set up here. Indexers and download clients
+  arrive switched off, so two instances do not use the same accounts without you saying so.
+
+Users and connections need an API key of an administrator of the other instance with full access. It is used for this
+one request and not kept; a pairing's own key never gets them. The other instance must be reachable directly (not only
+through its own connection to this one), over HTTPS, or you confirm that the key and the passwords may go unencrypted.
+
+The page shows each library's progress (titles, files, what was skipped and why) until the next restart, and then offers
+to keep the link, turn sync off or remove the instance.
 
 ## Watch state
 

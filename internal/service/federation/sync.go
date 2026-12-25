@@ -66,6 +66,8 @@ type Pair = instancelink.Pair
 type syncReports struct {
 	mu   sync.Mutex
 	last map[Pair]SyncCounts
+	// migrations are the accounts of the migrations started since the start, by peer.
+	migrations map[int64][]instancelink.Migrated
 }
 
 // Synced keeps what the last pass of a pair did, until a restart.

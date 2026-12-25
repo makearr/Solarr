@@ -66,6 +66,8 @@ type peerSync struct {
 	remove func(ctx context.Context, workID int64) error
 	// monitorParts is the monitor write path of a work's parts.
 	monitorParts func(ctx context.Context, workID int64, partIDs []int64, monitored bool) error
+	// passed is told what the pass has done after each page.
+	passed func(federation.SyncCounts)
 	// took runs for each work added or changed here.
 	took   func(ctx context.Context, items []int64)
 	logger *slog.Logger
@@ -101,6 +103,9 @@ func (s peerSync) run(ctx context.Context, after int64, moved func(int64) error)
 			return counts, nil
 		}
 		after = next
+		if s.passed != nil {
+			s.passed(counts)
+		}
 		if err := moved(after); err != nil {
 			return counts, err
 		}
@@ -524,13 +529,15 @@ func (p *process) syncPair(ctx context.Context, peer settings.Peer, link setting
 	if now.Sub(time.Unix(full, 0)) >= fullPassEvery {
 		after, full = 0, now.Unix()
 	}
+	pair := federation.Pair{PeerID: link.PeerID, CategoryID: link.CategoryID, PeerCategoryID: link.PeerCategoryID}
+	pass.passed = func(counts federation.SyncCounts) { p.federation.Passing(pair, counts, false, false) }
 	counts, err := pass.run(ctx, after, func(place int64) error {
 		stored = place
 		return keep()
 	})
 	counts.At, counts.Removed = now, removed.Removed
-	pair := federation.Pair{PeerID: link.PeerID, CategoryID: link.CategoryID, PeerCategoryID: link.PeerCategoryID}
 	p.federation.Synced(pair, counts)
+	p.federation.Passing(pair, counts, true, err == nil)
 	if err != nil {
 		return err
 	}

@@ -151,7 +151,7 @@ func (s *Server) identify(r *http.Request) (caller, error) {
 		// Open access grants everything, so a key only says which key it was.
 		who, _ := s.identifyByAPIKey(r)
 		user, err := s.administrator()
-		return caller{user: user, keyID: who.keyID}, err
+		return caller{user: user, keyID: who.keyID, purpose: who.purpose}, err
 	}
 	if user, err := s.identifyBySession(r); err == nil {
 		return caller{user: user}, nil

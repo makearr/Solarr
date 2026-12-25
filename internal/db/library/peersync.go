@@ -650,3 +650,15 @@ func (p Peers) Fetched(ctx context.Context, peerID int64) (files, bytes int64, e
 	}
 	return row.Files, row.Bytes, nil
 }
+
+// PairFetches is what one peer has sent for a library's items and what is still to come.
+type PairFetches struct{ Files, Bytes, Pending, Failed int64 }
+
+// CountPairFetches counts the files one peer has sent for a library's items and those still to come.
+func (p Peers) CountPairFetches(ctx context.Context, peerID, categoryID int64) (PairFetches, error) {
+	row, err := librarydb.New(p.store.Read()).CountPeerFetchesOfPair(ctx, librarydb.CountPeerFetchesOfPairParams{PeerID: peerID, CategoryID: categoryID})
+	if err != nil {
+		return PairFetches{}, fmt.Errorf("library: fetches of peer %d: %w", peerID, err)
+	}
+	return PairFetches{Files: row.Files, Bytes: row.Bytes, Pending: row.Pending, Failed: row.Failed}, nil
+}

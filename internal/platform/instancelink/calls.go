@@ -336,7 +336,7 @@ func (c *Client) Watched(ctx context.Context, libraryID, since, after int64) (Wa
 
 // Export asks for the settings a migration may take over, as a settings document.
 func (c *Client) Export(ctx context.Context) (string, error) {
-	answer, err := c.api.ExportFederationSettingsWithResponse(ctx)
+	answer, err := c.api.ExportFederationSettingsWithResponse(ctx, &gen.ExportFederationSettingsParams{})
 	if err != nil {
 		return "", fmt.Errorf("instancelink: export: %w", classify(err))
 	}
