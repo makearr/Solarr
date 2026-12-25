@@ -2827,6 +2827,27 @@ func (e PackItemState) Valid() bool {
 	}
 }
 
+// Defines values for PeerSameAddress.
+const (
+	PeerSameAddressDifferent PeerSameAddress = "different"
+	PeerSameAddressSame      PeerSameAddress = "same"
+	PeerSameAddressUnknown   PeerSameAddress = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the PeerSameAddress enum.
+func (e PeerSameAddress) Valid() bool {
+	switch e {
+	case PeerSameAddressDifferent:
+		return true
+	case PeerSameAddressSame:
+		return true
+	case PeerSameAddressUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PeerIPMode.
 const (
 	PeerIPModeAuto      PeerIPMode = "auto"
@@ -11289,6 +11310,9 @@ type MetadataProviderInfo struct {
 	// Published What the provider says it can take.
 	Published string `json:"published"`
 
+	// SharedWith Paired instances this provider's pace is split with.
+	SharedWith *int `json:"shared_with,omitempty"`
+
 	// Status How it stands now. failing is repeated errors, paused is its own rate limit or daily quota.
 	Status MetadataProviderInfoStatus `json:"status"`
 
@@ -11869,14 +11893,18 @@ type Peer struct {
 	Refused bool `json:"refused"`
 
 	// Reverse It is reached through its own connection.
-	Reverse       bool      `json:"reverse"`
-	ShareFacts    bool      `json:"share_facts"`
-	ShareMetadata bool      `json:"share_metadata"`
-	State         PeerState `json:"state"`
-	SyncWatch     bool      `json:"sync_watch"`
-	Url           string    `json:"url"`
-	Version       *string   `json:"version,omitempty"`
+	Reverse       bool            `json:"reverse"`
+	SameAddress   PeerSameAddress `json:"same_address"`
+	ShareFacts    bool            `json:"share_facts"`
+	ShareMetadata bool            `json:"share_metadata"`
+	State         PeerState       `json:"state"`
+	SyncWatch     bool            `json:"sync_watch"`
+	Url           string          `json:"url"`
+	Version       *string         `json:"version,omitempty"`
 }
+
+// PeerSameAddress defines model for Peer.SameAddress.
+type PeerSameAddress string
 
 // PeerAdd defines model for PeerAdd.
 type PeerAdd struct {

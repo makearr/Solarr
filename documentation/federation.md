@@ -35,3 +35,10 @@ instance still asks the others for its own requests.
 ## Per pairing
 
 Metadata, file facts, fetch files and watch state can each be switched off per instance.
+
+## Public address and provider paces
+
+Providers limit by address. While a pairing is set to "Detect", each side looks up its public address (at most every
+15 minutes, `federation.public_ip_url`, tried in order) and tells it to the other. Online peers that ask the same
+provider from the same address split its pace: two instances each use half. An unknown address counts as the same one.
+The pairing can also be set to "Same address" or "Another address". Without peers nothing changes.

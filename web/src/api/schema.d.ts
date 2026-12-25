@@ -10368,6 +10368,8 @@ export interface components {
             search_held: boolean;
         };
         MetadataProviderInfo: {
+            /** @description Paired instances this provider's pace is split with. */
+            shared_with?: number;
             /** @description Requests sent in each of the last 24 hours, this hour last. */
             calls: number[];
             /**
@@ -10954,6 +10956,8 @@ export interface components {
              * @description Set when the two clocks disagree by more than five minutes.
              */
             clock_skew_seconds?: number;
+            /** @enum {string} */
+            same_address: "same" | "different" | "unknown";
             ip_mode: components["schemas"]["PeerIPMode"];
             share_metadata: boolean;
             share_facts: boolean;

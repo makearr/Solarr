@@ -63,14 +63,22 @@ type Config struct {
 	Changed func(peerID int64)
 	// Forget drops what the library keeps about a removed peer.
 	Forget func(ctx context.Context, peerID int64) error
+	// Providers, CanDownload and PublicIP are what this instance says of itself; Divide applies the split of its paces.
+	Providers   func() []string
+	CanDownload func(context.Context) bool
+	PublicIP    func(context.Context) string
+	Divide      func(map[string]int)
 }
 
 // Service is this instance's side of every pairing.
 type Service struct {
 	config Config
 
-	mu      sync.Mutex
-	peers   map[int64]*peerState
+	mu    sync.Mutex
+	peers map[int64]*peerState
+	// ownIP and parts are the last split of the provider paces.
+	ownIP   string
+	parts   map[string]int
 	clients map[clientKey]Remote
 }
 
@@ -228,6 +236,7 @@ func (s *Service) Approve(ctx context.Context, id int64) error {
 
 // SetEnabled stops or resumes using a pairing.
 func (s *Service) SetEnabled(ctx context.Context, id int64, enabled bool) error {
+	defer s.Reshare(ctx)
 	peer, found := s.snapshot().Peer(id)
 	if !found {
 		return fmt.Errorf("%w: peer %d", settings.ErrNotFound, id)
@@ -246,6 +255,7 @@ func (s *Service) SetEnabled(ctx context.Context, id int64, enabled bool) error 
 
 // Remove ends a pairing: what the library keeps about it first, then the row, then the key made for it alone.
 func (s *Service) Remove(ctx context.Context, id int64) error {
+	defer s.Reshare(ctx)
 	peer, found := s.snapshot().Peer(id)
 	if !found {
 		return fmt.Errorf("%w: peer %d", settings.ErrNotFound, id)

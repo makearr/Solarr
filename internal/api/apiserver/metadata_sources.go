@@ -63,8 +63,15 @@ func (s *Server) providerInfo(snapshot *settings.Snapshot, provider settings.Met
 	if !status.Until.IsZero() {
 		until = &status.Until
 	}
+	var sharedWith *int
+	if s.federation != nil {
+		if count := s.federation.SharedWith(provider.Key); count > 0 {
+			sharedWith = &count
+		}
+	}
 	return gen.MetadataProviderInfo{
-		Status: gen.MetadataProviderInfoStatus(status.State), StatusUntil: until, Calls: nonNil(status.Calls),
+		SharedWith: sharedWith,
+		Status:     gen.MetadataProviderInfoStatus(status.State), StatusUntil: until, Calls: nonNil(status.Calls),
 		Key: provider.Key, Label: provider.Label, Carries: nonNil(provider.Carries), NeedsKey: provider.NeedsKey && !keyStored(snapshot, provider.Key),
 		Enabled: snapshot.ProviderEnabled(provider.Key), CanDisable: snapshot.ProviderCanBeSwitchedOff(provider.Key),
 		KeyStored:  snapshot.ProviderKeyStored(provider.Key),

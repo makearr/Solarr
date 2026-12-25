@@ -5,7 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
-- Solarr instances can be paired (Connections > Instances, advanced settings): request, approve and switch off per instance what is shared; one side behind a router is enough. An instance can be read-only for the others (Settings > General). Nothing is shared between them yet.
+- Solarr instances can be paired (Connections > Instances, advanced settings): request, approve and switch off per instance what is shared; one side behind a router is enough. An instance can be read-only for the others (Settings > General). Paired instances behind the same public address split each metadata provider's pace between them.
 - Settings > General has a name for this instance, shown to worker nodes and other Solarr instances (both still to come).
 - API keys can be deactivated and reactivated, renamed and given another end date, and limited to one purpose (worker node or another instance); an administrator can do all of it for any account.
 - Fixed: a SABnzbd, NZBGet or Soulseek client added in the web interface kept finished downloads in its list although Remove completed was on. Clients added before are covered too.

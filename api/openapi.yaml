@@ -14844,6 +14844,7 @@ components:
       type: object
       required: [key, label, carries, needs_key, enabled, can_disable, media_types, also_for, key_stored, per_minute, default_per_minute, max_per_minute, published, status, calls]
       properties:
+        shared_with: { type: integer, description: Paired instances this provider's pace is split with. }
         calls: { type: array, items: { type: integer, format: int64 }, description: "Requests sent in each of the last 24 hours, this hour last." }
         status:
           type: string
@@ -15438,7 +15439,7 @@ components:
 
     Peer:
       type: object
-      required: [id, instance_id, name, url, state, online, incompatible, refused, accepts_changes, reverse, ip_mode,
+      required: [id, instance_id, name, url, state, online, incompatible, refused, accepts_changes, reverse, ip_mode, same_address,
         share_metadata, share_facts, fetch_files, sync_watch, fetch_limit_kbps]
       properties:
         id: { type: integer, format: int64 }
@@ -15453,6 +15454,7 @@ components:
         reverse: { type: boolean, description: It is reached through its own connection. }
         version: { type: string }
         clock_skew_seconds: { type: integer, format: int64, description: Set when the two clocks disagree by more than five minutes. }
+        same_address: { type: string, enum: [same, different, unknown] }
         ip_mode: { $ref: "#/components/schemas/PeerIPMode" }
         share_metadata: { type: boolean }
         share_facts: { type: boolean }

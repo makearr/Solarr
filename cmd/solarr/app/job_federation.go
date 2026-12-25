@@ -3,12 +3,18 @@ package app
 import (
 	"context"
 	"log/slog"
+	"net/netip"
+	"slices"
 	"strconv"
+	"sync"
+	"time"
 
 	"github.com/makearr/Solarr/internal/api/auth"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/egress"
 	"github.com/makearr/Solarr/internal/platform/events"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
@@ -50,8 +56,66 @@ func (p *process) newFederation() *federation.Service {
 		Changed: func(peerID int64) {
 			p.bus.Publish(events.Event{Topic: events.TopicPeer, Entity: "peer:" + strconv.FormatInt(peerID, 10), Kind: "updated"})
 		},
-		Forget: library.NewPeers(p.library).Forget,
+		Forget:      library.NewPeers(p.library).Forget,
+		Providers:   p.askedProviders,
+		CanDownload: p.canDownload,
+		PublicIP:    p.federationAddress(wall),
+		Divide: func(parts map[string]int) {
+			divisors := make(map[string]int, len(parts))
+			for provider, ways := range parts {
+				divisors[bucketOf(provider)] = ways
+			}
+			p.outbound().limiter.SetDivisors(divisors)
+		},
 	})
+}
+
+// publicAddressEvery is how old the answer of an address lookup may get.
+const publicAddressEvery = 15 * time.Minute
+
+// askedProviders are the metadata providers this instance may call.
+func (p *process) askedProviders() []string {
+	snapshot := p.cache.Snapshot()
+	var providers []string
+	for _, provider := range settings.AllMetadataProviders() {
+		if snapshot.ProviderEnabled(provider.Key) && (!provider.NeedsKey || snapshot.ProviderKeyStored(provider.Key)) {
+			providers = append(providers, provider.Key)
+		}
+	}
+	return providers
+}
+
+func (p *process) canDownload(ctx context.Context) bool {
+	if p.cache.Snapshot().SolarrMode().DownloadsPaused() {
+		return false
+	}
+	downloaders, err := p.cache.Downloaders(ctx)
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(downloaders, func(downloader settings.Downloader) bool { return downloader.Enabled })
+}
+
+// federationAddress asks the echo services in order and answers the first that knows; empty is unknown.
+func (p *process) federationAddress(wall clock.Clock) func(context.Context) string {
+	var mu sync.Mutex
+	probers := map[string]*egress.Prober{}
+	return func(ctx context.Context) string {
+		for _, endpoint := range p.cache.Snapshot().PublicIPURLs() {
+			mu.Lock()
+			prober := probers[endpoint]
+			if prober == nil {
+				prober = egress.New(egress.Config{Endpoint: endpoint, Interval: publicAddressEvery, Client: p.publicIPClient(), Clock: wall, Logger: p.logger})
+				probers[endpoint] = prober
+			}
+			mu.Unlock()
+			status := prober.Demand(ctx)
+			if address, err := netip.ParseAddr(status.PublicIP); err == nil && status.Err == "" {
+				return address.String()
+			}
+		}
+		return ""
+	}
 }
 
 type federationPresenceJob struct{ p *process }

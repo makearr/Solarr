@@ -111,6 +111,17 @@ function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
         </span>
       </div>
       {peer.reverse && <span className="text-xs text-ink-muted">{t("instances.reverse")}</span>}
+      {peer.state === "active" && (
+        <label className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+          {t("instances.sameAddress", { answer: t(`instances.address.${peer.same_address}`) })}
+          <select
+            className={inputStyle} value={peer.ip_mode} disabled={change.isPending} aria-label={t("instances.addressMode")}
+            onChange={(event) => change.mutate({ ip_mode: event.target.value as Peer["ip_mode"] })}
+          >
+            {(["auto", "same", "different"] as const).map((mode) => <option key={mode} value={mode}>{t(`instances.mode.${mode}`)}</option>)}
+          </select>
+        </label>
+      )}
       {peer.clock_skew_seconds !== undefined && (
         <span className="text-xs text-warn">{t("instances.skew", { minutes: Math.round(Math.abs(peer.clock_skew_seconds) / 60) })}</span>
       )}
