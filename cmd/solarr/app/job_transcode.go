@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/nodes/delegate"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/comicrepack"
 	"github.com/makearr/Solarr/internal/platform/events"
@@ -37,9 +38,7 @@ func (p *process) transcodeService() *transcoder.Service {
 		p.pipeline = &transcoder.Service{
 			Items: library.NewTranscodeItems(p.library, cl), Settings: transcodeSettings{cache: p.cache, hardware: p.transcoder}, Hardware: p.transcoder,
 			Devices: p.transcoder.DeviceFor, Prober: p.transcoder,
-			Delegate: func(ctx context.Context, work transcoder.Work, produce func(context.Context) error) error {
-				return p.seam().Convert(ctx, work.ID, work.Source, work.WorkDir, string(work.Lane), work.SizeBytes, produce)
-			}, Tagger: transcodeTagger{tool: p.tool}, Comics: transcodeComics{fsys: p.fsys}, Ebooks: mediatool.ExecRunner{},
+			Tagger: transcodeTagger{tool: p.tool}, Comics: delegate.Comics{Seam: p.seam(), Local: transcodeComics{fsys: p.fsys}}, Ebooks: mediatool.ExecRunner{},
 			Bin:      transcodeBin{RecycleBin: library.NewRecycleBin(p.library, p.fsys, cl).WithOnline(p.rootOnline)},
 			Reporter: transcodeReporter{logger: p.logger, stats: statistics.NewTranscodes(p.statistics), history: statistics.NewHistory(p.statistics), bus: p.bus},
 			Starter:  transcode.ExecStarter{Nice: mediatool.Nice{Level: 19}, IONice: mediatool.IONice{Class: 3}, Clock: cl},
@@ -60,6 +59,9 @@ func (p *process) transcodeService() *transcoder.Service {
 				}
 				return ""
 			},
+		}
+		p.pipeline.Delegate = func(ctx context.Context, conversion transcoder.Conversion) (transcoder.Product, error) {
+			return p.seam().Convert(ctx, conversion.Order.MediaObjectID, conversion, nil, p.pipeline.Convert)
 		}
 	})
 	return p.pipeline

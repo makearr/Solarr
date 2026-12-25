@@ -41,7 +41,8 @@ func nodeStates(rows []settings.Node) []nodes.NodeState {
 // seam is where jobs hand their file work to the broker.
 func (p *process) seam() delegate.Seam {
 	return delegate.Seam{
-		Broker: func() *nodes.Broker { return p.broker },
+		Sweeping: &p.sweeping,
+		Broker:   func() *nodes.Broker { return p.broker },
 		Roots: func() map[int64]string {
 			folders := p.cache.Snapshot().RootFolders()
 			roots := make(map[int64]string, len(folders))

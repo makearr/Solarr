@@ -117,8 +117,10 @@ type Service struct {
 	// Devices names the render device of a GPU engine.
 	Devices func(engine transcode.Accel) string
 	Prober  Prober
-	// Delegate runs produce where the conversion is to happen, through the node broker when wired; nil runs it here.
-	Delegate func(ctx context.Context, work Work, produce func(context.Context) error) error
+	// Delegate has the conversion made where it is to happen, through the node broker when wired; nil makes it here.
+	Delegate func(ctx context.Context, conversion Conversion) (Product, error)
+	// Elsewhere says a worker node may have an encoder this machine lacks.
+	Elsewhere func() bool
 	// Comics reads comic archives; without it comics libraries are not converted.
 	Comics ComicProber
 	// Ebooks runs pandoc for the formats pure Go does not read; nil or without pandoc, those files are refused.

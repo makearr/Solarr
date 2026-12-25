@@ -62,7 +62,12 @@ const (
 	KindDecodeTail       Kind = "video.decode_tail"
 	KindSubtitleTiming   Kind = "subtitle.timing"
 	KindTranscodeProduce Kind = "transcode.produce"
+	KindScanDirectory    Kind = "scan.directory"
+	KindComicPages       Kind = "comic.pages"
 )
+
+// Work is what an errand does, in a form that can be sent to another machine.
+type Work interface{ Kind() Kind }
 
 // Ref names a file the way every node can find it: a root folder and a path below it, never an absolute path.
 type Ref struct {
@@ -92,4 +97,8 @@ type Errand struct {
 	PreferNode int64
 	// Run does the errand on this machine and keeps the result in the caller's call.
 	Run func(ctx context.Context) error
+	// Work is the same call as a node receives it; nil keeps the errand on this machine.
+	Work Work
+	// Assigned is told which node got the errand, each time it is given to one.
+	Assigned func(node int64)
 }

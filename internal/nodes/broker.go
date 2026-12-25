@@ -14,6 +14,9 @@ var ErrNoRunner = errors.New("nodes: no node takes this kind of work")
 // ErrLost is a runner that went away with the errand; the broker hands it to another.
 var ErrLost = errors.New("nodes: the node holding the errand is gone")
 
+// maxLost is how often an errand is handed on before the caller is told, so a file that takes every node down stops.
+const maxLost = 3
+
 // Runner executes errands for one node and returns when the errand is done.
 type Runner interface {
 	Run(ctx context.Context, errand Errand) error
@@ -48,14 +51,17 @@ func NewBroker(states func() []NodeState, runner func(node int64) Runner) *Broke
 
 // Do runs the errand on the best node and returns when it is done. A cancelled ctx withdraws it.
 func (b *Broker) Do(ctx context.Context, errand Errand) error {
-	for {
+	for lost := 1; ; lost++ {
 		node, err := b.take(ctx, errand)
 		if err != nil {
 			return err
 		}
+		if errand.Assigned != nil {
+			errand.Assigned(node)
+		}
 		err = b.runner(node).Run(ctx, errand)
 		b.done(node, errand)
-		if !errors.Is(err, ErrLost) || errand.Once || ctx.Err() != nil {
+		if !errors.Is(err, ErrLost) || errand.Once || lost >= maxLost || ctx.Err() != nil {
 			return err
 		}
 	}
@@ -84,7 +90,14 @@ func (b *Broker) take(ctx context.Context, errand Errand) (int64, error) {
 	one := &waiter{errand: errand, assigned: make(chan int64, 1)}
 	b.waiting = append(b.waiting, one)
 	b.schedule()
+	queued := len(one.assigned) == 0
 	b.mu.Unlock()
+
+	// Waiting for a free node is not hanging.
+	if watch := watchOf(ctx); queued && watch != nil {
+		watch.Waiting(true)
+		defer watch.Waiting(false)
+	}
 
 	select {
 	case node, ok := <-one.assigned:

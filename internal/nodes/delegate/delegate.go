@@ -13,6 +13,8 @@ import (
 	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/nodes/runner"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
+	"github.com/makearr/Solarr/internal/platform/transcode"
+	"github.com/makearr/Solarr/internal/service/transcoder"
 )
 
 // Seam is where errands go; both are asked on every call, so it may be built before the settings are read.
@@ -21,6 +23,8 @@ type Seam struct {
 	Broker func() *nodes.Broker
 	// Roots are the root folders by id.
 	Roots func() map[int64]string
+	// Sweeping holds which node walks which root, so that node reads the tags of what it finds; nil keeps none.
+	Sweeping *sync.Map
 }
 
 // operation is one errand to be: what it is and which call does it.
@@ -42,12 +46,21 @@ func (s Seam) mapping() (nodes.Mapping, *nodes.Broker) {
 	return nodes.Mapping{Roots: s.Roots()}, broker
 }
 
-func errand(ctx context.Context, broker *nodes.Broker, root int64, first string, count int, op operation) error {
-	return broker.Do(ctx, nodes.Errand{
+func (s Seam) errand(ctx context.Context, broker *nodes.Broker, root int64, first string, count int, op operation) error {
+	one := nodes.Errand{
 		ID:   fmt.Sprintf("%s:%d:%d:%s", op.call.Kind(), root, count, first),
 		Kind: op.call.Kind(), Group: op.group, Root: root, NeedsWrite: op.write,
-		Run: func(ctx context.Context) error { return op.call.Run(ctx, op.deps) },
-	})
+		// Only reading can be done on a copy of the file.
+		Transferable: !op.write && op.group != nodes.GroupFiles,
+		Run:          func(ctx context.Context) error { return op.call.Run(ctx, op.deps) },
+		Work:         op.call,
+	}
+	if s.Sweeping != nil && op.group == nodes.GroupScan {
+		if node, found := s.Sweeping.Load(root); found {
+			one.PreferNode, _ = node.(int64)
+		}
+	}
+	return broker.Do(ctx, one)
 }
 
 // single delegates work on one file; handled is false for a file under no root folder.
@@ -62,7 +75,7 @@ func (s Seam) single(ctx context.Context, name string, build func(nodes.Ref) ope
 	}
 	op := build(ref)
 	op.deps.Mapping = mapping
-	return true, errand(ctx, broker, ref.Root, ref.Rel, 1, op)
+	return true, s.errand(ctx, broker, ref.Root, ref.Rel, 1, op)
 }
 
 // batch delegates a list of files, one errand per root, and hands the answers back in the order asked; files under no
@@ -118,7 +131,7 @@ func batch[T any](ctx context.Context, s Seam, names []string, local func(contex
 		op, answers := build(refs[root], at[root])
 		op.deps.Mapping = mapping
 		part(at[root], func() ([]T, error) {
-			err := errand(ctx, broker, root, refs[root][0].Rel, len(refs[root]), op)
+			err := s.errand(ctx, broker, root, refs[root][0].Rel, len(refs[root]), op)
 			return answers(), err
 		})
 	}
@@ -413,27 +426,69 @@ func Place[M ~string](s Seam, local func(ctx context.Context, sourcePath, destPa
 		err := broker.Do(ctx, nodes.Errand{
 			ID:   fmt.Sprintf("%s:%d:1:%s", call.Kind(), to.Root, to.Rel),
 			Kind: call.Kind(), Group: nodes.GroupFiles, Root: to.Root, Also: from.Root, NeedsWrite: true, SizeBytes: sizeBytes,
-			Run: func(ctx context.Context) error { return call.Run(ctx, deps) },
+			Run: func(ctx context.Context) error { return call.Run(ctx, deps) }, Work: call,
 		})
 		return M(call.Out), err
 	}
 }
 
-// Convert runs a conversion's encode where a node takes it; a source or work folder under no root is converted here.
-// A lost node is not tried again: the file is dispatched anew.
-func (s Seam) Convert(ctx context.Context, id int64, source, workDir, lane string, sizeBytes int64, produce func(context.Context) error) error {
+// Convert has a conversion made where a node takes it; a source or work folder under no root is converted here.
+// A lost node is not tried again: the file is dispatched anew. assigned is told which node has it.
+func (s Seam) Convert(ctx context.Context, id int64, conversion transcoder.Conversion, assigned func(node int64),
+	local func(context.Context, transcoder.Order, []transcode.Accel, transcoder.Hooks) (transcoder.Product, error),
+) (transcoder.Product, error) {
 	mapping, broker := s.mapping()
-	if broker == nil {
-		return produce(ctx)
+	order := conversion.Order
+	var from nodes.Ref
+	var work int64
+	known := false
+	if broker != nil {
+		from, known = mapping.Ref(order.Source)
+		var found bool
+		work, found = rootID(mapping, order.WorkDir)
+		known = known && found
 	}
-	from, known := mapping.Ref(source)
-	work, found := rootID(mapping, workDir)
-	if !known || !found {
-		return produce(ctx)
+	if !known {
+		return local(ctx, order, conversion.Engines, conversion.Hooks)
 	}
-	return broker.Do(ctx, nodes.Errand{
+	call := &runner.Transcode{Source: from, Work: work, Order: order, Engines: conversion.Engines, Hooks: conversion.Hooks}
+	// The node names its own paths; the instance's stay here.
+	call.Order.Source, call.Order.WorkDir = "", ""
+	deps := runner.Deps{Mapping: mapping, Convert: local}
+	err := broker.Do(ctx, nodes.Errand{
 		ID:   fmt.Sprintf("%s:%d", nodes.KindTranscodeProduce, id),
-		Kind: nodes.KindTranscodeProduce, Group: nodes.GroupTranscode, Root: work, Also: from.Root, Lane: lane,
-		NeedsWrite: true, Transferable: true, SizeBytes: sizeBytes, Once: true, Run: produce,
+		Kind: nodes.KindTranscodeProduce, Group: nodes.GroupTranscode, Root: work, Also: from.Root, Lane: string(conversion.Lane),
+		NeedsWrite: true, Transferable: true, SizeBytes: order.SourceBytes, Once: true,
+		Run: func(ctx context.Context) error { return call.Run(ctx, deps) }, Work: call, Assigned: assigned,
 	})
+	if err != nil {
+		return transcoder.Product{}, err
+	}
+	product := call.Out
+	product.Output = ""
+	if call.Result.Rel != "" {
+		if product.Output, err = mapping.Path(call.Result); err != nil {
+			return transcoder.Product{}, err
+		}
+	}
+	return product, nil
+}
+
+// Comics is the comic page reader with library files read through the broker.
+type Comics struct {
+	Seam  Seam
+	Local transcoder.ComicProber
+}
+
+// ProbeComic implements transcoder.ComicProber.
+func (c Comics) ProbeComic(ctx context.Context, name string) (transcoder.ComicFacts, error) {
+	var call *runner.ComicPages
+	handled, err := c.Seam.single(ctx, name, func(ref nodes.Ref) operation {
+		call = &runner.ComicPages{Ref: ref}
+		return operation{group: nodes.GroupProbe, call: call, deps: runner.Deps{Comics: c.Local}}
+	})
+	if !handled {
+		return c.Local.ProbeComic(ctx, name)
+	}
+	return call.Out, err
 }

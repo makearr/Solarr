@@ -36,7 +36,12 @@ type NodeState struct {
 	// MaxParallel bounds the errands of every group but transcode together; zero is no bound of its own.
 	MaxParallel int
 	// Lanes bounds the transcodes per lane; a lane that is not named takes none, except on the built-in node.
-	Lanes         map[string]int
+	Lanes map[string]int
+	// Ceilings, when set, makes each lane's limit cover that lane and every earlier one, as the transcode settings do.
+	Ceilings []string
+	// Cap bounds every errand of the node together, set by the node itself; Capped says it is in force.
+	Cap           int
+	Capped        bool
 	Running       []Running
 	Roots         map[int64]RootAccess
 	AllowTransfer bool
@@ -83,33 +88,60 @@ func could(node NodeState, errand Errand) (transfer, ok bool) {
 
 func free(node NodeState, errand Errand) bool {
 	// A sweep waits for the reads of what it finds, so it takes no slot: with one slot they would wait for each other.
-	if errand.Group == GroupScan && errand.Kind == KindScanSweep {
+	if errand.Kind == KindScanSweep {
 		return true
 	}
-	if errand.Group == GroupTranscode {
-		limit, named := node.Lanes[errand.Lane]
-		if !named {
-			// The built-in node's lanes are held by the transcoder's own slots.
-			return node.Builtin
-		}
-		running := 0
-		for _, one := range node.Running {
-			if one.Group == GroupTranscode && one.Lane == errand.Lane {
-				running++
-			}
-		}
-		return running < limit
-	}
-	if node.MaxParallel <= 0 {
-		return true
-	}
-	running := 0
+	used := map[string]int{}
+	others, all := 0, 0
 	for _, one := range node.Running {
-		if one.Group != GroupTranscode && one.Kind != KindScanSweep {
-			running++
+		switch {
+		case one.Kind == KindScanSweep:
+			continue
+		case one.Group == GroupTranscode:
+			used[one.Lane]++
+		default:
+			others++
+		}
+		all++
+	}
+	if node.Capped && all >= node.Cap {
+		return false
+	}
+	if errand.Group != GroupTranscode {
+		return node.MaxParallel <= 0 || others < node.MaxParallel
+	}
+	if len(node.Ceilings) > 0 {
+		return Room(node.Ceilings, node.Lanes, used, errand.Lane) > 0
+	}
+	limit, named := node.Lanes[errand.Lane]
+	if !named {
+		// The built-in node's lanes are held by the transcoder's own slots.
+		return node.Builtin
+	}
+	return used[errand.Lane] < limit
+}
+
+// Room is how many more conversions of the lane fit where each lane's limit covers it and every earlier lane of order;
+// a lane with no limit anywhere at or after it has none.
+func Room(order []string, limits, used map[string]int, lane string) int {
+	room, within, started, bounded := 0, 0, false, false
+	for _, tier := range order {
+		within += used[tier]
+		if tier == lane {
+			started = true
+		}
+		if !started {
+			continue
+		}
+		limit, set := limits[tier]
+		if !set {
+			continue
+		}
+		if left := limit - within; !bounded || left < room {
+			room, bounded = left, true
 		}
 	}
-	return running < node.MaxParallel
+	return max(0, room)
 }
 
 // Assign sends each waiting errand to the best node free to take it; errands of higher priority choose first, then the earlier.

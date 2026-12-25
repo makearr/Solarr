@@ -86,19 +86,19 @@ type Options struct {
 	Full bool
 	// Include decides whether a file is worth reporting at all. A nil Include takes
 	// everything, which is what a caller with no media-type opinion wants.
-	Include func(relPath string) bool
+	Include func(relPath string) bool `json:"-"`
 	// GatherFiles, above zero, holds whole directories back until about this many files are together, and emits them as
 	// one batch named after the last: a library of one file per folder is otherwise one lookup per batch.
 	GatherFiles int
 	// OnDirectoryRead, when set, is told every directory the walk read in full with the relative paths of all its
 	// files; an incremental sweep uses it to notice files that left a directory whose mtime moved.
-	OnDirectoryRead func(ctx context.Context, directory string, listed []string) error
+	OnDirectoryRead func(ctx context.Context, directory string, listed []string) error `json:"-"`
 	// OnPassed, when set, is told every directory the walk moved past without reading a file from it, in walk order, so a
 	// caller can persist the place of a slice that ends inside a long run of unchanged directories.
-	OnPassed func(ctx context.Context, directory string) error
+	OnPassed func(ctx context.Context, directory string) error `json:"-"`
 	// OnUnreadable, when set, is told every directory below the root the walk may not read; it is skipped, so one
 	// folder of another owner (lost+found) does not stop the whole library. Nil fails the sweep instead.
-	OnUnreadable func(ctx context.Context, directory string, err error) error
+	OnUnreadable func(ctx context.Context, directory string, err error) error `json:"-"`
 	// RemoveStaleInFlight deletes Solarr's own work-in-progress files that a kill left behind; only for a root that is writable.
 	RemoveStaleInFlight bool
 }

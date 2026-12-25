@@ -365,23 +365,26 @@ func (s *Service) convert(ctx context.Context, run *fileRun) error {
 		return s.convertEbook(ctx, run)
 	}
 	engines, err := s.enginesFor(run)
-	if err != nil {
+	// A node may have the encoder this machine lacks; then it chooses.
+	if err != nil && (s.Delegate == nil || s.Elsewhere == nil || !s.Elsewhere()) {
 		return s.failedWith(ctx, run.item.MediaObjectID, FailureEngineUnavailable, err.Error())
 	}
 	order := orderOf(run)
+	hooks := Hooks{Progress: run.progress, Laddered: func(ctx context.Context, state ItemState) error {
+		return s.settle(ctx, order.MediaObjectID, library.TranscodeRunning, func(item *library.TranscodeItem) { applyState(item, state) })
+	}}
 	var product Product
-	produce := func(ctx context.Context) (err error) {
-		product, err = s.Produce(ctx, order, engines, Hooks{Progress: run.progress, Laddered: func(ctx context.Context, state ItemState) error {
-			return s.settle(ctx, order.MediaObjectID, library.TranscodeRunning, func(item *library.TranscodeItem) { applyState(item, state) })
-		}})
-		return err
-	}
 	if s.Delegate == nil {
-		err = produce(ctx)
+		product, err = s.Produce(ctx, order, engines, hooks)
 	} else {
-		err = s.Delegate(ctx, Work{
-			ID: order.MediaObjectID, Source: order.Source, WorkDir: order.WorkDir, Lane: order.Plan.Lane(engines[0]), SizeBytes: order.SourceBytes,
-		}, produce)
+		lane := order.Plan.Lane(transcode.Software)
+		if len(engines) > 0 {
+			lane = order.Plan.Lane(engines[0])
+		}
+		product, err = s.Delegate(ctx, Conversion{Order: order, Engines: engines, Hooks: hooks, Lane: lane})
+	}
+	if errors.Is(err, ErrEngineUnavailable) {
+		return s.failedWith(ctx, run.item.MediaObjectID, FailureEngineUnavailable, err.Error())
 	}
 	if err != nil {
 		return err
@@ -389,6 +392,9 @@ func (s *Service) convert(ctx context.Context, run *fileRun) error {
 	// The pass the ladder ended on goes with the result.
 	run.item.Pass, run.plan = int64(product.State.Pass), order.Plan
 	if product.Accepted {
+		if err := s.awaitSize(ctx, product.Output, product.Result.SizeBytes, run.progress); err != nil {
+			return err
+		}
 		return s.finish(ctx, run, product.Result, product.Outcome, product.Engine, product.Pass, product.Seconds, product.Output)
 	}
 	return s.refused(ctx, run, product.Outcome, product.State)
@@ -404,6 +410,32 @@ func (s *Service) enginesFor(run *fileRun) ([]transcode.Accel, error) {
 		return nil, ErrEngineUnavailable
 	}
 	return ResolveEngines(s.Hardware, EngineQuery{Setup: run.setup(), Requested: run.override.Engine, Codec: codec, TenBit: run.plan.tenBitVideo()})
+}
+
+// outputWait is how long a result another machine wrote may take to show up in full on a network share.
+const outputWait, outputPoll = 90 * time.Second, 2 * time.Second
+
+// ErrOutputIncomplete is a result that does not show the size it was made with.
+var ErrOutputIncomplete = errors.New("transcoder: the result does not show its size yet")
+
+// awaitSize waits for output to show size before it takes the original's place; a share may lag or answer stale.
+func (s *Service) awaitSize(ctx context.Context, output string, size int64, progress *jobs.Progress) error {
+	if size <= 0 {
+		return nil
+	}
+	for waited := time.Duration(0); ; waited += outputPoll {
+		info, err := s.FS.Stat(output)
+		if err == nil && info.Size == size {
+			return nil
+		}
+		if waited >= outputWait {
+			return errors.Join(fmt.Errorf("%w: %s has %d of %d bytes", ErrOutputIncomplete, output, info.Size, size), err)
+		}
+		progress.Beat()
+		if err := s.Clock.Sleep(ctx, outputPoll); err != nil {
+			return err
+		}
+	}
 }
 
 func (s *Service) outputPath(run *fileRun, pass int) string {

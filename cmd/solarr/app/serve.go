@@ -174,6 +174,8 @@ type process struct {
 	tool mediatool.Tool
 	// broker hands file work to the nodes; nil until the settings are read.
 	broker *nodes.Broker
+	// sweeping is which node walks which root folder.
+	sweeping sync.Map
 	// transcoder converts files for the built-in player; detection runs at start.
 	transcoder *transcode.Service
 	// pipeline is the conversion pipeline, built on first use.
