@@ -44,7 +44,12 @@ type Config struct {
 	Transport http.RoundTripper
 	// Timeout bounds one call, its answer included; zero is httpx's.
 	Timeout time.Duration
+	// InstanceID says who calls, so instances that share a key are told apart.
+	InstanceID string
 }
+
+// HeaderInstance carries the calling instance's id.
+const HeaderInstance = "X-Solarr-Instance"
 
 // Client calls one other instance.
 type Client struct {
@@ -67,6 +72,9 @@ func New(config Config) (*Client, error) {
 	api, err := gen.NewClientWithResponses(base.String()+"/api/v1", gen.WithHTTPClient(link),
 		gen.WithRequestEditorFn(func(_ context.Context, request *http.Request) error {
 			request.Header.Set("X-Api-Key", config.Key.Reveal())
+			if config.InstanceID != "" {
+				request.Header.Set(HeaderInstance, config.InstanceID)
+			}
 			return nil
 		}))
 	if err != nil {

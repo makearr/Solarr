@@ -746,6 +746,10 @@ func (i Identity) RemoveWork(ctx context.Context, workID int64, withFiles bool) 
 		if err := queries.DetachAcquisitionsForWork(ctx, workID); err != nil {
 			return fmt.Errorf("detach acquisitions: %w", err)
 		}
+		// While the wanted items still say which libraries it is taken out of.
+		if err := recordRemoval(ctx, queries, workID, i.store.Now()); err != nil {
+			return fmt.Errorf("record the removal: %w", err)
+		}
 		if err := queries.DeleteDesiredItemsForWork(ctx, workID); err != nil {
 			return fmt.Errorf("delete desired items: %w", err)
 		}

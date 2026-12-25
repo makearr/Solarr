@@ -1,0 +1,173 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+
+import { api, ok } from "@/api/client";
+import type { components } from "@/api/schema";
+import { t, type MessageKey } from "@/lib/i18n";
+import { Button } from "@/ui/Button";
+import { PageHeader } from "@/ui/PageHeader";
+import { RemoveButton } from "@/ui/RemoveButton";
+import { inputStyle, labelStyle } from "@/ui/form";
+
+type Peer = components["schemas"]["Peer"];
+
+export const PEERS_KEY = ["peers"];
+
+const SWITCHES = ["share_metadata", "share_facts", "fetch_files", "sync_watch"] as const;
+const PRIVATE_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?f[cd]|\[?::1)|\.(local|lan|home\.arpa)$/i;
+
+/** Whether a key sent to this address can be read on the way: plain HTTP beyond the own network. */
+export function insecureAddress(address: string): boolean {
+  try {
+    const parsed = new URL(address.includes("://") ? address : `http://${address}`);
+    return parsed.protocol === "http:" && !PRIVATE_HOST.test(parsed.hostname) && parsed.hostname.includes(".");
+  } catch {
+    return false;
+  }
+}
+
+/** The one word, as a message key, that says where a pairing stands. */
+export function peerStateKey(peer: Pick<Peer, "state" | "online" | "incompatible" | "refused">): MessageKey {
+  if (peer.state !== "active") return `instances.state.${peer.state}`;
+  if (peer.incompatible) return "instances.state.incompatible";
+  if (peer.refused) return "instances.state.refused";
+  return peer.online ? "instances.state.online" : "instances.state.offline";
+}
+
+/** Connections > Instances: the other Solarr instances this one is paired with. */
+export function Instances() {
+  const navigate = useNavigate();
+  const { add } = useSearch({ strict: false }) as { add?: boolean };
+  const queryClient = useQueryClient();
+  // Presence changes once a minute, so a plain interval keeps the states current.
+  const peers = useQuery({ queryKey: PEERS_KEY, queryFn: () => ok(api.GET("/peers")), refetchInterval: 15_000 });
+  const changed = () => void queryClient.invalidateQueries({ queryKey: PEERS_KEY });
+  const open = (value: boolean) => void navigate({ to: "/connections/instances", search: (value ? { add: true } : {}) as never });
+
+  return (
+    <div className="mx-auto flex h-full max-w-3xl flex-col gap-3 overflow-y-auto p-6">
+      <PageHeader title={t("instances.title")} />
+      <p className="text-sm text-ink-muted">{t("instances.intro")}</p>
+      {peers.isError && <p className="text-sm text-danger">{t("instances.couldNotRead")}</p>}
+      {peers.data && peers.data.length === 0 && !add && (
+        <p className="rounded-lg border border-border-subtle bg-surface p-3 text-sm text-ink-muted">{t("instances.none")}</p>
+      )}
+      <ul className="flex flex-col gap-2">
+        {peers.data?.map((peer) => <PeerRow key={peer.id} peer={peer} onChanged={changed} />)}
+      </ul>
+      {add ? (
+        <AddForm onDone={() => { changed(); open(false); }} onCancel={() => open(false)} />
+      ) : (
+        <div>
+          <Button variant="primary" onClick={() => open(true)}>{t("instances.add")}</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
+  const path = { params: { path: { id: peer.id } } };
+  const act = useMutation({
+    mutationFn: (action: "approve" | "enable" | "disable" | "remove") => {
+      if (action === "approve") return ok(api.POST("/peers/{id}/approve", path));
+      if (action === "enable") return ok(api.POST("/peers/{id}/enable", path));
+      if (action === "disable") return ok(api.POST("/peers/{id}/disable", path));
+      return ok(api.DELETE("/peers/{id}", path));
+    },
+    onSettled: onChanged,
+  });
+  const change = useMutation({
+    mutationFn: (body: components["schemas"]["PeerChange"]) => ok(api.PATCH("/peers/{id}", { ...path, body })),
+    onSettled: onChanged,
+  });
+  const good = peer.state === "active" && peer.online && !peer.incompatible && !peer.refused;
+
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{peer.name}</span>
+        <span className={`rounded-full border px-1.5 py-px text-[0.6875rem] ${good ? "border-ok text-ok" : "border-border-subtle text-ink-muted"}`}>
+          {t(peerStateKey(peer))}
+        </span>
+        {!peer.accepts_changes && <span className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">{t("instances.readOnly")}</span>}
+        <span className="truncate font-mono text-xs text-ink-muted">{peer.url}</span>
+        <span className="ml-auto flex items-center gap-2">
+          {peer.state === "offered" && (
+            <Button variant="primary" disabled={act.isPending} onClick={() => act.mutate("approve")}>{t("instances.approve")}</Button>
+          )}
+          {peer.state === "offered" && <Button disabled={act.isPending} onClick={() => act.mutate("remove")}>{t("instances.decline")}</Button>}
+          {peer.state === "active" && <Button disabled={act.isPending} onClick={() => act.mutate("disable")}>{t("instances.disable")}</Button>}
+          {peer.state === "disabled" && <Button disabled={act.isPending} onClick={() => act.mutate("enable")}>{t("instances.enable")}</Button>}
+          {peer.state !== "offered" && (
+            <RemoveButton
+              aria-label={t("instances.removeLabel", { name: peer.name })}
+              confirm={{ title: t("instances.removeTitle"), body: t("instances.removeBody", { name: peer.name }) }}
+              onClick={() => act.mutate("remove")}
+              disabled={act.isPending}
+            />
+          )}
+        </span>
+      </div>
+      {peer.reverse && <span className="text-xs text-ink-muted">{t("instances.reverse")}</span>}
+      {peer.clock_skew_seconds !== undefined && (
+        <span className="text-xs text-warn">{t("instances.skew", { minutes: Math.round(Math.abs(peer.clock_skew_seconds) / 60) })}</span>
+      )}
+      {peer.state === "active" && (
+        <fieldset className="flex flex-wrap items-center gap-3 text-sm">
+          <legend className="sr-only">{t("instances.shared")}</legend>
+          {SWITCHES.map((key) => (
+            <label key={key} className="flex items-center gap-1.5">
+              <input type="checkbox" checked={peer[key]} disabled={change.isPending} onChange={(event) => change.mutate({ [key]: event.target.checked })} />
+              {t(`instances.${key}`)}
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </li>
+  );
+}
+
+function AddForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+  const [url, setURL] = useState("");
+  const [key, setKey] = useState("");
+  const [own, setOwn] = useState(window.location.origin);
+  const [failure, setFailure] = useState<string | undefined>();
+  const add = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: () => ok(api.POST("/peers", { body: { url: url.trim(), key: key.trim(), own_url: own.trim() } })),
+    onSuccess: onDone,
+    onError: (error) => setFailure((error as { detail?: string }).detail ?? t("instances.refused")),
+  });
+  return (
+    <form
+      className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4" aria-label={t("instances.addTitle")}
+      onSubmit={(event) => { event.preventDefault(); setFailure(undefined); add.mutate(); }}
+    >
+      <h3 className="text-base font-semibold">{t("instances.addTitle")}</h3>
+      <label className={labelStyle}>
+        {t("instances.address")}
+        <input className={inputStyle} value={url} onChange={(event) => setURL(event.target.value)} placeholder="https://" />
+      </label>
+      {insecureAddress(url.trim()) && <p className="text-sm text-warn">{t("instances.insecure")}</p>}
+      <label className={labelStyle}>
+        {t("instances.key")}
+        <input className={inputStyle} type="password" autoComplete="off" value={key} onChange={(event) => setKey(event.target.value)} />
+        <span className="text-ink-muted">{t("instances.keyHelp")}</span>
+      </label>
+      <label className={labelStyle}>
+        {t("instances.ownAddress")}
+        <input className={inputStyle} value={own} onChange={(event) => setOwn(event.target.value)} />
+        <span className="text-ink-muted">{t("instances.ownAddressHelp")}</span>
+      </label>
+      {failure && <p className="text-sm text-danger">{failure}</p>}
+      <div className="flex gap-2">
+        <Button variant="primary" type="submit" disabled={!url.trim() || !key.trim() || add.isPending}>
+          {add.isPending ? t("instances.sending") : t("instances.send")}
+        </Button>
+        <Button type="button" onClick={onCancel}>{t("instances.cancel")}</Button>
+      </div>
+    </form>
+  );
+}

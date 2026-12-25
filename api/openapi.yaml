@@ -33,6 +33,8 @@ tags:
     description: What a worker node asks of the instance it works for.
   - name: federation
     description: What one Solarr instance asks of another.
+  - name: peers
+    description: The instances this one is paired with, for its own administrator.
 
 paths:
   /health:
@@ -626,9 +628,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [name]
+              minProperties: 1
               properties:
                 name: { type: string, maxLength: 80 }
+                accept_changes: { type: boolean }
       responses:
         "200":
           description: The identity as it is now.
@@ -651,6 +654,191 @@ paths:
               schema: { $ref: "#/components/schemas/FederationHello" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+
+  /federation/offer:
+    post:
+      operationId: offerFederationPairing
+      tags: [federation]
+      summary: Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FederationOffer" }
+      responses:
+        "200":
+          description: Where the pairing stands.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accepted]
+                properties:
+                  accepted: { type: boolean }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /federation/accepted:
+    post:
+      operationId: acceptFederationPairing
+      tags: [federation]
+      summary: The instance that was offered to says an administrator approved.
+      responses:
+        "204": { description: Paired. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /federation/link/poll:
+    post:
+      operationId: pollFederationLink
+      tags: [federation]
+      summary: Fetches the calls waiting for an instance that cannot be connected to; held open for up to 25 seconds.
+      responses:
+        "200":
+          description: The calls, possibly none.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requests]
+                properties:
+                  requests:
+                    type: array
+                    items: { $ref: "#/components/schemas/FederationLinkRequest" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+
+  /federation/link/answer/{id}:
+    post:
+      operationId: answerFederationLink
+      tags: [federation]
+      summary: The answer to a fetched call; the body is the answer's body, streamed.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: status, in: query, required: true, schema: { type: integer } }
+        - { name: X-Solarr-Answer-Headers, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "204": { description: Delivered. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "410": { $ref: "#/components/responses/Problem" }
+
+  /peers:
+    get:
+      operationId: listPeers
+      tags: [peers]
+      summary: The paired instances and how each stands. Administrator only.
+      responses:
+        "200":
+          description: Paired instances.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Peer" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: addPeer
+      tags: [peers]
+      summary: Offers a pairing to another instance. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PeerAdd" }
+      responses:
+        "201":
+          description: The pairing, waiting for the other side unless it had already offered.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Peer" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}:
+    patch:
+      operationId: updatePeer
+      tags: [peers]
+      summary: What is shared with an instance. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PeerChange" }
+      responses:
+        "200":
+          description: The pairing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Peer" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: removePeer
+      tags: [peers]
+      summary: Declines or ends a pairing. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}/approve:
+    post:
+      operationId: approvePeer
+      tags: [peers]
+      summary: Accepts an offered pairing. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The pairing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Peer" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}/enable:
+    post:
+      operationId: enablePeer
+      tags: [peers]
+      summary: Uses a disabled pairing again. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "204": { description: Enabled. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}/disable:
+    post:
+      operationId: disablePeer
+      tags: [peers]
+      summary: Stops using a pairing without forgetting it. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "204": { description: Disabled. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
 
   /system/health:
     get:
@@ -15612,7 +15800,7 @@ components:
 
     Instance:
       type: object
-      required: [id, name, default_name, version, protocol, role]
+      required: [id, name, default_name, version, protocol, role, accept_changes]
       properties:
         id: { type: string, description: Made at first start and never changed. }
         name: { type: string, description: The chosen name, or the host's. }
@@ -15620,6 +15808,7 @@ components:
         version: { type: string }
         protocol: { type: integer, description: The wire version of the node and federation calls. }
         role: { type: string, enum: [main, node] }
+        accept_changes: { type: boolean, description: False makes this instance read-only towards paired ones. }
 
     NodeRegistration:
       type: object
@@ -15820,6 +16009,85 @@ components:
         protocol: { type: integer }
         time: { type: string, format: date-time, description: The answering clock, to notice two that disagree. }
         accept_changes: { type: boolean, description: False for an instance other instances may not change. }
+        public_ip: { type: string, description: "The address this instance leaves the network with, empty when unknown." }
+        metadata_providers: { type: array, items: { type: string }, description: The metadata providers switched on. }
+        can_download: { type: boolean, description: A download client is enabled and the mode allows using it. }
+
+    FederationOffer:
+      type: object
+      required: [instance, key]
+      properties:
+        instance:
+          type: object
+          required: [id, name, url]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            url: { type: string, description: "Where the offering instance is reached; empty when it cannot be." }
+        key: { type: string, description: A federation key of the offering instance. }
+
+    FederationLinkRequest:
+      type: object
+      required: [id, method, path, headers]
+      properties:
+        id: { type: string }
+        method: { type: string }
+        path: { type: string }
+        headers:
+          type: object
+          additionalProperties: { type: array, items: { type: string } }
+        body: { type: string, format: byte }
+
+    PeerState:
+      type: string
+      enum: [offered, waiting, active, disabled]
+
+    PeerIPMode:
+      type: string
+      enum: [auto, same, different]
+
+    PeerAdd:
+      type: object
+      required: [url, key]
+      properties:
+        url: { type: string }
+        key: { type: string, description: An API key of the other instance. }
+        own_url: { type: string, description: "Where the other instance reaches this one; empty when it cannot." }
+
+    PeerChange:
+      type: object
+      properties:
+        url: { type: string }
+        ip_mode: { $ref: "#/components/schemas/PeerIPMode" }
+        share_metadata: { type: boolean }
+        share_facts: { type: boolean }
+        fetch_files: { type: boolean }
+        sync_watch: { type: boolean }
+        fetch_limit_kbps: { type: integer, minimum: 0 }
+
+    Peer:
+      type: object
+      required: [id, instance_id, name, url, state, online, incompatible, refused, accepts_changes, reverse, ip_mode,
+        share_metadata, share_facts, fetch_files, sync_watch, fetch_limit_kbps]
+      properties:
+        id: { type: integer, format: int64 }
+        instance_id: { type: string }
+        name: { type: string }
+        url: { type: string }
+        state: { $ref: "#/components/schemas/PeerState" }
+        online: { type: boolean }
+        incompatible: { type: boolean, description: It speaks another protocol version. }
+        refused: { type: boolean, description: It turns this instance's key down. }
+        accepts_changes: { type: boolean, description: False when it is read-only for others. }
+        reverse: { type: boolean, description: It is reached through its own connection. }
+        version: { type: string }
+        clock_skew_seconds: { type: integer, format: int64, description: Set when the two clocks disagree by more than five minutes. }
+        ip_mode: { $ref: "#/components/schemas/PeerIPMode" }
+        share_metadata: { type: boolean }
+        share_facts: { type: boolean }
+        fetch_files: { type: boolean }
+        sync_watch: { type: boolean }
+        fetch_limit_kbps: { type: integer }
 
     APIKeyState:
       type: string
@@ -16058,7 +16326,7 @@ components:
 
     EventTopic:
       type: string
-      enum: [job, acquisition, library, notification, pressure]
+      enum: [job, acquisition, library, notification, pressure, peer]
 
     Egress:
       type: object

@@ -47,8 +47,10 @@ const (
 
 // Config wires the server.
 type Config struct {
-	Bind string
-	Port int
+	// Federation is the pairings with other instances; nil answers them with 503.
+	Federation Federation
+	Bind       string
+	Port       int
 	// BaseURL lets the API sit behind a reverse proxy on a subpath.
 	BaseURL string
 	Build   BuildInfo
@@ -481,6 +483,7 @@ type Server struct {
 	duplicateResolver       DuplicateResolver
 	fileDefects             FileDefects
 	findings                LibraryFindings
+	federation              Federation
 	tagChanges              TagChanges
 	retag                   Retag
 	ignores                 IgnoreStore
@@ -678,6 +681,7 @@ func New(config Config) (*Server, error) {
 		fileDefects:          config.FileDefects,
 		findings:             config.Findings,
 		tagChanges:           config.TagChanges, retag: config.Retag,
+		federation:              config.Federation,
 		ignores:                 config.Ignores,
 		links:                   config.Links,
 		incompleteDiscographies: config.IncompleteDiscographies,
@@ -864,6 +868,17 @@ func New(config Config) (*Server, error) {
 			secured.Post("/nodes/{id}/detect", wrapped.DetectNode)
 			secured.Put("/nodes/{id}/paths/{rootFolderId}", wrapped.SetNodePath)
 			secured.Delete("/nodes/{id}/paths/{rootFolderId}", wrapped.ResetNodePath)
+			secured.Post("/federation/offer", server.OfferFederationPairing)
+			secured.Post("/federation/accepted", server.AcceptFederationPairing)
+			secured.Post("/federation/link/poll", server.PollFederationLink)
+			secured.Post("/federation/link/answer/{id}", wrapped.AnswerFederationLink)
+			secured.Get("/peers", server.ListPeers)
+			secured.Post("/peers", server.AddPeer)
+			secured.Patch("/peers/{id}", wrapped.UpdatePeer)
+			secured.Delete("/peers/{id}", wrapped.RemovePeer)
+			secured.Post("/peers/{id}/approve", wrapped.ApprovePeer)
+			secured.Post("/peers/{id}/enable", wrapped.EnablePeer)
+			secured.Post("/peers/{id}/disable", wrapped.DisablePeer)
 			secured.Get("/calendar", server.routeListCalendar)
 			secured.Get("/calendar/dates", server.routeListCalendarDates)
 			secured.Get("/system/logs", server.routeListLogs)

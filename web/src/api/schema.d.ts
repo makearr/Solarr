@@ -536,6 +536,161 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/federation/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands. */
+        post: operations["offerFederationPairing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/federation/accepted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The instance that was offered to says an administrator approved. */
+        post: operations["acceptFederationPairing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/federation/link/poll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fetches the calls waiting for an instance that cannot be connected to; held open for up to 25 seconds. */
+        post: operations["pollFederationLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/federation/link/answer/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The answer to a fetched call; the body is the answer's body, streamed. */
+        post: operations["answerFederationLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/peers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The paired instances and how each stands. Administrator only. */
+        get: operations["listPeers"];
+        put?: never;
+        /** Offers a pairing to another instance. Administrator only. */
+        post: operations["addPeer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/peers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Declines or ends a pairing. Administrator only. */
+        delete: operations["removePeer"];
+        options?: never;
+        head?: never;
+        /** What is shared with an instance. Administrator only. */
+        patch: operations["updatePeer"];
+        trace?: never;
+    };
+    "/peers/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accepts an offered pairing. Administrator only. */
+        post: operations["approvePeer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/peers/{id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Uses a disabled pairing again. Administrator only. */
+        post: operations["enablePeer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/peers/{id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stops using a pairing without forgetting it. Administrator only. */
+        post: operations["disablePeer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/health": {
         parameters: {
             query?: never;
@@ -11043,6 +11198,8 @@ export interface components {
             protocol: number;
             /** @enum {string} */
             role: "main" | "node";
+            /** @description False makes this instance read-only towards paired ones. */
+            accept_changes: boolean;
         };
         NodeRegistration: {
             instance_id: string;
@@ -11243,6 +11400,81 @@ export interface components {
             time: string;
             /** @description False for an instance other instances may not change. */
             accept_changes: boolean;
+            /** @description The address this instance leaves the network with, empty when unknown. */
+            public_ip?: string;
+            /** @description The metadata providers switched on. */
+            metadata_providers?: string[];
+            /** @description A download client is enabled and the mode allows using it. */
+            can_download?: boolean;
+        };
+        FederationOffer: {
+            instance: {
+                id: string;
+                name: string;
+                /** @description Where the offering instance is reached; empty when it cannot be. */
+                url: string;
+            };
+            /** @description A federation key of the offering instance. */
+            key: string;
+        };
+        FederationLinkRequest: {
+            id: string;
+            method: string;
+            path: string;
+            headers: {
+                [key: string]: string[];
+            };
+            /** Format: byte */
+            body?: string;
+        };
+        /** @enum {string} */
+        PeerState: "offered" | "waiting" | "active" | "disabled";
+        /** @enum {string} */
+        PeerIPMode: "auto" | "same" | "different";
+        PeerAdd: {
+            url: string;
+            /** @description An API key of the other instance. */
+            key: string;
+            /** @description Where the other instance reaches this one; empty when it cannot. */
+            own_url?: string;
+        };
+        PeerChange: {
+            url?: string;
+            ip_mode?: components["schemas"]["PeerIPMode"];
+            share_metadata?: boolean;
+            share_facts?: boolean;
+            fetch_files?: boolean;
+            sync_watch?: boolean;
+            fetch_limit_kbps?: number;
+        };
+        Peer: {
+            /** Format: int64 */
+            id: number;
+            instance_id: string;
+            name: string;
+            url: string;
+            state: components["schemas"]["PeerState"];
+            online: boolean;
+            /** @description It speaks another protocol version. */
+            incompatible: boolean;
+            /** @description It turns this instance's key down. */
+            refused: boolean;
+            /** @description False when it is read-only for others. */
+            accepts_changes: boolean;
+            /** @description It is reached through its own connection. */
+            reverse: boolean;
+            version?: string;
+            /**
+             * Format: int64
+             * @description Set when the two clocks disagree by more than five minutes.
+             */
+            clock_skew_seconds?: number;
+            ip_mode: components["schemas"]["PeerIPMode"];
+            share_metadata: boolean;
+            share_facts: boolean;
+            fetch_files: boolean;
+            sync_watch: boolean;
+            fetch_limit_kbps: number;
         };
         /** @enum {string} */
         APIKeyState: "active" | "disabled" | "expired";
@@ -11449,7 +11681,7 @@ export interface components {
          */
         MediaType: "music" | "tv" | "movie" | "audiobook" | "book" | "adult" | "comic" | "rom" | "podcast" | "news" | "youtube";
         /** @enum {string} */
-        EventTopic: "job" | "acquisition" | "library" | "notification" | "pressure";
+        EventTopic: "job" | "acquisition" | "library" | "notification" | "pressure" | "peer";
         /** @description Every field is optional: a check that is switched off, has not run yet or has failed reports nothing rather than a stale or invented address. */
         Egress: {
             /** @example 203.0.113.42 */
@@ -18404,7 +18636,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    name: string;
+                    name?: string;
+                    accept_changes?: boolean;
                 };
             };
         };
@@ -18442,6 +18675,283 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    offerFederationPairing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FederationOffer"];
+            };
+        };
+        responses: {
+            /** @description Where the pairing stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accepted: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    acceptFederationPairing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paired. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    pollFederationLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The calls, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        requests: components["schemas"]["FederationLinkRequest"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    answerFederationLink: {
+        parameters: {
+            query: {
+                status: number;
+            };
+            header?: {
+                "X-Solarr-Answer-Headers"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Delivered. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+        };
+    };
+    listPeers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paired instances. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Peer"][];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    addPeer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeerAdd"];
+            };
+        };
+        responses: {
+            /** @description The pairing, waiting for the other side unless it had already offered. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Peer"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    removePeer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    updatePeer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeerChange"];
+            };
+        };
+        responses: {
+            /** @description The pairing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Peer"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    approvePeer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pairing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Peer"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    enablePeer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enabled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    disablePeer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disabled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getSystemHealth: {

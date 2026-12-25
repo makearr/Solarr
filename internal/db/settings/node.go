@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"strconv"
 	"strings"
 	"time"
 
@@ -229,6 +230,11 @@ func convertNodes(rows []settingsdb.Node) ([]Node, error) {
 
 // KeyAcceptChanges is whether other instances may change this one; off makes it serve only.
 const KeyAcceptChanges = "federation.accept_changes"
+
+// SetAcceptChanges makes the instance read-only towards paired ones, or no longer.
+func (c *Cache) SetAcceptChanges(ctx context.Context, cl clock.Clock, accept bool) error {
+	return c.setPolicies(ctx, cl, map[string]string{KeyAcceptChanges: strconv.FormatBool(accept)})
+}
 
 // AcceptChanges is on unless switched off.
 func (s *Snapshot) AcceptChanges() bool { return s.policyBool(KeyAcceptChanges, true) }

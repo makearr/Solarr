@@ -438,3 +438,21 @@ func (c *Cache) SetPeerUser(ctx context.Context, user PeerUser) error {
 	}
 	return nil
 }
+
+// InboundKey is a key a peer presents here: whose it is, what it is limited to, and its text for running a call the
+// reverse link fetched as that peer.
+func (c *Cache) InboundKey(ctx context.Context, keyID int64) (owner int64, purpose KeyPurpose, key secrets.Secret, err error) {
+	row, err := c.queries.GetSealedAPIKey(ctx, keyID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, "", "", fmt.Errorf("%w: api key %d", ErrNotFound, keyID)
+	}
+	if err != nil {
+		return 0, "", "", fmt.Errorf("settings: read api key %d: %w", keyID, err)
+	}
+	if len(row.KeySealed) > 0 && c.cipher != nil {
+		if key, err = c.cipher.Open(row.KeySealed); err != nil {
+			return 0, "", "", fmt.Errorf("settings: open api key %d: %w", keyID, err)
+		}
+	}
+	return row.UserID, KeyPurpose(row.Purpose), key, nil
+}

@@ -125,6 +125,7 @@ type Querier interface {
 	GetPreference(ctx context.Context, arg GetPreferenceParams) (UserPreference, error)
 	GetProviderDefinitionState(ctx context.Context, arg GetProviderDefinitionStateParams) (ProviderDefinitionState, error)
 	GetProxy(ctx context.Context, id int64) (Proxy, error)
+	GetSealedAPIKey(ctx context.Context, id int64) (GetSealedAPIKeyRow, error)
 	GetSubtitleProvider(ctx context.Context, provider string) (SubtitleProvider, error)
 	// Transcode setups per target quality and the per-library switch, priority and order.
 	GetTranscodeSetup(ctx context.Context, targetID int64) (TranscodeSetup, error)

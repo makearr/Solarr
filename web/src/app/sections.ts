@@ -41,6 +41,7 @@ export const CONNECTIONS: Section = {
   tabs: [
     { label: t("sections.downloadClients"), path: "/connections/downloaders", tier: "normal", administrator: true },
     { label: t("sections.indexers"), path: "/connections/indexers", tier: "normal", administrator: true },
+    { label: t("sections.instances"), path: "/connections/instances", tier: "advanced", administrator: true },
     { label: t("sections.arrApps"), path: "/connections/arr", tier: "normal", administrator: true },
     { label: t("sections.mediaServers"), path: "/connections/media-servers", tier: "normal", administrator: true },
     { label: t("sections.importLists"), path: "/connections/import-lists", tier: "advanced", administrator: true },

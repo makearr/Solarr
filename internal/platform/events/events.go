@@ -14,12 +14,13 @@ const (
 	TopicLibrary      Topic = "library"
 	TopicNotification Topic = "notification"
 	TopicPressure     Topic = "pressure"
+	TopicPeer         Topic = "peer"
 )
 
 // Known lists every topic, so an unknown one in a subscription can be rejected
 // rather than silently matching nothing.
 func Known() []Topic {
-	return []Topic{TopicJob, TopicAcquisition, TopicLibrary, TopicNotification, TopicPressure}
+	return []Topic{TopicJob, TopicAcquisition, TopicLibrary, TopicNotification, TopicPressure, TopicPeer}
 }
 
 // String names the topic.

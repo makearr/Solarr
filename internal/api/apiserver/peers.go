@@ -1,0 +1,254 @@
+package apiserver
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/makearr/Solarr/internal/api/apiserver/gen"
+	"github.com/makearr/Solarr/internal/api/authz"
+	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/instancelink"
+	"github.com/makearr/Solarr/internal/platform/secrets"
+)
+
+// Federation is this instance's side of its pairings; the federation service implements it.
+type Federation interface {
+	Add(ctx context.Context, address string, key secrets.Secret, ownURL string, keyOwner int64) (settings.Peer, error)
+	Offer(ctx context.Context, offer instancelink.OfferedPairing, keyID int64) (bool, error)
+	Accepted(ctx context.Context, instanceID string, keyID int64) error
+	Approve(ctx context.Context, id int64) error
+	SetEnabled(ctx context.Context, id int64, enabled bool) error
+	Remove(ctx context.Context, id int64) error
+	Status(id int64) instancelink.PeerStatus
+	PeerFor(keyID int64, instanceID string) (settings.Peer, bool)
+	Link(peerID int64) *instancelink.Reverse
+}
+
+const maxPeerBody = 64 << 10
+
+// federation answers the service, or 503 where this instance has none.
+func (s *Server) federationOr(w http.ResponseWriter) (Federation, bool) {
+	if s.federation == nil {
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Service Unavailable", "pairing is not available on this instance")
+		return nil, false
+	}
+	return s.federation, true
+}
+
+// callingPeer is the active pairing a federation call comes from: a key alone is not enough to be served.
+func (s *Server) callingPeer(w http.ResponseWriter, r *http.Request) (settings.Peer, bool) {
+	federation, ok := s.federationOr(w)
+	if !ok {
+		return settings.Peer{}, false
+	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return settings.Peer{}, false
+	}
+	peer, found := federation.PeerFor(access.KeyID(), r.Header.Get(instancelink.HeaderInstance))
+	if !found {
+		writeProblem(w, s.logger, http.StatusForbidden, TypeForbidden, "Forbidden", "this instance is not paired with the caller")
+		return settings.Peer{}, false
+	}
+	return peer, true
+}
+
+func (s *Server) peerAccess(w http.ResponseWriter, r *http.Request) (Federation, bool) {
+	if !s.requireAdministrator(w, r) {
+		return nil, false
+	}
+	return s.federationOr(w)
+}
+
+func (s *Server) peerView(peer settings.Peer) gen.Peer {
+	view := gen.Peer{
+		Id: peer.ID, InstanceId: peer.InstanceID, Name: peer.Name, Url: peer.URL, State: gen.PeerState(peer.State),
+		AcceptsChanges: peer.AcceptsChanges, IpMode: gen.PeerIPMode(peer.IPMode), ShareMetadata: peer.ShareMetadata,
+		ShareFacts: peer.ShareFacts, FetchFiles: peer.FetchFiles, SyncWatch: peer.SyncWatch, FetchLimitKbps: peer.FetchLimitKbps,
+	}
+	status := s.federation.Status(peer.ID)
+	view.Online, view.Incompatible, view.Refused, view.Reverse = status.Online, status.Incompatible, status.Refused, status.Reverse
+	if status.Version != "" {
+		view.Version = &status.Version
+	}
+	if status.Skew != 0 {
+		seconds := int64(status.Skew.Seconds())
+		view.ClockSkewSeconds = &seconds
+	}
+	return view
+}
+
+func (s *Server) writePeer(w http.ResponseWriter, status int, id int64) {
+	peer, found := s.auth.Settings.Snapshot().Peer(id)
+	if !found {
+		s.notFound(w, "no such instance")
+		return
+	}
+	writeJSON(w, s.logger, status, s.peerView(peer))
+}
+
+// peerError names a pairing refusal; anything else is what the other instance or the store did.
+func (s *Server) peerError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, settings.ErrNotFound):
+		s.notFound(w, "no such instance")
+	case errors.Is(err, instancelink.ErrSelf):
+		writeProblem(w, s.logger, http.StatusConflict, TypePeerSelf, "Conflict", "that address is this instance")
+	case errors.Is(err, instancelink.ErrKnown):
+		writeProblem(w, s.logger, http.StatusConflict, TypePeerKnown, "Conflict", "that instance is already paired; approve or remove it first")
+	case errors.Is(err, instancelink.ErrState):
+		writeProblem(w, s.logger, http.StatusConflict, TypePeerState, "Conflict", "the pairing is not in a state for that")
+	case errors.Is(err, instancelink.ErrTooMany):
+		writeProblem(w, s.logger, http.StatusTooManyRequests, TypePeerBusy, "Too Many Requests", "too many pairing requests are waiting")
+	case errors.Is(err, instancelink.ErrRefused):
+		writeProblem(w, s.logger, http.StatusBadGateway, TypePeerRefused, "Bad Gateway", "the other instance refused the key")
+	case errors.Is(err, instancelink.ErrIncompatible):
+		writeProblem(w, s.logger, http.StatusBadGateway, TypePeerIncompatible, "Bad Gateway", "the other instance speaks another protocol version")
+	default:
+		writeProblem(w, s.logger, http.StatusBadGateway, TypePeerUnreachable, "Bad Gateway", "the other instance could not be reached")
+		s.logger.Info("pairing call failed", "error", err)
+	}
+}
+
+// ListPeers is the paired instances. Administrator only.
+func (s *Server) ListPeers(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.peerAccess(w, r); !ok {
+		return
+	}
+	views := []gen.Peer{}
+	for _, peer := range s.auth.Settings.Snapshot().Peers() {
+		views = append(views, s.peerView(peer))
+	}
+	writeJSON(w, s.logger, http.StatusOK, views)
+}
+
+// AddPeer offers a pairing to another instance. Administrator only.
+func (s *Server) AddPeer(w http.ResponseWriter, r *http.Request) {
+	federation, ok := s.peerAccess(w, r)
+	if !ok {
+		return
+	}
+	var body gen.PeerAdd
+	if !s.decodeBody(w, r, maxPeerBody, &body, "expected a JSON object with url and key") {
+		return
+	}
+	address, key := strings.TrimSpace(body.Url), strings.TrimSpace(body.Key)
+	if address == "" || key == "" {
+		s.badRequest(w, "url and key are required")
+		return
+	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	ownURL := ""
+	if body.OwnUrl != nil {
+		ownURL = strings.TrimSpace(*body.OwnUrl)
+	}
+	peer, err := federation.Add(r.Context(), address, secrets.Secret(key), ownURL, access.UserID())
+	if err != nil {
+		s.peerError(w, err)
+		return
+	}
+	s.writePeer(w, http.StatusCreated, peer.ID)
+}
+
+// ApprovePeer accepts an offered pairing. Administrator only.
+func (s *Server) ApprovePeer(w http.ResponseWriter, r *http.Request, id int64) {
+	federation, ok := s.peerAccess(w, r)
+	if !ok {
+		return
+	}
+	if err := federation.Approve(r.Context(), id); err != nil {
+		s.peerError(w, err)
+		return
+	}
+	s.writePeer(w, http.StatusOK, id)
+}
+
+// EnablePeer uses a disabled pairing again. Administrator only.
+func (s *Server) EnablePeer(w http.ResponseWriter, r *http.Request, id int64) {
+	s.setPeerEnabled(w, r, id, true)
+}
+
+// DisablePeer stops using a pairing. Administrator only.
+func (s *Server) DisablePeer(w http.ResponseWriter, r *http.Request, id int64) {
+	s.setPeerEnabled(w, r, id, false)
+}
+
+func (s *Server) setPeerEnabled(w http.ResponseWriter, r *http.Request, id int64, enabled bool) {
+	federation, ok := s.peerAccess(w, r)
+	if !ok {
+		return
+	}
+	if err := federation.SetEnabled(r.Context(), id, enabled); err != nil {
+		s.peerError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// RemovePeer declines or ends a pairing. Administrator only.
+func (s *Server) RemovePeer(w http.ResponseWriter, r *http.Request, id int64) {
+	federation, ok := s.peerAccess(w, r)
+	if !ok {
+		return
+	}
+	if err := federation.Remove(r.Context(), id); err != nil {
+		s.peerError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// UpdatePeer changes what is shared with a paired instance. Administrator only.
+func (s *Server) UpdatePeer(w http.ResponseWriter, r *http.Request, id int64) {
+	if _, ok := s.peerAccess(w, r); !ok {
+		return
+	}
+	var body gen.PeerChange
+	if !s.decodeBody(w, r, maxPeerBody, &body, "expected a JSON object") {
+		return
+	}
+	peer, found := s.auth.Settings.Snapshot().Peer(id)
+	if !found {
+		s.notFound(w, "no such instance")
+		return
+	}
+	if body.Url != nil {
+		peer.URL = strings.TrimSpace(*body.Url)
+	}
+	if body.IpMode != nil {
+		switch mode := settings.PeerIPMode(*body.IpMode); mode {
+		case settings.PeerIPAuto, settings.PeerIPSame, settings.PeerIPDifferent:
+			peer.IPMode = mode
+		default:
+			s.badRequest(w, "ip_mode is auto, same or different")
+			return
+		}
+	}
+	for _, change := range []struct {
+		to   *bool
+		from *bool
+	}{{&peer.ShareMetadata, body.ShareMetadata}, {&peer.ShareFacts, body.ShareFacts}, {&peer.FetchFiles, body.FetchFiles}, {&peer.SyncWatch, body.SyncWatch}} {
+		if change.from != nil {
+			*change.to = *change.from
+		}
+	}
+	if body.FetchLimitKbps != nil {
+		if *body.FetchLimitKbps < 0 {
+			s.badRequest(w, "fetch_limit_kbps is 0 or more")
+			return
+		}
+		peer.FetchLimitKbps = *body.FetchLimitKbps
+	}
+	if err := s.auth.Settings.SetPeerOptions(r.Context(), peer); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	s.writePeer(w, http.StatusOK, id)
+}

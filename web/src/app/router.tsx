@@ -346,6 +346,7 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/webhooks", component: lazyRouteComponent(() => import("./Webhooks"), "Webhooks") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/rules", component: lazyRouteComponent(() => import("./Rules"), "Rules") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/media-servers", component: lazyRouteComponent(() => import("./MediaServers"), "MediaServers") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/connections/instances", component: lazyRouteComponent(() => import("./Instances"), "Instances") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/arr", component: lazyRouteComponent(() => import("./ArrImport"), "ArrImport") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/quality-profiles", component: lazyRouteComponent(() => import("./QualityProfileEditor"), "QualityProfilesPage") }),
   // Activity holds History and Jobs, as Lidarr's holds Queue and History (2026-09-25).
