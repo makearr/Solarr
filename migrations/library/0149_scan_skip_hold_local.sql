@@ -549,3 +549,127 @@ CREATE TABLE peer_work (
   PRIMARY KEY (peer_id, peer_work_id)
 ) WITHOUT ROWID;
 CREATE INDEX peer_work_by_work ON peer_work(work_id) WHERE work_id IS NOT NULL;
+
+-- The library change log: what a paired instance has to look at again. Triggers only mark a work (seq 0); the reader
+-- numbers the marked ones, so seq only rises, is never reused and a write pays for one row.
+CREATE TABLE change_seq (id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER NOT NULL);
+CREATE TABLE work_change (
+  work_id INTEGER PRIMARY KEY REFERENCES work(id) ON DELETE CASCADE,
+  seq     INTEGER NOT NULL
+);
+CREATE INDEX work_change_seq ON work_change(seq);
+-- A removed work, or one a person took out of a library; only by_person = 1 is a removal for a paired instance.
+CREATE TABLE work_gone (
+  seq               INTEGER PRIMARY KEY,
+  category_id       INTEGER NOT NULL,
+  external_ids_json TEXT    NOT NULL,
+  by_person         INTEGER NOT NULL DEFAULT 0,
+  gone_at           INTEGER NOT NULL
+);
+INSERT INTO work_change (work_id, seq) SELECT id, id FROM work;
+INSERT INTO change_seq (id, seq) SELECT 1, COALESCE(MAX(id), 0) FROM work;
+
+CREATE TRIGGER change_work_insert AFTER INSERT ON work BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = NEW.id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_work_update AFTER UPDATE OF media_type, canonical_title, sort_title, year, subtype, original_language ON work
+WHEN OLD.media_type IS NOT NEW.media_type OR OLD.canonical_title IS NOT NEW.canonical_title OR OLD.sort_title IS NOT NEW.sort_title OR OLD.year IS NOT NEW.year OR OLD.subtype IS NOT NEW.subtype OR OLD.original_language IS NOT NEW.original_language BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = NEW.id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_external_insert AFTER INSERT ON work_external_id BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = NEW.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_external_delete AFTER DELETE ON work_external_id BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = OLD.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_external_update AFTER UPDATE OF provider, external_id, work_id ON work_external_id
+WHEN OLD.provider IS NOT NEW.provider OR OLD.external_id IS NOT NEW.external_id OR OLD.work_id IS NOT NEW.work_id BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = NEW.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_external_moved AFTER UPDATE OF work_id ON work_external_id
+WHEN OLD.work_id IS NOT NEW.work_id BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = OLD.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_part_insert AFTER INSERT ON work_part BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = NEW.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_part_delete AFTER DELETE ON work_part BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = OLD.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_part_update AFTER UPDATE OF work_id, media_ref, title, date, monitored ON work_part
+WHEN OLD.work_id IS NOT NEW.work_id OR OLD.media_ref IS NOT NEW.media_ref OR OLD.title IS NOT NEW.title OR OLD.date IS NOT NEW.date OR OLD.monitored IS NOT NEW.monitored BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = NEW.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_part_external_insert AFTER INSERT ON work_part_external_id BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = (SELECT p.work_id FROM work_part p WHERE p.id = NEW.part_id)
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_part_external_delete AFTER DELETE ON work_part_external_id BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = (SELECT p.work_id FROM work_part p WHERE p.id = OLD.part_id)
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_field_insert AFTER INSERT ON work_field BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = NEW.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_field_delete AFTER DELETE ON work_field BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = OLD.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_field_update AFTER UPDATE OF value ON work_field
+WHEN OLD.value IS NOT NEW.value BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = NEW.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_item_insert AFTER INSERT ON desired_item BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = NEW.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_item_delete AFTER DELETE ON desired_item BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = OLD.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_item_update AFTER UPDATE OF work_id, media_ref, category_id, monitored ON desired_item
+WHEN OLD.work_id IS NOT NEW.work_id OR OLD.media_ref IS NOT NEW.media_ref OR OLD.category_id IS NOT NEW.category_id OR OLD.monitored IS NOT NEW.monitored BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = NEW.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_item_moved AFTER UPDATE OF work_id ON desired_item
+WHEN OLD.work_id IS NOT NEW.work_id BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = OLD.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_tag_insert AFTER INSERT ON tag_assignment
+WHEN NEW.subject_type = 'work' AND NEW.source = 'user' BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = NEW.subject_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_tag_delete AFTER DELETE ON tag_assignment
+WHEN OLD.subject_type = 'work' AND OLD.source = 'user' BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = OLD.subject_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_file_insert AFTER INSERT ON work_file BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = NEW.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_file_delete AFTER DELETE ON work_file BEGIN
+  INSERT INTO work_change (work_id, seq) SELECT w.id, 0 FROM work w WHERE w.id = OLD.work_id
+  ON CONFLICT (work_id) DO UPDATE SET seq = 0 WHERE seq <> 0;
+END;
+CREATE TRIGGER change_work_delete BEFORE DELETE ON work
+WHEN EXISTS (SELECT 1 FROM work_external_id e WHERE e.work_id = OLD.id) BEGIN
+  UPDATE change_seq SET seq = seq + 1;
+  INSERT INTO work_gone (seq, category_id, external_ids_json, by_person, gone_at)
+  SELECT c.seq, 0, (SELECT json_group_array(json_object('provider', e.provider, 'id', e.external_id))
+    FROM work_external_id e WHERE e.work_id = OLD.id), 0, unixepoch() FROM change_seq c;
+END;

@@ -203,6 +203,11 @@ type CategoryTagCount struct {
 	Works      int64
 }
 
+type ChangeSeq struct {
+	ID  int64
+	Seq int64
+}
+
 type CheckKept struct {
 	WorkID int64
 	KeptAt int64
@@ -1473,6 +1478,11 @@ type WorkCertification struct {
 	Age    sql.NullInt64
 }
 
+type WorkChange struct {
+	WorkID int64
+	Seq    int64
+}
+
 type WorkClassification struct {
 	WorkID int64
 	Kind   string
@@ -1522,6 +1532,14 @@ type WorkFile struct {
 	WorkID        int64
 	MediaObjectID int64
 	FirstSeenAt   int64
+}
+
+type WorkGone struct {
+	Seq             int64
+	CategoryID      int64
+	ExternalIdsJson string
+	ByPerson        int64
+	GoneAt          int64
 }
 
 type WorkMergeLog struct {

@@ -116,6 +116,7 @@ type Querier interface {
 	BlocklistRelease(ctx context.Context, arg BlocklistReleaseParams) (BlocklistedRelease, error)
 	BumpMediaServerPending(ctx context.Context, ids any) error
 	CancelMoveJob(ctx context.Context, arg CancelMoveJobParams) (int64, error)
+	ChangeSeqOfWork(ctx context.Context, workID int64) (int64, error)
 	ChooseOrganisationLogo(ctx context.Context, arg ChooseOrganisationLogoParams) error
 	ClearCategoryTagCounts(ctx context.Context) error
 	ClearClassificationGenres(ctx context.Context, workID int64) error
@@ -339,6 +340,8 @@ type Querier interface {
 	CreateWork(ctx context.Context, arg CreateWorkParams) (Work, error)
 	CreateWorkPart(ctx context.Context, arg CreateWorkPartParams) (WorkPart, error)
 	CreateWorkReleaseFilter(ctx context.Context, arg CreateWorkReleaseFilterParams) error
+	// The library change log paired instances read.
+	CurrentChangeSeq(ctx context.Context) (int64, error)
 	CurrentPathOfTagWrite(ctx context.Context, arg CurrentPathOfTagWriteParams) (string, error)
 	// Moving a subtree: first cut every path from outside the subtree into it, then join it under the new parent.
 	CutTagSubtree(ctx context.Context, tagID int64) error
@@ -736,6 +739,7 @@ type Querier interface {
 	InsertSubtitleTrack(ctx context.Context, arg InsertSubtitleTrackParams) error
 	InsertTagWrite(ctx context.Context, arg InsertTagWriteParams) error
 	InsertTranscodeCopy(ctx context.Context, arg InsertTranscodeCopyParams) error
+	InsertWorkGoneByPerson(ctx context.Context, arg InsertWorkGoneByPersonParams) error
 	// Physical files. Column lists follow table order, or sqlc stops reusing models.
 	InternAttributes(ctx context.Context, arg InternAttributesParams) (MediaAttribute, error)
 	// The pipeline filters against this between dedupe and evaluate (section 10.11).
@@ -1361,6 +1365,7 @@ type Querier interface {
 	ListUnmeasured(ctx context.Context, arg ListUnmeasuredParams) ([]ListUnmeasuredRow, error)
 	// The unmeasured among files a scan has just probed itself, by where they are.
 	ListUnmeasuredAt(ctx context.Context, arg ListUnmeasuredAtParams) ([]ListUnmeasuredAtRow, error)
+	ListUnnumberedChanges(ctx context.Context, page int64) ([]int64, error)
 	// Every unit this session decided COMMIT but has not yet actually placed --
 	// decision alone means "confidence cleared the threshold", not "in the
 	// library" (job.go's own doc comment); work_id staying NULL after DECIDE is
@@ -1425,6 +1430,7 @@ type Querier interface {
 	// The files only this work holds: one a crossover episode shares with another work stays with it.
 	ListWorkFilesNotShared(ctx context.Context, workID int64) ([]int64, error)
 	ListWorkGenreTreesInCategory(ctx context.Context, categoryID int64) ([]ListWorkGenreTreesInCategoryRow, error)
+	ListWorkGone(ctx context.Context, arg ListWorkGoneParams) ([]WorkGone, error)
 	// Resolving a provider id to a work is the first step of the Identifier chain (ADR-24).
 	// The works that several external ids of one provider name, ids given as a JSON array.
 	ListWorkIDsByExternalIDs(ctx context.Context, arg ListWorkIDsByExternalIDsParams) ([]ListWorkIDsByExternalIDsRow, error)
@@ -1434,6 +1440,8 @@ type Querier interface {
 	ListWorkIDsOfTypeByExternalIDs(ctx context.Context, arg ListWorkIDsOfTypeByExternalIDsParams) ([]ListWorkIDsOfTypeByExternalIDsRow, error)
 	// A work's provider pictures, a person's own choice first.
 	ListWorkImageFields(ctx context.Context, workID int64) ([]sql.NullString, error)
+	// A removal a person made: one row per library the work is taken out of, before its wanted items go.
+	ListWorkLibraries(ctx context.Context, workID int64) ([]int64, error)
 	// Merges into a work that were not undone, newest first.
 	ListWorkMergesInto(ctx context.Context, keepID int64) ([]ListWorkMergesIntoRow, error)
 	// Every work of a media type with its name, for finding which belong together.
@@ -1617,6 +1625,7 @@ type Querier interface {
 	MoveUnidentifiedWithPath(ctx context.Context, arg MoveUnidentifiedWithPathParams) error
 	MoveWorkItemsToCategory(ctx context.Context, arg MoveWorkItemsToCategoryParams) (int64, error)
 	NextCategoryItemIDs(ctx context.Context, arg NextCategoryItemIDsParams) ([]int64, error)
+	NextChangeSeq(ctx context.Context) (int64, error)
 	// newest_release.
 	NextHuntByNewestRelease(ctx context.Context, arg NextHuntByNewestReleaseParams) ([]HuntQueue, error)
 	// newest_searched.
@@ -1636,6 +1645,7 @@ type Querier interface {
 	// Revalidated at dispatch, so an expired entry is never handed to a downloader.
 	NextReady(ctx context.Context, arg NextReadyParams) ([]ReadyQueue, error)
 	NoteMissingRecount(ctx context.Context, arg NoteMissingRecountParams) error
+	NumberChange(ctx context.Context, arg NumberChangeParams) error
 	// A file with an unrestored recycle-bin entry, or lying in a recycle bin, is never converted.
 	ObjectHasRecycleEntry(ctx context.Context, mediaObjectID sql.NullInt64) (bool, error)
 	// Pause, resume and cancel say how many rows changed so a job in the wrong state is told apart from a missing one.
@@ -1666,6 +1676,7 @@ type Querier interface {
 	// Keeps only the newest keep attempts for one file.
 	PruneIdentificationAttempts(ctx context.Context, arg PruneIdentificationAttemptsParams) error
 	PruneItemSearches(ctx context.Context, arg PruneItemSearchesParams) error
+	PruneWorkGone(ctx context.Context, arg PruneWorkGoneParams) (int64, error)
 	// Manual blocks never expire (section 10.8); auto entries may, matching
 	// section 10.11's existing blocklisted_release rule.
 	PurgeExpiredBlockedContent(ctx context.Context, expiresAt sql.NullInt64) error
