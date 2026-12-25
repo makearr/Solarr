@@ -1093,6 +1093,8 @@ type Querier interface {
 	ListInheritedReleaseFilters(ctx context.Context, arg ListInheritedReleaseFiltersParams) ([]SubjectReleaseFilter, error)
 	// The SET items of works without timed parts whose release-day stamp is missing or has passed, for a re-count.
 	ListItemsAwaitingRelease(ctx context.Context, arg ListItemsAwaitingReleaseParams) ([]ListItemsAwaitingReleaseRow, error)
+	// Items of works paired with a peer that still lack files, none of them on its way or refused.
+	ListItemsToAskPeersAgain(ctx context.Context, arg ListItemsToAskPeersAgainParams) ([]int64, error)
 	ListItemsWithImportingFetches(ctx context.Context, arg ListItemsWithImportingFetchesParams) ([]int64, error)
 	// The SET items of works with a monitored part whose time or day is recent or still ahead: what a
 	// season owes may change, or have changed, without anything being written to it.

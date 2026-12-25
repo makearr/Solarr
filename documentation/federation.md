@@ -113,9 +113,13 @@ takes no changes from others.
 
 - A work both hold (by any provider id of the same media type) takes the other side's newer values and its own tags, and is
   monitored here once it becomes monitored there. Nothing is removed. Where several works here fit, it is left alone.
+- A work held here only in another library counts as held by both: its values are taken over and it is not added to
+  the linked library, so nothing is wanted twice. With files `all` (a full copy) it is added to the linked library too.
 - A work only the other side holds is added, without a search, by an id its media type can add: the library's metadata
   providers first. Without one it is skipped.
 - A work a person removed here stays removed until a person adds it again.
+- With `all`, every pass also asks again for up to 200 items of synced titles that still lack files, going round: the
+  other side may only now have the file, or this library only now a folder.
 - People followed there are followed here once (music artists, performers); an unfollow here stays.
 - Files: `all` takes every file the other side has and this one lacks, `wanted` only what is being hunted anyway, `none` no file.
 - With "Removals too" on a pair, a title a person removes there is removed here: its files go to the recycle bin. Only a
