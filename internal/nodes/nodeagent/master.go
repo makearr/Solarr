@@ -131,13 +131,13 @@ func (m *master) sleep(ctx context.Context, wait time.Duration) {
 
 func (m *master) register(ctx context.Context) error {
 	config := m.agent.config
-	engines := config.Engines
-	if engines == nil {
-		engines = []string{}
+	encoders := make([]gen.NodeEncoder, len(config.Encoders))
+	for index, one := range config.Encoders {
+		encoders[index] = gen.NodeEncoder{Engine: one.Engine, Codec: one.Codec, TenBit: one.TenBit}
 	}
 	answer, err := m.calls.Register(ctx, gen.NodeRegistration{
 		InstanceId: config.ID, Name: config.Name, Version: config.Version, Protocol: nodes.Protocol,
-		Engines: engines, Tools: config.Tools,
+		Encoders: encoders, Tools: config.Tools,
 	})
 	if err != nil {
 		return err

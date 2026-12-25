@@ -32,6 +32,8 @@ type Order struct {
 	Languages       Languages
 	// WorkDir is the root whose recycle bin folder takes the result.
 	WorkDir string
+	// Lane is the place the machine that converts was given, which decides the engines it may start with; empty leaves it free.
+	Lane Lane
 }
 
 // Hooks are what Produce tells the asking side while it works.
@@ -60,7 +62,8 @@ type Conversion struct {
 	// Engines are the ones this machine would use; empty leaves the choice to the machine that converts.
 	Engines []transcode.Accel
 	Hooks   Hooks
-	Lane    Lane
+	// Lanes are the places the conversion could take on a machine, best first; none where that machine cannot make it.
+	Lanes func(machine Hardware) []Lane
 }
 
 // Convert is Produce with this machine choosing the engines when none are named.
@@ -104,6 +107,7 @@ func (o Order) run(progress *jobs.Progress) *fileRun {
 // Produce encodes, steps down the engines and the ladder, and checks each result; a refused output is removed.
 func (s *Service) Produce(ctx context.Context, order Order, engines []transcode.Accel, hooks Hooks) (Product, error) {
 	run := order.run(hooks.Progress)
+	engines = enginesFrom(order.Plan, engines, order.Lane)
 	pass := run.passAt()
 	for {
 		output := s.outputPath(run, pass.Pass)

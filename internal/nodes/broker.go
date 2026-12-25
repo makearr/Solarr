@@ -44,7 +44,7 @@ type Broker struct {
 type waiter struct {
 	errand Errand
 	// assigned gets the node the errand goes to; a closed channel without one means nobody can take it any more.
-	assigned chan int64
+	assigned chan Assignment
 }
 
 // NewBroker builds one over the configured nodes and the way to reach each.
@@ -56,12 +56,13 @@ func NewBroker(states func() []NodeState, runner func(node int64) Runner) *Broke
 func (b *Broker) Do(ctx context.Context, errand Errand) error {
 	errand.place = placeOf(ctx)
 	for lost := 1; ; lost++ {
-		node, err := b.take(ctx, errand)
+		taken, err := b.take(ctx, errand)
 		if err != nil {
 			return err
 		}
+		node := taken.Node
 		if errand.Assigned != nil {
-			errand.Assigned(node)
+			errand.Assigned(node, taken.Lane)
 		}
 		err = b.runner(node).Run(ctx, errand)
 		b.done(node, errand)
@@ -93,9 +94,9 @@ func (b *Broker) Running() map[int64][]Running {
 	return held
 }
 
-func (b *Broker) take(ctx context.Context, errand Errand) (int64, error) {
+func (b *Broker) take(ctx context.Context, errand Errand) (Assignment, error) {
 	b.mu.Lock()
-	one := &waiter{errand: errand, assigned: make(chan int64, 1)}
+	one := &waiter{errand: errand, assigned: make(chan Assignment, 1)}
 	b.waiting = append(b.waiting, one)
 	b.schedule()
 	queued := len(one.assigned) == 0
@@ -108,25 +109,25 @@ func (b *Broker) take(ctx context.Context, errand Errand) (int64, error) {
 	}
 
 	select {
-	case node, ok := <-one.assigned:
+	case taken, ok := <-one.assigned:
 		if !ok {
-			return 0, fmt.Errorf("%w: %s", ErrNoRunner, errand.Group)
+			return Assignment{}, fmt.Errorf("%w: %s", ErrNoRunner, errand.Group)
 		}
-		return node, nil
+		return taken, nil
 	case <-ctx.Done():
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		b.waiting = slices.DeleteFunc(b.waiting, func(w *waiter) bool { return w == one })
 		// It may have been assigned between the cancel and the lock.
 		select {
-		case node, ok := <-one.assigned:
+		case taken, ok := <-one.assigned:
 			if ok {
-				b.release(node, errand)
+				b.release(taken.Node, errand)
 				b.schedule()
 			}
 		default:
 		}
-		return 0, ctx.Err()
+		return Assignment{}, ctx.Err()
 	}
 }
 
@@ -160,8 +161,8 @@ func (b *Broker) schedule() {
 	gone := make([]bool, len(b.waiting))
 	for _, assignment := range Assign(waiting, states) {
 		errand := waiting[assignment.Errand]
-		b.running[assignment.Node] = append(b.running[assignment.Node], Running{ID: errand.ID, Kind: errand.Kind, Group: errand.Group, Lane: errand.Lane, Work: errand.Work})
-		b.waiting[assignment.Errand].assigned <- assignment.Node
+		b.running[assignment.Node] = append(b.running[assignment.Node], Running{ID: errand.ID, Kind: errand.Kind, Group: errand.Group, Lane: assignment.Lane, Work: errand.Work})
+		b.waiting[assignment.Errand].assigned <- assignment
 		gone[assignment.Errand] = true
 	}
 	kept := b.waiting[:0]

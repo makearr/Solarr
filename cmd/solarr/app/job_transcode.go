@@ -61,7 +61,7 @@ func (p *process) transcodeService() *transcoder.Service {
 			},
 		}
 		p.pipeline.Elsewhere = p.nodesConvert
-		p.pipeline.Slots.Elsewhere = p.nodeLanes
+		p.pipeline.Slots.Elsewhere, p.pipeline.Slots.Here = p.nodeLanes, p.convertsHere
 		p.pipeline.Delegate = func(ctx context.Context, conversion transcoder.Conversion) (transcoder.Product, error) {
 			return p.convertDelegated(ctx, conversion)
 		}

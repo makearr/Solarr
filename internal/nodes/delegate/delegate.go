@@ -25,6 +25,8 @@ type Seam struct {
 	Roots func() map[int64]string
 	// Sweeping holds which node walks which root, so that node reads the tags of what it finds; nil keeps none.
 	Sweeping *sync.Map
+	// Hardware is what a node can encode with; the built-in node's is this machine's.
+	Hardware func(node int64) transcoder.Hardware
 }
 
 // operation is one errand to be: what it is and which call does it.
@@ -460,9 +462,23 @@ func (s Seam) Convert(ctx context.Context, id int64, conversion transcoder.Conve
 	deps := runner.Deps{Mapping: mapping, Convert: local}
 	err := broker.Do(ctx, nodes.Errand{
 		ID:   fmt.Sprintf("%s:%d", nodes.KindTranscodeProduce, id),
-		Kind: nodes.KindTranscodeProduce, Group: nodes.GroupTranscode, Root: work, Also: from.Root, Lane: string(conversion.Lane),
+		Kind: nodes.KindTranscodeProduce, Group: nodes.GroupTranscode, Root: work, Also: from.Root,
+		LanesOn: func(node int64) []string {
+			lanes := conversion.Lanes(s.Hardware(node))
+			names := make([]string, len(lanes))
+			for index, lane := range lanes {
+				names[index] = string(lane)
+			}
+			return names
+		},
 		NeedsWrite: true, Transferable: true, SizeBytes: order.SourceBytes, Once: true,
-		Run: func(ctx context.Context) error { return call.Run(ctx, deps) }, Work: call, Assigned: assigned,
+		Run: func(ctx context.Context) error { return call.Run(ctx, deps) }, Work: call,
+		Assigned: func(node int64, lane string) {
+			call.Order.Lane = transcoder.Lane(lane)
+			if assigned != nil {
+				assigned(node)
+			}
+		},
 	})
 	if err != nil {
 		return transcoder.Product{}, err

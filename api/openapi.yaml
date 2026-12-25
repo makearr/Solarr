@@ -16118,14 +16118,21 @@ components:
 
     NodeRegistration:
       type: object
-      required: [instance_id, name, version, protocol, engines, tools]
+      required: [instance_id, name, version, protocol, encoders, tools]
       properties:
         instance_id: { type: string, minLength: 8, maxLength: 64 }
         name: { type: string, maxLength: 80 }
         version: { type: string }
         protocol: { type: integer }
-        engines: { type: array, items: { type: string } }
+        encoders: { type: array, items: { $ref: "#/components/schemas/NodeEncoder" } }
         tools: { type: object, additionalProperties: { type: string } }
+    NodeEncoder:
+      type: object
+      required: [engine, codec, ten_bit]
+      properties:
+        engine: { type: string }
+        codec: { type: string }
+        ten_bit: { type: boolean }
     NodeRegistered:
       type: object
       required: [node_id, state]

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -380,11 +381,13 @@ func (s *Service) convert(ctx context.Context, run *fileRun) error {
 	if s.Delegate == nil {
 		product, err = s.Produce(ctx, order, engines, hooks)
 	} else {
-		lane := order.Plan.Lane(transcode.Software)
-		if len(engines) > 0 {
-			lane = order.Plan.Lane(engines[0])
-		}
-		product, err = s.Delegate(ctx, Conversion{Order: order, Engines: engines, Hooks: hooks, Lane: lane})
+		product, err = s.Delegate(ctx, Conversion{Order: order, Engines: engines, Hooks: hooks, Lanes: func(machine Hardware) []Lane {
+			usable, err := enginesOn(machine, run)
+			if err != nil {
+				return nil
+			}
+			return lanesOf(run.plan, usable)
+		}})
 	}
 	if errors.Is(err, ErrEngineUnavailable) {
 		return s.failedWith(ctx, run.item.MediaObjectID, FailureEngineUnavailable, err.Error())
@@ -403,8 +406,30 @@ func (s *Service) convert(ctx context.Context, run *fileRun) error {
 	return s.refused(ctx, run, product.Outcome, product.State)
 }
 
-// enginesFor lists the engines to try; a conversion that encodes no video needs none.
+// lanesOf are the lanes the engines encode in, each once.
+func lanesOf(plan Plan, engines []transcode.Accel) []Lane {
+	var lanes []Lane
+	for _, engine := range engines {
+		if lane := plan.Lane(engine); !slices.Contains(lanes, lane) {
+			lanes = append(lanes, lane)
+		}
+	}
+	return lanes
+}
+
+// enginesFrom drops the engines before the first one of the lane.
+func enginesFrom(plan Plan, engines []transcode.Accel, lane Lane) []transcode.Accel {
+	first := slices.IndexFunc(engines, func(engine transcode.Accel) bool { return plan.Lane(engine) == lane })
+	return engines[max(0, first):]
+}
+
+// enginesFor lists the engines to try on this machine.
 func (s *Service) enginesFor(run *fileRun) ([]transcode.Accel, error) {
+	return enginesOn(s.Hardware, run)
+}
+
+// enginesOn lists the engines to try on a machine; a conversion that encodes no video needs none.
+func enginesOn(machine Hardware, run *fileRun) ([]transcode.Accel, error) {
 	if !run.plan.EncodesVideo {
 		return []transcode.Accel{transcode.Software}, nil
 	}
@@ -412,7 +437,7 @@ func (s *Service) enginesFor(run *fileRun) ([]transcode.Accel, error) {
 	if !known {
 		return nil, ErrEngineUnavailable
 	}
-	return ResolveEngines(s.Hardware, EngineQuery{Setup: run.setup(), Requested: run.override.Engine, Codec: codec, TenBit: run.plan.tenBitVideo()})
+	return ResolveEngines(machine, EngineQuery{Setup: run.setup(), Requested: run.override.Engine, Codec: codec, TenBit: run.plan.tenBitVideo()})
 }
 
 // outputWait is how long a result another machine wrote may take to show up in full on a network share.

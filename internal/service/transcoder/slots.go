@@ -21,6 +21,8 @@ type Slots struct {
 
 	// Elsewhere is what worker nodes take on top of this machine's limits; nil is none. The governor ignores it.
 	Elsewhere func() map[Lane]int
+	// Here says whether this machine converts at all; nil is yes. Books are always made here.
+	Here func() bool
 
 	mu       sync.Mutex
 	acquired map[Lane]int
@@ -43,9 +45,10 @@ func NewSlots(limits func(playing bool) map[Lane]int, active func() int, cl cloc
 
 func (s *Slots) limitsNow() map[Lane]int { return s.limits(s.active() > 0) }
 
-// totalNow is the limits with what nodes add: a limit covers its lane and the earlier ones, so it gains theirs too.
-func (s *Slots) totalNow() map[Lane]int {
-	limits := s.limitsNow()
+func (s *Slots) totalNow() map[Lane]int { return s.withNodes(s.limitsNow()) }
+
+// withNodes adds what nodes take: a limit covers its lane and the earlier ones, so it gains theirs too.
+func (s *Slots) withNodes(limits map[Lane]int) map[Lane]int {
 	if s.Elsewhere == nil {
 		return limits
 	}
@@ -123,7 +126,11 @@ func (s *Slots) Acquire(lane Lane) (release func(), ok bool) {
 
 // Free is how many more files each lane may start.
 func (s *Slots) Free() map[Lane]int {
-	limits := s.totalNow()
+	limits := s.limitsNow()
+	if s.Here != nil && !s.Here() {
+		limits = map[Lane]int{LaneCPU: 0, LaneGPU: 0, LaneAudio: 0, LaneBooks: limits[LaneBooks]}
+	}
+	limits = s.withNodes(limits)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	taken := map[Lane]int{}

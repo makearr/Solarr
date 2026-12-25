@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"time"
@@ -177,6 +178,7 @@ func (p *process) localLanes() map[string]int {
 }
 
 // nodeLanes are the conversions worker nodes can run beside this machine's.
+// A file's lane was read from this machine's encoders, so a node's places for video count as one: it may use another engine.
 func (p *process) nodeLanes() map[transcoder.Lane]int {
 	added := map[transcoder.Lane]int{}
 	for _, state := range p.workerStates() {
@@ -184,6 +186,9 @@ func (p *process) nodeLanes() map[transcoder.Lane]int {
 			continue
 		}
 		for lane, limit := range state.Lanes {
+			if transcoder.Lane(lane) == transcoder.LaneGPU {
+				lane = string(transcoder.LaneCPU)
+			}
 			added[transcoder.Lane(lane)] += limit
 		}
 	}
@@ -202,6 +207,31 @@ func (p *process) workerStates() []nodes.NodeState {
 	return states
 }
 
+// convertsHere says this machine makes conversions itself.
+func (p *process) convertsHere() bool {
+	return slices.ContainsFunc(p.cache.Snapshot().Nodes(), func(row settings.Node) bool {
+		return row.Builtin && row.State == settings.NodeEnabled && !row.Paused && row.Groups[string(nodes.GroupTranscode)]
+	})
+}
+
+// hardwareOf is what a node said it can encode with.
+func (p *process) hardwareOf(id int64) transcoder.Hardware {
+	row, found := p.cache.Snapshot().NodeByID(id)
+	if found && row.Builtin {
+		return p.transcoder
+	}
+	var hardware apiserver.NodeHardware
+	if err := json.Unmarshal([]byte(row.Hardware), &hardware); err != nil {
+		return transcode.EncoderTable(nil)
+	}
+	// A node names only encoders that work.
+	table := make(transcode.EncoderTable, len(hardware.Encoders))
+	for index, one := range hardware.Encoders {
+		table[index] = transcode.EncoderSupport{Engine: transcode.Accel(one.Engine), Codec: transcode.Codec(one.Codec), TenBit: one.TenBit, Working: true}
+	}
+	return table
+}
+
 // nodesConvert says a worker node may convert what this machine cannot.
 func (p *process) nodesConvert() bool {
 	return slices.ContainsFunc(p.workerStates(), func(state nodes.NodeState) bool {
@@ -213,7 +243,11 @@ func (p *process) convertDelegated(ctx context.Context, conversion transcoder.Co
 	// A conversion a node makes takes none of this machine's slots, so it is counted here while one might.
 	release := func() {}
 	if len(p.nodeLanes()) > 0 {
-		release = p.pipeline.Slots.Reserve(conversion.Lane)
+		lane := transcoder.LaneAudio
+		if conversion.Order.Plan.EncodesVideo {
+			lane = transcoder.LaneCPU
+		}
+		release = p.pipeline.Slots.Reserve(lane)
 	}
 	defer release()
 	return p.seam().Convert(ctx, conversion.Order.MediaObjectID, conversion, func(node int64) {
@@ -279,7 +313,7 @@ func (p *process) nodeServices() *apiserver.Nodes {
 	}
 }
 
-// engineNames are the encoders that work on this machine.
+// engineNames are the engines that work on this machine.
 func engineNames(service *transcode.Service) []string {
 	names := []string{}
 	for _, row := range service.Encoders() {
@@ -296,6 +330,7 @@ func (p *process) seam() delegate.Seam {
 		Sweeping: &p.sweeping,
 		Broker:   func() *nodes.Broker { return p.broker },
 		Roots:    p.rootPaths,
+		Hardware: p.hardwareOf,
 	}
 }
 

@@ -430,7 +430,20 @@ func (s *Service) FFmpegVersion() string {
 
 // EncoderFor answers one engine's support for a codec.
 func (s *Service) EncoderFor(engine Accel, codec Codec) (EncoderSupport, bool) {
-	for _, row := range s.Encoders() {
+	return EncoderTable(s.Encoders()).EncoderFor(engine, codec)
+}
+
+// BestEngine is the GPU engine auto takes for a codec here.
+func (s *Service) BestEngine(codec Codec, tenBit bool) (Accel, bool) {
+	return EncoderTable(s.Encoders()).BestEngine(codec, tenBit)
+}
+
+// EncoderTable is what one machine, this or a worker node, can encode with.
+type EncoderTable []EncoderSupport
+
+// EncoderFor answers one engine's support for a codec.
+func (t EncoderTable) EncoderFor(engine Accel, codec Codec) (EncoderSupport, bool) {
+	for _, row := range t {
 		if row.Engine == engine && row.Codec == codec {
 			return row, true
 		}
@@ -439,9 +452,9 @@ func (s *Service) EncoderFor(engine Accel, codec Codec) (EncoderSupport, bool) {
 }
 
 // BestEngine is the GPU engine auto takes for a codec (NVENC, QSV, VAAPI), needing 10-bit support when asked; false means the processor.
-func (s *Service) BestEngine(codec Codec, tenBit bool) (Accel, bool) {
+func (t EncoderTable) BestEngine(codec Codec, tenBit bool) (Accel, bool) {
 	for _, engine := range []Accel{NVENC, QSV, VAAPI} {
-		if row, found := s.EncoderFor(engine, codec); found && row.Working && (!tenBit || row.TenBit) {
+		if row, found := t.EncoderFor(engine, codec); found && row.Working && (!tenBit || row.TenBit) {
 			return engine, true
 		}
 	}

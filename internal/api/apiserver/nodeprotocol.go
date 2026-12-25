@@ -107,7 +107,7 @@ func (s *Server) RegisterNode(w http.ResponseWriter, r *http.Request) {
 	if len(name) == 0 {
 		name = []rune(body.InstanceId[:8])
 	}
-	hardware, err := json.Marshal(nodeHardware{Engines: body.Engines})
+	hardware, err := json.Marshal(NodeHardware{Encoders: body.Encoders})
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -141,9 +141,20 @@ func (s *Server) RegisterNode(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.logger, http.StatusOK, gen.NodeRegistered{NodeId: node.ID, State: gen.NodeRegisteredState(node.State)})
 }
 
-// nodeHardware is what is kept of a node's machine.
-type nodeHardware struct {
-	Engines []string `json:"engines"`
+// NodeHardware is what is kept of a node's machine.
+type NodeHardware struct {
+	Encoders []gen.NodeEncoder `json:"encoders"`
+}
+
+// Engines names each engine once.
+func (h NodeHardware) Engines() []string {
+	engines := []string{}
+	for _, one := range h.Encoders {
+		if !slices.Contains(engines, one.Engine) {
+			engines = append(engines, one.Engine)
+		}
+	}
+	return engines
 }
 
 func (s *Server) rootWritable(root settings.RootFolder) bool {

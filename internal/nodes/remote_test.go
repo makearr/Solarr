@@ -53,7 +53,7 @@ func TestBroker_GivesUpAfterThreeLostNodes(t *testing.T) {
 	broker := nodes.NewBroker(func() []nodes.NodeState {
 		return []nodes.NodeState{{ID: 1, Builtin: true, Online: true, Enabled: true, Groups: map[nodes.Group]bool{nodes.GroupProbe: true}}}
 	}, func(int64) nodes.Runner { return runner })
-	err := broker.Do(t.Context(), nodes.Errand{ID: "a", Group: nodes.GroupProbe, Assigned: func(int64) { assigned++ }})
+	err := broker.Do(t.Context(), nodes.Errand{ID: "a", Group: nodes.GroupProbe, Assigned: func(int64, string) { assigned++ }})
 	if !errors.Is(err, nodes.ErrLost) || runner.runs != 3 || assigned != 3 {
 		t.Errorf("err = %v after %d runs, %d assignments", err, runner.runs, assigned)
 	}
@@ -90,5 +90,43 @@ func TestLiveness(t *testing.T) {
 	}
 	if got := nodes.Liveness(now, time.Time{}, time.Hour, time.Hour); got != nodes.Offline {
 		t.Errorf("never heard from: %s", got)
+	}
+}
+
+// Each machine takes a file in the lane its own hardware offers; one without a place there is no taker at all.
+func TestAssign_ReadsTheLanePerNode(t *testing.T) {
+	video := nodes.Errand{Group: nodes.GroupTranscode, Kind: nodes.KindTranscodeProduce, Root: 1, Transferable: true,
+		LanesOn: func(node int64) []string {
+			return map[int64][]string{1: {"cpu"}, 2: {"gpu", "cpu"}, 3: {"cpu"}}[node]
+		}}
+	on := map[nodes.Group]bool{nodes.GroupTranscode: true}
+	node := func(id int64, lanes map[string]int) nodes.NodeState {
+		return nodes.NodeState{ID: id, Online: true, Enabled: true, Groups: on, AllowTransfer: true, Lanes: lanes}
+	}
+	for name, c := range map[string]struct {
+		node nodes.NodeState
+		lane string
+	}{
+		"a GPU":                       {node(2, map[string]int{"gpu": 1}), "gpu"},
+		"a GPU given no place":        {node(2, map[string]int{"gpu": 0, "cpu": 2}), "cpu"},
+		"a processor":                 {node(3, map[string]int{"cpu": 2}), "cpu"},
+		"places it has no engine for": {node(3, map[string]int{"gpu": 2}), ""},
+		"nothing it can encode with":  {node(4, map[string]int{"cpu": 2, "gpu": 2}), ""},
+		"this machine":                {nodes.NodeState{ID: 1, Builtin: true, Online: true, Enabled: true, Groups: on}, "cpu"},
+	} {
+		got := nodes.Assign([]nodes.Errand{video}, []nodes.NodeState{c.node})
+		if c.lane == "" {
+			if len(got) != 0 {
+				t.Errorf("%s: assigned %+v, want nobody", name, got)
+			}
+			broker := nodes.NewBroker(func() []nodes.NodeState { return []nodes.NodeState{c.node} }, func(int64) nodes.Runner { return nil })
+			if err := broker.Do(t.Context(), video); !errors.Is(err, nodes.ErrNoRunner) {
+				t.Errorf("%s: %v, want it handed back instead of waiting for ever", name, err)
+			}
+			continue
+		}
+		if len(got) != 1 || got[0].Lane != c.lane {
+			t.Errorf("%s: %+v, want lane %s", name, got, c.lane)
+		}
 	}
 }

@@ -421,7 +421,7 @@ func TestNodeErrandFiles_AreTheOwnersOnly(t *testing.T) {
 	}
 	owner, stranger := link(main.key), link(other)
 	for id, one := range map[string]*instancelink.Node{"node-owner": owner, "node-stranger": stranger} {
-		if _, err := one.Register(t.Context(), gen.NodeRegistration{InstanceId: id, Name: id, Protocol: nodes.Protocol, Engines: []string{}, Tools: map[string]string{}}); err != nil {
+		if _, err := one.Register(t.Context(), gen.NodeRegistration{InstanceId: id, Name: id, Protocol: nodes.Protocol, Encoders: []gen.NodeEncoder{}, Tools: map[string]string{}}); err != nil {
 			t.Fatal(err)
 		}
 	}
