@@ -670,7 +670,7 @@ func (w Works) SetManualField(ctx context.Context, at time.Time, workID int64, f
 		if value == "" {
 			return queries.DeleteWorkFieldByProvider(ctx, librarydb.DeleteWorkFieldByProviderParams{WorkID: workID, Field: field, Provider: metaresolve.ManualProvider})
 		}
-		return queries.SetWorkField(ctx, librarydb.SetWorkFieldParams{
+		return writeWorkFields(ctx, queries, workID, librarydb.SetWorkFieldParams{
 			WorkID: workID, Field: field, Provider: metaresolve.ManualProvider, Value: sql.NullString{String: value, Valid: true}, FetchedAt: at.Unix(),
 		})
 	})

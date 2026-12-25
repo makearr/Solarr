@@ -32,7 +32,7 @@ SELECT CAST(COALESCE(json_extract(fields_json, '$.images'), '[]') AS TEXT) AS im
 -- A work's provider pictures, a person's own choice first.
 -- name: ListWorkImageFields :many
 SELECT value FROM work_field WHERE work_id = ? AND field = 'images'
-ORDER BY CASE provider WHEN '__manual__' THEN 0 WHEN 'skyhook' THEN 1 WHEN 'tvmaze' THEN 2 ELSE 3 END, provider;
+ORDER BY provider = '__manual__' DESC, place, fetched_at DESC, provider;
 
 -- The credited people of music works that have a picture address and none recorded yet, lowest id first.
 -- name: ListMusicPeopleWithUnfetchedImage :many

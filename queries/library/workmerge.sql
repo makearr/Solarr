@@ -121,8 +121,10 @@ FROM work a
 JOIN work b ON b.media_type = a.media_type AND b.id > a.id AND b.lead_person_id = a.lead_person_id
            AND LOWER(TRIM(b.canonical_title)) = LOWER(TRIM(a.canonical_title))
 WHERE a.media_type = ? AND a.lead_person_id IS NOT NULL
-  AND COALESCE((SELECT MAX(f.value) FROM work_field f WHERE f.work_id = a.id AND f.field = 'series_position'), '')
-    = COALESCE((SELECT MAX(f.value) FROM work_field f WHERE f.work_id = b.id AND f.field = 'series_position'), '')
+  AND COALESCE((SELECT f.value FROM work_field f WHERE f.work_id = a.id AND f.field = 'series_position' AND f.value <> ''
+              ORDER BY f.provider = '__manual__' DESC, f.place, f.fetched_at DESC, f.provider LIMIT 1), '')
+    = COALESCE((SELECT f.value FROM work_field f WHERE f.work_id = b.id AND f.field = 'series_position' AND f.value <> ''
+              ORDER BY f.provider = '__manual__' DESC, f.place, f.fetched_at DESC, f.provider LIMIT 1), '')
   AND NOT EXISTS (SELECT 1 FROM work_merge_log l WHERE l.drop_id = b.id AND l.keep_id = a.id AND l.reverted_at IS NOT NULL)
 ORDER BY b.id, a.id
 LIMIT ?;
@@ -145,7 +147,8 @@ SELECT id, drop_id, drop_title, reason, merged_at FROM work_merge_log WHERE keep
 SELECT w.id FROM work w
 JOIN work_field f ON f.work_id = w.id AND f.field = 'series_position' AND f.value <> ''
 WHERE w.media_type = sqlc.arg(media_type) AND w.lead_person_id = sqlc.arg(lead_person_id) AND w.id <> sqlc.arg(work_id)
-  AND f.value = (SELECT MAX(g.value) FROM work_field g WHERE g.work_id = sqlc.arg(work_id) AND g.field = 'series_position')
+  AND f.value = (SELECT g.value FROM work_field g WHERE g.work_id = sqlc.arg(work_id) AND g.field = 'series_position' AND g.value <> ''
+                 ORDER BY g.provider = '__manual__' DESC, g.place, g.fetched_at DESC, g.provider LIMIT 1)
 GROUP BY w.id
 ORDER BY w.id
 LIMIT 2;

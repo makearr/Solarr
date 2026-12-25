@@ -753,7 +753,7 @@ func (p *process) startJobs(ctx context.Context) error {
 	for _, register := range []func(*jobs.Registry, *jobs.Executor) error{
 		p.registerRuleFiguresJob, p.registerDiskTimingsJob, p.registerCategoryCountsJob, p.registerRestoreRetryJob,
 		p.registerStatisticsJob, p.registerPollJob, p.registerMaintenanceJobs, p.registerFreshCountsJob,
-		p.registerTagCountsJob, p.registerFederationJobs, p.registerWebhookJob, p.registerMediaServerPushJob, p.registerMediaServerPlaybackJob,
+		p.registerTagCountsJob, p.registerFederationJobs, p.registerProviderOrderJobs, p.registerWebhookJob, p.registerMediaServerPushJob, p.registerMediaServerPlaybackJob,
 		p.registerSimilarVideosJob, p.registerComingOutJob, p.registerProbeJob, p.registerCapacityJob,
 		p.registerDownloadWatchJob, p.registerFollowJob, p.registerFranchiseExpandJob, p.registerArrPushJob,
 		p.registerArrPullJob, p.registerProwlarrSyncJob, p.registerImportListJob, p.registerDiscoverJob,

@@ -1021,6 +1021,11 @@ type ProviderRank struct {
 	Rank       int64
 }
 
+type ProviderRankPass struct {
+	ID          int64
+	AfterWorkID int64
+}
+
 type ReadingPosition struct {
 	UserID        int64
 	MediaObjectID int64
@@ -1532,6 +1537,15 @@ type WorkField struct {
 	Provider  string
 	Value     sql.NullString
 	FetchedAt int64
+	Place     int64
+	Delivered int64
+}
+
+type WorkFieldPlace struct {
+	WorkID   int64
+	Field    string
+	Provider string
+	Place    any
 }
 
 type WorkFile struct {

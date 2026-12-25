@@ -73,8 +73,6 @@ type Config struct {
 	CanDownload func(context.Context) bool
 	PublicIP    func(context.Context) string
 	Divide      func(map[string]int)
-	// Rank stores the provider order the readers sort by, while a library is linked.
-	Rank func(context.Context)
 	// Answers reads the metadata cache for a peer's question.
 	Answers func(ctx context.Context, kind, externalID string) (instancelink.CachedAnswer, bool)
 	// Catalog is the library database as pairing needs it; FS and Hash look a peer's files up here.

@@ -850,7 +850,8 @@ func (q *Queries) ListWorkGenreTreesInCategory(ctx context.Context, categoryID i
 
 const listWorkTraitsInCategory = `-- name: ListWorkTraitsInCategory :many
 SELECT w.id, w.canonical_title, w.media_type, CAST(COALESCE(w.original_language, '') AS TEXT) AS language,
-       CAST(COALESCE((SELECT MAX(f.value) FROM work_field f WHERE f.work_id = w.id AND f.field = 'original_country'), '') AS TEXT) AS country,
+       CAST(COALESCE((SELECT f.value FROM work_field f WHERE f.work_id = w.id AND f.field = 'original_country' AND f.value <> ''
+                     ORDER BY f.provider = '__manual__' DESC, f.place, f.fetched_at DESC, f.provider LIMIT 1), '') AS TEXT) AS country,
        CAST(EXISTS (SELECT 1 FROM work_external_id x WHERE x.work_id = w.id AND x.provider = 'anilist') AS INTEGER) AS anilist,
        CAST(COALESCE((SELECT MAX(wc.age) FROM work_certification wc WHERE wc.work_id = w.id AND wc.age >= 0), -1) AS INTEGER) AS rating_age,
        CAST(COALESCE((SELECT p.name FROM person p WHERE p.id = w.lead_person_id), '') AS TEXT) AS lead_name,

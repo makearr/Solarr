@@ -257,6 +257,11 @@ func (p *process) buildTaskRegistry() *jobs.TaskRegistry {
 		Enqueue: p.enqueueFederationPresence,
 	})
 	registry.MustRegister(jobs.Task{
+		Key: "provider_order", Name: "Apply metadata provider order", DefaultCadence: providerOrderScheduleCron,
+		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMaintenance, Startup: jobs.StartupOn,
+		Enqueue: p.enqueueProviderOrder,
+	})
+	registry.MustRegister(jobs.Task{
 		Key: "webhook_deliver", Name: "Send webhooks", DefaultCadence: webhookDeliverScheduleCron,
 		Tier: string(settings.TierAdvanced), Category: jobs.CategoryLibrary, Startup: jobs.StartupOn,
 		Enqueue: p.enqueueWebhookDelivery,

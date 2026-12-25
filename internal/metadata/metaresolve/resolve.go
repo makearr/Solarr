@@ -5,11 +5,8 @@ package metaresolve
 // ManualProvider is the provider of a value a person set; a provider refresh never writes it.
 const ManualProvider = "__manual__"
 
-// currentWithin is how much older than its provider's last write a value may be and still count as what it says now.
-const currentWithin = 3600
-
-// unranked sorts behind every place in a person's order.
-const unranked = 999999
+// Unplaced is the place of a provider outside a person's order, behind every place in it.
+const Unplaced = 999999
 
 // Value is one provider's stored value for one field.
 type Value struct {
@@ -17,25 +14,17 @@ type Value struct {
 	Provider  string
 	Value     string
 	FetchedAt int64
-	// Rank is the provider's place in the library's order, 1 first; 0 has none.
-	Rank int64
+	// Place is the provider's place in the library's order, 1 first; 0 and Unplaced are none.
+	Place int64
 }
 
-// Resolve picks each field's value from the rows of one work. An empty value never wins: clearing a person's value returns
-// the field to its providers, and a provider without the field does not blank it. A value its provider no longer delivers
-// loses its place in the order.
+// Resolve picks each field's value. An empty value never wins: clearing a person's value returns the field to its
+// providers, and a provider without the field does not blank it.
 func Resolve(values []Value) map[string]Value {
-	latest := make(map[string]int64)
-	for _, value := range values {
-		latest[value.Provider] = max(latest[value.Provider], value.FetchedAt)
-	}
 	resolved := make(map[string]Value)
 	for _, value := range values {
 		if value.Value == "" {
 			continue
-		}
-		if value.FetchedAt < latest[value.Provider]-currentWithin {
-			value.Rank = 0
 		}
 		if have, found := resolved[value.Field]; !found || Wins(value, have) {
 			resolved[value.Field] = value
@@ -44,14 +33,14 @@ func Resolve(values []Value) map[string]Value {
 	return resolved
 }
 
-// Wins says whether a beats b for the same field: a person's own, then the higher rank, then the newest, then the
-// provider's name.
+// Wins says whether a beats b for the same field: a person's own, then the better place in the order, then the newest,
+// then the provider's name.
 func Wins(a, b Value) bool {
 	if manualA, manualB := a.Provider == ManualProvider, b.Provider == ManualProvider; manualA != manualB {
 		return manualA
 	}
-	if rankA, rankB := placeOf(a), placeOf(b); rankA != rankB {
-		return rankA < rankB
+	if placeA, placeB := placeOf(a), placeOf(b); placeA != placeB {
+		return placeA < placeB
 	}
 	if a.FetchedAt != b.FetchedAt {
 		return a.FetchedAt > b.FetchedAt
@@ -60,19 +49,14 @@ func Wins(a, b Value) bool {
 }
 
 func placeOf(value Value) int64 {
-	if value.Rank <= 0 {
-		return unranked
+	if value.Place <= 0 {
+		return Unplaced
 	}
-	return value.Rank
+	return value.Place
 }
 
-// OrderSQL is Wins as an ORDER BY over the work_field rows aliased alias, for a reader that picks in SQL. The rank is the
-// best of the libraries holding the work; while none is stored the first test keeps the rest from being run per row.
+// OrderSQL is Wins as an ORDER BY over the work_field rows aliased alias, for a reader that picks in SQL.
 func OrderSQL(alias string) string {
 	a := alias + "."
-	return "(" + a + "provider = '" + ManualProvider + "') DESC, " +
-		"CASE WHEN EXISTS (SELECT 1 FROM provider_rank) THEN COALESCE((SELECT MIN(pr.rank) FROM provider_rank pr WHERE pr.provider = " + a + "provider" +
-		" AND EXISTS (SELECT 1 FROM desired_item pd WHERE pd.work_id = " + a + "work_id AND pd.category_id = pr.category_id)" +
-		" AND " + a + "fetched_at >= (SELECT MAX(px.fetched_at) - 3600 FROM work_field px WHERE px.work_id = " + a + "work_id AND px.provider = " + a + "provider)), 999999) ELSE 0 END, " +
-		a + "fetched_at DESC, " + a + "provider"
+	return "(" + a + "provider = '" + ManualProvider + "') DESC, " + a + "place, " + a + "fetched_at DESC, " + a + "provider"
 }

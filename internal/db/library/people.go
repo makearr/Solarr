@@ -347,7 +347,7 @@ func (p People) SetRating(ctx context.Context, workID int64, provider string, sc
 // SetAliases records the other titles a provider knows a work by, one per line, replacing that provider's earlier list.
 func (p People) SetAliases(ctx context.Context, workID int64, provider string, aliases []string, at int64) error {
 	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).SetWorkField(ctx, librarydb.SetWorkFieldParams{
+		return writeWorkFields(ctx, librarydb.New(tx), workID, librarydb.SetWorkFieldParams{
 			WorkID: workID, Field: WorkFieldAliases, Provider: provider,
 			Value: sql.NullString{String: strings.Join(aliases, "\n"), Valid: true}, FetchedAt: at,
 		})

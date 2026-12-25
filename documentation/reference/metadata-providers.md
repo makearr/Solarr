@@ -325,3 +325,15 @@ A definition with `role: enrich` that declares `music` fills an artist's photo a
 MusicBrainz artist id (namespace `musicbrainz`) while it is switched on. A definition ordered in an adult library fills a scene's title,
 overview, date, studio, tags, pictures and credits; it is asked by a stash-box id (`stashdb`, `theporndb`, `fansdb`), else searched by the
 scene's title and taken only on an exact title match.
+
+## Which value counts
+
+Where more than one provider has stored a value for a field of a title:
+
+1. A value a person set.
+2. The provider higher in the order of a library holding the title. A provider that is switched off or not in the order
+   has no place, and neither has a value the provider's last answer no longer held.
+3. The newer answer.
+
+So after one provider was unreachable and another answered for it, the first one's earlier values still count. Changing
+an order or switching a provider applies to stored titles within a few minutes (task "Apply metadata provider order").
