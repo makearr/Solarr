@@ -57,7 +57,12 @@ func (p *process) newFederation() *federation.Service {
 		Changed: func(peerID int64) {
 			p.bus.Publish(events.Event{Topic: events.TopicPeer, Entity: "peer:" + strconv.FormatInt(peerID, 10), Kind: "updated"})
 		},
-		Forget: library.NewPeers(p.library).Forget,
+		Forget: func(ctx context.Context, peerID int64) error {
+			if err := library.NewPlayback(p.library).ClearServer(ctx, -peerID); err != nil {
+				return err
+			}
+			return library.NewPeers(p.library).Forget(ctx, peerID)
+		},
 		Answers: func(ctx context.Context, kind, externalID string) (instancelink.CachedAnswer, bool) {
 			entry, err := metacache.New(p.metadata).Peek(ctx, kind, externalID)
 			if err != nil {
@@ -70,7 +75,10 @@ func (p *process) newFederation() *federation.Service {
 				p.logger.Debug("sync pass not queued", slog.Any("error", err))
 			}
 		},
-		Catalog:     federationCatalog{library.NewPeers(p.library), library.NewAcquisitions(p.library)},
+		Catalog: federationCatalog{library.NewPeers(p.library), library.NewAcquisitions(p.library), p.cache},
+		ForgetWatch: func(ctx context.Context, peerID int64) error {
+			return library.NewPlayback(p.library).ClearServer(ctx, -peerID)
+		},
 		FS:          p.fsys,
 		Hash:        library.QuickHash,
 		Providers:   p.askedProviders,

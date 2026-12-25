@@ -453,7 +453,27 @@ func (p *process) syncPair(ctx context.Context, peer settings.Peer, link setting
 	if err != nil {
 		return err
 	}
-	return pass.follow(ctx)
+	if err := pass.follow(ctx); err != nil {
+		return err
+	}
+	if !link.SyncWatch || !peer.SyncWatch {
+		return nil
+	}
+	users, err := p.federation.Accounts(ctx, peer.ID)
+	if err != nil {
+		return err
+	}
+	watch := peerWatch{
+		store: library.NewPeers(p.library), play: library.NewPlayback(p.library), users: users, link: link, mediaType: category.MediaType,
+		watched: func(ctx context.Context, since, after int64) (page instancelink.WatchPage, err error) {
+			err = p.federation.Call(ctx, peer.ID, func(ctx context.Context, remote federation.Remote) error {
+				page, err = remote.Watched(ctx, link.PeerCategoryID, since, after)
+				return err
+			})
+			return page, err
+		},
+	}
+	return watch.run(ctx)
 }
 
 // peerRemote asks a peer by whichever way reaches it.
@@ -542,6 +562,32 @@ func (p *process) enqueuePeerSync(ctx context.Context) (jobs.EnqueueResult, erro
 }
 
 // heldRemovalChecks names each pair whose peer removed too much to follow without a person.
+func (p *process) peerChecks(ctx context.Context) []apiserver.HealthCheck {
+	return append(p.troubledPeerChecks(), p.heldRemovalChecks(ctx)...)
+}
+
+// troubledPeerChecks names each paired instance that is incompatible or has not answered for a day.
+func (p *process) troubledPeerChecks() []apiserver.HealthCheck {
+	if p.federation == nil {
+		return nil
+	}
+	var checks []apiserver.HealthCheck
+	for _, one := range p.federation.Troubled() {
+		peer, found := p.cache.Snapshot().Peer(one.PeerID)
+		if !found {
+			continue
+		}
+		message := fmt.Sprintf("The paired instance %s has not answered for more than a day.", peer.Name)
+		if one.Incompatible {
+			message = fmt.Sprintf("The paired instance %s runs a version this one cannot work with. Update both.", peer.Name)
+		}
+		checks = append(checks, apiserver.HealthCheck{
+			ID: fmt.Sprintf("peer_%d", one.PeerID), Severity: apiserver.HealthWarning, Message: message, Link: "/connections/instances",
+		})
+	}
+	return checks
+}
+
 func (p *process) heldRemovalChecks(ctx context.Context) []apiserver.HealthCheck {
 	holds, err := library.NewPeers(p.library).HeldRemovals(ctx)
 	if err != nil {

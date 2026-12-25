@@ -48,6 +48,119 @@ func (q *Queries) GetPlaybackSince(ctx context.Context, arg GetPlaybackSincePara
 	return since, err
 }
 
+const getWorkPartByRef = `-- name: GetWorkPartByRef :one
+SELECT id FROM work_part WHERE work_id = ? AND media_ref = ? ORDER BY id LIMIT 1
+`
+
+type GetWorkPartByRefParams struct {
+	WorkID   int64
+	MediaRef string
+}
+
+func (q *Queries) GetWorkPartByRef(ctx context.Context, arg GetWorkPartByRefParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getWorkPartByRef, arg.WorkID, arg.MediaRef)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const listWatchRowsOfWorks = `-- name: ListWatchRowsOfWorks :many
+SELECT p.server_id, p.server_user_id, p.work_id, CAST(COALESCE(wp.media_ref, '') AS TEXT) AS media_ref,
+  p.played, p.play_count, p.position_ms, p.duration_ms, p.last_played_at, p.updated_at
+FROM playback_state p LEFT JOIN work_part wp ON wp.id = p.part_id
+WHERE p.server_id > 0 AND p.work_id IN (SELECT value FROM json_each(?1))
+`
+
+type ListWatchRowsOfWorksRow struct {
+	ServerID     int64
+	ServerUserID string
+	WorkID       int64
+	MediaRef     string
+	Played       int64
+	PlayCount    int64
+	PositionMs   int64
+	DurationMs   int64
+	LastPlayedAt sql.NullInt64
+	UpdatedAt    int64
+}
+
+func (q *Queries) ListWatchRowsOfWorks(ctx context.Context, ids any) ([]ListWatchRowsOfWorksRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWatchRowsOfWorks, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWatchRowsOfWorksRow{}
+	for rows.Next() {
+		var i ListWatchRowsOfWorksRow
+		if err := rows.Scan(
+			&i.ServerID,
+			&i.ServerUserID,
+			&i.WorkID,
+			&i.MediaRef,
+			&i.Played,
+			&i.PlayCount,
+			&i.PositionMs,
+			&i.DurationMs,
+			&i.LastPlayedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWatchedWorkIDs = `-- name: ListWatchedWorkIDs :many
+SELECT DISTINCT p.work_id FROM playback_state p
+WHERE p.server_id > 0 AND p.work_id > ?1 AND p.updated_at >= ?2
+  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = p.work_id AND d.category_id = ?3)
+ORDER BY p.work_id LIMIT ?4
+`
+
+type ListWatchedWorkIDsParams struct {
+	After      int64
+	Since      int64
+	CategoryID int64
+	Page       int64
+}
+
+// Rows of a paired instance are kept under its id negated, and are never told on.
+func (q *Queries) ListWatchedWorkIDs(ctx context.Context, arg ListWatchedWorkIDsParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listWatchedWorkIDs,
+		arg.After,
+		arg.Since,
+		arg.CategoryID,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var work_id int64
+		if err := rows.Scan(&work_id); err != nil {
+			return nil, err
+		}
+		items = append(items, work_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const resolvePlaybackFile = `-- name: ResolvePlaybackFile :one
 SELECT wf.work_id,
   CAST(COALESCE((SELECT wp.id FROM desired_item_file dif

@@ -18,6 +18,7 @@ import (
 type federationCatalog struct {
 	library.Peers
 	acquisitions library.Acquisitions
+	cache        *settings.Cache
 }
 
 // Facts implements federation.Catalog.
@@ -114,6 +115,9 @@ func (f peerFileFacts) picture(ctx context.Context, peerID, mediaObjectID int64,
 	if !found || contentType != artwork.ContentTypeOfPath("preview"+artwork.Ext()) {
 		return nil
 	}
+	if f.p.federation.Pace(peerID).Wait(ctx, len(data)) != nil {
+		return nil
+	}
 	return data
 }
 
@@ -192,4 +196,70 @@ func (c federationCatalog) DecideWave(ctx context.Context, held instancelink.Hel
 		decision = library.HoldKeep
 	}
 	return c.DecideRemovals(ctx, held.PeerID, held.CategoryID, held.PeerCategoryID, decision)
+}
+
+// watchAccount is a media server's user.
+type watchAccount struct {
+	server int64
+	user   string
+}
+
+// mergeWatch adds up what one user played across media servers: played or counted anywhere holds, the place is the
+// newest one. A media server user that is no user here says nothing.
+func mergeWatch(rows []library.WatchRow, userOf map[watchAccount]int64) []instancelink.Watch {
+	type key struct {
+		user, work int64
+		ref        string
+	}
+	at := map[key]int{}
+	var merged []instancelink.Watch
+	for _, row := range rows {
+		user := userOf[watchAccount{row.ServerID, row.ServerUserID}]
+		if user == 0 {
+			continue
+		}
+		one := instancelink.Watch{UserID: user, ExternalIDs: row.ExternalIDs, MediaRef: row.MediaRef, Played: row.Played, PlayCount: row.PlayCount,
+			PositionMS: row.PositionMS, DurationMS: row.DurationMS, LastPlayedAt: row.LastPlayedAt, UpdatedAt: row.UpdatedAt}
+		index, seen := at[key{user, row.WorkID, row.MediaRef}]
+		if !seen {
+			at[key{user, row.WorkID, row.MediaRef}] = len(merged)
+			merged = append(merged, one)
+			continue
+		}
+		have := &merged[index]
+		if one.UpdatedAt > have.UpdatedAt {
+			have.PositionMS, have.DurationMS, have.UpdatedAt = one.PositionMS, one.DurationMS, one.UpdatedAt
+		}
+		have.Played = have.Played || one.Played
+		have.PlayCount, have.LastPlayedAt = max(have.PlayCount, one.PlayCount), max(have.LastPlayedAt, one.LastPlayedAt)
+	}
+	return merged
+}
+
+// Watched implements federation.Catalog.
+func (c federationCatalog) Watched(ctx context.Context, categoryID, since, after int64) (instancelink.WatchPage, error) {
+	servers, err := c.cache.MediaServers(ctx)
+	if err != nil {
+		return instancelink.WatchPage{}, err
+	}
+	userOf := map[watchAccount]int64{}
+	for _, server := range servers {
+		if !server.Enabled || !server.SyncPlayback {
+			continue
+		}
+		users, err := c.cache.MediaServerUsers(ctx, server.ID)
+		if err != nil {
+			return instancelink.WatchPage{}, err
+		}
+		for _, user := range users {
+			if user.UserID != nil {
+				userOf[watchAccount{server.ID, user.ServerUserID}] = *user.UserID
+			}
+		}
+	}
+	rows, next, err := c.Peers.Watched(ctx, categoryID, since, after)
+	if err != nil {
+		return instancelink.WatchPage{}, err
+	}
+	return instancelink.WatchPage{Rows: mergeWatch(rows, userOf), Next: next}, nil
 }

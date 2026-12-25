@@ -9029,6 +9029,11 @@ type FederationChanges struct {
 	Works []FederationChange `json:"works"`
 }
 
+// FederationExport defines model for FederationExport.
+type FederationExport struct {
+	Document string `json:"document"`
+}
+
 // FederationFact defines model for FederationFact.
 type FederationFact struct {
 	Fingerprint        *[]byte `json:"fingerprint,omitempty"`
@@ -9187,6 +9192,13 @@ type FederationOffer struct {
 	Key string `json:"key"`
 }
 
+// FederationPlayback defines model for FederationPlayback.
+type FederationPlayback struct {
+	// Next Ask again with this as after; 0 is the end.
+	Next int64             `json:"next"`
+	Rows []FederationWatch `json:"rows"`
+}
+
 // FederationRemoval defines model for FederationRemoval.
 type FederationRemoval struct {
 	ExternalIds map[string]string `json:"external_ids"`
@@ -9209,6 +9221,30 @@ type FederationRoot struct {
 type FederationSample struct {
 	// Works Per work its external ids by provider.
 	Works []map[string]string `json:"works"`
+}
+
+// FederationUser defines model for FederationUser.
+type FederationUser struct {
+	Id   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// FederationUsers defines model for FederationUsers.
+type FederationUsers struct {
+	Users []FederationUser `json:"users"`
+}
+
+// FederationWatch defines model for FederationWatch.
+type FederationWatch struct {
+	DurationMs   int64             `json:"duration_ms"`
+	ExternalIds  map[string]string `json:"external_ids"`
+	LastPlayedAt int64             `json:"last_played_at"`
+	MediaRef     string            `json:"media_ref"`
+	PlayCount    int64             `json:"play_count"`
+	Played       bool              `json:"played"`
+	PositionMs   int64             `json:"position_ms"`
+	UpdatedAt    int64             `json:"updated_at"`
+	UserId       int64             `json:"user_id"`
 }
 
 // FederationWork defines model for FederationWork.
@@ -12610,12 +12646,14 @@ type PathListing struct {
 // Peer defines model for Peer.
 type Peer struct {
 	// AcceptsChanges False when it is read-only for others.
-	AcceptsChanges bool `json:"accepts_changes"`
+	AcceptsChanges bool   `json:"accepts_changes"`
+	BytesFetched   *int64 `json:"bytes_fetched,omitempty"`
 
 	// ClockSkewSeconds Set when the two clocks disagree by more than five minutes.
 	ClockSkewSeconds *int64 `json:"clock_skew_seconds,omitempty"`
 	FetchFiles       bool   `json:"fetch_files"`
 	FetchLimitKbps   int    `json:"fetch_limit_kbps"`
+	FilesFetched     *int64 `json:"files_fetched,omitempty"`
 
 	// HeldRemovals Removals of this instance waiting for a decision here.
 	HeldRemovals *[]PeerHeldRemovals `json:"held_removals,omitempty"`
@@ -12625,8 +12663,11 @@ type Peer struct {
 	Incompatible bool       `json:"incompatible"`
 	InstanceId   string     `json:"instance_id"`
 	IpMode       PeerIPMode `json:"ip_mode"`
-	Name         string     `json:"name"`
-	Online       bool       `json:"online"`
+
+	// MetadataAnswered Metadata answers taken since the start.
+	MetadataAnswered *int64 `json:"metadata_answered,omitempty"`
+	Name             string `json:"name"`
+	Online           bool   `json:"online"`
 
 	// Refused It turns this instance's key down.
 	Refused bool `json:"refused"`
@@ -12711,6 +12752,7 @@ type PeerLink struct {
 	CategoryId   int64             `json:"category_id"`
 	Direction    PeerLinkDirection `json:"direction"`
 	Files        PeerLinkFiles     `json:"files"`
+	LastSync     *PeerSync         `json:"last_sync,omitempty"`
 	SyncRemovals bool              `json:"sync_removals"`
 	SyncWatch    bool              `json:"sync_watch"`
 }
@@ -12723,6 +12765,19 @@ type PeerLinkDirection string
 
 // PeerLinkFiles defines model for PeerLink.Files.
 type PeerLinkFiles string
+
+// PeerMigration defines model for PeerMigration.
+type PeerMigration struct {
+	Libraries []PeerMigrationLibrary `json:"libraries"`
+	Settings  bool                   `json:"settings"`
+}
+
+// PeerMigrationLibrary defines model for PeerMigrationLibrary.
+type PeerMigrationLibrary struct {
+	// CategoryId The library here; 0 creates one like theirs.
+	CategoryId int64 `json:"category_id"`
+	LibraryId  int64 `json:"library_id"`
+}
 
 // PeerRemoteLibrary defines model for PeerRemoteLibrary.
 type PeerRemoteLibrary struct {
@@ -12751,6 +12806,32 @@ type PeerSuggestion struct {
 
 // PeerSuggestionReasons defines model for PeerSuggestion.Reasons.
 type PeerSuggestionReasons string
+
+// PeerSync defines model for PeerSync.
+type PeerSync struct {
+	Added     int       `json:"added"`
+	Ambiguous int       `json:"ambiguous"`
+	At        time.Time `json:"at"`
+	Declined  int       `json:"declined"`
+	Failed    int       `json:"failed"`
+	NoIds     int       `json:"no_ids"`
+	Removed   int       `json:"removed"`
+	Updated   int       `json:"updated"`
+}
+
+// PeerUser defines model for PeerUser.
+type PeerUser struct {
+	Name       string `json:"name"`
+	PeerUserId int64  `json:"peer_user_id"`
+
+	// UserId The user here; 0 is nobody.
+	UserId int64 `json:"user_id"`
+}
+
+// PeerUserChange defines model for PeerUserChange.
+type PeerUserChange struct {
+	UserId int64 `json:"user_id"`
+}
 
 // Permission `none` is never returned: a category a caller cannot read is absent entirely, and reaching it directly is a 404 rather than a 403.
 type Permission string
@@ -17061,6 +17142,12 @@ type ListFederationChangesParams struct {
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
 }
 
+// ListFederationPlaybackParams defines parameters for ListFederationPlayback.
+type ListFederationPlaybackParams struct {
+	Since *int64 `form:"since,omitempty" json:"since,omitempty"`
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+}
+
 // ListFederationRemovalsParams defines parameters for ListFederationRemovals.
 type ListFederationRemovalsParams struct {
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
@@ -18983,6 +19070,12 @@ type LinkPeerLibraryJSONRequestBody = PeerLink
 // DecidePeerRemovalsJSONRequestBody defines body for DecidePeerRemovals for application/json ContentType.
 type DecidePeerRemovalsJSONRequestBody = PeerRemovalsDecision
 
+// MigratePeerJSONRequestBody defines body for MigratePeer for application/json ContentType.
+type MigratePeerJSONRequestBody = PeerMigration
+
+// SetPeerUserJSONRequestBody defines body for SetPeerUser for application/json ContentType.
+type SetPeerUserJSONRequestBody = PeerUserChange
+
 // EditPersonJSONRequestBody defines body for EditPerson for application/json ContentType.
 type EditPersonJSONRequestBody = PersonEdit
 
@@ -19705,6 +19798,9 @@ type ServerInterface interface {
 	// AcceptFederationPairing The instance that was offered to says an administrator approved.
 	// (POST /federation/accepted)
 	AcceptFederationPairing(w http.ResponseWriter, r *http.Request)
+	// ExportFederationSettings The quality and language settings, as a settings document. No accounts, keys, paths or addresses.
+	// (GET /federation/export)
+	ExportFederationSettings(w http.ResponseWriter, r *http.Request)
 	// LookupFederationFacts What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
 	// (POST /federation/facts)
 	LookupFederationFacts(w http.ResponseWriter, r *http.Request)
@@ -19729,6 +19825,9 @@ type ServerInterface interface {
 	// NotifyFederationChange A hint that the caller's library of this id changed.
 	// (POST /federation/libraries/{id}/notify)
 	NotifyFederationChange(w http.ResponseWriter, r *http.Request, id int64)
+	// ListFederationPlayback What users here played in a library, for a pairing that shares watch state.
+	// (GET /federation/libraries/{id}/playback)
+	ListFederationPlayback(w http.ResponseWriter, r *http.Request, id int64, params ListFederationPlaybackParams)
 	// ListFederationRemovals The works people removed from a library after a place in the log, oldest first, at most 200.
 	// (GET /federation/libraries/{id}/removals)
 	ListFederationRemovals(w http.ResponseWriter, r *http.Request, id int64, params ListFederationRemovalsParams)
@@ -19753,6 +19852,9 @@ type ServerInterface interface {
 	// GetFederationPreview The preview picture of a video, for a paired instance that holds the same file.
 	// (GET /federation/previews/{id}/{kind})
 	GetFederationPreview(w http.ResponseWriter, r *http.Request, id int64, kind GetFederationPreviewParamsKind)
+	// ListFederationUsers The users here, for a pairing that shares watch state.
+	// (GET /federation/users)
+	ListFederationUsers(w http.ResponseWriter, r *http.Request)
 	// GetFilePages How many pages a comic file (cbz, cbr, cb7, cbt) has, for the built-in reader.
 	// (GET /files/{mediaObjectId}/pages)
 	GetFilePages(w http.ResponseWriter, r *http.Request, mediaObjectId int64)
@@ -20377,9 +20479,18 @@ type ServerInterface interface {
 	// DecidePeerRemovals Removes the held removals of a pair here too, or keeps those works. Administrator only.
 	// (POST /peers/{id}/libraries/{library_id}/removals)
 	DecidePeerRemovals(w http.ResponseWriter, r *http.Request, id int64, libraryId int64)
+	// MigratePeer Takes over libraries of the other instance, and optionally its quality and language settings. Administrator only.
+	// (POST /peers/{id}/migrate)
+	MigratePeer(w http.ResponseWriter, r *http.Request, id int64)
 	// SyncPeer Starts a sync pass over the linked libraries now. Administrator only.
 	// (POST /peers/{id}/sync)
 	SyncPeer(w http.ResponseWriter, r *http.Request, id int64)
+	// ListPeerUsers The other instance's users and whom each stands for here. Administrator only.
+	// (GET /peers/{id}/users)
+	ListPeerUsers(w http.ResponseWriter, r *http.Request, id int64)
+	// SetPeerUser Says who a user of the other instance is here. Administrator only.
+	// (PUT /peers/{id}/users/{peer_user_id})
+	SetPeerUser(w http.ResponseWriter, r *http.Request, id int64, peerUserId int64)
 	// ListPeople A page of people of one library, or of every library the caller may read (ADR-32).
 	// (GET /people)
 	ListPeople(w http.ResponseWriter, r *http.Request, params ListPeopleParams)
@@ -22026,6 +22137,12 @@ func (_ Unimplemented) AcceptFederationPairing(w http.ResponseWriter, r *http.Re
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ExportFederationSettings The quality and language settings, as a settings document. No accounts, keys, paths or addresses.
+// (GET /federation/export)
+func (_ Unimplemented) ExportFederationSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // LookupFederationFacts What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
 // (POST /federation/facts)
 func (_ Unimplemented) LookupFederationFacts(w http.ResponseWriter, r *http.Request) {
@@ -22074,6 +22191,12 @@ func (_ Unimplemented) NotifyFederationChange(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListFederationPlayback What users here played in a library, for a pairing that shares watch state.
+// (GET /federation/libraries/{id}/playback)
+func (_ Unimplemented) ListFederationPlayback(w http.ResponseWriter, r *http.Request, id int64, params ListFederationPlaybackParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListFederationRemovals The works people removed from a library after a place in the log, oldest first, at most 200.
 // (GET /federation/libraries/{id}/removals)
 func (_ Unimplemented) ListFederationRemovals(w http.ResponseWriter, r *http.Request, id int64, params ListFederationRemovalsParams) {
@@ -22119,6 +22242,12 @@ func (_ Unimplemented) OfferFederationPairing(w http.ResponseWriter, r *http.Req
 // GetFederationPreview The preview picture of a video, for a paired instance that holds the same file.
 // (GET /federation/previews/{id}/{kind})
 func (_ Unimplemented) GetFederationPreview(w http.ResponseWriter, r *http.Request, id int64, kind GetFederationPreviewParamsKind) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListFederationUsers The users here, for a pairing that shares watch state.
+// (GET /federation/users)
+func (_ Unimplemented) ListFederationUsers(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23370,9 +23499,27 @@ func (_ Unimplemented) DecidePeerRemovals(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// MigratePeer Takes over libraries of the other instance, and optionally its quality and language settings. Administrator only.
+// (POST /peers/{id}/migrate)
+func (_ Unimplemented) MigratePeer(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // SyncPeer Starts a sync pass over the linked libraries now. Administrator only.
 // (POST /peers/{id}/sync)
 func (_ Unimplemented) SyncPeer(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPeerUsers The other instance's users and whom each stands for here. Administrator only.
+// (GET /peers/{id}/users)
+func (_ Unimplemented) ListPeerUsers(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetPeerUser Says who a user of the other instance is here. Administrator only.
+// (PUT /peers/{id}/users/{peer_user_id})
+func (_ Unimplemented) SetPeerUser(w http.ResponseWriter, r *http.Request, id int64, peerUserId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28687,6 +28834,20 @@ func (siw *ServerInterfaceWrapper) AcceptFederationPairing(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// ExportFederationSettings operation middleware
+func (siw *ServerInterfaceWrapper) ExportFederationSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportFederationSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // LookupFederationFacts operation middleware
 func (siw *ServerInterfaceWrapper) LookupFederationFacts(w http.ResponseWriter, r *http.Request) {
 
@@ -28854,6 +29015,61 @@ func (siw *ServerInterfaceWrapper) NotifyFederationChange(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.NotifyFederationChange(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFederationPlayback operation middleware
+func (siw *ServerInterfaceWrapper) ListFederationPlayback(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFederationPlaybackParams
+
+	// ------------- Optional query parameter "since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "since", r.URL.Query(), &params.Since, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "since"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "since", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFederationPlayback(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -29120,6 +29336,20 @@ func (siw *ServerInterfaceWrapper) GetFederationPreview(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetFederationPreview(w, r, id, kind)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFederationUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListFederationUsers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFederationUsers(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35309,6 +35539,32 @@ func (siw *ServerInterfaceWrapper) DecidePeerRemovals(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// MigratePeer operation middleware
+func (siw *ServerInterfaceWrapper) MigratePeer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MigratePeer(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SyncPeer operation middleware
 func (siw *ServerInterfaceWrapper) SyncPeer(w http.ResponseWriter, r *http.Request) {
 
@@ -35326,6 +35582,67 @@ func (siw *ServerInterfaceWrapper) SyncPeer(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SyncPeer(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPeerUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListPeerUsers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPeerUsers(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPeerUser operation middleware
+func (siw *ServerInterfaceWrapper) SetPeerUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "peer_user_id" -------------
+	var peerUserId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "peer_user_id", chi.URLParam(r, "peer_user_id"), &peerUserId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "peer_user_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPeerUser(w, r, id, peerUserId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42971,6 +43288,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/federation/libraries/{id}/works", wrapper.LookupFederationWorks)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/export", wrapper.ExportFederationSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/users", wrapper.ListFederationUsers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/libraries/{id}/playback", wrapper.ListFederationPlayback)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/federation/libraries/{id}/removals", wrapper.ListFederationRemovals)
 	})
 	r.Group(func(r chi.Router) {
@@ -42990,6 +43316,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers/{id}/libraries/{library_id}/removals", wrapper.DecidePeerRemovals)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/peers/{id}/users", wrapper.ListPeerUsers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/peers/{id}/users/{peer_user_id}", wrapper.SetPeerUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/peers/{id}/migrate", wrapper.MigratePeer)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers/{id}/detect", wrapper.DetectPeer)

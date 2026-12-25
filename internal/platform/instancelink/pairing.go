@@ -160,3 +160,51 @@ type Removal struct {
 type HeldRemovals struct {
 	PeerID, CategoryID, PeerCategoryID, Works int64
 }
+
+// Account is a user of another instance.
+type Account struct {
+	ID   int64
+	Name string
+}
+
+// Watch is what one user of another instance played of a work or one of its parts (no reference: the whole work).
+type Watch struct {
+	UserID       int64
+	ExternalIDs  map[string]string
+	MediaRef     string
+	Played       bool
+	PlayCount    int64
+	PositionMS   int64
+	DurationMS   int64
+	LastPlayedAt int64
+	UpdatedAt    int64
+}
+
+// WatchPage is one answer of watch state; Next is where the following one starts, 0 at the end.
+type WatchPage struct {
+	Rows []Watch
+	Next int64
+}
+
+// ErrNoAccount is a user of another instance that is not known here.
+var ErrNoAccount = errors.New("instancelink: no such user of the instance")
+
+// SyncCounts is what a library sync pass did with the works it looked at.
+type SyncCounts struct {
+	At                                          time.Time
+	Added, Updated, Declined, Ambiguous, Failed int
+	NoIDs, Removed                              int
+}
+
+// Counters is what this instance took from one other: metadata answers since the start, and the files fetched.
+type Counters struct{ MetadataAnswered, FilesFetched, BytesFetched int64 }
+
+// Unreachable is an active pairing that has not worked for a while.
+type Unreachable struct {
+	PeerID       int64
+	Since        time.Time
+	Incompatible bool
+}
+
+// Pair names one linked pair of libraries.
+type Pair struct{ PeerID, CategoryID, PeerCategoryID int64 }

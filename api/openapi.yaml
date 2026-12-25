@@ -990,6 +990,53 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /federation/export:
+    get:
+      operationId: exportFederationSettings
+      tags: [federation]
+      summary: The quality and language settings, as a settings document. No accounts, keys, paths or addresses.
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationExport" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /federation/users:
+    get:
+      operationId: listFederationUsers
+      tags: [federation]
+      summary: The users here, for a pairing that shares watch state.
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationUsers" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /federation/libraries/{id}/playback:
+    get:
+      operationId: listFederationPlayback
+      tags: [federation]
+      summary: What users here played in a library, for a pairing that shares watch state.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: since, in: query, required: false, schema: { type: integer, format: int64 } }
+        - { name: after, in: query, required: false, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationPlayback" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /federation/libraries/{id}/removals:
     get:
       operationId: listFederationRemovals
@@ -1102,6 +1149,60 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}/users:
+    get:
+      operationId: listPeerUsers
+      tags: [peers]
+      summary: The other instance's users and whom each stands for here. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The users.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PeerUser" } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}/users/{peer_user_id}:
+    put:
+      operationId: setPeerUser
+      tags: [peers]
+      summary: Says who a user of the other instance is here. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: peer_user_id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PeerUserChange" }
+      responses:
+        "204": { description: Done. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}/migrate:
+    post:
+      operationId: migratePeer
+      tags: [peers]
+      summary: Takes over libraries of the other instance, and optionally its quality and language settings. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PeerMigration" }
+      responses:
+        "202": { description: Linked; the sync pass takes it from here. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
 
   /peers/{id}/detect:
     post:
@@ -16475,6 +16576,41 @@ components:
       properties:
         seq: { type: integer, format: int64 }
         external_ids: { type: object, additionalProperties: { type: string } }
+    FederationExport:
+      type: object
+      required: [document]
+      properties:
+        document: { type: string }
+    FederationUsers:
+      type: object
+      required: [users]
+      properties:
+        users: { type: array, items: { $ref: "#/components/schemas/FederationUser" } }
+    FederationUser:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+    FederationPlayback:
+      type: object
+      required: [rows, next]
+      properties:
+        rows: { type: array, items: { $ref: "#/components/schemas/FederationWatch" } }
+        next: { type: integer, format: int64, description: Ask again with this as after; 0 is the end. }
+    FederationWatch:
+      type: object
+      required: [user_id, external_ids, media_ref, played, play_count, position_ms, duration_ms, last_played_at, updated_at]
+      properties:
+        user_id: { type: integer, format: int64 }
+        external_ids: { type: object, additionalProperties: { type: string } }
+        media_ref: { type: string }
+        played: { type: boolean }
+        play_count: { type: integer, format: int64 }
+        position_ms: { type: integer, format: int64 }
+        duration_ms: { type: integer, format: int64 }
+        last_played_at: { type: integer, format: int64 }
+        updated_at: { type: integer, format: int64 }
     FederationFileKey:
       type: object
       required: [size, quick_hash]
@@ -16584,6 +16720,50 @@ components:
         sync_removals: { type: boolean }
         acquire: { type: string, enum: [either, me, peer] }
         sync_watch: { type: boolean }
+        last_sync: { $ref: "#/components/schemas/PeerSync" }
+
+    PeerMigration:
+      type: object
+      required: [libraries, settings]
+      properties:
+        settings: { type: boolean }
+        libraries:
+          type: array
+          items: { $ref: "#/components/schemas/PeerMigrationLibrary" }
+
+    PeerMigrationLibrary:
+      type: object
+      required: [library_id, category_id]
+      properties:
+        library_id: { type: integer, format: int64 }
+        category_id: { type: integer, format: int64, description: The library here; 0 creates one like theirs. }
+
+    PeerSync:
+      type: object
+      required: [at, added, updated, removed, declined, ambiguous, no_ids, failed]
+      properties:
+        at: { type: string, format: date-time }
+        added: { type: integer }
+        updated: { type: integer }
+        removed: { type: integer }
+        declined: { type: integer }
+        ambiguous: { type: integer }
+        no_ids: { type: integer }
+        failed: { type: integer }
+
+    PeerUser:
+      type: object
+      required: [peer_user_id, name, user_id]
+      properties:
+        peer_user_id: { type: integer, format: int64 }
+        name: { type: string }
+        user_id: { type: integer, format: int64, description: The user here; 0 is nobody. }
+
+    PeerUserChange:
+      type: object
+      required: [user_id]
+      properties:
+        user_id: { type: integer, format: int64 }
 
     PeerHeldRemovals:
       type: object
@@ -16671,6 +16851,9 @@ components:
       required: [id, instance_id, name, url, state, online, incompatible, refused, accepts_changes, reverse, ip_mode, same_address,
         share_metadata, share_facts, fetch_files, sync_watch, fetch_limit_kbps]
       properties:
+        metadata_answered: { type: integer, format: int64, description: Metadata answers taken since the start. }
+        files_fetched: { type: integer, format: int64 }
+        bytes_fetched: { type: integer, format: int64 }
         held_removals: { type: array, items: { $ref: "#/components/schemas/PeerHeldRemovals" }, description: Removals of this instance waiting for a decision here. }
         id: { type: integer, format: int64 }
         instance_id: { type: string }

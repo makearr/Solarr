@@ -3,6 +3,7 @@ package apiserver
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
@@ -102,13 +103,36 @@ func (s *Server) watchScopeOf(ctx context.Context, access authz.Access) watchSco
 			}
 		}
 	}
+	mine := s.peerWatchPairs(ctx, access.UserID(), scope.names)
+	if len(own) > 0 {
+		own = append(own, mine...)
+	}
 	switch {
 	case len(own) > 0:
 		scope.kind, scope.pairs, scope.counted = scopeOwn, own, len(own)
 	case access.Role() == settings.RoleAdmin && len(counted) > 0:
 		scope.kind, scope.pairs, scope.counted = scopeEveryone, counted, len(counted)
+	case len(mine) > 0:
+		scope.kind, scope.pairs, scope.counted = scopeOwn, mine, len(mine)
 	}
 	return scope
+}
+
+// peerWatchPairs are where what a user played on paired instances is kept: under the instance's id negated.
+func (s *Server) peerWatchPairs(ctx context.Context, userID int64, names map[WatchPair]string) []WatchPair {
+	var pairs []WatchPair
+	for _, peer := range s.auth.Settings.Snapshot().Peers() {
+		if !peer.SyncWatch || peer.State != settings.PeerActive {
+			continue
+		}
+		users, err := s.auth.Settings.PeerUsers(ctx, peer.ID)
+		if err != nil || !slices.ContainsFunc(users, func(user settings.PeerUser) bool { return user.UserID == userID }) {
+			continue
+		}
+		pair := WatchPair{ServerID: -peer.ID, ServerUserID: strconv.FormatInt(userID, 10)}
+		names[pair], pairs = peer.Name, append(pairs, pair)
+	}
+	return pairs
 }
 
 // watchViews answers the watch status of each work for the scope; a work nobody started has no entry.

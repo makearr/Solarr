@@ -18,7 +18,7 @@ export const newLink = (categoryId: number): Link => ({
 });
 
 /** The paired instance's folders, and which of its libraries go with which here. */
-export function PeerDetail({ peerId }: { peerId: number }) {
+export function PeerDetail({ peerId, name, watch }: { peerId: number; name: string; watch: boolean }) {
   const queryClient = useQueryClient();
   const key = ["peers", peerId, "detail"];
   const path = { params: { path: { id: peerId } } };
@@ -46,6 +46,9 @@ export function PeerDetail({ peerId }: { peerId: number }) {
         {detail.data.libraries.map((library) => <LibraryRow key={library.id} peerId={peerId} library={library} onChanged={changed} />)}
       </ul>
       {detail.data.libraries.length === 0 && <p className="text-sm text-ink-muted">{t("instances.detail.noLibraries")}</p>}
+      {detail.data.libraries.some((library) => library.links.length > 0) && <SyncNow peerId={peerId} onDone={changed} />}
+      {detail.data.libraries.length > 0 && <Migrate peerId={peerId} name={name} libraries={detail.data.libraries} onDone={changed} />}
+      {watch && <Accounts peerId={peerId} />}
     </div>
   );
 }
@@ -143,7 +146,123 @@ function LinkRow({ name, link, busy, onChange, onUnlink }: { name: string; link:
         </label>
       ))}
       <Button disabled={busy} onClick={onUnlink}>{t("instances.library.unlink")}</Button>
+      {link.last_sync && (
+        <p className="w-full text-xs text-ink-muted">
+          {t("instances.sync.last", {
+            when: new Date(link.last_sync.at).toLocaleString(), added: link.last_sync.added, updated: link.last_sync.updated, removed: link.last_sync.removed,
+          })}
+          {link.last_sync.declined + link.last_sync.ambiguous + link.last_sync.no_ids + link.last_sync.failed > 0 && " " + t("instances.sync.skipped", {
+            declined: link.last_sync.declined, ambiguous: link.last_sync.ambiguous, noIds: link.last_sync.no_ids, failed: link.last_sync.failed,
+          })}
+        </p>
+      )}
       {link.sync_removals && <p className="w-full text-xs text-ink-muted">{t("instances.link.sync_removals.hint")}</p>}
+    </div>
+  );
+}
+
+function SyncNow({ peerId, onDone }: { peerId: number; onDone: () => void }) {
+  const sync = useMutation({
+    mutationFn: () => ok(api.POST("/peers/{id}/sync", { params: { path: { id: peerId } } })),
+    // The pass runs as a job; its counts are there a moment later.
+    onSuccess: () => window.setTimeout(onDone, 3000),
+  });
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <Button disabled={sync.isPending} onClick={() => sync.mutate()}>{t("instances.sync.now")}</Button>
+      {sync.isSuccess && <span className="text-ink-muted">{t("instances.sync.started")}</span>}
+      {sync.isError && <span className="text-danger">{t("common.saveFailed")}</span>}
+    </div>
+  );
+}
+
+/** Takes everything of chosen libraries over at once: each is linked to pull, with all files. */
+function Migrate({ peerId, name, libraries, onDone }: { peerId: number; name: string; libraries: RemoteLibrary[]; onDone: () => void }) {
+  const categories = useCategories();
+  const [open, setOpen] = useState(false);
+  // By their library id: a library here, 0 for a new one, absent to leave it.
+  const [chosen, setChosen] = useState<Record<number, number>>({});
+  const [settings, setSettings] = useState(false);
+  const migrate = useMutation({
+    mutationFn: () => ok(api.POST("/peers/{id}/migrate", {
+      params: { path: { id: peerId } },
+      body: { settings, libraries: Object.entries(chosen).map(([library, category]) => ({ library_id: Number(library), category_id: category })) },
+    })),
+    onSuccess: () => { onDone(); setChosen({}); },
+  });
+  const choose = (library: number, value: string) => {
+    const next = { ...chosen };
+    if (value === "") delete next[library];
+    else next[library] = Number(value);
+    setChosen(next);
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <div>
+        <Button aria-expanded={open} onClick={() => setOpen(!open)}>{t("instances.migrate.open")}</Button>
+      </div>
+      {open && (
+        <fieldset className="flex flex-col gap-2 text-sm">
+          <legend className="sr-only">{t("instances.migrate.open")}</legend>
+          <p className="text-ink-muted">{t("instances.migrate.explain", { name })}</p>
+          {libraries.map((library) => (
+            <label key={library.id} className="flex flex-wrap items-center gap-2">
+              <span>{library.name}</span>
+              <select className={inputStyle} value={chosen[library.id] ?? ""} onChange={(event) => choose(library.id, event.target.value)}>
+                <option value="">{t("instances.migrate.leave")}</option>
+                <option value="0">{t("instances.migrate.create")}</option>
+                {(categories.data ?? []).filter((category) => category.media_type === library.media_type).map((category) => (
+                  <option key={category.id} value={category.id}>{category.name}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={settings} onChange={(event) => setSettings(event.target.checked)} />
+            {t("instances.migrate.settings")}
+          </label>
+          <div>
+            <Button variant="primary" disabled={migrate.isPending || Object.keys(chosen).length === 0} onClick={() => migrate.mutate()}>
+              {t("instances.migrate.start")}
+            </Button>
+          </div>
+          {migrate.isSuccess && <p className="text-ink-muted">{t("instances.migrate.started")}</p>}
+          {migrate.isError && <p className="text-danger">{migrate.error.message || t("common.saveFailed")}</p>}
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
+/** Who each of the other instance's users is here, for watch state. */
+function Accounts({ peerId }: { peerId: number }) {
+  const queryClient = useQueryClient();
+  const key = ["peers", peerId, "users"];
+  const accounts = useQuery({ queryKey: key, queryFn: () => ok(api.GET("/peers/{id}/users", { params: { path: { id: peerId } } })) });
+  const users = useQuery({ queryKey: ["users"], queryFn: () => ok(api.GET("/users")) });
+  const set = useMutation({
+    mutationFn: ({ account, user }: { account: number; user: number }) => ok(api.PUT("/peers/{id}/users/{peer_user_id}", {
+      params: { path: { id: peerId, peer_user_id: account } }, body: { user_id: user },
+    })),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: key }),
+  });
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <h4 className="font-semibold">{t("instances.users")}</h4>
+      {accounts.data?.length === 0 && <p className="text-ink-muted">{t("instances.users.none")}</p>}
+      {accounts.data?.map((account) => (
+        <label key={account.peer_user_id} className="flex flex-wrap items-center gap-2">
+          <span>{account.name}</span>
+          <select
+            className={inputStyle} value={account.user_id} disabled={set.isPending}
+            onChange={(event) => set.mutate({ account: account.peer_user_id, user: Number(event.target.value) })}
+          >
+            <option value={0}>{t("instances.users.nobody")}</option>
+            {users.data?.map((user) => <option key={user.id} value={user.id}>{user.username}</option>)}
+          </select>
+        </label>
+      ))}
+      {set.isError && <p className="text-danger">{t("common.saveFailed")}</p>}
     </div>
   );
 }

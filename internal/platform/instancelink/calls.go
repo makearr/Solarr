@@ -297,3 +297,48 @@ func (c *Client) Removals(ctx context.Context, libraryID, after int64) ([]Remova
 	}
 	return removals, nil
 }
+
+// Accounts asks who its users are.
+func (c *Client) Accounts(ctx context.Context) ([]Account, error) {
+	answer, err := c.api.ListFederationUsersWithResponse(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("instancelink: users: %w", classify(err))
+	}
+	if answer.JSON200 == nil {
+		return nil, fmt.Errorf("instancelink: users: %w: status %d", ErrAnswer, answer.StatusCode())
+	}
+	accounts := make([]Account, len(answer.JSON200.Users))
+	for at, one := range answer.JSON200.Users {
+		accounts[at] = Account{ID: one.Id, Name: one.Name}
+	}
+	return accounts, nil
+}
+
+// Watched asks what its users played in one of its libraries since a time of its own clock.
+func (c *Client) Watched(ctx context.Context, libraryID, since, after int64) (WatchPage, error) {
+	answer, err := c.api.ListFederationPlaybackWithResponse(ctx, libraryID, &gen.ListFederationPlaybackParams{Since: &since, After: &after})
+	if err != nil {
+		return WatchPage{}, fmt.Errorf("instancelink: watch state: %w", classify(err))
+	}
+	if answer.JSON200 == nil {
+		return WatchPage{}, fmt.Errorf("instancelink: watch state: %w: status %d", ErrAnswer, answer.StatusCode())
+	}
+	page := WatchPage{Next: answer.JSON200.Next, Rows: make([]Watch, len(answer.JSON200.Rows))}
+	for at, one := range answer.JSON200.Rows {
+		page.Rows[at] = Watch{UserID: one.UserId, ExternalIDs: one.ExternalIds, MediaRef: one.MediaRef, Played: one.Played, PlayCount: one.PlayCount,
+			PositionMS: one.PositionMs, DurationMS: one.DurationMs, LastPlayedAt: one.LastPlayedAt, UpdatedAt: one.UpdatedAt}
+	}
+	return page, nil
+}
+
+// Export asks for the settings a migration may take over, as a settings document.
+func (c *Client) Export(ctx context.Context) (string, error) {
+	answer, err := c.api.ExportFederationSettingsWithResponse(ctx)
+	if err != nil {
+		return "", fmt.Errorf("instancelink: export: %w", classify(err))
+	}
+	if answer.JSON200 == nil {
+		return "", fmt.Errorf("instancelink: export: %w: status %d", ErrAnswer, answer.StatusCode())
+	}
+	return answer.JSON200.Document, nil
+}

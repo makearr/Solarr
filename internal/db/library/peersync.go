@@ -500,3 +500,86 @@ func (p Peers) writeHold(ctx context.Context, peerID int64, write func(context.C
 	}
 	return nil
 }
+
+// watchPage is how many works one answer of watch rows covers.
+const watchPage = 200
+
+// WatchRow is what a media server user here played of a work, with the work's provider ids.
+type WatchRow struct {
+	ServerID     int64
+	ServerUserID string
+	WorkID       int64
+	ExternalIDs  map[string]string
+	MediaRef     string
+	Played       bool
+	PlayCount    int64
+	PositionMS   int64
+	DurationMS   int64
+	LastPlayedAt int64
+	UpdatedAt    int64
+}
+
+// Watched answers every media server row of the next works, after a work id, that changed since; next is 0 at the end.
+func (p Peers) Watched(ctx context.Context, categoryID, since, after int64) (rows []WatchRow, next int64, err error) {
+	queries := librarydb.New(p.store.Read())
+	works, err := queries.ListWatchedWorkIDs(ctx, librarydb.ListWatchedWorkIDsParams{After: after, Since: since, CategoryID: categoryID, Page: watchPage})
+	if err != nil || len(works) == 0 {
+		return nil, 0, wrapWatch(categoryID, err)
+	}
+	raw, err := jsonList(works)
+	if err != nil {
+		return nil, 0, err
+	}
+	external, err := queries.ListWorkExternalIDsOfWorks(ctx, raw)
+	if err != nil {
+		return nil, 0, wrapWatch(categoryID, err)
+	}
+	ids := map[int64]map[string]string{}
+	for _, one := range external {
+		if ids[one.WorkID] == nil {
+			ids[one.WorkID] = map[string]string{}
+		}
+		ids[one.WorkID][one.Provider] = one.ExternalID
+	}
+	found, err := queries.ListWatchRowsOfWorks(ctx, raw)
+	if err != nil {
+		return nil, 0, wrapWatch(categoryID, err)
+	}
+	for _, one := range found {
+		rows = append(rows, WatchRow{ServerID: one.ServerID, ServerUserID: one.ServerUserID, WorkID: one.WorkID, ExternalIDs: ids[one.WorkID],
+			MediaRef: one.MediaRef, Played: one.Played != 0, PlayCount: one.PlayCount, PositionMS: one.PositionMs, DurationMS: one.DurationMs,
+			LastPlayedAt: one.LastPlayedAt.Int64, UpdatedAt: one.UpdatedAt})
+	}
+	if len(works) == watchPage {
+		next = works[len(works)-1]
+	}
+	return rows, next, nil
+}
+
+// PartByRef is a work's part by its media reference.
+func (p Peers) PartByRef(ctx context.Context, workID int64, mediaRef string) (int64, bool, error) {
+	id, err := librarydb.New(p.store.Read()).GetWorkPartByRef(ctx, librarydb.GetWorkPartByRefParams{WorkID: workID, MediaRef: mediaRef})
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("library: part %s of work %d: %w", mediaRef, workID, err)
+	}
+	return id, true, nil
+}
+
+func wrapWatch(categoryID int64, err error) error {
+	if err != nil {
+		return fmt.Errorf("library: watch state of library %d: %w", categoryID, err)
+	}
+	return nil
+}
+
+// Fetched counts the files taken from a peer.
+func (p Peers) Fetched(ctx context.Context, peerID int64) (files, bytes int64, err error) {
+	row, err := librarydb.New(p.store.Read()).SumPeerFetched(ctx, peerID)
+	if err != nil {
+		return 0, 0, fmt.Errorf("library: fetched from peer %d: %w", peerID, err)
+	}
+	return row.Files, row.Bytes, nil
+}

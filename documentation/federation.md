@@ -86,6 +86,19 @@ both started the same one at the same moment, the instance whose id sorts lower 
 An instance that is off or slow is not waited for. A release you pick yourself is always sent, and "Who searches" below
 does not hold back a search you start.
 
+## Migrating from an instance
+
+In an active instance's details, "Migrate from this instance" links the chosen libraries (to one here, or a new one like
+theirs) to take every title and file, and on request copies quality and language settings (same names are overwritten).
+Accounts, keys, connections, naming and paths are not copied. A new library needs a folder before files can arrive.
+
+## Watch state
+
+With "Watch state" on for the instance (on both sides) and on a pair, what users played there is taken over for the users
+who stand for someone here: by name at first, changed in the instance's details. It covers what the other instance read from
+its media servers, for works both libraries hold; it shows as that person's own watch state and is never passed on. What
+counts for "watched by everyone" in the clean-up list stays the media servers here.
+
 ## Who searches
 
 "Who searches" on a pair: `either` (both may; the guard above keeps them apart), `me`, or `peer`: a missing item is left to

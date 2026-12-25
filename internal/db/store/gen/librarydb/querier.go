@@ -723,6 +723,7 @@ type Querier interface {
 	// A provider id is looked up within one media type: TMDB numbers its movies and series apart.
 	GetWorkOfTypeByExternalID(ctx context.Context, arg GetWorkOfTypeByExternalIDParams) (Work, error)
 	GetWorkPart(ctx context.Context, id int64) (WorkPart, error)
+	GetWorkPartByRef(ctx context.Context, arg GetWorkPartByRefParams) (int64, error)
 	GetWorkPartDetail(ctx context.Context, partID int64) (WorkPartDetail, error)
 	// The ids a user's image picker asks the providers with.
 	GetWorkReleaseGroupMBID(ctx context.Context, workID int64) (string, error)
@@ -1444,6 +1445,9 @@ type Querier interface {
 	ListWantedParts(ctx context.Context, arg ListWantedPartsParams) ([]ListWantedPartsRow, error)
 	// Which of several works the library has an item for, work ids given as a JSON array.
 	ListWantedWorkIDsInCategory(ctx context.Context, arg ListWantedWorkIDsInCategoryParams) ([]int64, error)
+	ListWatchRowsOfWorks(ctx context.Context, ids any) ([]ListWatchRowsOfWorksRow, error)
+	// Rows of a paired instance are kept under its id negated, and are never told on.
+	ListWatchedWorkIDs(ctx context.Context, arg ListWatchedWorkIDsParams) ([]int64, error)
 	ListWebhookPendingOf(ctx context.Context, arg ListWebhookPendingOfParams) ([]ListWebhookPendingOfRow, error)
 	ListWebhooksOfTag(ctx context.Context, tagID int64) ([]int64, error)
 	// The files of a work with no parts (a movie): the primary files of its whole-work items, a version each.
@@ -2013,6 +2017,7 @@ type Querier interface {
 	// until one finishes, or an interrupted scan would look complete.
 	StartScan(ctx context.Context, arg StartScanParams) error
 	SuggestWorkMerge(ctx context.Context, arg SuggestWorkMergeParams) error
+	SumPeerFetched(ctx context.Context, peerID int64) (SumPeerFetchedRow, error)
 	// The global counterpart to RecycledBytesForRoot, for the config.max_bytes
 	// guard (section 10.8) -- a budget across every root, not one at a time.
 	SumRecycledBytes(ctx context.Context) (int64, error)
