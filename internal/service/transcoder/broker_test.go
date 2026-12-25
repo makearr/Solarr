@@ -11,10 +11,16 @@ import (
 	"github.com/makearr/Solarr/internal/service/transcoder"
 )
 
-type converting struct{ kinds []nodes.Kind }
+type converting struct {
+	kinds []nodes.Kind
+	gone  bool
+}
 
 func (c *converting) Run(ctx context.Context, errand nodes.Errand) error {
 	c.kinds = append(c.kinds, errand.Kind)
+	if c.gone {
+		return nodes.ErrLost
+	}
 	return errand.Run(ctx)
 }
 
@@ -85,6 +91,25 @@ func TestRunFile_AHeldBackConversionIssuesNoErrand(t *testing.T) {
 		}
 		if len(node.kinds) != 0 || len(p.starter.Started()) != 0 {
 			t.Errorf("%s: errands %v, %d conversions started", name, node.kinds, len(p.starter.Started()))
+		}
+	}
+}
+
+func TestRunFile_ALostNodeSpendsAnAttemptOnlyWhenItHappensTwiceInARow(t *testing.T) {
+	p := musicPipeline(t)
+	p.throughBroker(&converting{gone: true}, nodes.GroupTranscode)
+	for run, want := range []struct {
+		attempts    int64
+		interrupted bool
+	}{{0, true}, {1, false}, {1, true}} {
+		if run > 0 {
+			_ = p.items.Transition(context.Background(), 1, library.TranscodeNeeded, library.TranscodeRunning, nil)
+		}
+		if err := p.run(t, 1); err != nil {
+			t.Fatal(err)
+		}
+		if item := p.item(1); item.State != library.TranscodeNeeded || item.Attempts != want.attempts || item.Interrupted != want.interrupted {
+			t.Errorf("run %d: item = %+v, want needed with %+v", run+1, item, want)
 		}
 	}
 }
