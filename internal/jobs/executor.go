@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/iogate"
 	"github.com/makearr/Solarr/internal/platform/logbuffer"
@@ -334,6 +335,10 @@ func (e *Executor) hungFor(job Job, policy StallPolicy, now time.Time) time.Dura
 
 // runOnDisk waits for the job's turn on its disk, when it has one, then runs it; the lease is renewed meanwhile.
 func (e *Executor) runOnDisk(ctx context.Context, handler Handler, job Job) error {
+	// Waiting for a worker node is not hanging either.
+	if progress := e.running.progressOf(job.ID); progress != nil {
+		ctx = nodes.WithWatch(ctx, progress)
+	}
 	if e.diskGate == nil {
 		return runWithRecovery(ctx, handler, job)
 	}

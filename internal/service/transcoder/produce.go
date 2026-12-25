@@ -2,6 +2,9 @@ package transcoder
 
 import (
 	"context"
+	"path"
+	"strconv"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -51,12 +54,30 @@ type Product struct {
 	State ItemState
 }
 
-// Work is what deciding where to convert needs to know of an Order.
-type Work struct {
-	ID              int64
-	Source, WorkDir string
-	Lane            Lane
-	SizeBytes       int64
+// Conversion is one Order on its way to the machine that makes it.
+type Conversion struct {
+	Order Order
+	// Engines are the ones this machine would use; empty leaves the choice to the machine that converts.
+	Engines []transcode.Accel
+	Hooks   Hooks
+	Lane    Lane
+}
+
+// Convert is Produce with this machine choosing the engines when none are named.
+func (s *Service) Convert(ctx context.Context, order Order, engines []transcode.Accel, hooks Hooks) (Product, error) {
+	if len(engines) == 0 {
+		var err error
+		if engines, err = s.enginesFor(order.run(hooks.Progress)); err != nil {
+			return Product{}, err
+		}
+	}
+	return s.Produce(ctx, order, engines, hooks)
+}
+
+// OwnOutput says rel, below a root folder, is a conversion result of the item.
+func OwnOutput(rel string, mediaObjectID int64) bool {
+	return path.Dir(rel) == path.Join(library.RecycleBinDirectory, WorkDirectory) &&
+		strings.HasPrefix(path.Base(rel), strconv.FormatInt(mediaObjectID, 10)+".")
 }
 
 func orderOf(run *fileRun) Order {

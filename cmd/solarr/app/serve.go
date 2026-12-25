@@ -177,6 +177,8 @@ type process struct {
 	broker *nodes.Broker
 	// federation is this instance's side of its pairings; nil until startServer builds it.
 	federation *federation.Service
+	// sweeping is which node walks which root folder.
+	sweeping sync.Map
 	// transcoder converts files for the built-in player; detection runs at start.
 	transcoder *transcode.Service
 	// pipeline is the conversion pipeline, built on first use.

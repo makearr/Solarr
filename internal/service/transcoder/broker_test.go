@@ -28,8 +28,8 @@ func (p *pipeline) throughBroker(node *converting, groups ...nodes.Group) {
 		return []nodes.NodeState{{ID: 1, Builtin: true, Online: true, Enabled: true, Groups: on}}
 	}, func(int64) nodes.Runner { return node })
 	seam := delegate.Seam{Broker: func() *nodes.Broker { return broker }, Roots: func() map[int64]string { return map[int64]string{1: "/lib"} }}
-	p.svc.Delegate = func(ctx context.Context, work transcoder.Work, produce func(context.Context) error) error {
-		return seam.Convert(ctx, work.ID, work.Source, work.WorkDir, string(work.Lane), work.SizeBytes, produce)
+	p.svc.Delegate = func(ctx context.Context, conversion transcoder.Conversion) (transcoder.Product, error) {
+		return seam.Convert(ctx, conversion.Order.MediaObjectID, conversion, nil, p.svc.Convert)
 	}
 }
 

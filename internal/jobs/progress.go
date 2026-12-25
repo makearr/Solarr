@@ -82,6 +82,22 @@ func (p *Progress) Beat() {
 	p.lastBeat = p.clock.Now()
 }
 
+// Waiting says the job is queued for something, which is not hanging.
+func (p *Progress) Waiting(waiting bool) { p.setWaiting(waiting) }
+
+// Counts are done and total as they stand.
+func (p *Progress) Counts() (done, total int64) {
+	if p == nil {
+		return 0, 0
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.done, p.total
+}
+
+// NewProgress is a count of work nobody lists, for work done for another machine.
+func NewProgress(cl clock.Clock) *Progress { return &Progress{clock: cl, started: cl.Now()} }
+
 func (p *Progress) setWaiting(waiting bool) {
 	if p == nil {
 		return

@@ -11,7 +11,9 @@ import (
 	"github.com/makearr/Solarr/internal/identify/subtitlesync"
 	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
+	"github.com/makearr/Solarr/internal/platform/transcode"
 	"github.com/makearr/Solarr/internal/scanning/scan"
+	"github.com/makearr/Solarr/internal/service/transcoder"
 )
 
 // Tool is every read and write of a library file the media tools make.
@@ -46,6 +48,12 @@ type Deps struct {
 	Walker scan.Walker
 	// Place puts a copy of a file at a new path by the first rung of the ladder that works.
 	Place func(ctx context.Context, sourcePath, destPath string, sizeBytes int64, ladder []string) (string, error)
+	// Writable says a root folder may be changed here; nil is every one.
+	Writable func(root int64) bool
+	// Comics reads a comic archive's page facts.
+	Comics transcoder.ComicProber
+	// Convert makes a conversion's checked result, choosing this machine's engines when none are named.
+	Convert func(ctx context.Context, order transcoder.Order, engines []transcode.Accel, hooks transcoder.Hooks) (transcoder.Product, error)
 }
 
 var errNotHere = errors.New("runner: this machine cannot do that kind of work")
@@ -54,6 +62,8 @@ var errNotHere = errors.New("runner: this machine cannot do that kind of work")
 type Call interface {
 	Kind() nodes.Kind
 	Run(ctx context.Context, deps Deps) error
+	// answer points at everything Run fills in.
+	answer() []any
 }
 
 func paths(mapping nodes.Mapping, refs []nodes.Ref) ([]string, error) {
@@ -86,6 +96,13 @@ type ReadTags struct {
 // Kind is tags.read.
 func (*ReadTags) Kind() nodes.Kind { return nodes.KindTagsRead }
 
+func (c *ReadTags) answer() []any {
+	return []any{&faulty[mediatool.Probe]{&c.Out, func(p *mediatool.Probe) *error { return &p.Err }}}
+}
+
+// Inputs implements Referring.
+func (c *ReadTags) Inputs() []nodes.Ref { return c.Refs }
+
 // Run probes them in the order asked.
 func (c *ReadTags) Run(ctx context.Context, deps Deps) error {
 	names, err := paths(deps.Mapping, c.Refs)
@@ -104,6 +121,13 @@ type Fingerprint struct {
 
 // Kind is audio.fingerprint.
 func (*Fingerprint) Kind() nodes.Kind { return nodes.KindAudioFingerprint }
+
+func (c *Fingerprint) answer() []any {
+	return []any{&faulty[mediatool.Fingerprint]{&c.Out, func(p *mediatool.Fingerprint) *error { return &p.Err }}}
+}
+
+// Inputs implements Referring.
+func (c *Fingerprint) Inputs() []nodes.Ref { return c.Refs }
 
 // Run fingerprints them in the order asked.
 func (c *Fingerprint) Run(ctx context.Context, deps Deps) error {
@@ -124,6 +148,24 @@ type WriteTags struct {
 
 // Kind is tags.write.
 func (*WriteTags) Kind() nodes.Kind { return nodes.KindTagsWrite }
+
+func (c *WriteTags) answer() []any {
+	return []any{&faulty[mediatool.TagResult]{&c.Out, func(p *mediatool.TagResult) *error { return &p.Err }}}
+}
+
+// Inputs implements Referring.
+func (c *WriteTags) Inputs() []nodes.Ref { return c.Refs }
+
+// Attachments implements Attaching: a cover is a file of the asking machine.
+func (c *WriteTags) Attachments() []Attachment {
+	var out []Attachment
+	for index := range c.Edits {
+		if c.Edits[index].Cover != "" {
+			out = append(out, Attachment{Name: fmt.Sprintf("cover-%d", index), Path: &c.Edits[index].Cover})
+		}
+	}
+	return out
+}
 
 // Run writes them, one result per edit.
 func (c *WriteTags) Run(ctx context.Context, deps Deps) error {
@@ -149,6 +191,11 @@ type AudioStreamMD5 struct {
 // Kind is audio.stream_md5.
 func (*AudioStreamMD5) Kind() nodes.Kind { return nodes.KindAudioStreamMD5 }
 
+func (c *AudioStreamMD5) answer() []any { return []any{&c.Out} }
+
+// Inputs implements Referring.
+func (c *AudioStreamMD5) Inputs() []nodes.Ref { return []nodes.Ref{c.Ref} }
+
 // Run hashes it.
 func (c *AudioStreamMD5) Run(ctx context.Context, deps Deps) error {
 	return one(deps.Mapping, c.Ref, func(name string) (err error) {
@@ -167,6 +214,11 @@ type PCMMD5 struct {
 // Kind is audio.pcm_md5.
 func (*PCMMD5) Kind() nodes.Kind { return nodes.KindPCMMD5 }
 
+func (c *PCMMD5) answer() []any { return []any{&c.Out} }
+
+// Inputs implements Referring.
+func (c *PCMMD5) Inputs() []nodes.Ref { return []nodes.Ref{c.Ref} }
+
 // Run decodes and hashes it.
 func (c *PCMMD5) Run(ctx context.Context, deps Deps) error {
 	return one(deps.Mapping, c.Ref, func(name string) (err error) {
@@ -183,6 +235,11 @@ type DecodeAudio struct {
 
 // Kind is audio.decode.
 func (*DecodeAudio) Kind() nodes.Kind { return nodes.KindAudioDecode }
+
+func (c *DecodeAudio) answer() []any { return []any{&c.Out} }
+
+// Inputs implements Referring.
+func (c *DecodeAudio) Inputs() []nodes.Ref { return []nodes.Ref{c.Ref} }
 
 // Run decodes it.
 func (c *DecodeAudio) Run(ctx context.Context, deps Deps) error {
@@ -204,6 +261,11 @@ type MeanVolume struct {
 // Kind is audio.mean_volume.
 func (*MeanVolume) Kind() nodes.Kind { return nodes.KindAudioMeanVolume }
 
+func (c *MeanVolume) answer() []any { return []any{&c.Out} }
+
+// Inputs implements Referring.
+func (c *MeanVolume) Inputs() []nodes.Ref { return []nodes.Ref{c.Ref} }
+
 // Run measures it.
 func (c *MeanVolume) Run(ctx context.Context, deps Deps) error {
 	return one(deps.Mapping, c.Ref, func(name string) (err error) {
@@ -220,6 +282,11 @@ type AudioFingerprint struct {
 
 // Kind is audio.acoustic_print.
 func (*AudioFingerprint) Kind() nodes.Kind { return nodes.KindAcousticPrint }
+
+func (c *AudioFingerprint) answer() []any { return []any{&c.Out} }
+
+// Inputs implements Referring.
+func (c *AudioFingerprint) Inputs() []nodes.Ref { return []nodes.Ref{c.Ref} }
 
 // Run fingerprints it.
 func (c *AudioFingerprint) Run(ctx context.Context, deps Deps) error {
@@ -238,6 +305,11 @@ type PerceptualHash struct {
 // Kind is video.hash.
 func (*PerceptualHash) Kind() nodes.Kind { return nodes.KindPictureHash }
 
+func (c *PerceptualHash) answer() []any { return []any{&c.Out} }
+
+// Inputs implements Referring.
+func (c *PerceptualHash) Inputs() []nodes.Ref { return []nodes.Ref{c.Ref} }
+
 // Run hashes it.
 func (c *PerceptualHash) Run(ctx context.Context, deps Deps) error {
 	return one(deps.Mapping, c.Ref, func(name string) (err error) {
@@ -251,11 +323,21 @@ type HashAndPreview struct {
 	Ref      nodes.Ref
 	Previews bool
 	Hash     mediatool.VideoHash
-	Preview  mediatool.Preview
+	Preview  mediatool.Preview `json:"-"`
+}
+
+// Blobs implements Blobbing.
+func (c *HashAndPreview) Blobs() []Blob {
+	return []Blob{{Name: "frame", Data: &c.Preview.Frame}, {Name: "sheet", Data: &c.Preview.Sheet}}
 }
 
 // Kind is video.pictures.
 func (*HashAndPreview) Kind() nodes.Kind { return nodes.KindVideoPictures }
+
+func (c *HashAndPreview) answer() []any { return []any{&c.Hash} }
+
+// Inputs implements Referring.
+func (c *HashAndPreview) Inputs() []nodes.Ref { return []nodes.Ref{c.Ref} }
 
 // Run reads the video once for both.
 func (c *HashAndPreview) Run(ctx context.Context, deps Deps) error {
@@ -274,6 +356,11 @@ type StashPhash struct {
 // Kind is video.stash_phash.
 func (*StashPhash) Kind() nodes.Kind { return nodes.KindStashPhash }
 
+func (c *StashPhash) answer() []any { return []any{&c.Out} }
+
+// Inputs implements Referring.
+func (c *StashPhash) Inputs() []nodes.Ref { return []nodes.Ref{c.Ref} }
+
 // Run hashes it.
 func (c *StashPhash) Run(ctx context.Context, deps Deps) error {
 	return one(deps.Mapping, c.Ref, func(name string) (err error) {
@@ -291,6 +378,11 @@ type DecodeTail struct {
 // Kind is video.decode_tail.
 func (*DecodeTail) Kind() nodes.Kind { return nodes.KindDecodeTail }
 
+func (c *DecodeTail) answer() []any { return nil }
+
+// Inputs implements Referring.
+func (c *DecodeTail) Inputs() []nodes.Ref { return []nodes.Ref{c.Ref} }
+
 // Run decodes the end.
 func (c *DecodeTail) Run(ctx context.Context, deps Deps) error {
 	return one(deps.Mapping, c.Ref, func(name string) error { return deps.Tool.DecodeTail(ctx, name, c.Duration) })
@@ -304,6 +396,11 @@ type EmbeddedPicture struct {
 
 // Kind is picture.embedded.
 func (*EmbeddedPicture) Kind() nodes.Kind { return nodes.KindEmbeddedPicture }
+
+func (c *EmbeddedPicture) answer() []any { return []any{&c.Out} }
+
+// Inputs implements Referring.
+func (c *EmbeddedPicture) Inputs() []nodes.Ref { return []nodes.Ref{c.Ref} }
 
 // Run extracts it.
 func (c *EmbeddedPicture) Run(ctx context.Context, deps Deps) error {
@@ -321,6 +418,11 @@ type OSHash struct {
 
 // Kind is file.hash.
 func (*OSHash) Kind() nodes.Kind { return nodes.KindFileHash }
+
+func (c *OSHash) answer() []any { return []any{&c.Out} }
+
+// Inputs implements Referring.
+func (c *OSHash) Inputs() []nodes.Ref { return []nodes.Ref{c.Ref} }
 
 // Run hashes it.
 func (c *OSHash) Run(ctx context.Context, deps Deps) error {
@@ -344,6 +446,11 @@ type SubtitleTiming struct {
 // Kind is subtitle.timing.
 func (*SubtitleTiming) Kind() nodes.Kind { return nodes.KindSubtitleTiming }
 
+func (c *SubtitleTiming) answer() []any { return []any{&c.Out, &c.OK} }
+
+// Inputs implements Referring.
+func (c *SubtitleTiming) Inputs() []nodes.Ref { return []nodes.Ref{c.Ref} }
+
 // Run decodes the audio and compares.
 func (c *SubtitleTiming) Run(ctx context.Context, deps Deps) error {
 	if deps.Syncer == nil {
@@ -366,6 +473,8 @@ type Copy struct {
 // Kind is file.copy.
 func (*Copy) Kind() nodes.Kind { return nodes.KindFileCopy }
 
+func (c *Copy) answer() []any { return []any{&c.Out} }
+
 // Run places it.
 func (c *Copy) Run(ctx context.Context, deps Deps) error {
 	if deps.Place == nil {
@@ -376,61 +485,6 @@ func (c *Copy) Run(ctx context.Context, deps Deps) error {
 		return err
 	}
 	c.Out, err = deps.Place(ctx, names[0], names[1], c.Size, c.Ladder)
-	return err
-}
-
-// Sweep walks a whole root folder; what it finds goes to Emit and the callbacks of Options as it goes.
-type Sweep struct {
-	Root    int64
-	State   scan.State
-	Options scan.Options
-	Emit    func(context.Context, scan.Batch) error
-	Out     scan.Result
-}
-
-// Kind is scan.sweep.
-func (*Sweep) Kind() nodes.Kind { return nodes.KindScanSweep }
-
-// Run walks the root.
-func (c *Sweep) Run(ctx context.Context, deps Deps) (err error) {
-	root, err := rootPath(deps.Mapping, c.Root)
-	if err != nil {
-		return err
-	}
-	if deps.Walker == nil {
-		return errNotHere
-	}
-	c.Out, err = deps.Walker.Sweep(ctx, root, c.State, c.Options, c.Emit)
-	return err
-}
-
-// ReadDirectory lists one directory of a root folder.
-type ReadDirectory struct {
-	Root int64
-	// Relative is the directory below the root, "" for the root itself.
-	Relative string
-	Include  func(relPath string) bool
-	Out      scan.Batch
-}
-
-// Kind is scan.sweep.
-func (*ReadDirectory) Kind() nodes.Kind { return nodes.KindScanSweep }
-
-// Run lists it.
-func (c *ReadDirectory) Run(ctx context.Context, deps Deps) (err error) {
-	root, err := rootPath(deps.Mapping, c.Root)
-	if err != nil {
-		return err
-	}
-	if deps.Walker == nil {
-		return errNotHere
-	}
-	if c.Relative != "" {
-		if _, err := deps.Mapping.Path(nodes.Ref{Root: c.Root, Rel: c.Relative}); err != nil {
-			return err
-		}
-	}
-	c.Out, err = deps.Walker.Directory(ctx, root, c.Relative, c.Include)
 	return err
 }
 
