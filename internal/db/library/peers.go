@@ -133,3 +133,101 @@ func (p Peers) LibrariesHolding(ctx context.Context, works []map[string]string) 
 	}
 	return holding, nil
 }
+
+// The versions of what a paired instance is told it need not compute itself; another version is computed again.
+const (
+	StashPhashVersion  = 1
+	FingerprintVersion = 1
+)
+
+// FileKey names a file by its content.
+type FileKey struct {
+	SizeBytes int64
+	QuickHash string
+}
+
+// FileFact is what was computed of one file: nil, empty or zero where nothing was.
+type FileFact struct {
+	FileKey
+	MediaObjectID      int64
+	StashPhash         *uint64
+	Fingerprint        []byte
+	PreviewVersion     int64
+	HasFrame, HasSheet bool
+}
+
+// FileKeys is the content key of each of these files.
+func (p Peers) FileKeys(ctx context.Context, mediaObjectIDs []int64) (map[int64]FileKey, error) {
+	raw, err := jsonList(mediaObjectIDs)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := librarydb.New(p.store.Read()).ListFileKeys(ctx, raw)
+	if err != nil {
+		return nil, fmt.Errorf("library: file keys: %w", err)
+	}
+	keys := make(map[int64]FileKey, len(rows))
+	for _, row := range rows {
+		keys[row.ID] = FileKey{SizeBytes: row.SizeBytes, QuickHash: row.QuickHash}
+	}
+	return keys, nil
+}
+
+// FileFacts is what is known of the files with these keys that lie in these roots, one entry per key.
+func (p Peers) FileFacts(ctx context.Context, keys []FileKey, rootFolderIDs []int64) ([]FileFact, error) {
+	if len(keys) == 0 || len(rootFolderIDs) == 0 {
+		return nil, nil
+	}
+	hashes := make([]string, len(keys))
+	wanted := make(map[FileKey]bool, len(keys))
+	for at, key := range keys {
+		hashes[at], wanted[key] = key.QuickHash, true
+	}
+	encoded, err := json.Marshal(hashes)
+	if err != nil {
+		return nil, err
+	}
+	roots, err := jsonList(rootFolderIDs)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := librarydb.New(p.store.Read()).ListFileFacts(ctx, librarydb.ListFileFactsParams{QuickHashes: string(encoded), RootFolderIds: roots})
+	if err != nil {
+		return nil, fmt.Errorf("library: file facts: %w", err)
+	}
+	var facts []FileFact
+	at := map[FileKey]int{}
+	for _, row := range rows {
+		key := FileKey{SizeBytes: row.SizeBytes, QuickHash: row.QuickHash}
+		if !wanted[key] {
+			continue
+		}
+		fact := FileFact{FileKey: key, MediaObjectID: row.ID, Fingerprint: row.AudioFp,
+			PreviewVersion: row.AlgorithmVersion.Int64, HasFrame: row.HasFrame.Int64 != 0, HasSheet: row.HasSheet.Int64 != 0}
+		if row.Phash.Valid {
+			phash := uint64(row.Phash.Int64)
+			fact.StashPhash = &phash
+		}
+		if fact.StashPhash == nil && len(fact.Fingerprint) == 0 && !fact.HasFrame && !fact.HasSheet {
+			continue
+		}
+		// Copies of the same bytes may each know a different part.
+		if known, found := at[key]; found {
+			have := &facts[known]
+			if have.StashPhash == nil {
+				have.StashPhash = fact.StashPhash
+			}
+			if len(have.Fingerprint) == 0 {
+				have.Fingerprint = fact.Fingerprint
+			}
+			// The previews are fetched by the media object that has them.
+			if !have.HasFrame && !have.HasSheet && (fact.HasFrame || fact.HasSheet) {
+				have.MediaObjectID, have.PreviewVersion, have.HasFrame, have.HasSheet = fact.MediaObjectID, fact.PreviewVersion, fact.HasFrame, fact.HasSheet
+			}
+			continue
+		}
+		at[key] = len(facts)
+		facts = append(facts, fact)
+	}
+	return facts, nil
+}

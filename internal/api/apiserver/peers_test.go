@@ -24,6 +24,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
 	"github.com/makearr/Solarr/internal/platform/pathmatch"
+	"github.com/makearr/Solarr/internal/platform/previewstore"
 	"github.com/makearr/Solarr/internal/platform/secrets"
 	"github.com/makearr/Solarr/internal/service/federation"
 )
@@ -68,7 +69,8 @@ func newInstance(t *testing.T, id string, options ...func(*federation.Config, *a
 	}
 	service := federation.New(paired)
 	server, err := apiserver.New(apiserver.Config{
-		FS:   served.FS,
+		FS:       served.FS,
+		Playback: served.Playback, PreviewsDir: served.PreviewsDir,
 		Bind: "127.0.0.1", BaseURL: "/", Checker: fakeChecker{}, TVProviders: fakeTVProviders{}, Events: fixture.bus,
 		Clock: served.Clock, Logger: slog.New(slog.DiscardHandler), Federation: service,
 		Auth: apiserver.AuthConfig{
@@ -222,7 +224,8 @@ func TestPeerFoldersAndLibraries(t *testing.T) {
 	catalog := func(samples ...pathmatch.Sample) func(*federation.Config, *apiserver.Config) {
 		return func(paired *federation.Config, served *apiserver.Config) {
 			paired.Catalog, paired.FS, paired.Hash = fakeCatalog{samples}, disk, library.QuickHash
-			served.FS = disk
+			served.FS, served.PreviewsDir = disk, "/previews"
+			served.Playback = &fakePlayback{files: []apiserver.PlaybackFile{{MediaObjectID: 1, AbsolutePath: "/data/films/one.mkv", RootFolderID: 1}}}
 		}
 	}
 	here := newInstance(t, "here", catalog())
@@ -268,6 +271,45 @@ func TestPeerFoldersAndLibraries(t *testing.T) {
 	if len(here.cache.Snapshot().PeerLibraries()) != 0 {
 		t.Error("a suggestion linked something")
 	}
+
+	// File facts and preview pictures, over the wire.
+	key := instancelink.FileKey{Size: 7, QuickHash: "aa"}
+	phash := uint64(1<<63 + 5)
+	facts := here.service.AskFacts(t.Context(), []instancelink.FileKey{key})
+	wantFacts := []federation.PeerFact{{PeerID: peerID, FileFact: instancelink.FileFact{FileKey: key, MediaObjectID: 1, StashPhash: &phash, Fingerprint: []byte{1, 2}, StashPhashVersion: 1}}}
+	if !reflect.DeepEqual(facts, wantFacts) {
+		t.Errorf("facts = %+v", facts)
+	}
+	if err := disk.MkdirAll(previewstore.Folder("/previews", 1), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	picture, err := disk.Create(previewstore.Path("/previews", 1, previewstore.Frame, ".webp"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := picture.Write([]byte("a frame")); err != nil {
+		t.Fatal(err)
+	}
+	if err := picture.Close(); err != nil {
+		t.Fatal(err)
+	}
+	data, contentType, ok := here.service.FetchPreview(t.Context(), peerID, 1, previewstore.Frame)
+	if !ok || string(data) != "a frame" || contentType != "image/webp" {
+		t.Errorf("preview = %q %q %v", data, contentType, ok)
+	}
+	if _, _, ok := here.service.FetchPreview(t.Context(), peerID, 1, previewstore.Sheet); ok || !here.service.Online(peerID) {
+		t.Errorf("a missing preview: found %v, online %v", ok, here.service.Online(peerID))
+	}
+
+	// Switched off on the answering side, nothing is told.
+	paired := there.peer(t)
+	paired.ShareFacts = false
+	if err := there.cache.SetPeerOptions(t.Context(), paired); err != nil {
+		t.Fatal(err)
+	}
+	if facts := here.service.AskFacts(t.Context(), []instancelink.FileKey{key}); len(facts) != 0 {
+		t.Errorf("facts told though not shared: %+v", facts)
+	}
 }
 
 type fakeCatalog struct{ samples []pathmatch.Sample }
@@ -278,6 +320,17 @@ func (c fakeCatalog) Sample(context.Context, int64, int) ([]pathmatch.Sample, er
 func (fakeCatalog) WorkCount(context.Context, int64) (int64, error) { return 1, nil }
 func (fakeCatalog) SampleWorks(context.Context, int64, int) ([]map[string]string, error) {
 	return []map[string]string{{"tmdb": "1"}}, nil
+}
+func (fakeCatalog) Facts(_ context.Context, keys []instancelink.FileKey, roots []int64) ([]instancelink.FileFact, error) {
+	if len(roots) == 0 {
+		return nil, nil
+	}
+	facts := make([]instancelink.FileFact, len(keys))
+	for at, key := range keys {
+		phash := uint64(1<<63 + 5)
+		facts[at] = instancelink.FileFact{FileKey: key, MediaObjectID: int64(at + 1), StashPhash: &phash, Fingerprint: []byte{1, 2}, StashPhashVersion: 1}
+	}
+	return facts, nil
 }
 func (fakeCatalog) LibrariesHolding(_ context.Context, works []map[string]string) ([][]int64, error) {
 	return make([][]int64, len(works)), nil

@@ -859,6 +859,44 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /federation/facts:
+    post:
+      operationId: lookupFederationFacts
+      tags: [federation]
+      summary: What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FederationFactsRequest" }
+      responses:
+        "200":
+          description: The answer; a file nothing is known about is left out.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationFacts" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /federation/previews/{id}/{kind}:
+    get:
+      operationId: getFederationPreview
+      tags: [federation]
+      summary: The preview picture of a video, for a paired instance that holds the same file.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [frame, sheet] } }
+      responses:
+        "200":
+          description: The picture; its format is the content type.
+          content:
+            image/*:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /federation/libraries:
     get:
       operationId: listFederationLibraries
@@ -16174,6 +16212,41 @@ components:
             url: { type: string, description: "Where the offering instance is reached; empty when it cannot be." }
         key: { type: string, description: A federation key of the offering instance. }
 
+    FederationFileKey:
+      type: object
+      required: [size, quick_hash]
+      properties:
+        size: { type: integer, format: int64 }
+        quick_hash: { type: string }
+    FederationFactsRequest:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/FederationFileKey" }
+    FederationFact:
+      type: object
+      required: [size, quick_hash, media_object_id, stash_phash_version, fingerprint_version, preview_version, has_frame, has_sheet]
+      properties:
+        size: { type: integer, format: int64 }
+        quick_hash: { type: string }
+        media_object_id: { type: integer, format: int64 }
+        stash_phash: { type: integer, format: int64, description: "The 64 bits of the Stash phash, as a signed number." }
+        stash_phash_version: { type: integer, format: int64 }
+        fingerprint: { type: string, format: byte }
+        fingerprint_version: { type: integer, format: int64 }
+        preview_version: { type: integer, format: int64, description: "0 when the file has no previews here." }
+        has_frame: { type: boolean }
+        has_sheet: { type: boolean }
+    FederationFacts:
+      type: object
+      required: [facts]
+      properties:
+        facts:
+          type: array
+          items: { $ref: "#/components/schemas/FederationFact" }
     FederationCachedAnswer:
       type: object
       required: [source, body, fetched_at]

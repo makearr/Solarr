@@ -41,7 +41,7 @@ func (j *Job) stashPhashPass(ctx context.Context, started time.Time, progress *j
 		}
 		return err
 	}, progress)
-	if hashed.Load() > 0 && j.stashDone != nil {
+	if taken := j.stashTaken.Swap(false); (hashed.Load() > 0 || taken) && j.stashDone != nil {
 		j.stashDone(ctx)
 	}
 	return err

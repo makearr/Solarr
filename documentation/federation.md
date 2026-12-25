@@ -63,3 +63,15 @@ Before asking a provider for something it has not cached (or whose copy is stale
 instance with "Metadata" on. The freshest answer is taken and kept with its own age. While another instance is just
 fetching the same thing, Solarr waits for it for up to 30 seconds instead of asking the provider as well. A person's
 explicit refresh always asks the provider. Instances whose clocks differ by more than five minutes are not asked.
+
+## File facts from paired instances
+
+Before the file details task reads a batch of videos or audio files, it asks every online instance that shares file
+facts what it already computed of the same files. A file is the same when its size and sampled content hash are.
+
+Taken over: the video phash, the preview pictures and the audio fingerprint. Each carries the version of the way it was
+computed; another version is computed here again. A preview is taken only in the picture format this instance stores.
+What a peer does not know is made here as before, and a peer that is off or slow only costs its timeout once.
+The technical details of a file (codecs, resolution, tracks) are always read locally: that reads only the file's header.
+
+The answering instance tells only about files in libraries the calling instance's key may read.

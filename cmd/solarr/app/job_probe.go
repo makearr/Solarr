@@ -45,6 +45,7 @@ func (p *process) registerProbeJob(registry *jobs.Registry, executor *jobs.Execu
 		DiskQuiet:       p.diskTurns.rootQuietForProbe,
 		Slots:           p.nodeSlots,
 		Audio:           p.libraryChecks(),
+		Peers:           peerFileFacts{p: p},
 		StashPhashRoots: p.stashPhashRoots,
 		Probed: func(ctx context.Context) {
 			if _, err := subtitles.Enqueue(ctx, p.queue); err != nil {
