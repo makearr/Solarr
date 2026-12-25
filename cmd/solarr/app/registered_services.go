@@ -75,7 +75,7 @@ func (p *process) tvService() tv.Service {
 		p.tvdbShared = tvdb.New(p.readThrough(providerTVDB, client(providerTVDB), metacache.ReadThroughConfig{}), p.tvdbKey, nil, wall.Now)
 		p.anilistShared = anilist.New(client(providerAniList))
 		p.skyhookShared, p.tvmazeShared = skyhook.New(client(providerSkyhook)), tvmaze.New(client(providerTVmaze))
-		p.xemShared = thexem.New(client(providerTheXEM), metacache.New(p.metadata).Counting(&p.metadataLookups), wall)
+		p.xemShared = thexem.New(client(providerTheXEM), p.metadataCache(), wall)
 		p.tvShared = tv.Service{
 			Skyhook: p.skyhookShared, TVmaze: p.tvmazeShared, TMDB: p.tmdbShared, AniList: p.anilistShared, Wikidata: p.wikidataFacts(),
 			Local: p.localMetadata(), Records: p.tvRecords, AnimeIDs: p.animeIDs(),

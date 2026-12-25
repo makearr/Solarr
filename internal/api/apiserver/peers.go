@@ -31,6 +31,7 @@ type Federation interface {
 	Libraries(ctx context.Context, categories []settings.Category) ([]instancelink.OwnLibrary, error)
 	SampleLibrary(ctx context.Context, categoryID int64) ([]map[string]string, error)
 	Detected(ctx context.Context, peerID int64, again bool) (instancelink.Detection, error)
+	Answer(ctx context.Context, kind, externalID string) (answer instancelink.CachedAnswer, found, fetching bool)
 }
 
 const maxPeerBody = 64 << 10
@@ -44,8 +45,8 @@ func (s *Server) federationOr(w http.ResponseWriter) (Federation, bool) {
 	return s.federation, true
 }
 
-// callingPeer is the active pairing a federation call comes from: a key alone is not enough to be served.
-func (s *Server) callingPeer(w http.ResponseWriter, r *http.Request) (settings.Peer, bool) {
+// pairedAccess is the active pairing a federation call comes from: a key alone is not enough to be served.
+func (s *Server) pairedAccess(w http.ResponseWriter, r *http.Request) (settings.Peer, bool) {
 	federation, ok := s.federationOr(w)
 	if !ok {
 		return settings.Peer{}, false

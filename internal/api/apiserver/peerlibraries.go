@@ -15,7 +15,7 @@ import (
 
 // ListFederationLibraries describes the libraries the calling instance's key may read (G12).
 func (s *Server) ListFederationLibraries(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.callingPeer(w, r); !ok {
+	if _, ok := s.pairedAccess(w, r); !ok {
 		return
 	}
 	access, err := authz.FromContext(r.Context())
@@ -45,7 +45,7 @@ func (s *Server) ListFederationLibraries(w http.ResponseWriter, r *http.Request)
 
 // SampleFederationLibrary answers external ids of some works of a library the calling instance may read.
 func (s *Server) SampleFederationLibrary(w http.ResponseWriter, r *http.Request, id int64) {
-	if _, ok := s.callingPeer(w, r); !ok {
+	if _, ok := s.pairedAccess(w, r); !ok {
 		return
 	}
 	access, err := authz.FromContext(r.Context())
@@ -284,4 +284,25 @@ func (s *Server) UnlinkPeerLibrary(w http.ResponseWriter, r *http.Request, id, l
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// GetFederationMetadata answers a paired instance from the metadata cache, where this pairing shares metadata.
+func (s *Server) GetFederationMetadata(w http.ResponseWriter, r *http.Request, params gen.GetFederationMetadataParams) {
+	peer, ok := s.pairedAccess(w, r)
+	if !ok {
+		return
+	}
+	if !peer.ShareMetadata {
+		writeProblem(w, s.logger, http.StatusForbidden, TypeForbidden, "Forbidden", "metadata is not shared with this instance")
+		return
+	}
+	answer, found, fetching := s.federation.Answer(r.Context(), params.Kind, params.Id)
+	switch {
+	case found:
+		writeJSON(w, s.logger, http.StatusOK, gen.FederationCachedAnswer{Source: answer.Source, Body: answer.Body, FetchedAt: answer.FetchedAt})
+	case fetching:
+		w.WriteHeader(http.StatusAccepted)
+	default:
+		s.notFound(w, "not cached here")
+	}
 }

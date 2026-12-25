@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/metadata/metaresolve"
 )
 
 // PictureSet is every provider picture a TV library shows, in the order a wall meets them.
@@ -21,7 +22,7 @@ func (r SeriesReader) PictureAddressesOf(ctx context.Context, mediaType, organis
 	rows, err := r.store.Read().QueryContext(ctx,
 		`SELECT f.work_id, f.value FROM work_field f JOIN work w ON w.id = f.work_id AND w.media_type = ?
 WHERE f.field = 'images'
-ORDER BY f.work_id, CASE f.provider WHEN '__manual__' THEN 0 WHEN 'skyhook' THEN 1 WHEN 'tvmaze' THEN 2 ELSE 3 END`, mediaType)
+ORDER BY f.work_id, `+metaresolve.OrderSQL("f"), mediaType)
 	if err != nil {
 		return set, fmt.Errorf("library: poster addresses: %w", err)
 	}

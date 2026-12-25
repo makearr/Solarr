@@ -33,6 +33,74 @@ func (q *Queries) DeleteProviderRanks(ctx context.Context) error {
 	return err
 }
 
+const endProviderRankPass = `-- name: EndProviderRankPass :exec
+DELETE FROM provider_rank_pass
+`
+
+func (q *Queries) EndProviderRankPass(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, endProviderRankPass)
+	return err
+}
+
+const forgetDelivered = `-- name: ForgetDelivered :exec
+UPDATE work_field SET delivered = 0, place = 999999 WHERE work_id = ?1 AND provider = ?2 AND field <> ?3
+`
+
+type ForgetDeliveredParams struct {
+	WorkID    int64
+	Provider  string
+	KeptField string
+}
+
+// A provider's fresh answer is about to be written: what it held before counts again only where the answer holds it.
+func (q *Queries) ForgetDelivered(ctx context.Context, arg ForgetDeliveredParams) error {
+	_, err := q.db.ExecContext(ctx, forgetDelivered, arg.WorkID, arg.Provider, arg.KeptField)
+	return err
+}
+
+const getProviderRankPass = `-- name: GetProviderRankPass :one
+SELECT after_work_id FROM provider_rank_pass WHERE id = 1
+`
+
+func (q *Queries) GetProviderRankPass(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getProviderRankPass)
+	var after_work_id int64
+	err := row.Scan(&after_work_id)
+	return after_work_id, err
+}
+
+const listPlacedWorks = `-- name: ListPlacedWorks :many
+SELECT DISTINCT work_id FROM work_field WHERE work_id > ?1 ORDER BY work_id LIMIT ?2
+`
+
+type ListPlacedWorksParams struct {
+	After int64
+	Page  int64
+}
+
+func (q *Queries) ListPlacedWorks(ctx context.Context, arg ListPlacedWorksParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listPlacedWorks, arg.After, arg.Page)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var work_id int64
+		if err := rows.Scan(&work_id); err != nil {
+			return nil, err
+		}
+		items = append(items, work_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProviderRanks = `-- name: ListProviderRanks :many
 SELECT provider, category_id, rank FROM provider_rank ORDER BY provider, category_id
 `
@@ -60,36 +128,31 @@ func (q *Queries) ListProviderRanks(ctx context.Context) ([]ProviderRank, error)
 	return items, nil
 }
 
-const listProviderRanksOfWork = `-- name: ListProviderRanksOfWork :many
-SELECT provider, CAST(MIN(rank) AS INTEGER) AS rank FROM provider_rank
-WHERE category_id IN (SELECT category_id FROM desired_item WHERE work_id = ?1)
-GROUP BY provider
+const moveProviderRankPass = `-- name: MoveProviderRankPass :exec
+UPDATE provider_rank_pass SET after_work_id = ?1 WHERE id = 1
 `
 
-type ListProviderRanksOfWorkRow struct {
-	Provider string
-	Rank     int64
+func (q *Queries) MoveProviderRankPass(ctx context.Context, afterWorkID int64) error {
+	_, err := q.db.ExecContext(ctx, moveProviderRankPass, afterWorkID)
+	return err
 }
 
-func (q *Queries) ListProviderRanksOfWork(ctx context.Context, workID int64) ([]ListProviderRanksOfWorkRow, error) {
-	rows, err := q.db.QueryContext(ctx, listProviderRanksOfWork, workID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListProviderRanksOfWorkRow{}
-	for rows.Next() {
-		var i ListProviderRanksOfWorkRow
-		if err := rows.Scan(&i.Provider, &i.Rank); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+const placeWorkFields = `-- name: PlaceWorkFields :exec
+UPDATE work_field SET place = (SELECT v.place FROM work_field_place v
+  WHERE v.work_id = work_field.work_id AND v.field = work_field.field AND v.provider = work_field.provider)
+WHERE work_id IN (SELECT value FROM json_each(?1))
+`
+
+func (q *Queries) PlaceWorkFields(ctx context.Context, workIds any) error {
+	_, err := q.db.ExecContext(ctx, placeWorkFields, workIds)
+	return err
+}
+
+const startProviderRankPass = `-- name: StartProviderRankPass :exec
+INSERT INTO provider_rank_pass (id, after_work_id) VALUES (1, 0) ON CONFLICT (id) DO UPDATE SET after_work_id = 0
+`
+
+func (q *Queries) StartProviderRankPass(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, startProviderRankPass)
+	return err
 }

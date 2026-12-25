@@ -303,11 +303,7 @@ func (r SeriesReader) fill(ctx context.Context, queries *librarydb.Queries, summ
 		if err != nil {
 			return fmt.Errorf("library: series fields: %w", err)
 		}
-		ranks, err := providerRanks(ctx, queries, summary.WorkID)
-		if err != nil {
-			return err
-		}
-		summary.Fields = mergeFields(fields, ranks)
+		summary.Fields = mergeFields(fields)
 		genres, err := queries.ListGenreTagsOfWork(ctx, summary.WorkID)
 		if err != nil {
 			return fmt.Errorf("library: series genres: %w", err)
@@ -317,25 +313,13 @@ func (r SeriesReader) fill(ctx context.Context, queries *librarydb.Queries, summ
 	return nil
 }
 
-// providerRanks is the order of a work's providers, empty while no library is linked to a paired instance.
-func providerRanks(ctx context.Context, queries *librarydb.Queries, workID int64) (map[string]int64, error) {
-	rows, err := queries.ListProviderRanksOfWork(ctx, workID)
-	if err != nil {
-		return nil, fmt.Errorf("library: provider ranks of work %d: %w", workID, err)
-	}
-	ranks := make(map[string]int64, len(rows))
-	for _, row := range rows {
-		ranks[row.Provider] = row.Rank
-	}
-	return ranks, nil
-}
-
 // mergeFields picks one value per field by metaresolve's rule.
-func mergeFields(fields []librarydb.WorkField, ranks map[string]int64) map[string]string {
+func mergeFields(fields []librarydb.WorkField) map[string]string {
 	values := make([]metaresolve.Value, 0, len(fields))
 	for _, field := range fields {
-		// A row without a value still dates its provider's last answer.
-		values = append(values, metaresolve.Value{Field: field.Field, Provider: field.Provider, Value: field.Value.String, FetchedAt: field.FetchedAt, Rank: ranks[field.Provider]})
+		if field.Value.Valid {
+			values = append(values, metaresolve.Value{Field: field.Field, Provider: field.Provider, Value: field.Value.String, FetchedAt: field.FetchedAt, Place: field.Place})
+		}
 	}
 	merged := map[string]string{}
 	for name, value := range metaresolve.Resolve(values) {
@@ -487,7 +471,7 @@ func (r SeriesReader) DueForRefreshOf(ctx context.Context, mediaType, settledSta
 FROM work w
 WHERE w.media_type = ?
   AND w.updated_at < ? - CASE WHEN COALESCE((SELECT f.value FROM work_field f WHERE f.work_id = w.id AND f.field = 'status'
-                                             ORDER BY f.provider = '__manual__' DESC LIMIT 1), '') = ? THEN ? ELSE ? END
+                                             ORDER BY `+metaresolve.OrderSQL("f")+` LIMIT 1), '') = ? THEN ? ELSE ? END
 ORDER BY fresh DESC, w.updated_at, w.id LIMIT ?`,
 		now.Add(-FreshAired).Unix(), now.Add(FreshAhead).Unix(), mediaType, now.Unix(), settledStatus, int64(settled.Seconds()), int64(active.Seconds()), limit)
 	if err != nil {
@@ -671,11 +655,7 @@ func (r SeriesReader) Basics(ctx context.Context, workID int64) (WorkBasics, err
 	if err != nil {
 		return WorkBasics{}, fmt.Errorf("library: fields of work %d: %w", workID, err)
 	}
-	ranks, err := providerRanks(ctx, queries, workID)
-	if err != nil {
-		return WorkBasics{}, err
-	}
-	basics.Fields = mergeFields(fields, ranks)
+	basics.Fields = mergeFields(fields)
 	dates, err := queries.ListWorkDates(ctx, workID)
 	if err != nil {
 		return WorkBasics{}, fmt.Errorf("library: dates of work %d: %w", workID, err)

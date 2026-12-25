@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -61,7 +62,7 @@ func newInstance(t *testing.T, id string, options ...func(*federation.Config, *a
 		},
 		NewKey: auth.GenerateAPIKey,
 	}
-	served := apiserver.Config{}
+	served := apiserver.Config{Clock: fixture.clock}
 	for _, option := range options {
 		option(&paired, &served)
 	}
@@ -69,7 +70,7 @@ func newInstance(t *testing.T, id string, options ...func(*federation.Config, *a
 	server, err := apiserver.New(apiserver.Config{
 		FS:   served.FS,
 		Bind: "127.0.0.1", BaseURL: "/", Checker: fakeChecker{}, TVProviders: fakeTVProviders{}, Events: fixture.bus,
-		Clock: fixture.clock, Logger: slog.New(slog.DiscardHandler), Federation: service,
+		Clock: served.Clock, Logger: slog.New(slog.DiscardHandler), Federation: service,
 		Auth: apiserver.AuthConfig{
 			Mode: apiserver.AuthLocal, Sessions: auth.NewSessions([]byte("0123456789abcdef0123456789abcdef"), fixture.clock, time.Hour),
 			Transport: testTransport(t), Settings: fixture.cache, Clock: fixture.clock,
@@ -323,5 +324,63 @@ func TestPeerSeesOnlyItsKeysLibraries(t *testing.T) {
 	}
 	if got := ask("/federation/libraries", "somebody-else"); got.Code != http.StatusForbidden {
 		t.Errorf("an unpaired caller = %d", got.Code)
+	}
+}
+
+// A miss here is answered by a peer's cache: at once when it has it, after a wait while it is still fetching, and not
+// at all when the answer is older than asked for, sharing is off, or the peer is down (G16).
+func TestPeerMetadata(t *testing.T) {
+	stored := map[string]instancelink.CachedAnswer{"kept": {Source: "tmdb", Body: "{}", FetchedAt: time.Now().Add(-time.Hour)}}
+	var mu sync.Mutex
+	here := newInstance(t, "here")
+	there := newInstance(t, "there", func(paired *federation.Config, served *apiserver.Config) {
+		// Answers are only taken from a peer whose clock agrees.
+		served.Clock = clock.NewSystem()
+		paired.Answers = func(_ context.Context, _, id string) (instancelink.CachedAnswer, bool) {
+			mu.Lock()
+			defer mu.Unlock()
+			answer, found := stored[id]
+			return answer, found
+		}
+	})
+	if _, err := here.service.Add(t.Context(), there.url, there.key, here.url, here.admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := there.service.Approve(t.Context(), there.peer(t).ID); err != nil {
+		t.Fatal(err)
+	}
+	here.service.Presence(t.Context())
+
+	if answer, found := here.service.Ask(t.Context(), "kind", "kept", 2*time.Hour); !found || answer.Source != "tmdb" || answer.Body != "{}" {
+		t.Errorf("kept = %+v %v", answer, found)
+	}
+	if _, found := here.service.Ask(t.Context(), "kind", "kept", time.Minute); found {
+		t.Error("an answer older than asked for was taken")
+	}
+	if _, found := here.service.Ask(t.Context(), "kind", "absent", 0); found {
+		t.Error("an absent key was answered")
+	}
+	done := there.service.Fetching("kind", "coming")
+	go func() {
+		time.Sleep(500 * time.Millisecond)
+		mu.Lock()
+		stored["coming"] = instancelink.CachedAnswer{Source: "tvdb", Body: "[]", FetchedAt: time.Now()}
+		mu.Unlock()
+		done()
+	}()
+	if answer, found := here.service.Ask(t.Context(), "kind", "coming", 0); !found || answer.Source != "tvdb" {
+		t.Errorf("coming = %+v %v", answer, found)
+	}
+	if got := here.service.Borrowed(here.peer(t).ID); got != (federation.Borrowing{Answered: 2, Missed: 2, Waited: 1}) {
+		t.Errorf("counted %+v", got)
+	}
+
+	peer := there.peer(t)
+	peer.ShareMetadata = false
+	if err := there.cache.SetPeerOptions(t.Context(), peer); err != nil {
+		t.Fatal(err)
+	}
+	if _, found := here.service.Ask(t.Context(), "kind", "kept", 0); found {
+		t.Error("answered although sharing is off there")
 	}
 }

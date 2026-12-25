@@ -47,6 +47,7 @@ type Doer interface {
 type Cache interface {
 	Get(ctx context.Context, kind, externalID string) (metacache.Entry, error)
 	Set(ctx context.Context, kind, externalID string, entry metacache.Entry) error
+	Borrow(ctx context.Context, kind, externalID string, maxAge time.Duration) (metacache.Entry, bool, func())
 }
 
 // Number is one episode's place in one numbering; Absolute is zero when the numbering has none.
@@ -165,6 +166,12 @@ func (c Client) cached(ctx context.Context, kind, id, path string) (data json.Ra
 	if cacheErr == nil && c.clock.Since(entry.FetchedAt) < FreshFor {
 		data, err = unwrap([]byte(entry.Body))
 		return data, entry.FetchedAt, err
+	}
+	borrowed, found, done := c.cache.Borrow(ctx, kind, id, FreshFor)
+	defer done()
+	if found {
+		data, err = unwrap([]byte(borrowed.Body))
+		return data, borrowed.FetchedAt, err
 	}
 	body, err := c.fetchBody(ctx, path)
 	if err == nil {

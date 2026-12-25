@@ -32,6 +32,7 @@ type Cache struct {
 	store *store.Store
 	// Lookups counts what Get answered from the cache; optional.
 	Lookups *hitcount.Counter
+	share   Sharing
 }
 
 // New builds it over an open metadata store.

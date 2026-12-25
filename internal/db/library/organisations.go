@@ -330,7 +330,7 @@ func (o Organisations) SetWorkOrganisation(
 				return err
 			}
 		}
-		if err := queries.SetWorkField(ctx, librarydb.SetWorkFieldParams{
+		if err := writeWorkFields(ctx, queries, workID, librarydb.SetWorkFieldParams{
 			WorkID: workID, Field: role, Provider: askedProvider, Value: answer, FetchedAt: at.Unix(),
 		}); err != nil {
 			return err

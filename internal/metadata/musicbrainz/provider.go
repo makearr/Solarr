@@ -214,6 +214,15 @@ func (p Provider) Album(
 		group   ReleaseGroup
 		release Release
 	}
+	if !wantsFresh(ctx) {
+		_, group, groupDone := p.cache.Borrow(ctx, cacheKindReleaseGroup+r.tag, releaseGroupMBID, p.refreshAfter)
+		defer groupDone()
+		_, release, releaseDone := p.cache.Borrow(ctx, cacheKindRelease+r.tag, releaseMBID, p.refreshAfter)
+		defer releaseDone()
+		if rg, borrowed, ok := p.cached(ctx, r, releaseGroupMBID, releaseMBID); ok && (group || release) {
+			return rg, borrowed, nil
+		}
+	}
 	answer, answered, errs := firstAnswer(ctx, p, r, func(ctx context.Context, source Source) (album, error) {
 		rg, release, err := source.Album(ctx, releaseGroupMBID, releaseMBID)
 		return album{rg, release}, err

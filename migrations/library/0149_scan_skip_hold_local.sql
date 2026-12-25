@@ -674,11 +674,46 @@ WHEN EXISTS (SELECT 1 FROM work_external_id e WHERE e.work_id = OLD.id) BEGIN
     FROM work_external_id e WHERE e.work_id = OLD.id), 0, unixepoch() FROM change_seq c;
 END;
 
--- The order a person put the metadata providers in, per library, as the readers sort by it. Filled only while a library
--- is linked to a paired instance; empty leaves the newest value winning.
+-- The order a person put the metadata providers in, per library, kept here so that the readers can sort by it.
 CREATE TABLE provider_rank (
   provider    TEXT    NOT NULL,
   category_id INTEGER NOT NULL,
   rank        INTEGER NOT NULL,
   PRIMARY KEY (provider, category_id)
 ) WITHOUT ROWID;
+
+-- The place of a value's provider in that order, best of the libraries holding the work; 999999 is none. delivered is 0
+-- for a value the provider's last answer no longer held.
+ALTER TABLE work_field ADD COLUMN place INTEGER NOT NULL DEFAULT 999999;
+ALTER TABLE work_field ADD COLUMN delivered INTEGER NOT NULL DEFAULT 1;
+
+-- Where the pass that places the stored values again has come to; no row is no pass.
+CREATE TABLE provider_rank_pass (
+  id            INTEGER PRIMARY KEY CHECK (id = 1),
+  after_work_id INTEGER NOT NULL
+);
+
+CREATE VIEW work_field_place AS
+SELECT f.work_id, f.field, f.provider,
+       CASE WHEN f.delivered = 0 THEN 999999 ELSE COALESCE((SELECT MIN(r.rank) FROM provider_rank r WHERE r.provider = f.provider
+         AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = f.work_id AND d.category_id = r.category_id)), 999999) END AS place
+FROM work_field f;
+
+-- A work joining or leaving a library may move its values.
+CREATE TRIGGER place_item_insert AFTER INSERT ON desired_item
+WHEN NOT EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = NEW.work_id AND d.category_id = NEW.category_id AND d.id <> NEW.id) BEGIN
+  UPDATE work_field SET place = (SELECT v.place FROM work_field_place v WHERE v.work_id = work_field.work_id AND v.field = work_field.field AND v.provider = work_field.provider)
+  WHERE work_id = NEW.work_id;
+END;
+
+CREATE TRIGGER place_item_delete AFTER DELETE ON desired_item
+WHEN NOT EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = OLD.work_id AND d.category_id = OLD.category_id) BEGIN
+  UPDATE work_field SET place = (SELECT v.place FROM work_field_place v WHERE v.work_id = work_field.work_id AND v.field = work_field.field AND v.provider = work_field.provider)
+  WHERE work_id = OLD.work_id;
+END;
+
+CREATE TRIGGER place_item_move AFTER UPDATE OF category_id, work_id ON desired_item
+WHEN OLD.category_id <> NEW.category_id OR OLD.work_id <> NEW.work_id BEGIN
+  UPDATE work_field SET place = (SELECT v.place FROM work_field_place v WHERE v.work_id = work_field.work_id AND v.field = work_field.field AND v.provider = work_field.provider)
+  WHERE work_id IN (OLD.work_id, NEW.work_id);
+END;

@@ -535,6 +535,7 @@ type Querier interface {
 	// A work's items move to another library and take its profile; an item the target already has (a copy made before)
 	// is dropped from the source instead (plan 10-libraries L3).
 	DropWorkItemsTheTargetHas(ctx context.Context, arg DropWorkItemsTheTargetHasParams) error
+	EndProviderRankPass(ctx context.Context) error
 	// Primed so something dispatches the instant a slot frees (section 10.5).
 	EnqueueReady(ctx context.Context, arg EnqueueReadyParams) error
 	FillCategoryTagCounts(ctx context.Context) error
@@ -577,6 +578,8 @@ type Querier interface {
 	// Only a completed sweep moves the watermark and clears the cursor.
 	FinishScan(ctx context.Context, arg FinishScanParams) error
 	ForgetCategoryInImportUnits(ctx context.Context, categoryID sql.NullInt64) error
+	// A provider's fresh answer is about to be written: what it held before counts again only where the answer holds it.
+	ForgetDelivered(ctx context.Context, arg ForgetDeliveredParams) error
 	ForgetObjectsInAcquisitions(ctx context.Context, objectIds any) error
 	ForgetPathsInAcquisitions(ctx context.Context, pathIds any) error
 	ForgetSeedingAcquisition(ctx context.Context, acquisitionID int64) error
@@ -660,6 +663,7 @@ type Querier interface {
 	GetPlaybackSince(ctx context.Context, arg GetPlaybackSinceParams) (int64, error)
 	GetProbeFailureAttempts(ctx context.Context, mediaObjectID int64) (int64, error)
 	GetProbeFailureRaw(ctx context.Context, mediaObjectID int64) (string, error)
+	GetProviderRankPass(ctx context.Context) (int64, error)
 	GetReadingPosition(ctx context.Context, arg GetReadingPositionParams) (ReadingPosition, error)
 	GetRecommendation(ctx context.Context, id int64) (Recommendation, error)
 	GetRecommendationFeed(ctx context.Context, arg GetRecommendationFeedParams) (RecommendationFeed, error)
@@ -1191,6 +1195,7 @@ type Querier interface {
 	ListPersonIDsByExternalIDs(ctx context.Context, arg ListPersonIDsByExternalIDsParams) ([]ListPersonIDsByExternalIDsRow, error)
 	// The libraries holding a person's works, any role, by id.
 	ListPersonLibraryCategories(ctx context.Context, personID int64) ([]int64, error)
+	ListPlacedWorks(ctx context.Context, arg ListPlacedWorksParams) ([]int64, error)
 	ListPlaceholderEditions(ctx context.Context, arg ListPlaceholderEditionsParams) ([]Edition, error)
 	// The planner's facts for one page of items (section 9.1): the dirty set, or with dirty_only 0
 	// the paced sweep. Absent hunt columns read as zero.
@@ -1200,7 +1205,6 @@ type Querier interface {
 	ListPresentRelPathsInRoot(ctx context.Context, arg ListPresentRelPathsInRootParams) ([]ListPresentRelPathsInRootRow, error)
 	ListProfilesOfTag(ctx context.Context, tagID int64) ([]int64, error)
 	ListProviderRanks(ctx context.Context) ([]ProviderRank, error)
-	ListProviderRanksOfWork(ctx context.Context, workID int64) ([]ListProviderRanksOfWorkRow, error)
 	ListProvisionalImportUnits(ctx context.Context, sessionID int64) ([]ListProvisionalImportUnitsRow, error)
 	// Parts nothing holds on to: no file covers them, no event across series lists them, and no broadcast is shared through them.
 	ListPrunableWorkParts(ctx context.Context, workID int64) ([]ListPrunableWorkPartsRow, error)
@@ -1623,6 +1627,7 @@ type Querier interface {
 	MoveEditionToWork(ctx context.Context, arg MoveEditionToWorkParams) error
 	MoveImportSessionsToCategory(ctx context.Context, arg MoveImportSessionsToCategoryParams) error
 	MoveMoveJobsToCategory(ctx context.Context, arg MoveMoveJobsToCategoryParams) error
+	MoveProviderRankPass(ctx context.Context, afterWorkID int64) error
 	MoveRequestsToCategory(ctx context.Context, arg MoveRequestsToCategoryParams) error
 	MoveSubscriptionsToCategory(ctx context.Context, arg MoveSubscriptionsToCategoryParams) error
 	MoveTagAliases(ctx context.Context, arg MoveTagAliasesParams) error
@@ -1677,6 +1682,7 @@ type Querier interface {
 	// the JSON a work or person carries its pictures in. The needles are the address as JSON quotes it, with and without &.
 	PictureAddressHeld(ctx context.Context, arg PictureAddressHeldParams) (int64, error)
 	PinOffDefaultProfiles(ctx context.Context, arg PinOffDefaultProfilesParams) (int64, error)
+	PlaceWorkFields(ctx context.Context, workIds any) error
 	PresentPathsAtRootLevel(ctx context.Context, rootFolderID int64) ([]PresentPathsAtRootLevelRow, error)
 	// Direct and deeper children of a directory, by the (root_folder_id, rel_path) index range: prefix is "dir/" and
 	// prefix_end is "dir0" ('0' is the byte after '/').
@@ -1959,6 +1965,7 @@ type Querier interface {
 	SetWorkTitle(ctx context.Context, arg SetWorkTitleParams) error
 	SetWorkWriteDigest(ctx context.Context, arg SetWorkWriteDigestParams) error
 	StampPartGrace(ctx context.Context, arg StampPartGraceParams) (int64, error)
+	StartProviderRankPass(ctx context.Context) error
 	// A sweep that starts records only that it started: the watermark must not move
 	// until one finishes, or an interrupted scan would look complete.
 	StartScan(ctx context.Context, arg StartScanParams) error

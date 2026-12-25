@@ -72,3 +72,13 @@ type Detection struct {
 	At        time.Time
 	Libraries []RemoteLibrary
 }
+
+// CachedAnswer is a provider's answer as one instance passes it to another.
+type CachedAnswer struct {
+	Source    string
+	Body      string
+	FetchedAt time.Time
+}
+
+// ErrFetching says a peer is asking the provider for it right now.
+var ErrFetching = errors.New("instancelink: the peer is fetching it")

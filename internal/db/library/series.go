@@ -454,12 +454,15 @@ func writeSeriesMetadata(ctx context.Context, queries *librarydb.Queries, at tim
 		}
 	}
 
-	for _, field := range write.Fields {
-		if err := queries.SetWorkField(ctx, librarydb.SetWorkFieldParams{
-			WorkID: workID, Field: field.Field, Provider: field.Provider, Value: nullString(field.Value), FetchedAt: at.Unix(),
-		}); err != nil {
-			return fmt.Errorf("library: set field %s: %w", field.Field, err)
-		}
+	rows := make([]librarydb.SetWorkFieldParams, len(write.Fields))
+	for index, field := range write.Fields {
+		rows[index] = librarydb.SetWorkFieldParams{WorkID: workID, Field: field.Field, Provider: field.Provider, Value: nullString(field.Value), FetchedAt: at.Unix()}
+	}
+	if err := forgetDelivered(ctx, queries, workID, rows); err != nil {
+		return err
+	}
+	if err := writeWorkFields(ctx, queries, workID, rows...); err != nil {
+		return err
 	}
 	for _, date := range write.Dates {
 		if err := queries.SetWorkDate(ctx, librarydb.SetWorkDateParams{WorkID: workID, Kind: date.Kind, Date: date.Date, Source: date.Source}); err != nil {
@@ -876,7 +879,7 @@ func (s Series) SetDerivedField(ctx context.Context, at time.Time, workID int64,
 		if value == "" {
 			return queries.DeleteWorkFieldByProvider(ctx, librarydb.DeleteWorkFieldByProviderParams{WorkID: workID, Field: field, Provider: "merge"})
 		}
-		return queries.SetWorkField(ctx, librarydb.SetWorkFieldParams{
+		return writeWorkFields(ctx, queries, workID, librarydb.SetWorkFieldParams{
 			WorkID: workID, Field: field, Provider: "merge", Value: sql.NullString{String: value, Valid: true}, FetchedAt: at.Unix(),
 		})
 	})

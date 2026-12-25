@@ -62,9 +62,6 @@ func (s *Service) Self(ctx context.Context) (member instancelink.Member, canDown
 
 // Reshare splits the provider paces anew, after a change to who is paired, online or where.
 func (s *Service) Reshare(ctx context.Context) {
-	if s.config.Rank != nil {
-		s.config.Rank(ctx)
-	}
 	self, _ := s.Self(ctx)
 	var peers []Sharer
 	for _, peer := range s.snapshot().Peers() {

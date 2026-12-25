@@ -8981,6 +8981,13 @@ type FacetKind string
 // FavoriteSubject What a heart can be on; work_part is a song or an episode, organisation a studio or a network.
 type FavoriteSubject string
 
+// FederationCachedAnswer defines model for FederationCachedAnswer.
+type FederationCachedAnswer struct {
+	Body      string    `json:"body"`
+	FetchedAt time.Time `json:"fetched_at"`
+	Source    string    `json:"source"`
+}
+
 // FederationFileSample defines model for FederationFileSample.
 type FederationFileSample struct {
 	QuickHash string `json:"quick_hash"`
@@ -16859,6 +16866,12 @@ type AnswerFederationLinkParams struct {
 	XSolarrAnswerHeaders *string `json:"X-Solarr-Answer-Headers,omitempty"`
 }
 
+// GetFederationMetadataParams defines parameters for GetFederationMetadata.
+type GetFederationMetadataParams struct {
+	Kind string `form:"kind" json:"kind"`
+	Id   string `form:"id" json:"id"`
+}
+
 // RemuxFileParams defines parameters for RemuxFile.
 type RemuxFileParams struct {
 	// Start Where to begin, in seconds.
@@ -19486,6 +19499,9 @@ type ServerInterface interface {
 	// PollFederationLink Fetches the calls waiting for an instance that cannot be connected to; held open for up to 25 seconds.
 	// (POST /federation/link/poll)
 	PollFederationLink(w http.ResponseWriter, r *http.Request)
+	// GetFederationMetadata A provider's answer this instance keeps, so a paired one need not ask the provider again.
+	// (GET /federation/metadata)
+	GetFederationMetadata(w http.ResponseWriter, r *http.Request, params GetFederationMetadataParams)
 	// OfferFederationPairing Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands.
 	// (POST /federation/offer)
 	OfferFederationPairing(w http.ResponseWriter, r *http.Request)
@@ -21783,6 +21799,12 @@ func (_ Unimplemented) AnswerFederationLink(w http.ResponseWriter, r *http.Reque
 // PollFederationLink Fetches the calls waiting for an instance that cannot be connected to; held open for up to 25 seconds.
 // (POST /federation/link/poll)
 func (_ Unimplemented) PollFederationLink(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFederationMetadata A provider's answer this instance keeps, so a paired one need not ask the provider again.
+// (GET /federation/metadata)
+func (_ Unimplemented) GetFederationMetadata(w http.ResponseWriter, r *http.Request, params GetFederationMetadataParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28467,6 +28489,52 @@ func (siw *ServerInterfaceWrapper) PollFederationLink(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PollFederationLink(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFederationMetadata operation middleware
+func (siw *ServerInterfaceWrapper) GetFederationMetadata(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFederationMetadataParams
+
+	// ------------- Required query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "id", r.URL.Query(), &params.Id, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFederationMetadata(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42245,6 +42313,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers/{id}/disable", wrapper.DisablePeer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/metadata", wrapper.GetFederationMetadata)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/federation/libraries", wrapper.ListFederationLibraries)

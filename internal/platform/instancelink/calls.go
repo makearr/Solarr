@@ -2,11 +2,13 @@ package instancelink
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 
 	"github.com/makearr/Solarr/internal/api/apiclient/gen"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // Offer asks to pair, or asks where an offered pairing stands; it answers whether the other side has approved.
@@ -89,4 +91,29 @@ func (c *Client) LibrarySample(ctx context.Context, libraryID int64) ([]map[stri
 		return nil, fmt.Errorf("instancelink: sample: %w: status %d", ErrAnswer, answer.StatusCode())
 	}
 	return answer.JSON200.Works, nil
+}
+
+// Metadata asks for a provider's answer the peer keeps: ErrFetching while it is asking for it itself, false when it has
+// none.
+func (c *Client) Metadata(ctx context.Context, kind, externalID string) (CachedAnswer, bool, error) {
+	answer, err := c.api.GetFederationMetadataWithResponse(ctx, &gen.GetFederationMetadataParams{Kind: kind, Id: externalID})
+	if err != nil {
+		var status *httpx.StatusError
+		if errors.As(err, &status) && status.Status == http.StatusNotFound {
+			return CachedAnswer{}, false, nil
+		}
+		return CachedAnswer{}, false, fmt.Errorf("instancelink: metadata: %w", classify(err))
+	}
+	switch answer.StatusCode() {
+	case http.StatusOK:
+		if answer.JSON200 == nil {
+			break
+		}
+		return CachedAnswer{Source: answer.JSON200.Source, Body: answer.JSON200.Body, FetchedAt: answer.JSON200.FetchedAt}, true, nil
+	case http.StatusAccepted:
+		return CachedAnswer{}, false, ErrFetching
+	case http.StatusNotFound:
+		return CachedAnswer{}, false, nil
+	}
+	return CachedAnswer{}, false, fmt.Errorf("instancelink: metadata: %w: status %d", ErrAnswer, answer.StatusCode())
 }

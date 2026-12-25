@@ -840,6 +840,25 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /federation/metadata:
+    get:
+      operationId: getFederationMetadata
+      tags: [federation]
+      summary: A provider's answer this instance keeps, so a paired one need not ask the provider again.
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string } }
+        - { name: id, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationCachedAnswer" }
+        "202": { description: This instance is asking the provider for it now. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /federation/libraries:
     get:
       operationId: listFederationLibraries
@@ -16154,6 +16173,14 @@ components:
             name: { type: string }
             url: { type: string, description: "Where the offering instance is reached; empty when it cannot be." }
         key: { type: string, description: A federation key of the offering instance. }
+
+    FederationCachedAnswer:
+      type: object
+      required: [source, body, fetched_at]
+      properties:
+        source: { type: string }
+        body: { type: string }
+        fetched_at: { type: string, format: date-time }
 
     FederationFileSample:
       type: object

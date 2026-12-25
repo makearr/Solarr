@@ -266,18 +266,8 @@ func (w Works) Posters(ctx context.Context, workIDs []int64) (map[int64]string, 
 		for _, field := range fields {
 			byWork[field.WorkID] = append(byWork[field.WorkID], field)
 		}
-		ordered, err := reader.ListProviderRanks(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("library: provider ranks: %w", err)
-		}
 		for id, own := range byWork {
-			var ranks map[string]int64
-			if len(ordered) > 0 {
-				if ranks, err = providerRanks(ctx, reader, id); err != nil {
-					return nil, err
-				}
-			}
-			if poster, ok := picturesOf(own, ranks)["poster"]; ok {
+			if poster, ok := picturesOf(own)["poster"]; ok {
 				posters[id] = poster
 			}
 		}
@@ -287,23 +277,18 @@ func (w Works) Posters(ctx context.Context, workIDs []int64) (map[int64]string, 
 
 // Pictures answers a work's stored provider pictures, the first of each kind (poster, fanart, logo).
 func (w Works) Pictures(ctx context.Context, workID int64) (map[string]string, error) {
-	queries := librarydb.New(w.store.Read())
-	fields, err := queries.ListWorkFields(ctx, workID)
+	fields, err := librarydb.New(w.store.Read()).ListWorkFields(ctx, workID)
 	if err != nil {
 		return nil, fmt.Errorf("library: pictures of work %d: %w", workID, err)
 	}
-	ranks, err := providerRanks(ctx, queries, workID)
-	if err != nil {
-		return nil, err
-	}
-	return picturesOf(fields, ranks), nil
+	return picturesOf(fields), nil
 }
 
 // picturesOf reads the first picture of each kind from a work's merged "images" field.
-func picturesOf(fields []librarydb.WorkField, ranks map[string]int64) map[string]string {
+func picturesOf(fields []librarydb.WorkField) map[string]string {
 	pictures := map[string]string{}
 	var images []workImage
-	if raw := mergeFields(fields, ranks)["images"]; raw == "" || json.Unmarshal([]byte(raw), &images) != nil {
+	if raw := mergeFields(fields)["images"]; raw == "" || json.Unmarshal([]byte(raw), &images) != nil {
 		return pictures // A work with no pictures, or unreadable ones, shows none.
 	}
 	for _, image := range images {

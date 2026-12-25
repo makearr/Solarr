@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/makearr/Solarr/internal/metadata/metaresolve"
 )
 
 // SeriesImage is one picture of a series that a provider (or the user) holds.
@@ -18,7 +20,7 @@ type SeriesImage struct {
 func (r SeriesReader) Images(ctx context.Context, workID int64) ([]SeriesImage, error) {
 	rows, err := r.store.Read().QueryContext(ctx,
 		`SELECT provider, value FROM work_field WHERE work_id = ? AND field = 'images'
-ORDER BY CASE provider WHEN '__manual__' THEN 0 WHEN 'skyhook' THEN 1 WHEN 'tvmaze' THEN 2 ELSE 3 END, provider`, workID)
+ORDER BY `+metaresolve.OrderSQL("work_field"), workID)
 	if err != nil {
 		return nil, fmt.Errorf("library: series images: %w", err)
 	}

@@ -1823,7 +1823,7 @@ func (q *Queries) ListWorkExternalIDsOfWorks(ctx context.Context, workIds any) (
 }
 
 const listWorkFields = `-- name: ListWorkFields :many
-SELECT work_id, field, provider, value, fetched_at
+SELECT work_id, field, provider, value, fetched_at, place, delivered
 FROM work_field WHERE work_id = ? ORDER BY field, provider
 `
 
@@ -1842,6 +1842,8 @@ func (q *Queries) ListWorkFields(ctx context.Context, workID int64) ([]WorkField
 			&i.Provider,
 			&i.Value,
 			&i.FetchedAt,
+			&i.Place,
+			&i.Delivered,
 		); err != nil {
 			return nil, err
 		}
@@ -1857,7 +1859,7 @@ func (q *Queries) ListWorkFields(ctx context.Context, workID int64) ([]WorkField
 }
 
 const listWorkFieldsOf = `-- name: ListWorkFieldsOf :many
-SELECT work_id, field, provider, value, fetched_at
+SELECT work_id, field, provider, value, fetched_at, place, delivered
 FROM work_field WHERE work_id IN (SELECT value FROM json_each(?1)) ORDER BY work_id, field, provider
 `
 
@@ -1877,6 +1879,8 @@ func (q *Queries) ListWorkFieldsOf(ctx context.Context, ids any) ([]WorkField, e
 			&i.Provider,
 			&i.Value,
 			&i.FetchedAt,
+			&i.Place,
+			&i.Delivered,
 		); err != nil {
 			return nil, err
 		}
@@ -2590,7 +2594,8 @@ INSERT INTO work_field (work_id, field, provider, value, fetched_at)
 VALUES (?, ?, ?, ?, ?)
 ON CONFLICT (work_id, field, provider) DO UPDATE SET
   value = excluded.value,
-  fetched_at = excluded.fetched_at
+  fetched_at = excluded.fetched_at,
+  delivered = 1
 `
 
 type SetWorkFieldParams struct {
