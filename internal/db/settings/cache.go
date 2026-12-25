@@ -322,6 +322,9 @@ func (c *Cache) build(ctx context.Context) (*Snapshot, error) {
 	if snapshot.nodes, err = convertNodes(nodeRows); err != nil {
 		return nil, err
 	}
+	if err := c.loadPeers(ctx, snapshot); err != nil {
+		return nil, err
+	}
 	snapshot.localSources = localSources
 	snapshot.librarySettings = savedLibrarySettings
 	return snapshot, nil

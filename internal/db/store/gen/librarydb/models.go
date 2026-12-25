@@ -899,6 +899,15 @@ type PartCoverage struct {
 	Source         string
 }
 
+type PeerWork struct {
+	PeerID     int64
+	PeerWorkID int64
+	WorkID     sql.NullInt64
+	TheirSeq   int64
+	DeclinedAt sql.NullInt64
+	SyncedAt   int64
+}
+
 type Person struct {
 	ID             int64
 	Name           string
