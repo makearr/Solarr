@@ -949,6 +949,76 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /federation/libraries/{id}/changes:
+    get:
+      operationId: listFederationChanges
+      tags: [federation]
+      summary: The works of a library that changed after a place in the change log, oldest first, at most 200.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: after, in: query, required: false, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationChanges" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /federation/libraries/{id}/works:
+    post:
+      operationId: lookupFederationWorks
+      tags: [federation]
+      summary: What this instance knows of some works of a library.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FederationWorksRequest" }
+      responses:
+        "200":
+          description: The works; one that is gone is left out.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationWorks" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /federation/libraries/{id}/followed:
+    get:
+      operationId: listFederationFollowed
+      tags: [federation]
+      summary: The people followed in a library.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationFollowed" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /federation/libraries/{id}/notify:
+    post:
+      operationId: notifyFederationChange
+      tags: [federation]
+      summary: A hint that the caller's library of this id changed.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "204": { description: Taken. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /federation/libraries/{id}/sample:
     get:
       operationId: sampleFederationLibrary
@@ -983,6 +1053,18 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}/sync:
+    post:
+      operationId: syncPeer
+      tags: [peers]
+      summary: Starts a sync pass over the linked libraries now. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "202": { description: Queued. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
 
   /peers/{id}/detect:
     post:
@@ -16287,6 +16369,57 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/FederationHaveItem" } }
+    FederationChanges:
+      type: object
+      required: [works]
+      properties:
+        works: { type: array, items: { $ref: "#/components/schemas/FederationChange" } }
+    FederationChange:
+      type: object
+      required: [id, seq]
+      properties:
+        id: { type: integer, format: int64 }
+        seq: { type: integer, format: int64 }
+    FederationWorksRequest:
+      type: object
+      required: [ids]
+      properties:
+        ids: { type: array, maxItems: 200, items: { type: integer, format: int64 } }
+    FederationField:
+      type: object
+      required: [field, provider, fetched_at]
+      properties:
+        field: { type: string }
+        provider: { type: string }
+        value: { type: string }
+        fetched_at: { type: integer, format: int64 }
+    FederationWork:
+      type: object
+      required: [id, media_type, title, year, external_ids, monitored, fields, tags]
+      properties:
+        id: { type: integer, format: int64 }
+        media_type: { type: string }
+        title: { type: string }
+        year: { type: integer }
+        external_ids: { type: object, additionalProperties: { type: string } }
+        monitored: { type: boolean }
+        fields: { type: array, items: { $ref: "#/components/schemas/FederationField" } }
+        tags: { type: array, items: { type: string } }
+    FederationWorks:
+      type: object
+      required: [works]
+      properties:
+        works: { type: array, items: { $ref: "#/components/schemas/FederationWork" } }
+    FederationFollowed:
+      type: object
+      required: [people]
+      properties:
+        people: { type: array, items: { $ref: "#/components/schemas/FederationFollowedPerson" } }
+    FederationFollowedPerson:
+      type: object
+      required: [external_ids]
+      properties:
+        external_ids: { type: object, additionalProperties: { type: string } }
     FederationFileKey:
       type: object
       required: [size, quick_hash]

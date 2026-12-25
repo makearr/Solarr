@@ -182,7 +182,8 @@ type process struct {
 	toolsOnce sync.Once
 	tools     map[string]string
 	// federation is this instance's side of its pairings; nil until startServer builds it.
-	federation *federation.Service
+	federation  *federation.Service
+	peerNotices peerNotices
 	// sweeping is which node walks which root folder.
 	sweeping sync.Map
 	// transcoder converts files for the built-in player; detection runs at start.
@@ -1013,17 +1014,8 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			FS: p.fsys, Directory: p.config.Paths.BackupDir, ConfigPath: p.configPath,
 			Stores: []*store.Store{p.library, p.jobs, p.settings, p.statistics}, Staging: &p.backupStaging, Version: p.build.Version,
 		},
-		Restores: restorer{p: p},
-		WorkAdder: webhookWorkAdder{p: p, WorkAdder: workcatalog.WorkAdding{
-			Categories: settingsview.Categories{Cache: p.cache},
-			Adding:     workcatalog.MediaTypes{Registry: p.media}.AddingOf, AddKinds: workcatalog.MediaTypes{Registry: p.media}.AddKinds,
-			Describing: workcatalog.MediaTypes{Registry: p.media}.DescribingOf,
-			AfterAdd:   func(ctx context.Context) { p.requestCategoryCounts(ctx) },
-			Suggest:    p.suggester().ForCandidate,
-			Placement:  p.addPlacement(),
-			Forget:     library.NewRecommendations(p.library).ForgetExternalID,
-			Logger:     p.logger,
-		}},
+		Restores:  restorer{p: p},
+		WorkAdder: p.workAdding(),
 		ImportLists: acquire.ImportLists{
 			Service: p.importListService(), Forgetter: library.NewImportLists(p.library), Queue: p.queue,
 		},
@@ -1509,4 +1501,18 @@ func (p *process) categoryOfRoot(rootFolderID int64) int64 {
 		}
 	}
 	return 0
+}
+
+// workAdding is adding to a library as the API does it, and as a sync with a paired instance does.
+func (p *process) workAdding() webhookWorkAdder {
+	return webhookWorkAdder{p: p, WorkAdder: workcatalog.WorkAdding{
+		Categories: settingsview.Categories{Cache: p.cache},
+		Adding:     workcatalog.MediaTypes{Registry: p.media}.AddingOf, AddKinds: workcatalog.MediaTypes{Registry: p.media}.AddKinds,
+		Describing: workcatalog.MediaTypes{Registry: p.media}.DescribingOf,
+		AfterAdd:   func(ctx context.Context) { p.requestCategoryCounts(ctx) },
+		Suggest:    p.suggester().ForCandidate,
+		Placement:  p.addPlacement(),
+		Forget:     library.NewRecommendations(p.library).ForgetExternalID,
+		Logger:     p.logger,
+	}}
 }

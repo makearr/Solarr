@@ -219,6 +219,7 @@ type Querier interface {
 	CountOpenFromIndexer(ctx context.Context, indexerID sql.NullInt64) (int64, error)
 	// Everything not finished through one client: a delete or a change of address would orphan these (DEL-1).
 	CountOpenOnDownloader(ctx context.Context, downloaderID int64) (int64, error)
+	CountPeerFollowed(ctx context.Context, arg CountPeerFollowedParams) (int64, error)
 	// A person added this album (Discover, the add dialog), rather than a scan or an artist's expansion.
 	CountPersonAddedItems(ctx context.Context, workID int64) (int64, error)
 	// kind='unknown' is the cross-media-type placeholder marker an Identifier chain
@@ -240,6 +241,7 @@ type Querier interface {
 	CountQueuedOnDownloader(ctx context.Context, downloaderID int64) (int64, error)
 	CountRecommendationAutoAddsSince(ctx context.Context, arg CountRecommendationAutoAddsSinceParams) (int64, error)
 	CountRecycleBin(ctx context.Context) (int64, error)
+	CountRemovedByPerson(ctx context.Context, arg CountRemovedByPersonParams) (int64, error)
 	CountRootIdentificationQueue(ctx context.Context, rootFolderID int64) (int64, error)
 	// What still names a settings row, asked before the settings row is deleted. Settings cannot see these tables.
 	CountRootRecycleEntries(ctx context.Context, rootFolderID sql.NullInt64) (int64, error)
@@ -351,6 +353,8 @@ type Querier interface {
 	// two admins, or a retried request -- reports that nothing changed rather than
 	// silently overwriting who decided it and when.
 	DecideRequest(ctx context.Context, arg DecideRequestParams) (int64, error)
+	// A person who removes a work keeps paired instances from bringing it back.
+	DeclinePeerWork(ctx context.Context, arg DeclinePeerWorkParams) error
 	DeleteAcquisitionMissing(ctx context.Context, acquisitionID int64) error
 	DeleteAcquisitionStall(ctx context.Context, acquisitionID int64) error
 	DeleteAllProbeFailures(ctx context.Context) (int64, error)
@@ -411,6 +415,7 @@ type Querier interface {
 	DeleteOldMoveJobs(ctx context.Context, arg DeleteOldMoveJobsParams) (int64, error)
 	DeleteOrphanRecommendations(ctx context.Context, arg DeleteOrphanRecommendationsParams) error
 	DeletePeerFetchesOfPeer(ctx context.Context, peerID int64) error
+	DeletePeerFollowedOfPeer(ctx context.Context, peerID int64) error
 	DeletePeerWait(ctx context.Context, desiredItemID int64) error
 	DeletePeerWaitsOfPeer(ctx context.Context, peerID int64) error
 	// What the library keeps about paired instances.
@@ -657,6 +662,7 @@ type Querier interface {
 	GetPack(ctx context.Context, id int64) (Pack, error)
 	GetPathByLocation(ctx context.Context, arg GetPathByLocationParams) (LibraryPath, error)
 	GetPeerWait(ctx context.Context, desiredItemID int64) (PeerWait, error)
+	GetPeerWork(ctx context.Context, arg GetPeerWorkParams) (GetPeerWorkRow, error)
 	GetPerson(ctx context.Context, id int64) (Person, error)
 	GetPersonArtistMBID(ctx context.Context, personID int64) (string, error)
 	GetPersonByExternalID(ctx context.Context, arg GetPersonByExternalIDParams) (Person, error)
@@ -883,6 +889,7 @@ type Querier interface {
 	ListCategoryPartVideoHashes(ctx context.Context, arg ListCategoryPartVideoHashesParams) ([]ListCategoryPartVideoHashesRow, error)
 	// Certifications written before their age was read, a page at a time.
 	ListCertificationsWithoutAge(ctx context.Context, limit int64) ([]ListCertificationsWithoutAgeRow, error)
+	ListChangedWorks(ctx context.Context, arg ListChangedWorksParams) ([]WorkChange, error)
 	// Who plays whom in each work of a media type, once per work: a character two series share makes them one family.
 	ListCharacterCreditsOfType(ctx context.Context, mediaType string) ([]ListCharacterCreditsOfTypeRow, error)
 	// Genres stored before they were tags, a page of works at a time.
@@ -994,6 +1001,7 @@ type Querier interface {
 	ListFindingsByBatch(ctx context.Context, arg ListFindingsByBatchParams) ([]Finding, error)
 	// The episode titles of the files a folder already holds, by path, for telling an episode's title from one shared by several files.
 	ListFolderFileTitles(ctx context.Context, arg ListFolderFileTitlesParams) ([]ListFolderFileTitlesRow, error)
+	ListFollowedPeople(ctx context.Context, categoryID sql.NullInt64) ([]ListFollowedPeopleRow, error)
 	// The forgotten ids of a person, with who holds each now.
 	ListForgottenPersonIDs(ctx context.Context, personID int64) ([]ListForgottenPersonIDsRow, error)
 	// Episodes of the series in a franchise of two or more series of a library, to find the events that run across them.
@@ -1293,6 +1301,8 @@ type Querier interface {
 	ListSessionsWithUnplacedCommits(ctx context.Context, arg ListSessionsWithUnplacedCommitsParams) ([]int64, error)
 	// Every live path of every media object that lives at more than one place; roots are filtered in Go.
 	ListSharedObjectPaths(ctx context.Context) ([]ListSharedObjectPathsRow, error)
+	// The works of the ids that the library holds, with whether any of their items there is monitored.
+	ListSharedWorks(ctx context.Context, arg ListSharedWorksParams) ([]ListSharedWorksRow, error)
 	// Files whose probe predates what the probe now reads of every file (below_version), read once more, and those that kept
 	// a three-letter language before languages_version turned them into two letters.
 	ListStaleProbes(ctx context.Context, arg ListStaleProbesParams) ([]ListStaleProbesRow, error)
@@ -1407,6 +1417,7 @@ type Querier interface {
 	ListUnverifiedWorkFilePairs(ctx context.Context, mediaObjectIds any) ([]ListUnverifiedWorkFilePairsRow, error)
 	// Monitored albums below their library's cutoff: what the Cutoff Unmet search walks.
 	ListUpgradableDesiredItems(ctx context.Context, arg ListUpgradableDesiredItemsParams) ([]ListUpgradableDesiredItemsRow, error)
+	ListUserTagNamesOfWorks(ctx context.Context, ids any) ([]ListUserTagNamesOfWorksRow, error)
 	// The paths a full sweep that started at before would mark missing, for the guard over one folder's share of them.
 	ListVanishingPaths(ctx context.Context, arg ListVanishingPathsParams) ([]string, error)
 	// What the duplicate screens show of videos: their measured facts and the work each belongs to. ids is a JSON array of media object ids.
@@ -1467,6 +1478,7 @@ type Querier interface {
 	ListWorkIDsOfTypeByExternalIDs(ctx context.Context, arg ListWorkIDsOfTypeByExternalIDsParams) ([]ListWorkIDsOfTypeByExternalIDsRow, error)
 	// A work's provider pictures, a person's own choice first.
 	ListWorkImageFields(ctx context.Context, workID int64) ([]sql.NullString, error)
+	ListWorkItemsInLibrary(ctx context.Context, arg ListWorkItemsInLibraryParams) ([]int64, error)
 	// A removal a person made: one row per library the work is taken out of, before its wanted items go.
 	ListWorkLibraries(ctx context.Context, workID int64) ([]int64, error)
 	// Merges into a work that were not undone, newest first.
@@ -1616,6 +1628,7 @@ type Querier interface {
 	MergeWorkRequests(ctx context.Context, arg MergeWorkRequestsParams) error
 	MergeWorkRootFolders(ctx context.Context, arg MergeWorkRootFoldersParams) error
 	MergeWorkTags(ctx context.Context, arg MergeWorkTagsParams) error
+	MonitorWorkInLibrary(ctx context.Context, arg MonitorWorkInLibraryParams) error
 	MoveAcquisitionsToItem(ctx context.Context, arg MoveAcquisitionsToItemParams) error
 	// A merge deletes the row the link names; the *Arr item is what took its place.
 	MoveArrLinks(ctx context.Context, arg MoveArrLinksParams) error
@@ -1652,6 +1665,7 @@ type Querier interface {
 	// are attached to it and still await identification (D6).
 	MoveUnidentifiedWithPath(ctx context.Context, arg MoveUnidentifiedWithPathParams) error
 	MoveWorkItemsToCategory(ctx context.Context, arg MoveWorkItemsToCategoryParams) (int64, error)
+	NewestChange(ctx context.Context, categoryID int64) (int64, error)
 	NextCategoryItemIDs(ctx context.Context, arg NextCategoryItemIDsParams) ([]int64, error)
 	NextChangeSeq(ctx context.Context) (int64, error)
 	// newest_release.
@@ -1929,7 +1943,9 @@ type Querier interface {
 	SetOshash(ctx context.Context, arg SetOshashParams) error
 	SetPartRef(ctx context.Context, arg SetPartRefParams) error
 	SetPeerFetchState(ctx context.Context, arg SetPeerFetchStateParams) error
+	SetPeerFollowed(ctx context.Context, arg SetPeerFollowedParams) error
 	SetPeerWait(ctx context.Context, arg SetPeerWaitParams) error
+	SetPeerWork(ctx context.Context, arg SetPeerWorkParams) error
 	SetPersonBiography(ctx context.Context, arg SetPersonBiographyParams) error
 	SetPersonGender(ctx context.Context, arg SetPersonGenderParams) error
 	SetPersonImageAddress(ctx context.Context, arg SetPersonImageAddressParams) error

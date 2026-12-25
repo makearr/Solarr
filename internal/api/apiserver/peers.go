@@ -34,6 +34,10 @@ type Federation interface {
 	Answer(ctx context.Context, kind, externalID string) (answer instancelink.CachedAnswer, found, fetching bool)
 	Facts(ctx context.Context, keys []instancelink.FileKey, rootFolderIDs []int64) ([]instancelink.FileFact, error)
 	Having(ctx context.Context, items []instancelink.Item, categoryIDs []int64) ([]instancelink.Having, error)
+	Changes(ctx context.Context, categoryID, after int64) ([]instancelink.ChangedWork, error)
+	Works(ctx context.Context, categoryID int64, ids []int64) ([]instancelink.Work, error)
+	Followed(ctx context.Context, categoryID int64) ([]instancelink.Followed, error)
+	Notified(peerID int64)
 }
 
 const maxPeerBody = 64 << 10

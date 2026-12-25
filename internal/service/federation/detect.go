@@ -32,6 +32,9 @@ type Catalog interface {
 	Facts(ctx context.Context, keys []instancelink.FileKey, rootFolderIDs []int64) ([]instancelink.FileFact, error)
 	// Having answers one item from these libraries, with the ids of the wanted items it is here.
 	Having(ctx context.Context, item instancelink.Item, categoryIDs []int64) (instancelink.Having, []int64, error)
+	Changes(ctx context.Context, categoryID, after int64) ([]instancelink.ChangedWork, error)
+	Works(ctx context.Context, categoryID int64, ids []int64) ([]instancelink.Work, error)
+	Followed(ctx context.Context, categoryID int64) ([]instancelink.Followed, error)
 }
 
 // Libraries describes these libraries to a paired instance.

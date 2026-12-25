@@ -85,6 +85,20 @@ both started the same one at the same moment, the instance whose id sorts lower 
 
 An instance that is off or slow is not waited for. A search you start yourself is never held back.
 
+## Keeping linked libraries in step
+
+A link that pulls (`pull` or `both`) reads the other library's changes: on the other side's hint, hourly (task "Sync with paired
+instances") and on request, and once a week from the start again. Only this instance is changed, and not at all while it
+takes no changes from others.
+
+- A work both hold (by any provider id of the same media type) takes the other side's newer values and its own tags, and is
+  monitored here once it becomes monitored there. Nothing is removed. Where several works here fit, it is left alone.
+- A work only the other side holds is added, without a search, through the library's first metadata provider that knows it.
+- A work a person removed here stays removed until a person adds it again.
+- People followed there are followed here once (music artists, performers); an unfollow here stays.
+- Files: `all` takes every file the other side has and this one lacks, `wanted` only what is being hunted anyway, `none` no file.
+- Not synced: whether single parts (episodes, albums, tracks) are monitored.
+
 ## Taking a file from another instance
 
 When an instance that shares files already has what a wanted item lacks, Solarr takes it from there instead of

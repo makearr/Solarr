@@ -48,6 +48,10 @@ type Remote interface {
 	Preview(ctx context.Context, mediaObjectID int64, kind string) ([]byte, string, bool, error)
 	Have(ctx context.Context, items []instancelink.Item) ([]instancelink.Having, error)
 	File(ctx context.Context, mediaObjectID, from int64) (instancelink.Incoming, error)
+	Changes(ctx context.Context, libraryID, after int64) ([]instancelink.ChangedWork, error)
+	Works(ctx context.Context, libraryID int64, ids []int64) ([]instancelink.Work, error)
+	Followed(ctx context.Context, libraryID int64) ([]instancelink.Followed, error)
+	Notify(ctx context.Context, libraryID int64) error
 }
 
 // Dialing is one way to reach a peer.
@@ -80,6 +84,8 @@ type Config struct {
 	Divide      func(map[string]int)
 	// Answers reads the metadata cache for a peer's question.
 	Answers func(ctx context.Context, kind, externalID string) (instancelink.CachedAnswer, bool)
+	// Notified is told when a peer says one of its libraries changed.
+	Notified func(peerID int64)
 	// Catalog is the library database as pairing needs it; FS and Hash look a peer's files up here.
 	Catalog Catalog
 	FS      fsx.FS
@@ -100,6 +106,7 @@ type Service struct {
 	// fetching counts the provider requests in flight by key, and borrowed what peers answered of this instance's questions.
 	fetching map[string]int
 	claimed  claims
+	reports  syncReports
 	// paces holds each peer's transfers to its speed limit.
 	paces    map[int64]*boundedio.Pace
 	borrowed map[int64]Borrowing

@@ -448,3 +448,108 @@ func (s *Server) GetFederationFile(w http.ResponseWriter, r *http.Request, id in
 	}
 	s.serveLibraryFile(w, r, id, access)
 }
+
+// accessibleShared is a paired instance's request about one library its key may read.
+func (s *Server) accessibleShared(w http.ResponseWriter, r *http.Request, id int64) bool {
+	if _, ok := s.pairedAccess(w, r); !ok {
+		return false
+	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return false
+	}
+	if _, err := access.Category(id, settings.PermissionRead); err != nil {
+		writeError(w, s.logger, err)
+		return false
+	}
+	return true
+}
+
+// ListFederationChanges says which works of a library changed after a place in the change log.
+func (s *Server) ListFederationChanges(w http.ResponseWriter, r *http.Request, id int64, params gen.ListFederationChangesParams) {
+	if !s.accessibleShared(w, r, id) {
+		return
+	}
+	after := int64(0)
+	if params.After != nil {
+		after = *params.After
+	}
+	changed, err := s.federation.Changes(r.Context(), id, after)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	answer := gen.FederationChanges{Works: []gen.FederationChange{}}
+	for _, one := range changed {
+		answer.Works = append(answer.Works, gen.FederationChange{Id: one.ID, Seq: one.Seq})
+	}
+	writeJSON(w, s.logger, http.StatusOK, answer)
+}
+
+// LookupFederationWorks says what is known here of some works of a library.
+func (s *Server) LookupFederationWorks(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.accessibleShared(w, r, id) {
+		return
+	}
+	var body gen.FederationWorksRequest
+	if !s.decodeBody(w, r, maxPeerBody, &body, "expected a JSON object with ids") {
+		return
+	}
+	if len(body.Ids) > 200 {
+		s.badRequest(w, "at most 200 works at once")
+		return
+	}
+	works, err := s.federation.Works(r.Context(), id, body.Ids)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	answer := gen.FederationWorks{Works: []gen.FederationWork{}}
+	for _, work := range works {
+		view := gen.FederationWork{Id: work.ID, MediaType: work.MediaType, Title: work.Title, Year: work.Year, ExternalIds: work.ExternalIDs,
+			Monitored: work.Monitored, Fields: []gen.FederationField{}, Tags: append([]string{}, work.Tags...)}
+		for _, field := range work.Fields {
+			view.Fields = append(view.Fields, gen.FederationField{Field: field.Field, Provider: field.Provider, Value: field.Value, FetchedAt: field.FetchedAt})
+		}
+		answer.Works = append(answer.Works, view)
+	}
+	writeJSON(w, s.logger, http.StatusOK, answer)
+}
+
+// ListFederationFollowed says whom this instance follows in a library.
+func (s *Server) ListFederationFollowed(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.accessibleShared(w, r, id) {
+		return
+	}
+	people, err := s.federation.Followed(r.Context(), id)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	answer := gen.FederationFollowed{People: []gen.FederationFollowedPerson{}}
+	for _, one := range people {
+		answer.People = append(answer.People, gen.FederationFollowedPerson{ExternalIds: one.ExternalIDs})
+	}
+	writeJSON(w, s.logger, http.StatusOK, answer)
+}
+
+// NotifyFederationChange takes a hint that a library of the caller changed.
+func (s *Server) NotifyFederationChange(w http.ResponseWriter, r *http.Request, _ int64) {
+	peer, ok := s.pairedAccess(w, r)
+	if !ok {
+		return
+	}
+	s.federation.Notified(peer.ID)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// SyncPeer starts a sync pass now. Administrator only.
+func (s *Server) SyncPeer(w http.ResponseWriter, r *http.Request, id int64) {
+	federation, ok := s.accessiblePeer(w, r, id)
+	if !ok {
+		return
+	}
+	federation.Notified(id)
+	w.WriteHeader(http.StatusAccepted)
+}

@@ -11,7 +11,7 @@ import { PathPicker, useRecentPaths } from "./PathPicker";
 import { SettingRow, Switch } from "./SettingsCard";
 
 type ImportSession = components["schemas"]["ImportSession"];
-type ImportOrigin = ImportSession["origin"];
+type ImportOrigin = Exclude<ImportSession["origin"], "peer">;
 const ORIGINS: readonly { id: ImportOrigin; label: string }[] = [
   { id: "manual", label: t("importInspect.mode.manual") },
   { id: "watched", label: t("importInspect.mode.watched") },

@@ -65,6 +65,11 @@ func (p *process) newFederation() *federation.Service {
 			}
 			return instancelink.CachedAnswer{Source: entry.Source, Body: entry.Body, FetchedAt: entry.FetchedAt}, true
 		},
+		Notified: func(int64) {
+			if _, err := p.enqueuePeerSync(context.Background()); err != nil {
+				p.logger.Debug("sync pass not queued", slog.Any("error", err))
+			}
+		},
 		Catalog:     federationCatalog{library.NewPeers(p.library), library.NewAcquisitions(p.library)},
 		FS:          p.fsys,
 		Hash:        library.QuickHash,
@@ -156,6 +161,7 @@ type federationPresenceJob struct{ p *process }
 
 func (j federationPresenceJob) Run(ctx context.Context, _ jobs.Job) error {
 	j.p.federation.Presence(ctx)
+	j.p.tellPeers(ctx)
 	return j.p.finishPeerFetches(ctx)
 }
 
@@ -168,6 +174,10 @@ func (p *process) registerFederationJobs(registry *jobs.Registry, executor *jobs
 		return err
 	}
 	executor.Handle(peerFetchJobType, peerFetchJob{p: p})
+	if err := registry.Register(peerSyncDefinition); err != nil {
+		return err
+	}
+	executor.Handle(peerSyncJobType, peerSyncJob{p: p})
 	return nil
 }
 

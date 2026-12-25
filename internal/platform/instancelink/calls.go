@@ -217,3 +217,67 @@ func (c *Client) File(ctx context.Context, mediaObjectID, from int64) (Incoming,
 	}
 	return Incoming{Body: response.Body, Size: size, QuickHash: response.Header.Get("X-Solarr-Quick-Hash")}, nil
 }
+
+// Changes asks which works of one of its libraries changed after a place in its change log, oldest first.
+func (c *Client) Changes(ctx context.Context, libraryID, after int64) ([]ChangedWork, error) {
+	answer, err := c.api.ListFederationChangesWithResponse(ctx, libraryID, &gen.ListFederationChangesParams{After: &after})
+	if err != nil {
+		return nil, fmt.Errorf("instancelink: changes: %w", classify(err))
+	}
+	if answer.JSON200 == nil {
+		return nil, fmt.Errorf("instancelink: changes: %w: status %d", ErrAnswer, answer.StatusCode())
+	}
+	changed := make([]ChangedWork, len(answer.JSON200.Works))
+	for at, one := range answer.JSON200.Works {
+		changed[at] = ChangedWork{ID: one.Id, Seq: one.Seq}
+	}
+	return changed, nil
+}
+
+// Works asks for what it knows of some works of one of its libraries.
+func (c *Client) Works(ctx context.Context, libraryID int64, ids []int64) ([]Work, error) {
+	answer, err := c.api.LookupFederationWorksWithResponse(ctx, libraryID, gen.FederationWorksRequest{Ids: ids})
+	if err != nil {
+		return nil, fmt.Errorf("instancelink: works: %w", classify(err))
+	}
+	if answer.JSON200 == nil {
+		return nil, fmt.Errorf("instancelink: works: %w: status %d", ErrAnswer, answer.StatusCode())
+	}
+	works := make([]Work, len(answer.JSON200.Works))
+	for at, one := range answer.JSON200.Works {
+		work := Work{ID: one.Id, MediaType: one.MediaType, Title: one.Title, Year: one.Year, ExternalIDs: one.ExternalIds, Monitored: one.Monitored, Tags: one.Tags}
+		for _, field := range one.Fields {
+			work.Fields = append(work.Fields, Field{Field: field.Field, Provider: field.Provider, Value: field.Value, FetchedAt: field.FetchedAt})
+		}
+		works[at] = work
+	}
+	return works, nil
+}
+
+// Followed asks whom it follows in one of its libraries.
+func (c *Client) Followed(ctx context.Context, libraryID int64) ([]Followed, error) {
+	answer, err := c.api.ListFederationFollowedWithResponse(ctx, libraryID)
+	if err != nil {
+		return nil, fmt.Errorf("instancelink: followed: %w", classify(err))
+	}
+	if answer.JSON200 == nil {
+		return nil, fmt.Errorf("instancelink: followed: %w: status %d", ErrAnswer, answer.StatusCode())
+	}
+	followed := make([]Followed, len(answer.JSON200.People))
+	for at, one := range answer.JSON200.People {
+		followed[at] = Followed{ExternalIDs: one.ExternalIds}
+	}
+	return followed, nil
+}
+
+// Notify hints that one of this instance's libraries changed; correctness comes from the other side's own pass.
+func (c *Client) Notify(ctx context.Context, libraryID int64) error {
+	answer, err := c.api.NotifyFederationChangeWithResponse(ctx, libraryID)
+	if err != nil {
+		return fmt.Errorf("instancelink: notify: %w", classify(err))
+	}
+	if answer.StatusCode() != http.StatusNoContent {
+		return fmt.Errorf("instancelink: notify: %w: status %d", ErrAnswer, answer.StatusCode())
+	}
+	return nil
+}

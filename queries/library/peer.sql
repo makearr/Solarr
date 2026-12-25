@@ -83,3 +83,65 @@ UPDATE peer_fetch SET state = sqlc.arg(state), attempts = attempts + sqlc.arg(tr
 
 -- name: DeletePeerFetchesOfPeer :exec
 DELETE FROM peer_fetch WHERE peer_id = ? AND state IN ('wanted', 'importing');
+
+-- name: ListChangedWorks :many
+SELECT c.work_id, c.seq FROM work_change c
+WHERE c.seq > sqlc.arg(after)
+  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = c.work_id AND d.category_id = sqlc.arg(category_id))
+ORDER BY c.seq LIMIT sqlc.arg(page);
+
+-- The works of the ids that the library holds, with whether any of their items there is monitored.
+-- name: ListSharedWorks :many
+SELECT w.id, w.media_type, w.canonical_title, w.year, CAST(MAX(d.monitored) AS INTEGER) AS monitored
+FROM work w JOIN desired_item d ON d.work_id = w.id
+WHERE d.category_id = sqlc.arg(category_id) AND w.id IN (SELECT value FROM json_each(sqlc.arg(ids)))
+GROUP BY w.id ORDER BY w.id;
+
+-- name: ListUserTagNamesOfWorks :many
+SELECT a.subject_id, t.name FROM tag_assignment a JOIN tag t ON t.id = a.tag_id
+WHERE a.subject_type = 'work' AND a.source = 'user' AND a.subject_id IN (SELECT value FROM json_each(sqlc.arg(ids)))
+ORDER BY a.subject_id, t.name;
+
+-- name: ListFollowedPeople :many
+SELECT DISTINCT e.person_id, e.provider, e.external_id FROM subscription s
+JOIN person_external_id e ON e.person_id = s.subject_id
+WHERE s.subject_type = 'person' AND s.enabled = 1 AND s.category_id = sqlc.arg(category_id)
+ORDER BY e.person_id, e.provider;
+
+-- name: GetPeerWork :one
+SELECT work_id, their_seq, declined_at, their_monitored FROM peer_work WHERE peer_id = ? AND peer_work_id = ?;
+
+-- name: SetPeerWork :exec
+INSERT INTO peer_work (peer_id, peer_work_id, work_id, their_seq, declined_at, synced_at, their_monitored)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (peer_id, peer_work_id) DO UPDATE SET
+  work_id = excluded.work_id, their_seq = excluded.their_seq, declined_at = excluded.declined_at,
+  synced_at = excluded.synced_at, their_monitored = excluded.their_monitored;
+
+-- A person who removes a work keeps paired instances from bringing it back.
+-- name: DeclinePeerWork :exec
+UPDATE peer_work SET declined_at = sqlc.arg(at) WHERE work_id = sqlc.arg(work_id);
+
+-- name: MonitorWorkInLibrary :exec
+UPDATE desired_item SET monitored = 1, dirty = 1 WHERE work_id = sqlc.arg(work_id) AND category_id = sqlc.arg(category_id) AND monitored = 0;
+
+-- name: ListWorkItemsInLibrary :many
+SELECT id FROM desired_item WHERE work_id = sqlc.arg(work_id) AND category_id = sqlc.arg(category_id) ORDER BY id;
+
+-- name: NewestChange :one
+SELECT CAST(COALESCE(MAX(c.seq), 0) AS INTEGER) FROM work_change c
+WHERE EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = c.work_id AND d.category_id = sqlc.arg(category_id));
+
+-- name: CountPeerFollowed :one
+SELECT COUNT(*) FROM peer_followed WHERE peer_id = ? AND category_id = ? AND provider = ? AND external_id = ?;
+
+-- name: SetPeerFollowed :exec
+INSERT INTO peer_followed (peer_id, category_id, provider, external_id) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING;
+
+-- name: DeletePeerFollowedOfPeer :exec
+DELETE FROM peer_followed WHERE peer_id = ?;
+
+-- name: CountRemovedByPerson :one
+SELECT COUNT(*) FROM work_gone g, json_each(g.external_ids_json) e
+WHERE g.by_person = 1 AND g.category_id = sqlc.arg(category_id)
+  AND json_extract(e.value, '$.provider') = CAST(sqlc.arg(provider) AS TEXT) AND json_extract(e.value, '$.id') = CAST(sqlc.arg(external_id) AS TEXT);

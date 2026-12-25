@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
@@ -127,6 +128,12 @@ func (h peerHunt) fetch(ctx context.Context, itemID int64, answers []federation.
 	for _, file := range own {
 		parts = append(parts, file.Parts...)
 	}
+	// A pair that takes no files is not fetched from, though its download still counts.
+	answers = slices.DeleteFunc(slices.Clone(answers), func(answer federation.PeerHaving) bool {
+		return slices.ContainsFunc(h.p.cache.Snapshot().PeerLibraries(), func(link settings.PeerLibrary) bool {
+			return link.PeerID == answer.PeerID && link.CategoryID == item.CategoryID && link.Files == settings.PeerFilesNone
+		})
+	})
 	peer, files := federation.Choose(answers, len(own), parts, func(key instancelink.FileKey) bool { return tried[key] })
 	if len(files) == 0 {
 		return 0, false, nil

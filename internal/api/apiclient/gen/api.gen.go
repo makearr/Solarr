@@ -253,6 +253,17 @@ type FederationCachedAnswer struct {
 	Source    string    `json:"source"`
 }
 
+// FederationChange defines model for FederationChange.
+type FederationChange struct {
+	Id  int64 `json:"id"`
+	Seq int64 `json:"seq"`
+}
+
+// FederationChanges defines model for FederationChanges.
+type FederationChanges struct {
+	Works []FederationChange `json:"works"`
+}
+
 // FederationFact defines model for FederationFact.
 type FederationFact struct {
 	Fingerprint        *[]byte `json:"fingerprint,omitempty"`
@@ -281,6 +292,14 @@ type FederationFactsRequest struct {
 	Files []FederationFileKey `json:"files"`
 }
 
+// FederationField defines model for FederationField.
+type FederationField struct {
+	FetchedAt int64   `json:"fetched_at"`
+	Field     string  `json:"field"`
+	Provider  string  `json:"provider"`
+	Value     *string `json:"value,omitempty"`
+}
+
 // FederationFileKey defines model for FederationFileKey.
 type FederationFileKey struct {
 	QuickHash string `json:"quick_hash"`
@@ -292,6 +311,16 @@ type FederationFileSample struct {
 	QuickHash string `json:"quick_hash"`
 	RelPath   string `json:"rel_path"`
 	SizeBytes int64  `json:"size_bytes"`
+}
+
+// FederationFollowed defines model for FederationFollowed.
+type FederationFollowed struct {
+	People []FederationFollowedPerson `json:"people"`
+}
+
+// FederationFollowedPerson defines model for FederationFollowedPerson.
+type FederationFollowedPerson struct {
+	ExternalIds map[string]string `json:"external_ids"`
 }
 
 // FederationHave defines model for FederationHave.
@@ -404,6 +433,28 @@ type FederationRoot struct {
 type FederationSample struct {
 	// Works Per work its external ids by provider.
 	Works []map[string]string `json:"works"`
+}
+
+// FederationWork defines model for FederationWork.
+type FederationWork struct {
+	ExternalIds map[string]string `json:"external_ids"`
+	Fields      []FederationField `json:"fields"`
+	Id          int64             `json:"id"`
+	MediaType   string            `json:"media_type"`
+	Monitored   bool              `json:"monitored"`
+	Tags        []string          `json:"tags"`
+	Title       string            `json:"title"`
+	Year        int               `json:"year"`
+}
+
+// FederationWorks defines model for FederationWorks.
+type FederationWorks struct {
+	Works []FederationWork `json:"works"`
+}
+
+// FederationWorksRequest defines model for FederationWorksRequest.
+type FederationWorksRequest struct {
+	Ids []int64 `json:"ids"`
 }
 
 // Library A category as a navigation root (ADR-54): its declared entity levels replace the old flat works/files pair -- see LibraryLevel.
@@ -643,6 +694,11 @@ type SearchGroup = string
 // SearchPart defines model for SearchPart.
 type SearchPart = int64
 
+// ListFederationChangesParams defines parameters for ListFederationChanges.
+type ListFederationChangesParams struct {
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+}
+
 // AnswerFederationLinkParams defines parameters for AnswerFederationLink.
 type AnswerFederationLinkParams struct {
 	Status               int     `form:"status" json:"status"`
@@ -669,6 +725,9 @@ type LookupFederationFactsJSONRequestBody = FederationFactsRequest
 
 // LookupFederationHaveJSONRequestBody defines body for LookupFederationHave for application/json ContentType.
 type LookupFederationHaveJSONRequestBody = FederationHaveRequest
+
+// LookupFederationWorksJSONRequestBody defines body for LookupFederationWorks for application/json ContentType.
+type LookupFederationWorksJSONRequestBody = FederationWorksRequest
 
 // OfferFederationPairingJSONRequestBody defines body for OfferFederationPairing for application/json ContentType.
 type OfferFederationPairingJSONRequestBody = FederationOffer
@@ -819,10 +878,39 @@ type ClientInterface interface {
 	// Corresponds with GET /federation/libraries (the `ListFederationLibraries` operationId).
 	ListFederationLibraries(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListFederationChanges The works of a library that changed after a place in the change log, oldest first, at most 200.
+	//
+	// Corresponds with GET /federation/libraries/{id}/changes (the `ListFederationChanges` operationId).
+	ListFederationChanges(ctx context.Context, id int64, params *ListFederationChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListFederationFollowed The people followed in a library.
+	//
+	// Corresponds with GET /federation/libraries/{id}/followed (the `ListFederationFollowed` operationId).
+	ListFederationFollowed(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// NotifyFederationChange A hint that the caller's library of this id changed.
+	//
+	// Corresponds with POST /federation/libraries/{id}/notify (the `NotifyFederationChange` operationId).
+	NotifyFederationChange(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SampleFederationLibrary External ids of some works of a library, to see how much of it the caller has.
 	//
 	// Corresponds with GET /federation/libraries/{id}/sample (the `SampleFederationLibrary` operationId).
 	SampleFederationLibrary(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LookupFederationWorksWithBody What this instance knows of some works of a library.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /federation/libraries/{id}/works (the `LookupFederationWorks` operationId).
+	LookupFederationWorksWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LookupFederationWorks What this instance knows of some works of a library.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /federation/libraries/{id}/works (the `LookupFederationWorks` operationId).
+	LookupFederationWorks(ctx context.Context, id int64, body LookupFederationWorksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AnswerFederationLinkWithBody The answer to a fetched call; the body is the answer's body, streamed.
 	//
@@ -1123,11 +1211,90 @@ func (c *Client) ListFederationLibraries(ctx context.Context, reqEditors ...Requ
 	return c.Client.Do(req)
 }
 
+// ListFederationChanges The works of a library that changed after a place in the change log, oldest first, at most 200.
+//
+// Corresponds with GET /federation/libraries/{id}/changes (the `ListFederationChanges` operationId).
+func (c *Client) ListFederationChanges(ctx context.Context, id int64, params *ListFederationChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFederationChangesRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListFederationFollowed The people followed in a library.
+//
+// Corresponds with GET /federation/libraries/{id}/followed (the `ListFederationFollowed` operationId).
+func (c *Client) ListFederationFollowed(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFederationFollowedRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// NotifyFederationChange A hint that the caller's library of this id changed.
+//
+// Corresponds with POST /federation/libraries/{id}/notify (the `NotifyFederationChange` operationId).
+func (c *Client) NotifyFederationChange(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewNotifyFederationChangeRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // SampleFederationLibrary External ids of some works of a library, to see how much of it the caller has.
 //
 // Corresponds with GET /federation/libraries/{id}/sample (the `SampleFederationLibrary` operationId).
 func (c *Client) SampleFederationLibrary(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSampleFederationLibraryRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LookupFederationWorksWithBody What this instance knows of some works of a library.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /federation/libraries/{id}/works (the `LookupFederationWorks` operationId).
+func (c *Client) LookupFederationWorksWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLookupFederationWorksRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LookupFederationWorks What this instance knows of some works of a library.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /federation/libraries/{id}/works (the `LookupFederationWorks` operationId).
+func (c *Client) LookupFederationWorks(ctx context.Context, id int64, body LookupFederationWorksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLookupFederationWorksRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1763,6 +1930,135 @@ func NewListFederationLibrariesRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewListFederationChangesRequest constructs an http.Request for the ListFederationChanges method
+func NewListFederationChangesRequest(server string, id int64, params *ListFederationChangesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/libraries/" + pathParam0 + "/changes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListFederationFollowedRequest constructs an http.Request for the ListFederationFollowed method
+func NewListFederationFollowedRequest(server string, id int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/libraries/" + pathParam0 + "/followed"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewNotifyFederationChangeRequest constructs an http.Request for the NotifyFederationChange method
+func NewNotifyFederationChangeRequest(server string, id int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/libraries/" + pathParam0 + "/notify"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewSampleFederationLibraryRequest constructs an http.Request for the SampleFederationLibrary method
 func NewSampleFederationLibraryRequest(server string, id int64) (*http.Request, error) {
 	var err error
@@ -1793,6 +2089,53 @@ func NewSampleFederationLibraryRequest(server string, id int64) (*http.Request, 
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewLookupFederationWorksRequest calls the generic LookupFederationWorks builder with application/json body
+func NewLookupFederationWorksRequest(server string, id int64, body LookupFederationWorksJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewLookupFederationWorksRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewLookupFederationWorksRequestWithBody constructs an http.Request for the LookupFederationWorks method, with any body, and a specified content type
+func NewLookupFederationWorksRequestWithBody(server string, id int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/libraries/" + pathParam0 + "/works"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -2655,12 +2998,47 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /federation/libraries (the `ListFederationLibraries` operationId).
 	ListFederationLibrariesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListFederationLibrariesResponse, error)
 
+	// ListFederationChangesWithResponse The works of a library that changed after a place in the change log, oldest first, at most 200.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /federation/libraries/{id}/changes (the `ListFederationChanges` operationId).
+	ListFederationChangesWithResponse(ctx context.Context, id int64, params *ListFederationChangesParams, reqEditors ...RequestEditorFn) (*ListFederationChangesResponse, error)
+
+	// ListFederationFollowedWithResponse The people followed in a library.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /federation/libraries/{id}/followed (the `ListFederationFollowed` operationId).
+	ListFederationFollowedWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*ListFederationFollowedResponse, error)
+
+	// NotifyFederationChangeWithResponse A hint that the caller's library of this id changed.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /federation/libraries/{id}/notify (the `NotifyFederationChange` operationId).
+	NotifyFederationChangeWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*NotifyFederationChangeResponse, error)
+
 	// SampleFederationLibraryWithResponse External ids of some works of a library, to see how much of it the caller has.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /federation/libraries/{id}/sample (the `SampleFederationLibrary` operationId).
 	SampleFederationLibraryWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*SampleFederationLibraryResponse, error)
+
+	// LookupFederationWorksWithBodyWithResponse What this instance knows of some works of a library.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /federation/libraries/{id}/works (the `LookupFederationWorks` operationId).
+	LookupFederationWorksWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LookupFederationWorksResponse, error)
+
+	// LookupFederationWorksWithResponse What this instance knows of some works of a library.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /federation/libraries/{id}/works (the `LookupFederationWorks` operationId).
+	LookupFederationWorksWithResponse(ctx context.Context, id int64, body LookupFederationWorksJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupFederationWorksResponse, error)
 
 	// AnswerFederationLinkWithBodyWithResponse The answer to a fetched call; the body is the answer's body, streamed.
 	//
@@ -3182,6 +3560,178 @@ func (r ListFederationLibrariesResponse) ContentType() string {
 	return ""
 }
 
+type ListFederationChangesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FederationChanges
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListFederationChangesResponse) GetJSON200() *FederationChanges {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListFederationChangesResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListFederationChangesResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListFederationChangesResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListFederationChangesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFederationChangesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFederationChangesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListFederationChangesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListFederationFollowedResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FederationFollowed
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListFederationFollowedResponse) GetJSON200() *FederationFollowed {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListFederationFollowedResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListFederationFollowedResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListFederationFollowedResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListFederationFollowedResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFederationFollowedResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFederationFollowedResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListFederationFollowedResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type NotifyFederationChangeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r NotifyFederationChangeResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r NotifyFederationChangeResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r NotifyFederationChangeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r NotifyFederationChangeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r NotifyFederationChangeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r NotifyFederationChangeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SampleFederationLibraryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -3238,6 +3788,75 @@ func (r SampleFederationLibraryResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SampleFederationLibraryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LookupFederationWorksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FederationWorks
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r LookupFederationWorksResponse) GetJSON200() *FederationWorks {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r LookupFederationWorksResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r LookupFederationWorksResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r LookupFederationWorksResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r LookupFederationWorksResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r LookupFederationWorksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LookupFederationWorksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LookupFederationWorksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LookupFederationWorksResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -4382,6 +5001,45 @@ func (c *ClientWithResponses) ListFederationLibrariesWithResponse(ctx context.Co
 	return ParseListFederationLibrariesResponse(rsp)
 }
 
+// ListFederationChangesWithResponse The works of a library that changed after a place in the change log, oldest first, at most 200.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /federation/libraries/{id}/changes (the `ListFederationChanges` operationId).
+func (c *ClientWithResponses) ListFederationChangesWithResponse(ctx context.Context, id int64, params *ListFederationChangesParams, reqEditors ...RequestEditorFn) (*ListFederationChangesResponse, error) {
+	rsp, err := c.ListFederationChanges(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFederationChangesResponse(rsp)
+}
+
+// ListFederationFollowedWithResponse The people followed in a library.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /federation/libraries/{id}/followed (the `ListFederationFollowed` operationId).
+func (c *ClientWithResponses) ListFederationFollowedWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*ListFederationFollowedResponse, error) {
+	rsp, err := c.ListFederationFollowed(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFederationFollowedResponse(rsp)
+}
+
+// NotifyFederationChangeWithResponse A hint that the caller's library of this id changed.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /federation/libraries/{id}/notify (the `NotifyFederationChange` operationId).
+func (c *ClientWithResponses) NotifyFederationChangeWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*NotifyFederationChangeResponse, error) {
+	rsp, err := c.NotifyFederationChange(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseNotifyFederationChangeResponse(rsp)
+}
+
 // SampleFederationLibraryWithResponse External ids of some works of a library, to see how much of it the caller has.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -4393,6 +5051,32 @@ func (c *ClientWithResponses) SampleFederationLibraryWithResponse(ctx context.Co
 		return nil, err
 	}
 	return ParseSampleFederationLibraryResponse(rsp)
+}
+
+// LookupFederationWorksWithBodyWithResponse What this instance knows of some works of a library.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /federation/libraries/{id}/works (the `LookupFederationWorks` operationId).
+func (c *ClientWithResponses) LookupFederationWorksWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LookupFederationWorksResponse, error) {
+	rsp, err := c.LookupFederationWorksWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLookupFederationWorksResponse(rsp)
+}
+
+// LookupFederationWorksWithResponse What this instance knows of some works of a library.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /federation/libraries/{id}/works (the `LookupFederationWorks` operationId).
+func (c *ClientWithResponses) LookupFederationWorksWithResponse(ctx context.Context, id int64, body LookupFederationWorksJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupFederationWorksResponse, error) {
+	rsp, err := c.LookupFederationWorks(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLookupFederationWorksResponse(rsp)
 }
 
 // AnswerFederationLinkWithBodyWithResponse The answer to a fetched call; the body is the answer's body, streamed.
@@ -4986,6 +5670,136 @@ func ParseListFederationLibrariesResponse(rsp *http.Response) (*ListFederationLi
 	return response, nil
 }
 
+// ParseListFederationChangesResponse parses an HTTP response from a ListFederationChangesWithResponse call
+func ParseListFederationChangesResponse(rsp *http.Response) (*ListFederationChangesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFederationChangesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FederationChanges
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListFederationFollowedResponse parses an HTTP response from a ListFederationFollowedWithResponse call
+func ParseListFederationFollowedResponse(rsp *http.Response) (*ListFederationFollowedResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFederationFollowedResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FederationFollowed
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseNotifyFederationChangeResponse parses an HTTP response from a NotifyFederationChangeWithResponse call
+func ParseNotifyFederationChangeResponse(rsp *http.Response) (*NotifyFederationChangeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &NotifyFederationChangeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseSampleFederationLibraryResponse parses an HTTP response from a SampleFederationLibraryWithResponse call
 func ParseSampleFederationLibraryResponse(rsp *http.Response) (*SampleFederationLibraryResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -5006,6 +5820,60 @@ func ParseSampleFederationLibraryResponse(rsp *http.Response) (*SampleFederation
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLookupFederationWorksResponse parses an HTTP response from a LookupFederationWorksWithResponse call
+func ParseLookupFederationWorksResponse(rsp *http.Response) (*LookupFederationWorksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LookupFederationWorksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FederationWorks
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Problem
