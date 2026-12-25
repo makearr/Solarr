@@ -84,7 +84,7 @@ func (s *Server) AcceptFederationPairing(w http.ResponseWriter, r *http.Request)
 
 // PollFederationLink hands a paired instance that cannot be connected to the calls waiting for it.
 func (s *Server) PollFederationLink(w http.ResponseWriter, r *http.Request) {
-	peer, ok := s.callingPeer(w, r)
+	peer, ok := s.pairedAccess(w, r)
 	if !ok {
 		return
 	}
@@ -109,7 +109,7 @@ func (s *Server) PollFederationLink(w http.ResponseWriter, r *http.Request) {
 
 // AnswerFederationLink passes the answer to a fetched call on to whoever waits for it, without holding it.
 func (s *Server) AnswerFederationLink(w http.ResponseWriter, r *http.Request, id string, params gen.AnswerFederationLinkParams) {
-	peer, ok := s.callingPeer(w, r)
+	peer, ok := s.pairedAccess(w, r)
 	if !ok {
 		return
 	}

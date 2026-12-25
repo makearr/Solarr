@@ -58,3 +58,10 @@ While a library is linked to a paired instance, a field two providers answer dif
 set, then the library's provider order (best of the libraries holding the work), then the newest answer. A provider that
 is off or not in the order ranks last, and so does a value its provider no longer delivers. Without a link the newest
 answer wins, as before. The order is stored beside the works once a minute.
+
+## Metadata from paired instances
+
+Before asking a provider for something it has not cached (or whose copy is stale), Solarr asks every online paired
+instance with "Metadata" on. The freshest answer is taken and kept with its own age. While another instance is just
+fetching the same thing, Solarr waits for it for up to 30 seconds instead of asking the provider as well. A person's
+explicit refresh always asks the provider. Instances whose clocks differ by more than five minutes are not asked.

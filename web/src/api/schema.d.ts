@@ -691,6 +691,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/federation/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A provider's answer this instance keeps, so a paired one need not ask the provider again. */
+        get: operations["getFederationMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/federation/libraries": {
         parameters: {
             query?: never;
@@ -11523,6 +11540,12 @@ export interface components {
             /** @description A federation key of the offering instance. */
             key: string;
         };
+        FederationCachedAnswer: {
+            source: string;
+            body: string;
+            /** Format: date-time */
+            fetched_at: string;
+        };
         FederationFileSample: {
             rel_path: string;
             /** Format: int64 */
@@ -19137,6 +19160,39 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    getFederationMetadata: {
+        parameters: {
+            query: {
+                kind: string;
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationCachedAnswer"];
+                };
+            };
+            /** @description This instance is asking the provider for it now. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     listFederationLibraries: {

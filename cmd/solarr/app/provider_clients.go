@@ -110,7 +110,7 @@ func (p *process) musicBrainzProvider() musicbrainz.Provider {
 	sources := p.config.Metadata.MusicBrainz
 	return musicbrainz.New(musicbrainz.Config{
 		Sources: p.musicBrainzSources(sources), LiveOrder: p.liveMetadataSourceOrder, LiveBootlegs: p.liveIncludesBootlegOnly,
-		Cache: metacache.New(p.metadata).Counting(&p.metadataLookups), Clock: clock.NewSystem(),
+		Cache: p.metadataCache(), Clock: clock.NewSystem(),
 		Logger: p.logger, RefreshAfter: sources.RefreshAfter.AsDuration(),
 	})
 }

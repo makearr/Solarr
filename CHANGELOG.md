@@ -5,7 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
-- Solarr instances can be paired (Connections > Instances, advanced settings): request, approve and switch off per instance what is shared; one side behind a router is enough. An instance can be read-only for the others (Settings > General). Paired instances behind the same public address split each metadata provider's pace between them. Their folders are found on this machine where they are the same ones, and libraries can be linked, with suggestions.
+- Solarr instances can be paired (Connections > Instances, advanced settings): request, approve and switch off per instance what is shared; one side behind a router is enough. An instance can be read-only for the others (Settings > General). Paired instances behind the same public address split each metadata provider's pace between them. Their folders are found on this machine where they are the same ones, and libraries can be linked, with suggestions. A paired instance's cached provider answers are used before asking the provider again.
 - Worker nodes: the same image started with `SOLARR_MODE=node` on another machine (the NAS holding the files, a GPU server, a laptop) registers with your instance, finds the library folders by itself and takes over the work you allow: scanning, probing, pictures, fingerprints, converting, moving files. A machine without the folder can be sent the files.
 - Settings > Nodes lists the machines that take work from this instance, with their priority, the kinds of work each may do, how much at once and where each library folder is on them.
 - Settings > General has a name for this instance, shown to worker nodes and other Solarr instances (both still to come).

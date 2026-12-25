@@ -2,6 +2,7 @@ package musicbrainz
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -31,6 +32,14 @@ func through[C, T any](
 	}
 	if call.notFoundWhenAll404 && p.knownMissing(ctx, r, call.kind, call.key) {
 		return none, ErrNotFound
+	}
+	if !wantsFresh(ctx) {
+		borrowed, found, done := p.cache.Borrow(ctx, call.kind+r.tag, call.key, p.refreshAfter)
+		defer done()
+		var value T
+		if found && json.Unmarshal([]byte(borrowed.Body), &value) == nil {
+			return value, nil
+		}
 	}
 	answer, answered, errs := firstAnswer(ctx, p, r, ask)
 	if answered {

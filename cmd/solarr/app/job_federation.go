@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/metadata/metacache"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/egress"
 	"github.com/makearr/Solarr/internal/platform/events"
@@ -56,8 +57,15 @@ func (p *process) newFederation() *federation.Service {
 		Changed: func(peerID int64) {
 			p.bus.Publish(events.Event{Topic: events.TopicPeer, Entity: "peer:" + strconv.FormatInt(peerID, 10), Kind: "updated"})
 		},
-		Forget:      library.NewPeers(p.library).Forget,
-		Rank:        p.rankProviders,
+		Forget: library.NewPeers(p.library).Forget,
+		Rank:   p.rankProviders,
+		Answers: func(ctx context.Context, kind, externalID string) (instancelink.CachedAnswer, bool) {
+			entry, err := metacache.New(p.metadata).Peek(ctx, kind, externalID)
+			if err != nil {
+				return instancelink.CachedAnswer{}, false
+			}
+			return instancelink.CachedAnswer{Source: entry.Source, Body: entry.Body, FetchedAt: entry.FetchedAt}, true
+		},
 		Catalog:     library.NewPeers(p.library),
 		FS:          p.fsys,
 		Hash:        library.QuickHash,
@@ -141,6 +149,29 @@ func (p *process) rankProviders(ctx context.Context) {
 	if err := library.SetProviderRanks(ctx, p.library, ranks); err != nil {
 		p.logger.Warn("the provider order was not stored", slog.Any("error", err))
 	}
+}
+
+// metadataCache is the metadata cache with the paired instances as its peers.
+func (p *process) metadataCache() metacache.Cache {
+	return metacache.New(p.metadata).Counting(&p.metadataLookups).Sharing(peerCache{p})
+}
+
+// peerCache reads the federation service at each call: the clients are built before it.
+type peerCache struct{ p *process }
+
+func (c peerCache) Ask(ctx context.Context, kind, externalID string, maxAge time.Duration) (metacache.Entry, bool) {
+	if c.p.federation == nil {
+		return metacache.Entry{}, false
+	}
+	answer, found := c.p.federation.Ask(ctx, kind, externalID, maxAge)
+	return metacache.Entry{Source: answer.Source, Body: answer.Body, FetchedAt: answer.FetchedAt}, found
+}
+
+func (c peerCache) Fetching(kind, externalID string) func() {
+	if c.p.federation == nil {
+		return func() {}
+	}
+	return c.p.federation.Fetching(kind, externalID)
 }
 
 type federationPresenceJob struct{ p *process }

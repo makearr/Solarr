@@ -228,6 +228,13 @@ func (e ProviderDefinitionKind) Valid() bool {
 // FavoriteSubject What a heart can be on; work_part is a song or an episode, organisation a studio or a network.
 type FavoriteSubject string
 
+// FederationCachedAnswer defines model for FederationCachedAnswer.
+type FederationCachedAnswer struct {
+	Body      string    `json:"body"`
+	FetchedAt time.Time `json:"fetched_at"`
+	Source    string    `json:"source"`
+}
+
 // FederationFileSample defines model for FederationFileSample.
 type FederationFileSample struct {
 	QuickHash string `json:"quick_hash"`
@@ -550,6 +557,12 @@ type AnswerFederationLinkParams struct {
 	XSolarrAnswerHeaders *string `json:"X-Solarr-Answer-Headers,omitempty"`
 }
 
+// GetFederationMetadataParams defines parameters for GetFederationMetadata.
+type GetFederationMetadataParams struct {
+	Kind string `form:"kind" json:"kind"`
+	Id   string `form:"id" json:"id"`
+}
+
 // PutErrandFileParams defines parameters for PutErrandFile.
 type PutErrandFileParams struct {
 	RootFolderId *int64  `form:"root_folder_id,omitempty" json:"root_folder_id,omitempty"`
@@ -688,6 +701,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /federation/link/poll (the `PollFederationLink` operationId).
 	PollFederationLink(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetFederationMetadata A provider's answer this instance keeps, so a paired one need not ask the provider again.
+	//
+	// Corresponds with GET /federation/metadata (the `GetFederationMetadata` operationId).
+	GetFederationMetadata(ctx context.Context, params *GetFederationMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// OfferFederationPairingWithBody Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands.
 	//
@@ -920,6 +938,21 @@ func (c *Client) AnswerFederationLinkWithBody(ctx context.Context, id string, pa
 // Corresponds with POST /federation/link/poll (the `PollFederationLink` operationId).
 func (c *Client) PollFederationLink(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPollFederationLinkRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetFederationMetadata A provider's answer this instance keeps, so a paired one need not ask the provider again.
+//
+// Corresponds with GET /federation/metadata (the `GetFederationMetadata` operationId).
+func (c *Client) GetFederationMetadata(ctx context.Context, params *GetFederationMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFederationMetadataRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1507,6 +1540,64 @@ func NewPollFederationLinkRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetFederationMetadataRequest constructs an http.Request for the GetFederationMetadata method
+func NewGetFederationMetadataRequest(server string, params *GetFederationMetadataParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/metadata"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id", params.Id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -2158,6 +2249,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /federation/link/poll (the `PollFederationLink` operationId).
 	PollFederationLinkWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PollFederationLinkResponse, error)
 
+	// GetFederationMetadataWithResponse A provider's answer this instance keeps, so a paired one need not ask the provider again.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /federation/metadata (the `GetFederationMetadata` operationId).
+	GetFederationMetadataWithResponse(ctx context.Context, params *GetFederationMetadataParams, reqEditors ...RequestEditorFn) (*GetFederationMetadataResponse, error)
+
 	// OfferFederationPairingWithBodyWithResponse Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -2648,6 +2746,68 @@ func (r PollFederationLinkResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PollFederationLinkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetFederationMetadataResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FederationCachedAnswer
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFederationMetadataResponse) GetJSON200() *FederationCachedAnswer {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetFederationMetadataResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetFederationMetadataResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetFederationMetadataResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFederationMetadataResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFederationMetadataResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFederationMetadataResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFederationMetadataResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3528,6 +3688,19 @@ func (c *ClientWithResponses) PollFederationLinkWithResponse(ctx context.Context
 	return ParsePollFederationLinkResponse(rsp)
 }
 
+// GetFederationMetadataWithResponse A provider's answer this instance keeps, so a paired one need not ask the provider again.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /federation/metadata (the `GetFederationMetadata` operationId).
+func (c *ClientWithResponses) GetFederationMetadataWithResponse(ctx context.Context, params *GetFederationMetadataParams, reqEditors ...RequestEditorFn) (*GetFederationMetadataResponse, error) {
+	rsp, err := c.GetFederationMetadata(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFederationMetadataResponse(rsp)
+}
+
 // OfferFederationPairingWithBodyWithResponse Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -4063,6 +4236,56 @@ func ParsePollFederationLinkResponse(rsp *http.Response) (*PollFederationLinkRes
 			return nil, err
 		}
 		response.ApplicationproblemJSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetFederationMetadataResponse parses an HTTP response from a GetFederationMetadataWithResponse call
+func ParseGetFederationMetadataResponse(rsp *http.Response) (*GetFederationMetadataResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFederationMetadataResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FederationCachedAnswer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	}
 

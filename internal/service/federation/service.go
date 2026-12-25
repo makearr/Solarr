@@ -42,6 +42,7 @@ type Remote interface {
 	LinkAnswer(ctx context.Context, id string, status int, header http.Header, body io.Reader) error
 	Libraries(ctx context.Context) ([]gen.FederationLibrary, error)
 	LibrarySample(ctx context.Context, libraryID int64) ([]map[string]string, error)
+	Metadata(ctx context.Context, kind, externalID string) (instancelink.CachedAnswer, bool, error)
 }
 
 // Dialing is one way to reach a peer.
@@ -74,6 +75,8 @@ type Config struct {
 	Divide      func(map[string]int)
 	// Rank stores the provider order the readers sort by, while a library is linked.
 	Rank func(context.Context)
+	// Answers reads the metadata cache for a peer's question.
+	Answers func(ctx context.Context, kind, externalID string) (instancelink.CachedAnswer, bool)
 	// Catalog is the library database as pairing needs it; FS and Hash look a peer's files up here.
 	Catalog Catalog
 	FS      fsx.FS
@@ -91,6 +94,9 @@ type Service struct {
 	parts map[string]int
 	// detected is what was last found of each peer's libraries, gone at a restart.
 	detected map[int64]instancelink.Detection
+	// fetching counts the provider requests in flight by key, and borrowed what peers answered of this instance's questions.
+	fetching map[string]int
+	borrowed map[int64]Borrowing
 	clients  map[clientKey]Remote
 }
 
@@ -102,7 +108,8 @@ func New(config Config) *Service {
 	if config.Changed == nil {
 		config.Changed = func(int64) {}
 	}
-	return &Service{config: config, peers: map[int64]*peerState{}, clients: map[clientKey]Remote{}, detected: map[int64]instancelink.Detection{}}
+	return &Service{config: config, peers: map[int64]*peerState{}, clients: map[clientKey]Remote{}, detected: map[int64]instancelink.Detection{},
+		fetching: map[string]int{}, borrowed: map[int64]Borrowing{}}
 }
 
 func (s *Service) snapshot() *settings.Snapshot { return s.config.Settings.Snapshot() }

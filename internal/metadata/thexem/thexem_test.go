@@ -64,6 +64,10 @@ func (m memoryCache) Set(_ context.Context, kind, id string, entry metacache.Ent
 	return nil
 }
 
+func (memoryCache) Borrow(context.Context, string, string, time.Duration) (metacache.Entry, bool, func()) {
+	return metacache.Entry{}, false, func() {}
+}
+
 func newClient(t *testing.T, transport http.RoundTripper, fake *clock.Fake, cache memoryCache) thexem.Client {
 	t.Helper()
 	return thexem.New(httpx.NewClient(fake, httpx.NewGuard(nil, nil, nil),

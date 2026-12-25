@@ -224,7 +224,7 @@ func (p *process) providerClient(provider string, guard *httpx.Guard, config htt
 // readThrough puts the shared metadata cache in front of client: answers stay fresh for a week, a stale one is served while it refreshes, and the last good one outlives a provider's outage.
 func (p *process) readThrough(provider string, client *httpx.Client, config metacache.ReadThroughConfig) *metacache.ReadThrough {
 	config.Next, config.Provider, config.Clock = client, provider, clock.NewSystem()
-	config.Cache = metacache.New(p.metadata).Counting(&p.metadataLookups)
+	config.Cache = p.metadataCache()
 	return metacache.NewReadThrough(config)
 }
 

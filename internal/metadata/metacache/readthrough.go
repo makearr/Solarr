@@ -125,6 +125,14 @@ func (r *ReadThrough) Do(ctx context.Context, request *http.Request) (*http.Resp
 			return nil, r.goneError(request)
 		}
 	}
+	// A person's explicit refresh asks the provider itself.
+	if !live {
+		borrowed, found, done := r.cache.Borrow(ctx, kind, id, r.fresh)
+		defer done()
+		if found {
+			return answerOf(borrowed.Body), nil
+		}
+	}
 	answered, err := r.fetch(ctx, request, kind, id)
 	if kept && err != nil {
 		return answerOf(entry.Body), nil //nolint:nilerr // the last good answer outlives a failing provider
@@ -202,9 +210,16 @@ func (r *ReadThrough) refreshInBackground(ctx context.Context, request *http.Req
 		defer r.pending.Done()
 		defer cancel()
 		defer func() { <-r.workers }()
-		answered, err := r.fetch(background, cloned, kind, id)
+		_, found, done := r.cache.Borrow(background, kind, id, r.fresh)
+		defer done()
+		var err error
+		if !found {
+			var answered *http.Response
+			if answered, err = r.fetch(background, cloned, kind, id); err == nil {
+				_ = answered.Body.Close()
+			}
+		}
 		if err == nil {
-			_ = answered.Body.Close()
 			r.mu.Lock()
 			delete(r.refreshes, kind+id)
 			r.mu.Unlock()
