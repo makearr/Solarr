@@ -155,6 +155,9 @@ func (s *Service) runFile(ctx context.Context, id int64, progress *jobs.Progress
 		// Nobody to convert it says nothing about the file: it waits, as for a root without room.
 		s.blockRoot(run.workRoot().ID, s.Clock.Now().Add(diskFullHold))
 		return s.release(ctx, id)
+	case errors.Is(err, nodes.ErrLost) && !item.Interrupted && ctx.Err() == nil:
+		// A node that went away says nothing about the file; cut off twice in a row it counts, as the file may be the cause.
+		return s.interrupted(ctx, item)
 	case ctx.Err() != nil:
 		if interruptErr := s.interrupted(ctx, item); interruptErr != nil {
 			s.Logger.Warn("transcode: record an interrupted conversion", "id", id, "error", interruptErr)
