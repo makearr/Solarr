@@ -19,6 +19,8 @@ type PeerWaitReason string
 const (
 	PeerAcquiring PeerWaitReason = "peer_acquiring"
 	PeerPreferred PeerWaitReason = "peer_preferred"
+	// PeerNoClient is left to the peer because nothing can be downloaded here.
+	PeerNoClient PeerWaitReason = "peer_no_client"
 )
 
 // PeerItem is a wanted item as paired instances are asked about it: the work by its provider ids, and which of its

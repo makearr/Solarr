@@ -12,6 +12,7 @@ const (
 	WhyHeld              Why = "held"
 	WhyPeerAcquiring     Why = "peer_acquiring"
 	WhyPeerPreferred     Why = "peer_preferred"
+	WhyPeerNoClient      Why = "peer_no_client"
 	WhyNoIndexer         Why = "no_indexer"
 	WhyOff               Why = "off"
 	WhyNoRoom            Why = "no_room"

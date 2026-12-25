@@ -85,6 +85,12 @@ both started the same one at the same moment, the instance whose id sorts lower 
 
 An instance that is off or slow is not waited for. A search you start yourself is never held back.
 
+## Who searches
+
+"Who searches" on a pair: `either` (both may; the guard above keeps them apart), `me`, or `peer`: a missing item is left to
+the other instance while it is online, can download and its files come over. An instance without a usable download client
+always waits for a paired one that has one, and the item page says so.
+
 ## Keeping linked libraries in step
 
 A link that pulls (`pull` or `both`) reads the other library's changes: on the other side's hint, hourly (task "Sync with paired

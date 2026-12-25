@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
 )
 
@@ -80,4 +81,18 @@ func (s *Service) DecideRemovals(ctx context.Context, held instancelink.HeldRemo
 		s.Notified(held.PeerID)
 	}
 	return waited, err
+}
+
+// PeerDownloads says a peer is online and has a download client it may use.
+func (s *Service) PeerDownloads(peerID int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	state := s.stateLocked(peerID)
+	return s.onlineLocked(state) && state.hello.CanDownload != nil && *state.hello.CanDownload
+}
+
+// LeftToPeer says a missing item waits for the other side of a pair instead of being searched here: it can download and
+// its files come over, and either this side cannot download or the pair prefers the other one.
+func LeftToPeer(acquire settings.PeerAcquire, takesFiles, selfCanDownload, peerDownloads bool) bool {
+	return takesFiles && peerDownloads && (!selfCanDownload || acquire == settings.PeerAcquirePeer)
 }
