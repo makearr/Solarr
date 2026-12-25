@@ -371,6 +371,21 @@ type Node struct {
 	HardwareJson   sql.NullString
 	LastSeenAt     sql.NullInt64
 	CreatedAt      int64
+	KeyID          sql.NullInt64
+	Problem        sql.NullString
+	ToolsJson      string
+}
+
+type NodePath struct {
+	NodeID       int64
+	RootFolderID int64
+	Path         sql.NullString
+	Source       string
+	State        string
+	Writable     int64
+	Verified     int64
+	Local        int64
+	CheckedAt    sql.NullInt64
 }
 
 type Peer struct {

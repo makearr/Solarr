@@ -449,6 +449,9 @@ func (s Seam) Convert(ctx context.Context, id int64, conversion transcoder.Conve
 		known = known && found
 	}
 	if !known {
+		if assigned != nil {
+			assigned(0)
+		}
 		return local(ctx, order, conversion.Engines, conversion.Hooks)
 	}
 	call := &runner.Transcode{Source: from, Work: work, Order: order, Engines: conversion.Engines, Hooks: conversion.Hooks}

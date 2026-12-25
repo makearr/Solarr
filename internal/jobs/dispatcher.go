@@ -26,6 +26,7 @@ const ImportCapacity = 1
 type workerPool struct {
 	pool     Pool
 	slots    chan struct{}
+	limit    atomic.Int64
 	executor *Executor
 	running  sync.WaitGroup
 	// freed is told when a slot opens, so a waiting job starts without waiting for the next tick.
@@ -51,8 +52,23 @@ func newWorkerPool(pool Pool, capacity int, executor *Executor, freed func()) *w
 	return &workerPool{pool: pool, slots: make(chan struct{}, capacity), executor: executor, freed: freed, active: map[int64]poolJob{}}
 }
 
+// size is how many jobs the pool may run at once now.
+func (w *workerPool) size() int {
+	if limit := int(w.limit.Load()); limit > 0 && limit < cap(w.slots) {
+		return limit
+	}
+	return cap(w.slots)
+}
+
 // freeCapacity reports how many jobs this pool could take right now.
-func (w *workerPool) freeCapacity() int { return cap(w.slots) - len(w.slots) }
+func (w *workerPool) freeCapacity() int { return max(0, w.size()-len(w.slots)) }
+
+// SetLimit bounds a pool below the capacity it was built with; zero lifts the bound.
+func (d *Dispatcher) SetLimit(pool Pool, limit int) {
+	if workers := d.pools[pool]; workers != nil {
+		workers.limit.Store(int64(limit))
+	}
+}
 
 // submit starts a job in its own goroutine and returns immediately. The
 // dispatcher must never wait for a job (Invariant 23).
@@ -253,7 +269,7 @@ func (d *Dispatcher) Tick(ctx context.Context) {
 // backedOff is how many jobs the pool may run at once under the current disk pressure: all of them while the disks
 // behave, a share falling with the degradation, never fewer than one.
 func (d *Dispatcher) backedOff(workers *workerPool) int {
-	size := cap(workers.slots)
+	size := workers.size()
 	if d.pressure == nil {
 		return size
 	}

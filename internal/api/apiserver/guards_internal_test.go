@@ -61,7 +61,7 @@ func checksAccess(body *ast.BlockStmt) bool {
 	ast.Inspect(body, func(node ast.Node) bool {
 		if identifier, ok := node.(*ast.Ident); ok {
 			name := identifier.Name
-			if name == "requireAdministrator" || name == "FromContext" || name == "requireLibrary" || name == "queuedFile" || strings.Contains(strings.ToLower(name), "access") {
+			if name == "requireAdministrator" || name == "adminNode" || name == "remoteNode" || name == "nodeCaller" || name == "errandCaller" || name == "FromContext" || name == "requireLibrary" || name == "queuedFile" || strings.Contains(strings.ToLower(name), "access") {
 				found = true
 			}
 		}

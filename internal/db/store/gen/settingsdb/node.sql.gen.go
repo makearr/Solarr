@@ -7,7 +7,62 @@ package settingsdb
 
 import (
 	"context"
+	"database/sql"
 )
+
+const checkManualNodePath = `-- name: CheckManualNodePath :exec
+UPDATE node_path SET writable = ?, verified = ?, local = ?, checked_at = ?
+WHERE node_id = ? AND root_folder_id = ? AND source = 'manual' AND path = ?
+`
+
+type CheckManualNodePathParams struct {
+	Writable     int64
+	Verified     int64
+	Local        int64
+	CheckedAt    sql.NullInt64
+	NodeID       int64
+	RootFolderID int64
+	Path         sql.NullString
+}
+
+func (q *Queries) CheckManualNodePath(ctx context.Context, arg CheckManualNodePathParams) error {
+	_, err := q.db.ExecContext(ctx, checkManualNodePath,
+		arg.Writable,
+		arg.Verified,
+		arg.Local,
+		arg.CheckedAt,
+		arg.NodeID,
+		arg.RootFolderID,
+		arg.Path,
+	)
+	return err
+}
+
+const deleteNode = `-- name: DeleteNode :execrows
+DELETE FROM node WHERE id = ? AND builtin = 0
+`
+
+func (q *Queries) DeleteNode(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteNode, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteNodePath = `-- name: DeleteNodePath :exec
+DELETE FROM node_path WHERE node_id = ? AND root_folder_id = ?
+`
+
+type DeleteNodePathParams struct {
+	NodeID       int64
+	RootFolderID int64
+}
+
+func (q *Queries) DeleteNodePath(ctx context.Context, arg DeleteNodePathParams) error {
+	_, err := q.db.ExecContext(ctx, deleteNodePath, arg.NodeID, arg.RootFolderID)
+	return err
+}
 
 const insertBuiltinNode = `-- name: InsertBuiltinNode :exec
 INSERT INTO node (instance_id, name, builtin, state, max_parallel, groups_json, lanes_json, created_at)
@@ -32,10 +87,89 @@ func (q *Queries) InsertBuiltinNode(ctx context.Context, arg InsertBuiltinNodePa
 	return err
 }
 
+const insertNode = `-- name: InsertNode :exec
+INSERT INTO node (instance_id, name, builtin, state, priority, max_parallel, groups_json, lanes_json, version,
+  hardware_json, last_seen_at, created_at, key_id, problem, tools_json)
+VALUES (?, ?, 0, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type InsertNodeParams struct {
+	InstanceID   string
+	Name         string
+	Priority     int64
+	MaxParallel  int64
+	GroupsJson   string
+	LanesJson    string
+	Version      sql.NullString
+	HardwareJson sql.NullString
+	LastSeenAt   sql.NullInt64
+	CreatedAt    int64
+	KeyID        sql.NullInt64
+	Problem      sql.NullString
+	ToolsJson    string
+}
+
+func (q *Queries) InsertNode(ctx context.Context, arg InsertNodeParams) error {
+	_, err := q.db.ExecContext(ctx, insertNode,
+		arg.InstanceID,
+		arg.Name,
+		arg.Priority,
+		arg.MaxParallel,
+		arg.GroupsJson,
+		arg.LanesJson,
+		arg.Version,
+		arg.HardwareJson,
+		arg.LastSeenAt,
+		arg.CreatedAt,
+		arg.KeyID,
+		arg.Problem,
+		arg.ToolsJson,
+	)
+	return err
+}
+
+const listNodePaths = `-- name: ListNodePaths :many
+SELECT node_id, root_folder_id, path, source, state, writable, verified, local, checked_at
+FROM node_path ORDER BY node_id, root_folder_id
+`
+
+func (q *Queries) ListNodePaths(ctx context.Context) ([]NodePath, error) {
+	rows, err := q.db.QueryContext(ctx, listNodePaths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NodePath{}
+	for rows.Next() {
+		var i NodePath
+		if err := rows.Scan(
+			&i.NodeID,
+			&i.RootFolderID,
+			&i.Path,
+			&i.Source,
+			&i.State,
+			&i.Writable,
+			&i.Verified,
+			&i.Local,
+			&i.CheckedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNodes = `-- name: ListNodes :many
 
 SELECT id, instance_id, name, builtin, state, paused, priority, priorities_json, max_parallel, groups_json, lanes_json,
-  allow_transfer, version, hardware_json, last_seen_at, created_at
+  allow_transfer, version, hardware_json, last_seen_at, created_at, key_id, problem, tools_json
 FROM node ORDER BY builtin DESC, name COLLATE NOCASE, id
 `
 
@@ -66,6 +200,9 @@ func (q *Queries) ListNodes(ctx context.Context) ([]Node, error) {
 			&i.HardwareJson,
 			&i.LastSeenAt,
 			&i.CreatedAt,
+			&i.KeyID,
+			&i.Problem,
+			&i.ToolsJson,
 		); err != nil {
 			return nil, err
 		}
@@ -78,4 +215,166 @@ func (q *Queries) ListNodes(ctx context.Context) ([]Node, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveDetectedNodePath = `-- name: SaveDetectedNodePath :exec
+INSERT INTO node_path (node_id, root_folder_id, path, source, state, writable, verified, local, checked_at)
+VALUES (?, ?, ?, 'auto', ?, ?, ?, ?, ?)
+ON CONFLICT (node_id, root_folder_id) DO UPDATE SET path = excluded.path, state = excluded.state,
+  writable = excluded.writable, verified = excluded.verified, local = excluded.local, checked_at = excluded.checked_at
+WHERE node_path.source = 'auto'
+`
+
+type SaveDetectedNodePathParams struct {
+	NodeID       int64
+	RootFolderID int64
+	Path         sql.NullString
+	State        string
+	Writable     int64
+	Verified     int64
+	Local        int64
+	CheckedAt    sql.NullInt64
+}
+
+func (q *Queries) SaveDetectedNodePath(ctx context.Context, arg SaveDetectedNodePathParams) error {
+	_, err := q.db.ExecContext(ctx, saveDetectedNodePath,
+		arg.NodeID,
+		arg.RootFolderID,
+		arg.Path,
+		arg.State,
+		arg.Writable,
+		arg.Verified,
+		arg.Local,
+		arg.CheckedAt,
+	)
+	return err
+}
+
+const setManualNodePath = `-- name: SetManualNodePath :exec
+INSERT INTO node_path (node_id, root_folder_id, path, source, state, writable)
+VALUES (?, ?, ?, 'manual', ?, ?)
+ON CONFLICT (node_id, root_folder_id) DO UPDATE SET path = excluded.path, source = 'manual', state = excluded.state,
+  writable = excluded.writable, verified = 0, local = 0, checked_at = NULL
+`
+
+type SetManualNodePathParams struct {
+	NodeID       int64
+	RootFolderID int64
+	Path         sql.NullString
+	State        string
+	Writable     int64
+}
+
+func (q *Queries) SetManualNodePath(ctx context.Context, arg SetManualNodePathParams) error {
+	_, err := q.db.ExecContext(ctx, setManualNodePath,
+		arg.NodeID,
+		arg.RootFolderID,
+		arg.Path,
+		arg.State,
+		arg.Writable,
+	)
+	return err
+}
+
+const setNodePaused = `-- name: SetNodePaused :exec
+UPDATE node SET paused = ? WHERE id = ?
+`
+
+type SetNodePausedParams struct {
+	Paused int64
+	ID     int64
+}
+
+func (q *Queries) SetNodePaused(ctx context.Context, arg SetNodePausedParams) error {
+	_, err := q.db.ExecContext(ctx, setNodePaused, arg.Paused, arg.ID)
+	return err
+}
+
+const setNodeSeen = `-- name: SetNodeSeen :exec
+UPDATE node SET last_seen_at = ? WHERE id = ?
+`
+
+type SetNodeSeenParams struct {
+	LastSeenAt sql.NullInt64
+	ID         int64
+}
+
+func (q *Queries) SetNodeSeen(ctx context.Context, arg SetNodeSeenParams) error {
+	_, err := q.db.ExecContext(ctx, setNodeSeen, arg.LastSeenAt, arg.ID)
+	return err
+}
+
+const setNodeState = `-- name: SetNodeState :exec
+UPDATE node SET state = ?, problem = NULL WHERE id = ? AND builtin = 0
+`
+
+type SetNodeStateParams struct {
+	State string
+	ID    int64
+}
+
+func (q *Queries) SetNodeState(ctx context.Context, arg SetNodeStateParams) error {
+	_, err := q.db.ExecContext(ctx, setNodeState, arg.State, arg.ID)
+	return err
+}
+
+const updateNodeRegistration = `-- name: UpdateNodeRegistration :exec
+UPDATE node SET version = ?, hardware_json = ?, tools_json = ?, key_id = ?, state = ?, problem = ?, last_seen_at = ?
+WHERE id = ? AND builtin = 0
+`
+
+type UpdateNodeRegistrationParams struct {
+	Version      sql.NullString
+	HardwareJson sql.NullString
+	ToolsJson    string
+	KeyID        sql.NullInt64
+	State        string
+	Problem      sql.NullString
+	LastSeenAt   sql.NullInt64
+	ID           int64
+}
+
+func (q *Queries) UpdateNodeRegistration(ctx context.Context, arg UpdateNodeRegistrationParams) error {
+	_, err := q.db.ExecContext(ctx, updateNodeRegistration,
+		arg.Version,
+		arg.HardwareJson,
+		arg.ToolsJson,
+		arg.KeyID,
+		arg.State,
+		arg.Problem,
+		arg.LastSeenAt,
+		arg.ID,
+	)
+	return err
+}
+
+const updateNodeSettings = `-- name: UpdateNodeSettings :exec
+UPDATE node SET name = ?, priority = ?, priorities_json = ?, max_parallel = ?, groups_json = ?, lanes_json = ?,
+  allow_transfer = ?
+WHERE id = ?
+`
+
+type UpdateNodeSettingsParams struct {
+	Name           string
+	Priority       int64
+	PrioritiesJson string
+	MaxParallel    int64
+	GroupsJson     string
+	LanesJson      string
+	AllowTransfer  int64
+	ID             int64
+}
+
+func (q *Queries) UpdateNodeSettings(ctx context.Context, arg UpdateNodeSettingsParams) error {
+	_, err := q.db.ExecContext(ctx, updateNodeSettings,
+		arg.Name,
+		arg.Priority,
+		arg.PrioritiesJson,
+		arg.MaxParallel,
+		arg.GroupsJson,
+		arg.LanesJson,
+		arg.AllowTransfer,
+		arg.ID,
+	)
+	return err
 }

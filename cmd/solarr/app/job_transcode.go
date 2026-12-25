@@ -60,8 +60,10 @@ func (p *process) transcodeService() *transcoder.Service {
 				return ""
 			},
 		}
+		p.pipeline.Elsewhere = p.nodesConvert
+		p.pipeline.Slots.Elsewhere = p.nodeLanes
 		p.pipeline.Delegate = func(ctx context.Context, conversion transcoder.Conversion) (transcoder.Product, error) {
-			return p.seam().Convert(ctx, conversion.Order.MediaObjectID, conversion, nil, p.pipeline.Convert)
+			return p.convertDelegated(ctx, conversion)
 		}
 	})
 	return p.pipeline

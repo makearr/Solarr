@@ -81,6 +81,7 @@ export const SETTINGS: Section = {
     { group: "System", label: t("sections.statistics"), path: "/statistics", tier: "normal", administrator: true },
     { group: "System", label: t("sections.general"), path: "/settings/general", tier: "normal", administrator: true },
     { group: "System", label: t("sections.network"), path: "/settings/network", tier: "advanced", administrator: true },
+    { group: "System", label: t("sections.nodes"), path: "/settings/nodes", tier: "normal", administrator: true },
     { group: "System", label: t("sections.scheduler"), path: "/settings/scheduler", tier: "normal", administrator: true },
     { group: "System", label: t("sections.backups"), path: "/settings/backups", tier: "normal", administrator: true },
     { group: "System", label: t("sections.cache"), path: "/settings/cache", tier: "expert", administrator: true },

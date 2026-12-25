@@ -191,6 +191,18 @@ func NewDefaultRegistry() *Registry {
 		Key: KeyInstanceName, Kind: KindString, Tier: TierAdvanced, Name: "Instance name",
 		HelpText: "The name other instances and worker nodes show for this one; empty is the host's name.", Default: "",
 	})
+	for _, wait := range []struct {
+		key, name, help string
+		value           int
+	}{
+		{KeyNodePollWait, "Node poll wait", "Seconds (1 to 50) a worker node's request for work waits before it is answered empty.", DefaultNodePollWait},
+		{KeyNodeUnreachable, "Node unreachable after", "Seconds without contact before a worker node is given no new work; what it runs is kept.", DefaultNodeUnreachable},
+		{KeyNodeOfflineGrace, "Node offline after", "Seconds without contact before a worker node's work goes to another one.", DefaultNodeOfflineGrace},
+	} {
+		registry.MustRegister(SettingDef{
+			Key: wait.key, Kind: KindInt, Tier: TierExpert, Name: wait.name, HelpText: wait.help, Default: strconv.Itoa(wait.value),
+		})
+	}
 	registry.MustRegister(SettingDef{
 		Key: KeyAcceptChanges, Kind: KindBool, Tier: TierNormal, Name: "Accept changes from other instances",
 		HelpText: "Off makes this instance read-only towards paired instances: it takes no libraries, metadata or watch state from them, and they still may read from it.",

@@ -58,6 +58,8 @@ type Config struct {
 	SetupCode string
 	Checker   Checker
 	Auth      AuthConfig
+	// Nodes is optional: without it no worker node can register.
+	Nodes *Nodes
 	// Jobs is optional: a CLI command that only serves health has no queue.
 	Jobs *jobs.Queue
 	// Running and JobRegistry are optional: the running jobs the status bar shows, and their names.
@@ -410,7 +412,9 @@ type Config struct {
 // Server is the HTTP listener. Everything stays an http.Handler (ADR-31), so
 // nothing here owns the shape of the code.
 type Server struct {
-	http *http.Server
+	// nodes is the worker node side; nil takes none.
+	nodes *Nodes
+	http  *http.Server
 	// streams is cancelled when shutdown begins: an event stream never goes idle, so Shutdown would wait out its grace.
 	streams      context.Context
 	closeStreams context.CancelFunc
@@ -617,6 +621,7 @@ func New(config Config) (*Server, error) {
 		build:   config.Build,
 		checker: config.Checker,
 		auth:    config.Auth,
+		nodes:   config.Nodes,
 		logins:  auth.NewLoginLimiter(config.Clock),
 		jobs:    config.Jobs,
 		running: config.Running,
@@ -839,6 +844,30 @@ func New(config Config) (*Server, error) {
 			secured.Get("/system/instance", server.GetSystemInstance)
 			secured.Patch("/system/instance", server.UpdateSystemInstance)
 			secured.Get("/federation/hello", server.GetFederationHello)
+			secured.Post("/node/register", server.RegisterNode)
+			secured.Get("/node/roots", server.ListNodeRoots)
+			secured.Post("/node/paths", server.ReportNodePaths)
+			secured.Post("/node/poll", server.PollNode)
+			secured.Post("/node/changes", server.ReportNodeChanges)
+			secured.Post("/node/errands/{token}/progress", wrapped.ReportErrandProgress)
+			secured.Post("/node/errands/{token}/parts", wrapped.SendErrandPart)
+			secured.Post("/node/errands/{token}/result", wrapped.SendErrandResult)
+			secured.Get("/node/errands/{token}/files/{name}", wrapped.GetErrandFile)
+			secured.Put("/node/errands/{token}/files/{name}", wrapped.PutErrandFile)
+			secured.Get("/nodes", server.ListNodes)
+			secured.Get("/settings/nodes", wrapped.GetNodeSettings)
+			secured.Put("/settings/nodes", wrapped.SaveNodeSettings)
+			secured.Get("/nodes/{id}", wrapped.GetNode)
+			secured.Patch("/nodes/{id}", wrapped.UpdateNode)
+			secured.Delete("/nodes/{id}", wrapped.DeleteNode)
+			secured.Post("/nodes/{id}/approve", wrapped.ApproveNode)
+			secured.Post("/nodes/{id}/disable", wrapped.DisableNode)
+			secured.Post("/nodes/{id}/pause", wrapped.PauseNode)
+			secured.Post("/nodes/{id}/resume", wrapped.ResumeNode)
+			secured.Post("/nodes/{id}/stop-work", wrapped.StopWorkNode)
+			secured.Post("/nodes/{id}/detect", wrapped.DetectNode)
+			secured.Put("/nodes/{id}/paths/{rootFolderId}", wrapped.SetNodePath)
+			secured.Delete("/nodes/{id}/paths/{rootFolderId}", wrapped.ResetNodePath)
 			secured.Post("/federation/offer", server.OfferFederationPairing)
 			secured.Post("/federation/accepted", server.AcceptFederationPairing)
 			secured.Post("/federation/link/poll", server.PollFederationLink)
