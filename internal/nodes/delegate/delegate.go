@@ -418,3 +418,22 @@ func Place[M ~string](s Seam, local func(ctx context.Context, sourcePath, destPa
 		return M(call.Out), err
 	}
 }
+
+// Convert runs a conversion's encode where a node takes it; a source or work folder under no root is converted here.
+// A lost node is not tried again: the file is dispatched anew.
+func (s Seam) Convert(ctx context.Context, id int64, source, workDir, lane string, sizeBytes int64, produce func(context.Context) error) error {
+	mapping, broker := s.mapping()
+	if broker == nil {
+		return produce(ctx)
+	}
+	from, known := mapping.Ref(source)
+	work, found := rootID(mapping, workDir)
+	if !known || !found {
+		return produce(ctx)
+	}
+	return broker.Do(ctx, nodes.Errand{
+		ID:   fmt.Sprintf("%s:%d", nodes.KindTranscodeProduce, id),
+		Kind: nodes.KindTranscodeProduce, Group: nodes.GroupTranscode, Root: work, Also: from.Root, Lane: lane,
+		NeedsWrite: true, Transferable: true, SizeBytes: sizeBytes, Once: true, Run: produce,
+	})
+}

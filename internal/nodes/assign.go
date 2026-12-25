@@ -71,7 +71,7 @@ func could(node NodeState, errand Errand) (transfer, ok bool) {
 		return false, false
 	}
 	access := node.access(errand.Root)
-	from := errand.Also == 0 || node.access(errand.Also).Mapped && (!errand.NeedsWrite || node.access(errand.Also).Writable)
+	from := errand.Also == 0 || node.access(errand.Also).Mapped
 	if access.Mapped && from && (!errand.NeedsWrite || access.Writable) {
 		return false, true
 	}

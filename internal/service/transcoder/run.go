@@ -16,6 +16,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
 	places "github.com/makearr/Solarr/internal/moving/placement"
+	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/iogate"
 	"github.com/makearr/Solarr/internal/platform/transcode"
@@ -150,6 +151,10 @@ func (s *Service) runFile(ctx context.Context, id int64, progress *jobs.Progress
 	switch {
 	case err == nil:
 		return nil
+	case errors.Is(err, nodes.ErrNoRunner) && ctx.Err() == nil:
+		// Nobody to convert it says nothing about the file: it waits, as for a root without room.
+		s.blockRoot(run.workRoot().ID, s.Clock.Now().Add(diskFullHold))
+		return s.release(ctx, id)
 	case ctx.Err() != nil:
 		if interruptErr := s.interrupted(ctx, item); interruptErr != nil {
 			s.Logger.Warn("transcode: record an interrupted conversion", "id", id, "error", interruptErr)
@@ -363,42 +368,30 @@ func (s *Service) convert(ctx context.Context, run *fileRun) error {
 	if err != nil {
 		return s.failedWith(ctx, run.item.MediaObjectID, FailureEngineUnavailable, err.Error())
 	}
-	pass := run.passAt()
-	for {
-		output := s.outputPath(run, pass.Pass)
-		started := s.Clock.Now()
-		s.Logger.Info("transcode: pass started", "id", run.item.MediaObjectID, "file", run.relPath, "pass", pass.Pass, "engines", engines)
-		used, err := s.encode(ctx, run, engines, pass, output)
-		if err != nil {
-			s.discard(output)
-			return err
-		}
-		outcome, result, err := s.judgeResult(ctx, run, output)
-		if err != nil {
-			s.discard(output)
-			return err
-		}
-		encodeSeconds := int64(s.Clock.Since(started).Seconds())
-		if outcome.Accepted {
-			s.Logger.Info("transcode: pass accepted", "id", run.item.MediaObjectID, "file", run.relPath, "pass", pass.Pass, "engine", used,
-				"original_bytes", run.info.Size, "result_bytes", result.SizeBytes, "seconds", encodeSeconds)
-			return s.finish(ctx, run, result, outcome, used, pass.Pass, encodeSeconds, output)
-		}
-		s.discard(output)
-		s.Logger.Info("transcode: pass refused", "id", run.item.MediaObjectID, "file", run.relPath, "pass", pass.Pass, "engine", used,
-			"reasons", outcome.Failures, "seconds", encodeSeconds)
-		next, laddered := NextPass(run.setup(), run.plan, pass, outcome.Failures)
-		state := AfterRefused(itemStateOf(run.item), outcome.Failures, next, laddered)
-		if laddered {
-			pass = next
-			run.item.Pass = int64(state.Pass)
-			if err := s.settle(ctx, run.item.MediaObjectID, library.TranscodeRunning, func(item *library.TranscodeItem) { applyState(item, state) }); err != nil {
-				return err
-			}
-			continue
-		}
-		return s.refused(ctx, run, outcome, state)
+	order := orderOf(run)
+	var product Product
+	produce := func(ctx context.Context) (err error) {
+		product, err = s.Produce(ctx, order, engines, Hooks{Progress: run.progress, Laddered: func(ctx context.Context, state ItemState) error {
+			return s.settle(ctx, order.MediaObjectID, library.TranscodeRunning, func(item *library.TranscodeItem) { applyState(item, state) })
+		}})
+		return err
 	}
+	if s.Delegate == nil {
+		err = produce(ctx)
+	} else {
+		err = s.Delegate(ctx, Work{
+			ID: order.MediaObjectID, Source: order.Source, WorkDir: order.WorkDir, Lane: order.Plan.Lane(engines[0]), SizeBytes: order.SourceBytes,
+		}, produce)
+	}
+	if err != nil {
+		return err
+	}
+	// The pass the ladder ended on goes with the result.
+	run.item.Pass, run.plan = int64(product.State.Pass), order.Plan
+	if product.Accepted {
+		return s.finish(ctx, run, product.Result, product.Outcome, product.Engine, product.Pass, product.Seconds, product.Output)
+	}
+	return s.refused(ctx, run, product.Outcome, product.State)
 }
 
 // enginesFor lists the engines to try; a conversion that encodes no video needs none.

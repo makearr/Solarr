@@ -34,8 +34,11 @@ internal/
 │               ramcopy (cache and databases run from RAM, memory-copies.md)  previewstore (video preview pictures)
 │               remoteimage (provider pictures in the image cache)  filekind (what a path's extension names)
 │               listfilter (a list's custom filter)  keyedlock  parallel  hitcount  logbuffer
-│               boundedio  xmltext (XML in any charset)  comicrepack  ebookconv  extract  zipbest  fswatch  iogate  disktopo  disklatency  measure  procstat
+│               instancelink (calls to another Solarr)  pathmatch (another machine's folders, matched by their files)
+               boundedio  xmltext (XML in any charset)  comicrepack  ebookconv  extract  zipbest  fswatch  iogate  disktopo  disklatency  measure  procstat
 ├── db/         store (+gen)  settings  library (+fixture)  statistics  recovery
+├── nodes/      errands on library files, their assignment and broker; runner (the calls), delegate (the adapter
+│               behind the jobs' own interfaces); see ../nodes.md
 ├── jobs/       the durable queue, executor, dispatcher, task registry
 │               + capacity  cachebudget  providerdef (definition files, catalog, stored state)
 ├── metadata/   musicbrainz  wikidata  acoustid  metacache  metaresolve

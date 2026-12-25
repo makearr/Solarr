@@ -221,7 +221,7 @@ var allowedInternalImports = map[string][]string{
 	// The player's ffmpeg conversion: encoder detection reads device nodes through fsx.
 	// The transcode analysis is pure: what a conversion of one file to its target would do.
 	"internal/service/subtitles":  {"internal/identify/subtitlesync", "internal/platform/mediatool", "internal/jobs", "internal/db/settings", "internal/db/library", "internal/identify/subtitlefile", "internal/identify/parsetv", "internal/metadata/subtitleprovider", "internal/platform/fsx", "internal/platform/clock"},
-	"internal/service/transcoder": {"internal/moving/placement", "internal/platform/ebookconv", "internal/platform/comicrepack", "internal/platform/fsx", "internal/platform/iogate", "internal/platform/transcode", "internal/platform/mediatool", "internal/platform/clock", "internal/db/settings", "internal/db/library", "internal/jobs", "internal/identify/quality", "internal/identify/score"},
+	"internal/service/transcoder": {"internal/nodes", "internal/moving/placement", "internal/platform/ebookconv", "internal/platform/comicrepack", "internal/platform/fsx", "internal/platform/iogate", "internal/platform/transcode", "internal/platform/mediatool", "internal/platform/clock", "internal/db/settings", "internal/db/library", "internal/jobs", "internal/identify/quality", "internal/identify/score"},
 	"internal/platform/transcode": {"internal/platform/fsx", "internal/platform/mediatool", "internal/platform/clock"},
 	// Section 21.6's resize-and-encode step: pure image processing (stdlib image
 	// package plus a pure-Go WebP encoder dependency), no I/O of its own.
