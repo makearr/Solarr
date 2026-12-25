@@ -27,22 +27,27 @@ func (s *Server) routeGetFilePreview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if s.previewsDir == "" {
+	if !s.sendPreview(w, r, file.MediaObjectID, kind) {
 		w.WriteHeader(http.StatusNoContent)
-		return
+	}
+}
+
+// sendPreview sends a file's preview picture of one kind off disk; false when there is none.
+func (s *Server) sendPreview(w http.ResponseWriter, r *http.Request, mediaObjectID int64, kind string) bool {
+	if s.previewsDir == "" {
+		return false
 	}
 	var target string
 	var opened fsx.File
 	var err error
 	for _, format := range artwork.Preferred() {
-		target = previewstore.Path(s.previewsDir, file.MediaObjectID, kind, format.Ext())
+		target = previewstore.Path(s.previewsDir, mediaObjectID, kind, format.Ext())
 		if opened, err = s.fsys.Open(target); err == nil {
 			break
 		}
 	}
-	if err != nil {
-		w.WriteHeader(http.StatusNoContent)
-		return
+	if err != nil || opened == nil {
+		return false
 	}
 	defer func() { _ = opened.Close() }()
 	var modified time.Time
@@ -52,4 +57,5 @@ func (s *Server) routeGetFilePreview(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", artwork.ContentTypeOfPath(target))
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	http.ServeContent(w, r, "", modified, opened)
+	return true
 }

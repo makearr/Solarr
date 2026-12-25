@@ -32,6 +32,7 @@ type Federation interface {
 	SampleLibrary(ctx context.Context, categoryID int64) ([]map[string]string, error)
 	Detected(ctx context.Context, peerID int64, again bool) (instancelink.Detection, error)
 	Answer(ctx context.Context, kind, externalID string) (answer instancelink.CachedAnswer, found, fetching bool)
+	Facts(ctx context.Context, keys []instancelink.FileKey, rootFolderIDs []int64) ([]instancelink.FileFact, error)
 }
 
 const maxPeerBody = 64 << 10

@@ -151,8 +151,11 @@ type Job struct {
 	slots       nodes.Slots
 	stashRoots  func() []int64
 	stashDone   func(ctx context.Context)
-	probed      func(ctx context.Context)
-	audio       AudioChecker
+	peers       PeerFacts
+	// stashTaken says a peer answered a stash phash in the stash pass, so the libraries are told of it.
+	stashTaken atomic.Bool
+	probed     func(ctx context.Context)
+	audio      AudioChecker
 	// forced is the pictures a person asked for from Settings (a PicturesMode), made whatever the settings say.
 	forced atomic.Value
 	// resumeAt is each list's place when a run yielded, so the continuation does not re-read the files that failed first.
@@ -197,6 +200,8 @@ type Config struct {
 	StashPhashed func(ctx context.Context)
 	// Probed is told after a run measured files, so what depends on a measured file (subtitles) can look again; nil tells no one.
 	Probed func(ctx context.Context)
+	// Peers is asked about files before they are read; nil asks no one.
+	Peers PeerFacts
 	// Audio measures the audio files of libraries with audio checks on; nil measures nothing.
 	Audio AudioChecker
 }
@@ -210,7 +215,7 @@ func NewJob(config Config) *Job {
 	return &Job{
 		physical: config.Physical, subtitles: config.Subtitles, coverage: config.Coverage, roots: config.Roots,
 		tool: config.Tool, oshash: config.OSHash, fs: config.FS, hashing: config.PerceptualHashing, verifying: config.VerifyFiles, previews: config.VideoPreviews, parallel: config.ParallelFiles, pressure: config.RootPressure, previewsDir: config.PreviewsDir, clock: config.Clock, logger: logger, waiting: config.OthersWaiting, diskQuiet: config.DiskQuiet, slots: config.Slots,
-		stashRoots: config.StashPhashRoots, stashDone: config.StashPhashed, probed: config.Probed, audio: config.Audio,
+		stashRoots: config.StashPhashRoots, stashDone: config.StashPhashed, probed: config.Probed, audio: config.Audio, peers: config.Peers,
 	}
 }
 
@@ -428,7 +433,12 @@ func (j *Job) backfill(
 			spread.Wait()
 			return fmt.Errorf("probe: %w", err)
 		}
+		known := j.borrow(ctx, pass, batch)
 		for _, file := range batch {
+			if known[file.MediaObjectID] {
+				progress.Add(1)
+				continue
+			}
 			// A shutdown must release the job, not finish it with the files it cut short still unhashed.
 			limit := limits.of(file.RootFolderID, j.rootPath(file.RootFolderID))
 			here := func() bool { return !quietOnly || j.mayReadHere(file) }

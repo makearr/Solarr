@@ -29,6 +29,7 @@ type Catalog interface {
 	WorkCount(ctx context.Context, categoryID int64) (int64, error)
 	SampleWorks(ctx context.Context, categoryID int64, n int) ([]map[string]string, error)
 	LibrariesHolding(ctx context.Context, works []map[string]string) ([][]int64, error)
+	Facts(ctx context.Context, keys []instancelink.FileKey, rootFolderIDs []int64) ([]instancelink.FileFact, error)
 }
 
 // Libraries describes these libraries to a paired instance.

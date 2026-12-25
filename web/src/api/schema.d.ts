@@ -708,6 +708,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/federation/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What this instance already computed about files, asked by size and quick hash, so a paired one need not read them. */
+        post: operations["lookupFederationFacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/federation/previews/{id}/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The preview picture of a video, for a paired instance that holds the same file. */
+        get: operations["getFederationPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/federation/libraries": {
         parameters: {
             query?: never;
@@ -11540,6 +11574,44 @@ export interface components {
             /** @description A federation key of the offering instance. */
             key: string;
         };
+        FederationFileKey: {
+            /** Format: int64 */
+            size: number;
+            quick_hash: string;
+        };
+        FederationFactsRequest: {
+            files: components["schemas"]["FederationFileKey"][];
+        };
+        FederationFact: {
+            /** Format: int64 */
+            size: number;
+            quick_hash: string;
+            /** Format: int64 */
+            media_object_id: number;
+            /**
+             * Format: int64
+             * @description The 64 bits of the Stash phash, as a signed number.
+             */
+            stash_phash?: number;
+            /** Format: int64 */
+            stash_phash_version: number;
+            /** Format: byte */
+            fingerprint?: string;
+            /** Format: int64 */
+            fingerprint_version: number;
+            /**
+             * Format: int64
+             * @description 0 when the file has no previews here.
+             */
+            preview_version: number;
+            has_frame: boolean;
+            has_sheet: boolean;
+            /** @description The picture format of the previews. */
+            preview_ext: string;
+        };
+        FederationFacts: {
+            facts: components["schemas"]["FederationFact"][];
+        };
         FederationCachedAnswer: {
             source: string;
             body: string;
@@ -19189,6 +19261,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    lookupFederationFacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FederationFactsRequest"];
+            };
+        };
+        responses: {
+            /** @description The answer; a file nothing is known about is left out. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationFacts"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getFederationPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                kind: "frame" | "sheet";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture; its format is the content type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];

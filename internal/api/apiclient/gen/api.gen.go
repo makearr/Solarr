@@ -225,6 +225,24 @@ func (e ProviderDefinitionKind) Valid() bool {
 	}
 }
 
+// Defines values for GetFederationPreviewParamsKind.
+const (
+	GetFederationPreviewParamsKindFrame GetFederationPreviewParamsKind = "frame"
+	GetFederationPreviewParamsKindSheet GetFederationPreviewParamsKind = "sheet"
+)
+
+// Valid indicates whether the value is a known member of the GetFederationPreviewParamsKind enum.
+func (e GetFederationPreviewParamsKind) Valid() bool {
+	switch e {
+	case GetFederationPreviewParamsKindFrame:
+		return true
+	case GetFederationPreviewParamsKindSheet:
+		return true
+	default:
+		return false
+	}
+}
+
 // FavoriteSubject What a heart can be on; work_part is a song or an episode, organisation a studio or a network.
 type FavoriteSubject string
 
@@ -233,6 +251,43 @@ type FederationCachedAnswer struct {
 	Body      string    `json:"body"`
 	FetchedAt time.Time `json:"fetched_at"`
 	Source    string    `json:"source"`
+}
+
+// FederationFact defines model for FederationFact.
+type FederationFact struct {
+	Fingerprint        *[]byte `json:"fingerprint,omitempty"`
+	FingerprintVersion int64   `json:"fingerprint_version"`
+	HasFrame           bool    `json:"has_frame"`
+	HasSheet           bool    `json:"has_sheet"`
+	MediaObjectId      int64   `json:"media_object_id"`
+
+	// PreviewExt The picture format of the previews.
+	PreviewExt string `json:"preview_ext"`
+
+	// PreviewVersion 0 when the file has no previews here.
+	PreviewVersion int64  `json:"preview_version"`
+	QuickHash      string `json:"quick_hash"`
+	Size           int64  `json:"size"`
+
+	// StashPhash The 64 bits of the Stash phash, as a signed number.
+	StashPhash        *int64 `json:"stash_phash,omitempty"`
+	StashPhashVersion int64  `json:"stash_phash_version"`
+}
+
+// FederationFacts defines model for FederationFacts.
+type FederationFacts struct {
+	Facts []FederationFact `json:"facts"`
+}
+
+// FederationFactsRequest defines model for FederationFactsRequest.
+type FederationFactsRequest struct {
+	Files []FederationFileKey `json:"files"`
+}
+
+// FederationFileKey defines model for FederationFileKey.
+type FederationFileKey struct {
+	QuickHash string `json:"quick_hash"`
+	Size      int64  `json:"size"`
 }
 
 // FederationFileSample defines model for FederationFileSample.
@@ -563,11 +618,17 @@ type GetFederationMetadataParams struct {
 	Id   string `form:"id" json:"id"`
 }
 
+// GetFederationPreviewParamsKind defines parameters for GetFederationPreview.
+type GetFederationPreviewParamsKind string
+
 // PutErrandFileParams defines parameters for PutErrandFile.
 type PutErrandFileParams struct {
 	RootFolderId *int64  `form:"root_folder_id,omitempty" json:"root_folder_id,omitempty"`
 	RelPath      *string `form:"rel_path,omitempty" json:"rel_path,omitempty"`
 }
+
+// LookupFederationFactsJSONRequestBody defines body for LookupFederationFacts for application/json ContentType.
+type LookupFederationFactsJSONRequestBody = FederationFactsRequest
 
 // OfferFederationPairingJSONRequestBody defines body for OfferFederationPairing for application/json ContentType.
 type OfferFederationPairingJSONRequestBody = FederationOffer
@@ -675,6 +736,20 @@ type ClientInterface interface {
 	// Corresponds with POST /federation/accepted (the `AcceptFederationPairing` operationId).
 	AcceptFederationPairing(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// LookupFederationFactsWithBody What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /federation/facts (the `LookupFederationFacts` operationId).
+	LookupFederationFactsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LookupFederationFacts What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /federation/facts (the `LookupFederationFacts` operationId).
+	LookupFederationFacts(ctx context.Context, body LookupFederationFactsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetFederationHello Who answers, and which wire version it speaks. The first call of a node or another instance.
 	//
 	// Corresponds with GET /federation/hello (the `GetFederationHello` operationId).
@@ -720,6 +795,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /federation/offer (the `OfferFederationPairing` operationId).
 	OfferFederationPairing(ctx context.Context, body OfferFederationPairingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetFederationPreview The preview picture of a video, for a paired instance that holds the same file.
+	//
+	// Corresponds with GET /federation/previews/{id}/{kind} (the `GetFederationPreview` operationId).
+	GetFederationPreview(ctx context.Context, id int64, kind GetFederationPreviewParamsKind, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReportNodeChangesWithBody Folders the node saw change.
 	//
@@ -871,6 +951,40 @@ func (c *Client) AcceptFederationPairing(ctx context.Context, reqEditors ...Requ
 	return c.Client.Do(req)
 }
 
+// LookupFederationFactsWithBody What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /federation/facts (the `LookupFederationFacts` operationId).
+func (c *Client) LookupFederationFactsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLookupFederationFactsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LookupFederationFacts What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /federation/facts (the `LookupFederationFacts` operationId).
+func (c *Client) LookupFederationFacts(ctx context.Context, body LookupFederationFactsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLookupFederationFactsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetFederationHello Who answers, and which wire version it speaks. The first call of a node or another instance.
 //
 // Corresponds with GET /federation/hello (the `GetFederationHello` operationId).
@@ -987,6 +1101,21 @@ func (c *Client) OfferFederationPairingWithBody(ctx context.Context, contentType
 // Corresponds with POST /federation/offer (the `OfferFederationPairing` operationId).
 func (c *Client) OfferFederationPairing(ctx context.Context, body OfferFederationPairingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewOfferFederationPairingRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetFederationPreview The preview picture of a video, for a paired instance that holds the same file.
+//
+// Corresponds with GET /federation/previews/{id}/{kind} (the `GetFederationPreview` operationId).
+func (c *Client) GetFederationPreview(ctx context.Context, id int64, kind GetFederationPreviewParamsKind, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFederationPreviewRequest(c.Server, id, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -1358,6 +1487,46 @@ func NewAcceptFederationPairingRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewLookupFederationFactsRequest calls the generic LookupFederationFacts builder with application/json body
+func NewLookupFederationFactsRequest(server string, body LookupFederationFactsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewLookupFederationFactsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewLookupFederationFactsRequestWithBody constructs an http.Request for the LookupFederationFacts method, with any body, and a specified content type
+func NewLookupFederationFactsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/facts"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetFederationHelloRequest constructs an http.Request for the GetFederationHello method
 func NewGetFederationHelloRequest(server string) (*http.Request, error) {
 	var err error
@@ -1641,6 +1810,47 @@ func NewOfferFederationPairingRequestWithBody(server string, contentType string,
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetFederationPreviewRequest constructs an http.Request for the GetFederationPreview method
+func NewGetFederationPreviewRequest(server string, id int64, kind GetFederationPreviewParamsKind) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "kind", kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/previews/" + pathParam0 + "/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -2214,6 +2424,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /federation/accepted (the `AcceptFederationPairing` operationId).
 	AcceptFederationPairingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*AcceptFederationPairingResponse, error)
 
+	// LookupFederationFactsWithBodyWithResponse What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /federation/facts (the `LookupFederationFacts` operationId).
+	LookupFederationFactsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LookupFederationFactsResponse, error)
+
+	// LookupFederationFactsWithResponse What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /federation/facts (the `LookupFederationFacts` operationId).
+	LookupFederationFactsWithResponse(ctx context.Context, body LookupFederationFactsJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupFederationFactsResponse, error)
+
 	// GetFederationHelloWithResponse Who answers, and which wire version it speaks. The first call of a node or another instance.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -2269,6 +2493,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /federation/offer (the `OfferFederationPairing` operationId).
 	OfferFederationPairingWithResponse(ctx context.Context, body OfferFederationPairingJSONRequestBody, reqEditors ...RequestEditorFn) (*OfferFederationPairingResponse, error)
+
+	// GetFederationPreviewWithResponse The preview picture of a video, for a paired instance that holds the same file.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /federation/previews/{id}/{kind} (the `GetFederationPreview` operationId).
+	GetFederationPreviewWithResponse(ctx context.Context, id int64, kind GetFederationPreviewParamsKind, reqEditors ...RequestEditorFn) (*GetFederationPreviewResponse, error)
 
 	// ReportNodeChangesWithBodyWithResponse Folders the node saw change.
 	//
@@ -2453,6 +2684,68 @@ func (r AcceptFederationPairingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AcceptFederationPairingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LookupFederationFactsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FederationFacts
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r LookupFederationFactsResponse) GetJSON200() *FederationFacts {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r LookupFederationFactsResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r LookupFederationFactsResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r LookupFederationFactsResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r LookupFederationFactsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LookupFederationFactsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LookupFederationFactsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LookupFederationFactsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -2881,6 +3174,61 @@ func (r OfferFederationPairingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r OfferFederationPairingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetFederationPreviewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetFederationPreviewResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetFederationPreviewResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetFederationPreviewResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFederationPreviewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFederationPreviewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFederationPreviewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFederationPreviewResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3623,6 +3971,32 @@ func (c *ClientWithResponses) AcceptFederationPairingWithResponse(ctx context.Co
 	return ParseAcceptFederationPairingResponse(rsp)
 }
 
+// LookupFederationFactsWithBodyWithResponse What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /federation/facts (the `LookupFederationFacts` operationId).
+func (c *ClientWithResponses) LookupFederationFactsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LookupFederationFactsResponse, error) {
+	rsp, err := c.LookupFederationFactsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLookupFederationFactsResponse(rsp)
+}
+
+// LookupFederationFactsWithResponse What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /federation/facts (the `LookupFederationFacts` operationId).
+func (c *ClientWithResponses) LookupFederationFactsWithResponse(ctx context.Context, body LookupFederationFactsJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupFederationFactsResponse, error) {
+	rsp, err := c.LookupFederationFacts(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLookupFederationFactsResponse(rsp)
+}
+
 // GetFederationHelloWithResponse Who answers, and which wire version it speaks. The first call of a node or another instance.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -3725,6 +4099,19 @@ func (c *ClientWithResponses) OfferFederationPairingWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseOfferFederationPairingResponse(rsp)
+}
+
+// GetFederationPreviewWithResponse The preview picture of a video, for a paired instance that holds the same file.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /federation/previews/{id}/{kind} (the `GetFederationPreview` operationId).
+func (c *ClientWithResponses) GetFederationPreviewWithResponse(ctx context.Context, id int64, kind GetFederationPreviewParamsKind, reqEditors ...RequestEditorFn) (*GetFederationPreviewResponse, error) {
+	rsp, err := c.GetFederationPreview(ctx, id, kind, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFederationPreviewResponse(rsp)
 }
 
 // ReportNodeChangesWithBodyWithResponse Folders the node saw change.
@@ -4003,6 +4390,53 @@ func ParseAcceptFederationPairingResponse(rsp *http.Response) (*AcceptFederation
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLookupFederationFactsResponse parses an HTTP response from a LookupFederationFactsWithResponse call
+func ParseLookupFederationFactsResponse(rsp *http.Response) (*LookupFederationFactsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LookupFederationFactsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FederationFacts
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Problem
@@ -4342,6 +4776,46 @@ func ParseOfferFederationPairingResponse(rsp *http.Response) (*OfferFederationPa
 			return nil, err
 		}
 		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetFederationPreviewResponse parses an HTTP response from a GetFederationPreviewWithResponse call
+func ParseGetFederationPreviewResponse(rsp *http.Response) (*GetFederationPreviewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFederationPreviewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	}
 

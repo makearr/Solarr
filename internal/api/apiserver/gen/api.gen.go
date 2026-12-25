@@ -5764,6 +5764,24 @@ func (e GetSimilarVideosParamsLevel) Valid() bool {
 	}
 }
 
+// Defines values for GetFederationPreviewParamsKind.
+const (
+	GetFederationPreviewParamsKindFrame GetFederationPreviewParamsKind = "frame"
+	GetFederationPreviewParamsKindSheet GetFederationPreviewParamsKind = "sheet"
+)
+
+// Valid indicates whether the value is a known member of the GetFederationPreviewParamsKind enum.
+func (e GetFederationPreviewParamsKind) Valid() bool {
+	switch e {
+	case GetFederationPreviewParamsKindFrame:
+		return true
+	case GetFederationPreviewParamsKindSheet:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TranscodeFileParamsQuality.
 const (
 	TranscodeFileParamsQualityN1080p   TranscodeFileParamsQuality = "1080p"
@@ -8986,6 +9004,43 @@ type FederationCachedAnswer struct {
 	Body      string    `json:"body"`
 	FetchedAt time.Time `json:"fetched_at"`
 	Source    string    `json:"source"`
+}
+
+// FederationFact defines model for FederationFact.
+type FederationFact struct {
+	Fingerprint        *[]byte `json:"fingerprint,omitempty"`
+	FingerprintVersion int64   `json:"fingerprint_version"`
+	HasFrame           bool    `json:"has_frame"`
+	HasSheet           bool    `json:"has_sheet"`
+	MediaObjectId      int64   `json:"media_object_id"`
+
+	// PreviewExt The picture format of the previews.
+	PreviewExt string `json:"preview_ext"`
+
+	// PreviewVersion 0 when the file has no previews here.
+	PreviewVersion int64  `json:"preview_version"`
+	QuickHash      string `json:"quick_hash"`
+	Size           int64  `json:"size"`
+
+	// StashPhash The 64 bits of the Stash phash, as a signed number.
+	StashPhash        *int64 `json:"stash_phash,omitempty"`
+	StashPhashVersion int64  `json:"stash_phash_version"`
+}
+
+// FederationFacts defines model for FederationFacts.
+type FederationFacts struct {
+	Facts []FederationFact `json:"facts"`
+}
+
+// FederationFactsRequest defines model for FederationFactsRequest.
+type FederationFactsRequest struct {
+	Files []FederationFileKey `json:"files"`
+}
+
+// FederationFileKey defines model for FederationFileKey.
+type FederationFileKey struct {
+	QuickHash string `json:"quick_hash"`
+	Size      int64  `json:"size"`
 }
 
 // FederationFileSample defines model for FederationFileSample.
@@ -16872,6 +16927,9 @@ type GetFederationMetadataParams struct {
 	Id   string `form:"id" json:"id"`
 }
 
+// GetFederationPreviewParamsKind defines parameters for GetFederationPreview.
+type GetFederationPreviewParamsKind string
+
 // RemuxFileParams defines parameters for RemuxFile.
 type RemuxFileParams struct {
 	// Start Where to begin, in seconds.
@@ -18522,6 +18580,9 @@ type CreateExclusionPatternJSONRequestBody = ExclusionPatternWrite
 // UpdateExclusionPatternJSONRequestBody defines body for UpdateExclusionPattern for application/json ContentType.
 type UpdateExclusionPatternJSONRequestBody = ExclusionPatternWrite
 
+// LookupFederationFactsJSONRequestBody defines body for LookupFederationFacts for application/json ContentType.
+type LookupFederationFactsJSONRequestBody = FederationFactsRequest
+
 // OfferFederationPairingJSONRequestBody defines body for OfferFederationPairing for application/json ContentType.
 type OfferFederationPairingJSONRequestBody = FederationOffer
 
@@ -19484,6 +19545,9 @@ type ServerInterface interface {
 	// AcceptFederationPairing The instance that was offered to says an administrator approved.
 	// (POST /federation/accepted)
 	AcceptFederationPairing(w http.ResponseWriter, r *http.Request)
+	// LookupFederationFacts What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
+	// (POST /federation/facts)
+	LookupFederationFacts(w http.ResponseWriter, r *http.Request)
 	// GetFederationHello Who answers, and which wire version it speaks. The first call of a node or another instance.
 	// (GET /federation/hello)
 	GetFederationHello(w http.ResponseWriter, r *http.Request)
@@ -19505,6 +19569,9 @@ type ServerInterface interface {
 	// OfferFederationPairing Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands.
 	// (POST /federation/offer)
 	OfferFederationPairing(w http.ResponseWriter, r *http.Request)
+	// GetFederationPreview The preview picture of a video, for a paired instance that holds the same file.
+	// (GET /federation/previews/{id}/{kind})
+	GetFederationPreview(w http.ResponseWriter, r *http.Request, id int64, kind GetFederationPreviewParamsKind)
 	// GetFilePages How many pages a comic file (cbz, cbr, cb7, cbt) has, for the built-in reader.
 	// (GET /files/{mediaObjectId}/pages)
 	GetFilePages(w http.ResponseWriter, r *http.Request, mediaObjectId int64)
@@ -21772,6 +21839,12 @@ func (_ Unimplemented) AcceptFederationPairing(w http.ResponseWriter, r *http.Re
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// LookupFederationFacts What this instance already computed about files, asked by size and quick hash, so a paired one need not read them.
+// (POST /federation/facts)
+func (_ Unimplemented) LookupFederationFacts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetFederationHello Who answers, and which wire version it speaks. The first call of a node or another instance.
 // (GET /federation/hello)
 func (_ Unimplemented) GetFederationHello(w http.ResponseWriter, r *http.Request) {
@@ -21811,6 +21884,12 @@ func (_ Unimplemented) GetFederationMetadata(w http.ResponseWriter, r *http.Requ
 // OfferFederationPairing Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands.
 // (POST /federation/offer)
 func (_ Unimplemented) OfferFederationPairing(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFederationPreview The preview picture of a video, for a paired instance that holds the same file.
+// (GET /federation/previews/{id}/{kind})
+func (_ Unimplemented) GetFederationPreview(w http.ResponseWriter, r *http.Request, id int64, kind GetFederationPreviewParamsKind) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28367,6 +28446,20 @@ func (siw *ServerInterfaceWrapper) AcceptFederationPairing(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// LookupFederationFacts operation middleware
+func (siw *ServerInterfaceWrapper) LookupFederationFacts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LookupFederationFacts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetFederationHello operation middleware
 func (siw *ServerInterfaceWrapper) GetFederationHello(w http.ResponseWriter, r *http.Request) {
 
@@ -28549,6 +28642,41 @@ func (siw *ServerInterfaceWrapper) OfferFederationPairing(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.OfferFederationPairing(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFederationPreview operation middleware
+func (siw *ServerInterfaceWrapper) GetFederationPreview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "kind" -------------
+	var kind GetFederationPreviewParamsKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", chi.URLParam(r, "kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFederationPreview(w, r, id, kind)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42316,6 +42444,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/federation/metadata", wrapper.GetFederationMetadata)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/federation/facts", wrapper.LookupFederationFacts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/previews/{id}/{kind}", wrapper.GetFederationPreview)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/federation/libraries", wrapper.ListFederationLibraries)

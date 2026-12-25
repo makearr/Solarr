@@ -117,3 +117,52 @@ func (c *Client) Metadata(ctx context.Context, kind, externalID string) (CachedA
 	}
 	return CachedAnswer{}, false, fmt.Errorf("instancelink: metadata: %w: status %d", ErrAnswer, answer.StatusCode())
 }
+
+// Facts asks what the other side already computed of these files.
+func (c *Client) Facts(ctx context.Context, keys []FileKey) ([]FileFact, error) {
+	request := gen.FederationFactsRequest{Files: make([]gen.FederationFileKey, len(keys))}
+	for at, key := range keys {
+		request.Files[at] = gen.FederationFileKey{Size: key.Size, QuickHash: key.QuickHash}
+	}
+	answer, err := c.api.LookupFederationFactsWithResponse(ctx, request)
+	if err != nil {
+		return nil, fmt.Errorf("instancelink: facts: %w", classify(err))
+	}
+	if answer.JSON200 == nil {
+		return nil, fmt.Errorf("instancelink: facts: %w: status %d", ErrAnswer, answer.StatusCode())
+	}
+	facts := make([]FileFact, 0, len(answer.JSON200.Facts))
+	for _, one := range answer.JSON200.Facts {
+		fact := FileFact{FileKey: FileKey{Size: one.Size, QuickHash: one.QuickHash}, MediaObjectID: one.MediaObjectId,
+			StashPhashVersion: one.StashPhashVersion, FingerprintVersion: one.FingerprintVersion,
+			PreviewVersion: one.PreviewVersion, HasFrame: one.HasFrame, HasSheet: one.HasSheet}
+		if one.StashPhash != nil {
+			phash := uint64(*one.StashPhash)
+			fact.StashPhash = &phash
+		}
+		if one.Fingerprint != nil {
+			fact.Fingerprint = *one.Fingerprint
+		}
+		facts = append(facts, fact)
+	}
+	return facts, nil
+}
+
+// Preview fetches one preview picture of a file there, with its content type; false when it has none.
+func (c *Client) Preview(ctx context.Context, mediaObjectID int64, kind string) (data []byte, contentType string, found bool, err error) {
+	answer, err := c.api.GetFederationPreviewWithResponse(ctx, mediaObjectID, gen.GetFederationPreviewParamsKind(kind))
+	if err != nil {
+		var status *httpx.StatusError
+		if errors.As(err, &status) && status.Status == http.StatusNotFound {
+			return nil, "", false, nil
+		}
+		return nil, "", false, fmt.Errorf("instancelink: preview: %w", classify(err))
+	}
+	switch answer.StatusCode() {
+	case http.StatusOK:
+		return answer.Body, answer.HTTPResponse.Header.Get("Content-Type"), true, nil
+	case http.StatusNotFound:
+		return nil, "", false, nil
+	}
+	return nil, "", false, fmt.Errorf("instancelink: preview: %w: status %d", ErrAnswer, answer.StatusCode())
+}

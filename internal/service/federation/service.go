@@ -43,6 +43,8 @@ type Remote interface {
 	Libraries(ctx context.Context) ([]gen.FederationLibrary, error)
 	LibrarySample(ctx context.Context, libraryID int64) ([]map[string]string, error)
 	Metadata(ctx context.Context, kind, externalID string) (instancelink.CachedAnswer, bool, error)
+	Facts(ctx context.Context, keys []instancelink.FileKey) ([]instancelink.FileFact, error)
+	Preview(ctx context.Context, mediaObjectID int64, kind string) ([]byte, string, bool, error)
 }
 
 // Dialing is one way to reach a peer.

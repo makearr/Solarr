@@ -82,3 +82,20 @@ type CachedAnswer struct {
 
 // ErrFetching says a peer is asking the provider for it right now.
 var ErrFetching = errors.New("instancelink: the peer is fetching it")
+
+// FileKey names a file by its content, the same at every instance that holds it.
+type FileKey struct {
+	Size      int64
+	QuickHash string
+}
+
+// FileFact is what an instance computed of one file, with the version of each way of computing it.
+type FileFact struct {
+	FileKey
+	MediaObjectID                         int64
+	StashPhash                            *uint64
+	Fingerprint                           []byte
+	StashPhashVersion, FingerprintVersion int64
+	PreviewVersion                        int64
+	HasFrame, HasSheet                    bool
+}

@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
+	"github.com/makearr/Solarr/internal/platform/previewstore"
 )
 
 // ListFederationLibraries describes the libraries the calling instance's key may read (G12).
@@ -304,5 +305,83 @@ func (s *Server) GetFederationMetadata(w http.ResponseWriter, r *http.Request, p
 		w.WriteHeader(http.StatusAccepted)
 	default:
 		s.notFound(w, "not cached here")
+	}
+}
+
+// factsShared is a pairing that may be told file facts.
+func (s *Server) factsShared(w http.ResponseWriter, r *http.Request) (authz.Access, bool) {
+	peer, ok := s.pairedAccess(w, r)
+	if !ok {
+		return authz.Access{}, false
+	}
+	if !peer.ShareFacts {
+		writeProblem(w, s.logger, http.StatusForbidden, TypeForbidden, "Forbidden", "file facts are not shared with this instance")
+		return authz.Access{}, false
+	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return authz.Access{}, false
+	}
+	return access, true
+}
+
+// LookupFederationFacts says what was computed of files the caller names by their content, in the libraries its key reads.
+func (s *Server) LookupFederationFacts(w http.ResponseWriter, r *http.Request) {
+	access, ok := s.factsShared(w, r)
+	if !ok {
+		return
+	}
+	var body gen.FederationFactsRequest
+	if !s.decodeBody(w, r, maxPeerBody, &body, "expected a JSON object with files") {
+		return
+	}
+	if len(body.Files) > 200 {
+		s.badRequest(w, "at most 200 files at once")
+		return
+	}
+	keys := make([]instancelink.FileKey, len(body.Files))
+	for at, file := range body.Files {
+		keys[at] = instancelink.FileKey{Size: file.Size, QuickHash: file.QuickHash}
+	}
+	roots, _ := s.visibleAt(access, settings.PermissionRead)
+	facts, err := s.federation.Facts(r.Context(), keys, roots)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	answer := gen.FederationFacts{Facts: []gen.FederationFact{}}
+	for _, fact := range facts {
+		view := gen.FederationFact{Size: fact.Size, QuickHash: fact.QuickHash, MediaObjectId: fact.MediaObjectID,
+			StashPhashVersion: fact.StashPhashVersion, FingerprintVersion: fact.FingerprintVersion,
+			PreviewVersion: fact.PreviewVersion, HasFrame: fact.HasFrame, HasSheet: fact.HasSheet}
+		if fact.StashPhash != nil {
+			phash := int64(*fact.StashPhash)
+			view.StashPhash = &phash
+		}
+		if len(fact.Fingerprint) > 0 {
+			view.Fingerprint = &fact.Fingerprint
+		}
+		answer.Facts = append(answer.Facts, view)
+	}
+	writeJSON(w, s.logger, http.StatusOK, answer)
+}
+
+// GetFederationPreview sends a preview picture of a file the calling instance's key may read.
+func (s *Server) GetFederationPreview(w http.ResponseWriter, r *http.Request, id int64, kind gen.GetFederationPreviewParamsKind) {
+	access, ok := s.factsShared(w, r)
+	if !ok {
+		return
+	}
+	if string(kind) != previewstore.Frame && string(kind) != previewstore.Sheet {
+		s.badRequest(w, "a preview is frame or sheet")
+		return
+	}
+	file, ok := s.locateFile(w, r, access, id)
+	if !ok {
+		return
+	}
+	if !s.sendPreview(w, r, file.MediaObjectID, string(kind)) {
+		s.notFound(w, "no such preview")
 	}
 }

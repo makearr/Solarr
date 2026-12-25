@@ -7,6 +7,7 @@ package librarydb
 
 import (
 	"context"
+	"database/sql"
 )
 
 const countLibraryWorks = `-- name: CountLibraryWorks :one
@@ -38,6 +39,102 @@ func (q *Queries) DeletePeerWorks(ctx context.Context, arg DeletePeerWorksParams
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const listFileFacts = `-- name: ListFileFacts :many
+SELECT o.id, o.size_bytes, o.quick_hash, h.phash, f.audio_fp,
+       v.algorithm_version, v.has_frame, v.has_sheet
+FROM media_object o
+JOIN library_path lp ON lp.media_object_id = o.id AND lp.missing_since IS NULL
+LEFT JOIN media_object_stash_phash h ON h.media_object_id = o.id AND h.size_bytes = o.size_bytes
+LEFT JOIN media_object_fingerprint f ON f.media_object_id = o.id
+LEFT JOIN video_preview v ON v.media_object_id = o.id
+WHERE o.quick_hash IN (SELECT value FROM json_each(?1))
+  AND lp.root_folder_id IN (SELECT value FROM json_each(?2))
+ORDER BY o.id
+`
+
+type ListFileFactsParams struct {
+	QuickHashes   any
+	RootFolderIds any
+}
+
+type ListFileFactsRow struct {
+	ID               int64
+	SizeBytes        int64
+	QuickHash        string
+	Phash            sql.NullInt64
+	AudioFp          []byte
+	AlgorithmVersion sql.NullInt64
+	HasFrame         sql.NullInt64
+	HasSheet         sql.NullInt64
+}
+
+// What was computed of the files with these quick hashes in these roots.
+func (q *Queries) ListFileFacts(ctx context.Context, arg ListFileFactsParams) ([]ListFileFactsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFileFacts, arg.QuickHashes, arg.RootFolderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFileFactsRow{}
+	for rows.Next() {
+		var i ListFileFactsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SizeBytes,
+			&i.QuickHash,
+			&i.Phash,
+			&i.AudioFp,
+			&i.AlgorithmVersion,
+			&i.HasFrame,
+			&i.HasSheet,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFileKeys = `-- name: ListFileKeys :many
+SELECT id, size_bytes, quick_hash FROM media_object WHERE id IN (SELECT value FROM json_each(?1))
+`
+
+type ListFileKeysRow struct {
+	ID        int64
+	SizeBytes int64
+	QuickHash string
+}
+
+// The keys a paired instance is asked about these files by.
+func (q *Queries) ListFileKeys(ctx context.Context, ids any) ([]ListFileKeysRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFileKeys, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFileKeysRow{}
+	for rows.Next() {
+		var i ListFileKeysRow
+		if err := rows.Scan(&i.ID, &i.SizeBytes, &i.QuickHash); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLibrariesOfWorks = `-- name: ListLibrariesOfWorks :many
