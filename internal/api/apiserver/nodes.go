@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/nodes"
+	"github.com/makearr/Solarr/internal/nodes/hub"
 )
 
 // nodeLanes are the lanes a worker node can have; books are converted on the instance.
@@ -275,6 +276,7 @@ func (s *Server) nodeView(node settings.Node) gen.Node {
 		view.Version = s.build.Version
 		if s.nodes != nil {
 			view.Engines = append(view.Engines, s.nodes.Engines()...)
+			view.Running = append(view.Running, workViews(s.nodes.Local(node.ID))...)
 		}
 		return view
 	}
@@ -294,11 +296,7 @@ func (s *Server) nodeView(node settings.Node) gen.Node {
 			view.LastSeenAt = &status.LastContact
 		}
 		view.Outdated = outdated(s.nodes.Tools(), node.Tools)
-		for _, work := range s.nodes.Hub.Working(node.ID) {
-			view.Running = append(view.Running, gen.NodeWork{
-				Kind: string(work.Kind), Group: string(work.Group), File: work.File, Done: work.Done, Total: work.Total,
-			})
-		}
+		view.Running = append(view.Running, workViews(s.nodes.Hub.Working(node.ID))...)
 	}
 	paths := snapshot.NodePaths(node.ID)
 	for _, root := range snapshot.RootFolders() {
@@ -311,6 +309,14 @@ func (s *Server) nodeView(node settings.Node) gen.Node {
 		view.Paths = append(view.Paths, row)
 	}
 	return view
+}
+
+func workViews(works []hub.Work) []gen.NodeWork {
+	views := make([]gen.NodeWork, len(works))
+	for index, work := range works {
+		views[index] = gen.NodeWork{Kind: string(work.Kind), Group: string(work.Group), File: work.File, Done: work.Done, Total: work.Total}
+	}
+	return views
 }
 
 // GetNodeSettings answers the protocol's waits.

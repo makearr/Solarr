@@ -103,4 +103,6 @@ type Errand struct {
 	Assigned func(node int64)
 	// place is what the caller's context restricted the errand to.
 	place Place
+	// refused are the nodes that did not see its files.
+	refused []int64
 }

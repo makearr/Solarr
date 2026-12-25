@@ -35,6 +35,8 @@ type Nodes struct {
 	Tools func() map[string]string
 	// Engines are the encoders that work here.
 	Engines func() []string
+	// Local is what this instance runs itself.
+	Local func(builtin int64) []hub.Work
 	// ReadOnly says no library may be written now.
 	ReadOnly func() bool
 }

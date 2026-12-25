@@ -124,6 +124,9 @@ type Blobbing interface{ Blobs() []Blob }
 // Referring is a call that reads the files of these refs, which a node without the folder can be sent.
 type Referring interface{ Inputs() []nodes.Ref }
 
+// Walking is a call that lists a root folder, where an empty answer means the files are gone.
+type Walking interface{ Walks() int64 }
+
 // Producing is a call that leaves a file below a root; a node without the folder sends it back.
 type Producing interface {
 	// Produced is the file the run wrote; false when it wrote none.
@@ -156,6 +159,7 @@ var sentinels = []struct {
 	{"outside_root", nodes.ErrOutsideRoot},
 	{"unmapped", nodes.ErrUnmapped},
 	{"interrupted", nodes.ErrLost},
+	{"unseen", nodes.ErrUnseen},
 	{"not_here", errNotHere},
 	{"engine_unavailable", transcoder.ErrEngineUnavailable},
 }

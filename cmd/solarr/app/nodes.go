@@ -266,8 +266,15 @@ func (p *process) nodeServices() *apiserver.Nodes {
 			p.broker.Changed()
 			p.sizeTranscodePool()
 		},
-		Tools:    p.toolVersions,
-		Engines:  func() []string { return engineNames(p.transcoder) },
+		Tools:   p.toolVersions,
+		Engines: func() []string { return engineNames(p.transcoder) },
+		Local: func(builtin int64) []hub.Work {
+			var works []hub.Work
+			for _, one := range p.broker.Running()[builtin] {
+				works = append(works, hub.WorkOf(one.Kind, one.Group, one.Work))
+			}
+			return works
+		},
 		ReadOnly: func() bool { return p.solarrMode().LibrariesReadOnly() },
 	}
 }

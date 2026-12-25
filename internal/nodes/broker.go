@@ -14,6 +14,9 @@ var ErrNoRunner = errors.New("nodes: no node takes this kind of work")
 // ErrLost is a runner that went away with the errand; the broker hands it to another.
 var ErrLost = errors.New("nodes: the node holding the errand is gone")
 
+// ErrUnseen is a node that no longer sees the files where it had found them, so it began nothing: another one is asked.
+var ErrUnseen = errors.New("nodes: the files are not where this node had found them")
+
 // maxLost is how often an errand is handed on before the caller is told, so a file that takes every node down stops.
 const maxLost = 3
 
@@ -62,6 +65,10 @@ func (b *Broker) Do(ctx context.Context, errand Errand) error {
 		}
 		err = b.runner(node).Run(ctx, errand)
 		b.done(node, errand)
+		if errors.Is(err, ErrUnseen) && ctx.Err() == nil {
+			errand.refused = append(errand.refused, node)
+			continue
+		}
 		if !errors.Is(err, ErrLost) || errand.Once || lost >= maxLost || ctx.Err() != nil {
 			return err
 		}
@@ -153,7 +160,7 @@ func (b *Broker) schedule() {
 	gone := make([]bool, len(b.waiting))
 	for _, assignment := range Assign(waiting, states) {
 		errand := waiting[assignment.Errand]
-		b.running[assignment.Node] = append(b.running[assignment.Node], Running{ID: errand.ID, Kind: errand.Kind, Group: errand.Group, Lane: errand.Lane})
+		b.running[assignment.Node] = append(b.running[assignment.Node], Running{ID: errand.ID, Kind: errand.Kind, Group: errand.Group, Lane: errand.Lane, Work: errand.Work})
 		b.waiting[assignment.Errand].assigned <- assignment.Node
 		gone[assignment.Errand] = true
 	}
