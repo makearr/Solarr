@@ -34,7 +34,9 @@ type FileInfo struct {
 	Size    int64
 	Mode    fs.FileMode
 	ModTime time.Time
-	IsDir   bool
+	// ChangeTime also moves when the file or folder itself is renamed or moved, which keeps ModTime. Zero where unreported.
+	ChangeTime time.Time
+	IsDir      bool
 	// -1 where unreported, so "not known" differs from "owned by root".
 	UID int
 	GID int

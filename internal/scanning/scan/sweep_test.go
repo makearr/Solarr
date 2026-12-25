@@ -165,6 +165,36 @@ func TestSweep_SecondPassReadsOnlyDirectoriesThatChanged(t *testing.T) {
 	}
 }
 
+// A move keeps the dates of the folder and of everything in it, so only the changed parent and the change time tell.
+func TestSweep_AFolderMovedInIsReadWithEverythingBelowIt(t *testing.T) {
+	lib := newTree(t,
+		"Bokuf Lipad/Rupe of Fofu/01.flac",
+		"../outside/Vessa Lund/Quiet Harbour/Disc 1/01.flac",
+		"../outside/Vessa Lund/Quiet Harbour/cover.jpg",
+	)
+	first, _ := sweep(t, lib, scan.State{}, scan.Options{Full: true})
+
+	lib.clock.Advance(time.Second)
+	if err := lib.fsys.Rename("/media/outside/Vessa Lund", path.Join(root, "Vessa Lund")); err != nil {
+		t.Fatalf("Rename: %v", err)
+	}
+	second, collected := sweep(t, lib, first.State, scan.Options{})
+
+	want := []string{"Vessa Lund/Quiet Harbour/Disc 1/01.flac", "Vessa Lund/Quiet Harbour/cover.jpg"}
+	if !slices.Equal(collected.sorted(), want) {
+		t.Errorf("found %v, want everything in the moved folder and nothing else %v", collected.sorted(), want)
+	}
+	// The root, the moved folder, its album and the disc; never the unchanged neighbour.
+	if second.DirectoriesRead != 4 {
+		t.Errorf("read %d directories, want 4", second.DirectoriesRead)
+	}
+
+	third, _ := sweep(t, lib, second.State, scan.Options{})
+	if third.DirectoriesRead != 0 {
+		t.Errorf("the next sweep read %d directories, want none", third.DirectoriesRead)
+	}
+}
+
 // A sweep at 500k files takes minutes, and the library is live throughout. A
 // directory written after the walk has already passed it must be caught by the next
 // sweep -- a watermark taken from the newest mtime seen, or from when the sweep
