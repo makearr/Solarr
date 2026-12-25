@@ -1,6 +1,7 @@
 package app
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -178,6 +179,16 @@ func (p *process) outbound() outbound {
 		}
 	})
 	return p.outboundShared
+}
+
+// peerOutbound is the budget of calls to paired instances: unpaced, and never cut off, since presence already decides whether
+// one is asked and has to notice the moment it is back.
+func (p *process) peerOutbound() outbound {
+	wall := clock.NewSystem()
+	return outbound{
+		limiter: httpx.NewLimiter(wall, httpx.Config{}, nil),
+		breaker: httpx.NewBreaker(wall, httpx.BreakerConfig{FailureThreshold: math.MaxInt32}),
+	}
 }
 
 // laneShares answers the weights a person set for the three request lanes, read at every decision.

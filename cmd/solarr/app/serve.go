@@ -77,6 +77,7 @@ import (
 	"github.com/makearr/Solarr/internal/scanning/probe"
 	"github.com/makearr/Solarr/internal/scanning/scan"
 	"github.com/makearr/Solarr/internal/scanning/watch"
+	"github.com/makearr/Solarr/internal/service/federation"
 	"github.com/makearr/Solarr/internal/service/librarycheck"
 	"github.com/makearr/Solarr/internal/service/subtitles"
 	"github.com/makearr/Solarr/internal/service/transcoder"
@@ -174,6 +175,8 @@ type process struct {
 	tool mediatool.Tool
 	// broker hands file work to the nodes; nil until the settings are read.
 	broker *nodes.Broker
+	// federation is this instance's side of its pairings; nil until startServer builds it.
+	federation *federation.Service
 	// transcoder converts files for the built-in player; detection runs at start.
 	transcoder *transcode.Service
 	// pipeline is the conversion pipeline, built on first use.
@@ -741,7 +744,7 @@ func (p *process) startJobs(ctx context.Context) error {
 	for _, register := range []func(*jobs.Registry, *jobs.Executor) error{
 		p.registerRuleFiguresJob, p.registerDiskTimingsJob, p.registerCategoryCountsJob, p.registerRestoreRetryJob,
 		p.registerStatisticsJob, p.registerPollJob, p.registerMaintenanceJobs, p.registerFreshCountsJob,
-		p.registerTagCountsJob, p.registerWebhookJob, p.registerMediaServerPushJob, p.registerMediaServerPlaybackJob,
+		p.registerTagCountsJob, p.registerFederationJobs, p.registerWebhookJob, p.registerMediaServerPushJob, p.registerMediaServerPlaybackJob,
 		p.registerSimilarVideosJob, p.registerComingOutJob, p.registerProbeJob, p.registerCapacityJob,
 		p.registerDownloadWatchJob, p.registerFollowJob, p.registerFranchiseExpandJob, p.registerArrPushJob,
 		p.registerArrPullJob, p.registerProwlarrSyncJob, p.registerImportListJob, p.registerDiscoverJob,
@@ -828,6 +831,7 @@ func (p *process) startServer(ctx context.Context) error {
 	})
 	go prober.Run(background)
 
+	p.federation = p.newFederation()
 	server, err := p.newServer(authConfig, prober)
 	if err != nil {
 		return err
@@ -850,6 +854,7 @@ func (p *process) startServer(ctx context.Context) error {
 	go p.transcodeService().Slots.Run(stopping)
 	go p.detectTranscodeHardware(stopping)
 	go p.endOrphanedLibraries(stopping)
+	go p.federation.Run(stopping, server.Handler())
 
 	dispatcherDone := make(chan struct{})
 	go func() {
@@ -907,7 +912,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 	if p.env != nil {
 		setupCode, _ = p.env("SOLARR_SETUP_CODE")
 	}
-	return apiserver.New(apiserver.Config{
+	config := apiserver.Config{
 		SetupCode: strings.TrimSpace(setupCode),
 		Bind:      p.config.Server.Bind,
 		Port:      p.effectivePort,
@@ -1220,7 +1225,12 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		Timezone: p.timezone,
 		HostName: hostName(),
 		Egress:   connect.Egress{Prober: prober},
-	})
+	}
+	// A nil service left as a typed nil would look configured to the server.
+	if p.federation != nil {
+		config.Federation = p.federation
+	}
+	return apiserver.New(config)
 }
 
 // close drains and closes the databases. The write queues drain before their

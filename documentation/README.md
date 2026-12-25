@@ -98,6 +98,7 @@ interface levels *normal / advanced / expert* in Settings → User.
 | [safe-mode.md](setup/safe-mode.md) | The instance flag that keeps transcoding, searching, RSS, cutoff and *Arr push off |
 | [solarr-mode.md](setup/solarr-mode.md) | Normal, read only, pause downloads, observe and *Arr companion mode |
 | [nodes.md](nodes.md) | Errands on library files, their groups, the built-in node |
+| [federation.md](federation.md) | Pairing instances, the reverse link, states, read-only |
 | [disk-io.md](reference/disk-io.md) | Disk groups, the per-disk IO gate and its priorities, latency probing, ionice |
 | [pausing-tasks.md](reference/pausing-tasks.md) | Pausing and resuming scheduler tasks: what a pause holds, interrupts and keeps |
 | [users-and-access.md](setup/users-and-access.md) | Roles, the per-library grants (request, add, manage) and hiding tagged items from an account |

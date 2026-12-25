@@ -1,0 +1,285 @@
+// Package federation pairs this instance with others and carries its calls to them. Every change to an instance is made by
+// that instance pulling: a peer only ever serves and hints.
+package federation
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/makearr/Solarr/internal/api/apiclient/gen"
+	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/instancelink"
+	"github.com/makearr/Solarr/internal/platform/secrets"
+)
+
+// The refusals, as the API names them.
+var (
+	ErrSelf    = instancelink.ErrSelf
+	ErrKnown   = instancelink.ErrKnown
+	ErrState   = instancelink.ErrState
+	ErrOffline = instancelink.ErrOffline
+	ErrTooMany = instancelink.ErrTooMany
+)
+
+// maxOffered bounds the pairing requests nobody has answered.
+const maxOffered = 20
+
+// Remote is what this instance asks of one other; *instancelink.Client is it.
+type Remote interface {
+	Hello(ctx context.Context) (gen.FederationHello, error)
+	Offer(ctx context.Context, offer gen.FederationOffer) (bool, error)
+	Accepted(ctx context.Context) error
+	LinkPoll(ctx context.Context) ([]instancelink.Request, error)
+	LinkAnswer(ctx context.Context, id string, status int, header http.Header, body io.Reader) error
+}
+
+// Dialing is one way to reach a peer.
+type Dialing struct {
+	BaseURL string
+	Key     secrets.Secret
+	// Transport is the reverse link; nil connects to BaseURL.
+	Transport http.RoundTripper
+	Timeout   time.Duration
+}
+
+// Config is what a Service needs.
+type Config struct {
+	Settings *settings.Cache
+	Clock    clock.Clock
+	Logger   *slog.Logger
+	// Name is this instance's name as others see it.
+	Name func() string
+	Dial func(Dialing) (Remote, error)
+	// NewKey mints an API key: its text and the hash that is stored.
+	NewKey func() (secrets.Secret, string, error)
+	// Changed is told when what a peer's row shows has changed.
+	Changed func(peerID int64)
+	// Forget drops what the library keeps about a removed peer.
+	Forget func(ctx context.Context, peerID int64) error
+}
+
+// Service is this instance's side of every pairing.
+type Service struct {
+	config Config
+
+	mu      sync.Mutex
+	peers   map[int64]*peerState
+	clients map[clientKey]Remote
+}
+
+// New builds it.
+func New(config Config) *Service {
+	if config.Logger == nil {
+		config.Logger = slog.New(slog.DiscardHandler)
+	}
+	if config.Changed == nil {
+		config.Changed = func(int64) {}
+	}
+	return &Service{config: config, peers: map[int64]*peerState{}, clients: map[clientKey]Remote{}}
+}
+
+func (s *Service) snapshot() *settings.Snapshot { return s.config.Settings.Snapshot() }
+
+// Offer stores another instance's request and answers whether it is approved. keyID is the key it came in with.
+func (s *Service) Offer(ctx context.Context, offer instancelink.OfferedPairing, keyID int64) (bool, error) {
+	if offer.InstanceID == s.snapshot().InstanceID() {
+		return false, ErrSelf
+	}
+	state := settings.PeerOffered
+	known, found := s.snapshot().PeerByInstance(offer.InstanceID)
+	switch {
+	case found && (known.State == settings.PeerActive || known.State == settings.PeerDisabled):
+		// Another key cannot redirect a pairing to another address.
+		if known.InboundKeyID != keyID {
+			return false, ErrKnown
+		}
+		state = known.State
+	case !found:
+		waiting := 0
+		for _, peer := range s.snapshot().Peers() {
+			if peer.State == settings.PeerOffered {
+				waiting++
+			}
+		}
+		if waiting >= maxOffered {
+			return false, ErrTooMany
+		}
+	}
+	// An offer repeated after a restart carries no address; the one first given still holds.
+	if offer.URL == "" && found {
+		offer.URL = known.URL
+	}
+	saved, err := s.config.Settings.SavePeer(ctx, s.config.Clock, settings.NewPeer{
+		InstanceID: offer.InstanceID, Name: offer.Name, URL: offer.URL, Key: offer.Key, InboundKeyID: keyID,
+		State: state, AcceptsChanges: true,
+	})
+	if err != nil {
+		return false, err
+	}
+	s.config.Changed(saved.ID)
+	return state == settings.PeerActive, nil
+}
+
+// Accepted turns a pairing this instance offered into an active one.
+func (s *Service) Accepted(ctx context.Context, instanceID string, keyID int64) error {
+	peer, found := s.snapshot().PeerByInstance(instanceID)
+	if !found || peer.InboundKeyID != keyID || peer.State != settings.PeerWaiting && peer.State != settings.PeerActive {
+		return ErrState
+	}
+	return s.setState(ctx, peer.ID, settings.PeerActive)
+}
+
+func (s *Service) setState(ctx context.Context, id int64, state settings.PeerState) error {
+	if err := s.config.Settings.SetPeerState(ctx, id, state); err != nil {
+		return err
+	}
+	s.config.Changed(id)
+	return nil
+}
+
+// Add offers a pairing to the instance at address, using its key. ownURL is where it reaches this one, empty when it
+// cannot; keyOwner owns the key made for it, and so decides what it sees.
+func (s *Service) Add(ctx context.Context, address string, key secrets.Secret, ownURL string, keyOwner int64) (settings.Peer, error) {
+	remote, err := s.config.Dial(Dialing{BaseURL: address, Key: key, Timeout: s.snapshot().PeerTimeout()})
+	if err != nil {
+		return settings.Peer{}, err
+	}
+	hello, err := remote.Hello(ctx)
+	if err != nil {
+		return settings.Peer{}, err
+	}
+	if hello.Id == s.snapshot().InstanceID() {
+		return settings.Peer{}, ErrSelf
+	}
+	if _, found := s.snapshot().PeerByInstance(hello.Id); found {
+		return settings.Peer{}, ErrKnown
+	}
+	plaintext, hash, err := s.config.NewKey()
+	if err != nil {
+		return settings.Peer{}, err
+	}
+	inbound, err := s.config.Settings.CreateAPIKey(ctx, s.config.Clock, settings.NewAPIKey{
+		UserID: keyOwner, Name: "Instance " + hello.Name, Hash: hash, Key: plaintext, Purpose: settings.KeyFederation,
+	})
+	if err != nil {
+		return settings.Peer{}, err
+	}
+	// Stored before the offer goes out, so the other side's answer finds it.
+	saved, err := s.config.Settings.SavePeer(ctx, s.config.Clock, settings.NewPeer{
+		InstanceID: hello.Id, Name: hello.Name, URL: address, Key: key, InboundKeyID: inbound.ID,
+		State: settings.PeerWaiting, AcceptsChanges: hello.AcceptChanges,
+	})
+	if err != nil {
+		return settings.Peer{}, errors.Join(err, s.config.Settings.DeleteAPIKey(ctx, keyOwner, inbound.ID))
+	}
+	accepted, err := remote.Offer(ctx, s.offer(plaintext, ownURL))
+	if err != nil {
+		return settings.Peer{}, errors.Join(err, s.config.Settings.DeletePeer(ctx, saved.ID), s.config.Settings.DeleteAPIKey(ctx, keyOwner, inbound.ID))
+	}
+	s.mu.Lock()
+	s.stateLocked(saved.ID).ownURL = ownURL
+	s.mu.Unlock()
+	if accepted {
+		if err := s.setState(ctx, saved.ID, settings.PeerActive); err != nil {
+			return settings.Peer{}, err
+		}
+	}
+	s.record(saved.ID, &hello, nil)
+	saved, _ = s.snapshot().Peer(saved.ID)
+	return saved, nil
+}
+
+func (s *Service) offer(key secrets.Secret, ownURL string) gen.FederationOffer {
+	offer := gen.FederationOffer{Key: key.Reveal()}
+	offer.Instance.Id, offer.Instance.Name, offer.Instance.Url = s.snapshot().InstanceID(), s.config.Name(), ownURL
+	return offer
+}
+
+// Approve accepts an offered pairing and tells the other side where it can be reached.
+func (s *Service) Approve(ctx context.Context, id int64) error {
+	peer, found := s.snapshot().Peer(id)
+	if !found {
+		return fmt.Errorf("%w: peer %d", settings.ErrNotFound, id)
+	}
+	if peer.State != settings.PeerOffered {
+		return ErrState
+	}
+	if err := s.setState(ctx, id, settings.PeerActive); err != nil {
+		return err
+	}
+	// One that cannot be reached asks again itself and finds out then.
+	if peer.URL != "" {
+		peer.State = settings.PeerActive
+		if remote, err := s.remote(peer, false, s.snapshot().PeerTimeout()); err == nil {
+			if err := remote.Accepted(ctx); err != nil {
+				s.config.Logger.Info("the paired instance was not told of the approval; it asks again", slog.String("instance", peer.Name), slog.Any("error", err))
+			}
+		}
+	}
+	return nil
+}
+
+// SetEnabled stops or resumes using a pairing.
+func (s *Service) SetEnabled(ctx context.Context, id int64, enabled bool) error {
+	peer, found := s.snapshot().Peer(id)
+	if !found {
+		return fmt.Errorf("%w: peer %d", settings.ErrNotFound, id)
+	}
+	switch {
+	case enabled && peer.State == settings.PeerDisabled:
+		return s.setState(ctx, id, settings.PeerActive)
+	case !enabled && peer.State == settings.PeerActive:
+		s.drop(id)
+		return s.setState(ctx, id, settings.PeerDisabled)
+	case enabled && peer.State == settings.PeerActive, !enabled && peer.State == settings.PeerDisabled:
+		return nil
+	}
+	return ErrState
+}
+
+// Remove ends a pairing: what the library keeps about it first, then the row, then the key made for it alone.
+func (s *Service) Remove(ctx context.Context, id int64) error {
+	peer, found := s.snapshot().Peer(id)
+	if !found {
+		return fmt.Errorf("%w: peer %d", settings.ErrNotFound, id)
+	}
+	if s.config.Forget != nil {
+		if err := s.config.Forget(ctx, id); err != nil {
+			return err
+		}
+	}
+	if err := s.config.Settings.DeletePeer(ctx, id); err != nil {
+		return err
+	}
+	s.drop(id)
+	s.config.Changed(id)
+	if peer.InboundKeyID == 0 {
+		return nil
+	}
+	// A full key is the user's own and may serve other things; only one limited to pairing goes with the pairing.
+	owner, purpose, _, err := s.config.Settings.InboundKey(ctx, peer.InboundKeyID)
+	if err != nil || purpose != settings.KeyFederation {
+		return nil //nolint:nilerr // a key already gone needs no revoking
+	}
+	others, err := s.config.Settings.PeersUsingKey(ctx, peer.InboundKeyID)
+	if err != nil || others > 0 {
+		return err
+	}
+	return s.config.Settings.DeleteAPIKey(ctx, owner, peer.InboundKeyID)
+}
+
+// PeerFor is the active pairing a call comes from: the key it presented and the instance it names.
+func (s *Service) PeerFor(keyID int64, instanceID string) (settings.Peer, bool) {
+	peer, found := s.snapshot().PeerByInstance(instanceID)
+	if !found || keyID == 0 || peer.InboundKeyID != keyID || peer.State != settings.PeerActive {
+		return settings.Peer{}, false
+	}
+	return peer, true
+}

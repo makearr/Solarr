@@ -408,6 +408,8 @@ type Querier interface {
 	// A move job that finished or was cancelled long ago; its items and plan go with it.
 	DeleteOldMoveJobs(ctx context.Context, arg DeleteOldMoveJobsParams) (int64, error)
 	DeleteOrphanRecommendations(ctx context.Context, arg DeleteOrphanRecommendationsParams) error
+	// What the library keeps about paired instances.
+	DeletePeerWorks(ctx context.Context, arg DeletePeerWorksParams) (int64, error)
 	DeletePerson(ctx context.Context, id int64) error
 	DeletePersonArtwork(ctx context.Context, subjectID int64) error
 	DeletePersonExternalID(ctx context.Context, arg DeletePersonExternalIDParams) (int64, error)

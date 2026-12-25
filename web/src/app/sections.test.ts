@@ -55,6 +55,6 @@ test("a library of several types has each type's pages in its sections", () => {
 test("connections are one section: four tabs at the normal tier, import lists, webhooks and rules join at the advanced tier", () => {
   expect(labels(visibleTabs(CONNECTIONS, { tier: "normal", administrator: true }))).toEqual(["Download clients", "Indexers", "Arr apps", "Media servers"]);
   expect(sectionAt({ path: "/connections/indexers/add" }, undefined)?.key).toBe("connections");
-  expect(labels(visibleTabs(CONNECTIONS, { tier: "advanced", administrator: true }))).toEqual(["Download clients", "Indexers", "Arr apps", "Media servers", "Import lists", "Webhooks", "Rules"]);
+  expect(labels(visibleTabs(CONNECTIONS, { tier: "advanced", administrator: true }))).toEqual(["Download clients", "Indexers", "Instances", "Arr apps", "Media servers", "Import lists", "Webhooks", "Rules"]);
   expect(sectionAt({ path: "/connections/webhooks" }, undefined)?.key).toBe("connections");
 });

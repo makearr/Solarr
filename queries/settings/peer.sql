@@ -75,3 +75,6 @@ FROM peer_user WHERE peer_id = ? ORDER BY peer_username COLLATE NOCASE, peer_use
 INSERT INTO peer_user (peer_id, peer_user_id, peer_username, user_id)
 VALUES (?, ?, ?, ?)
 ON CONFLICT (peer_id, peer_user_id) DO UPDATE SET peer_username = excluded.peer_username, user_id = excluded.user_id;
+
+-- name: GetSealedAPIKey :one
+SELECT user_id, purpose, key_sealed FROM api_key WHERE id = ?;

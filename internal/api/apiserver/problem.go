@@ -33,11 +33,19 @@ type Problem struct {
 // Problem type slugs. These are part of the API contract: renaming one breaks
 // clients that switch on it.
 const (
-	TypeNotFound       = "not-found"
-	TypeForbidden      = "forbidden"
-	TypeKeyPurpose     = "key-purpose"
-	TypeNotDeactivated = "not-deactivated"
-	TypeConflict       = "conflict"
+	TypeNotFound         = "not-found"
+	TypeForbidden        = "forbidden"
+	TypePeerSelf         = "peer-self"
+	TypePeerKnown        = "peer-known"
+	TypePeerState        = "peer-state"
+	TypePeerBusy         = "peer-busy"
+	TypePeerRefused      = "peer-refused"
+	TypePeerIncompatible = "peer-incompatible"
+	TypePeerUnreachable  = "peer-unreachable"
+	TypeLinkGone         = "link-gone"
+	TypeKeyPurpose       = "key-purpose"
+	TypeNotDeactivated   = "not-deactivated"
+	TypeConflict         = "conflict"
 	// TypeSpokenWord tells the interface to word the refusal itself.
 	TypeSpokenWord = "spoken-word"
 	// TypeSafeMode is a click whose job would do nothing on this instance.

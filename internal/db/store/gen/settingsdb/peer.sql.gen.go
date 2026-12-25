@@ -88,6 +88,23 @@ func (q *Queries) GetPeer(ctx context.Context, id int64) (Peer, error) {
 	return i, err
 }
 
+const getSealedAPIKey = `-- name: GetSealedAPIKey :one
+SELECT user_id, purpose, key_sealed FROM api_key WHERE id = ?
+`
+
+type GetSealedAPIKeyRow struct {
+	UserID    int64
+	Purpose   string
+	KeySealed []byte
+}
+
+func (q *Queries) GetSealedAPIKey(ctx context.Context, id int64) (GetSealedAPIKeyRow, error) {
+	row := q.db.QueryRowContext(ctx, getSealedAPIKey, id)
+	var i GetSealedAPIKeyRow
+	err := row.Scan(&i.UserID, &i.Purpose, &i.KeySealed)
+	return i, err
+}
+
 const listPeerLibraries = `-- name: ListPeerLibraries :many
 SELECT peer_id, category_id, peer_category_id, peer_name, direction, files, sync_removals, acquire, sync_watch, cursor
 FROM peer_library ORDER BY peer_id, category_id, peer_category_id

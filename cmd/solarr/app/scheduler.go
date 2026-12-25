@@ -252,6 +252,11 @@ func (p *process) buildTaskRegistry() *jobs.TaskRegistry {
 		Enqueue: p.enqueueMediaServerPushes,
 	})
 	registry.MustRegister(jobs.Task{
+		Key: "federation_presence", Name: "Check paired instances", DefaultCadence: federationPresenceScheduleCron,
+		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMaintenance, Startup: jobs.StartupOn,
+		Enqueue: p.enqueueFederationPresence,
+	})
+	registry.MustRegister(jobs.Task{
 		Key: "webhook_deliver", Name: "Send webhooks", DefaultCadence: webhookDeliverScheduleCron,
 		Tier: string(settings.TierAdvanced), Category: jobs.CategoryLibrary, Startup: jobs.StartupOn,
 		Enqueue: p.enqueueWebhookDelivery,

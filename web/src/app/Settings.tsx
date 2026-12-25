@@ -261,6 +261,11 @@ function InstanceCard() {
     mutationFn: (name: string) => ok(api.PATCH("/system/instance", { body: { name } })),
     onSuccess: (data) => queryClient.setQueryData(["system-instance"], data),
   });
+  const readOnly = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: (accept: boolean) => ok(api.PATCH("/system/instance", { body: { accept_changes: accept } })),
+    onSuccess: (data) => queryClient.setQueryData(["system-instance"], data),
+  });
   const data = instance.data;
   const chosen = data && data.name !== data.default_name ? data.name : "";
   return (
@@ -280,6 +285,17 @@ function InstanceCard() {
         />
       </label>
       {rename.isError && <Failed error={rename.error} className="text-sm text-danger">{t("common.saveFailed")}</Failed>}
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox" disabled={!data || readOnly.isPending} checked={data ? !data.accept_changes : false}
+          onChange={(event) => readOnly.mutate(!event.target.checked)}
+        />
+        <span>
+          {t("settings.instance.readOnly")}
+          <span className="block text-xs text-ink-muted">{t("settings.instance.readOnlyHelp")}</span>
+        </span>
+      </label>
+      {readOnly.isError && <Failed error={readOnly.error} className="text-sm text-danger">{t("common.saveFailed")}</Failed>}
     </Card>
   );
 }

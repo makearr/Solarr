@@ -802,6 +802,7 @@ const (
 	EventTopicJob          EventTopic = "job"
 	EventTopicLibrary      EventTopic = "library"
 	EventTopicNotification EventTopic = "notification"
+	EventTopicPeer         EventTopic = "peer"
 	EventTopicPressure     EventTopic = "pressure"
 )
 
@@ -815,6 +816,8 @@ func (e EventTopic) Valid() bool {
 	case EventTopicLibrary:
 		return true
 	case EventTopicNotification:
+		return true
+	case EventTopicPeer:
 		return true
 	case EventTopicPressure:
 		return true
@@ -2818,6 +2821,51 @@ func (e PackItemState) Valid() bool {
 	case PackItemStateRESOLVED:
 		return true
 	case PackItemStateSKIPPED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerIPMode.
+const (
+	PeerIPModeAuto      PeerIPMode = "auto"
+	PeerIPModeDifferent PeerIPMode = "different"
+	PeerIPModeSame      PeerIPMode = "same"
+)
+
+// Valid indicates whether the value is a known member of the PeerIPMode enum.
+func (e PeerIPMode) Valid() bool {
+	switch e {
+	case PeerIPModeAuto:
+		return true
+	case PeerIPModeDifferent:
+		return true
+	case PeerIPModeSame:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerState.
+const (
+	PeerStateActive   PeerState = "active"
+	PeerStateDisabled PeerState = "disabled"
+	PeerStateOffered  PeerState = "offered"
+	PeerStateWaiting  PeerState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the PeerState enum.
+func (e PeerState) Valid() bool {
+	switch e {
+	case PeerStateActive:
+		return true
+	case PeerStateDisabled:
+		return true
+	case PeerStateOffered:
+		return true
+	case PeerStateWaiting:
 		return true
 	default:
 		return false
@@ -8615,14 +8663,46 @@ type FavoriteSubject string
 // FederationHello defines model for FederationHello.
 type FederationHello struct {
 	// AcceptChanges False for an instance other instances may not change.
-	AcceptChanges bool   `json:"accept_changes"`
-	Id            string `json:"id"`
-	Name          string `json:"name"`
-	Protocol      int    `json:"protocol"`
+	AcceptChanges bool `json:"accept_changes"`
+
+	// CanDownload A download client is enabled and the mode allows using it.
+	CanDownload *bool  `json:"can_download,omitempty"`
+	Id          string `json:"id"`
+
+	// MetadataProviders The metadata providers switched on.
+	MetadataProviders *[]string `json:"metadata_providers,omitempty"`
+	Name              string    `json:"name"`
+	Protocol          int       `json:"protocol"`
+
+	// PublicIp The address this instance leaves the network with, empty when unknown.
+	PublicIp *string `json:"public_ip,omitempty"`
 
 	// Time The answering clock
 	Time    time.Time `json:"time"`
 	Version string    `json:"version"`
+}
+
+// FederationLinkRequest defines model for FederationLinkRequest.
+type FederationLinkRequest struct {
+	Body    *[]byte             `json:"body,omitempty"`
+	Headers map[string][]string `json:"headers"`
+	Id      string              `json:"id"`
+	Method  string              `json:"method"`
+	Path    string              `json:"path"`
+}
+
+// FederationOffer defines model for FederationOffer.
+type FederationOffer struct {
+	Instance struct {
+		Id   string `json:"id"`
+		Name string `json:"name"`
+
+		// Url Where the offering instance is reached; empty when it cannot be.
+		Url string `json:"url"`
+	} `json:"instance"`
+
+	// Key A federation key of the offering instance.
+	Key string `json:"key"`
 }
 
 // FileManagement Sonarr's File Management and Permissions for one library. The recycling bin is Solarr's recycle bin: nothing is deleted directly, so only how long it keeps what this library removes is set here.
@@ -10059,6 +10139,9 @@ type IndexerSource struct {
 
 // Instance defines model for Instance.
 type Instance struct {
+	// AcceptChanges False makes this instance read-only towards paired ones.
+	AcceptChanges bool `json:"accept_changes"`
+
 	// DefaultName The host's name
 	DefaultName string `json:"default_name"`
 
@@ -11763,6 +11846,64 @@ type PathListing struct {
 	// Truncated True when the directory held more entries than were returned.
 	Truncated *bool `json:"truncated,omitempty"`
 }
+
+// Peer defines model for Peer.
+type Peer struct {
+	// AcceptsChanges False when it is read-only for others.
+	AcceptsChanges bool `json:"accepts_changes"`
+
+	// ClockSkewSeconds Set when the two clocks disagree by more than five minutes.
+	ClockSkewSeconds *int64 `json:"clock_skew_seconds,omitempty"`
+	FetchFiles       bool   `json:"fetch_files"`
+	FetchLimitKbps   int    `json:"fetch_limit_kbps"`
+	Id               int64  `json:"id"`
+
+	// Incompatible It speaks another protocol version.
+	Incompatible bool       `json:"incompatible"`
+	InstanceId   string     `json:"instance_id"`
+	IpMode       PeerIPMode `json:"ip_mode"`
+	Name         string     `json:"name"`
+	Online       bool       `json:"online"`
+
+	// Refused It turns this instance's key down.
+	Refused bool `json:"refused"`
+
+	// Reverse It is reached through its own connection.
+	Reverse       bool      `json:"reverse"`
+	ShareFacts    bool      `json:"share_facts"`
+	ShareMetadata bool      `json:"share_metadata"`
+	State         PeerState `json:"state"`
+	SyncWatch     bool      `json:"sync_watch"`
+	Url           string    `json:"url"`
+	Version       *string   `json:"version,omitempty"`
+}
+
+// PeerAdd defines model for PeerAdd.
+type PeerAdd struct {
+	// Key An API key of the other instance.
+	Key string `json:"key"`
+
+	// OwnUrl Where the other instance reaches this one; empty when it cannot.
+	OwnUrl *string `json:"own_url,omitempty"`
+	Url    string  `json:"url"`
+}
+
+// PeerChange defines model for PeerChange.
+type PeerChange struct {
+	FetchFiles     *bool       `json:"fetch_files,omitempty"`
+	FetchLimitKbps *int        `json:"fetch_limit_kbps,omitempty"`
+	IpMode         *PeerIPMode `json:"ip_mode,omitempty"`
+	ShareFacts     *bool       `json:"share_facts,omitempty"`
+	ShareMetadata  *bool       `json:"share_metadata,omitempty"`
+	SyncWatch      *bool       `json:"sync_watch,omitempty"`
+	Url            *string     `json:"url,omitempty"`
+}
+
+// PeerIPMode defines model for PeerIPMode.
+type PeerIPMode string
+
+// PeerState defines model for PeerState.
+type PeerState string
 
 // Permission `none` is never returned: a category a caller cannot read is absent entirely, and reaching it directly is a 404 rather than a 403.
 type Permission string
@@ -16065,6 +16206,12 @@ type ListFavoritesParams struct {
 	SubjectType FavoriteSubject `form:"subject_type" json:"subject_type"`
 }
 
+// AnswerFederationLinkParams defines parameters for AnswerFederationLink.
+type AnswerFederationLinkParams struct {
+	Status               int     `form:"status" json:"status"`
+	XSolarrAnswerHeaders *string `json:"X-Solarr-Answer-Headers,omitempty"`
+}
+
 // RemuxFileParams defines parameters for RemuxFile.
 type RemuxFileParams struct {
 	// Start Where to begin, in seconds.
@@ -16881,7 +17028,8 @@ type BuildDiagnosticsJSONBody struct {
 
 // UpdateSystemInstanceJSONBody defines body for UpdateSystemInstance for application/json ContentType.
 type UpdateSystemInstanceJSONBody struct {
-	Name string `json:"name"`
+	AcceptChanges *bool   `json:"accept_changes,omitempty"`
+	Name          *string `json:"name,omitempty"`
 }
 
 // ListLogsParams defines parameters for ListLogs.
@@ -17703,6 +17851,9 @@ type CreateExclusionPatternJSONRequestBody = ExclusionPatternWrite
 // UpdateExclusionPatternJSONRequestBody defines body for UpdateExclusionPattern for application/json ContentType.
 type UpdateExclusionPatternJSONRequestBody = ExclusionPatternWrite
 
+// OfferFederationPairingJSONRequestBody defines body for OfferFederationPairing for application/json ContentType.
+type OfferFederationPairingJSONRequestBody = FederationOffer
+
 // SetReadingPositionJSONRequestBody defines body for SetReadingPosition for application/json ContentType.
 type SetReadingPositionJSONRequestBody = ReadingPosition
 
@@ -17900,6 +18051,12 @@ type MarkNotSameContentJSONRequestBody MarkNotSameContentJSONBody
 
 // LinkSameContentJSONRequestBody defines body for LinkSameContent for application/json ContentType.
 type LinkSameContentJSONRequestBody LinkSameContentJSONBody
+
+// AddPeerJSONRequestBody defines body for AddPeer for application/json ContentType.
+type AddPeerJSONRequestBody = PeerAdd
+
+// UpdatePeerJSONRequestBody defines body for UpdatePeer for application/json ContentType.
+type UpdatePeerJSONRequestBody = PeerChange
 
 // EditPersonJSONRequestBody defines body for EditPerson for application/json ContentType.
 type EditPersonJSONRequestBody = PersonEdit
@@ -18617,9 +18774,21 @@ type ServerInterface interface {
 	// AddFavorite Heart something. Hearting twice changes nothing.
 	// (PUT /favorites/{subjectType}/{id})
 	AddFavorite(w http.ResponseWriter, r *http.Request, subjectType FavoriteSubject, id int64)
+	// AcceptFederationPairing The instance that was offered to says an administrator approved.
+	// (POST /federation/accepted)
+	AcceptFederationPairing(w http.ResponseWriter, r *http.Request)
 	// GetFederationHello Who answers, and which wire version it speaks. The first call of a node or another instance.
 	// (GET /federation/hello)
 	GetFederationHello(w http.ResponseWriter, r *http.Request)
+	// AnswerFederationLink The answer to a fetched call; the body is the answer's body, streamed.
+	// (POST /federation/link/answer/{id})
+	AnswerFederationLink(w http.ResponseWriter, r *http.Request, id string, params AnswerFederationLinkParams)
+	// PollFederationLink Fetches the calls waiting for an instance that cannot be connected to; held open for up to 25 seconds.
+	// (POST /federation/link/poll)
+	PollFederationLink(w http.ResponseWriter, r *http.Request)
+	// OfferFederationPairing Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands.
+	// (POST /federation/offer)
+	OfferFederationPairing(w http.ResponseWriter, r *http.Request)
 	// GetFilePages How many pages a comic file (cbz, cbr, cb7, cbt) has, for the built-in reader.
 	// (GET /files/{mediaObjectId}/pages)
 	GetFilePages(w http.ResponseWriter, r *http.Request, mediaObjectId int64)
@@ -19136,6 +19305,27 @@ type ServerInterface interface {
 	// LinkSameContent Record two episodes as one broadcast, so one file holds both. Administrator only.
 	// (POST /parts/{id}/same-content)
 	LinkSameContent(w http.ResponseWriter, r *http.Request, id int64)
+	// ListPeers The paired instances and how each stands. Administrator only.
+	// (GET /peers)
+	ListPeers(w http.ResponseWriter, r *http.Request)
+	// AddPeer Offers a pairing to another instance. Administrator only.
+	// (POST /peers)
+	AddPeer(w http.ResponseWriter, r *http.Request)
+	// RemovePeer Declines or ends a pairing. Administrator only.
+	// (DELETE /peers/{id})
+	RemovePeer(w http.ResponseWriter, r *http.Request, id int64)
+	// UpdatePeer What is shared with an instance. Administrator only.
+	// (PATCH /peers/{id})
+	UpdatePeer(w http.ResponseWriter, r *http.Request, id int64)
+	// ApprovePeer Accepts an offered pairing. Administrator only.
+	// (POST /peers/{id}/approve)
+	ApprovePeer(w http.ResponseWriter, r *http.Request, id int64)
+	// DisablePeer Stops using a pairing without forgetting it. Administrator only.
+	// (POST /peers/{id}/disable)
+	DisablePeer(w http.ResponseWriter, r *http.Request, id int64)
+	// EnablePeer Uses a disabled pairing again. Administrator only.
+	// (POST /peers/{id}/enable)
+	EnablePeer(w http.ResponseWriter, r *http.Request, id int64)
 	// ListPeople A page of people of one library, or of every library the caller may read (ADR-32).
 	// (GET /people)
 	ListPeople(w http.ResponseWriter, r *http.Request, params ListPeopleParams)
@@ -20770,9 +20960,33 @@ func (_ Unimplemented) AddFavorite(w http.ResponseWriter, r *http.Request, subje
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// AcceptFederationPairing The instance that was offered to says an administrator approved.
+// (POST /federation/accepted)
+func (_ Unimplemented) AcceptFederationPairing(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetFederationHello Who answers, and which wire version it speaks. The first call of a node or another instance.
 // (GET /federation/hello)
 func (_ Unimplemented) GetFederationHello(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AnswerFederationLink The answer to a fetched call; the body is the answer's body, streamed.
+// (POST /federation/link/answer/{id})
+func (_ Unimplemented) AnswerFederationLink(w http.ResponseWriter, r *http.Request, id string, params AnswerFederationLinkParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PollFederationLink Fetches the calls waiting for an instance that cannot be connected to; held open for up to 25 seconds.
+// (POST /federation/link/poll)
+func (_ Unimplemented) PollFederationLink(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// OfferFederationPairing Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands.
+// (POST /federation/offer)
+func (_ Unimplemented) OfferFederationPairing(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21805,6 +22019,48 @@ func (_ Unimplemented) UnlinkSameContent(w http.ResponseWriter, r *http.Request,
 // LinkSameContent Record two episodes as one broadcast, so one file holds both. Administrator only.
 // (POST /parts/{id}/same-content)
 func (_ Unimplemented) LinkSameContent(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPeers The paired instances and how each stands. Administrator only.
+// (GET /peers)
+func (_ Unimplemented) ListPeers(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddPeer Offers a pairing to another instance. Administrator only.
+// (POST /peers)
+func (_ Unimplemented) AddPeer(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemovePeer Declines or ends a pairing. Administrator only.
+// (DELETE /peers/{id})
+func (_ Unimplemented) RemovePeer(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdatePeer What is shared with an instance. Administrator only.
+// (PATCH /peers/{id})
+func (_ Unimplemented) UpdatePeer(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApprovePeer Accepts an offered pairing. Administrator only.
+// (POST /peers/{id}/approve)
+func (_ Unimplemented) ApprovePeer(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DisablePeer Stops using a pairing without forgetting it. Administrator only.
+// (POST /peers/{id}/disable)
+func (_ Unimplemented) DisablePeer(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// EnablePeer Uses a disabled pairing again. Administrator only.
+// (POST /peers/{id}/enable)
+func (_ Unimplemented) EnablePeer(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27093,11 +27349,116 @@ func (siw *ServerInterfaceWrapper) AddFavorite(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// AcceptFederationPairing operation middleware
+func (siw *ServerInterfaceWrapper) AcceptFederationPairing(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptFederationPairing(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetFederationHello operation middleware
 func (siw *ServerInterfaceWrapper) GetFederationHello(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetFederationHello(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AnswerFederationLink operation middleware
+func (siw *ServerInterfaceWrapper) AnswerFederationLink(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AnswerFederationLinkParams
+
+	// ------------- Required query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Solarr-Answer-Headers" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Solarr-Answer-Headers")]; found {
+		var XSolarrAnswerHeaders string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Solarr-Answer-Headers", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Solarr-Answer-Headers", valueList[0], &XSolarrAnswerHeaders, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Solarr-Answer-Headers", Err: err})
+			return
+		}
+
+		params.XSolarrAnswerHeaders = &XSolarrAnswerHeaders
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AnswerFederationLink(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PollFederationLink operation middleware
+func (siw *ServerInterfaceWrapper) PollFederationLink(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PollFederationLink(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OfferFederationPairing operation middleware
+func (siw *ServerInterfaceWrapper) OfferFederationPairing(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OfferFederationPairing(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -32312,6 +32673,164 @@ func (siw *ServerInterfaceWrapper) LinkSameContent(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.LinkSameContent(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPeers operation middleware
+func (siw *ServerInterfaceWrapper) ListPeers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPeers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddPeer operation middleware
+func (siw *ServerInterfaceWrapper) AddPeer(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddPeer(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemovePeer operation middleware
+func (siw *ServerInterfaceWrapper) RemovePeer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemovePeer(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdatePeer operation middleware
+func (siw *ServerInterfaceWrapper) UpdatePeer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdatePeer(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApprovePeer operation middleware
+func (siw *ServerInterfaceWrapper) ApprovePeer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApprovePeer(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisablePeer operation middleware
+func (siw *ServerInterfaceWrapper) DisablePeer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisablePeer(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EnablePeer operation middleware
+func (siw *ServerInterfaceWrapper) EnablePeer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EnablePeer(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -39870,6 +40389,39 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/federation/hello", wrapper.GetFederationHello)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/federation/offer", wrapper.OfferFederationPairing)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/federation/accepted", wrapper.AcceptFederationPairing)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/federation/link/poll", wrapper.PollFederationLink)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/federation/link/answer/{id}", wrapper.AnswerFederationLink)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/peers", wrapper.ListPeers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/peers", wrapper.AddPeer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/peers/{id}", wrapper.RemovePeer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/peers/{id}", wrapper.UpdatePeer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/peers/{id}/approve", wrapper.ApprovePeer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/peers/{id}/enable", wrapper.EnablePeer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/peers/{id}/disable", wrapper.DisablePeer)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/system/health", wrapper.GetSystemHealth)
