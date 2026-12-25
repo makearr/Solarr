@@ -22,6 +22,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/config"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/iogate"
 	"github.com/makearr/Solarr/internal/platform/transcode"
 )
@@ -45,6 +46,8 @@ type PlaybackFile struct {
 	Width, Height                     int
 	// Bitrates in kbit/s, 0 when the probe has not measured them.
 	OverallKbps, VideoKbps int64
+	SizeBytes              int64
+	QuickHash              string
 }
 
 var (
@@ -141,6 +144,11 @@ func (s *Server) visibleFile(w http.ResponseWriter, r *http.Request) (PlaybackFi
 		s.badRequest(w, "a media object id must be a number")
 		return PlaybackFile{}, false
 	}
+	return s.locateFile(w, r, access, mediaObjectID)
+}
+
+// locateFile is the file of a media object where the access reads it, or the 404 for one it cannot.
+func (s *Server) locateFile(w http.ResponseWriter, r *http.Request, access authz.Access, mediaObjectID int64) (PlaybackFile, bool) {
 	if s.playback == nil {
 		s.unavailable(w, "the player is not available")
 		return PlaybackFile{}, false
@@ -342,13 +350,18 @@ func (s *Server) routeStreamFile(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, "the file is not on disk")
 		return
 	}
+	s.sendFile(w, r, file.AbsolutePath, opened, info)
+}
+
+// sendFile serves an opened file with Range support, on the player's disk turns, for as long as the reader takes.
+func (s *Server) sendFile(w http.ResponseWriter, r *http.Request, name string, opened fsx.File, info fsx.FileInfo) {
 	s.clearWriteDeadline(w)
 	w.Header().Set("Cache-Control", "private, no-store")
 	var body io.ReadSeeker = opened
 	if s.playbackTurns != nil {
-		body = iogate.Reader(iogate.WithTurns(r.Context(), s.playbackTurns), "", file.AbsolutePath, opened)
+		body = iogate.Reader(iogate.WithTurns(r.Context(), s.playbackTurns), "", name, opened)
 	}
-	http.ServeContent(w, r, filepath.Base(file.AbsolutePath), info.ModTime, body)
+	http.ServeContent(w, r, filepath.Base(name), info.ModTime, body)
 }
 
 // routeTranscodeFile streams ffmpeg's output as it is made; the viewer leaving cancels the request context and with it ffmpeg.

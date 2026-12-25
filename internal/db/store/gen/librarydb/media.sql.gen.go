@@ -2526,6 +2526,56 @@ func (q *Queries) RootLibraryBytes(ctx context.Context, rootFolderID int64) (int
 	return bytes, err
 }
 
+const samplePathFrom = `-- name: SamplePathFrom :one
+SELECT lp.id, lp.rel_path, o.size_bytes, o.quick_hash
+FROM library_path lp JOIN media_object o ON o.id = lp.media_object_id
+WHERE lp.root_folder_id = ?1 AND lp.missing_since IS NULL AND lp.id >= ?2 AND o.quick_hash <> ''
+ORDER BY lp.id LIMIT 1
+`
+
+type SamplePathFromParams struct {
+	RootFolderID int64
+	FromID       int64
+}
+
+type SamplePathFromRow struct {
+	ID        int64
+	RelPath   string
+	SizeBytes int64
+	QuickHash string
+}
+
+// The first present file of a root at or after an id, with what identifies its content.
+func (q *Queries) SamplePathFrom(ctx context.Context, arg SamplePathFromParams) (SamplePathFromRow, error) {
+	row := q.db.QueryRowContext(ctx, samplePathFrom, arg.RootFolderID, arg.FromID)
+	var i SamplePathFromRow
+	err := row.Scan(
+		&i.ID,
+		&i.RelPath,
+		&i.SizeBytes,
+		&i.QuickHash,
+	)
+	return i, err
+}
+
+const samplePathRange = `-- name: SamplePathRange :one
+SELECT CAST(COALESCE(MIN(id), 0) AS INTEGER) AS first, CAST(COALESCE(MAX(id), 0) AS INTEGER) AS last
+FROM library_path WHERE root_folder_id = ? AND missing_since IS NULL
+`
+
+type SamplePathRangeRow struct {
+	First int64
+	Last  int64
+}
+
+// The id range of a root's present files, to spread samples over it.
+func (q *Queries) SamplePathRange(ctx context.Context, rootFolderID int64) (SamplePathRangeRow, error) {
+	row := q.db.QueryRowContext(ctx, samplePathRange, rootFolderID)
+	var i SamplePathRangeRow
+	err := row.Scan(&i.First, &i.Last)
+	return i, err
+}
+
 const setAudioFingerprint = `-- name: SetAudioFingerprint :exec
 INSERT INTO media_object_fingerprint (media_object_id, audio_fp) VALUES (?, ?)
 ON CONFLICT (media_object_id) DO UPDATE SET audio_fp = excluded.audio_fp

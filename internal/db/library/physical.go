@@ -1179,6 +1179,9 @@ type PlaybackFacts struct {
 	Width, Height                     int
 	// Bitrates are bit/s as the probe read them; 0 when unmeasured.
 	OverallBitrate, VideoBitrate int64
+	// SizeBytes and QuickHash identify the content.
+	SizeBytes int64
+	QuickHash string
 }
 
 // PlaybackFacts reads a file's kind, length and measured codecs; sql.ErrNoRows when there is no such object.
@@ -1191,6 +1194,7 @@ func (p Physical) PlaybackFacts(ctx context.Context, mediaObjectID int64) (Playb
 	facts := PlaybackFacts{
 		Kind: object.Kind.String, DurationMs: object.DurationMs.Int64, Width: int(object.Width.Int64), Height: int(object.Height.Int64),
 		OverallBitrate: object.OverallBitrate.Int64, VideoBitrate: object.VideoBitrate.Int64,
+		SizeBytes: object.SizeBytes, QuickHash: object.QuickHash,
 	}
 	if !object.MeasuredAttributesID.Valid {
 		return facts, nil

@@ -41,3 +41,8 @@ func TranscodeTargetForTest(quality string, policy settings.StreamingSettings, f
 func DirectPlayLikelyForTest(file PlaybackFile, kind string) bool {
 	return directPlayLikely(file, kind)
 }
+
+// ServeLibraryFile is the file sending no route mounts yet.
+func (s *Server) ServeLibraryFile(w http.ResponseWriter, r *http.Request, mediaObjectID int64, access authz.Access) {
+	s.serveLibraryFile(w, r, mediaObjectID, access)
+}

@@ -50,6 +50,7 @@ func (a Playback) LocatePlayback(ctx context.Context, mediaObjectID int64) ([]ap
 			RootFolderID: candidate.RootFolderID, Kind: facts.Kind, DurationMs: facts.DurationMs,
 			Container: facts.Container, VideoCodec: facts.VideoCodec, AudioCodec: facts.AudioCodec,
 			Width: facts.Width, Height: facts.Height, OverallKbps: facts.OverallBitrate / 1000, VideoKbps: facts.VideoBitrate / 1000,
+			SizeBytes: facts.SizeBytes, QuickHash: facts.QuickHash,
 		})
 	}
 	if len(files) == 0 {

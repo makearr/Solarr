@@ -18,6 +18,7 @@ import (
 
 // allowedInternalImports is the dependency graph of architecture §2, written out.
 var allowedInternalImports = map[string][]string{
+	"internal/platform/pathmatch":    {"internal/platform/clock", "internal/platform/fsx"},
 	"internal/api/apiclient/gen":     {},
 	"internal/platform/instancelink": {"internal/api/apiclient/gen", "internal/nodes", "internal/platform/clock", "internal/platform/httpx", "internal/platform/secrets"},
 	"internal/nodes":                 {},
@@ -199,7 +200,7 @@ var allowedInternalImports = map[string][]string{
 	// touches the filesystem. model is F29's queue entry shape (model.Identification,
 	// the ADR-24 chain's own candidate type) -- model has no dependencies of its own,
 	// so this stays a downward arrow like every other entry here.
-	"internal/db/library": {"internal/platform/origin", "internal/identify/audiotruth", "internal/identify/findings", "internal/platform/filekind",
+	"internal/db/library": {"internal/platform/pathmatch", "internal/platform/origin", "internal/identify/audiotruth", "internal/identify/findings", "internal/platform/filekind",
 		"internal/platform/clock", "internal/platform/fsx", "internal/importing/inspect", "internal/importing/pack",
 		"internal/identify/model", "internal/platform/paginate", "internal/db/store", "internal/db/store/gen/librarydb",
 		"internal/platform/listfilter", "internal/platform/language", "internal/metadata/metaresolve", "internal/moving/mover",

@@ -637,3 +637,15 @@ ORDER BY p.media_object_id LIMIT sqlc.arg(page_size);
 INSERT INTO media_object_release (media_object_id, release_title, source, release_group, revision, grabbed_at, from_name)
 VALUES (?, ?, ?, ?, ?, 0, 1)
 ON CONFLICT (media_object_id) DO NOTHING;
+
+-- The id range of a root's present files, to spread samples over it.
+-- name: SamplePathRange :one
+SELECT CAST(COALESCE(MIN(id), 0) AS INTEGER) AS first, CAST(COALESCE(MAX(id), 0) AS INTEGER) AS last
+FROM library_path WHERE root_folder_id = ? AND missing_since IS NULL;
+
+-- The first present file of a root at or after an id, with what identifies its content.
+-- name: SamplePathFrom :one
+SELECT lp.id, lp.rel_path, o.size_bytes, o.quick_hash
+FROM library_path lp JOIN media_object o ON o.id = lp.media_object_id
+WHERE lp.root_folder_id = sqlc.arg(root_folder_id) AND lp.missing_since IS NULL AND lp.id >= sqlc.arg(from_id) AND o.quick_hash <> ''
+ORDER BY lp.id LIMIT 1;

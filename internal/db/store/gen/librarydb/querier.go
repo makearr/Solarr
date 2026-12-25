@@ -1765,6 +1765,10 @@ type Querier interface {
 	RootHoldsFiles(ctx context.Context, rootFolderID int64) (int64, error)
 	// Bytes the library holds on a root: each file once, at its primary path.
 	RootLibraryBytes(ctx context.Context, rootFolderID int64) (int64, error)
+	// The first present file of a root at or after an id, with what identifies its content.
+	SamplePathFrom(ctx context.Context, arg SamplePathFromParams) (SamplePathFromRow, error)
+	// The id range of a root's present files, to spread samples over it.
+	SamplePathRange(ctx context.Context, rootFolderID int64) (SamplePathRangeRow, error)
 	// Ranked cross-media search over titles and aliases (migration 0010, section 21.1).
 	// One row per matching work, even if several of its titles match: the best (lowest) bm25
 	// rank wins, so a common alias never crowds out the rest of the results. media_type is
