@@ -34,7 +34,7 @@ func (s *Service) Notified(peerID int64) {
 type SyncCounts struct {
 	At                                          time.Time
 	Added, Updated, Declined, Ambiguous, Failed int
-	NoIDs                                       int
+	NoIDs, Removed                              int
 }
 
 // Pair names one linked pair of libraries.
@@ -61,4 +61,9 @@ func (s *Service) LastSync(pair Pair) (SyncCounts, bool) {
 	defer s.reports.mu.Unlock()
 	counts, found := s.reports.last[pair]
 	return counts, found
+}
+
+// Removals lists what people removed from a library.
+func (s *Service) Removals(ctx context.Context, categoryID, after int64) ([]instancelink.Removal, error) {
+	return s.config.Catalog.Removed(ctx, categoryID, after)
 }

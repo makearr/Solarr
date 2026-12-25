@@ -553,3 +553,24 @@ func (s *Server) SyncPeer(w http.ResponseWriter, r *http.Request, id int64) {
 	federation.Notified(id)
 	w.WriteHeader(http.StatusAccepted)
 }
+
+// ListFederationRemovals says what people removed from a library after a place in the log.
+func (s *Server) ListFederationRemovals(w http.ResponseWriter, r *http.Request, id int64, params gen.ListFederationRemovalsParams) {
+	if !s.accessibleShared(w, r, id) {
+		return
+	}
+	after := int64(0)
+	if params.After != nil {
+		after = *params.After
+	}
+	removals, err := s.federation.Removals(r.Context(), id, after)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	answer := gen.FederationRemovals{Removals: []gen.FederationRemoval{}}
+	for _, one := range removals {
+		answer.Removals = append(answer.Removals, gen.FederationRemoval{Seq: one.Seq, ExternalIds: one.ExternalIDs})
+	}
+	writeJSON(w, s.logger, http.StatusOK, answer)
+}

@@ -220,6 +220,7 @@ type Querier interface {
 	// Everything not finished through one client: a delete or a change of address would orphan these (DEL-1).
 	CountOpenOnDownloader(ctx context.Context, downloaderID int64) (int64, error)
 	CountPeerFollowed(ctx context.Context, arg CountPeerFollowedParams) (int64, error)
+	CountPeerWorkOfWork(ctx context.Context, arg CountPeerWorkOfWorkParams) (int64, error)
 	// A person added this album (Discover, the add dialog), rather than a scan or an artist's expansion.
 	CountPersonAddedItems(ctx context.Context, workID int64) (int64, error)
 	// kind='unknown' is the cross-media-type placeholder marker an Identifier chain
@@ -534,6 +535,7 @@ type Querier interface {
 	DropCategorySubscriptions(ctx context.Context, categoryID sql.NullInt64) error
 	DropCategoryTranscodeItems(ctx context.Context, categoryID int64) error
 	DropLibraryPathsByID(ctx context.Context, pathIds any) error
+	DropPeerWorkOfWork(ctx context.Context, arg DropPeerWorkOfWorkParams) error
 	DropRootLinksOfWorks(ctx context.Context, arg DropRootLinksOfWorksParams) error
 	DropUnpathedMediaObjects(ctx context.Context, objectIds any) error
 	DropUnplacedItemFiles(ctx context.Context, arg DropUnplacedItemFilesParams) error
@@ -1666,6 +1668,7 @@ type Querier interface {
 	MoveUnidentifiedWithPath(ctx context.Context, arg MoveUnidentifiedWithPathParams) error
 	MoveWorkItemsToCategory(ctx context.Context, arg MoveWorkItemsToCategoryParams) (int64, error)
 	NewestChange(ctx context.Context, categoryID int64) (int64, error)
+	NewestGone(ctx context.Context) (int64, error)
 	NextCategoryItemIDs(ctx context.Context, arg NextCategoryItemIDsParams) ([]int64, error)
 	NextChangeSeq(ctx context.Context) (int64, error)
 	// newest_release.
@@ -2030,6 +2033,8 @@ type Querier interface {
 	UnlinkWorkFilePairs(ctx context.Context, pairs any) error
 	UnlinkWorkFiles(ctx context.Context, workID int64) error
 	UnlinkWorksOfPathFromRoot(ctx context.Context, arg UnlinkWorksOfPathFromRootParams) error
+	// A removal this instance only followed is not a person's: it neither keeps the work away nor travels on.
+	UnmarkFollowedRemoval(ctx context.Context, after int64) error
 	// A library's "Unmonitor Deleted Tracks": items holding a file a full scan just found gone.
 	UnmonitorDesiredItemsWithMissingFiles(ctx context.Context, arg UnmonitorDesiredItemsWithMissingFilesParams) (int64, error)
 	// Every automatic search needs monitored = 1, so this is what keeps a work being removed from being grabbed again.

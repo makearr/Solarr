@@ -97,6 +97,9 @@ takes no changes from others.
 - A work a person removed here stays removed until a person adds it again.
 - People followed there are followed here once (music artists, performers); an unfollow here stays.
 - Files: `all` takes every file the other side has and this one lacks, `wanted` only what is being hunted anyway, `none` no file.
+- With "Removals too" on a pair, a title a person removes there is removed here: its files go to the recycle bin. Only a
+  title paired with that instance and in no other library here; a file that went missing is not a removal, and nothing
+  removed before the switch was on is applied. Such a removal is not passed on to further instances.
 - Not synced: whether single parts (episodes, albums, tracks) are monitored.
 
 ## Taking a file from another instance

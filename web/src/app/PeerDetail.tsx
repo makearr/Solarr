@@ -143,6 +143,7 @@ function LinkRow({ name, link, busy, onChange, onUnlink }: { name: string; link:
         </label>
       ))}
       <Button disabled={busy} onClick={onUnlink}>{t("instances.library.unlink")}</Button>
+      {link.sync_removals && <p className="w-full text-xs text-ink-muted">{t("instances.link.sync_removals.hint")}</p>}
     </div>
   );
 }

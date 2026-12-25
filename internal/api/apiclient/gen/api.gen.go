@@ -422,6 +422,17 @@ type FederationOffer struct {
 	Key string `json:"key"`
 }
 
+// FederationRemoval defines model for FederationRemoval.
+type FederationRemoval struct {
+	ExternalIds map[string]string `json:"external_ids"`
+	Seq         int64             `json:"seq"`
+}
+
+// FederationRemovals defines model for FederationRemovals.
+type FederationRemovals struct {
+	Removals []FederationRemoval `json:"removals"`
+}
+
 // FederationRoot defines model for FederationRoot.
 type FederationRoot struct {
 	Path         string                 `json:"path"`
@@ -699,6 +710,11 @@ type ListFederationChangesParams struct {
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
 }
 
+// ListFederationRemovalsParams defines parameters for ListFederationRemovals.
+type ListFederationRemovalsParams struct {
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+}
+
 // AnswerFederationLinkParams defines parameters for AnswerFederationLink.
 type AnswerFederationLinkParams struct {
 	Status               int     `form:"status" json:"status"`
@@ -892,6 +908,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /federation/libraries/{id}/notify (the `NotifyFederationChange` operationId).
 	NotifyFederationChange(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListFederationRemovals The works people removed from a library after a place in the log, oldest first, at most 200.
+	//
+	// Corresponds with GET /federation/libraries/{id}/removals (the `ListFederationRemovals` operationId).
+	ListFederationRemovals(ctx context.Context, id int64, params *ListFederationRemovalsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SampleFederationLibrary External ids of some works of a library, to see how much of it the caller has.
 	//
@@ -1246,6 +1267,21 @@ func (c *Client) ListFederationFollowed(ctx context.Context, id int64, reqEditor
 // Corresponds with POST /federation/libraries/{id}/notify (the `NotifyFederationChange` operationId).
 func (c *Client) NotifyFederationChange(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewNotifyFederationChangeRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListFederationRemovals The works people removed from a library after a place in the log, oldest first, at most 200.
+//
+// Corresponds with GET /federation/libraries/{id}/removals (the `ListFederationRemovals` operationId).
+func (c *Client) ListFederationRemovals(ctx context.Context, id int64, params *ListFederationRemovalsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFederationRemovalsRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -2052,6 +2088,67 @@ func NewNotifyFederationChangeRequest(server string, id int64) (*http.Request, e
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListFederationRemovalsRequest constructs an http.Request for the ListFederationRemovals method
+func NewListFederationRemovalsRequest(server string, id int64, params *ListFederationRemovalsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/libraries/" + pathParam0 + "/removals"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -3019,6 +3116,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /federation/libraries/{id}/notify (the `NotifyFederationChange` operationId).
 	NotifyFederationChangeWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*NotifyFederationChangeResponse, error)
 
+	// ListFederationRemovalsWithResponse The works people removed from a library after a place in the log, oldest first, at most 200.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /federation/libraries/{id}/removals (the `ListFederationRemovals` operationId).
+	ListFederationRemovalsWithResponse(ctx context.Context, id int64, params *ListFederationRemovalsParams, reqEditors ...RequestEditorFn) (*ListFederationRemovalsResponse, error)
+
 	// SampleFederationLibraryWithResponse External ids of some works of a library, to see how much of it the caller has.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -3726,6 +3830,68 @@ func (r NotifyFederationChangeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r NotifyFederationChangeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListFederationRemovalsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FederationRemovals
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListFederationRemovalsResponse) GetJSON200() *FederationRemovals {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListFederationRemovalsResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListFederationRemovalsResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListFederationRemovalsResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListFederationRemovalsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFederationRemovalsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFederationRemovalsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListFederationRemovalsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -5040,6 +5206,19 @@ func (c *ClientWithResponses) NotifyFederationChangeWithResponse(ctx context.Con
 	return ParseNotifyFederationChangeResponse(rsp)
 }
 
+// ListFederationRemovalsWithResponse The works people removed from a library after a place in the log, oldest first, at most 200.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /federation/libraries/{id}/removals (the `ListFederationRemovals` operationId).
+func (c *ClientWithResponses) ListFederationRemovalsWithResponse(ctx context.Context, id int64, params *ListFederationRemovalsParams, reqEditors ...RequestEditorFn) (*ListFederationRemovalsResponse, error) {
+	rsp, err := c.ListFederationRemovals(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFederationRemovalsResponse(rsp)
+}
+
 // SampleFederationLibraryWithResponse External ids of some works of a library, to see how much of it the caller has.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -5794,6 +5973,53 @@ func ParseNotifyFederationChangeResponse(rsp *http.Response) (*NotifyFederationC
 			return nil, err
 		}
 		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListFederationRemovalsResponse parses an HTTP response from a ListFederationRemovalsWithResponse call
+func ParseListFederationRemovalsResponse(rsp *http.Response) (*ListFederationRemovalsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFederationRemovalsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FederationRemovals
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	}
 

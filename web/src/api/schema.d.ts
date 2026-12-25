@@ -827,6 +827,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/federation/libraries/{id}/removals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The works people removed from a library after a place in the log, oldest first, at most 200. */
+        get: operations["listFederationRemovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/federation/libraries/{id}/followed": {
         parameters: {
             query?: never;
@@ -11768,6 +11785,16 @@ export interface components {
                 [key: string]: string;
             };
         };
+        FederationRemovals: {
+            removals: components["schemas"]["FederationRemoval"][];
+        };
+        FederationRemoval: {
+            /** Format: int64 */
+            seq: number;
+            external_ids: {
+                [key: string]: string;
+            };
+        };
         FederationFileKey: {
             /** Format: int64 */
             size: number;
@@ -19649,6 +19676,33 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listFederationRemovals: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationRemovals"];
+                };
+            };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];

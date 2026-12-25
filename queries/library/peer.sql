@@ -145,3 +145,16 @@ DELETE FROM peer_followed WHERE peer_id = ?;
 SELECT COUNT(*) FROM work_gone g, json_each(g.external_ids_json) e
 WHERE g.by_person = 1 AND g.category_id = sqlc.arg(category_id)
   AND json_extract(e.value, '$.provider') = CAST(sqlc.arg(provider) AS TEXT) AND json_extract(e.value, '$.id') = CAST(sqlc.arg(external_id) AS TEXT);
+
+-- name: DropPeerWorkOfWork :exec
+DELETE FROM peer_work WHERE peer_id = sqlc.arg(peer_id) AND work_id = sqlc.arg(work_id);
+
+-- name: CountPeerWorkOfWork :one
+SELECT COUNT(*) FROM peer_work WHERE peer_id = sqlc.arg(peer_id) AND work_id = sqlc.arg(work_id);
+
+-- A removal this instance only followed is not a person's: it neither keeps the work away nor travels on.
+-- name: UnmarkFollowedRemoval :exec
+UPDATE work_gone SET by_person = 0 WHERE by_person = 1 AND seq > sqlc.arg(after);
+
+-- name: NewestGone :one
+SELECT CAST(COALESCE(MAX(seq), 0) AS INTEGER) FROM work_gone;

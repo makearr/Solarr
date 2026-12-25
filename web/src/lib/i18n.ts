@@ -5225,6 +5225,7 @@ const catalogue = {
   "instances.link.acquire.me": "This instance",
   "instances.link.acquire.peer": "The other",
   "instances.link.sync_removals": "Removals too",
+  "instances.link.sync_removals.hint": "A title someone removes there is removed here too, its files into the recycle bin. A file that merely went missing is no removal.",
   "instances.link.sync_watch": "Watch state",
   "instances.shared": "Shared",
   "instances.share_metadata": "Metadata",

@@ -158,3 +158,16 @@ func (c federationCatalog) Followed(ctx context.Context, categoryID int64) ([]in
 	}
 	return followed, nil
 }
+
+// Removed implements federation.Catalog.
+func (c federationCatalog) Removed(ctx context.Context, categoryID, after int64) ([]instancelink.Removal, error) {
+	known, err := c.Removals(ctx, categoryID, after)
+	if err != nil {
+		return nil, err
+	}
+	removals := make([]instancelink.Removal, len(known))
+	for at, one := range known {
+		removals[at] = instancelink.Removal(one)
+	}
+	return removals, nil
+}

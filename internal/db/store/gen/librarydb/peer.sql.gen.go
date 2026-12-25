@@ -44,6 +44,22 @@ func (q *Queries) CountPeerFollowed(ctx context.Context, arg CountPeerFollowedPa
 	return count, err
 }
 
+const countPeerWorkOfWork = `-- name: CountPeerWorkOfWork :one
+SELECT COUNT(*) FROM peer_work WHERE peer_id = ?1 AND work_id = ?2
+`
+
+type CountPeerWorkOfWorkParams struct {
+	PeerID int64
+	WorkID sql.NullInt64
+}
+
+func (q *Queries) CountPeerWorkOfWork(ctx context.Context, arg CountPeerWorkOfWorkParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countPeerWorkOfWork, arg.PeerID, arg.WorkID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countRemovedByPerson = `-- name: CountRemovedByPerson :one
 SELECT COUNT(*) FROM work_gone g, json_each(g.external_ids_json) e
 WHERE g.by_person = 1 AND g.category_id = ?1
@@ -132,6 +148,20 @@ func (q *Queries) DeletePeerWorks(ctx context.Context, arg DeletePeerWorksParams
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const dropPeerWorkOfWork = `-- name: DropPeerWorkOfWork :exec
+DELETE FROM peer_work WHERE peer_id = ?1 AND work_id = ?2
+`
+
+type DropPeerWorkOfWorkParams struct {
+	PeerID int64
+	WorkID sql.NullInt64
+}
+
+func (q *Queries) DropPeerWorkOfWork(ctx context.Context, arg DropPeerWorkOfWorkParams) error {
+	_, err := q.db.ExecContext(ctx, dropPeerWorkOfWork, arg.PeerID, arg.WorkID)
+	return err
 }
 
 const getPeerWait = `-- name: GetPeerWait :one
@@ -769,6 +799,17 @@ func (q *Queries) NewestChange(ctx context.Context, categoryID int64) (int64, er
 	return column_1, err
 }
 
+const newestGone = `-- name: NewestGone :one
+SELECT CAST(COALESCE(MAX(seq), 0) AS INTEGER) FROM work_gone
+`
+
+func (q *Queries) NewestGone(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, newestGone)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const peerWantedItem = `-- name: PeerWantedItem :one
 SELECT w.media_type, d.work_id, d.media_ref, d.category_id, d.state FROM desired_item d JOIN work w ON w.id = d.work_id WHERE d.id = ?
 `
@@ -891,5 +932,15 @@ func (q *Queries) SetPeerWork(ctx context.Context, arg SetPeerWorkParams) error 
 		arg.SyncedAt,
 		arg.TheirMonitored,
 	)
+	return err
+}
+
+const unmarkFollowedRemoval = `-- name: UnmarkFollowedRemoval :exec
+UPDATE work_gone SET by_person = 0 WHERE by_person = 1 AND seq > ?1
+`
+
+// A removal this instance only followed is not a person's: it neither keeps the work away nor travels on.
+func (q *Queries) UnmarkFollowedRemoval(ctx context.Context, after int64) error {
+	_, err := q.db.ExecContext(ctx, unmarkFollowedRemoval, after)
 	return err
 }

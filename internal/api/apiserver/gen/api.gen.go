@@ -9184,6 +9184,17 @@ type FederationOffer struct {
 	Key string `json:"key"`
 }
 
+// FederationRemoval defines model for FederationRemoval.
+type FederationRemoval struct {
+	ExternalIds map[string]string `json:"external_ids"`
+	Seq         int64             `json:"seq"`
+}
+
+// FederationRemovals defines model for FederationRemovals.
+type FederationRemovals struct {
+	Removals []FederationRemoval `json:"removals"`
+}
+
 // FederationRoot defines model for FederationRoot.
 type FederationRoot struct {
 	Path         string                 `json:"path"`
@@ -17023,6 +17034,11 @@ type ListFederationChangesParams struct {
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
 }
 
+// ListFederationRemovalsParams defines parameters for ListFederationRemovals.
+type ListFederationRemovalsParams struct {
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+}
+
 // AnswerFederationLinkParams defines parameters for AnswerFederationLink.
 type AnswerFederationLinkParams struct {
 	Status               int     `form:"status" json:"status"`
@@ -19683,6 +19699,9 @@ type ServerInterface interface {
 	// NotifyFederationChange A hint that the caller's library of this id changed.
 	// (POST /federation/libraries/{id}/notify)
 	NotifyFederationChange(w http.ResponseWriter, r *http.Request, id int64)
+	// ListFederationRemovals The works people removed from a library after a place in the log, oldest first, at most 200.
+	// (GET /federation/libraries/{id}/removals)
+	ListFederationRemovals(w http.ResponseWriter, r *http.Request, id int64, params ListFederationRemovalsParams)
 	// SampleFederationLibrary External ids of some works of a library, to see how much of it the caller has.
 	// (GET /federation/libraries/{id}/sample)
 	SampleFederationLibrary(w http.ResponseWriter, r *http.Request, id int64)
@@ -22019,6 +22038,12 @@ func (_ Unimplemented) ListFederationFollowed(w http.ResponseWriter, r *http.Req
 // NotifyFederationChange A hint that the caller's library of this id changed.
 // (POST /federation/libraries/{id}/notify)
 func (_ Unimplemented) NotifyFederationChange(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListFederationRemovals The works people removed from a library after a place in the log, oldest first, at most 200.
+// (GET /federation/libraries/{id}/removals)
+func (_ Unimplemented) ListFederationRemovals(w http.ResponseWriter, r *http.Request, id int64, params ListFederationRemovalsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28790,6 +28815,48 @@ func (siw *ServerInterfaceWrapper) NotifyFederationChange(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.NotifyFederationChange(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFederationRemovals operation middleware
+func (siw *ServerInterfaceWrapper) ListFederationRemovals(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFederationRemovalsParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFederationRemovals(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42828,6 +42895,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/federation/libraries/{id}/works", wrapper.LookupFederationWorks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/libraries/{id}/removals", wrapper.ListFederationRemovals)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/federation/libraries/{id}/followed", wrapper.ListFederationFollowed)

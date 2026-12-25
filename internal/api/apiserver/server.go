@@ -881,6 +881,7 @@ func New(config Config) (*Server, error) {
 			secured.Get("/federation/libraries/{id}/sample", wrapped.SampleFederationLibrary)
 			secured.Get("/federation/libraries/{id}/changes", wrapped.ListFederationChanges)
 			secured.Post("/federation/libraries/{id}/works", wrapped.LookupFederationWorks)
+			secured.Get("/federation/libraries/{id}/removals", wrapped.ListFederationRemovals)
 			secured.Get("/federation/libraries/{id}/followed", wrapped.ListFederationFollowed)
 			secured.Post("/federation/libraries/{id}/notify", wrapped.NotifyFederationChange)
 			secured.Get("/peers", server.ListPeers)

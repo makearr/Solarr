@@ -38,6 +38,7 @@ type Federation interface {
 	Works(ctx context.Context, categoryID int64, ids []int64) ([]instancelink.Work, error)
 	Followed(ctx context.Context, categoryID int64) ([]instancelink.Followed, error)
 	Notified(peerID int64)
+	Removals(ctx context.Context, categoryID, after int64) ([]instancelink.Removal, error)
 }
 
 const maxPeerBody = 64 << 10

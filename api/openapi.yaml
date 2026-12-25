@@ -990,6 +990,24 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /federation/libraries/{id}/removals:
+    get:
+      operationId: listFederationRemovals
+      tags: [federation]
+      summary: The works people removed from a library after a place in the log, oldest first, at most 200.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: after, in: query, required: false, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationRemovals" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /federation/libraries/{id}/followed:
     get:
       operationId: listFederationFollowed
@@ -16419,6 +16437,17 @@ components:
       type: object
       required: [external_ids]
       properties:
+        external_ids: { type: object, additionalProperties: { type: string } }
+    FederationRemovals:
+      type: object
+      required: [removals]
+      properties:
+        removals: { type: array, items: { $ref: "#/components/schemas/FederationRemoval" } }
+    FederationRemoval:
+      type: object
+      required: [seq, external_ids]
+      properties:
+        seq: { type: integer, format: int64 }
         external_ids: { type: object, additionalProperties: { type: string } }
     FederationFileKey:
       type: object

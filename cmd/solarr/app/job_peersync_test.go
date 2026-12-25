@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
+	"github.com/makearr/Solarr/internal/service/federation"
 	"github.com/makearr/Solarr/migrations"
 )
 
@@ -22,6 +23,11 @@ import (
 type otherSide struct {
 	works    []instancelink.Work
 	followed []instancelink.Followed
+	removals []instancelink.Removal
+}
+
+func (o *otherSide) Removals(_ context.Context, _, after int64) ([]instancelink.Removal, error) {
+	return slices.DeleteFunc(slices.Clone(o.removals), func(one instancelink.Removal) bool { return one.Seq <= after }), nil
 }
 
 func (o *otherSide) Changes(_ context.Context, _, after int64) ([]instancelink.ChangedWork, error) {
@@ -133,6 +139,34 @@ func TestPeerSync(t *testing.T) {
 		t.Fatalf("after adding by hand %+v %v", counts, err)
 	}
 
+	// A removal there: nothing while the pair does not take removals, and only a paired work of this library alone.
+	var gone []int64
+	pass.remove = func(_ context.Context, workID int64) error {
+		gone = append(gone, workID)
+		_, err := library.NewIdentity(opened).RemoveWork(ctx, workID, false)
+		return err
+	}
+	held(300, "300", 1)
+	held(400, "400", 1)
+	other.removals = []instancelink.Removal{{Seq: 1, ExternalIDs: map[string]string{"tmdb": "10"}}, {Seq: 2, ExternalIDs: map[string]string{"tmdb": "40"}},
+		{Seq: 3, ExternalIDs: map[string]string{"tmdb": "300"}}, {Seq: 4, ExternalIDs: map[string]string{"tmdb": "400"}}}
+	execute(`INSERT INTO peer_work (peer_id, peer_work_id, work_id, their_seq, synced_at) VALUES (3, 30, 400, 1, 1)`)
+	execute(`INSERT INTO desired_item (work_id, category_id, profile_id, state) VALUES (400, 9, 1, 'MISSING')`)
+	var tally federation.SyncCounts
+	if place, err := pass.removals(ctx, 0, false, &tally); err != nil || place != 4 || len(gone) != 0 {
+		t.Fatalf("switched off: %d %v %v", place, gone, err)
+	}
+	if place, err := pass.removals(ctx, 0, true, &tally); err != nil || place != 4 || !reflect.DeepEqual(gone, []int64{1, 102}) || tally.Removed != 2 {
+		t.Fatalf("applied: %d %v %+v %v", place, gone, tally, err)
+	}
+	// Followed, not decided here: added again there, it comes back.
+	added = nil
+	counts, err = pass.run(ctx, 0, moved)
+	if err != nil || !slices.Contains(added, ":tmdb:10") || !slices.Contains(added, ":tmdb:40") {
+		t.Fatalf("back again %+v %v %v", counts, added, err)
+	}
+	added = nil
+
 	for range 2 {
 		if err := pass.follow(ctx); err != nil {
 			t.Fatal(err)
@@ -144,9 +178,9 @@ func TestPeerSync(t *testing.T) {
 }
 
 func TestParseCursor(t *testing.T) {
-	for cursor, want := range map[string][2]int64{"": {0, 0}, "12:34": {12, 34}, "junk": {0, 0}} {
-		if after, full := parseCursor(cursor); [2]int64{after, full} != want {
-			t.Errorf("%q: %d %d", cursor, after, full)
+	for cursor, want := range map[string][3]int64{"": {}, "12:34": {12, 34, 0}, "12:34:5": {12, 34, 5}, "junk": {}, "1:2:3:4": {}} {
+		if after, full, gone := parseCursor(cursor); [3]int64{after, full, gone} != want {
+			t.Errorf("%q: %d %d %d", cursor, after, full, gone)
 		}
 	}
 }
