@@ -30,8 +30,12 @@ type RootPath func(rootFolderID int64) (string, bool)
 // ErrHashMismatch means a cross-filesystem copy's bytes differ from the source: corruption, not a planning problem; the temporary file is kept for inspection.
 var ErrHashMismatch = errors.New("mover: copied file does not match its source")
 
+// Placer is PlaceOne as a caller wants it run, on this machine or another.
+type Placer func(ctx context.Context, sourceAbs, destAbs string, sizeBytes int64, ladder []PlaceMethod) (PlaceMethod, error)
+
 // ApplyOne performs ADR-51's SAME FS?/COPY/VERIFY steps only; RECORD, UNLINK and TIDY belong to the caller owning the library.db transaction (unlink only after the path is recorded), and the source is left in place.
-func ApplyOne(ctx context.Context, fsys fsx.FS, move PlannedMove, roots RootPath) error {
+// A nil place copies here.
+func ApplyOne(ctx context.Context, fsys fsx.FS, move PlannedMove, roots RootPath, place Placer) error {
 	sourceRoot, ok := roots(move.SourceRootFolderID)
 	if !ok {
 		return fmt.Errorf("mover: source root %d has no known path", move.SourceRootFolderID)
@@ -86,6 +90,10 @@ func ApplyOne(ctx context.Context, fsys fsx.FS, move PlannedMove, roots RootPath
 		return nil
 	}
 
+	if place != nil {
+		_, err := place(ctx, sourceAbs, destAbs, move.SizeBytes, []PlaceMethod{PlaceCopy})
+		return err
+	}
 	return copyVerified(ctx, fsys, sourceAbs, destAbs, move.SizeBytes)
 }
 

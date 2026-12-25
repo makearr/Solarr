@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/moving/mover"
+	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/iogate"
@@ -73,6 +74,8 @@ type Job struct {
 	finished        func(ctx context.Context, moveJobID int64)
 	failed          func(ctx context.Context, moveJobID int64)
 	permissions     Permissions
+	crossCopy       mover.Placer
+	place           mover.Placer
 	clock           clock.Clock
 	logger          *slog.Logger
 }
@@ -93,8 +96,10 @@ type Config struct {
 	Failed func(ctx context.Context, moveJobID int64)
 	// Permissions is optional; a rename run for one library applies it to what it moves.
 	Permissions Permissions
-	Clock       clock.Clock
-	Logger      *slog.Logger
+	// Place runs the copy step, through the node broker when one is wired; nil copies here.
+	Place  mover.Placer
+	Clock  clock.Clock
+	Logger *slog.Logger
 }
 
 // NewJob builds the handler.
@@ -103,7 +108,14 @@ func NewJob(config Config) *Job {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	place := config.Place
+	if place == nil {
+		place = func(ctx context.Context, sourceAbs, destAbs string, sizeBytes int64, ladder []mover.PlaceMethod) (mover.PlaceMethod, error) {
+			return mover.PlaceOne(ctx, config.FS, sourceAbs, destAbs, sizeBytes, ladder)
+		}
+	}
 	return &Job{
+		crossCopy: config.Place, place: place,
 		fsys: config.FS, moveJobs: config.MoveJobs, physical: config.Physical, links: config.Links,
 		roots: config.Roots, drainCompletion: config.DrainCompletion, finished: config.Finished, failed: config.Failed, permissions: config.Permissions,
 		clock: config.Clock, logger: logger,
@@ -153,6 +165,10 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 		}
 
 		if err := j.applyItem(ctx, item, diskKind(moveJob.Reason), permissions, plannedMoveOf(item, olderPlan)); err != nil {
+			// FAILED is terminal, and no node to copy with is no fault of the item: the job is asked again.
+			if errors.Is(err, nodes.ErrNoRunner) {
+				return jobs.Retryablef("moverjob.no_node", string(job.Type), err)
+			}
 			if errors.Is(err, errAfterMove) {
 				// The bytes are already at the new path: FAILED is terminal, so the job fails retryably and the next run's
 				// recovery (destination present, source gone) finishes the bookkeeping.
@@ -298,7 +314,7 @@ func (j *Job) applyItem(
 		return root.Path, ok
 	}
 	if err := iogate.OnDisk(ctx, kind, []string{sourceRoot.Path, destRoot.Path}, func() error {
-		return mover.ApplyOne(ctx, j.fsys, move, rootPath)
+		return mover.ApplyOne(ctx, j.fsys, move, rootPath, j.crossCopy)
 	}); err != nil {
 		return fmt.Errorf("apply: %w", err)
 	}
@@ -487,7 +503,7 @@ func (j *Job) moveCompanions(ctx context.Context, item library.Item, sourceRootI
 			DestRootFolderID: item.DestRootID, DestRelPath: companion.DestRelPath, SizeBytes: info.Size,
 			SameFilesystem: sourceRoot.FSID != "" && sourceRoot.FSID == destRoot.FSID,
 		}
-		if err := mover.ApplyOne(ctx, j.fsys, move, rootPath); err != nil {
+		if err := mover.ApplyOne(ctx, j.fsys, move, rootPath, j.crossCopy); err != nil {
 			j.logger.Warn("companion not moved", slog.String("path", sourceAbs), slog.Any("error", err))
 			continue
 		}
@@ -615,7 +631,7 @@ func (j *Job) copyItem(
 			return fmt.Errorf("record existing copy: %w", err)
 		}
 	} else if errors.Is(err, fs.ErrNotExist) {
-		method, err := mover.PlaceOne(ctx, j.fsys, sourceAbs, destAbs, item.Bytes, copyLadder)
+		method, err := j.place(ctx, sourceAbs, destAbs, item.Bytes, copyLadder)
 		if err != nil {
 			return fmt.Errorf("copy %q: %w", sourceAbs, err)
 		}
@@ -662,7 +678,7 @@ func (j *Job) copyCompanions(ctx context.Context, item library.Item, sourceRootI
 			j.logger.Warn("companion not copied: destination could not be checked", slog.String("path", destAbs), slog.Any("error", err))
 			continue
 		}
-		if _, err := mover.PlaceOne(ctx, j.fsys, sourceAbs, destAbs, info.Size, copyLadder); err != nil {
+		if _, err := j.place(ctx, sourceAbs, destAbs, info.Size, copyLadder); err != nil {
 			j.logger.Warn("companion not copied", slog.String("path", sourceAbs), slog.Int64("source_root", sourceRootID), slog.Any("error", err))
 		}
 	}

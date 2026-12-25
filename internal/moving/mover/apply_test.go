@@ -74,7 +74,7 @@ func TestApplyOne_SameFilesystemRenames(t *testing.T) {
 		DestRootFolderID: 2, DestRelPath: "New/track.flac",
 		SizeBytes: int64(len("the bytes")), SameFilesystem: true,
 	}
-	if err := mover.ApplyOne(t.Context(), fsys, move, roots); err != nil {
+	if err := mover.ApplyOne(t.Context(), fsys, move, roots, nil); err != nil {
 		t.Fatalf("ApplyOne: %v", err)
 	}
 	if readFile(t, fsys, "/root2/New/track.flac") != "the bytes" {
@@ -98,7 +98,7 @@ func TestApplyOne_CrossFilesystemCopiesButLeavesTheSource(t *testing.T) {
 		DestRootFolderID: 2, DestRelPath: "New/track.flac",
 		SizeBytes: int64(len("the bytes")), SameFilesystem: false,
 	}
-	if err := mover.ApplyOne(t.Context(), fsys, move, roots); err != nil {
+	if err := mover.ApplyOne(t.Context(), fsys, move, roots, nil); err != nil {
 		t.Fatalf("ApplyOne: %v", err)
 	}
 	if readFile(t, fsys, "/root2/New/track.flac") != "the bytes" {
@@ -116,7 +116,7 @@ func TestApplyOne_RefusesAnUnknownSourceRoot(t *testing.T) {
 	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
 	roots := rootPathOf(map[int64]string{2: "/root2"})
 	move := mover.PlannedMove{SourceRootFolderID: 1, DestRootFolderID: 2}
-	if err := mover.ApplyOne(t.Context(), fsys, move, roots); err == nil {
+	if err := mover.ApplyOne(t.Context(), fsys, move, roots, nil); err == nil {
 		t.Fatal("ApplyOne succeeded despite an unresolvable source root")
 	}
 }
@@ -136,7 +136,7 @@ func TestApplyOne_DetectsASizeMismatchAfterCopying(t *testing.T) {
 		SizeBytes:      int64(len("the bytes")) + 1, // claims one more byte than the source really has
 		SameFilesystem: false,
 	}
-	err := mover.ApplyOne(t.Context(), fsys, move, roots)
+	err := mover.ApplyOne(t.Context(), fsys, move, roots, nil)
 	if err == nil || !errors.Is(err, mover.ErrHashMismatch) {
 		t.Fatalf("ApplyOne = %v, want ErrHashMismatch for the wrong expected size", err)
 	}

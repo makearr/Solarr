@@ -77,6 +77,8 @@ type Errand struct {
 	Kind  Kind
 	Group Group
 	Root  int64
+	// Also is a second root the errand needs, e.g. where a copy reads from; zero is none.
+	Also int64
 	// Lane is the transcode lane the errand takes; empty for every other kind.
 	Lane       string
 	NeedsWrite bool

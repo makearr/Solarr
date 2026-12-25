@@ -70,7 +70,8 @@ func could(node NodeState, errand Errand) (transfer, ok bool) {
 		return false, false
 	}
 	access := node.access(errand.Root)
-	if access.Mapped && (!errand.NeedsWrite || access.Writable) {
+	from := errand.Also == 0 || node.access(errand.Also).Mapped && (!errand.NeedsWrite || node.access(errand.Also).Writable)
+	if access.Mapped && from && (!errand.NeedsWrite || access.Writable) {
 		return false, true
 	}
 	if errand.Transferable && node.AllowTransfer {

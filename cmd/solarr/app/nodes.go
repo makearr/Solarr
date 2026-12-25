@@ -5,6 +5,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/nodes/delegate"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -70,4 +71,9 @@ func (p *process) localOSHash(_ context.Context, name string) (string, error) {
 		return "", err
 	}
 	return library.OSHash(p.fsys, name, info.Size)
+}
+
+// localPlace is how this machine copies a file.
+func (p *process) localPlace(ctx context.Context, sourcePath, destPath string, sizeBytes int64, ladder []mover.PlaceMethod) (mover.PlaceMethod, error) {
+	return mover.PlaceOne(ctx, p.fsys, sourcePath, destPath, sizeBytes, ladder)
 }

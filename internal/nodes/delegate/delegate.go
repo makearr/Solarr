@@ -384,3 +384,37 @@ func (s Syncer) Measure(ctx context.Context, videoPath string, subtitle []byte) 
 	}
 	return call.Out, call.OK && err == nil
 }
+
+// Place runs a copy step through the broker when both files are under root folders; local does it here.
+func Place[M ~string](s Seam, local func(ctx context.Context, sourcePath, destPath string, sizeBytes int64, ladder []M) (M, error),
+) func(context.Context, string, string, int64, []M) (M, error) {
+	return func(ctx context.Context, sourcePath, destPath string, sizeBytes int64, ladder []M) (M, error) {
+		mapping, broker := s.mapping()
+		if broker == nil {
+			return local(ctx, sourcePath, destPath, sizeBytes, ladder)
+		}
+		from, fromKnown := mapping.Ref(sourcePath)
+		to, toKnown := mapping.Ref(destPath)
+		if !fromKnown || !toKnown {
+			return local(ctx, sourcePath, destPath, sizeBytes, ladder)
+		}
+		call := &runner.Copy{From: from, To: to, Size: sizeBytes, Ladder: make([]string, len(ladder))}
+		for index, method := range ladder {
+			call.Ladder[index] = string(method)
+		}
+		deps := runner.Deps{Mapping: mapping, Place: func(ctx context.Context, sourcePath, destPath string, sizeBytes int64, names []string) (string, error) {
+			methods := make([]M, len(names))
+			for index, name := range names {
+				methods[index] = M(name)
+			}
+			used, err := local(ctx, sourcePath, destPath, sizeBytes, methods)
+			return string(used), err
+		}}
+		err := broker.Do(ctx, nodes.Errand{
+			ID:   fmt.Sprintf("%s:%d:1:%s", call.Kind(), to.Root, to.Rel),
+			Kind: call.Kind(), Group: nodes.GroupFiles, Root: to.Root, Also: from.Root, NeedsWrite: true, SizeBytes: sizeBytes,
+			Run: func(ctx context.Context) error { return call.Run(ctx, deps) },
+		})
+		return M(call.Out), err
+	}
+}

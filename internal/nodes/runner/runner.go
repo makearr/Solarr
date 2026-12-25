@@ -41,6 +41,8 @@ type Deps struct {
 	// OSHash takes a file's OpenSubtitles hash.
 	OSHash func(ctx context.Context, path string) (string, error)
 	Syncer Syncer
+	// Place puts a copy of a file at a new path by the first rung of the ladder that works.
+	Place func(ctx context.Context, sourcePath, destPath string, sizeBytes int64, ladder []string) (string, error)
 }
 
 var errNotHere = errors.New("runner: this machine cannot do that kind of work")
@@ -348,4 +350,28 @@ func (c *SubtitleTiming) Run(ctx context.Context, deps Deps) error {
 		c.Out, c.OK = deps.Syncer.Measure(ctx, name, c.Subtitle)
 		return ctx.Err()
 	})
+}
+
+// Copy places a file at a second path, verifying a byte copy; Out names the rung that did it.
+type Copy struct {
+	From, To nodes.Ref
+	Size     int64
+	Ladder   []string
+	Out      string
+}
+
+// Kind is file.copy.
+func (*Copy) Kind() nodes.Kind { return nodes.KindFileCopy }
+
+// Run places it.
+func (c *Copy) Run(ctx context.Context, deps Deps) error {
+	if deps.Place == nil {
+		return errNotHere
+	}
+	names, err := paths(deps.Mapping, []nodes.Ref{c.From, c.To})
+	if err != nil {
+		return err
+	}
+	c.Out, err = deps.Place(ctx, names[0], names[1], c.Size, c.Ladder)
+	return err
 }

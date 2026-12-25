@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/moving/moverjob"
 	"github.com/makearr/Solarr/internal/moving/placement"
 	"github.com/makearr/Solarr/internal/moving/renamejob"
+	"github.com/makearr/Solarr/internal/nodes/delegate"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/scanning/scan"
 )
@@ -42,7 +43,7 @@ func (p *process) registerMoverJob(registry *jobs.Registry, executor *jobs.Execu
 				p.logger.Warn("library change of a failed move not undone", slog.Int64("move_job_id", moveJobID), slog.Any("error", err))
 			}
 		},
-		Permissions: p.libraryPermissions, Clock: clock.NewSystem(), Logger: p.logger,
+		Permissions: p.libraryPermissions, Place: delegate.Place(p.seam(), p.localPlace), Clock: clock.NewSystem(), Logger: p.logger,
 	})
 	executor.Handle(moverjob.JobType, job)
 	if err := registry.Register(renamejob.AutomaticDefinition); err != nil {

@@ -430,7 +430,7 @@ var allowedInternalImports = map[string][]string{
 		"internal/moving/naming", "internal/moving/placement", "internal/platform/clock", "internal/platform/filekind",
 		"internal/platform/fsx",
 	},
-	"internal/moving/moverjob": {
+	"internal/moving/moverjob": {"internal/nodes",
 		"internal/platform/iogate",
 		"internal/platform/clock", "internal/platform/fsx", "internal/jobs", "internal/db/library", "internal/moving/mover",
 	},
