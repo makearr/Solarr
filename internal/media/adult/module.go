@@ -168,7 +168,14 @@ func (Module) Descriptor() media.Descriptor {
 		},
 		WorkImage: media.ImagePoster,
 		AddKinds:  []media.Choice{{Key: MediaType, Label: "Scenes"}, {Key: KindPerformer, Label: "Performers"}},
-		Kinds:     kinds(),
+		AddIDs: map[string][]media.AddID{
+			MediaType: {{Source: ProviderStashDB, Key: ProviderStashDB}, {Source: ProviderThePornDB, Key: ProviderThePornDB}, {Source: ProviderFansDB, Key: ProviderFansDB}},
+			KindPerformer: {
+				{Source: ProviderStashDB, Key: ProviderStashDB + performerSuffix}, {Source: ProviderThePornDB, Key: ProviderThePornDB + performerSuffix},
+				{Source: ProviderFansDB, Key: ProviderFansDB + performerSuffix},
+			},
+		},
+		Kinds: kinds(),
 		// A held import file is committed by hand, and a removed scene's file is left out by the scan.
 		CommitsHeldImports:    true,
 		ScanHonoursExclusions: true,

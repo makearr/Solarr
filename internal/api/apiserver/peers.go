@@ -24,6 +24,7 @@ type Federation interface {
 	Status(id int64) instancelink.PeerStatus
 	PeerFor(keyID int64, instanceID string) (settings.Peer, bool)
 	Link(peerID int64) *instancelink.Reverse
+	Fetched(ctx context.Context, peerID int64) ([]instancelink.Request, error)
 	// Self is this instance's public address, providers and whether it can download; Reshare splits the paces anew.
 	Self(ctx context.Context) (instancelink.Member, bool)
 	Reshare(ctx context.Context)

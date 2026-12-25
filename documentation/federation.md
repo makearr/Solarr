@@ -113,7 +113,8 @@ takes no changes from others.
 
 - A work both hold (by any provider id of the same media type) takes the other side's newer values and its own tags, and is
   monitored here once it becomes monitored there. Nothing is removed. Where several works here fit, it is left alone.
-- A work only the other side holds is added, without a search, through the library's first metadata provider that knows it.
+- A work only the other side holds is added, without a search, by an id its media type can add: the library's metadata
+  providers first. Without one it is skipped.
 - A work a person removed here stays removed until a person adds it again.
 - People followed there are followed here once (music artists, performers); an unfollow here stays.
 - Files: `all` takes every file the other side has and this one lacks, `wanted` only what is being hunted anyway, `none` no file.
@@ -123,6 +124,7 @@ takes no changes from others.
 - A wave that would take more than 10 titles and more than 5 % of the library is held as a whole, with everything removed
   after it, until a person answers on the Instances page ("Remove them here too" or "Keep them"); the health page says so.
 - Not synced: whether single parts (episodes, albums, tracks) are monitored.
+- The pairing's row shows the last pass and why titles were skipped (kept until a restart).
 
 ## Taking a file from another instance
 

@@ -275,6 +275,7 @@ func (Module) Descriptor() media.Descriptor {
 		WantedGrain:    media.WantedParts,
 		VideoFiles:     true,
 		AddKinds:       []media.Choice{{Key: "series", Label: "Series"}},
+		AddIDs:         map[string][]media.AddID{"series": {{Source: "tvdb", Key: ProviderTVDB}, {Source: "tmdb", Key: ProviderTMDB}}},
 		// The consumer refuses to add an excluded series (Service.excluded).
 		CommitsHeldImports:    true,
 		ScanHonoursExclusions: true,

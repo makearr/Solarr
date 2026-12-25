@@ -198,8 +198,14 @@ func TestPairingOverOneDirection(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	reachable.service.Presence(t.Context())
-	status := reachable.service.Status(reachable.peer(t).ID)
+	// The first poll is greeted over at once, without waiting for a round of greetings.
+	var status instancelink.PeerStatus
+	for range 500 {
+		if status = reachable.service.Status(reachable.peer(t).ID); status.Online {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	if !status.Online || !status.Reverse {
 		t.Errorf("status = %+v", status)
 	}

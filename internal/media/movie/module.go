@@ -168,6 +168,7 @@ func (Module) Descriptor() media.Descriptor {
 		MonitorOptions: monitorChoices,
 		WorkImage:      media.ImagePoster,
 		AddKinds:       []media.Choice{{Key: "movie", Label: "Movies"}},
+		AddIDs:         map[string][]media.AddID{"movie": {{Source: "tmdb", Key: ProviderTMDB}, {Source: "imdb", Key: ProviderIMDb}}},
 		Kinds:          libraryKinds,
 		// A held import folder is committed by hand, and a removed movie's files are left out by the scan.
 		CommitsHeldImports:    true,
