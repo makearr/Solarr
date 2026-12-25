@@ -36,7 +36,10 @@ func (p *process) transcodeService() *transcoder.Service {
 		}
 		p.pipeline = &transcoder.Service{
 			Items: library.NewTranscodeItems(p.library, cl), Settings: transcodeSettings{cache: p.cache, hardware: p.transcoder}, Hardware: p.transcoder,
-			Devices: p.transcoder.DeviceFor, Prober: p.transcoder, Tagger: transcodeTagger{tool: p.tool}, Comics: transcodeComics{fsys: p.fsys}, Ebooks: mediatool.ExecRunner{},
+			Devices: p.transcoder.DeviceFor, Prober: p.transcoder,
+			Delegate: func(ctx context.Context, work transcoder.Work, produce func(context.Context) error) error {
+				return p.seam().Convert(ctx, work.ID, work.Source, work.WorkDir, string(work.Lane), work.SizeBytes, produce)
+			}, Tagger: transcodeTagger{tool: p.tool}, Comics: transcodeComics{fsys: p.fsys}, Ebooks: mediatool.ExecRunner{},
 			Bin:      transcodeBin{RecycleBin: library.NewRecycleBin(p.library, p.fsys, cl).WithOnline(p.rootOnline)},
 			Reporter: transcodeReporter{logger: p.logger, stats: statistics.NewTranscodes(p.statistics), history: statistics.NewHistory(p.statistics), bus: p.bus},
 			Starter:  transcode.ExecStarter{Nice: mediatool.Nice{Level: 19}, IONice: mediatool.IONice{Class: 3}, Clock: cl},

@@ -1,0 +1,70 @@
+package transcoder_test
+
+import (
+	"context"
+	"fmt"
+	"testing"
+
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/nodes"
+	"github.com/makearr/Solarr/internal/nodes/delegate"
+	"github.com/makearr/Solarr/internal/service/transcoder"
+)
+
+type converting struct{ kinds []nodes.Kind }
+
+func (c *converting) Run(ctx context.Context, errand nodes.Errand) error {
+	c.kinds = append(c.kinds, errand.Kind)
+	return errand.Run(ctx)
+}
+
+// throughBroker sends the pipeline's conversions through a broker whose built-in node takes the given groups.
+func (p *pipeline) throughBroker(node *converting, groups ...nodes.Group) {
+	on := map[nodes.Group]bool{}
+	for _, group := range groups {
+		on[group] = true
+	}
+	broker := nodes.NewBroker(func() []nodes.NodeState {
+		return []nodes.NodeState{{ID: 1, Builtin: true, Online: true, Enabled: true, Groups: on}}
+	}, func(int64) nodes.Runner { return node })
+	seam := delegate.Seam{Broker: func() *nodes.Broker { return broker }, Roots: func() map[int64]string { return map[int64]string{1: "/lib"} }}
+	p.svc.Delegate = func(ctx context.Context, work transcoder.Work, produce func(context.Context) error) error {
+		return seam.Convert(ctx, work.ID, work.Source, work.WorkDir, string(work.Lane), work.SizeBytes, produce)
+	}
+}
+
+// G5: a conversion through the broker records what a direct one does, a second pass and a refusal included.
+func TestRunFile_ThroughTheBrokerRecordsTheSame(t *testing.T) {
+	for name, sizes := range map[string][]int{"accepted": {800_000}, "second pass": {4_000_000, 800_000}, "refused": {4_000_000}} {
+		record := func(through bool) string {
+			p := musicPipeline(t)
+			p.outputs(t, sizes, m4aResult)
+			node := &converting{}
+			if through {
+				p.throughBroker(node, nodes.GroupTranscode)
+			}
+			if err := p.run(t, 1); err != nil {
+				t.Fatal(err)
+			}
+			if through != (len(node.kinds) == 1) {
+				t.Errorf("%s: errands = %v", name, node.kinds)
+			}
+			return fmt.Sprintf("%+v\n%+v\n%+v\n%d passes started", p.item(1), p.reported.done, p.items.replaced, len(p.starter.Started()))
+		}
+		if direct, brokered := record(false), record(true); direct != brokered {
+			t.Errorf("%s through the broker:\n%s\ndirect:\n%s", name, brokered, direct)
+		}
+	}
+}
+
+func TestRunFile_WithNoNodeToConvertTheFileWaits(t *testing.T) {
+	p := musicPipeline(t)
+	p.outputs(t, []int{800_000}, m4aResult)
+	p.throughBroker(&converting{})
+	if err := p.run(t, 1); err != nil {
+		t.Fatal(err)
+	}
+	if item := p.item(1); item.State != library.TranscodeNeeded || item.Attempts != 0 || len(p.starter.Started()) != 0 {
+		t.Errorf("item = %+v after %d starts, want it waiting with no attempt counted", item, len(p.starter.Started()))
+	}
+}
