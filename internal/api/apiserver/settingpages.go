@@ -21,6 +21,7 @@ var settingPagePrefixes = []struct{ prefix, page string }{
 	{"entity.language_profile", "/quality-profiles"},
 	{"entity.quality_profile", "/quality-profiles"},
 	{"entity.root_folder", "/storage/folders"},
+	{"federation.", "/settings/general"},
 	{"follow.", "/settings/general"},
 	{"general.", "/settings/general"},
 	{"history.", "/settings/general"},

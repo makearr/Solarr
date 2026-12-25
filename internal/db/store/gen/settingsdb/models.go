@@ -373,6 +373,54 @@ type Node struct {
 	CreatedAt      int64
 }
 
+type Peer struct {
+	ID             int64
+	InstanceID     string
+	Name           string
+	Url            string
+	KeySealed      []byte
+	InboundKeyID   sql.NullInt64
+	State          string
+	AcceptsChanges int64
+	IpMode         string
+	ShareMetadata  int64
+	ShareFacts     int64
+	FetchFiles     int64
+	SyncWatch      int64
+	FetchLimitKbps int64
+	CreatedAt      int64
+}
+
+type PeerLibrary struct {
+	PeerID         int64
+	CategoryID     int64
+	PeerCategoryID int64
+	PeerName       string
+	Direction      string
+	Files          string
+	SyncRemovals   int64
+	Acquire        string
+	SyncWatch      int64
+	Cursor         string
+}
+
+type PeerPath struct {
+	PeerID     int64
+	PeerRootID int64
+	PeerPath   string
+	LocalPath  sql.NullString
+	Source     string
+	State      string
+	CheckedAt  sql.NullInt64
+}
+
+type PeerUser struct {
+	PeerID       int64
+	PeerUserID   int64
+	PeerUsername string
+	UserID       sql.NullInt64
+}
+
 type PlacementAffinity struct {
 	CategoryID   int64
 	AffinityKey  string

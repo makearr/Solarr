@@ -192,6 +192,26 @@ func NewDefaultRegistry() *Registry {
 		HelpText: "The name other instances and worker nodes show for this one; empty is the host's name.", Default: "",
 	})
 	registry.MustRegister(SettingDef{
+		Key: KeyAcceptChanges, Kind: KindBool, Tier: TierNormal, Name: "Accept changes from other instances",
+		HelpText: "Off makes this instance read-only towards paired instances: it takes no libraries, metadata or watch state from them, and they still may read from it.",
+		Default:  "true",
+	})
+	registry.MustRegister(SettingDef{
+		Key: KeyPublicIPURLs, Kind: KindString, Tier: TierExpert, Name: "Public address lookup",
+		HelpText: "Addresses that answer with this instance's public IP, separated by commas and tried in order. Asked only while a paired instance has its public address set to automatic.",
+		Default:  DefaultPublicIPURLs,
+	})
+	registry.MustRegister(SettingDef{
+		Key: KeyPeerTimeoutMs, Kind: KindInt, Tier: TierExpert, Name: "Wait for a paired instance",
+		HelpText: "Milliseconds (200 to 30000) a paired instance has to answer before the usual way is taken.",
+		Default:  strconv.Itoa(DefaultPeerTimeoutMs),
+	})
+	registry.MustRegister(SettingDef{
+		Key: KeyPeerTransfers, Kind: KindInt, Tier: TierAdvanced, Name: "Files fetched at once",
+		HelpText: "How many files are fetched from paired instances at the same time (1 to 8).",
+		Default:  strconv.Itoa(DefaultPeerTransfers),
+	})
+	registry.MustRegister(SettingDef{
 		Key: KeyFollowSweepBudget, Kind: KindInt, Tier: TierAdvanced,
 		Name:     "Follows read per sweep",
 		HelpText: "How many followed people, labels and studios one sweep reads for new titles, the longest unread first; the rest follow in the next sweeps. 0 reads every follow each time.",

@@ -32,6 +32,7 @@ type Querier interface {
 	CountDownloadFoldersForCategory(ctx context.Context, categoryID sql.NullInt64) (int64, error)
 	CountImportListsForCategory(ctx context.Context, categoryID int64) (int64, error)
 	CountImportListsUsingQualityProfile(ctx context.Context, qualityProfileID sql.NullInt64) (int64, error)
+	CountPeersOfKey(ctx context.Context, inboundKeyID sql.NullInt64) (int64, error)
 	// How many placements of a library each root folder holds: what round robin evens out.
 	CountPlacements(ctx context.Context, categoryID int64) ([]CountPlacementsRow, error)
 	CountPreferencesForUser(ctx context.Context, userID int64) (int64, error)
@@ -86,6 +87,9 @@ type Querier interface {
 	DeleteMediaServerUsers(ctx context.Context, serverID int64) error
 	DeleteNamingFormats(ctx context.Context, namingProfileID int64) error
 	DeleteNamingProfile(ctx context.Context, id int64) error
+	DeletePeer(ctx context.Context, id int64) error
+	DeletePeerLibrary(ctx context.Context, arg DeletePeerLibraryParams) error
+	DeletePeerPath(ctx context.Context, arg DeletePeerPathParams) error
 	DeletePlacementAffinityOfRootFolder(ctx context.Context, rootFolderID int64) error
 	DeleteProviderDefinitionState(ctx context.Context, arg DeleteProviderDefinitionStateParams) error
 	DeleteProxy(ctx context.Context, id int64) error
@@ -113,6 +117,7 @@ type Querier interface {
 	GetIndexer(ctx context.Context, id int64) (Indexer, error)
 	GetInstanceSetting(ctx context.Context, key string) (InstanceSetting, error)
 	GetMediaServer(ctx context.Context, id int64) (MediaServer, error)
+	GetPeer(ctx context.Context, id int64) (Peer, error)
 	GetPlacementAffinity(ctx context.Context, arg GetPlacementAffinityParams) (int64, error)
 	GetPreference(ctx context.Context, arg GetPreferenceParams) (UserPreference, error)
 	GetProviderDefinitionState(ctx context.Context, arg GetProviderDefinitionStateParams) (ProviderDefinitionState, error)
@@ -174,6 +179,11 @@ type Querier interface {
 	ListNamingProfiles(ctx context.Context) ([]NamingProfile, error)
 	// The machines that take delegable work.
 	ListNodes(ctx context.Context) ([]Node, error)
+	ListPeerLibraries(ctx context.Context) ([]PeerLibrary, error)
+	ListPeerPaths(ctx context.Context, peerID int64) ([]PeerPath, error)
+	ListPeerUsers(ctx context.Context, peerID int64) ([]PeerUser, error)
+	// The instances this one is paired with.
+	ListPeers(ctx context.Context) ([]Peer, error)
 	ListPreferencesForUser(ctx context.Context, userID int64) ([]UserPreference, error)
 	// What a person set about a provider definition file. Column lists follow table order.
 	ListProviderDefinitionStates(ctx context.Context) ([]ProviderDefinitionState, error)
@@ -242,6 +252,12 @@ type Querier interface {
 	// A separate statement so an edit that keeps the credential never reseals it (a fresh nonce every call).
 	SetMediaServerCredential(ctx context.Context, arg SetMediaServerCredentialParams) error
 	SetMediaServerResult(ctx context.Context, arg SetMediaServerResultParams) error
+	SetPeerHello(ctx context.Context, arg SetPeerHelloParams) error
+	SetPeerLibrary(ctx context.Context, arg SetPeerLibraryParams) error
+	SetPeerLibraryCursor(ctx context.Context, arg SetPeerLibraryCursorParams) error
+	SetPeerPath(ctx context.Context, arg SetPeerPathParams) error
+	SetPeerState(ctx context.Context, arg SetPeerStateParams) error
+	SetPeerUser(ctx context.Context, arg SetPeerUserParams) error
 	SetPlacementAffinity(ctx context.Context, arg SetPlacementAffinityParams) error
 	SetPreference(ctx context.Context, arg SetPreferenceParams) error
 	SetProviderDefinitionEnabled(ctx context.Context, arg SetProviderDefinitionEnabledParams) error
@@ -281,6 +297,7 @@ type Querier interface {
 	UpdateLanguageProfile(ctx context.Context, arg UpdateLanguageProfileParams) error
 	UpdateMediaServer(ctx context.Context, arg UpdateMediaServerParams) error
 	UpdateNamingProfile(ctx context.Context, arg UpdateNamingProfileParams) error
+	UpdatePeerOptions(ctx context.Context, arg UpdatePeerOptionsParams) error
 	UpdateProxy(ctx context.Context, arg UpdateProxyParams) error
 	UpdateQualityProfile(ctx context.Context, arg UpdateQualityProfileParams) error
 	UpdateQualityTarget(ctx context.Context, arg UpdateQualityTargetParams) error
@@ -294,6 +311,7 @@ type Querier interface {
 	UpsertCategorySubtitle(ctx context.Context, arg UpsertCategorySubtitleParams) error
 	UpsertCategoryTranscode(ctx context.Context, arg UpsertCategoryTranscodeParams) error
 	UpsertLibrarySetting(ctx context.Context, arg UpsertLibrarySettingParams) error
+	UpsertPeer(ctx context.Context, arg UpsertPeerParams) (Peer, error)
 	UpsertSubtitleProvider(ctx context.Context, arg UpsertSubtitleProviderParams) error
 	UpsertTranscodeSetup(ctx context.Context, arg UpsertTranscodeSetupParams) error
 }

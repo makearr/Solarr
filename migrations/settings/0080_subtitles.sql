@@ -151,3 +151,60 @@ CREATE TABLE node (
   last_seen_at  INTEGER,
   created_at    INTEGER NOT NULL
 );
+
+-- Federation: the instances this one is paired with.
+CREATE TABLE peer (
+  id               INTEGER PRIMARY KEY,
+  instance_id      TEXT    NOT NULL UNIQUE,
+  name             TEXT    NOT NULL,
+  url              TEXT    NOT NULL,
+  key_sealed       BLOB,
+  inbound_key_id   INTEGER REFERENCES api_key(id) ON DELETE SET NULL,
+  state            TEXT    NOT NULL CHECK (state IN ('offered', 'waiting', 'active', 'disabled')),
+  accepts_changes  INTEGER NOT NULL DEFAULT 1 CHECK (accepts_changes IN (0, 1)),
+  ip_mode          TEXT    NOT NULL DEFAULT 'auto' CHECK (ip_mode IN ('auto', 'same', 'different')),
+  share_metadata   INTEGER NOT NULL DEFAULT 1 CHECK (share_metadata IN (0, 1)),
+  share_facts      INTEGER NOT NULL DEFAULT 1 CHECK (share_facts IN (0, 1)),
+  fetch_files      INTEGER NOT NULL DEFAULT 1 CHECK (fetch_files IN (0, 1)),
+  sync_watch       INTEGER NOT NULL DEFAULT 0 CHECK (sync_watch IN (0, 1)),
+  fetch_limit_kbps INTEGER NOT NULL DEFAULT 0,
+  created_at       INTEGER NOT NULL
+);
+CREATE INDEX peer_by_inbound_key ON peer(inbound_key_id) WHERE inbound_key_id IS NOT NULL;
+
+-- A peer's root folders and where each is found here.
+CREATE TABLE peer_path (
+  peer_id      INTEGER NOT NULL REFERENCES peer(id) ON DELETE CASCADE,
+  peer_root_id INTEGER NOT NULL,
+  peer_path    TEXT    NOT NULL,
+  local_path   TEXT,
+  source       TEXT    NOT NULL CHECK (source IN ('auto', 'manual')),
+  state        TEXT    NOT NULL CHECK (state IN ('shared', 'unique', 'unknown', 'disabled')),
+  checked_at   INTEGER,
+  PRIMARY KEY (peer_id, peer_root_id)
+) WITHOUT ROWID;
+
+-- A library linked to a peer's; direction is from this side.
+CREATE TABLE peer_library (
+  peer_id          INTEGER NOT NULL REFERENCES peer(id) ON DELETE CASCADE,
+  category_id      INTEGER NOT NULL,
+  peer_category_id INTEGER NOT NULL,
+  peer_name        TEXT    NOT NULL,
+  direction        TEXT    NOT NULL CHECK (direction IN ('off', 'pull', 'serve', 'both')),
+  files            TEXT    NOT NULL DEFAULT 'wanted' CHECK (files IN ('none', 'wanted', 'all')),
+  sync_removals    INTEGER NOT NULL DEFAULT 0 CHECK (sync_removals IN (0, 1)),
+  acquire          TEXT    NOT NULL DEFAULT 'either' CHECK (acquire IN ('either', 'me', 'peer')),
+  sync_watch       INTEGER NOT NULL DEFAULT 0 CHECK (sync_watch IN (0, 1)),
+  cursor           TEXT    NOT NULL DEFAULT '',
+  PRIMARY KEY (peer_id, category_id, peer_category_id)
+) WITHOUT ROWID;
+
+-- Whose account over there is whose here, for watch state.
+CREATE TABLE peer_user (
+  peer_id       INTEGER NOT NULL REFERENCES peer(id) ON DELETE CASCADE,
+  peer_user_id  INTEGER NOT NULL,
+  peer_username TEXT    NOT NULL,
+  user_id       INTEGER REFERENCES app_user(id) ON DELETE CASCADE,
+  PRIMARY KEY (peer_id, peer_user_id)
+) WITHOUT ROWID;
+CREATE INDEX peer_user_by_user ON peer_user(user_id) WHERE user_id IS NOT NULL;

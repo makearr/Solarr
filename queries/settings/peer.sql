@@ -1,0 +1,77 @@
+-- The instances this one is paired with.
+
+-- name: ListPeers :many
+SELECT id, instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, ip_mode, share_metadata,
+  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at
+FROM peer ORDER BY name COLLATE NOCASE, id;
+
+-- name: GetPeer :one
+SELECT id, instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, ip_mode, share_metadata,
+  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at
+FROM peer WHERE id = ?;
+
+-- name: UpsertPeer :one
+INSERT INTO peer (instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (instance_id) DO UPDATE SET
+  name = excluded.name, url = excluded.url, key_sealed = excluded.key_sealed, inbound_key_id = excluded.inbound_key_id,
+  state = excluded.state, accepts_changes = excluded.accepts_changes
+RETURNING id, instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, ip_mode, share_metadata,
+  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at;
+
+-- name: SetPeerState :exec
+UPDATE peer SET state = ? WHERE id = ?;
+
+-- name: SetPeerHello :exec
+UPDATE peer SET name = ?, accepts_changes = ? WHERE id = ?;
+
+-- name: UpdatePeerOptions :exec
+UPDATE peer SET url = ?, ip_mode = ?, share_metadata = ?, share_facts = ?, fetch_files = ?, sync_watch = ?,
+  fetch_limit_kbps = ?
+WHERE id = ?;
+
+-- name: DeletePeer :exec
+DELETE FROM peer WHERE id = ?;
+
+-- name: CountPeersOfKey :one
+SELECT CAST(COUNT(*) AS INTEGER) AS peers FROM peer WHERE inbound_key_id = ?;
+
+-- name: ListPeerPaths :many
+SELECT peer_id, peer_root_id, peer_path, local_path, source, state, checked_at
+FROM peer_path WHERE peer_id = ? ORDER BY peer_path, peer_root_id;
+
+-- name: SetPeerPath :exec
+INSERT INTO peer_path (peer_id, peer_root_id, peer_path, local_path, source, state, checked_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (peer_id, peer_root_id) DO UPDATE SET
+  peer_path = excluded.peer_path, local_path = excluded.local_path, source = excluded.source, state = excluded.state,
+  checked_at = excluded.checked_at;
+
+-- name: DeletePeerPath :exec
+DELETE FROM peer_path WHERE peer_id = ? AND peer_root_id = ?;
+
+-- name: ListPeerLibraries :many
+SELECT peer_id, category_id, peer_category_id, peer_name, direction, files, sync_removals, acquire, sync_watch, cursor
+FROM peer_library ORDER BY peer_id, category_id, peer_category_id;
+
+-- name: SetPeerLibrary :exec
+INSERT INTO peer_library (peer_id, category_id, peer_category_id, peer_name, direction, files, sync_removals, acquire, sync_watch)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (peer_id, category_id, peer_category_id) DO UPDATE SET
+  peer_name = excluded.peer_name, direction = excluded.direction, files = excluded.files,
+  sync_removals = excluded.sync_removals, acquire = excluded.acquire, sync_watch = excluded.sync_watch;
+
+-- name: SetPeerLibraryCursor :exec
+UPDATE peer_library SET cursor = ? WHERE peer_id = ? AND category_id = ? AND peer_category_id = ?;
+
+-- name: DeletePeerLibrary :exec
+DELETE FROM peer_library WHERE peer_id = ? AND category_id = ? AND peer_category_id = ?;
+
+-- name: ListPeerUsers :many
+SELECT peer_id, peer_user_id, peer_username, user_id
+FROM peer_user WHERE peer_id = ? ORDER BY peer_username COLLATE NOCASE, peer_user_id;
+
+-- name: SetPeerUser :exec
+INSERT INTO peer_user (peer_id, peer_user_id, peer_username, user_id)
+VALUES (?, ?, ?, ?)
+ON CONFLICT (peer_id, peer_user_id) DO UPDATE SET peer_username = excluded.peer_username, user_id = excluded.user_id;

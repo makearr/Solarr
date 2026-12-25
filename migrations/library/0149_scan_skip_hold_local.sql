@@ -537,3 +537,15 @@ CREATE TABLE preferred_name_asked (
     asked_at INTEGER NOT NULL,
     PRIMARY KEY (work_id, style)
 ) WITHOUT ROWID;
+
+-- A peer's work and the one here it was paired with; peer_id has no foreign key, settings.db is another file.
+CREATE TABLE peer_work (
+  peer_id      INTEGER NOT NULL,
+  peer_work_id INTEGER NOT NULL,
+  work_id      INTEGER REFERENCES work(id) ON DELETE SET NULL,
+  their_seq    INTEGER NOT NULL DEFAULT 0,
+  declined_at  INTEGER,
+  synced_at    INTEGER NOT NULL,
+  PRIMARY KEY (peer_id, peer_work_id)
+) WITHOUT ROWID;
+CREATE INDEX peer_work_by_work ON peer_work(work_id) WHERE work_id IS NOT NULL;
