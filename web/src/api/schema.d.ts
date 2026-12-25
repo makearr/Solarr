@@ -12204,8 +12204,11 @@ export interface components {
             /** Format: int64 */
             category_id: number;
             name: string;
-            /** @enum {string} */
-            state: "waiting" | "syncing" | "done";
+            /**
+             * @description no_folder: read, but files wait until the library here has a folder.
+             * @enum {string}
+             */
+            state: "waiting" | "syncing" | "no_folder" | "done";
             added: number;
             updated: number;
             declined: number;

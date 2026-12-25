@@ -3153,15 +3153,18 @@ func (e PeerLinkFiles) Valid() bool {
 
 // Defines values for PeerMigrationProgressState.
 const (
-	PeerMigrationProgressStateDone    PeerMigrationProgressState = "done"
-	PeerMigrationProgressStateSyncing PeerMigrationProgressState = "syncing"
-	PeerMigrationProgressStateWaiting PeerMigrationProgressState = "waiting"
+	PeerMigrationProgressStateDone     PeerMigrationProgressState = "done"
+	PeerMigrationProgressStateNoFolder PeerMigrationProgressState = "no_folder"
+	PeerMigrationProgressStateSyncing  PeerMigrationProgressState = "syncing"
+	PeerMigrationProgressStateWaiting  PeerMigrationProgressState = "waiting"
 )
 
 // Valid indicates whether the value is a known member of the PeerMigrationProgressState enum.
 func (e PeerMigrationProgressState) Valid() bool {
 	switch e {
 	case PeerMigrationProgressStateDone:
+		return true
+	case PeerMigrationProgressStateNoFolder:
 		return true
 	case PeerMigrationProgressStateSyncing:
 		return true
@@ -12889,22 +12892,24 @@ type PeerMigrationLibrary struct {
 
 // PeerMigrationProgress defines model for PeerMigrationProgress.
 type PeerMigrationProgress struct {
-	Added        int                        `json:"added"`
-	Ambiguous    int                        `json:"ambiguous"`
-	Bytes        int64                      `json:"bytes"`
-	CategoryId   int64                      `json:"category_id"`
-	Declined     int                        `json:"declined"`
-	Failed       int                        `json:"failed"`
-	Files        int64                      `json:"files"`
-	FilesFailed  int64                      `json:"files_failed"`
-	FilesPending int64                      `json:"files_pending"`
-	Name         string                     `json:"name"`
-	NoIds        int                        `json:"no_ids"`
-	State        PeerMigrationProgressState `json:"state"`
-	Updated      int                        `json:"updated"`
+	Added        int    `json:"added"`
+	Ambiguous    int    `json:"ambiguous"`
+	Bytes        int64  `json:"bytes"`
+	CategoryId   int64  `json:"category_id"`
+	Declined     int    `json:"declined"`
+	Failed       int    `json:"failed"`
+	Files        int64  `json:"files"`
+	FilesFailed  int64  `json:"files_failed"`
+	FilesPending int64  `json:"files_pending"`
+	Name         string `json:"name"`
+	NoIds        int    `json:"no_ids"`
+
+	// State no_folder: read, but files wait until the library here has a folder.
+	State   PeerMigrationProgressState `json:"state"`
+	Updated int                        `json:"updated"`
 }
 
-// PeerMigrationProgressState defines model for PeerMigrationProgress.State.
+// PeerMigrationProgressState no_folder: read, but files wait until the library here has a folder.
 type PeerMigrationProgressState string
 
 // PeerMigrationStarted defines model for PeerMigrationStarted.

@@ -16924,7 +16924,7 @@ components:
       properties:
         category_id: { type: integer, format: int64 }
         name: { type: string }
-        state: { type: string, enum: [waiting, syncing, done] }
+        state: { type: string, enum: [waiting, syncing, no_folder, done], description: "no_folder: read, but files wait until the library here has a folder." }
         added: { type: integer }
         updated: { type: integer }
         declined: { type: integer }

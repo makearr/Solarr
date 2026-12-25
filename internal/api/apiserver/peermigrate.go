@@ -477,8 +477,12 @@ func (s *Server) GetPeerMigration(w http.ResponseWriter, r *http.Request, id int
 		if err != nil {
 			continue
 		}
+		state := gen.PeerMigrationProgressState(one.State)
+		if one.State == instancelink.MigrationDone && len(s.auth.Settings.Snapshot().RootFoldersForCategory(category.ID)) == 0 {
+			state = gen.PeerMigrationProgressStateNoFolder
+		}
 		answer.Libraries = append(answer.Libraries, gen.PeerMigrationProgress{
-			CategoryId: category.ID, Name: category.Name, State: gen.PeerMigrationProgressState(one.State),
+			CategoryId: category.ID, Name: category.Name, State: state,
 			Added: one.Counts.Added, Updated: one.Counts.Updated, Declined: one.Counts.Declined, Ambiguous: one.Counts.Ambiguous,
 			NoIds: one.Counts.NoIDs, Failed: one.Counts.Failed,
 			Files: one.Fetches.Files, Bytes: one.Fetches.Bytes, FilesPending: one.Fetches.Pending, FilesFailed: one.Fetches.Failed,

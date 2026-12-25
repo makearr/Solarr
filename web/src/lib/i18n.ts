@@ -5270,6 +5270,7 @@ const catalogue = {
   "instances.migrate.state.waiting": "Waiting",
   "instances.migrate.state.syncing": "Syncing",
   "instances.migrate.state.done": "Read",
+  "instances.migrate.state.no_folder": "Titles read. Files arrive once this library has a folder (Settings > Libraries)",
   "instances.migrate.counts": "{added} titles added, {updated} updated, {files} files ({size}) received.",
   "instances.migrate.pending": "Files on the way: {count}.",
   "instances.migrate.filesFailed": "Files that failed: {count}.",
