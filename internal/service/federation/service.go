@@ -72,6 +72,8 @@ type Config struct {
 	CanDownload func(context.Context) bool
 	PublicIP    func(context.Context) string
 	Divide      func(map[string]int)
+	// Rank stores the provider order the readers sort by, while a library is linked.
+	Rank func(context.Context)
 	// Catalog is the library database as pairing needs it; FS and Hash look a peer's files up here.
 	Catalog Catalog
 	FS      fsx.FS
