@@ -5,6 +5,7 @@ import { Menu, Search, X } from "lucide-react";
 
 import { setOverlay } from "@/lib/overlays";
 import { useApplyDensity } from "@/lib/density";
+import { useApplyMotion, useEntering } from "@/lib/motion";
 import { t } from "@/lib/i18n";
 import { useNarrow } from "@/list/useNarrow";
 import { useShowFooter } from "@/lib/interfacePreferences";
@@ -32,16 +33,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [showFooter] = useShowFooter();
   const narrow = useNarrow();
   useApplyDensity();
+  useApplyMotion();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const path = useLocation({ select: (location) => location.pathname });
   // Following any link closes the drawer; so does leaving the narrow layout.
   useWhenChanged([path, narrow], () => setDrawerOpen(false));
+  const entering = useEntering(path);
   return (
     <PlayerProvider>
     <div className="flex h-full flex-col">
       <div className="flex min-h-0 flex-1">
         {!narrow && <Sidebar />}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="backdrop flex min-h-0 min-w-0 flex-1 flex-col" data-enter={entering || undefined}>
           <header
             data-region="header"
             className="flex shrink-0 items-center justify-end gap-3 border-b border-border-subtle bg-header px-4 py-2"
