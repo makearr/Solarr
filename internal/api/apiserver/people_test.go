@@ -217,6 +217,87 @@ func TestListPeople_ASectionListCoversTheLibrary(t *testing.T) {
 	}
 }
 
+// A whole library spans every member whatever its type; access is one for a library, so it is all or nothing.
+func TestListPeople_AWholeLibraryCoversEveryMember(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	reader := fixture.createUser(t, "reader", settings.RoleUser)
+	series, err := fixture.cache.CreateCategory(t.Context(), "tv", "Anime", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	films, err := fixture.cache.AddLibraryType(t.Context(), series.ID, "movie", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.cache.SetCategoryAccess(t.Context(), reader.ID, series.ID, settings.PermissionNone); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, list := range []string{"people", "organisations"} {
+		target := fmt.Sprintf("/api/v1/%s?category=%d&whole_library=true", list, series.ID)
+		query := func() apiserver.PeopleQuery {
+			if list == "people" {
+				return fixture.people.lastQuery
+			}
+			return fixture.organisations.lastQuery
+		}
+		fixture.do(authedGet(t, fixture.signIn(t, "admin"), target))
+		if got := query(); got.Category != 0 || !slices.Equal(got.Visible, []int64{series.ID, films.ID}) {
+			t.Errorf("%s of a whole library = %+v, want both members", list, got)
+		}
+		if recorder := fixture.do(authedGet(t, fixture.signIn(t, "reader"), target)); recorder.Code != http.StatusNotFound {
+			t.Errorf("%s of a library the caller may not read = %d, want 404", list, recorder.Code)
+		}
+		fixture.do(authedGet(t, fixture.signIn(t, "admin"), fmt.Sprintf("/api/v1/%s?category=%d", list, series.ID)))
+		if got := query(); got.Category != series.ID {
+			t.Errorf("%s without whole_library = %+v, want the member asked for", list, got)
+		}
+	}
+}
+
+// Crossovers of a whole library are one list by name, paged across the members.
+func TestListCrossovers_AWholeLibraryMergesItsMembers(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	series, err := fixture.cache.CreateCategory(t.Context(), "tv", "Anime", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	films, err := fixture.cache.AddLibraryType(t.Context(), series.ID, "movie", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture.crossovers.byCategory = map[int64][]gen.Crossover{
+		series.ID: {{Id: 1, Name: "Amber"}, {Id: 3, Name: "Cedar"}},
+		films.ID:  {{Id: 2, Name: "Birch"}},
+	}
+	cookies := fixture.signIn(t, "admin")
+	page := func(query string) (names []string, next string) {
+		recorder := fixture.do(authedGet(t, cookies, fmt.Sprintf("/api/v1/crossovers?category_id=%d%s", series.ID, query)))
+		var body struct {
+			Events     []gen.Crossover `json:"events"`
+			NextCursor string          `json:"next_cursor"`
+		}
+		if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+			t.Fatalf("%v in %s", err, recorder.Body)
+		}
+		for _, event := range body.Events {
+			names = append(names, event.Name)
+		}
+		return names, body.NextCursor
+	}
+
+	first, next := page("&whole_library=true&limit=2")
+	second, end := page("&whole_library=true&limit=2&cursor=" + next)
+	if !slices.Equal(first, []string{"Amber", "Birch"}) || !slices.Equal(second, []string{"Cedar"}) || end != "" {
+		t.Errorf("pages = %v, %v (%q), want the merged list in two pages", first, second, end)
+	}
+	if own, _ := page(""); !slices.Equal(own, []string{"Amber", "Cedar"}) {
+		t.Errorf("without whole_library = %v, want the member's own", own)
+	}
+}
+
 func TestGetPerson_ResponseShape(t *testing.T) {
 	fixture := newWorksFixture(t)
 	fixture.createUser(t, "admin", settings.RoleAdmin)

@@ -10,12 +10,25 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
-// fakeCrossovers answers one event; every other method is left to the nil interface, since no test here calls it.
+// fakeCrossovers answers one event and each category's list; every other method is left to the nil interface.
 type fakeCrossovers struct {
 	apiserver.Crossovers
-	event gen.Crossover
+	event      gen.Crossover
+	byCategory map[int64][]gen.Crossover
+}
+
+// List answers the category's events after the cursor, as the store does.
+func (f *fakeCrossovers) List(_ context.Context, _ string, categoryID int64, after paginate.TextCursor, limit int) ([]gen.Crossover, []gen.SameContentSuggestion, error) {
+	var found []gen.Crossover
+	for _, event := range f.byCategory[categoryID] {
+		if event.Name > after.Sort || (event.Name == after.Sort && event.Id > after.ID) {
+			found = append(found, event)
+		}
+	}
+	return found[:min(limit, len(found))], nil, nil
 }
 
 func (f *fakeCrossovers) Get(context.Context, int64) (gen.Crossover, error) {

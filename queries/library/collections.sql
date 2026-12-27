@@ -389,16 +389,22 @@ UPDATE collection SET monitored = ? WHERE id = ?;
 -- name: SetCollectionComplete :exec
 UPDATE collection SET complete_at = ? WHERE id = ?;
 
--- A library's collections: the provider's franchises with a work of the library, and the hand-made ones of the library.
+-- The collections of one or several libraries: the provider's franchises with a work of one, and the hand-made ones
+-- of one. A category holds one media type, so the lists of types and categories need not be paired.
 -- name: ListCollectionsInCategory :many
 SELECT c.id, c.name, c.kind, c.monitored, c.complete_at AS total, c.poster_url, c.facts_checked_at,
-       CAST(COALESCE((SELECT e.external_id FROM collection_external_id e WHERE e.collection_id = c.id LIMIT 1), '') AS TEXT) AS external_id
+       CAST(COALESCE((SELECT e.external_id FROM collection_external_id e WHERE e.collection_id = c.id LIMIT 1), '') AS TEXT) AS external_id,
+       c.media_type,
+       CAST(CASE WHEN c.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids))) THEN c.category_id
+                 ELSE COALESCE((SELECT MIN(d.category_id) FROM collection_member m JOIN desired_item d ON d.work_id = m.work_id
+                                WHERE m.collection_id = c.id AND d.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))), 0)
+            END AS INTEGER) AS in_category
 FROM collection c
-WHERE c.kind IN ('franchise', 'custom') AND c.media_type = sqlc.arg(media_type)
+WHERE c.kind IN ('franchise', 'custom') AND c.media_type IN (SELECT value FROM json_each(sqlc.arg(media_types)))
   AND (sqlc.arg(only_ids) = '' OR c.id IN (SELECT value FROM json_each(sqlc.arg(only_ids))))
-  AND (c.category_id = sqlc.arg(category_id)
-       OR EXISTS (SELECT 1 FROM collection_member m JOIN desired_item d ON d.work_id = m.work_id AND d.category_id = sqlc.arg(category_id)
-                  WHERE m.collection_id = c.id))
+  AND (c.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))
+       OR EXISTS (SELECT 1 FROM collection_member m JOIN desired_item d ON d.work_id = m.work_id
+                  WHERE m.collection_id = c.id AND d.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))))
   AND (c.name > sqlc.arg(after_name) OR (c.name = sqlc.arg(after_name) AND c.id > sqlc.arg(after_id)))
 ORDER BY c.name, c.id LIMIT sqlc.arg(row_limit);
 
@@ -409,22 +415,22 @@ SELECT collection_id FROM collection_member WHERE work_id = ? ORDER BY collectio
 -- The works of a library in the collections, monitored as the library's own item says, files counted.
 -- name: ListCollectionMembersInCategory :many
 SELECT m.collection_id, w.id AS work_id, w.canonical_title AS title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year,
-       CAST(COALESCE((SELECT MAX(d.monitored) FROM desired_item d WHERE d.work_id = w.id AND d.category_id = sqlc.arg(category_id)), 0) AS INTEGER) AS monitored,
+       CAST(COALESCE((SELECT MAX(d.monitored) FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))), 0) AS INTEGER) AS monitored,
        CAST((SELECT COUNT(*) FROM work_file f WHERE f.work_id = w.id) AS INTEGER) AS files,
        CAST(COALESCE((SELECT f.value FROM work_field f WHERE f.work_id = w.id AND f.field = 'images'
                      ORDER BY f.provider = '__manual__' DESC, f.place, f.fetched_at DESC, f.provider LIMIT 1), '') AS TEXT) AS images,
-       CAST(COALESCE((SELECT d.state FROM desired_item d WHERE d.work_id = w.id AND d.category_id = sqlc.arg(category_id)
+       CAST(COALESCE((SELECT d.state FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))
                       ORDER BY d.satisfaction_kind = 'SET' DESC, d.id LIMIT 1), '') AS TEXT) AS wanted_state,
-       CAST(COALESCE((SELECT d.present_count FROM desired_item d WHERE d.work_id = w.id AND d.category_id = sqlc.arg(category_id)
+       CAST(COALESCE((SELECT d.present_count FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))
                       ORDER BY d.satisfaction_kind = 'SET' DESC, d.id LIMIT 1), 0) AS INTEGER) AS present_count,
-       CAST(COALESCE((SELECT d.required_count FROM desired_item d WHERE d.work_id = w.id AND d.category_id = sqlc.arg(category_id)
+       CAST(COALESCE((SELECT d.required_count FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))
                       ORDER BY d.satisfaction_kind = 'SET' DESC, d.id LIMIT 1), 0) AS INTEGER) AS required_count,
-       CAST(COALESCE((SELECT d.available_from FROM desired_item d WHERE d.work_id = w.id AND d.category_id = sqlc.arg(category_id)
+       CAST(COALESCE((SELECT d.available_from FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))
                       ORDER BY d.satisfaction_kind = 'SET' DESC, d.id LIMIT 1), 0) AS INTEGER) AS available_from
 FROM collection_member m
 JOIN work w ON w.id = m.work_id
-WHERE m.collection_id IN (sqlc.slice(collection_ids))
-  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = sqlc.arg(category_id))
+WHERE m.collection_id IN (SELECT value FROM json_each(sqlc.arg(collection_ids)))
+  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids))))
 ORDER BY m.collection_id, m.ord, w.year, w.id;
 
 -- name: CreateCustomCollection :one

@@ -1,11 +1,14 @@
 package apiserver
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
@@ -66,7 +69,8 @@ func (s *Server) ListCrossovers(w http.ResponseWriter, r *http.Request, params g
 	if !ok {
 		return
 	}
-	events, suggestions, err := s.crossovers.List(r.Context(), category.MediaType, category.ID, after, limit+1)
+	members := s.listedMembers(access, category, derefOr(params.WholeLibrary, false))
+	events, suggestions, err := s.crossoversOf(r.Context(), members, after, limit+1)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -74,7 +78,7 @@ func (s *Server) ListCrossovers(w http.ResponseWriter, r *http.Request, params g
 	events, next := cutPage(events, limit, func(event gen.Crossover) paginate.TextCursor {
 		return paginate.TextCursor{Sort: event.Name, ID: event.Id}
 	})
-	ignored, err := s.ignoredIn(r.Context(), category.MediaType)
+	ignored, err := s.ignoredAcross(r.Context(), members)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -87,6 +91,33 @@ func (s *Server) ListCrossovers(w http.ResponseWriter, r *http.Request, params g
 		Suggestions []gen.SameContentSuggestion `json:"suggestions"`
 		NextCursor  *string                     `json:"next_cursor,omitempty"`
 	}{events, suggestions, next})
+}
+
+// crossoversOf merges each category's first limit events after the cursor: every one is in name then id order, so the
+// first limit of the merge are the library's. An event across categories is one row.
+func (s *Server) crossoversOf(ctx context.Context, categories []settings.Category, after paginate.TextCursor, limit int) ([]gen.Crossover, []gen.SameContentSuggestion, error) {
+	events, suggestions := []gen.Crossover{}, []gen.SameContentSuggestion{}
+	seen := map[int64]bool{}
+	for _, category := range categories {
+		found, suggested, err := s.crossovers.List(ctx, category.MediaType, category.ID, after, limit)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, event := range found {
+			if !seen[event.Id] {
+				seen[event.Id] = true
+				events = append(events, event)
+			}
+		}
+		suggestions = append(suggestions, suggested...)
+	}
+	if len(categories) > 1 {
+		slices.SortFunc(events, func(a, b gen.Crossover) int {
+			return cmp.Or(strings.Compare(a.Name, b.Name), cmp.Compare(a.Id, b.Id))
+		})
+		events = events[:min(limit, len(events))]
+	}
+	return events, suggestions, nil
 }
 
 // CreateCrossover records an event. Administrator only.
@@ -315,7 +346,7 @@ func (s *Server) routeListCrossovers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cursor, limit := pageParams(r)
-	s.ListCrossovers(w, r, gen.ListCrossoversParams{CategoryId: id, Cursor: cursor, Limit: limit})
+	s.ListCrossovers(w, r, gen.ListCrossoversParams{CategoryId: id, WholeLibrary: boolParam(r, "whole_library"), Cursor: cursor, Limit: limit})
 }
 
 func (s *Server) routeUnlinkSameContent(w http.ResponseWriter, r *http.Request) {

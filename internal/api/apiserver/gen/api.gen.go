@@ -9734,6 +9734,9 @@ type Franchise struct {
 	// Author The series' author or host as a provider names them.
 	Author *string `json:"author,omitempty"`
 
+	// CategoryId The library the collection is listed under.
+	CategoryId int64 `json:"category_id"`
+
 	// Description What a provider says of the series itself, such as a podcast show's description.
 	Description *string `json:"description,omitempty"`
 
@@ -9752,6 +9755,7 @@ type Franchise struct {
 
 	// Links The collections of other libraries linked with this one, each with the works it holds there (one collection shown across libraries).
 	Links     *[]FranchiseLink  `json:"links,omitempty"`
+	MediaType string            `json:"media_type"`
 	Members   []FranchiseMember `json:"members"`
 	Monitored bool              `json:"monitored"`
 	Name      string            `json:"name"`
@@ -17246,6 +17250,9 @@ type AddLibraryTypeJSONBody struct {
 type ListCrossoversParams struct {
 	CategoryId int64 `form:"category_id" json:"category_id"`
 
+	// WholeLibrary With category_id: every member of that library the caller may read, whatever its media type.
+	WholeLibrary *bool `form:"whole_library,omitempty" json:"whole_library,omitempty"`
+
 	// Cursor From next_cursor of the previous page; absent on the first.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
@@ -17439,6 +17446,9 @@ type TranscodeFileParamsQuality string
 // ListFranchisesParams defines parameters for ListFranchises.
 type ListFranchisesParams struct {
 	CategoryId int64 `form:"category_id" json:"category_id"`
+
+	// WholeLibrary With category_id: every member of that library the caller may read, whatever its media type.
+	WholeLibrary *bool `form:"whole_library,omitempty" json:"whole_library,omitempty"`
 
 	// Cursor From next_cursor of the previous page; absent on the first.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -17891,6 +17901,9 @@ type PutErrandFileParams struct {
 type ListOrganisationsParams struct {
 	Category *int64 `form:"category,omitempty" json:"category,omitempty"`
 
+	// WholeLibrary With category, every member of that library the caller may read, whatever its media type.
+	WholeLibrary *bool `form:"whole_library,omitempty" json:"whole_library,omitempty"`
+
 	// Role Comma-separated roles (network, label, studio, publisher); any when absent.
 	Role *string `form:"role,omitempty" json:"role,omitempty"`
 
@@ -17980,6 +17993,9 @@ type ListPeerSkippedParams struct {
 type ListPeopleParams struct {
 	// Category One library; absent is every library the caller may read.
 	Category *int64 `form:"category,omitempty" json:"category,omitempty"`
+
+	// WholeLibrary With category, every member of that library the caller may read, whatever its media type.
+	WholeLibrary *bool `form:"whole_library,omitempty" json:"whole_library,omitempty"`
 
 	// Role Comma-separated credit roles, as the media types declare them; any when absent.
 	Role *string `form:"role,omitempty" json:"role,omitempty"`
@@ -27834,6 +27850,19 @@ func (siw *ServerInterfaceWrapper) ListCrossovers(w http.ResponseWriter, r *http
 		return
 	}
 
+	// ------------- Optional query parameter "whole_library" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "whole_library", r.URL.Query(), &params.WholeLibrary, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "whole_library"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whole_library", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "cursor" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -30093,6 +30122,19 @@ func (siw *ServerInterfaceWrapper) ListFranchises(w http.ResponseWriter, r *http
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "whole_library" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "whole_library", r.URL.Query(), &params.WholeLibrary, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "whole_library"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whole_library", Err: err})
 		}
 		return
 	}
@@ -34748,6 +34790,19 @@ func (siw *ServerInterfaceWrapper) ListOrganisations(w http.ResponseWriter, r *h
 		return
 	}
 
+	// ------------- Optional query parameter "whole_library" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "whole_library", r.URL.Query(), &params.WholeLibrary, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "whole_library"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whole_library", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "role" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "role", r.URL.Query(), &params.Role, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -36120,6 +36175,19 @@ func (siw *ServerInterfaceWrapper) ListPeople(w http.ResponseWriter, r *http.Req
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "whole_library" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "whole_library", r.URL.Query(), &params.WholeLibrary, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "whole_library"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whole_library", Err: err})
 		}
 		return
 	}

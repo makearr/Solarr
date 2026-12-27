@@ -1211,28 +1211,28 @@ func (q *Queries) ListCollectionMembers(ctx context.Context, collectionID int64)
 
 const listCollectionMembersInCategory = `-- name: ListCollectionMembersInCategory :many
 SELECT m.collection_id, w.id AS work_id, w.canonical_title AS title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year,
-       CAST(COALESCE((SELECT MAX(d.monitored) FROM desired_item d WHERE d.work_id = w.id AND d.category_id = ?1), 0) AS INTEGER) AS monitored,
+       CAST(COALESCE((SELECT MAX(d.monitored) FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(?1))), 0) AS INTEGER) AS monitored,
        CAST((SELECT COUNT(*) FROM work_file f WHERE f.work_id = w.id) AS INTEGER) AS files,
        CAST(COALESCE((SELECT f.value FROM work_field f WHERE f.work_id = w.id AND f.field = 'images'
                      ORDER BY f.provider = '__manual__' DESC, f.place, f.fetched_at DESC, f.provider LIMIT 1), '') AS TEXT) AS images,
-       CAST(COALESCE((SELECT d.state FROM desired_item d WHERE d.work_id = w.id AND d.category_id = ?1
+       CAST(COALESCE((SELECT d.state FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(?1))
                       ORDER BY d.satisfaction_kind = 'SET' DESC, d.id LIMIT 1), '') AS TEXT) AS wanted_state,
-       CAST(COALESCE((SELECT d.present_count FROM desired_item d WHERE d.work_id = w.id AND d.category_id = ?1
+       CAST(COALESCE((SELECT d.present_count FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(?1))
                       ORDER BY d.satisfaction_kind = 'SET' DESC, d.id LIMIT 1), 0) AS INTEGER) AS present_count,
-       CAST(COALESCE((SELECT d.required_count FROM desired_item d WHERE d.work_id = w.id AND d.category_id = ?1
+       CAST(COALESCE((SELECT d.required_count FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(?1))
                       ORDER BY d.satisfaction_kind = 'SET' DESC, d.id LIMIT 1), 0) AS INTEGER) AS required_count,
-       CAST(COALESCE((SELECT d.available_from FROM desired_item d WHERE d.work_id = w.id AND d.category_id = ?1
+       CAST(COALESCE((SELECT d.available_from FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(?1))
                       ORDER BY d.satisfaction_kind = 'SET' DESC, d.id LIMIT 1), 0) AS INTEGER) AS available_from
 FROM collection_member m
 JOIN work w ON w.id = m.work_id
-WHERE m.collection_id IN (/*SLICE:collection_ids*/?)
-  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = ?1)
+WHERE m.collection_id IN (SELECT value FROM json_each(?2))
+  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(?1)))
 ORDER BY m.collection_id, m.ord, w.year, w.id
 `
 
 type ListCollectionMembersInCategoryParams struct {
-	CategoryID    int64
-	CollectionIds []int64
+	CategoryIds   any
+	CollectionIds any
 }
 
 type ListCollectionMembersInCategoryRow struct {
@@ -1251,18 +1251,7 @@ type ListCollectionMembersInCategoryRow struct {
 
 // The works of a library in the collections, monitored as the library's own item says, files counted.
 func (q *Queries) ListCollectionMembersInCategory(ctx context.Context, arg ListCollectionMembersInCategoryParams) ([]ListCollectionMembersInCategoryRow, error) {
-	query := listCollectionMembersInCategory
-	var queryParams []any
-	queryParams = append(queryParams, arg.CategoryID)
-	if len(arg.CollectionIds) > 0 {
-		for _, v := range arg.CollectionIds {
-			queryParams = append(queryParams, v)
-		}
-		query = strings.Replace(query, "/*SLICE:collection_ids*/?", strings.Repeat(",?", len(arg.CollectionIds))[1:], 1)
-	} else {
-		query = strings.Replace(query, "/*SLICE:collection_ids*/?", "NULL", 1)
-	}
-	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	rows, err := q.db.QueryContext(ctx, listCollectionMembersInCategory, arg.CategoryIds, arg.CollectionIds)
 	if err != nil {
 		return nil, err
 	}
@@ -1341,24 +1330,29 @@ func (q *Queries) ListCollectionsForWork(ctx context.Context, workID int64) ([]C
 
 const listCollectionsInCategory = `-- name: ListCollectionsInCategory :many
 SELECT c.id, c.name, c.kind, c.monitored, c.complete_at AS total, c.poster_url, c.facts_checked_at,
-       CAST(COALESCE((SELECT e.external_id FROM collection_external_id e WHERE e.collection_id = c.id LIMIT 1), '') AS TEXT) AS external_id
+       CAST(COALESCE((SELECT e.external_id FROM collection_external_id e WHERE e.collection_id = c.id LIMIT 1), '') AS TEXT) AS external_id,
+       c.media_type,
+       CAST(CASE WHEN c.category_id IN (SELECT value FROM json_each(?1)) THEN c.category_id
+                 ELSE COALESCE((SELECT MIN(d.category_id) FROM collection_member m JOIN desired_item d ON d.work_id = m.work_id
+                                WHERE m.collection_id = c.id AND d.category_id IN (SELECT value FROM json_each(?1))), 0)
+            END AS INTEGER) AS in_category
 FROM collection c
-WHERE c.kind IN ('franchise', 'custom') AND c.media_type = ?1
-  AND (?2 = '' OR c.id IN (SELECT value FROM json_each(?2)))
-  AND (c.category_id = ?3
-       OR EXISTS (SELECT 1 FROM collection_member m JOIN desired_item d ON d.work_id = m.work_id AND d.category_id = ?3
-                  WHERE m.collection_id = c.id))
+WHERE c.kind IN ('franchise', 'custom') AND c.media_type IN (SELECT value FROM json_each(?2))
+  AND (?3 = '' OR c.id IN (SELECT value FROM json_each(?3)))
+  AND (c.category_id IN (SELECT value FROM json_each(?1))
+       OR EXISTS (SELECT 1 FROM collection_member m JOIN desired_item d ON d.work_id = m.work_id
+                  WHERE m.collection_id = c.id AND d.category_id IN (SELECT value FROM json_each(?1))))
   AND (c.name > ?4 OR (c.name = ?4 AND c.id > ?5))
 ORDER BY c.name, c.id LIMIT ?6
 `
 
 type ListCollectionsInCategoryParams struct {
-	MediaType  string
-	OnlyIds    any
-	CategoryID int64
-	AfterName  string
-	AfterID    int64
-	RowLimit   int64
+	CategoryIds any
+	MediaTypes  any
+	OnlyIds     any
+	AfterName   string
+	AfterID     int64
+	RowLimit    int64
 }
 
 type ListCollectionsInCategoryRow struct {
@@ -1370,14 +1364,17 @@ type ListCollectionsInCategoryRow struct {
 	PosterUrl      string
 	FactsCheckedAt int64
 	ExternalID     string
+	MediaType      string
+	InCategory     int64
 }
 
-// A library's collections: the provider's franchises with a work of the library, and the hand-made ones of the library.
+// The collections of one or several libraries: the provider's franchises with a work of one, and the hand-made ones
+// of one. A category holds one media type, so the lists of types and categories need not be paired.
 func (q *Queries) ListCollectionsInCategory(ctx context.Context, arg ListCollectionsInCategoryParams) ([]ListCollectionsInCategoryRow, error) {
 	rows, err := q.db.QueryContext(ctx, listCollectionsInCategory,
-		arg.MediaType,
+		arg.CategoryIds,
+		arg.MediaTypes,
 		arg.OnlyIds,
-		arg.CategoryID,
 		arg.AfterName,
 		arg.AfterID,
 		arg.RowLimit,
@@ -1398,6 +1395,8 @@ func (q *Queries) ListCollectionsInCategory(ctx context.Context, arg ListCollect
 			&i.PosterUrl,
 			&i.FactsCheckedAt,
 			&i.ExternalID,
+			&i.MediaType,
+			&i.InCategory,
 		); err != nil {
 			return nil, err
 		}

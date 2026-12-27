@@ -85,6 +85,7 @@ func (s *Server) routeListOrganisations(w http.ResponseWriter, r *http.Request) 
 		typed := gen.ListOrganisationsParamsStatus(status)
 		params.Status = &typed
 	}
+	params.WholeLibrary = boolParam(r, "whole_library")
 	s.ListOrganisations(w, r, params)
 }
 
@@ -124,7 +125,7 @@ func (s *Server) ListOrganisations(w http.ResponseWriter, r *http.Request, param
 		s.notFound(w, "no such library")
 		return
 	}
-	query.Visible, query.Category = s.spanSections(query.Visible, query.Category)
+	query.Visible, query.Category = s.spanSections(query.Visible, query.Category, derefOr(params.WholeLibrary, false))
 	if cursor.Sort == "" && cursor.ID == 0 && params.From != nil && !query.Desc && query.Sort == string(gen.ListOrganisationsParamsSortName) {
 		cursor = paginate.TextCursor{Sort: *params.From}
 	}

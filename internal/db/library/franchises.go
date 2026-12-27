@@ -120,6 +120,9 @@ type FranchiseMember struct {
 
 // FranchiseRow is a collection as a library holds it: its members, and the member count the provider states.
 type FranchiseRow struct {
+	// MediaType and CategoryID are the library a list read the collection from.
+	MediaType  string
+	CategoryID int64
 	ID         int64
 	Name       string
 	Kind       string
@@ -143,18 +146,29 @@ const CustomKind = "custom"
 // InCategory lists a library's collections with the works of each it holds, by name: the provider's franchises that
 // have a work of the library, and the library's own hand-made ones, empty or not.
 func (f Franchises) InCategory(ctx context.Context, mediaType string, categoryID int64) ([]FranchiseRow, error) {
-	return f.collections(ctx, mediaType, categoryID, nil, paginate.TextCursor{}, -1)
+	return f.collections(ctx, []FranchiseScope{{MediaType: mediaType, CategoryID: categoryID}}, nil, paginate.TextCursor{}, -1)
 }
 
 // Page is InCategory from after on, at most limit collections.
 func (f Franchises) Page(ctx context.Context, mediaType string, categoryID int64, after paginate.TextCursor, limit int) ([]FranchiseRow, error) {
-	return f.collections(ctx, mediaType, categoryID, nil, after, limit)
+	return f.collections(ctx, []FranchiseScope{{MediaType: mediaType, CategoryID: categoryID}}, nil, after, limit)
+}
+
+// FranchiseScope is one library a collection list reads, with the media type it holds.
+type FranchiseScope struct {
+	MediaType  string
+	CategoryID int64
+}
+
+// PageIn is Page over several libraries: one list by name then id, each row naming the library it is listed under.
+func (f Franchises) PageIn(ctx context.Context, scopes []FranchiseScope, after paginate.TextCursor, limit int) ([]FranchiseRow, error) {
+	return f.collections(ctx, scopes, nil, after, limit)
 }
 
 // One answers one collection of the library as InCategory lists it, found false when the library does not list it; the
 // read is of that collection alone, whatever the library holds.
 func (f Franchises) One(ctx context.Context, mediaType string, categoryID, id int64) (FranchiseRow, bool, error) {
-	rows, err := f.collections(ctx, mediaType, categoryID, []int64{id}, paginate.TextCursor{}, -1)
+	rows, err := f.collections(ctx, []FranchiseScope{{MediaType: mediaType, CategoryID: categoryID}}, []int64{id}, paginate.TextCursor{}, -1)
 	if err != nil || len(rows) == 0 {
 		return FranchiseRow{}, false, err
 	}
@@ -170,11 +184,11 @@ func (f Franchises) OfWork(ctx context.Context, mediaType string, categoryID, wo
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	return f.collections(ctx, mediaType, categoryID, ids, paginate.TextCursor{}, -1)
+	return f.collections(ctx, []FranchiseScope{{MediaType: mediaType, CategoryID: categoryID}}, ids, paginate.TextCursor{}, -1)
 }
 
 // collections lists a library's collections with their members; only, when not nil, names the ones wanted; limit -1 is all.
-func (f Franchises) collections(ctx context.Context, mediaType string, categoryID int64, only []int64, after paginate.TextCursor, limit int) ([]FranchiseRow, error) {
+func (f Franchises) collections(ctx context.Context, scopes []FranchiseScope, only []int64, after paginate.TextCursor, limit int) ([]FranchiseRow, error) {
 	queries := librarydb.New(f.store.Read())
 	onlyIDs := ""
 	if only != nil {
@@ -184,23 +198,40 @@ func (f Franchises) collections(ctx context.Context, mediaType string, categoryI
 		}
 		onlyIDs = string(raw)
 	}
-	collections, err := queries.ListCollectionsInCategory(ctx, librarydb.ListCollectionsInCategoryParams{MediaType: mediaType, CategoryID: categoryID, OnlyIds: onlyIDs, AfterName: after.Sort, AfterID: after.ID, RowLimit: int64(limit)})
+	types, categories := make([]string, len(scopes)), make([]int64, len(scopes))
+	for index, scope := range scopes {
+		types[index], categories[index] = scope.MediaType, scope.CategoryID
+	}
+	typeList, err := json.Marshal(types)
 	if err != nil {
-		return nil, fmt.Errorf("library: collections of category %d: %w", categoryID, err)
+		return nil, fmt.Errorf("library: collection types: %w", err)
+	}
+	categoryList, err := json.Marshal(categories)
+	if err != nil {
+		return nil, fmt.Errorf("library: collection categories: %w", err)
+	}
+	collections, err := queries.ListCollectionsInCategory(ctx, librarydb.ListCollectionsInCategoryParams{MediaTypes: string(typeList), CategoryIds: string(categoryList), OnlyIds: onlyIDs, AfterName: after.Sort, AfterID: after.ID, RowLimit: int64(limit)})
+	if err != nil {
+		return nil, fmt.Errorf("library: collections of categories %v: %w", categories, err)
 	}
 	out := make([]FranchiseRow, len(collections))
 	ids := make([]int64, len(collections))
 	at := make(map[int64]int, len(collections))
 	for index, row := range collections {
-		out[index] = FranchiseRow{ID: row.ID, Name: row.Name, Kind: row.Kind, ExternalID: row.ExternalID, Monitored: row.Monitored == 1, Total: row.Total.Int64, PosterURL: row.PosterUrl, FactsCheckedAt: row.FactsCheckedAt}
+		out[index] = FranchiseRow{ID: row.ID, Name: row.Name, Kind: row.Kind, ExternalID: row.ExternalID, Monitored: row.Monitored == 1, Total: row.Total.Int64, PosterURL: row.PosterUrl, FactsCheckedAt: row.FactsCheckedAt,
+			MediaType: row.MediaType, CategoryID: row.InCategory}
 		ids[index], at[row.ID] = row.ID, index
 	}
 	if len(ids) == 0 {
 		return out, nil
 	}
-	members, err := queries.ListCollectionMembersInCategory(ctx, librarydb.ListCollectionMembersInCategoryParams{CollectionIds: ids, CategoryID: categoryID})
+	idList, err := json.Marshal(ids)
 	if err != nil {
-		return nil, fmt.Errorf("library: collection members of category %d: %w", categoryID, err)
+		return nil, fmt.Errorf("library: collection ids: %w", err)
+	}
+	members, err := queries.ListCollectionMembersInCategory(ctx, librarydb.ListCollectionMembersInCategoryParams{CollectionIds: string(idList), CategoryIds: string(categoryList)})
+	if err != nil {
+		return nil, fmt.Errorf("library: collection members of categories %v: %w", categories, err)
 	}
 	for _, row := range members {
 		entry := &out[at[row.CollectionID]]

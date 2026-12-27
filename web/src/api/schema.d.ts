@@ -12743,6 +12743,12 @@ export interface components {
         Franchise: {
             /** Format: int64 */
             id: number;
+            /**
+             * Format: int64
+             * @description The library the collection is listed under.
+             */
+            category_id: number;
+            media_type: string;
             name: string;
             /**
              * @description franchise is a provider's, custom was made by hand.
@@ -33296,6 +33302,8 @@ export interface operations {
         parameters: {
             query?: {
                 category?: number;
+                /** @description With category, every member of that library the caller may read, whatever its media type. */
+                whole_library?: boolean;
                 /** @description Comma-separated roles (network, label, studio, publisher); any when absent. */
                 role?: string;
                 /** @description Only those with a work showing this status or preset, as GET /works reads it (missing items: one with an incomplete work). */
@@ -33389,6 +33397,8 @@ export interface operations {
             query?: {
                 /** @description One library; absent is every library the caller may read. */
                 category?: number;
+                /** @description With category, every member of that library the caller may read, whatever its media type. */
+                whole_library?: boolean;
                 /** @description Comma-separated credit roles, as the media types declare them; any when absent. */
                 role?: string;
                 /** @description A custom filter, a JSON array of conditions (field, op, value) that must all hold. Fields: name, country, gender, nationality, measurements, hair_colour, ethnicity, tattoos and piercings (text), height and weight (number), status (active, inactive, deceased), monitored and photo (bool), works, wanted and complete (number), role (one of the roles). */
@@ -34257,6 +34267,8 @@ export interface operations {
         parameters: {
             query: {
                 category_id: number;
+                /** @description With category_id: every member of that library the caller may read, whatever its media type. */
+                whole_library?: boolean;
                 /** @description From next_cursor of the previous page; absent on the first. */
                 cursor?: string;
                 limit?: number;
@@ -34583,6 +34595,8 @@ export interface operations {
         parameters: {
             query: {
                 category_id: number;
+                /** @description With category_id: every member of that library the caller may read, whatever its media type. */
+                whole_library?: boolean;
                 /** @description From next_cursor of the previous page; absent on the first. */
                 cursor?: string;
                 limit?: number;

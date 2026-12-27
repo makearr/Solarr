@@ -21,8 +21,12 @@ categories, so none of them knows about mixing. What makes them one library:
 - `GET /libraries` answers each library once, its members inside (`members`, full `Library` objects with their own
   ids and levels); the web's `useLibraries()` flattens them (`library_id` set on a member), `useLibraryTree()` keeps
   the tree.
-- The sidebar shows one entry: **All** (`/library/{first}/all`), then the levels of each type, a repeated label
-  suffixed with the type ("Cast · Movies"); Wanted, Insights, Files and Settings get a tab per type.
+- The sidebar shows one entry: its name opens **All** (`/library/{first}/all`), its rows are each member's works, then
+  Discover, Collections, people and organisations once. The library's tabs are its own; chips choose the member where
+  a page shows one.
+- `/people`, `/organisations`, `/franchises` and `/crossovers` take `whole_library`: every member the caller may read,
+  as one list in one order. A collection row carries the `category_id` and `media_type` it is listed under; collections
+  of different types are never merged.
 - The All list is the works list with `whole_library=true` (every member's category) and an optional `media_type`
   (the type chip); bulk selections carry both.
 - `useLibraryLabel()` names a member "Anime · Movies" wherever libraries of every type are listed together.

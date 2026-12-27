@@ -2,6 +2,7 @@ package persons_test
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 func TestMonitoringAHandMadeCollectionMonitorsItsWorksAndThoseAddedWhileMonitored(t *testing.T) {
@@ -131,5 +133,53 @@ func TestTheCollectionPageCarriesTheShowsDescriptionAndAuthor(t *testing.T) {
 	view, err := franchises.Get(t.Context(), shows.ID, show)
 	if err != nil || view.Description == nil || *view.Description != "Told by lamplight." || view.Author == nil || *view.Author != "Mara Quell" {
 		t.Errorf("view = %+v, %v; want the description and author of the show", view, err)
+	}
+}
+
+func TestCollectionsOfSeveralLibrariesAreOneListThatNamesEachRowsLibrary(t *testing.T) {
+	cache := adaptertest.NewSettings(t)
+	songs, err := cache.CreateCategory(t.Context(), "music", "Music", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	films, err := cache.CreateCategory(t.Context(), "movie", "Films", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := library.NewFranchises(adaptertest.NewLibrary(t))
+	for _, made := range []struct {
+		mediaType string
+		category  int64
+		name      string
+	}{{"music", songs.ID, "Amber"}, {"movie", films.ID, "Birch"}, {"music", songs.ID, "Cedar"}} {
+		if _, err := store.Create(t.Context(), made.mediaType, made.category, made.name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	franchises := persons.LibraryFranchises{Cache: cache, Store: store, Clock: clock.NewFakeAtEpoch()}
+	listed := func(after paginate.TextCursor, limit int, categories ...int64) (rows []string) {
+		found, err := franchises.List(t.Context(), categories, after, limit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, one := range found {
+			rows = append(rows, fmt.Sprintf("%s %s %d", one.Name, one.MediaType, one.CategoryId))
+		}
+		return rows
+	}
+	all := []string{fmt.Sprintf("Amber music %d", songs.ID), fmt.Sprintf("Birch movie %d", films.ID), fmt.Sprintf("Cedar music %d", songs.ID)}
+
+	if got := listed(paginate.TextCursor{}, 10, songs.ID, films.ID); !reflect.DeepEqual(got, all) {
+		t.Errorf("both libraries = %v, want %v", got, all)
+	}
+	first, err := franchises.List(t.Context(), []int64{songs.ID, films.ID}, paginate.TextCursor{}, 1)
+	if err != nil || len(first) != 1 {
+		t.Fatalf("first page = %v, %v", first, err)
+	}
+	if got := listed(paginate.TextCursor{Sort: first[0].Name, ID: first[0].Id}, 10, songs.ID, films.ID); !reflect.DeepEqual(got, all[1:]) {
+		t.Errorf("after the first, across the border between libraries = %v, want %v", got, all[1:])
+	}
+	if got, want := listed(paginate.TextCursor{}, 10, films.ID), all[1:2]; !reflect.DeepEqual(got, want) {
+		t.Errorf("one library = %v, want %v", got, want)
 	}
 }

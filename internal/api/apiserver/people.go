@@ -298,6 +298,7 @@ func (s *Server) routeListPeople(w http.ResponseWriter, r *http.Request) {
 		typed := gen.ListPeopleParamsStatus(status)
 		params.Status = &typed
 	}
+	params.WholeLibrary = boolParam(r, "whole_library")
 	s.ListPeople(w, r, params)
 }
 
@@ -338,7 +339,7 @@ func (s *Server) ListPeople(w http.ResponseWriter, r *http.Request, params gen.L
 		s.notFound(w, "no such library")
 		return
 	}
-	query.Visible, query.Category = s.spanSections(query.Visible, query.Category)
+	query.Visible, query.Category = s.spanSections(query.Visible, query.Category, derefOr(params.WholeLibrary, false))
 	if cursor.Sort == "" && cursor.ID == 0 && params.From != nil && !query.Desc && query.Sort == string(gen.ListPeopleParamsSortName) {
 		cursor = paginate.TextCursor{Sort: *params.From}
 	}

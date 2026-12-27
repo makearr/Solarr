@@ -18,7 +18,8 @@ import (
 // Franchises are a library's collections: the groups a provider puts works in (a movie's collection, a series with its
 // spin-offs) and the ones people make by hand.
 type Franchises interface {
-	List(ctx context.Context, categoryID int64, after paginate.TextCursor, limit int) ([]gen.Franchise, error)
+	// List answers one page over the collections of the libraries named, by name then id.
+	List(ctx context.Context, categoryIDs []int64, after paginate.TextCursor, limit int) ([]gen.Franchise, error)
 	// OfWork lists the collections of the library a work is part of.
 	OfWork(ctx context.Context, categoryID, workID int64) ([]gen.Franchise, error)
 	// Get answers one collection with every work of it, those the library lacks included.
@@ -100,9 +101,10 @@ func (s *Server) ListFranchises(w http.ResponseWriter, r *http.Request, params g
 	if !ok {
 		return
 	}
+	members := s.listedMembers(access, category, derefOr(params.WholeLibrary, false))
 	franchises := []gen.Franchise{}
 	if s.franchises != nil {
-		if franchises, err = s.franchises.List(r.Context(), category.ID, after, limit+1); err != nil {
+		if franchises, err = s.franchises.List(r.Context(), categoryIDsOf(members), after, limit+1); err != nil {
 			s.writeFranchiseError(w, err)
 			return
 		}
@@ -110,7 +112,7 @@ func (s *Server) ListFranchises(w http.ResponseWriter, r *http.Request, params g
 	franchises, next := cutPage(franchises, limit, func(franchise gen.Franchise) paginate.TextCursor {
 		return paginate.TextCursor{Sort: franchise.Name, ID: franchise.Id}
 	})
-	ignored, err := s.ignoredIn(r.Context(), category.MediaType)
+	ignored, err := s.ignoredAcross(r.Context(), members)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -352,7 +354,7 @@ func (s *Server) routeListFranchises(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cursor, limit := pageParams(r)
-	s.ListFranchises(w, r, gen.ListFranchisesParams{CategoryId: id, Cursor: cursor, Limit: limit})
+	s.ListFranchises(w, r, gen.ListFranchisesParams{CategoryId: id, WholeLibrary: boolParam(r, "whole_library"), Cursor: cursor, Limit: limit})
 }
 
 func (s *Server) routeGetFranchise(w http.ResponseWriter, r *http.Request) {

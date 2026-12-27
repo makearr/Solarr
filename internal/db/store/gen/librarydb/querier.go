@@ -923,7 +923,8 @@ type Querier interface {
 	// Members of a collection the library already holds one of, not monitored yet, named by the provider that names the collection.
 	ListCollectionRecommendationCandidates(ctx context.Context, arg ListCollectionRecommendationCandidatesParams) ([]ListCollectionRecommendationCandidatesRow, error)
 	ListCollectionsForWork(ctx context.Context, workID int64) ([]Collection, error)
-	// A library's collections: the provider's franchises with a work of the library, and the hand-made ones of the library.
+	// The collections of one or several libraries: the provider's franchises with a work of one, and the hand-made ones
+	// of one. A category holds one media type, so the lists of types and categories need not be paired.
 	ListCollectionsInCategory(ctx context.Context, arg ListCollectionsInCategoryParams) ([]ListCollectionsInCategoryRow, error)
 	ListCollectionsOfKind(ctx context.Context, arg ListCollectionsOfKindParams) ([]Collection, error)
 	// A library's events of a kind: only those with a part of a work this library holds.

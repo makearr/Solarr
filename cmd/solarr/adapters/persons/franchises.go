@@ -42,12 +42,17 @@ func (a LibraryFranchises) capability(category settings.Category) (media.Franchi
 }
 
 // List implements apiserver.Franchises.
-func (a LibraryFranchises) List(ctx context.Context, categoryID int64, after paginate.TextCursor, limit int) ([]gen.Franchise, error) {
-	category, err := a.category(categoryID)
-	if errors.Is(err, apiserver.ErrNoFranchise) {
+func (a LibraryFranchises) List(ctx context.Context, categoryIDs []int64, after paginate.TextCursor, limit int) ([]gen.Franchise, error) {
+	var scopes []library.FranchiseScope
+	for _, id := range categoryIDs {
+		if category, err := a.category(id); err == nil {
+			scopes = append(scopes, library.FranchiseScope{MediaType: category.MediaType, CategoryID: id})
+		}
+	}
+	if len(scopes) == 0 {
 		return []gen.Franchise{}, nil
 	}
-	rows, err := a.Store.Page(ctx, category.MediaType, categoryID, after, limit)
+	rows, err := a.Store.PageIn(ctx, scopes, after, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -281,7 +286,7 @@ func (a LibraryFranchises) Create(ctx context.Context, categoryID int64, name st
 	if err != nil {
 		return gen.Franchise{}, err
 	}
-	return franchiseView(library.FranchiseRow{ID: id, Name: name, Kind: library.CustomKind}, nil, a.Clock.Now()), nil
+	return franchiseView(library.FranchiseRow{ID: id, Name: name, Kind: library.CustomKind, CategoryID: categoryID, MediaType: category.MediaType}, nil, a.Clock.Now()), nil
 }
 
 func editable(err error) error {
@@ -421,7 +426,7 @@ func franchiseView(row library.FranchiseRow, missing []media.FranchiseMember, no
 	if kind != gen.FranchiseKindCustom {
 		kind = gen.FranchiseKindFranchise
 	}
-	view := gen.Franchise{Id: row.ID, Name: row.Name, Kind: kind, Monitored: row.Monitored, Members: make([]gen.FranchiseMember, 0, len(row.Members)+len(missing))}
+	view := gen.Franchise{CategoryId: row.CategoryID, MediaType: row.MediaType, Id: row.ID, Name: row.Name, Kind: kind, Monitored: row.Monitored, Members: make([]gen.FranchiseMember, 0, len(row.Members)+len(missing))}
 	settingsview.SetString(&view.PosterUrl, row.PosterURL)
 	settingsview.SetString(&view.Description, row.Description)
 	settingsview.SetString(&view.Author, row.Author)

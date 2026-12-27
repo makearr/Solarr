@@ -12019,6 +12019,10 @@ paths:
         - name: category
           in: query
           schema: { type: integer, format: int64 }
+        - name: whole_library
+          in: query
+          description: With category, every member of that library the caller may read, whatever its media type.
+          schema: { type: boolean, default: false }
         - name: role
           in: query
           description: Comma-separated roles (network, label, studio, publisher); any when absent.
@@ -12118,6 +12122,10 @@ paths:
           in: query
           description: One library; absent is every library the caller may read.
           schema: { type: integer, format: int64 }
+        - name: whole_library
+          in: query
+          description: With category, every member of that library the caller may read, whatever its media type.
+          schema: { type: boolean, default: false }
         - name: role
           in: query
           description: Comma-separated credit roles, as the media types declare them; any when absent.
@@ -12852,6 +12860,7 @@ paths:
       summary: A library's franchises (a movie's collections) with the films of each it holds.
       parameters:
         - { name: category_id, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: whole_library, in: query, description: "With category_id: every member of that library the caller may read, whatever its media type.", schema: { type: boolean, default: false } }
         - { name: cursor, in: query, description: From next_cursor of the previous page; absent on the first., schema: { type: string } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
@@ -13062,6 +13071,7 @@ paths:
       summary: A library's crossover events, and episodes that look like one broadcast listed under two series.
       parameters:
         - { name: category_id, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: whole_library, in: query, description: "With category_id: every member of that library the caller may read, whatever its media type.", schema: { type: boolean, default: false } }
         - { name: cursor, in: query, description: From next_cursor of the previous page; absent on the first., schema: { type: string } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
@@ -17542,9 +17552,11 @@ components:
 
     Franchise:
       type: object
-      required: [id, name, kind, monitored, members]
+      required: [id, name, kind, monitored, members, category_id, media_type]
       properties:
         id: { type: integer, format: int64 }
+        category_id: { type: integer, format: int64, description: The library the collection is listed under. }
+        media_type: { type: string }
         name: { type: string }
         kind: { type: string, enum: [franchise, custom], description: "franchise is a provider's, custom was made by hand." }
         monitored: { type: boolean }

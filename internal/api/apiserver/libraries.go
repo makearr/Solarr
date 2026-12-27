@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -530,7 +531,7 @@ func (s *Server) ListLibraryLevel(w http.ResponseWriter, r *http.Request, id int
 			Search: derefOr(params.Q, ""), Where: derefOr(params.Where, ""), FavoriteUserID: favoriteUser,
 		}, cursor, limit)
 	case model.LevelEntityPerson:
-		if wider, whole := s.spanSections(nil, id); whole == 0 {
+		if wider, whole := s.spanSections(nil, id, false); whole == 0 {
 			categoryIDs, rootFolderIDs = wider, s.rootsOf(wider)
 		}
 		s.listLibraryLevelArtists(w, r, found.Role, derefOr(params.Q, ""), rootFolderIDs, categoryIDs, cursor, limit, direction == SortDescending, params.Monitored, derefOr(params.Where, ""), favoriteUser, enumString(params.Status))
@@ -820,10 +821,9 @@ func overviewOf(description string) string {
 // watchedCountMetric is the counter the playback sync writes (library.WatchedCountMetric; apiserver never imports the store).
 const watchedCountMetric = "works_watched"
 
-// spanSections widens a list of people or organisations of one category to the whole library when the library holds
-// sections of that category's type: they belong to the library, not to a section. It answers the categories to list
-// and category 0 when it widened, else visible and the category as they came; a nil visible allows every section.
-func (s *Server) spanSections(visible []int64, categoryID int64) ([]int64, int64) {
+// spanSections widens a people or organisation list to the library's sections of that type, with whole to every member.
+// Widened, it answers those categories and category 0; else both as they came, a nil visible allowing every section.
+func (s *Server) spanSections(visible []int64, categoryID int64, whole bool) ([]int64, int64) {
 	if categoryID == 0 {
 		return visible, categoryID
 	}
@@ -834,7 +834,7 @@ func (s *Server) spanSections(visible []int64, categoryID int64) ([]int64, int64
 	}
 	var sections []int64
 	for _, member := range snapshot.LibraryCategories(categoryID) {
-		if member.MediaType == category.MediaType && (visible == nil || slices.Contains(visible, member.ID)) {
+		if (whole || member.MediaType == category.MediaType) && (visible == nil || slices.Contains(visible, member.ID)) {
 			sections = append(sections, member.ID)
 		}
 	}
@@ -842,4 +842,32 @@ func (s *Server) spanSections(visible []int64, categoryID int64) ([]int64, int64
 		return visible, categoryID
 	}
 	return sections, 0
+}
+
+// listedMembers are the categories a list of one library's category reads: that one, or with whole every member of its
+// library the caller may read.
+func (s *Server) listedMembers(access authz.Access, category settings.Category, whole bool) []settings.Category {
+	if !whole {
+		return []settings.Category{category}
+	}
+	var members []settings.Category
+	for _, member := range s.auth.Settings.Snapshot().LibraryCategories(category.ID) {
+		if readable, err := access.Category(member.ID, settings.PermissionRead); err == nil {
+			members = append(members, readable)
+		}
+	}
+	return members
+}
+
+// ignoredAcross is ignoredIn for every media type the categories hold.
+func (s *Server) ignoredAcross(ctx context.Context, categories []settings.Category) (map[string]bool, error) {
+	all := map[string]bool{}
+	for _, category := range categories {
+		ignored, err := s.ignoredIn(ctx, category.MediaType)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(all, ignored)
+	}
+	return all, nil
 }
