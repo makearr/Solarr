@@ -179,7 +179,7 @@ export function LibraryLevelList() {
 
   return (
     <div ref={frameRef} className="flex h-full flex-col">
-      <Toolbar title={<span className="capitalize">{level ?? t("addDialog.library")}</span>}>
+      <Toolbar title={<span className="capitalize">{level ?? t("addDialog.library")}</span>} actions={categoryId && <ToolbarAdd categoryId={categoryId} />}>
         {(level === "artists" || level === "tracks" || (level != null && WORK_LEVELS.includes(level))) && (
           <ToolbarFavorites active={list.query.filters.favorite === "only"} onChange={(active) => list.filterBy("favorite", active ? "only" : "")} />
         )}
@@ -216,7 +216,6 @@ export function LibraryLevelList() {
         {view === "list" && <ColumnChooser level={level} hidden={hidden} onChange={setHidden} />}
         {isPoster && <PosterOptionsMenu options={options} onChange={setOptions} />}
         <IndexViewToggle view={view} onChange={setView} />
-        {categoryId && <ToolbarAdd categoryId={categoryId} />}
       </Toolbar>
 
       {list.isLoading && <PageMessage>{t("mediaServers.loading")}</PageMessage>}

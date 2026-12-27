@@ -345,9 +345,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
   );
   return (
     <div className="flex h-full flex-col">
-      <Toolbar title={levelLabel}>
-        <ToolbarAdd categoryId={categoryId} />
-      </Toolbar>
+      <Toolbar title={levelLabel} actions={<ToolbarAdd categoryId={categoryId} />} />
       {narrow ? (
         <div className="flex shrink-0 flex-col gap-2 px-6 pt-3 text-xs">
           <div className="flex items-center gap-2 [&>label]:min-w-0 [&>label]:flex-1 [&_input]:w-full">

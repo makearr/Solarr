@@ -11,6 +11,8 @@ import type { components } from "@/api/schema";
 import type { AlbumStatus } from "@/lib/albumStatus";
 import { remoteImage } from "@/lib/remoteImage";
 import { useLibrary } from "@/lib/useLibrary";
+import { useLibraryKinds } from "@/lib/libraryLabel";
+import { useLibraries } from "@/lib/resources";
 import { useMediaTypes, type MediaTypeInfo } from "@/lib/useMediaTypes";
 import { usePreference } from "@/lib/usePreference";
 import type { FilterField } from "@/list/customFilter";
@@ -42,14 +44,25 @@ const SORT_LABEL: Record<SortKey, string> = { name: t("mediaServers.name"), work
 /** "everyone" in the address: no role chosen, which for a library with a lead role is not its default. */
 const EVERYONE = "all";
 
-/** The roles a list offers: the library's media type's, or every type's once each for the list of all libraries. */
-function rolesOf(types: readonly MediaTypeInfo[], mediaType: string | undefined): Role[] {
+/** The roles a list offers: those of the library's media types, or of every type, once each. */
+function rolesOf(types: readonly MediaTypeInfo[], mediaTypes: readonly string[] | undefined): Role[] {
   const roles: Role[] = [];
   for (const type of types) {
-    if (mediaType && type.key !== mediaType) continue;
+    if (mediaTypes && !mediaTypes.includes(type.key)) continue;
     for (const role of type.roles) if (!roles.some((seen) => seen.key === role.key)) roles.push(role);
   }
   return roles;
+}
+
+/** The role each of a library's types opens on: the cast of a poster type (movies, series), else its lead (artists). */
+export function leadRoles(types: readonly MediaTypeInfo[], mediaTypes: readonly string[]): string[] {
+  const keys = new Set<string>();
+  for (const type of types) {
+    if (!mediaTypes.includes(type.key)) continue;
+    const role = (type.work_image === "poster" ? type.roles.find((entry) => entry.character) : undefined) ?? type.roles.find((entry) => entry.lead) ?? type.roles[0];
+    if (role) keys.add(role.key);
+  }
+  return [...keys];
 }
 
 /** What a person's tile says about how complete their works are, when anything of theirs is wanted. */
@@ -69,13 +82,18 @@ export function PeopleIndex() {
   const mediaType = library?.media_type;
   // Memoised: the compiler takes a plain find result for something a later call may mutate, and drops the filter memo.
   const type = useMemo(() => types.find((entry) => entry.key === mediaType), [types, mediaType]);
-  const roles = rolesOf(types, categoryId ? mediaType : undefined);
+  const { libraryId } = useLibraryKinds(categoryId);
+  const all = useLibraries().data;
+  // A library's page lists the people of every member, so it offers every member's roles.
+  const memberTypes = useMemo(() => (all ?? []).filter((entry) => String(entry.library_id ?? entry.id) === libraryId).map((entry) => entry.media_type), [all, libraryId]);
+  const roles = useMemo(() => rolesOf(types, categoryId ? memberTypes : undefined), [types, categoryId, memberTypes]);
   // A library opens on its lead role (Artists, Cast); the list of every library on everyone.
   // A poster library (movies, series) opens on its cast; an album one on its artists.
-  const castFirst = type?.work_image === "poster" ? roles.find((role) => role.character) : undefined;
-  const lead = categoryId ? (roles.find((role) => role.key === levelRole) ?? castFirst ?? roles.find((role) => role.lead) ?? roles[0]) : undefined;
+  const levelled = roles.find((role) => role.key === levelRole);
+  const leads = categoryId ? (levelled ? [levelled.key] : leadRoles(types, memberTypes)) : [];
+  const lead = roles.find((role) => role.key === leads[0]) ?? (categoryId ? roles[0] : undefined);
   const view = useRouteView(FILTER_KEYS);
-  const chosen = view.query.filters.role || (lead ? lead.key : EVERYONE);
+  const chosen = view.query.filters.role || leads.join(",") || (lead ? lead.key : EVERYONE);
   const role = chosen === EVERYONE ? "" : chosen;
   const scope = categoryId ?? "all";
   const [storedMode, setMode] = usePreference<IndexView>(`people.view.${scope}`, "poster");
@@ -131,6 +149,7 @@ export function PeopleIndex() {
           params: {
             query: {
               category: categoryId ? Number(categoryId) : undefined,
+              whole_library: categoryId ? true : undefined,
               role: role || undefined,
               q: filters.q || undefined,
               from: filters.from || undefined,
@@ -192,16 +211,17 @@ export function PeopleIndex() {
     <div ref={frameRef} className="flex h-full flex-col">
       <Toolbar
         title={title}
+        actions={canAdd && <ToolbarAdd categoryId={categoryId} />}
         chips={
           roles.length > 1 &&
           [...roles.map((entry) => ({ key: entry.key, label: entry.label })), { key: EVERYONE, label: t("peopleIndex.everyone") }].map((entry) => (
             <button
               key={entry.key}
               type="button"
-              aria-pressed={entry.key === chosen}
-              onClick={() => setFilter("role", entry.key === (lead?.key ?? EVERYONE) ? "" : entry.key)}
+              aria-pressed={chosen.split(",").includes(entry.key)}
+              onClick={() => setFilter("role", entry.key === (leads.join(",") || EVERYONE) ? "" : entry.key)}
               className={`rounded-full border px-3 py-1 text-xs ${
-                entry.key === chosen ? "border-accent bg-active text-active-ink" : "border-border-subtle text-ink-muted hover:text-ink"
+                chosen.split(",").includes(entry.key) ? "border-accent bg-active text-active-ink" : "border-border-subtle text-ink-muted hover:text-ink"
               }`}
             >
               {entry.label}
@@ -227,7 +247,6 @@ export function PeopleIndex() {
         />
         {mode === "poster" && <PosterOptionsMenu options={options} onChange={setOptions} />}
         <IndexViewToggle view={mode} onChange={setMode} />
-        {canAdd && <ToolbarAdd categoryId={categoryId} />}
       </Toolbar>
       <NarrowedViewChip filters={view.query.filters} onClear={() => view.setQuery({ ...view.query, filters: { ...view.query.filters, from: "", status: "" } })} />
       <div className="relative min-h-0 flex-1 pr-6">

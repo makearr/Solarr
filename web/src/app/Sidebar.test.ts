@@ -56,13 +56,13 @@ describe("libraryEntries", () => {
     expect(labels(rows)).toEqual(["Artists", "Albums", "Tracks", "Videos", "Discover", "Collections", "Labels"]);
   });
 
-  it("keeps crossovers reachable: under Collections while collections are not listed, beside them while they are", () => {
+  it("keeps crossovers reachable: through the one Collections row, whether or not collections are listed", () => {
     const head = library(2, "tv", undefined, [level("series", "Series", "work"), collections, level("crossovers", "Crossovers", "collection")]);
 
     const hidden = libraryEntries(head, [], { ...options, showCollections: false, withDiscover: false });
     expect(labels(hidden)).toEqual(["Series", "Collections"]);
     expect(places(hidden)).toEqual(["2:series", "2:crossovers"]);
-    expect(places(libraryEntries(head, [], { ...options, withDiscover: false }))).toEqual(["2:series", "2:collections", "2:crossovers"]);
+    expect(places(libraryEntries(head, [], { ...options, withDiscover: false }))).toEqual(["2:series", "2:collections"]);
   });
 
   it("says the type where two label the same, and leaves out what is switched off", () => {

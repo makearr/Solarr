@@ -65,13 +65,12 @@ function seriesLink(member: { work_id: number }, categoryId?: string) {
 }
 
 /** A library's crossover events, and episodes that look like one broadcast listed under two series (T23). */
-export function CrossoverIndex() {
-  const { categoryId } = useParams({ strict: false }) as { categoryId: string };
+export function CrossoverIndex({ categoryId, linkCategoryId }: { categoryId: string; linkCategoryId: string | undefined }) {
   const administrator = useIsAdministrator();
   const queryClient = useQueryClient();
   const [importing, setImporting] = useState(false);
   const importable = useLibrary(categoryId)?.media_type === "comic";
-  const list = useCrossovers(categoryId);
+  const list = useCrossovers(categoryId, true);
   const link = useMutation({
     mutationFn: async (suggestion: Suggestion) => {
       await ok(api.POST("/parts/{id}/same-content", { params: { path: { id: suggestion.part_id } }, body: { part_id: suggestion.other_part_id } }));
@@ -93,9 +92,8 @@ export function CrossoverIndex() {
   if (list.isLoading) return <p className="p-6 text-sm text-ink-muted">{t("work.loading")}</p>;
   if (!list.events) return <p className="p-6 text-sm text-danger">{t("crossover.failed")}</p>;
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-4xl flex-col gap-5 p-4">
-        <PageHeader title={t(importable ? "crossover.title.comic" : "crossover.title")} subtitle={t(importable ? "crossover.help.comic" : "crossover.help")} />
+      <div className="flex flex-col gap-5">
+        <p className="max-w-prose text-sm text-ink-muted">{t(importable ? "crossover.help.comic" : "crossover.help")}</p>
         {importable && administrator && (
           <div>
             <Button onClick={() => setImporting(true)}>{t("readingList.import")}</Button>
@@ -115,7 +113,7 @@ export function CrossoverIndex() {
               {event.name}
             </Link>
             <p className="text-xs text-ink-muted">{t("crossover.parts", { count: event.members.length, of: event.total_parts })}</p>
-            <MemberList event={event} categoryId={categoryId} />
+            <MemberList event={event} categoryId={linkCategoryId} />
           </section>
             )}
           />
@@ -130,9 +128,9 @@ export function CrossoverIndex() {
                   <span className="font-medium">{suggestion.title}</span>
                   <span className="text-xs text-ink-muted">{suggestion.date}</span>
                   <span className="text-xs">
-                    <Link {...seriesLink(suggestion, categoryId)} className="hover:underline">{suggestion.work_title}</Link> {refLabel(suggestion.media_ref)}
+                    <Link {...seriesLink(suggestion, linkCategoryId)} className="hover:underline">{suggestion.work_title}</Link> {refLabel(suggestion.media_ref)}
                     {" = "}
-                    <Link {...seriesLink({ work_id: suggestion.other_work_id }, categoryId)} className="hover:underline">{suggestion.other_work_title}</Link>{" "}
+                    <Link {...seriesLink({ work_id: suggestion.other_work_id }, linkCategoryId)} className="hover:underline">{suggestion.other_work_title}</Link>{" "}
                     {refLabel(suggestion.other_ref)}
                   </span>
                   {(suggestion.other_title !== suggestion.title || suggestion.other_date !== suggestion.date) && (
@@ -157,7 +155,6 @@ export function CrossoverIndex() {
           </section>
         )}
       </div>
-    </div>
   );
 }
 

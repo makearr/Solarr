@@ -21,7 +21,6 @@ import { Dashboard } from "./Dashboard";
 import { Import } from "./Import";
 import { Folders } from "./Folders";
 import { FranchiseIndex } from "./Franchises";
-import { CrossoverIndex } from "./Crossovers";
 import { LibraryLevelList } from "./LibraryLevelList";
 import { useLibrary } from "@/lib/useLibrary";
 import { Packs } from "./Packs";
@@ -64,7 +63,7 @@ function LevelForLibrary() {
   if (entity === "organisation") return <OrganisationIndex />;
   if (entity === "work") return <WorkIndex />;
   if (entity === "work_part") return <LibraryLevelList />;
-  if (entity === "collection") return <CrossoverIndex />;
+  if (entity === "collection") return <FranchiseIndex crossoversFirst />;
   if (entity === "franchise") return <FranchiseIndex />;
   return <EmptyState title={t("level.notFound")} />;
 }

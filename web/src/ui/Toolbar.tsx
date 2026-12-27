@@ -8,16 +8,18 @@ import { PageHeader } from "./PageHeader";
 
 const control = "rounded-md border border-border-subtle bg-surface px-2 py-1.5 text-ink";
 
-/** The head of every index: its name, quick choices beside it, and the controls on the right in one order:
- *  quick filters, search, Filter, Sort, columns or picture options, the view, Add new. */
-export function Toolbar({ title, chips, children }: { title: ReactNode; chips?: ReactNode; children?: ReactNode }) {
+/** The head of every index: its name with the primary action, and below it the quick choices and, on the right, the
+ *  controls in one order: quick filters, search, Filter, Sort, columns or picture options, the view. */
+export function Toolbar({ title, actions, chips, children }: { title: ReactNode; actions?: ReactNode; chips?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="shrink-0 border-b border-border-subtle px-6 py-3 text-xs empty:hidden">
-      <PageHeader
-        title={title}
-        facts={chips ? <div className="flex flex-wrap items-center gap-2">{chips}</div> : undefined}
-        actions={children}
-      />
+    <div className="flex shrink-0 flex-col gap-2 border-b border-border-subtle px-6 py-3 text-xs empty:hidden">
+      <PageHeader title={title} actions={actions} />
+      {(chips || children) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {chips}
+          {children && <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>}
+        </div>
+      )}
     </div>
   );
 }

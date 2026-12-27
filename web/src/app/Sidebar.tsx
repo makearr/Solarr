@@ -368,7 +368,7 @@ export function libraryEntries(
   const crossovers = firstOf("collection");
   const listed = options.showCollections && franchise !== undefined;
   const collections = listed
-    ? [rowOf(franchise.entry, franchise.level, franchise.level.label), ...(crossovers ? [rowOf(crossovers.entry, crossovers.level, crossovers.level.label)] : [])]
+    ? [rowOf(franchise.entry, franchise.level, franchise.level.label)]
     : crossovers ? [{ ...rowOf(crossovers.entry, crossovers.level, franchise?.level.label ?? crossovers.level.label), entity: "franchise" }] : [];
   const spanning = SHARED.flatMap((entity) => {
     const found = firstOf(entity);

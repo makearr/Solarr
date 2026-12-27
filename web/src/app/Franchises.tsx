@@ -22,9 +22,12 @@ import { mediaTypeIcon } from "@/lib/mediaTypeIcon";
 import { useLibrary } from "@/lib/useLibrary";
 import { useLibraries } from "@/lib/resources";
 import { useFranchises } from "@/lib/useCollections";
-import { useLibraryLabel } from "@/lib/libraryLabel";
+import { useLibraryKinds, useLibraryLabel } from "@/lib/libraryLabel";
+import { useShowCollections } from "@/lib/useShowCollections";
+import { chipStyle } from "@/ui/ChipLinks";
+import { CrossoverIndex } from "./Crossovers";
 import { subscribe } from "@/lib/eventStream";
-import { useMediaType } from "@/lib/useMediaTypes";
+import { useMediaType, useMediaTypes } from "@/lib/useMediaTypes";
 import { AddToLibrary } from "./work/AddToSolarr";
 import { VirtualWall } from "./VirtualWall";
 import { ExternalTitle } from "./ExternalItem";
@@ -51,7 +54,9 @@ interface SavedView {
 }
 type Sort = "name" | "items" | "missing" | "newest" | "monitored";
 const SORTS: readonly Sort[] = ["name", "items", "missing", "newest", "monitored"];
-const COLLECTION_FILTER_KEYS: readonly string[] = ["q", "favorites"];
+const COLLECTION_FILTER_KEYS: readonly string[] = ["q", "favorites", "show"];
+/** The chip that shows the library's crossovers in place of its collections. */
+const CROSSOVERS = "crossovers";
 
 function sortOf(franchises: Franchise[], sort: Sort): Franchise[] {
   const sorted = [...franchises];
@@ -114,8 +119,8 @@ function initialOf(name: string): string {
   return /[a-z]/.test(letter) ? letter : "";
 }
 
-/** A movie library's collections, as Radarr's: the franchises its films belong to, as posters or a list, monitored as a whole. */
-export function FranchiseIndex() {
+/** A library's collections of every member, as Radarr's: posters or a list, monitored as a whole, with its crossovers. */
+export function FranchiseIndex({ crossoversFirst = false }: { crossoversFirst?: boolean }) {
   const { categoryId } = useParams({ strict: false }) as { categoryId: string };
   const administrator = useIsAdministrator();
   const queryClient = useQueryClient();
@@ -133,18 +138,38 @@ export function FranchiseIndex() {
   const navigate = useNavigate();
   const [jump, setJump] = useState("");
   const [jumpTarget, setJumpTarget] = useState<{ index: number }>();
-  const TypeIcon = mediaTypeIcon(useLibrary(categoryId)?.media_type ?? "");
+  const mediaTypes = useMediaTypes();
+  const { libraryId, kinds } = useLibraryKinds(categoryId);
+  const all = useLibraries().data ?? [];
+  const members = all.filter((entry) => String(entry.library_id ?? entry.id) === libraryId);
+  const holding = (entity: string) => members.filter((entry) => entry.levels.some((level) => level.entity === entity));
+  const collecting = holding("franchise");
+  const crossing = holding("collection");
+  const showCollections = useShowCollections();
+  const listed = showCollections || !crossoversFirst;
+  const chosen = view_.filters.show ?? (crossoversFirst ? CROSSOVERS : "");
+  const chosenMember = collecting.find((entry) => String(entry.id) === chosen);
+  // Where a new collection goes, and whose duplicates are looked for.
+  const target = String((chosenMember ?? collecting.find((entry) => String(entry.id) === categoryId) ?? collecting[0])?.id ?? categoryId);
+  const chips = [
+    ...(listed && collecting.length > 0 ? [{ key: "", label: t("providerDefs.filter.all") }] : []),
+    ...(listed && collecting.length > 1 ? collecting.map((entry) => ({ key: String(entry.id), label: kinds.find((kind) => kind.categoryId === String(entry.id))?.label ?? entry.name })) : []),
+    ...(crossing.length > 0 ? [{ key: CROSSOVERS, label: t("crossover.title") }] : []),
+  ];
+  const crossovers = chosen === CROSSOVERS && crossing.length > 0;
+  const own = (franchise: Franchise) => String(franchise.category_id ?? categoryId);
+  const iconOf = (franchise: Franchise) => mediaTypeIcon(franchise.media_type ?? mediaTypes.find((entry) => entry.key === chosenMember?.media_type)?.key ?? members[0]?.media_type ?? "");
   const [creating, setCreating] = useState(false);
   const [merging, setMerging] = useState(false);
   const [views, setViews] = usePreference<SavedView[]>(`franchises.views.${categoryId}`, []);
-  const list = useFranchises(categoryId);
+  const list = useFranchises(categoryId, true);
   // The facts pass fills in pictures and counts in the background; the page refreshes when it has.
   useEffect(
     () =>
       subscribe({
         topics: ["library"],
         onEvents: (events) => {
-          if (events.some((event) => event.entity === `franchises:${categoryId}`)) void queryClient.invalidateQueries({ queryKey: ["franchises", categoryId] });
+          if (events.some((event) => event.entity?.startsWith("franchises:"))) void queryClient.invalidateQueries({ queryKey: ["franchises"] });
         },
       }),
     [categoryId, queryClient],
@@ -152,18 +177,18 @@ export function FranchiseIndex() {
   const monitor = useMutation({
     mutationFn: (franchise: Franchise) => ok(api.POST("/franchises/{id}/monitor", {
       params: { path: { id: franchise.id } },
-      body: { category_id: Number(categoryId), monitored: !franchise.monitored },
+      body: { category_id: Number(own(franchise)), monitored: !franchise.monitored },
     })),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["franchises", categoryId] });
+      void queryClient.invalidateQueries({ queryKey: ["franchises"] });
       invalidateWorkLists(queryClient);
     },
   });
   const shown = useMemo(() => {
     const needle = filter.trim().toLowerCase();
-    const all = (list.franchises ?? []).filter((franchise) => !onlyFavorites || favorites.has(franchise.id));
+    const all = (list.franchises ?? []).filter((franchise) => (!onlyFavorites || favorites.has(franchise.id)) && (!chosenMember || franchise.category_id === chosenMember.id));
     return sortOf(needle ? all.filter((franchise) => franchise.name.toLowerCase().includes(needle)) : all, sort);
-  }, [list.franchises, filter, sort, onlyFavorites, favorites]);
+  }, [list.franchises, filter, sort, onlyFavorites, favorites, chosenMember]);
   if (list.isLoading) return <p className="p-6 text-sm text-ink-muted">{t("work.loading")}</p>;
   if (!list.franchises) return <p className="p-6 text-sm text-danger">{t("franchise.failed")}</p>;
   const jumpTo = (letter: string) => {
@@ -171,12 +196,33 @@ export function FranchiseIndex() {
     const index = letter ? shown.findIndex((franchise) => initialOf(franchise.name) === letter) : 0;
     if (index >= 0) setJumpTarget({ index });
   };
+  const chipRow = chips.length > 1 && (
+    <div role="group" aria-label={t("franchise.title")} className="flex flex-wrap gap-1.5">
+      {chips.map((chip) => (
+        <button key={chip.key || "all"} type="button" aria-pressed={chosen === chip.key} onClick={() => setFilters({ show: chip.key === "" && crossoversFirst ? "all" : chip.key })} className={chipStyle(chosen === chip.key || (chip.key === "" && chosen === "all"))}>
+          {chip.label}
+        </button>
+      ))}
+    </div>
+  );
+  if (crossovers) {
+    return (
+      <div className="h-full overflow-y-auto">
+        <div className="flex flex-col gap-4 px-6 py-4">
+          <PageHeader title={t("franchise.title")} />
+          {chipRow}
+          <CrossoverIndex categoryId={String(crossing[0]!.id)} linkCategoryId={crossing.length === 1 ? String(crossing[0]!.id) : undefined} />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="relative h-full">
       {sort === "name" && <LetterRail value={jump} onChange={jumpTo} />}
       <div className="h-full overflow-y-auto pr-6">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4 p-4">
+      <div className="flex flex-col gap-4 px-6 py-4">
         <PageHeader title={t("franchise.title")} subtitle={t("franchise.help")} />
+        {chipRow}
         <div className="flex flex-wrap items-center gap-2">
           <input className={`${inputStyle} w-56`} placeholder={t("franchise.filter")} value={filter} onChange={(event) => setFilter(event.target.value)} />
           <label className="flex items-center gap-1 text-xs text-ink-muted">
@@ -241,8 +287,8 @@ export function FranchiseIndex() {
             </Button>
           </span>
         </div>
-        {creating && <NewCollection categoryId={categoryId} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); void navigate({ to: "/library/$categoryId/collections/$franchiseId", params: { categoryId, franchiseId: String(id) } }); }} />}
-        {merging && <DuplicatesDialog categoryId={categoryId} onClose={() => setMerging(false)} />}
+        {creating && <NewCollection categoryId={target} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); void navigate({ to: "/library/$categoryId/collections/$franchiseId", params: { categoryId: target, franchiseId: String(id) } }); }} />}
+        {merging && <DuplicatesDialog categoryId={target} onClose={() => setMerging(false)} />}
         {shown.length === 0 && <EmptyState title={t("franchise.none")} />}
         {shown.length > 0 && (view === "poster" ? (
           <VirtualWall
@@ -252,10 +298,12 @@ export function FranchiseIndex() {
             columnWidth={144}
             maxHeight="calc(100dvh - 14rem)"
             jumpTo={jumpTarget}
-            render={(franchise) => (
+            render={(franchise) => {
+              const TypeIcon = iconOf(franchise);
+              return (
               <Link
                 to="/library/$categoryId/collections/$franchiseId"
-                params={{ categoryId, franchiseId: String(franchise.id) }}
+                params={{ categoryId: own(franchise), franchiseId: String(franchise.id) }}
                 className="group flex flex-col gap-1 text-left focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <span className="relative block aspect-[2/3] overflow-hidden rounded-lg border border-border-subtle bg-surface">
@@ -269,7 +317,8 @@ export function FranchiseIndex() {
                 <span className="truncate text-xs text-ink-muted">{heldLabel(franchise)}</span>
                 {franchise.monitored && <Chip tone="ok">{t("franchise.monitored")}</Chip>}
               </Link>
-            )}
+              );
+            }}
           />
         ) : (
           <div className="rounded-lg border border-border-subtle bg-surface">
@@ -280,12 +329,14 @@ export function FranchiseIndex() {
               gap={0}
               maxHeight="calc(100dvh - 14rem)"
               jumpTo={jumpTarget}
-              render={(franchise) => (
+              render={(franchise) => {
+              const TypeIcon = iconOf(franchise);
+              return (
               <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle px-3 py-2">
                 <span className="block h-12 w-8 shrink-0 overflow-hidden rounded border border-border-subtle bg-canvas">
                   <CollectionPicture franchise={franchise} size="thumb" fallback={<TypeIcon aria-hidden className="size-4" />} />
                 </span>
-                <Link to="/library/$categoryId/collections/$franchiseId" params={{ categoryId, franchiseId: String(franchise.id) }} className="min-w-0 flex-1 truncate text-sm font-medium hover:underline">
+                <Link to="/library/$categoryId/collections/$franchiseId" params={{ categoryId: own(franchise), franchiseId: String(franchise.id) }} className="min-w-0 flex-1 truncate text-sm font-medium hover:underline">
                   {franchise.name}
                 </Link>
                 <span className="text-xs text-ink-muted">{heldLabel(franchise)}</span>
@@ -297,7 +348,8 @@ export function FranchiseIndex() {
                   </Button>
                 )}
               </div>
-              )}
+              );
+              }}
             />
           </div>
         ))}

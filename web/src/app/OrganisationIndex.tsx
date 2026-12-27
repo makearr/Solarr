@@ -71,6 +71,7 @@ export function OrganisationIndex() {
         params: {
           query: {
             category: Number(categoryId),
+            whole_library: true,
             q: query.filters.q || undefined,
             from: query.filters.from || undefined,
             monitored: query.filters.monitored ? query.filters.monitored === "true" : undefined,
