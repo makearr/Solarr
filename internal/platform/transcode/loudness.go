@@ -1,6 +1,7 @@
 package transcode
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -75,6 +76,26 @@ func trimNumber(value float64) string { return strconv.FormatFloat(value, 'f', 2
 // stderrRunner is a Runner that can also answer what a command wrote to standard error.
 type stderrRunner interface {
 	RunStderr(ctx context.Context, name string, args ...string) ([]byte, error)
+}
+
+// DecodeErrors decodes one stream in full and counts what the decoder complained about; an error says the decode itself could not run.
+func (s *Service) DecodeErrors(ctx context.Context, path string, stream int) (int, error) {
+	runner, able := s.runner.(stderrRunner)
+	if !able {
+		return 0, errors.New("transcode: this runner cannot read ffmpeg's complaints")
+	}
+	output, err := runner.RunStderr(ctx, ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-protocol_whitelist", "file", "-i", path,
+		"-map", "0:"+strconv.Itoa(stream), "-f", "null", "-")
+	complaints := 0
+	for line := range strings.Lines(string(output)) {
+		if strings.TrimSpace(line) != "" {
+			complaints++
+		}
+	}
+	if ctx.Err() != nil || (err != nil && complaints == 0) {
+		return 0, cmp.Or(ctx.Err(), err)
+	}
+	return complaints, nil
 }
 
 // MeasureLoudness runs loudnorm's first pass over one audio stream and reads its measurements; expression is the

@@ -41,7 +41,7 @@ func (s *Service) FreshPlan(ctx context.Context, mediaObjectID int64) (Judgement
 		if err != nil {
 			return Judgement{}, false, nil //nolint:nilerr // an unreadable file has no fresh plan; the stored one stays
 		}
-		plan := Analyze(source, *one.Target, stored.Setup, WantedLanguages(*one.Target, s.Settings.Languages(item.CategoryID)))
+		plan := Analyze(source, *one.Target, stored.Setup, LibraryLanguages(one, s.Settings.Languages(item.CategoryID)))
 		judgement, err := Judge(plan, s.laneEngine(plan, stored.Setup))
 		return judgement, err == nil, err
 	}

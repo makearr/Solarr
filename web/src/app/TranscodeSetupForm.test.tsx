@@ -21,12 +21,12 @@ type Setup = components["schemas"]["TranscodeSetup"];
 
 const setup = (rateMode: string): Setup => ({
   version: 1,
-  encode: { engine: "auto", allow_cpu_fallback: true, rate_mode: rateMode as "quality", quality: 28, hardware_quality_offset: 0, video_bitrate_kbps: 4500, preset: "slow" },
+  encode: { engine: "auto", allow_cpu_fallback: true, rate_mode: rateMode as "quality", quality: 28, hardware_quality_offset: 0, video_bitrate_kbps: 4500, preset: "slow", ten_bit: false, keyframe_seconds: 0, sample_first: true },
   skip: { transcoded_before: true, container_matches: true, codec_matches: true, also_video_codecs: [], also_audio_codecs: [], resolution_at_or_below: true, rate_at_or_below: true, only_wanted_languages: true, within_range: true, range_pct: 20, below_max: true, max_pct: 120 },
-  streams: { copy_video_on_target: true, video_copy_max_pct: 120, copy_audio_on_target: true, audio_copy_max_pct: 120, downscale: true, no_upscale: true, reduce_fps: false, no_fps_increase: true, downmix: false, no_upmix: true, no_sample_rate_increase: true, remove_unwanted_audio: false, remove_unwanted_subtitles: false },
+  streams: { copy_video_on_target: true, video_copy_max_pct: 120, copy_audio_on_target: true, audio_copy_max_pct: 120, downscale: true, no_upscale: true, reduce_fps: false, no_fps_increase: true, downmix: false, no_upmix: true, no_sample_rate_increase: true, remove_unwanted_audio: false, remove_unwanted_subtitles: false, crop_black_bars: false },
   video_filters: { deinterlace: "auto", denoise: "off", denoise_method: "", deblock: "off", dering: "off", deband: "off", deflicker: "off", vibrance: "off", sharpen: "off", sharpen_method: "", tonemap: false },
   audio_filters: { normalize: "off", normalize_method: "loudnorm", dialog_enhance: "off", compress: "off", denoise: "off", denoise_method: "afftdn", declip: "off", bass: "off", treble: "off" },
-  check: { duration: true, duration_seconds: 2, smaller: true, within_range: true, range_pct: 20, below_max: true, max_pct: 120 },
+  check: { duration: true, duration_seconds: 2, duration_pct: 0.5, decode_source: false, smaller: true, within_range: true, range_pct: 20, below_max: true, max_pct: 120 },
   ladder: { extra_passes: 1, quality_step: 2, bitrate_step_pct: 15 },
 });
 
@@ -64,6 +64,7 @@ test("quality mode shows the quality number and bitrate mode shows the bitrate i
   renderForm("quality");
   await screen.findByLabelText("CRF");
   expect(screen.queryByLabelText(/Video bitrate/)).toBeNull();
+  expect((screen.getByLabelText(/Encode short samples first/) as HTMLInputElement).checked).toBe(true);
   fireEvent.change(screen.getByLabelText("Rate control"), { target: { value: "bitrate" } });
   expect(screen.getByLabelText(/Video bitrate/)).toBeTruthy();
   expect(screen.queryByLabelText("CRF")).toBeNull();

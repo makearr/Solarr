@@ -5,6 +5,14 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Transcoding encodes three short samples of a video first: it starts at the quality step that fits and skips files that would hardly shrink, instead of finding out after a full encode.
+- Transcoding: each library can have its own list of sound and subtitle languages to keep, separate from the languages it searches for.
+- Transcoding has a **Presentation** target for recorded talks and lessons (up to 10 fps, a keyframe a minute, mono speech), and a setting for the time between keyframes.
+- Transcoding can encode in 10 bit and cut off black bars (both off by default), and the encoder tune of a target (animation, grain) now takes effect.
+- Music and audiobooks are checked for damage before they are converted; a damaged file is reported and left alone.
+- Fixed: transcoding to 1080p left 1440p and ultrawide videos at their size and enlarged some portrait videos.
+- Fixed: transcoding to an H.265 target without a CRF of its own used the highest quality there is, giving huge files.
+- Fixed: transcoding could keep a commentary, audio description or karaoke track as the sound of a language, and refused long files for a difference of just over a second.
 - Where providers disagree about a title, the provider order of its library now decides (after a value you set), no longer the newest answer: a higher provider keeps its say when a lower one answered later. Existing titles are re-read once after the update.
 - Linked libraries of paired instances stay in step: titles, their details, your tags, followed artists and which episodes and tracks are monitored are taken over, and a title you removed here stays removed. Optionally a pair also takes over removals (files to the recycle bin); a large wave of removals waits for your decision.
 - A missing item a paired instance already has is taken from there, over the network or through a shared folder, without any download client or indexer, also when you press Search or add it.

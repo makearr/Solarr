@@ -97,12 +97,19 @@ func videoOut(in BuildInput, stream StreamPlan, source transcode.Stream) transco
 	setup := in.Setup
 	out := transcode.VideoOut{
 		Index: stream.Index, Encoder: in.Encoder.Encoder, Preset: preset(in),
-		TenBit: stream.BitDepth > 8 && in.Encoder.TenBit, HDR: string(stream.HDR),
+		TenBit: stream.BitDepth > 8 && in.Encoder.TenBit, HDR: string(stream.HDR), Tune: in.Target.EncoderTune, Crop: stream.Crop,
 		Filters: videoFilters(setup.Video, source.Interlaced),
 	}
 	out.Rate = rateControl(in, stream, source)
-	if stream.Width != source.Width || stream.Height != source.Height {
+	width, height := source.Width, source.Height
+	if stream.Crop != nil {
+		width, height = stream.Crop.Width, stream.Crop.Height
+	}
+	if stream.Width != width || stream.Height != height {
 		out.Width, out.Height = stream.Width, stream.Height
+	}
+	if seconds := setup.Encode.KeyframeSeconds; seconds > 0 && stream.FPS > 0 {
+		out.KeyframeFrames = max(1, int(math.Round(stream.FPS*float64(seconds))))
 	}
 	if stream.FPS > 0 && math.Abs(stream.FPS-source.FrameRate) > 0.01 {
 		out.FPS = stream.FPS

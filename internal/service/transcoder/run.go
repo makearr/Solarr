@@ -195,7 +195,7 @@ func (s *Service) prepare(ctx context.Context, item library.TranscodeItem, progr
 	if err != nil {
 		return nil, false, err
 	}
-	run := &fileRun{item: item, target: *one.Target, stored: stored, override: override, progress: progress, wanted: WantedLanguages(*one.Target, s.Settings.Languages(item.CategoryID))}
+	run := &fileRun{item: item, target: *one.Target, stored: stored, override: override, progress: progress, wanted: LibraryLanguages(*one, s.Settings.Languages(item.CategoryID))}
 	paths, err := s.Items.Paths(ctx, id)
 	if err != nil {
 		return nil, false, err
@@ -272,6 +272,7 @@ func (s *Service) planOf(ctx context.Context, run *fileRun) (Plan, error) {
 		return Plan{}, err
 	}
 	s.resolveInterlace(ctx, run)
+	s.resolveBlackBars(ctx, run)
 	if run.override.Force {
 		return AnalyzeForced(run.source, run.target, run.setup(), run.wanted), nil
 	}
@@ -308,6 +309,31 @@ func (s *Service) resolveInterlace(ctx context.Context, run *fileRun) {
 			}
 		}
 		stream.Interlaced = known
+	}
+}
+
+// BlackBarDetector finds the picture inside burned-in black bars.
+type BlackBarDetector interface {
+	DetectBlackBars(ctx context.Context, path string, stream transcode.Stream, durationSeconds float64) (*transcode.Crop, error)
+}
+
+// resolveBlackBars looks for bars when the setup cuts them off; a search that fails leaves the picture whole.
+func (s *Service) resolveBlackBars(ctx context.Context, run *fileRun) {
+	detector, able := s.Prober.(BlackBarDetector)
+	if !able || !run.setup().Streams.CropBlackBars {
+		return
+	}
+	for index := range run.source.Streams {
+		stream := &run.source.Streams[index]
+		if stream.Type != transcode.StreamVideo || stream.AttachedPicture {
+			continue
+		}
+		crop, err := detector.DetectBlackBars(ctx, run.abs, *stream, run.source.Duration.Seconds())
+		if err != nil {
+			s.Logger.Warn("transcode: look for black bars", "id", run.item.MediaObjectID, "error", err)
+			continue
+		}
+		stream.Crop = crop
 	}
 }
 
@@ -531,12 +557,7 @@ func (e *earlyError) Unwrap() error { return e.cause }
 
 // encodeOn runs ffmpeg once per step the engine offers: frames kept on the GPU, then decoded on the CPU.
 func (s *Service) encodeOn(ctx context.Context, run *fileRun, engine transcode.Accel, lane Lane, pass PassSettings, output string) error {
-	support := transcode.EncoderSupport{Engine: engine}
-	if run.plan.EncodesVideo {
-		codec, _ := run.plan.videoCodec()
-		support, _ = s.Hardware.EncoderFor(engine, codec)
-		support.Engine, support.Codec = engine, codec
-	}
+	support := s.supportOf(run, engine)
 	marker := transcode.MarkerValue(run.target.Name, run.stored.Revision, pass.Pass, s.Clock.Now().UTC().Format("2006-01-02"))
 	loudness := s.measureLoudness(ctx, run)
 	run.pass = pass.Pass
@@ -546,10 +567,7 @@ func (s *Service) encodeOn(ctx context.Context, run *fileRun, engine transcode.A
 			Device: s.device(engine), FullGPU: fullGPU, Tolerant: run.item.Attempts > 0, Input: run.abs, Output: output, Loudness: loudness,
 		}), s.availableFilters())
 	}
-	specs := []transcode.ConvertSpec{build(false)}
-	if engine != transcode.Software && transcode.CanKeepFramesOnGPU(engine) && sourceDecodesOnGPU(run.source) && allOnGPU(engine, specs[0]) {
-		specs = []transcode.ConvertSpec{build(true), specs[0]}
-	}
+	specs := specSteps(run, engine, build)
 	var last error
 	for _, spec := range specs {
 		err := s.runFFmpeg(ctx, run, spec, lane)
@@ -564,6 +582,26 @@ func (s *Service) encodeOn(ctx context.Context, run *fileRun, engine transcode.A
 		last = err
 	}
 	return last
+}
+
+// supportOf is the encoder the engine converts the plan's video with.
+func (s *Service) supportOf(run *fileRun, engine transcode.Accel) transcode.EncoderSupport {
+	support := transcode.EncoderSupport{Engine: engine}
+	if run.plan.EncodesVideo {
+		codec, _ := run.plan.videoCodec()
+		support, _ = s.Hardware.EncoderFor(engine, codec)
+		support.Engine, support.Codec = engine, codec
+	}
+	return support
+}
+
+// specSteps are the ways to run a conversion on the engine, best first: frames kept on the GPU, then decoded on the CPU.
+func specSteps(run *fileRun, engine transcode.Accel, build func(fullGPU bool) transcode.ConvertSpec) []transcode.ConvertSpec {
+	decoded := build(false)
+	if engine != transcode.Software && transcode.CanKeepFramesOnGPU(engine) && sourceDecodesOnGPU(run.source) && allOnGPU(engine, decoded) {
+		return []transcode.ConvertSpec{build(true), decoded}
+	}
+	return []transcode.ConvertSpec{decoded}
 }
 
 func (s *Service) device(engine transcode.Accel) string {

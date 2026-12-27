@@ -41,6 +41,7 @@ func (s *Server) transcodeSettings(r *http.Request) (gen.TranscodeSettings, erro
 		order := gen.TranscodeLibraryOrder(row.Order)
 		library := gen.TranscodeLibrary{
 			CategoryId: row.CategoryID, Name: row.Name, MediaType: row.MediaType, Enabled: row.Enabled, Priority: int(row.Priority), Order: order, Supported: row.Supported(),
+			KeepAudio: nonNil(row.KeepAudio), KeepSubtitles: nonNil(row.KeepSubtitles),
 		}
 		if target := row.Target; target != nil {
 			id, name, kind := target.ID, target.Name, gen.TranscodeLibraryTargetKind(row.Kind())
@@ -143,7 +144,8 @@ func (s *Server) SetTranscodeLibrary(w http.ResponseWriter, r *http.Request, cat
 			"transcoding needs a library with an audio, video or comics quality target")
 		return
 	}
-	row := settings.CategoryTranscode{CategoryID: categoryID, Enabled: body.Enabled, Priority: int64(body.Priority), Order: settings.TranscodeOrder(body.Order)}
+	row := settings.CategoryTranscode{CategoryID: categoryID, Enabled: body.Enabled, Priority: int64(body.Priority), Order: settings.TranscodeOrder(body.Order),
+		KeepAudio: derefOr(body.KeepAudio, current.KeepAudio), KeepSubtitles: derefOr(body.KeepSubtitles, current.KeepSubtitles)}
 	if s.writeTranscodeProblem(w, s.auth.Settings.SetCategoryTranscode(r.Context(), row)) {
 		return
 	}

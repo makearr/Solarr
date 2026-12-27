@@ -24,11 +24,24 @@ func TestDefaultQualityFollowsCodecAndResolutionAndTheTargetsCRFWins(t *testing.
 		{"av1", "480p", 0, 32}, {"av1", "720p", 0, 33}, {"av1", "1080p", 0, 34}, {"av1", "2160p", 0, 34},
 		{"vp9", "480p", 0, 29}, {"vp9", "720p", 0, 30}, {"vp9", "1080p", 0, 31}, {"vp9", "2160p", 0, 31},
 		{"hevc", "", 0, 28}, {"hevc", "1080p", 24.5, 24.5}, {"mpeg2", "1080p", 0, 0},
+		{"h265", "1080p", 0, 28}, {"H265", "720p", 0, 27},
 	}
 	for _, one := range cases {
 		if got := settings.DefaultTranscodeSetup(videoTarget(one.codec, one.resolution, one.crf)).Encode.Quality; got != one.want {
 			t.Errorf("%s %s crf %v: quality %v, want %v", one.codec, one.resolution, one.crf, got, one.want)
 		}
+	}
+}
+
+func TestDefaultSetupOfASlidesTargetSpacesItsKeyframesAndLevelsSpeechGently(t *testing.T) {
+	target := videoTarget("h265", "1080p", 28)
+	target.MaxFrameRate = 10
+	if got := settings.DefaultTranscodeSetup(target); got.Encode.KeyframeSeconds != 60 || got.Audio.Normalize != settings.StrengthLow || got.Audio.Compress != settings.StrengthOff {
+		t.Errorf("slides: %+v %+v", got.Encode, got.Audio)
+	}
+	target.MaxFrameRate = 30
+	if got := settings.DefaultTranscodeSetup(target); got.Encode.KeyframeSeconds != 0 || got.Encode.TenBit || got.Streams.CropBlackBars || !got.Encode.SampleFirst {
+		t.Errorf("film: %+v %+v", got.Encode, got.Streams)
 	}
 }
 
@@ -75,12 +88,13 @@ func TestValidateNamesEveryOutOfRangeField(t *testing.T) {
 		t.Fatalf("default has problems %v", problems)
 	}
 	setup.Encode.Quality, setup.Encode.Preset, setup.Skip.RangePct, setup.Check.DurationSeconds = 64, "placebo", 0, 61
+	setup.Check.DurationPct = 11
 	setup.Ladder.ExtraPasses, setup.Streams.VideoCopyMaxPct, setup.Video.Denoise = 5, 1001, "huge"
 	var paths []string
 	for _, problem := range setup.Validate(target) {
 		paths = append(paths, problem.Path)
 	}
-	want := "encode.preset encode.quality ladder.extra_passes skip.range_pct streams.video_copy_max_pct check.duration_seconds video_filters.denoise"
+	want := "encode.preset encode.quality ladder.extra_passes skip.range_pct streams.video_copy_max_pct check.duration_seconds check.duration_pct video_filters.denoise"
 	for _, path := range strings.Fields(want) {
 		found := false
 		for _, got := range paths {
@@ -90,7 +104,7 @@ func TestValidateNamesEveryOutOfRangeField(t *testing.T) {
 			t.Errorf("no problem for %s in %v", path, paths)
 		}
 	}
-	if len(paths) != 7 {
+	if len(paths) != 8 {
 		t.Errorf("problems %v", paths)
 	}
 }
@@ -172,7 +186,7 @@ func TestACategoryRowDefaultsToOffRoundTripsValidatesAndFollowsTheCategory(t *te
 	if err != nil || !reflect.DeepEqual(rows, []settings.CategoryTranscode{{CategoryID: films.ID, Order: settings.OrderMostOverTarget}}) {
 		t.Fatalf("default rows = %+v, %v", rows, err)
 	}
-	want := settings.CategoryTranscode{CategoryID: films.ID, Enabled: true, Priority: -5, Order: settings.OrderLargest}
+	want := settings.CategoryTranscode{CategoryID: films.ID, Enabled: true, Priority: -5, Order: settings.OrderLargest, KeepAudio: []string{"en", "th"}, KeepSubtitles: []string{"de"}}
 	if err := cache.SetCategoryTranscode(t.Context(), want); err != nil {
 		t.Fatal(err)
 	}
@@ -180,9 +194,9 @@ func TestACategoryRowDefaultsToOffRoundTripsValidatesAndFollowsTheCategory(t *te
 		t.Errorf("saved rows = %+v", rows)
 	}
 	bad := want
-	bad.Priority, bad.Order = 101, "random"
+	bad.Priority, bad.Order, bad.KeepAudio = 101, "random", []string{"eng"}
 	var problems config.Problems
-	if err := cache.SetCategoryTranscode(t.Context(), bad); !errors.As(err, &problems) || len(problems) != 2 {
+	if err := cache.SetCategoryTranscode(t.Context(), bad); !errors.As(err, &problems) || len(problems) != 3 {
 		t.Errorf("bad row: %v", err)
 	}
 	if err := cache.SetCategoryTranscode(t.Context(), settings.CategoryTranscode{CategoryID: 999999, Order: settings.OrderFound}); !errors.Is(err, settings.ErrNotFound) {
@@ -203,7 +217,7 @@ func TestTranscodeExportCarriesPolicyRowsAndSavedSetupsToAnotherInstanceAndRefus
 	if err := source.SetTranscodeGlobal(t.Context(), cl, global); err != nil {
 		t.Fatal(err)
 	}
-	row := settings.CategoryTranscode{CategoryID: films.ID, Enabled: true, Priority: 4, Order: settings.OrderNewest}
+	row := settings.CategoryTranscode{CategoryID: films.ID, Enabled: true, Priority: 4, Order: settings.OrderNewest, KeepAudio: []string{"en"}, KeepSubtitles: []string{"en", "th"}}
 	if err := source.SetCategoryTranscode(t.Context(), row); err != nil {
 		t.Fatal(err)
 	}

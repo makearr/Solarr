@@ -1,9 +1,11 @@
 package transcode
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -55,6 +57,8 @@ type Stream struct {
 	BitDepth           int
 	HDR                string
 	DolbyVisionProfile int
+	// Crop is the picture inside burned-in black bars, set only after DetectBlackBars found some.
+	Crop *Crop
 
 	Channels   int
 	SampleRate int
@@ -146,6 +150,9 @@ func lowerKeys(tags map[string]string) map[string]string {
 // pictureSubtitles are the subtitle codecs that draw an image.
 var pictureSubtitles = map[string]bool{"hdmv_pgs_subtitle": true, "dvd_subtitle": true, "dvb_subtitle": true, "xsub": true}
 
+// besideTheFilm are the words in a track's title that say it is not the film's own sound: commentary, audio description, a bare score.
+var besideTheFilm = regexp.MustCompile(`(?i)comment|kommentar|\bdirector\b|audio ?descri|descriptive|bildbeschreibung|narrat|\bAD\b|isolated|\bscore\b|karaoke`)
+
 func streamOf(raw probedStream) Stream {
 	tags := lowerKeys(raw.Tags)
 	stream := Stream{
@@ -161,7 +168,8 @@ func streamOf(raw probedStream) Stream {
 			}
 		}
 	}
-	stream.Commentary = raw.Disposition["comment"] == 1 || strings.Contains(strings.ToLower(stream.Title), "commentary")
+	stream.Commentary = raw.Disposition["comment"] == 1 || raw.Disposition["visual_impaired"] == 1 || raw.Disposition["karaoke"] == 1 ||
+		(raw.CodecType == "audio" && besideTheFilm.MatchString(cmp.Or(stream.Title, tags["handler_name"])))
 	switch raw.CodecType {
 	case "video":
 		stream.Type = StreamVideo

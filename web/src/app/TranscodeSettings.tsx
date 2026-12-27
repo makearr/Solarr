@@ -14,6 +14,7 @@ import { ReadFailed } from "@/ui/Failed";
 import { inputStyle, labelStyle } from "@/ui/form";
 
 import { SafeModeBanner } from "./SafeModeBanner";
+import { LanguagePicker } from "./LanguagePicker";
 import { Card, Toggle } from "./SettingsCard";
 import { formatBytes } from "@/lib/format";
 
@@ -286,6 +287,12 @@ function LibraryRow({ library }: { library: Library }) {
           ))}
         </select>
       </label>
+      {library.supported && library.target_kind === "video" && (
+        <div className="flex basis-full flex-wrap gap-6">
+          <LanguagePicker label={t("transcode.keepAudio")} help={t("transcode.keepAudioHelp")} value={library.keep_audio} onChange={(keep_audio) => save.mutate({ ...row, keep_audio })} />
+          <LanguagePicker label={t("transcode.keepSubtitles")} help={t("transcode.keepSubtitlesHelp")} value={library.keep_subtitles} onChange={(keep_subtitles) => save.mutate({ ...row, keep_subtitles })} />
+        </div>
+      )}
     </div>
   );
 }

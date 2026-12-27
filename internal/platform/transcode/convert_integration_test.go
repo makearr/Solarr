@@ -3,6 +3,7 @@ package transcode_test
 import (
 	"context"
 	"encoding/base64"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
@@ -152,6 +153,58 @@ func TestConvertArgs_RealFFmpegEverySoftwareFilterAtEveryStrength(t *testing.T) 
 				convert(t, transcode.ConvertSpec{Input: source, Output: filepath.Join(t.TempDir(), "o.mkv"), Container: "mkv", Video: []transcode.VideoOut{{Index: 0, Copy: true}},
 					Audio: []transcode.AudioOut{{Index: 1, Encoder: "libopus", BitrateKbps: 96, Channels: 2, SampleRate: 48000, Filters: []transcode.AudioFilter{{Kind: filter, Strength: strength}}}}})
 			})
+		}
+	}
+}
+
+// stderrTools is stdoutRunner with ffmpeg's messages, for what reads them.
+type stderrTools struct{ stdoutRunner }
+
+func (stderrTools) RunStderr(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return exec.CommandContext(ctx, name, args...).CombinedOutput()
+}
+
+func TestConvertArgs_RealFFmpegCropsBarsAndTakesTuneTenBitKeyframesAndAPiece(t *testing.T) {
+	requireMediaTools(t)
+	source, output := filepath.Join(t.TempDir(), "in.mkv"), filepath.Join(t.TempDir(), "out.mkv")
+	ffmpeg(t, "-f", "lavfi", "-i", "testsrc2=size=640x272:rate=25:duration=20,pad=640:360:0:44:black", "-c:v", "libx264", "-preset", "ultrafast", source)
+	service := transcode.NewService(stderrTools{}, nil, nil)
+	probed, err := service.ProbeStreams(t.Context(), source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	crop, err := service.DetectBlackBars(t.Context(), source, probed.Streams[0], probed.Duration.Seconds())
+	if err != nil || crop == nil || crop.Width != 640 || crop.Height < 268 || crop.Height > 276 {
+		t.Fatalf("crop = %+v, %v; want the 640x272 picture", crop, err)
+	}
+	convert(t, transcode.ConvertSpec{Input: source, Output: output, Container: "mkv", Engine: transcode.Software, Start: 5, Length: 4, Video: []transcode.VideoOut{{
+		Encoder: "libx265", Preset: "fast", Tune: "grain", TenBit: true, KeyframeFrames: 50, Crop: crop, Rate: transcode.RateControl{Mode: transcode.RateModeQuality, Quality: 28},
+	}}})
+	result, err := service.ProbeStreams(t.Context(), output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := result.Streams[0]; got.Width != crop.Width || got.Height != crop.Height || got.BitDepth != 10 || result.Duration.Seconds() < 3.8 || result.Duration.Seconds() > 4.2 {
+		t.Errorf("result %+v of %v, want the cropped picture in 10 bit for 4 s", got, result.Duration)
+	}
+}
+
+func TestDecodeErrors_RealFFmpegTellsADamagedTrackFromAGoodOne(t *testing.T) {
+	requireMediaTools(t)
+	good, damaged := filepath.Join(t.TempDir(), "good.flac"), filepath.Join(t.TempDir(), "damaged.flac")
+	ffmpeg(t, "-f", "lavfi", "-i", "anoisesrc=duration=5:color=pink", good)
+	raw, err := os.ReadFile(good)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copy(raw[len(raw)/2:], make([]byte, 4000))
+	if err := os.WriteFile(damaged, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	service := transcode.NewService(stderrTools{}, nil, nil)
+	for file, want := range map[string]bool{good: false, damaged: true} {
+		if complaints, err := service.DecodeErrors(t.Context(), file, 0); err != nil || (complaints > 0) != want {
+			t.Errorf("%s: %d complaints, %v; want damage %v", filepath.Base(file), complaints, err, want)
 		}
 	}
 }

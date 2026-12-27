@@ -12,6 +12,9 @@
 - **A setup editor per target:** engine (unavailable ones greyed out, with the reason), quality or bitrate, skip rules,
   streams to keep, filters, result checks, a second pass.
 - **A file list** with every judged file, its state and the reasons in words; retry a selection with other settings.
+- **Samples first:** three short clips tell which quality fits before the whole film is encoded.
+- **Keeps the languages you choose** per library, and drops commentary tracks beside the film's own sound.
+- **Leaves damaged music alone:** a track that does not decode cleanly is reported, not converted.
 - **Originals kept and restorable** for a retention period you choose.
 - **Space saved**, per library, in bytes and percent.
 

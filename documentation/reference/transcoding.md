@@ -17,15 +17,42 @@ image, as a background task at the lowest priority (`nice 19`, `ionice` idle). T
    distance to the target bitrate: `most_over_target` (largest bitrate share above it first) and `least_under_target`
    (files that need only a codec or container change and sit at or below it, the closest first); both sort on
    `size_ratio_pct` and `format_only`, which the analysis stores per file.
-3. **Convert** (`transcode.file`, one job per file, never retried by the queue): probes the streams, analyses again with
+3. **Convert** (`transcode.file`, one job per file, never retried by the queue): for a music or spoken target decodes the original's sound in full first (`check.decode_source`; a damaged original ends as `failed`, `source_damaged`, and is left alone), probes the streams, analyses again with
    the real streams, checks free space against the root's reserve, picks the engine, then runs ffmpeg into
    `<root>/recycle-bin/.transcode/<id>.<pass>.<ext>`. A GPU step that fails in the first 5 % hands the file to the next
    step (CPU decode, then software when the setup allows the fallback); a later failure is an error.
-4. **Check** (`Check`): streams, duration, size against the original and against the target's range. A result that is
+4. **Check** (`Check`): streams, duration (within the setup's seconds or its share of the length, whichever is more; 1 s and 0.5 %), size against the original and against the target's range. A result that is
    too large goes down the setup's ladder (a higher CRF or a lower bitrate) for up to the configured extra passes, then
    fails with the code of the first failed check.
 5. **Replace**: the original goes to the recycle bin (reason `transcoded`, own retention), the result takes its place,
    and one library transaction gives the media object its new size, hash and path. Each stage is journalled on the item.
+
+## Samples
+
+With "Encode short samples first" (`encode.sample_first`, on for a video target in quality mode) a video of at least
+7.5 minutes is not encoded blindly: three clips of 15 s (as long as the keyframe distance when that is more, 60 s at
+most) are encoded with the first engine. Their size plus the planned sound gives the size the result would have. More
+than 10 percent over a size check, or less than 5 percent smaller than the original: the next pass of the ladder is
+sampled. When the last pass is still more than 20 percent over, or would hardly get smaller (`hardly_smaller`), the file
+ends as `failed` without a full encode and the original stays. "Transcode now" encodes in any case. Samples that cannot
+be made change nothing.
+
+## Fitting the picture
+
+A target's resolution is a box (1080p: 1920 x 1080) the picture fits in with its shape kept, standing or lying: 2560x1440
+becomes 1920x1080, 3440x1440 becomes 1920x804, a phone's 1440x2560 becomes 1080x1920. Up to 10 percent more passes as it
+is (2048x1080, 1088 lines). `streams.crop_black_bars` (off) looks at eight places of the film and cuts off bars that are
+there in all of them, when they are at least 3 percent of a side; like a filter it applies only to a picture that is encoded anyway.
+
+`encode.ten_bit` (off) encodes 8-bit pictures in 10 bit; a GPU that cannot leaves the file to the CPU, when the setup
+allows that. The target's encoder tune (animation, grain) reaches x265 and x264; GPU encoders have none.
+`encode.keyframe_seconds` spaces the keyframes; a target capped at 15 frames a second or less ("Presentation") starts with 60.
+
+## Languages and tracks
+
+A library keeps the languages set in its row (Settings > Transcode > Libraries), else the target's, else those of its
+language profile (sound only). Changing them judges its files again. A track whose title or flag says commentary, audio
+description, narration, isolated score or karaoke is never chosen while the film's own sound is there.
 
 ## Lanes and pausing
 

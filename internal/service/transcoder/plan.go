@@ -42,6 +42,8 @@ type StreamPlan struct {
 	Default     bool                 `json:"default,omitempty"`
 	Forced      bool                 `json:"forced,omitempty"`
 	HDR         HDRAction            `json:"hdr,omitempty"`
+	// Crop is the picture inside the black bars that is kept; Width and Height are the output's, after it.
+	Crop *transcode.Crop `json:"crop,omitempty"`
 }
 
 // Plan is what converting one file would do.

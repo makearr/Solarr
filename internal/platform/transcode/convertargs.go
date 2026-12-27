@@ -21,6 +21,8 @@ type ConvertSpec struct {
 	Device    string
 	// FullGPU keeps frames on the GPU from decoding to encoding; false decodes on the CPU and uploads.
 	FullGPU bool
+	// Start and Length, in seconds, convert only a piece of the input; a zero Length converts all of it.
+	Start, Length float64
 	// Tolerant makes the input reader forgive damage (attempt 2 and later).
 	Tolerant  bool
 	Video     []VideoOut
@@ -45,7 +47,13 @@ type VideoOut struct {
 	Rate    RateControl
 	// Preset is fast, normal, slow, slower or veryslow.
 	Preset string
+	// Tune is the software encoder's tuning for a kind of picture (animation, grain); an encoder that lacks it ignores it.
+	Tune   string
 	TenBit bool
+	// KeyframeFrames is the most frames between two keyframes; 0 leaves it to the encoder.
+	KeyframeFrames int
+	// Crop cuts burned-in black bars off before anything is scaled.
+	Crop *Crop
 	// Width and Height are set only when the size changes; FPS only when the rate changes.
 	Width, Height int
 	FPS           float64
@@ -150,6 +158,9 @@ func ConvertArgs(spec ConvertSpec) ([]string, error) {
 	if spec.onGPU() && slices.ContainsFunc(spec.Video, func(v VideoOut) bool { return !v.Copy }) {
 		args = append(args, hardwareArgs(spec.Engine, spec.Device, spec.FullGPU)...)
 	}
+	if spec.Length > 0 {
+		args = append(args, "-ss", strconv.FormatFloat(spec.Start, 'f', 1, 64), "-t", strconv.FormatFloat(spec.Length, 'f', 1, 64))
+	}
 	args = append(args, "-protocol_whitelist", "file", "-i", spec.Input)
 	args = append(args, mapArgs(spec)...)
 	args = append(args, "-map_metadata", "-1", "-map_chapters", "0")
@@ -234,7 +245,9 @@ func videoArgs(spec ConvertSpec, video VideoOut, position int, flags containerFl
 	}
 	args := []string{"-c" + suffix, video.Encoder}
 	args = append(args, presetArgs(video.Encoder, video.Preset)...)
+	args = append(args, tuneArgs(video.Encoder, video.Tune)...)
 	args = append(args, RateArgs(video.Encoder, video.Rate)...)
+	args = append(args, keyframeArgs(video)...)
 	if chain := videoChain(spec, video); chain != "" {
 		args = append(args, "-filter"+suffix, chain)
 	}
@@ -294,6 +307,33 @@ func presetArgs(encoder, preset string) []string {
 		}
 	}
 	return nil
+}
+
+// encoderTunes are the tunings each software encoder has; GPU encoders have none of them.
+var encoderTunes = map[string][]string{
+	"libx264": {"film", "animation", "grain", "stillimage", "fastdecode", "zerolatency"},
+	"libx265": {"animation", "grain", "fastdecode", "zerolatency"},
+}
+
+func tuneArgs(encoder, tune string) []string {
+	if !slices.Contains(encoderTunes[encoder], tune) {
+		return nil
+	}
+	return []string{"-tune", tune}
+}
+
+// longKeyframes is the distance in frames from which a picture hardly changes, so long reference chains pay off.
+const longKeyframes = 300
+
+func keyframeArgs(video VideoOut) []string {
+	if video.KeyframeFrames <= 0 {
+		return nil
+	}
+	args := []string{"-g", strconv.Itoa(video.KeyframeFrames)}
+	if video.Encoder == "hevc_qsv" && video.KeyframeFrames > longKeyframes {
+		args = append(args, "-bf", "7", "-refs", "5")
+	}
+	return args
 }
 
 func audioArgs(audio AudioOut, position int) ([]string, error) {

@@ -32,6 +32,10 @@
   "available_languages": [],
   "available_targets": [
     {
+      "id": 63,
+      "name": "Presentation"
+    },
+    {
       "id": 1,
       "name": "Space conscious"
     },

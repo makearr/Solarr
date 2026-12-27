@@ -11,8 +11,9 @@ INSERT INTO transcode_setup (target_id, revision, setup_json, updated_at) VALUES
 ON CONFLICT (target_id) DO UPDATE SET revision = transcode_setup.revision + 1, setup_json = excluded.setup_json, updated_at = excluded.updated_at;
 
 -- name: ListCategoryTranscode :many
-SELECT category_id, enabled, priority, list_order FROM category_transcode ORDER BY category_id;
+SELECT category_id, enabled, priority, list_order, keep_audio, keep_subtitles FROM category_transcode ORDER BY category_id;
 
 -- name: UpsertCategoryTranscode :exec
-INSERT INTO category_transcode (category_id, enabled, priority, list_order) VALUES (?, ?, ?, ?)
-ON CONFLICT (category_id) DO UPDATE SET enabled = excluded.enabled, priority = excluded.priority, list_order = excluded.list_order;
+INSERT INTO category_transcode (category_id, enabled, priority, list_order, keep_audio, keep_subtitles) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (category_id) DO UPDATE SET enabled = excluded.enabled, priority = excluded.priority, list_order = excluded.list_order,
+  keep_audio = excluded.keep_audio, keep_subtitles = excluded.keep_subtitles;

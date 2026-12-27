@@ -199,10 +199,12 @@ type CategoryTargetAuto struct {
 }
 
 type CategoryTranscode struct {
-	CategoryID int64
-	Enabled    int64
-	Priority   int64
-	ListOrder  string
+	CategoryID    int64
+	Enabled       int64
+	Priority      int64
+	ListOrder     string
+	KeepAudio     string
+	KeepSubtitles string
 }
 
 type DefaultLanguage struct {

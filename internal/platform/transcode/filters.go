@@ -101,6 +101,9 @@ func softwareParts(v VideoOut) []string {
 	if _, on := v.filter(FilterDeinterlace); on {
 		parts = append(parts, "bwdif=mode=send_frame")
 	}
+	if v.Crop != nil {
+		parts = append(parts, v.Crop.expression())
+	}
 	for _, kinds := range [][]VideoFilterKind{{FilterDeflicker}, {FilterHQDN3D, FilterNLMeans, FilterBM3D}, {FilterDeblock}, {FilterDering}, {FilterDeband}, {FilterVibrance}} {
 		if filter, on := v.filter(kinds...); on {
 			if text, known := filter.expression(); known {
@@ -147,6 +150,9 @@ func gpuChain(engine Accel, v VideoOut) (string, bool) {
 			return "", false
 		}
 	}
+	if v.Crop != nil && engine != QSV {
+		return "", false
+	}
 	if v.HDR == HDRTonemap && engine == NVENC {
 		return "", false
 	}
@@ -167,6 +173,9 @@ func gpuChain(engine Accel, v VideoOut) (string, bool) {
 		}
 		if denoising {
 			options = append(options, "denoise="+qsvDenoise[index])
+		}
+		if v.Crop != nil {
+			options = append(options, "cw="+strconv.Itoa(v.Crop.Width), "ch="+strconv.Itoa(v.Crop.Height), "cx="+strconv.Itoa(v.Crop.X), "cy="+strconv.Itoa(v.Crop.Y))
 		}
 		if scaling {
 			options = append(options, "w="+strconv.Itoa(v.Width), "h="+strconv.Itoa(v.Height))

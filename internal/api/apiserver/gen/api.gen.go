@@ -15473,13 +15473,19 @@ type TranscodeCapabilityAccel string
 
 // TranscodeCheck defines model for TranscodeCheck.
 type TranscodeCheck struct {
-	BelowMax        bool `json:"below_max"`
-	Duration        bool `json:"duration"`
-	DurationSeconds int  `json:"duration_seconds"`
-	MaxPct          int  `json:"max_pct"`
-	RangePct        int  `json:"range_pct"`
-	Smaller         bool `json:"smaller"`
-	WithinRange     bool `json:"within_range"`
+	BelowMax bool `json:"below_max"`
+
+	// DecodeSource Decodes the original's sound in full first; a damaged original is not converted.
+	DecodeSource bool `json:"decode_source"`
+	Duration     bool `json:"duration"`
+
+	// DurationPct A share of the length allowed instead when it is more than the seconds.
+	DurationPct     float32 `json:"duration_pct"`
+	DurationSeconds int     `json:"duration_seconds"`
+	MaxPct          int     `json:"max_pct"`
+	RangePct        int     `json:"range_pct"`
+	Smaller         bool    `json:"smaller"`
+	WithinRange     bool    `json:"within_range"`
 }
 
 // TranscodeCounts defines model for TranscodeCounts.
@@ -15498,6 +15504,9 @@ type TranscodeEncode struct {
 	Engine                TranscodeEncodeEngine `json:"engine"`
 	HardwareQualityOffset float32               `json:"hardware_quality_offset"`
 
+	// KeyframeSeconds The longest time between keyframes; 0 leaves it to the encoder.
+	KeyframeSeconds int `json:"keyframe_seconds"`
+
 	// Preset Empty for an audio target.
 	Preset TranscodeEncodePreset `json:"preset"`
 
@@ -15506,6 +15515,12 @@ type TranscodeEncode struct {
 
 	// RateMode Empty for an audio target.
 	RateMode TranscodeEncodeRateMode `json:"rate_mode"`
+
+	// SampleFirst Encodes short clips first to start at the quality that fits; quality mode only.
+	SampleFirst bool `json:"sample_first"`
+
+	// TenBit Encodes an 8-bit picture in 10 bit where the codec has it (not H.264).
+	TenBit bool `json:"ten_bit"`
 
 	// VideoBitrateKbps 0 takes the target's.
 	VideoBitrateKbps int `json:"video_bitrate_kbps"`
@@ -15748,12 +15763,18 @@ type TranscodeLaneLimits struct {
 
 // TranscodeLibrary defines model for TranscodeLibrary.
 type TranscodeLibrary struct {
-	CategoryId int64                 `json:"category_id"`
-	Enabled    bool                  `json:"enabled"`
-	MediaType  string                `json:"media_type"`
-	Name       string                `json:"name"`
-	Order      TranscodeLibraryOrder `json:"order"`
-	Priority   int                   `json:"priority"`
+	CategoryId int64 `json:"category_id"`
+	Enabled    bool  `json:"enabled"`
+
+	// KeepAudio Languages of sound a conversion keeps, best first; empty follows the target, then the library's language profile.
+	KeepAudio []string `json:"keep_audio"`
+
+	// KeepSubtitles Languages of subtitles a conversion keeps; empty follows the target
+	KeepSubtitles []string              `json:"keep_subtitles"`
+	MediaType     string                `json:"media_type"`
+	Name          string                `json:"name"`
+	Order         TranscodeLibraryOrder `json:"order"`
+	Priority      int                   `json:"priority"`
 
 	// Supported True when the library has a video
 	Supported bool `json:"supported"`
@@ -15777,8 +15798,14 @@ type TranscodeLibraryTargetKind string
 
 // TranscodeLibraryRow defines model for TranscodeLibraryRow.
 type TranscodeLibraryRow struct {
-	Enabled bool                     `json:"enabled"`
-	Order   TranscodeLibraryRowOrder `json:"order"`
+	Enabled bool `json:"enabled"`
+
+	// KeepAudio Languages of sound a conversion keeps, best first; empty follows the target, then the library's language profile.
+	KeepAudio *[]string `json:"keep_audio,omitempty"`
+
+	// KeepSubtitles Languages of subtitles a conversion keeps; empty follows the target
+	KeepSubtitles *[]string                `json:"keep_subtitles,omitempty"`
+	Order         TranscodeLibraryRowOrder `json:"order"`
 
 	// Priority Higher runs first; equal priorities take turns.
 	Priority int `json:"priority"`
@@ -15940,9 +15967,12 @@ type TranscodeSkip struct {
 
 // TranscodeStreams defines model for TranscodeStreams.
 type TranscodeStreams struct {
-	AudioCopyMaxPct         int  `json:"audio_copy_max_pct"`
-	CopyAudioOnTarget       bool `json:"copy_audio_on_target"`
-	CopyVideoOnTarget       bool `json:"copy_video_on_target"`
+	AudioCopyMaxPct   int  `json:"audio_copy_max_pct"`
+	CopyAudioOnTarget bool `json:"copy_audio_on_target"`
+	CopyVideoOnTarget bool `json:"copy_video_on_target"`
+
+	// CropBlackBars Cuts burned-in black bars off a picture that is encoded anyway.
+	CropBlackBars           bool `json:"crop_black_bars"`
 	Downmix                 bool `json:"downmix"`
 	Downscale               bool `json:"downscale"`
 	NoFpsIncrease           bool `json:"no_fps_increase"`

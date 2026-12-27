@@ -73,14 +73,15 @@ func (s *Service) Analyze(ctx context.Context, categoryID int64, progress *jobs.
 	for _, root := range s.Settings.RootFolders(categoryID) {
 		rootIDs = append(rootIDs, root.ID)
 	}
-	wanted := WantedLanguages(*one.Target, s.Settings.Languages(categoryID))
+	wanted := LibraryLanguages(*one, s.Settings.Languages(categoryID))
+	revision := judgedRevision(stored.Revision, wanted)
 	// Only a comic is judged by reading its file; everything else is judged from the facts the probe stored.
 	readsFiles := s.Settings.Global().Enabled && one.Enabled && !s.SafeMode
 	needed := false
 	for afterID := int64(0); ; {
 		siblings, takesUnowned := s.Settings.SharedWith(categoryID)
 		scope := library.AnalyzeScope{CategoryID: categoryID, RootIDs: rootIDs, SiblingIDs: siblings, TakesUnowned: takesUnowned}
-		page, err := s.Items.ObjectsToAnalyze(ctx, scope, one.Target.ID, stored.Revision, afterID, analyzePage)
+		page, err := s.Items.ObjectsToAnalyze(ctx, scope, one.Target.ID, revision, afterID, analyzePage)
 		if err != nil || len(page) == 0 {
 			if err == nil && needed {
 				// Work found now is started now, not on the next scheduled run.
@@ -110,7 +111,7 @@ func (s *Service) Analyze(ctx context.Context, categoryID int64, progress *jobs.
 					return err
 				}
 				needed = needed || judgement.State == string(library.TranscodeNeeded)
-				judged = append(judged, judgedItem(object, categoryID, one.Target.ID, stored.Revision, KindEbook, judgement))
+				judged = append(judged, judgedItem(object, categoryID, one.Target.ID, revision, KindEbook, judgement))
 				continue
 			}
 			if comics {
@@ -123,7 +124,7 @@ func (s *Service) Analyze(ctx context.Context, categoryID int64, progress *jobs.
 				}
 				if judgeable {
 					needed = needed || judgement.State == string(library.TranscodeNeeded)
-					judged = append(judged, judgedItem(object, categoryID, one.Target.ID, stored.Revision, KindComic, judgement))
+					judged = append(judged, judgedItem(object, categoryID, one.Target.ID, revision, KindComic, judgement))
 				}
 				continue
 			}
@@ -140,7 +141,7 @@ func (s *Service) Analyze(ctx context.Context, categoryID int64, progress *jobs.
 			}
 			judgement.SizeRatioPct = SizeRatioPct(file, *one.Target)
 			needed = needed || judgement.State == string(library.TranscodeNeeded)
-			judged = append(judged, judgedItem(object, categoryID, one.Target.ID, stored.Revision, object.Kind, judgement))
+			judged = append(judged, judgedItem(object, categoryID, one.Target.ID, revision, object.Kind, judgement))
 		}
 		if err := s.Items.Judge(ctx, judged); err != nil {
 			return err

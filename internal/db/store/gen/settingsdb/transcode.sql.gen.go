@@ -28,7 +28,7 @@ func (q *Queries) GetTranscodeSetup(ctx context.Context, targetID int64) (Transc
 }
 
 const listCategoryTranscode = `-- name: ListCategoryTranscode :many
-SELECT category_id, enabled, priority, list_order FROM category_transcode ORDER BY category_id
+SELECT category_id, enabled, priority, list_order, keep_audio, keep_subtitles FROM category_transcode ORDER BY category_id
 `
 
 func (q *Queries) ListCategoryTranscode(ctx context.Context) ([]CategoryTranscode, error) {
@@ -45,6 +45,8 @@ func (q *Queries) ListCategoryTranscode(ctx context.Context) ([]CategoryTranscod
 			&i.Enabled,
 			&i.Priority,
 			&i.ListOrder,
+			&i.KeepAudio,
+			&i.KeepSubtitles,
 		); err != nil {
 			return nil, err
 		}
@@ -92,15 +94,18 @@ func (q *Queries) ListTranscodeSetups(ctx context.Context) ([]TranscodeSetup, er
 }
 
 const upsertCategoryTranscode = `-- name: UpsertCategoryTranscode :exec
-INSERT INTO category_transcode (category_id, enabled, priority, list_order) VALUES (?, ?, ?, ?)
-ON CONFLICT (category_id) DO UPDATE SET enabled = excluded.enabled, priority = excluded.priority, list_order = excluded.list_order
+INSERT INTO category_transcode (category_id, enabled, priority, list_order, keep_audio, keep_subtitles) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (category_id) DO UPDATE SET enabled = excluded.enabled, priority = excluded.priority, list_order = excluded.list_order,
+  keep_audio = excluded.keep_audio, keep_subtitles = excluded.keep_subtitles
 `
 
 type UpsertCategoryTranscodeParams struct {
-	CategoryID int64
-	Enabled    int64
-	Priority   int64
-	ListOrder  string
+	CategoryID    int64
+	Enabled       int64
+	Priority      int64
+	ListOrder     string
+	KeepAudio     string
+	KeepSubtitles string
 }
 
 func (q *Queries) UpsertCategoryTranscode(ctx context.Context, arg UpsertCategoryTranscodeParams) error {
@@ -109,6 +114,8 @@ func (q *Queries) UpsertCategoryTranscode(ctx context.Context, arg UpsertCategor
 		arg.Enabled,
 		arg.Priority,
 		arg.ListOrder,
+		arg.KeepAudio,
+		arg.KeepSubtitles,
 	)
 	return err
 }

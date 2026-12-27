@@ -34,10 +34,21 @@ func Check(original, result transcode.File, target settings.QualityTarget, setup
 	check := setup.Check
 	if check.Duration {
 		delta := math.Abs((result.Duration - original.Duration).Seconds())
-		if delta > float64(check.DurationSeconds) {
-			out.Failures = append(out.Failures, Reason{Code: ReasonDuration, Stream: -1, Want: strconv.FormatInt(check.DurationSeconds, 10), Have: strconv.FormatFloat(math.Round(delta*10)/10, 'f', -1, 64)})
+		// The larger of the two: containers round more on a long file.
+		allowed := max(float64(check.DurationSeconds), original.Duration.Seconds()*check.DurationPct/100)
+		if delta > allowed {
+			tenth := func(seconds float64) string { return strconv.FormatFloat(math.Round(seconds*10)/10, 'f', -1, 64) }
+			out.Failures = append(out.Failures, Reason{Code: ReasonDuration, Stream: -1, Want: tenth(allowed), Have: tenth(delta)})
 		}
 	}
+	checkSize(&out, original, result, target, setup, plan)
+	out.Accepted = len(out.Failures) == 0
+	return out
+}
+
+// checkSize applies the size checks alone, which need only the result's length and bytes.
+func checkSize(out *Outcome, original, result transcode.File, target settings.QualityTarget, setup settings.TranscodeSetup, plan Plan) {
+	check := setup.Check
 	if check.Smaller && original.SizeBytes > 0 {
 		larger := result.SizeBytes >= original.SizeBytes
 		if !plan.EncodesVideo && !plan.EncodesAudio {
@@ -63,8 +74,6 @@ func Check(original, result transcode.File, target settings.QualityTarget, setup
 			out.Warnings = append(out.Warnings, Reason{Code: ReasonBelowRange, Stream: -1, Have: percent(ratio)})
 		}
 	}
-	out.Accepted = len(out.Failures) == 0
-	return out
 }
 
 // streamCountFailures compares the result's streams, by type, with the plan's.

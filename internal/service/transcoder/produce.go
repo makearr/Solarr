@@ -108,7 +108,16 @@ func (o Order) run(progress *jobs.Progress) *fileRun {
 func (s *Service) Produce(ctx context.Context, order Order, engines []transcode.Accel, hooks Hooks) (Product, error) {
 	run := order.run(hooks.Progress)
 	engines = enginesFrom(order.Plan, engines, order.Lane)
-	pass := run.passAt()
+	if damaged, err := s.sourceDamage(ctx, run); err != nil || len(damaged) > 0 {
+		return refusedForGood(run, damaged), err
+	}
+	pass, hopeless, err := s.fittingPass(ctx, run, engines, run.passAt(), hooks)
+	if err != nil {
+		return Product{}, err
+	}
+	if len(hopeless) > 0 {
+		return refusedForGood(run, hopeless), nil
+	}
 	for {
 		output := s.outputPath(run, pass.Pass)
 		started := s.Clock.Now()
@@ -144,4 +153,14 @@ func (s *Service) Produce(ctx context.Context, order Order, engines []transcode.
 			return Product{}, err
 		}
 	}
+}
+
+// refusedForGood is a file that is not converted at all: retrying the same way would end the same way.
+func refusedForGood(run *fileRun, failures []Reason) Product {
+	if len(failures) == 0 {
+		return Product{}
+	}
+	state := itemStateOf(run.item)
+	state.State, state.FailureCode, state.Interrupted = StateFailed, string(failures[0].Code), false
+	return Product{Outcome: Outcome{Failures: failures}, State: state}
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
@@ -81,7 +82,18 @@ func TestTranscodeSettings_GlobalAndLibraryRowsRoundTripAndAnUnsupportedLibraryI
 	if recorder := fixture.do(authedPut(t, cookies, "/api/v1/settings/transcode/libraries/"+itoa(movies.ID), row)); recorder.Code != http.StatusOK {
 		t.Fatalf("put row = %d, %s", recorder.Code, recorder.Body)
 	}
+	kept := `{"enabled":true,"priority":5,"order":"largest","keep_audio":["en","th"]}`
+	if recorder := fixture.do(authedPut(t, cookies, "/api/v1/settings/transcode/libraries/"+itoa(movies.ID), kept)); recorder.Code != http.StatusOK {
+		t.Fatalf("put languages = %d, %s", recorder.Code, recorder.Body)
+	}
+	// A row without the lists leaves them as they are.
+	if recorder := fixture.do(authedPut(t, cookies, "/api/v1/settings/transcode/libraries/"+itoa(movies.ID), row)); recorder.Code != http.StatusOK {
+		t.Fatalf("put row again = %d, %s", recorder.Code, recorder.Body)
+	}
 	for _, library := range read().Libraries {
+		if library.Name == "Movies" && (!slices.Equal(library.KeepAudio, []string{"en", "th"}) || library.KeepSubtitles == nil) {
+			t.Errorf("languages = %v %v", library.KeepAudio, library.KeepSubtitles)
+		}
 		if library.Name == "Movies" && (!library.Enabled || library.Priority != 5 || library.Order != gen.TranscodeLibraryOrder("largest")) {
 			t.Errorf("movies = %+v", library)
 		}

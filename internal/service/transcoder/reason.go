@@ -65,6 +65,9 @@ const (
 	ReasonResultLarger     ReasonCode = "result_larger"
 	ReasonResultAboveRange ReasonCode = "result_above_range"
 	ReasonResultAboveMax   ReasonCode = "result_above_max"
+	// ReasonSourceDamaged is an original whose sound does not decode cleanly; ReasonHardlySmaller a file samples say would not shrink.
+	ReasonSourceDamaged ReasonCode = "source_damaged"
+	ReasonHardlySmaller ReasonCode = "hardly_smaller"
 )
 
 // Reason is structured, never a formatted string; Stream is -1 for the file.

@@ -46,7 +46,7 @@ func FirstPass(setup settings.TranscodeSetup, override Override) PassSettings {
 }
 
 func ladderable(code ReasonCode) bool {
-	return code == ReasonResultLarger || code == ReasonResultAboveRange || code == ReasonResultAboveMax
+	return code == ReasonResultLarger || code == ReasonHardlySmaller || code == ReasonResultAboveRange || code == ReasonResultAboveMax
 }
 
 // Ladderable says every failure is one a lower quality can cure.

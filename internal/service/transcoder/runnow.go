@@ -69,7 +69,7 @@ func (s *Service) RunNow(ctx context.Context, mediaObjectID int64) error {
 			return err
 		}
 		item := library.JudgedTranscodeItem{
-			MediaObjectID: mediaObjectID, CategoryID: one.CategoryID, TargetID: one.Target.ID, SetupRevision: stored.Revision, Kind: one.Kind(),
+			MediaObjectID: mediaObjectID, CategoryID: one.CategoryID, TargetID: one.Target.ID, SetupRevision: judgedRevision(stored.Revision, LibraryLanguages(one, s.Settings.Languages(one.CategoryID))), Kind: one.Kind(),
 			State: library.TranscodeNeeded,
 		}
 		if err := s.Items.Judge(ctx, []library.JudgedTranscodeItem{item}); err != nil {

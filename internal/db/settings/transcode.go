@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/config"
+	"github.com/makearr/Solarr/internal/platform/language"
 )
 
 // The instance-wide transcode policy keys (documentation/reference/transcoding.md).
@@ -125,6 +126,8 @@ type CategoryTranscode struct {
 	Enabled    bool
 	Priority   int64
 	Order      TranscodeOrder
+	// KeepAudio and KeepSubtitles are the languages a conversion keeps, best first; empty follows the target and the language profile.
+	KeepAudio, KeepSubtitles []string
 }
 
 // TranscodeGlobal answers the instance-wide policy.
@@ -268,6 +271,7 @@ func (c *Cache) CategoryTranscodes(ctx context.Context) ([]CategoryTranscode, er
 		one := CategoryTranscode{CategoryID: category.ID, Order: DefaultTranscodeOrder}
 		if row, found := saved[category.ID]; found {
 			one.Enabled, one.Priority, one.Order = row.Enabled == 1, row.Priority, TranscodeOrder(row.ListOrder)
+			one.KeepAudio, one.KeepSubtitles = splitList(row.KeepAudio), splitList(row.KeepSubtitles)
 		}
 		out = append(out, one)
 	}
@@ -286,12 +290,23 @@ func (c *Cache) SetCategoryTranscode(ctx context.Context, row CategoryTranscode)
 	if !slices.Contains(TranscodeOrders, row.Order) {
 		problems = append(problems, config.Problem{Path: "order", Value: string(row.Order), Expectation: "one of found, alphabetical, largest, smallest, oldest, newest, most_over_target, least_under_target"})
 	}
+	for _, list := range []struct {
+		path  string
+		codes []string
+	}{{"keep_audio", row.KeepAudio}, {"keep_subtitles", row.KeepSubtitles}} {
+		for _, code := range list.codes {
+			if language.Code(code) != code || code == "" {
+				problems = append(problems, config.Problem{Path: list.path, Value: code, Expectation: "two-letter language codes"})
+			}
+		}
+	}
 	if len(problems) > 0 {
 		return problems
 	}
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		return queries.UpsertCategoryTranscode(ctx, settingsdb.UpsertCategoryTranscodeParams{
 			CategoryID: row.CategoryID, Enabled: boolToInt(row.Enabled), Priority: row.Priority, ListOrder: string(row.Order),
+			KeepAudio: strings.Join(row.KeepAudio, ","), KeepSubtitles: strings.Join(row.KeepSubtitles, ","),
 		})
 	})
 }

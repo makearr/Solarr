@@ -228,3 +228,12 @@ CREATE TABLE node_path (
   PRIMARY KEY (node_id, root_folder_id)
 ) WITHOUT ROWID;
 CREATE INDEX node_path_root ON node_path (root_folder_id);
+
+-- The languages a library's conversions keep, comma separated and best first; empty follows the target and the language profile.
+ALTER TABLE category_transcode ADD COLUMN keep_audio TEXT NOT NULL DEFAULT '';
+ALTER TABLE category_transcode ADD COLUMN keep_subtitles TEXT NOT NULL DEFAULT '';
+
+-- Recorded slides: few frames, speech in mono.
+INSERT INTO quality_target (name, media_type, audio_codec, container, bitrate_kbps, tolerance_pct, resolution, video_codec, hdr, audio_channels, audio_languages, subtitle_languages, audio_bitrate_kbps, video_bitrate_kbps, frame_rate, crf, prefer_over, ignore_below, label, description, sample_rate_hz, bit_depth, encoder_preset, max_frame_rate, chapters, builtin, profile_id, encoder_tune, deinterlace)
+SELECT '1080p, source fps (max 10), H.265, MP4, AAC mono 64 kbit/s, 160 kbit/s or CRF 28, slower', 'video', 'aac', 'mp4', NULL, 0, '1080p', 'h265', '', '1.0', '', '', 64, 160, NULL, 28.0, 1, 1, 'Presentation', 'Recorded talks and lessons with slides: 1080p at up to 10 fps with a keyframe a minute, speech in mono.', NULL, NULL, 'slower', 10.0, 0, 1, NULL, '', 0
+WHERE NOT EXISTS (SELECT 1 FROM quality_target WHERE media_type = 'video' AND name = '1080p, source fps (max 10), H.265, MP4, AAC mono 64 kbit/s, 160 kbit/s or CRF 28, slower');

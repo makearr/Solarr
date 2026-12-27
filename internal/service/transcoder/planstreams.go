@@ -1,6 +1,7 @@
 package transcoder
 
 import (
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -102,12 +103,11 @@ func planVideo(plan *Plan, file transcode.File, target settings.QualityTarget, s
 func planMainVideo(plan *Plan, stream transcode.Stream, target settings.QualityTarget, setup settings.TranscodeSetup) *Reason {
 	streams := setup.Streams
 	limit := fpsCap(target)
-	haveRung, wantRung := rungOf(resolutionLabel(stream)), rungOf(target.Resolution)
 	tonemap := (lowerName(target.HDR) == "sdr" || setup.Video.Tonemap) && stream.HDR != ""
 	copyable := streams.CopyVideoOnTarget &&
 		(target.VideoCodec == "" || videoCodecName(stream.Codec) == videoCodecName(target.VideoCodec)) &&
 		takes(containerHolds[containerFormat(plan.Container)].video, videoCodecName(stream.Codec)) &&
-		(wantRung < 0 || haveRung >= wantRung) &&
+		!outsideBox(stream.Width, stream.Height, target.Resolution) &&
 		(limit <= 0 || stream.FrameRate <= limit*frameRateSlack) &&
 		withinPercent(stream.BitrateBps/1000, target.VideoBitrateKbps, streams.VideoCopyMaxPct) &&
 		!tonemap && !deinterlaces(setup.Video.Deinterlace, stream.Interlaced)
@@ -122,9 +122,12 @@ func planMainVideo(plan *Plan, stream transcode.Stream, target settings.QualityT
 	}
 	out.Action, plan.EncodesVideo = ActionEncode, true
 	out.Codec = encodedVideoCodec(plan.Container, stream.Codec, target)
-	out.Width, out.Height = scaledSize(stream, wantRung, haveRung, target, streams)
+	if streams.CropBlackBars {
+		out.Crop = stream.Crop
+	}
+	out.Width, out.Height = scaledSize(stream, out.Crop, target, streams)
 	out.FPS = outputFPS(stream.FrameRate, limit, streams, target)
-	out.BitDepth = outputBitDepth(stream.BitDepth, out.Codec, target)
+	out.BitDepth = outputBitDepth(stream.BitDepth, out.Codec, target, setup.Encode.TenBit)
 	if setup.Encode.RateMode == settings.RateBitrate {
 		out.BitrateKbps = setup.Encode.VideoBitrateKbps
 		if out.BitrateKbps == 0 && target.VideoBitrateKbps != nil {
@@ -160,26 +163,22 @@ func hdrOf(stream transcode.Stream, tonemap bool) HDRAction {
 	return HDRKeep
 }
 
-func resolutionLabel(stream transcode.Stream) string {
-	return quality.ResolutionOf(stream.Width, stream.Height)
-}
-
 // withinPercent says a measured kbit/s is at most pct percent of the target's; unknown on either side passes.
 func withinPercent(kbps int64, target *int64, pct int64) bool {
 	return kbps <= 0 || target == nil || *target <= 0 || kbps*100 <= *target*pct
 }
 
-// scaledSize is the output size: the target's box when the source is larger (and downscaling is on) or smaller (and upscaling is off).
-func scaledSize(stream transcode.Stream, wantRung, haveRung int, target settings.QualityTarget, streams settings.TranscodeStreams) (width, height int) {
+// scaledSize is the output size: the cropped picture, brought into the target's box when it is larger (and downscaling is on)
+// or of a lower resolution (and upscaling is allowed).
+func scaledSize(stream transcode.Stream, crop *transcode.Crop, target settings.QualityTarget, streams settings.TranscodeStreams) (width, height int) {
 	width, height = stream.Width, stream.Height
-	boxWidth := targetWidth(target.Resolution)
-	if boxWidth == 0 || wantRung < 0 || stream.Width <= 0 {
-		return width, height
+	if crop != nil {
+		width, height = crop.Width, crop.Height
 	}
-	larger := haveRung < wantRung
-	if (larger && streams.Downscale) || (!larger && haveRung > wantRung && !streams.NoUpscale) {
-		width = boxWidth
-		height = (stream.Height*boxWidth/stream.Width + 1) / 2 * 2
+	larger := outsideBox(width, height, target.Resolution)
+	smaller := !larger && rungOf(quality.ResolutionOf(max(width, height), min(width, height))) > rungOf(target.Resolution)
+	if (larger && streams.Downscale) || (smaller && !streams.NoUpscale) {
+		return fitBox(width, height, target.Resolution)
 	}
 	return width, height
 }
@@ -194,9 +193,12 @@ func outputFPS(source, limit float64, streams settings.TranscodeStreams, target 
 	return source
 }
 
-// outputBitDepth keeps the source's depth up to what the target names; H.264 stays 8-bit.
-func outputBitDepth(source int, codec string, target settings.QualityTarget) int {
+// outputBitDepth keeps the source's depth, or raises it to 10 when the setup asks, up to what the target names; H.264 stays 8-bit.
+func outputBitDepth(source int, codec string, target settings.QualityTarget, tenBit bool) int {
 	depth := max(source, 8)
+	if tenBit {
+		depth = max(depth, 10)
+	}
 	if target.BitDepth > 0 && int64(depth) > target.BitDepth {
 		depth = int(target.BitDepth)
 	}
@@ -318,6 +320,13 @@ func dedupeWanted(all []transcode.Stream, wantedLanguages []string, channelCap i
 			best[language] = slices.MinFunc(group, betterAudio(channelCap))
 		}
 	}
+	filmSound := func(stream transcode.Stream) bool {
+		return !stream.Commentary && (stream.Language == "" || slices.Contains(wantedLanguages, stream.Language))
+	}
+	if removeUnwanted && slices.ContainsFunc(all, filmSound) {
+		// A commentary never stands in for a language while the film's own sound is kept.
+		maps.DeleteFunc(best, func(_ string, stream transcode.Stream) bool { return stream.Commentary })
+	}
 	for _, language := range wantedLanguages {
 		if stream, found := best[language]; found && !slices.ContainsFunc(keep, func(kept transcode.Stream) bool { return kept.Index == stream.Index }) {
 			keep = append(keep, stream)
@@ -326,6 +335,8 @@ func dedupeWanted(all []transcode.Stream, wantedLanguages []string, channelCap i
 	for _, stream := range all {
 		switch {
 		case slices.ContainsFunc(keep, func(kept transcode.Stream) bool { return kept.Index == stream.Index }):
+		case stream.Language == "" && removeUnwanted && stream.Commentary && len(best) > 0:
+			drops = append(drops, droppedStream{stream, ReasonCommentary})
 		case stream.Language == "":
 			keep = append(keep, stream)
 		case !slices.Contains(wantedLanguages, stream.Language):

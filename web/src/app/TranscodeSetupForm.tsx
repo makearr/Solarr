@@ -176,6 +176,13 @@ export function TranscodeSetupForm({ targetId: id }: { targetId: number }) {
             {expert && <Num label={t("transcode.setup.offset")} value={encode.hardware_quality_offset} step={0.5} onChange={(hardware_quality_offset) => patch("encode", { hardware_quality_offset })} />}
           </div>
         )}
+        {!isAudio && (
+          <>
+            {!bitrateMode && <Check label={t("transcode.setup.sampleFirst")} checked={encode.sample_first} onChange={(sample_first) => patch("encode", { sample_first })} />}
+            <Check label={t("transcode.setup.tenBit")} checked={encode.ten_bit} onChange={(ten_bit) => patch("encode", { ten_bit })} />
+            {expert && <Num label={t("transcode.setup.keyframeSeconds")} value={encode.keyframe_seconds} min={0} max={600} onChange={(keyframe_seconds) => patch("encode", { keyframe_seconds })} />}
+          </>
+        )}
         {chosen && !chosen.preset_applies && <p className="text-xs text-ink-muted">{t("transcode.setup.noPreset")}</p>}
         {chosen && chosen.available && !chosen.lookahead && encode.engine !== "auto" && <p className="text-xs text-ink-muted">{t("transcode.setup.noLookahead")}</p>}
       </Card>
@@ -222,6 +229,7 @@ export function TranscodeSetupForm({ targetId: id }: { targetId: number }) {
             <Check label={t("transcode.setup.streams.remove_unwanted_subtitles")} checked={streams.remove_unwanted_subtitles} onChange={(remove_unwanted_subtitles) => patch("streams", { remove_unwanted_subtitles })} />
           </>
         )}
+        {!isAudio && <Check label={t("transcode.setup.streams.crop_black_bars")} checked={streams.crop_black_bars} onChange={(crop_black_bars) => patch("streams", { crop_black_bars })} />}
         <Check label={t("transcode.setup.streams.downmix")} checked={streams.downmix} onChange={(downmix) => patch("streams", { downmix })} />
         <Check label={t("transcode.setup.streams.no_upmix")} checked={streams.no_upmix} onChange={(no_upmix) => patch("streams", { no_upmix })} />
         <Check label={t("transcode.setup.streams.no_sample_rate_increase")} checked={streams.no_sample_rate_increase} onChange={(no_sample_rate_increase) => patch("streams", { no_sample_rate_increase })} />
@@ -329,6 +337,8 @@ export function TranscodeSetupForm({ targetId: id }: { targetId: number }) {
         <div className="flex flex-wrap items-end gap-4">
           <Check label={t("transcode.setup.check.duration")} checked={check.duration} onChange={(duration) => patch("check", { duration })} />
           <Num label={t("transcode.setup.check.seconds")} value={check.duration_seconds} min={0} max={60} onChange={(duration_seconds) => patch("check", { duration_seconds })} />
+          <Num label={t("transcode.setup.check.durationPct")} value={check.duration_pct} min={0} max={10} step={0.1} onChange={(duration_pct) => patch("check", { duration_pct })} />
+          <Check label={t("transcode.setup.check.decodeSource")} checked={check.decode_source} onChange={(decode_source) => patch("check", { decode_source })} />
           <Check label={t("transcode.setup.check.smaller")} checked={check.smaller} onChange={(smaller) => patch("check", { smaller })} />
           <Check label={t("transcode.setup.skip.within_range")} checked={check.within_range} onChange={(within_range) => patch("check", { within_range })} />
           <Num label="%" value={check.range_pct} min={1} max={100} onChange={(range_pct) => patch("check", { range_pct })} />

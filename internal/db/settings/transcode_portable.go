@@ -36,6 +36,9 @@ type TranscodeLibraryEntry struct {
 	Enabled  bool           `yaml:"enabled"`
 	Priority int64          `yaml:"priority"`
 	Order    TranscodeOrder `yaml:"order"`
+
+	KeepAudio     []string `yaml:"keep_audio,omitempty"`
+	KeepSubtitles []string `yaml:"keep_subtitles,omitempty"`
 }
 
 // TranscodeSetupEntry is one saved setup in the export; the document is carried as a generic map so the YAML reads like the API's JSON.
@@ -61,6 +64,7 @@ func (c *Cache) ExportTranscode(ctx context.Context, document *Document) error {
 		if category, found := snapshot.Category(row.CategoryID); found {
 			entry.Libraries = append(entry.Libraries, TranscodeLibraryEntry{
 				Library: category.MediaType + "/" + category.Name, Enabled: row.Enabled, Priority: row.Priority, Order: row.Order,
+				KeepAudio: row.KeepAudio, KeepSubtitles: row.KeepSubtitles,
 			})
 		}
 	}
@@ -147,7 +151,7 @@ func (c *Cache) ImportTranscode(ctx context.Context, cl clock.Clock, document Do
 		if !found {
 			continue
 		}
-		if err := c.SetCategoryTranscode(ctx, CategoryTranscode{CategoryID: id, Enabled: library.Enabled, Priority: library.Priority, Order: library.Order}); err != nil {
+		if err := c.SetCategoryTranscode(ctx, CategoryTranscode{CategoryID: id, Enabled: library.Enabled, Priority: library.Priority, Order: library.Order, KeepAudio: library.KeepAudio, KeepSubtitles: library.KeepSubtitles}); err != nil {
 			return fmt.Errorf("transcode library %q: %w", library.Library, err)
 		}
 	}

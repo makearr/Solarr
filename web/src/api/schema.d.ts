@@ -17566,6 +17566,10 @@ export interface components {
             priority: number;
             /** @enum {string} */
             order: "found" | "alphabetical" | "largest" | "smallest" | "oldest" | "newest" | "most_over_target" | "least_under_target";
+            /** @description Languages of sound a conversion keeps, best first; empty follows the target, then the library's language profile. */
+            keep_audio?: string[];
+            /** @description Languages of subtitles a conversion keeps; empty follows the target */
+            keep_subtitles?: string[];
         };
         TranscodeLibrary: {
             /** Format: int64 */
@@ -17591,6 +17595,10 @@ export interface components {
             priority: number;
             /** @enum {string} */
             order: "found" | "alphabetical" | "largest" | "smallest" | "oldest" | "newest" | "most_over_target" | "least_under_target";
+            /** @description Languages of sound a conversion keeps, best first; empty follows the target, then the library's language profile. */
+            keep_audio: string[];
+            /** @description Languages of subtitles a conversion keeps; empty follows the target */
+            keep_subtitles: string[];
         };
         TranscodeSettings: {
             global: components["schemas"]["TranscodeGlobalSettings"];
@@ -17615,6 +17623,12 @@ export interface components {
              * @enum {string}
              */
             preset: "" | "fast" | "normal" | "slow" | "slower" | "veryslow";
+            /** @description Encodes an 8-bit picture in 10 bit where the codec has it (not H.264). */
+            ten_bit: boolean;
+            /** @description The longest time between keyframes; 0 leaves it to the encoder. */
+            keyframe_seconds: number;
+            /** @description Encodes short clips first to start at the quality that fits; quality mode only. */
+            sample_first: boolean;
         };
         TranscodeSkip: {
             transcoded_before: boolean;
@@ -17644,6 +17658,8 @@ export interface components {
             no_sample_rate_increase: boolean;
             remove_unwanted_audio: boolean;
             remove_unwanted_subtitles: boolean;
+            /** @description Cuts burned-in black bars off a picture that is encoded anyway. */
+            crop_black_bars: boolean;
         };
         TranscodeVideoFilters: {
             /**
@@ -17714,6 +17730,10 @@ export interface components {
         TranscodeCheck: {
             duration: boolean;
             duration_seconds: number;
+            /** @description A share of the length allowed instead when it is more than the seconds. */
+            duration_pct: number;
+            /** @description Decodes the original's sound in full first; a damaged original is not converted. */
+            decode_source: boolean;
             smaller: boolean;
             within_range: boolean;
             range_pct: number;

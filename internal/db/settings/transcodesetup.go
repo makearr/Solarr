@@ -123,6 +123,12 @@ type TranscodeEncode struct {
 	HardwareQualityOffset float64         `json:"hardware_quality_offset"`
 	VideoBitrateKbps      int64           `json:"video_bitrate_kbps"`
 	Preset                EncoderPreset   `json:"preset"`
+	// TenBit encodes an 8-bit picture in 10 bit where the codec has it, against banding.
+	TenBit bool `json:"ten_bit"`
+	// KeyframeSeconds is the longest time between keyframes; 0 leaves it to the encoder.
+	KeyframeSeconds int64 `json:"keyframe_seconds"`
+	// SampleFirst encodes short clips before the whole video, to start at the quality that fits.
+	SampleFirst bool `json:"sample_first"`
 }
 
 // TranscodeSkip are the rules that make a file "not needed": it is fine when every active rule passes.
@@ -156,6 +162,7 @@ type TranscodeStreams struct {
 	NoSampleRateIncrease    bool  `json:"no_sample_rate_increase"`
 	RemoveUnwantedAudio     bool  `json:"remove_unwanted_audio"`
 	RemoveUnwantedSubtitles bool  `json:"remove_unwanted_subtitles"`
+	CropBlackBars           bool  `json:"crop_black_bars"`
 }
 
 // VideoFilters are applied only to a video stream that is re-encoded anyway; a filter that is off is left out. Manual
@@ -193,11 +200,15 @@ type AudioFilters struct {
 type TranscodeCheck struct {
 	Duration        bool  `json:"duration"`
 	DurationSeconds int64 `json:"duration_seconds"`
-	Smaller         bool  `json:"smaller"`
-	WithinRange     bool  `json:"within_range"`
-	RangePct        int64 `json:"range_pct"`
-	BelowMax        bool  `json:"below_max"`
-	MaxPct          int64 `json:"max_pct"`
+	// DurationPct allows a share of the length when that is more than DurationSeconds.
+	DurationPct float64 `json:"duration_pct"`
+	// DecodeSource decodes the original's sound in full first; a damaged original is not converted.
+	DecodeSource bool  `json:"decode_source"`
+	Smaller      bool  `json:"smaller"`
+	WithinRange  bool  `json:"within_range"`
+	RangePct     int64 `json:"range_pct"`
+	BelowMax     bool  `json:"below_max"`
+	MaxPct       int64 `json:"max_pct"`
 }
 
 // TranscodeLadder is the automatic second passes: each extra pass lowers the quality by QualityStep or the bitrate by BitrateStepPct.
@@ -210,6 +221,17 @@ type TranscodeLadder struct {
 // defaultVideoQuality is the software CRF a video target without one gets, by codec and the resolution column (up to 576p, 720p, 1080p, 1440p and up).
 var defaultVideoQuality = map[string][4]float64{
 	"hevc": {26, 27, 28, 28}, "h264": {21, 22, 23, 23}, "av1": {32, 33, 34, 34}, "vp9": {29, 30, 31, 31},
+}
+
+// qualityCodec is a target's codec name as defaultVideoQuality spells it: targets write h265 as well as hevc.
+func qualityCodec(name string) string {
+	switch name = strings.ToLower(strings.TrimSpace(name)); name {
+	case "h265", "x265":
+		return "hevc"
+	case "avc", "x264":
+		return "h264"
+	}
+	return name
 }
 
 // isTranscodeVideo says the target is a video target: it names a video codec or resolution, or belongs to a video type.
@@ -237,11 +259,14 @@ func resolutionColumn(resolution string) int {
 	return 3
 }
 
+// slidesFrameRate is the frame rate cap up to which a target is for recorded slides rather than moving pictures.
+const slidesFrameRate = 15
+
 // DefaultTranscodeSetup is the setup a target has until one is saved; an audio target leaves the video parts at zero values.
 func DefaultTranscodeSetup(target QualityTarget) TranscodeSetup {
 	setup := TranscodeSetup{
 		Version: TranscodeSetupVersion,
-		Encode:  TranscodeEncode{Engine: EngineAuto, AllowCPUFallback: true, RateMode: RateQuality, HardwareQualityOffset: -3, Preset: PresetSlower},
+		Encode:  TranscodeEncode{Engine: EngineAuto, AllowCPUFallback: true, RateMode: RateQuality, HardwareQualityOffset: -3, Preset: PresetSlower, SampleFirst: true},
 		Skip: TranscodeSkip{
 			TranscodedBefore: true, ContainerMatches: true, CodecMatches: true, ResolutionAtOrBelow: true, RateAtOrBelow: true,
 			OnlyWantedLanguages: true, WithinRange: true, RangePct: 20, MaxPct: 120, AlsoVideoCodecs: []string{}, AlsoAudioCodecs: []string{},
@@ -258,7 +283,7 @@ func DefaultTranscodeSetup(target QualityTarget) TranscodeSetup {
 			Normalize: StrengthMedium, NormalizeMethod: NormalizeLoudnorm, DialogEnhance: StrengthOff, Compress: StrengthMedium, Denoise: StrengthOff,
 			DenoiseMethod: AudioDenoiseFFT, Declip: StrengthOff, Bass: StrengthOff, Treble: StrengthOff,
 		},
-		Check:  TranscodeCheck{Duration: true, DurationSeconds: 1, Smaller: true, WithinRange: true, RangePct: 20, MaxPct: 120},
+		Check:  TranscodeCheck{Duration: true, DurationSeconds: 1, DurationPct: 0.5, Smaller: true, WithinRange: true, RangePct: 20, MaxPct: 120},
 		Ladder: TranscodeLadder{ExtraPasses: 2, QualityStep: 2, BitrateStepPct: 15},
 	}
 	if TargetFamily(target.MediaType) == "music" {
@@ -266,14 +291,20 @@ func DefaultTranscodeSetup(target QualityTarget) TranscodeSetup {
 		setup.Audio.Compress, setup.Audio.Normalize = StrengthOff, StrengthStrong
 	}
 	if !target.isTranscodeVideo() {
-		setup.Encode.RateMode, setup.Encode.HardwareQualityOffset, setup.Encode.Preset = "", 0, ""
+		setup.Encode.RateMode, setup.Encode.HardwareQualityOffset, setup.Encode.Preset, setup.Encode.SampleFirst = "", 0, "", false
+		setup.Check.DecodeSource = true
 		setup.Video = VideoFilters{}
 		return setup
 	}
 	setup.Encode.VideoBitrateKbps = 0
+	if target.MaxFrameRate > 0 && target.MaxFrameRate <= slidesFrameRate {
+		// Slides hardly change: one keyframe a minute, and speech levelled without squeezing it.
+		setup.Encode.KeyframeSeconds = 60
+		setup.Audio.Compress, setup.Audio.Normalize = StrengthOff, StrengthLow
+	}
 	if target.CRF > 0 {
 		setup.Encode.Quality = target.CRF
-	} else if row, known := defaultVideoQuality[strings.ToLower(target.VideoCodec)]; known {
+	} else if row, known := defaultVideoQuality[qualityCodec(target.VideoCodec)]; known {
 		setup.Encode.Quality = row[resolutionColumn(target.Resolution)]
 	}
 	if preset := EncoderPreset(strings.ToLower(target.EncoderPreset)); slices.Contains(transcodePresets, preset) {
@@ -340,6 +371,10 @@ func (s TranscodeSetup) Validate(target QualityTarget) config.Problems {
 	between("streams.video_copy_max_pct", s.Streams.VideoCopyMaxPct, 1, 1000)
 	between("streams.audio_copy_max_pct", s.Streams.AudioCopyMaxPct, 1, 1000)
 	between("check.duration_seconds", s.Check.DurationSeconds, 0, 60)
+	if s.Check.DurationPct < 0 || s.Check.DurationPct > 10 {
+		problem("check.duration_pct", s.Check.DurationPct, "0 to 10")
+	}
+	between("encode.keyframe_seconds", s.Encode.KeyframeSeconds, 0, 600)
 	between("check.range_pct", s.Check.RangePct, 1, 100)
 	between("check.max_pct", s.Check.MaxPct, 1, 1000)
 	between("ladder.extra_passes", s.Ladder.ExtraPasses, 0, 4)

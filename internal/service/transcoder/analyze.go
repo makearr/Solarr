@@ -130,6 +130,39 @@ func targetWidth(resolution string) int {
 	return map[string]int{"2160p": 3840, "1440p": 2560, "1080p": 1920, "720p": 1280, "576p": 1024, "480p": 854}[resolution]
 }
 
+// targetBox is the longer and the shorter side a picture of a resolution label fits in; 0 for a label without one.
+func targetBox(resolution string) (long, short int) {
+	long = targetWidth(resolution)
+	if long == 0 {
+		return 0, 0
+	}
+	short, _ = strconv.Atoi(strings.TrimSuffix(resolution, "p"))
+	return long, short
+}
+
+// boxSlack lets a cinema container (2048x1080) and padded lines (1088) pass for the resolution they are.
+const boxSlack = 1.1
+
+// outsideBox says a picture is larger than the resolution's box, whichever way round it stands.
+func outsideBox(width, height int, resolution string) bool {
+	long, short := targetBox(resolution)
+	if long == 0 || width <= 0 || height <= 0 {
+		return false
+	}
+	return float64(max(width, height)) > float64(long)*boxSlack || float64(min(width, height)) > float64(short)*boxSlack
+}
+
+// fitBox scales a picture to the resolution's box, keeping its shape and which way round it stands; both sides stay even.
+func fitBox(width, height int, resolution string) (fittedWidth, fittedHeight int) {
+	long, short := targetBox(resolution)
+	if long == 0 || width <= 0 || height <= 0 {
+		return width, height
+	}
+	scale := min(float64(long)/float64(max(width, height)), float64(short)/float64(min(width, height)))
+	even := func(side int) int { return max(2, int(math.Round(float64(side)*scale/2))*2) }
+	return even(width), even(height)
+}
+
 // fpsCap is the frame rate no stream should exceed, 0 when the target names none.
 func fpsCap(target settings.QualityTarget) float64 {
 	if target.MaxFrameRate > 0 {
@@ -254,16 +287,17 @@ func codecRule(file transcode.File, target settings.QualityTarget, skip settings
 }
 
 func resolutionRule(file transcode.File, target settings.QualityTarget) []Reason {
-	want := rungOf(target.Resolution)
-	if want < 0 {
-		return nil
-	}
 	var out []Reason
 	for _, stream := range realVideo(file) {
-		have := quality.ResolutionOf(stream.Width, stream.Height)
-		if rungOf(have) < want {
-			out = append(out, Reason{Code: ReasonResolution, Stream: stream.Index, Want: target.Resolution, Have: have})
+		if !outsideBox(stream.Width, stream.Height, target.Resolution) {
+			continue
 		}
+		have := quality.ResolutionOf(stream.Width, stream.Height)
+		if have == target.Resolution {
+			// A label is coarser than the box: 2560x1440 reads as 1080p.
+			have = strconv.Itoa(stream.Width) + "x" + strconv.Itoa(stream.Height)
+		}
+		out = append(out, Reason{Code: ReasonResolution, Stream: stream.Index, Want: target.Resolution, Have: have})
 	}
 	return out
 }
