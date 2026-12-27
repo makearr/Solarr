@@ -19,7 +19,7 @@ export function PosterGrid<T>({
   // Taken off the list first: the compiler reads `ref={list.scrollRef}` as reading a ref during render.
   const { scrollRef } = list;
   return (
-    <div ref={scrollRef} className="h-full overflow-auto p-4">
+    <div ref={scrollRef} className="h-full overflow-auto py-4 pl-6">
       <div style={{ height: list.totalSize, position: "relative" }}>
         {list.virtualItems.map((virtual) => {
           const placement = { height: virtual.size, transform: `translateY(${virtual.start}px)` };

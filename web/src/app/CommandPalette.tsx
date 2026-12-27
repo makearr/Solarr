@@ -1,5 +1,5 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -13,13 +13,15 @@ import { useTheme } from "@/lib/useTheme";
 import { useSetMyTier, useTier } from "@/lib/useTier";
 
 import { useSettingHits } from "./settingsSearch";
-import { useDebouncedValue } from "./useDebouncedValue";
+import { useSearch } from "./useSearch";
+import { mediaTypeName } from "@/lib/mediaTypeIcon";
+import { requestAdd } from "@/lib/searchEvents";
 import { entryTab, librarySections, visibleNavigation, visibleSettings, visibleTabs } from "./sections";
 import { useViewer } from "./useViewer";
 
 interface Entry {
   readonly id: string;
-  readonly group: "pages" | "settings" | "actions" | "items" | "people";
+  readonly group: "pages" | "settings" | "actions" | "items" | "people" | "fresh";
   readonly label: string;
   readonly hint?: string;
   /** Words besides the label and hint it is found by. */
@@ -27,8 +29,7 @@ interface Entry {
   readonly run: () => void;
 }
 
-const GROUPS = ["actions", "pages", "settings", "items", "people"] as const;
-const MINIMUM_QUERY_LENGTH = 2;
+const GROUPS = ["actions", "pages", "settings", "items", "people", "fresh"] as const;
 
 /** Whether every word the person typed appears in the entry's label or hint. */
 export function matches(entry: Pick<Entry, "label" | "hint" | "keywords">, query: string): boolean {
@@ -51,8 +52,7 @@ function Palette() {
   const theme = useTheme();
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState(0);
-  const debounced = useDebouncedValue(query.trim(), 250);
-  const searchable = debounced.length >= MINIMUM_QUERY_LENGTH;
+  const { searchable, works: found, people, fresh } = useSearch(query);
   const viewer = useViewer();
   const close = () => setOverlay(null);
   const go = (to: string, extra: { params?: Record<string, string>; search?: Record<string, string | number> } = {}) => () => {
@@ -71,23 +71,6 @@ function Palette() {
     tier,
     (libraries.data ?? []).flatMap((library) => [library, ...(library.members ?? [])]).map((library) => ({ id: library.id, name: library.name })),
   );
-  const found = useQuery({
-    queryKey: ["search", debounced],
-    queryFn: () => ok(api.GET("/search", { params: { query: { q: debounced, limit: 8 } } })),
-    enabled: searchable,
-    staleTime: 30_000,
-  });
-  const people = useQuery({
-    queryKey: ["search-artists", debounced],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/people", { params: { query: { q: debounced, limit: 5 } } });
-      if (error) throw error;
-      return data.items;
-    },
-    enabled: searchable,
-    staleTime: 30_000,
-  });
-
   const entries: Entry[] = [
     { id: "a:add", group: "actions", label: t("palette.addToLibrary"), run: go("/add") },
     ...(administrator
@@ -138,10 +121,15 @@ function Palette() {
           ...(people.data ?? []).map((person) => ({
             id: `u:${person.id}`, group: "people" as const, label: person.name, run: go("/people/$id", { params: { id: String(person.id) } }),
           })),
+          ...fresh.flatMap((group) => group.results.filter((result) => !result.refusal).map((result) => ({
+            id: `n:${group.library.id}:${result.kind}:${result.external_id}`, group: "fresh" as const, label: result.title,
+            hint: [mediaTypeName(group.info.key), result.year].filter(Boolean).join(" · "),
+            run: () => { close(); requestAdd({ candidate: result, categoryId: group.library.id }); },
+          }))),
         ]
       : []),
   ];
-  const shown = GROUPS.flatMap((group) => entries.filter((entry) => entry.group === group && (entry.group === "items" || entry.group === "people" || matches(entry, query))));
+  const shown = GROUPS.flatMap((group) => entries.filter((entry) => entry.group === group && (entry.group === "items" || entry.group === "people" || entry.group === "fresh" || matches(entry, query))));
   const at = Math.min(chosen, Math.max(shown.length - 1, 0));
   const chosenId = shown[at]?.id;
   useEffect(() => {

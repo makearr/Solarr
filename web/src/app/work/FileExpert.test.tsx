@@ -55,7 +55,7 @@ describe("Transcode now is offered at every tier", () => {
     // The dialog's own confirm button carries the same label.
     const labelled = await screen.findAllByText("Transcode now");
     fireEvent.click(labelled[labelled.length - 1] as HTMLElement);
-    const link = await screen.findByText("Follow it under Manage, Transcode.");
+    const link = await screen.findByText("Follow it under Transcoding.");
     expect(link.closest("a")?.getAttribute("href")).toBe("/transcoding/files");
   });
 

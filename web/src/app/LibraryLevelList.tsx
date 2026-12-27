@@ -225,7 +225,7 @@ export function LibraryLevelList() {
       {!list.isLoading && list.error === null && list.items.length === 0 && <EmptyState icon={<Inbox aria-hidden className="size-6" />} title={t("levelList.empty")} />}
 
       {list.items.length > 0 && (
-        <div className="min-h-0 flex-1">
+        <div className="min-h-0 flex-1 pr-6">
           {isPoster ? (
             <PosterGrid
               list={list}

@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
 import { useWhenChanged } from "@/lib/useWhenChanged";
-import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Heart, Plus, Search } from "lucide-react";
 
 import { PageHeader } from "./PageHeader";
+import { focusSearch } from "@/lib/searchEvents";
 
 const control = "rounded-md border border-border-subtle bg-surface px-2 py-1.5 text-ink";
 
@@ -138,13 +138,13 @@ export function ToolbarSort({
 /** The way to add something to this library; always the last control. */
 export function ToolbarAdd({ categoryId }: { categoryId: string }) {
   return (
-    <Link
-      to="/library/$categoryId/discover"
-      params={{ categoryId }}
+    <button
+      type="button"
+      onClick={() => focusSearch(Number(categoryId))}
       className="flex items-center gap-1.5 rounded-md bg-accent-fill px-3 py-1.5 text-sm text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <Plus aria-hidden className="size-3.5" />
       {t("toolbar.addNew")}
-    </Link>
+    </button>
   );
 }

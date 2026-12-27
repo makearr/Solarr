@@ -1,3 +1,4 @@
+import { SearchBox } from "./SearchBox";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ExternalTitle } from "./ExternalItem";
@@ -68,6 +69,9 @@ export function Discover() {
   const chip = (selected: boolean) => `rounded-md px-2 py-1 ${selected ? "bg-active text-active-ink" : "text-ink-muted hover:text-ink"}`;
   return (
     <div className="flex h-full flex-col">
+      <div className="flex shrink-0 justify-center px-6 pt-5">
+        <SearchBox variant="large" />
+      </div>
       <Toolbar
         title={t("discover.page")}
         chips={(

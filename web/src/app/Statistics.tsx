@@ -209,7 +209,7 @@ export function Statistics() {
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
       <header className="flex flex-col gap-1">
-        <PageHeader title={t("nav.statistics")} />
+        <PageHeader title={t("sections.insights")} />
         <p className="text-sm text-ink-muted">
           {data?.computed_at
             ? t("statistics.asOfComputedOnceADay", { value: new Date(data.computed_at).toLocaleString() })

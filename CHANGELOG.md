@@ -10,6 +10,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - **Library pages** have chips for All, Monitored, Missing, Upgrade wanted and Unmonitored, the other filters in the Filter menu, and a detail panel beside the grid: click a title to see it with Search, Edit and Monitor, move with the arrow keys, press Enter to open its page. The panel can be switched off, and Ctrl-click still opens the page.
 - **One Collections, one people page and one studio or label page per library**, covering all its parts together; chips narrow Collections to one part or show the crossovers.
 - **Library tabs:** the job list now sits under Insights, and Library settings has its own menu, with the library's folders in it.
+- **One search for new titles.** The box at the top (large on the dashboard and Discover) asks every kind of library at once, shows each answer as it arrives and adds or requests a title from the list; it also searches your libraries, `/` focuses it, Ctrl+K lists new titles too, and "Add new" on a library page narrows it to that library.
 - Fixed: the albums wall of a music library, grouped by artist, redrew itself without end and kept a processor core busy.
 
 ## 2026.12.3.2268 — 2026-12-27

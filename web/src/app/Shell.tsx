@@ -2,9 +2,8 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import { useEffect, useState } from "react";
 import { useWhenChanged } from "@/lib/useWhenChanged";
 import { useLocation, useRouterState } from "@tanstack/react-router";
-import { Menu, Search, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 
-import { setOverlay } from "@/lib/overlays";
 import { useApplyDensity } from "@/lib/density";
 import { useApplyMotion, useEntering } from "@/lib/motion";
 import { t } from "@/lib/i18n";
@@ -24,6 +23,8 @@ import { ShortcutsHelp } from "./ShortcutsHelp";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { PageFrame } from "./PageTabs";
+import { SearchBox } from "./SearchBox";
+import { AddHost } from "./AddHost";
 import { rememberOutside } from "./lastOutside";
 import { UserMenu } from "./UserMenu";
 
@@ -40,6 +41,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // Following any link closes the drawer; so does leaving the narrow layout.
   useWhenChanged([path, narrow], () => setDrawerOpen(false));
   const entering = useEntering(path);
+  // The Dashboard and Discover have the large box in the page; Settings searches its own pages.
+  const compactSearch = path !== "/" && !path.startsWith("/discover") && !path.startsWith("/settings");
   const location = useRouterState({ select: (state) => state.location });
   useEffect(() => rememberOutside({ path: location.pathname, search: location.search as Record<string, unknown> }), [location]);
   return (
@@ -50,7 +53,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="backdrop flex min-h-0 min-w-0 flex-1 flex-col" data-enter={entering || undefined}>
           <header
             data-region="header"
-            className="flex shrink-0 items-center justify-end gap-3 border-b border-border-subtle bg-header px-4 py-2"
+            className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-b border-border-subtle bg-header px-4 py-2"
           >
             {narrow && (
               <button
@@ -62,17 +65,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <Menu aria-hidden className="size-5" />
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setOverlay("palette")}
-              aria-keyshortcuts="Control+K /"
-              className="flex w-72 min-w-0 shrink items-center gap-2 rounded-md border border-border-subtle bg-canvas px-2.5 py-1.5 text-left text-sm text-ink-muted
-                         hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              <Search aria-hidden className="size-3.5 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{t("palette.trigger")}</span>
-              <kbd aria-hidden className="max-sm:hidden rounded border border-border-subtle px-1.5 text-[0.6875rem] leading-4">{t("shell.ctrlK")}</kbd>
-            </button>
+            {compactSearch && (
+              <div className="mr-auto flex min-w-0 flex-1 max-md:order-last max-md:basis-full">
+                <SearchBox />
+              </div>
+            )}
             <NotificationBell />
             <UserMenu />
           </header>
@@ -101,6 +98,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <Toaster />
       <GlobalShortcuts />
       <CommandPalette />
+      <AddHost />
       <ShortcutsHelp />
       <ErrorBoundary name={t("shell.thePlayer")}><PlayerDock /></ErrorBoundary>
       {showFooter && <ErrorBoundary name={t("shell.theStatusBar")}><StatusBar /></ErrorBoundary>}

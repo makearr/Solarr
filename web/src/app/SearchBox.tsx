@@ -1,252 +1,250 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { Plus, Search } from "lucide-react";
-import { t, type MessageKey } from "@/lib/i18n";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Plus, Search, X } from "lucide-react";
 
-import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
-
-import { isSearchShortcut } from "@/lib/searchShortcut";
+import { albumStatusLabel } from "@/lib/albumStatus";
+import { t, type MessageKey } from "@/lib/i18n";
 import { useLibraryLabel } from "@/lib/libraryLabel";
-import { useMediaTypes } from "@/lib/useMediaTypes";
 import { mediaTypeName } from "@/lib/mediaTypeIcon";
+import { setOverlay } from "@/lib/overlays";
+import { remoteImage } from "@/lib/remoteImage";
 import { useLibraries } from "@/lib/resources";
+import { onSearchFocus, requestAdd } from "@/lib/searchEvents";
+import { chipStyle } from "@/ui/ChipLinks";
+import { Image } from "@/ui/Image";
 
 import { CoverArt } from "./CoverArt";
-import { useDebouncedValue } from "./useDebouncedValue";
+import { useSearch, type AddCandidate, type NewResults } from "./useSearch";
 
 type SearchResult = components["schemas"]["SearchResult"];
-type AddCandidate = components["schemas"]["AddCandidate"];
-type Library = components["schemas"]["Library"];
+type Person = components["schemas"]["PersonEntry"];
+const PREVIEW_PER_TYPE = 3;
 
-const NEW_PER_KIND = 5;
+type Scope = "all" | "new" | "own";
 
-// Mirrors library.ErrQueryTooShort's floor (section 21.5), so a one-character keystroke
-// never fires a request the server would just reject.
-const MINIMUM_QUERY_LENGTH = 2;
-const DEBOUNCE_MS = 250;
+const SCOPES: readonly { key: Scope; label: MessageKey }[] = [
+  { key: "all", label: "searchBox.everything" },
+  { key: "new", label: "searchBox.newToAdd" },
+  { key: "own", label: "searchBox.inMyLibraries" },
+];
 
-/** Type-ahead over the whole library (section 21.1), category-filtered
- *  server-side (ADR-27). "hero" is the dashboard's own large field; "header"
- *  the compact one in the status bar. A result links to its work -- it used
- *  not to, from a comment that outlived the /works/$id page it predates. */
-export function SearchBox({ variant = "header" }: { variant?: "header" | "hero" }) {
+/** One thing the arrows can reach. */
+type Option =
+  | { kind: "new"; id: string; result: AddCandidate; group: NewResults }
+  | { kind: "work"; id: string; result: SearchResult }
+  | { kind: "person"; id: string; person: Person };
+
+/** Find something new to add, or something in the libraries (section 21.1). "large" is the box of the Dashboard and
+ *  Discover, "compact" the header's on every other page. */
+export function SearchBox({ variant = "compact" }: { variant?: "compact" | "large" }) {
+  const navigate = useNavigate();
   const libraryLabel = useLibraryLabel();
-  const [query, setQuery] = useState("");
+  const libraries = useLibraries().data ?? [];
+  const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
+  const [scope, setScope] = useState<Scope>("all");
+  const [type, setType] = useState<string>();
+  const [libraryId, setLibraryId] = useState<number>();
+  const [at, setAt] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
-  const hero = variant === "hero";
+  const listId = useId();
+  const large = variant === "large";
+  const { query, searchable, works, people, targets, fresh } = useSearch(text, { mediaType: type, libraryId });
+  const narrowed = libraries.find((library) => library.id === libraryId);
 
-  // "/" focuses the header box from anywhere, as in GitHub or Lidarr's own search (asked 2026-09-19).
-  useEffect(() => {
-    if (hero) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (!isSearchShortcut(event)) return;
-      event.preventDefault();
-      input.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [hero]);
-  const debounced = useDebouncedValue(query.trimStart(), DEBOUNCE_MS);
-  const searchable = debounced.trim().length >= MINIMUM_QUERY_LENGTH;
-
-  const results = useQuery({
-    queryKey: ["search", debounced],
-    queryFn: ({ signal }) => ok(api.GET("/search", {
-      signal,
-      params: { query: { q: debounced, limit: 20 } },
-    })),
-    enabled: searchable,
-    staleTime: 30_000,
-  });
-
-  // Artists in the library too, not only album titles (found 2026-09-30: "Pendulum" matched nothing).
-  const artists = useQuery({
-    queryKey: ["search-artists", debounced],
-    queryFn: async ({ signal }) => {
-      const { data, error } = await api.GET("/people", { signal, params: { query: { q: debounced, limit: 5 } } });
-      if (error) throw error;
-      return data.items;
-    },
-    enabled: searchable,
-    staleTime: 30_000,
-  });
-
-  // Beyond the library (asked 2026-09-30, ADR-56's global half): artists and albums not in it yet,
-  // searched in a library the person may add to; with several, they choose which.
-  const libraries = useLibraries();
-  const mediaTypes = useMediaTypes();
-  const kindsOf = (library: Library) => mediaTypes.find((info) => info.key === library.media_type)?.add_kinds ?? [];
-  const addable = (libraries.data ?? []).filter(
-    (library: Library) => kindsOf(library).length > 0 && library.permission !== "read",
+  useEffect(
+    () =>
+      onSearchFocus((id) => {
+        setLibraryId(id);
+        setType(undefined);
+        input.current?.focus();
+        input.current?.scrollIntoView?.({ block: "nearest" });
+      }),
+    [],
   );
-  const [chosenLibrary, setChosenLibrary] = useState<number | undefined>();
-  const destination = addable.find((library) => library.id === chosenLibrary) ?? addable[0];
-  const discovered = useQuery({
-    queryKey: ["search-new", destination?.id, debounced],
-    queryFn: async () => {
-      const found = await Promise.all(
-        kindsOf(destination!).map((kind) =>
-          ok(api.GET("/works/lookup", { params: { query: { category_id: destination!.id, q: debounced, kind: kind.key, limit: NEW_PER_KIND } } })),
-        ),
-      );
-      // What the library already has is listed above it, not offered again (found 2026-09-30).
-      return found.flat().filter((result) => result.library_id == null);
-    },
-    enabled: searchable && destination !== undefined,
-    staleTime: 60_000,
-  });
 
   const open = focused && searchable;
+  const showNew = scope !== "own";
+  const showOwn = scope !== "new";
+  // With several types at once each shows its first few, so none is pushed out of sight.
+  const preview = fresh.length > 1 ? PREVIEW_PER_TYPE : Infinity;
+  const groups = fresh.map((group) => ({ ...group, shown: group.results.slice(0, preview), hidden: Math.max(0, group.results.length - preview) }));
+  const options: Option[] = [
+    ...(showNew ? groups.flatMap((group) => group.shown.map((result): Option => ({ kind: "new", id: `n-${group.library.id}-${result.kind}-${result.external_id}`, result, group }))) : []),
+    ...(showOwn ? (people.data ?? []).map((person): Option => ({ kind: "person", id: `p-${person.id}`, person })) : []),
+    ...(showOwn ? (works.data ?? []).map((result): Option => ({ kind: "work", id: `w-${result.work.id}`, result })) : []),
+  ];
+  const chosen = at >= 0 && at < options.length ? options[at] : undefined;
+
+  const close = () => {
+    setFocused(false);
+    input.current?.blur();
+  };
+  const take = (option: Option) => {
+    close();
+    if (option.kind === "new") {
+      if (!option.result.refusal) requestAdd({ candidate: option.result, categoryId: option.group.library.id });
+    } else if (option.kind === "work") void navigate({ to: "/works/$id", params: { id: String(option.result.work.id) } });
+    else void navigate({ to: "/people/$id", params: { id: String(option.person.id) } });
+  };
+  const rowStyle = (id: string) => `flex w-full items-center gap-3 px-3 py-1.5 text-left ${chosen?.id === id ? "bg-active text-active-ink" : "hover:bg-raised"}`;
+  const nothingOwn = works.data?.length === 0 && people.data?.length === 0;
+  const nothingNew = fresh.every((group) => !group.loading && !group.failed && group.results.length === 0);
 
   return (
-    <div className={`relative ${hero ? "w-full" : "w-72"}`}>
-      <Search
-        aria-hidden
-        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-ink-muted ${
-          hero ? "left-3.5 size-5" : "left-2.5 size-3.5"
+    <div className={`relative w-full ${large ? "max-w-[820px]" : "max-w-[720px]"}`}>
+      <div
+        className={`flex items-center gap-2.5 border border-accent/50 bg-surface focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/20 ${
+          large ? "h-14 rounded-[17px] pr-2 pl-4" : "h-[38px] rounded-xl pr-1.5 pl-3 max-md:h-[46px]"
         }`}
-      />
-      <input
-        ref={input}
-        type="search"
-        aria-keyshortcuts={hero ? undefined : "/"}
-        value={query}
-        placeholder={t("searchBox.searchTheLibrary")}
-        onChange={(event) => setQuery(event.target.value)}
-        onFocus={() => setFocused(true)}
-        // A click on a result would otherwise blur the field and unmount the
-        // list before the link ever fires.
-        onBlur={() => window.setTimeout(() => setFocused(false), 120)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            setQuery("");
-            event.currentTarget.blur();
-          }
-        }}
-        className={`w-full rounded-md border border-border-subtle bg-canvas placeholder:text-ink-muted
-                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                      hero ? "py-3 pr-3 pl-11 text-base" : "py-1.5 pr-2 pl-8 text-sm"
-                    }`}
-      />
-
-      {!hero && !focused && query === "" && (
-        <kbd
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-border-subtle
-                     px-1.5 text-[0.6875rem] leading-4 text-ink-muted"
-        >
-          /
-        </kbd>
-      )}
+      >
+        <Search aria-hidden className={`shrink-0 text-accent ${large ? "size-[22px]" : "size-4"}`} />
+        <input
+          ref={input}
+          type="search"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-activedescendant={chosen ? `${listId}-${chosen.id}` : undefined}
+          aria-keyshortcuts="/"
+          aria-label={t("searchBox.placeholder")}
+          value={text}
+          placeholder={t("searchBox.placeholder")}
+          onChange={(event) => {
+            setText(event.target.value);
+            setFocused(true);
+            setAt(-1);
+          }}
+          onFocus={() => setFocused(true)}
+          onBlur={() => window.setTimeout(() => setFocused(document.activeElement === input.current), 120)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              const step = event.key === "ArrowDown" ? 1 : -1;
+              setAt(Math.max(-1, Math.min(at + step, options.length - 1)));
+            } else if (event.key === "Enter" && open && chosen) {
+              event.preventDefault();
+              take(chosen);
+            } else if (event.key === "Escape") {
+              setText("");
+              setLibraryId(undefined);
+              event.currentTarget.blur();
+            }
+          }}
+          className={`min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-muted ${large ? "text-base" : "text-sm max-md:text-base"}`}
+        />
+        {narrowed && (
+          <button type="button" onClick={() => setLibraryId(undefined)} title={t("searchBox.allLibraries")} className={`flex shrink-0 items-center gap-1 ${chipStyle(true)}`}>
+            {libraryLabel(narrowed)}
+            <X aria-hidden className="size-3" />
+          </button>
+        )}
+        <button type="button" onClick={() => setOverlay("palette")} aria-keyshortcuts="Control+K" title={t("palette.trigger")} className="shrink-0 rounded border border-border-subtle px-1.5 text-[0.6875rem] leading-5 text-ink-muted hover:text-ink max-md:hidden">
+          {t("shell.ctrlK")}
+        </button>
+      </div>
 
       {open && (
-        <ul
-          className="absolute top-full left-0 z-10 mt-1 max-h-80 w-full overflow-y-auto
-                     rounded-md border border-border-subtle bg-surface text-sm shadow-lg"
-        >
-          {results.isLoading && <li className="px-3 py-2 text-ink-muted">{t("identifyAs.searching")}</li>}
-          {results.error != null && <li className="px-3 py-2 text-danger">{t("searchBox.theSearchCouldNot")}</li>}
-          {results.data?.length === 0 && artists.data?.length === 0 && (
-            <li className="px-3 py-2 text-ink-muted">{t("searchBox.noMatchesInYour")}</li>
-          )}
-          {artists.data?.map((person) => (
-            <li key={`person-${person.id}`} className="border-b border-border-subtle last:border-b-0">
-              <Link
-                to="/people/$id"
-                params={{ id: String(person.id) }}
-                className="flex items-center gap-2 px-3 py-1.5 hover:bg-canvas
-                           focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-              >
-                <CoverArt subject="people" workId={person.id} title={person.name} size="thumb" className="size-7 shrink-0 rounded-full object-cover" />
-                <span className="truncate font-medium">{person.name}</span>
-                <span className="ml-auto shrink-0 text-ink-muted">{t("identificationCandidates.artist")}</span>
-              </Link>
-            </li>
-          ))}
-          {results.data?.map((result) => <ResultRow key={result.work.id} result={result} />)}
-          {destination && (
-            <li className="flex items-center gap-2 border-t border-border-subtle bg-canvas px-3 py-1.5 text-xs text-ink-muted">
-              <span className="flex-1">{t("searchBox.notInYourLibrary")}</span>
-              {addable.length > 1 && (
-                <select
-                  aria-label={t("searchBox.addToWhichLibrary")}
-                  value={destination.id}
-                  onMouseDown={(event) => event.stopPropagation()}
-                  onChange={(event) => setChosenLibrary(Number(event.target.value))}
-                  className="rounded border border-border-subtle bg-canvas px-1 py-0.5"
-                >
-                  {addable.map((library) => (
-                    <option key={library.id} value={library.id}>
-                      {libraryLabel(library)}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </li>
-          )}
-          {destination && discovered.isLoading && <li className="px-3 py-2 text-ink-muted">{t("searchBox.searchingTheMetadataSources")}</li>}
-          {destination && discovered.error != null && (
-            <li className="px-3 py-2 text-danger">{t("searchBox.theMetadataSourcesCould")}</li>
-          )}
-          {destination && discovered.data?.length === 0 && <li className="px-3 py-2 text-ink-muted">{t("searchBox.nothingNewFound")}</li>}
-          {destination &&
-            discovered.data?.map((result) => (
-              <NewResultRow
-                key={`${result.kind}-${result.external_id}`}
-                result={result}
-                kindLabel={kindsOf(destination).find((kind) => kind.key === result.kind)?.label ?? result.kind}
-                libraryId={destination.id}
-                query={debounced}
-              />
+        // Keeps the box focused while chips and rows are clicked.
+        <div onMouseDown={(event) => event.preventDefault()} className="absolute inset-x-0 top-full z-30 mt-2 max-h-[min(680px,75vh)] overflow-y-auto rounded-[14px] border border-border-subtle bg-surface pb-1.5 text-left text-sm shadow-lg">
+          <div className="flex flex-wrap items-center gap-1.5 px-3 py-2.5">
+            {SCOPES.map((entry) => (
+              <button key={entry.key} type="button" aria-pressed={scope === entry.key} onClick={() => setScope(entry.key)} className={chipStyle(scope === entry.key)}>
+                {t(entry.label)}
+              </button>
             ))}
-        </ul>
+            {showNew && targets.length > 1 && (
+              <span role="group" aria-label={t("importLists.form.type")} className="ml-auto flex flex-wrap gap-1.5">
+                {targets.map(({ info }) => (
+                  <button key={info.key} type="button" aria-pressed={type === info.key} onClick={() => setType(type === info.key ? undefined : info.key)} className={chipStyle(type === info.key)}>
+                    {mediaTypeName(info.key)}
+                  </button>
+                ))}
+              </span>
+            )}
+          </div>
+          <ul id={listId} role="listbox" aria-label={t("searchBox.results")}>
+            {showNew && targets.length > 0 && (
+              <>
+                <li role="presentation" className="px-3.5 pt-1.5 pb-1 text-xs text-ink-muted">{t("searchBox.newToAdd")}</li>
+                {groups.map((group) => (
+                  <li key={group.info.key} role="presentation">
+                    {group.loading && <p className="px-3.5 py-1 text-ink-muted">{t("searchBox.searchingType", { type: mediaTypeName(group.info.key) })}</p>}
+                    <ul role="presentation">
+                      {group.shown.map((result) => {
+                        const id = `n-${group.library.id}-${result.kind}-${result.external_id}`;
+                        const option: Option = { kind: "new", id, result, group };
+                        const kindLabel = group.info.add_kinds.find((kind) => kind.key === result.kind)?.label ?? result.kind;
+                        return (
+                          <li key={id} id={`${listId}-${id}`} role="option" aria-selected={chosen?.id === id} className={rowStyle(id)} onClick={() => take(option)}>
+                            <span className="w-9 shrink-0">
+                              <Image shape={group.info.work_image === "poster" ? "poster" : "cover"} title={result.title} src={result.poster_url ? remoteImage(result.poster_url, "thumb") : undefined} />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-medium">{result.title}</span>
+                              <span className="block truncate text-xs text-ink-muted">{[kindLabel, result.subtitle, result.year].filter(Boolean).join(" · ")}</span>
+                            </span>
+                            <span className="shrink-0 text-xs text-ink-muted max-md:hidden">{t("searchBox.toLibrary", { library: libraryLabel(group.library) })}</span>
+                            {result.refusal ? (
+                              <span className="shrink-0 text-xs text-warn">{t(`add.refusal.${result.refusal}` as MessageKey)}</span>
+                            ) : (
+                              <span className="flex shrink-0 items-center gap-1 rounded-lg bg-accent-fill px-2.5 py-1 text-xs text-accent-ink">
+                                <Plus aria-hidden className="size-3.5" />
+                                {group.library.permission === "request" ? t("searchBox.request") : t("coverage.addRange")}
+                              </span>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    {group.failed && <p className="px-3.5 py-1 text-danger">{t("searchBox.typeFailed", { type: mediaTypeName(group.info.key) })}</p>}
+                    {group.hidden > 0 && (
+                      <button type="button" onClick={() => setType(group.info.key)} className="px-3.5 py-1 text-xs text-accent hover:underline">
+                        {t("searchBox.moreOfType", { count: group.hidden, type: mediaTypeName(group.info.key) })}
+                      </button>
+                    )}
+                  </li>
+                ))}
+                {nothingNew && <li role="presentation" className="px-3.5 py-1 text-ink-muted">{t("searchBox.nothingNewFound")}</li>}
+              </>
+            )}
+            {showOwn && (
+              <>
+                <li role="presentation" className="px-3.5 pt-2 pb-1 text-xs text-ink-muted">{t("searchBox.inMyLibraries")}</li>
+                {works.isLoading && <li role="presentation" className="px-3.5 py-1 text-ink-muted">{t("identifyAs.searching")}</li>}
+                {works.error != null && <li role="presentation" className="px-3.5 py-1 text-danger">{t("searchBox.theSearchCouldNot")}</li>}
+                {nothingOwn && <li role="presentation" className="px-3.5 py-1 text-ink-muted">{t("searchBox.noMatchesInYour")}</li>}
+                {people.data?.map((person) => (
+                  <li key={`p-${person.id}`} id={`${listId}-p-${person.id}`} role="option" aria-selected={chosen?.id === `p-${person.id}`}>
+                    <Link to="/people/$id" params={{ id: String(person.id) }} onClick={close} className={rowStyle(`p-${person.id}`)}>
+                      <CoverArt subject="people" workId={person.id} title={person.name} size="thumb" className="size-9 shrink-0 rounded-full object-cover" />
+                      <span className="min-w-0 flex-1 truncate font-medium">{person.name}</span>
+                    </Link>
+                  </li>
+                ))}
+                {works.data?.map(({ work }) => (
+                  <li key={`w-${work.id}`} id={`${listId}-w-${work.id}`} role="option" aria-selected={chosen?.id === `w-${work.id}`}>
+                    <Link to="/works/$id" params={{ id: String(work.id) }} onClick={close} className={rowStyle(`w-${work.id}`)}>
+                      <CoverArt workId={work.id} title={work.title} size="thumb" className="size-9 shrink-0 rounded object-cover" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{work.title}</span>
+                        <span className="block truncate text-xs text-ink-muted">{[mediaTypeName(work.media_type), work.artist, work.year].filter(Boolean).join(" · ")}</span>
+                      </span>
+                      {work.status && <span className="shrink-0 rounded-full border border-border-subtle px-2 py-px text-xs">{albumStatusLabel(work.status)}</span>}
+                    </Link>
+                  </li>
+                ))}
+              </>
+            )}
+          </ul>
+          {showNew && targets.length > 0 && query !== "" && (
+            <Link to="/add" search={{ q: query.trim() }} onClick={close} className="block px-3.5 py-1.5 text-xs text-accent hover:underline">
+              {t("searchBox.moreResults")}
+            </Link>
+          )}
+        </div>
       )}
     </div>
-  );
-}
-
-function ResultRow({ result }: { result: SearchResult }) {
-  const { work } = result;
-  return (
-    <li className="border-b border-border-subtle last:border-b-0">
-      <Link
-        to="/works/$id"
-        params={{ id: String(work.id) }}
-        className="flex items-center gap-2 px-3 py-1.5 hover:bg-canvas
-                   focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-      >
-        <CoverArt workId={work.id} title={work.title} size="thumb" className="size-7 shrink-0 rounded object-cover" />
-        <span className="truncate font-medium">{work.title}</span>
-        <span className="ml-auto shrink-0 text-ink-muted">
-          {mediaTypeName(work.media_type)}
-          {work.year ? ` · ${work.year}` : ""}
-        </span>
-      </Link>
-    </li>
-  );
-}
-
-/** Something to add: opens the library's Discover with the search filled in, where the add options live. */
-function NewResultRow({ result, kindLabel, libraryId, query }: { result: AddCandidate; kindLabel: string; libraryId: number; query: string }) {
-  return (
-    <li className="border-b border-border-subtle last:border-b-0">
-      <Link
-        to="/library/$categoryId/discover"
-        params={{ categoryId: String(libraryId) }}
-        search={{ q: query, kind: result.kind }}
-        className="flex items-center gap-2 px-3 py-1.5 hover:bg-canvas
-                   focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-      >
-        <span className="flex size-7 shrink-0 items-center justify-center rounded border border-dashed border-border-subtle text-ink-muted">
-          <Plus aria-hidden className="size-3.5" />
-        </span>
-        <span className="truncate font-medium">{result.title}</span>
-        <span className="truncate text-ink-muted">{[result.subtitle, result.year].filter(Boolean).join(" · ")}</span>
-        <span className="ml-auto shrink-0 text-xs text-ink-muted">{kindLabel} · {result.refusal ? t(`add.refusal.${result.refusal}` as MessageKey) : t("coverage.addRange")}</span>
-      </Link>
-    </li>
   );
 }

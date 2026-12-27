@@ -190,7 +190,9 @@ export function Dashboard() {
       <div className="mx-auto flex max-w-5xl flex-col gap-8 p-6">
         <h1 className="sr-only">{t("dashboard.title")}</h1>
         <section className="flex flex-col gap-3">
-          <SearchBox variant="hero" />
+          <div className="flex justify-center">
+            <SearchBox variant="large" />
+          </div>
           <div className="flex flex-wrap gap-2">
             {firstLibrary && (
               <Link

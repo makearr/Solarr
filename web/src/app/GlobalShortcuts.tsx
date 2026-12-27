@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
 import { useLibraryTree } from "@/lib/resources";
+import { focusSearch } from "@/lib/searchEvents";
 import { setOverlay } from "@/lib/overlays";
 import { GO_TARGETS, isTyping, neighbour, SEQUENCE_MS } from "@/lib/shortcuts";
 
@@ -9,7 +10,7 @@ import { defaultLevelKey } from "./Sidebar";
 
 const ROWS = 'main [role="row"][aria-selected], main [role="button"][aria-pressed]';
 
-/** The keyboard layer: Ctrl+K or "/" opens the palette, "?" the shortcut list, "g" then d, l or s goes to the Dashboard, the first library
+/** The keyboard layer: Ctrl+K opens the palette and "/" the search box, "?" the shortcut list, "g" then d, l or s goes to the Dashboard, the first library
  *  or Settings, and j / k / Enter walk the rows of a list. Renders nothing. */
 export function GlobalShortcuts() {
   const navigate = useNavigate();
@@ -41,7 +42,7 @@ export function GlobalShortcuts() {
       if (event.key === "g") pendingGo.current = Date.now();
       else if (event.key === "/") {
         event.preventDefault();
-        setOverlay("palette");
+        if (!focusSearch()) setOverlay("palette");
       } else if (event.key === "?") setOverlay("shortcuts");
       else if (event.key === "j" || event.key === "k") {
         const rows = [...document.querySelectorAll<HTMLElement>(ROWS)];
