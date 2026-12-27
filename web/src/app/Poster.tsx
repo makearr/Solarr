@@ -59,7 +59,7 @@ export function Poster({
   const shape = round ? "rounded-full" : "rounded-lg";
   const body = (
     <>
-      <span className="relative block">
+      <span data-poster className="relative block">
         {imageSrc ? (
           <img
             src={imageSrc}

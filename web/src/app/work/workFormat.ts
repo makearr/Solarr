@@ -2,6 +2,7 @@ import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 import type { ChipTone } from "@/ui/Chip";
 import { formatBytes } from "@/lib/format";
+import type { MediaTypeInfo } from "@/lib/useMediaTypes";
 
 type Part = components["schemas"]["WorkPart"];
 type PartFile = components["schemas"]["PartFile"];
@@ -140,4 +141,20 @@ export function isOnlyInCatalogue(ids: readonly ExternalID[]): boolean {
 /** A work known only by its own tags or folder carries nothing but local ids (D6). */
 export function isUnverified(ids: readonly ExternalID[]): boolean {
   return ids.length > 0 && ids.every((id) => id.provider.startsWith("local:"));
+}
+
+/** The header's facts: year, then the type's own facets in its order (choices by their labels), genres apart. */
+export function headerFacts(work: components["schemas"]["WorkDetail"], info: MediaTypeInfo | undefined): string[] {
+  const facts: string[] = [];
+  for (const facet of info?.facets ?? []) {
+    if (facet.key === "genre" || facet.key === "numbering_disagrees" || facet.entity !== "work") continue;
+    const values = work.facets?.[facet.key] ?? [];
+    for (const value of values) {
+      if (!value || value === "0") continue;
+      if (facet.kind === "duration") facts.push(formatMinutes(Number(value)));
+      else facts.push(facet.choices?.find((choice) => choice.key === value)?.label ?? value);
+    }
+  }
+  if (facts.length === 0 && work.year) facts.push(String(work.year));
+  return facts;
 }

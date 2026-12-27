@@ -1,6 +1,6 @@
 import type { operations } from "@/api/schema";
 import { statusFilter } from "@/lib/statusPresets";
-import { whereWithTitle } from "@/list/customFilter";
+import { parseWhere, toWhere, whereWithTitle } from "@/list/customFilter";
 import type { ListQuery } from "@/list/query";
 import type { SelectionRequest } from "@/list/selection";
 
@@ -17,6 +17,11 @@ function watchedFilter(value: string | undefined): "yes" | "no" | "in_progress" 
 }
 
 /** What narrows a works list, for the list and for the selection made in it: a filter only one of them sent would change works not shown. */
+/** The custom filter with the Monitored chip's condition added; status has no preset for it. */
+function withMonitored(where: string | undefined): string {
+  return toWhere([...parseWhere(where), { field: "monitored", op: "is", value: "true" }]);
+}
+
 export function worksFilter(filters: Readonly<Record<string, string>>) {
   const wholeLibrary = filters.whole_library === "1";
   // Only the All list has type chips.
@@ -24,7 +29,8 @@ export function worksFilter(filters: Readonly<Record<string, string>>) {
   const section = type.startsWith(SECTION_PREFIX);
   return {
     fresh: filters.fresh === "1" || undefined,
-    where: whereWithTitle(filters.where, filters.q),
+    where: whereWithTitle(filters.show === "monitored" ? withMonitored(filters.where) : filters.where, filters.q),
+    cutoff_unmet: filters.show === "upgrade" || undefined,
     tags: filters.tags || undefined,
     person_id: filters.person ? Number(filters.person) : undefined,
     favorite: filters.favorite === "only" || undefined,

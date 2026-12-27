@@ -10,6 +10,8 @@ export interface GridMetrics {
   cellWidth: number;
 }
 
+const TWO_ACROSS_MIN = 140;
+
 /** Measures `ref` and works out how many posters of at least `minWidth` fit
  *  across it, with `gap` between them and `padding` either side. Remeasured
  *  as the element resizes. */
@@ -28,7 +30,9 @@ export function useGridMetrics(
 
     const measure = (outerWidth: number) => {
       const available = Math.max(0, outerWidth - padding * 2);
-      const columns = Math.max(1, Math.floor((available + gap) / (wanted + gap)));
+      const fit = Math.max(1, Math.floor((available + gap) / (wanted + gap)));
+      // A phone shows two covers across, where one would fill the screen.
+      const columns = fit === 1 && (available - gap) / 2 >= TWO_ACROSS_MIN ? 2 : fit;
       const cellWidth = Math.max(1, (available - gap * (columns - 1)) / columns);
       setMetrics((current) =>
         current.columns === columns && Math.abs(current.cellWidth - cellWidth) < 1

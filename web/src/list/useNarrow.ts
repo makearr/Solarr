@@ -7,7 +7,7 @@ export const NARROW = 768;
 export const SIDEBAR_COLLAPSE = 1024;
 
 /** Tracks whether the viewport is at or below a max-width breakpoint. */
-function useBelow(px: number): boolean {
+export function useBelow(px: number): boolean {
   const [below, setBelow] = useState(() => matches(px));
 
   useEffect(() => {

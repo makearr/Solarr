@@ -1,7 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, Filter, Plus, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
 
 import { usePreference } from "@/lib/usePreference";
@@ -23,6 +23,9 @@ interface Props {
   watched?: { value: string; onChange: (value: string) => void };
   /** `quick` is the saved filter's quick filters (empty for Everything) when the list passed its own. */
   onChange: (where: string, quick?: Record<string, string>) => void;
+  /** The list's own menu items, below the saved filters. */
+  extra?: ReactNode;
+  extraActive?: boolean;
 }
 
 const blankCondition = (fields: readonly FilterField[]): Condition => {
@@ -31,7 +34,7 @@ const blankCondition = (fields: readonly FilterField[]): Condition => {
 };
 
 /** Sonarr's Filter menu: all, the filters a person saved, and a builder for a new one. */
-export function CustomFilterMenu({ fields, storageKey, where, quick, watched, onChange }: Props) {
+export function CustomFilterMenu({ fields, storageKey, where, quick, watched, onChange, extra, extraActive = false }: Props) {
   const [saved, setSaved] = usePreference<SavedFilter[]>(`filters.${storageKey}`, []);
   const [editing, setEditing] = useState<SavedFilter | "new" | null>(null);
   const active = parseWhere(where);
@@ -53,7 +56,7 @@ export function CustomFilterMenu({ fields, storageKey, where, quick, watched, on
     <>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger
-          className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1 text-xs ${where === "" && !hasQuick ? "border-border-subtle text-ink-muted hover:text-ink" : "border-accent text-ink"}`}
+          className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1 text-xs ${where === "" && !hasQuick && !extraActive ? "border-border-subtle text-ink-muted hover:text-ink" : "border-accent text-ink"}`}
         >
           <Filter aria-hidden className="size-3.5" />
           {label}
@@ -79,6 +82,7 @@ export function CustomFilterMenu({ fields, storageKey, where, quick, watched, on
                 </span>
               </DropdownMenu.Item>
             ))}
+            {extra}
             {watched && (
               <>
                 <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />

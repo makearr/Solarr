@@ -1,6 +1,8 @@
 import { useDensityScale } from "@/lib/density";
 import { useMemo, useRef, useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Check, Ellipsis, PanelRight } from "lucide-react";
 import { useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 
 import { showToast } from "@/lib/toast";
@@ -28,7 +30,8 @@ import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { useConfirm } from "@/ui/useConfirm";
 import { EmptyState } from "@/ui/EmptyState";
 import { Image } from "@/ui/Image";
-import { Toolbar, ToolbarAdd, ToolbarFavorites, ToolbarSearch, ToolbarSort } from "@/ui/Toolbar";
+import { chipStyle } from "@/ui/ChipLinks";
+import { Toolbar, ToolbarAdd, ToolbarSearch, ToolbarSort } from "@/ui/Toolbar";
 
 import { CustomFilterMenu } from "../CustomFilterMenu";
 import { CHECK_CHOICES, STATUS_CHOICES } from "../filterFields";
@@ -36,9 +39,12 @@ import {
   DEFAULT_POSTER_OPTIONS, IndexPoster, IndexViewToggle, OVERVIEW_ROW_HEIGHT, OverviewList, POSTER_GAP, POSTER_PADDING,
   POSTER_WIDTHS, PosterOptionsMenu, RowActions, posterRowHeight, workEntry, type IndexView, type PosterOptions,
 } from "../IndexViews";
-import { STATUS_PRESETS } from "@/lib/statusPresets";
+import { STATUS_PRESETS, type StatusPreset } from "@/lib/statusPresets";
 import { TagChips } from "../TagChips";
 import { WatchBadge } from "../WatchBadge";
+import { currentOutline } from "./panelSelection";
+import { usePanelSelection } from "./usePanelSelection";
+import { WorkPanel } from "./WorkPanel";
 import { PersonFilter } from "../PersonFilter";
 import { BulkEditWork } from "./EditWork";
 import { LibraryMoveDialog } from "./LibraryMoveDialog";
@@ -51,7 +57,16 @@ import { CatalogueBadge } from "./CatalogueBadge";
 type Work = components["schemas"]["Work"];
 
 // Filters that ride in the URL; the library is the route's own.
-const FILTER_KEYS: readonly string[] = ["fresh", "q", "where", "from", "tags", "person", "above_rating", "own_profile", "favorite", "watched", "status", "type"];
+const FILTER_KEYS: readonly string[] = ["fresh", "q", "where", "from", "tags", "person", "above_rating", "own_profile", "favorite", "watched", "status", "show", "type"];
+// The toolbar's chips: each a status preset or a narrowing of its own.
+const STATUS_CHIPS = [
+  { label: "workIndex.chip.all", status: "", show: "" },
+  { label: "workIndex.chip.monitored", status: "", show: "monitored" },
+  { label: "workIndex.status.missing", status: "missing", show: "" },
+  { label: "workIndex.chip.upgrade", status: "", show: "upgrade" },
+  { label: "workIndex.status.unmonitored", status: "unmonitored", show: "" },
+] as const;
+
 const CARD_HEIGHT = 68;
 const TABLE_ROW_HEIGHT = 44;
 const GROUP_HEADER_HEIGHT = 44;
@@ -214,107 +229,159 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
   const columns = useMemo(() => buildColumns(info, categoryId, new Set(hidden), libraryKind), [info, categoryId, hidden, libraryKind]);
   const choosable = useMemo(() => buildColumns(info, categoryId, new Set(), libraryKind).filter((column) => column.header !== ""), [info, categoryId, libraryKind]);
   // The A-Z jump is for the orderings by name, ascending: it starts the list at the letter.
+  const filters = routeView.query.filters;
+  const [panelOn, setPanelOn] = usePreference("ui.detail_panel", true);
+  const { selected, select, onAreaClick } = usePanelSelection({ enabled: panelOn && !narrow, list });
+  const [more, setMore] = useState(false);
   const jumpable = (sort === "title" || sort === "artist") && routeView.query.direction !== "desc";
   const setQuery = (next: Partial<ViewState["query"]>) => routeView.setQuery({ ...routeView.query, ...next });
   const setFilter = (key: string, value: string) => setQuery({ filters: { ...routeView.query.filters, [key]: value } });
 
-  return (
-    <div ref={frameRef} className="flex h-full flex-col">
-      <Toolbar title={levelLabel}>
-        <Button
-          variant={routeView.query.filters.fresh === "1" ? "primary" : "secondary"}
-          aria-pressed={routeView.query.filters.fresh === "1"}
-          title={t("workIndex.outWithinTheLast")}
-          onClick={() => setFilter("fresh", routeView.query.filters.fresh === "1" ? "" : "1")}
-        >
-          {t("workIndex.freshlyAdded")}
-        </Button>
-        <ToolbarFavorites active={routeView.query.filters.favorite === "only"} onChange={(active) => setFilter("favorite", active ? "only" : "")} />
-        <select
-          aria-label={t("workIndex.statusFilter")}
-          value={routeView.query.filters.status ?? ""}
-          onChange={(event) => setFilter("status", event.target.value)}
-          className="rounded-md border border-border-subtle bg-surface px-2 py-1 text-sm"
-        >
-          <option value="">{t("workIndex.status.any")}</option>
-          {STATUS_PRESETS.map((preset) => (
-            <option key={preset} value={preset}>
-              {t(`workIndex.status.${preset}`)}
-            </option>
-          ))}
-        </select>
-        <ToolbarSearch value={routeView.query.filters.q ?? ""} onChange={(value) => setFilter("q", value)} placeholder={t("workIndex.titleContains")} label={t("workIndex.filterByTitle", { works: words.works ?? "" })} />
-        {library?.rating_limit?.max_age != null && (
-          <Button
-            variant={String(routeView.query.filters.above_rating) === "1" ? "primary" : "secondary"}
-            aria-pressed={String(routeView.query.filters.above_rating) === "1"}
-            title={t("workIndex.aboveThisLibrarySMaximum")}
-            onClick={() => setFilter("above_rating", String(routeView.query.filters.above_rating) === "1" ? "" : "1")}
-          >
-            {t("workIndex.aboveRating")}
-          </Button>
-        )}
-        <Button
-          variant={String(routeView.query.filters.own_profile) === "1" ? "primary" : "secondary"}
-          aria-pressed={String(routeView.query.filters.own_profile) === "1"}
-          title={t("work.filter.ownProfile.hint")}
-          onClick={() => setFilter("own_profile", String(routeView.query.filters.own_profile) === "1" ? "" : "1")}
-        >
-          {t("work.filter.ownProfile")}
-        </Button>
+  const search = (
+    <>
+        <ToolbarSearch value={filters.q ?? ""} onChange={(value) => setFilter("q", value)} placeholder={t("workIndex.titleContains")} label={t("workIndex.filterByTitle", { works: words.works ?? "" })} />
+    </>
+  );
+  const chips = (
+    <>
+        <div role="group" aria-label={t("workIndex.statusFilter")} className="flex max-w-full gap-1.5 overflow-x-auto">
+          {STATUS_CHIPS.map((chip) => {
+            const active = (filters.status ?? "") === chip.status && (filters.show ?? "") === chip.show;
+            return (
+              <button key={chip.label} type="button" aria-pressed={active} onClick={() => setQuery({ filters: { ...filters, status: chip.status, show: chip.show } })} className={`shrink-0 ${chipStyle(active)}`}>
+                {t(chip.label)}
+              </button>
+            );
+          })}
+        </div>
+    </>
+  );
+  const typeChips = (
+    <>
         {types.length > 1 && (
-          <span className="flex items-center gap-1" role="group" aria-label={t("importLists.form.type")}>
+          <span className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("importLists.form.type")}>
             {[{ key: "", label: t("providerDefs.filter.all") }, ...types.map((entry) => typeChoice(entry, types, infoOf(entry.media_type)))].map((choice) => (
-              <Button
-                key={choice.key || "all"}
-                variant={chosen === choice.key ? "primary" : "secondary"}
-                aria-pressed={chosen === choice.key}
-                onClick={() => setFilter("type", choice.key)}
-              >
+              <button key={choice.key || "all"} type="button" aria-pressed={chosen === choice.key} onClick={() => setFilter("type", choice.key)} className={chipStyle(chosen === choice.key)}>
                 {choice.label}
-              </Button>
+              </button>
             ))}
           </span>
         )}
-        <TagChips categoryId={Number(categoryId)} wholeLibrary={wholeLibrary} value={routeView.query.filters.tags ?? ""} onChange={(tags) => setFilter("tags", tags)} />
-        <PersonFilter categoryId={Number(categoryId)} value={routeView.query.filters.person ?? ""} onChange={(person) => setFilter("person", person)} />
-        <CustomFilterMenu
-          fields={filterFieldsOf(info, qualityProfiles.data)}
-          storageKey={`${categoryId}.${level}`}
-          where={routeView.query.filters.where ?? ""}
-          watched={{ value: routeView.query.filters.watched ?? "", onChange: (value) => setFilter("watched", value) }}
-          quick={{ q: routeView.query.filters.q ?? "", tags: routeView.query.filters.tags ?? "", person: routeView.query.filters.person ?? "" }}
-          onChange={(where, quick) => setQuery({ filters: { ...routeView.query.filters, where, q: quick?.q ?? "", tags: quick?.tags ?? "", person: quick?.person ?? "" } })}
-        />
-        <ToolbarSort
-          sort={sort}
-          descending={routeView.query.direction === "desc"}
-          choices={sortChoicesOf(info)}
-          onSort={(next) => setQuery({ sort: next })}
-          onTurn={() => setQuery({ sort, direction: routeView.query.direction === "desc" ? "asc" : "desc" })}
-        />
-        <Button onClick={list.selectAllMatching}>{t("activity.selectAll")}</Button>
-        {view === "list" && (
-          <details className="relative">
-            <summary className="cursor-pointer list-none rounded-md border border-border-subtle px-3 py-1.5 text-sm">{t("workIndex.columns")}</summary>
-            <div className="absolute right-0 top-full z-10 mt-1 flex flex-col gap-1 rounded-md border border-border-subtle bg-surface p-2 shadow-lg">
-              {choosable.map((column) => (
-                <label key={column.key} className="flex items-center gap-1.5 whitespace-nowrap px-1 py-0.5">
-                  <input
-                    type="checkbox"
-                    checked={!hidden.includes(column.key)}
-                    onChange={() => setHidden(hidden.includes(column.key) ? hidden.filter((key) => key !== column.key) : [...hidden, column.key])}
-                  />
-                  {column.header}
-                </label>
-              ))}
-            </div>
-          </details>
-        )}
-        {isPoster && <PosterOptionsMenu options={options} onChange={setOptions} />}
-        <IndexViewToggle view={view} onChange={setView} />
+    </>
+  );
+  const tagAndPerson = (
+    <>
+        <TagChips categoryId={Number(categoryId)} wholeLibrary={wholeLibrary} value={filters.tags ?? ""} onChange={(tags) => setFilter("tags", tags)} />
+        <PersonFilter categoryId={Number(categoryId)} value={filters.person ?? ""} onChange={(person) => setFilter("person", person)} />
+    </>
+  );
+  const sorting = (
+    <>
+          <ToolbarSort
+            sort={sort}
+            descending={routeView.query.direction === "desc"}
+            choices={sortChoicesOf(info)}
+            onSort={(next) => setQuery({ sort: next })}
+            onTurn={() => setQuery({ sort, direction: routeView.query.direction === "desc" ? "asc" : "desc" })}
+          />
+    </>
+  );
+  const filterMenu = (
+    <>
+          <CustomFilterMenu
+            fields={filterFieldsOf(info, qualityProfiles.data)}
+            storageKey={`${categoryId}.${level}`}
+            where={filters.where ?? ""}
+            watched={{ value: filters.watched ?? "", onChange: (value) => setFilter("watched", value) }}
+            quick={{ q: filters.q ?? "", tags: filters.tags ?? "", person: filters.person ?? "" }}
+            onChange={(where, quick) => setQuery({ filters: { ...filters, where, q: quick?.q ?? "", tags: quick?.tags ?? "", person: quick?.person ?? "" } })}
+            extraActive={filters.fresh === "1" || filters.favorite === "only" || String(filters.above_rating) === "1" || String(filters.own_profile) === "1" || (filters.status ?? "") !== ""}
+            extra={<ListFilterItems filters={filters} setFilter={setFilter} rated={library?.rating_limit?.max_age != null} onStatus={(status) => setQuery({ filters: { ...filters, status, show: "" } })} />}
+          />
+    </>
+  );
+  const extras = (
+    <>
+          <Button onClick={list.selectAllMatching}>{t("activity.selectAll")}</Button>
+          {view === "list" && (
+            <details className="relative">
+              <summary className="cursor-pointer list-none rounded-md border border-border-subtle px-3 py-1.5 text-sm">{t("workIndex.columns")}</summary>
+              <div className="absolute right-0 top-full z-10 mt-1 flex flex-col gap-1 rounded-md border border-border-subtle bg-surface p-2 shadow-lg">
+                {choosable.map((column) => (
+                  <label key={column.key} className="flex items-center gap-1.5 whitespace-nowrap px-1 py-0.5">
+                    <input
+                      type="checkbox"
+                      checked={!hidden.includes(column.key)}
+                      onChange={() => setHidden(hidden.includes(column.key) ? hidden.filter((key) => key !== column.key) : [...hidden, column.key])}
+                    />
+                    {column.header}
+                  </label>
+                ))}
+              </div>
+            </details>
+          )}
+          {isPoster && <PosterOptionsMenu options={options} onChange={setOptions} />}
+    </>
+  );
+  const viewToggle = (
+    <>
+          <IndexViewToggle view={view} onChange={setView} />
+          {!narrow && (
+            <button
+              type="button"
+              aria-pressed={panelOn}
+              aria-label={t("workPanel.toggle")}
+              title={t("workPanel.toggle")}
+              onClick={() => {
+                setPanelOn(!panelOn);
+                if (panelOn) select(undefined);
+              }}
+              className={`rounded-md border border-border-subtle p-1.5 ${panelOn ? "bg-active text-active-ink" : "text-ink-muted hover:text-ink"}`}
+            >
+              <PanelRight aria-hidden className="size-4" />
+            </button>
+          )}
+    </>
+  );
+  return (
+    <div className="flex h-full flex-col">
+      <Toolbar title={levelLabel}>
         <ToolbarAdd categoryId={categoryId} />
       </Toolbar>
+      {narrow ? (
+        <div className="flex shrink-0 flex-col gap-2 px-6 pt-3 text-xs">
+          <div className="flex items-center gap-2 [&>label]:min-w-0 [&>label]:flex-1 [&_input]:w-full">
+            {search}
+            {filterMenu}
+            {viewToggle}
+            <button type="button" aria-expanded={more} aria-label={t("addAnywhere.more")} title={t("addAnywhere.more")} onClick={() => setMore(!more)} className="rounded-md border border-border-subtle p-1.5 text-ink-muted">
+              <Ellipsis aria-hidden className="size-4" />
+            </button>
+          </div>
+          {chips}
+          {more && (
+            <div className="flex flex-wrap items-center gap-2">
+              {typeChips}
+              {tagAndPerson}
+              {sorting}
+              {extras}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 px-6 pt-3 text-xs">
+          {search}
+          {chips}
+          {typeChips}
+          {tagAndPerson}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {sorting}
+            {filterMenu}
+            {extras}
+            {viewToggle}
+          </div>
+        </div>
+      )}
       {!list.selectionIsEmpty && list.selectionRequest && library?.permission === "manage" && (
         <BulkBar
           selection={bulkSelection(list.selectionRequest, listView.query)}
@@ -327,28 +394,76 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
       )}
       <Exclusions mediaType={library?.media_type} words={words} />
       <NarrowedViewChip filters={routeView.query.filters} onClear={() => routeView.setQuery({ ...routeView.query, filters: { ...routeView.query.filters, from: "", status: "" } })} />
-      <div className="relative min-h-0 flex-1 pr-6">
-        {jumpable && <LetterRail value={routeView.query.filters.from ?? ""} onChange={(letter) => setFilter("from", letter)} />}
-        {list.isLoading && <p className="p-6 text-sm text-ink-muted">{t("work.loading")}</p>}
-        {list.error !== null && <p className="p-6 text-sm text-danger">{t("workIndex.theLibraryCouldNot")}</p>}
-        {!list.isLoading && list.error === null && list.items.length === 0 && (
-          <div className="p-6">
-            <EmptyState
-              title={routeView.query.filters.where || routeView.query.filters.fresh || routeView.query.filters.q || routeView.query.filters.tags || routeView.query.filters.person || routeView.query.filters.above_rating || routeView.query.filters.own_profile || routeView.query.filters.favorite || routeView.query.filters.watched || routeView.query.filters.status ? t("workIndex.noMatchTheseFilters", { works: words.works ?? "" }) : t("workIndex.noInThisLibraryYet", { works: words.works ?? "" })}
-              hint={t("workIndex.identifiedFilesAppearHereOnceA", { works: words.works ?? "" })}
-            />
+      <div className="flex min-h-0 flex-1">
+        <div ref={frameRef} className="work-area relative min-w-0 flex-1" onClickCapture={onAreaClick}>
+          <div className="relative h-full pr-6">
+          {jumpable && <LetterRail value={filters.from ?? ""} onChange={(letter) => setFilter("from", letter)} />}
+          {list.isLoading && <p className="p-6 text-sm text-ink-muted">{t("work.loading")}</p>}
+          {list.error !== null && <p className="p-6 text-sm text-danger">{t("workIndex.theLibraryCouldNot")}</p>}
+          {!list.isLoading && list.error === null && list.items.length === 0 && (
+            <div className="p-6">
+              <EmptyState
+                title={filters.where || filters.fresh || filters.q || filters.tags || filters.person || filters.above_rating || filters.own_profile || filters.favorite || filters.watched || filters.status || filters.show ? t("workIndex.noMatchTheseFilters", { works: words.works ?? "" }) : t("workIndex.noInThisLibraryYet", { works: words.works ?? "" })}
+                hint={t("workIndex.identifiedFilesAppearHereOnceA", { works: words.works ?? "" })}
+              />
+            </div>
+          )}
+          {list.items.length > 0 &&
+            (view === "list" ? (
+              <ListTable list={list} columns={columns} idOf={(work) => work.id} />
+            ) : view === "overview" ? (
+              <OverviewList list={list} entryOf={entryOf} />
+            ) : (
+              <PosterGrid list={list} idOf={(work) => work.id} renderPoster={(work) => <IndexPoster entry={entryOf(work)} options={options} />} />
+            ))}
           </div>
+          {selected !== undefined && <style>{currentOutline(selected)}</style>}
+        </div>
+        {selected !== undefined && (
+          <WorkPanel workId={selected} categoryId={categoryId} listed={list.items.find((work) => work.id === selected)} onClose={() => select(undefined)} />
         )}
-        {list.items.length > 0 &&
-          (view === "list" ? (
-            <ListTable list={list} columns={columns} idOf={(work) => work.id} />
-          ) : view === "overview" ? (
-            <OverviewList list={list} entryOf={entryOf} />
-          ) : (
-            <PosterGrid list={list} idOf={(work) => work.id} renderPoster={(work) => <IndexPoster entry={entryOf(work)} options={options} />} />
-          ))}
       </div>
     </div>
+  );
+}
+
+/** The quick filters and availability presets, as items of the Filter menu. */
+function ListFilterItems({ filters, setFilter, rated, onStatus }: { filters: Readonly<Record<string, string>>; setFilter: (key: string, value: string) => void; rated: boolean; onStatus: (status: string) => void }) {
+  const toggles = [
+    { key: "favorite", on: "only", label: t("toolbar.favorites"), title: undefined },
+    { key: "fresh", on: "1", label: t("workIndex.freshlyAdded"), title: t("workIndex.outWithinTheLast") },
+    ...(rated ? [{ key: "above_rating", on: "1", label: t("workIndex.aboveRating"), title: t("workIndex.aboveThisLibrarySMaximum") }] : []),
+    { key: "own_profile", on: "1", label: t("work.filter.ownProfile"), title: t("work.filter.ownProfile.hint") },
+  ];
+  const item = "flex cursor-default items-center gap-2 rounded px-2 py-1 outline-none data-[highlighted]:bg-canvas";
+  return (
+    <>
+      <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
+      {toggles.map((toggle) => (
+        <DropdownMenu.CheckboxItem key={toggle.key} checked={String(filters[toggle.key] ?? "") === toggle.on} title={toggle.title} onCheckedChange={(checked) => setFilter(toggle.key, checked ? toggle.on : "")} className={item}>
+          <span className="size-3.5">
+            <DropdownMenu.ItemIndicator>
+              <Check aria-hidden className="size-3.5" />
+            </DropdownMenu.ItemIndicator>
+          </span>
+          {toggle.label}
+        </DropdownMenu.CheckboxItem>
+      ))}
+      <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
+      <DropdownMenu.Label className="px-2 py-1 text-xs text-ink-muted">{t("workIndex.availabilityFilter")}</DropdownMenu.Label>
+      <DropdownMenu.RadioGroup value={filters.status ?? ""} onValueChange={onStatus}>
+        {["", ...STATUS_PRESETS].map((preset) => (
+          <DropdownMenu.RadioItem key={preset} value={preset} className={item}>
+            <span className="size-3.5">
+              <DropdownMenu.ItemIndicator>
+                <Check aria-hidden className="size-3.5" />
+              </DropdownMenu.ItemIndicator>
+            </span>
+            {t(`workIndex.status.${preset === "" ? "any" : (preset as StatusPreset)}`)}
+          </DropdownMenu.RadioItem>
+        ))}
+      </DropdownMenu.RadioGroup>
+    </>
   );
 }
 
