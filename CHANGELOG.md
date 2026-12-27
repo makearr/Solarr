@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+## 2026.12.3.2268 — 2026-12-27
+
 - **Upgrading** from 2026.12.2.1926 happens by itself at the first start: one update each for the library (0149) and settings (0080) databases, the others are unchanged. A library of several gigabytes takes some seconds to a minute. An older version cannot open the updated databases, so keep a copy of `/config` if you may want to go back.
 - Transcoding encodes three short samples of a video first: it starts at the quality step that fits and skips files that would hardly shrink, instead of finding out after a full encode.
 - Transcoding: each library can have its own list of sound and subtitle languages to keep, separate from the languages it searches for.
