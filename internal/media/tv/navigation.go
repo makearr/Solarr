@@ -22,7 +22,9 @@ func (Navigation) Levels() []model.Level {
 		{Key: LevelSeries, Label: "Series", Entity: model.LevelEntityWork, DefaultSort: "title"},
 		{Key: LevelPeople, Label: "Cast", Entity: model.LevelEntityPerson, DefaultSort: "name", Role: RoleActor},
 		{Key: LevelCollections, Label: "Collections", Entity: model.LevelEntityFranchise, DefaultSort: "name"},
-		{Key: LevelNetworks, Label: "Networks", Entity: model.LevelEntityOrganisation, DefaultSort: "name"},
+		{Key: LevelNetworks, Label: "Networks", Entity: model.LevelEntityOrganisation, DefaultSort: "name", NotKinds: []string{"anime"}},
+		// Anime is credited to the studio that drew it, not the channel that showed it.
+		{Key: LevelNetworks, Label: "Studios", Entity: model.LevelEntityOrganisation, DefaultSort: "name", Kinds: []string{"anime"}},
 		{Key: LevelCrossovers, Label: "Crossovers", Entity: model.LevelEntityCollection, DefaultSort: "name"},
 	}
 }

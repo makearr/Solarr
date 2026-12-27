@@ -24,8 +24,8 @@ func (Navigation) Levels() []model.Level {
 	return []model.Level{
 		{Key: LevelArtists, Label: "Artists", Entity: model.LevelEntityPerson, DefaultSort: "name"},
 		{Key: LevelAlbums, Label: "Albums", Entity: model.LevelEntityWork, DefaultSort: "title", ExceptSubtypes: VideoSubtypes()},
-		{Key: LevelVideos, Label: "Videos", Entity: model.LevelEntityWork, DefaultSort: "title", Subtypes: VideoSubtypes()},
 		{Key: LevelTracks, Label: "Tracks", Entity: model.LevelEntityWorkPart, DefaultSort: "artist"},
+		{Key: LevelVideos, Label: "Videos", Entity: model.LevelEntityWork, DefaultSort: "title", Subtypes: VideoSubtypes()},
 		{Key: LevelCollections, Label: "Collections", Entity: model.LevelEntityFranchise, DefaultSort: "name"},
 		{Key: LevelLabels, Label: "Labels", Entity: model.LevelEntityOrganisation, DefaultSort: "name"},
 	}
