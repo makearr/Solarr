@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
@@ -40,16 +40,16 @@ export function usePreference<T>(key: string, fallback: T): [T, (value: T) => vo
   });
 
   const raw = stored.data?.[key];
-  // The value just set, until the stored one moves (the query's own update arrives a tick later), so a checkbox does not
-  // flick back for a frame.
-  let value = fallback;
-  if (raw !== undefined) {
+  // Parsed once per stored text: a new object on every render never settles where it is a dependency.
+  const parsed = useMemo<{ value: T } | null>(() => {
+    if (raw === undefined) return null;
     try {
-      value = JSON.parse(raw) as T;
+      return { value: JSON.parse(raw) as T };
     } catch {
-      value = fallback;
+      return null;
     }
-  }
+  }, [raw]);
+  const value = parsed ? parsed.value : fallback;
 
   // Optimistic: the list reorders on click rather than after a round trip.
   const set = useCallback(
@@ -67,5 +67,7 @@ export function usePreference<T>(key: string, fallback: T): [T, (value: T) => vo
     [key, queryClient, save, raw],
   );
 
+  // The value just set, until the stored one moves (the query's own update arrives a tick later), so a checkbox does not
+  // flick back for a frame.
   return [justSet && justSet.over === raw ? justSet.value : value, set, stored.isSuccess];
 }
