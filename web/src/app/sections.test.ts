@@ -112,12 +112,12 @@ describe("a library's tabs", () => {
   test.each([
     ["normal", false, ["Wanted: Wanted", "Files: Unidentified, Defective, Wrong library", "Insights: Statistics"]],
     ["advanced", true, [
-      "Wanted: Wanted", "Files: Unidentified, Import, Duplicates, Defective, Wrong library", "Insights: Statistics, Activity", "Watched: Watched",
-      "Library settings: Naming, Import lists, Suggested for",
+      "Wanted: Wanted", "Files: Unidentified, Import, Duplicates, Defective, Wrong library", "Insights: Statistics", "Watched: Watched",
+      "Library settings: Folders, Naming, Import lists, Suggested for",
     ]],
     ["expert", true, [
-      "Wanted: Wanted", "Files: Unidentified, Import, Duplicates, Defective, Packs, Wrong library", "Insights: Statistics, Activity", "Watched: Watched",
-      "Library settings: Quality, Naming, Metadata, File management, Import lists, Suggested for",
+      "Wanted: Wanted", "Files: Unidentified, Import, Duplicates, Defective, Packs, Wrong library", "Insights: Statistics", "Watched: Watched",
+      "Library settings: Folders, Quality, Naming, Metadata, File management, Import lists, Suggested for",
     ]],
   ] as const)("at the %s level, administrator %s", (tier, administrator, expected) => {
     expect(library(viewer(tier, administrator))).toEqual(expected);

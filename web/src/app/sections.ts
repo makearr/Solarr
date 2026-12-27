@@ -255,13 +255,14 @@ export function librarySections(categoryId: string): readonly LibrarySection[] {
     {
       key: "insights",
       label: t("sections.insights"),
-      pages: [page(t("sections.statistics"), `${base}/statistics`), page(t("sections.activity"), `${base}/activity`, advanced)],
+      pages: [page(t("sections.statistics"), `${base}/statistics`)],
     },
     { key: "watched", label: t("sections.watched"), pages: [page(t("sections.watched"), `${base}/watched`, { ...advanced, ...admin })] },
     {
       key: "settings",
       label: t("nav.librarySettings"),
       pages: [
+        page(t("libraryFolders.folders"), `${base}/config/folders`, admin),
         page(t("sections.quality"), `${base}/config/quality`, { ...expert, ...admin }),
         page(t("sections.naming"), `${base}/config/naming`, { ...advanced, ...admin }),
         page(t("sections.metadata"), `${base}/config/metadata`, { ...expert, ...admin }),

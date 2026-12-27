@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Briefcase } from "lucide-react";
 import { EmptyState } from "@/ui/EmptyState";
@@ -35,7 +35,19 @@ export const isJobListEvent = (event: { entity: string }) => !event.entity.start
 
 // The first consumer of the headless core, and the only real cursor-paginated
 // collection until the library has rows to list.
-export function Activity() {
+/** The page's title and controls, or inside another page a section's heading: that page keeps its own title. */
+function SectionHeader({ title, facts, actions }: { title: string; facts: ReactNode; actions: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <h2 className="mr-auto text-sm font-medium">{title}</h2>
+      {facts}
+      {actions}
+    </div>
+  );
+}
+
+/** The job list: a page of its own, or a section of a library's Insights. */
+export function Activity({ embedded = false }: { embedded?: boolean }) {
   const [view, setView] = useState<"table" | "grid">("table");
 
   const narrow = useNarrow();
@@ -57,10 +69,11 @@ export function Activity() {
     })),
   }, useRouteView(FILTER_KEYS));
 
+  const Header = embedded ? SectionHeader : PageHeader;
   return (
-    <div className="flex h-full flex-col">
+    <div className={embedded ? "flex h-[28rem] shrink-0 flex-col rounded-lg border border-border-subtle" : "flex h-full flex-col"}>
       <div className="shrink-0 border-b border-border-subtle px-4 py-2">
-        <PageHeader
+        <Header
           title={t("activity.jobs")}
           facts={
         <select

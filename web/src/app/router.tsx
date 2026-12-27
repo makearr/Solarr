@@ -125,6 +125,7 @@ const routes = [
     path: "/library/$categoryId/config/naming",
     component: lazyRouteComponent(() => import("./LibraryNaming"), "LibraryNaming"),
   }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/config/folders", component: lazyRouteComponent(() => import("./LibraryConfigFolders"), "LibraryConfigFolders") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/config/rules", component: lazyRouteComponent(() => import("./LibraryRules"), "LibraryRules") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/check", component: lazyRouteComponent(() => import("./LibraryCheck"), "LibraryCheck") }),
   createRoute({
@@ -183,7 +184,14 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/external/$provider/$externalId", component: lazyRouteComponent(() => import("./ExternalItem"), "ExternalItem") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/defects", component: lazyRouteComponent(() => import("./Defects"), "Defects") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/import", component: Import }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/activity", component: Activity }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/library/$categoryId/activity",
+    // Activity is a section of Insights, not a tab of its own.
+    beforeLoad: ({ params }) => {
+      throw redirect({ to: "/library/$categoryId/statistics", params });
+    },
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/unidentified", component: lazyRouteComponent(() => import("./Unidentified"), "Unidentified") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/works/$workId", component: lazyRouteComponent(() => import("./work/WorkPage"), "WorkPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/works/$workId/$tab", component: lazyRouteComponent(() => import("./work/WorkPage"), "WorkPage") }),

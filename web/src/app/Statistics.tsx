@@ -1,3 +1,5 @@
+import { Activity } from "./Activity";
+import { isTierVisible, useTier } from "@/lib/useTier";
 import { Link, useParams } from "@tanstack/react-router";
 import { PageHeader } from "@/ui/PageHeader";
 import { useQuery } from "@tanstack/react-query";
@@ -189,6 +191,7 @@ export function Statistics() {
     queryFn: () => ok(api.GET("/categories/{id}/statistics", { params: { path: { id: Number(categoryId) } } })),
   });
   const data = stats.data;
+  const tier = useTier();
   const library = useLibrary(categoryId ?? "");
   const info = useMediaTypes().find((type) => type.key === library?.media_type);
   const words = vocabularyOf(info);
@@ -204,7 +207,7 @@ export function Statistics() {
   const decisions = (data?.decisions_by_outcome ?? []).reduce((sum, row) => sum + row.count, 0);
 
   return (
-    <div className="mx-auto flex h-full max-w-4xl flex-col gap-6 overflow-y-auto p-6">
+    <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
       <header className="flex flex-col gap-1">
         <PageHeader title={t("nav.statistics")} />
         <p className="text-sm text-ink-muted">
@@ -383,6 +386,7 @@ export function Statistics() {
 
         </>
       )}
+      {categoryId !== undefined && isTierVisible(tier, "advanced") && <Activity embedded />}
     </div>
   );
 }

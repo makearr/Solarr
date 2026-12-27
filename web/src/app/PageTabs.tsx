@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useParams, useRouterState, useSearch } from "@tanstack/react-router";
+import { Link, useParams, useRouterState, useSearch } from "@tanstack/react-router";
 
 import { t } from "@/lib/i18n";
 import { useLibraryKinds } from "@/lib/libraryLabel";
@@ -23,8 +23,32 @@ export function PageFrame({ children }: { children: ReactNode }) {
   return (
     <PageHeadContext value={head}>
       <PageTabs setSlot={setSlot} />
-      {children}
+      <SettingsMenu categoryId={categoryId}>{children}</SettingsMenu>
     </PageHeadContext>
+  );
+}
+
+/** A library's settings pages in a menu beside them, a row above them on narrow screens. */
+function SettingsMenu({ categoryId, children }: { categoryId: string | undefined; children: ReactNode }) {
+  const viewer = useViewer();
+  const path = useRouterState({ select: (state) => state.location.pathname });
+  const section = categoryId ? librarySections(categoryId).find((candidate) => activeTab(candidate.pages, { path })) : undefined;
+  const pages = section?.key === "settings" ? visibleTabs(section.pages, viewer) : [];
+  const page = activeTab(pages, { path });
+  // The wrappers stay whatever the page, so moving in and out of settings does not remount it.
+  return (
+    <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      {pages.length > 1 && (
+        <nav aria-label={section!.label} className="flex shrink-0 gap-1 overflow-x-auto px-6 pt-3 lg:w-56 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-border-subtle lg:px-3">
+          {pages.map((entry) => (
+            <Link key={entry.path} to={entry.path} aria-current={entry === page ? "page" : undefined} className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${entry === page ? "bg-active text-active-ink" : "text-ink-muted hover:text-ink"}`}>
+              {entry.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+    </div>
   );
 }
 
@@ -122,9 +146,9 @@ function LibraryPageTabs({ categoryId, viewer, setSlot }: { categoryId: string; 
     <>
       <Heading setSlot={setSlot} name={section?.label ?? t("libraryTabs.browse")} />
       <TabRow label={library.name} items={items} />
-      {(pages.length > 1 || members.length > 0) && (
+      {((pages.length > 1 && section!.key !== "settings") || members.length > 0) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 pt-3">
-          {pages.length > 1 && (
+          {pages.length > 1 && section!.key !== "settings" && (
             <ChipLinks label={section!.label} items={pages.map((entry) => ({ key: entry.path, label: entry.label, to: entry.path, active: entry === page }))} />
           )}
           {members.length > 0 && <ChipLinks label={t("libraryTabs.members")} items={members} />}
