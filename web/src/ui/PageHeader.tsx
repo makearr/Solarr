@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
  *  right, and the page's tab row underneath. */
 export function PageHeader({
   breadcrumbs,
+  crumb,
   tabs,
   image,
   title,
@@ -16,6 +17,8 @@ export function PageHeader({
 }: {
   /** The trail above the title, outermost first; each a link except the last, which is the page itself. */
   breadcrumbs?: readonly ReactNode[];
+  /** The place the page belongs to, before its name: "Library / Page". */
+  crumb?: ReactNode;
   tabs?: ReactNode;
   image?: ReactNode;
   title: ReactNode;
@@ -24,7 +27,7 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex flex-col gap-2">
+    <header className="rise flex flex-col gap-2">
       {breadcrumbs && breadcrumbs.length > 1 && (
         <nav aria-label={t("pageHeader.breadcrumbs")} className="flex flex-wrap items-center gap-1 text-xs text-ink-muted">
           {breadcrumbs.map((crumb, index) => (
@@ -40,7 +43,10 @@ export function PageHeader({
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
             <div className="min-w-[12rem] flex-1">
-              <h1 className="text-xl font-semibold">{title}</h1>
+              <h1 className="text-[1.375rem] leading-tight font-bold tracking-tight">
+                {crumb && <span className="font-medium text-ink-muted">{crumb} / </span>}
+                {title}
+              </h1>
               {subtitle && <div className="text-sm text-ink-muted">{subtitle}</div>}
             </div>
             {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

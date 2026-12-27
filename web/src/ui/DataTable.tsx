@@ -86,14 +86,14 @@ export function DataTable<T>({
           })}
         </colgroup>
         <thead>
-          <tr className="text-left text-xs text-ink-muted">
+          <tr className="border-b border-border-subtle text-left text-xs text-ink-muted">
             {columns.map((column) => (
               <th
                 key={column.key}
                 ref={header(column.key)}
                 scope="col"
                 aria-sort={sortKey === column.key ? (direction === "asc" ? "ascending" : "descending") : undefined}
-                className={`relative px-2 py-1 font-normal ${column.align === "right" ? "text-right" : ""}`}
+                className={`relative px-3 py-2 font-semibold ${column.align === "right" ? "text-right" : ""}`}
               >
                 {column.sortValue ? (
                   <button type="button" onClick={() => sortBy(column.key)} className="max-w-full truncate hover:text-ink">
@@ -118,9 +118,9 @@ export function DataTable<T>({
         </thead>
         <tbody>
           {sorted.map((row) => (
-            <tr key={rowKey(row)} className={`border-t border-border-subtle ${rowClassName?.(row) ?? ""}`}>
+            <tr key={rowKey(row)} className={`border-t border-border-subtle first:border-t-0 hover:bg-raised ${rowClassName?.(row) ?? ""}`}>
               {columns.map((column) => (
-                <td key={column.key} className={`truncate px-2 py-1.5 ${column.align === "right" ? "text-right tabular-nums" : ""}`}>
+                <td key={column.key} className={`truncate px-3 py-2 ${column.align === "right" ? "text-right tabular-nums" : ""}`}>
                   {column.render(row)}
                 </td>
               ))}

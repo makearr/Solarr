@@ -1,5 +1,16 @@
 import { Link } from "@tanstack/react-router";
 
+/** A tab strip scrolls sideways on a narrow screen and never wraps. */
+export const tabStripStyle =
+  "flex items-end gap-x-1 overflow-x-auto overflow-y-hidden border-b border-border-subtle text-sm [scrollbar-width:none]";
+
+export function tabStyle(active: boolean): string {
+  return `-mb-px flex shrink-0 items-center gap-1.5 rounded-t-md border-b-2 px-3 py-2 whitespace-nowrap focus-visible:outline-2
+          focus-visible:-outline-offset-2 focus-visible:outline-accent ${
+            active ? "border-accent font-semibold text-accent" : "border-transparent text-ink-muted hover:text-ink"
+          }`;
+}
+
 /** One tab of a TabRow: where it goes, whether it is the current one, and an optional count. */
 export interface TabRowItem {
   readonly key: string;
@@ -21,25 +32,20 @@ export function TabRow({ items, label, lead, sticky = false }: {
   return (
     <nav
       aria-label={label}
-      className={`${sticky ? "sticky top-0 z-10" : ""} flex flex-wrap items-end gap-x-1 border-b border-border-subtle bg-canvas px-4 pt-2 text-sm`}
+      className={`${sticky ? "sticky top-0 z-10" : ""} ${tabStripStyle} bg-canvas px-5 pt-1`}
     >
-      {lead && <span className="mr-2 pb-1.5 text-xs text-ink-muted">{lead}</span>}
+      {lead && <span className="mr-2 shrink-0 pb-2 text-xs text-ink-muted">{lead}</span>}
       {items.map((item) => (
         <Link
           key={item.key}
           to={item.to}
           search={item.search}
           aria-current={item.active ? "page" : undefined}
-          className={`-mb-px flex items-center gap-1.5 rounded-t-md border-b-2 px-3 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2
-                      focus-visible:outline-accent ${
-                        item.active
-                          ? "border-accent font-medium text-ink"
-                          : "border-transparent text-ink-muted hover:text-ink"
-                      }`}
+          className={tabStyle(item.active)}
         >
           {item.label}
           {item.badge != null && item.badge > 0 && (
-            <span className="rounded-full bg-border-subtle px-1.5 text-[0.6875rem] tabular-nums text-ink-muted">
+            <span className="rounded-full bg-accent/15 px-1.5 text-[0.6875rem] font-semibold tabular-nums text-accent">
               {item.badge.toLocaleString()}
             </span>
           )}

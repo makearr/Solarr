@@ -3,6 +3,7 @@ import { t } from "@/lib/i18n";
 import { Check } from "lucide-react";
 import { useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
+import { Card as UiCard } from "@/ui/Card";
 import { HelpTip } from "@/ui/HelpTip";
 
 const AUTOSAVE_MS = 1000;
@@ -23,18 +24,18 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <section className={`flex flex-col gap-3 rounded-lg border bg-surface p-4 ${tone === "warn" ? "border-warn" : "border-border-subtle"}`}>
-      <div className="flex items-start gap-4">
-        <div className="flex flex-1 flex-col gap-0.5">
-          <h2 className="flex items-center gap-1.5 text-sm font-medium">
-            {title}
-            <HelpTip>{help}</HelpTip>
-          </h2>
-        </div>
-        {toggle}
-      </div>
+    <UiCard
+      title={
+        <>
+          {title}
+          <HelpTip>{help}</HelpTip>
+        </>
+      }
+      aside={toggle}
+      tone={tone}
+    >
       {children}
-    </section>
+    </UiCard>
   );
 }
 
@@ -59,7 +60,7 @@ export function Toggle({
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
         className="h-5 w-9 cursor-pointer appearance-none rounded-full bg-border-subtle transition-colors
-                   checked:bg-accent relative after:absolute after:left-0.5 after:top-0.5 after:size-4
+                   checked:bg-accent-fill relative after:absolute after:left-0.5 after:top-0.5 after:size-4
                    after:rounded-full after:bg-white after:transition-transform checked:after:translate-x-4"
       />
     </label>
@@ -188,7 +189,7 @@ export function Switch({ checked, disabled, onChange, label }: { checked: boolea
       checked={checked}
       disabled={disabled}
       onChange={(event) => onChange(event.target.checked)}
-      className="relative h-5 w-9 cursor-pointer appearance-none rounded-full bg-border-subtle transition-colors checked:bg-accent
+      className="relative h-5 w-9 cursor-pointer appearance-none rounded-full bg-border-subtle transition-colors checked:bg-accent-fill
                  after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-white after:transition-transform
                  checked:after:translate-x-4"
     />

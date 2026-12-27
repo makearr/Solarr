@@ -22,7 +22,7 @@ function ToastItem({ toast }: { toast: Toast }) {
   return (
     <div
       role={toast.tone === "error" ? "alert" : "status"}
-      className="pointer-events-auto flex items-start gap-2 rounded-md border border-border-subtle bg-surface p-3 text-sm shadow-lg"
+      className="pointer-events-auto flex items-start gap-2 rounded-lg border border-border-subtle bg-raised p-3 text-sm shadow-xl"
     >
       <Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${TONE[toast.tone]}`} />
       <div className="min-w-0 flex-1">

@@ -25,14 +25,14 @@ export function Dialog({
   return (
     <RadixDialog.Root open onOpenChange={(open) => !open && onClose()}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-black/55" />
         <RadixDialog.Content
           aria-describedby={description ? undefined : ""}
           className={`fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] ${WIDTHS[width]} -translate-x-1/2 -translate-y-1/2
-                      flex-col gap-3 rounded-lg border border-border-subtle bg-canvas p-4 shadow-xl`}
+                      flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-5 shadow-2xl`}
         >
           <div className="flex items-start gap-2">
-            <RadixDialog.Title className="text-sm font-medium">{title}</RadixDialog.Title>
+            <RadixDialog.Title className="text-base font-semibold">{title}</RadixDialog.Title>
             <RadixDialog.Close aria-label={closeLabel} className="ml-auto rounded-md p-1 text-ink-muted hover:text-ink">
               <X aria-hidden className="size-4" />
             </RadixDialog.Close>
