@@ -120,6 +120,9 @@ function typeChoice(entry: { id: number; media_type: string; kind?: string }, ty
   return { key: `${SECTION_PREFIX}${entry.id}`, label: kind?.label ?? info?.work.many ?? entry.media_type };
 }
 
+// One function for every render: a new one regroups the list, which measures it, which renders again.
+const byArtist = (work: Work) => work.artist ?? t("workIndex.unknownArtist");
+
 /** One library's works, as Radarr's three views: posters, overview, table (R1.6). Columns, sorts and filters come from
  *  the type's facets; an album wall is grouped by artist as Lidarr's, a poster type is tall as Sonarr's. */
 export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) {
@@ -186,7 +189,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
     {
       // The library rides in the filters, so the cache key is per library while every page invalidates "works".
       name: "works",
-      groupOf: grouped ? (work) => work.artist ?? t("workIndex.unknownArtist") : undefined,
+      groupOf: grouped ? byArtist : undefined,
       groupHeaderHeight: GROUP_HEADER_HEIGHT,
       rowHeight: isPoster
         ? posterRowHeight(options, metrics.cellWidth, portrait ? 1.5 : 1)
