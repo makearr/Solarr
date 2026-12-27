@@ -344,7 +344,7 @@ export function ProfileForm({
       )}
       {check.isError && <p className="text-xs text-danger">{(check.error as { detail?: string }).detail ?? t("profile.checkFailed")}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={save.isPending} className="rounded-md bg-accent px-3 py-1.5 text-accent-ink disabled:opacity-50">{t("mediaServers.save")}</button>
+        <button type="submit" disabled={save.isPending} className="rounded-md bg-accent-fill px-3 py-1.5 text-accent-ink disabled:opacity-50">{t("mediaServers.save")}</button>
         <button type="button" onClick={() => check.mutate()} disabled={check.isPending} className={smallButton}>
           {t("profile.check")}
         </button>

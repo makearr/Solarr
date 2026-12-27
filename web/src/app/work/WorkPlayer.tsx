@@ -79,7 +79,7 @@ function PlayableStart({ work, entries, unsearched }: { work: Work; entries: Ent
               <img src={`${API_PREFIX}/files/${target.file.media_object_id}/preview/frame`} alt="" onError={() => setNoFrame(true)} className="absolute inset-0 size-full object-contain" />
             )}
             {!video && <Music aria-hidden className="absolute left-4 size-5 text-white/60" />}
-            <span className="relative flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm text-accent-ink group-hover:opacity-90">
+            <span className="relative flex items-center gap-1.5 rounded-md bg-accent-fill px-3 py-1.5 text-sm text-accent-ink group-hover:opacity-90">
               <Play aria-hidden className="size-4" />
               {startSecond > 0 ? t("player.resumeAt", { time: formatClock(startSecond) }) : t("player.play")}
             </span>
@@ -113,7 +113,7 @@ function ReadableStart({ entry, categoryId }: { entry: Entry; categoryId: string
         <img src={pageUrl(entry.file.media_object_id, page)} alt="" onError={() => setNoPage(true)} className="h-40 w-28 shrink-0 bg-black object-contain" />
       )}
       <span className="flex min-w-0 flex-1 flex-col justify-center gap-2 p-3">
-        <span className="inline-flex w-fit items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm text-accent-ink">
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-md bg-accent-fill px-3 py-1.5 text-sm text-accent-ink">
           <BookOpen aria-hidden className="size-4" />
           {started ? t("reader.resume") : t("reader.read")}
         </span>

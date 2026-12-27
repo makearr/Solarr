@@ -69,7 +69,7 @@ function useNavBadges(viewer: Viewer) {
 }
 
 function Badge({ children, active, tone = "accent" }: { children: React.ReactNode; active?: boolean; tone?: "accent" | "warn" }) {
-  const colour = active ? "bg-accent-ink/20 text-accent-ink" : tone === "warn" ? "bg-warn/20 text-warn" : "bg-accent/15 text-accent";
+  const colour = active ? "bg-active-ink/20 text-active-ink" : tone === "warn" ? "bg-warn/20 text-warn" : "bg-accent/15 text-accent";
   return <span className={`ml-auto shrink-0 rounded-full px-1.5 text-[0.6875rem] font-medium tabular-nums ${colour}`}>{children}</span>;
 }
 
@@ -407,7 +407,7 @@ function sectionLinkClass(active: boolean, collapsed: boolean) {
           focus-visible:outline-2 focus-visible:outline-offset-2
           focus-visible:outline-accent ${collapsed ? "justify-center" : ""} ${
             active
-              ? "bg-accent text-accent-ink"
+              ? "bg-active text-active-ink"
               : "text-ink-muted hover:bg-canvas hover:text-ink"
           }`;
 }

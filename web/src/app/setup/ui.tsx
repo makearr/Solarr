@@ -7,7 +7,7 @@ export const inputStyle =
   "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
 
 export const primaryButtonStyle =
-  "rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink " +
+  "rounded-md bg-accent-fill px-3 py-1.5 text-sm font-medium text-accent-ink " +
   "disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 export const quietButtonStyle =

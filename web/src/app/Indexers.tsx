@@ -97,7 +97,7 @@ export function Indexers() {
         </p>
         <Link
           to="/connections/indexers/add"
-          className="mt-1 w-fit rounded-md bg-accent px-3 py-1.5 text-sm text-accent-ink"
+          className="mt-1 w-fit rounded-md bg-accent-fill px-3 py-1.5 text-sm text-accent-ink"
         >{t("indexers.addIndexers")}</Link>
       </header>
 

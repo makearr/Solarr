@@ -167,7 +167,7 @@ export function CropImage({ url, aspect, round = false, subject, title, onClose,
             <button type="button" onClick={onClose} className="rounded-md border border-border-subtle px-3 py-1 text-ink-muted hover:text-ink">
               {t("crop.cancel")}
             </button>
-            <button type="button" disabled={!box || save.isPending} onClick={() => save.mutate()} className="rounded-md bg-accent px-3 py-1 text-accent-ink disabled:opacity-50">
+            <button type="button" disabled={!box || save.isPending} onClick={() => save.mutate()} className="rounded-md bg-accent-fill px-3 py-1 text-accent-ink disabled:opacity-50">
               {t("crop.save")}
             </button>
           </div>

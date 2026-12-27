@@ -79,7 +79,7 @@ export function AddWork() {
                 params={{ categoryId: String(entry.id) }}
                 search={{ q: query || undefined }}
                 aria-current={entry.id === library.id ? "page" : undefined}
-                className={`rounded-md border px-3 py-1.5 text-sm ${entry.id === library.id ? "border-accent bg-accent text-accent-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}
+                className={`rounded-md border px-3 py-1.5 text-sm ${entry.id === library.id ? "border-accent bg-active text-active-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}
               >
                 {memberLabel(mediaTypes.find((type) => type.key === entry.media_type), entry, siblings)}
               </Link>

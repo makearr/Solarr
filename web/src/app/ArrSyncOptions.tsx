@@ -269,7 +269,7 @@ export function ArrSyncOptions({
             type="button"
             disabled={start.isPending || nothingChosen || readOnlyUnknown}
             onClick={() => start.mutate()}
-            className="rounded-md bg-accent px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
+            className="rounded-md bg-accent-fill px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
           >
             {start.isPending ? t("renamePlanner.starting") : t("files.tab.import")}
           </button>
@@ -278,7 +278,7 @@ export function ArrSyncOptions({
             type="button"
             disabled={!addsItems || (importFolders && (libraryId === undefined || folders.isPending)) || previewing.isPending}
             onClick={() => previewing.mutate()}
-            className="rounded-md bg-accent px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
+            className="rounded-md bg-accent-fill px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
           >
             {previewing.isPending ? t("arrSyncOptions.reading", { name: instance.name }) : t("libraryFiles.preview")}
           </button>

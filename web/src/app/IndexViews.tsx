@@ -238,7 +238,7 @@ export function IndexViewToggle({
           title={label}
           onClick={() => onChange(mode)}
           className={`p-1.5 first:rounded-l-md last:rounded-r-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-            view === mode ? "bg-accent text-accent-ink" : "text-ink-muted hover:bg-canvas hover:text-ink"
+            view === mode ? "bg-active text-active-ink" : "text-ink-muted hover:bg-canvas hover:text-ink"
           }`}
         >
           <Icon aria-hidden className="size-4" />

@@ -6,13 +6,13 @@ import { ArrowDown, ArrowUp, Heart, Plus, Search } from "lucide-react";
 
 import { PageHeader } from "./PageHeader";
 
-const control = "rounded-md border border-border-subtle bg-surface px-1.5 py-1 text-ink";
+const control = "rounded-md border border-border-subtle bg-surface px-2 py-1.5 text-ink";
 
 /** The head of every index: its name, quick choices beside it, and the controls on the right in one order:
  *  quick filters, search, Filter, Sort, columns or picture options, the view, Add new. */
 export function Toolbar({ title, chips, children }: { title: ReactNode; chips?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="shrink-0 border-b border-border-subtle px-4 py-2 text-xs">
+    <div className="shrink-0 border-b border-border-subtle px-6 py-3 text-xs">
       <PageHeader
         title={title}
         facts={chips ? <div className="flex flex-wrap items-center gap-2">{chips}</div> : undefined}
@@ -52,7 +52,7 @@ export function ToolbarFavorites({ active, onChange }: { active: boolean; onChan
       aria-pressed={active}
       onClick={() => onChange(!active)}
       className={`flex items-center gap-1.5 rounded-md border px-2 py-1 ${
-        active ? "border-accent bg-accent/10 text-ink" : "border-border-subtle text-ink-muted hover:text-ink"
+        active ? "border-accent bg-active text-active-ink" : "border-border-subtle text-ink-muted hover:text-ink"
       }`}
     >
       <Heart aria-hidden className={`size-3.5 ${active ? "fill-current text-danger" : ""}`} />
@@ -83,7 +83,7 @@ export function ToolbarSearch({
     return () => clearTimeout(timer);
   }, [typed, value, onChange]);
   return (
-    <label className="flex items-center gap-1.5 rounded-md border border-border-subtle bg-canvas px-2 py-1 text-ink-muted">
+    <label className="flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2 py-1.5 text-ink-muted">
       <Search aria-hidden className="size-3.5" />
       <input
         value={typed}
@@ -139,7 +139,7 @@ export function ToolbarAdd({ categoryId }: { categoryId: string }) {
     <Link
       to="/library/$categoryId/discover"
       params={{ categoryId }}
-      className="flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className="flex items-center gap-1.5 rounded-md bg-accent-fill px-3 py-1.5 text-sm text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <Plus aria-hidden className="size-3.5" />
       {t("toolbar.addNew")}

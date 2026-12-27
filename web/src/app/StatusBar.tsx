@@ -103,7 +103,7 @@ export function StatusBar() {
           {latest ? describe(latest) : idle}
         </span>
         {unread > 0 && (
-          <span className="shrink-0 rounded-full bg-accent px-1.5 py-px text-[0.6875rem]
+          <span className="shrink-0 rounded-full bg-accent-fill px-1.5 py-px text-[0.6875rem]
                            font-medium text-accent-ink">
             {unread > 99 ? "99+" : unread}
           </span>

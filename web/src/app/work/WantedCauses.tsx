@@ -36,7 +36,7 @@ export function WantedCauses({ categoryId, selected, onSelect }: { categoryId?: 
   const totals = causeTotals(causes.data?.items ?? []);
   if (totals.length === 0 && !selected) return null;
   const chip = (active: boolean) =>
-    `rounded-full border px-2 py-0.5 text-xs ${active ? "border-accent bg-accent text-accent-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`;
+    `rounded-full border px-2 py-0.5 text-xs ${active ? "border-accent bg-active text-active-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`;
   return (
     <div className="flex flex-wrap gap-1 px-4 py-2" role="group" aria-label={t("wantedCauses.label")}>
       <button type="button" aria-pressed={!selected} onClick={() => onSelect(undefined)} className={chip(!selected)}>

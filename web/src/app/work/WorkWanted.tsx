@@ -167,7 +167,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
               onClick={() => setView({ view: option })}
               className={`rounded-md border px-2 py-1 text-xs ${
                 view === option
-                  ? "border-accent bg-accent text-accent-ink"
+                  ? "border-accent bg-active text-active-ink"
                   : "border-border-subtle text-ink-muted hover:text-ink"
               }`}
             >

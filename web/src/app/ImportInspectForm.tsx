@@ -126,7 +126,7 @@ export function InspectForm() {
         <button
           type="submit"
           disabled={!sourcePath.trim() || inspect.isPending || addRoot.isPending}
-          className="rounded-md bg-accent px-4 py-1.5 text-sm text-accent-ink disabled:opacity-50
+          className="rounded-md bg-accent-fill px-4 py-1.5 text-sm text-accent-ink disabled:opacity-50
                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {inspect.isPending || addRoot.isPending ? t("importInspect.working") : asRoot && categoryId !== "" ? t("importInspect.addRoot") : t("importInspect.import")}

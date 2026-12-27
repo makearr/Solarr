@@ -226,7 +226,7 @@ function ResolveAction({ file, onConfirm }: { file: UnidentifiedFile; onConfirm:
           setConfirming(false);
           onConfirm();
         }}
-        className="rounded-md bg-accent px-2 py-0.5 text-accent-ink focus-visible:outline-2
+        className="rounded-md bg-accent-fill px-2 py-0.5 text-accent-ink focus-visible:outline-2
                    focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         {t("unidentified.yesThisOne")}

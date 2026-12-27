@@ -193,7 +193,7 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
         </p>
       ) : (
         <div className="flex items-center gap-3">
-          <button type="button" onClick={() => setConfirming(true)} className="rounded-md bg-accent px-3 py-1 text-xs text-accent-ink">
+          <button type="button" onClick={() => setConfirming(true)} className="rounded-md bg-accent-fill px-3 py-1 text-xs text-accent-ink">
             {t("duplicates.keepThisCopyDealWith")}
           </button>
           {apply.isError && <Failed error={apply.error} inline>{t("duplicates.thatCouldNotBeDone")}</Failed>}
@@ -234,7 +234,7 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
                     },
                   })
                 }
-                className="rounded-md bg-accent px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
+                className="rounded-md bg-accent-fill px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
               >
                 {apply.isPending ? t("importInspect.working") : t("duplicates.yesDoIt")}
               </button>

@@ -39,7 +39,7 @@ export function GlobalWanted() {
 
   const info = chosen ? mediaTypes.find((entry) => entry.key === chosen.media_type) : undefined;
   const pill = (active: boolean) =>
-    `rounded-md border px-2 py-1 text-xs ${active ? "border-accent bg-accent text-accent-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`;
+    `rounded-md border px-2 py-1 text-xs ${active ? "border-accent bg-active text-active-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`;
 
   return (
     <div className="flex h-full flex-col">

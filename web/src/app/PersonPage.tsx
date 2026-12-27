@@ -755,7 +755,7 @@ function LibrarySection({ name, type, kind, credits, videos, hasMore, onNearEnd,
               type="button"
               aria-pressed={key === role}
               onClick={() => setRole(key)}
-              className={`rounded-full border px-3 py-1 text-xs ${key === role ? "border-accent bg-accent/10 text-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}
+              className={`rounded-full border px-3 py-1 text-xs ${key === role ? "border-accent bg-active text-active-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}
             >
               {key ? label(key) : t("providerDefs.filter.all")}
             </button>

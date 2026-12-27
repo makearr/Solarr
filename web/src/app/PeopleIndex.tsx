@@ -201,7 +201,7 @@ export function PeopleIndex() {
               aria-pressed={entry.key === chosen}
               onClick={() => setFilter("role", entry.key === (lead?.key ?? EVERYONE) ? "" : entry.key)}
               className={`rounded-full border px-3 py-1 text-xs ${
-                entry.key === chosen ? "border-accent bg-accent/10 text-ink" : "border-border-subtle text-ink-muted hover:text-ink"
+                entry.key === chosen ? "border-accent bg-active text-active-ink" : "border-border-subtle text-ink-muted hover:text-ink"
               }`}
             >
               {entry.label}

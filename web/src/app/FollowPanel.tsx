@@ -307,7 +307,7 @@ function FollowRow({
               type="button"
               disabled={save.isPending}
               onClick={() => save.mutate({ search: false })}
-              className="rounded-md bg-accent px-3 py-1 text-accent-ink disabled:opacity-50"
+              className="rounded-md bg-accent-fill px-3 py-1 text-accent-ink disabled:opacity-50"
             >
               {follow ? t("mediaServers.save") : t("followPanel.follow")}
             </button>

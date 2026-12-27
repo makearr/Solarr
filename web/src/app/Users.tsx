@@ -116,7 +116,7 @@ function MyTierSection({ tier, tierMax }: { tier: Tier; tierMax: Tier }) {
             onClick={() => setTier.mutate(option.id)}
             className={`rounded-md border px-2.5 py-1 text-xs disabled:opacity-50 ${
               tier === option.id
-                ? "border-accent bg-accent/10 text-accent"
+                ? "border-accent bg-active text-active-ink"
                 : "border-border-subtle text-ink-muted hover:text-ink"
             }`}
           >

@@ -677,7 +677,7 @@ function ScheduleRow({
                 type="button"
                 onClick={() => onSaveCadences(withStartup(cadences, startup))}
                 disabled={busy}
-                className="rounded-md bg-accent px-2 py-0.5 text-accent-ink disabled:opacity-50
+                className="rounded-md bg-accent-fill px-2 py-0.5 text-accent-ink disabled:opacity-50
                            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 {t("mediaServers.save")}
@@ -931,7 +931,7 @@ export function BackupRetentionEditor() {
             type="button"
             onClick={() => save.mutate(current, { onSuccess: () => setDraft(null) })}
             disabled={save.isPending}
-            className="rounded-md bg-accent px-2 py-0.5 text-accent-ink disabled:opacity-50
+            className="rounded-md bg-accent-fill px-2 py-0.5 text-accent-ink disabled:opacity-50
                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {t("mediaServers.save")}

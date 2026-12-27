@@ -87,7 +87,7 @@ export function MoveToLibrary({ mediaObjectId, libraries, suggested, onMoved }: 
                 type="button"
                 disabled={move.isPending}
                 onClick={() => move.mutate({ category_id: categoryId!, root_folder_id: plan.root_folder_id, preview: false })}
-                className="self-start rounded-md bg-accent px-2 py-0.5 text-accent-ink disabled:opacity-50"
+                className="self-start rounded-md bg-accent-fill px-2 py-0.5 text-accent-ink disabled:opacity-50"
               >
                 {t("moveToLibrary.move")}
               </button>

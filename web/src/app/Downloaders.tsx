@@ -813,7 +813,7 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
         type="button"
         disabled={save.isPending || name.trim() === "" || (hasAddress && baseUrl.trim() === "") || seedMissing(kind, removeCompleted, seedRatio, seedMinutes)}
         onClick={() => save.mutate()}
-        className="w-fit rounded-md bg-accent px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
+        className="w-fit rounded-md bg-accent-fill px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
       >{t("mediaServers.save")}</button>
       {folderPath !== "" && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">

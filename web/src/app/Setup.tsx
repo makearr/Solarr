@@ -95,7 +95,7 @@ function Stepper({
             key={step}
             aria-current={state === "current" ? "step" : undefined}
             className={`flex items-center gap-1 rounded-full border px-2 py-0.5 ${
-              state === "current" ? "border-accent bg-accent/10 text-ink" : state === "done" ? "border-border-subtle text-ink" : "border-border-subtle text-ink-muted"
+              state === "current" ? "border-accent bg-active text-active-ink" : state === "done" ? "border-border-subtle text-ink" : "border-border-subtle text-ink-muted"
             }`}
           >
             <span aria-hidden>{state === "done" ? "✓" : index + 1}</span>

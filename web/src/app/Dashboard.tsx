@@ -162,7 +162,7 @@ export function Dashboard() {
           {recent.isLoading && <Note>{t("dashboard.loading")}</Note>}
           {recent.error != null && <Note>{t("dashboard.recentlyAddedCouldNot")}</Note>}
           {recent.data && recent.data.items.length === 0 && (
-            <EmptyState icon={<Inbox aria-hidden className="size-6" />} title={t("dashboard.nothingYetImportedReleases")} action={<Link to="/add" className="rounded-md bg-accent px-3 py-1.5 text-sm text-accent-ink">{t("addAnywhere.addToLibrary")}</Link>} />
+            <EmptyState icon={<Inbox aria-hidden className="size-6" />} title={t("dashboard.nothingYetImportedReleases")} action={<Link to="/add" className="rounded-md bg-accent-fill px-3 py-1.5 text-sm text-accent-ink">{t("addAnywhere.addToLibrary")}</Link>} />
           )}
           {recent.data && recent.data.items.length > 0 && (
             <ul className="grid grid-cols-3 gap-4 sm:grid-cols-5">
@@ -195,7 +195,7 @@ export function Dashboard() {
             {firstLibrary && (
               <Link
                 to="/add"
-                className="flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-sm text-accent-ink
+                className="flex items-center gap-1.5 rounded-md bg-accent-fill px-4 py-2 text-sm text-accent-ink
                            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 <Plus aria-hidden className="size-4" />

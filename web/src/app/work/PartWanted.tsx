@@ -114,7 +114,7 @@ export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeIn
             type="button"
             aria-pressed={view === key}
             onClick={() => setView(key)}
-            className={`rounded-full border px-3 py-1 text-xs ${view === key ? "border-accent bg-accent/10 text-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}
+            className={`rounded-full border px-3 py-1 text-xs ${view === key ? "border-accent bg-active text-active-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}
           >
             {key === "missing" ? t("workIndex.status.missing") : t("partWanted.cutoffUnmet")}
           </button>

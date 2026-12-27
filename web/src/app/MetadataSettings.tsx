@@ -560,7 +560,7 @@ function ApiKeyForm({
           <button
             type="submit"
             disabled={busy}
-            className="w-fit rounded-md bg-accent px-2 py-1 text-accent-ink disabled:opacity-50
+            className="w-fit rounded-md bg-accent-fill px-2 py-1 text-accent-ink disabled:opacity-50
                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >{t("mediaServers.save")}</button>
         )}

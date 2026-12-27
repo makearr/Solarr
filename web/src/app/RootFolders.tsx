@@ -456,7 +456,7 @@ function AttachCategory({
             onAttach(Number(selected));
             setSelected("");
           }}
-          className="rounded-full bg-accent px-1.5 py-px text-[0.6875rem] text-accent-ink disabled:opacity-50"
+          className="rounded-full bg-accent-fill px-1.5 py-px text-[0.6875rem] text-accent-ink disabled:opacity-50"
         >
           {t("rootFolders.add")}
         </button>
@@ -595,7 +595,7 @@ function VanishedHeld({ root }: { root: RootFolder }) {
               type="button"
               onClick={() => accept.mutate()}
               disabled={accept.isPending}
-              className="rounded-md bg-danger px-2.5 py-1 text-xs font-medium text-accent-ink disabled:opacity-50"
+              className="rounded-md bg-danger px-2.5 py-1 text-xs font-medium text-white dark:text-black disabled:opacity-50"
             >
               {t("rootFolders.markCountAsGone", { count: count.toLocaleString() })}
             </button>

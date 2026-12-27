@@ -935,7 +935,7 @@ function HistoryTab({ workId }: { workId: number }) {
       <div className="flex gap-1" role="group" aria-label={t("tab.history")}>
         {(["history", "timeline"] as const).map((key) => (
           <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}
-            className={`rounded-md border px-2 py-1 text-xs ${view === key ? "border-accent bg-accent text-accent-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}>
+            className={`rounded-md border px-2 py-1 text-xs ${view === key ? "border-accent bg-active text-active-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}>
             {key === "history" ? t("tab.history") : t("timeline.title")}
           </button>
         ))}

@@ -152,7 +152,7 @@ export function MonthView({ anchor, today }: { anchor: Date; today: string }) {
               <Link
                 to="/calendar"
                 search={{ view: "day", date: iso }}
-                className={`w-fit rounded px-1 tabular-nums ${iso === today ? "bg-accent text-accent-ink" : inMonth ? "text-ink" : "text-ink-muted"}`}
+                className={`w-fit rounded px-1 tabular-nums ${iso === today ? "bg-accent-fill text-accent-ink" : inMonth ? "text-ink" : "text-ink-muted"}`}
               >
                 {date.getDate()}
               </Link>

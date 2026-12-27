@@ -227,7 +227,7 @@ function SettingsDocument() {
             type="button"
             disabled={restore.isPending}
             onClick={() => restore.mutate(chosen)}
-            className="rounded-md bg-accent px-3 py-1 text-accent-ink disabled:opacity-50"
+            className="rounded-md bg-accent-fill px-3 py-1 text-accent-ink disabled:opacity-50"
           >
             {restore.isPending ? t("backups.restoring") : t("discover.restore")}
           </button>

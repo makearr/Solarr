@@ -64,7 +64,7 @@ export function Requests() {
       {requests.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {requests.error !== null && <p className="text-sm text-ink-muted">{t("requests.readFailed")}</p>}
       {requests.data && items.length === 0 && (
-        <EmptyState icon={<Inbox aria-hidden className="size-6" />} title={t("requests.empty")} hint={t("requests.emptyHint")} action={<Link to="/add" className="rounded-md bg-accent px-3 py-1.5 text-sm text-accent-ink">{t("addAnywhere.addToLibrary")}</Link>} />
+        <EmptyState icon={<Inbox aria-hidden className="size-6" />} title={t("requests.empty")} hint={t("requests.emptyHint")} action={<Link to="/add" className="rounded-md bg-accent-fill px-3 py-1.5 text-sm text-accent-ink">{t("addAnywhere.addToLibrary")}</Link>} />
       )}
       {administrator && waiting.length > 0 && (
         <p className="text-xs text-ink-muted">{t("requests.waitingForADecision", { count: waiting.length })}</p>

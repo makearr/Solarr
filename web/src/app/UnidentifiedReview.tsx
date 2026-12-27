@@ -127,7 +127,7 @@ export function UnidentifiedReview() {
                   type="button"
                   disabled={notMedia.isPending}
                   onClick={() => notMedia.mutate()}
-                  className="rounded-md bg-accent px-2 py-0.5 text-accent-ink disabled:opacity-50"
+                  className="rounded-md bg-accent-fill px-2 py-0.5 text-accent-ink disabled:opacity-50"
                 >
                   {t("unidentifiedReview.notMedia")}
                 </button>

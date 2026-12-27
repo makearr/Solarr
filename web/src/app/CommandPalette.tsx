@@ -195,10 +195,10 @@ function Palette() {
                   aria-selected={index === at}
                   onMouseMove={() => setChosen(index)}
                   onClick={entry.run}
-                  className={`flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left ${index === at ? "bg-accent text-accent-ink" : "hover:bg-surface"}`}
+                  className={`flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left ${index === at ? "bg-active text-active-ink" : "hover:bg-surface"}`}
                 >
                   <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                  {entry.hint && <span className={`shrink-0 text-xs ${index === at ? "text-accent-ink/80" : "text-ink-muted"}`}>{entry.hint}</span>}
+                  {entry.hint && <span className={`shrink-0 text-xs ${index === at ? "text-active-ink/80" : "text-ink-muted"}`}>{entry.hint}</span>}
                 </button>
               </li>
             ))}

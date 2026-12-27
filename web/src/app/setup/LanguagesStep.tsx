@@ -63,7 +63,7 @@ export function LanguagesStep({ state, onChange, onBack, onNext }: {
               type="button"
               aria-pressed={active}
               onClick={() => choose([...codes])}
-              className={`rounded-full border px-3 py-1 text-xs ${active ? "border-accent bg-accent/10 text-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}
+              className={`rounded-full border px-3 py-1 text-xs ${active ? "border-accent bg-active text-active-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}
             >
               {presetLabel(codes)}
             </button>

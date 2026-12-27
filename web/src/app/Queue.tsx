@@ -256,7 +256,7 @@ function RemoveCell({ item }: { item: QueueItem }) {
           {t("queue.blocklistThisReleaseAnd")}
         </label>
         <span className="flex gap-1.5">
-          <button type="button" disabled={remove.isPending} onClick={() => remove.mutate()} className="rounded-md bg-danger px-2 py-0.5 text-accent-ink disabled:opacity-50">
+          <button type="button" disabled={remove.isPending} onClick={() => remove.mutate()} className="rounded-md bg-danger px-2 py-0.5 text-white dark:text-black disabled:opacity-50">
             {t("mediaServers.removePair")}
           </button>
           <button type="button" onClick={() => setConfirming(false)} className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink">

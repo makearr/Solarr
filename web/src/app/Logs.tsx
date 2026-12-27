@@ -51,7 +51,7 @@ export function Logs() {
               aria-selected={tab === option}
               onClick={() => setTab(option)}
               className={`rounded-md border px-2 py-1 text-xs ${
-                tab === option ? "border-accent bg-accent text-accent-ink" : "border-border-subtle text-ink-muted hover:text-ink"
+                tab === option ? "border-accent bg-active text-active-ink" : "border-border-subtle text-ink-muted hover:text-ink"
               }`}
             >
               {t(`logs.${option}`)}
@@ -67,7 +67,7 @@ export function Logs() {
               onClick={() => setLevel(option)}
               className={`rounded-md border px-2 py-1 text-xs capitalize ${
                 level === option
-                  ? "border-accent bg-accent text-accent-ink"
+                  ? "border-accent bg-active text-active-ink"
                   : "border-border-subtle text-ink-muted hover:text-ink"
               }`}
             >

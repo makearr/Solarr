@@ -161,7 +161,7 @@ export function IdentifyAs({
               ...(explicit && parsed ? { group: Number(group || 1), parts: parsed } : {}),
             })
           }
-          className="rounded-md bg-accent px-3 py-1.5 text-accent-ink disabled:opacity-50"
+          className="rounded-md bg-accent-fill px-3 py-1.5 text-accent-ink disabled:opacity-50"
         >
           {busy ? t("identifyAs.placing") : chosen ? t("identifyAs.placeItAs", { title: chosen.title }) : t("identifyAs.chooseA")}
         </button>

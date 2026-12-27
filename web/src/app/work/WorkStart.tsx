@@ -52,7 +52,7 @@ export function WorkStart({ work, categoryId }: { work: Work; categoryId: string
       to="/read/$mediaObjectId"
       params={{ mediaObjectId: String(readable.file.media_object_id) }}
       search={{ ext: (readable.file.extension ?? "").replace(/^\./, "").toLowerCase(), title: readable.title, ...(rightToLeft ? { rtl: "1" } : {}) }}
-      className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-accent bg-accent px-3 py-1.5 text-sm text-accent-ink hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-accent-fill bg-accent-fill px-3 py-1.5 text-sm text-accent-ink hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <BookOpen aria-hidden className="size-4" />
       {t("reader.read")}

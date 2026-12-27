@@ -20,7 +20,7 @@ export function WatchBadge({ watch }: { watch: Watch | undefined }) {
       role="img"
       aria-label={label}
       title={label}
-      className={`flex size-6 items-center justify-center rounded-full shadow-sm ${watch.status === "yes" ? "bg-ok text-accent-ink" : "bg-canvas/90 text-ink"}`}
+      className={`flex size-6 items-center justify-center rounded-full shadow-sm ${watch.status === "yes" ? "bg-ok text-white dark:text-black" : "bg-canvas/90 text-ink"}`}
     >
       <Icon aria-hidden className="size-3.5" />
     </span>

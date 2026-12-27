@@ -65,7 +65,7 @@ export function Discover() {
   const hidden = searchHidden(search);
   if (libraries.isLoading) return <p className="p-6 text-sm text-ink-muted">{t("discover.loading")}</p>;
   if (all.length === 0) return <EmptyState title={t("discover.nothing")} hint={t("discover.nothingHint")} />;
-  const chip = (selected: boolean) => `rounded-md px-2 py-1 ${selected ? "bg-accent/10 text-ink" : "text-ink-muted hover:text-ink"}`;
+  const chip = (selected: boolean) => `rounded-md px-2 py-1 ${selected ? "bg-active text-active-ink" : "text-ink-muted hover:text-ink"}`;
   return (
     <div className="flex h-full flex-col">
       <Toolbar

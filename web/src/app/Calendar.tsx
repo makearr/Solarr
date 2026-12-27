@@ -115,7 +115,7 @@ export function Calendar() {
               aria-current={view === id ? "page" : undefined}
               className={`rounded-md border px-2 py-1 text-xs ${
                 view === id
-                  ? "border-accent bg-accent text-accent-ink"
+                  ? "border-accent bg-active text-active-ink"
                   : "border-border-subtle text-ink-muted hover:text-ink"
               }`}
             >
@@ -243,7 +243,7 @@ function FeedPanel() {
             type="button"
             disabled={create.isPending || feed.isLoading}
             onClick={() => create.mutate()}
-            className="ml-auto rounded-md bg-accent px-2 py-1 text-accent-ink disabled:opacity-50"
+            className="ml-auto rounded-md bg-accent-fill px-2 py-1 text-accent-ink disabled:opacity-50"
           >
             {t("calendar.getALink")}
           </button>
@@ -453,7 +453,7 @@ function ListView() {
             onClick={() => setWindowIndex(index)}
             className={`rounded-md border px-2 py-1 text-xs ${
               windowIndex === index
-                ? "border-accent bg-accent text-accent-ink"
+                ? "border-accent bg-active text-active-ink"
                 : "border-border-subtle text-ink-muted hover:text-ink"
             }`}
           >

@@ -92,7 +92,7 @@ export function NotificationBell() {
       >
         <Bell aria-hidden className="size-4" />
         {count > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-danger px-1 text-center text-[0.625rem] leading-4 text-accent-ink">
+          <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-danger px-1 text-center text-[0.625rem] leading-4 text-white dark:text-black">
             {count}
           </span>
         )}

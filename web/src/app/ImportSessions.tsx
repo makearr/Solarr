@@ -485,7 +485,7 @@ export function UnitList({ sessionId }: { sessionId: number }) {
             disabled={identified.length === 0 || placeAll.isPending}
             onClick={() => placeAll.mutate(identified.map((unit) => unit.id))}
             title={t("importSessions.placesEveryWaitingUnitIdentifiedAt", { threshold: Math.round(threshold * 100) })}
-            className="rounded-md bg-accent px-2.5 py-1 text-accent-ink disabled:opacity-50"
+            className="rounded-md bg-accent-fill px-2.5 py-1 text-accent-ink disabled:opacity-50"
           >
             {placeAll.isPending ? t("identifyAs.placing") : t("importSessions.placeAllIdentified", { count: identified.length })}
           </button>
@@ -665,7 +665,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
             onClick={() => commit.mutate({ provider: exact.provider!, external_id: exact.external_id! })}
             disabled={commit.isPending}
             title={t("importSessions.confirmExactTitle")}
-            className="shrink-0 rounded-md border border-accent px-2 py-1 text-accent hover:bg-accent hover:text-accent-ink
+            className="shrink-0 rounded-md border border-accent-fill px-2 py-1 text-accent hover:bg-accent-fill hover:text-accent-ink
                        disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {t("importSessions.confirmExact")}
@@ -677,7 +677,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
             type="button"
             onClick={() => commit.mutate({ provider: choice.provider!, external_id: choice.external_id! })}
             disabled={commit.isPending}
-            className="shrink-0 rounded-md border border-accent px-2 py-1 text-accent hover:bg-accent hover:text-accent-ink
+            className="shrink-0 rounded-md border border-accent-fill px-2 py-1 text-accent hover:bg-accent-fill hover:text-accent-ink
                        disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {t("importSessions.placeAs", { episode: choice.evidence?.find((fact) => fact.kind === "part_choice")?.detail ?? "" })}
@@ -690,7 +690,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
             onClick={() => move.mutate(target.id)}
             disabled={move.isPending}
             title={t("importSessions.sendToExplain")}
-            className="shrink-0 rounded-md border border-accent px-2 py-1 text-accent hover:bg-accent hover:text-accent-ink
+            className="shrink-0 rounded-md border border-accent-fill px-2 py-1 text-accent hover:bg-accent-fill hover:text-accent-ink
                        disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {t("importSessions.sendTo", { name: target.name })}
