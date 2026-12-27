@@ -119,7 +119,7 @@ func TestGetSystemHealth_ReportsErrorsBeforeWarnings(t *testing.T) {
 // nowhere. These are the paths web/src/app/router.tsx declares.
 func TestGetSystemHealth_LinksPointAtRealRoutes(t *testing.T) {
 	known := map[string]bool{
-		"/libraries": true, "/storage/folders": true,
+		"/settings/libraries": true, "/storage": true,
 		"/connections/indexers": true, "/connections/downloaders": true, "/settings/user": true,
 	}
 	fixture := newWorksFixture(t)

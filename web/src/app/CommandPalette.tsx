@@ -5,9 +5,7 @@ import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { api, ok } from "@/api/client";
-import { memberLabel } from "@/lib/libraryLabel";
 import { t } from "@/lib/i18n";
-import { useMediaTypes } from "@/lib/useMediaTypes";
 import { setOverlay, useOverlay } from "@/lib/overlays";
 import { useLibraryTree } from "@/lib/resources";
 import { useIsAdministrator } from "@/lib/useAdministrator";
@@ -16,7 +14,8 @@ import { useSetMyTier, useTier } from "@/lib/useTier";
 
 import { useSettingHits } from "./settingsSearch";
 import { useDebouncedValue } from "./useDebouncedValue";
-import { ACTIVITY, entryTab, librarySections, SETTINGS, visibleTabs, GROUP_LABELS } from "./sections";
+import { entryTab, librarySections, visibleNavigation, visibleSettings, visibleTabs } from "./sections";
+import { useViewer } from "./useViewer";
 
 interface Entry {
   readonly id: string;
@@ -49,13 +48,12 @@ function Palette() {
   const tier = useTier();
   const administrator = useIsAdministrator();
   const libraries = useLibraryTree();
-  const mediaTypes = useMediaTypes();
   const theme = useTheme();
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState(0);
   const debounced = useDebouncedValue(query.trim(), 250);
   const searchable = debounced.length >= MINIMUM_QUERY_LENGTH;
-  const viewer = { tier, administrator };
+  const viewer = useViewer();
   const close = () => setOverlay(null);
   const go = (to: string, extra: { params?: Record<string, string>; search?: Record<string, string | number> } = {}) => () => {
     close();
@@ -97,32 +95,30 @@ function Palette() {
       : []),
     { id: "a:theme", group: "actions", label: t("palette.switchTheme"), run: () => { close(); theme.flip(); } },
     { id: "a:keys", group: "actions", label: t("palette.showShortcuts"), run: () => setOverlay("shortcuts") },
-    { id: "p:dashboard", group: "pages", label: t("nav.dashboard"), run: go("/") },
-    { id: "p:discover", group: "pages", label: t("discover.page"), run: go("/discover") },
-    { id: "p:calendar", group: "pages", label: t("nav.calendar"), run: go("/calendar") },
     { id: "p:people", group: "pages", label: t("nav.people"), run: go("/people") },
     { id: "p:profile", group: "pages", label: t("nav.profile"), run: go("/settings/user") },
-    { id: "p:prefs", group: "pages", label: t("nav.preferences"), run: go("/settings/webui") },
-    ...visibleTabs(ACTIVITY, viewer).map((tab) => ({ id: `p:${tab.path}`, group: "pages" as const, label: `${ACTIVITY.label}: ${tab.label}`, run: go(tab.path) })),
-    ...visibleTabs(SETTINGS, viewer).map((tab) => ({
-      id: `p:${tab.path}`, group: "pages" as const, label: t("palette.settingsPage", { page: tab.label }), hint: tab.group && GROUP_LABELS[tab.group], run: go(tab.path),
-    })),
+    { id: "p:prefs", group: "pages", label: t("nav.preferences"), run: go("/settings/appearance") },
+    ...visibleNavigation(viewer).flatMap((group) => group.entries).flatMap((entry) => {
+      // Settings lists its own pages below; an entry of one page is that page.
+      const tabs = visibleTabs(entry.tabs, viewer);
+      return tabs.length > 0
+        ? tabs.map((tab) => ({ id: `p:${entry.key}:${tab.label}`, group: "pages" as const, label: `${entry.label}: ${tab.label}`, run: go(tab.path, { search: { ...tab.search } }) }))
+        : [{ id: `p:${entry.key}`, group: "pages" as const, label: entry.label, run: go(entry.path) }];
+    }),
+    ...visibleSettings(viewer).flatMap((group) => group.pages.map((entry) => ({
+      id: `p:${entry.path}`, group: "pages" as const, label: t("palette.settingsPage", { page: entry.label }), hint: group.label, run: go(entry.path),
+    }))),
     ...(libraries.data ?? []).flatMap((library) => {
-      const members = [library, ...(library.members ?? [])];
-      const kinds = members.map((entry) => ({
-        categoryId: String(entry.id), label: memberLabel(mediaTypes.find((info) => info.key === entry.media_type), entry, members),
-      }));
       const levels = [library, ...(library.members ?? [])].flatMap((entry) =>
         entry.levels.map((level) => ({
           id: `p:level:${entry.id}:${level.key}`, group: "pages" as const, label: t("palette.libraryPage", { library: library.name, page: level.label }),
           run: go("/library/$categoryId/$level", { params: { categoryId: String(entry.id), level: level.key } }),
         })),
       );
-      const sections = librarySections(String(library.id), kinds).flatMap((section) => {
-        const tab = entryTab(section, viewer);
-        return tab
-          ? [{ id: `p:${section.key}`, group: "pages" as const, label: t("palette.libraryPage", { library: library.name, page: section.label }), run: go(tab.path, { search: tab.search }) }]
-          : [];
+      const sections = librarySections(String(library.id)).flatMap((section) => {
+        const key = `library:${library.id}:${section.key}`;
+        const tab = entryTab(key, section.pages, viewer);
+        return tab ? [{ id: `p:${key}`, group: "pages" as const, label: t("palette.libraryPage", { library: library.name, page: section.label }), run: go(tab.path) }] : [];
       });
       return [...levels, ...sections];
     }),

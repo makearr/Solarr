@@ -91,7 +91,7 @@ export function NodesSettings() {
     refetchInterval: 3000,
   });
   const store = () => void queryClient.invalidateQueries({ queryKey: NODES_KEY });
-  const show = (id: number | undefined) => void navigate({ to: "/settings/nodes", search: id === undefined ? {} : { node: id } });
+  const show = (id: number | undefined) => void navigate({ to: "/nodes", search: id === undefined ? {} : { node: id } });
   const act = useMutation({
     meta: { handlesErrors: true },
     mutationFn: ({ id, action }: { id: number; action: "approve" | "disable" | "pause" | "resume" | "stop-work" | "detect" }) =>

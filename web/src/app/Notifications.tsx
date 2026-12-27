@@ -104,7 +104,7 @@ export function NotificationBell() {
           )}
           {warnings.slice(0, RECENT_IN_BELL).map((check) => (
             <DropdownMenu.Item key={`${check.id}:${check.message}`} asChild>
-              <Link to={check.link ?? "/activity/notifications"} className={itemStyle}>
+              <Link to={check.link ?? "/history/notifications"} className={itemStyle}>
                 {check.severity === "error"
                   ? <XCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
                   : <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-muted" />}
@@ -114,7 +114,7 @@ export function NotificationBell() {
           ))}
           {events.slice(0, RECENT_IN_BELL).map((item) => (
             <DropdownMenu.Item key={item.id} asChild>
-              <Link to="/activity/history" className={itemStyle}>
+              <Link to="/history" className={itemStyle}>
                 {item.kind === "failed"
                   ? <XCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
                   : <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0 text-ok" />}
@@ -126,7 +126,7 @@ export function NotificationBell() {
           ))}
           <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
           <DropdownMenu.Item asChild>
-            <Link to="/activity/notifications" className={`${itemStyle} text-accent`}>{t("notifications.seeAll")}</Link>
+            <Link to="/history/notifications" className={`${itemStyle} text-accent`}>{t("notifications.seeAll")}</Link>
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -219,7 +219,7 @@ export function Notifications() {
             </li>
           ))}
         </ul>
-        <Link to="/activity/history" className="w-fit text-xs text-accent hover:underline">
+        <Link to="/history" className="w-fit text-xs text-accent hover:underline">
           {t("notifications.allHistory")}
         </Link>
       </section>

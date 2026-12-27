@@ -54,7 +54,7 @@ export function LibraryHealth() {
           {report.unmatched_count === 0 ? (
             <Note>{t("libraryHealth.nothingIsWaitingFor")}</Note>
           ) : (
-            <Link to="/unidentified" className="text-xs text-accent underline underline-offset-2">
+            <Link to="/review/unidentified" className="text-xs text-accent underline underline-offset-2">
               {t("libraryHealth.reviewInTheIdentificationQueue")}
             </Link>
           )}

@@ -22,19 +22,15 @@ export interface TabRowItem {
 }
 
 /** The one tab row every section and library page uses (a section's pages side by side above the page). */
-export function TabRow({ items, label, lead, sticky = false }: {
+export function TabRow({ items, label, lead }: {
   items: readonly TabRowItem[];
   label: string;
   /** A small name before the first tab, such as the library the row belongs to. */
   lead?: string;
-  sticky?: boolean;
 }) {
   return (
-    <nav
-      aria-label={label}
-      className={`${sticky ? "sticky top-0 z-10" : ""} ${tabStripStyle} bg-canvas px-5 pt-1`}
-    >
-      {lead && <span className="mr-2 shrink-0 pb-2 text-xs text-ink-muted">{lead}</span>}
+    <nav aria-label={label} className={`shrink-0 ${tabStripStyle} px-3 pt-1`}>
+      {lead && <span className="mr-2 ml-3 shrink-0 pb-2 text-xs text-ink-muted">{lead}</span>}
       {items.map((item) => (
         <Link
           key={item.key}

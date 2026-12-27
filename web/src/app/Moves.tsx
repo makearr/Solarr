@@ -273,6 +273,17 @@ export function Companions({ move }: { move: DrainPlan["moves"][number] }) {
   );
 }
 
+export function MovesPage() {
+  return (
+    <div className="h-full overflow-y-auto">
+      <h1 className="sr-only">{t("nav.moves")}</h1>
+      <div className="flex flex-col gap-4 p-6">
+        <MoveJobList />
+      </div>
+    </div>
+  );
+}
+
 export function MoveJobList() {
   const jobs = useQuery({
     queryKey: ["move-jobs"],

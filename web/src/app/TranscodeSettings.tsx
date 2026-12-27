@@ -161,7 +161,7 @@ function Pipeline({ summary }: { summary: components["schemas"]["TranscodeSummar
             align: "right" as const,
             sortValue: (row: (typeof rows)[number]) => row.counts[state],
             render: (row: (typeof rows)[number]) => (
-              <Link to="/transcode" search={{ page: "files", state, ...(row.key ? { library: String(row.key) } : {}) }} className="hover:underline">
+              <Link to="/transcoding/files" search={{ state, ...(row.key ? { library: String(row.key) } : {}) }} className="hover:underline">
                 {row.counts[state].toLocaleString()}
               </Link>
             ),
@@ -249,7 +249,7 @@ function LibraryRow({ library }: { library: Library }) {
           ) : library.supported && library.target_id != null ? (
             <>
               {t("transcode.target")}:{" "}
-              <Link to="/quality-profiles" search={{ page: "targets", target: library.target_id }} className="text-accent hover:underline" title={library.target_label ? `${library.target_name ?? ""}. ${t("transcode.setupLives")}` : t("transcode.setupLives")}>
+              <Link to="/settings/quality" search={{ page: "targets", target: library.target_id }} className="text-accent hover:underline" title={library.target_label ? `${library.target_name ?? ""}. ${t("transcode.setupLives")}` : t("transcode.setupLives")}>
                 {library.target_label || library.target_name || ""}
               </Link>
             </>

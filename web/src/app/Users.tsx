@@ -68,7 +68,7 @@ export function UserSettings() {
         <APIKeysSection />
         {me.data?.role === "admin" && (
           <p className="text-sm text-ink-muted">
-            <Link to="/users" className="text-accent hover:underline">{t("users.manageLink")}</Link>
+            <Link to="/settings/users" className="text-accent hover:underline">{t("users.manageLink")}</Link>
           </p>
         )}
       </div>

@@ -203,7 +203,7 @@ export function Dashboard() {
               </Link>
             )}
             <Link
-              to="/libraries"
+              to="/settings/libraries"
               className="rounded-md border border-border-subtle px-4 py-2 text-sm text-ink-muted
                          hover:border-accent hover:text-ink focus-visible:outline-2
                          focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -211,7 +211,7 @@ export function Dashboard() {
               {t("dashboard.browseLibraries")}
             </Link>
             <Link
-              to="/settings/webui"
+              to="/settings/appearance"
               className="ml-auto flex items-center gap-1.5 rounded-md px-3 py-2 text-sm text-ink-muted hover:text-ink
                          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
@@ -241,11 +241,11 @@ function StatusPanels({ summary }: { summary: components["schemas"]["DashboardSu
   return (
     <Section title={t("dashboard.section.activity")}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <Tile label={t("dashboard.tile.queued")} value={jobs.pending} to="/activity/jobs" />
-        <Tile label={t("dashboard.tile.running")} value={jobs.running} to="/activity/jobs" tone="accent" />
-        <Tile label={t("dashboard.tile.failed")} value={jobs.failed} to="/activity/jobs" tone="danger" />
-        <Tile label={t("dashboard.tile.done")} value={jobs.succeeded} to="/activity/jobs" />
-        <Tile label={t("dashboard.tile.cancelled")} value={jobs.cancelled} to="/activity/jobs" />
+        <Tile label={t("dashboard.tile.queued")} value={jobs.pending} to="/history/jobs" />
+        <Tile label={t("dashboard.tile.running")} value={jobs.running} to="/history/jobs" tone="accent" />
+        <Tile label={t("dashboard.tile.failed")} value={jobs.failed} to="/history/jobs" tone="danger" />
+        <Tile label={t("dashboard.tile.done")} value={jobs.succeeded} to="/history/jobs" />
+        <Tile label={t("dashboard.tile.cancelled")} value={jobs.cancelled} to="/history/jobs" />
       </div>
     </Section>
   );

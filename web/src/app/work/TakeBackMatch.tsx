@@ -39,7 +39,7 @@ export function TakeBackMatch({ work }: { work: Work }) {
       ok(api.POST("/library/unmatch", { body: { root_folder_id: target.rootFolderId, directory: target.directory, recursive: false } })),
     onSuccess: () => {
       void queryClient.invalidateQueries();
-      void navigate({ to: "/unidentified" });
+      void navigate({ to: "/review/unidentified" });
     },
   });
   if (!folder) return null;

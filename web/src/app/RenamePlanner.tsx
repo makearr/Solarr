@@ -67,7 +67,7 @@ export function RenamePlanner({
       {plan && started && (
         <p className="text-sm">
           {t("renamePlanner.renamingMovesFilesProgressIs", { moves: moves.length })}
-          <Link to="/storage/folders" className="text-accent hover:underline">
+          <Link to="/storage" className="text-accent hover:underline">
             {t("renamePlanner.storageFolders")}
           </Link>
           .

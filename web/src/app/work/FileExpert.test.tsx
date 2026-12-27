@@ -56,7 +56,7 @@ describe("Transcode now is offered at every tier", () => {
     const labelled = await screen.findAllByText("Transcode now");
     fireEvent.click(labelled[labelled.length - 1] as HTMLElement);
     const link = await screen.findByText("Follow it under Manage, Transcode.");
-    expect(link.closest("a")?.getAttribute("href")).toBe("/transcode");
+    expect(link.closest("a")?.getAttribute("href")).toBe("/transcoding/files");
   });
 
   test("a library without a conversion target shows nothing", async () => {

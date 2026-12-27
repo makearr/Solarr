@@ -987,14 +987,14 @@ function DownloadingBadge({ workId }: { workId: number }) {
   const item = queue.data?.items[0];
   if (!item) {
     return queue.data?.held.length ? (
-      <Link to="/activity/queue" className="text-xs text-ink-muted hover:underline">
+      <Link to="/downloads" className="text-xs text-ink-muted hover:underline">
         {t("workPage.waitingForRoomIn")}
       </Link>
     ) : null;
   }
   const done = item.size_bytes ? Math.round((1 - (item.size_left_bytes ?? 0) / item.size_bytes) * 100) : undefined;
   return (
-    <Link to="/activity/queue" title={item.release_title} className="text-xs text-accent hover:underline">
+    <Link to="/downloads" title={item.release_title} className="text-xs text-accent hover:underline">
       {statusLabel(item)}
       {item.state !== "IMPORTING" && done !== undefined ? ` ${done}%` : ""}
     </Link>

@@ -1,59 +1,43 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+
 import { useWhenChanged } from "@/lib/useWhenChanged";
 
-const STORAGE_KEY = "solarr.sidebar.open";
+const STORAGE_KEY = "solarr.sidebar.closed";
 
-/** Reads the remembered open set, or null when nothing is remembered yet, so a
- *  first visit can start from sensible defaults. Corrupt storage counts as
- *  nothing remembered, the same tolerance theme.ts has. */
-function load(): string[] | null {
+/** Corrupt or refused storage counts as nothing remembered. */
+function load(): string[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === "string") : null;
+    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === "string") : [];
   } catch {
-    return null;
+    return [];
   }
 }
 
-/** Which sidebar submenus are expanded, by key. Replaces the path-driven
- *  "only the branch you are standing in is open" rule, which made it
- *  impossible to keep two sections open at once (asked for 2026-09-13).
- *  Several may be open together, the set survives a reload, and the branch
- *  the caller navigates into opens itself without closing the others. */
-export function useOpenSections(activeKeys: readonly string[], defaultOpen: readonly string[] = []) {
-  const [open, setOpen] = useState<Set<string>>(() => new Set(load() ?? defaultOpen));
-  const activeSignature = activeKeys.join("|");
-
-  // Navigating into a branch opens it, additively -- following a deep link
-  // still reveals where you landed without collapsing what you left open.
-  useWhenChanged([activeSignature], () => {
-    const keys = activeSignature === "" ? [] : activeSignature.split("|");
-    if (keys.length === 0) return;
-    setOpen((current) => {
-      const missing = keys.filter((key) => !current.has(key));
-      if (missing.length === 0) return current;
-      return new Set([...current, ...missing]);
-    });
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([...open]));
-    } catch {
-      // A browser refusing storage costs the memory of the open set, nothing more.
-    }
-  }, [open]);
-
+/** Which sidebar groups are folded away. Open is the default, so what is remembered is what was closed. */
+export function useOpenGroups() {
+  const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set(load()));
   const toggle = useCallback((key: string) => {
-    setOpen((current) => {
+    setClosed((current) => {
       const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
+      if (!next.delete(key)) next.add(key);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify([...next]));
+      } catch {
+        // A browser refusing storage costs the memory of the groups, nothing more.
+      }
       return next;
     });
   }, []);
+  return { isOpen: (key: string) => !closed.has(key), toggle };
+}
 
-  return { isOpen: (key: string) => open.has(key), toggle };
+/** One library open at a time, following the address; its arrow opens another or closes it. */
+export function useOpenLibrary(current: string | undefined): [string | undefined, (id: string) => void] {
+  const [open, setOpen] = useState(current);
+  useWhenChanged([current], () => {
+    if (current !== undefined) setOpen(current);
+  });
+  const toggle = useCallback((id: string) => setOpen((held) => (held === id ? undefined : id)), []);
+  return [open, toggle];
 }

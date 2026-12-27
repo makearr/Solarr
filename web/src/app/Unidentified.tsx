@@ -1,6 +1,6 @@
 import { Timestamp } from "@/ui/Timestamp";
-import { useState } from "react";
-import { Link, useSearch } from "@tanstack/react-router";
+import { useState, useMemo } from "react";
+import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { t } from "@/lib/i18n";
 
@@ -25,8 +25,15 @@ const FILTER_KEYS: readonly string[] = ["category_id"];
 
 export function Unidentified() {
   const queryClient = useQueryClient();
-  // The library is a search param here, the sidebar's link into this page; no library means the whole queue.
-  const { category_id: categoryId } = useSearch({ strict: false }) as { category_id?: string | number };
+  // A library's own page names it in the path; Review narrows by the search filter, none meaning the whole queue.
+  const { categoryId: libraryId } = useParams({ strict: false }) as { categoryId?: string };
+  const { category_id: chosen } = useSearch({ strict: false }) as { category_id?: string | number };
+  const categoryId = libraryId ?? chosen;
+  const routeView = useRouteView(FILTER_KEYS);
+  const view = useMemo(
+    () => (libraryId ? { ...routeView, query: { ...routeView.query, filters: { ...routeView.query.filters, category_id: libraryId } } } : routeView),
+    [routeView, libraryId],
+  );
   // A type whose providers can be asked again names the schedule that does it; here it runs for this library alone.
   const canRetry = useMediaType(useLibrary(String(categoryId ?? ""))?.media_type)?.unidentified_retry != null;
   const retry = useMutation({
@@ -57,7 +64,7 @@ export function Unidentified() {
         }));
       },
     },
-    useRouteView(FILTER_KEYS),
+    view,
   );
 
   const resolve = useMutation({
@@ -82,7 +89,7 @@ export function Unidentified() {
       header: t("diskSettings.path"),
       render: (file) => (
         <Link
-          to="/unidentified/$mediaObjectId"
+          to="/review/unidentified/$mediaObjectId"
           params={{ mediaObjectId: String(file.media_object_id) }}
           className="hover:underline"
         >
@@ -109,7 +116,7 @@ export function Unidentified() {
       render: (file) => (
         <span className="flex items-center gap-1">
           <Link
-            to="/unidentified/$mediaObjectId"
+            to="/review/unidentified/$mediaObjectId"
             params={{ mediaObjectId: String(file.media_object_id) }}
             className="rounded-md border border-border-subtle px-2 py-0.5 text-xs text-ink-muted hover:text-ink
                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -124,7 +131,7 @@ export function Unidentified() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="shrink-0 border-b border-border-subtle px-4 py-2">
+      <div className="shrink-0 border-b border-border-subtle px-6 py-2">
         <PageHeader
           title={t("files.tab.unidentified")}
           subtitle={t("unidentified.filesAScanCould")}
@@ -150,7 +157,9 @@ export function Unidentified() {
         {list.isLoading && <PageMessage>{t("unidentified.loadingTheQueue")}</PageMessage>}
         {list.error !== null && <PageMessage>{t("unidentified.theQueueCouldNot")}</PageMessage>}
         {!list.isLoading && list.error === null && list.items.length === 0 && (
-          <EmptyState icon={<CheckCircle2 aria-hidden className="size-6" />} title={t("unidentified.nothingHereEveryScanned")} />
+          <div className="p-6">
+            <EmptyState icon={<CheckCircle2 aria-hidden className="size-6" />} title={t("unidentified.nothingHereEveryScanned")} />
+          </div>
         )}
 
         {list.items.length > 0 && (
@@ -184,7 +193,7 @@ function HeldImports({ categoryId }: { categoryId?: number }) {
             <span>{t("unidentified.held", { units_queued: session.units_queued })}</span>
             <Link
               to="/files"
-              search={{ page: "import", session: session.id }}
+              search={{ session: session.id }}
               className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink"
             >
               {t("setup.step.review")}

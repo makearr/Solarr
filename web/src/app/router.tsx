@@ -1,4 +1,4 @@
-import { BASE, underBase } from "@/lib/base";
+import { BASE } from "@/lib/base";
 import { RouteError } from "./ErrorBoundary";
 import {
   createRootRoute,
@@ -27,9 +27,20 @@ import { useLibrary } from "@/lib/useLibrary";
 import { Packs } from "./Packs";
 import { OrganisationIndex } from "./OrganisationIndex";
 import { PeopleIndex } from "./PeopleIndex";
+import { MOVED, type MovedContext } from "./moved";
 import { Shell } from "./Shell";
 import { defaultLevelKey } from "./Sidebar";
 import { WorkIndex } from "./work/WorkIndex";
+
+const moved: MovedContext = {
+  administrator: async () => (await api.GET("/me")).data?.role === "admin",
+};
+
+/** Leaves an address of the last release for where its content is now, in one step. */
+async function leave(path: string, search: unknown, params: unknown) {
+  const target = await MOVED[path]!(search as Record<string, unknown>, params as Record<string, string>, moved);
+  if (target) throw redirect({ to: target.to as never, params: target.params as never, search: target.search as never });
+}
 
 /** A redirect to one library's own default level. Not every media type
  *  declares Artists or Albums, so the level is read from the library itself. */
@@ -37,9 +48,8 @@ async function redirectToLibrary(categoryId: string) {
   const { data } = await api.GET("/libraries");
   const library = data?.find((entry) => String(entry.id) === categoryId);
   const level = library && defaultLevelKey(library);
-  return redirect(
-    level ? { to: "/library/$categoryId/$level", params: { categoryId, level } } : { to: "/libraries" },
-  );
+  if (level) return redirect({ to: "/library/$categoryId/$level", params: { categoryId, level } });
+  return redirect({ to: (await moved.administrator()) ? "/settings/libraries" : "/" });
 }
 
 /** A library's level by the entity it lists, one screen per entity for every media type (R1.6). */
@@ -93,7 +103,6 @@ const routes = [
       );
     },
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/libraries", component: lazyRouteComponent(() => import("./Libraries"), "Libraries") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/read/$mediaObjectId", component: lazyRouteComponent(() => import("./reader/Reader"), "Reader") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/discover", component: lazyRouteComponent(() => import("./Discover"), "Discover") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/calendar", component: lazyRouteComponent(() => import("./Calendar"), "Calendar") }),
@@ -111,13 +120,6 @@ const routes = [
     getParentRoute: () => rootRoute,
     path: "/library/$categoryId/config/quality",
     component: lazyRouteComponent(() => import("./QualityProfiles"), "QualityProfiles"),
-  }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/library/$categoryId/config/language",
-    beforeLoad: () => {
-      throw redirect({ to: "/quality-profiles" });
-    },
   }),
   createRoute({
     getParentRoute: () => rootRoute,
@@ -165,7 +167,10 @@ const routes = [
       throw await redirectToLibrary((params as { categoryId: string }).categoryId);
     },
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/wanted", component: lazyRouteComponent(() => import("./work/GlobalWanted"), "GlobalWanted") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/wanted", beforeLoad: ({ search, params }) => leave("/wanted", search, params), component: lazyRouteComponent(() => import("./work/GlobalWanted"), "GlobalWanted") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/wanted/missing", component: lazyRouteComponent(() => import("./work/GlobalWanted"), "GlobalWanted") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/wanted/upgrades", component: lazyRouteComponent(() => import("./work/GlobalWanted"), "GlobalWanted") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/wanted/incomplete", component: lazyRouteComponent(() => import("./work/GlobalWanted"), "GlobalWanted") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/wanted", component: lazyRouteComponent(() => import("./work/WantedPage"), "WantedPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/watched", component: lazyRouteComponent(() => import("./work/WatchedPage"), "WatchedPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/statistics", component: lazyRouteComponent(() => import("./Statistics"), "Statistics") }),
@@ -180,6 +185,7 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/defects", component: lazyRouteComponent(() => import("./Defects"), "Defects") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/import", component: Import }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/activity", component: Activity }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/unidentified", component: lazyRouteComponent(() => import("./Unidentified"), "Unidentified") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/works/$workId", component: lazyRouteComponent(() => import("./work/WorkPage"), "WorkPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/works/$workId/$tab", component: lazyRouteComponent(() => import("./work/WorkPage"), "WorkPage") }),
   // A series had its own page until R1.6; old links land on the work page.
@@ -251,113 +257,58 @@ const routes = [
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/people", component: PeopleIndex }),
   createRoute({ getParentRoute: () => rootRoute, path: "/people/$id", component: lazyRouteComponent(() => import("./PersonPage"), "PersonPage") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/unidentified", component: lazyRouteComponent(() => import("./Unidentified"), "Unidentified") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/unidentified/$mediaObjectId", component: lazyRouteComponent(() => import("./UnidentifiedReview"), "UnidentifiedReview") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/library/health", component: lazyRouteComponent(() => import("./LibraryHealth"), "LibraryHealth") }),
-  // Storage (todo 4.18): Root folders, Move & drain, Download folders and
-  // Import are grouped under one section. /import and /moves redirect
-  // rather than 404ing, the same courtesy the old flat /library got.
-  createRoute({ getParentRoute: () => rootRoute, path: "/storage/folders", component: Folders }),
-  // Root and download folders became one Folders tab 2026-10-23.
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/storage/roots",
-    beforeLoad: () => {
-      throw redirect({ to: "/storage/folders" });
-    },
-  }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/storage/downloads",
-    beforeLoad: () => {
-      throw redirect({ to: "/storage/folders" });
-    },
-  }),
   createRoute({ getParentRoute: () => rootRoute, path: "/crossovers/$id", component: lazyRouteComponent(() => import("./Crossovers"), "CrossoverPage") }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/storage/moves",
-    beforeLoad: () => {
-      throw redirect({ to: "/storage/folders" });
-    },
-  }),
-  // Import and the recycle bin moved to Manage > Files 2026-12-05.
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/library/findings",
-    beforeLoad: () => {
-      throw redirect({ to: "/files", search: { page: "findings" } });
-    },
-  }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/files", component: lazyRouteComponent(() => import("./Files"), "Files") }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/storage/import",
-    beforeLoad: ({ search }) => {
-      throw redirect({ to: "/files", search: { ...(search as Record<string, unknown>), page: "import" } });
-    },
-  }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/storage/belongs-elsewhere", component: lazyRouteComponent(() => import("./LibraryCheck"), "LibraryCheckAll") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/storage/rename", component: lazyRouteComponent(() => import("./RenameAll"), "RenameAll") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/storage/duplicates", component: lazyRouteComponent(() => import("./VideoDuplicates"), "VideoDuplicates") }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/storage/recycle-bin",
-    beforeLoad: ({ search }) => {
-      throw redirect({ to: "/files", search: { ...(search as Record<string, unknown>), page: "recycle-bin" } });
-    },
-  }),
-  // Packs moved to each library 2026-09-11; redirected rather than 404ing,
-  // same as /import and /moves below.
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/storage/packs",
-    beforeLoad: async () => {
-      const { data } = await api.GET("/libraries");
-      const first = data?.[0];
-      throw redirect(
-        first ? { to: "/library/$categoryId/packs", params: { categoryId: String(first.id) } } : { to: "/" },
-      );
-    },
-  }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/import",
-    beforeLoad: () => {
-      throw redirect({ to: "/storage/import" });
-    },
-  }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/moves",
-    beforeLoad: () => {
-      throw redirect({ to: "/storage/folders" });
-    },
-  }),
-  // Connections (stage 5, ADR-54/todo 5.2): indexers and download clients so
-  // far. *Arr apps stay at /settings/arr for now (their own relocation is a
-  // separate, deliberately deferred item) and metadata sources are not
-  // selectable per library yet either.
+  // Downloads
+  createRoute({ getParentRoute: () => rootRoute, path: "/downloads", component: Queue }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/downloads/waiting", component: lazyRouteComponent(() => import("./Queue"), "Waiting") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/downloads/blocklist", component: lazyRouteComponent(() => import("./Blocklist"), "BlocklistPage") }),
+  // Review
+  createRoute({ getParentRoute: () => rootRoute, path: "/review", component: lazyRouteComponent(() => import("./ReviewPages"), "ReviewAll") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/review/unidentified", component: lazyRouteComponent(() => import("./ReviewPages"), "ReviewUnidentified") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/review/unidentified/$mediaObjectId", component: lazyRouteComponent(() => import("./UnidentifiedReview"), "UnidentifiedReview") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/review/duplicates", component: lazyRouteComponent(() => import("./ReviewPages"), "ReviewDuplicates") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/review/wrong-library", component: lazyRouteComponent(() => import("./ReviewPages"), "ReviewWrongLibrary") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/review/defective", component: lazyRouteComponent(() => import("./ReviewPages"), "ReviewDefective") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/review/problems", component: lazyRouteComponent(() => import("./ReviewPages"), "ReviewProblems") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/review/requests", component: lazyRouteComponent(() => import("./Requests"), "Requests") }),
+  // Transcoding
+  createRoute({ getParentRoute: () => rootRoute, path: "/transcoding", component: lazyRouteComponent(() => import("./Transcode"), "TranscodingOverview") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/transcoding/queue", component: lazyRouteComponent(() => import("./Transcode"), "TranscodingQueue") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/transcoding/files", component: lazyRouteComponent(() => import("./Transcode"), "TranscodingFiles") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/transcoding/history", component: lazyRouteComponent(() => import("./Transcode"), "TranscodingHistory") }),
+  // Files
+  createRoute({ getParentRoute: () => rootRoute, path: "/files", beforeLoad: ({ search, params }) => leave("/files", search, params), component: Import }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/files/rename", component: lazyRouteComponent(() => import("./RenameAll"), "RenameAll") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/files/tag-changes", component: lazyRouteComponent(() => import("./TagChanges"), "TagChanges") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/files/moves", component: lazyRouteComponent(() => import("./Moves"), "MovesPage") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/files/recycle-bin", component: lazyRouteComponent(() => import("./RecycleBin"), "RecycleBin") }),
+  // History
+  createRoute({ getParentRoute: () => rootRoute, path: "/history", component: History }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/history/added", component: lazyRouteComponent(() => import("./work/GlobalWanted"), "RecentlyAddedPage") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/history/notifications", component: lazyRouteComponent(() => import("./Notifications"), "Notifications") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/history/jobs", component: Activity }),
+  // Discover
+  createRoute({ getParentRoute: () => rootRoute, path: "/discover/requests", component: lazyRouteComponent(() => import("./Requests"), "Requests") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/discover/hidden", component: lazyRouteComponent(() => import("./Discover"), "DiscoverHidden") }),
+  // System
+  createRoute({ getParentRoute: () => rootRoute, path: "/connections", component: lazyRouteComponent(() => import("./Downloaders"), "Downloaders") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/indexers", component: lazyRouteComponent(() => import("./Indexers"), "Indexers") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/indexers/add", component: lazyRouteComponent(() => import("./IndexerCatalog"), "IndexerCatalog") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/indexers/add/setup", component: lazyRouteComponent(() => import("./IndexerCatalog"), "IndexerSetup") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/downloaders", component: lazyRouteComponent(() => import("./Downloaders"), "Downloaders") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/connections/import-lists", component: lazyRouteComponent(() => import("./ConnectionImportLists"), "ConnectionImportLists") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/webhooks", component: lazyRouteComponent(() => import("./Webhooks"), "Webhooks") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/connections/rules", component: lazyRouteComponent(() => import("./Rules"), "Rules") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/media-servers", component: lazyRouteComponent(() => import("./MediaServers"), "MediaServers") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/instances", component: lazyRouteComponent(() => import("./Instances"), "Instances") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/arr", component: lazyRouteComponent(() => import("./ArrImport"), "ArrImport") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/quality-profiles", component: lazyRouteComponent(() => import("./QualityProfileEditor"), "QualityProfilesPage") }),
-  // Activity holds History and Jobs, as Lidarr's holds Queue and History (2026-09-25).
-  createRoute({ getParentRoute: () => rootRoute, path: "/activity/queue", component: Queue }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/activity/history", component: History }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/activity/notifications", component: lazyRouteComponent(() => import("./Notifications"), "Notifications") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/activity/requests", component: lazyRouteComponent(() => import("./Requests"), "Requests") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/activity/jobs", component: Activity }),
-  // Settings split into General/User/Scheduler/Cache 2026-09-11 (asked for
-  // twice before this) -- /settings itself now just redirects to the first
-  // of the four, the same courtesy the old flat /library got.
+  createRoute({ getParentRoute: () => rootRoute, path: "/storage", component: Folders }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/nodes", component: lazyRouteComponent(() => import("./Nodes"), "NodesSettings") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/statistics", component: lazyRouteComponent(() => import("./SystemStatistics"), "SystemStatistics") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/status", component: lazyRouteComponent(() => import("./LibraryHealth"), "LibraryHealth") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/status/schedule", component: lazyRouteComponent(() => import("./Scheduler"), "SchedulerPage") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/status/logs", component: lazyRouteComponent(() => import("./Logs"), "Logs") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/status/backups", component: lazyRouteComponent(() => import("./Backups"), "Backups") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/status/about", component: lazyRouteComponent(() => import("./About"), "AboutPage") }),
+  // Settings
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/settings",
@@ -365,69 +316,37 @@ const routes = [
       throw redirect({ to: "/settings/libraries" });
     },
   }),
-  // General was split on the 2026-09-19 review; old links land on the part they meant.
-  ...[
-    ["/settings/blocklist", "/settings/blocklists"],
-    ["/settings/arr", "/connections/arr"],
-    ["/activity", "/activity/queue"],
-    ["/connections", "/connections/downloaders"],
-  ].map(([from, to]) =>
-    createRoute({
-      getParentRoute: () => rootRoute,
-      path: from!,
-      beforeLoad: () => {
-        throw redirect({ to: to! });
-      },
-    }),
-  ),
-  // About lives outside the router (App answers it signed out too), so only a full load reaches it.
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/settings/about",
-    // Hovering a link preloads its route; only opening it may leave the page.
-    beforeLoad: ({ preload }) => {
-      if (!preload) window.location.replace(underBase("/about"));
-    },
-    component: () => null,
-  }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/general", component: lazyRouteComponent(() => import("./Settings"), "GeneralSettings") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/libraries", component: lazyRouteComponent(() => import("./Settings"), "LibrariesSettings") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/blocklists", component: lazyRouteComponent(() => import("./Settings"), "BlocklistsSettings") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/tags", component: lazyRouteComponent(() => import("./Settings"), "TagsSettings") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/settings/nodes", component: lazyRouteComponent(() => import("./Nodes"), "NodesSettings") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/network", component: lazyRouteComponent(() => import("./Settings"), "NetworkSettings") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/player", component: lazyRouteComponent(() => import("./Settings"), "PlayerSettings") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/settings/webui", component: lazyRouteComponent(() => import("./Settings"), "WebUISettings") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/appearance", component: lazyRouteComponent(() => import("./Settings"), "WebUISettings") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/searching", component: lazyRouteComponent(() => import("./Settings"), "SearchingSettingsPage") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/transcode", component: lazyRouteComponent(() => import("./Transcode"), "Transcode") }),
-  // Transcode moved out of Settings to its own page with tabs 2026-12-04.
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/settings/transcode",
-    beforeLoad: () => {
-      throw redirect({ to: "/transcode", search: { page: "settings" } });
-    },
-  }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/settings/transcode/files",
-    beforeLoad: ({ search }) => {
-      throw redirect({ to: "/transcode", search: { ...(search as Record<string, unknown>), page: "files" } });
-    },
-  }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/discover", component: lazyRouteComponent(() => import("./Settings"), "DiscoverSettingsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/subtitles", component: lazyRouteComponent(() => import("./SubtitleSettings"), "SubtitleSettingsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/metadata", component: lazyRouteComponent(() => import("./Settings"), "MetadataSettingsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/providers", component: lazyRouteComponent(() => import("./ProviderDefinitions"), "ProviderDefinitionsPage") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/settings/backups", component: lazyRouteComponent(() => import("./Backups"), "Backups") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/settings/logs", component: lazyRouteComponent(() => import("./Logs"), "Logs") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/statistics", component: lazyRouteComponent(() => import("./SystemStatistics"), "SystemStatistics") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/users", component: lazyRouteComponent(() => import("./Users"), "UsersPage") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/quality", component: lazyRouteComponent(() => import("./QualityProfileEditor"), "QualityProfilesPage") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/rules", component: lazyRouteComponent(() => import("./Rules"), "Rules") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/import-lists", component: lazyRouteComponent(() => import("./ConnectionImportLists"), "ConnectionImportLists") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/transcoding", component: lazyRouteComponent(() => import("./Transcode"), "TranscodingSettings") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/users", component: lazyRouteComponent(() => import("./Users"), "UsersPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/user", component: lazyRouteComponent(() => import("./Users"), "UserSettings") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/settings/scheduler", component: lazyRouteComponent(() => import("./Scheduler"), "SchedulerPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/database", component: lazyRouteComponent(() => import("./DatabaseSettings"), "DatabaseSettingsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/disk", component: lazyRouteComponent(() => import("./DiskSettings"), "DiskSettingsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/cache", component: lazyRouteComponent(() => import("./CacheSettings"), "CacheSettingsPage") }),
+  // What moved and is no page of its own any more.
+  ...Object.keys(MOVED)
+    .filter((path) => path !== "/wanted" && path !== "/files")
+    .map((path) =>
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path,
+        beforeLoad: ({ search, params }) => leave(path, search, params),
+      }),
+    ),
 ];
 
 export const router = createRouter({

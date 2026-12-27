@@ -358,7 +358,7 @@ export function LibraryNaming() {
               <option value="romanised">{t("libraryNaming.namesRomanised")}</option>
             </select>
             <span className="text-xs text-ink-muted">
-              {t("libraryNaming.namesHelp")} <Link to="/storage/rename" className="underline">{t("libraryNaming.namesRename")}</Link>
+              {t("libraryNaming.namesHelp")} <Link to="/files/rename" className="underline">{t("libraryNaming.namesRename")}</Link>
             </span>
           </label>
           <Toggle

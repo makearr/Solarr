@@ -1,5 +1,6 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { t } from "@/lib/i18n";
+import { chipStyle } from "@/ui/ChipLinks";
 
 export interface SubTab {
   key: string;
@@ -19,16 +20,14 @@ export function SubTabs({ tabs }: { tabs: readonly SubTab[] }) {
   return (
     <div className="flex flex-col gap-4">
       {shown.length > 1 && (
-        <nav aria-label={t("qualityTargets.pages")} className="flex flex-wrap gap-x-1 border-b border-border-subtle text-sm">
+        <nav aria-label={t("qualityTargets.pages")} className="flex flex-wrap gap-1.5">
           {shown.map((tab) => (
             <button
               key={tab.key}
               type="button"
               aria-current={tab === active ? "page" : undefined}
               onClick={() => void navigate({ to: ".", replace: true, search: (previous: Record<string, unknown>) => ({ ...previous, page: tab.key }) })}
-              className={`-mb-px rounded-t-md border-b-2 px-3 py-1.5 focus-visible:outline-2 focus-visible:outline-accent ${
-                tab === active ? "border-accent font-medium text-ink" : "border-transparent text-ink-muted hover:text-ink"
-              }`}
+              className={chipStyle(tab === active)}
             >
               {tab.label}
             </button>

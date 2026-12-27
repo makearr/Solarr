@@ -190,7 +190,7 @@ function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: number; ca
       {run.isSuccess && (
         <span>
           {t("transcode.now.started")}{" "}
-          <Link to="/transcode" search={{ page: "files" }} className="text-accent hover:underline">
+          <Link to="/transcoding/files" className="text-accent hover:underline">
             {t("transcode.now.follow")}
           </Link>
         </span>

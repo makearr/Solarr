@@ -251,7 +251,7 @@
   overflow: hidden;
 }
 :root:not(.dark) .backdrop {
-  --glow: 11%;
+  --glow: 8%;
 }
 .backdrop::before,
 .backdrop::after {
@@ -263,9 +263,12 @@
 }
 .backdrop::before {
   inset: -12%;
+  /* Several stops: a straight fade shows rings on a pale page. */
   background:
-    radial-gradient(46% 52% at 78% 6%, color-mix(in srgb, var(--color-accent) var(--glow), transparent), transparent),
-    radial-gradient(42% 50% at 12% 88%, color-mix(in srgb, var(--color-busy) calc(var(--glow) * 0.7), transparent), transparent);
+    radial-gradient(46% 52% at 78% 6%, color-mix(in srgb, var(--color-accent) calc(var(--glow) * 1), transparent), color-mix(in srgb, var(--color-accent) calc(var(--glow) * 0.78), transparent) 20%,
+      color-mix(in srgb, var(--color-accent) calc(var(--glow) * 0.52), transparent) 40%, color-mix(in srgb, var(--color-accent) calc(var(--glow) * 0.28), transparent) 60%, color-mix(in srgb, var(--color-accent) calc(var(--glow) * 0.1), transparent) 80%, transparent),
+    radial-gradient(42% 50% at 12% 88%, color-mix(in srgb, var(--color-busy) calc(var(--glow) * 0.7 * 1), transparent), color-mix(in srgb, var(--color-busy) calc(var(--glow) * 0.7 * 0.78), transparent) 20%,
+      color-mix(in srgb, var(--color-busy) calc(var(--glow) * 0.7 * 0.52), transparent) 40%, color-mix(in srgb, var(--color-busy) calc(var(--glow) * 0.7 * 0.28), transparent) 60%, color-mix(in srgb, var(--color-busy) calc(var(--glow) * 0.7 * 0.1), transparent) 80%, transparent);
 }
 .backdrop::after {
   background: radial-gradient(color-mix(in srgb, var(--color-ink-muted) 24%, transparent) 1px, transparent 1.4px) 0 0 / 26px 26px;

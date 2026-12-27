@@ -144,7 +144,7 @@ function FilesSection({ totalFiles, unidentified, states, items, categoryId, wor
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile value={String(totalFiles)} label={t("statistics.filesInTheLibrary")} to={`/library/${categoryId}/${worksLevel}`} />
         <StatTile value={String(identified)} label={t("workIndex.identified")} note={share(identified, totalFiles)} />
-        <StatTile value={String(unidentified)} label={t("statistics.notIdentified")} note={share(unidentified, totalFiles)} to="/unidentified" search={{ category_id: categoryId }} />
+        <StatTile value={String(unidentified)} label={t("statistics.notIdentified")} note={share(unidentified, totalFiles)} to={`/library/${categoryId}/unidentified`} />
         <StatTile value={String(missing)} label={t("statistics.wantedButMissing", { items })} note={`${share(missing, wanted)} of ${wanted} wanted`} to={`/library/${categoryId}/wanted`} />
       </ul>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -248,7 +248,7 @@ export function Statistics() {
               {data.downloads_by_state.map((row) => (
                 <li key={row.key}>
                   <Link
-                    to="/activity/history"
+                    to="/history"
                     className="flex flex-col rounded-lg border border-border-subtle bg-surface p-3 hover:border-accent"
                   >
                     <span className="text-2xl font-semibold tabular-nums">{row.count}</span>

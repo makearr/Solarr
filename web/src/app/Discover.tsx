@@ -86,9 +86,6 @@ export function Discover() {
                 {tabName(library, all)}
               </button>
             ))}
-            <button role="tab" aria-selected={hidden} onClick={() => change({ hidden: 1 })} className={chip(hidden)}>
-              {t("discover.hiddenView")}
-            </button>
           </div>
         )}
       >
@@ -106,6 +103,16 @@ function tabName(library: DiscoverLibrary, all: DiscoverLibrary[]) {
 }
 
 /** What this person said they are not interested in, each with a way back. */
+/** What was marked "not interested", its own tab of Discover. */
+export function DiscoverHidden() {
+  return (
+    <div className="flex h-full flex-col">
+      <h1 className="sr-only">{t("discover.hiddenView")}</h1>
+      <HiddenList />
+    </div>
+  );
+}
+
 function HiddenList() {
   const hidden = useQuery({ queryKey: ["discover-dismissals"], queryFn: () => ok(api.GET("/discover/dismissals")) });
   const { restore, restoring, restoringItem } = useRecommendationDismissal();

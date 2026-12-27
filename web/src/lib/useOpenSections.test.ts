@@ -1,46 +1,42 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { useOpenSections } from "./useOpenSections";
+import { useOpenGroups, useOpenLibrary } from "./useOpenSections";
 
 beforeEach(() => localStorage.clear());
 
-describe("useOpenSections", () => {
-  test("starts from the defaults on a first visit", () => {
-    const { result } = renderHook(() => useOpenSections([], ["library"]));
-
-    expect(result.current.isOpen("library")).toBe(true);
-    expect(result.current.isOpen("storage")).toBe(false);
-  });
-
-  // Collapsing Library must survive a reload, or the default reopens it every time.
-  test("a remembered choice wins over the defaults", () => {
-    const first = renderHook(() => useOpenSections([], ["library"]));
-    act(() => first.result.current.toggle("library"));
+describe("useOpenGroups", () => {
+  test("a group is open until it is folded away, and that survives a reload", () => {
+    const first = renderHook(() => useOpenGroups());
+    expect(first.result.current.isOpen("tasks")).toBe(true);
+    act(() => first.result.current.toggle("tasks"));
     first.unmount();
 
-    const { result } = renderHook(() => useOpenSections([], ["library"]));
-    expect(result.current.isOpen("library")).toBe(false);
+    const { result } = renderHook(() => useOpenGroups());
+    expect(result.current.isOpen("tasks")).toBe(false);
+    expect(result.current.isOpen("system")).toBe(true);
   });
 
-  test("several sections stay open together", () => {
-    const { result } = renderHook(() => useOpenSections([]));
-    act(() => result.current.toggle("storage"));
-    act(() => result.current.toggle("settings"));
-
-    expect(result.current.isOpen("storage")).toBe(true);
-    expect(result.current.isOpen("settings")).toBe(true);
+  test("a corrupt memory counts as none", () => {
+    localStorage.setItem("solarr.sidebar.closed", "{");
+    const { result } = renderHook(() => useOpenGroups());
+    expect(result.current.isOpen("tasks")).toBe(true);
   });
+});
 
-  test("navigating into a branch opens it without closing the others", () => {
-    let active: string[] = [];
-    const { result, rerender } = renderHook(() => useOpenSections(active));
-    act(() => result.current.toggle("storage"));
+describe("useOpenLibrary", () => {
+  test("one library is open, following the address, until the arrow says otherwise", () => {
+    const { result, rerender } = renderHook(({ current }: { current?: string }) => useOpenLibrary(current), { initialProps: { current: "1" } as { current?: string } });
+    expect(result.current[0]).toBe("1");
 
-    active = ["settings"];
-    rerender();
+    act(() => result.current[1]("2"));
+    expect(result.current[0]).toBe("2");
+    act(() => result.current[1]("2"));
+    expect(result.current[0]).toBeUndefined();
 
-    expect(result.current.isOpen("storage")).toBe(true);
-    expect(result.current.isOpen("settings")).toBe(true);
+    rerender({ current: "3" });
+    expect(result.current[0]).toBe("3");
+    rerender({ current: undefined });
+    expect(result.current[0]).toBe("3");
   });
 });

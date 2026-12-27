@@ -31,3 +31,23 @@ func TestSettingPages_EveryRegisteredSettingHasARoutedPage(t *testing.T) {
 		}
 	}
 }
+
+// A link to an address that has moved would work through a redirect; it must name where the page is.
+func TestSettingPages_NoneIsAMovedAddress(t *testing.T) {
+	moved, err := os.ReadFile("../../../web/src/app/moved.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	isMoved := func(page string) bool {
+		path, _, _ := strings.Cut(page, "?")
+		return path != "/files" && strings.Contains(string(moved), `"`+path+`": `)
+	}
+	if !isMoved("/quality-profiles") {
+		t.Fatal("the list of moved addresses was not read")
+	}
+	for _, entry := range settingPagePrefixes {
+		if isMoved(entry.page) {
+			t.Errorf("%s: %q has moved", entry.prefix, entry.page)
+		}
+	}
+}

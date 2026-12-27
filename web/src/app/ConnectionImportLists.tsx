@@ -19,7 +19,7 @@ export function ConnectionImportLists() {
         <span className="text-ink-muted">{t("import.library")}</span>
         <select
           value={chosen ?? ""}
-          onChange={(event) => void navigate({ to: "/connections/import-lists", search: { library: event.target.value } })}
+          onChange={(event) => void navigate({ to: "/settings/import-lists", search: { library: event.target.value } })}
           className="rounded-md border border-border-subtle bg-canvas px-2 py-1 text-sm"
         >
           {libraries.map((entry) => (

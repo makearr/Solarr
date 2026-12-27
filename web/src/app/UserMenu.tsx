@@ -74,10 +74,27 @@ function Appearance() {
   );
 }
 
+/** How much of the interface is shown, up to what the account allows. */
+export function TierChoice({ tier, tierMax }: { tier: Tier; tierMax: Tier }) {
+  const setTier = useSetMyTier();
+  return (
+    <>
+      <DropdownMenu.Label className="px-2 py-1 text-xs text-ink-muted">{t("users.interfaceLevel")}</DropdownMenu.Label>
+      <DropdownMenu.RadioGroup value={tier} onValueChange={(value) => setTier.mutate(value as Tier)}>
+        {TIERS.filter((entry) => TIER_RANK[entry.tier] <= TIER_RANK[tierMax]).map((entry) => (
+          <DropdownMenu.RadioItem key={entry.tier} value={entry.tier} className={itemStyle}>
+            <MenuCheck />
+            {entry.label}
+          </DropdownMenu.RadioItem>
+        ))}
+      </DropdownMenu.RadioGroup>
+    </>
+  );
+}
+
 /** Top right, as in the *Arrs: who is signed in, how much of the interface they see, and the way out. */
 export function UserMenu() {
   const queryClient = useQueryClient();
-  const setTier = useSetMyTier();
   const me = useQuery({
     queryKey: ["me"],
     queryFn: () => ok(api.GET("/me")),
@@ -111,24 +128,16 @@ export function UserMenu() {
             <Link to="/settings/user" className={itemStyle}>{t("nav.profile")}</Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild>
-            <Link to="/settings/webui" className={itemStyle}>{t("nav.preferences")}</Link>
+            <Link to="/settings/appearance" className={itemStyle}>{t("nav.preferences")}</Link>
           </DropdownMenu.Item>
+          {me.data.role !== "admin" && (
+            <DropdownMenu.Item asChild>
+              <Link to="/discover/requests" className={itemStyle}>{t("nav.myRequests")}</Link>
+            </DropdownMenu.Item>
+          )}
           <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
           <Appearance />
-          <DropdownMenu.Label className="px-2 py-1 text-xs text-ink-muted">{t("users.interfaceLevel")}</DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={tier} onValueChange={(value) => setTier.mutate(value as Tier)}>
-            {TIERS.filter((entry) => TIER_RANK[entry.tier] <= TIER_RANK[tierMax]).map((entry) => (
-              <DropdownMenu.RadioItem
-                key={entry.tier}
-                value={entry.tier}
-                className="flex cursor-default items-center gap-2 rounded px-2 py-1 outline-none
-                           data-[highlighted]:bg-canvas"
-              >
-                <MenuCheck />
-                {entry.label}
-              </DropdownMenu.RadioItem>
-            ))}
-          </DropdownMenu.RadioGroup>
+          <TierChoice tier={tier} tierMax={tierMax} />
           {authRequired && (
             <>
               <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />

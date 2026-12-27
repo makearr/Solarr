@@ -6,6 +6,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 ## Unreleased
 
 - **The web interface is being redesigned.** A new default look, **Solarr** in blue, dark and light. The Jellyfin, Arr and Paper colour schemes are gone: a browser that had one of them shows Solarr; Lidarr, Sonarr, Radarr and Nord stay.
+- **New menu.** The sidebar holds your libraries and the daily work: Downloads, Wanted, Review (everything that waits for a decision), Transcoding, Files and History, with the system pages below. Each page has one row of tabs, Settings has its own menu with a search over every setting, and old bookmarks still open the right page.
+- Fixed: the albums wall of a music library, grouped by artist, redrew itself without end and kept a processor core busy.
 
 ## 2026.12.3.2268 — 2026-12-27
 

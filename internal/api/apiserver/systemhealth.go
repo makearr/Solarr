@@ -78,7 +78,7 @@ func (s *Server) settingsHealthChecks() []HealthCheck {
 		checks = append(checks, HealthCheck{
 			ID: "no_library", Severity: HealthError,
 			Message: "No library has been created yet, so there is nowhere to put anything.",
-			Link:    "/libraries",
+			Link:    "/settings/libraries",
 		})
 	}
 	for _, category := range categories {
@@ -92,14 +92,14 @@ func (s *Server) settingsHealthChecks() []HealthCheck {
 				checks = append(checks, HealthCheck{
 					ID: fmt.Sprintf("category_without_root_%d", category.ID), Severity: HealthError,
 					Message: fmt.Sprintf("The library %q has no root folder, so nothing can be scanned or imported into it.", category.Name),
-					Link:    "/storage/folders",
+					Link:    "/storage",
 				})
 			}
 		default:
 			checks = append(checks, HealthCheck{
 				ID: fmt.Sprintf("category_without_root_%d", category.ID), Severity: HealthWarning,
 				Message: fmt.Sprintf("The %s part of the library %q has no root folder. Attach the library's root folder to it: a root may hold several types of one library.", category.MediaType, category.Name),
-				Link:    "/storage/folders",
+				Link:    "/storage",
 			})
 		}
 	}
@@ -109,14 +109,14 @@ func (s *Server) settingsHealthChecks() []HealthCheck {
 			checks = append(checks, HealthCheck{
 				ID: fmt.Sprintf("root_offline_%d", root.ID), Severity: HealthWarning,
 				Message: fmt.Sprintf("The root folder %s is declared offline. Nothing on it counts as missing.", root.Path),
-				Link:    "/storage/folders",
+				Link:    "/storage",
 			})
 		case !root.Writable && !root.ReadOnly:
 			// Read-only is a deliberate policy; unwritable without it is not.
 			checks = append(checks, HealthCheck{
 				ID: fmt.Sprintf("root_not_writable_%d", root.ID), Severity: HealthWarning,
 				Message: fmt.Sprintf("The root folder %s cannot be written to, and is not marked read-only. Check its ownership, or whether it is a read-only mount.", root.Path),
-				Link:    "/storage/folders",
+				Link:    "/storage",
 			})
 		}
 	}

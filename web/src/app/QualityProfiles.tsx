@@ -35,7 +35,7 @@ export function QualityProfiles() {
     <div className="mx-auto flex max-w-3xl flex-col gap-3 p-6">
       <div className="flex items-baseline gap-3">
         <PageHeader title={t("player.quality")} />
-        <Link to="/quality-profiles" className="ml-auto text-xs text-ink-muted hover:text-ink hover:underline">
+        <Link to="/settings/quality" className="ml-auto text-xs text-ink-muted hover:text-ink hover:underline">
           {t("qualityProfiles.createAndEditTargets")}
         </Link>
       </div>
@@ -161,7 +161,7 @@ function LibraryQualityEditor() {
         <h2 className="text-sm font-medium">{t("qualityProfiles.targetQualityTheGoal")}</h2>
         <p className="text-xs text-ink-muted">
           {t("qualityProfiles.whatYouWantThisLibrary")}{" "}
-          <Link to="/quality-profiles" className="underline hover:text-ink">
+          <Link to="/settings/quality" className="underline hover:text-ink">
             {t("qualityProfiles.createAndEditTargets")}
           </Link>
         </p>
@@ -337,7 +337,7 @@ function LibraryQualityEditor() {
       {quality.data.warnings.map((warning) => (
         <p key={warning} className="rounded-md border border-warn/50 bg-warn/10 px-3 py-2 text-xs">
           {warning}{" "}
-          <Link to="/quality-profiles" className="underline hover:text-ink">
+          <Link to="/settings/quality" className="underline hover:text-ink">
             {t("qualityProfiles.editQualityProfiles")}
           </Link>
         </p>

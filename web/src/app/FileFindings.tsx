@@ -18,7 +18,7 @@ export function FileFindings({ workId, mediaObjectId }: { workId: number; mediaO
   return (
     <span className="flex flex-wrap gap-1">
       {mine.map((finding) => (
-        <Link key={finding.id} to="/files" search={{ page: "findings", check: finding.check } as never}>
+        <Link key={finding.id} to="/review/problems" search={{ check: finding.check } as never}>
           <Chip tone={finding.nature === "safe" ? "danger" : "caution"}>{t(`finding.${finding.check}.label` as MessageKey)}</Chip>
         </Link>
       ))}

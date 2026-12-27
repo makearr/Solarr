@@ -76,7 +76,7 @@ export function UnidentifiedReview() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["unidentified"] });
       invalidateWorkLists(queryClient);
-      void navigate({ to: "/unidentified" });
+      void navigate({ to: "/review/unidentified" });
     },
   });
 
@@ -90,7 +90,7 @@ export function UnidentifiedReview() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["unidentified"] });
       invalidateWorkLists(queryClient);
-      void navigate({ to: "/unidentified" });
+      void navigate({ to: "/review/unidentified" });
     },
   });
 
@@ -107,7 +107,7 @@ export function UnidentifiedReview() {
       <div className="mx-auto flex max-w-6xl flex-col gap-5 p-6">
         <PageHeader
           breadcrumbs={[
-            <Link key="unidentified" to="/unidentified" className="hover:text-ink hover:underline">{t("files.tab.unidentified")}</Link>,
+            <Link key="unidentified" to="/review/unidentified" className="hover:text-ink hover:underline">{t("files.tab.unidentified")}</Link>,
             <span key="file" aria-current="page" className="break-all font-mono">{review.data.file.rel_path}</span>,
           ]}
           title={<span className="break-all font-mono text-sm">{review.data.file.rel_path}</span>}
@@ -187,7 +187,7 @@ export function UnidentifiedReview() {
             mediaObjectId={mediaObjectId as number}
             libraries={elsewhere}
             suggested={otherLibraries.length === 0 ? elsewhere.find((entry) => entry.media_type === otherType)?.id : undefined}
-            onMoved={() => void navigate({ to: "/unidentified" })}
+            onMoved={() => void navigate({ to: "/review/unidentified" })}
           />
         )}
 

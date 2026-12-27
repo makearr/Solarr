@@ -1,111 +1,225 @@
-import { isTierVisible, type Tier } from "@/lib/useTier";
-import { t } from "@/lib/i18n";
+import {
+  Activity, CalendarDays, Compass, Download, FolderOpen, HardDrive, HeartPulse, History, Inbox, LayoutDashboard, ListChecks, Plug, RefreshCw, Server, Settings,
+  type LucideIcon,
+} from "lucide-react";
 
-/** One page of a section, shown as a tab above the page. */
-export interface SectionTab {
+import { t } from "@/lib/i18n";
+import { isTierVisible, type Tier } from "@/lib/useTier";
+
+/** What only some installations have: a page that waits on one is absent without it. */
+export type Condition = "discover" | "calendar" | "music";
+
+export type BadgeName = "downloads" | "wanted" | "review" | "transcoding" | "status";
+
+/** One page: a tab of an entry, a page of the settings menu or of a library. */
+export interface NavPage {
   readonly label: string;
   readonly path: string;
-  /** Query the page needs to show this tab's content; a tab is active only when it matches. */
+  /** Query the page needs to show this content. */
   readonly search?: Readonly<Record<string, string>>;
   readonly tier: Tier;
   /** Only an administrator may open it. */
   readonly administrator?: boolean;
-  /** The Settings sub-group the page sits in. */
-  readonly group?: SettingsGroup;
+  readonly when?: Condition;
 }
 
-/** A sidebar entry and the tabs behind it. */
-export interface Section {
-  /** Stable name, also what the last-opened tab is remembered under. */
+/** A sidebar entry and the tabs of the page it opens. */
+export interface NavEntry {
   readonly key: string;
   readonly label: string;
-  readonly tabs: readonly SectionTab[];
+  readonly icon: LucideIcon;
+  readonly path: string;
+  readonly tier: Tier;
+  readonly administrator?: boolean;
+  readonly when?: Condition;
+  readonly badge?: BadgeName;
+  readonly tabs: readonly NavPage[];
 }
 
-export const ACTIVITY: Section = {
-  key: "activity",
-  label: t("sections.activity"),
-  tabs: [
-    { label: t("sections.queue"), path: "/activity/queue", tier: "normal" },
-    { label: t("sections.history"), path: "/activity/history", tier: "normal" },
-    { label: t("sections.requests"), path: "/activity/requests", tier: "normal" },
-    { label: t("sections.notifications"), path: "/activity/notifications", tier: "normal" },
-    { label: t("sections.jobs"), path: "/activity/jobs", tier: "advanced" },
-  ],
-};
-
-/** Everything Solarr talks to, one sidebar entry of its own: where downloads come from and where the library is shown. */
-export const CONNECTIONS: Section = {
-  key: "connections",
-  label: t("sections.connections"),
-  tabs: [
-    { label: t("sections.downloadClients"), path: "/connections/downloaders", tier: "normal", administrator: true },
-    { label: t("sections.indexers"), path: "/connections/indexers", tier: "normal", administrator: true },
-    { label: t("sections.instances"), path: "/connections/instances", tier: "advanced", administrator: true },
-    { label: t("sections.arrApps"), path: "/connections/arr", tier: "normal", administrator: true },
-    { label: t("sections.mediaServers"), path: "/connections/media-servers", tier: "normal", administrator: true },
-    { label: t("sections.importLists"), path: "/connections/import-lists", tier: "advanced", administrator: true },
-    { label: t("sections.webhooks"), path: "/connections/webhooks", tier: "advanced", administrator: true },
-    { label: t("sections.rules"), path: "/connections/rules", tier: "advanced", administrator: true },
-  ],
-};
-
-/** Settings' sub-groups in sidebar order; a tab names its group. */
-export const SETTINGS_GROUPS = ["Media", "Storage", "System"] as const;
-export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
-/** The heading a group is shown under; the group itself is an id that open sections are remembered by. */
-export const GROUP_LABELS: Record<SettingsGroup, string> = { Media: t("sections.mediaGroup"), Storage: t("sections.storageGroup"), System: t("sections.systemGroup") };
-
-export const SETTINGS: Section = {
-  key: "settings",
-  label: t("sections.settings"),
-  tabs: [
-    { group: "Media", label: t("sections.libraries"), path: "/settings/libraries", tier: "normal", administrator: true },
-    { group: "Media", label: t("sections.quality"), path: "/quality-profiles", tier: "expert", administrator: true },
-    { group: "Media", label: t("sections.metadata"), path: "/settings/metadata", tier: "expert", administrator: true },
-    { group: "Media", label: t("sections.subtitles"), path: "/settings/subtitles", tier: "normal", administrator: true },
-    { group: "Media", label: t("sections.discover"), path: "/settings/discover", tier: "normal", administrator: true },
-    { group: "Media", label: t("sections.searching"), path: "/settings/searching", tier: "normal", administrator: true },
-    { group: "Media", label: t("sections.player"), path: "/settings/player", tier: "normal", administrator: true },
-    { group: "Media", label: t("sections.tags"), path: "/settings/tags", tier: "normal", administrator: true },
-    { group: "Media", label: t("sections.blocklists"), path: "/settings/blocklists", tier: "expert", administrator: true },
-    { group: "Storage", label: t("sections.folders"), path: "/storage/folders", tier: "advanced", administrator: true },
-    { group: "Storage", label: t("sections.files"), path: "/files", tier: "normal", administrator: true },
-    { group: "Storage", label: t("sections.transcode"), path: "/transcode", tier: "advanced", administrator: true },
-    { group: "Storage", label: t("sections.duplicates"), path: "/storage/duplicates", tier: "advanced", administrator: true },
-    { group: "Storage", label: t("sections.belongsElsewhere"), path: "/storage/belongs-elsewhere", tier: "advanced", administrator: true },
-    { group: "Storage", label: t("sections.rename"), path: "/storage/rename", tier: "advanced", administrator: true },
-    // Every library's waiting files at once; one library's are under its own Files.
-    { group: "Storage", label: t("sections.unidentified"), path: "/unidentified", tier: "advanced" },
-    { group: "System", label: t("sections.users"), path: "/users", tier: "normal", administrator: true },
-    { group: "System", label: t("sections.statistics"), path: "/statistics", tier: "normal", administrator: true },
-    { group: "System", label: t("sections.general"), path: "/settings/general", tier: "normal", administrator: true },
-    { group: "System", label: t("sections.network"), path: "/settings/network", tier: "advanced", administrator: true },
-    { group: "System", label: t("sections.nodes"), path: "/settings/nodes", tier: "normal", administrator: true },
-    { group: "System", label: t("sections.scheduler"), path: "/settings/scheduler", tier: "normal", administrator: true },
-    { group: "System", label: t("sections.backups"), path: "/settings/backups", tier: "normal", administrator: true },
-    { group: "System", label: t("sections.cache"), path: "/settings/cache", tier: "expert", administrator: true },
-    { group: "System", label: t("sections.disk"), path: "/settings/disk", tier: "expert", administrator: true },
-    { group: "System", label: t("sections.database"), path: "/settings/database", tier: "expert", administrator: true },
-    { group: "System", label: t("sections.logs"), path: "/settings/logs", tier: "advanced", administrator: true },
-    { group: "System", label: t("sections.providers"), path: "/settings/providers", tier: "advanced", administrator: true },
-  ],
-};
-
-const GLOBAL_SECTIONS: readonly Section[] = [ACTIVITY, CONNECTIONS, SETTINGS];
-
-/** A library's four entries after its own levels: what it lacks, what happened and how it stands, its files, its
- *  configuration. */
-export function librarySections(categoryId: string, kinds: readonly LibraryKind[] = []): readonly Section[] {
-  if (kinds.length < 2) return ownSections(categoryId);
-  // A mixed library's entries hold each of its types' pages, named by type (plan 10-libraries L4).
-  return ownSections(categoryId).map((section, index) => ({
-    ...section,
-    tabs: kinds.flatMap((kind) =>
-      ownSections(kind.categoryId)[index]!.tabs.map((tab) => ({ ...tab, label: `${tab.label} · ${kind.label}` })),
-    ),
-  }));
+export interface NavGroup {
+  readonly key: "overview" | "tasks" | "system";
+  readonly label: string;
+  readonly entries: readonly NavEntry[];
 }
+
+const page = (label: string, path: string, more: Partial<NavPage> = {}): NavPage => ({ label, path, tier: "normal", ...more });
+const admin = { administrator: true } as const;
+const advanced = { tier: "advanced" } as const;
+const expert = { tier: "expert" } as const;
+
+export const STATISTICS_PAGES = ["overview", "libraries", "activity", "process", "disks", "network", "cache", "transcodes", "scheduler"] as const;
+
+export const NAVIGATION: readonly NavGroup[] = [
+  {
+    key: "overview",
+    label: t("nav.overview"),
+    entries: [
+      { key: "dashboard", label: t("nav.dashboard"), icon: LayoutDashboard, path: "/", tier: "normal", tabs: [] },
+      {
+        key: "discover", label: t("discover.page"), icon: Compass, path: "/discover", tier: "normal", when: "discover",
+        tabs: [
+          page(t("nav.suggestions"), "/discover"),
+          page(t("nav.myRequests"), "/discover/requests"),
+          page(t("discover.hiddenView"), "/discover/hidden"),
+        ],
+      },
+      { key: "calendar", label: t("nav.calendar"), icon: CalendarDays, path: "/calendar", tier: "normal", when: "calendar", tabs: [] },
+    ],
+  },
+  {
+    key: "tasks",
+    label: t("nav.tasks"),
+    entries: [
+      {
+        key: "downloads", label: t("nav.downloads"), icon: Download, path: "/downloads", tier: "normal", badge: "downloads",
+        tabs: [
+          page(t("nav.active"), "/downloads"),
+          page(t("nav.waiting"), "/downloads/waiting"),
+          page(t("nav.blocklist"), "/downloads/blocklist", { ...advanced, ...admin }),
+        ],
+      },
+      {
+        key: "wanted", label: t("nav.wanted"), icon: ListChecks, path: "/wanted", tier: "normal", badge: "wanted",
+        tabs: [
+          page(t("providerDefs.filter.all"), "/wanted"),
+          page(t("nav.missing"), "/wanted/missing"),
+          page(t("nav.upgrades"), "/wanted/upgrades"),
+          page(t("nav.incomplete"), "/wanted/incomplete", { when: "music" }),
+        ],
+      },
+      {
+        key: "review", label: t("nav.review"), icon: Inbox, path: "/review", tier: "normal", badge: "review",
+        tabs: [
+          page(t("providerDefs.filter.all"), "/review"),
+          page(t("files.tab.unidentified"), "/review/unidentified"),
+          page(t("files.tab.duplicates"), "/review/duplicates", advanced),
+          page(t("nav.wrongLibrary"), "/review/wrong-library"),
+          page(t("files.tab.defective"), "/review/defective"),
+          page(t("nav.problems"), "/review/problems", admin),
+          page(t("sections.requests"), "/review/requests", admin),
+        ],
+      },
+      {
+        key: "transcoding", label: t("nav.transcoding"), icon: RefreshCw, path: "/transcoding", tier: "advanced", administrator: true, badge: "transcoding",
+        tabs: [
+          page(t("transcode.tab.overview"), "/transcoding", { ...advanced, ...admin }),
+          page(t("transcode.tab.queue"), "/transcoding/queue", { ...advanced, ...admin }),
+          page(t("transcode.tab.files"), "/transcoding/files", { ...advanced, ...admin }),
+          page(t("transcode.tab.history"), "/transcoding/history", { ...advanced, ...admin }),
+        ],
+      },
+      {
+        key: "files", label: t("nav.files"), icon: FolderOpen, path: "/files", tier: "normal", administrator: true,
+        tabs: [
+          page(t("files.tab.import"), "/files", admin),
+          page(t("sections.rename"), "/files/rename", { ...advanced, ...admin }),
+          page(t("files.tab.tag-changes"), "/files/tag-changes", admin),
+          page(t("nav.moves"), "/files/moves", { ...advanced, ...admin }),
+          page(t("files.tab.recycle-bin"), "/files/recycle-bin", admin),
+        ],
+      },
+      {
+        key: "history", label: t("sections.history"), icon: History, path: "/history", tier: "normal",
+        tabs: [
+          page(t("nav.events"), "/history"),
+          page(t("globalWanted.tabRecent"), "/history/added"),
+          page(t("sections.notifications"), "/history/notifications"),
+          page(t("sections.jobs"), "/history/jobs", advanced),
+        ],
+      },
+    ],
+  },
+  {
+    key: "system",
+    label: t("sections.systemGroup"),
+    entries: [
+      {
+        key: "connections", label: t("nav.connections"), icon: Plug, path: "/connections", tier: "normal", administrator: true,
+        tabs: [
+          page(t("providerDefs.filter.all"), "/connections", admin),
+          page(t("sections.downloadClients"), "/connections/downloaders", admin),
+          page(t("sections.indexers"), "/connections/indexers", admin),
+          page(t("sections.arrApps"), "/connections/arr", admin),
+          page(t("sections.mediaServers"), "/connections/media-servers", admin),
+          page(t("sections.instances"), "/connections/instances", { ...advanced, ...admin }),
+          page(t("sections.webhooks"), "/connections/webhooks", { ...advanced, ...admin }),
+        ],
+      },
+      { key: "storage", label: t("sections.storageGroup"), icon: HardDrive, path: "/storage", tier: "advanced", administrator: true, tabs: [] },
+      { key: "nodes", label: t("sections.nodes"), icon: Server, path: "/nodes", tier: "normal", administrator: true, tabs: [] },
+      {
+        key: "statistics", label: t("nav.statistics"), icon: Activity, path: "/statistics", tier: "normal", administrator: true,
+        tabs: STATISTICS_PAGES.map((tab) =>
+          page(t(`systemStatistics.tab.${tab}`), "/statistics", { ...admin, ...(tab === "overview" ? {} : { search: { tab } }) }),
+        ),
+      },
+      {
+        key: "status", label: t("nav.status"), icon: HeartPulse, path: "/status", tier: "normal", administrator: true, badge: "status",
+        tabs: [
+          page(t("nav.health"), "/status", admin),
+          page(t("nav.schedule"), "/status/schedule", admin),
+          page(t("sections.logs"), "/status/logs", { ...advanced, ...admin }),
+          page(t("sections.backups"), "/status/backups", admin),
+          page(t("nav.about"), "/status/about", admin),
+        ],
+      },
+      { key: "settings", label: t("sections.settings"), icon: Settings, path: "/settings", tier: "normal", administrator: true, tabs: [] },
+    ],
+  },
+];
+
+export interface SettingsGroup {
+  readonly key: "media" | "finding" | "playback" | "application";
+  readonly label: string;
+  readonly pages: readonly NavPage[];
+}
+
+export const SETTINGS_MENU: readonly SettingsGroup[] = [
+  {
+    key: "media",
+    label: t("sections.mediaGroup"),
+    pages: [
+      page(t("sections.libraries"), "/settings/libraries", admin),
+      page(t("sections.quality"), "/settings/quality", { ...expert, ...admin }),
+      page(t("sections.metadata"), "/settings/metadata", { ...expert, ...admin }),
+      page(t("sections.subtitles"), "/settings/subtitles", admin),
+      page(t("sections.tags"), "/settings/tags", admin),
+    ],
+  },
+  {
+    key: "finding",
+    label: t("nav.finding"),
+    pages: [
+      page(t("sections.searching"), "/settings/searching", admin),
+      page(t("sections.discover"), "/settings/discover", admin),
+      page(t("sections.rules"), "/settings/rules", { ...advanced, ...admin }),
+      page(t("sections.importLists"), "/settings/import-lists", { ...advanced, ...admin }),
+      page(t("nav.unwantedFiles"), "/settings/blocklists", { ...expert, ...admin }),
+    ],
+  },
+  {
+    key: "playback",
+    label: t("nav.playbackAndFiles"),
+    pages: [
+      page(t("sections.player"), "/settings/player", admin),
+      page(t("nav.transcoding"), "/settings/transcoding", { ...advanced, ...admin }),
+      page(t("sections.cache"), "/settings/cache", { ...expert, ...admin }),
+      page(t("sections.disk"), "/settings/disk", { ...expert, ...admin }),
+    ],
+  },
+  {
+    key: "application",
+    label: t("nav.application"),
+    pages: [
+      page(t("sections.general"), "/settings/general", admin),
+      page(t("nav.appearance"), "/settings/appearance"),
+      page(t("sections.users"), "/settings/users", admin),
+      page(t("sections.network"), "/settings/network", { ...advanced, ...admin }),
+      page(t("nav.providerDefinitions"), "/settings/providers", { ...advanced, ...admin }),
+      page(t("sections.database"), "/settings/database", { ...expert, ...admin }),
+    ],
+  },
+];
 
 /** One media type of a library: its category and what its works are called ("Movies"). */
 export interface LibraryKind {
@@ -113,111 +227,155 @@ export interface LibraryKind {
   readonly label: string;
 }
 
-function ownSections(categoryId: string): readonly Section[] {
+/** A library's tab after Browse: what it lacks, its files, how it stands, what was watched, its settings. */
+export interface LibrarySection {
+  readonly key: "wanted" | "files" | "insights" | "watched" | "settings";
+  readonly label: string;
+  /** The pages behind the tab; more than one are chosen by chips. */
+  readonly pages: readonly NavPage[];
+}
+
+/** The library sections for one category; in a mixed library the chips choose which member a page shows. */
+export function librarySections(categoryId: string): readonly LibrarySection[] {
   const base = `/library/${categoryId}`;
   return [
+    { key: "wanted", label: t("sections.wanted"), pages: [page(t("sections.wanted"), `${base}/wanted`)] },
     {
-      key: `library:${categoryId}:wanted`,
-      label: t("sections.wanted"),
-      tabs: [{ label: t("sections.wanted"), path: `${base}/wanted`, tier: "normal" }],
+      key: "files",
+      label: t("nav.files"),
+      pages: [
+        page(t("files.tab.unidentified"), `${base}/unidentified`),
+        page(t("files.tab.import"), `${base}/import`, { ...advanced, ...admin }),
+        page(t("files.tab.duplicates"), `${base}/duplicates`, advanced),
+        page(t("files.tab.defective"), `${base}/defects`),
+        page(t("sections.packs"), `${base}/packs`, { ...expert, ...admin }),
+        page(t("nav.wrongLibrary"), `${base}/check`),
+      ],
     },
     {
-      key: `library:${categoryId}:insights`,
+      key: "insights",
       label: t("sections.insights"),
-      tabs: [
-        { label: t("sections.statistics"), path: `${base}/statistics`, tier: "normal" },
-        { label: t("sections.activity"), path: `${base}/activity`, tier: "advanced" },
-      ],
+      pages: [page(t("sections.statistics"), `${base}/statistics`), page(t("sections.activity"), `${base}/activity`, advanced)],
     },
+    { key: "watched", label: t("sections.watched"), pages: [page(t("sections.watched"), `${base}/watched`, { ...advanced, ...admin })] },
     {
-      key: `library:${categoryId}:files`,
-      label: t("sections.files"),
-      tabs: [
-        { label: t("sections.unidentified"), path: "/unidentified", search: { category_id: categoryId }, tier: "normal" },
-        { label: t("sections.import"), path: `${base}/import`, tier: "advanced", administrator: true },
-        { label: t("sections.duplicates"), path: `${base}/duplicates`, tier: "advanced" },
-        { label: t("sections.defective"), path: `${base}/defects`, tier: "normal" },
-        { label: t("sections.packs"), path: `${base}/packs`, tier: "expert", administrator: true },
-        { label: t("sections.belongsElsewhere"), path: `${base}/check`, tier: "normal" },
+      key: "settings",
+      label: t("nav.librarySettings"),
+      pages: [
+        page(t("sections.quality"), `${base}/config/quality`, { ...expert, ...admin }),
+        page(t("sections.naming"), `${base}/config/naming`, { ...advanced, ...admin }),
+        page(t("sections.metadata"), `${base}/config/metadata`, { ...expert, ...admin }),
+        page(t("sections.fileManagement"), `${base}/config/file-management`, { ...expert, ...admin }),
+        page(t("sections.importLists"), `${base}/config/import-lists`, { ...advanced, ...admin }),
+        page(t("sections.suggestedFor"), `${base}/config/rules`, { ...advanced, ...admin }),
       ],
-    },
-    {
-      key: `library:${categoryId}:settings`,
-      label: t("sections.settings"),
-      tabs: [
-        { label: t("sections.quality"), path: `${base}/config/quality`, tier: "expert", administrator: true },
-        { label: t("sections.naming"), path: `${base}/config/naming`, tier: "advanced", administrator: true },
-        { label: t("sections.metadata"), path: `${base}/config/metadata`, tier: "expert", administrator: true },
-        { label: t("sections.fileManagement"), path: `${base}/config/file-management`, tier: "expert", administrator: true },
-        { label: t("sections.importLists"), path: `${base}/config/import-lists`, tier: "advanced", administrator: true },
-        { label: t("sections.suggestedFor"), path: `${base}/config/rules`, tier: "advanced", administrator: true },
-      ],
-    },
-    {
-      key: `library:${categoryId}:watched`,
-      label: t("sections.watched"),
-      tabs: [{ label: t("sections.watched"), path: `${base}/watched`, tier: "advanced", administrator: true }],
     },
   ];
 }
 
-/** Who is looking: a tab they may not open is absent, never disabled. */
+/** Who is looking: a page they may not open is absent, never disabled. */
 export interface Viewer {
   readonly tier: Tier;
   readonly administrator: boolean;
+  readonly conditions?: ReadonlySet<Condition>;
 }
 
-export function visibleTabs(section: Section, viewer: Viewer): readonly SectionTab[] {
-  return section.tabs.filter((tab) => isTierVisible(viewer.tier, tab.tier) && (viewer.administrator || !tab.administrator));
+type Gated = Pick<NavPage, "tier" | "administrator" | "when">;
+
+export function isVisible(item: Gated, viewer: Viewer): boolean {
+  return isTierVisible(viewer.tier, item.tier)
+    && (viewer.administrator || !item.administrator)
+    && (item.when === undefined || (viewer.conditions?.has(item.when) ?? false));
+}
+
+export function visibleTabs(pages: readonly NavPage[], viewer: Viewer): readonly NavPage[] {
+  return pages.filter((tab) => isVisible(tab, viewer));
+}
+
+/** The sidebar's groups with what the viewer may open; an empty group is left out. */
+export function visibleNavigation(viewer: Viewer): readonly NavGroup[] {
+  return NAVIGATION
+    .map((group) => ({ ...group, entries: group.entries.filter((entry) => isVisible(entry, viewer)) }))
+    .filter((group) => group.entries.length > 0);
+}
+
+export function visibleSettings(viewer: Viewer): readonly SettingsGroup[] {
+  return SETTINGS_MENU
+    .map((group) => ({ ...group, pages: visibleTabs(group.pages, viewer) }))
+    .filter((group) => group.pages.length > 0);
 }
 
 /** Where the address bar is, as far as tabs care. */
 export interface Place {
   readonly path: string;
-  readonly categoryId?: string;
+  readonly search?: Readonly<Record<string, unknown>>;
 }
 
-export function isAt(tab: SectionTab, place: Place): boolean {
-  if (place.path !== tab.path && !place.path.startsWith(`${tab.path}/`)) return false;
-  return tab.search === undefined || tab.search.category_id === place.categoryId;
+export function isAt(tab: NavPage, place: Place): boolean {
+  if (place.path !== tab.path && !(tab.path !== "/" && place.path.startsWith(`${tab.path}/`))) return false;
+  return Object.entries(tab.search ?? {}).every(([key, value]) => place.search?.[key] === value);
 }
 
-/** The section the current page belongs to, if any; the library sections are tried for the library in the address. */
-export function sectionAt(place: Place, libraryId: string | undefined, kinds: readonly LibraryKind[] = []): Section | undefined {
-  const candidates = [...(libraryId ? librarySections(libraryId, kinds) : []), ...GLOBAL_SECTIONS];
-  return candidates.find((section) => section.tabs.some((tab) => isAt(tab, place)));
+/** The page of these the address shows: the closest, so "/downloads/waiting" is not also "/downloads". */
+export function activeTab(tabs: readonly NavPage[], place: Place): NavPage | undefined {
+  const weight = (tab: NavPage) => tab.path.length + Object.keys(tab.search ?? {}).length * 1000;
+  return tabs.filter((tab) => isAt(tab, place)).sort((a, b) => weight(b) - weight(a))[0];
 }
 
-/** The tier at which the page at `path` is shown; "normal" for a page no section lists. */
+const ENTRIES = NAVIGATION.flatMap((group) => group.entries);
+
+/** The entry the address belongs to; settings pages belong to Settings. */
+export function sectionAt(path: string): NavEntry | undefined {
+  if (path === "/settings" || path.startsWith("/settings/")) return ENTRIES.find((entry) => entry.key === "settings");
+  return ENTRIES.filter((entry) => entry.path !== "/" && (path === entry.path || path.startsWith(`${entry.path}/`)))[0]
+    ?? (path === "/" ? ENTRIES[0] : undefined);
+}
+
+const LIBRARY_ID = "0";
+const DECLARED: readonly NavPage[] = [
+  ...ENTRIES.flatMap((entry) => [entry, ...entry.tabs]),
+  ...SETTINGS_MENU.flatMap((group) => group.pages),
+  ...librarySections(LIBRARY_ID).flatMap((section) => section.pages),
+  // Not in any menu: the own account is open to everyone, and every library's configuration closed.
+  page("account", "/settings/user"),
+  page("configuration", `/library/${LIBRARY_ID}/config`, admin),
+];
+
+/** The declared page an address lies on or under, the closest one; a library's pages stand for every library's. */
+export function declaredAt(path: string): NavPage | undefined {
+  const at = path.replace(/^\/library\/[^/]+(?=\/|$)/, `/library/${LIBRARY_ID}`);
+  return DECLARED
+    .filter((entry) => !entry.search && (at === entry.path || (entry.path !== "/" && at.startsWith(`${entry.path}/`))))
+    .sort((a, b) => b.path.length - a.path.length)[0];
+}
+
+/** The tier at which the page at `path` is shown; "normal" for a page nothing declares. */
 export function pageTier(path: string): Tier {
-  for (const section of GLOBAL_SECTIONS) {
-    const tab = section.tabs.find((entry) => entry.path === path);
-    if (tab) return tab.tier;
-  }
-  return "normal";
+  return declaredAt(path.split("?")[0]!)?.tier ?? "normal";
 }
 
 const LAST_TAB_PREFIX = "solarr.tab.";
 
-/** The tab a section was last left on, so its sidebar entry returns there; undefined when none is remembered. */
-function lastTab(section: Section, viewer: Viewer): SectionTab | undefined {
+/** The tab an entry was last left on, so its sidebar row returns there. */
+function lastTab(key: string, tabs: readonly NavPage[]): NavPage | undefined {
   try {
-    const label = localStorage.getItem(LAST_TAB_PREFIX + section.key);
-    return visibleTabs(section, viewer).find((tab) => tab.label === label);
+    const label = localStorage.getItem(LAST_TAB_PREFIX + key);
+    return tabs.find((tab) => tab.label === label);
   } catch {
     return undefined;
   }
 }
 
-export function rememberTab(section: Section, tab: SectionTab): void {
+export function rememberTab(key: string, tab: NavPage): void {
   try {
-    localStorage.setItem(LAST_TAB_PREFIX + section.key, tab.label);
+    localStorage.setItem(LAST_TAB_PREFIX + key, tab.label);
   } catch {
     // Denied storage only loses the shortcut back to this tab.
   }
 }
 
-/** Where a section's sidebar entry leads: the tab last opened, else its first one the viewer may see. */
-export function entryTab(section: Section, viewer: Viewer): SectionTab | undefined {
-  return lastTab(section, viewer) ?? visibleTabs(section, viewer)[0];
+/** Where a sidebar row or a library tab leads: the page last opened there, else the first the viewer may see. */
+export function entryTab(key: string, pages: readonly NavPage[], viewer: Viewer): NavPage | undefined {
+  const tabs = visibleTabs(pages, viewer);
+  return lastTab(key, tabs) ?? tabs[0];
 }

@@ -99,3 +99,13 @@ function formatDate(value: string): string {
   return new Date(value).toLocaleDateString();
 }
 
+export function BlocklistPage() {
+  return (
+    <div className="h-full overflow-y-auto">
+      <h1 className="sr-only">{t("nav.blocklist")}</h1>
+      <div className="flex flex-col gap-4 p-6">
+        <Blocklist />
+      </div>
+    </div>
+  );
+}

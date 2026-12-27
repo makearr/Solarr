@@ -25,7 +25,7 @@ export function SystemStatistics() {
   const categories = useCategories();
   const scopes = useQuery({ queryKey: ["system-metric-scopes"], queryFn: () => ok(api.GET("/statistics/system/scopes")), refetchInterval: 120_000 });
   const scopesOf = (series: string) => (scopes.data?.scopes ?? []).filter((row) => row.series === series && row.scope !== "").map((row) => row.scope);
-  const go = (next: Partial<{ tab: string; range: string }>) =>
+  const go = (next: { range: string }) =>
     navigate({ to: "/statistics", search: (previous: Record<string, unknown>) => ({ ...previous, ...next }) as never });
 
   const libraries = scopesOf("library.items");
@@ -43,20 +43,7 @@ export function SystemStatistics() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4 p-6">
       <PageHeader title={t("nav.statistics")} />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" className="flex flex-wrap gap-1 border-b border-border-subtle text-sm">
-          {TABS.map((key) => (
-            <button
-              key={key}
-              role="tab"
-              aria-selected={key === tab}
-              onClick={() => go({ tab: key })}
-              className={`-mb-px border-b-2 px-3 py-1.5 ${key === tab ? "border-accent font-medium" : "border-transparent text-ink-muted hover:text-ink"}`}
-            >
-              {t(`systemStatistics.tab.${key}` as MessageKey)}
-            </button>
-          ))}
-        </div>
+      <div className="flex justify-end">
         <select
           aria-label={t("systemStatistics.range")}
           className="rounded border border-border-subtle bg-surface px-2 py-1 text-xs"

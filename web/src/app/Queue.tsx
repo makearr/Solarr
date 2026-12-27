@@ -42,10 +42,24 @@ export function Queue() {
             ) : (
               <QueueTable items={queue.data.items} />
             )}
-            <HeldList held={queue.data.held} />
             <PeerTransfers />
           </>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** Releases found and chosen that wait because a client already has as many as it may. */
+export function Waiting() {
+  const queue = useQueue();
+  return (
+    <div className="flex h-full flex-col overflow-y-auto">
+      <h1 className="sr-only">{t("nav.waiting")}</h1>
+      <div className="flex flex-col gap-4 p-6">
+        {queue.isLoading && <Message>{t("unidentified.loadingTheQueue")}</Message>}
+        {queue.error !== null && <Message>{t("unidentified.theQueueCouldNot")}</Message>}
+        {queue.data && <HeldList held={queue.data.held} />}
       </div>
     </div>
   );
@@ -187,7 +201,7 @@ const QUEUE_COLUMNS: readonly DataColumn<QueueItem>[] = [
             {item.state === "IMPORTING" && (
               <>
                 {" "}
-                <Link to="/files" search={{ page: "import" }} className="underline">
+                <Link to="/files" className="underline">
                   {t("setup.step.review")}
                 </Link>
               </>

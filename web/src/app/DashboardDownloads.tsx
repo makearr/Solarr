@@ -91,7 +91,7 @@ export function DashboardDownloads() {
           ))}
         </ul>
       )}
-      <Link to="/activity/queue" className="self-start text-xs text-ink-muted underline hover:text-ink">
+      <Link to="/downloads" className="self-start text-xs text-ink-muted underline hover:text-ink">
         {ordered.length > SHOWN ? t("dashboardDownloads.allDownloads", { count: ordered.length }) : t("dashboardDownloads.openTheQueue")}
       </Link>
     </div>

@@ -6,7 +6,10 @@ describe("isAdministratorPath", () => {
   it.each([
     ["/settings/network", true],
     ["/settings/user", false],
-    ["/storage/folders", true],
+    ["/storage", true],
+    ["/files/rename", true],
+    ["/review/unidentified", false],
+    ["/status/logs", true],
     ["/connections/indexers", true],
     ["/library/1/config/naming", true],
     ["/library/1/import", true],

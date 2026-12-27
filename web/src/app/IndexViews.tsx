@@ -86,7 +86,7 @@ function LogoBadge({ src, title }: { src: string; title?: string }) {
 export const POSTER_WIDTHS = { small: 128, medium: 168, large: 224 } as const;
 export type PosterSize = keyof typeof POSTER_WIDTHS;
 export const POSTER_GAP = 16;
-export const POSTER_PADDING = 16;
+export const POSTER_PADDING = 24;
 export const OVERVIEW_ROW_HEIGHT = 168;
 const POSTER_LABEL_HEIGHT = 46;
 const POSTER_BAR_HEIGHT = 10;

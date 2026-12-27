@@ -1,6 +1,7 @@
-import { useState } from "react";
+import * as RadixDialog from "@radix-ui/react-dialog";
+import { useEffect, useState } from "react";
 import { useWhenChanged } from "@/lib/useWhenChanged";
-import { useLocation } from "@tanstack/react-router";
+import { useLocation, useRouterState } from "@tanstack/react-router";
 import { Menu, Search, X } from "lucide-react";
 
 import { setOverlay } from "@/lib/overlays";
@@ -22,8 +23,8 @@ import { GlobalShortcuts } from "./GlobalShortcuts";
 import { ShortcutsHelp } from "./ShortcutsHelp";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
-import { SectionTabs } from "./SectionTabs";
-import { LibraryTabs } from "./LibraryTabs";
+import { PageTabs } from "./PageTabs";
+import { rememberOutside } from "./lastOutside";
 import { UserMenu } from "./UserMenu";
 
 /** Sidebar, header, content, status bar. The setup gate sits outside this in App, so a
@@ -39,6 +40,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // Following any link closes the drawer; so does leaving the narrow layout.
   useWhenChanged([path, narrow], () => setDrawerOpen(false));
   const entering = useEntering(path);
+  const location = useRouterState({ select: (state) => state.location });
+  useEffect(() => rememberOutside({ path: location.pathname, search: location.search as Record<string, unknown> }), [location]);
   return (
     <PlayerProvider>
     <div className="flex h-full flex-col">
@@ -73,26 +76,27 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <NotificationBell />
             <UserMenu />
           </header>
-          <main data-region="content" className="min-h-0 flex-1 overflow-y-auto">
-            <LibraryTabs />
-            <SectionTabs />
-            <AdministratorGate>{children}</AdministratorGate>
+          <main data-region="content" className="flex min-h-0 flex-1 flex-col">
+            <PageTabs />
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <AdministratorGate>{children}</AdministratorGate>
+            </div>
           </main>
         </div>
       </div>
-      {narrow && drawerOpen && (
-        <div className="fixed inset-0 z-40 flex">
-          <Sidebar expanded />
-          <button
-            type="button"
-            aria-label={t("nav.closeMenu")}
-            onClick={() => setDrawerOpen(false)}
-            className="flex-1 bg-black/50 p-3 text-left text-white"
-          >
-            <X aria-hidden className="size-5" />
-          </button>
-        </div>
-      )}
+      {/* A dialog, so focus stays in the drawer and Escape closes it. */}
+      <RadixDialog.Root open={narrow && drawerOpen} onOpenChange={setDrawerOpen}>
+        <RadixDialog.Portal>
+          <RadixDialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
+          <RadixDialog.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-40 flex">
+            <RadixDialog.Title className="sr-only">{t("sidebar.sections")}</RadixDialog.Title>
+            <Sidebar expanded />
+            <RadixDialog.Close aria-label={t("nav.closeMenu")} className="m-2 self-start rounded-md bg-black/70 p-2 text-white">
+              <X aria-hidden className="size-5" />
+            </RadixDialog.Close>
+          </RadixDialog.Content>
+        </RadixDialog.Portal>
+      </RadixDialog.Root>
       <Toaster />
       <GlobalShortcuts />
       <CommandPalette />

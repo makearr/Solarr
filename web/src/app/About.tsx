@@ -11,7 +11,12 @@ import { PageHeader } from "@/ui/PageHeader";
  *  third-party attributions. Reached outside the router (App.tsx checks the
  *  path before any auth gate), because "every user interacting with it
  *  remotely" includes someone who cannot -- or has not -- logged in. */
-export function About() {
+/** The same content inside the frame, under Status. */
+export function AboutPage() {
+  return <About framed />;
+}
+
+export function About({ framed = false }: { framed?: boolean } = {}) {
   const about = useQuery({
     queryKey: ["about"],
     queryFn: () => ok(api.GET("/about")),
@@ -32,13 +37,14 @@ export function About() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex shrink-0 items-center justify-between border-b border-border-subtle
-                         bg-surface px-4 py-3">
-        <a href={underBase("/")} className="text-sm font-semibold tracking-tight hover:underline">{t("about.solarr")}</a>
-        <ThemeToggle />
-      </header>
+      {!framed && (
+        <header className="flex shrink-0 items-center justify-between border-b border-border-subtle bg-surface px-4 py-3">
+          <a href={underBase("/")} className="text-sm font-semibold tracking-tight hover:underline">{t("about.solarr")}</a>
+          <ThemeToggle />
+        </header>
+      )}
 
-      <main className="min-h-0 flex-1 overflow-y-auto p-6">
+      <div className="min-h-0 flex-1 overflow-y-auto p-6">
         <div className="mx-auto flex max-w-2xl flex-col gap-6">
           <section className="rounded-lg border border-border-subtle bg-surface p-5">
             <PageHeader title={t("about.title")} />
@@ -111,7 +117,7 @@ export function About() {
             error={attribution.error !== null}
           />
         </div>
-      </main>
+      </div>
     </div>
   );
 }

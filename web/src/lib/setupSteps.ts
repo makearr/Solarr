@@ -34,7 +34,7 @@ export function setupSteps(state: SetupState): SetupStep[] {
     { key: "downloader", label: "setup.downloader", to: "/connections/downloaders", done: state.downloaders > 0 },
     { key: "mediaServer", label: "setup.mediaServer", to: "/connections/media-servers", done: state.mediaServers > 0 },
     { key: "notification", label: "setup.notification", to: "/connections/webhooks", done: state.notifications > 0 },
-    { key: "backup", label: "setup.backup", to: "/settings/backups", done: state.backups > 0 },
+    { key: "backup", label: "setup.backup", to: "/status/backups", done: state.backups > 0 },
     { key: "arr", label: "setup.arr", to: "/connections/arr", done: state.arrApps > 0 },
   ];
 }

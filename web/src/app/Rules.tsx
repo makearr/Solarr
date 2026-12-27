@@ -31,7 +31,7 @@ export function Rules() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: RULES_KEY }),
   });
   const open = (change: { edit?: string; history?: string }) =>
-    void navigate({ to: "/connections/rules", search: (old) => ({ ...old, ...change }) as never });
+    void navigate({ to: "/settings/rules", search: (old) => ({ ...old, ...change }) as never });
   const editing = edit === "new" ? "new" : rules.data?.find((rule) => String(rule.id) === edit);
   const hookName = (id: number) => hooks.data?.find((hook) => hook.id === id)?.name ?? "?";
 

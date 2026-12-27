@@ -7,7 +7,6 @@ import { api, ok } from "@/api/client";
 import { t, type MessageKey } from "@/lib/i18n";
 import type { components } from "@/api/schema";
 
-import { Blocklist } from "./Blocklist";
 import { Tags } from "./Tags";
 import { Categories } from "./Categories";
 import { DiscoverSettings } from "./DiscoverSettings";
@@ -316,12 +315,9 @@ export function LibrariesSettings() {
 
 /** What is never imported or grabbed: file patterns and blocked content, and failed releases. */
 export function BlocklistsSettings() {
-  const tier = useTier();
   return (
-    <SettingsPage title={t("settings.blocklists")}>
+    <SettingsPage title={t("nav.unwantedFiles")}>
       <UnwantedFiles />
-      {/* Failed releases stay advanced (answered 2026-09-24): empty until acquisition runs. */}
-      {isTierVisible(tier, "advanced") && <Blocklist />}
     </SettingsPage>
   );
 }

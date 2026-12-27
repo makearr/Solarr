@@ -190,7 +190,7 @@ export function Findings() {
       <p className="flex flex-wrap gap-x-3 text-xs text-ink-muted">
         {t("findings.intro.links")}
         {(["duplicates", "defective", "belongs-elsewhere"] as const).map((page) => (
-          <Link key={page} to="/files" search={{ page, category_id: search.category_id } as never} className="underline">
+          <Link key={page} to={page === "belongs-elsewhere" ? "/review/wrong-library" : `/review/${page}`} search={{ category_id: search.category_id } as never} className="underline">
             {t(`files.tab.${page}`)}
           </Link>
         ))}
