@@ -15,7 +15,7 @@ CREATE TABLE subtitle_provider (
   credentials BLOB
 );
 
--- One library's value for a key the registry defines (plan/09 section 13); a key without a row holds its default.
+-- One library's value for a key the registry defines; a key without a row holds its default.
 CREATE TABLE library_setting (
   category_id INTEGER NOT NULL REFERENCES category(id) ON DELETE CASCADE,
   key         TEXT    NOT NULL,
@@ -104,14 +104,12 @@ SELECT id, 'quality.language_profile', CAST(language_profile_id AS TEXT) FROM ca
 UPDATE category SET quality_profile_id = NULL, quality_cutoff_profile_id = NULL, language_profile_id = NULL;
 DELETE FROM category_quality_profile;
 
--- SoulSync parity, ss-match:
 -- Which of an explicit and a clean edition a music library ranks first; no row is no preference.
 CREATE TABLE category_advisory (
   category_id INTEGER PRIMARY KEY REFERENCES category(id) ON DELETE CASCADE,
   prefer      TEXT    NOT NULL CHECK (prefer IN ('explicit', 'clean'))
 );
 
--- SoulSync parity, ss-system:
 -- A rule sends an event that meets its conditions to one connection; 0 and '' are "any". webhook_id has no foreign key: deleting a used connection is refused.
 CREATE TABLE rule (
   id          INTEGER PRIMARY KEY,
@@ -149,7 +147,11 @@ CREATE TABLE node (
   version       TEXT,
   hardware_json TEXT,
   last_seen_at  INTEGER,
-  created_at    INTEGER NOT NULL
+  created_at    INTEGER NOT NULL,
+  -- The key the node is approved with, why it is held back, and what its tools are.
+  key_id        INTEGER,
+  problem       TEXT,
+  tools_json    TEXT    NOT NULL DEFAULT '{}'
 );
 
 -- Federation: the instances this one is paired with.
@@ -208,11 +210,6 @@ CREATE TABLE peer_user (
   PRIMARY KEY (peer_id, peer_user_id)
 ) WITHOUT ROWID;
 CREATE INDEX peer_user_by_user ON peer_user(user_id) WHERE user_id IS NOT NULL;
-
--- Worker nodes: the key a node is approved with, why it is held back, and what its tools are.
-ALTER TABLE node ADD COLUMN key_id INTEGER;
-ALTER TABLE node ADD COLUMN problem TEXT;
-ALTER TABLE node ADD COLUMN tools_json TEXT NOT NULL DEFAULT '{}';
 
 -- Where each root folder is on a node; a row a person set is never replaced by detection.
 CREATE TABLE node_path (

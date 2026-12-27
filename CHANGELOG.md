@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- **Upgrading** from 2026.12.2.1926 happens by itself at the first start: one update each for the library (0149) and settings (0080) databases, the others are unchanged. A library of several gigabytes takes some seconds to a minute. An older version cannot open the updated databases, so keep a copy of `/config` if you may want to go back.
 - Transcoding encodes three short samples of a video first: it starts at the quality step that fits and skips files that would hardly shrink, instead of finding out after a full encode.
 - Transcoding: each library can have its own list of sound and subtitle languages to keep, separate from the languages it searches for.
 - Transcoding has a **Presentation** target for recorded talks and lessons (up to 10 fps, a keyframe a minute, mono speech), and a setting for the time between keyframes.
@@ -297,7 +298,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Subtitles can be fetched: OpenSubtitles.com, Subdl and Subsource are searched, each candidate is scored (exact file hash, release group, source, resolution, title, year or episode) and the best is written beside the video as `Name.en.srt`. "Find subtitles" on a video's Files tab searches by hand and lets you block a subtitle; a nightly task and the end of each probe fetch what the library profiles want, within the providers' daily limits. Off in safe mode.
 - Settings > Subtitles: choose per video library which subtitle languages are wanted (with forced and hearing-impaired preferences and a minimum score), store provider accounts encrypted, and see which videos still lack a wanted subtitle. Nothing is downloaded yet.
 - A held import folder whose series matches by exact title and exact year (but sits under the confidence floor, for example because the edition is in another language) now offers a one-click Confirm.
-- Subtitles: a subtitle Solarr downloaded is replaced when a strictly better-scoring one turns up (the nightly fetch looks again after filling what is missing); the old file goes to the recycle bin first. Your own subtitle files are never replaced, and a subtitle you picked by hand is never upgraded automatically. Schema: `subtitle_track.provider` and `score` (library 0149, edited in place).
+- Subtitles: a subtitle Solarr downloaded is replaced when a strictly better-scoring one turns up (the nightly fetch looks again after filling what is missing); the old file goes to the recycle bin first. Your own subtitle files are never replaced, and a subtitle you picked by hand is never upgraded automatically.
 - Libraries page: each video library card shows how many videos still lack each wanted subtitle language and links to the missing list in Settings > Subtitles. The counts refresh after every probe and nightly fetch, also in safe mode.
 - Fixed: a non-English metadata language no longer makes every TV refresh fail (the Skyhook proxy only answers English; titles come from TheTVDB), and a source refusing one request (400/404) no longer counts as an outage that blocks a refresh.
 - Fixed: a film's file shows its chapters and colour depth on the work page.
@@ -306,7 +307,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Sonarr import: release profiles become the series' own release filters (required, ignored and preferred words; profiles with tags apply to series carrying them).
 - Sonarr import: scored custom formats made of one release-title expression become preferred words (worth the score in the series' quality profile).
 - TV libraries can be filtered by original language.
-- A downloaded subtitle is checked against the video's audio (speech against cue times, ffmpeg) and moved when it is late or early; the measured shift is kept with the track. Schema: `subtitle_track.sync_offset_ms` (library 0149, edited in place).
+- A downloaded subtitle is checked against the video's audio (speech against cue times, ffmpeg) and moved when it is late or early; the measured shift is kept with the track.
 - Every subtitle Solarr writes appears in History as "Subtitled" (provider, score, and how far it was moved).
 - Settings > Subtitles > Import from Bazarr: read an existing Bazarr's language profiles and enabled providers (read only) and carry the ones you pick into library subtitle profiles and provider switches (Subdl/Subsource keys are taken over; OpenSubtitles still needs its own account).
 - A series refresh is now skipped (and retried later) when any source its record was built from, including Kitsu, MyAnimeList, AniDB, IMDb, OMDb or fanart.tv, is down, instead of dropping what only that source supplied. A library with several sections no longer answers 404 when it remembers the last level you looked at.
@@ -325,9 +326,9 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Documentation: why the image keeps Mesa with LLVM (AMD hardware encode).
 - The statistics rollup no longer waits for a disk turn: it reads only Solarr's own databases, so it stays out of the shared disk queue that imports and scans use.
 - A video's file chip on the work page shows its colour depth and chapter count (or "no chapters") once the file has been probed.
-- Renaming a library renames a crossover file's second path too: each series names its own copy (one move job per path), and a crossover's members can be put in a new order without rebuilding it. A dev library database needs recreating (migration 0149 gained a column).
-- A library target now judges a video's colour depth (a 10-bit target is not met by an 8-bit file) and whether it keeps chapters; the probe records both, so videos scanned before need a re-probe to be judged on them. The encoder preset stays a transcode setting only (a file cannot tell it). A dev library database needs recreating.
-- The unidentified-files queue and the franchise passes no longer name a media type in their queries: a type says through the registry whether attaching a file to an episode identifies it. A dev library database needs recreating (migration 0149 gained a table).
+- Renaming a library renames a crossover file's second path too: each series names its own copy (one move job per path), and a crossover's members can be put in a new order without rebuilding it.
+- A library target now judges a video's colour depth (a 10-bit target is not met by an 8-bit file) and whether it keeps chapters; the probe records both, so videos scanned before need a re-probe to be judged on them. The encoder preset stays a transcode setting only (a file cannot tell it).
+- The unidentified-files queue and the franchise passes no longer name a media type in their queries: a type says through the registry whether attaching a file to an episode identifies it.
 - Play on a work with several files (a series, an audiobook in parts) carries on in the file you last played, at its second, or in the next one once it is finished.
 - Leaving a work page while its video plays inline moves the player to the bar and carries on from the same second instead of restarting at 0:00.
 - Emptying the recycle bin and removing orphaned previews now take their disk turn one entry at a time instead of holding the disk for the whole run, so imports and playback are not starved behind them.
@@ -372,7 +373,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 - Take back a wrong match: the work page has a "Take back this match" action that detaches the folder's files from the work and lists them under Unidentified, held there so no scan matches them again until you place them (new endpoint POST /library/unmatch).
 
-- A full rescan no longer reads again a file that is measured, placed and untouched since (same path, size and modification time): on a share it costs a fraction of the first scan. Library database: one new migration (0149) adds the modification time to paths, a hold table for taken-back matches and a mark for parts made from a file's own claim; it upgrades in place, and the first full rescan after the upgrade records the times.
+- A full rescan no longer reads again a file that is measured, placed and untouched since (same path, size and modification time): on a share it costs a fraction of the first scan. The first full rescan after the upgrade records the times.
 
 - Counts read correctly in the singular: "1 file", "1 show" on the dashboard, in dialogs and messages (the text system now picks the noun by the number).
 
@@ -425,7 +426,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - TV and movies: `.nfo` files in other character sets, or holding only a link to a provider's page, are read.
 - Statistics count only files that are really there: a file gone from disk, a second path of the same file and optional extras no longer distort sizes, counts and gaps.
 - Wanted no longer lists an episode, book or issue whose date is only a year that has not begun.
-- Large libraries: refreshing a series, finding crossover episodes and storing credits no longer read whole tables. Schema: library 0149 gains two indexes and drops two unused ones (edited in place, a dev library database needs recreating).
+- Large libraries: refreshing a series, finding crossover episodes and storing credits no longer read whole tables.
 - Merging two libraries keeps the media server mapping, and webhooks limited to the merged library follow it to the new one.
 - Live updates come back by themselves after a restart behind a reverse proxy; a page no longer stays frozen until it is reloaded.
 - A restart of Solarr no longer shows the login page to people who are signed in.

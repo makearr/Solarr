@@ -257,7 +257,6 @@ CREATE INDEX organisation_name_nocase ON organisation(name COLLATE NOCASE, kind)
 DROP INDEX work_part_available;
 DROP INDEX work_title_norm;
 
--- SoulSync parity, ss-audio:
 -- What an audio file's samples say against what it claims; measured again when its size or the measuring changes.
 CREATE TABLE audio_facts (
   media_object_id INTEGER PRIMARY KEY REFERENCES media_object(id) ON DELETE CASCADE,
@@ -327,7 +326,6 @@ CREATE TRIGGER finding_file_gone AFTER DELETE ON media_object BEGIN
   DELETE FROM finding WHERE subject_kind = 'file' AND subject_id = OLD.id AND state <> 'fixed';
 END;
 
--- SoulSync parity, ss-match:
 -- A follow that existed before releases MusicBrainz lacks were listed takes only ones released from here on, so it
 -- wants no back catalogue nobody asked for.
 CREATE TABLE follow_catalogue_since (
@@ -344,7 +342,6 @@ CREATE TABLE edition_advisory (
   advisory   TEXT    NOT NULL CHECK (advisory IN ('explicit', 'clean'))
 ) WITHOUT ROWID;
 
--- SoulSync parity, ss-system:
 -- What the last searches of one wanted item came to: why it is still wanted, and its timeline.
 CREATE TABLE item_search (
   id              INTEGER PRIMARY KEY,
@@ -377,7 +374,6 @@ CREATE TABLE allowed_release (
   PRIMARY KEY (indexer_id, guid)
 ) WITHOUT ROWID;
 
--- SoulSync parity, ss-audio:
 -- Every value the tag writer changed, so it can be shown and put back. No key to media_object: a file that is renamed or
 -- split off a download copy keeps its history.
 CREATE TABLE tag_write_log (
@@ -431,7 +427,6 @@ CREATE TRIGGER finding_work_gone AFTER DELETE ON work BEGIN
   DELETE FROM finding WHERE subject_kind = 'work' AND subject_id = OLD.id AND state <> 'fixed';
 END;
 
--- SoulSync parity, ss-system:
 -- The latest events of each kind, for a rule's dry run; facts is JSON and holds no path or address.
 CREATE TABLE rule_event (
   id    INTEGER PRIMARY KEY,
@@ -452,7 +447,6 @@ CREATE TABLE rule_run (
 );
 CREATE INDEX rule_run_by_rule ON rule_run (rule_id, id);
 
--- SoulSync parity, ss-system:
 -- The job or user that put an entry in the recycle bin.
 CREATE TABLE recycle_actor (
   recycle_id INTEGER PRIMARY KEY REFERENCES recycle_bin(id) ON DELETE CASCADE,
@@ -508,7 +502,7 @@ BEGIN
   SELECT RAISE(IGNORE);
 END;
 
--- SoulSync parity, ss-match: the composition each recording performs, with its movement, kept with the credits.
+-- The composition each recording performs, with its movement, kept with the credits.
 CREATE TABLE recording_work (
   work_id         INTEGER NOT NULL REFERENCES work(id) ON DELETE CASCADE,
   recording       TEXT    NOT NULL,
