@@ -43,7 +43,7 @@ RUN_NODE_ROOT := docker run --rm -u $(UID):$(GID) $(DNS_FLAGS) $(MOUNT) \
                  -v solarr-npm:/tmp/.npm -e npm_config_cache=/tmp/.npm $(NODE_IMAGE)
 
 .PHONY: help verify build test test-media tag-golden race bench bench-drivers lint vet fmt fmt-check sqlc sqlc-check \
-        api web web-test web-dev e2e image image-local push scan-image builder binfmt milestone version cache-init clean-cache deps tidy \
+        api web web-test web-dev e2e image image-local push push-dev push-webui scan-image builder binfmt milestone version cache-init clean-cache deps tidy \
         license-check pull audit
 
 # Version is year.month.release.build, YYYY.MM.R.BBBB (documentation/contributing/versioning.md). Never parse
@@ -254,12 +254,25 @@ image:      ## Release (user's word only): secrets scan, multi-arch, ghcr + Dock
 scan-image: ## Scan a local image for private keys: make scan-image [REF=ghcr.io/makearr/solarr:dev]
 	@./scripts/scan-image-secrets.sh $(or $(REF),$(IMAGE):dev)
 
-push:       ## Advance the build number, commit VERSION, push dev to GitHub (main moves only on a release)
-	@test "$$(git rev-parse --abbrev-ref HEAD)" = dev || { echo "not on branch dev: development happens there"; exit 1; }
+PUSH_URL     = https://x-access-token:$(TOKEN)@github.com/makearr/Solarr.git
+BRANCH       = $(shell git rev-parse --abbrev-ref HEAD 2>/dev/null)
+
+push:       ## Push dev (advances the build number) or webui (as it is); main moves only on a release
+	@case "$(BRANCH)" in dev|webui) ;; *) echo "not on branch dev or webui: nothing else is pushed"; exit 1 ;; esac
 	@git diff --cached --quiet || { echo "staged changes: commit them first"; exit 1; }
+	@$(MAKE) --no-print-directory push-$(BRANCH)
+
+# webui goes to its own name and leaves the build number to dev.
+push-webui:
+	@test "$(BRANCH)" = webui || { echo "not on branch webui"; exit 1; }
+	@git push -q "$(PUSH_URL)" HEAD:webui || { echo "push failed"; exit 1; }
+	@echo "pushed webui - version stays $(VERSION)"
+
+push-dev:
+	@test "$(BRANCH)" = dev || { echo "not on branch dev"; exit 1; }
 	@echo "$(BUILD_VERSION)" > VERSION
 	@git add VERSION && git commit -q -m "Build $(BUILD_VERSION)" -m "Pushed to GitHub; every push advances the build number."
-	@git push -q "https://x-access-token:$(TOKEN)@github.com/makearr/Solarr.git" HEAD:dev || \
+	@git push -q "$(PUSH_URL)" HEAD:dev || \
 	  { git reset -q HEAD~1 && git checkout -- VERSION; echo "push failed; build number left at $(VERSION)"; exit 1; }
 	@echo "pushed - version $(BUILD_VERSION)"
 
