@@ -15,10 +15,7 @@ export interface ThemeDefinition {
 const THEMES = [
   { id: "light", label: t("theme.light"), base: "light" },
   { id: "dark", label: t("theme.dark"), base: "dark" },
-  { id: "jellyfin", label: "Jellyfin", base: "dark" },
-  { id: "arr", label: t("theme.arr"), base: "dark" },
   { id: "nord", label: t("theme.nord"), base: "dark" },
-  { id: "paper", label: t("theme.paper"), base: "light" },
   { id: "lidarr", label: t("theme.lidarr"), base: "light" },
   { id: "lidarr-dark", label: t("theme.lidarrDark"), base: "dark" },
   { id: "sonarr", label: t("theme.sonarr"), base: "light" },
@@ -41,10 +38,7 @@ export const SCHEMES = [
   { id: "lidarr", label: t("theme.lidarr"), light: "lidarr", dark: "lidarr-dark" },
   { id: "sonarr", label: t("theme.sonarr"), light: "sonarr", dark: "sonarr-dark" },
   { id: "radarr", label: t("theme.radarr"), light: "radarr", dark: "radarr-dark" },
-  { id: "jellyfin", label: "Jellyfin", dark: "jellyfin" },
-  { id: "arr", label: t("theme.arr"), dark: "arr" },
   { id: "nord", label: t("theme.nord"), dark: "nord" },
-  { id: "paper", label: t("theme.paper"), light: "paper" },
 ] as const satisfies readonly SchemeDefinition[] as readonly SchemeDefinition[];
 
 export type Mode = "system" | "light" | "dark";
@@ -64,7 +58,7 @@ function definition(id: string): ThemeDefinition {
 }
 
 /** The colour scheme of a fresh install. */
-export const DEFAULT_SCHEME = "nord";
+export const DEFAULT_SCHEME = "solarr";
 
 function scheme(id: string): SchemeDefinition {
   return SCHEMES.find((entry) => entry.id === id) ?? SCHEMES.find((entry) => entry.id === DEFAULT_SCHEME)!;

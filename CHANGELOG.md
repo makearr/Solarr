@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- **The web interface is being redesigned.** A new default look, **Solarr** in blue, dark and light. The Jellyfin, Arr and Paper colour schemes are gone: a browser that had one of them shows Solarr; Lidarr, Sonarr, Radarr and Nord stay.
+
 ## 2026.12.3.2268 — 2026-12-27
 
 - **Upgrading** from 2026.12.2.1926 happens by itself at the first start: one update each for the library (0149) and settings (0080) databases, the others are unchanged. A library of several gigabytes takes some seconds to a minute. An older version cannot open the updated databases, so keep a copy of `/config` if you may want to go back.

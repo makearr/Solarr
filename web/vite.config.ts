@@ -19,6 +19,8 @@ export default defineConfig({
     setupFiles: ["./src/test-setup.ts"],
     // Node 25+ ships a global localStorage that shadows jsdom's and is undefined without a backing file.
     execArgv: ["--no-experimental-webstorage"],
+    // The contrast test reads the theme tokens; vitest empties a stylesheet it is not told to keep.
+    css: { include: [/src\/index\.css/] },
     // e2e/ is the Playwright smoke suite (make e2e). It needs a real browser and
     // a running instance, so vitest must not try to collect it.
     exclude: ["node_modules/**", "e2e/**"],

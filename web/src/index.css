@@ -9,156 +9,159 @@
 /* Tokens, not colours, at the point of use. A component asks for
    "muted-foreground"; what that is in each theme is decided once, here. */
 @theme {
-  --color-canvas: oklch(99% 0 0);
-  --color-surface: oklch(100% 0 0);
-  --color-border-subtle: oklch(92% 0.004 260);
-  --color-ink: oklch(21% 0.006 260);
-  --color-ink-muted: oklch(52% 0.008 260);
-  --color-accent: oklch(58% 0.16 258);
-  --color-accent-ink: oklch(99% 0 0);
-  --color-danger: oklch(58% 0.19 27);
-  --color-ok: oklch(62% 0.15 150);
-  --color-warn: oklch(72% 0.15 75);
-  /* Distance from a target: green is ok, then caution (yellow), orange, danger (red). */
-  --color-caution: oklch(80% 0.16 100);
-  --color-orange: oklch(68% 0.18 50);
-  --color-busy: oklch(58% 0.19 305);
-  /* The header bar: the page's own ground unless a scheme colours it, as the *arr apps do. */
-  --color-header: var(--color-canvas);
+  --color-canvas: #f3f6fb;
+  --color-surface: #ffffff;
+  --color-raised: #eef3fa;
+  --color-border-subtle: #dbe3ef;
+  --color-ink: #13203a;
+  --color-ink-muted: #5a6b86;
+  --color-accent: #1a6ad6;
+  --color-accent-fill: #1a6ad6;
+  --color-accent-ink: #ffffff;
+  --color-active: #e0ecfd;
+  --color-active-ink: #1557b8;
+  --color-sidebar: #ffffff;
+  --color-header: #ffffff;
+  --color-ok: #12834a;
+  --color-warn: #a86400;
+  --color-danger: #cc2f3c;
+  --color-busy: #6d49d8;
+  --color-caution: #837000;
+  --color-orange: #b35900;
+  /* Shape: cards 14px, controls 9px, posters 11px. */
+  --radius-md: 0.5625rem;
+  --radius-lg: 0.875rem;
+  --radius-poster: 0.6875rem;
+  --font-sans: Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
 }
 
 @layer base {
-  /* Every theme redefines the same tokens. A component never names a colour, so
-     adding a theme is this block and nothing else. The named dark themes are
-     approximations of a familiar palette, not a claim to be those products. */
+  /* Every theme redefines the same tokens. A component never names a colour, so adding a theme is
+     a block here and nothing else. The named themes approximate a familiar palette, not the product. */
 
   [data-theme="dark"] {
-    --color-canvas: oklch(17% 0.006 260);
-    --color-surface: oklch(21% 0.007 260);
-    --color-border-subtle: oklch(30% 0.008 260);
-    --color-ink: oklch(94% 0.003 260);
-    --color-ink-muted: oklch(68% 0.008 260);
-    --color-accent: oklch(70% 0.14 258);
-    --color-accent-ink: oklch(17% 0.006 260);
-    --color-danger: oklch(68% 0.17 27);
-    --color-ok: oklch(72% 0.14 150);
-    --color-warn: oklch(80% 0.14 75);
-    --color-busy: oklch(70% 0.16 305);
-  }
-
-  /* Jellyfin: near-black ground, its blue-to-purple accent. */
-  [data-theme="jellyfin"] {
-    --color-canvas: oklch(14% 0.008 285);
-    --color-surface: oklch(19% 0.012 285);
-    --color-border-subtle: oklch(28% 0.016 285);
-    --color-ink: oklch(96% 0.004 285);
-    --color-ink-muted: oklch(70% 0.012 285);
-    --color-accent: oklch(66% 0.16 305);
-    --color-accent-ink: oklch(14% 0.008 285);
-    --color-danger: oklch(66% 0.18 22);
-    --color-ok: oklch(74% 0.15 165);
-    --color-warn: oklch(80% 0.14 80);
-    --color-busy: oklch(72% 0.16 315);
-  }
-
-  /* Arr: the flat blue-grey and cyan of Sonarr and Radarr. */
-  [data-theme="arr"] {
-    --color-canvas: oklch(24% 0.012 250);
-    --color-surface: oklch(29% 0.014 250);
-    --color-border-subtle: oklch(38% 0.016 250);
-    --color-ink: oklch(93% 0.004 250);
-    --color-ink-muted: oklch(70% 0.010 250);
-    --color-accent: oklch(74% 0.13 225);
-    --color-accent-ink: oklch(20% 0.012 250);
-    --color-danger: oklch(64% 0.19 25);
-    --color-ok: oklch(74% 0.15 145);
-    --color-warn: oklch(82% 0.15 85);
-    --color-busy: oklch(72% 0.15 300);
+    --color-canvas: #071120;
+    --color-surface: #0d1a2f;
+    --color-raised: #12223b;
+    --color-border-subtle: #1b2c48;
+    --color-ink: #e8eef8;
+    --color-ink-muted: #8fa3c0;
+    --color-accent: #4a97ff;
+    --color-accent-fill: #1b6fe0;
+    --color-accent-ink: #ffffff;
+    --color-active: #0d3a70;
+    --color-active-ink: #ffffff;
+    --color-sidebar: #050d1d;
+    --color-header: #071120;
+    --color-ok: #2fc277;
+    --color-warn: #f5a524;
+    --color-danger: #f2616b;
+    --color-busy: #a488f7;
+    --color-caution: #e8d24a;
+    --color-orange: #f5883a;
   }
 
   /* Nord: the arctic palette, lower contrast by design. */
   [data-theme="nord"] {
-    --color-canvas: oklch(30% 0.020 260);
-    --color-surface: oklch(35% 0.020 258);
-    --color-border-subtle: oklch(43% 0.020 256);
-    --color-ink: oklch(93% 0.010 240);
-    --color-ink-muted: oklch(76% 0.014 245);
-    --color-accent: oklch(74% 0.075 235);
-    --color-accent-ink: oklch(28% 0.020 260);
-    --color-danger: oklch(64% 0.13 20);
-    --color-ok: oklch(76% 0.10 145);
-    --color-warn: oklch(84% 0.10 85);
-    --color-busy: oklch(74% 0.09 300);
+    --color-canvas: #2e3440;
+    --color-surface: #373e4c;
+    --color-raised: #434c5e;
+    --color-border-subtle: #48526a;
+    --color-ink: #eceff4;
+    --color-ink-muted: #bcc5d8;
+    --color-accent: #88c0d0;
+    --color-accent-fill: #88c0d0;
+    --color-accent-ink: #20252f;
+    --color-active: #434c5e;
+    --color-active-ink: #ffffff;
+    --color-sidebar: #292e39;
+    --color-header: #2e3440;
+    --color-ok: #a3be8c;
+    --color-warn: #ebcb8b;
+    --color-danger: #eb9ea6;
+    --color-busy: #c9a8c2;
+    --color-caution: #e5d58a;
+    --color-orange: #dd9a82;
   }
 
-  /* Paper: warm and low contrast, for reading in daylight. */
-  [data-theme="paper"] {
-    --color-canvas: oklch(97% 0.010 85);
-    --color-surface: oklch(99% 0.006 85);
-    --color-border-subtle: oklch(89% 0.012 80);
-    --color-ink: oklch(28% 0.014 60);
-    --color-ink-muted: oklch(55% 0.014 65);
-    --color-accent: oklch(52% 0.11 40);
-    --color-accent-ink: oklch(99% 0.006 85);
-    --color-danger: oklch(52% 0.17 27);
-    --color-ok: oklch(56% 0.13 150);
-    --color-warn: oklch(66% 0.13 70);
-    --color-busy: oklch(52% 0.13 310);
-  }
-
-  /* The *arr schemes (2026-09-29): each app's light look -- pale page, slate sidebar, header in
-     its colour -- and its dark one, charcoal with its colour as the accent. Approximations of a
-     familiar look, not a claim to be those products. The sidebar and header are data-region
-     scopes: a scheme redefines the same tokens inside them, so no component knows about schemes. */
+  /* The *arr schemes: each app's light look -- pale page, slate sidebar, header in its colour -- and
+     its dark one. The sidebar and header are data-region scopes that redefine the same tokens. */
   [data-theme="lidarr"],
   [data-theme="sonarr"],
   [data-theme="radarr"] {
     --color-canvas: #f5f7fa;
     --color-surface: #ffffff;
+    --color-raised: #eef0f3;
     --color-border-subtle: #e5e5e5;
     --color-ink: #515253;
-    --color-ink-muted: #909293;
-    --color-danger: #f05050;
-    --color-ok: #27c24c;
-    --color-warn: #ffa500;
+    --color-ink-muted: #666869;
+    --color-sidebar: #3a3f51;
+    --color-danger: #c73434;
+    --color-ok: #147a2e;
+    --color-warn: #965f00;
     --color-busy: #7a43b6;
+    --color-caution: #7a6800;
+    --color-orange: #a85400;
   }
   [data-theme="lidarr"] {
-    --color-accent: #00a65b;
+    --color-accent: #00753f;
+    --color-accent-fill: #00753f;
     --color-accent-ink: #ffffff;
-    --color-header: #00a65b;
+    --color-active: #ddf2e8;
+    --color-active-ink: #005c32;
+    --color-header: #007a43;
   }
   [data-theme="sonarr"] {
-    --color-accent: #2193b5;
+    --color-accent: #16708a;
+    --color-accent-fill: #16708a;
     --color-accent-ink: #ffffff;
-    --color-header: #2193b5;
+    --color-active: #dff0f6;
+    --color-active-ink: #115a70;
+    --color-header: #17718c;
   }
   [data-theme="radarr"] {
-    --color-accent: #e5a91f;
+    --color-accent: #8a6200;
+    --color-accent-fill: #e5a91f;
     --color-accent-ink: #1f1f1f;
+    --color-active: #fbeecb;
+    --color-active-ink: #6b4c00;
     --color-header: #464b51;
   }
   :is([data-theme="lidarr"], [data-theme="sonarr"], [data-theme="radarr"]) [data-region="sidebar"] {
     --color-surface: #3a3f51;
     --color-canvas: #2f3343;
+    --color-raised: #444a5e;
     --color-border-subtle: #2f3343;
     --color-ink: #e1e2e3;
-    --color-ink-muted: #a8acb8;
+    --color-ink-muted: #bcc0ca;
+    --color-active: #262a37;
+    --color-ok: #4fd672;
+    --color-warn: #ffb62e;
+    --color-danger: #ff9a9a;
+  }
+  [data-theme="lidarr"] [data-region="sidebar"] {
+    --color-accent: #3fd28b;
+    --color-accent-fill: #00753f;
+    --color-active-ink: #3fd28b;
   }
   [data-theme="sonarr"] [data-region="sidebar"] {
-    --color-accent: #35c5f4;
-    --color-accent-ink: #1f1f1f;
+    --color-accent: #5fd0f6;
+    --color-active-ink: #5fd0f6;
   }
   [data-theme="radarr"] [data-region="sidebar"] {
     --color-accent: #ffc230;
+    --color-accent-fill: #ffc230;
+    --color-active-ink: #ffc230;
   }
   /* White on the coloured bar; its fields translucent and its dropdowns slate, as in the *arrs. */
   :is([data-theme="lidarr"], [data-theme="sonarr"], [data-theme="radarr"]) [data-region="header"] {
     --color-canvas: rgb(0 0 0 / 0.18);
     --color-surface: #3a3f51;
+    --color-raised: #444a5e;
     --color-ink: #ffffff;
-    --color-ink-muted: rgb(255 255 255 / 0.8);
+    --color-ink-muted: rgb(255 255 255 / 0.9);
     --color-border-subtle: rgb(255 255 255 / 0.25);
+    --color-accent: #ffffff;
   }
   /* Inherited text follows the region's ink, not the page's, or typed text vanishes on the bar. */
   [data-region] {
@@ -174,25 +177,37 @@
   [data-theme="radarr-dark"] {
     --color-canvas: #202020;
     --color-surface: #2a2a2a;
-    --color-border-subtle: #3a3a3a;
-    --color-ink: #cccccc;
-    --color-ink-muted: #8c8c8c;
-    --color-accent-ink: #1f1f1f;
-    --color-danger: #f05050;
-    --color-ok: #27c24c;
+    --color-raised: #353535;
+    --color-border-subtle: #3d3d3d;
+    --color-ink: #e0e0e0;
+    --color-ink-muted: #a8a8a8;
+    --color-active: #333333;
+    --color-sidebar: #2a2a2a;
+    --color-danger: #ff7b7b;
+    --color-ok: #2fcb55;
     --color-warn: #ffa500;
-    --color-busy: #9a6ad6;
+    --color-busy: #b58ae6;
+    --color-caution: #e8d24a;
+    --color-orange: #f5883a;
     --color-header: #2a2a2a;
   }
   [data-theme="lidarr-dark"] {
-    --color-accent: #00a65b;
-    --color-accent-ink: #ffffff;
+    --color-accent: #1db86f;
+    --color-accent-fill: #1db86f;
+    --color-accent-ink: #0d1a13;
+    --color-active-ink: #3fd28b;
   }
   [data-theme="sonarr-dark"] {
     --color-accent: #35c5f4;
+    --color-accent-fill: #35c5f4;
+    --color-accent-ink: #1b1b1b;
+    --color-active-ink: #35c5f4;
   }
   [data-theme="radarr-dark"] {
     --color-accent: #ffc230;
+    --color-accent-fill: #ffc230;
+    --color-accent-ink: #1b1b1b;
+    --color-active-ink: #ffc230;
   }
 
   body {
@@ -225,5 +240,124 @@
     html {
       scroll-behavior: smooth;
     }
+  }
+}
+
+/* Behind the content, never behind the sidebar: two soft glows that drift and a dot grid that fades out. */
+.backdrop {
+  --glow: 16%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+:root:not(.dark) .backdrop {
+  --glow: 11%;
+}
+.backdrop::before,
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.backdrop::before {
+  inset: -12%;
+  background:
+    radial-gradient(46% 52% at 78% 6%, color-mix(in srgb, var(--color-accent) var(--glow), transparent), transparent),
+    radial-gradient(42% 50% at 12% 88%, color-mix(in srgb, var(--color-busy) calc(var(--glow) * 0.7), transparent), transparent);
+}
+.backdrop::after {
+  background: radial-gradient(color-mix(in srgb, var(--color-ink-muted) 24%, transparent) 1px, transparent 1.4px) 0 0 / 26px 26px;
+  mask: linear-gradient(200deg, #000a, transparent 55%);
+}
+@media (min-width: 768px) {
+  .backdrop::before {
+    animation: drift 48s ease-in-out infinite alternate;
+  }
+}
+
+/* Entry motion runs only while the frame marks a navigation (data-enter), so a refetch, a filter or
+   scrolling a virtualised list never replays it. Transform and opacity only, but for the bar fill. */
+[data-enter] .rise {
+  animation: rise 0.3s ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 18ms);
+}
+[data-enter] .rise:nth-child(2) { --i: 1; }
+[data-enter] .rise:nth-child(3) { --i: 2; }
+[data-enter] .rise:nth-child(4) { --i: 3; }
+[data-enter] .rise:nth-child(5) { --i: 4; }
+[data-enter] .rise:nth-child(6) { --i: 5; }
+[data-enter] .rise:nth-child(7) { --i: 6; }
+[data-enter] .rise:nth-child(8) { --i: 7; }
+[data-enter] .rise:nth-child(9) { --i: 8; }
+[data-enter] .rise:nth-child(10) { --i: 9; }
+[data-enter] .rise:nth-child(11) { --i: 10; }
+[data-enter] .rise:nth-child(12) { --i: 11; }
+[data-enter] .rise:nth-child(13) { --i: 12; }
+[data-enter] .rise:nth-child(14) { --i: 13; }
+[data-enter] .rise:nth-child(15) { --i: 14; }
+[data-enter] .rise:nth-child(16) { --i: 15; }
+[data-enter] .rise:nth-child(17) { --i: 16; }
+[data-enter] .rise:nth-child(n + 18) { --i: 17; }
+[data-enter] .bar-fill {
+  animation: fill 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s backwards;
+}
+
+/* A poster lifts and its picture grows a little. */
+.poster-lift {
+  transition: transform 0.15s;
+}
+.poster-lift img {
+  transition: transform 0.35s;
+}
+.group:hover .poster-lift {
+  transform: translateY(-3px);
+}
+.group:hover .poster-lift img {
+  transform: scale(1.05);
+}
+
+/* The shine on a bar that is still running. */
+.bar-running {
+  position: relative;
+  overflow: hidden;
+}
+.bar-running::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, #fff5, transparent);
+  animation: sheen 2.6s ease-in-out infinite;
+}
+
+@keyframes drift {
+  to { transform: translate(-5%, 4%) scale(1.08); }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+@keyframes fill {
+  from { width: 0; }
+}
+@keyframes sheen {
+  from { transform: translateX(-100%); }
+  60%, to { transform: translateX(100%); }
+}
+
+/* The Appearance switch and the operating system's wish have the same effect. */
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
