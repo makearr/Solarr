@@ -12,7 +12,7 @@ const control = "rounded-md border border-border-subtle bg-surface px-2 py-1.5 t
  *  quick filters, search, Filter, Sort, columns or picture options, the view, Add new. */
 export function Toolbar({ title, chips, children }: { title: ReactNode; chips?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="shrink-0 border-b border-border-subtle px-6 py-3 text-xs">
+    <div className="shrink-0 border-b border-border-subtle px-6 py-3 text-xs empty:hidden">
       <PageHeader
         title={title}
         facts={chips ? <div className="flex flex-wrap items-center gap-2">{chips}</div> : undefined}

@@ -23,7 +23,7 @@ import { GlobalShortcuts } from "./GlobalShortcuts";
 import { ShortcutsHelp } from "./ShortcutsHelp";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
-import { PageTabs } from "./PageTabs";
+import { PageFrame } from "./PageTabs";
 import { rememberOutside } from "./lastOutside";
 import { UserMenu } from "./UserMenu";
 
@@ -77,10 +77,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <UserMenu />
           </header>
           <main data-region="content" className="flex min-h-0 flex-1 flex-col">
-            <PageTabs />
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <AdministratorGate>{children}</AdministratorGate>
-            </div>
+            <PageFrame>
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <AdministratorGate>{children}</AdministratorGate>
+              </div>
+            </PageFrame>
           </main>
         </div>
       </div>

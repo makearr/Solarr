@@ -1,10 +1,11 @@
-import { useEffect } from "react";
+import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams, useRouterState, useSearch } from "@tanstack/react-router";
 
 import { t } from "@/lib/i18n";
 import { useLibraryKinds } from "@/lib/libraryLabel";
 import { useLibraryTree } from "@/lib/resources";
 import { ChipLinks } from "@/ui/ChipLinks";
+import { PageHeadContext } from "@/ui/pageHead";
 import { TabRow, type TabRowItem } from "@/ui/TabRow";
 
 import { useReviewCounts } from "./navBadges";
@@ -12,12 +13,42 @@ import { activeTab, entryTab, librarySections, rememberTab, sectionAt, visibleTa
 import { defaultLevelKey } from "./Sidebar";
 import { useViewer } from "./useViewer";
 
+/** A page under its title and tab row. */
+export function PageFrame({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const { categoryId } = useParams({ strict: false }) as { categoryId?: string };
+  const { libraryId } = useLibraryKinds(categoryId ?? "");
+  const crumb = useLibraryTree().data?.find((entry) => String(entry.id) === libraryId)?.name;
+  const head = useMemo(() => ({ slot, crumb }), [slot, crumb]);
+  return (
+    <PageHeadContext value={head}>
+      <PageTabs setSlot={setSlot} />
+      {children}
+    </PageHeadContext>
+  );
+}
+
+/** Above the tab row: the page's own title and actions, else the name of the tabs' place. */
+function Heading({ setSlot, name }: { setSlot: (slot: HTMLElement | null) => void; name: string }) {
+  const { crumb } = useContext(PageHeadContext);
+  return (
+    <div className="shrink-0 px-6 pt-4 pb-1">
+      <div ref={setSlot} className="peer empty:hidden" />
+      {/* Hidden from readers: a page without a shown title has its own hidden one. */}
+      <p aria-hidden className="hidden text-[1.375rem] leading-tight font-bold tracking-tight peer-empty:block">
+        {crumb && <span className="font-medium text-ink-muted">{crumb} / </span>}
+        {name}
+      </p>
+    </div>
+  );
+}
+
 /** The one tab row of a page: a library's tabs on its pages, else the tabs of the sidebar entry it belongs to. A title,
  *  a person and Discover's own library pages belong to neither, and Settings lists its pages in the sidebar. */
-export function PageTabs() {
+function PageTabs({ setSlot }: { setSlot: (slot: HTMLElement | null) => void }) {
   const viewer = useViewer();
   const { categoryId } = useParams({ strict: false }) as { categoryId?: string };
-  return categoryId ? <LibraryPageTabs categoryId={categoryId} viewer={viewer} /> : <EntryTabs viewer={viewer} />;
+  return categoryId ? <LibraryPageTabs categoryId={categoryId} viewer={viewer} setSlot={setSlot} /> : <EntryTabs viewer={viewer} setSlot={setSlot} />;
 }
 
 function useRemember(key: string | undefined, tab: NavPage | undefined) {
@@ -26,7 +57,7 @@ function useRemember(key: string | undefined, tab: NavPage | undefined) {
   }, [key, tab]);
 }
 
-function EntryTabs({ viewer }: { viewer: Viewer }) {
+function EntryTabs({ viewer, setSlot }: { viewer: Viewer; setSlot: (slot: HTMLElement | null) => void }) {
   const location = useRouterState({ select: (state) => state.location });
   const entry = sectionAt(location.pathname);
   const tabs = entry ? visibleTabs(entry.tabs, viewer) : [];
@@ -34,8 +65,12 @@ function EntryTabs({ viewer }: { viewer: Viewer }) {
   useRemember(entry?.key, active);
   if (!entry || !active || tabs.length < 2) return null;
   const items = tabs.map((tab) => ({ key: tab.label, label: tab.label, to: tab.path, search: tab.search, active: tab === active }));
-  if (entry.key === "review") return <ReviewTabs viewer={viewer} label={entry.label} items={items} />;
-  return <TabRow label={entry.label} items={items} />;
+  return (
+    <>
+      <Heading setSlot={setSlot} name={entry.label} />
+      {entry.key === "review" ? <ReviewTabs viewer={viewer} label={entry.label} items={items} /> : <TabRow label={entry.label} items={items} />}
+    </>
+  );
 }
 
 function ReviewTabs({ viewer, label, items }: { viewer: Viewer; label: string; items: TabRowItem[] }) {
@@ -44,7 +79,7 @@ function ReviewTabs({ viewer, label, items }: { viewer: Viewer; label: string; i
   return <TabRow label={label} items={items.map((item) => ({ ...item, badge: byPath[item.to] }))} />;
 }
 
-function LibraryPageTabs({ categoryId, viewer }: { categoryId: string; viewer: Viewer }) {
+function LibraryPageTabs({ categoryId, viewer, setSlot }: { categoryId: string; viewer: Viewer; setSlot: (slot: HTMLElement | null) => void }) {
   const path = useRouterState({ select: (state) => state.location.pathname });
   const { level } = useParams({ strict: false }) as { level?: string };
   const { libraryId: head, kinds } = useLibraryKinds(categoryId);
@@ -85,7 +120,8 @@ function LibraryPageTabs({ categoryId, viewer }: { categoryId: string; viewer: V
 
   return (
     <>
-      <TabRow label={library.name} lead={library.name} items={items} />
+      <Heading setSlot={setSlot} name={section?.label ?? t("libraryTabs.browse")} />
+      <TabRow label={library.name} items={items} />
       {(pages.length > 1 || members.length > 0) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 pt-3">
           {pages.length > 1 && (

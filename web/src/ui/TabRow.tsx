@@ -22,15 +22,12 @@ export interface TabRowItem {
 }
 
 /** The one tab row every section and library page uses (a section's pages side by side above the page). */
-export function TabRow({ items, label, lead }: {
+export function TabRow({ items, label }: {
   items: readonly TabRowItem[];
   label: string;
-  /** A small name before the first tab, such as the library the row belongs to. */
-  lead?: string;
 }) {
   return (
     <nav aria-label={label} className={`shrink-0 ${tabStripStyle} px-3 pt-1`}>
-      {lead && <span className="mr-2 ml-3 shrink-0 pb-2 text-xs text-ink-muted">{lead}</span>}
       {items.map((item) => (
         <Link
           key={item.key}
