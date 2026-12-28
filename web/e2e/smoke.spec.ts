@@ -51,19 +51,23 @@ test("a fresh install can be set up, and lands on the dashboard", async ({ page 
 // tier. M1 acceptance 1 and 8 both require this at the normal tier.
 test("a library can be created at the default tier", async ({ page }) => {
   await signIn(page);
-  await page.goto("/libraries");
+  await page.goto("/settings/libraries");
 
   await expect(page.getByRole("heading", { name: "Libraries", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Add library" }).last().click();
+  const dialog = page.getByRole("dialog");
 
   // TV, not Music: the wizard has already made a Music library, so adding
   // one here would be refused as a duplicate and a Music assertion would
   // pass on the wizard's own library whatever this page did. The name is
   // left blank on purpose -- a library with no name of its own is named
   // after its media type (2026-09-19).
-  await page.getByLabel(/media type/i).first().selectOption("tv");
-  await page.getByRole("button", { name: /add librar/i }).click();
+  await dialog.getByRole("combobox", { name: "Media type" }).selectOption("tv");
+  await dialog.getByRole("button", { name: "Add library" }).click();
+  await expect(dialog).toBeHidden();
 
-  // Scoped to the tree: the media-type picker also holds the word TV.
+  // The tree is the dashboard's sidebar; Settings has its own.
+  await page.goto("/");
   await expect(page.getByRole("navigation").getByText("TV", { exact: true })).toBeVisible();
 });
 

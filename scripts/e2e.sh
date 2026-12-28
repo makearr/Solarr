@@ -33,7 +33,10 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-mkdir -p "$WORK/config" "$WORK/library" "$OUT"
+mkdir -p "$WORK/config" "$WORK/library/e2e-unknown/e2e-unknown" "$OUT"
+# An untagged tone, for the Review check.
+docker run --rm -u "$(id -u):$(id -g)" -v "$WORK/library":/library --entrypoint ffmpeg "$IMAGE" \
+  -loglevel error -f lavfi -i sine=duration=3 "/library/e2e-unknown/e2e-unknown/01 - e2e-unknown.flac" || exit 1
 rm -rf "${OUT:?}/report" "${OUT:?}/artifacts"
 
 docker rm -f "$NAME" >/dev/null 2>&1
