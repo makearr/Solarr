@@ -172,7 +172,6 @@ export function TranscodeFiles() {
   return (
     <div className="flex h-full flex-col">
       {dialog}
-      <h1 className="sr-only">{t("transcode.filesLink")}</h1>
       <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle p-3">
         <select aria-label={t("transcode.files.state")} className={`${inputStyle} text-xs`} value={list.query.filters.state ?? ""} onChange={(event) => list.filterBy("state", event.target.value)}>
           <option value="">{t("transcode.files.anyState")}</option>

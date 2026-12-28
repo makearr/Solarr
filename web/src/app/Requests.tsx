@@ -54,6 +54,7 @@ export function Requests() {
 
   return (
     <div className="page-body">
+      <h1 className="sr-only">{t("providerDefs.testRequests")}</h1>
     <Card
       title={t("providerDefs.testRequests")}
       help={

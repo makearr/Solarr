@@ -70,6 +70,7 @@ export function Discover() {
   if (all.length === 0) {
     return (
       <div className="flex h-full flex-col">
+        <h1 className="sr-only">{t("discover.page")}</h1>
         <div className="flex shrink-0 justify-center px-6 pt-5"><SearchBox variant="large" /></div>
         <EmptyState title={t("discover.nothing")} hint={t("discover.nothingHint")} />
       </div>
@@ -78,6 +79,7 @@ export function Discover() {
   const chip = (selected: boolean) => `rounded-md px-2 py-1 ${selected ? "bg-active text-active-ink" : "text-ink-muted hover:text-ink"}`;
   return (
     <div className="flex h-full flex-col">
+      <h1 className="sr-only">{t("discover.page")}</h1>
       <div className="flex shrink-0 justify-center px-6 pt-5">
         <SearchBox variant="large" />
       </div>
