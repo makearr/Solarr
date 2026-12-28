@@ -201,10 +201,10 @@ export function useTranscodeAction(mediaObjectId: number | undefined, categoryId
 }
 
 /** A file's conversion state inside a one-line row: what was done to it, or that it is out of its library's target. */
-export function TranscodeBadge({ mediaObjectId, categoryId }: { mediaObjectId: number; categoryId: string | undefined }) {
+export function TranscodeBadge({ mediaObjectId, categoryId, onlyTrouble }: { mediaObjectId: number; categoryId: string | undefined; onlyTrouble?: boolean }) {
   const { item } = useTranscodeItem(mediaObjectId, categoryId);
   const data = item.data;
-  const needed = data !== undefined && ["needed", "running", "failed", "blocked"].includes(data.state);
+  const needed = data !== undefined && (onlyTrouble ? ["running", "failed", "blocked"] : ["needed", "running", "failed", "blocked"]).includes(data.state);
   return (
     <>
       <TranscodedLine mediaObjectId={mediaObjectId} categoryId={categoryId} />

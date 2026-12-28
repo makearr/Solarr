@@ -173,7 +173,7 @@ export function QualityProfilesPage() {
     <div className="page-body flex flex-col gap-4">
       <PageHeader title={t("player.quality")} />
       <p className="max-w-[70ch] text-sm text-ink-muted">
-        {t("qualityProfileEditor.aLibrarySGoalIs")}
+        {t("qualityProfileEditor.aLibrarySGoalIs")}{" "}
         <strong className="font-medium text-ink">{t("qualityProfileEditor.targetQuality")}</strong>{t("qualityProfileEditor.pickOnePerLibraryAndThat")}
       </p>
       <SubTabs

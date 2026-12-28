@@ -117,14 +117,14 @@ function StreamingForm({
         </SettingRow>
         <div className="flex flex-col gap-1 border-t border-border-subtle pt-3 text-sm" aria-live="polite">
           <p>
-            {t("streaming.inUse")}
+            {t("streaming.inUse")}{" "}
             <strong>{effective.accel === "software" ? t("streaming.theProcessor") : `${effective.accel.toUpperCase()}${effective.device ? ` on ${effective.device}` : ""}`}</strong>
             {report.active_sessions > 0 && t("streaming.convertingNow", { active_sessions: report.active_sessions })}
           </p>
           {effective.note && <p className="text-xs text-warn">{effective.note}</p>}
           {report.detected.length === 0 ? (
             <p className="text-xs text-ink-muted">
-              {t("streaming.noGraphicsEncoderWasFound")}
+              {t("streaming.noGraphicsEncoderWasFound")}{" "}
               <code>{t("streaming.deviceDevDri")}</code>).</p>
           ) : (
             <ul className="text-xs text-ink-muted">

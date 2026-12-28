@@ -289,14 +289,20 @@ function PartRow({
   const [deleteFiles, setDeleteFiles] = useState(false);
   const state = STATE[partState(part, undefined, workOut)];
   const title = part.preferred_title ?? part.title ?? part.media_ref;
+  const [opened] = useState(() => Date.now());
+  // The hour matters only for what is still to come.
   const out = part.available_at
-    ? new Date(part.available_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+    ? new Date(part.available_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: Date.parse(part.available_at) > opened ? "short" : undefined })
     : part.date;
   const absolute = part.alt_numbers?.absolute;
   const scene = sceneNumber(part);
   const [thumbnails] = useShowThumbnails();
   // A video's episode row leads with its file's frame; a row without a file keeps the space, so the titles line up.
   const framed = thumbnails && info?.video_files === true;
+  const chips = part.file && !hidden.has("files") ? fileTagChips(part.file).filter((chip) => !chip.column || !hidden.has(chip.column)) : [];
+  // A pictured row keeps to two lines: the title, then the first badges with the others behind a count.
+  const shownChips = framed ? chips.slice(0, 2) : chips;
+  const moreChips = chips.slice(shownChips.length).map((chip) => chip.text).join(" · ");
   const transcode = useTranscodeAction(part.file?.media_object_id, categoryId);
   return (
     <tr ref={rowRef} className={`border-b border-border-subtle last:border-0 align-middle ${focused ? "bg-accent/10" : ""}`}>
@@ -329,16 +335,18 @@ function PartRow({
                 {t("work.sceneNumber", { number: scene })}
               </span>
             )}
+            {framed && part.file && <span aria-hidden className="basis-full" />}
             {part.file && !hidden.has("files") && (
               <span className="flex flex-wrap items-center gap-1">
-                {fileTagChips(part.file).filter((chip) => !chip.column || !hidden.has(chip.column)).map((chip) => (
+                {shownChips.map((chip) => (
                   <Chip key={chip.text} tone={chip.tone} title={chip.title}>{chip.text}</Chip>
                 ))}
+                {moreChips && <Chip title={moreChips}>+{chips.length - shownChips.length}</Chip>}
                 {!unsearched && <TargetChip file={part.file} />}
               </span>
             )}
             {part.file && actions.workId !== undefined && <FileFindings workId={actions.workId} mediaObjectId={part.file.media_object_id} />}
-            {part.file && !hidden.has("files") && <TranscodeBadge mediaObjectId={part.file.media_object_id} categoryId={categoryId} />}
+            {part.file && !hidden.has("files") && <TranscodeBadge mediaObjectId={part.file.media_object_id} categoryId={categoryId} onlyTrouble={framed} />}
             <span className="text-xs text-ink-muted empty:hidden">{transcode.outcome}</span>
             {!hidden.has("credits") && <PartCredits credits={part.credits ?? []} categoryId={categoryId} info={info} />}
             {actions.badgesOf?.(part)}
