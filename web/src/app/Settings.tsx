@@ -17,9 +17,9 @@ import { Priority } from "./Priority";
 import { Searching } from "./Searching";
 import { UnwantedFiles } from "./UnwantedFiles";
 import { PageHeader } from "@/ui/PageHeader";
+import { askToCustomize } from "./dashboard/customize";
 import { useDensity } from "@/lib/density";
-import { ADMINISTRATOR_WIDGETS, useDashboardWidgets, useFooterItems, useShowCalendar, useShowFooter, useShowThumbnails, type FooterItem } from "@/lib/interfacePreferences";
-import { useIsAdministrator } from "@/lib/useAdministrator";
+import { useFooterItems, useShowCalendar, useShowFooter, useShowThumbnails, type FooterItem } from "@/lib/interfacePreferences";
 import { isTierVisible, useTier, type Tier } from "@/lib/useTier";
 
 import { SubTabs } from "@/ui/SubTabs";
@@ -409,40 +409,11 @@ export function WebUISettings() {
   );
 }
 
-/** The dashboard's sections: each on or off, in the order they run top to bottom. */
+/** The dashboard is arranged on the page itself. */
 function DashboardWidgets() {
-  const [entries, setEntries] = useDashboardWidgets();
-  const administrator = useIsAdministrator();
-  const items = entries.filter((entry) => administrator || !ADMINISTRATOR_WIDGETS.has(entry.widget));
-  const swap = (at: number, to: number) => {
-    const first = entries.indexOf(items[at]!);
-    const second = entries.indexOf(items[to]!);
-    const next = [...entries];
-    [next[first], next[second]] = [next[second]!, next[first]!];
-    setEntries(next);
-  };
   return (
     <Card title={t("dashboard.widgets")} help={t("dashboard.widgetsHelp")}>
-      <ul className="flex max-w-md flex-col">
-        {items.map((entry, at) => (
-          <li key={entry.widget} className="flex items-center gap-2 border-b border-border-subtle py-1 text-sm last:border-0">
-            <label className="flex flex-1 items-center gap-2">
-              <input
-                type="checkbox"
-                checked={entry.shown}
-                onChange={(event) => setEntries(entries.map((other) => (other.widget === entry.widget ? { ...other, shown: event.target.checked } : other)))}
-              />
-              {t(`dashboard.widget.${entry.widget}`)}
-            </label>
-            <button type="button" aria-label={t("settings.moveUp", { value: t(`dashboard.widget.${entry.widget}`) })} disabled={at === 0} onClick={() => swap(at, at - 1)} className="rounded p-1 text-ink-muted hover:text-ink disabled:opacity-30">
-              <ArrowUp aria-hidden className="size-3.5" />
-            </button>
-            <button type="button" aria-label={t("settings.moveDown", { value: t(`dashboard.widget.${entry.widget}`) })} disabled={at === items.length - 1} onClick={() => swap(at, at + 1)} className="rounded p-1 text-ink-muted hover:text-ink disabled:opacity-30">
-              <ArrowDown aria-hidden className="size-3.5" />
-            </button>
-          </li>
-        ))}
-      </ul>
+      <Link to="/" onClick={askToCustomize} className="self-start rounded-md border border-border-subtle px-3 py-1.5 text-sm hover:border-accent">{t("dashboard.customise")}</Link>
     </Card>
   );
 }

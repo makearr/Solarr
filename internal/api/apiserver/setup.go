@@ -219,8 +219,13 @@ func (s *Server) recordRootCapacity(ctx context.Context, id int64, path string, 
 		s.logger.Warn("root folder capacity could not be read", "path", path, "error", err)
 		return false
 	}
+	// Empty when unreadable: an unknown filesystem must never look like a shared one.
+	var fsID string
+	if s.fsys != nil {
+		fsID, _ = s.fsys.FilesystemID(path)
+	}
 	if err := s.auth.Settings.SetRootFolderCapacity(ctx, id, settings.RootFolderCapacity{
-		Writable: writable, TotalBytes: total, FreeBytes: free, CheckedAt: s.auth.Clock.Now().Unix(),
+		Writable: writable, TotalBytes: total, FreeBytes: free, CheckedAt: s.auth.Clock.Now().Unix(), FSID: fsID,
 	}); err != nil {
 		s.logger.Warn("root folder capacity could not be recorded", "path", path, "error", err)
 		return false

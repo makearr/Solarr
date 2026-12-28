@@ -11,7 +11,9 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - **One Collections, one people page and one studio or label page per library**, covering all its parts together; chips narrow Collections to one part or show the crossovers.
 - **Library tabs:** the job list now sits under Insights, and Library settings has its own menu, with the library's folders in it.
 - **One search for new titles.** The box at the top (large on the dashboard and Discover) asks every kind of library at once, shows each answer as it arrives and adds or requests a title from the list; it also searches your libraries, `/` focuses it, Ctrl+K lists new titles too, and "Add new" on a library page narrows it to that library.
+- **A dashboard you arrange yourself.** Widgets for your libraries, wanted items, free space, downloads, transcoding, what needs attention, recent additions, duplicates, nodes, storage and more can be moved, resized, hidden and added with Customize; the setup checklist is one compact card. An arrangement of the old dashboard keeps what you hid and your order.
 - Fixed: the albums wall of a music library, grouped by artist, redrew itself without end and kept a processor core busy.
+- Fixed: a newly added root folder did not record which disk it is on, so folders sharing a disk were not recognised as such.
 
 ## 2026.12.3.2268 — 2026-12-27
 

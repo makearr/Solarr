@@ -45,17 +45,31 @@ export function DashboardDownloads() {
   const ordered = [...items].sort((a, b) => rank(a.client_state) - rank(b.client_state));
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col">
-          <span className="text-2xl font-semibold tabular-nums">{speed > 0 ? `${formatBytes(speed)}/s` : t("dashboardDownloads.idle")}</span>
-          <span className="text-xs text-ink-muted">
-            {items.length === 0 ? t("dashboardDownloads.nothingOfSolarrSIs") : t("dashboardDownloads.ofSolarrsDownloadsInFlight", { count: items.length, value: drainSeconds !== undefined ? `, all done in ${drainSeconds < 60 ? formatDuration(drainSeconds) : `about ${formatDuration(drainSeconds)}`}` : "" })}
-          </span>
-        </div>
-        <SpeedGraph samples={samples} />
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <span className="text-xl font-semibold tabular-nums">{speed > 0 ? `${formatBytes(speed)}/s` : t("dashboardDownloads.idle")}</span>
+        <span className="text-xs text-ink-muted">
+          {items.length === 0 ? t("dashboardDownloads.nothingOfSolarrSIs") : t("dashboardDownloads.ofSolarrsDownloadsInFlight", { count: items.length, value: drainSeconds !== undefined ? `, all done in ${drainSeconds < 60 ? formatDuration(drainSeconds) : `about ${formatDuration(drainSeconds)}`}` : "" })}
+        </span>
       </div>
 
+      {ordered.length > 0 && (
+        <ul className="flex flex-col divide-y divide-border-subtle border-t border-border-subtle">
+          {ordered.slice(0, SHOWN).map((item) => (
+            <li key={item.id} className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-x-3 gap-y-1 py-2 text-xs">
+              <div className="min-w-0">
+                <div className="truncate text-sm text-ink">{item.work_title ?? item.release_title}</div>
+                <div className="truncate text-ink-muted">{item.artist ?? item.release_title}</div>
+              </div>
+              <span className="col-span-2 row-start-2 text-ink-muted">
+                {statusLabel(item)}
+                {item.eta_seconds != null ? ` · ${formatDuration(item.eta_seconds)}` : ""}
+              </span>
+              <ProgressBar item={item} />
+            </li>
+          ))}
+        </ul>
+      )}
       <ul className={labelStyle}>
         {queue.data.clients.map((client) => {
           const mine = items.filter((item) => item.client === client.name);
@@ -74,26 +88,8 @@ export function DashboardDownloads() {
         })}
       </ul>
 
-      {ordered.length > 0 && (
-        <ul className="flex flex-col divide-y divide-border-subtle border-t border-border-subtle">
-          {ordered.slice(0, SHOWN).map((item) => (
-            <li key={item.id} className="grid grid-cols-[1fr_9rem] items-center gap-x-4 gap-y-1 py-2 text-xs sm:grid-cols-[1fr_7rem_9rem]">
-              <div className="min-w-0">
-                <div className="truncate text-sm text-ink">{item.work_title ?? item.release_title}</div>
-                <div className="truncate text-ink-muted">{item.artist ?? item.release_title}</div>
-              </div>
-              <span className="hidden text-ink-muted sm:block">
-                {statusLabel(item)}
-                {item.eta_seconds != null ? ` · ${formatDuration(item.eta_seconds)}` : ""}
-              </span>
-              <ProgressBar item={item} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <Link to="/downloads" className="self-start text-xs text-ink-muted underline hover:text-ink">
-        {ordered.length > SHOWN ? t("dashboardDownloads.allDownloads", { count: ordered.length }) : t("dashboardDownloads.openTheQueue")}
-      </Link>
+      <SpeedGraph samples={samples} />
+      {ordered.length > SHOWN && <Link to="/downloads" className="self-start text-xs text-ink-muted underline hover:text-ink">{t("dashboardDownloads.allDownloads", { count: ordered.length })}</Link>}
     </div>
   );
 }
@@ -119,14 +115,14 @@ function SpeedGraph({ samples }: { samples: readonly SpeedSample[] }) {
   const path = sparkPath(samples, GRAPH_WIDTH, GRAPH_HEIGHT);
   const peak = Math.max(0, ...samples.map((sample) => sample.bytesPerSec));
   return (
-    <figure className="flex flex-col items-end gap-0.5">
+    <figure className="flex w-full flex-col items-start gap-0.5">
       <svg
-        width={GRAPH_WIDTH}
         height={GRAPH_HEIGHT}
         viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`}
         role="img"
         aria-label={t("dashboard.speedChart")}
-        className="rounded border border-border-subtle bg-canvas"
+        preserveAspectRatio="none"
+        className="w-full rounded border border-border-subtle bg-canvas"
       >
         {path && <path d={path} className="fill-accent/30 stroke-accent" strokeWidth={1} />}
       </svg>

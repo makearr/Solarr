@@ -17,6 +17,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/migrations"
 )
 
@@ -67,6 +68,7 @@ func newSetupFixtureWithCode(t *testing.T, roots apiserver.RootChecker, setupCod
 		Clock:   fake,
 		Logger:  slog.New(slog.DiscardHandler),
 		Roots:   roots,
+		FS:      fsx.NewMem(fake),
 		Auth: apiserver.AuthConfig{
 			Mode:     apiserver.AuthLocal,
 			Sessions: auth.NewSessions([]byte("0123456789abcdef0123456789abcdef"), fake, time.Hour),
@@ -461,14 +463,18 @@ func TestAddRootFolder_RecordsCapacityImmediately(t *testing.T) {
 		t.Fatalf("add root folder: %d (%s)", created.Code, created.Body)
 	}
 	var body struct {
-		FreeBytes  *int64 `json:"free_bytes"`
-		TotalBytes *int64 `json:"total_bytes"`
+		FreeBytes    *int64 `json:"free_bytes"`
+		TotalBytes   *int64 `json:"total_bytes"`
+		FilesystemID string `json:"filesystem_id"`
 	}
 	if err := json.Unmarshal(created.Body.Bytes(), &body); err != nil {
 		t.Fatalf("body: %v", err)
 	}
 	if body.FreeBytes == nil || *body.FreeBytes != 900<<30 || body.TotalBytes == nil {
 		t.Errorf("free/total = %v/%v, want the capacity probed at creation", body.FreeBytes, body.TotalBytes)
+	}
+	if body.FilesystemID != "mem" {
+		t.Errorf("filesystem_id = %q, want the folder's filesystem recorded at creation", body.FilesystemID)
 	}
 }
 

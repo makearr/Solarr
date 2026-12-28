@@ -1,4 +1,5 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { EyeOff, Plus } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -6,23 +7,21 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 import { useDiscoverLibraries } from "@/lib/resources";
-import { useGridColumns } from "@/lib/useGridColumns";
 import { useIsAdministrator } from "@/lib/useAdministrator";
+import { remoteImage } from "@/lib/remoteImage";
+import { Button } from "@/ui/Button";
+import { Image } from "@/ui/Image";
 
-import { RecommendationCard } from "./Discover";
+import { ExternalTitle } from "./ExternalItem";
 import { useRecommendationDismissal } from "./recommendationActions";
 import { AddToLibrary } from "./work/AddToSolarr";
+import { Status } from "./dashboard/Card";
 
 type Recommendation = components["schemas"]["Recommendation"];
 
-/** Cards are at least this wide; the dashboard shows exactly two rows of them, never a sideways scroll. */
-const CARD_MIN = 144;
-const GAP = 16;
-const ROWS = 2;
-/** Enough for two rows on the widest screens; the grid clips to what fits. */
-const FETCH = 60;
+const FETCH = 12;
 
-/** Two rows of recommendations across the caller's libraries; nothing at all while there are none. */
+/** Recommendations across the caller's libraries, inside the dashboard's Suggested widget. */
 export function DiscoverRow() {
   const queryClient = useQueryClient();
   const libraries = useDiscoverLibraries();
@@ -34,7 +33,10 @@ export function DiscoverRow() {
     meta: { handlesErrors: true },
   });
   const { dismiss } = useRecommendationDismissal();
-  const { ref, columns } = useGridColumns(CARD_MIN, GAP);
+  const monitor = useMutation({
+    mutationFn: (workId: number) => ok(api.POST("/works/{id}/monitor", { params: { path: { id: workId } }, body: { monitored: true } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["discover-dashboard"] }),
+  });
   const administrator = useIsAdministrator();
   // Discover is on but nothing shows: say why instead of leaving the dashboard silent.
   if (libraries.data && libraries.data.length === 0) {
@@ -43,26 +45,39 @@ export function DiscoverRow() {
   if (row.data && row.data.length === 0) {
     return <p className="text-xs text-ink-muted">{t("discover.nothingYet")} {administrator && <Link to="/settings/discover" className="text-accent">{t("discover.openSettings")}</Link>}</p>;
   }
-  if (!row.data) return null;
+  if (!row.data) return <Status query={row} />;
   const libraryOf = (item: Recommendation) => libraries.data?.find((library) => library.category_id === item.category_id);
   return (
-    <section className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-sm font-medium">{t("discover.page")}</h2>
-        <Link to="/discover" className="text-xs text-accent">{t("discover.seeAll")}</Link>
-      </div>
-      <ul ref={ref} className="grid gap-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-        {row.data.slice(0, columns * ROWS).map((item) => (
-          <li key={item.id} className="min-w-0">
-            <RecommendationCard
-              item={item}
-              libraryName={libraryOf(item)?.name ?? ""}
-              canAdd={libraryOf(item)?.can_add ?? false}
-              onAdd={() => setAdding(item)}
-              onDismiss={() => dismiss(item)}
-            />
-          </li>
-        ))}
+    <div>
+      <ul className="flex flex-col gap-2">
+        {row.data.map((item) => {
+          const library = libraryOf(item);
+          return (
+            <li key={item.id} className="flex items-center gap-2.5">
+              <span className="w-9 shrink-0">
+                <Image shape="poster" title={item.title} src={item.poster_url ? remoteImage(item.poster_url, "thumb") : undefined} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium" title={item.title}>
+                  {item.library_id ? (
+                    <Link to="/works/$id" params={{ id: String(item.library_id) }} className="hover:text-accent">{item.title}</Link>
+                  ) : (
+                    <ExternalTitle categoryId={item.category_id} provider={item.provider} externalId={item.external_id} title={item.title} kind={item.kind} />
+                  )}
+                </span>
+                <span className="block truncate text-xs text-ink-muted">
+                  {[item.year > 0 ? item.year : "", item.rating > 0 ? item.rating.toFixed(1) : "", library?.name ?? ""].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+              <Button variant="primary" icon={<Plus aria-hidden className="size-3.5" />} disabled={!(library?.can_add ?? false)} onClick={() => (item.library_id ? monitor.mutate(item.library_id) : setAdding(item))}>
+                {item.library_id ? t("discover.monitor") : t("discover.add")}
+              </Button>
+              <Button variant="secondary" className="px-2" aria-label={t("discover.dismiss")} title={t("discover.dismiss")} onClick={() => dismiss(item)}>
+                <EyeOff aria-hidden className="size-4" />
+              </Button>
+            </li>
+          );
+        })}
       </ul>
       {adding && (
         <AddToLibrary
@@ -74,6 +89,6 @@ export function DiscoverRow() {
           }}
         />
       )}
-    </section>
+    </div>
   );
 }

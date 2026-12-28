@@ -81,7 +81,9 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 			// Unreachable: an unmounted mount point would report its parent filesystem's space.
 			continue
 		}
-		if j.idle != nil && j.idle(root) {
+		// A measured root still without its filesystem is measured once even while idle, or shared space counts twice.
+		unplaced := root.CapacityCheckedAt != nil && root.FSID == ""
+		if j.idle != nil && !unplaced && j.idle(root) {
 			continue
 		}
 		if err := j.refreshOne(ctx, root); err != nil {

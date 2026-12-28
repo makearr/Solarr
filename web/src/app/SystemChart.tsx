@@ -61,7 +61,7 @@ export function useLatest(series: string, scope: string, range: RangeKey) {
 }
 
 /** Lines over time on one scale; a legend toggles each line, and the figures at the pointer are written out. */
-export function MetricChart({ title, lines, range, format }: { title: string; lines: Line[]; range: RangeKey; format: Format }) {
+export function MetricChart({ title, lines, range, format, bare }: { title: string; lines: Line[]; range: RangeKey; format: Format; bare?: boolean }) {
   const results = useQueries({
     queries: lines.map((line) => metricQuery(line.series, line.scope ?? "", range)),
   });
@@ -89,8 +89,8 @@ export function MetricChart({ title, lines, range, format }: { title: string; li
   const readout = lines.map((line, index) => ({ line, index, point: nearest(loaded[index]!) }));
   const anyData = loaded.some((points) => points.length > 0);
   return (
-    <section className="flex flex-col gap-1 rounded-lg border border-border-subtle bg-surface p-3">
-      <h2 className="text-sm font-medium">{title}</h2>
+    <section className={bare ? "flex flex-col gap-1" : "flex flex-col gap-1 rounded-lg border border-border-subtle bg-surface p-3"}>
+      {!bare && <h2 className="text-sm font-medium">{title}</h2>}
       {pending && !anyData ? (
         <p className="py-6 text-center text-xs text-ink-muted">{t("systemStatistics.loading")}</p>
       ) : !anyData ? (
@@ -100,7 +100,7 @@ export function MetricChart({ title, lines, range, format }: { title: string; li
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           role="img"
           aria-label={t("systemStatistics.chartLabel", { latest: readout.map((row) => `${row.line.label} ${row.point ? formatValue(row.point.value, format) : "-"}`).join(", ") })}
-          className="h-28 w-full"
+          className={bare ? "h-20 w-full" : "h-28 w-full"}
           preserveAspectRatio="none"
           onPointerLeave={() => setHover(null)}
           onPointerMove={(event) => {

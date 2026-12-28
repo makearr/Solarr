@@ -45,7 +45,6 @@ export function useFooterItems(): [FooterEntry[], (value: FooterEntry[]) => void
 /** The dashboard's sections, in their default order; the first two are the administrator's. */
 export const DASHBOARD_WIDGETS = ["setup", "attention", "scanning", "discover", "downloads", "recent", "libraries"] as const;
 export type DashboardWidget = (typeof DASHBOARD_WIDGETS)[number];
-export const ADMINISTRATOR_WIDGETS: ReadonlySet<DashboardWidget> = new Set(["setup", "attention"]);
 export interface DashboardEntry {
   readonly widget: DashboardWidget;
   readonly shown: boolean;
@@ -58,10 +57,16 @@ export function normaliseDashboard(stored: readonly DashboardEntry[]): Dashboard
   return [...known, ...DEFAULT_DASHBOARD.filter((entry) => !known.some((other) => other.widget === entry.widget))];
 }
 
-/** The caller's dashboard sections in order with whether each shows; Settings -> Web UI. */
-export function useDashboardWidgets(): [DashboardEntry[], (value: DashboardEntry[]) => void] {
-  const [stored, set] = usePreference<DashboardEntry[]>("ui.dashboard_widgets", [...DEFAULT_DASHBOARD]);
-  return [normaliseDashboard(Array.isArray(stored) ? stored : []), set];
+/** How the person arranged the released dashboard, read once for the first widget layout; empty when they never did. */
+export function useDashboardWidgets(): [DashboardEntry[]] {
+  const [stored] = usePreference<DashboardEntry[]>("ui.dashboard_widgets", []);
+  return [Array.isArray(stored) && stored.length > 0 ? normaliseDashboard(stored) : []];
+}
+
+/** The dashboard's widgets with their sizes, in order; null until the person first arranges them. */
+export function useDashboardLayout(): [unknown, (value: unknown[]) => void, boolean] {
+  const [stored, set, loaded] = usePreference<unknown>("ui.dashboard_layout", null);
+  return [stored, set, loaded];
 }
 
 /** Whether the administrator closed the setup checklist before finishing it. */

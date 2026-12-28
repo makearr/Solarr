@@ -189,3 +189,29 @@ func TestJob_AnIdleDiskIsLeftAloneByBothScheduledChecks(t *testing.T) {
 		t.Fatal("a busy disk must be probed")
 	}
 }
+
+func TestJob_AnIdleFolderWithoutAFilesystemIsMeasuredOnce(t *testing.T) {
+	cache := newCache(t)
+	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
+	if err := fsys.MkdirAll("/media/music", 0o755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	root, err := cache.CreateRootFolder(t.Context(), "/media/music", "")
+	if err != nil {
+		t.Fatalf("CreateRootFolder: %v", err)
+	}
+	if err := cache.SetRootFolderCapacity(t.Context(), root.ID, settings.RootFolderCapacity{TotalBytes: 1, CheckedAt: 1}); err != nil {
+		t.Fatalf("SetRootFolderCapacity: %v", err)
+	}
+	config := capacity.Config{
+		FS: fsys, Cache: cache, Clock: clock.NewFakeAtEpoch(), Logger: slog.New(slog.DiscardHandler),
+		Idle: func(settings.RootFolder) bool { return true },
+	}
+	if err := capacity.NewJob(config).Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatalf("capacity Run: %v", err)
+	}
+	probed, _ := cache.Snapshot().RootFolder(root.ID)
+	if probed.FSID != "mem" {
+		t.Fatalf("FSID = %q, want it recorded", probed.FSID)
+	}
+}

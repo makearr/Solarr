@@ -6,7 +6,7 @@ import type { components } from "@/api/schema";
 import { albumStatusLabel } from "@/lib/albumStatus";
 import { t, type MessageKey } from "@/lib/i18n";
 import { useLibraryLabel } from "@/lib/libraryLabel";
-import { mediaTypeName } from "@/lib/mediaTypeIcon";
+import { mediaTypeIcon, mediaTypeName } from "@/lib/mediaTypeIcon";
 import { setOverlay } from "@/lib/overlays";
 import { remoteImage } from "@/lib/remoteImage";
 import { useLibraries } from "@/lib/resources";
@@ -143,11 +143,38 @@ export function SearchBox({ variant = "compact" }: { variant?: "compact" | "larg
         <button type="button" onClick={() => setOverlay("palette")} aria-keyshortcuts="Control+K" title={t("palette.trigger")} className="shrink-0 rounded border border-border-subtle px-1.5 text-[0.6875rem] leading-5 text-ink-muted hover:text-ink max-md:hidden">
           {t("shell.ctrlK")}
         </button>
+        {large && (
+          <button type="button" onClick={() => input.current?.focus()} className="shrink-0 rounded-xl bg-accent-fill px-5 py-2.5 text-sm font-medium text-accent-ink max-md:px-3">
+            {t("dashboard.search")}
+          </button>
+        )}
       </div>
+      {large && targets.length > 1 && (
+        <div role="group" aria-label={t("importLists.form.type")} className="mt-3 flex justify-center gap-2 max-md:justify-start max-md:overflow-x-auto">
+          {targets.map(({ info }) => {
+            const Icon = mediaTypeIcon(info.key);
+            return (
+              <button
+                key={info.key}
+                type="button"
+                aria-pressed={type === info.key}
+                onClick={() => {
+                  setType(type === info.key ? undefined : info.key);
+                  input.current?.focus();
+                }}
+                className={`flex shrink-0 items-center gap-1.5 ${chipStyle(type === info.key)}`}
+              >
+                <Icon aria-hidden className="size-4" />
+                {mediaTypeName(info.key)}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {open && (
         // Keeps the box focused while chips and rows are clicked.
-        <div onMouseDown={(event) => event.preventDefault()} className="absolute inset-x-0 top-full z-30 mt-2 max-h-[min(680px,75vh)] overflow-y-auto rounded-[14px] border border-border-subtle bg-surface pb-1.5 text-left text-sm shadow-lg">
+        <div onMouseDown={(event) => event.preventDefault()} className={`absolute inset-x-0 ${large ? "top-14" : "top-full"} z-30 mt-2 max-h-[min(680px,75vh)] overflow-y-auto rounded-[14px] border border-border-subtle bg-surface pb-1.5 text-left text-sm shadow-lg`}>
           <div className="flex flex-wrap items-center gap-1.5 px-3 py-2.5">
             {SCOPES.map((entry) => (
               <button key={entry.key} type="button" aria-pressed={scope === entry.key} onClick={() => setScope(entry.key)} className={chipStyle(scope === entry.key)}>
