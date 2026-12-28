@@ -20,7 +20,7 @@ import {
   type PosterOptions,
 } from "../IndexViews";
 import { usePreference } from "@/lib/usePreference";
-import { PageHeader } from "@/ui/PageHeader";
+import { SectionHeader } from "./SectionHeader";
 import { SearchingLink } from "./SearchingLink";
 import { EmptyState } from "@/ui/EmptyState";
 import { PageMessage } from "@/ui/Message";
@@ -43,18 +43,27 @@ const PAGE_SIZES = [25, 50, 100] as const;
 function columnsOf(info: MediaTypeInfo | undefined): { sort: Sort; label: string }[] {
   const lead = info?.roles.find((role) => role.lead);
   return [
-    { sort: "artist", label: lead?.label ?? "" },
+    { sort: "artist", label: lead?.label ?? t("workWanted.lead") },
     { sort: "title", label: info?.work.one || t("watched.columnTitle") },
     { sort: "year", label: t("external.fact.released") },
     { sort: "searched", label: t("workWanted.lastSearched") },
   ];
 }
 
-const GRID = "grid grid-cols-[1fr_1.4fr_6rem_10rem_6rem_14rem] items-center gap-3 px-3";
+// On a phone the cells wrap instead of keeping their columns.
+const GRID = "flex flex-wrap items-center gap-3 px-3 md:grid md:grid-cols-[1fr_1.4fr_6rem_10rem_6rem_14rem]";
 
 /** Lidarr's Wanted for a type wanted work by work: sortable by header, paged, searched one work, one page or the
  *  whole library at a time. Search sends the best release; the list icon lets a person choose it. */
-export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeInfo | undefined; libraryId?: string; all?: boolean }) {
+export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded = false }: {
+  info: MediaTypeInfo | undefined;
+  libraryId?: string;
+  all?: boolean;
+  /** The list this is, where the page around it decides; without it the reader switches. */
+  view?: "missing" | "cutoff";
+  /** A section of a longer page: its own heading, and the page scrolls. */
+  embedded?: boolean;
+}) {
   const routed = (useParams({ strict: false }) as { categoryId?: string }).categoryId;
   // The global Wanted page names its library, or lists every library at once.
   const categoryId = all ? undefined : libraryId ?? routed;
@@ -75,7 +84,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
   const dir = search.dir ?? "asc";
   const size = PAGE_SIZES.find((candidate) => candidate === Number(search.size)) ?? 50;
   // Lidarr's two Wanted lists: albums missing tracks, and albums below the library's cutoff (M1d).
-  const view = search.view === "cutoff" ? "cutoff" : "missing";
+  const view = fixed ?? (search.view === "cutoff" ? "cutoff" : "missing");
   // Radarr's three views here too (asked 2026-09-30); the table stays the default, as Lidarr's Wanted.
   const layout: IndexView = search.layout === "poster" || search.layout === "overview" ? search.layout : "list";
   const cause = view === "missing" ? search.cause : undefined;
@@ -150,14 +159,15 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
   const nextCursor = works.data?.next_cursor;
 
   return (
-    <div className="flex h-full flex-col">
+    <section className={embedded ? "flex flex-col border-b border-border-subtle" : "flex h-full flex-col"}>
       <div className="shrink-0 border-b border-border-subtle px-4 py-2">
-      <PageHeader
-        title={t("workIndex.status.wanted")}
+      <SectionHeader
+        embedded={embedded}
+        title={embedded ? (view === "missing" ? t("nav.missing") : t("nav.upgrades")) : t("workIndex.status.wanted")}
         subtitle={view === "missing"
             ? t("workWanted.monitoredAndNotYetComplete")
             : t("workWanted.completeButAFile")}
-        facts={
+        facts={fixed === undefined && (
         <div className="flex gap-1" role="group" aria-label={t("workWanted.whichWanted", { works: words.works ?? "" })}>
           {(["missing", "cutoff"] as const).map((option) => (
             <button
@@ -175,7 +185,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
             </button>
           ))}
         </div>
-        }
+        )}
         actions={
         <span className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
           <SearchingLink />
@@ -215,7 +225,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
       {view === "missing" && <WantedCauses categoryId={categoryId} selected={cause} onSelect={(next) => setView({ cause: next })} />}
 
       {layout !== "list" && (
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className={embedded ? undefined : "min-h-0 flex-1 overflow-y-auto"}>
           {works.isLoading && <PageMessage>{t("mediaServers.loading")}</PageMessage>}
           {works.isError && <PageMessage>{t("workWanted.wantedItemsCouldNot")}</PageMessage>}
           {works.isSuccess && items.length === 0 && page === 0 && (
@@ -230,7 +240,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
       )}
 
       {layout === "list" && (
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className={embedded ? undefined : "min-h-0 flex-1 overflow-y-auto"}>
         <div role="row" className={`${GRID} sticky top-0 border-b border-border-subtle bg-surface py-2 text-xs font-medium text-ink-muted`}>
           {COLUMNS.map((column) => (
             <button
@@ -255,13 +265,13 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
         )}
         {items.map((work) => (
           <div key={work.id} role="row" className={`${GRID} border-b border-border-subtle py-1.5 text-sm`}>
-            <span className="truncate">{work.artist ?? ""}</span>
-            <Link {...workEntry(work, categoryId, info, kind).link} className="truncate hover:underline">
+            <span className="truncate max-md:basis-full max-md:text-xs max-md:text-ink-muted">{work.artist ?? ""}</span>
+            <Link {...workEntry(work, categoryId, info, kind).link} className="truncate hover:underline max-md:min-w-0 max-md:flex-1">
               {work.title}
               {work.catalogue_only && <span className="ml-2"><CatalogueBadge /></span>}
             </Link>
-            <span className="text-ink-muted">{work.year ?? ""}</span>
-            <span className="text-xs text-ink-muted">
+            <span className="text-ink-muted max-md:hidden">{work.year ?? ""}</span>
+            <span className="text-xs text-ink-muted max-md:hidden">
               {work.last_searched_at ? new Date(work.last_searched_at).toLocaleString(undefined, { hour12: false }) : t("transcode.setup.vf.deinterlaceOff")}
             </span>
             <StateBadge state={work.wanted_state} />
@@ -339,7 +349,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
       {interactive && (
         <InteractiveSearch workId={interactive.id} title={interactive.title} onClose={() => setInteractive(null)} />
       )}
-    </div>
+    </section>
   );
 }
 

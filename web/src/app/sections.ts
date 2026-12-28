@@ -84,6 +84,7 @@ export const NAVIGATION: readonly NavGroup[] = [
           page(t("providerDefs.filter.all"), "/wanted"),
           page(t("nav.missing"), "/wanted/missing"),
           page(t("nav.upgrades"), "/wanted/upgrades"),
+          page(t("nav.subtitles"), "/wanted/subtitles"),
           page(t("nav.incomplete"), "/wanted/incomplete", { when: "music" }),
         ],
       },

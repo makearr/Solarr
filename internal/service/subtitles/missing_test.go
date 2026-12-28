@@ -75,3 +75,45 @@ func TestLister_CountMissingCountsEachWantedLanguageAndForcedApart(t *testing.T)
 		t.Errorf("counts = %v, want %v", got, want)
 	}
 }
+
+// The list under a language has as many files as that language's counter says.
+func TestLister_MissingInAgreesWithTheCounterOfEachWant(t *testing.T) {
+	var files fakeFiles
+	for id := int64(1); id <= 7; id++ {
+		file := library.VideoFile{MediaObjectID: id}
+		if id%2 == 0 {
+			file.Tracks = []library.SubtitleTrack{{Language: "en"}}
+		}
+		if id%3 == 0 {
+			file.Tracks = append(file.Tracks, library.SubtitleTrack{Language: "de", Forced: true})
+		}
+		files = append(files, file)
+	}
+	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en", "de"}, Forced: "also", HearingImpaired: "any"}
+	lister := Lister{Profiles: fakeProfiles{profile}, Files: files, Roots: func(int64) []int64 { return []int64{9} }}
+
+	counts, err := lister.CountMissing(t.Context(), 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range counts {
+		var listed int64
+		for after := int64(0); ; {
+			found, next, err := lister.MissingIn(t.Context(), 5, after, key, 2)
+			if err != nil {
+				t.Fatal(err)
+			}
+			listed += int64(len(found))
+			if next == 0 {
+				break
+			}
+			after = next
+		}
+		if listed != want {
+			t.Errorf("%s: listed %d files, counter says %d", key, listed, want)
+		}
+	}
+	if len(counts) != 4 {
+		t.Errorf("counts = %v, want the four wants", counts)
+	}
+}

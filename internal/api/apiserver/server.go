@@ -1023,6 +1023,7 @@ func New(config Config) (*Server, error) {
 			secured.Post("/works/{id}/subtitles/download", wrapped.DownloadSubtitle)
 			secured.Post("/works/{id}/subtitles/block", wrapped.BlockSubtitle)
 			secured.Get("/categories/{id}/subtitles/missing", wrapped.GetMissingSubtitles)
+			secured.Get("/subtitles/missing", wrapped.ListSubtitlesMissing)
 			secured.Get("/settings/subtitles", server.GetSubtitleSettings)
 			secured.Put("/settings/subtitles/providers/{provider}", wrapped.SetSubtitleProvider)
 			secured.Put("/settings/subtitles/libraries/{category_id}", wrapped.SetSubtitleLibrary)

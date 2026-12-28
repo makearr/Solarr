@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { Inbox } from "lucide-react";
 
 import { api, ok } from "@/api/client";
@@ -11,8 +11,11 @@ import { useMediaTypes } from "@/lib/useMediaTypes";
 import { EmptyState } from "@/ui/EmptyState";
 import { ReadFailed } from "@/ui/Failed";
 import { PageHeader } from "@/ui/PageHeader";
+import { chipStyle } from "@/ui/ChipLinks";
 
 import { DEFAULT_POSTER_OPTIONS, PosterWall, workEntry, type PosterOptions } from "../IndexViews";
+import { LibraryChips } from "../LibraryChips";
+import { IncompleteDiscographies } from "./IncompleteDiscographies";
 import { PartWanted } from "./PartWanted";
 import { WorkWanted } from "./WorkWanted";
 
@@ -20,51 +23,64 @@ type Grain = "work" | "part";
 
 const RECENT_PAGE = 60;
 
-/** Wanted across every library the caller can see, filtered by library: the per-library lists, unchanged, over more than
- *  one library. State lives in the address (library, grain). */
+type Tab = "all" | "missing" | "cutoff" | "incomplete";
+
+/** Wanted across every library the caller can see: the per-library lists over more than one library, the tab in the
+ *  path, the library and grain in the address. */
 export function GlobalWanted() {
   const search = useSearch({ strict: false }) as { library?: string; grain?: Grain };
   const navigate = useNavigate();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const tab: Tab = pathname.endsWith("/missing") ? "missing" : pathname.endsWith("/upgrades") ? "cutoff" : pathname.endsWith("/incomplete") ? "incomplete" : "all";
   const libraries = useLibraries();
+  const libraryLabel = useLibraryLabel();
   const mediaTypes = useMediaTypes();
-  const chosen = libraries.data?.find((library) => String(library.id) === search.library);
+  // Only a music library has discographies to be incomplete.
+  const listed = (libraries.data ?? []).filter((library) => tab !== "incomplete" || library.media_type === "music");
+  const chosen = listed.find((library) => String(library.id) === search.library);
   const grainOf = (mediaType: string): Grain => (mediaTypes.find((info) => info.key === mediaType)?.wanted_grain === "part" ? "part" : "work");
-  const holds = (grain: Grain) => (libraries.data ?? []).some((library) => grainOf(library.media_type) === grain);
+  const holds = (grain: Grain) => listed.some((library) => grainOf(library.media_type) === grain);
   const grain: Grain = chosen ? grainOf(chosen.media_type) : search.grain === "part" && holds("part") ? "part" : holds("work") ? "work" : "part";
   const set = (next: Partial<{ library: string | undefined; grain: Grain }>) =>
     void navigate({ to: ".", search: (held: Record<string, unknown>) => ({ ...held, ...next }), replace: true });
 
   const info = chosen ? mediaTypes.find((entry) => entry.key === chosen.media_type) : undefined;
-  const pill = (active: boolean) =>
-    `rounded-md border px-2 py-1 text-xs ${active ? "border-accent bg-active text-active-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`;
+  const libraryId = chosen ? String(chosen.id) : undefined;
+  const list = (view: "missing" | "cutoff") => {
+    const List = grain === "part" ? PartWanted : WorkWanted;
+    return <List key={`${libraryId ?? "all"}.${grain}.${view}`} info={info} libraryId={libraryId} all={!chosen} view={view} embedded />;
+  };
 
   return (
     <div className="flex h-full flex-col">
-      <div className="shrink-0 border-b border-border-subtle px-4 py-2">
-        <PageHeader
-          title={t("globalWanted.title")}
-          subtitle={t("globalWanted.subtitle")}
-          facts={
-            <div className="flex flex-wrap items-center gap-2">
-              <LibraryChoice value={search.library} onChange={(library) => set({ library })} />
-              {!chosen && holds("work") && holds("part") && (
-                <div className="flex gap-1" role="group">
-                  {(["work", "part"] as const).map((key) => (
-                    <button key={key} type="button" aria-pressed={grain === key} onClick={() => set({ grain: key })} className={pill(grain === key)}>
-                      {key === "work" ? t("globalWanted.byWork") : t("globalWanted.byPart")}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          }
-        />
+      <div className="flex shrink-0 flex-col gap-2 border-b border-border-subtle px-4 py-2">
+        <PageHeader title={t("nav.wanted")} subtitle={t("globalWanted.subtitle")} />
+        <LibraryChips libraries={listed} value={libraryId} onChange={(library) => set({ library })} />
+        {tab !== "incomplete" && !chosen && holds("work") && holds("part") && (
+          <div className="flex gap-1.5" role="group">
+            {(["work", "part"] as const).map((key) => (
+              <button key={key} type="button" aria-pressed={grain === key} onClick={() => set({ grain: key })} className={chipStyle(grain === key)}>
+                {key === "work" ? t("globalWanted.byWork") : t("globalWanted.byPart")}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {grain === "part" ? (
-          <PartWanted key={search.library ?? "all"} info={info} libraryId={chosen ? String(chosen.id) : undefined} all={!chosen} />
+        {tab === "incomplete" ? (
+          <div className="flex flex-col gap-6 p-4">
+            {(chosen ? [chosen] : listed).map((library) => (
+              <div key={library.id} className="flex flex-col gap-2">
+                {!chosen && listed.length > 1 && <h2 className="text-base font-medium">{libraryLabel(library)}</h2>}
+                <IncompleteDiscographies categoryId={library.id} />
+              </div>
+            ))}
+          </div>
         ) : (
-          <WorkWanted key={search.library ?? "all"} info={info} libraryId={chosen ? String(chosen.id) : undefined} all={!chosen} />
+          <>
+            {tab !== "cutoff" && list("missing")}
+            {tab !== "missing" && list("cutoff")}
+          </>
         )}
       </div>
     </div>

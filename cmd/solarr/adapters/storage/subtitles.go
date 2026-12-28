@@ -44,7 +44,15 @@ func (s Subtitles) WorkSubtitles(ctx context.Context, workID int64) ([]apiserver
 
 // Missing implements apiserver.SubtitleService.
 func (s Subtitles) Missing(ctx context.Context, categoryID, afterID int64, limit int) ([]apiserver.MissingSubtitleRow, int64, error) {
-	found, next, err := s.Lister.Missing(ctx, categoryID, afterID, limit)
+	return missingRows(s.Lister.Missing(ctx, categoryID, afterID, limit))
+}
+
+// MissingIn implements apiserver.SubtitleService.
+func (s Subtitles) MissingIn(ctx context.Context, categoryID, afterID int64, language string, limit int) ([]apiserver.MissingSubtitleRow, int64, error) {
+	return missingRows(s.Lister.MissingIn(ctx, categoryID, afterID, language, limit))
+}
+
+func missingRows(found []subtitles.WantedFile, next int64, err error) ([]apiserver.MissingSubtitleRow, int64, error) {
 	if err != nil {
 		return nil, 0, err
 	}

@@ -44,6 +44,9 @@ type Lister struct {
 // pageSize is how many files one read looks at; a long library is walked in pages.
 const pageSize = 200
 
+// listReads bounds the pages one listing request walks.
+const listReads = 25
+
 // RulesOf is a profile as the rules the pure matcher takes.
 func RulesOf(profile settings.SubtitleProfile) subtitlefile.Rules {
 	return subtitlefile.Rules{
@@ -74,10 +77,28 @@ func (l Lister) Profile(ctx context.Context, categoryID int64) (settings.Subtitl
 	return settings.SubtitleProfile{}, false, nil
 }
 
+// WantKey names a wanted subtitle as the missing counters do: "en", or "en.forced".
+func WantKey(want subtitlefile.Want) string {
+	if want.Forced {
+		return want.Language + ".forced"
+	}
+	return want.Language
+}
+
+// MissingIn is Missing narrowed to the files lacking one wanted subtitle (by WantKey, "" for any). It reads a bounded
+// number of files, so a page may hold fewer than limit, even none, while next is not 0.
+func (l Lister) MissingIn(ctx context.Context, categoryID, afterID int64, key string, limit int) (found []WantedFile, next int64, err error) {
+	return l.walk(ctx, categoryID, afterID, limit, listReads, func(rules subtitlefile.Rules, file library.VideoFile) (WantedFile, bool) {
+		missing := subtitlefile.Missing(rules, TracksOf(file))
+		wanted := len(missing) > 0 && (key == "" || slices.ContainsFunc(missing, func(want subtitlefile.Want) bool { return WantKey(want) == key }))
+		return WantedFile{File: file, Missing: missing}, wanted
+	})
+}
+
 // Missing walks a library's videos after the cursor until limit files lack something or the library ends; next is the
 // cursor to continue from, 0 when the library has ended. A library whose profile is off has nothing missing.
 func (l Lister) Missing(ctx context.Context, categoryID, afterID int64, limit int) (found []WantedFile, next int64, err error) {
-	return l.walk(ctx, categoryID, afterID, limit, func(rules subtitlefile.Rules, file library.VideoFile) (WantedFile, bool) {
+	return l.walk(ctx, categoryID, afterID, limit, math.MaxInt, func(rules subtitlefile.Rules, file library.VideoFile) (WantedFile, bool) {
 		missing := subtitlefile.Missing(rules, TracksOf(file))
 		return WantedFile{File: file, Missing: missing}, len(missing) > 0
 	})
@@ -86,7 +107,7 @@ func (l Lister) Missing(ctx context.Context, categoryID, afterID int64, limit in
 // Upgradable walks the same way for files whose wanted language is met by a subtitle Solarr downloaded that a better
 // score could still beat; a person's own sidecars and embedded streams are never listed.
 func (l Lister) Upgradable(ctx context.Context, categoryID, afterID int64, limit int) (found []WantedFile, next int64, err error) {
-	return l.walk(ctx, categoryID, afterID, limit, func(rules subtitlefile.Rules, file library.VideoFile) (WantedFile, bool) {
+	return l.walk(ctx, categoryID, afterID, limit, math.MaxInt, func(rules subtitlefile.Rules, file library.VideoFile) (WantedFile, bool) {
 		var weak []library.SubtitleTrack
 		for _, track := range file.Tracks {
 			if track.Sidecar && track.Provider != "" && track.Score < maxScore && slices.Contains(rules.Languages, track.Language) {
@@ -101,27 +122,23 @@ func (l Lister) Upgradable(ctx context.Context, categoryID, afterID int64, limit
 // library whose profile is off counts nothing.
 func (l Lister) CountMissing(ctx context.Context, categoryID int64) (map[string]int64, error) {
 	counts := map[string]int64{}
-	_, _, err := l.walk(ctx, categoryID, 0, math.MaxInt, func(rules subtitlefile.Rules, file library.VideoFile) (WantedFile, bool) {
+	_, _, err := l.walk(ctx, categoryID, 0, math.MaxInt, math.MaxInt, func(rules subtitlefile.Rules, file library.VideoFile) (WantedFile, bool) {
 		for _, want := range subtitlefile.Missing(rules, TracksOf(file)) {
-			key := want.Language
-			if want.Forced {
-				key += ".forced"
-			}
-			counts[key]++
+			counts[WantKey(want)]++
 		}
 		return WantedFile{}, false
 	})
 	return counts, err
 }
 
-func (l Lister) walk(ctx context.Context, categoryID, afterID int64, limit int, pick func(subtitlefile.Rules, library.VideoFile) (WantedFile, bool)) (found []WantedFile, next int64, err error) {
+func (l Lister) walk(ctx context.Context, categoryID, afterID int64, limit, reads int, pick func(subtitlefile.Rules, library.VideoFile) (WantedFile, bool)) (found []WantedFile, next int64, err error) {
 	profile, on, err := l.Profile(ctx, categoryID)
 	if err != nil || !on {
 		return nil, 0, err
 	}
 	roots := l.Roots(categoryID)
 	rules := RulesOf(profile)
-	for len(found) < limit {
+	for read := 0; len(found) < limit && read < reads; read++ {
 		page, err := l.Files.VideoFiles(ctx, roots, afterID, pageSize)
 		if err != nil {
 			return nil, 0, fmt.Errorf("subtitles: read videos: %w", err)

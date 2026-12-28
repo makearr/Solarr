@@ -17,7 +17,7 @@ import { Chip } from "@/ui/Chip";
 import { InteractiveSearch } from "../InteractiveSearch";
 import { grabNote } from "./grabNote";
 import { fileTagChips } from "./workFormat";
-import { PageHeader } from "@/ui/PageHeader";
+import { SectionHeader } from "./SectionHeader";
 import { SearchingLink } from "./SearchingLink";
 import { useDebouncedValue } from "../useDebouncedValue";
 
@@ -27,7 +27,15 @@ type View = "missing" | "cutoff";
 
 /** Sonarr's Wanted for a type wanted part by part: Missing (monitored, out, no file) and Cutoff unmet (files below the
  *  library's target or cutoff). A search covers the part's whole group, so a pack can fill several rows at once. */
-export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeInfo | undefined; libraryId?: string; all?: boolean }) {
+export function PartWanted({ info, libraryId, all = false, view: fixed, embedded = false }: {
+  info: MediaTypeInfo | undefined;
+  libraryId?: string;
+  all?: boolean;
+  /** The list this is, where the page around it decides; without it the reader switches. */
+  view?: View;
+  /** A section of a longer page: its own heading. */
+  embedded?: boolean;
+}) {
   const routed = (useParams({ strict: false }) as { categoryId?: string }).categoryId;
   // The global Wanted page names its library, or lists every part-wanted library at once.
   const categoryId = all ? undefined : libraryId ?? routed;
@@ -35,7 +43,8 @@ export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeIn
   const libraries = useLibraries();
   const label = useLibraryLabel();
   const libraryName = (id: number) => { const found = libraries.data?.find((library) => library.id === id); return found ? label(found) : ""; };
-  const [view, setView] = useState<View>("missing");
+  const [chosenView, setView] = useState<View>("missing");
+  const view = fixed ?? chosenView;
   const [text, setText] = useState("");
   const filter = useDebouncedValue(text.trim(), 300);
   const [oldest, setOldest] = useState(false);
@@ -103,12 +112,13 @@ export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeIn
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, rows.length]);
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-3 p-4">
-      <PageHeader
-        title={t("workIndex.status.wanted")}
+    <section className={`flex flex-col gap-3 p-4 ${embedded ? "border-b border-border-subtle" : ""}`}>
+      <SectionHeader
+        embedded={embedded}
+        title={embedded ? (view === "missing" ? t("nav.missing") : t("nav.upgrades")) : t("workIndex.status.wanted")}
         facts={
       <div className="flex flex-wrap items-center gap-2">
-        {(["missing", "cutoff"] as const).map((key) => (
+        {fixed === undefined && (["missing", "cutoff"] as const).map((key) => (
           <button
             key={key}
             type="button"
@@ -229,6 +239,6 @@ export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeIn
           onClose={() => setDialog(null)}
         />
       )}
-    </div>
+    </section>
   );
 }

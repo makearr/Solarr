@@ -2,7 +2,10 @@ package apiserver_test
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,6 +61,7 @@ func TestListsNamingWorks_LeaveOutTheOnesAnAccountIsKeptFrom(t *testing.T) {
 	fixture.queue.held = []apiserver.HeldRow{{WorkID: &two, WorkTitle: "Shut Harbour", CategoryID: 1}}
 	fixture.wantedParts.missing = []apiserver.WantedPartRow{{PartID: 1, WorkID: 1, WorkTitle: "Open Harbour"}, {PartID: 2, WorkID: 2, WorkTitle: "Shut Harbour"}}
 	fixture.subtitles.missing = []apiserver.MissingSubtitleRow{{WorkID: 1, Title: "Open Harbour"}, {WorkID: 2, Title: "Shut Harbour"}}
+	fixture.subtitles.byLibrary = map[int64][]apiserver.MissingSubtitleRow{1: {{MediaObjectID: 1, WorkID: 1, Title: "Open Harbour"}, {MediaObjectID: 2, WorkID: 2, Title: "Shut Harbour"}}}
 	fixture.similarVideos.groups = []apiserver.SimilarVideoGroupRow{
 		{Videos: []apiserver.SimilarVideoRow{{WorkID: 1, WorkTitle: "Open Harbour"}, {WorkID: 1, WorkTitle: "Open Harbour"}}},
 		{Videos: []apiserver.SimilarVideoRow{{WorkID: 1, WorkTitle: "Lone Harbour"}, {WorkID: 2, WorkTitle: "Shut Harbour"}}},
@@ -79,7 +83,7 @@ func TestListsNamingWorks_LeaveOutTheOnesAnAccountIsKeptFrom(t *testing.T) {
 	}
 	token := feedToken(t, fixture.do(authedPost(t, cookies, "/api/v1/me/calendar-feed", "")))
 	targets := []string{
-		"/api/v1/calendar/feed.ics?token=" + token, "/api/v1/queue", "/api/v1/wanted/parts?category_id=1", "/api/v1/categories/1/subtitles/missing",
+		"/api/v1/calendar/feed.ics?token=" + token, "/api/v1/queue", "/api/v1/wanted/parts?category_id=1", "/api/v1/categories/1/subtitles/missing", "/api/v1/subtitles/missing",
 		"/api/v1/categories/1/similar-videos", "/api/v1/categories/1/statistics",
 		"/api/v1/categories/1/target-size",
 	}
@@ -128,5 +132,57 @@ func TestScansAndMoves_ShowAnAccountNothingOfOtherLibraries(t *testing.T) {
 	}
 	if body := fixture.do(authedGet(t, listener, "/api/v1/scans")).Body.String(); !strings.Contains(body, "/media/music") {
 		t.Errorf("the account's own library is missing: %s", body)
+	}
+}
+
+// The library-wide list goes on where the last page ended, in the next library once one is through.
+func TestSubtitlesMissing_PagesAcrossLibraries(t *testing.T) {
+	fixture, limited := visibleWorksFixture(t)
+	second, _ := fixture.createCategoryWithRoot(t, "Shorts", "/media/shorts")
+	user := fixture.createUser(t, "both", settings.RoleReadonly)
+	for _, id := range []int64{1, second.ID} {
+		if err := fixture.cache.SetCategoryAccess(t.Context(), user.ID, id, settings.PermissionRead); err != nil {
+			t.Fatalf("SetCategoryAccess: %v", err)
+		}
+	}
+	cookies := fixture.signIn(t, "both")
+	fixture.subtitles.byLibrary = map[int64][]apiserver.MissingSubtitleRow{
+		1:         {{MediaObjectID: 3, Title: "First"}, {MediaObjectID: 8, Title: "Second"}},
+		second.ID: {{MediaObjectID: 5, Title: "Third"}},
+	}
+	var titles []string
+	cursor := ""
+	for pages := 0; pages < 5; pages++ {
+		var page struct {
+			Items []struct {
+				Title      string `json:"title"`
+				CategoryID int64  `json:"category_id"`
+			} `json:"items"`
+			NextCursor string `json:"next_cursor"`
+		}
+		recorder := fixture.do(authedGet(t, cookies, "/api/v1/subtitles/missing?limit=2&language=en&cursor="+cursor))
+		if err := json.Unmarshal(recorder.Body.Bytes(), &page); err != nil || recorder.Code != http.StatusOK {
+			t.Fatalf("list = %d %s: %v", recorder.Code, recorder.Body, err)
+		}
+		for _, item := range page.Items {
+			titles = append(titles, fmt.Sprintf("%d %s", item.CategoryID, item.Title))
+		}
+		if cursor = page.NextCursor; cursor == "" {
+			break
+		}
+	}
+	want := []string{"1 First", "1 Second", fmt.Sprintf("%d Third", second.ID)}
+	if !slices.Equal(titles, want) {
+		t.Errorf("listed %v, want %v", titles, want)
+	}
+	// A library the caller may not read is neither listed nor answered by name.
+	if recorder := fixture.do(authedGet(t, limited, fmt.Sprintf("/api/v1/subtitles/missing?category_id=%d", second.ID))); recorder.Code == http.StatusOK {
+		t.Errorf("another person's library = %d %s", recorder.Code, recorder.Body)
+	}
+	if recorder := fixture.do(authedGet(t, limited, "/api/v1/subtitles/missing")); strings.Contains(recorder.Body.String(), "Third") {
+		t.Errorf("listed an unreadable library: %s", recorder.Body)
+	}
+	if recorder := fixture.do(authedGet(t, cookies, "/api/v1/subtitles/missing?cursor=nonsense")); recorder.Code != http.StatusBadRequest {
+		t.Errorf("a made-up cursor = %d, want 400", recorder.Code)
 	}
 }

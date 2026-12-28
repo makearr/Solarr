@@ -293,6 +293,24 @@ type fakeSubtitleService struct {
 
 	missing      []apiserver.MissingSubtitleRow
 	missingLimit int
+	// byLibrary answers MissingIn, one row a page; asked records what it was asked.
+	byLibrary   map[int64][]apiserver.MissingSubtitleRow
+	askedMissed []string
+}
+
+func (f *fakeSubtitleService) MissingIn(_ context.Context, categoryID, afterID int64, language string, limit int) ([]apiserver.MissingSubtitleRow, int64, error) {
+	f.askedMissed = append(f.askedMissed, fmt.Sprintf("%d after %d %q", categoryID, afterID, language))
+	var rows []apiserver.MissingSubtitleRow
+	for _, row := range f.byLibrary[categoryID] {
+		if row.MediaObjectID <= afterID {
+			continue
+		}
+		if len(rows) == limit {
+			return rows, rows[len(rows)-1].MediaObjectID, nil
+		}
+		rows = append(rows, row)
+	}
+	return rows, 0, nil
 }
 
 func (f *fakeSubtitleService) SearchSubtitles(_ context.Context, _, _ int64, language string, forced bool, hearingImpaired string) ([]apiserver.SubtitleCandidateRow, []string, string, error) {

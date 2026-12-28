@@ -16,6 +16,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Fixed: on a phone the cards of a list (unidentified files, history, jobs, conversions) lay over one another when they held more lines than a table row.
 - On a phone, list cards have a selection box, so bulk actions work there as on a desktop.
 - Statistics and the dashboard draw one growth line per library, its parts added up.
+- Wanted has tabs for All, Missing, Upgrades, Subtitles and Incomplete, filtered by library. Subtitles lists the videos of every library that lack a wanted subtitle.
 - Fixed: a newly added root folder did not record which disk it is on, so folders sharing a disk were not recognised as such.
 
 ## 2026.12.3.2268 — 2026-12-27

@@ -12066,7 +12066,8 @@ type MissingKind struct {
 
 // MissingSubtitle defines model for MissingSubtitle.
 type MissingSubtitle struct {
-	MediaObjectId int64 `json:"media_object_id"`
+	CategoryId    *int64 `json:"category_id,omitempty"`
+	MediaObjectId int64  `json:"media_object_id"`
 	Missing       []struct {
 		Forced   bool   `json:"forced"`
 		Language string `json:"language"`
@@ -15026,6 +15027,14 @@ type SubtitlesMissing struct {
 
 	// Language Example: en
 	Language string `json:"language"`
+}
+
+// SubtitlesMissingPage defines model for SubtitlesMissingPage.
+type SubtitlesMissingPage struct {
+	Items []MissingSubtitle `json:"items"`
+
+	// NextCursor Absent when every library has ended.
+	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
 // SystemMetricPoint defines model for SystemMetricPoint.
@@ -18248,6 +18257,19 @@ type BrowsePathParams struct {
 	DirsOnly *bool `form:"dirs_only,omitempty" json:"dirs_only,omitempty"`
 }
 
+// ListSubtitlesMissingParams defines parameters for ListSubtitlesMissing.
+type ListSubtitlesMissingParams struct {
+	// CategoryId One library; every library the caller may read when absent.
+	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// Language One wanted subtitle as the counters name it, "en" or "en.forced"; any when absent.
+	Language *string `form:"language,omitempty" json:"language,omitempty"`
+
+	// Cursor The next_cursor of an earlier answer.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // BuildDiagnosticsJSONBody defines body for BuildDiagnostics for application/json ContentType.
 type BuildDiagnosticsJSONBody struct {
 	// HidePaths Strike out file paths as well.
@@ -21190,6 +21212,9 @@ type ServerInterface interface {
 	// DetectStreamingHardware Try every encoder again, after a driver or device was added. Administrator only.
 	// (POST /streaming/detect)
 	DetectStreamingHardware(w http.ResponseWriter, r *http.Request)
+	// ListSubtitlesMissing Video files lacking a wanted subtitle, across libraries. A page may be short, even empty, while next_cursor is set.
+	// (GET /subtitles/missing)
+	ListSubtitlesMissing(w http.ResponseWriter, r *http.Request, params ListSubtitlesMissingParams)
 	// GetActivity The jobs running now, with progress and an estimate of the time left.
 	// (GET /system/activity)
 	GetActivity(w http.ResponseWriter, r *http.Request)
@@ -24666,6 +24691,12 @@ func (_ Unimplemented) UpdateStreaming(w http.ResponseWriter, r *http.Request) {
 // DetectStreamingHardware Try every encoder again, after a driver or device was added. Administrator only.
 // (POST /streaming/detect)
 func (_ Unimplemented) DetectStreamingHardware(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListSubtitlesMissing Video files lacking a wanted subtitle, across libraries. A page may be short, even empty, while next_cursor is set.
+// (GET /subtitles/missing)
+func (_ Unimplemented) ListSubtitlesMissing(w http.ResponseWriter, r *http.Request, params ListSubtitlesMissingParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -39559,6 +39590,78 @@ func (siw *ServerInterfaceWrapper) DetectStreamingHardware(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// ListSubtitlesMissing operation middleware
+func (siw *ServerInterfaceWrapper) ListSubtitlesMissing(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSubtitlesMissingParams
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "language" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "language", r.URL.Query(), &params.Language, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "language"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "language", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSubtitlesMissing(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetActivity operation middleware
 func (siw *ServerInterfaceWrapper) GetActivity(w http.ResponseWriter, r *http.Request) {
 
@@ -45046,6 +45149,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/settings/subtitles/bazarr/apply", wrapper.ApplyBazarr)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/subtitles/missing", wrapper.ListSubtitlesMissing)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/categories/{id}/subtitles/missing", wrapper.GetMissingSubtitles)

@@ -170,6 +170,7 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/wanted", beforeLoad: ({ search, params }) => leave("/wanted", search, params), component: lazyRouteComponent(() => import("./work/GlobalWanted"), "GlobalWanted") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/wanted/missing", component: lazyRouteComponent(() => import("./work/GlobalWanted"), "GlobalWanted") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/wanted/upgrades", component: lazyRouteComponent(() => import("./work/GlobalWanted"), "GlobalWanted") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/wanted/subtitles", component: lazyRouteComponent(() => import("./SubtitlesWanted"), "SubtitlesWanted") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/wanted/incomplete", component: lazyRouteComponent(() => import("./work/GlobalWanted"), "GlobalWanted") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/wanted", component: lazyRouteComponent(() => import("./work/WantedPage"), "WantedPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/watched", component: lazyRouteComponent(() => import("./work/WatchedPage"), "WatchedPage") }),

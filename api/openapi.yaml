@@ -10760,6 +10760,27 @@ paths:
         "502": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
 
+  /subtitles/missing:
+    parameters:
+      - { name: category_id, in: query, schema: { type: integer, format: int64 }, description: One library; every library the caller may read when absent. }
+      - { name: language, in: query, schema: { type: string }, description: 'One wanted subtitle as the counters name it, "en" or "en.forced"; any when absent.' }
+      - { name: cursor, in: query, schema: { type: string }, description: The next_cursor of an earlier answer. }
+      - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+    get:
+      operationId: listSubtitlesMissing
+      tags: [library]
+      summary: Video files lacking a wanted subtitle, across libraries. A page may be short, even empty, while next_cursor is set.
+      responses:
+        "200":
+          description: One page, ordered by library and file.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubtitlesMissingPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
   /categories/{id}/subtitles/missing:
     parameters:
       - name: id
@@ -15062,6 +15083,7 @@ components:
       properties:
         media_object_id: { type: integer, format: int64 }
         work_id: { type: integer, format: int64 }
+        category_id: { type: integer, format: int64 }
         title: { type: string }
         path: { type: string }
         missing:
@@ -15072,6 +15094,15 @@ components:
             properties:
               language: { type: string }
               forced: { type: boolean }
+
+    SubtitlesMissingPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MissingSubtitle" }
+        next_cursor: { type: string, description: Absent when every library has ended. }
 
     SubtitleSearch:
       type: object

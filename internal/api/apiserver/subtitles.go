@@ -4,10 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
@@ -41,6 +44,8 @@ type SubtitleService interface {
 	WorkSubtitles(ctx context.Context, workID int64) ([]SubtitleFileRow, error)
 	// Missing lists the library's videos that lack a subtitle its profile wants, after a cursor; next is 0 at the end.
 	Missing(ctx context.Context, categoryID, afterID int64, limit int) (items []MissingSubtitleRow, next int64, err error)
+	// MissingIn narrows it to one wanted subtitle ("en", "en.forced", "" for any); a page may be short while next is not 0.
+	MissingIn(ctx context.Context, categoryID, afterID int64, language string, limit int) (items []MissingSubtitleRow, next int64, err error)
 	// VideoLibrary says a library of the media type holds video, so subtitles apply to it.
 	VideoLibrary(mediaType string) bool
 	// SearchSubtitles asks the providers for one subtitle of a file of the work; failed names the providers that did not answer.
@@ -201,11 +206,19 @@ func (s *Server) GetMissingSubtitles(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	rows = onlyViewable(r.Context(), s, access, rows, func(row MissingSubtitleRow) int64 { return row.WorkID })
+	body := gen.MissingSubtitles{Items: s.missingSubtitleViews(rows, 0)}
+	if next != 0 {
+		body.NextAfter = &next
+	}
+	writeJSON(w, s.logger, http.StatusOK, body)
+}
+
+func (s *Server) missingSubtitleViews(rows []MissingSubtitleRow, categoryID int64) []gen.MissingSubtitle {
 	rootPath := map[int64]string{}
 	for _, folder := range s.auth.Settings.Snapshot().RootFolders() {
 		rootPath[folder.ID] = folder.Path
 	}
-	body := gen.MissingSubtitles{Items: make([]gen.MissingSubtitle, len(rows))}
+	views := make([]gen.MissingSubtitle, len(rows))
 	for index, row := range rows {
 		wants := make([]struct {
 			Forced   bool   `json:"forced"`
@@ -214,14 +227,95 @@ func (s *Server) GetMissingSubtitles(w http.ResponseWriter, r *http.Request, id 
 		for at, want := range row.Missing {
 			wants[at].Forced, wants[at].Language = want.Forced, want.Language
 		}
-		body.Items[index] = gen.MissingSubtitle{
+		views[index] = gen.MissingSubtitle{
 			MediaObjectId: row.MediaObjectID, WorkId: row.WorkID, Title: row.Title, Path: path.Join(rootPath[row.RootFolderID], row.RelPath), Missing: wants,
 		}
+		if categoryID != 0 {
+			views[index].CategoryId = &categoryID
+		}
 	}
-	if next != 0 {
-		body.NextAfter = &next
+	return views
+}
+
+// subtitleCursor says where a listing across libraries goes on: in library categoryID after file afterID.
+func subtitleCursor(text string) (categoryID, afterID int64, ok bool) {
+	if text == "" {
+		return 0, 0, true
 	}
-	writeJSON(w, s.logger, http.StatusOK, body)
+	first, second, found := strings.Cut(text, ".")
+	categoryID, firstErr := strconv.ParseInt(first, 10, 64)
+	afterID, secondErr := strconv.ParseInt(second, 10, 64)
+	return categoryID, afterID, found && firstErr == nil && secondErr == nil
+}
+
+// subtitleLibraries are the video libraries a listing covers, by id: the named one, else every one the caller may read.
+func (s *Server) subtitleLibraries(access authz.Access, named *int64) ([]int64, error) {
+	if named != nil {
+		if _, err := access.Category(*named, settings.PermissionRead); err != nil {
+			return nil, err
+		}
+		return []int64{*named}, nil
+	}
+	var ids []int64
+	for _, category := range access.Categories(settings.PermissionRead) {
+		if s.subtitles.VideoLibrary(category.MediaType) {
+			ids = append(ids, category.ID)
+		}
+	}
+	slices.Sort(ids)
+	return ids, nil
+}
+
+// ListSubtitlesMissing lists videos lacking a wanted subtitle across libraries, library by library.
+func (s *Server) ListSubtitlesMissing(w http.ResponseWriter, r *http.Request, params gen.ListSubtitlesMissingParams) {
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	if s.subtitles == nil {
+		s.unavailable(w, "subtitles are not available")
+		return
+	}
+	fromCategory, after, ok := subtitleCursor(derefOr(params.Cursor, ""))
+	if !ok {
+		s.badRequest(w, "the cursor is not one this list gave")
+		return
+	}
+	libraries, err := s.subtitleLibraries(access, params.CategoryId)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	limit := min(max(derefOr(params.Limit, 50), 1), missingSubtitlesMax)
+	page := gen.SubtitlesMissingPage{Items: []gen.MissingSubtitle{}}
+	for at, categoryID := range libraries {
+		if categoryID < fromCategory {
+			continue
+		}
+		start := int64(0)
+		if categoryID == fromCategory {
+			start = after
+		}
+		rows, next, err := s.subtitles.MissingIn(r.Context(), categoryID, start, derefOr(params.Language, ""), limit-len(page.Items))
+		if err != nil {
+			writeError(w, s.logger, err)
+			return
+		}
+		rows = onlyViewable(r.Context(), s, access, rows, func(row MissingSubtitleRow) int64 { return row.WorkID })
+		page.Items = append(page.Items, s.missingSubtitleViews(rows, categoryID)...)
+		cursor := ""
+		if next != 0 {
+			cursor = fmt.Sprintf("%d.%d", categoryID, next)
+		} else if len(page.Items) >= limit && at+1 < len(libraries) {
+			cursor = fmt.Sprintf("%d.0", libraries[at+1])
+		}
+		if cursor != "" {
+			page.NextCursor = &cursor
+			break
+		}
+	}
+	writeJSON(w, s.logger, http.StatusOK, page)
 }
 
 // subtitleSettings answers the providers and every video library's profile.

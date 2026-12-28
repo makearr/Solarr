@@ -30,7 +30,7 @@ const library = (who: Viewer) =>
 
 const OVERVIEW = ["Overview / Dashboard", "Overview / Discover: Suggestions, My requests, Hidden", "Overview / Calendar"];
 const HISTORY = "Tasks / History: Events, Recently added, Notifications";
-const WANTED = "Tasks / Wanted: All, Missing, Upgrades, Incomplete";
+const WANTED = "Tasks / Wanted: All, Missing, Upgrades, Subtitles, Incomplete";
 
 describe("the sidebar", () => {
   test.each([
@@ -82,7 +82,7 @@ describe("the sidebar", () => {
   test("what an installation has not got is absent", () => {
     const bare: Viewer = { tier: "normal", administrator: false };
     expect(tree(bare)).toEqual([
-      "Overview / Dashboard", "Tasks / Downloads: Active, Waiting", "Tasks / Wanted: All, Missing, Upgrades",
+      "Overview / Dashboard", "Tasks / Downloads: Active, Waiting", "Tasks / Wanted: All, Missing, Upgrades, Subtitles",
       "Tasks / Review: All, Unidentified, Wrong library, Defective", HISTORY,
     ]);
   });

@@ -7148,6 +7148,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/subtitles/missing": {
+        parameters: {
+            query?: {
+                /** @description One library; every library the caller may read when absent. */
+                category_id?: number;
+                /** @description One wanted subtitle as the counters name it, "en" or "en.forced"; any when absent. */
+                language?: string;
+                /** @description The next_cursor of an earlier answer. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Video files lacking a wanted subtitle, across libraries. A page may be short, even empty, while next_cursor is set. */
+        get: operations["listSubtitlesMissing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories/{id}/subtitles/missing": {
         parameters: {
             query?: {
@@ -10170,12 +10195,19 @@ export interface components {
             media_object_id: number;
             /** Format: int64 */
             work_id: number;
+            /** Format: int64 */
+            category_id?: number;
             title: string;
             path: string;
             missing: {
                 language: string;
                 forced: boolean;
             }[];
+        };
+        SubtitlesMissingPage: {
+            items: components["schemas"]["MissingSubtitle"][];
+            /** @description Absent when every library has ended. */
+            next_cursor?: string;
         };
         SubtitleSearch: {
             /**
@@ -31633,6 +31665,38 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listSubtitlesMissing: {
+        parameters: {
+            query?: {
+                /** @description One library; every library the caller may read when absent. */
+                category_id?: number;
+                /** @description One wanted subtitle as the counters name it, "en" or "en.forced"; any when absent. */
+                language?: string;
+                /** @description The next_cursor of an earlier answer. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page, ordered by library and file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubtitlesMissingPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };
     };
