@@ -22,6 +22,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Connections opens on All: a card for every download client, indexer, app and server with its state and a Test button. Status shows what needs fixing with a link for each line, and Storage, Nodes, Status and Statistics use the whole width.
 - Settings and connection pages use the whole width, with the groups side by side. Appearance gathers light or dark, the colour scheme, motion, the detail panel and which libraries the sidebar keeps, in your order.
 - Libraries is a table: what each holds, its folders, a switch to keep it in the sidebar, a button to its settings, dragging to order them, and an Add library button that opens the form.
+- A title's page opens with its artwork, poster, facts and actions, the less used ones under More, and on a wide screen keeps details, people, collections and links in a column beside the content.
+- Fixed: on a phone the buttons of an episode or track row were cut off.
 - Fixed: a newly added root folder did not record which disk it is on, so folders sharing a disk were not recognised as such.
 
 ## 2026.12.3.2268 — 2026-12-27

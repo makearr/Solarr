@@ -350,7 +350,7 @@ function PartRow({
         {out ?? ""}
         {out && part.available_basis && part.available_confidence !== "high" && " ≈"}
       </td>
-      <td className="whitespace-nowrap py-1.5 pr-3 text-right text-xs">
+      <td className="py-1.5 pr-3 text-right text-xs sm:whitespace-nowrap">
         <span className={state.tone}>{state.label}</span>
         <HeartButton subject="work_part" id={part.id} name={title} className="ml-2 inline-flex align-middle" />
         {group && actions.onGrab && (

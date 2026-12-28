@@ -7,18 +7,16 @@ import { ArrowRight, Ellipsis, X } from "lucide-react";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { albumStatusLabel } from "@/lib/albumStatus";
-import { formatBytes } from "@/lib/format";
 import { t, vocabularyOf } from "@/lib/i18n";
 import { remoteImage } from "@/lib/remoteImage";
-import { useQualityProfiles, useRootFolders } from "@/lib/resources";
-import { useIsAdministrator } from "@/lib/useAdministrator";
 import { useLibrary } from "@/lib/useLibrary";
 import { useMediaTypes, type MediaTypeInfo } from "@/lib/useMediaTypes";
 import { useBelow } from "@/list/useNarrow";
 import { Image } from "@/ui/Image";
 
-import { PANEL_BESIDE, titleFolder } from "./panelSelection";
+import { PANEL_BESIDE } from "./panelSelection";
 import { useWorkActions } from "./WorkActions";
+import { useWorkDetails } from "./useWorkDetails";
 import { headerFacts } from "./workFormat";
 
 type Detail = components["schemas"]["WorkDetail"];
@@ -63,18 +61,6 @@ export function WorkPanel({ workId, categoryId, listed, onClose }: { workId: num
   );
 }
 
-/** The title's own folder, from where its first files lie. */
-function useTitleFolder(work: Detail, root: string | undefined): string | undefined {
-  const group = work.groups?.find((entry) => entry.present_count > 0);
-  const parts = useQuery({
-    queryKey: ["work", work.id, "folder", group?.ref],
-    enabled: group !== undefined,
-    queryFn: () => ok(api.GET("/works/{id}/parts", { params: { path: { id: work.id }, query: { limit: 20, ...(group?.ref ? { group: group.ref } : {}) } } })),
-  });
-  const file = work.files?.find((entry) => entry.path)?.path ?? parts.data?.items.find((part) => part.file?.path)?.file?.path;
-  return titleFolder(file, root, (work.groups ?? []).some((entry) => entry.ref !== ""));
-}
-
 /** The route's library when it holds the work, else the work's first: the All list shows several. */
 function ownCategory(work: Detail, categoryId: string): string {
   const held = work.library_ids ?? [];
@@ -83,7 +69,6 @@ function ownCategory(work: Detail, categoryId: string): string {
 
 function PanelBody({ work, info, categoryId, listed, onClose }: { work: Detail; info: MediaTypeInfo | undefined; categoryId: string; listed: Listed | undefined; onClose: () => void }) {
   const navigate = useNavigate();
-  const administrator = useIsAdministrator();
   const library = useLibrary(categoryId);
   const words = vocabularyOf(info, library?.kind);
   const [more, setMore] = useState(false);
@@ -96,23 +81,10 @@ function PanelBody({ work, info, categoryId, listed, onClose }: { work: Detail; 
       void navigate({ to: ".", replace: true });
     },
   });
-  // Profile and folder are the edit dialog's read, which only an editor may make.
-  const editable = work.can_request && (administrator || library?.permission === "manage");
-  const edit = useQuery({ queryKey: ["work-edit", work.id], enabled: editable, queryFn: () => ok(api.GET("/works/{id}/edit", { params: { path: { id: work.id } } })) });
-  const profiles = useQualityProfiles();
-  const roots = useRootFolders();
-  const folder = useTitleFolder(work, roots.data?.find((root) => root.id === edit.data?.root_folder_ids?.[0])?.path);
-  const profile = edit.data && (profiles.data?.find((entry) => entry.id === edit.data.profile_id)?.name ?? t("workPanel.libraryProfile"));
-  const monitored = work.groups?.some((group) => group.monitored) ?? listed?.monitored ?? false;
   const fanart = work.pictures?.fanart;
   const poster = work.pictures?.poster;
   const facts = [...headerFacts(work, info), ...(work.facets?.genre ?? work.genres).slice(0, 3)];
-  const rows: [string, string | undefined][] = [
-    [t("franchise.monitored"), monitored ? t("searching.yes") : t("searching.no")],
-    [t("addDialog.profile"), profile],
-    [t("transcode.files.size"), listed?.size_bytes ? formatBytes(listed.size_bytes) : undefined],
-    [t("workPanel.folder"), folder],
-  ];
+  const rows = useWorkDetails(work, categoryId, listed);
   return (
     <div className="flex flex-col gap-3 pb-4">
       {fanart ? (
@@ -146,7 +118,7 @@ function PanelBody({ work, info, categoryId, listed, onClose }: { work: Detail; 
         )}
         {actions.after}
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          {rows.filter((row): row is [string, string] => row[1] !== undefined).map(([name, value]) => (
+          {rows.map(([name, value]) => (
             <div key={name} className="contents">
               <dt className="text-ink-muted">{name}</dt>
               <dd className="break-all text-right">{value}</dd>
