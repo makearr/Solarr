@@ -81,15 +81,20 @@ export function PageHeader({
             <div className="absolute inset-0 bg-linear-to-t from-canvas to-transparent" />
           </div>
         )}
-        <div className={`relative flex flex-col gap-5 sm:flex-row ${backdrop ? "sm:items-end" : "sm:items-start"}`}>
-          {image && <div className="w-40 shrink-0 sm:w-48">{image}</div>}
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
+        {/* Phones keep the picture beside the title and give facts and actions the whole width. */}
+        <div className={`relative grid gap-x-4 gap-y-2 sm:gap-x-5 ${image ? "grid-cols-[6rem_minmax(0,1fr)] sm:grid-cols-[12rem_minmax(0,1fr)]" : ""} ${backdrop ? "sm:grid-rows-[1fr_auto]" : "sm:grid-rows-[auto_1fr]"}`}>
+          {image && <div className="min-w-0 sm:row-span-2">{image}</div>}
+          <div className={`flex min-w-0 flex-col gap-2 ${backdrop ? "self-end" : "self-start"}`}>
             {trail}
-            <h1 className="text-3xl leading-tight font-bold tracking-tight">{title}</h1>
+            <h1 className="text-2xl leading-tight font-bold tracking-tight break-words sm:text-3xl">{title}</h1>
             {subtitle && <div className="text-sm text-ink-muted">{subtitle}</div>}
-            {facts}
-            {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
           </div>
+          {(facts || actions) && (
+            <div className={`flex min-w-0 flex-col gap-2 ${image ? "col-span-2 sm:col-span-1 sm:col-start-2" : ""}`}>
+              {facts}
+              {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+            </div>
+          )}
         </div>
         {tabs}
       </header>

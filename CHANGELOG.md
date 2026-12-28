@@ -5,6 +5,9 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Discover keeps the large search box on Suggestions, shows each list as its own row until you filter, and Hidden says when there is nothing.
+- Episode and track rows are one line; Interactive search, Transcode and Stop wanting sit in the row's More menu, which says why Transcode cannot run.
+- A title with a file on disk leads with Play (or Read), and on a phone the poster sits beside the title.
 - **The web interface is being redesigned.** A new default look, **Solarr** in blue, dark and light. The Jellyfin, Arr and Paper colour schemes are gone: a browser that had one of them shows Solarr; Lidarr, Sonarr, Radarr and Nord stay.
 - **New menu.** The sidebar holds your libraries and the daily work: Downloads, Wanted, Review (everything that waits for a decision), Transcoding, Files and History, with the system pages below. Each page has one row of tabs, Settings has its own menu with a search over every setting, and old bookmarks still open the right page.
 - **Library pages** have chips for All, Monitored, Missing, Upgrade wanted and Unmonitored, the other filters in the Filter menu, and a detail panel beside the grid: click a title to see it with Search, Edit and Monitor, move with the arrow keys, press Enter to open its page. The panel can be switched off, and Ctrl-click still opens the page.

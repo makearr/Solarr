@@ -61,7 +61,7 @@ export const NAVIGATION: readonly NavGroup[] = [
       {
         key: "discover", label: t("discover.page"), icon: Compass, path: "/discover", tier: "normal", when: "discover",
         tabs: [
-          page(t("nav.suggestions"), "/discover"),
+          page(t("nav.suggestions"), "/discover", whole),
           page(t("nav.myRequests"), "/discover/requests"),
           page(t("discover.hiddenView"), "/discover/hidden"),
         ],

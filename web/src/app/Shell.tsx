@@ -42,7 +42,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useWhenChanged([path, narrow], () => setDrawerOpen(false));
   const entering = useEntering(path);
   // The Dashboard and Discover have the large box in the page; Settings searches its own pages.
-  const compactSearch = path !== "/" && !path.startsWith("/discover") && !path.startsWith("/settings");
+  // Discover's suggestions have their own large box.
+  const compactSearch = path !== "/" && path !== "/discover" && !path.startsWith("/settings");
   const location = useRouterState({ select: (state) => state.location });
   useEffect(() => rememberOutside({ path: location.pathname, search: location.search as Record<string, unknown> }), [location]);
   return (

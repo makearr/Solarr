@@ -22,15 +22,80 @@ type Entry = { file: PartFile; title: string; durationMs?: number };
  *  ebooks show where the caller stopped, comics show the page they are on; the same engines as the player and reader. */
 export function WorkPlayer({ work, categoryId }: { work: Work; categoryId: string | undefined }) {
   const unsearched = useWorkUnsearched(work.media_type, categoryId);
+  const { playable, readable } = useWorkEntries(work);
+  if (playable.length > 0) return <PlayableStart work={work} entries={playable} unsearched={unsearched} />;
+  return readable ? <ReadableStart entry={readable} categoryId={categoryId} /> : null;
+}
+
+/** The files of a work one can start from: what plays, and else the first thing to read. */
+export function useWorkEntries(work: Work): { playable: Entry[]; readable: Entry | undefined } {
   const { parts } = useAllParts(work.id, undefined, work.part_count > 0);
   const entries: Entry[] = [
     ...(work.files ?? []).map((file) => ({ file, title: work.title, durationMs: work.runtime_ms ?? undefined })),
     ...parts.flatMap((part) => (part.file ? [{ file: part.file, title: part.title || work.title, durationMs: part.runtime_ms ?? undefined }] : [])),
   ];
-  const playable = entries.filter((entry) => isPlayableExtension(entry.file.extension));
-  if (playable.length > 0) return <PlayableStart work={work} entries={playable} unsearched={unsearched} />;
-  const readable = entries.find((entry) => readerKindOf(entry.file.extension) !== null);
-  return readable ? <ReadableStart entry={readable} categoryId={categoryId} /> : null;
+  return {
+    playable: entries.filter((entry) => isPlayableExtension(entry.file.extension)),
+    readable: entries.find((entry) => readerKindOf(entry.file.extension) !== null),
+  };
+}
+
+/** The queue a work's files make, taking up the first where it was left. */
+function useStart(work: Work, entries: Entry[], unsearched: boolean) {
+  const saved = useReadingPosition(entries[0]!.file.media_object_id).saved;
+  const startSecond = resumeSecond(saved);
+  const queue: PlayerItem[] = entries.map((entry, index) => ({
+    unsearched,
+    workId: work.id,
+    mediaObjectId: entry.file.media_object_id,
+    title: entry.title,
+    durationMs: entry.durationMs,
+    file: entry.file,
+    ...(index === 0 && startSecond > 0 ? { startSecond } : {}),
+  }));
+  return { saved, startSecond, queue };
+}
+
+/** The title head's first button: play what is there, or read it. */
+export function WorkStartAction({ work, entries, readable, categoryId }: { work: Work; entries: Entry[]; readable: Entry | undefined; categoryId: string | undefined }) {
+  if (entries.length > 0) return <PlayAction work={work} entries={entries} categoryId={categoryId} />;
+  return readable ? <ReadAction entry={readable} categoryId={categoryId} /> : null;
+}
+
+const FILLED = "inline-flex items-center gap-1.5 rounded-md border border-accent-fill bg-accent-fill px-3 py-1.5 text-sm font-semibold text-accent-ink hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+function PlayAction({ work, entries, categoryId }: { work: Work; entries: Entry[]; categoryId: string | undefined }) {
+  const unsearched = useWorkUnsearched(work.media_type, categoryId);
+  const player = usePlayer();
+  const { startSecond, queue } = useStart(work, entries, unsearched);
+  return (
+    <button type="button" className={FILLED} onClick={() => player.play(queue)}>
+      <Play aria-hidden className="size-4" />
+      {startSecond > 0 ? t("player.resume") : t("player.play")}
+    </button>
+  );
+}
+
+function ReadAction({ entry, categoryId }: { entry: Entry; categoryId: string | undefined }) {
+  const kind = useLibrary(categoryId)?.kind;
+  const saved = useReadingPosition(entry.file.media_object_id).saved;
+  const started = saved !== undefined && saved !== null && saved.progress > 0 && saved.progress < 1;
+  return (
+    <Link {...readerLink(entry, kind)} className={FILLED}>
+      <BookOpen aria-hidden className="size-4" />
+      {started ? t("reader.resume") : t("reader.read")}
+    </Link>
+  );
+}
+
+function readerLink(entry: Entry, libraryKind: string | undefined) {
+  // Manga and hentai libraries read right to left.
+  const rightToLeft = libraryKind === "manga" || libraryKind === "hentai";
+  return {
+    to: "/read/$mediaObjectId" as const,
+    params: { mediaObjectId: String(entry.file.media_object_id) },
+    search: { ext: (entry.file.extension ?? "").replace(/^\./, "").toLowerCase(), title: entry.title, ...(rightToLeft ? { rtl: "1" } : {}) },
+  };
 }
 
 const CARD = "w-full max-w-xl overflow-hidden rounded-lg border border-border-subtle bg-surface";
@@ -47,22 +112,12 @@ function Progress({ fraction }: { fraction: number }) {
 function PlayableStart({ work, entries, unsearched }: { work: Work; entries: Entry[]; unsearched: boolean }) {
   const player = usePlayer();
   const target = entries[0]!;
-  const saved = useReadingPosition(target.file.media_object_id).saved;
-  const startSecond = resumeSecond(saved);
+  const { saved, startSecond, queue } = useStart(work, entries, unsearched);
   const { setInlineHost } = player;
   const hostRef = useCallback((host: HTMLElement | null) => setInlineHost(host, work.id), [setInlineHost, work.id]);
   const playing = player.current !== null && player.inlineHost !== null;
   const video = isVideoExtension(target.file.extension);
   const [noFrame, setNoFrame] = useState(false);
-  const queue: PlayerItem[] = entries.map((entry, index) => ({
-    unsearched,
-    workId: work.id,
-    mediaObjectId: entry.file.media_object_id,
-    title: entry.title,
-    durationMs: entry.durationMs,
-    file: entry.file,
-    ...(index === 0 && startSecond > 0 ? { startSecond } : {}),
-  }));
   const fraction = saved && saved.progress < 1 ? saved.progress : 0;
   return (
     <div className="flex flex-col gap-2">
@@ -100,13 +155,9 @@ function ReadableStart({ entry, categoryId }: { entry: Entry; categoryId: string
   const page = comic ? Math.max(0, Math.trunc(Number(saved?.position ?? 0)) || 0) : 0;
   const started = saved !== undefined && saved !== null && saved.progress > 0 && saved.progress < 1;
   const [noPage, setNoPage] = useState(false);
-  // Manga and hentai libraries read right to left.
-  const rightToLeft = kind === "manga" || kind === "hentai";
   return (
     <Link
-      to="/read/$mediaObjectId"
-      params={{ mediaObjectId: String(entry.file.media_object_id) }}
-      search={{ ext: (entry.file.extension ?? "").replace(/^\./, "").toLowerCase(), title: entry.title, ...(rightToLeft ? { rtl: "1" } : {}) }}
+      {...readerLink(entry, kind)}
       className={`${CARD} flex items-stretch focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
     >
       {comic && !noPage && (

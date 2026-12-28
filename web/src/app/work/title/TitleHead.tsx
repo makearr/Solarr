@@ -23,6 +23,7 @@ import { TagEffects } from "../TagEffects";
 import { useWorkActions } from "../WorkActions";
 import { headerFacts, isOnlyInCatalogue, isUnverified } from "../workFormat";
 import { PersonLink } from "../WorkParts";
+import { useWorkEntries, WorkStartAction } from "../WorkPlayer";
 
 type Work = components["schemas"]["WorkDetail"];
 type Credit = components["schemas"]["Credit"];
@@ -49,6 +50,7 @@ export function WorkHeader({
   const changed = () => invalidateWorkLists(queryClient, work.id);
   const groups = work.groups ?? [];
   const library = useLibrary(categoryId ?? "");
+  const start = useWorkEntries(work);
   const actions = useWorkActions({
     work, info, words, categoryId, interactive,
     onRemoved: () => void navigate(categoryId ? { to: "/library/$categoryId/overview", params: { categoryId } } : { to: "/" }),
@@ -187,6 +189,7 @@ export function WorkHeader({
         }
         actions={
           <>
+              <WorkStartAction work={work} entries={start.playable} readable={start.readable} categoryId={categoryId} />
               {actions.searchAction}
               {actions.interactiveAction}
               {actions.monitorAction}

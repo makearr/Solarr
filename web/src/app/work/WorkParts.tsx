@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Columns3, Bookmark, BookmarkCheck, ChevronDown, ChevronRight, Link2, Search, Trash2, User, FileInput } from "lucide-react";
+import { Columns3, Bookmark, BookmarkCheck, ChevronDown, ChevronRight, Link2, Search, Trash2, User, FileInput, Repeat } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -23,7 +23,8 @@ import { ReadButton } from "../reader/ReadButton";
 import { useUnsearched } from "@/lib/useUnsearched";
 import { FileFindings } from "../FileFindings";
 import { TargetChip } from "./TargetChip";
-import { ExpertFileInfo } from "./FileExpert";
+import { TranscodeBadge, useTranscodeAction } from "./FileExpert";
+import { RowMenu } from "@/ui/RowMenu";
 import { fileTagChips, formatMinutes, partState, sceneNumber, type PartState } from "./workFormat";
 import { formatPlaytime } from "@/lib/format";
 
@@ -296,8 +297,9 @@ function PartRow({
   const [thumbnails] = useShowThumbnails();
   // A video's episode row leads with its file's frame; a row without a file keeps the space, so the titles line up.
   const framed = thumbnails && info?.video_files === true;
+  const transcode = useTranscodeAction(part.file?.media_object_id, categoryId);
   return (
-    <tr ref={rowRef} className={`border-b border-border-subtle last:border-0 align-top ${focused ? "bg-accent/10" : ""}`}>
+    <tr ref={rowRef} className={`border-b border-border-subtle last:border-0 align-middle ${focused ? "bg-accent/10" : ""}`}>
       <td className="w-9 px-3 py-1.5">
         <MonitorToggle monitored={part.monitored} label={title} onChange={actions.onMonitor && ((monitored) => actions.onMonitor?.(part, monitored))} small />
       </td>
@@ -305,13 +307,13 @@ function PartRow({
       <td className="py-1.5">
         <div className="flex gap-3">
           {framed && (part.file ? <FileThumb mediaObjectId={part.file.media_object_id} kind="frame" placeholder /> : <span aria-hidden className="w-[clamp(4rem,9vw,9rem)] shrink-0" />)}
-          <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 self-center">
             <span>{title}</span>
-            {part.preferred_title && part.title && <span className="ml-2 text-xs text-ink-muted">{part.title}</span>}
-            {part.artist_credit && <span className="ml-2 text-xs text-ink-muted">{part.artist_credit}</span>}
-            {absolute && <span className="ml-2 text-xs text-ink-muted">#{absolute}</span>}
+            {part.preferred_title && part.title && <span className="text-xs text-ink-muted">{part.title}</span>}
+            {part.artist_credit && <span className="text-xs text-ink-muted">{part.artist_credit}</span>}
+            {absolute && <span className="text-xs text-ink-muted">#{absolute}</span>}
             {part.in_edition && (
-              <span className="ml-2 text-xs text-ink-muted">
+              <span className="text-xs text-ink-muted">
                 {t("work.inEdition")}{" "}
                 {categoryId ? (
                   <Link to="/library/$categoryId/works/$workId/$tab" params={{ categoryId, workId: String(part.in_edition.work_id), tab: "overview" }} className="hover:text-accent hover:underline">
@@ -323,12 +325,12 @@ function PartRow({
               </span>
             )}
             {scene && (
-              <span className="ml-2 text-xs text-ink-muted" title={t("work.sceneNumberHint", { number: scene })}>
+              <span className="text-xs text-ink-muted" title={t("work.sceneNumberHint", { number: scene })}>
                 {t("work.sceneNumber", { number: scene })}
               </span>
             )}
             {part.file && !hidden.has("files") && (
-              <span className="mt-0.5 flex flex-wrap items-center gap-1">
+              <span className="flex flex-wrap items-center gap-1">
                 {fileTagChips(part.file).filter((chip) => !chip.column || !hidden.has(chip.column)).map((chip) => (
                   <Chip key={chip.text} tone={chip.tone} title={chip.title}>{chip.text}</Chip>
                 ))}
@@ -336,7 +338,8 @@ function PartRow({
               </span>
             )}
             {part.file && actions.workId !== undefined && <FileFindings workId={actions.workId} mediaObjectId={part.file.media_object_id} />}
-            {part.file && !hidden.has("files") && <ExpertFileInfo mediaObjectId={part.file.media_object_id} categoryId={categoryId} />}
+            {part.file && !hidden.has("files") && <TranscodeBadge mediaObjectId={part.file.media_object_id} categoryId={categoryId} />}
+            <span className="text-xs text-ink-muted empty:hidden">{transcode.outcome}</span>
             {!hidden.has("credits") && <PartCredits credits={part.credits ?? []} categoryId={categoryId} info={info} />}
             {actions.badgesOf?.(part)}
           </div>
@@ -358,32 +361,20 @@ function PartRow({
             <Search aria-hidden className="size-3.5" />
           </Button>
         )}
-        {group && actions.onInteractive && (
-          <Button variant="icon" title={t("workParts.chooseTheReleaseYourself")} aria-label={`${t("action.interactive")} ${title}`} onClick={() => actions.onInteractive?.(part, group)}>
-            <User aria-hidden className="size-3.5" />
-          </Button>
-        )}
         {part.file && (
           <>
             <PlayButton extension={part.file.extension} item={{ mediaObjectId: part.file.media_object_id, title, durationMs: part.runtime_ms ?? undefined, file: part.file, unsearched, workId: actions.workId }} />
             <ReadButton mediaObjectId={part.file.media_object_id} extension={part.file.extension} title={title} categoryId={categoryId} />
           </>
         )}
-        {actions.onCrossover && (
-          <Button variant="icon" title={t("crossover.action")} aria-label={`${t("crossover.action")} ${title}`} onClick={() => actions.onCrossover?.(part)}>
-            <Link2 aria-hidden className="size-3.5" />
-          </Button>
-        )}
-        {actions.onUseFile && !part.file && (
-          <Button variant="icon" title={t("useFile.action")} aria-label={`${t("useFile.action")} ${title}`} onClick={() => actions.onUseFile?.(part)}>
-            <FileInput aria-hidden className="size-3.5" />
-          </Button>
-        )}
-        {actions.onRemove && (
-          <Button variant="icon" title={t("workParts.stopWantingIt")} aria-label={`${t("action.remove")} ${title}`} onClick={() => setRemoving(true)}>
-            <Trash2 aria-hidden className="size-3.5" />
-          </Button>
-        )}
+        <RowMenu label={`${t("addAnywhere.more")} ${title}`} entries={[
+          group && actions.onInteractive ? { label: t("action.interactive"), hint: t("workParts.chooseTheReleaseYourself"), Icon: User, run: () => actions.onInteractive?.(part, group) } : undefined,
+          actions.onCrossover ? { label: t("crossover.action"), Icon: Link2, run: () => actions.onCrossover?.(part) } : undefined,
+          actions.onUseFile && !part.file ? { label: t("useFile.action"), Icon: FileInput, run: () => actions.onUseFile?.(part) } : undefined,
+          transcode.offered ? { label: t("transcode.now.button"), hint: transcode.blocked, Icon: Repeat, disabled: transcode.blocked !== undefined || transcode.busy, run: transcode.start } : undefined,
+          actions.onRemove ? { label: t("workParts.stopWantingIt"), Icon: Trash2, danger: true, run: () => setRemoving(true) } : undefined,
+        ]} />
+        {transcode.dialog}
         {removing && actions.onRemove && (
           <ConfirmDialog
             title={t("work.remove.title", { title })}
@@ -415,7 +406,7 @@ function PartCredits({ credits, categoryId, info }: { credits: readonly Credit[]
   const roles = [...new Set(credits.map((credit) => credit.role))];
   const label = (role: string) => info?.roles.find((entry) => entry.key === role)?.label ?? role.replace(/_/g, " ");
   return (
-    <span className="mt-0.5 block text-xs text-ink-muted">
+    <span className="text-xs text-ink-muted">
       {roles.map((role, index) => (
         <span key={role}>
           {index > 0 && " · "}

@@ -1,5 +1,5 @@
 import { SearchBox } from "./SearchBox";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ExternalTitle } from "./ExternalItem";
 import { EyeOff, Plus, Undo2 } from "lucide-react";
@@ -19,7 +19,7 @@ import { Toolbar, ToolbarSearch, ToolbarSelect } from "@/ui/Toolbar";
 import { useRecommendationDismissal } from "./recommendationActions";
 
 import { AddToLibrary } from "./work/AddToSolarr";
-import { Failed } from "@/ui/Failed";
+import { Failed, ReadFailed } from "@/ui/Failed";
 
 type Recommendation = components["schemas"]["Recommendation"];
 type DiscoverLibrary = components["schemas"]["DiscoverLibrary"];
@@ -48,6 +48,8 @@ export function searchHidden(search: DiscoverSearch): boolean {
 /** A card is 10rem wide at least; the grid gap is 1rem. */
 const CARD_MIN = 160;
 const GAP = 16;
+/** How many cards a list's row holds before "See all". */
+const ROW_CARDS = 20;
 /** Title, one line of facts and the list chips under a 2:3 poster. */
 const CARD_TEXT = 150;
 /** The next page is asked for when the last row on screen is this close to the end. */
@@ -65,7 +67,14 @@ export function Discover() {
   const current = all.find((library) => String(library.category_id) === searchLibrary(search));
   const hidden = searchHidden(search);
   if (libraries.isLoading) return <p className="p-6 text-sm text-ink-muted">{t("discover.loading")}</p>;
-  if (all.length === 0) return <EmptyState title={t("discover.nothing")} hint={t("discover.nothingHint")} />;
+  if (all.length === 0) {
+    return (
+      <div className="flex h-full flex-col">
+        <div className="flex shrink-0 justify-center px-6 pt-5"><SearchBox variant="large" /></div>
+        <EmptyState title={t("discover.nothing")} hint={t("discover.nothingHint")} />
+      </div>
+    );
+  }
   const chip = (selected: boolean) => `rounded-md px-2 py-1 ${selected ? "bg-active text-active-ink" : "text-ink-muted hover:text-ink"}`;
   return (
     <div className="flex h-full flex-col">
@@ -95,7 +104,10 @@ export function Discover() {
       >
         {!hidden && <Filters libraries={all} library={current} search={search} change={change} />}
       </Toolbar>
-      {hidden ? <HiddenList /> : <Wall key={`${current?.category_id}:${search.list}`} libraries={all} library={current} search={search} />}
+      {hidden ? <HiddenList />
+        // Unfiltered, each list is its own row; a filter turns the page into one wall.
+        : !search.list && !search.q && !search.genre && !search.kind ? <Rows libraries={all} library={current} onAll={(list) => change({ list })} />
+        : <Wall key={`${current?.category_id}:${search.list}`} libraries={all} library={current} search={search} />}
     </div>
   );
 }
@@ -120,7 +132,10 @@ export function DiscoverHidden() {
 function HiddenList() {
   const hidden = useQuery({ queryKey: ["discover-dismissals"], queryFn: () => ok(api.GET("/discover/dismissals")) });
   const { restore, restoring, restoringItem } = useRecommendationDismissal();
-  if (hidden.data?.length === 0) return <EmptyState title={t("discover.noHidden")} hint={t("discover.noHiddenHint")} />;
+  // With recommendations switched off the server answers 404: nothing is hidden then.
+  const off = (hidden.error as { status?: number } | null)?.status === 404;
+  if (hidden.isError && !off) return <ReadFailed error={hidden.error} />;
+  if (off || hidden.data?.length === 0) return <EmptyState title={t("discover.noHidden")} hint={t("discover.noHiddenHint")} />;
   return (
     <ul className="flex-1 overflow-y-auto p-4 text-sm">
       {(hidden.data ?? []).map((item) => (
@@ -167,12 +182,85 @@ function Filters({ libraries, library, search, change }: { libraries: DiscoverLi
   );
 }
 
-function Wall({ libraries, library, search }: { libraries: DiscoverLibrary[]; library: DiscoverLibrary | undefined; search: DiscoverSearch }) {
+/** What a card does, shared by the rows and the wall: add, monitor, dismiss. */
+function useCardActions(libraries: DiscoverLibrary[]) {
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState<Recommendation>();
+  const { dismiss } = useRecommendationDismissal();
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["discover-recommendations"] });
+  const monitor = useMutation({
+    mutationFn: (workId: number) => ok(api.POST("/works/{id}/monitor", { params: { path: { id: workId } }, body: { monitored: true } })),
+    onSuccess: () => {
+      refresh();
+      void queryClient.invalidateQueries({ queryKey: ["discover-dashboard"] });
+    },
+  });
+  const card = (item: Recommendation) => {
+    const own = libraries.find((entry) => entry.category_id === item.category_id);
+    return (
+      <RecommendationCard
+        key={item.id}
+        item={item}
+        libraryName={own?.name ?? ""}
+        canAdd={own?.can_add ?? false}
+        requestOnly={own?.request_only}
+        onAdd={() => setAdding(item)}
+        onMonitor={() => item.library_id && monitor.mutate(item.library_id)}
+        onDismiss={() => dismiss(item)}
+      />
+    );
+  };
+  const dialog = adding && (
+    <AddToLibrary
+      candidate={{ provider: adding.provider, external_id: adding.external_id, title: adding.title, poster_url: adding.poster_url, year: adding.year, kind: adding.kind }}
+      categoryId={String(adding.category_id)}
+      onDone={() => {
+        setAdding(undefined);
+        refresh();
+      }}
+    />
+  );
+  return { card, dialog };
+}
+
+function Rows({ libraries, library, onAll }: { libraries: DiscoverLibrary[]; library: DiscoverLibrary | undefined; onAll: (list: string) => void }) {
+  const actions = useCardActions(libraries);
+  const types = [...new Set((library ? [library] : libraries).flatMap((entry) => entry.types))];
+  const rows = useQueries({
+    queries: types.map((type) => ({
+      queryKey: ["discover-recommendations", "row", library?.category_id, type],
+      queryFn: () => ok(api.GET("/discover/recommendations", { params: { query: { category_id: library?.category_id, type: type as never, limit: ROW_CARDS } } })),
+    })),
+  });
+  if (rows.every((row) => !row.isPending && !row.data?.items.length)) return <EmptyState title={t("discover.empty")} hint={t("discover.emptyHint")} />;
+  return (
+    <div className="page-body flex flex-1 flex-col gap-5 overflow-y-auto">
+      {types.map((type, index) => {
+        const items = rows[index]?.data?.items ?? [];
+        if (items.length === 0) return null;
+        const name = t(LISTS[type] ?? "discover.list.trending");
+        return (
+          <section key={type} aria-label={name} className="flex flex-col gap-2">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-sm font-semibold">{name}</h2>
+              <button type="button" onClick={() => onAll(type)} className="text-xs text-accent hover:underline">{t("discover.seeAll")}</button>
+            </div>
+            <ul className="flex gap-4 overflow-x-auto pb-2">
+              {items.map((item) => <li key={item.id} className="flex w-40 shrink-0 flex-col">{actions.card(item)}</li>)}
+            </ul>
+          </section>
+        );
+      })}
+      {actions.dialog}
+    </div>
+  );
+}
+
+function Wall({ libraries, library, search }: { libraries: DiscoverLibrary[]; library: DiscoverLibrary | undefined; search: DiscoverSearch }) {
+  const queryClient = useQueryClient();
+  const actions = useCardActions(libraries);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
-  const { dismiss } = useRecommendationDismissal();
   const pages = useInfiniteQuery({
     queryKey: ["discover-recommendations", library?.category_id, search.list, search.kind, search.genre, search.q],
     initialPageParam: undefined as string | undefined,
@@ -183,13 +271,6 @@ function Wall({ libraries, library, search }: { libraries: DiscoverLibrary[]; li
     getNextPageParam: (last) => last.next_cursor,
   });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["discover-recommendations"] });
-  const monitor = useMutation({
-    mutationFn: (workId: number) => ok(api.POST("/works/{id}/monitor", { params: { path: { id: workId } }, body: { monitored: true } })),
-    onSuccess: () => {
-      refresh();
-      void queryClient.invalidateQueries({ queryKey: ["discover-dashboard"] });
-    },
-  });
   // The next page past what a refresh kept comes from the provider; only one library's feeds can be read further.
   const more = useMutation({
     meta: { handlesErrors: true },
@@ -241,21 +322,7 @@ function Wall({ libraries, library, search }: { libraries: DiscoverLibrary[]; li
             className="absolute top-0 left-0 grid w-full gap-4 pb-4"
             style={{ transform: `translateY(${row.start}px)`, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
           >
-            {items.slice(row.index * columns, (row.index + 1) * columns).map((item) => {
-              const own = libraries.find((entry) => entry.category_id === item.category_id);
-              return (
-                <RecommendationCard
-                  key={item.id}
-                  item={item}
-                  libraryName={own?.name ?? ""}
-                  canAdd={own?.can_add ?? false}
-                  requestOnly={own?.request_only}
-                  onAdd={() => setAdding(item)}
-                  onMonitor={() => item.library_id && monitor.mutate(item.library_id)}
-                  onDismiss={() => dismiss(item)}
-                />
-              );
-            })}
+            {items.slice(row.index * columns, (row.index + 1) * columns).map(actions.card)}
           </li>
         ))}
       </ul>
@@ -271,16 +338,7 @@ function Wall({ libraries, library, search }: { libraries: DiscoverLibrary[]; li
           {more.isError && <Failed error={more.error}>{t("discover.moreFailed")}</Failed>}
         </div>
       )}
-      {adding && (
-        <AddToLibrary
-          candidate={{ provider: adding.provider, external_id: adding.external_id, title: adding.title, poster_url: adding.poster_url, year: adding.year, kind: adding.kind }}
-          categoryId={String(adding.category_id)}
-          onDone={() => {
-            setAdding(undefined);
-            refresh();
-          }}
-        />
-      )}
+      {actions.dialog}
     </div>
   );
 }

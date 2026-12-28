@@ -53,6 +53,7 @@ export function Requests() {
   const waiting = items.filter((entry) => entry.state === "PENDING");
 
   return (
+    <div className="page-body">
     <Card
       title={t("providerDefs.testRequests")}
       help={
@@ -141,5 +142,6 @@ export function Requests() {
         <p className="text-xs text-danger">{((approve.error ?? decline.error) as { detail?: string }).detail ?? t("requests.thatCouldNotBeDecided")}</p>
       )}
     </Card>
+    </div>
   );
 }

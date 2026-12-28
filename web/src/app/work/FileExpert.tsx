@@ -80,15 +80,15 @@ export function ExpertFileInfo({ mediaObjectId, expert, categoryId }: { mediaObj
 }
 
 /** The conversion state of one file, asked for only where there can be one: a page lists many files, each its own request. */
-function useTranscodeItem(mediaObjectId: number, categoryId: string | undefined) {
+function useTranscodeItem(mediaObjectId: number | undefined, categoryId: string | undefined) {
   const administrator = useIsAdministrator();
   const summary = useQuery({ queryKey: ["transcode-summary"], enabled: administrator, retry: false, queryFn: () => ok(api.GET("/transcode/summary")) });
   const library = summary.data?.libraries.find((one) => String(one.category_id) === categoryId && (one.kind === "video" || one.kind === "audio"));
   const item = useQuery({
     queryKey: ["transcode-item", mediaObjectId],
-    enabled: summary.data !== undefined && (library !== undefined || summary.data.counts.done > 0),
+    enabled: mediaObjectId !== undefined && summary.data !== undefined && (library !== undefined || summary.data.counts.done > 0),
     retry: false,
-    queryFn: () => ok(api.GET("/transcode/items/{media_object_id}", { params: { path: { media_object_id: mediaObjectId } } })),
+    queryFn: () => ok(api.GET("/transcode/items/{media_object_id}", { params: { path: { media_object_id: mediaObjectId! } } })),
   });
   return { library, item };
 }
@@ -153,40 +153,31 @@ function TranscodeVerdict({ item, judged }: { item: components["schemas"]["Trans
 
 /** "Transcode now" under a file of a library with an audio or video target: converts it ahead of the queue, even when it already matches.
  *  Administrators only: others get a refusal, which shows nothing. */
-function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: number; categoryId: string | undefined }) {
+/** Converting one file: whether this library offers it, why it cannot run, the question before it, and what came of it. */
+export function useTranscodeAction(mediaObjectId: number | undefined, categoryId: string | undefined) {
   const { ask, dialog } = useConfirm();
   const queryClient = useQueryClient();
   const { library, item } = useTranscodeItem(mediaObjectId, categoryId);
   // An item that says its library folder is read-only cannot be converted.
   const readOnly = item.data?.waiting === "read_only";
   const run = useMutation({
-    mutationFn: () => ok(api.POST("/transcode/items/{media_object_id}/run", { params: { path: { media_object_id: mediaObjectId } } })),
+    mutationFn: () => ok(api.POST("/transcode/items/{media_object_id}/run", { params: { path: { media_object_id: mediaObjectId! } } })),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["transcode-item", mediaObjectId] });
       void queryClient.invalidateQueries({ queryKey: ["transcode-summary"] });
     },
   });
-  if (!library) return null;
-  return (
-    <span className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-      {dialog}
-      <Button
-        disabled={run.isPending || run.isSuccess || readOnly}
-        title={readOnly ? t("transcode.now.readOnly") : undefined}
-        onClick={() =>
-          ask({
-            title: t("transcode.now.title"),
-            consequence: t("transcode.now.consequence", { library: library.name }),
-            confirmLabel: t("transcode.now.confirm"),
-            danger: false,
-            run: () => run.mutate(),
-          })
-        }
-      >
-        {t("transcode.now.button")}
-      </Button>
-      <TranscodeVerdict item={item.data} judged={!item.isError} />
-      {readOnly && <span>{t("transcode.now.readOnly")}</span>}
+  const start = () =>
+    library &&
+    ask({
+      title: t("transcode.now.title"),
+      consequence: t("transcode.now.consequence", { library: library.name }),
+      confirmLabel: t("transcode.now.confirm"),
+      danger: false,
+      run: () => run.mutate(),
+    });
+  const outcome = (
+    <>
       {run.isSuccess && (
         <span>
           {t("transcode.now.started")}{" "}
@@ -196,6 +187,48 @@ function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: number; ca
         </span>
       )}
       {run.isError && <span className="text-danger">{problemText(run.error)}</span>}
+    </>
+  );
+  return {
+    offered: library !== undefined && mediaObjectId !== undefined,
+    blocked: readOnly ? t("transcode.now.readOnly") : undefined,
+    busy: run.isPending || run.isSuccess,
+    item,
+    start,
+    dialog,
+    outcome,
+  };
+}
+
+/** A file's conversion state inside a one-line row: what was done to it, or that it is out of its library's target. */
+export function TranscodeBadge({ mediaObjectId, categoryId }: { mediaObjectId: number; categoryId: string | undefined }) {
+  const { item } = useTranscodeItem(mediaObjectId, categoryId);
+  const data = item.data;
+  const needed = data !== undefined && ["needed", "running", "failed", "blocked"].includes(data.state);
+  return (
+    <>
+      <TranscodedLine mediaObjectId={mediaObjectId} categoryId={categoryId} />
+      {needed && (
+        <span title={data.reasons.map(reasonText).join("; ")}>
+          <Chip tone="warn">{t("transcode.now.verdict.needed")}</Chip>
+        </span>
+      )}
+    </>
+  );
+}
+
+function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: number; categoryId: string | undefined }) {
+  const transcode = useTranscodeAction(mediaObjectId, categoryId);
+  if (!transcode.offered) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+      {transcode.dialog}
+      <Button disabled={transcode.busy || transcode.blocked !== undefined} title={transcode.blocked} onClick={transcode.start}>
+        {t("transcode.now.button")}
+      </Button>
+      <TranscodeVerdict item={transcode.item.data} judged={!transcode.item.isError} />
+      {transcode.blocked && <span>{transcode.blocked}</span>}
+      {transcode.outcome}
     </span>
   );
 }
