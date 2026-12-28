@@ -364,3 +364,8 @@ html[data-motion="off"] *::after {
     transition: none !important;
   }
 }
+
+/* The body of a page starts where its title does. */
+@utility page-body {
+  padding: 1rem 1.5rem;
+}

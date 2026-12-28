@@ -133,7 +133,7 @@ export function SchedulerPage() {
 
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-/** What ran when: the last seven days hour by hour, white when idle, green to red by the run time of the hour's jobs. */
+/** What ran when: the last seven days hour by hour, raised when idle, green to red by the run time of the hour's jobs. */
 function useTaskHistory() {
   return useQuery({
     queryKey: ["task-history"],
@@ -233,7 +233,7 @@ function Heatmap() {
                       className="h-5 w-6 rounded-sm border border-border-subtle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
                       title={describe(slot)}
                       // An outline is drawn inside the box without moving it, so the grid keeps its size and lines.
-                      style={{ background: heatColor(runtimes[slot]!, busiest, green), ...(slot === current ? { outline: "2px solid #000", outlineOffset: "-2px" } : {}) }}
+                      style={{ background: heatColor(runtimes[slot]!, busiest, green), ...(slot === current ? { outline: "2px solid var(--color-ink)", outlineOffset: "-2px" } : {}) }}
                     />
                   );
                 })}
@@ -246,7 +246,7 @@ function Heatmap() {
         {active === null ? t("scheduler.hoverOrFocusAnHour") : describe(active)}
       </p>
       <div className="flex items-center gap-2 text-xs text-ink-muted" role="group" aria-label={t("scheduler.legend")}>
-        <span className="size-3 rounded-sm border border-border-subtle bg-white" aria-hidden />
+        <span className="size-3 rounded-sm border border-border-subtle bg-raised" aria-hidden />
         <span>{t("scheduler.nothingRan")}</span>
         <span className="ml-2">{t("scheduler.light")}</span>
         <span

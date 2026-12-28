@@ -38,7 +38,7 @@ export function PageHeader({
       <div className="min-w-[12rem] flex-1">
         <h1 className="text-[1.375rem] leading-tight font-bold tracking-tight">
           {place && <span className="font-medium text-ink-muted">{place} / </span>}
-          {title}
+          {(slot && head.title) || title}
         </h1>
         {subtitle && <div className="text-sm text-ink-muted">{subtitle}</div>}
       </div>

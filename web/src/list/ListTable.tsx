@@ -51,7 +51,7 @@ export function ListTable<T>({
     <div className="flex h-full flex-col">
       <div
         role="row"
-        className="grid shrink-0 gap-3 border-b border-border-subtle bg-surface px-3 py-2
+        className="grid shrink-0 gap-3 border-b border-border-subtle bg-surface px-6 py-2
                    text-xs font-medium text-ink-muted"
         style={{ gridTemplateColumns: `2rem ${template}` }}
       >
@@ -106,7 +106,7 @@ export function ListTable<T>({
                 aria-selected={selected}
                 onClick={(event) => list.toggle(id, event.shiftKey)}
                 className={`absolute inset-x-0 grid cursor-default items-center gap-3 border-b focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent
-                            border-border-subtle/60 px-3 text-sm
+                            border-border-subtle/60 px-6 text-sm
                             ${selected ? "bg-accent/10" : "hover:bg-surface"}`}
                 style={{
                   height: virtual.size,
@@ -138,7 +138,7 @@ export function ListTable<T>({
 function LoadingRow({ virtual }: { virtual: { size: number; start: number } }) {
   return (
     <div
-      className="absolute inset-x-0 px-3 text-sm text-ink-muted"
+      className="absolute inset-x-0 px-6 text-sm text-ink-muted"
       style={{ height: virtual.size, transform: `translateY(${virtual.start}px)` }}
     >
       {t("listTable.loadingMore")}

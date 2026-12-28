@@ -48,7 +48,7 @@ export function greenLimit(runtimes: readonly number[]): number {
 
 /** Nothing running is white; up to the green limit stays green, then it turns yellow to red at the busiest slot. */
 export function heatColor(runtimeMs: number, busiestMs: number, greenMs: number = GREEN_BELOW_MS): string {
-  if (runtimeMs <= 0) return "#ffffff";
+  if (runtimeMs <= 0) return "var(--color-raised)";
   if (runtimeMs <= greenMs || busiestMs <= greenMs) return "hsl(120 75% 50%)";
   const share = Math.min(1, (runtimeMs - greenMs) / (busiestMs - greenMs));
   return `hsl(${Math.round(120 * (1 - share))} 75% 50%)`;

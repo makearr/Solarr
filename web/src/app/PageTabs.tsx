@@ -19,13 +19,24 @@ export function PageFrame({ children }: { children: ReactNode }) {
   const { categoryId } = useParams({ strict: false }) as { categoryId?: string };
   const { libraryId } = useLibraryKinds(categoryId ?? "");
   const crumb = useLibraryTree().data?.find((entry) => String(entry.id) === libraryId)?.name;
-  const head = useMemo(() => ({ slot, crumb }), [slot, crumb]);
+  const title = useTabTitle(categoryId);
+  const head = useMemo(() => ({ slot, crumb, title }), [slot, crumb, title]);
   return (
     <PageHeadContext value={head}>
       <PageTabs setSlot={setSlot} />
       <SettingsMenu categoryId={categoryId}>{children}</SettingsMenu>
     </PageHeadContext>
   );
+}
+
+/** On the page of an entry's tab, the tab's name; pages below a tab keep their own. */
+function useTabTitle(categoryId: string | undefined): string | undefined {
+  const viewer = useViewer();
+  const location = useRouterState({ select: (state) => state.location });
+  const entry = categoryId ? undefined : sectionAt(location.pathname);
+  const tab = entry && activeTab(visibleTabs(entry.tabs, viewer), { path: location.pathname, search: location.search as Record<string, unknown> });
+  if (!entry || !tab || tab.path !== location.pathname) return undefined;
+  return tab.whole ? entry.label : tab.label;
 }
 
 /** A library's settings pages in a menu beside them, a row above them on narrow screens. */
@@ -82,6 +93,7 @@ function useRemember(key: string | undefined, tab: NavPage | undefined) {
 }
 
 function EntryTabs({ viewer, setSlot }: { viewer: Viewer; setSlot: (slot: HTMLElement | null) => void }) {
+  const { title } = useContext(PageHeadContext);
   const location = useRouterState({ select: (state) => state.location });
   const entry = sectionAt(location.pathname);
   const tabs = entry ? visibleTabs(entry.tabs, viewer) : [];
@@ -91,7 +103,7 @@ function EntryTabs({ viewer, setSlot }: { viewer: Viewer; setSlot: (slot: HTMLEl
   const items = tabs.map((tab) => ({ key: tab.label, label: tab.label, to: tab.path, search: tab.search, active: tab === active }));
   return (
     <>
-      <Heading setSlot={setSlot} name={entry.label} />
+      <Heading setSlot={setSlot} name={title ?? entry.label} />
       {entry.key === "review" ? <ReviewTabs viewer={viewer} label={entry.label} items={items} /> : <TabRow label={entry.label} items={items} />}
     </>
   );

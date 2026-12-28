@@ -21,6 +21,8 @@ export interface NavPage {
   /** Only an administrator may open it. */
   readonly administrator?: boolean;
   readonly when?: Condition;
+  /** The tab showing all of its entry, so the page keeps the entry's name. */
+  readonly whole?: boolean;
 }
 
 /** A sidebar entry and the tabs of the page it opens. */
@@ -44,6 +46,7 @@ export interface NavGroup {
 
 const page = (label: string, path: string, more: Partial<NavPage> = {}): NavPage => ({ label, path, tier: "normal", ...more });
 const admin = { administrator: true } as const;
+const whole = { whole: true } as const;
 const advanced = { tier: "advanced" } as const;
 const expert = { tier: "expert" } as const;
 
@@ -81,7 +84,7 @@ export const NAVIGATION: readonly NavGroup[] = [
       {
         key: "wanted", label: t("nav.wanted"), icon: ListChecks, path: "/wanted", tier: "normal", badge: "wanted",
         tabs: [
-          page(t("providerDefs.filter.all"), "/wanted"),
+          page(t("providerDefs.filter.all"), "/wanted", whole),
           page(t("nav.missing"), "/wanted/missing"),
           page(t("nav.upgrades"), "/wanted/upgrades"),
           page(t("nav.subtitles"), "/wanted/subtitles"),
@@ -91,7 +94,7 @@ export const NAVIGATION: readonly NavGroup[] = [
       {
         key: "review", label: t("nav.review"), icon: Inbox, path: "/review", tier: "normal", badge: "review",
         tabs: [
-          page(t("providerDefs.filter.all"), "/review"),
+          page(t("providerDefs.filter.all"), "/review", whole),
           page(t("files.tab.unidentified"), "/review/unidentified"),
           page(t("files.tab.duplicates"), "/review/duplicates", advanced),
           page(t("nav.wrongLibrary"), "/review/wrong-library"),
@@ -137,7 +140,7 @@ export const NAVIGATION: readonly NavGroup[] = [
       {
         key: "connections", label: t("nav.connections"), icon: Plug, path: "/connections", tier: "normal", administrator: true,
         tabs: [
-          page(t("providerDefs.filter.all"), "/connections", admin),
+          page(t("providerDefs.filter.all"), "/connections", { ...admin, ...whole }),
           page(t("sections.downloadClients"), "/connections/downloaders", admin),
           page(t("sections.indexers"), "/connections/indexers", admin),
           page(t("sections.arrApps"), "/connections/arr", admin),
@@ -151,7 +154,7 @@ export const NAVIGATION: readonly NavGroup[] = [
       {
         key: "statistics", label: t("nav.statistics"), icon: Activity, path: "/statistics", tier: "normal", administrator: true,
         tabs: STATISTICS_PAGES.map((tab) =>
-          page(t(`systemStatistics.tab.${tab}`), "/statistics", { ...admin, ...(tab === "overview" ? {} : { search: { tab } }) }),
+          page(t(`systemStatistics.tab.${tab}`), "/statistics", { ...admin, ...(tab === "overview" ? whole : { search: { tab } }) }),
         ),
       },
       {

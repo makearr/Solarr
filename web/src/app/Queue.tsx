@@ -31,7 +31,7 @@ export function Queue() {
     <div className="flex h-full flex-col overflow-y-auto">
       {/* The section tab already names the page on screen. */}
       <h1 className="sr-only">{t("transcode.tab.queue")}</h1>
-      <div className="flex flex-col gap-4 p-4">
+      <div className="page-body flex flex-col gap-4">
         {queue.isLoading && <Message>{t("unidentified.loadingTheQueue")}</Message>}
         {queue.error !== null && <Message>{t("unidentified.theQueueCouldNot")}</Message>}
         {queue.data && (

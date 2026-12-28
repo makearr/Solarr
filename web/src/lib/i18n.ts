@@ -1480,6 +1480,7 @@ const catalogue = {
   "indexers.noneYetProwlarrS": "None yet. Prowlarr's can be synced from its connection.",
   "indexers.useItDirectly": "Use it directly",
   "libraryHealth.libraryHealthCouldNot": "Library health could not be read.",
+  "libraryHealth.fullList": "Full list",
   "libraryHealth.unprobedFiles": "Unprobed files",
   "libraryHealth.everyFileHasMeasured": "Every file has measured attributes.",
   "libraryHealth.unmatchedFiles": "Unmatched files",

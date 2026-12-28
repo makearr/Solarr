@@ -61,7 +61,7 @@ export function SubtitlesWanted() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 flex-col gap-2 border-b border-border-subtle px-4 py-2">
+      <div className="flex shrink-0 flex-col gap-2 border-b border-border-subtle px-6 py-2">
         <PageHeader title={t("nav.wanted")} subtitle={t("subtitlesWanted.subtitle")} />
         {languages.size > 0 && (
           <div role="group" aria-label={t("subtitlesWanted.language")} className="flex gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none]">
@@ -78,7 +78,7 @@ export function SubtitlesWanted() {
         {lacking.length > 1 && <LibraryChips libraries={lacking} value={search.library} onChange={(library) => set({ library })} />}
       </div>
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-        {pages.isError && <div className="p-4"><ReadFailed error={pages.error} /></div>}
+        {pages.isError && <div className="page-body"><ReadFailed error={pages.error} /></div>}
         {pages.isSuccess && !pages.hasNextPage && rows.length === 0 && (
           <div className="p-6">
             <EmptyState
@@ -93,7 +93,7 @@ export function SubtitlesWanted() {
             const item = rows[row.index];
             if (!item) return null;
             return (
-              <li key={item.media_object_id} className="absolute inset-x-0 flex items-center gap-3 border-b border-border-subtle/60 px-4 text-sm" style={{ height: row.size, transform: `translateY(${row.start}px)` }}>
+              <li key={item.media_object_id} className="absolute inset-x-0 flex items-center gap-3 border-b border-border-subtle/60 px-6 text-sm" style={{ height: row.size, transform: `translateY(${row.start}px)` }}>
                 <span className="min-w-0 flex-1">
                   <Link to="/works/$id" params={{ id: String(item.work_id) }} className="block truncate font-medium hover:text-accent">{item.title}</Link>
                   <span className="block truncate text-xs text-ink-muted">{item.path}</span>

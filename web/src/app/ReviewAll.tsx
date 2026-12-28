@@ -195,7 +195,7 @@ export function ReviewAll() {
   const loading = unidentified.isPending || defects.isPending;
 
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className="page-body flex flex-col gap-3">
       {!loading && shown.length === 0 && <EmptyState icon={<CheckCircle2 aria-hidden className="size-6" />} title={t("reviewAll.nothing")} />}
       {shown.map((section) => (
         <section key={section.path} className="rounded-lg border border-border-subtle bg-surface">

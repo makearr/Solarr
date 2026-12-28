@@ -60,7 +60,7 @@ export function GlobalWanted() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 flex-col gap-2 border-b border-border-subtle px-4 py-2">
+      <div className="flex shrink-0 flex-col gap-2 border-b border-border-subtle px-6 py-2">
         <PageHeader title={t("nav.wanted")} subtitle={t("globalWanted.subtitle")} />
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <LibraryChips libraries={listed} value={libraryId} onChange={(library) => set({ library })} />
@@ -77,7 +77,7 @@ export function GlobalWanted() {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {tab === "incomplete" ? (
-          <div className="flex flex-col gap-6 p-4">
+          <div className="page-body flex flex-col gap-6">
             {incomplete.map((member) => (
               <div key={member.id} className="flex flex-col gap-2">
                 {incomplete.length > 1 && <h2 className="text-base font-medium">{member.name}</h2>}

@@ -113,10 +113,10 @@ export function ConnectionsAll() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="shrink-0 px-4 py-2">
+      <div className="shrink-0 px-6 py-2">
         <PageHeader title={t("nav.connections")} actions={<AddConnection groups={groups} />} />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto page-body">
         {!loading && filled.length === 0 && <p className="text-sm text-ink-muted">{t("connections.none")}</p>}
         {filled.map((group) => (
           <section key={group.key} className="flex flex-col gap-2">

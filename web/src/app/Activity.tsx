@@ -72,7 +72,7 @@ export function Activity({ embedded = false }: { embedded?: boolean }) {
   const Header = embedded ? SectionHeader : PageHeader;
   return (
     <div className={embedded ? "flex h-[28rem] shrink-0 flex-col rounded-lg border border-border-subtle" : "flex h-full flex-col"}>
-      <div className="shrink-0 border-b border-border-subtle px-4 py-2">
+      <div className="shrink-0 border-b border-border-subtle px-6 py-2">
         <Header
           title={t("activity.jobs")}
           facts={

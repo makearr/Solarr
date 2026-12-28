@@ -86,7 +86,7 @@ export function TagChanges() {
     : [];
 
   return (
-    <div className="flex flex-col gap-3 p-3">
+    <div className="page-body flex flex-col gap-3">
       <SafeModeBanner />
       <p className="text-xs text-ink-muted">{t("tagChanges.intro")}</p>
       {week && <p className="text-sm">{t("tagChanges.week", { count: week.week_fields, files: week.week_files })}</p>}

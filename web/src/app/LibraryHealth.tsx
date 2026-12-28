@@ -7,6 +7,8 @@ import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 import { formatBytes } from "@/lib/format";
 import { healthMessage } from "@/lib/healthMessage";
+import { useLibraries } from "@/lib/resources";
+import { Card } from "@/ui/Card";
 import { ReadFailed } from "@/ui/Failed";
 import { CheckCircle2, TriangleAlert, XCircle } from "lucide-react";
 
@@ -16,6 +18,9 @@ type RootNearReserve = components["schemas"]["RootNearReserve"];
 type BlockedPresent = components["schemas"]["BlockedPresent"];
 type CategoryOfflineFiles = components["schemas"]["CategoryOfflineFiles"];
 
+/** How many entries a card lists before its full page. */
+const SHOWN = 5;
+
 /** Todo 4.8: probe coverage, unmatched files, incomplete works, roots near
  *  their own reserve, and blocked hashes still sitting in the library
  *  (ADR-53, Invariant 83 -- "reported, never touched", so nothing here
@@ -24,6 +29,7 @@ type CategoryOfflineFiles = components["schemas"]["CategoryOfflineFiles"];
  *  figure a link" means a concrete instance, not that this page replaces
  *  the identification queue or the blocklist screens. */
 export function LibraryHealth() {
+  const libraries = useLibraries();
   const health = useQuery({
     queryKey: ["library-health"],
     queryFn: () => ok(api.GET("/library/health")),
@@ -34,6 +40,7 @@ export function LibraryHealth() {
     return <Placeholder>{t("libraryHealth.libraryHealthCouldNot")}</Placeholder>;
   }
   const report = health.data;
+  const incompleteAt = libraries.data?.some((library) => library.media_type === "music") ? "/wanted/incomplete" : "/wanted";
 
   return (
     <div className="h-full overflow-y-auto">
@@ -41,35 +48,32 @@ export function LibraryHealth() {
         <PageHeader title={t("nav.status")} />
         <HealthChecks />
         <p className="max-w-[70ch] text-xs text-ink-muted">{t("libraryHealth.aBlockedHashFoundHereWas")}</p>
-        <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))]">
-
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr))]">
         <Section title={t("libraryHealth.unprobedFiles")} count={report.unprobed_count}>
           {report.unprobed_count === 0 ? (
             <Note>{t("libraryHealth.everyFileHasMeasured")}</Note>
           ) : (
-            <FileList files={report.unprobed_files} />
+            <FileList files={report.unprobed_files.slice(0, SHOWN)} />
           )}
         </Section>
 
-        <Section title={t("libraryHealth.unmatchedFiles")} count={report.unmatched_count}>
+        <Section title={t("libraryHealth.unmatchedFiles")} count={report.unmatched_count} to="/review/unidentified">
           {report.unmatched_count === 0 ? (
             <Note>{t("libraryHealth.nothingIsWaitingFor")}</Note>
           ) : (
-            <Link to="/review/unidentified" className="text-xs text-accent underline underline-offset-2">
-              {t("libraryHealth.reviewInTheIdentificationQueue")}
-            </Link>
+            <UnmatchedList />
           )}
         </Section>
 
-        <Section title={t("libraryHealth.incompleteWorks")} count={report.incomplete_count}>
+        <Section title={t("libraryHealth.incompleteWorks")} count={report.incomplete_count} to={incompleteAt}>
           {report.incomplete_count === 0 ? (
             <Note>{t("libraryHealth.everyMonitoredWorkHas")}</Note>
           ) : (
-            <IncompleteWorkList works={report.incomplete_works} />
+            <IncompleteWorkList works={report.incomplete_works.slice(0, SHOWN)} />
           )}
         </Section>
 
-        <Section title={t("libraryHealth.rootsNearReserve")} count={report.roots_near_reserve.length}>
+        <Section title={t("libraryHealth.rootsNearReserve")} count={report.roots_near_reserve.length} to="/storage">
           {report.roots_near_reserve.length === 0 ? (
             <Note>{t("libraryHealth.noRootIsClose")}</Note>
           ) : (
@@ -77,7 +81,7 @@ export function LibraryHealth() {
           )}
         </Section>
 
-        <Section title={t("libraryHealth.blockedHashesPresent")} count={report.blocked_present.length}>
+        <Section title={t("libraryHealth.blockedHashesPresent")} count={report.blocked_present.length} to="/settings/blocklists">
           {report.blocked_present.length === 0 ? (
             <Note>{t("libraryHealth.noBlockedHashWas")}</Note>
           ) : (
@@ -85,7 +89,7 @@ export function LibraryHealth() {
           )}
         </Section>
 
-        <Section title={t("libraryHealth.categoriesAffectedByAn")} count={report.categories_offline_files.length}>
+        <Section title={t("libraryHealth.categoriesAffectedByAn")} count={report.categories_offline_files.length} to="/storage">
           {report.categories_offline_files.length === 0 ? (
             <Note>{t("libraryHealth.noCategoryCurrentlyHas")}</Note>
           ) : (
@@ -123,9 +127,9 @@ function HealthChecks() {
 
 function FileList({ files }: { files: UnprobedFile[] }) {
   return (
-    <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface text-xs">
+    <ul className="divide-y divide-border-subtle text-xs">
       {files.map((file) => (
-        <li key={`${file.root_folder_id}:${file.rel_path}`} className="px-3 py-2">
+        <li key={`${file.root_folder_id}:${file.rel_path}`} className="py-2">
           <div className="truncate font-mono">{file.rel_path}</div>
           {file.ffprobe_output !== "" && (
             <details className="mt-1">
@@ -141,9 +145,9 @@ function FileList({ files }: { files: UnprobedFile[] }) {
 
 function IncompleteWorkList({ works }: { works: IncompleteWork[] }) {
   return (
-    <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface text-xs">
+    <ul className="divide-y divide-border-subtle text-xs">
       {works.map((work) => (
-        <li key={work.work_id} className="flex items-center gap-2 px-3 py-2">
+        <li key={work.work_id} className="flex items-center gap-2 py-2">
           <Link
             to="/works/$id"
             params={{ id: String(work.work_id) }}
@@ -162,9 +166,9 @@ function IncompleteWorkList({ works }: { works: IncompleteWork[] }) {
 
 function RootList({ roots }: { roots: RootNearReserve[] }) {
   return (
-    <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface text-xs">
+    <ul className="divide-y divide-border-subtle text-xs">
       {roots.map((root) => (
-        <li key={root.root_folder_id} className="flex items-center gap-2 px-3 py-2">
+        <li key={root.root_folder_id} className="flex items-center gap-2 py-2">
           <span className="truncate font-mono">{root.path}</span>
           <span className="ml-auto shrink-0 text-warn">
             {t("libraryHealth.freeReserve", { free_bytes: formatBytes(root.free_bytes), min_free_bytes: formatBytes(root.min_free_bytes) })}
@@ -177,9 +181,9 @@ function RootList({ roots }: { roots: RootNearReserve[] }) {
 
 function CategoryOfflineList({ categories }: { categories: CategoryOfflineFiles[] }) {
   return (
-    <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface text-xs">
+    <ul className="divide-y divide-border-subtle text-xs">
       {categories.map((category) => (
-        <li key={category.category_id} className="flex items-center gap-2 px-3 py-2">
+        <li key={category.category_id} className="flex items-center gap-2 py-2">
           <span className="truncate font-medium">{category.name}</span>
           <span className="ml-auto shrink-0 text-warn">
             {t("libraryHealth.ofFilesUnreachableRootOffline", { offline_files: category.offline_files.toLocaleString(), total_files: category.total_files.toLocaleString() })}
@@ -192,9 +196,9 @@ function CategoryOfflineList({ categories }: { categories: CategoryOfflineFiles[
 
 function BlockedList({ entries }: { entries: BlockedPresent[] }) {
   return (
-    <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface text-xs">
+    <ul className="divide-y divide-border-subtle text-xs">
       {entries.map((entry) => (
-        <li key={`${entry.blocked_content_id}:${entry.media_object_id}`} className="flex flex-col gap-0.5 px-3 py-2">
+        <li key={`${entry.blocked_content_id}:${entry.media_object_id}`} className="flex flex-col gap-0.5 py-2">
           <span className="flex items-center gap-2">
             <span className="font-medium">{entry.title || t("libraryHealth.untitled")}</span>
             <span className="ml-auto shrink-0 text-danger">{entry.reason}</span>
@@ -206,25 +210,27 @@ function BlockedList({ entries }: { entries: BlockedPresent[] }) {
   );
 }
 
-function Section({
-  title,
-  count,
-  children,
-}: {
-  title: string;
-  count: number;
-  children: React.ReactNode;
-}) {
+function Section({ title, count, to, children }: { title: string; count: number; to?: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="flex items-baseline gap-2 text-xs font-medium uppercase tracking-wide text-ink-muted">
-        {title}
-        <span className={`font-mono normal-case tracking-normal ${count > 0 ? "text-ink" : "text-ink-muted"}`}>
-          {count.toLocaleString()}
-        </span>
-      </h2>
+    <Card
+      title={<>{title}<span className={`font-mono font-normal ${count > 0 ? "text-ink" : "text-ink-muted"}`}>{count.toLocaleString()}</span></>}
+      aside={to && count > 0 && <Link to={to} className="text-accent hover:underline">{t("libraryHealth.fullList")}</Link>}
+    >
       {children}
-    </section>
+    </Card>
+  );
+}
+
+function UnmatchedList() {
+  const first = useQuery({ queryKey: ["unidentified", "health"], queryFn: () => ok(api.GET("/library/unidentified", { params: { query: { limit: SHOWN } } })) });
+  return (
+    <ul className="divide-y divide-border-subtle text-xs">
+      {(first.data?.items ?? []).map((file) => (
+        <li key={file.media_object_id} className="truncate py-2">
+          <Link to="/review/unidentified/$mediaObjectId" params={{ mediaObjectId: String(file.media_object_id) }} className="font-mono text-accent hover:underline">{file.rel_path}</Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

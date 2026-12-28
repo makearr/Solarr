@@ -2,8 +2,8 @@ import { expect, test } from "vitest";
 
 import { formatRuntime, greenLimit, heatColor, heatSlots, parseSortKey, slotOf, sortRunning, sortTasks, WEEK_HOURS } from "./schedulerLoad";
 
-test("heat colour: white when idle, green up to the limit, then yellow to red at the busiest slot", () => {
-  expect(heatColor(0, 300_000)).toBe("#ffffff");
+test("heat colour: raised when idle, green up to the limit, then yellow to red at the busiest slot", () => {
+  expect(heatColor(0, 300_000)).toBe("var(--color-raised)");
   expect(heatColor(59_000, 300_000)).toBe("hsl(120 75% 50%)");
   expect(heatColor(300_000, 300_000)).toBe("hsl(0 75% 50%)");
   expect(heatColor(180_000, 300_000)).toBe("hsl(60 75% 50%)");
