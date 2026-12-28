@@ -52,6 +52,11 @@ export function eventRows(event: Pick<Crossover, "members" | "missing" | "gaps">
   return rows.sort((a, b) => a.number - b.number);
 }
 
+/** How many of an event's parts are on disk: a member is an episode the library knows, with a file or without. */
+export function heldParts(event: Pick<Crossover, "members">): number {
+  return event.members.filter((member) => member.has_file).length;
+}
+
 /** "S01E05" for a part ref "s01:e05"; anything else as it is. */
 export function refLabel(ref: string): string {
   const match = /^s(\d+):e(\d+)$/.exec(ref);
@@ -112,7 +117,7 @@ export function CrossoverIndex({ categoryId, linkCategoryId }: { categoryId: str
             <Link to="/crossovers/$id" params={{ id: String(event.id) }} className="font-medium hover:underline">
               {event.name}
             </Link>
-            <p className="text-xs text-ink-muted">{t("crossover.parts", { count: event.members.length, of: event.total_parts })}</p>
+            <p className="text-xs text-ink-muted">{t("crossover.parts", { count: heldParts(event), of: event.total_parts })}</p>
             <MemberList event={event} categoryId={linkCategoryId} />
           </section>
             )}
@@ -281,7 +286,7 @@ export function CrossoverPage() {
       <div className="flex flex-col gap-4 px-4 py-6 sm:px-6">
         <PageHeader
           title={crossover.name}
-          subtitle={t("crossover.parts", { count: crossover.members.length, of: crossover.total_parts })}
+          subtitle={t("crossover.parts", { count: heldParts(crossover), of: crossover.total_parts })}
           actions={
             administrator && (
               <>

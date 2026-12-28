@@ -399,9 +399,11 @@ func (h *Hub) Status(node int64) Status {
 
 // Work is one errand a node holds, for the screens.
 type Work struct {
-	Kind        nodes.Kind
-	Group       nodes.Group
-	File        string
+	Kind  nodes.Kind
+	Group nodes.Group
+	File  string
+	// Lane is the queue a conversion runs in; empty for other work.
+	Lane        string
 	Done, Total int64
 }
 
@@ -411,7 +413,7 @@ func (h *Hub) Working(node int64) []Work {
 	defer h.mu.Unlock()
 	var out []Work
 	for _, a := range h.of(node) {
-		work := WorkOf(a.errand.Kind, a.errand.Group, a.call)
+		work := WorkOf(a.errand.Kind, a.errand.Group, a.errand.Lane, a.call)
 		work.Done, work.Total = a.done, a.total
 		out = append(out, work)
 	}
@@ -419,8 +421,8 @@ func (h *Hub) Working(node int64) []Work {
 }
 
 // WorkOf describes a call by the first file it reads.
-func WorkOf(kind nodes.Kind, group nodes.Group, call any) Work {
-	work := Work{Kind: kind, Group: group}
+func WorkOf(kind nodes.Kind, group nodes.Group, lane string, call any) Work {
+	work := Work{Kind: kind, Group: group, Lane: lane}
 	if refs, ok := call.(runner.Referring); ok && len(refs.Inputs()) > 0 {
 		work.File = refs.Inputs()[0].Rel
 	}

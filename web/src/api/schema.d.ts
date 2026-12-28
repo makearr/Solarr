@@ -9947,8 +9947,10 @@ export interface components {
              * @description Absent until the capacity job has run once for this root.
              */
             capacity_checked_at?: string;
-            /** @description Roots with the same id share one filesystem's space. Absent until the capacity job has run. Separate ZFS datasets of one pool have different ids yet share free space. */
+            /** @description Roots with the same id share one filesystem's space. Absent until the capacity job has run. Separate ZFS datasets of one pool have different ids yet share free space: see volume_id. */
             filesystem_id?: string;
+            /** @description Roots with the same id take their free space from one place (one filesystem, or datasets of one pool, or shares of one), so it counts once. Absent until the capacity job has run. */
+            volume_id?: string;
             categories?: components["schemas"]["RootFolderCategory"][];
             /**
              * @description ADR-51's own drain state machine.
@@ -11686,6 +11688,7 @@ export interface components {
         };
         NodeRegistration: {
             instance_id: string;
+            /** @description Empty for a machine without a name of its own; the instance then gives it one. */
             name: string;
             version: string;
             protocol: number;
@@ -11693,6 +11696,10 @@ export interface components {
             tools: {
                 [key: string]: string;
             };
+            /** @description Processor cores the node may use. */
+            cpu_cores?: number;
+            /** @description Conversions its graphics hardware encodes at once; 0 without a working encoder. */
+            gpu_engines?: number;
         };
         NodeEncoder: {
             engine: string;
@@ -11804,6 +11811,11 @@ export interface components {
             done: number;
             /** Format: int64 */
             total: number;
+            /**
+             * @description The queue a conversion runs in; absent for other work.
+             * @enum {string}
+             */
+            lane?: "cpu" | "gpu" | "audio" | "books";
         };
         NodePath: {
             /** Format: int64 */
@@ -11837,9 +11849,18 @@ export interface components {
             groups: {
                 [key: string]: boolean;
             };
+            /** @description Conversions at once per queue (cpu, gpu, audio), as in force. */
             lanes: {
                 [key: string]: number;
             };
+            /** @description The limits set by hand; a queue left out follows the hardware. Empty on this instance, whose limits are the transcode settings. */
+            lanes_manual: {
+                [key: string]: number;
+            };
+            /** @description Processor cores the node may use; 0 when it has not said. */
+            cpu_cores: number;
+            /** @description Conversions its graphics hardware encodes at once; 0 without a working encoder. */
+            gpu_engines: number;
             allow_transfer: boolean;
             version: string;
             engines: string[];
@@ -11858,6 +11879,7 @@ export interface components {
             offline_grace_seconds: number;
         };
         NodeUpdate: {
+            /** @description On this instance, its name towards other instances as well. */
             name?: string;
             priority?: number;
             priorities?: {
@@ -11867,6 +11889,7 @@ export interface components {
             groups?: {
                 [key: string]: boolean;
             };
+            /** @description Every limit set by hand; a queue left out follows the hardware. */
             lanes?: {
                 [key: string]: number;
             };
@@ -12562,6 +12585,8 @@ export interface components {
                 part?: components["schemas"]["MediaTerm"];
                 /** @description What a library of this kind calls a work when it differs from the type's (an adult film or JAV is a Movie, not a Scene). */
                 work?: components["schemas"]["MediaTerm"];
+                /** @description What a library of this kind calls an organisation when it differs from the type's (an anime's studio, not a network). */
+                organisation?: components["schemas"]["MediaTerm"];
                 /** @description Nothing is searched for or downloaded for a library of this kind: what it holds is only read from disk, so the interface offers no monitoring, search or target. */
                 unsearched?: boolean;
             }[];
@@ -17577,7 +17602,7 @@ export interface components {
             /** @description The instance runs in safe mode (safe_mode in config.yml, SOLARR_SAFE_MODE): transcoding, the automatic search, the RSS sync, the cutoff check and sending monitoring to an *Arr are off, whatever their settings say. Not changeable here. */
             readonly safe_mode?: boolean;
         };
-        /** @description Ceilings down the order cpu (video), gpu (video hardware), audio, books (comics and ebooks): a conversion counts against its own lane's limit and every later one, so each limit is at least the one before it. */
+        /** @description Conversions at once per queue, each with a limit of its own: cpu (video on the processor), gpu (video on graphics hardware), audio, books (comics and ebooks). */
         TranscodeLaneLimits: {
             cpu: number;
             gpu: number;

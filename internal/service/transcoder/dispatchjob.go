@@ -10,6 +10,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/platform/transcode"
 )
 
 // DispatchJobType keeps the analysis current and starts the next conversions.
@@ -143,17 +144,15 @@ const maxPickWindow = pickWindow * 64
 // pickPastBlocked reads the first window of candidates and, while that whole window is unusable (every file on a blocked
 // root or in a lane without a free slot), a window twice as large, so a blocked prefix never hides a runnable file behind it.
 func (s *Service) pickPastBlocked(ctx context.Context, state DispatchState, order library.TranscodeOrder, categoryID int64, kind string) ([]library.TranscodePick, error) {
-	anyFree := false
-	for _, count := range state.Free {
-		anyFree = anyFree || count > 0
-	}
+	anyFree := slices.ContainsFunc(LaneOrder, func(lane Lane) bool { return state.Free.Room(lane) > 0 })
 	for window := int64(pickWindow); ; window *= 2 {
 		picks, err := s.Items.Pick(ctx, order, categoryID, kind, window)
 		if err != nil {
 			return nil, err
 		}
+		s.withoutLostGPU(picks)
 		usable := slices.ContainsFunc(picks, func(pick library.TranscodePick) bool {
-			return state.Free[Lane(pick.Lane)] > 0 && !state.BlockedRoots[pick.RootFolderID] && !state.ReadOnlyRoots[pick.RootFolderID]
+			return state.Free.Room(Lane(pick.Lane)) > 0 && !state.BlockedRoots[pick.RootFolderID] && !state.ReadOnlyRoots[pick.RootFolderID]
 		})
 		if usable || !anyFree || int64(len(picks)) < window || window >= maxPickWindow {
 			return picks, nil
@@ -162,7 +161,7 @@ func (s *Service) pickPastBlocked(ctx context.Context, state DispatchState, orde
 }
 
 // dispatchState reads everything the choice of the next files depends on.
-func (s *Service) dispatchState(ctx context.Context, libraries []settings.TranscodeLibrary, free map[Lane]int) (DispatchState, error) {
+func (s *Service) dispatchState(ctx context.Context, libraries []settings.TranscodeLibrary, free Places) (DispatchState, error) {
 	state := DispatchState{
 		Enabled: true, Free: free, Health: map[string]Health{}, Running: map[string]int{}, LastRun: map[string]int64{}, BlockedRoots: s.rootsBlocked(), ReadOnlyRoots: s.readOnlyRoots(libraries),
 	}
@@ -206,11 +205,36 @@ func (s *Service) dispatchState(ctx context.Context, libraries []settings.Transc
 			if err != nil {
 				return state, err
 			}
+			s.withoutLostGPU(far)
 			queue.FarAway[kind] = candidatesOf(kind, far)
 		}
 		state.Libraries = append(state.Libraries, queue)
 	}
 	return state, nil
+}
+
+// withoutLostGPU moves files judged for a graphics encoder to the processor's lane once no such encoder works here: the
+// GPU lane then has no places, and they would wait for ever.
+func (s *Service) withoutLostGPU(picks []library.TranscodePick) {
+	if hasHardwareEncoder(s.Hardware) {
+		return
+	}
+	for index := range picks {
+		if Lane(picks[index].Lane) == LaneGPU {
+			picks[index].Lane = string(LaneCPU)
+		}
+	}
+}
+
+func hasHardwareEncoder(hardware Hardware) bool {
+	for _, codec := range []transcode.Codec{transcode.CodecH264, transcode.CodecHEVC, transcode.CodecAV1, transcode.CodecVP9} {
+		for _, engine := range []transcode.Accel{transcode.NVENC, transcode.QSV, transcode.VAAPI} {
+			if support, found := hardware.EncoderFor(engine, codec); found && support.Working {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // candidatesOf names each pick's lane: a comic is the comic lane's, whatever the item row stores.

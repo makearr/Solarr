@@ -2,12 +2,14 @@ package apiserver_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -15,6 +17,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/api/apiclient/gen"
 	"github.com/makearr/Solarr/internal/api/apiserver"
+	servergen "github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/auth"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -124,7 +127,9 @@ func newNodeMain(t *testing.T) *nodeMain {
 			},
 			Changed:    func(context.Context, int64, []string, bool) error { return nil },
 			Reschedule: func() {}, Tools: func() map[string]string { return map[string]string{} },
-			Engines: func() []string { return nil }, Local: func(int64) []hub.Work { return nil }, ReadOnly: func() bool { return false },
+			Machine: func() apiserver.NodeMachine {
+				return apiserver.NodeMachine{Engines: []string{"qsv"}, Cores: 8, GPUPlaces: 2, Lanes: map[string]int{"cpu": 1, "gpu": 2, "audio": 4, "books": 2}}
+			}, Local: func(int64) []hub.Work { return nil }, ReadOnly: func() bool { return false },
 		},
 	})
 	if err != nil {
@@ -176,6 +181,7 @@ func startNode(t *testing.T, tool runner.Tool, maxParallel int, mains ...*nodeMa
 	}
 	agent := nodeagent.New(nodeagent.Config{
 		ID: "node-under-test", Name: "helper", Version: "test", TempDir: t.TempDir(), MaxParallel: maxParallel,
+		Encoders: []nodeagent.Encoder{{Engine: "software", Codec: "hevc"}, {Engine: "nvenc", Codec: "hevc"}}, Cores: 8, EncodeEngines: 2,
 		Tools: map[string]string{}, Masters: masters, FS: fsx.NewOS(), Clock: wall, Logger: slog.New(slog.DiscardHandler),
 		Deps: func(mapping nodes.Mapping, _ func(int64) bool) runner.Deps {
 			return runner.Deps{Mapping: mapping, Tool: tool}
@@ -502,6 +508,75 @@ func TestUpdateNode_OnlyThisInstanceMayBeUnbounded(t *testing.T) {
 		_ = response.Body.Close()
 		if response.StatusCode != c.want {
 			t.Errorf("node %d limit %d: status %d, want %d", c.node, c.limit, response.StatusCode, c.want)
+		}
+	}
+}
+
+func patchNode(t *testing.T, main *nodeMain, key string, id int64, body string) servergen.Node {
+	t.Helper()
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPatch, fmt.Sprintf("%s/api/v1/nodes/%d", main.url, id), strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("X-Api-Key", key)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	var node servergen.Node
+	if err := json.NewDecoder(response.Body).Decode(&node); err != nil || response.StatusCode != http.StatusOK {
+		t.Fatalf("PATCH %s: %d %v", body, response.StatusCode, err)
+	}
+	return node
+}
+
+// Every node, this instance too, is renamed the same way, and its limits follow its hardware until a person sets one.
+func TestUpdateNode_NamesAndLimits(t *testing.T) {
+	main := newNodeMain(t)
+	if err := main.cache.EnsureIdentity(t.Context(), main.clock, "here", nil); err != nil {
+		t.Fatal(err)
+	}
+	stop := startNode(t, &nodeTool{}, 1, main)
+	defer stop()
+	remote := main.approve(t)
+	key, hash, err := auth.GenerateAPIKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := main.cache.CreateAPIKey(t.Context(), main.clock, settings.NewAPIKey{UserID: main.admin.ID, Name: "me", Hash: hash, Key: key}); err != nil {
+		t.Fatal(err)
+	}
+	builtin := main.cache.Snapshot().Nodes()[0].ID
+
+	here := patchNode(t, main, key.Reveal(), builtin, `{}`)
+	if here.Name != "Main" || here.CpuCores != 8 || here.GpuEngines != 2 || !reflect.DeepEqual(here.Lanes, map[string]int{"cpu": 1, "gpu": 2, "audio": 4}) {
+		t.Errorf("this instance = %+v", here)
+	}
+	if here = patchNode(t, main, key.Reveal(), builtin, `{"name":"Study"}`); here.Name != "Study" || main.cache.Snapshot().InstanceName() != "Study" {
+		t.Errorf("renamed = %q, instance %q", here.Name, main.cache.Snapshot().InstanceName())
+	}
+	node := patchNode(t, main, key.Reveal(), remote, `{"name":"Cellar"}`)
+	if node.Name != "Cellar" || node.CpuCores != 8 || node.GpuEngines != 2 || len(node.LanesManual) != 0 || !reflect.DeepEqual(node.Lanes, map[string]int{"cpu": 1, "gpu": 2, "audio": 4}) {
+		t.Errorf("node = %+v", node)
+	}
+	node = patchNode(t, main, key.Reveal(), remote, `{"lanes":{"gpu":1}}`)
+	if !reflect.DeepEqual(node.Lanes, map[string]int{"cpu": 1, "gpu": 1, "audio": 4}) || !reflect.DeepEqual(node.LanesManual, map[string]int{"gpu": 1}) {
+		t.Errorf("limits = %v, by hand %v", node.Lanes, node.LanesManual)
+	}
+}
+
+func TestNodeHardware_AMachineWithoutAGPUHasNoPlaceForOne(t *testing.T) {
+	software := []servergen.NodeEncoder{{Engine: "software", Codec: "hevc"}}
+	for name, c := range map[string]struct {
+		hardware apiserver.NodeHardware
+		want     map[string]int
+	}{
+		"no encoder":                 {apiserver.NodeHardware{Encoders: software, Cores: 32}, map[string]int{"cpu": 2, "gpu": 0, "audio": 16}},
+		"an encoder of unknown size": {apiserver.NodeHardware{Encoders: append(software, servergen.NodeEncoder{Engine: "vaapi"}), Cores: 4}, map[string]int{"cpu": 1, "gpu": 3, "audio": 2}},
+	} {
+		if got := c.hardware.Lanes(map[string]int{"gpu": 3}); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: lanes = %v, want %v", name, got, c.want)
 		}
 	}
 }

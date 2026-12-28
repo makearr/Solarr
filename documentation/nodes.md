@@ -32,9 +32,17 @@ it looks for each root folder at the same path, at every mount and two levels be
 further places in `SOLARR_NODE_PATHS`, or set the path by hand on the node's page. Where the machine also holds a copy of
 the library (a backup), the folder at the same path or with the most alike folder names is taken; when that does not
 tell them apart, none is, until you set the path. Give a GPU node the devices as for
-the instance (`container-runtime.md`) and set its conversion lanes, which start at zero. Every machine converts with what it has: a file that would take the GPU on one
+the instance (`container-runtime.md`) and turn on its *Converting* switch, which is off for a new node. Every machine converts with what it has: a file that would take the GPU on one
 takes the processor on a node without one, where that node has CPU places. An instance without a GPU uses a node's.
 
+- **Names.** This instance is called *Main* and a node *Worker 1*, *Worker 2* and so on, unless `SOLARR_NODE_NAME` or a
+  real host name says more (a container's own id does not). The pencil beside a name renames any of them; on this
+  instance that is also its name towards paired instances. The coloured badge says how it stands: online, paused,
+  unreachable, offline.
+- **Queues.** CPU video, GPU video and audio conversions wait in queues of their own, each with its own limit, so a busy
+  processor never holds up the graphics hardware. A node reports its processor cores and how many conversions its
+  graphics hardware encodes at once, and its limits follow from that (`reference/transcoding.md`) until you type a
+  number; empty the field to follow the hardware again. Without a working hardware encoder the GPU queue has no place.
 - **Size.** A node keeps no database and no web page. Waiting for work it takes 10-20 MB of memory and next to no processor time.
 - **Writing.** A node writes only where the root folder allows it, and only for the groups *converting* and *moving
   files*, both off for a new node. Turn *moving files* on only where the node reaches the library as reliably as the
@@ -46,7 +54,8 @@ takes the processor on a node without one, where that node has CPU places. An in
   temporary folder and sends the result back. It costs a full copy over the network each way.
 - **Side by side.** Reading tags, hashing, pictures and fingerprints run on every node's free slots at the same time
   as on the instance, which keeps reading as much as it does alone. A busy disk or the background limits of the
-  instance hold back only its own share. A node's *parallel tasks* setting is what it is given at once.
+  instance hold back only its own share. A node's *Other work at once* setting is how much of it is given at once; conversions have
+  the limits of their queues.
 - **Read only.** A root folder marked read only, and every folder while the instance is in read-only, observe or
   safe mode, is never written by a node either.
 - **Offline.** A node that loses the instance keeps working for the offline wait; after that its work is given to

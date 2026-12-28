@@ -87,8 +87,8 @@ type LibraryKind struct {
 	Key, Label, Help string
 	// Adult marks a kind of adult content.
 	Adult bool
-	// Part and Work are what the kind calls a part and a work when they differ from the type's; empty follows the type.
-	Part, Work MediaTerm
+	// Part, Work and Organisation are what the kind calls them when they differ from the type's; empty follows the type.
+	Part, Work, Organisation MediaTerm
 	// QualityProfiles name the profiles the library accepts, best first; one not found is left out.
 	QualityProfiles []string
 	// Language is the language profile it starts with, found by name or created; nil for none.
@@ -115,25 +115,27 @@ func (info MediaTypeInfo) kindOf(key string) (LibraryKind, bool) {
 }
 
 func kindViews(kinds []LibraryKind) *[]struct {
-	Adult      *bool          `json:"adult,omitempty"`
-	Help       *string        `json:"help,omitempty"`
-	Key        string         `json:"key"`
-	Label      string         `json:"label"`
-	Part       *gen.MediaTerm `json:"part,omitempty"`
-	Unsearched *bool          `json:"unsearched,omitempty"`
-	Work       *gen.MediaTerm `json:"work,omitempty"`
+	Adult        *bool          `json:"adult,omitempty"`
+	Help         *string        `json:"help,omitempty"`
+	Key          string         `json:"key"`
+	Label        string         `json:"label"`
+	Organisation *gen.MediaTerm `json:"organisation,omitempty"`
+	Part         *gen.MediaTerm `json:"part,omitempty"`
+	Unsearched   *bool          `json:"unsearched,omitempty"`
+	Work         *gen.MediaTerm `json:"work,omitempty"`
 } {
 	if len(kinds) == 0 {
 		return nil
 	}
 	views := make([]struct {
-		Adult      *bool          `json:"adult,omitempty"`
-		Help       *string        `json:"help,omitempty"`
-		Key        string         `json:"key"`
-		Label      string         `json:"label"`
-		Part       *gen.MediaTerm `json:"part,omitempty"`
-		Unsearched *bool          `json:"unsearched,omitempty"`
-		Work       *gen.MediaTerm `json:"work,omitempty"`
+		Adult        *bool          `json:"adult,omitempty"`
+		Help         *string        `json:"help,omitempty"`
+		Key          string         `json:"key"`
+		Label        string         `json:"label"`
+		Organisation *gen.MediaTerm `json:"organisation,omitempty"`
+		Part         *gen.MediaTerm `json:"part,omitempty"`
+		Unsearched   *bool          `json:"unsearched,omitempty"`
+		Work         *gen.MediaTerm `json:"work,omitempty"`
 	}, len(kinds))
 	for i, kind := range kinds {
 		views[i].Key, views[i].Label, views[i].Help = kind.Key, kind.Label, strPtr(kind.Help)
@@ -148,6 +150,9 @@ func kindViews(kinds []LibraryKind) *[]struct {
 		}
 		if kind.Work.One != "" {
 			views[i].Work = &gen.MediaTerm{One: kind.Work.One, Many: kind.Work.Many}
+		}
+		if kind.Organisation.One != "" {
+			views[i].Organisation = &gen.MediaTerm{One: kind.Organisation.One, Many: kind.Organisation.Many}
 		}
 	}
 	return &views

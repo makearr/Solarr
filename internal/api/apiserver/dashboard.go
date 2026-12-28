@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"sync"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
@@ -43,9 +42,17 @@ func (s *Server) GetDashboard(w http.ResponseWriter, r *http.Request) {
 func (s *Server) rootFolderViews(ctx context.Context) []gen.RootFolder {
 	folders := s.auth.Settings.Snapshot().RootFolders()
 	held := s.heldVanished(ctx)
+	probed := map[string]error{}
+	if s.roots != nil {
+		paths := make([]string, len(folders))
+		for index, folder := range folders {
+			paths[index] = folder.Path
+		}
+		wait := s.wall.NewTimer(rootProbeWait)
+		defer wait.Stop()
+		probed = s.rootProbes.ask(paths, s.roots.Writable, wait.C())
+	}
 	views := make([]gen.RootFolder, len(folders))
-	// Each probe is a create and a remove, round trips on a network share: one root never waits for another.
-	var probes sync.WaitGroup
 	for index, folder := range folders {
 		views[index] = s.rootFolderView(folder)
 		if count, found := held[folder.ID]; found {
@@ -54,17 +61,18 @@ func (s *Server) rootFolderViews(ctx context.Context) []gen.RootFolder {
 		if s.roots == nil {
 			continue
 		}
-		probes.Go(func() {
-			err := s.roots.Writable(folder.Path)
-			writable := err == nil
-			views[index].Writable = &writable
-			if errors.Is(err, ErrReadOnlyFilesystem) {
-				detected := true
-				views[index].ReadOnlyDetected = &detected
-			}
-		})
+		err, found := probed[folder.Path]
+		writable := err == nil
+		if !found {
+			// Not answered since the start: what the capacity job last found.
+			writable = folder.Writable
+		}
+		views[index].Writable = &writable
+		if errors.Is(err, ErrReadOnlyFilesystem) {
+			detected := true
+			views[index].ReadOnlyDetected = &detected
+		}
 	}
-	probes.Wait()
 	return views
 }
 

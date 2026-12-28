@@ -2,9 +2,7 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -91,7 +89,7 @@ func remoteState(row settings.Node, paths []settings.NodePath, status hub.Status
 	state := nodes.NodeState{
 		ID: row.ID, Priority: row.Priority, Priorities: map[nodes.Group]int{}, Groups: map[nodes.Group]bool{},
 		Enabled: row.State == settings.NodeEnabled && status.Presence != nodes.Offline, Paused: row.Paused,
-		Online: status.Presence == nodes.Online && status.Ready, MaxParallel: max(1, row.MaxParallel), Lanes: map[string]int{},
+		Online: status.Presence == nodes.Online && status.Ready, MaxParallel: max(1, row.MaxParallel), Lanes: apiserver.ParseNodeHardware(row.Hardware).Lanes(row.Lanes),
 		AllowTransfer: row.AllowTransfer, TempFreeBytes: status.TempFree, Roots: map[int64]nodes.RootAccess{},
 		Capped: status.Capped, Cap: running + status.Free,
 	}
@@ -100,13 +98,6 @@ func remoteState(row settings.Node, paths []settings.NodePath, status hub.Status
 		state.Groups[group] = row.Groups[string(group)] && row.Tools[string(group)] == tools[string(group)]
 		if priority, set := row.Priorities[string(group)]; set {
 			state.Priorities[group] = priority
-		}
-	}
-	gpu := strings.Contains(row.Hardware, `"`+string(transcode.NVENC)+`"`) || strings.Contains(row.Hardware, `"`+string(transcode.QSV)+`"`) ||
-		strings.Contains(row.Hardware, `"`+string(transcode.VAAPI)+`"`)
-	for lane, limit := range row.Lanes {
-		if lane != string(transcoder.LaneGPU) || gpu {
-			state.Lanes[lane] = limit
 		}
 	}
 	for _, path := range paths {
@@ -128,14 +119,14 @@ func (p *process) nodeStates() []nodes.NodeState {
 		}
 		status := p.hub.Status(row.ID)
 		state := remoteState(row, snapshot.NodePaths(row.ID), status, len(p.hub.Working(row.ID)), p.toolVersions(), p.lockedRoots())
-		lanes = lanes || (state.Enabled && state.Groups[nodes.GroupTranscode] && len(state.Lanes) > 0)
+		lanes = lanes || (state.Enabled && state.Groups[nodes.GroupTranscode])
 		states = append(states, state)
 	}
 	// With another machine converting, this one's limits have to hold here too, not only in the transcoder's slots.
 	if lanes && p.pipeline != nil {
 		for index := range states {
 			if states[index].Builtin {
-				states[index].Ceilings, states[index].Lanes = laneOrder(), p.localLanes()
+				states[index].Lanes = p.localLanes()
 			}
 		}
 	}
@@ -156,14 +147,6 @@ func builtinState(row settings.Node) nodes.NodeState {
 	return state
 }
 
-func laneOrder() []string {
-	order := make([]string, len(transcoder.LaneOrder))
-	for index, lane := range transcoder.LaneOrder {
-		order[index] = string(lane)
-	}
-	return order
-}
-
 // localLanes are this machine's conversion limits as they stand.
 func (p *process) localLanes() map[string]int {
 	global := transcodeSettings{cache: p.cache, hardware: p.transcoder}.Global()
@@ -178,7 +161,6 @@ func (p *process) localLanes() map[string]int {
 }
 
 // nodeLanes are the conversions worker nodes can run beside this machine's.
-// A file's lane was read from this machine's encoders, so a node's places for video count as one: it may use another engine.
 func (p *process) nodeLanes() map[transcoder.Lane]int {
 	added := map[transcoder.Lane]int{}
 	for _, state := range p.workerStates() {
@@ -186,9 +168,6 @@ func (p *process) nodeLanes() map[transcoder.Lane]int {
 			continue
 		}
 		for lane, limit := range state.Lanes {
-			if transcoder.Lane(lane) == transcoder.LaneGPU {
-				lane = string(transcoder.LaneCPU)
-			}
 			added[transcoder.Lane(lane)] += limit
 		}
 	}
@@ -220,10 +199,7 @@ func (p *process) hardwareOf(id int64) transcoder.Hardware {
 	if found && row.Builtin {
 		return p.transcoder
 	}
-	var hardware apiserver.NodeHardware
-	if err := json.Unmarshal([]byte(row.Hardware), &hardware); err != nil {
-		return transcode.EncoderTable(nil)
-	}
+	hardware := apiserver.ParseNodeHardware(row.Hardware)
 	// A node names only encoders that work.
 	table := make(transcode.EncoderTable, len(hardware.Encoders))
 	for index, one := range hardware.Encoders {
@@ -246,6 +222,9 @@ func (p *process) convertDelegated(ctx context.Context, conversion transcoder.Co
 		lane := transcoder.LaneAudio
 		if conversion.Order.Plan.EncodesVideo {
 			lane = transcoder.LaneCPU
+			if here := conversion.Lanes(p.transcoder); len(here) > 0 {
+				lane = here[0]
+			}
 		}
 		release = p.pipeline.Slots.Reserve(lane)
 	}
@@ -300,12 +279,16 @@ func (p *process) nodeServices() *apiserver.Nodes {
 			p.broker.Changed()
 			p.sizeTranscodePool()
 		},
-		Tools:   p.toolVersions,
-		Engines: func() []string { return engineNames(p.transcoder) },
+		Tools: p.toolVersions,
+		Machine: func() apiserver.NodeMachine {
+			return apiserver.NodeMachine{
+				Engines: engineNames(p.transcoder), Cores: p.transcoder.CPUCores(), GPUPlaces: p.transcoder.EncodeEngines(), Lanes: p.localLanes(),
+			}
+		},
 		Local: func(builtin int64) []hub.Work {
 			var works []hub.Work
 			for _, one := range p.broker.Running()[builtin] {
-				works = append(works, hub.WorkOf(one.Kind, one.Group, one.Work))
+				works = append(works, hub.WorkOf(one.Kind, one.Group, one.Lane, one.Work))
 			}
 			return works
 		},

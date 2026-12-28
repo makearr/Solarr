@@ -20,7 +20,15 @@ import (
 	"github.com/makearr/Solarr/internal/nodes/hub"
 	"github.com/makearr/Solarr/internal/nodes/runner"
 	"github.com/makearr/Solarr/internal/platform/pathmatch"
+	"github.com/makearr/Solarr/internal/platform/transcode"
 )
+
+// NodeMachine is a machine's conversion hardware and the limits in force on it, by lane.
+type NodeMachine struct {
+	Engines          []string
+	Cores, GPUPlaces int
+	Lanes            map[string]int
+}
 
 // Nodes is what the worker node screens and protocol need beside the settings; without it there are no remote nodes.
 type Nodes struct {
@@ -33,8 +41,8 @@ type Nodes struct {
 	Reschedule func()
 	// Tools are the tool versions of this instance, by group of work.
 	Tools func() map[string]string
-	// Engines are the encoders that work here.
-	Engines func() []string
+	// Machine is what this instance converts with.
+	Machine func() NodeMachine
 	// Local is what this instance runs itself.
 	Local func(builtin int64) []hub.Work
 	// ReadOnly says no library may be written now.
@@ -104,10 +112,7 @@ func (s *Server) RegisterNode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := []rune(strings.TrimSpace(body.Name))
-	if len(name) == 0 {
-		name = []rune(body.InstanceId[:8])
-	}
-	hardware, err := json.Marshal(NodeHardware{Encoders: body.Encoders})
+	hardware, err := json.Marshal(NodeHardware{Encoders: body.Encoders, Cores: derefOr(body.CpuCores, 0), EncodeEngines: derefOr(body.GpuEngines, 0)})
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -143,7 +148,39 @@ func (s *Server) RegisterNode(w http.ResponseWriter, r *http.Request) {
 
 // NodeHardware is what is kept of a node's machine.
 type NodeHardware struct {
-	Encoders []gen.NodeEncoder `json:"encoders"`
+	Encoders      []gen.NodeEncoder `json:"encoders"`
+	Cores         int               `json:"cores,omitempty"`
+	EncodeEngines int               `json:"encode_engines,omitempty"`
+}
+
+// ParseNodeHardware reads what is kept; a node that said nothing has nothing.
+func ParseNodeHardware(stored string) NodeHardware {
+	var hardware NodeHardware
+	if err := json.Unmarshal([]byte(stored), &hardware); err != nil {
+		return NodeHardware{}
+	}
+	return hardware
+}
+
+// GPUPlaces is how many conversions the graphics hardware encodes at once; a working encoder whose engines are not known counts as one.
+func (h NodeHardware) GPUPlaces() int {
+	if !slices.ContainsFunc(h.Encoders, func(one gen.NodeEncoder) bool { return one.Engine != string(transcode.Software) }) {
+		return 0
+	}
+	return max(1, h.EncodeEngines)
+}
+
+// Lanes are the node's conversion limits: what a person set, and for the rest what its hardware allows. A machine
+// without a hardware encoder has no place for one, whatever was set.
+func (h NodeHardware) Lanes(manual map[string]int) map[string]int {
+	auto, _ := settings.AutoLaneLimits(settings.LaneHardware{Cores: h.Cores, EncodeEngines: h.GPUPlaces()})
+	lanes := map[string]int{"cpu": int(auto.CPU), "gpu": int(auto.GPU), "audio": int(auto.Audio)}
+	for lane, limit := range manual {
+		if lane != "gpu" || h.GPUPlaces() > 0 {
+			lanes[lane] = limit
+		}
+	}
+	return lanes
 }
 
 // Engines names each engine once.

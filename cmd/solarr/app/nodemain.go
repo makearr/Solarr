@@ -70,10 +70,8 @@ func serveNode(ctx context.Context, configPath string, out io.Writer, build Buil
 
 	host, _ := os.Hostname()
 	id := nodeID(fsys, filepath.Dir(configPath), cmp.Or(settings.Name, host), logger)
-	name := settings.Name
-	if name == "" {
-		name = readableName(host, "node", id)
-	}
+	// Without a name worth showing the instance gives it one.
+	name := cmp.Or(settings.Name, readableHost(host))
 	agent, err := newNodeAgent(ctx, fsys, logger, settings, build, name, id)
 	if err != nil {
 		return err
@@ -156,7 +154,7 @@ func newNodeAgent(ctx context.Context, fsys fsx.FS, logger *slog.Logger, setting
 
 	return nodeagent.New(nodeagent.Config{
 		ID: id, Name: name, Version: build.Version, TempDir: settings.TempDir, MaxParallel: settings.MaxParallel,
-		Encoders: nodeEncoders(converter), Tools: toolVersions(ctx, mediatool.ExecRunner{}), ExtraPaths: settings.ExtraPaths,
+		Encoders: nodeEncoders(converter), Cores: converter.CPUCores(), EncodeEngines: converter.EncodeEngines(), Tools: toolVersions(ctx, mediatool.ExecRunner{}), ExtraPaths: settings.ExtraPaths,
 		Masters: masters, FS: fsys, Clock: cl, Logger: logger,
 		Deps:    nodeDeps(fsys, cl, tool, pipeline),
 		Resolve: fsx.NewOS().Resolve,

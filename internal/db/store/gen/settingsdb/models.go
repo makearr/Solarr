@@ -534,6 +534,7 @@ type RootFolder struct {
 	SeenEntries       int64
 	MinFreePercent    int64
 	LibraryBytes      int64
+	VolumeID          sql.NullString
 }
 
 type Rule struct {

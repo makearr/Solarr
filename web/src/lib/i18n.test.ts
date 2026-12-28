@@ -31,6 +31,11 @@ describe("t", () => {
     expect(vocabularyOf(adult).works).toBe("scenes");
   });
 
+  it("words an organisation by the library's kind when the kind has its own", () => {
+    const tv = { ...series, organisation: { one: "Network", many: "Networks" }, kinds: [{ key: "series", label: "Series" }, { key: "anime", label: "Anime", organisation: { one: "Studio", many: "Studios" } }] };
+    expect([vocabularyOf(tv, "anime").Organisations, vocabularyOf(tv, "series").Organisations, vocabularyOf(tv).organisation]).toEqual(["Studios", "Networks", "network"]);
+  });
+
   it("words a count by its number", () => {
     expect(t("watched.done", { files: 1 })).toBe("1 file moved to the recycle bin.");
     expect(t("watched.done", { files: "1,204" })).toBe("1,204 files moved to the recycle bin.");

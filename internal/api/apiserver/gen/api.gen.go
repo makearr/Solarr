@@ -2872,6 +2872,30 @@ func (e NodeRegisteredState) Valid() bool {
 	}
 }
 
+// Defines values for NodeWorkLane.
+const (
+	NodeWorkLaneAudio NodeWorkLane = "audio"
+	NodeWorkLaneBooks NodeWorkLane = "books"
+	NodeWorkLaneCpu   NodeWorkLane = "cpu"
+	NodeWorkLaneGpu   NodeWorkLane = "gpu"
+)
+
+// Valid indicates whether the value is a known member of the NodeWorkLane enum.
+func (e NodeWorkLane) Valid() bool {
+	switch e {
+	case NodeWorkLaneAudio:
+		return true
+	case NodeWorkLaneBooks:
+		return true
+	case NodeWorkLaneCpu:
+		return true
+	case NodeWorkLaneGpu:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OrphanPreviewBlocked.
 const (
 	OrphanPreviewBlockedClientListsNothing OrphanPreviewBlocked = "client_lists_nothing"
@@ -11774,11 +11798,12 @@ type MediaTypeInfo struct {
 	// Kinds What a library of the type can be, picked when one is added; the first is the default. Empty for a type of one kind.
 	Kinds *[]struct {
 		// Adult The kind's works are adult content; the interface asks for a confirmation before adding such a library.
-		Adult *bool      `json:"adult,omitempty"`
-		Help  *string    `json:"help,omitempty"`
-		Key   string     `json:"key"`
-		Label string     `json:"label"`
-		Part  *MediaTerm `json:"part,omitempty"`
+		Adult        *bool      `json:"adult,omitempty"`
+		Help         *string    `json:"help,omitempty"`
+		Key          string     `json:"key"`
+		Label        string     `json:"label"`
+		Organisation *MediaTerm `json:"organisation,omitempty"`
+		Part         *MediaTerm `json:"part,omitempty"`
 
 		// Unsearched Nothing is searched for or downloaded for a library of this kind: what it holds is only read from disk, so the interface offers no monitoring, search or target.
 		Unsearched *bool      `json:"unsearched,omitempty"`
@@ -12242,15 +12267,26 @@ type NetworkSettingsUpdate struct {
 
 // Node defines model for Node.
 type Node struct {
-	AllowTransfer bool            `json:"allow_transfer"`
-	Builtin       bool            `json:"builtin"`
-	Engines       []string        `json:"engines"`
-	Groups        map[string]bool `json:"groups"`
-	Id            int64           `json:"id"`
-	Lanes         map[string]int  `json:"lanes"`
-	LastSeenAt    *time.Time      `json:"last_seen_at,omitempty"`
-	MaxParallel   int             `json:"max_parallel"`
-	Name          string          `json:"name"`
+	AllowTransfer bool `json:"allow_transfer"`
+	Builtin       bool `json:"builtin"`
+
+	// CpuCores Processor cores the node may use; 0 when it has not said.
+	CpuCores int      `json:"cpu_cores"`
+	Engines  []string `json:"engines"`
+
+	// GpuEngines Conversions its graphics hardware encodes at once; 0 without a working encoder.
+	GpuEngines int             `json:"gpu_engines"`
+	Groups     map[string]bool `json:"groups"`
+	Id         int64           `json:"id"`
+
+	// Lanes Conversions at once per queue (cpu, gpu, audio), as in force.
+	Lanes map[string]int `json:"lanes"`
+
+	// LanesManual The limits set by hand; a queue left out follows the hardware. Empty on this instance, whose limits are the transcode settings.
+	LanesManual map[string]int `json:"lanes_manual"`
+	LastSeenAt  *time.Time     `json:"last_seen_at,omitempty"`
+	MaxParallel int            `json:"max_parallel"`
+	Name        string         `json:"name"`
 
 	// Outdated Groups this node is given no work of, its tools differing from the instance's.
 	Outdated   []string       `json:"outdated"`
@@ -12410,12 +12446,19 @@ type NodeRegisteredState string
 
 // NodeRegistration defines model for NodeRegistration.
 type NodeRegistration struct {
-	Encoders   []NodeEncoder     `json:"encoders"`
-	InstanceId string            `json:"instance_id"`
-	Name       string            `json:"name"`
-	Protocol   int               `json:"protocol"`
-	Tools      map[string]string `json:"tools"`
-	Version    string            `json:"version"`
+	// CpuCores Processor cores the node may use.
+	CpuCores *int          `json:"cpu_cores,omitempty"`
+	Encoders []NodeEncoder `json:"encoders"`
+
+	// GpuEngines Conversions its graphics hardware encodes at once; 0 without a working encoder.
+	GpuEngines *int   `json:"gpu_engines,omitempty"`
+	InstanceId string `json:"instance_id"`
+
+	// Name Empty for a machine without a name of its own; the instance then gives it one.
+	Name     string            `json:"name"`
+	Protocol int               `json:"protocol"`
+	Tools    map[string]string `json:"tools"`
+	Version  string            `json:"version"`
 }
 
 // NodeResult defines model for NodeResult.
@@ -12450,11 +12493,15 @@ type NodeSettings struct {
 type NodeUpdate struct {
 	AllowTransfer *bool            `json:"allow_transfer,omitempty"`
 	Groups        *map[string]bool `json:"groups,omitempty"`
-	Lanes         *map[string]int  `json:"lanes,omitempty"`
-	MaxParallel   *int             `json:"max_parallel,omitempty"`
-	Name          *string          `json:"name,omitempty"`
-	Priorities    *map[string]int  `json:"priorities,omitempty"`
-	Priority      *int             `json:"priority,omitempty"`
+
+	// Lanes Every limit set by hand; a queue left out follows the hardware.
+	Lanes       *map[string]int `json:"lanes,omitempty"`
+	MaxParallel *int            `json:"max_parallel,omitempty"`
+
+	// Name On this instance, its name towards other instances as well.
+	Name       *string         `json:"name,omitempty"`
+	Priorities *map[string]int `json:"priorities,omitempty"`
+	Priority   *int            `json:"priority,omitempty"`
 }
 
 // NodeWork defines model for NodeWork.
@@ -12463,8 +12510,14 @@ type NodeWork struct {
 	File  string `json:"file"`
 	Group string `json:"group"`
 	Kind  string `json:"kind"`
-	Total int64  `json:"total"`
+
+	// Lane The queue a conversion runs in; absent for other work.
+	Lane  *NodeWorkLane `json:"lane,omitempty"`
+	Total int64         `json:"total"`
 }
+
+// NodeWorkLane The queue a conversion runs in; absent for other work.
+type NodeWorkLane string
 
 // NumberingMove defines model for NumberingMove.
 type NumberingMove struct {
@@ -14233,7 +14286,7 @@ type RootFolder struct {
 	// DrainState ADR-51's own drain state machine.
 	DrainState *RootFolderDrainState `json:"drain_state,omitempty"`
 
-	// FilesystemId Roots with the same id share one filesystem's space. Absent until the capacity job has run. Separate ZFS datasets of one pool have different ids yet share free space.
+	// FilesystemId Roots with the same id share one filesystem's space. Absent until the capacity job has run. Separate ZFS datasets of one pool have different ids yet share free space: see volume_id.
 	FilesystemId *string `json:"filesystem_id,omitempty"`
 	FreeBytes    *int64  `json:"free_bytes,omitempty"`
 	Id           int64   `json:"id"`
@@ -14267,6 +14320,9 @@ type RootFolder struct {
 
 	// VanishedHeld Files the last full scan found gone and did not mark missing, too many at once to believe without a person; absent when none.
 	VanishedHeld *int64 `json:"vanished_held,omitempty"`
+
+	// VolumeId Roots with the same id take their free space from one place (one filesystem, or datasets of one pool, or shares of one), so it counts once. Absent until the capacity job has run.
+	VolumeId *string `json:"volume_id,omitempty"`
 
 	// Writable Whether this process can write here. False is reported, never enforced: ownership on the host is the operator's to decide, and Solarr does not chown a library it did not create. Absent when it has not been probed.
 	Writable *bool `json:"writable,omitempty"`
@@ -15653,13 +15709,13 @@ type TranscodeGlobalSettings struct {
 	// OriginalsRetainDays Days a replaced original stays in the recycle bin; 0 follows the bin's own retention.
 	OriginalsRetainDays int `json:"originals_retain_days"`
 
-	// Parallel Ceilings down the order cpu (video), gpu (video hardware), audio, books (comics and ebooks): a conversion counts against its own lane's limit and every later one, so each limit is at least the one before it.
+	// Parallel Conversions at once per queue, each with a limit of its own: cpu (video on the processor), gpu (video on graphics hardware), audio, books (comics and ebooks).
 	Parallel TranscodeLaneLimits `json:"parallel"`
 
 	// ParallelAuto The limits while nothing plays follow the detected hardware (the answer carries the resulting numbers); true until limits are saved. On a PUT, true ignores `parallel`.
 	ParallelAuto bool `json:"parallel_auto"`
 
-	// PlaybackParallel Ceilings down the order cpu (video), gpu (video hardware), audio, books (comics and ebooks): a conversion counts against its own lane's limit and every later one, so each limit is at least the one before it.
+	// PlaybackParallel Conversions at once per queue, each with a limit of its own: cpu (video on the processor), gpu (video on graphics hardware), audio, books (comics and ebooks).
 	PlaybackParallel TranscodeLaneLimits `json:"playback_parallel"`
 
 	// PlaybackParallelAuto The same for the limits while the web player converts.
@@ -15766,7 +15822,7 @@ type TranscodeLadder struct {
 	QualityStep    float32 `json:"quality_step"`
 }
 
-// TranscodeLaneLimits Ceilings down the order cpu (video), gpu (video hardware), audio, books (comics and ebooks): a conversion counts against its own lane's limit and every later one, so each limit is at least the one before it.
+// TranscodeLaneLimits Conversions at once per queue, each with a limit of its own: cpu (video on the processor), gpu (video on graphics hardware), audio, books (comics and ebooks).
 type TranscodeLaneLimits struct {
 	Audio int `json:"audio"`
 	Books int `json:"books"`

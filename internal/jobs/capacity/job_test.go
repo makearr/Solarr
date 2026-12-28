@@ -1,6 +1,8 @@
 package capacity_test
 
 import (
+	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -213,5 +215,87 @@ func TestJob_AnIdleFolderWithoutAFilesystemIsMeasuredOnce(t *testing.T) {
 	probed, _ := cache.Snapshot().RootFolder(root.ID)
 	if probed.FSID != "mem" {
 		t.Fatalf("FSID = %q, want it recorded", probed.FSID)
+	}
+}
+
+// datasets is a pool whose datasets each have a filesystem number of their own.
+type datasets struct{ *fsx.Mem }
+
+func (datasets) FilesystemID(path string) (string, error) { return path, nil }
+
+func TestJob_RunGivesTheDatasetsOfAPoolOneVolumeIdleOnesToo(t *testing.T) {
+	cache := newCache(t)
+	fsys := datasets{fsx.NewMem(clock.NewFakeAtEpoch())}
+	fsys.SetDiskUsage(2_000_000_000_000, 800_000_000_000)
+	if err := fsys.MkdirAll("/proc/self", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	table, err := fsys.Create("/proc/self/mountinfo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, name := range []string{"films", "songs"} {
+		if err := fsys.MkdirAll("/media/"+name, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fmt.Fprintf(table, "%d 1 0:%d / /media/%s rw - zfs tank/%s rw\n", 40+index, 60+index, name, name); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := cache.CreateRootFolder(t.Context(), "/media/"+name, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := table.Close(); err != nil {
+		t.Fatal(err)
+	}
+	run := func(idle func(settings.RootFolder) bool) []settings.RootFolder {
+		t.Helper()
+		job := capacity.NewJob(capacity.Config{FS: fsys, Cache: cache, Clock: clock.NewFakeAtEpoch(), Logger: slog.New(slog.DiscardHandler), Idle: idle})
+		if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+			t.Fatal(err)
+		}
+		return cache.Snapshot().RootFolders()
+	}
+	roots := run(nil)
+	if roots[0].VolumeID == "" || roots[0].VolumeID != roots[1].VolumeID || roots[0].FSID == roots[1].FSID {
+		t.Fatalf("volumes = %q %q on filesystems %q %q, want one volume", roots[0].VolumeID, roots[1].VolumeID, roots[0].FSID, roots[1].FSID)
+	}
+	fsys.SetDiskUsage(2_000_000_000_000, 300_000_000_000)
+	roots = run(func(root settings.RootFolder) bool { return root.Path == "/media/songs" })
+	if *roots[0].FreeBytes != 300_000_000_000 || *roots[1].FreeBytes != 300_000_000_000 || roots[0].VolumeID != roots[1].VolumeID {
+		t.Errorf("after one idle sweep: %+v", roots)
+	}
+}
+
+func TestJob_AFolderAddedDuringASweepIsMeasuredByIt(t *testing.T) {
+	cache := newCache(t)
+	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
+	fsys.SetDiskUsage(2_000_000_000_000, 800_000_000_000)
+	add := func(path string) {
+		t.Helper()
+		if err := fsys.MkdirAll(path, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := cache.CreateRootFolder(t.Context(), path, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("/media/films")
+	sweeps := 0
+	job := capacity.NewJob(capacity.Config{
+		FS: fsys, Cache: cache, Clock: clock.NewFakeAtEpoch(), Logger: slog.New(slog.DiscardHandler),
+		LibraryBytes: func(context.Context, int64) (int64, error) {
+			if sweeps++; sweeps == 1 {
+				add("/media/songs")
+			}
+			return 0, nil
+		},
+	})
+	if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	roots := cache.Snapshot().RootFolders()
+	if len(roots) != 2 || roots[1].VolumeID == "" || roots[0].VolumeID != roots[1].VolumeID || sweeps != 3 {
+		t.Errorf("after %d readings: %+v", sweeps, roots)
 	}
 }

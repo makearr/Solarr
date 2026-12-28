@@ -784,7 +784,11 @@
       {
         "help": "Its series are anime: searched by absolute episode number as well and in the indexers' anime category.",
         "key": "anime",
-        "label": "Anime"
+        "label": "Anime",
+        "organisation": {
+          "many": "Studios",
+          "one": "Studio"
+        }
       },
       {
         "help": "Documentary series.",

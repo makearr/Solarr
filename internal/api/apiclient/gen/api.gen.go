@@ -727,12 +727,19 @@ type NodeRegisteredState string
 
 // NodeRegistration defines model for NodeRegistration.
 type NodeRegistration struct {
-	Encoders   []NodeEncoder     `json:"encoders"`
-	InstanceId string            `json:"instance_id"`
-	Name       string            `json:"name"`
-	Protocol   int               `json:"protocol"`
-	Tools      map[string]string `json:"tools"`
-	Version    string            `json:"version"`
+	// CpuCores Processor cores the node may use.
+	CpuCores *int          `json:"cpu_cores,omitempty"`
+	Encoders []NodeEncoder `json:"encoders"`
+
+	// GpuEngines Conversions its graphics hardware encodes at once; 0 without a working encoder.
+	GpuEngines *int   `json:"gpu_engines,omitempty"`
+	InstanceId string `json:"instance_id"`
+
+	// Name Empty for a machine without a name of its own; the instance then gives it one.
+	Name     string            `json:"name"`
+	Protocol int               `json:"protocol"`
+	Tools    map[string]string `json:"tools"`
+	Version  string            `json:"version"`
 }
 
 // NodeResult defines model for NodeResult.

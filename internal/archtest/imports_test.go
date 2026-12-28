@@ -366,7 +366,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/platform/comicrepack": {"internal/platform/natsort", "internal/platform/archive", "internal/platform/artwork", "internal/platform/fsx", "internal/platform/zipbest"},
 	// Section 11.7's capacity-polling job: probes every configured root via
 	// fsx and writes what it found back to settings.db.
-	"internal/jobs/capacity": {"internal/platform/clock", "internal/platform/fsx", "internal/jobs", "internal/db/settings"},
+	"internal/jobs/capacity": {"internal/platform/clock", "internal/platform/disktopo", "internal/platform/fsx", "internal/jobs", "internal/db/settings"},
 	// ADR-60's bounded cache: measures and evicts internal/media/music's own flat
 	// images directory (fsx) and internal/metadata/metacache's own SQLite-backed
 	// cache, then records what it found back to settings.db -- the same

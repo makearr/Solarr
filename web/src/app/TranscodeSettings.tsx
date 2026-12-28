@@ -24,7 +24,7 @@ type Library = components["schemas"]["TranscodeLibrary"];
 type LaneLimits = components["schemas"]["TranscodeLaneLimits"];
 
 const ORDERS = ["found", "alphabetical", "largest", "smallest", "oldest", "newest", "most_over_target", "least_under_target"] as const;
-/** The lanes in ceiling order: each limit counts the lanes before it, so it is at least the one before. */
+/** The queues of conversions, each with a limit of its own. */
 const LANES = ["cpu", "gpu", "audio", "books"] as const;
 const CODECS = ["h264", "hevc", "av1", "vp9"] as const;
 const ENGINES = ["software", "qsv", "vaapi", "nvenc"] as const;

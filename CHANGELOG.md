@@ -6,6 +6,13 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 ## Unreleased
 
 - **Upgrading: things moved.** Activity is now Downloads and History; Storage is Files, Review and Storage; Manage is split between Review, Files and Transcoding; Scheduler, Logs and Backups are under Status; Nodes has its own entry; Import lists, Rules and the transcoding settings are under Settings, and quality profiles are Settings > Quality. Web UI settings are Settings > Appearance. Old bookmarks open the new place. The Jellyfin, Arr and Paper colour schemes are removed.
+- **Conversions have separate queues.** CPU video, GPU video, audio and books each have their own limit, here and on every node, so a busy processor no longer holds up the graphics hardware. If you typed limits yourself, more can run at once than before: each number now counts only its own queue.
+- **Nodes know their hardware.** A node reports its processor cores and how many conversions its GPU handles at once, and its limits follow from that until you type a number. A node with Converting on whose limits you never set now starts converting.
+- **Nodes have readable names.** This instance is "Main", others "Worker 1", "Worker 2" or their host name; a pencil in the list renames any of them, and a coloured badge says whether it is online, paused or offline.
+- Fixed: the Storage page and the free space on the dashboard stayed empty for many seconds while a network share answered slowly.
+- Fixed: free space counted the same ZFS pool or server once per shared folder, which added up to many times the real space. The figures are right after the next storage check, which runs by itself.
+- Fixed: a crossover said all its parts were held when only one was on disk; it now counts parts with a file.
+- Fixed: the studio page of an anime library was titled Networks.
 - On a phone the libraries, tags and disk settings show full names, and the dashboard fills each row with the widgets you may see.
 - The switches for background video hashing and import duplicate checks are back, under Review → Duplicates.
 - A long menu, such as Filter, now scrolls instead of running off the bottom of the screen.

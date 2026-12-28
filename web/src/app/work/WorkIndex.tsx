@@ -402,7 +402,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
           {!list.isLoading && list.error === null && list.items.length === 0 && (
             <div className="p-6">
               <EmptyState
-                title={filters.where || filters.fresh || filters.q || filters.tags || filters.person || filters.above_rating || filters.own_profile || filters.favorite || filters.watched || filters.status || filters.show ? t("workIndex.noMatchTheseFilters", { works: words.works ?? "" }) : t("workIndex.noInThisLibraryYet", { works: words.works ?? "" })}
+                title={filters.where || filters.fresh || filters.q || filters.tags || filters.person || filters.above_rating || filters.own_profile || filters.favorite || filters.watched || filters.status || filters.show ? t("workIndex.noMatchTheseFilters", { works: words.works ?? "" }) : t("workIndex.noInThisLibraryYet", { works: (wholeLibrary ? words.works : levelLabel?.toLowerCase()) ?? "" })}
                 hint={t("workIndex.identifiedFilesAppearHereOnceA", { works: words.works ?? "" })}
               />
             </div>

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { components } from "@/api/schema";
 
-import { eventRows, guestMembers } from "./Crossovers";
+import { eventRows, guestMembers, heldParts } from "./Crossovers";
 
 type Crossover = components["schemas"]["Crossover"];
 
@@ -25,4 +25,8 @@ test("an event lists held, missing and unknown parts in part order", () => {
   const missing = { number: 2, provider: "tvdb", external_id: "33", series_title: "Sequel", season: 2, episode: 3, title: "Part Two" };
   const rows = eventRows({ members: [member(7, 10, 3, true), member(5, 10, 1)], missing: [missing], gaps: [4] });
   expect(rows.map((row) => [row.kind, row.number])).toEqual([["member", 1], ["missing", 2], ["member", 3], ["gap", 4]]);
+});
+
+test("only members with a file count as held", () => {
+  expect(heldParts({ members: [member(1, 10), { ...member(2, 20), has_file: true }, member(3, 30)] })).toBe(1);
 });

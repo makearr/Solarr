@@ -60,7 +60,8 @@ export function OrganisationIndex() {
   const descending = view.query.sort === null || view.query.direction === "desc";
   const setFilter = (key: string, value: string) => view.setQuery({ ...view.query, filters: { ...view.query.filters, [key]: value } });
   const works = (type?.work.many ?? "works").toLowerCase();
-  const many = type?.organisation.many || t("organisationIndex.organisations");
+  const words = vocabularyOf(type, library?.kind);
+  const many = words.Organisations!;
   const list = useLibraryList<Organisation>(
     {
       name: `organisations-${categoryId}`,
@@ -93,7 +94,7 @@ export function OrganisationIndex() {
     ({ to: "/library/$categoryId/organisations/$organisationId", params: { categoryId, organisationId: String(organisation.id) } }) as const;
   const columns: readonly Column<Organisation>[] = [
     {
-      key: "name", header: type?.organisation.one || t("mediaServers.name"), sortable: true, width: "minmax(12rem,2fr)",
+      key: "name", header: words.Organisation!, sortable: true, width: "minmax(12rem,2fr)",
       render: (organisation) => (
         <Link {...link(organisation)} className="flex items-center gap-2 hover:underline" onClick={(event) => event.stopPropagation()}>
           <span className={`flex h-7 w-12 shrink-0 items-center justify-center rounded ${organisation.logo_url ? "bg-white/90 px-1" : ""}`}>
@@ -196,14 +197,13 @@ export function OrganisationPage() {
   const fromLibrary = libraries.data?.find((library) => String(library.id) === from);
   // One library per media type is asked what the providers list for the organisation.
   const profiled = [...new Map(sectionIds.map((categoryId) => [libraries.data?.find((entry) => entry.id === categoryId)?.media_type ?? "", categoryId])).values()];
-  const fromType = types.find((type) => type.key === fromLibrary?.media_type);
   return (
     <div className="flex flex-col gap-5 px-4 py-6 sm:px-6">
       <PageHeader
         breadcrumbs={[
           from ? (
             <Link key="library" to="/library/$categoryId/$level" params={{ categoryId: from, level: fromLibrary?.levels.find((level) => level.entity === "organisation")?.key ?? "networks" }} className="hover:text-ink hover:underline">
-              {fromLibrary?.name ?? fromType?.organisation.many ?? t("setup.back")}
+              {fromLibrary?.name ?? t("setup.back")}
             </Link>
           ) : undefined,
           <span key="organisation" aria-current="page">{organisation.name}</span>,

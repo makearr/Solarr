@@ -76,8 +76,7 @@ const (
 	LaneBooks Lane = "books"
 )
 
-// LaneOrder is the one registry of lanes, in ceiling order: a conversion counts against its own lane's limit and every
-// later one (Settings, Transcode lists them in this order).
+// LaneOrder is the one registry of lanes, each with a limit of its own, in the order the screens list them.
 var LaneOrder = []Lane{LaneCPU, LaneGPU, LaneAudio, LaneBooks}
 
 // Lane is the lane of the plan when the video, if any, is encoded by the engine.

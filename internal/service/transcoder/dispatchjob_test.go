@@ -10,6 +10,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/transcode"
 	"github.com/makearr/Solarr/internal/service/transcoder"
 )
 
@@ -238,5 +239,31 @@ func TestReadOnlyRoot_IsSkippedByTheDispatcherListedWithWhyAndRefusesTranscodeNo
 	p.settings.roots = append(p.settings.roots, settings.RootFolder{ID: 8, Path: "/second", Online: true, Writable: true})
 	if err := p.svc.Dispatch(context.Background()); err != nil || len(fileJobs(p.queue)) != 1 {
 		t.Errorf("err %v, file jobs %v; want the file converted onto the library's writable root", err, fileJobs(p.queue))
+	}
+}
+
+// A file judged for a graphics encoder that is gone would wait for ever: its queue has no place left.
+func TestDispatch_AFileJudgedForAGPUThatIsGoneTakesTheProcessor(t *testing.T) {
+	software := transcode.EncoderSupport{Working: true, TenBit: true}
+	for name, c := range map[string]struct {
+		hardware fakeHW
+		lane     transcoder.Lane
+		want     []string
+	}{
+		"gone":         {fakeHW{transcode.Software: software, transcode.QSV: {Working: false}}, transcoder.LaneCPU, []string{"transcode:1"}},
+		"held at zero": {fakeHW{transcode.Software: software, transcode.QSV: software}, transcoder.LaneCPU, nil},
+		"there":        {fakeHW{transcode.Software: software, transcode.QSV: software}, transcoder.LaneGPU, []string{"transcode:1"}},
+	} {
+		p := newPipeline(t, movieTarget(), c.hardware)
+		p.settings.mediaType = "movie"
+		needed(p, 1, "a/1.mkv", false)
+		p.items.items[1].Kind, p.items.items[1].Lane = "video", "gpu"
+		p.svc.Slots = transcoder.NewSlots(func(bool) map[transcoder.Lane]int { return map[transcoder.Lane]int{c.lane: 1} }, func() int { return 0 }, p.clock)
+		if err := p.svc.Dispatch(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := fileJobs(p.queue); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: jobs = %v, want %v", name, got, c.want)
+		}
 	}
 }

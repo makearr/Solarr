@@ -127,3 +127,27 @@ func addRoot(t *testing.T, cache *settings.Cache, path string) int64 {
 	}
 	return root.ID
 }
+
+func TestRegisterNode_ANodeWithoutANameGetsTheLowestFreeNumber(t *testing.T) {
+	cache, fake := newCache(t)
+	register := func(id, name string) settings.Node {
+		t.Helper()
+		node, err := cache.RegisterNode(t.Context(), fake, settings.NodeRegistration{InstanceID: id, Name: name, KeyID: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return node
+	}
+	first := register("n1", "")
+	second := register("n2", "")
+	if named := register("n3", "cellar"); first.Name != "Worker 1" || second.Name != "Worker 2" || named.Name != "cellar" {
+		t.Fatalf("names = %q %q %q", first.Name, second.Name, named.Name)
+	}
+	first.Name = "attic"
+	if err := cache.SaveNode(t.Context(), first); err != nil {
+		t.Fatal(err)
+	}
+	if again, next := register("n1", ""), register("n4", ""); again.Name != "attic" || next.Name != "Worker 1" {
+		t.Errorf("names = %q %q, want the given name kept and the freed number used", again.Name, next.Name)
+	}
+}

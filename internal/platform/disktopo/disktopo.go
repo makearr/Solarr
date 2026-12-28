@@ -249,6 +249,40 @@ func groupBySpace(layouts []Layout) {
 	}
 }
 
+// Volumes names, for each layout in turn, the volume its free space comes from; empty where the space is unknown.
+// The datasets of a pool and the shares of a server have filesystem numbers of their own: they are one volume when the
+// same space is free on them, as the pool gives each of them all it has left.
+func Volumes(layouts []Layout) []string {
+	volumes := make([]string, len(layouts))
+	for i, layout := range layouts {
+		if layout.TotalBytes == 0 {
+			continue
+		}
+		volumes[i] = "fs:" + layout.Filesystem
+		if layout.Filesystem == "" {
+			volumes[i] = "path:" + layout.Path
+		}
+		if layout.Pool == "" {
+			continue
+		}
+		volumes[i] = layout.Pool + ":" + volumes[i]
+		for j, other := range layouts[:i] {
+			if volumes[j] != "" && other.Pool == layout.Pool && (other.Filesystem == layout.Filesystem || sameFree(other.FreeBytes, layout.FreeBytes)) {
+				volumes[i] = volumes[j]
+				break
+			}
+		}
+	}
+	return volumes
+}
+
+// sameFree allows for what is written between two readings: half a percent, and a gigabyte on a volume nearly full.
+func sameFree(a, b int64) bool {
+	const slack = 1 << 30
+	difference := max(a, b) - min(a, b)
+	return difference <= max(slack, max(a, b)/200)
+}
+
 func sameSpace(a, b Layout) bool {
 	if a.TotalBytes != b.TotalBytes {
 		return false

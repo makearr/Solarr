@@ -1,7 +1,7 @@
 package apiserver
 
 import (
-	"encoding/json"
+	"cmp"
 	"maps"
 	"net/http"
 	"path"
@@ -16,6 +16,9 @@ import (
 
 // nodeLanes are the lanes a worker node can have; books are converted on the instance.
 var nodeLanes = []string{"cpu", "gpu", "audio"}
+
+// mainNodeName is what this instance is called among its nodes until a person names it.
+const mainNodeName = "Main"
 
 // ListNodes lists every node, this instance first. Administrator only.
 func (s *Server) ListNodes(w http.ResponseWriter, r *http.Request) {
@@ -96,7 +99,15 @@ func (s *Server) UpdateNode(w http.ResponseWriter, r *http.Request, id int64) {
 			s.badRequest(w, "name is 1 to 80 characters")
 			return
 		}
-		node.Name = name
+		if node.Builtin {
+			// One name for this machine, here and towards other instances.
+			if err := s.auth.Settings.SetInstanceName(r.Context(), s.wall, name); err != nil {
+				writeError(w, s.logger, err)
+				return
+			}
+		} else {
+			node.Name = name
+		}
 	}
 	if body.Priority != nil {
 		node.Priority = *body.Priority
@@ -262,28 +273,32 @@ func (s *Server) nodeView(node settings.Node) gen.Node {
 	view := gen.Node{
 		Id: node.ID, Name: node.Name, Builtin: node.Builtin, State: gen.NodeState(node.State), Paused: node.Paused,
 		Presence: gen.NodePresenceOnline, Priority: node.Priority, Priorities: map[string]int{}, MaxParallel: node.MaxParallel,
-		Groups: map[string]bool{}, Lanes: map[string]int{}, AllowTransfer: node.AllowTransfer, Version: node.Version,
+		Groups: map[string]bool{}, Lanes: map[string]int{}, LanesManual: map[string]int{}, AllowTransfer: node.AllowTransfer, Version: node.Version,
 		Engines: []string{}, Outdated: []string{}, Running: []gen.NodeWork{}, Paths: []gen.NodePath{},
 	}
 	maps.Copy(view.Priorities, node.Priorities)
 	maps.Copy(view.Groups, node.Groups)
-	maps.Copy(view.Lanes, node.Lanes)
+	maps.Copy(view.LanesManual, node.Lanes)
 	if node.Problem != "" {
 		problem := gen.NodeProblem(node.Problem)
 		view.Problem = &problem
 	}
 	if node.Builtin {
-		view.Name, view.Version = s.instanceView().Name, s.build.Version
+		view.Name, view.Version = cmp.Or(snapshot.InstanceName(), mainNodeName), s.build.Version
 		if s.nodes != nil {
-			view.Engines = append(view.Engines, s.nodes.Engines()...)
+			machine := s.nodes.Machine()
+			view.Engines = append(view.Engines, machine.Engines...)
+			view.CpuCores, view.GpuEngines = machine.Cores, machine.GPUPlaces
+			for _, lane := range nodeLanes {
+				view.Lanes[lane] = machine.Lanes[lane]
+			}
 			view.Running = append(view.Running, workViews(s.nodes.Local(node.ID))...)
 		}
 		return view
 	}
-	var hardware NodeHardware
-	if json.Unmarshal([]byte(node.Hardware), &hardware) == nil {
-		view.Engines = append(view.Engines, hardware.Engines()...)
-	}
+	hardware := ParseNodeHardware(node.Hardware)
+	view.Engines = append(view.Engines, hardware.Engines()...)
+	view.CpuCores, view.GpuEngines, view.Lanes = hardware.Cores, hardware.GPUPlaces(), hardware.Lanes(node.Lanes)
 	view.Presence = gen.NodePresenceOffline
 	if !node.LastSeenAt.IsZero() {
 		seen := node.LastSeenAt
@@ -315,6 +330,10 @@ func workViews(works []hub.Work) []gen.NodeWork {
 	views := make([]gen.NodeWork, len(works))
 	for index, work := range works {
 		views[index] = gen.NodeWork{Kind: string(work.Kind), Group: string(work.Group), File: work.File, Done: work.Done, Total: work.Total}
+		if work.Lane != "" {
+			lane := gen.NodeWorkLane(work.Lane)
+			views[index].Lane = &lane
+		}
 	}
 	return views
 }

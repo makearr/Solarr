@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Pencil } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -10,7 +11,7 @@ import { problemText } from "@/lib/useNotifications";
 import { useWhenChanged } from "@/lib/useWhenChanged";
 import { isTierVisible, useTier } from "@/lib/useTier";
 import { Button } from "@/ui/Button";
-import { Chip } from "@/ui/Chip";
+import { Chip, type ChipTone } from "@/ui/Chip";
 import { ReadFailed } from "@/ui/Failed";
 import { inputStyle, labelStyle } from "@/ui/form";
 import { PageHeader } from "@/ui/PageHeader";
@@ -78,6 +79,29 @@ export function nodeStatus(node: Pick<Node, "state" | "problem" | "paused" | "pr
   return "nodes.statusOnline";
 }
 
+const STATUS_TONES: Partial<Record<MessageKey, ChipTone>> = {
+  "nodes.statusNew": "accent",
+  "nodes.statusOnline": "ok",
+  "nodes.statusPaused": "caution",
+  "nodes.statusUnreachable": "warn",
+  "nodes.statusOffline": "danger",
+  "nodes.statusIncompatible": "danger",
+};
+
+/** How a node stands, coloured beside its name. */
+export function NodeStatusChip({ node }: { node: Parameters<typeof nodeStatus>[0] }) {
+  const status = nodeStatus(node);
+  return <Chip tone={STATUS_TONES[status]}>{t(status)}</Chip>;
+}
+
+/** What each conversion queue of a node runs and may run at once. */
+export function nodeQueues(node: Pick<Node, "lanes" | "running">) {
+  return LANES.map((lane) => ({ lane, running: node.running.filter((work) => work.lane === lane).length, limit: node.lanes[lane] ?? 0 }));
+}
+
+/** What a node runs beside conversions, which its general limit does not count. */
+export const otherWork = (node: Pick<Node, "running">) => node.running.filter((work) => work.group !== "transcode").length;
+
 /** Settings -> Nodes: the machines that take work from this instance, and what each may do. */
 export function NodesSettings() {
   const tier = useTier();
@@ -124,14 +148,15 @@ export function NodesSettings() {
               className={`flex flex-col gap-2 rounded-lg border bg-surface p-3 ${node.state === "pending" ? "border-accent" : "border-border-subtle"}`}
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{node.builtin ? t("nodes.thisInstance", { name: node.name }) : node.name}</span>
-                <Chip>{t(nodeStatus(node))}</Chip>
+                <NodeName node={node} onSaved={store} />
+                <NodeStatusChip node={node} />
+                {node.builtin && <Chip>{t("nodes.thisInstance")}</Chip>}
                 {node.problem === "new_key" && <span className="text-xs text-warn">{t("nodes.newKey")}</span>}
                 {node.outdated.length > 0 && (
                   <span className="text-xs text-warn">{t("nodes.outdated", { groups: node.outdated.map((group) => t(GROUP_NAMES[group as (typeof GROUPS)[number]].name)).join(", ") })}</span>
                 )}
                 <span className="text-xs text-ink-muted">
-                  {t("nodes.summary", { priority: node.priority, running: node.running.length, limit: node.max_parallel || t("nodes.noLimit") })}
+                  {t("nodes.summary", { priority: node.priority, running: otherWork(node), limit: node.max_parallel || t("nodes.noLimit") })}
                 </span>
                 {node.version !== "" && <span className="text-xs text-ink-muted">{node.version}</span>}
                 {!node.builtin && node.presence !== "online" && node.last_seen_at && (
@@ -151,6 +176,7 @@ export function NodesSettings() {
                   )}
                 </span>
               </div>
+              <Capacity node={node} />
               {node.running.length > 0 && (
                 <ul className="flex flex-col gap-0.5 text-xs text-ink-muted">
                   {node.running.map((work, index) => (
@@ -171,6 +197,64 @@ export function NodesSettings() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** The name with its pencil; the pencil turns it into a field that Enter saves and Escape leaves. */
+function NodeName({ node, onSaved }: { node: Node; onSaved: () => void }) {
+  const [typed, setTyped] = useState<string>();
+  const rename = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: (name: string) => ok(api.PATCH("/nodes/{id}", { params: { path: { id: node.id } }, body: { name } })),
+    onSuccess: () => {
+      setTyped(undefined);
+      onSaved();
+    },
+  });
+  if (typed === undefined) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <span className="font-medium">{node.name}</span>
+        <Button variant="ghost" className="p-1" aria-label={t("nodes.rename", { name: node.name })} title={t("nodes.rename", { name: node.name })}
+          icon={<Pencil aria-hidden className="size-3.5" />} onClick={() => setTyped(node.name)} />
+      </span>
+    );
+  }
+  const name = typed.trim();
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (name === node.name) setTyped(undefined);
+        else if (name !== "") rename.mutate(name);
+      }}
+    >
+      <input
+        autoFocus className={inputStyle} maxLength={80} aria-label={t("nodes.name")} value={typed}
+        onChange={(event) => setTyped(event.target.value)} onKeyDown={(event) => event.key === "Escape" && setTyped(undefined)}
+      />
+      <Button type="submit" variant="primary" busy={rename.isPending} disabled={name === ""}>{t("nodes.save")}</Button>
+      <Button variant="ghost" onClick={() => setTyped(undefined)}>{t("nodes.cancel")}</Button>
+      {rename.isError && <span className="text-sm text-danger">{problemText(rename.error)}</span>}
+    </form>
+  );
+}
+
+/** What the machine has and how full its conversion queues are. */
+function Capacity({ node }: { node: Node }) {
+  return (
+    <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-ink-muted">
+      {node.cpu_cores > 0 && <span>{t("nodes.cores", { count: node.cpu_cores })}</span>}
+      <span>{node.gpu_engines > 0 ? t("nodes.gpuEngines", { count: node.gpu_engines }) : t("nodes.noGpu")}</span>
+      {node.groups.transcode ? (
+        nodeQueues(node).map((queue) => (
+          <span key={queue.lane}>{t("nodes.queue", { queue: t(`transcode.lane.${queue.lane}`), running: queue.running, limit: queue.limit })}</span>
+        ))
+      ) : (
+        <span>{t("nodes.convertingOff")}</span>
+      )}
+    </p>
   );
 }
 
@@ -201,18 +285,13 @@ function Detail({ node, act, onSaved }: { node: Node; act: (action: "disable" | 
   const value = <K extends keyof NodeUpdate>(key: K) => draft[key] ?? (node[key] as NonNullable<NodeUpdate[K]>);
   const edit = (change: NodeUpdate) => setDraft({ ...draft, ...change });
   const groups = value("groups") as Record<string, boolean>;
-  const lanes = value("lanes") as Record<string, number>;
+  const manualLanes = draft.lanes ?? node.lanes_manual;
   const priorities = value("priorities") as Record<string, number>;
   const dirty = Object.keys(draft).length > 0;
 
   return (
     <div className="flex flex-col gap-3 border-t border-border-subtle pt-3">
-      <div className="grid gap-2 sm:grid-cols-3">
-        {!node.builtin && (
-          <Field label={t("nodes.name")}>
-            <input className={inputStyle} value={value("name") as string} onChange={(event) => edit({ name: event.target.value })} />
-          </Field>
-        )}
+      <div className="grid gap-2 sm:grid-cols-2">
         <Field label={t("nodes.priority")} help={t("nodes.priorityHelp")}>
           <input className={inputStyle} type="number" min={-1000} max={1000} value={value("priority") as number} onChange={(event) => edit({ priority: Number(event.target.value) })} />
         </Field>
@@ -238,7 +317,11 @@ function Detail({ node, act, onSaved }: { node: Node; act: (action: "disable" | 
           </SettingRow>
         ))}
       </fieldset>
-      {!node.builtin && (
+      {node.builtin ? (
+        <p className="text-sm text-ink-muted">
+          {t("nodes.lanesHere")} <Link to="/settings/transcoding" className="text-accent underline">{t("nodes.lanesHereLink")}</Link>
+        </p>
+      ) : (
         <>
           <fieldset className="flex flex-col gap-2">
             <legend className="text-sm font-medium">{t("nodes.lanes")}</legend>
@@ -247,13 +330,17 @@ function Detail({ node, act, onSaved }: { node: Node; act: (action: "disable" | 
             </p>
             <div className="grid gap-2 sm:grid-cols-3">
               {LANES.map((lane) => (
-                <label key={lane} className={labelStyle}>
-                  {lane.toUpperCase()}
-                  <input className={inputStyle} type="number" min={0} max={64} value={lanes[lane] ?? 0} onChange={(event) => edit({ lanes: { ...lanes, [lane]: Number(event.target.value) } })} />
+                <label key={lane} className={labelStyle} title={t(`transcode.lane.${lane}.help`)}>
+                  {t(`transcode.lane.${lane}`)}
+                  <input
+                    className={inputStyle} type="number" min={0} max={64} value={manualLanes[lane] ?? ""}
+                    placeholder={node.lanes_manual[lane] === undefined ? t("transcode.auto", { count: node.lanes[lane] ?? 0 }) : t("nodes.auto")}
+                    onChange={(event) => edit({ lanes: withLane(manualLanes, lane, event.target.value) })}
+                  />
                 </label>
               ))}
             </div>
-            {groups.transcode && LANES.every((lane) => !lanes[lane]) && <p className="text-xs text-warn">{t("nodes.noLanes")}</p>}
+            <p className="text-xs text-ink-muted">{t("nodes.lanesHelp")}</p>
           </fieldset>
           <SettingRow label={t("nodes.transfer")} help={t("nodes.transferHelp", { free: formatBytes(node.temp_free) })}>
             <Switch label={t("nodes.transfer")} checked={value("allow_transfer") as boolean} onChange={(on) => edit({ allow_transfer: on })} />
@@ -280,6 +367,14 @@ function Detail({ node, act, onSaved }: { node: Node; act: (action: "disable" | 
       {!node.builtin && <Folders node={node} onSaved={onSaved} />}
     </div>
   );
+}
+
+/** The limits set by hand after one field was typed into; an emptied field follows the hardware again. */
+export function withLane(manual: Record<string, number>, lane: string, typed: string): Record<string, number> {
+  const next = { ...manual };
+  if (typed === "") delete next[lane];
+  else next[lane] = Number(typed);
+  return next;
 }
 
 function Folders({ node, onSaved }: { node: Node; onSaved: () => void }) {

@@ -17,9 +17,13 @@ func libraryOf(id int64, priority int, served int64, videos ...transcoder.Candid
 
 func stateOf(libraries ...transcoder.LibraryQueue) transcoder.DispatchState {
 	return transcoder.DispatchState{
-		Enabled: true, Libraries: libraries, Free: map[transcoder.Lane]int{transcoder.LaneCPU: 2, transcoder.LaneGPU: 1, transcoder.LaneAudio: 4},
+		Enabled: true, Libraries: libraries, Free: lanePlaces(map[transcoder.Lane]int{transcoder.LaneCPU: 2, transcoder.LaneGPU: 1, transcoder.LaneAudio: 4}),
 		Health: map[string]transcoder.Health{}, Running: map[string]int{}, LastRun: map[string]int64{}, BlockedRoots: map[int64]bool{},
 	}
+}
+
+func lanePlaces(lanes map[transcoder.Lane]int) transcoder.Places {
+	return transcoder.Places{Lanes: lanes}
 }
 
 func pickedIDs(picks []transcoder.Pick) []int64 {
@@ -60,13 +64,13 @@ func TestPickNext_TheFileThatRanLastIsSkippedWhileAnotherWaitsButTakenWhenAlone(
 	last := cand(10, transcoder.LaneCPU)
 	last.LastRunSeq = 7
 	state := stateOf(libraryOf(1, 0, 0, last, cand(11, transcoder.LaneCPU)))
-	state.Free = map[transcoder.Lane]int{transcoder.LaneCPU: 1}
+	state.Free = lanePlaces(map[transcoder.Lane]int{transcoder.LaneCPU: 1})
 	state.LastRun[transcoder.KindVideo] = 7
 	if got := pickedIDs(transcoder.PickNext(state)); !reflect.DeepEqual(got, []int64{11}) {
 		t.Errorf("picks = %v, want the other file", got)
 	}
 	state = stateOf(libraryOf(1, 0, 0, last))
-	state.Free = map[transcoder.Lane]int{transcoder.LaneCPU: 1}
+	state.Free = lanePlaces(map[transcoder.Lane]int{transcoder.LaneCPU: 1})
 	state.LastRun[transcoder.KindVideo] = 7
 	if got := pickedIDs(transcoder.PickNext(state)); !reflect.DeepEqual(got, []int64{10}) {
 		t.Errorf("picks = %v, want the lone file despite having run last", got)
@@ -97,8 +101,22 @@ func TestPickNext_ARootShortOfSpaceIsSkippedAndAudioHasItsOwnLane(t *testing.T) 
 	library.Candidates[transcoder.KindAudio] = []transcoder.Candidate{cand(30, transcoder.LaneAudio)}
 	state := stateOf(library)
 	state.BlockedRoots[5] = true
-	state.Free = map[transcoder.Lane]int{transcoder.LaneCPU: 1, transcoder.LaneAudio: 1}
+	state.Free = lanePlaces(map[transcoder.Lane]int{transcoder.LaneCPU: 1, transcoder.LaneAudio: 1})
 	if got := pickedIDs(transcoder.PickNext(state)); !reflect.DeepEqual(got, []int64{11, 30}) {
 		t.Errorf("picks = %v", got)
+	}
+}
+
+// A node encodes video with what it has, so its places go to files of either video lane, and to no other.
+func TestPickNext_NodePlacesTakeVideoOfEitherLaneOnceTheOwnLaneIsFull(t *testing.T) {
+	queue := libraryOf(1, 0, 0, cand(10, transcoder.LaneCPU), cand(11, transcoder.LaneCPU), cand(12, transcoder.LaneGPU), cand(13, transcoder.LaneGPU), cand(14, transcoder.LaneGPU))
+	queue.Candidates[transcoder.KindAudio] = []transcoder.Candidate{cand(30, transcoder.LaneAudio)}
+	state := stateOf(queue)
+	state.Free = transcoder.Places{Lanes: map[transcoder.Lane]int{transcoder.LaneGPU: 1}, NodeVideo: 2}
+	if got := pickedIDs(transcoder.PickNext(state)); !reflect.DeepEqual(got, []int64{10, 11, 12}) {
+		t.Errorf("picks = %v, want two on the node and one on the GPU here", got)
+	}
+	if state.Free.NodeVideo != 2 || state.Free.Lanes[transcoder.LaneGPU] != 1 {
+		t.Errorf("the caller's places were changed: %+v", state.Free)
 	}
 }

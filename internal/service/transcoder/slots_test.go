@@ -69,12 +69,12 @@ func TestSlots_AcquireStopsAtTheLimitAndReleaseGivesTheSlotBackOnce(t *testing.T
 	if _, ok3 := slots.Acquire(transcoder.LaneCPU); !ok1 || !ok2 || ok3 {
 		t.Fatalf("acquire = %v %v %v, want two of two then refused", ok1, ok2, ok3)
 	}
-	if free := slots.Free(); free[transcoder.LaneCPU] != 0 || free[transcoder.LaneGPU] != 1 || free[transcoder.LaneAudio] != 5 {
+	if free := slots.Free().Lanes; free[transcoder.LaneCPU] != 0 || free[transcoder.LaneGPU] != 3 || free[transcoder.LaneAudio] != 7 {
 		t.Errorf("free = %v", free)
 	}
 	first()
 	first()
-	if free := slots.Free(); free[transcoder.LaneCPU] != 1 {
+	if free := slots.Free().Lanes; free[transcoder.LaneCPU] != 1 {
 		t.Errorf("a double release freed %d slots", free[transcoder.LaneCPU])
 	}
 }
@@ -149,43 +149,59 @@ func TestSlots_RunGovernsOnTheClockTick(t *testing.T) {
 	}
 }
 
-func cumulative(limits map[transcoder.Lane]int) *transcoder.Slots {
-	return transcoder.NewSlots(func(bool) map[transcoder.Lane]int { return limits }, func() int { return 0 }, clock.NewFakeAtEpoch())
+func fixedSlots(limits map[transcoder.Lane]int) *transcoder.Slots {
+	return transcoder.NewSlots(func(bool) map[transcoder.Lane]int { return maps.Clone(limits) }, func() int { return 0 }, clock.NewFakeAtEpoch())
 }
 
-func TestSlots_LimitsAreCeilingsDownTheLaneOrder(t *testing.T) {
-	slots := cumulative(map[transcoder.Lane]int{transcoder.LaneCPU: 1, transcoder.LaneGPU: 2, transcoder.LaneAudio: 4, transcoder.LaneBooks: 5})
-	for _, lane := range []transcoder.Lane{transcoder.LaneCPU, transcoder.LaneGPU, transcoder.LaneAudio, transcoder.LaneAudio} {
-		if _, ok := slots.Acquire(lane); !ok {
-			t.Fatalf("a %s job was refused while one CPU, one GPU and two audio jobs fit under 1, 2 and 4", lane)
+func TestSlots_AFullProcessorLaneLeavesTheGPUItsPlaces(t *testing.T) {
+	slots := fixedSlots(map[transcoder.Lane]int{transcoder.LaneCPU: 1, transcoder.LaneGPU: 2, transcoder.LaneAudio: 1})
+	for _, c := range []struct {
+		lane transcoder.Lane
+		ok   bool
+	}{
+		{transcoder.LaneCPU, true}, {transcoder.LaneCPU, false}, {transcoder.LaneGPU, true}, {transcoder.LaneGPU, true},
+		{transcoder.LaneGPU, false}, {transcoder.LaneAudio, true}, {transcoder.LaneAudio, false}, {transcoder.LaneBooks, false},
+	} {
+		if _, ok := slots.Acquire(c.lane); ok != c.ok {
+			t.Fatalf("a %s conversion got a place: %v, want %v", c.lane, ok, c.ok)
 		}
 	}
-	if _, ok := slots.Acquire(transcoder.LaneCPU); ok {
-		t.Error("a second CPU job fit under a CPU limit of 1")
-	}
-	if _, ok := slots.Acquire(transcoder.LaneGPU); ok {
-		t.Error("a second GPU job fit beside the CPU one under a GPU ceiling of 2")
-	}
-	if _, ok := slots.Acquire(transcoder.LaneBooks); !ok {
-		t.Error("a books job was refused with four running under a books ceiling of 5")
-	}
-	if _, ok := slots.Acquire(transcoder.LaneBooks); ok {
-		t.Error("a second books job fit under a books ceiling of 5")
-	}
-	if free := slots.Free(); free[transcoder.LaneCPU] != 0 || free[transcoder.LaneGPU] != 0 || free[transcoder.LaneAudio] != 0 || free[transcoder.LaneBooks] != 0 {
-		t.Errorf("free = %v, want none", free)
+}
+
+func TestSlots_GovernPausesOnlyTheLaneOverItsLimit(t *testing.T) {
+	slots := fixedSlots(map[transcoder.Lane]int{transcoder.LaneCPU: 1, transcoder.LaneGPU: 1})
+	first, second, gpu := &fakeProcess{}, &fakeProcess{}, &fakeProcess{}
+	slots.Track(transcoder.LaneCPU, first)
+	slots.Track(transcoder.LaneCPU, second)
+	slots.Track(transcoder.LaneGPU, gpu)
+	slots.Govern()
+	if first.Paused() || !second.Paused() || gpu.Paused() {
+		t.Errorf("paused = %v %v %v, want only the younger processor conversion", first.Paused(), second.Paused(), gpu.Paused())
 	}
 }
 
-func TestSlots_WithConvertingOffHereOnlyTheNodesPlacesAreFree(t *testing.T) {
-	limits := map[transcoder.Lane]int{transcoder.LaneCPU: 1, transcoder.LaneGPU: 2, transcoder.LaneAudio: 8, transcoder.LaneBooks: 8}
-	slots := transcoder.NewSlots(func(bool) map[transcoder.Lane]int { return maps.Clone(limits) }, func() int { return 0 }, clock.NewFakeAtEpoch())
+func TestSlots_FreeCountsTheNodesPlacesApartAndGivesBackWhatTheyCannotHold(t *testing.T) {
+	slots := fixedSlots(map[transcoder.Lane]int{transcoder.LaneCPU: 1, transcoder.LaneGPU: 2, transcoder.LaneAudio: 8, transcoder.LaneBooks: 8})
+	want := func(step string, cpu, gpu, audio, books, node int) {
+		t.Helper()
+		lanes := map[transcoder.Lane]int{transcoder.LaneCPU: cpu, transcoder.LaneGPU: gpu, transcoder.LaneAudio: audio, transcoder.LaneBooks: books}
+		if got := slots.Free(); !maps.Equal(got.Lanes, lanes) || got.NodeVideo != node {
+			t.Errorf("%s: free = %+v, want %v and %d on nodes", step, got, lanes, node)
+		}
+	}
+	slots.Elsewhere = func() map[transcoder.Lane]int {
+		return map[transcoder.Lane]int{transcoder.LaneCPU: 1, transcoder.LaneGPU: 1, transcoder.LaneAudio: 3}
+	}
+	want("with a node", 1, 2, 11, 8, 2)
+	slots.Reserve(transcoder.LaneGPU)
+	slots.Reserve(transcoder.LaneAudio)
+	want("one video and one audio on their way", 1, 2, 10, 8, 1)
+	slots.Reserve(transcoder.LaneGPU)
+	release := slots.Reserve(transcoder.LaneGPU)
+	want("more video than the node holds", 1, 1, 10, 8, 0)
+	release()
+	release()
+	want("one given back", 1, 2, 10, 8, 0)
 	slots.Here = func() bool { return false }
-	if got, want := slots.Free(), (map[transcoder.Lane]int{transcoder.LaneCPU: 0, transcoder.LaneGPU: 0, transcoder.LaneAudio: 0, transcoder.LaneBooks: 8}); !maps.Equal(got, want) {
-		t.Errorf("free = %v, want %v", got, want)
-	}
-	slots.Elsewhere = func() map[transcoder.Lane]int { return map[transcoder.Lane]int{transcoder.LaneCPU: 3} }
-	if got, want := slots.Free(), (map[transcoder.Lane]int{transcoder.LaneCPU: 3, transcoder.LaneGPU: 3, transcoder.LaneAudio: 3, transcoder.LaneBooks: 11}); !maps.Equal(got, want) {
-		t.Errorf("free with a node = %v, want %v", got, want)
-	}
+	want("converting off here", 0, 0, 2, 8, 0)
 }

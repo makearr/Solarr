@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"path/filepath"
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/disktopo"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
@@ -71,8 +73,24 @@ func NewJob(config Config) *Job {
 // unmounted disk, a permission error) is logged and does not stop the rest
 // -- the next scheduled run tries again.
 func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
-	roots := j.cache.Snapshot().RootFolders()
-	refreshed, failed := 0, 0
+	for {
+		roots := j.cache.Snapshot().RootFolders()
+		if err := j.sweep(ctx, roots); err != nil {
+			return err
+		}
+		// A folder added meanwhile asked for a sweep too, which this running one absorbed.
+		added := func(root settings.RootFolder) bool {
+			return !slices.ContainsFunc(roots, func(seen settings.RootFolder) bool { return seen.ID == root.ID })
+		}
+		if !slices.ContainsFunc(j.cache.Snapshot().RootFolders(), added) {
+			return nil
+		}
+	}
+}
+
+func (j *Job) sweep(ctx context.Context, roots []settings.RootFolder) error {
+	readings := []*reading{}
+	probed := 0
 	for _, root := range roots {
 		if err := ctx.Err(); err != nil {
 			return jobs.Retryablef("capacity.context", string(JobType), err)
@@ -81,15 +99,26 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 			// Unreachable: an unmounted mount point would report its parent filesystem's space.
 			continue
 		}
-		// A measured root still without its filesystem is measured once even while idle, or shared space counts twice.
-		unplaced := root.CapacityCheckedAt != nil && root.FSID == ""
-		if j.idle != nil && !unplaced && j.idle(root) {
-			continue
+		one := &reading{root: root, writable: root.Writable, reason: root.WritableReason}
+		// A measured root whose volume is unknown is measured once even while idle, or shared space counts twice.
+		unplaced := root.CapacityCheckedAt != nil && root.VolumeID == ""
+		if j.idle == nil || unplaced || !j.idle(root) {
+			one.writable, one.reason = j.probeWritable(root.Path)
+			probed++
 		}
-		if err := j.refreshOne(ctx, root); err != nil {
+		readings = append(readings, one)
+	}
+	if probed == 0 {
+		return nil
+	}
+
+	j.measure(readings)
+	refreshed, failed := 0, 0
+	for _, one := range readings {
+		if err := j.record(ctx, one); err != nil {
 			failed++
 			j.logger.WarnContext(ctx, "capacity probe failed",
-				slog.Int64("root_folder_id", root.ID), slog.String("path", root.Path), slog.Any("error", err))
+				slog.Int64("root_folder_id", one.root.ID), slog.String("path", one.root.Path), slog.Any("error", err))
 			continue
 		}
 		refreshed++
@@ -98,33 +127,55 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 	return nil
 }
 
-func (j *Job) refreshOne(ctx context.Context, root settings.RootFolder) error {
-	writable, reason := j.probeWritable(root.Path)
+// reading is what one sweep learned of a root.
+type reading struct {
+	root       settings.RootFolder
+	writable   bool
+	reason     string
+	total      int64
+	free       int64
+	filesystem string
+	volume     string
+}
 
-	totalBytes, freeBytes, err := j.fsys.DiskUsage(root.Path)
-	if err != nil {
-		// DiskUsage failing (an unmounted root) is itself evidence the root
-		// is not writable either, even if the write probe above somehow
-		// disagreed -- report it rather than writing a stale/zero capacity.
-		writable = false
-		if reason == "" {
-			reason = err.Error()
-		}
-		totalBytes, freeBytes = 0, 0
+// measure reads the space of every root one right after the other, idle ones too: which roots share a volume shows in
+// what is free on them at one time, and asking for it reads no file.
+func (j *Job) measure(readings []*reading) {
+	paths := make([]string, len(readings))
+	for index, one := range readings {
+		paths[index] = one.root.Path
 	}
+	layouts := disktopo.Detect(j.fsys, paths)
+	volumes := disktopo.Volumes(layouts)
+	for index, one := range readings {
+		one.total, one.free, one.volume = layouts[index].TotalBytes, layouts[index].FreeBytes, volumes[index]
+		// Empty when unreadable: an unknown filesystem must never look like a shared one.
+		one.filesystem, _ = j.fsys.FilesystemID(one.root.Path)
+		if one.total > 0 {
+			continue
+		}
+		// Space that cannot be read (an unmounted root) is itself evidence the root is not writable, whatever the probe said.
+		if _, _, err := j.fsys.DiskUsage(one.root.Path); err != nil {
+			one.writable = false
+			if one.reason == "" {
+				one.reason = err.Error()
+			}
+		}
+	}
+}
 
-	// Empty when unreadable: an unknown filesystem must never look like a shared one.
-	fsID, _ := j.fsys.FilesystemID(root.Path)
+func (j *Job) record(ctx context.Context, one *reading) error {
 	var held int64
 	if j.bytes != nil {
-		if held, err = j.bytes(ctx, root.ID); err != nil {
-			j.logger.WarnContext(ctx, "library bytes of a root unreadable", slog.Int64("root_folder_id", root.ID), slog.Any("error", err))
+		var err error
+		if held, err = j.bytes(ctx, one.root.ID); err != nil {
+			j.logger.WarnContext(ctx, "library bytes of a root unreadable", slog.Int64("root_folder_id", one.root.ID), slog.Any("error", err))
 		}
 	}
-	return j.cache.SetRootFolderCapacity(ctx, root.ID, settings.RootFolderCapacity{
-		Writable: writable, WritableReason: reason,
-		TotalBytes: totalBytes, FreeBytes: freeBytes,
-		CheckedAt: j.clock.Now().Unix(), FSID: fsID, LibraryBytes: held,
+	return j.cache.SetRootFolderCapacity(ctx, one.root.ID, settings.RootFolderCapacity{
+		Writable: one.writable, WritableReason: one.reason,
+		TotalBytes: one.total, FreeBytes: one.free,
+		CheckedAt: j.clock.Now().Unix(), FSID: one.filesystem, VolumeID: one.volume, LibraryBytes: held,
 	})
 }
 

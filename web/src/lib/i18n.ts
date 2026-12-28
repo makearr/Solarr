@@ -591,7 +591,7 @@ const catalogue = {
   "crossover.missing": "missing",
   "crossover.unmonitored": "not monitored",
   "crossover.removeMember": "Remove from the event",
-  "crossover.parts": "{count} of {of} parts held, in watch order",
+  "crossover.parts": "{count} of {of} parts on disk, in watch order",
   "crossover.notSame": "Not the same",
   "crossover.unknownPart": "Part not known yet",
   "crossover.seriesNotInLibrary": "series not in the library",
@@ -826,7 +826,7 @@ const catalogue = {
   "dashboard.noDuplicates": "No duplicates.",
   "dashboard.copies": "{count} copies · {sizes}",
   "dashboard.duplicateGroups": "Groups: {count}",
-  "dashboard.jobsOf": "{running} of {max} jobs",
+  "dashboard.jobsRunning": "{running} running",
   "dashboard.noInstances": "No other Solarr instance is paired.",
   "dashboard.nothingComing": "Nothing is announced.",
   "dashboard.noScan": "No scan is running.",
@@ -2067,15 +2067,15 @@ const catalogue = {
   "transcode.followHardware": "Follow the hardware",
   "transcode.cores": "{count} CPU {count?core|cores} available to Solarr in this container.",
   "transcode.parallel": "Parallel conversions",
-  "transcode.parallelHelp": "Conversions that run at once. Each limit counts its own lane and the ones before it: with Video 1, Video HW 2 and Audio 4, one video and one hardware video job can run beside two audio ones. While someone watches in the player the second row applies; the extra ones are paused, not stopped.",
-  "transcode.lane.cpu": "Video",
-  "transcode.lane.gpu": "Video HW",
+  "transcode.parallelHelp": "Conversions that run at once. Each kind has a queue of its own, so a full processor never holds up the graphics hardware. While someone watches in the player the second row applies; the extra ones are paused, not stopped.",
+  "transcode.lane.cpu": "CPU video",
+  "transcode.lane.gpu": "GPU video",
   "transcode.lane.audio": "Audio",
   "transcode.lane.books": "Books",
   "transcode.lane.cpu.help": "Video conversions on the processor.",
-  "transcode.lane.gpu.help": "Video conversions on a graphics engine; the processor ones count here too.",
-  "transcode.lane.audio.help": "Conversions that encode no video (music, audiobooks and the like); the video lanes count here too.",
-  "transcode.lane.books.help": "Comic repacks and ebook conversions; every lane before this one counts here too.",
+  "transcode.lane.gpu.help": "Video conversions on the graphics hardware.",
+  "transcode.lane.audio.help": "Conversions that encode no video (music, audiobooks and the like).",
+  "transcode.lane.books.help": "Comic repacks and ebook conversions.",
   "transcode.normally": "Normally",
   "transcode.whileWatching": "While someone is watching",
   "transcode.setup.skip.alsoVideo": "Also skip these video codecs",
@@ -3624,7 +3624,6 @@ const catalogue = {
   "organisationIndex.newest": "Newest",
   "organisationIndex.followed": "Followed",
   "organisationIndex.notFollowed": "Not followed",
-  "organisationIndex.organisations": "Organisations",
   "organisationIndex.works": "Works",
   "organisationIndex.noFavoritesHereYetPress": "No favorites here yet. Press the heart to find one again here.",
   "organisationIndex.noneMatch": "None match.",
@@ -5686,7 +5685,18 @@ const catalogue = {
   "sections.nodes": "Nodes",
   "nodes.title": "Nodes",
   "nodes.intro": "Other machines that take work from this instance: scanning, probing, previews and conversions.",
-  "nodes.thisInstance": "This instance ({name})",
+  "nodes.thisInstance": "This instance",
+  "nodes.rename": "Rename {name}",
+  "nodes.cancel": "Cancel",
+  "nodes.cores": "{count} CPU cores",
+  "nodes.gpuEngines": "{count} GPU conversions at once",
+  "nodes.noGpu": "No GPU encoder",
+  "nodes.queue": "{queue} {running}/{limit}",
+  "nodes.convertingOff": "Converting off",
+  "nodes.auto": "Auto",
+  "nodes.lanesHelp": "Follows the node's hardware until you type a number; empty a field to follow it again.",
+  "nodes.lanesHere": "How many conversions run here at once is set in",
+  "nodes.lanesHereLink": "Transcoding settings",
   "nodes.statusNew": "New",
   "nodes.statusOnline": "Online",
   "nodes.statusUnreachable": "Unreachable",
@@ -5696,7 +5706,7 @@ const catalogue = {
   "nodes.statusIncompatible": "Incompatible",
   "nodes.newKey": "It connected with a new key: approve it again.",
   "nodes.outdated": "Its tools differ, so it gets no {groups} work.",
-  "nodes.summary": "Priority {priority} · running {running} of {limit}",
+  "nodes.summary": "Priority {priority} · other work {running} of {limit}",
   "nodes.noLimit": "no limit",
   "nodes.lastSeen": "Last seen {when}",
   "nodes.approve": "Approve",
@@ -5718,7 +5728,6 @@ const catalogue = {
   "nodes.workSubtitles": "Timing subtitles",
   "nodes.workConvert": "Converting",
   "nodes.workOther": "Working",
-  "nodes.noLanes": "Converting is on, but nothing is converted until one of these is above 0.",
   "nodes.addTitle": "Add a node",
   "nodes.addHelp": "A node is the same program started with three settings.",
   "nodes.addText": "Start Solarr on another machine with these variables. For the key choose Reaches: Worker node only. The node then appears here to be approved.",
@@ -5727,9 +5736,9 @@ const catalogue = {
   "nodes.name": "Name",
   "nodes.priority": "Priority",
   "nodes.priorityHelp": "The higher number is asked first.",
-  "nodes.parallel": "Parallel work",
-  "nodes.parallelHelp": "How many things it does at once.",
-  "nodes.parallelHelpBuiltin": "How many things it does at once; 0 sets no limit of its own.",
+  "nodes.parallel": "Other work at once",
+  "nodes.parallelHelp": "Scans, reads and pictures; conversions have limits of their own below.",
+  "nodes.parallelHelpBuiltin": "Scans, reads and pictures, not conversions; 0 sets no limit of its own.",
   "nodes.groups": "Work it may do (and its priority for that work)",
   "nodes.groupPriority": "Priority for {group}",
   "nodes.groupScan": "Scanning",
@@ -5744,7 +5753,7 @@ const catalogue = {
   "nodes.groupTranscodeHelp": "Transcoding and repacking.",
   "nodes.groupFiles": "Moving files",
   "nodes.groupFilesHelp": "Moving and renaming library files from this machine. Turn it on only where the node reaches the library as reliably as this instance does.",
-  "nodes.lanes": "Conversions at once, per processor",
+  "nodes.lanes": "Conversions at once",
   "nodes.engines": "Hardware it has: {engines}",
   "nodes.noEngines": "It reports no hardware encoder.",
   "nodes.transfer": "Work on files it does not have",
@@ -5782,13 +5791,14 @@ const catalogue = {
 
 export type MessageKey = keyof typeof catalogue;
 
-/** The words of a media type a label may name: {work}, {Work}, {works}, {Works}, and the same for part and group. */
+/** The words of a media type a label may name: {work}, {Work}, {works}, {Works}, and the same for part, group and organisation. */
 export type Vocabulary = Record<string, string>;
 
 export function vocabularyOf(info: MediaTypeInfo | undefined, kind?: string): Vocabulary {
   const kindInfo = info?.kinds?.find((entry) => entry.key === kind && kind !== undefined);
   const part = kindInfo?.part ?? info?.part;
   const work = kindInfo?.work ?? info?.work;
+  const organisation = kindInfo?.organisation ?? info?.organisation;
   const words: Vocabulary = {};
   const add = (name: string, one: string | undefined, many: string | undefined, fallbackOne: string, fallbackMany: string) => {
     const singular = one || fallbackOne;
@@ -5801,6 +5811,7 @@ export function vocabularyOf(info: MediaTypeInfo | undefined, kind?: string): Vo
   add("work", work?.one, work?.many, "Item", "Items");
   add("part", part?.one, part?.many, "Part", "Parts");
   add("group", info?.group.one, info?.group.many, "Group", "Groups");
+  add("organisation", organisation?.one, organisation?.many, "Organisation", "Organisations");
   return words;
 }
 

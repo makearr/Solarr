@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"regexp"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/nodes"
 )
@@ -24,19 +25,21 @@ func (p *process) ensureIdentity(ctx context.Context) error {
 // containerID is the host name Docker gives a container that was not told one; it means nothing to a person.
 var containerID = regexp.MustCompile(`^[0-9a-f]{12}$`)
 
-// readableName is the machine's name, or the fallback with the start of the id where the machine has none worth showing.
-func readableName(host, fallback, id string) string {
-	if host != "" && !containerID.MatchString(host) {
-		return host
+// readableHost is the machine's name; empty where it has none worth showing.
+func readableHost(host string) string {
+	if containerID.MatchString(host) {
+		return ""
 	}
-	if len(id) < 4 {
-		return fallback
-	}
-	return fallback + "-" + id[:4]
+	return host
 }
 
-// defaultName is what this instance is called until a person names it.
+// defaultName is what other instances call this one until a person names it: paired instances have to tell each other
+// apart, so one without a machine name carries the start of its id.
 func (p *process) defaultName() string {
 	host, _ := os.Hostname()
-	return readableName(host, "solarr", p.cache.Snapshot().InstanceID())
+	if name := readableHost(host); name != "" {
+		return name
+	}
+	id := p.cache.Snapshot().InstanceID()
+	return strings.TrimSuffix("solarr-"+id[:min(4, len(id))], "-")
 }

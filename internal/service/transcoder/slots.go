@@ -19,7 +19,7 @@ type Slots struct {
 	active func() int
 	clock  clock.Clock
 
-	// Elsewhere is what worker nodes take on top of this machine's limits; nil is none. The governor ignores it.
+	// Elsewhere is what worker nodes take beside this machine, per lane; nil is none. The governor ignores it.
 	Elsewhere func() map[Lane]int
 	// Here says whether this machine converts at all; nil is yes. Books are always made here.
 	Here func() bool
@@ -28,14 +28,13 @@ type Slots struct {
 	acquired map[Lane]int
 	// reserved are conversions on their way to a node.
 	reserved map[Lane]int
-	tracked  []*trackedProcess
-	order    int64
+	// tracked is in the order the processes started.
+	tracked []*trackedProcess
 }
 
 type trackedProcess struct {
 	lane    Lane
 	process transcode.Process
-	order   int64
 }
 
 // NewSlots builds it; limits answers the lane limits for normal use or while a viewer is converting, and active how many viewers are.
@@ -44,23 +43,6 @@ func NewSlots(limits func(playing bool) map[Lane]int, active func() int, cl cloc
 }
 
 func (s *Slots) limitsNow() map[Lane]int { return s.limits(s.active() > 0) }
-
-func (s *Slots) totalNow() map[Lane]int { return s.withNodes(s.limitsNow()) }
-
-// withNodes adds what nodes take: a limit covers its lane and the earlier ones, so it gains theirs too.
-func (s *Slots) withNodes(limits map[Lane]int) map[Lane]int {
-	if s.Elsewhere == nil {
-		return limits
-	}
-	added, total := s.Elsewhere(), 0
-	for _, lane := range LaneOrder {
-		total += added[lane]
-		if limit, set := limits[lane]; set {
-			limits[lane] = limit + total
-		}
-	}
-	return limits
-}
 
 // Reserve counts a conversion that is on its way to a node as taking a place in the lane until released.
 func (s *Slots) Reserve(lane Lane) (release func()) {
@@ -77,40 +59,12 @@ func (s *Slots) Reserve(lane Lane) (release func()) {
 	}
 }
 
-// ceilingsOk says whether one more conversion of the lane fits: it counts against its own lane's limit and every later
-// one, each of which counts every lane up to itself.
-func ceilingsOk(limits map[Lane]int, acquired map[Lane]int, lane Lane) bool {
-	return roomIn(limits, acquired, lane) > 0
-}
-
-// roomIn is how many more conversions of the lane fit under every ceiling that counts it.
-func roomIn(limits map[Lane]int, acquired map[Lane]int, lane Lane) int {
-	room, within, started, bounded := 0, 0, false, false
-	for _, tier := range LaneOrder {
-		within += acquired[tier]
-		if tier == lane {
-			started = true
-		}
-		if !started {
-			continue
-		}
-		limit, set := limits[tier]
-		if !set {
-			continue
-		}
-		if left := limit - within; !bounded || left < room {
-			room, bounded = left, true
-		}
-	}
-	return max(0, room)
-}
-
-// Acquire takes a place in the lane; false when it or a later ceiling is full. The release gives it back.
+// Acquire takes one of this machine's places in the lane; false when it is full. The release gives it back.
 func (s *Slots) Acquire(lane Lane) (release func(), ok bool) {
-	limits := s.totalNow()
+	limits := s.limitsNow()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !ceilingsOk(limits, s.acquired, lane) {
+	if s.acquired[lane] >= limits[lane] {
 		return nil, false
 	}
 	s.acquired[lane]++
@@ -124,32 +78,70 @@ func (s *Slots) Acquire(lane Lane) (release func(), ok bool) {
 	}, true
 }
 
-// Free is how many more files each lane may start.
-func (s *Slots) Free() map[Lane]int {
+// Places are how many more files may start: in each lane, and video of either lane on the worker nodes, which encode it
+// with what they have, whatever lane this machine would take.
+type Places struct {
+	Lanes     map[Lane]int
+	NodeVideo int
+}
+
+func isVideo(lane Lane) bool { return lane == LaneCPU || lane == LaneGPU }
+
+// Room is how many more files of the lane may start.
+func (p Places) Room(lane Lane) int {
+	room := max(0, p.Lanes[lane])
+	if isVideo(lane) {
+		room += p.NodeVideo
+	}
+	return room
+}
+
+// Take uses a place for a file of the lane, its own lane's before one either video lane could use.
+func (p *Places) Take(lane Lane) {
+	if p.Lanes[lane] <= 0 && isVideo(lane) {
+		p.NodeVideo--
+		return
+	}
+	p.Lanes[lane]--
+}
+
+// Free is how many more files may start.
+func (s *Slots) Free() Places {
 	limits := s.limitsNow()
 	if s.Here != nil && !s.Here() {
-		limits = map[Lane]int{LaneCPU: 0, LaneGPU: 0, LaneAudio: 0, LaneBooks: limits[LaneBooks]}
+		limits = map[Lane]int{LaneBooks: limits[LaneBooks]}
 	}
-	limits = s.withNodes(limits)
+	var elsewhere map[Lane]int
+	if s.Elsewhere != nil {
+		elsewhere = s.Elsewhere()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	taken := map[Lane]int{}
+	places := Places{Lanes: map[Lane]int{}}
 	for _, lane := range LaneOrder {
-		taken[lane] = s.acquired[lane] + s.reserved[lane]
+		places.Lanes[lane] = limits[lane] - s.acquired[lane]
+		if !isVideo(lane) {
+			places.Lanes[lane] += elsewhere[lane] - s.reserved[lane]
+		}
 	}
-	free := map[Lane]int{}
-	for _, lane := range LaneOrder {
-		free[lane] = roomIn(limits, taken, lane)
+	// Video on its way takes the nodes' places first; what they cannot hold will come back to its own lane here.
+	places.NodeVideo = elsewhere[LaneCPU] + elsewhere[LaneGPU]
+	for _, lane := range []Lane{LaneCPU, LaneGPU} {
+		taken := min(places.NodeVideo, s.reserved[lane])
+		places.NodeVideo -= taken
+		places.Lanes[lane] -= s.reserved[lane] - taken
 	}
-	return free
+	for lane, count := range places.Lanes {
+		places.Lanes[lane] = max(0, count)
+	}
+	return places
 }
 
 // Track lets the governor pause and resume a running process; the returned function forgets it.
 func (s *Slots) Track(lane Lane, process transcode.Process) (untrack func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.order++
-	entry := &trackedProcess{lane: lane, process: process, order: s.order}
+	entry := &trackedProcess{lane: lane, process: process}
 	s.tracked = append(s.tracked, entry)
 	return func() {
 		s.mu.Lock()
@@ -163,66 +155,37 @@ func (s *Slots) Track(lane Lane, process transcode.Process) (untrack func()) {
 	}
 }
 
-// Govern pauses the youngest processes while a ceiling is exceeded and resumes the oldest paused ones that fit again.
+// Govern pauses the youngest processes of a lane over its limit and resumes the oldest paused ones that fit again.
 func (s *Slots) Govern() {
 	limits := s.limitsNow()
 	s.mu.Lock()
-	tracked := append([]*trackedProcess(nil), s.tracked...)
+	tracked := slices.Clone(s.tracked)
 	s.mu.Unlock()
-	var running, paused []*trackedProcess
+	running := map[Lane][]*trackedProcess{}
+	var paused []*trackedProcess
+	// Oldest first, as they were tracked.
 	for _, entry := range tracked {
 		if entry.process.Paused() {
 			paused = append(paused, entry)
 		} else {
-			running = append(running, entry)
+			running[entry.lane] = append(running[entry.lane], entry)
 		}
 	}
-	slices.SortFunc(running, func(a, b *trackedProcess) int { return int(a.order - b.order) })
-	for _, tier := range LaneOrder {
-		limit, set := limits[tier]
-		for set && counted(running, tier) > max(0, limit) {
-			youngest := youngestUpTo(running, tier)
-			_ = youngest.process.Pause() // a process that just ended cannot be paused, and needs no pause
-			running = slices.DeleteFunc(running, func(entry *trackedProcess) bool { return entry == youngest })
-			paused = append(paused, youngest)
+	for lane, processes := range running {
+		for len(processes) > max(0, limits[lane]) {
+			last := len(processes) - 1
+			_ = processes[last].process.Pause() // a process that just ended cannot be paused, and needs no pause
+			processes = processes[:last]
 		}
+		running[lane] = processes
 	}
-	slices.SortFunc(paused, func(a, b *trackedProcess) int { return int(a.order - b.order) })
 	for _, entry := range paused {
-		perLane := map[Lane]int{}
-		for _, other := range running {
-			perLane[other.lane]++
-		}
-		if ceilingsOk(limits, perLane, entry.lane) {
+		if len(running[entry.lane]) < limits[entry.lane] {
 			_ = entry.process.Resume()
-			running = append(running, entry)
+			running[entry.lane] = append(running[entry.lane], entry)
 		}
 	}
 }
-
-// counted is how many of the processes run in the lane or an earlier one.
-func counted(processes []*trackedProcess, tier Lane) int {
-	count := 0
-	for _, entry := range processes {
-		if laneIndex(entry.lane) <= laneIndex(tier) {
-			count++
-		}
-	}
-	return count
-}
-
-// youngestUpTo is the newest process in the lane or an earlier one.
-func youngestUpTo(processes []*trackedProcess, tier Lane) *trackedProcess {
-	var youngest *trackedProcess
-	for _, entry := range processes {
-		if laneIndex(entry.lane) <= laneIndex(tier) && (youngest == nil || entry.order > youngest.order) {
-			youngest = entry
-		}
-	}
-	return youngest
-}
-
-func laneIndex(lane Lane) int { return slices.Index(LaneOrder, lane) }
 
 // Run governs until the context ends.
 func (s *Slots) Run(ctx context.Context) {

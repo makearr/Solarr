@@ -203,6 +203,12 @@ func (s *Server) AddRootFolder(w http.ResponseWriter, r *http.Request) {
 		s.logger.Warn("root folder default policy could not be recorded", "path", path, "error", err)
 	}
 	s.recordRootCapacity(r.Context(), created.ID, path, writable)
+	if s.scheduler != nil {
+		// Which folders share its space shows only when all are measured together.
+		if err := s.scheduler.RunNow(r.Context(), capacityTaskKey, false); err != nil {
+			s.logger.InfoContext(r.Context(), "measuring the root folders after adding one not started", "error", err)
+		}
+	}
 	if refreshed, found := s.auth.Settings.Snapshot().RootFolder(created.ID); found {
 		created = refreshed
 	}
@@ -211,6 +217,9 @@ func (s *Server) AddRootFolder(w http.ResponseWriter, r *http.Request) {
 	view.Writable = &writable
 	writeJSON(w, s.logger, http.StatusCreated, view)
 }
+
+// capacityTaskKey is the task that measures every root folder.
+const capacityTaskKey = "capacity"
 
 // recordRootCapacity measures free space now, since placement refuses a root with unknown space; reported, never fatal.
 func (s *Server) recordRootCapacity(ctx context.Context, id int64, path string, writable bool) bool {
@@ -259,6 +268,9 @@ func (s *Server) rootFolderView(folder settings.RootFolder) gen.RootFolder {
 	if folder.FSID != "" {
 		fsID := folder.FSID
 		view.FilesystemId = &fsID
+	}
+	if folder.VolumeID != "" {
+		view.VolumeId = &folder.VolumeID
 	}
 	if folder.OfflineAuto {
 		view.OfflineAuto = &folder.OfflineAuto

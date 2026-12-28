@@ -9,7 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/nodes"
 )
 
-func TestAssign_OwnCapAndCeilings(t *testing.T) {
+func TestAssign_OwnCapAndLanes(t *testing.T) {
 	probe := nodes.Errand{Group: nodes.GroupProbe, Kind: nodes.KindTagsRead, Root: 1}
 	encode := nodes.Errand{Group: nodes.GroupTranscode, Kind: nodes.KindTranscodeProduce, Root: 1, Lane: "gpu"}
 	for name, c := range map[string]struct {
@@ -23,8 +23,8 @@ func TestAssign_OwnCapAndCeilings(t *testing.T) {
 		"cap full counts transcodes": {node: nodes.NodeState{Capped: true, Cap: 1, Running: []nodes.Running{{Group: nodes.GroupTranscode}}},
 			errand: probe},
 		"cap of nothing": {node: nodes.NodeState{Capped: true}, errand: probe},
-		"ceiling counts the earlier lane": {node: nodes.NodeState{Ceilings: []string{"cpu", "gpu"}, Lanes: map[string]int{"cpu": 2, "gpu": 1},
-			Running: []nodes.Running{{Group: nodes.GroupTranscode, Lane: "cpu"}}}, errand: encode},
+		"a full lane on this machine": {node: nodes.NodeState{Builtin: true, Lanes: map[string]int{"cpu": 2, "gpu": 1},
+			Running: []nodes.Running{{Group: nodes.GroupTranscode, Lane: "gpu"}}}, errand: encode},
 		"lanes of their own": {node: nodes.NodeState{Lanes: map[string]int{"cpu": 2, "gpu": 1},
 			Running: []nodes.Running{{Group: nodes.GroupTranscode, Lane: "cpu"}}}, errand: encode, taken: true},
 		"lane not named": {node: nodes.NodeState{}, errand: encode},

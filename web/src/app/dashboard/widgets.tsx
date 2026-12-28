@@ -8,6 +8,7 @@ import {
 import type { ComponentType } from "react";
 
 import { api, ok } from "@/api/client";
+import { diskSpace } from "@/lib/diskSpace";
 import { formatBytes } from "@/lib/format";
 import { healthMessage } from "@/lib/healthMessage";
 import { t, type MessageKey } from "@/lib/i18n";
@@ -25,7 +26,7 @@ import { EmptyState } from "@/ui/EmptyState";
 import { isoDate, parseIso } from "../CalendarViews";
 import { DashboardDownloads } from "../DashboardDownloads";
 import { DiscoverRow } from "../DiscoverRow";
-import { nodeStatus } from "../Nodes";
+import { NodeStatusChip } from "../Nodes";
 import { peerStateKey } from "../Instances";
 import { useReviewCounts } from "../navBadges";
 import { ArtistCoverMark, Poster } from "../Poster";
@@ -35,7 +36,6 @@ import { MetricChart } from "../SystemChart";
 import { useViewer } from "../useViewer";
 import { DiskList } from "../DiskList";
 import { Bar, Card, Figure, Status } from "./Card";
-import { disks } from "./disks";
 import type { WidgetId } from "./layout";
 
 // A scan moves in batches; a slower poll than the status bar is enough for a figure this coarse.
@@ -85,7 +85,7 @@ function Wanted() {
 
 export function FreeSpace() {
   const folders = useRootFolders();
-  const { free, total } = disks(folders.data ?? []).reduce((sum, disk) => ({ free: sum.free + disk.free, total: sum.total + disk.total }), { free: 0, total: 0 });
+  const { free, total } = diskSpace(folders.data ?? []);
   const label = total > 0 ? t("dashboard.freeOf", { total: formatBytes(total) }) : t("dashboard.w.free_space");
   return <Figure icon={HardDrive} label={label} value={total > 0 ? formatBytes(free) : "–"} to="/storage" />;
 }
@@ -252,8 +252,8 @@ function Nodes() {
         {(nodes.data ?? []).map((node) => (
           <li key={node.id} className="flex items-baseline gap-2">
             <span className="min-w-0 truncate font-medium">{node.name}</span>
-            <span className="min-w-0 flex-1 truncate text-xs text-ink-muted">{t(nodeStatus(node))}</span>
-            <span className="shrink-0 text-xs tabular-nums text-ink-muted">{t("dashboard.jobsOf", { running: node.running.length, max: node.max_parallel })}</span>
+            <span className="min-w-0 flex-1"><NodeStatusChip node={node} /></span>
+            <span className="shrink-0 text-xs tabular-nums text-ink-muted">{t("dashboard.jobsRunning", { running: node.running.length })}</span>
           </li>
         ))}
       </ul>

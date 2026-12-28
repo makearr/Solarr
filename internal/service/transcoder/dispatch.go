@@ -1,6 +1,9 @@
 package transcoder
 
-import "sort"
+import (
+	"maps"
+	"sort"
+)
 
 // The two kinds of conversion health is kept for.
 const (
@@ -30,8 +33,8 @@ type LibraryQueue struct {
 type DispatchState struct {
 	Enabled   bool
 	Libraries []LibraryQueue
-	// Free is how many more files each lane may start.
-	Free map[Lane]int
+	// Free is how many more files may start.
+	Free Places
 	// Health and Running are per kind; Running counts files of that kind already converting.
 	Health  map[string]Health
 	Running map[string]int
@@ -67,10 +70,7 @@ func PickNext(state DispatchState) []Pick {
 		}
 		return a.ID < b.ID
 	})
-	free := map[Lane]int{}
-	for lane, count := range state.Free {
-		free[lane] = count
-	}
+	free := Places{Lanes: maps.Clone(state.Free.Lanes), NodeVideo: state.Free.NodeVideo}
 	taken := map[int64]bool{}
 	started := map[string]int{}
 	var picks []Pick
@@ -84,7 +84,7 @@ func PickNext(state DispatchState) []Pick {
 			progressed = false
 			for _, library := range group {
 				if pick, ok := pickFrom(state, library, free, taken, started); ok {
-					free[pick.Candidate.Lane]--
+					free.Take(pick.Candidate.Lane)
 					taken[pick.Candidate.MediaObjectID] = true
 					started[pick.Kind]++
 					picks = append(picks, pick)
@@ -98,7 +98,7 @@ func PickNext(state DispatchState) []Pick {
 }
 
 // pickFrom takes the first usable candidate of the library, video before audio.
-func pickFrom(state DispatchState, library LibraryQueue, free map[Lane]int, taken map[int64]bool, started map[string]int) (Pick, bool) {
+func pickFrom(state DispatchState, library LibraryQueue, free Places, taken map[int64]bool, started map[string]int) (Pick, bool) {
 	for _, kind := range []string{KindVideo, KindAudio, KindComic, KindEbook} {
 		health := state.Health[kind]
 		source := library.Candidates[kind]
@@ -120,10 +120,10 @@ func pickFrom(state DispatchState, library LibraryQueue, free map[Lane]int, take
 
 // firstUsable skips files in a lane without a free slot, on a blocked root, already picked, and the one that ran last
 // unless it is the only candidate left.
-func firstUsable(candidates []Candidate, state DispatchState, kind string, free map[Lane]int, taken map[int64]bool) (Candidate, bool) {
+func firstUsable(candidates []Candidate, state DispatchState, kind string, free Places, taken map[int64]bool) (Candidate, bool) {
 	var heldBack *Candidate
 	for i, candidate := range candidates {
-		if taken[candidate.MediaObjectID] || free[candidate.Lane] <= 0 || state.BlockedRoots[candidate.RootFolderID] || state.ReadOnlyRoots[candidate.RootFolderID] {
+		if taken[candidate.MediaObjectID] || free.Room(candidate.Lane) <= 0 || state.BlockedRoots[candidate.RootFolderID] || state.ReadOnlyRoots[candidate.RootFolderID] {
 			continue
 		}
 		if last := state.LastRun[kind]; last != 0 && candidate.LastRunSeq == last {

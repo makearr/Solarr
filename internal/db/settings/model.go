@@ -365,6 +365,8 @@ type RootFolder struct {
 	// FSID identifies the filesystem this root lives on, for ADR-11's
 	// reflink/hardlink tiebreak -- empty until the capacity job runs.
 	FSID string
+	// VolumeID is shared by roots whose free space is the same space, whatever their FSID; empty until the capacity job runs.
+	VolumeID string
 	// CapabilitiesJSON is deliberately not typed further here (section
 	// 11.7): which filesystem capabilities matter is expected to grow.
 	CapabilitiesJSON string

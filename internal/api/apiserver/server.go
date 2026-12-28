@@ -431,11 +431,12 @@ type Server struct {
 	jobDefs      *jobs.Registry
 	events       *events.Bus
 	// logins limits failed sign-ins per client address.
-	logins  *auth.LoginLimiter
-	wall    clock.Clock
-	webui   http.Handler
-	roots   RootChecker
-	address string
+	logins     *auth.LoginLimiter
+	wall       clock.Clock
+	webui      http.Handler
+	roots      RootChecker
+	address    string
+	rootProbes rootProbes
 
 	librarySize             LibrarySize
 	timezone                string

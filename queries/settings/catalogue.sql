@@ -63,7 +63,7 @@ DELETE FROM category WHERE id = ?;
 -- name: ListRootFolders :many
 SELECT id, path, label, online, writable, writable_reason, read_only, allow_rename,
        total_bytes, free_bytes, min_free_bytes, capacity_checked_at, fs_id, capabilities_json,
-       drain_state, drain_job_id, offline_auto, offline_reason, seen_entries, min_free_percent, library_bytes
+       drain_state, drain_job_id, offline_auto, offline_reason, seen_entries, min_free_percent, library_bytes, volume_id
 FROM root_folder ORDER BY path;
 
 -- name: CreateRootFolder :one
@@ -71,7 +71,7 @@ INSERT INTO root_folder (path, label, online, min_free_bytes)
 VALUES (?, ?, ?, ?)
 RETURNING id, path, label, online, writable, writable_reason, read_only, allow_rename,
           total_bytes, free_bytes, min_free_bytes, capacity_checked_at, fs_id, capabilities_json,
-       drain_state, drain_job_id, offline_auto, offline_reason, seen_entries, min_free_percent, library_bytes;
+       drain_state, drain_job_id, offline_auto, offline_reason, seen_entries, min_free_percent, library_bytes, volume_id;
 
 -- name: SetRootFolderOnline :exec
 -- A person's declaration: never Solarr's own, and the emptiness it accepts is the new normal.
@@ -91,7 +91,7 @@ UPDATE root_folder SET read_only = ?, allow_rename = ?, min_free_bytes = ?, min_
 -- statement, so a root's reading is never partially updated.
 UPDATE root_folder
 SET writable = ?, writable_reason = ?, total_bytes = ?, free_bytes = ?,
-    capacity_checked_at = ?, fs_id = ?, capabilities_json = ?, library_bytes = ?
+    capacity_checked_at = ?, fs_id = ?, capabilities_json = ?, library_bytes = ?, volume_id = ?
 WHERE id = ?;
 
 -- name: SetRootFolderDrainState :exec

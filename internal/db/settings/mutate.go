@@ -1167,6 +1167,7 @@ type RootFolderCapacity struct {
 	FreeBytes        int64
 	CheckedAt        int64
 	FSID             string
+	VolumeID         string
 	CapabilitiesJSON string
 	LibraryBytes     int64
 }
@@ -1183,6 +1184,7 @@ func (c *Cache) SetRootFolderCapacity(ctx context.Context, id int64, capacity Ro
 			FsID:              sql.NullString{String: capacity.FSID, Valid: capacity.FSID != ""},
 			CapabilitiesJson:  sql.NullString{String: capacity.CapabilitiesJSON, Valid: capacity.CapabilitiesJSON != ""},
 			LibraryBytes:      capacity.LibraryBytes,
+			VolumeID:          sql.NullString{String: capacity.VolumeID, Valid: capacity.VolumeID != ""},
 			ID:                id,
 		})
 	})

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -239,12 +240,22 @@ func (c *Cache) SetAcceptChanges(ctx context.Context, cl clock.Clock, accept boo
 // AcceptChanges is on unless switched off.
 func (s *Snapshot) AcceptChanges() bool { return s.policyBool(KeyAcceptChanges, true) }
 
-// NodeRegistration is what a node says of itself.
+// NodeRegistration is what a node says of itself; an empty Name asks for one.
 type NodeRegistration struct {
 	InstanceID, Name, Version, Hardware string
 	Tools                               map[string]string
 	KeyID                               int64
 	Problem                             NodeProblem
+}
+
+// workerName is what a node without a name of its own is called, with the lowest number free.
+func workerName(taken []settingsdb.Node) string {
+	for number := 1; ; number++ {
+		name := "Worker " + strconv.Itoa(number)
+		if !slices.ContainsFunc(taken, func(row settingsdb.Node) bool { return strings.EqualFold(row.Name, name) }) {
+			return name
+		}
+	}
 }
 
 // ErrBuiltinNode refuses what only a node of its own machine can have done to it.
@@ -271,8 +282,16 @@ func (c *Cache) RegisterNode(ctx context.Context, cl clock.Clock, reg NodeRegist
 			return Node{}, err
 		}
 		err = c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+			name := reg.Name
+			if name == "" {
+				taken, err := queries.ListNodes(ctx)
+				if err != nil {
+					return err
+				}
+				name = workerName(taken)
+			}
 			return queries.InsertNode(ctx, settingsdb.InsertNodeParams{
-				InstanceID: reg.InstanceID, Name: reg.Name, Priority: NewNodePriority, MaxParallel: NewNodeMaxParallel,
+				InstanceID: reg.InstanceID, Name: name, Priority: NewNodePriority, MaxParallel: NewNodeMaxParallel,
 				GroupsJson: string(groups), LanesJson: "{}", Version: version, HardwareJson: hardware, LastSeenAt: now,
 				CreatedAt: cl.Now().Unix(), KeyID: key, Problem: problem(reg.Problem), ToolsJson: string(tools),
 			})

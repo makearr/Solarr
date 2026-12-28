@@ -34,12 +34,10 @@ const (
 	maxTranscodeParallel              int64 = 16
 )
 
-// LaneLimits are how many conversions run at once on each kind of work. The limits are ceilings down the order CPU, GPU,
-// video, video hardware, audio, books: a conversion counts against its own lane's ceiling and every later one, so each limit is at
-// least the one before it (CPU 1, GPU 2, audio 4 allows one CPU and one GPU job beside two audio ones).
+// LaneLimits are how many conversions run at once in each lane, whatever the other lanes do.
 type LaneLimits struct{ CPU, GPU, Audio, Books int64 }
 
-// InOrder lists the limits in ceiling order with the settings path of each, for validation.
+// InOrder lists the limits with the settings path of each, for validation.
 func (l LaneLimits) InOrder(prefix string) []NamedLimit {
 	return []NamedLimit{{prefix + ".cpu", l.CPU}, {prefix + ".gpu", l.GPU}, {prefix + ".audio", l.Audio}, {prefix + ".books", l.Books}}
 }
@@ -72,15 +70,14 @@ type LaneHardware struct{ Cores, EncodeEngines int }
 func AutoLaneLimits(hardware LaneHardware) (normal, playing LaneLimits) {
 	cores := max(hardware.Cores, 1)
 	engines := max(hardware.EncodeEngines, 0)
-	normal.CPU = 1
-	normal.GPU = max(int64(engines), normal.CPU)
-	normal.Audio = max(int64(cores/2), 1, normal.GPU)
-	normal.Books = normal.Audio
-	if engines > 0 {
-		playing.GPU = int64(engines - 1)
-	}
-	playing.Audio = max(int64(cores/4), 1, playing.GPU)
-	playing.Books = playing.Audio
+	// One software encode keeps about sixteen cores busy.
+	normal.CPU = max(int64(cores/16), 1)
+	normal.GPU = int64(engines)
+	normal.Audio = max(int64(cores/2), 1)
+	normal.Books = max(int64(cores/4), 1)
+	playing.GPU = int64(max(engines-1, 0))
+	playing.Audio = max(int64(cores/4), 1)
+	playing.Books = max(int64(cores/8), 1)
 	clamp := func(limits LaneLimits) LaneLimits {
 		return LaneLimits{CPU: min(limits.CPU, maxTranscodeParallel), GPU: min(limits.GPU, maxTranscodeParallel), Audio: min(limits.Audio, maxTranscodeParallel), Books: min(limits.Books, maxTranscodeParallel)}
 	}
@@ -164,12 +161,9 @@ func (c *Cache) SetTranscodeGlobal(ctx context.Context, cl clock.Clock, global T
 		rows = append(rows, global.PlaybackParallel.InOrder("playback_parallel"))
 	}
 	for _, row := range rows {
-		for index, limit := range row {
+		for _, limit := range row {
 			if limit.Value < 0 || limit.Value > maxTranscodeParallel {
 				problems = append(problems, config.Problem{Path: limit.Path, Value: strconv.FormatInt(limit.Value, 10), Expectation: "0 to 16"})
-			}
-			if index > 0 && limit.Value < row[index-1].Value {
-				problems = append(problems, config.Problem{Path: limit.Path, Value: strconv.FormatInt(limit.Value, 10), Expectation: "at least " + row[index-1].Path[strings.LastIndex(row[index-1].Path, ".")+1:] + "'s: each limit counts the lanes before it"})
 			}
 		}
 	}

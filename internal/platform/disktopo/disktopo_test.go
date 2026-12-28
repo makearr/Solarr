@@ -104,3 +104,21 @@ func TestSameSpace_JoinsOnlyWhatLooksLikeOneVolume(t *testing.T) {
 		t.Fatalf("groups = %q %q %q, want b joined to a and c apart", layouts[0].Group(), layouts[1].Group(), layouts[2].Group())
 	}
 }
+
+func TestVolumes_ThePoolsDatasetsAreOneVolumeAndOtherDisksOfTheServerAreNot(t *testing.T) {
+	const tb = int64(1) << 40
+	layouts := []Layout{
+		{Path: "/films", Pool: "net:nas", Filesystem: "0:50", TotalBytes: 40 * tb, FreeBytes: 28 * tb},
+		{Path: "/shows", Pool: "net:nas", Filesystem: "0:51", TotalBytes: 60 * tb, FreeBytes: 28*tb - 20<<30},
+		{Path: "/shows/more", Pool: "net:nas", Filesystem: "0:51", TotalBytes: 60 * tb, FreeBytes: 28 * tb},
+		{Path: "/backup", Pool: "net:nas", Filesystem: "0:52", TotalBytes: 40 * tb, FreeBytes: 9 * tb},
+		{Path: "/other", Pool: "net:attic", Filesystem: "0:53", TotalBytes: 40 * tb, FreeBytes: 28 * tb},
+		{Path: "/local", Disk: "sda", Filesystem: "8:1", TotalBytes: 40 * tb, FreeBytes: 28 * tb},
+		{Path: "/local2", Disk: "sdb", Filesystem: "8:17", TotalBytes: 40 * tb, FreeBytes: 28 * tb},
+		{Path: "/gone", Pool: "net:nas", Filesystem: "0:54"},
+	}
+	want := []string{"net:nas:fs:0:50", "net:nas:fs:0:50", "net:nas:fs:0:50", "net:nas:fs:0:52", "net:attic:fs:0:53", "fs:8:1", "fs:8:17", ""}
+	if got := Volumes(layouts); !reflect.DeepEqual(got, want) {
+		t.Fatalf("volumes = %q, want %q", got, want)
+	}
+}

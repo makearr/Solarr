@@ -137,7 +137,7 @@ func (m *master) register(ctx context.Context) error {
 	}
 	answer, err := m.calls.Register(ctx, gen.NodeRegistration{
 		InstanceId: config.ID, Name: config.Name, Version: config.Version, Protocol: nodes.Protocol,
-		Encoders: encoders, Tools: config.Tools,
+		Encoders: encoders, Tools: config.Tools, CpuCores: &config.Cores, GpuEngines: &config.EncodeEngines,
 	})
 	if err != nil {
 		return err

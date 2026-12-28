@@ -39,8 +39,6 @@ type NodeState struct {
 	MaxParallel int
 	// Lanes bounds the transcodes per lane; a lane that is not named takes none, except on the built-in node.
 	Lanes map[string]int
-	// Ceilings, when set, makes each lane's limit cover that lane and every earlier one, as the transcode settings do.
-	Ceilings []string
 	// Cap bounds every errand of the node together, set by the node itself; Capped says it is in force.
 	Cap           int
 	Capped        bool
@@ -106,12 +104,6 @@ func laneOn(node NodeState, errand Errand) (string, bool) {
 	}
 	lanes := errand.LanesOn(node.ID)
 	for _, lane := range lanes {
-		if len(node.Ceilings) > 0 {
-			if Room(node.Ceilings, node.Lanes, nil, lane) > 0 {
-				return lane, true
-			}
-			continue
-		}
 		if limit, named := node.Lanes[lane]; limit > 0 || (!named && node.Builtin) {
 			return lane, true
 		}
@@ -147,38 +139,12 @@ func free(node NodeState, errand Errand) bool {
 	if errand.Group != GroupTranscode {
 		return node.MaxParallel <= 0 || others < node.MaxParallel
 	}
-	if len(node.Ceilings) > 0 {
-		return Room(node.Ceilings, node.Lanes, used, errand.Lane) > 0
-	}
 	limit, named := node.Lanes[errand.Lane]
 	if !named {
 		// The built-in node's lanes are held by the transcoder's own slots.
 		return node.Builtin
 	}
 	return used[errand.Lane] < limit
-}
-
-// Room is how many more conversions of the lane fit where each lane's limit covers it and every earlier lane of order;
-// a lane with no limit anywhere at or after it has none.
-func Room(order []string, limits, used map[string]int, lane string) int {
-	room, within, started, bounded := 0, 0, false, false
-	for _, tier := range order {
-		within += used[tier]
-		if tier == lane {
-			started = true
-		}
-		if !started {
-			continue
-		}
-		limit, set := limits[tier]
-		if !set {
-			continue
-		}
-		if left := limit - within; !bounded || left < room {
-			room, bounded = left, true
-		}
-	}
-	return max(0, room)
 }
 
 // Assign sends each waiting errand to the best node free to take it; errands of higher priority choose first, then the earlier.

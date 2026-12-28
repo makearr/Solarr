@@ -36,7 +36,7 @@ var libraryKinds = []media.LibraryKind{
 	{
 		Key: KindAnime, Label: "Anime", Help: "Its series are anime: searched by absolute episode number as well and in the indexers' anime category.",
 		QualityProfiles: []string{"Anime 1080p", "WEB 1080p"}, Language: animeLanguages, Rules: screen.AnimeRules,
-		MetadataSources: settings.DefaultAnimeSources,
+		MetadataSources: settings.DefaultAnimeSources, Organisation: media.Term{One: "Studio", Many: "Studios"},
 	},
 	{
 		Key: KindDocumentary, Label: "Documentary", Help: "Documentary series.",

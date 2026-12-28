@@ -174,7 +174,7 @@ INSERT INTO root_folder (path, label, online, min_free_bytes)
 VALUES (?, ?, ?, ?)
 RETURNING id, path, label, online, writable, writable_reason, read_only, allow_rename,
           total_bytes, free_bytes, min_free_bytes, capacity_checked_at, fs_id, capabilities_json,
-       drain_state, drain_job_id, offline_auto, offline_reason, seen_entries, min_free_percent, library_bytes
+       drain_state, drain_job_id, offline_auto, offline_reason, seen_entries, min_free_percent, library_bytes, volume_id
 `
 
 type CreateRootFolderParams struct {
@@ -214,6 +214,7 @@ func (q *Queries) CreateRootFolder(ctx context.Context, arg CreateRootFolderPara
 		&i.SeenEntries,
 		&i.MinFreePercent,
 		&i.LibraryBytes,
+		&i.VolumeID,
 	)
 	return i, err
 }
@@ -417,7 +418,7 @@ func (q *Queries) ListCategoryRootFolders(ctx context.Context) ([]CategoryRootFo
 const listRootFolders = `-- name: ListRootFolders :many
 SELECT id, path, label, online, writable, writable_reason, read_only, allow_rename,
        total_bytes, free_bytes, min_free_bytes, capacity_checked_at, fs_id, capabilities_json,
-       drain_state, drain_job_id, offline_auto, offline_reason, seen_entries, min_free_percent, library_bytes
+       drain_state, drain_job_id, offline_auto, offline_reason, seen_entries, min_free_percent, library_bytes, volume_id
 FROM root_folder ORDER BY path
 `
 
@@ -452,6 +453,7 @@ func (q *Queries) ListRootFolders(ctx context.Context) ([]RootFolder, error) {
 			&i.SeenEntries,
 			&i.MinFreePercent,
 			&i.LibraryBytes,
+			&i.VolumeID,
 		); err != nil {
 			return nil, err
 		}
@@ -596,7 +598,7 @@ func (q *Queries) SetPlacementAffinity(ctx context.Context, arg SetPlacementAffi
 const setRootFolderCapacity = `-- name: SetRootFolderCapacity :exec
 UPDATE root_folder
 SET writable = ?, writable_reason = ?, total_bytes = ?, free_bytes = ?,
-    capacity_checked_at = ?, fs_id = ?, capabilities_json = ?, library_bytes = ?
+    capacity_checked_at = ?, fs_id = ?, capabilities_json = ?, library_bytes = ?, volume_id = ?
 WHERE id = ?
 `
 
@@ -609,6 +611,7 @@ type SetRootFolderCapacityParams struct {
 	FsID              sql.NullString
 	CapabilitiesJson  sql.NullString
 	LibraryBytes      int64
+	VolumeID          sql.NullString
 	ID                int64
 }
 
@@ -624,6 +627,7 @@ func (q *Queries) SetRootFolderCapacity(ctx context.Context, arg SetRootFolderCa
 		arg.FsID,
 		arg.CapabilitiesJson,
 		arg.LibraryBytes,
+		arg.VolumeID,
 		arg.ID,
 	)
 	return err

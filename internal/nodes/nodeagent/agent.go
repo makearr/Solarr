@@ -58,7 +58,9 @@ type Config struct {
 	// MaxParallel caps what runs at once across all masters; zero is no cap of its own.
 	MaxParallel int
 	Encoders    []Encoder
-	Tools       map[string]string
+	// Cores and EncodeEngines are what the instance sets the node's conversion limits by.
+	Cores, EncodeEngines int
+	Tools                map[string]string
 	// ExtraPaths are folders to look for the libraries in beside the mounts.
 	ExtraPaths []string
 	Masters    []Master

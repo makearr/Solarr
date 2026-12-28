@@ -41,7 +41,7 @@ Under a TV library:
 |---|---|
 | **Series** | Posters with a progress bar, an overview with the plot, or a sortable table; filters by status, network, genre and quality |
 | **People** | Everyone credited, by role. Open one for their credits here, biography and what else they are known for |
-| **Networks** | Networks and their series |
+| **Networks** (**Studios** in an anime library) | Networks or studios and their series |
 | **Wanted** | Aired episodes without a file. **Cutoff unmet** lists episodes on disk below the target or cutoff (🟡, needs a target or cutoff on the Quality page), each with an interactive search |
 | **Unidentified** | Files a scan could not place |
 | **Statistics** | By resolution, codec, HDR and audio; size and bitrate per hour of picture; the 20 biggest series and the 20 with most episodes missing |

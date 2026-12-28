@@ -174,8 +174,8 @@ func TestTranscodeGlobalDefaultsRoundTripAndRefuseOutOfRangeLimits(t *testing.T)
 		t.Error("17 parallel conversions accepted")
 	}
 	want.Parallel = settings.LaneLimits{CPU: 3, GPU: 2, Audio: 4, Books: 4}
-	if err := cache.SetTranscodeGlobal(t.Context(), cl, want); err == nil {
-		t.Error("a GPU limit under the CPU limit accepted: each limit counts the lanes before it")
+	if err := cache.SetTranscodeGlobal(t.Context(), cl, want); err != nil {
+		t.Errorf("a GPU limit under the CPU limit refused, though each queue has a limit of its own: %v", err)
 	}
 }
 
@@ -323,11 +323,11 @@ func TestAutoLaneLimitsFollowTheHardware(t *testing.T) {
 		hardware        settings.LaneHardware
 		normal, playing settings.LaneLimits
 	}{
-		{"two engines, eight cores", settings.LaneHardware{Cores: 8, EncodeEngines: 2}, settings.LaneLimits{CPU: 1, GPU: 2, Audio: 4, Books: 4}, settings.LaneLimits{CPU: 0, GPU: 1, Audio: 2, Books: 2}},
-		{"no hardware encoder is Video HW as Video", settings.LaneHardware{Cores: 4}, settings.LaneLimits{CPU: 1, GPU: 1, Audio: 2, Books: 2}, settings.LaneLimits{CPU: 0, GPU: 0, Audio: 1, Books: 1}},
-		{"one core still lets audio run", settings.LaneHardware{Cores: 1}, settings.LaneLimits{CPU: 1, GPU: 1, Audio: 1, Books: 1}, settings.LaneLimits{CPU: 0, GPU: 0, Audio: 1, Books: 1}},
-		{"engines above the cores raise audio to keep the order", settings.LaneHardware{Cores: 2, EncodeEngines: 3}, settings.LaneLimits{CPU: 1, GPU: 3, Audio: 3, Books: 3}, settings.LaneLimits{CPU: 0, GPU: 2, Audio: 2, Books: 2}},
-		{"nothing passes sixteen", settings.LaneHardware{Cores: 128, EncodeEngines: 20}, settings.LaneLimits{CPU: 1, GPU: 16, Audio: 16, Books: 16}, settings.LaneLimits{CPU: 0, GPU: 16, Audio: 16, Books: 16}},
+		{"two engines, eight cores", settings.LaneHardware{Cores: 8, EncodeEngines: 2}, settings.LaneLimits{CPU: 1, GPU: 2, Audio: 4, Books: 2}, settings.LaneLimits{GPU: 1, Audio: 2, Books: 1}},
+		{"no hardware encoder has no place for one", settings.LaneHardware{Cores: 4}, settings.LaneLimits{CPU: 1, GPU: 0, Audio: 2, Books: 1}, settings.LaneLimits{CPU: 0, GPU: 0, Audio: 1, Books: 1}},
+		{"one core still lets audio run", settings.LaneHardware{Cores: 1}, settings.LaneLimits{CPU: 1, GPU: 0, Audio: 1, Books: 1}, settings.LaneLimits{CPU: 0, GPU: 0, Audio: 1, Books: 1}},
+		{"engines above the cores leave the others alone", settings.LaneHardware{Cores: 2, EncodeEngines: 3}, settings.LaneLimits{CPU: 1, GPU: 3, Audio: 1, Books: 1}, settings.LaneLimits{CPU: 0, GPU: 2, Audio: 1, Books: 1}},
+		{"nothing passes sixteen", settings.LaneHardware{Cores: 512, EncodeEngines: 20}, settings.LaneLimits{CPU: 16, GPU: 16, Audio: 16, Books: 16}, settings.LaneLimits{CPU: 0, GPU: 16, Audio: 16, Books: 16}},
 	} {
 		normal, playing := settings.AutoLaneLimits(check.hardware)
 		if normal != check.normal || playing != check.playing {
@@ -340,7 +340,7 @@ func TestResolvedReplacesOnlyTheRowsThatFollowTheHardware(t *testing.T) {
 	manual := settings.LaneLimits{CPU: 2, GPU: 2, Audio: 2, Books: 2}
 	global := settings.TranscodeGlobal{Parallel: manual, PlaybackParallel: manual, ParallelAuto: true}
 	got := global.Resolved(settings.LaneHardware{Cores: 8, EncodeEngines: 2})
-	if got.Parallel != (settings.LaneLimits{CPU: 1, GPU: 2, Audio: 4, Books: 4}) || got.PlaybackParallel != manual {
+	if got.Parallel != (settings.LaneLimits{CPU: 1, GPU: 2, Audio: 4, Books: 2}) || got.PlaybackParallel != manual {
 		t.Errorf("resolved = %+v", got)
 	}
 }
@@ -355,8 +355,8 @@ func TestTranscodeLimitsSavedByAPersonStopFollowingTheHardware(t *testing.T) {
 		t.Errorf("saved = %+v", got)
 	}
 	saved.PlaybackParallelAuto, saved.PlaybackParallel = false, settings.LaneLimits{GPU: 2, Audio: 1}
-	if err := cache.SetTranscodeGlobal(t.Context(), cl, saved); err == nil {
-		t.Error("a manual row whose audio limit is under its GPU limit was accepted")
+	if err := cache.SetTranscodeGlobal(t.Context(), cl, saved); err != nil {
+		t.Errorf("each lane has a limit of its own, but fewer audio than GPU places were refused: %v", err)
 	}
 }
 

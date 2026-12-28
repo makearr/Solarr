@@ -43,7 +43,7 @@ func (s *Service) UpNext(ctx context.Context, categoryID int64, kind string, lim
 	for _, lane := range LaneOrder {
 		roomForAll[lane] = 1 << 20
 	}
-	state, err := s.dispatchState(ctx, libraries, roomForAll)
+	state, err := s.dispatchState(ctx, libraries, Places{Lanes: roomForAll})
 	if err != nil {
 		return nil, err
 	}

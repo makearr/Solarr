@@ -49,7 +49,7 @@ Read only with `SOLARR_MODE=node` ([nodes.md](../nodes.md)); such a node reads n
 | `SOLARR_MODE` (or `MODE`) | unset | `node` starts a worker node. Any other value is the instance's own mode setting |
 | `SOLARR_MASTER_URL` (or `MASTER_IP`) | required | Address of the instance, comma-separated for several. Without a scheme it is `http://`, without a port `5454` |
 | `SOLARR_MASTER_API_KEY` (or `MASTER_API`) | required | API key of purpose Worker node; one, or one per address. `_FILE` works |
-| `SOLARR_NODE_NAME` | host name | How the node is listed |
+| `SOLARR_NODE_NAME` | host name; "Worker 1" and so on for a container without one | How the node is listed |
 | `SOLARR_NODE_TEMP_DIR` | `cache` beside the configuration | Temporary files; its `solarr-node` subfolder is emptied at start |
 | `SOLARR_NODE_PATHS` | unset | Further folders to look for the libraries in, comma-separated |
 | `SOLARR_NODE_MAX_PARALLEL` | unset | Most things this node does at once, over all instances |
