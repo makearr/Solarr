@@ -384,6 +384,11 @@ func (j *Job) rescanDirectories(
 		if err := ctx.Err(); err != nil {
 			return jobs.Retryablef("scan.context", string(JobType), err)
 		}
+		// A watched root also reports what is written into its recycle bin, and those files have left the library.
+		if library.InRecycleBin(directory) {
+			progress.Add(1)
+			continue
+		}
 		batch, err := j.sweeper.Directory(ctx, root.Path, directory, sweep.Include)
 		if err != nil {
 			return err
@@ -623,7 +628,11 @@ func EnqueueRealign(
 }
 
 func enqueueDirectories(ctx context.Context, queue *jobs.Queue, rescan Payload) (jobs.EnqueueResult, error) {
-	sorted := slices.Clone(rescan.Directories)
+	sorted := slices.DeleteFunc(slices.Clone(rescan.Directories), library.InRecycleBin)
+	// A payload that names no directory would scan the whole root.
+	if len(sorted) == 0 && len(rescan.Directories) > 0 {
+		return jobs.EnqueueResult{}, nil
+	}
 	slices.Sort(sorted)
 	sorted = slices.Compact(sorted)
 	rescan.Directories = sorted

@@ -235,7 +235,7 @@ func (w *sweep) directory(ctx context.Context, relative string) error {
 	var children []string
 	for _, entry := range listed.entries {
 		// Recycled files have left the library; walking them would bring them back.
-		if !entry.IsDir || (relative == "" && (entry.Name == library.RecycleBinDirectory || entry.Name == library.LegacyRecycleBinDirectory)) {
+		if !entry.IsDir || library.InRecycleBin(path.Join(relative, entry.Name)) {
 			continue
 		}
 		child := path.Join(relative, entry.Name)

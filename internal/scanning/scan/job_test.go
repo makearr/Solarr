@@ -787,6 +787,20 @@ func TestJob_RescansOnlyTheNamedDirectoriesAndRecordsNoProgress(t *testing.T) {
 	}
 }
 
+// What a conversion or an upgrade recycles is reported by the folder watcher too, and must not come back as library content.
+func TestJob_ARescanNeverReadsTheRecycleBin(t *testing.T) {
+	fixture := newJobFixture(t, "Heka/01.m4a", "recycle-bin/2026-09-24/02.m4a", "recycle-bin/.transcode/3.0.m4a", "quarantine/2026-09-20/04.m4a")
+	if err := fixture.run(t, fixture.job(t, scan.IsAudio), scan.Payload{
+		RootFolderID: 1, CategoryID: 3,
+		Directories: []string{"Heka", "recycle-bin", "recycle-bin/2026-09-24", "recycle-bin/.transcode", "quarantine/2026-09-20"},
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got, want := fixture.recorder.paths(), []string{"Heka/01.m4a"}; !slices.Equal(got, want) {
+		t.Errorf("observed %v, want %v", got, want)
+	}
+}
+
 // byCategory answers a sweep only for the categories it lists.
 type byCategory map[int64]scan.Sweep
 
@@ -1150,5 +1164,13 @@ func TestJob_AVanishedSubtreeIsHeldNotMarked(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A payload without directories scans the whole root, so a rescan of nothing but the bin has to submit no job at all.
+func TestEnqueueDirectories_NothingButTheRecycleBinSubmitsNoJob(t *testing.T) {
+	result, err := scan.EnqueueDirectories(t.Context(), nil, 1, 3, []string{"recycle-bin", "recycle-bin/.transcode"})
+	if err != nil || result.Job.ID != 0 || result.Duplicate {
+		t.Errorf("EnqueueDirectories = %+v, %v; want nothing submitted", result, err)
 	}
 }

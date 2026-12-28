@@ -243,9 +243,10 @@ type ObjectPath struct {
 	Missing      bool
 }
 
-// InRecycleBin reports a root-relative path inside a root's recycle bin, current or legacy.
+// InRecycleBin reports a root-relative path that is a root's recycle bin or lies in it, current or legacy.
 func InRecycleBin(relPath string) bool {
-	return strings.HasPrefix(relPath, RecycleBinDirectory+"/") || strings.HasPrefix(relPath, LegacyRecycleBinDirectory+"/")
+	top, _, _ := strings.Cut(relPath, "/")
+	return top == RecycleBinDirectory || top == LegacyRecycleBinDirectory
 }
 
 // Paths answers every path of a file, the primary one first.
