@@ -1,3 +1,4 @@
+import { useCategoryLabel } from "@/lib/libraryLabel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -31,6 +32,7 @@ const SORTS = ["path", "state", "size", "attempts"] as const;
 
 /** Transcode > Files: every judged file, what is to happen to it and why, with retry and restore. */
 export function TranscodeFiles() {
+  const labelOf = useCategoryLabel();
   const { ask, dialog } = useConfirm();
   const queryClient = useQueryClient();
   const libraries = useQuery({ queryKey: ["transcode-summary"], queryFn: () => ok(api.GET("/transcode/summary")) });
@@ -103,6 +105,7 @@ export function TranscodeFiles() {
       key: "path",
       header: t("transcode.files.file"),
       sortable: true,
+      width: "minmax(10rem,1fr)",
       render: (item) =>
         item.work_id != null ? (
           <Link to="/works/$id" params={{ id: String(item.work_id) }} className="block truncate hover:underline" title={item.path} onClick={(event) => event.stopPropagation()}>
@@ -113,21 +116,21 @@ export function TranscodeFiles() {
         ),
     },
     { key: "state", header: t("transcode.files.state"), sortable: true, width: "7rem", render: (item) => <StateBadge item={item} /> },
-    { key: "why", header: t("transcode.files.why"), render: (item) => <span className="block truncate" title={item.reasons.map(reasonText).join("; ")}>{item.reasons.map(reasonText).join("; ")}</span> },
+    { key: "why", header: t("transcode.files.why"), width: "minmax(6rem,1fr)", render: (item) => <span className="block truncate" title={item.reasons.map(reasonText).join("; ")}>{item.reasons.map(reasonText).join("; ")}</span> },
     {
       key: "size",
       header: t("transcode.files.size"),
       sortable: true,
-      width: "11rem",
+      width: "minmax(5rem,11rem)",
       render: (item) =>
         item.state === "done" ? `${formatBytes(item.original_size_bytes ?? 0)} → ${formatBytes(item.result_size_bytes ?? 0)}` : formatBytes(item.original_size_bytes ?? 0),
     },
     { key: "attempts", header: t("transcode.files.attempts"), sortable: true, width: "4rem", render: (item) => (item.attempts > 0 ? item.attempts : item.pass > 1 ? item.pass : "") },
-    { key: "error", header: t("transcode.files.error"), render: (item) => <span className="block truncate text-danger" title={lastErrorText(item.last_error || item.failure_code || "")}>{lastErrorText(item.last_error || item.failure_code || "")}</span> },
+    { key: "error", header: t("transcode.files.error"), width: "minmax(4rem,1fr)", render: (item) => <span className="block truncate text-danger" title={lastErrorText(item.last_error || item.failure_code || "")}>{lastErrorText(item.last_error || item.failure_code || "")}</span> },
     {
       key: "actions",
       header: "",
-      width: "12rem",
+      width: "minmax(5rem,12rem)",
       render: (item) => (
         <span className="flex gap-2" onClick={(event) => event.stopPropagation()}>
           <button type="button" className={quietButton} onClick={() => setDetail(item)}>
@@ -185,7 +188,7 @@ export function TranscodeFiles() {
           <option value="">{t("transcode.files.anyLibrary")}</option>
           {libraries.data?.libraries.map((library) => (
             <option key={library.category_id} value={library.category_id}>
-              {library.name}
+              {labelOf(library.category_id, library.name)}
             </option>
           ))}
         </select>

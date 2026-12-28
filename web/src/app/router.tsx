@@ -140,6 +140,13 @@ const routes = [
   }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: "/library/$categoryId/config",
+    beforeLoad: ({ params }) => {
+      throw redirect({ to: "/library/$categoryId/config/folders", params, replace: true });
+    },
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: "/library/$categoryId/config/$section",
     component: lazyRouteComponent(() => import("./UnknownConfigSection"), "UnknownConfigSection"),
   }),

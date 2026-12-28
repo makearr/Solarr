@@ -56,7 +56,7 @@ function WorkView({ work, info, categoryId, tab }: { work: Work; info: MediaType
   const lead = work.credits.find((credit) => credit.person_id === work.lead_id);
   return (
     <div className="h-full overflow-y-auto">
-      <div className="flex flex-col gap-4 px-4 pb-6 sm:px-6">
+      <div className="flex flex-col gap-4 px-4 py-6 sm:px-6">
         <WorkHeader work={work} info={info} words={words} categoryId={categoryId} lead={lead} interactive={tabLink("search")} />
         <MergeSuggestion work={work} words={words} categoryId={categoryId} />
         <AbsorbedMerges workId={work.id} />

@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useNarrow } from "@/list/useNarrow";
+import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/ui/PageHeader";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -22,6 +23,8 @@ const KINDS: readonly Kind[] = ["metadata", "indexer", "download", "webhook"];
 const ORIGINS = ["builtin", "custom", "override"] as const;
 const STATES = ["active", "off", "needs_approval", "error"] as const;
 const ROW_HEIGHT = 56;
+// A phone puts the buttons under the name.
+const NARROW_ROW_HEIGHT = 108;
 const STATE_TONE: Record<Definition["state"], ChipTone> = { active: "ok", off: "neutral", needs_approval: "warn", error: "danger" };
 
 /** The state chip's tone and word; shared with the tests. */
@@ -105,7 +108,9 @@ function DefinitionTable({ kind }: { kind: Kind }) {
       (needle === "" || [row.name, row.key, row.description, ...row.hosts, ...row.media_types].some((text) => text.toLowerCase().includes(needle))),
   );
   const scrollRef = useRef<HTMLDivElement>(null);
-  const virtualizer = useVirtualizer({ count: rows.length, getScrollElement: () => scrollRef.current, estimateSize: () => ROW_HEIGHT, overscan: 8 });
+  const narrow = useNarrow();
+  const virtualizer = useVirtualizer({ count: rows.length, getScrollElement: () => scrollRef.current, estimateSize: () => (narrow ? NARROW_ROW_HEIGHT : ROW_HEIGHT), overscan: 8 });
+  useEffect(() => virtualizer.measure(), [virtualizer, narrow]);
   const setFilter = (name: "origin" | "state" | "q", value: string) =>
     void navigate({ to: ".", replace: true, search: (previous: Record<string, unknown>) => ({ ...previous, [name]: value || undefined }) });
   return (
@@ -157,10 +162,10 @@ function DefinitionTable({ kind }: { kind: Kind }) {
             return (
               <div
                 key={row.key}
-                className="absolute inset-x-0 flex items-center gap-2 border-b border-border-subtle px-3 text-sm"
+                className="absolute inset-x-0 flex content-center items-center gap-x-2 border-b border-border-subtle px-3 text-sm max-md:flex-wrap"
                 style={{ height: item.size, transform: `translateY(${item.start}px)` }}
               >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-md:basis-full">
                   <div className="truncate font-medium">{row.name}</div>
                   <div className="truncate font-mono text-[0.6875rem] text-ink-muted">
                     {row.key}
@@ -168,11 +173,11 @@ function DefinitionTable({ kind }: { kind: Kind }) {
                     {row.hosts.length > 0 ? ` - ${row.hosts.join(", ")}` : ""}
                   </div>
                 </div>
-                <Chip tone={custom ? "accent" : "neutral"}>{t(`providerDefs.origin.${row.origin}`)}</Chip>
+                <span className="max-md:hidden"><Chip tone={custom ? "accent" : "neutral"}>{t(`providerDefs.origin.${row.origin}`)}</Chip></span>
                 <Chip tone={chip.tone} title={row.problems.map((problem) => `${t(`providerDefs.problem.${problem.code}` as MessageKey)}`).join(" ")}>
                   {chip.label}
                 </Chip>
-                <div className="flex flex-wrap items-center justify-end gap-1">
+                <div className="flex flex-wrap items-center justify-end gap-1 max-md:justify-start">
                   {row.state === "needs_approval" && <Button onClick={() => setApproving(row)}>{t("providerDefs.approve")}</Button>}
                   {row.state === "active" && <Button onClick={() => act.mutate({ name: "disable", definition: row })}>{t("providerDefs.disable")}</Button>}
                   {row.state === "off" && <Button onClick={() => act.mutate({ name: "enable", definition: row })}>{t("providerDefs.enable")}</Button>}

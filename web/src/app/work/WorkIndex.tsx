@@ -260,8 +260,8 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
   const typeChips = (
     <>
         {types.length > 1 && (
-          <span className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("importLists.form.type")}>
-            {[{ key: "", label: t("providerDefs.filter.all") }, ...types.map((entry) => typeChoice(entry, types, infoOf(entry.media_type)))].map((choice) => (
+          <span className="flex flex-wrap items-center gap-1.5 border-l border-border-subtle pl-3" role="group" aria-label={t("importLists.form.type")}>
+            {[{ key: "", label: t("workIndex.allKinds") }, ...types.map((entry) => typeChoice(entry, types, infoOf(entry.media_type)))].map((choice) => (
               <button key={choice.key || "all"} type="button" aria-pressed={chosen === choice.key} onClick={() => setFilter("type", choice.key)} className={chipStyle(chosen === choice.key)}>
                 {choice.label}
               </button>

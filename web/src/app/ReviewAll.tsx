@@ -16,6 +16,7 @@ import { useReviewCounts } from "./navBadges";
 import { ResolveAction } from "./ResolveAction";
 import { useFreshDuplicateFigure } from "./useFreshDuplicateFigure";
 import { useViewer } from "./useViewer";
+import { isTierVisible } from "@/lib/useTier";
 
 const SHOWN = 5;
 
@@ -35,8 +36,10 @@ export function ReviewAll() {
     queryKey: ["unidentified", "first", categoryId ?? "all"],
     queryFn: () => ok(api.GET("/library/unidentified", { params: { query: { category_id: categoryId, limit: SHOWN } } })),
   });
+  // Duplicates are an advanced matter: the normal tier has no page for them.
+  const duplicatesShown = isTierVisible(viewer.tier, "advanced");
   const duplicates = useQueries({
-    queries: heads.map((category) => ({
+    queries: (duplicatesShown ? heads : []).map((category) => ({
       queryKey: ["duplicates", "first", category.id],
       queryFn: () => ok(api.GET("/categories/{id}/duplicates", { params: { path: { id: category.id }, query: { limit: SHOWN } } })),
       refetchInterval: (query: { state: { data?: { checking: boolean } } }) => (query.state.data?.checking ? 4000 : false),
@@ -191,7 +194,7 @@ export function ReviewAll() {
       })),
     },
   ];
-  const shown = sections.filter((section) => (byPath[section.path] ?? 0) > 0 || section.rows.length > 0);
+  const shown = sections.filter((section) => (duplicatesShown || section.path !== "/review/duplicates")).filter((section) => (byPath[section.path] ?? 0) > 0 || section.rows.length > 0);
   const loading = unidentified.isPending || defects.isPending;
 
   return (

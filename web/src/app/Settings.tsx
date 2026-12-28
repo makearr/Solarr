@@ -184,6 +184,30 @@ export function GeneralSettings() {
         <p className="text-sm text-ink-muted">
           {t("searching.movedHere")} <Link to="/settings/searching" className="text-accent hover:underline">{t("searching.link")}</Link>
         </p>
+        {GENERAL_NUMBERS.map(({ field, label, help, max }) => (
+          <label key={field} className="flex items-start justify-between gap-3 text-sm">
+            <span>
+              {t(label)}
+              <span className="block text-xs text-ink-muted">{t(help)}</span>
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={max}
+              aria-label={t(label)}
+              className="w-24 rounded-md border border-border-subtle bg-surface px-2 py-1"
+              disabled={!general.data || change.isPending}
+              key={`${field}-${general.data?.[field] ?? ""}`}
+              defaultValue={general.data?.[field]}
+              onBlur={(event) => {
+                const value = Number(event.target.value);
+                if (event.target.value !== "" && Number.isInteger(value) && value !== general.data?.[field]) change.mutate({ [field]: value });
+              }}
+            />
+          </label>
+        ))}
+      </Card>
+      <Card title={t("settings.videoWork")} help={t("settings.videoWorkHelp")}>
         <div className="flex items-start justify-between gap-3">
         <label className="flex items-start gap-2 text-sm" title={general.data?.video_previews === true ? t("settings.hashFree") : undefined}>
           <input
@@ -216,28 +240,6 @@ export function GeneralSettings() {
         </label>
         <GenerateButton label={t("settings.generateMissingPreviews")} busy={generate.isPending} onClick={() => generate.mutate("/settings/general/video-previews/generate")} />
         </div>
-        {GENERAL_NUMBERS.map(({ field, label, help, max }) => (
-          <label key={field} className="flex items-start justify-between gap-3 text-sm">
-            <span>
-              {t(label)}
-              <span className="block text-xs text-ink-muted">{t(help)}</span>
-            </span>
-            <input
-              type="number"
-              min={0}
-              max={max}
-              aria-label={t(label)}
-              className="w-24 rounded-md border border-border-subtle bg-surface px-2 py-1"
-              disabled={!general.data || change.isPending}
-              key={`${field}-${general.data?.[field] ?? ""}`}
-              defaultValue={general.data?.[field]}
-              onBlur={(event) => {
-                const value = Number(event.target.value);
-                if (event.target.value !== "" && Number.isInteger(value) && value !== general.data?.[field]) change.mutate({ [field]: value });
-              }}
-            />
-          </label>
-        ))}
         <div className="flex items-start justify-between gap-3">
           <span className="text-sm">
             {t("settings.unreadable.title")}

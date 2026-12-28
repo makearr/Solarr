@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { isTierVisible } from "@/lib/useTier";
 import { api, ok } from "@/api/client";
 import { useLibraryTree } from "@/lib/resources";
 import { useRunningConversions } from "@/lib/runningConversions";
@@ -38,7 +39,7 @@ export function useReviewCounts(viewer: Viewer, categoryId?: string | number): {
   return {
     byPath: {
       "/review/unidentified": files.data?.unidentified,
-      "/review/duplicates": files.data?.duplicates,
+      "/review/duplicates": isTierVisible(viewer.tier, "advanced") ? files.data?.duplicates : undefined,
       "/review/wrong-library": files.data?.belongs_elsewhere,
       "/review/defective": files.data?.defective,
       "/review/problems": findings.data?.total,

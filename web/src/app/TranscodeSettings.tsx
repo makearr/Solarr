@@ -1,3 +1,4 @@
+import { useCategoryLabel } from "@/lib/libraryLabel";
 import { ConvertingNow } from "./ConvertingNow";
 import { useWhenChanged } from "@/lib/useWhenChanged";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -87,13 +88,14 @@ function Banners({ summary }: { summary: components["schemas"]["TranscodeSummary
     mutationFn: (kind: "video" | "audio" | "comic" | "ebook") => ok(api.POST("/transcode/health/{kind}/resume", { params: { path: { kind } } })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["transcode-summary"] }),
   });
+  const labelOf = useCategoryLabel();
   if (!summary) return null;
   const warnings = summary.libraries.flatMap((library) => (library.warnings ?? []).map((warning) => ({ library, warning })));
   return (
     <div className="flex flex-col gap-2">
       {warnings.map(({ library, warning }) => (
         <p key={`${library.category_id}-${warning.code}`} role="alert" className="rounded-md border border-danger bg-danger/10 p-2 text-sm text-danger">
-          {library.name}: {tOr(`transcode.warning.${warning.code}`, warning.code).replace("{value}", warning.value ?? "")}
+          {labelOf(library.category_id, library.name)}: {tOr(`transcode.warning.${warning.code}`, warning.code).replace("{value}", warning.value ?? "")}
         </p>
       ))}
       {summary.held_reason === "read_only_mode" && (
@@ -128,6 +130,7 @@ function Banners({ summary }: { summary: components["schemas"]["TranscodeSummary
 }
 
 function Pipeline({ summary }: { summary: components["schemas"]["TranscodeSummary"] }) {
+  const labelOf = useCategoryLabel();
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState<number | null>(null);
   const [count, setCount] = useState<number | null>(null);
@@ -145,7 +148,7 @@ function Pipeline({ summary }: { summary: components["schemas"]["TranscodeSummar
       invalidateTranscodes(queryClient);
     },
   });
-  const rows = [{ key: 0, name: t("transcode.allLibraries"), counts: summary.counts }, ...summary.libraries.map((library) => ({ key: library.category_id, name: library.name, counts: library.counts }))];
+  const rows = [{ key: 0, name: t("transcode.allLibraries"), counts: summary.counts }, ...summary.libraries.map((library) => ({ key: library.category_id, name: labelOf(library.category_id, library.name), counts: library.counts }))];
   return (
     <Card title={t("transcode.pipeline")} help={t("transcode.pipelineHelp")}>
       <DataTable
@@ -194,12 +197,13 @@ function Pipeline({ summary }: { summary: components["schemas"]["TranscodeSummar
 }
 
 function Statistics({ summary }: { summary: components["schemas"]["TranscodeSummary"] }) {
+  const labelOf = useCategoryLabel();
   return (
     <Card title={t("transcode.statistics")} help={t("transcode.statisticsHelp")}>
       <DataTable
         name="transcode-savings"
         searchPrefix="savings_"
-        rows={[{ id: 0, name: t("transcode.allLibraries"), savings: summary.totals }, ...summary.libraries.map((library) => ({ id: library.category_id, name: library.name, savings: library.savings }))]}
+        rows={[{ id: 0, name: t("transcode.allLibraries"), savings: summary.totals }, ...summary.libraries.map((library) => ({ id: library.category_id, name: labelOf(library.category_id, library.name), savings: library.savings }))]}
         rowKey={(row) => row.id}
         rowClassName={(row) => (row.id === 0 ? "font-medium" : "")}
         columns={[
@@ -227,6 +231,7 @@ function LibrariesCard({ libraries }: { libraries: Library[] }) {
 }
 
 function LibraryRow({ library }: { library: Library }) {
+  const labelOf = useCategoryLabel();
   const queryClient = useQueryClient();
   const [priority, setPriority] = useState(String(library.priority));
   useWhenChanged([library.priority], () => setPriority(String(library.priority)));
@@ -242,7 +247,7 @@ function LibraryRow({ library }: { library: Library }) {
   return (
     <div className={`flex flex-wrap items-end gap-4 py-2 ${library.supported ? "" : "opacity-60"}`}>
       <div className="flex min-w-40 flex-1 flex-col">
-        <span className="text-sm font-medium">{library.name}</span>
+        <span className="text-sm font-medium">{labelOf(library.category_id, library.name)}</span>
         <span className="text-xs text-ink-muted">
           {library.supported && library.target_kind === "comic" ? (
             t("transcode.comicTarget")

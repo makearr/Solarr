@@ -39,6 +39,16 @@ export function useLibraryLabel(): (entry: Named) => string {
   };
 }
 
+/** The same name for a category the server only names by its type, so a section reads by its kind ("Adult · Scenes"). */
+export function useCategoryLabel(): (categoryId: number, fallback: string) => string {
+  const libraries = useLibraries().data ?? [];
+  const label = useLibraryLabel();
+  return (categoryId, fallback) => {
+    const known = libraries.find((library) => library.id === categoryId);
+    return known ? label(known) : fallback;
+  };
+}
+
 /** The media types of the library categoryId belongs to, its first first, each with its category and works' name; one
  *  entry for a library of one type. */
 export function useLibraryKinds(categoryId: string | undefined): { libraryId: string | undefined; kinds: { categoryId: string; label: string }[] } {

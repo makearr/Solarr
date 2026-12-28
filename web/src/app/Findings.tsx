@@ -268,7 +268,7 @@ export function Findings() {
                     {[evidence(finding), finding.asked_at ? t("findings.askedAt", { date: new Date(finding.asked_at * 1000).toLocaleDateString() }) : ""].filter(Boolean).join(" · ")}
                   </span>
                 </span>
-                <Chip tone={finding.nature === "safe" ? "danger" : finding.nature === "destructive" ? "caution" : "neutral"}>{label(finding.check)}</Chip>
+                <span className="max-sm:hidden"><Chip tone={finding.nature === "safe" ? "danger" : finding.nature === "destructive" ? "caution" : "neutral"}>{label(finding.check)}</Chip></span>
                 {finding.state === "open" && finding.fixable && <Button variant="ghost" onClick={() => setAsking({ ids: [finding.id] })}>{t(`finding.verb.${finding.action || "replace"}`)}</Button>}
                 {finding.state === "open" && <Button variant="ghost" onClick={() => dismiss.mutate({ ids: [finding.id] })}>{t("findings.dismiss")}</Button>}
                 {finding.state === "dismissed" && <Button variant="ghost" onClick={() => dismiss.mutate({ ids: [finding.id], reopen: true })}>{t("findings.reopen")}</Button>}

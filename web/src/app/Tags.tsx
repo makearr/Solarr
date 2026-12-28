@@ -237,8 +237,8 @@ export function Tags() {
                 >
                   {tag.name}
                 </button>
-                <span className="shrink-0 text-xs text-ink-muted">{sourceLabel(tag.source)}</span>
-                <span className="w-16 shrink-0 text-right text-xs tabular-nums text-ink-muted">{tag.works} {tag.works === 1 ? t("tags.item") : t("tags.items")}</span>
+                <span className="shrink-0 text-xs text-ink-muted max-sm:hidden">{sourceLabel(tag.source)}</span>
+                <span className="w-16 shrink-0 text-right text-xs tabular-nums text-ink-muted max-sm:hidden">{tag.works} {tag.works === 1 ? t("tags.item") : t("tags.items")}</span>
                 {administrator && (
                   <>
                     <button type="button" onClick={() => { save.reset(); setEditing({ id: tag.id, name: tag.name, parentId: tag.parent_id ?? 0, mergeInto: 0 }); }} className={button}>{t("mediaServers.edit")}</button>

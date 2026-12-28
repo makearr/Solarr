@@ -1,6 +1,6 @@
 import { t, vocabularyOf } from "@/lib/i18n";
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical, Settings } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -116,7 +116,7 @@ export function Categories() {
             <span className={columns}>
               <span />
               <span>{t("categories.column.library")}</span>
-              <span>{t("categories.column.holds")}</span>
+              <span className="max-sm:hidden">{t("categories.column.holds")}</span>
               <span>{t("categories.column.folder")}</span>
               <span />
             </span>
@@ -143,7 +143,7 @@ export function Categories() {
                   }}
                 >
                   <div className="flex items-center gap-3 px-3 hover:bg-canvas">
-                  <span draggable onDragStart={() => setDragged(group.head.id)} title={t("categories.dragToOrder")} className="cursor-grab text-ink-muted">
+                  <span draggable onDragStart={() => setDragged(group.head.id)} title={t("categories.dragToOrder")} className="cursor-grab text-ink-muted max-sm:hidden">
                     <GripVertical aria-hidden className="size-4" />
                   </span>
                   <LibraryHeader
@@ -162,8 +162,9 @@ export function Categories() {
                         : { pinned: pinned.filter((id) => id !== group.head.id), unpinned: [...unpinned, group.head.id] })}
                     />
                   </span>
-                  <Link to="/library/$categoryId/config/folders" params={{ categoryId: String(group.head.id) }} className="w-20 shrink-0 rounded-md border border-border-subtle px-2 py-1 text-center text-xs hover:border-accent">
-                    {t("categories.librarySettings")}
+                  <Link to="/library/$categoryId/config/folders" params={{ categoryId: String(group.head.id) }} aria-label={t("categories.librarySettings")} className="shrink-0 rounded-md border border-border-subtle px-2 py-1 text-center text-xs hover:border-accent sm:w-20">
+                    <Settings aria-hidden className="size-4 sm:hidden" />
+                    <span className="max-sm:hidden">{t("categories.librarySettings")}</span>
                   </Link>
                   </div>
                   {open && (
@@ -227,7 +228,7 @@ export function Categories() {
 }
 
 /** The library table's columns, shared by its heading and every row. */
-const columns = "grid min-w-0 flex-1 grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_0.75rem] items-center gap-3 md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,2fr)_0.75rem]";
+const columns = "grid min-w-0 flex-1 grid-cols-[1rem_minmax(0,1fr)_0.75rem] sm:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_0.75rem] items-center gap-3 md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,2fr)_0.75rem]";
 
 const collapseButton =
   "rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink focus-visible:outline-2 " +
@@ -272,7 +273,7 @@ function LibraryHeader({
           <MediaTypeIcon mediaType={group.head.media_type} aria-hidden className="size-4 shrink-0 text-accent" />
           <span className="truncate text-sm font-medium">{group.head.name}</span>
         </span>
-        <span className="flex min-w-0 flex-wrap gap-1">
+        <span className="flex min-w-0 flex-wrap gap-1 max-sm:hidden">
           {group.members.map((member) => (
             <span key={member.id} className="inline-block rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted first-letter:uppercase">
               {memberLabel(mediaTypes.find((info) => info.key === member.media_type), member, group.members)}

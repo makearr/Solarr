@@ -73,6 +73,7 @@ export function Unidentified() {
     {
       key: "rel_path",
       header: t("diskSettings.path"),
+      width: "minmax(8rem,1fr)",
       render: (file) => (
         <Link
           to="/review/unidentified/$mediaObjectId"
@@ -86,19 +87,20 @@ export function Unidentified() {
     {
       key: "candidates",
       header: t("unidentified.bestGuess"),
+      width: "minmax(8rem,1fr)",
       render: (file) => (file.candidates.length > 0 ? describeBest(file) : t("unidentified.noMatchFound")),
     },
-    { key: "first_seen_at", header: t("unidentified.firstSeen"), width: "12rem", render: (file) => <Timestamp value={file.first_seen_at} /> },
+    { key: "first_seen_at", header: t("unidentified.firstSeen"), width: "minmax(6rem,12rem)", render: (file) => <Timestamp value={file.first_seen_at} /> },
     {
       key: "next_try_at",
       header: t("unidentified.nextAutomaticTry"),
-      width: "12rem",
+      width: "minmax(6rem,12rem)",
       render: (file) => (file.next_try_at ? <Timestamp value={file.next_try_at} /> : t("unidentified.nextDailyRun")),
     },
     {
       key: "actions",
       header: "",
-      width: "13rem",
+      width: "minmax(5rem,13rem)",
       render: (file) => (
         <span className="flex items-center gap-1">
           <Link

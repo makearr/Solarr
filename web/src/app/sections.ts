@@ -106,7 +106,7 @@ export const NAVIGATION: readonly NavGroup[] = [
       {
         key: "transcoding", label: t("nav.transcoding"), icon: RefreshCw, path: "/transcoding", tier: "advanced", administrator: true, badge: "transcoding",
         tabs: [
-          page(t("transcode.tab.overview"), "/transcoding", { ...advanced, ...admin }),
+          page(t("transcode.tab.overview"), "/transcoding", { ...advanced, ...admin, ...whole }),
           page(t("transcode.tab.queue"), "/transcoding/queue", { ...advanced, ...admin }),
           page(t("transcode.tab.files"), "/transcoding/files", { ...advanced, ...admin }),
           page(t("transcode.tab.history"), "/transcoding/history", { ...advanced, ...admin }),
