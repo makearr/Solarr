@@ -1,0 +1,225 @@
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useSearch } from "@tanstack/react-router";
+import { CheckCircle2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
+
+import { api, ok } from "@/api/client";
+import { t, type MessageKey } from "@/lib/i18n";
+import { invalidateWorkLists, useCategories } from "@/lib/resources";
+import { Button } from "@/ui/Button";
+import { ConfirmDialog } from "@/ui/ConfirmDialog";
+import { EmptyState } from "@/ui/EmptyState";
+
+import { describeBest } from "./describeBest";
+import { useReviewCounts } from "./navBadges";
+import { ResolveAction } from "./ResolveAction";
+import { useViewer } from "./useViewer";
+
+const SHOWN = 5;
+
+/** Everything that waits for a decision: the kinds one below another, each its count, first rows and the way to all of them. */
+export function ReviewAll() {
+  const { category_id: selected } = useSearch({ strict: false }) as { category_id?: string | number };
+  const categoryId = selected === undefined ? undefined : Number(selected);
+  const viewer = useViewer();
+  const { byPath, more } = useReviewCounts(viewer, selected);
+  const queryClient = useQueryClient();
+  const categories = useCategories();
+  const heads = (categories.data ?? []).filter((category) => category.library_id == null && (categoryId === undefined || category.id === categoryId));
+
+  const unidentified = useQuery({
+    queryKey: ["unidentified", "first", categoryId ?? "all"],
+    queryFn: () => ok(api.GET("/library/unidentified", { params: { query: { category_id: categoryId, limit: SHOWN } } })),
+  });
+  const duplicates = useQueries({
+    queries: heads.map((category) => ({
+      queryKey: ["duplicates", "first", category.id],
+      queryFn: () => ok(api.GET("/categories/{id}/duplicates", { params: { path: { id: category.id }, query: { limit: SHOWN } } })),
+    })),
+  });
+  const checks = useQueries({
+    queries: heads.map((category) => ({
+      queryKey: ["library-check", category.id],
+      queryFn: () => ok(api.GET("/categories/{id}/check", { params: { path: { id: category.id } } })),
+    })),
+  });
+  const defects = useQuery({
+    queryKey: ["defects", "first", categoryId ?? "all"],
+    queryFn: () => ok(api.GET("/library/defects", { params: { query: { category_id: categoryId, limit: SHOWN } } })),
+  });
+  const findings = useQuery({
+    queryKey: ["findings", "first", categoryId ?? "all"],
+    enabled: viewer.administrator,
+    queryFn: () => ok(api.GET("/library/findings", { params: { query: { category_id: categoryId, state: "open", limit: SHOWN } } })),
+  });
+  const requests = useQuery({
+    queryKey: ["requests", "first"],
+    enabled: viewer.administrator,
+    queryFn: () => ok(api.GET("/requests", { params: { query: { state: "PENDING", limit: SHOWN } } })),
+  });
+
+  const counted = () => void queryClient.invalidateQueries({ queryKey: ["files-counts"] });
+  const keep = useMutation({
+    mutationFn: ({ library, work }: { library: number; work: number }) => ok(api.POST("/categories/{id}/check/keep", { params: { path: { id: library } }, body: { work_id: work } })),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["library-check"] });
+      counted();
+    },
+  });
+  const [asking, setAsking] = useState<{ library: number; file: number }>();
+  const rerequest = useMutation({
+    mutationFn: ({ library, file }: { library: number; file: number }) =>
+      ok(api.POST("/categories/{id}/defects/resolve", { params: { path: { id: library } }, body: { action: "rerequest", ids: [file] } })),
+    onSuccess: (result) => {
+      setAsking(undefined);
+      void queryClient.invalidateQueries({ queryKey: ["defects"] });
+      counted();
+      invalidateWorkLists(queryClient);
+      for (const id of result.work_ids) void api.POST("/works/{id}/grab", { params: { path: { id } } });
+    },
+  });
+  const dismiss = useMutation({
+    mutationFn: (id: number) => ok(api.POST("/library/findings/dismiss", { body: { ids: [id] } })),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["findings"] }),
+  });
+  const approve = useMutation({
+    mutationFn: (id: number) => ok(api.POST("/requests/{id}/approve", { params: { path: { id } } })),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["requests"] });
+      invalidateWorkLists(queryClient);
+    },
+  });
+
+  const link = "min-w-0 flex-1 truncate font-medium hover:text-accent";
+  const note = "shrink-0 text-xs text-ink-muted";
+  const sections: Section[] = [
+    {
+      path: "/review/unidentified", title: t("files.tab.unidentified"),
+      rows: (unidentified.data?.items ?? []).map((file) => ({
+        key: String(file.media_object_id),
+        body: (
+          <>
+            <Link to="/review/unidentified/$mediaObjectId" params={{ mediaObjectId: String(file.media_object_id) }} className={link}>{file.rel_path}</Link>
+            <span className={`${note} max-w-80 truncate max-md:hidden`}>{describeBest(file)}</span>
+            <ResolveAction file={file} />
+          </>
+        ),
+      })),
+    },
+    {
+      path: "/review/duplicates", title: t("files.tab.duplicates"),
+      rows: duplicates.flatMap((report, index) => (report.data?.groups ?? []).map((group) => ({
+        key: `${heads[index]!.id}|${group.artist}|${group.title}|${group.copies[0]?.media_object_id}`,
+        body: (
+          <>
+            <span className="min-w-0 flex-1 truncate font-medium">{[group.artist, group.title].filter(Boolean).join(" - ")}</span>
+            <span className={note}>{t("reviewAll.copies", { count: group.copies.length })}</span>
+            <Link to="/review/duplicates" search={{ category_id: heads[index]!.id } as never} className={action}>{t("reviewAll.choose")}</Link>
+          </>
+        ),
+      }))).slice(0, SHOWN),
+    },
+    {
+      path: "/review/wrong-library", title: t("nav.wrongLibrary"),
+      rows: checks.flatMap((check) => check.data?.misplaced ?? []).slice(0, SHOWN).map((work) => ({
+        key: String(work.work_id),
+        body: (
+          <>
+            <Link to="/works/$id" params={{ id: String(work.work_id) }} className={link}>{work.title}</Link>
+            <span className={`${note} max-w-80 truncate max-md:hidden`}>{work.suggestion.reason}</span>
+            <Button disabled={keep.isPending} onClick={() => keep.mutate({ library: work.from_category_id, work: work.work_id })}>{t("reviewAll.keepHere")}</Button>
+          </>
+        ),
+      })),
+    },
+    {
+      path: "/review/defective", title: t("files.tab.defective"),
+      rows: (defects.data?.items ?? []).map((defect) => {
+        const library = defect.category_id ?? categoryId;
+        return {
+          key: String(defect.media_object_id),
+          body: (
+            <>
+              <span className="min-w-0 flex-1 truncate font-medium" title={defect.path}>{defect.work_title || defect.path}</span>
+              <span className={note}>{t(`defects.reason.${defect.reason}` as MessageKey)}</span>
+              {library !== undefined && <Button onClick={() => setAsking({ library, file: defect.media_object_id })}>{t("reviewAll.rerequest")}</Button>}
+            </>
+          ),
+        };
+      }),
+    },
+    {
+      path: "/review/problems", title: t("nav.problems"),
+      rows: (findings.data?.items ?? []).map((finding) => ({
+        key: String(finding.id),
+        body: (
+          <>
+            <span className="min-w-0 flex-1 truncate font-medium" title={finding.path}>{finding.path}</span>
+            <span className={note}>{t(`finding.${finding.check}.label` as MessageKey)}</span>
+            <Button disabled={dismiss.isPending} onClick={() => dismiss.mutate(finding.id)}>{t("reviewAll.dismiss")}</Button>
+          </>
+        ),
+      })),
+    },
+    {
+      path: "/review/requests", title: t("sections.requests"),
+      rows: (requests.data?.items ?? []).map((request) => ({
+        key: String(request.id),
+        body: (
+          <>
+            <span className="min-w-0 flex-1 truncate font-medium">{request.title}</span>
+            <span className={note}>{request.username}</span>
+            <Button disabled={approve.isPending} onClick={() => approve.mutate(request.id)}>{t("requests.approve")}</Button>
+          </>
+        ),
+      })),
+    },
+  ];
+  const shown = sections.filter((section) => (byPath[section.path] ?? 0) > 0 || section.rows.length > 0);
+  const loading = unidentified.isPending || defects.isPending;
+
+  return (
+    <div className="flex flex-col gap-3 p-4">
+      {!loading && shown.length === 0 && <EmptyState icon={<CheckCircle2 aria-hidden className="size-6" />} title={t("reviewAll.nothing")} />}
+      {shown.map((section) => (
+        <section key={section.path} className="rounded-lg border border-border-subtle bg-surface">
+          <header className="flex items-center gap-2 border-b border-border-subtle px-4 py-2">
+            <h2 className="text-sm font-medium">{section.title}</h2>
+            {/* A check not counted yet has no figure; the rows below are only its first. */}
+            {byPath[section.path] !== undefined && (
+              <span className="rounded-full bg-active px-2 text-xs tabular-nums text-active-ink">
+                {byPath[section.path]!.toLocaleString()}{section.path === "/review/requests" && more ? "+" : ""}
+              </span>
+            )}
+            <Link to={section.path as never} search={{ category_id: selected } as never} className="ml-auto text-xs text-accent hover:underline">
+              {t("reviewAll.showAll")}
+            </Link>
+          </header>
+          <ul>
+            {section.rows.map((row) => (
+              <li key={row.key} className="flex items-center gap-3 border-b border-border-subtle/60 px-4 py-2 text-sm last:border-b-0">{row.body}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {asking && (
+        <ConfirmDialog
+          title={t("defects.confirmRerequest", { count: 1 })}
+          consequence={t("defects.rerequestConsequence")}
+          confirmLabel={t("defects.rerequest", { count: 1 })}
+          busy={rerequest.isPending}
+          onConfirm={() => rerequest.mutate(asking)}
+          onCancel={() => setAsking(undefined)}
+        />
+      )}
+    </div>
+  );
+}
+
+interface Section {
+  path: string;
+  title: string;
+  rows: { key: string; body: ReactNode }[];
+}
+
+const action = "shrink-0 rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink";

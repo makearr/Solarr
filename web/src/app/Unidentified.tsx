@@ -1,12 +1,14 @@
 import { Timestamp } from "@/ui/Timestamp";
-import { useState, useMemo } from "react";
+import { useMemo } from "react";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { t } from "@/lib/i18n";
 
 import { api, ok } from "@/api/client";
-import { invalidateWorkLists } from "@/lib/resources";
 import { ListTable, type Column } from "@/list/ListTable";
+
+import { describeBest } from "./describeBest";
+import { ResolveAction } from "./ResolveAction";
 import { useLibraryList } from "@/list/useLibraryList";
 import { useRouteView } from "@/list/useRouteView";
 import { useLibrary } from "@/lib/useLibrary";
@@ -67,22 +69,6 @@ export function Unidentified() {
     view,
   );
 
-  const resolve = useMutation({
-    mutationFn: async (file: UnidentifiedFile) => {
-      const best = file.candidates[0];
-      if (best?.provider === undefined || best.external_id === undefined) return;
-      await ok(api.POST("/library/unidentified/{mediaObjectId}/resolve", {
-        params: { path: { mediaObjectId: file.media_object_id } },
-        body: { provider: best.provider, external_id: best.external_id },
-      }));
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["unidentified"] });
-      // A placed file adds to a work, or adds the work.
-      invalidateWorkLists(queryClient);
-    },
-  });
-
   const columns: readonly Column<UnidentifiedFile>[] = [
     {
       key: "rel_path",
@@ -123,7 +109,7 @@ export function Unidentified() {
           >
             {t("setup.step.review")}
           </Link>
-          <ResolveAction file={file} onConfirm={() => resolve.mutate(file)} />
+          <ResolveAction file={file} />
         </span>
       ),
     },
@@ -205,63 +191,4 @@ function HeldImports({ categoryId }: { categoryId?: number }) {
   );
 }
 
-/** Only a musicbrainz:release-group candidate can be confirmed today
- *  (internal/media/music.ErrUnsupportedProvider) -- other strategies (hash,
- *  fingerprint) do not carry a provider id the resolve action can look a
- *  title up from. */
-function ResolveAction({ file, onConfirm }: { file: UnidentifiedFile; onConfirm: () => void }) {
-  const [confirming, setConfirming] = useState(false);
-  const best = file.candidates[0];
-  if (best?.provider !== "musicbrainz:release-group" || best.external_id === undefined) return null;
-
-  if (!confirming) {
-    return (
-      <button
-        type="button"
-        onClick={() => setConfirming(true)}
-        className="rounded-md border border-border-subtle px-2 py-0.5 text-xs text-ink-muted
-                   hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2
-                   focus-visible:outline-accent"
-      >
-        {t("similarVideos.confirm")}
-      </button>
-    );
-  }
-  return (
-    <span className="flex items-center gap-1 text-xs">
-      <button
-        type="button"
-        onClick={() => {
-          setConfirming(false);
-          onConfirm();
-        }}
-        className="rounded-md bg-accent-fill px-2 py-0.5 text-accent-ink focus-visible:outline-2
-                   focus-visible:outline-offset-2 focus-visible:outline-accent"
-      >
-        {t("unidentified.yesThisOne")}
-      </button>
-      <button
-        type="button"
-        onClick={() => setConfirming(false)}
-        className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink"
-      >
-        {t("mediaServers.cancel")}
-      </button>
-    </span>
-  );
-}
-
-// The ranked candidates are best-first (model.RunChain, ADR-24); the manual
-// queue only needs the strongest guess at a glance, not the full list --
-// that depth belongs to the full item page (§21.3), not this row.
-function describeBest(file: UnidentifiedFile): string {
-  const best = file.candidates[0];
-  if (best === undefined) return t("unidentified.noMatchFound");
-  const confidence = Math.round(best.confidence * 100);
-  if (best.title) {
-    const facts = [best.date && t("identify.dated", { date: best.date }), best.studio].filter(Boolean).join(", ");
-    return `${best.title}${facts ? ` - ${facts}` : ""} (${confidence}%)`;
-  }
-  return `${best.provider ?? best.strategy} (${confidence}%)`;
-}
 
