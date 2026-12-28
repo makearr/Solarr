@@ -1,5 +1,5 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 const WIDTHS = { narrow: "w-[min(28rem,calc(100vw-2rem))]", wide: "w-[min(56rem,calc(100vw-2rem))]" };
@@ -22,12 +22,18 @@ export function Dialog({
   closeLabel?: string;
   children?: ReactNode;
 }) {
+  // Without a Radix trigger the focus would end on the page's body; it goes back to what opened the dialog.
+  const [opener] = useState(() => document.activeElement);
   return (
     <RadixDialog.Root open onOpenChange={(open) => !open && onClose()}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-black/55" />
         <RadixDialog.Content
           aria-describedby={description ? undefined : ""}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (opener instanceof HTMLElement) opener.focus();
+          }}
           className={`fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] ${WIDTHS[width]} -translate-x-1/2 -translate-y-1/2
                       flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-5 shadow-2xl`}
         >
