@@ -3,6 +3,8 @@
 Work on library files is handed out as **errands**, to the instance itself or to worker nodes approved under
 Nodes.
 
+<p align="center"><img src="screenshots/nodes.png" alt="Nodes: this instance and a worker with their status, cores, GPU conversions, queues and running work" width="900"></p>
+
 ## A node
 
 A node is the same image started with `SOLARR_MODE=node`. It has no database, no web interface and no open port: it
