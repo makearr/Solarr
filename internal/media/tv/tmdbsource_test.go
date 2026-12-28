@@ -2,6 +2,7 @@ package tv_test
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -416,5 +417,54 @@ func TestASeasonTitleTMDBDoesNotHaveIsNotAskedAgainForADay(t *testing.T) {
 	service.AddAltTitles(t.Context(), &series, 1, false)
 	if asked != 2 {
 		t.Errorf("TMDB was asked %d times a day later, want twice in all", asked)
+	}
+}
+
+type listedSkyhook struct {
+	fixedSkyhook
+	hits []skyhook.Series
+}
+
+func (l listedSkyhook) Search(context.Context, string) ([]skyhook.Series, error) { return l.hits, nil }
+
+func TestSearchKeepsTheAskedForShowOnAShortPage(t *testing.T) {
+	var held []skyhook.Series
+	var onlyTMDB []tmdb.Hit
+	for id := range int64(8) {
+		held = append(held, skyhook.Series{TVDBID: id + 1, Title: fmt.Sprintf("Example Show %d", id+1)})
+		onlyTMDB = append(onlyTMDB, tmdb.Hit{ID: id + 101, Name: fmt.Sprintf("Example Special %d", id+1)})
+	}
+	tests := []struct {
+		name          string
+		held          []skyhook.Series
+		limit         int
+		tvdb, tmdbHit int
+	}{
+		{"a page of five", held, 5, 3, 2},
+		{"a page of three", held, 3, 2, 1},
+		{"a single result", held, 1, 1, 0},
+		{"a full page", held, 20, 8, 5},
+		{"one show held", held[:1], 5, 1, 4},
+		{"no show held", nil, 5, 0, 5},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			service := tv.Service{Skyhook: listedSkyhook{hits: test.held}, TMDB: fakeTMDB{hits: onlyTMDB}}
+			found, err := service.Search(t.Context(), "example", 0, test.limit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tvdb, tmdbHits := 0, 0
+			for _, candidate := range found {
+				if candidate.TVDBID != 0 {
+					tvdb++
+				} else {
+					tmdbHits++
+				}
+			}
+			if tvdb != test.tvdb || tmdbHits != test.tmdbHit {
+				t.Errorf("found %d from TheTVDB and %d only TMDB lists, want %d and %d", tvdb, tmdbHits, test.tvdb, test.tmdbHit)
+			}
+		})
 	}
 }

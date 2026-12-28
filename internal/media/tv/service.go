@@ -1231,7 +1231,8 @@ func (s Service) Search(ctx context.Context, term string, year, limit int) ([]Ca
 		// TMDB's hits alone carry no TheTVDB id, so no episode list can settle them: say why they are all there is.
 		s.warn("skyhook search", 0, skyhookErr)
 	}
-	reserved := min(len(extra), maxTMDBOnlyHits, limit)
+	// Half the page at most, or a short page would hold TMDB's leftovers and not the show that was asked for.
+	reserved := min(len(extra), maxTMDBOnlyHits, max(limit/2, limit-len(candidates)))
 	candidates = append(candidates[:min(len(candidates), limit-reserved)], extra[:reserved]...)
 	return candidates, nil
 }

@@ -34,6 +34,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Person, studio, collection and provider title pages share that head and use the whole width.
 - Fixed: the Storage page and the free space on the dashboard stayed empty for many seconds while a network share answered slowly.
 - Fixed: free space counted the same ZFS pool or server once per shared folder, which added up to many times the real space. The figures are right after the next storage check, which runs by itself.
+- Fixed: searching for a new series from the search box could leave out the very show you typed and list only specials and spin-offs.
 - Fixed: a crossover said all its parts were held when only one was on disk; it now counts parts with a file.
 - Fixed: pages no longer stand on "Loading" while provider pictures are slow to arrive; a picture still on its way appears a little later.
 - Fixed: the albums wall of a music library, grouped by artist, redrew itself without end and kept a processor core busy.
