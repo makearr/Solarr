@@ -213,7 +213,7 @@ function TargetFields({ target, onChange }: { target: QualityTarget; onChange: (
         </label>
       </Group>
       {!audioOnly && !documentOnly && (
-        <Group title={t("transcode.lane.cpu")}>
+        <Group title={t("targetDisplay.video")}>
           <Pick label={t("release.claim.resolution")} value={target.resolution} options={RESOLUTIONS} onChange={(resolution) => set({ resolution })} />
           <Pick label={t("release.claim.video_codec")} value={target.video_codec} options={VIDEO_CODECS} onChange={(video_codec) => set({ video_codec })} />
           <Pick label={t("release.claim.hdr")} value={target.hdr} options={HDR_FORMATS} onChange={(hdr) => set({ hdr })} />
