@@ -14,6 +14,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - **A dashboard you arrange yourself.** Widgets for your libraries, wanted items, free space, downloads, transcoding, what needs attention, recent additions, duplicates, nodes, storage and more can be moved, resized, hidden and added with Customize; the setup checklist is one compact card. An arrangement of the old dashboard keeps what you hid and your order.
 - Fixed: the albums wall of a music library, grouped by artist, redrew itself without end and kept a processor core busy.
 - Fixed: on a phone the cards of a list (unidentified files, history, jobs, conversions) lay over one another when they held more lines than a table row.
+- On a phone, list cards have a selection box, so bulk actions work there as on a desktop.
+- Statistics and the dashboard draw one growth line per library, its parts added up.
 - Fixed: a newly added root folder did not record which disk it is on, so folders sharing a disk were not recognised as such.
 
 ## 2026.12.3.2268 — 2026-12-27

@@ -167,26 +167,24 @@ function CardList<T>({
 
           const id = idOf(item);
           const selected = list.isSelected(id);
-          // Not a button: a cell may hold a link, which a button swallows in some browsers.
           return (
             // A card is as tall as its columns make it, so the list measures each one rather than assume a row's height.
             <div key={id} ref={virtualizer.measureElement} data-index={virtual.index} className="absolute inset-x-0 pb-1.5" style={{ transform: `translateY(${virtual.start}px)` }}>
             <div
-              role="button"
-              tabIndex={0}
-              aria-pressed={selected}
               onClick={() => list.toggle(id)}
-              onKeyDown={(event) => {
-                if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
-                  event.preventDefault();
-                  list.toggle(id);
-                }
-              }}
-              className={`block rounded-md border p-3 text-left text-sm ${
+              className={`flex gap-2 rounded-md border p-3 text-sm ${
                 selected ? "border-accent bg-accent/10" : "border-border-subtle bg-surface"
               }`}
             >
-              <dl className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-0.5">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-5 shrink-0"
+                checked={selected}
+                aria-label={t("listTable.selectRow", { id })}
+                onChange={() => list.toggle(id)}
+                onClick={(event) => event.stopPropagation()}
+              />
+              <dl className="grid min-w-0 flex-1 grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-0.5">
                 {columns.map((column) => (
                   <Fragment key={column.key}>
                     <dt className="truncate text-xs text-ink-muted">{column.header}</dt>

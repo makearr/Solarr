@@ -19,3 +19,12 @@ export function fillSeries(points: readonly SeriesPoint[], start: number, end: n
   }
   return filled;
 }
+
+/** Several series as one, bucket by bucket. */
+export function sumSeries(parts: readonly (readonly SeriesPoint[])[], step: number): SeriesPoint[] {
+  const sums = new Map<number, number>();
+  for (const part of parts) {
+    for (const point of part) sums.set(Math.round(point.at / step), (sums.get(Math.round(point.at / step)) ?? 0) + point.value);
+  }
+  return [...sums].sort(([a], [b]) => a - b).map(([bucket, value]) => ({ at: bucket * step, value }));
+}

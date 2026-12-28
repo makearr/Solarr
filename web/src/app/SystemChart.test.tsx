@@ -46,3 +46,17 @@ test("a gauge writes the figure in words and fills in proportion to its ceiling"
   const { container: empty } = render(<Gauge label="Idle" value={0} max={100} format="percent" />);
   expect(empty.querySelectorAll("path")).toHaveLength(1);
 });
+
+test("the media types of a library are one line, added up", async () => {
+  const recent = Math.floor(Date.now() / 3_600_000) * 3600;
+  get.mockImplementation((_path: string, init: { params: { query: { scope: string } } }) =>
+    Promise.resolve({ data: { points: [{ at: recent, value: init.params.query.scope === "1" ? 2 : 3 }] } }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MetricChart title="Growth" range="month" format="number" lines={[{ label: "Cartoons", series: "library.files", scope: "1", also: ["2"] }]} />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(screen.getByRole("button", { name: /Cartoons/ }).textContent).toContain("5"));
+});

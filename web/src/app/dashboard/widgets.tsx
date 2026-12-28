@@ -13,7 +13,7 @@ import { healthMessage } from "@/lib/healthMessage";
 import { t, type MessageKey } from "@/lib/i18n";
 import { tr } from "@/lib/i18nRich";
 import { useAttentionDismissed, useShowCalendar } from "@/lib/interfacePreferences";
-import { levelNoun, useLibraryLabel } from "@/lib/libraryLabel";
+import { levelNoun } from "@/lib/libraryLabel";
 import { mediaTypeIcon, mediaTypeName } from "@/lib/mediaTypeIcon";
 import { useLibraries, useLibraryTree, useRootFolders } from "@/lib/resources";
 import { useRunningConversions } from "@/lib/runningConversions";
@@ -357,11 +357,10 @@ function Suggested() {
 }
 
 function Growth() {
-  const libraries = useLibraries();
-  const libraryLabel = useLibraryLabel();
+  const libraries = useLibraryTree();
   return (
     <Card icon={TrendingUp} title={t("dashboard.w.growth")} to="/statistics">
-      <MetricChart bare title={t("dashboard.w.growth")} format="bytes" range="month" lines={(libraries.data ?? []).map((library) => ({ label: libraryLabel(library), series: "library.bytes", scope: String(library.id) }))} />
+      <MetricChart bare title={t("dashboard.w.growth")} format="bytes" range="month" lines={(libraries.data ?? []).map((library) => ({ label: library.name, series: "library.bytes", scope: String(library.id), also: (library.members ?? []).map((member) => String(member.id)) }))} />
     </Card>
   );
 }

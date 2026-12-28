@@ -3,7 +3,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 
 import type { components } from "@/api/schema";
 import { api, ok } from "@/api/client";
-import { useCategories } from "@/lib/resources";
+import { useLibraryTree } from "@/lib/resources";
 import { t, type MessageKey } from "@/lib/i18n";
 import { DataTable, type DataColumn } from "@/ui/DataTable";
 import { PageHeader } from "@/ui/PageHeader";
@@ -22,7 +22,7 @@ export function SystemStatistics() {
   const navigate = useNavigate();
   const tab: TabKey = (TABS as readonly string[]).includes(search.tab ?? "") ? (search.tab as TabKey) : "overview";
   const range: RangeKey = (RANGES as readonly string[]).includes(search.range ?? "") ? (search.range as RangeKey) : "day";
-  const categories = useCategories();
+  const tree = useLibraryTree();
   const scopes = useQuery({ queryKey: ["system-metric-scopes"], queryFn: () => ok(api.GET("/statistics/system/scopes")), refetchInterval: 120_000 });
   const scopesOf = (series: string) => (scopes.data?.scopes ?? []).filter((row) => row.series === series && row.scope !== "").map((row) => row.scope);
   const go = (next: { range: string }) =>
@@ -38,7 +38,14 @@ export function SystemStatistics() {
     gpuEngines.length > 0
       ? [{ title: t("systemStatistics.gpu"), format: "percent", lines: gpuEngines.map((engine) => ({ label: engine === "gpu" ? t("systemStatistics.gpuIdle") : engine, series: "gpu.percent", scope: engine })) }]
       : [];
-  const nameOf = (id: string) => categories.data?.find((category) => String(category.id) === id)?.name ?? id;
+  // One line per library: its further media types are measured apart and added up.
+  const libraryLines = (series: string): Line[] => {
+    const known = tree.data?.map((library) => ({ name: library.name, ids: [library.id, ...(library.members ?? []).map((member) => member.id)].map(String).filter((id) => libraries.includes(id)) })) ?? [];
+    const listed = new Set(known.flatMap((library) => library.ids));
+    return [...known, ...libraries.filter((id) => !listed.has(id)).map((id) => ({ name: id, ids: [id] }))]
+      .filter((library) => library.ids.length > 0)
+      .map((library) => ({ label: library.name, series, scope: library.ids[0]!, also: library.ids.slice(1) }));
+  };
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4 p-6">
@@ -95,9 +102,9 @@ export function SystemStatistics() {
           <Charts
             range={range}
             specs={[
-              { title: t("systemStatistics.items"), format: "number", lines: libraries.map((id) => ({ label: nameOf(id), series: "library.items", scope: id })) },
-              { title: t("systemStatistics.files"), format: "number", lines: libraries.map((id) => ({ label: nameOf(id), series: "library.files", scope: id })) },
-              { title: t("systemStatistics.storage"), format: "bytes", lines: libraries.map((id) => ({ label: nameOf(id), series: "library.bytes", scope: id })) },
+              { title: t("systemStatistics.items"), format: "number", lines: libraryLines("library.items") },
+              { title: t("systemStatistics.files"), format: "number", lines: libraryLines("library.files") },
+              { title: t("systemStatistics.storage"), format: "bytes", lines: libraryLines("library.bytes") },
             ]}
           />
         ))}

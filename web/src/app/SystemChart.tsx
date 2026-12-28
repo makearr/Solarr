@@ -3,7 +3,7 @@ import { useNow } from "@/lib/useNow";
 import { useState } from "react";
 
 import { api, ok } from "@/api/client";
-import { bucketSeconds, fillSeries } from "@/lib/fillSeries";
+import { bucketSeconds, fillSeries, sumSeries } from "@/lib/fillSeries";
 import { t } from "@/lib/i18n";
 import { formatBytes } from "@/lib/format";
 
@@ -34,6 +34,8 @@ export interface Line {
   label: string;
   series: string;
   scope?: string;
+  /** Further scopes added into the same line: the other media types of one library. */
+  also?: readonly string[];
 }
 
 /** Distinguishable by people with weak colour vision, on a light and a dark page alike (Okabe-Ito). */
@@ -62,16 +64,21 @@ export function useLatest(series: string, scope: string, range: RangeKey) {
 
 /** Lines over time on one scale; a legend toggles each line, and the figures at the pointer are written out. */
 export function MetricChart({ title, lines, range, format, bare }: { title: string; lines: Line[]; range: RangeKey; format: Format; bare?: boolean }) {
+  const scopesOf = (line: Line) => [line.scope ?? "", ...(line.also ?? [])];
   const results = useQueries({
-    queries: lines.map((line) => metricQuery(line.series, line.scope ?? "", range)),
+    queries: lines.flatMap((line) => scopesOf(line).map((scope) => metricQuery(line.series, scope, range))),
   });
   const [hidden, setHidden] = useState<readonly number[]>([]);
   const [hover, setHover] = useState<number | null>(null);
   const now = useNow();
   const spanSeconds = SPAN_SECONDS[range];
-  const measured: Points[] = results.map((result) => result.data?.points ?? []);
-  const lastMeasured = Math.max(0, ...measured.flatMap((points) => points.map((point) => point.at)));
   const step = bucketSeconds(spanSeconds);
+  const measured: Points[] = lines.map((line, index) => {
+    const from = lines.slice(0, index).reduce((count, before) => count + scopesOf(before).length, 0);
+    const parts = results.slice(from, from + scopesOf(line).length).map((result) => result.data?.points ?? []);
+    return parts.length === 1 ? parts[0]! : sumSeries(parts, step);
+  });
+  const lastMeasured = Math.max(0, ...measured.flatMap((points) => points.map((point) => point.at)));
   // A series that stopped being measured runs on as zero up to now, less two buckets so the one being measured is not drawn as a drop.
   const end = lastMeasured > 0 ? Math.max(lastMeasured, Math.floor(now / 1000 / step) * step - 2 * step) : 0;
   const start = end - spanSeconds;
