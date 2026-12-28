@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
+import { memberLabel } from "@/lib/libraryLabel";
 import { mediaTypeName } from "@/lib/mediaTypeIcon";
 import { invalidateWorkLists, useCategories, useLanguageProfiles, useQualityProfiles, useRootFolders } from "@/lib/resources";
 import { settingHelp, settingName } from "@/lib/settingWords";
@@ -19,7 +20,6 @@ import { RemoveButton } from "@/ui/RemoveButton";
 import { inputStyle, labelStyle } from "@/ui/form";
 
 import { Card, Switch } from "./SettingsCard";
-import { AddLibraryForm } from "./NewLibrary";
 import { KindSelect } from "./LibraryKindSelect";
 import { LibrarySettingControl } from "./LibrarySettingControl";
 import { cardsOf, changedValues, shownSettings, type Definition, type Values } from "./librarySettingsForm";
@@ -100,7 +100,6 @@ export function Categories() {
 
   return (
     <>
-    <Card title={t("categories.defaultLanguages")} help={t("categories.whatALibraryYou")}><DefaultLanguagesEditor /></Card>
     <Card wide title={t("categories.everyLibrary")} help={t("categories.aLibraryHoldsOneOrMore")}>
       {categories.data && categories.data.length > 0 ? (
         <>
@@ -163,7 +162,7 @@ export function Categories() {
                         : { pinned: pinned.filter((id) => id !== group.head.id), unpinned: [...unpinned, group.head.id] })}
                     />
                   </span>
-                  <Link to="/library/$categoryId/config/folders" params={{ categoryId: String(group.head.id) }} className="w-20 shrink-0 text-right text-xs text-accent hover:underline">
+                  <Link to="/library/$categoryId/config/folders" params={{ categoryId: String(group.head.id) }} className="w-20 shrink-0 rounded-md border border-border-subtle px-2 py-1 text-center text-xs hover:border-accent">
                     {t("categories.librarySettings")}
                   </Link>
                   </div>
@@ -221,8 +220,8 @@ export function Categories() {
 
       {remove.isError && <Failed error={remove.error}>{t("categories.removeRefused")}</Failed>}
 
-      <AddLibraryForm />
     </Card>
+    <Card title={t("categories.defaultLanguages")} help={t("categories.whatALibraryYou")}><DefaultLanguagesEditor /></Card>
     </>
   );
 }
@@ -275,8 +274,8 @@ function LibraryHeader({
         </span>
         <span className="flex min-w-0 flex-wrap gap-1">
           {group.members.map((member) => (
-            <span key={member.id} className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">
-              {sectionLabel(mediaTypes.find((info) => info.key === member.media_type), member)}
+            <span key={member.id} className="inline-block rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted first-letter:uppercase">
+              {memberLabel(mediaTypes.find((info) => info.key === member.media_type), member, group.members)}
             </span>
           ))}
         </span>

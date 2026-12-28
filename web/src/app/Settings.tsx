@@ -8,6 +8,7 @@ import { t, type MessageKey } from "@/lib/i18n";
 import type { components } from "@/api/schema";
 
 import { Tags } from "./Tags";
+import { AddLibraryButton } from "./AddLibraryButton";
 import { Categories } from "./Categories";
 import { DiscoverSettings } from "./DiscoverSettings";
 import { MetadataSettings } from "./MetadataSettings";
@@ -34,9 +35,11 @@ import { Failed, ReadFailed } from "@/ui/Failed";
 function SettingsPage({
   title,
   requiredTier = "normal",
+  actions,
   children,
 }: {
   title: string;
+  actions?: React.ReactNode;
   requiredTier?: Tier;
   children: React.ReactNode;
 }) {
@@ -46,7 +49,7 @@ function SettingsPage({
   return (
     <div className="h-full overflow-y-auto">
       <div className="page-body flex flex-col gap-4">
-        <PageHeader title={title} />
+        <PageHeader title={title} actions={actions} />
         {hidden ? (
           <p className="text-sm text-ink-muted">
             {t("settings.tierGate", { tier: requiredTier === "expert" ? t("qualityProfileEditor.expert") : t("priority.advanced") })}
@@ -303,7 +306,7 @@ function InstanceCard() {
 /** Every library, and how new content is prioritised across them. */
 export function LibrariesSettings() {
   return (
-    <SettingsPage title={t("mediaServers.librariesTitle")}>
+    <SettingsPage title={t("mediaServers.librariesTitle")} actions={<AddLibraryButton />}>
       <SubTabs
         tabs={[
           { key: "libraries", label: t("mediaServers.librariesTitle"), content: <Categories /> },

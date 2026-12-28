@@ -156,7 +156,7 @@ function LibraryQualityEditor() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="settings-grid [--settings-column:560px]">
       <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
         <h2 className="text-sm font-medium">{t("qualityProfiles.targetQualityTheGoal")}</h2>
         <p className="max-w-[70ch] text-xs text-ink-muted">

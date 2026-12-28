@@ -370,13 +370,28 @@ html[data-motion="off"] *::after {
   padding: 1rem 1.5rem;
 }
 
-/* Setting cards side by side as the window allows; what is not a card keeps a whole row. */
+/* Setting cards flow in columns, so cards of unequal height leave no holes; what is not a card, or is wide, crosses them all. */
 @utility settings-grid {
-  display: grid;
-  gap: 1rem;
-  align-items: start;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
-  & > :not(section) {
-    grid-column: 1 / -1;
+  columns: var(--settings-column, 330px);
+  column-gap: 1rem;
+  & > * {
+    break-inside: avoid;
+    margin-bottom: 1rem;
+  }
+  & > :not(section),
+  & > .col-span-full,
+  & > :only-child {
+    column-span: all;
+  }
+}
+
+/* Radios and checkboxes follow the theme, so the chosen one stands out in each. */
+@layer base {
+  html {
+    accent-color: var(--color-accent-fill);
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
   }
 }

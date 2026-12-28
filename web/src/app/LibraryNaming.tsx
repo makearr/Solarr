@@ -142,7 +142,8 @@ export function LibraryNaming() {
   };
 
   return (
-    <div className="page-body flex h-full flex-col gap-4 overflow-y-auto">
+    <div className="page-body h-full overflow-y-auto">
+      <div className="settings-grid [--settings-column:560px]">
       <header className="flex flex-col gap-1">
         <PageHeader title={t("libraryNaming.naming")} />
         <p className="text-sm leading-relaxed text-ink-muted">
@@ -412,6 +413,7 @@ export function LibraryNaming() {
           onClose={() => setBuilderSlot(undefined)}
         />
       )}
+      </div>
     </div>
   );
 }

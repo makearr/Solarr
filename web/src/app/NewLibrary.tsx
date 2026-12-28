@@ -150,13 +150,16 @@ export function NewLibraryFields({ library }: { library: NewLibrary }) {
 }
 
 /** The form a library is added with, on the Libraries page and in the category settings. */
-export function AddLibraryForm() {
+export function AddLibraryForm({ onAdded }: { onAdded?: () => void } = {}) {
   const queryClient = useQueryClient();
   const library = useNewLibrary();
   const create = useMutation({
     meta: { handlesErrors: true },
     mutationFn: library.create,
-    onSuccess: library.reset,
+    onSuccess: () => {
+      library.reset();
+      onAdded?.();
+    },
     // Also after a failure: the library may be there without all that was chosen for it.
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["libraries"] });

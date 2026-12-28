@@ -16,15 +16,19 @@ export function ThemeCard() {
   const [motion, setMotion] = useMotion();
   return (
     <Card title={t("appearance.theme")} help={t("appearance.themeHelp")}>
-      <fieldset className="flex flex-wrap gap-4" disabled={!theme.hasBothModes}>
-        <legend className="sr-only">{t("appearance.mode")}</legend>
-        {MODES.map((mode) => (
-          <label key={mode.id} className="flex items-center gap-2 text-sm">
-            <input type="radio" name="mode" checked={theme.mode === mode.id} onChange={() => theme.setMode(mode.id)} />
-            {mode.label}
-          </label>
-        ))}
-      </fieldset>
+      {theme.hasBothModes ? (
+        <fieldset className="flex flex-wrap gap-4">
+          <legend className="sr-only">{t("appearance.mode")}</legend>
+          {MODES.map((mode) => (
+            <label key={mode.id} className="flex items-center gap-2 text-sm">
+              <input type="radio" name="mode" checked={theme.mode === mode.id} onChange={() => theme.setMode(mode.id)} />
+              {mode.label}
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        <p className="text-xs text-ink-muted">{t("themeToggle.thisColourSchemeHasOnly")}</p>
+      )}
       <Field label={t("appearance.scheme")}>
         <select className="max-w-xs rounded-md border border-border-subtle bg-surface px-2 py-1 text-sm text-ink" value={theme.scheme} onChange={(event) => theme.setScheme(event.target.value)}>
           {SCHEMES.map((scheme) => (
