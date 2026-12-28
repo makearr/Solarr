@@ -99,7 +99,7 @@ export function RootFolderSection() {
       {roots.error !== null && <p className="text-sm text-danger">{t("rootFolders.rootFoldersCouldNot")}</p>}
 
       {roots.data && roots.data.length > 0 ? (
-        <div className="flex flex-col gap-4">
+        <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr))]">
           {groupByLibrary(roots.data, categories.data ?? []).map((group) => (
             <section key={group.key} className="flex flex-col gap-1.5">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">

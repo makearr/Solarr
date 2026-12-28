@@ -299,7 +299,7 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/discover/requests", component: lazyRouteComponent(() => import("./Requests"), "Requests") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/discover/hidden", component: lazyRouteComponent(() => import("./Discover"), "DiscoverHidden") }),
   // System
-  createRoute({ getParentRoute: () => rootRoute, path: "/connections", component: lazyRouteComponent(() => import("./Downloaders"), "Downloaders") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/connections", component: lazyRouteComponent(() => import("./ConnectionsAll"), "ConnectionsAll") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/indexers", component: lazyRouteComponent(() => import("./Indexers"), "Indexers") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/indexers/add", component: lazyRouteComponent(() => import("./IndexerCatalog"), "IndexerCatalog") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/connections/indexers/add/setup", component: lazyRouteComponent(() => import("./IndexerCatalog"), "IndexerSetup") }),

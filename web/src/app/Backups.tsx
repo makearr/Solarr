@@ -61,7 +61,7 @@ export function Backups() {
   const downloadable = groups.some((group) => group.database === "");
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
+    <div className="flex flex-col gap-4 p-6">
       <PageHeader title={t("backups.backups")} />
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="primary" busy={runNow.isPending} busyLabel={t("backups.backingUp")} onClick={() => runNow.mutate()}>
@@ -91,7 +91,8 @@ export function Backups() {
           onCancel={() => setConfirmingClear(false)}
         />
       )}
-      <p className="text-xs text-ink-muted">{t("backups.keyWarning")}</p>
+      <p className="max-w-[70ch] text-xs text-ink-muted">{t("backups.keyWarning")}</p>
+      <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))]">
       <SettingsDocument />
       <RestoreBackup />
 
@@ -107,6 +108,7 @@ export function Backups() {
         ))}
         {runNow.isError && <Failed error={runNow.error}>{t("backups.theBackupDidNot")}</Failed>}
       </Card>
+      </div>
     </div>
   );
 }

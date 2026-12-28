@@ -6,6 +6,9 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 import { formatBytes } from "@/lib/format";
+import { healthMessage } from "@/lib/healthMessage";
+import { ReadFailed } from "@/ui/Failed";
+import { CheckCircle2, TriangleAlert, XCircle } from "lucide-react";
 
 type UnprobedFile = components["schemas"]["UnprobedFile"];
 type IncompleteWork = components["schemas"]["IncompleteWork"];
@@ -34,13 +37,11 @@ export function LibraryHealth() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
-        <header className="flex flex-col gap-1">
-          <PageHeader title={t("pageTitle.libraryHealth")} />
-          <p className="text-xs text-ink-muted">
-            {t("libraryHealth.aBlockedHashFoundHereWas")}
-          </p>
-        </header>
+      <div className="flex flex-col gap-6 p-6">
+        <PageHeader title={t("nav.status")} />
+        <HealthChecks />
+        <p className="max-w-[70ch] text-xs text-ink-muted">{t("libraryHealth.aBlockedHashFoundHereWas")}</p>
+        <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))]">
 
         <Section title={t("libraryHealth.unprobedFiles")} count={report.unprobed_count}>
           {report.unprobed_count === 0 ? (
@@ -91,8 +92,32 @@ export function LibraryHealth() {
             <CategoryOfflineList categories={report.categories_offline_files} />
           )}
         </Section>
+        </div>
       </div>
     </div>
+  );
+}
+
+/** What is wrong with this instance now, each line with the page that fixes it. */
+function HealthChecks() {
+  const health = useQuery({ queryKey: ["system-health"], queryFn: () => ok(api.GET("/system/health")) });
+  if (!health.data) return health.isError ? <ReadFailed error={health.error} /> : null;
+  return (
+    <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface text-sm">
+      {health.data.length === 0 && (
+        <li className="flex items-center gap-2 px-4 py-2 text-ok">
+          <CheckCircle2 aria-hidden className="size-4" />
+          {t("dashboard.nothingNeedsAttention")}
+        </li>
+      )}
+      {health.data.map((check) => (
+        <li key={`${check.id}:${check.message}`} className="flex items-start gap-2 px-4 py-2">
+          {check.severity === "error" ? <XCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" /> : <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warn" />}
+          <span className="min-w-0 flex-1">{healthMessage(check)}</span>
+          {check.link != null && <Link to={check.link} className="shrink-0 text-xs text-accent hover:underline">{t("dashboard.fix")}</Link>}
+        </li>
+      ))}
+    </ul>
   );
 }
 

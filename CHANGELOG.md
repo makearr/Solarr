@@ -19,6 +19,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Wanted has tabs for All, Missing, Upgrades, Subtitles and Incomplete, filtered by library. Subtitles lists the videos of every library that lack a wanted subtitle.
 - Review opens on All: each kind of decision with its count, its first five entries and their direct action.
 - The duplicate figure on tabs, the sidebar and the dashboard follows each duplicate list you open, instead of waiting for the next library check.
+- Connections opens on All: a card for every download client, indexer, app and server with its state and a Test button. Status shows what needs fixing with a link for each line, and Storage, Nodes, Status and Statistics use the whole width.
 - Fixed: a newly added root folder did not record which disk it is on, so folders sharing a disk were not recognised as such.
 
 ## 2026.12.3.2268 — 2026-12-27

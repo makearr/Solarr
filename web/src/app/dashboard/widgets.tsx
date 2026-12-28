@@ -7,7 +7,6 @@ import {
 import type { ComponentType } from "react";
 
 import { api, ok } from "@/api/client";
-import type { components } from "@/api/schema";
 import { formatBytes } from "@/lib/format";
 import { healthMessage } from "@/lib/healthMessage";
 import { t, type MessageKey } from "@/lib/i18n";
@@ -33,7 +32,9 @@ import { pageTier, type Viewer } from "../sections";
 import { defaultLevelKey } from "../Sidebar";
 import { MetricChart } from "../SystemChart";
 import { useViewer } from "../useViewer";
+import { DiskList } from "../DiskList";
 import { Bar, Card, Figure, Status } from "./Card";
+import { disks } from "./disks";
 import type { WidgetId } from "./layout";
 
 // A scan moves in batches; a slower poll than the status bar is enough for a figure this coarse.
@@ -78,29 +79,8 @@ function Wanted() {
   return <Figure icon={ListChecks} tone="text-warn" label={t("dashboard.w.wanted")} value={query.data ? wanted.toLocaleString() : "–"} to="/wanted" />;
 }
 
-type RootFolder = components["schemas"]["RootFolder"];
 
-export interface Disk {
-  readonly folders: readonly RootFolder[];
-  readonly free: number;
-  readonly total: number;
-}
-
-/** Root folders by the filesystem they are on, whose space is counted once; one without an id stands alone. */
-export function disks(folders: readonly RootFolder[]): Disk[] {
-  const byId = new Map<string, RootFolder[]>();
-  for (const folder of folders) {
-    const id = folder.filesystem_id ?? `folder ${folder.id}`;
-    byId.set(id, [...(byId.get(id) ?? []), folder]);
-  }
-  return [...byId.values()].map((held) => {
-    // An offline folder measures nothing, so the figures come from one that answers.
-    const measured = held.find((folder) => folder.online && folder.total_bytes) ?? held[0]!;
-    return { folders: held, free: measured.free_bytes ?? 0, total: measured.total_bytes ?? 0 };
-  });
-}
-
-function FreeSpace() {
+export function FreeSpace() {
   const folders = useRootFolders();
   const { free, total } = disks(folders.data ?? []).reduce((sum, disk) => ({ free: sum.free + disk.free, total: sum.total + disk.total }), { free: 0, total: 0 });
   const label = total > 0 ? t("dashboard.freeOf", { total: formatBytes(total) }) : t("dashboard.w.free_space");
@@ -300,27 +280,7 @@ function Storage() {
   return (
     <Card icon={HardDrive} title={t("dashboard.w.storage")} to="/storage">
       <Status query={folders} />
-      <ul className="flex flex-col gap-3">
-        {disks(folders.data ?? []).map((disk) => {
-          const share = disk.total > 0 ? 1 - disk.free / disk.total : 0;
-          const offline = disk.folders.every((folder) => !folder.online);
-          const names = disk.folders.map((folder) => folder.label || folder.path);
-          return (
-            <li key={disk.folders[0]!.id} className="flex flex-col gap-1">
-              <span className="flex items-baseline gap-2">
-                <span className="min-w-0 flex-1 truncate" title={names.join("\n")}>
-                  {names.length === 1 ? names[0] : t("dashboard.diskFolders", { count: names.length })}
-                </span>
-                <span className="shrink-0 text-xs tabular-nums text-ink-muted">
-                  {offline ? t("instances.state.offline") : disk.total > 0 ? t("dashboard.freeOfTotal", { free: formatBytes(disk.free), total: formatBytes(disk.total) }) : ""}
-                </span>
-              </span>
-              <Bar share={share} warn={share >= 0.85 || offline} />
-              {names.length > 1 && <span className="text-xs break-words text-ink-muted">{names.join(" · ")}</span>}
-            </li>
-          );
-        })}
-      </ul>
+      <DiskList folders={folders.data ?? []} />
     </Card>
   );
 }

@@ -110,7 +110,7 @@ export function NodesSettings() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-5xl flex-col gap-4 p-6">
+      <div className="flex flex-col gap-4 p-6">
         <header className="flex flex-col gap-1">
           <PageHeader title={t("nodes.title")} />
           <p className="text-sm text-ink-muted">{t("nodes.intro")}</p>
@@ -165,8 +165,10 @@ export function NodesSettings() {
             </li>
           ))}
         </ul>
-        {nodes.data && <HowTo />}
-        {isTierVisible(tier, "expert") && <NodeWaits />}
+        <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))]">
+          {nodes.data && <HowTo />}
+          {isTierVisible(tier, "expert") && <NodeWaits />}
+        </div>
       </div>
     </div>
   );

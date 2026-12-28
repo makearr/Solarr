@@ -119,7 +119,7 @@ export function SchedulerPage() {
   const tier = useTier();
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
+      <div className="flex flex-col gap-6 p-6">
         <header className="flex flex-col gap-1">
           <PageHeader title={t("systemStatistics.tab.scheduler")} />
         </header>

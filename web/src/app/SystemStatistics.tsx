@@ -48,7 +48,7 @@ export function SystemStatistics() {
   };
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4 p-6">
+    <div className="flex flex-col gap-4 p-6">
       <PageHeader title={t("nav.statistics")} />
       <div className="flex justify-end">
         <select
@@ -238,7 +238,7 @@ const groupLines = (groups: readonly string[], series: string): Line[] => groups
 
 function Charts({ range, specs }: { range: RangeKey; specs: ChartSpec[] }) {
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
+    <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))]">
       {specs.map((spec) => (
         <MetricChart key={spec.title} range={range} {...spec} />
       ))}

@@ -45,7 +45,7 @@ export function About({ framed = false }: { framed?: boolean } = {}) {
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto p-6">
-        <div className="mx-auto flex max-w-2xl flex-col gap-6">
+        <div className={framed ? "grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))]" : "mx-auto flex max-w-2xl flex-col gap-6"}>
           <section className="rounded-lg border border-border-subtle bg-surface p-5">
             <PageHeader title={t("about.title")} />
 

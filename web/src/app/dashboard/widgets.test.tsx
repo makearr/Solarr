@@ -3,7 +3,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Grid } from "./Grid";
-import { disks, visibleWidgets, type Widget } from "./widgets";
+import { disks } from "./disks";
+import { visibleWidgets, type Widget } from "./widgets";
 
 afterEach(cleanup);
 
