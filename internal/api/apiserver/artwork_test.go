@@ -44,9 +44,22 @@ func (f *fakeArtworkReader) GetPersonArtwork(_ context.Context, id int64) (apise
 type fakeRemoteImages struct {
 	keys      map[string]string
 	originals map[string][]byte
+	// slow holds back the address it names until released, as a provider's rate limit does.
+	slow    string
+	release chan struct{}
+	fetched chan bool
 }
 
-func (f *fakeRemoteImages) Ensure(_ context.Context, address string) (string, error) {
+func (f *fakeRemoteImages) Ensure(ctx context.Context, address string) (string, error) {
+	if address == f.slow && address != "" {
+		select {
+		case <-f.release:
+		case <-ctx.Done():
+			f.fetched <- false
+			return "", ctx.Err()
+		}
+		f.fetched <- ctx.Err() == nil
+	}
 	if key, ok := f.keys[address]; ok {
 		return key, nil
 	}
@@ -384,5 +397,34 @@ func TestGetRemoteImage_SizeOriginalIsRefusedOffTheAllowedHostsAndNeverStored(t 
 	}
 	if len(fixture.remoteImages.keys) != 0 {
 		t.Errorf("original ensured a stored copy: %v", fixture.remoteImages.keys)
+	}
+}
+
+func TestGetRemoteImage_APictureStillBeingFetchedDoesNotHoldTheRequestAndStillArrives(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	const address = "https://image.tmdb.org/t/p/w500/slow.jpg"
+	fixture.remoteImages.keys[address] = "remote-slow"
+	fixture.remoteImages.slow = address
+	fixture.remoteImages.release, fixture.remoteImages.fetched = make(chan struct{}), make(chan bool, 2)
+	fixture.writeFixtureImage(t, "remote-slow", "small", []byte("the picture"))
+	target := "/api/v1/images/remote?url=https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Fw500%2Fslow.jpg"
+
+	// Cancelled once answered, as a server cancels a request's context.
+	ctx, cancel := context.WithCancel(context.Background())
+	recorder := fixture.do(authedGet(t, cookies, target).WithContext(ctx))
+	cancel()
+	if recorder.Code != http.StatusServiceUnavailable || recorder.Header().Get("Retry-After") != "5" || recorder.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("status %d, headers %v; want 503 to try again, never cached", recorder.Code, recorder.Header())
+	}
+
+	close(fixture.remoteImages.release)
+	if alive := <-fixture.remoteImages.fetched; !alive {
+		t.Error("the fetch ended with the request that gave up on it")
+	}
+	recorder = fixture.do(authedGet(t, cookies, target))
+	if recorder.Code != http.StatusOK || recorder.Body.String() != "the picture" {
+		t.Errorf("status %d, body %q; want 200 and the picture", recorder.Code, recorder.Body)
 	}
 }

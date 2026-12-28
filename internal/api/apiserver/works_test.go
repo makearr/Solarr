@@ -350,6 +350,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		Playback:               playback,
 		PreviewsDir:            "/config/previews",
 		RemoteImages:           remoteImages,
+		PictureWait:            200 * time.Millisecond,
 		People:                 people,
 		Organisations:          organisations,
 		PersonRemover:          subscriber,

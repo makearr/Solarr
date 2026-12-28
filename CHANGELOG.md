@@ -9,6 +9,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - On a phone the libraries, tags and disk settings show full names, and the dashboard fills each row with the widgets you may see.
 - The switches for background video hashing and import duplicate checks are back, under Review → Duplicates.
 - A long menu, such as Filter, now scrolls instead of running off the bottom of the screen.
+- Fixed: pages no longer stand on "Loading" while provider pictures are slow to arrive; a picture still on its way appears a little later.
 - A person's page keeps their other names to one line, has one row of buttons with the rare ones under More, and a collection page has the same head as a title page. Section headings no longer say a library's name twice.
 - Discover keeps the large search box on Suggestions, shows each list as its own row until you filter, and Hidden says when there is nothing.
 - Episode and track rows are one line; Interactive search, Transcode and Stop wanting sit in the row's More menu, which says why Transcode cannot run.

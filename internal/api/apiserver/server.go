@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -403,6 +404,8 @@ type Config struct {
 	CandidateSearcher CandidateSearcher
 	// RemoteImages serves provider pictures from the local cache. Optional: nil answers 503.
 	RemoteImages RemoteImages
+	// PictureWait is how long a request waits for a picture not yet cached; zero takes the default.
+	PictureWait time.Duration
 	// ImageCrops keeps the part of a picture to show. Optional: nil answers 503.
 	ImageCrops ImageCrops
 	// TVProviders reports and tests the TV metadata providers; without it those endpoints answer 503.
@@ -582,6 +585,7 @@ type Server struct {
 	inboundLimit            *windowLimiter
 	tvProviders             TVProviders
 	remoteImages            RemoteImages
+	pictureWait             time.Duration
 	imageCropper            ImageCrops
 	candidateSearcher       CandidateSearcher
 	// effectivePort is the port actually bound at startup (ADR-58); a port changed on the Network screen needs a restart to match.
@@ -776,6 +780,7 @@ func New(config Config) (*Server, error) {
 		candidateSearcher:       config.CandidateSearcher,
 		tvProviders:             config.TVProviders,
 		remoteImages:            config.RemoteImages,
+		pictureWait:             cmp.Or(config.PictureWait, defaultPictureWait),
 		imageCropper:            config.ImageCrops,
 		effectivePort:           config.Port,
 		setupCode:               config.SetupCode,

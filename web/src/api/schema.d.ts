@@ -8373,7 +8373,7 @@ export interface paths {
         };
         /**
          * A provider's picture (poster, photo, logo) from Solarr's own cache, fetched once on first use.
-         * @description Only the metadata providers' image hosts and the addresses the library itself holds as pictures are served, over https; anything else is refused. The picture is resized and stored like cover art and evicted by the cache budget; size original streams the provider's picture as it is served, unresized and not stored.
+         * @description Only the metadata providers' image hosts and the addresses the library itself holds as pictures are served, over https; anything else is refused. The picture is resized and stored like cover art and evicted by the cache budget; size original streams the provider's picture as it is served, unresized and not stored. A picture that takes more than a few seconds to fetch answers 503 with Retry-After, and the fetch goes on; ask again.
          */
         get: operations["getRemoteImage"];
         put?: never;

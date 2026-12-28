@@ -23,6 +23,37 @@ type RemoteImages interface {
 	Original(ctx context.Context, address string) ([]byte, error)
 }
 
+// A browser holds six connections to a server, so a picture still queued at its provider must not keep one for long.
+const (
+	defaultPictureWait = 3 * time.Second
+	pictureFetchLimit  = 2 * time.Minute
+)
+
+var errPictureOnItsWay = errors.New("apiserver: the picture is still being fetched")
+
+// ensurePicture waits a short while for a picture; the fetch goes on without the request, so a later one finds it.
+func (s *Server) ensurePicture(ctx context.Context, address string) (string, error) {
+	type answer struct {
+		key string
+		err error
+	}
+	done := make(chan answer, 1)
+	fetch, stop := context.WithTimeout(context.WithoutCancel(ctx), pictureFetchLimit)
+	go func() {
+		defer stop()
+		key, err := s.remoteImages.Ensure(fetch, address)
+		done <- answer{key, err}
+	}()
+	wait, cancel := context.WithTimeout(ctx, s.pictureWait)
+	defer cancel()
+	select {
+	case got := <-done:
+		return got.key, got.err
+	case <-wait.Done():
+		return "", errPictureOnItsWay
+	}
+}
+
 // serveOriginal streams the provider's own picture of an address, for a viewer at full size; the error says why there is none.
 func (s *Server) serveOriginal(w http.ResponseWriter, r *http.Request, address string) error {
 	if address == "" || s.remoteImages == nil {
@@ -99,8 +130,13 @@ func (s *Server) GetRemoteImage(w http.ResponseWriter, r *http.Request, params g
 		}
 		return
 	}
-	key, err := s.remoteImages.Ensure(r.Context(), params.Url)
+	key, err := s.ensurePicture(r.Context(), params.Url)
 	switch {
+	case errors.Is(err, errPictureOnItsWay):
+		w.Header().Set("Retry-After", "5")
+		w.Header().Set("Cache-Control", "no-store")
+		s.unavailable(w, "the picture is still being fetched")
+		return
 	case errors.Is(err, remoteimage.ErrNotAllowed):
 		s.badRequest(w, "that is not an image address Solarr serves")
 		return
