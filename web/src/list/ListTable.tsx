@@ -157,7 +157,7 @@ function CardList<T>({
   idOf: (item: T) => Id;
 }) {
   // Taken off the list first: the compiler reads `ref={list.scrollRef}` as reading a ref during render.
-  const { scrollRef } = list;
+  const { scrollRef, virtualizer } = list;
   return (
     <div ref={scrollRef} className="h-full overflow-auto p-2">
       <div style={{ height: list.totalSize, position: "relative" }}>
@@ -167,10 +167,11 @@ function CardList<T>({
 
           const id = idOf(item);
           const selected = list.isSelected(id);
+          // Not a button: a cell may hold a link, which a button swallows in some browsers.
           return (
-            // Not a button: a cell may hold a link, which a button swallows in some browsers.
+            // A card is as tall as its columns make it, so the list measures each one rather than assume a row's height.
+            <div key={id} ref={virtualizer.measureElement} data-index={virtual.index} className="absolute inset-x-0 pb-1.5" style={{ transform: `translateY(${virtual.start}px)` }}>
             <div
-              key={id}
               role="button"
               tabIndex={0}
               aria-pressed={selected}
@@ -181,13 +182,9 @@ function CardList<T>({
                   list.toggle(id);
                 }
               }}
-              className={`absolute inset-x-0 block rounded-md border p-3 text-left text-sm ${
+              className={`block rounded-md border p-3 text-left text-sm ${
                 selected ? "border-accent bg-accent/10" : "border-border-subtle bg-surface"
               }`}
-              style={{
-                height: virtual.size - 6,
-                transform: `translateY(${virtual.start}px)`,
-              }}
             >
               <dl className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-0.5">
                 {columns.map((column) => (
@@ -197,6 +194,7 @@ function CardList<T>({
                   </Fragment>
                 ))}
               </dl>
+            </div>
             </div>
           );
         })}
