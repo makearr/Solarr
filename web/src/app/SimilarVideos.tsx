@@ -284,11 +284,11 @@ export function SimilarVideos({ scope }: { scope: SimilarScope }) {
             </select>
           </label>
         )}
-        <label className={`${scope === "everywhere" ? "" : "ml-auto "}flex items-center gap-1.5 text-xs text-ink-muted`}>
+        <label className={`${scope === "everywhere" ? "" : "ml-auto "}flex min-w-0 items-center gap-1.5 text-xs text-ink-muted max-sm:w-full`}>
           {t("similarVideos.similarity")}
           <select
             aria-label={t("similarVideos.similarity")}
-            className={inputStyle}
+            className={`${inputStyle} min-w-0 max-sm:flex-1`}
             value={level}
             onChange={(event) => {
               setPreferred(event.target.value as Level);

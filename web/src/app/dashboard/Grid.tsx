@@ -14,8 +14,9 @@ const FIGURE_ROWS = 2;
 const toolStyle = "rounded-md p-1 text-accent hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent";
 
 /** Under 1181 px figures and narrow widgets take half the width; under 768 px only figures stay side by side. */
-function spanClass(placed: Placed): string {
+function spanClass(placed: Placed, lone: boolean): string {
   const stored = "min-[1181px]:[grid-column:span_var(--columns)]";
+  if (lone) return `col-span-12 ${stored}`;
   if (placed.rows <= FIGURE_ROWS) return `col-span-6 ${stored}`;
   if (placed.columns <= 3) return `col-span-12 md:max-[1181px]:col-span-6 ${stored}`;
   return `col-span-12 ${stored}`;
@@ -33,6 +34,9 @@ export function Grid({ layout, widgets, editing, onChange }: Props) {
   const grid = useRef<HTMLDivElement>(null);
   const [dragged, setDragged] = useState<WidgetId>();
   const visible = (id: WidgetId) => widgets.has(id);
+  // An odd number of figures would leave a hole beside the last one where they stand two to a row.
+  const figures = layout.filter((placed) => visible(placed.widget) && placed.rows <= FIGURE_ROWS);
+  const lone = figures.length % 2 === 1 ? figures.at(-1)?.widget : undefined;
 
   const track = (event: ReactPointerEvent, move: (at: PointerEvent) => void, done?: () => void) => {
     event.preventDefault();
@@ -92,7 +96,7 @@ export function Grid({ layout, widgets, editing, onChange }: Props) {
             key={placed.widget}
             data-widget={placed.widget}
             // A widget with nothing to show renders nothing, and its place closes up.
-            className={`relative min-w-0 empty:hidden max-md:flex max-md:max-h-(--height) max-md:flex-col md:[grid-row:span_var(--rows)] ${spanClass(placed)} ${editing ? "touch-none cursor-grab select-none" : ""} ${dragged === placed.widget ? "opacity-60" : ""}`}
+            className={`relative min-w-0 empty:hidden max-md:flex max-md:max-h-(--height) max-md:flex-col md:[grid-row:span_var(--rows)] ${spanClass(placed, placed.widget === lone)} ${editing ? "touch-none cursor-grab select-none" : ""} ${dragged === placed.widget ? "opacity-60" : ""}`}
             style={{ "--columns": placed.columns, "--rows": placed.rows, "--height": `${placed.rows * (ROW_PX + GAP_PX) - GAP_PX}px` } as CSSProperties}
             onPointerDown={editing ? (event) => drag(event, placed.widget) : undefined}
           >

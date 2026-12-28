@@ -151,7 +151,7 @@ Solarr has been tested on exactly one person's library. Yours is different, and 
 In order of how much it helps:
 
 1. **Report every bug you hit**, with as much detail as you can: version (bottom right of the interface), what you did,
-   what you expected, what happened, and the messages from *Settings → Logs*. [Open an issue](https://github.com/makearr/Solarr/issues).
+   what you expected, what happened, and the messages from *Status → Logs*. [Open an issue](https://github.com/makearr/Solarr/issues).
 2. **Test recognition on your library.** Does Solarr recognise most of it? Report what it misses or gets wrong, with
    the file name and folder (anonymised is fine) and, if you can, the correct item at a provider.
 3. **Test an Arr migration.** Point Solarr at your Lidarr, Sonarr, Radarr, Readarr, Whisparr or Kapowarr (it only

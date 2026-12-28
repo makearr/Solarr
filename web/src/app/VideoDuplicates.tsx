@@ -1,11 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { PageHeader } from "@/ui/PageHeader";
 import { api, ok } from "@/api/client";
 import { t } from "@/lib/i18n";
 import { isTierVisible, useTier } from "@/lib/useTier";
 
-import { SimilarVideos } from "./SimilarVideos";
 import { Failed } from "@/ui/Failed";
 
 /** Whether videos are hashed in the background; off, hashes already stored still serve the finder. */
@@ -119,19 +117,12 @@ function ImportSwitches() {
   );
 }
 
-/** Videos held more than once across every library; administrators only. One library's are under its own Files. */
-export function VideoDuplicates() {
+/** The switches behind duplicate videos: whether they are hashed, and what an import does with one already held. */
+export function DuplicateSwitches() {
   return (
-    <div className="flex flex-col gap-4 p-6">
-      <header className="flex flex-col gap-1">
-        <PageHeader title={t("files.tab.duplicates")} />
-        <p className="text-sm text-ink-muted">
-          {t("videoDuplicates.theSameVideoStoredMore")}
-        </p>
-      </header>
+    <div className="flex flex-col gap-4">
       <HashingSwitch />
       <ImportSwitches />
-      <SimilarVideos scope="everywhere" />
     </div>
   );
 }

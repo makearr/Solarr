@@ -1,6 +1,6 @@
 # Library findings
 
-A finding is one problem one check sees with one subject: a file, a work or a root folder. Manage > Files > Findings,
+A finding is one problem one check sees with one subject: a file, a work or a root folder. Review > Problems,
 the badges on file rows and the Health count all read the same rows.
 
 ## The pieces

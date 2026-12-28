@@ -91,7 +91,7 @@ as sibling folders, so the poll moves them under `<downloads>/.solarr/<id>/` bef
 
 ## Missing albums are searched on their own
 
-Two scheduled tasks (Settings -> Scheduler) do what Lidarr leaves to a person pressing *Search all*:
+Two scheduled tasks (Status -> Schedule) do what Lidarr leaves to a person pressing *Search all*:
 
 - **Plan what is wanted** (every 5 minutes, advanced) reads every album whose state or search record
   changed, plus a slice of the rest so a whole pass takes a day, and writes the hunt queue: which
@@ -123,7 +123,7 @@ matched.
 
 **Free space gates automatic downloads** (ADR-12). The hunt, RSS sync and Search all never send a
 release larger than the library's headroom: the most free space above its reserve on a root that
-takes new files (Storage -> Folders; measured by the capacity task every 6 hours), less what the
+takes new files (Storage; measured by the capacity task every 6 hours), less what the
 library's downloads already on their way will take. A root's reserve is the larger of its absolute reserve and its percentage (default 5%) of the folder's size (`RootFolder.ReserveBytes`); every placement, move and conversion reads it there. A library
 with no headroom is skipped by the hunt without spending its budget, and the dashboard says
 automatic downloads are paused. Your own grabs are never gated.
@@ -168,7 +168,7 @@ replaces it. At most `acquire.ready_queue_limit` releases are held (default 200,
 `GET/PUT /downloaders/queue-limit`); past it, what would be sent last is dropped. A held release carries what sending it needs (indexer, guid, title, link, protocol, size, score), so it
 goes without reading the search that found it; an acquisition likewise keeps its own guid, title and size.
 
-**Activity → Queue** lists the held releases below the downloads, in send order, with their size,
+**Downloads** lists the held releases below the downloads, in send order, with their size,
 who asked, the indexer and how long they have waited. A held release also says what it waits for and until when. The album page says "Waiting for room in
 the download client".
 

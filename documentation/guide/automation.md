@@ -6,8 +6,8 @@
 
 | Where | What |
 |---|---|
-| **Activity → Queue** | What is downloading, and what is held waiting for room |
-| **Activity → History** | What was grabbed, imported or failed, and why |
+| **Downloads** | What is downloading, and what is held waiting for room |
+| **History** | What was grabbed, imported or failed, and why |
 | **Activity → Notifications** (and the bell in the header) | What needs you: the warnings the dashboard shows, and the last week's failed downloads and imports |
 | **Library → Wanted** | **Missing**, and under **Cutoff Unmet** the complete albums whose files are below the library's quality. **Search all** looks for a strictly better release of each |
 | **Library → Statistics** | See [music.md](music.md#statistics-) and [tv.md](tv.md) |
@@ -36,7 +36,7 @@ an import list.
 
 ## The three scheduled tasks (🟢)
 
-Settings → Scheduler. You do not need to press anything.
+Status → Schedule. You do not need to press anything.
 
 | Task | Runs | Does |
 |---|---|---|
@@ -78,7 +78,7 @@ Why queues hold and in what order: [downloads.md](../reference/downloads.md).
 
 **Connections → Download clients → Clean up unclaimed downloads** moves to the recycle bin what is left in Solarr's own
 categories: files and folders no configured client lists, no download or waiting import uses, unchanged for two days.
-**Preview** shows the list first. The switch adds a nightly run (also **Run now** under Settings → Scheduler).
+**Preview** shows the list first. The switch adds a nightly run (also **Run now** under Status → Schedule).
 
 - Only a category whose name starts with `solarr` and has a folder of its own, at SABnzbd or qBittorrent. Set the
   category's folder in the client (SABnzbd: **Config → Categories → Folder/Path**; qBittorrent: the category's save
@@ -102,5 +102,5 @@ categories: files and folders no configured client lists, no download or waiting
 | **Identify waiting files** (05:30) | Asks again about files a scan could not place in every library, TV included: the folders holding them are rescanned through the library's own media type, so a provider outage or an update that fixes a title no longer leaves them in Review for good |
 | **Add the new works of monitored franchises** | Every 12 hours; see [libraries.md](libraries.md) |
 
-Any task can be run on demand from the Scheduler. The page has a tab per task category and a green-yellow-red heatmap of
+Any task can be run on demand from Status → Schedule. The page has a tab per task category and a green-yellow-red heatmap of
 run times (hover for details); it stays green up to 60 seconds and leaves out tasks that last under 20 ms.

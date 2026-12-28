@@ -1,6 +1,7 @@
 import { t } from "@/lib/i18n";
 import { PageHeader } from "@/ui/PageHeader";
 import { useState } from "react";
+import { useNarrow } from "@/list/useNarrow";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
@@ -63,6 +64,7 @@ export function DiskSettingsPage() {
 
 function DiskSettings() {
   const queryClient = useQueryClient();
+  const narrow = useNarrow();
   const report = useQuery({
     queryKey: ["disk"],
     queryFn: () => ok(api.GET("/settings/disk")),
@@ -97,6 +99,22 @@ function DiskSettings() {
   const corrections = Object.fromEntries(data.paths.filter((row) => typed(row) !== (row.detected_group ?? "")).map((row) => [row.path, typed(row)]));
   const dirty = JSON.stringify(corrections) !== JSON.stringify(Object.fromEntries(data.paths.filter((row) => row.overridden).map((row) => [row.path, row.group])));
 
+  type Row = DiskReport["paths"][number];
+  const groupField = (row: Row) => (
+    <>
+      <input
+        aria-label={t("diskSettings.diskGroupOf", { path: row.path })}
+        className="w-40 rounded border border-border-subtle bg-surface px-2 py-1 font-mono"
+        value={groups[row.path] ?? row.group}
+        placeholder={row.detected_group}
+        onChange={(event) => setGroups({ ...groups, [row.path]: event.target.value })}
+      />
+      {row.overridden && <span className="ml-2 text-warn">{t("diskSettings.corrected")}</span>}
+    </>
+  );
+  const filesystem = (row: Row) => `${row.fs_type || "unknown"}${row.pool ? `, ${row.pool}` : ""}${row.disk ? `, disk ${row.disk}` : ""}`;
+  const space = (row: Row) => (row.total_bytes > 0 ? `${formatBytes(row.free_bytes)} free of ${formatBytes(row.total_bytes)}` : "-");
+
   return (
     <div className="settings-grid">
       <p className="max-w-2xl text-sm text-ink-muted">
@@ -110,33 +128,34 @@ function DiskSettings() {
             searchPrefix="paths_"
             rows={data.paths}
             rowKey={(row) => row.path}
-            columns={[
+            // A phone has no room for five columns, and the one that can be edited was the one cut off.
+            columns={narrow ? [{
+              key: "path",
+              header: t("diskSettings.path"),
+              sortValue: (row) => row.path,
+              render: (row) => (
+                <div className="flex flex-col items-start gap-1 py-1 whitespace-normal">
+                  <span className="max-w-full font-mono break-all">{row.path}</span>
+                  <span className="text-xs text-ink-muted">{[filesystem(row), space(row), row.evidence].join(" · ")}</span>
+                  {groupField(row)}
+                </div>
+              ),
+            }] : [
               { key: "path", header: t("diskSettings.path"), width: 280, sortValue: (row) => row.path, render: (row) => <span className="font-mono">{row.path}</span> },
               {
                 key: "fs",
                 header: t("diskSettings.filesystem"),
                 sortValue: (row) => row.fs_type,
-                render: (row) => `${row.fs_type || "unknown"}${row.pool ? `, ${row.pool}` : ""}${row.disk ? `, disk ${row.disk}` : ""}`,
+                render: filesystem,
               },
-              { key: "space", header: t("diskSettings.space"), sortValue: (row) => row.free_bytes, render: (row) => (row.total_bytes > 0 ? `${formatBytes(row.free_bytes)} free of ${formatBytes(row.total_bytes)}` : "-") },
+              { key: "space", header: t("diskSettings.space"), sortValue: (row) => row.free_bytes, render: space },
               { key: "why", header: t("transcode.files.why"), sortValue: (row) => row.evidence, render: (row) => <span className="text-ink-muted">{row.evidence}</span> },
               {
                 key: "group",
                 header: t("diskSettings.group"),
                 width: 240,
                 sortValue: (row) => groups[row.path] ?? row.group,
-                render: (row) => (
-                  <>
-                    <input
-                      aria-label={t("diskSettings.diskGroupOf", { path: row.path })}
-                      className="w-40 rounded border border-border-subtle bg-surface px-2 py-1 font-mono"
-                      value={groups[row.path] ?? row.group}
-                      placeholder={row.detected_group}
-                      onChange={(event) => setGroups({ ...groups, [row.path]: event.target.value })}
-                    />
-                    {row.overridden && <span className="ml-2 text-warn">{t("diskSettings.corrected")}</span>}
-                  </>
-                ),
+                render: groupField,
               },
             ]}
           />

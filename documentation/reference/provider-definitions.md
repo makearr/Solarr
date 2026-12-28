@@ -12,7 +12,7 @@ providers/
 ```
 
 Built-in definitions are always read from the program itself; `builtin/` is only a copy to read and copy from. Only `custom/`
-is read from disk, at start, on Reload and after a save in Settings > Providers.
+is read from disk, at start, on Reload and after a save in Settings > Provider definitions.
 
 ## The envelope
 
@@ -65,7 +65,7 @@ Parts, all required: `probe` (steps, then `version`, optional `download_folder` 
 non-empty). Templates see `.Query.name`, `.Query.category`, `.Query.refs` (comma-joined), `.Query.delete_files`, `.ID`,
 `.Settings.secret` and `.Step.<name>.<field>`; a query value that renders empty is left out. The `scale` filter turns a
 decimal into whole units (`"1048576"` turns megabytes into bytes). `blank_when` empties a field when the row matches a
-selector. A custom definition is inactive until an administrator approves it in Settings > Providers; a key equal to a
+selector. A custom definition is inactive until an administrator approves it in Settings > Provider definitions; a key equal to a
 compiled client's impl is ignored. The SABnzbd port in `internal/acquiring/specclient/testdata/sabnzbd.yaml` is the worked
 example, and a test asserts it sends the compiled client's requests and reads the same answers.
 
@@ -81,7 +81,7 @@ example, and a test asserts it sends the compiled client's requests and reads th
 | A bad file harms only itself | Errors are per file and listed with line and column; start-up never fails on a definition |
 | Nothing deleted | Revert and Remove move the file to `custom/.removed/<key>.<unix time>.yaml` (the newest 50 are kept) |
 
-## Settings > Providers
+## Settings > Provider definitions
 
 Administrators, advanced tier. Tabs per kind; each row shows origin (built in, custom, overridden), state (on, off, needs
 approval, error) and the actions: enable or disable, test (a search for a title and the first item, with the requests made),

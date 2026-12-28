@@ -50,7 +50,7 @@ screen lists under Belongs elsewhere) moved into its library: `adapters.LibraryM
   work is removed (`Identity.GiveUpFiles`, `RemoveWork`; kept where it was when a file did not move), and the adopting
   library reads the folders the files went to (`scan.EnqueueDirectories`): its scan files them as scenes or queues them in
   Review.
-- **Move back** (Storage > Folders, move jobs; `POST /moves/{id}/back`, `LibraryMove.MoveBack`) moves the files from where
+- **Move back** (Storage, move jobs; `POST /moves/{id}/back`, `LibraryMove.MoveBack`) moves the files from where
   they are now back to the paths they had, companions too when the file was not renamed since, as one job of the library
   they came from. When it finishes they leave whatever the adopting type made of them (`Identity.LetFilesGo`: a work
   left without a file nobody asked for is deleted), are queued in the old library and placed by its type
@@ -82,7 +82,7 @@ AniList are not known at this point, and a held unit is not routed: nothing is p
   `internal/api/apiserver/slowcheck.go`, reusable for any check of that kind): when missing, older than 15 minutes, or asked
   for with `refresh`. Keep here edits the cached result at once. The duplicate report (`GET /categories/{id}/duplicates`) is kept the same way
   (`duplicateScans`); a resolution removes its groups from the cached report.
-- The Manage > Files tabs show how many files wait (Unidentified, Duplicates, Defective, Belongs elsewhere) from counters, never a live count:
+- The Review tabs show how many files wait (Unidentified, Duplicates, Defective, Belongs elsewhere) from counters, never a live count:
   the category-counter sweep (`library.reconcile_category_counts`) keeps `files_unidentified` and `files_defective` per library and records
   `files_duplicates` (tracks held more than once) and `files_belongs_elsewhere` (`library.CategoryCounters.Record`); `GET /library/files-counts`
   sums them. A figure not counted yet shows none. Defective is one list over every library (`GET /library/defects`, library filter).

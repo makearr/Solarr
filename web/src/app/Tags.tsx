@@ -16,7 +16,8 @@ import { HeartButton } from "@/ui/HeartButton";
 import { Card } from "./SettingsCard";
 import { orderedTags } from "./TagChips";
 import { TagPolicyPanel } from "./TagPolicyPanel";
-import { Tag as TagIcon } from "lucide-react";
+import { Ban, Pencil, Tag as TagIcon, Trash2 } from "lucide-react";
+import { RowMenu } from "@/ui/RowMenu";
 import { EmptyState } from "@/ui/EmptyState";
 import { Failed, ReadFailed } from "@/ui/Failed";
 
@@ -139,6 +140,27 @@ export function Tags() {
         </option>
       ));
 
+  const startEditing = (tag: TagNode) => {
+    save.reset();
+    setEditing({ id: tag.id, name: tag.name, parentId: tag.parent_id ?? 0, mergeInto: 0 });
+  };
+  const askDelete = (tag: TagNode) => {
+    const back = tag.source === "user" || tag.source === "shipped" ? "" : t("tags.aProvidersGenreComesBackWith");
+    ask({
+      title: t("tags.deleteTheTag", { name: tag.name }),
+      consequence: t("tags.itComesOffTagsBelowIt", { works: tag.works, back }),
+      confirmLabel: t("tags.delete"),
+      run: () => remove.mutate(tag.id),
+    });
+  };
+  const askBlock = (tag: TagNode) =>
+    ask({
+      title: t("tags.blockTheTag", { name: tag.name }),
+      consequence: t("tags.itComesOffAndIsNot", { works: tag.works }),
+      confirmLabel: t("tags.block"),
+      run: () => block.mutate(tag.id),
+    });
+
   const editRow = (tag: TagNode) =>
     editing && (
       <form
@@ -241,35 +263,22 @@ export function Tags() {
                 <span className="w-16 shrink-0 text-right text-xs tabular-nums text-ink-muted max-sm:hidden">{tag.works} {tag.works === 1 ? t("tags.item") : t("tags.items")}</span>
                 {administrator && (
                   <>
-                    <button type="button" onClick={() => { save.reset(); setEditing({ id: tag.id, name: tag.name, parentId: tag.parent_id ?? 0, mergeInto: 0 }); }} className={button}>{t("mediaServers.edit")}</button>
-                    <button
-                      type="button"
-                      disabled={remove.isPending}
-                      onClick={() => {
-                        const back = tag.source === "user" || tag.source === "shipped" ? "" : t("tags.aProvidersGenreComesBackWith");
-                        ask({
-                          title: t("tags.deleteTheTag", { name: tag.name }),
-                          consequence: t("tags.itComesOffTagsBelowIt", { works: tag.works, back }),
-                          confirmLabel: t("tags.delete"),
-                          run: () => remove.mutate(tag.id),
-                        });
-                      }}
-                      className={button}
-                    >{t("tags.delete")}</button>
-                    <button
-                      type="button"
-                      disabled={block.isPending}
-                      title={t("tags.deleteItAndNever")}
-                      onClick={() =>
-                        ask({
-                          title: t("tags.blockTheTag", { name: tag.name }),
-                          consequence: t("tags.itComesOffAndIsNot", { works: tag.works }),
-                          confirmLabel: t("tags.block"),
-                          run: () => block.mutate(tag.id),
-                        })
-                      }
-                      className={button}
-                    >{t("tags.block")}</button>
+                    <span className="contents max-sm:hidden">
+                      <button type="button" onClick={() => startEditing(tag)} className={button}>{t("mediaServers.edit")}</button>
+                      <button type="button" disabled={remove.isPending} onClick={() => askDelete(tag)} className={button}>{t("tags.delete")}</button>
+                      <button type="button" disabled={block.isPending} title={t("tags.deleteItAndNever")} onClick={() => askBlock(tag)} className={button}>{t("tags.block")}</button>
+                    </span>
+                    {/* A phone has no room for three buttons beside the name. */}
+                    <span className="shrink-0 sm:hidden">
+                      <RowMenu
+                        label={t("tags.actionsFor", { name: tag.name })}
+                        entries={[
+                          { label: t("mediaServers.edit"), Icon: Pencil, run: () => startEditing(tag) },
+                          { label: t("tags.delete"), Icon: Trash2, disabled: remove.isPending, run: () => askDelete(tag) },
+                          { label: t("tags.block"), Icon: Ban, hint: t("tags.deleteItAndNever"), disabled: block.isPending, run: () => askBlock(tag) },
+                        ]}
+                      />
+                    </span>
                   </>
                 )}
               </>

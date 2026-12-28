@@ -89,6 +89,25 @@ export function fromSections(stored: readonly DashboardEntry[]): Placed[] {
   return [...filled, ...extra.map(atDefaultSize)];
 }
 
+/** The default layout for one viewer: widgets they cannot see leave holes, so the others in a row share its whole width. */
+export function fillRows(layout: readonly Placed[], visible: (widget: WidgetId) => boolean): Placed[] {
+  const rows: Placed[][] = [];
+  let used = GRID_COLUMNS;
+  for (const entry of layout.filter((placed) => visible(placed.widget))) {
+    if (used + entry.columns > GRID_COLUMNS) {
+      rows.push([]);
+      used = 0;
+    }
+    rows.at(-1)!.push(entry);
+    used += entry.columns;
+  }
+  const widths = new Map(rows.flatMap((row) => {
+    const spare = GRID_COLUMNS - row.reduce((sum, entry) => sum + entry.columns, 0);
+    return row.map((entry, at) => [entry.widget, entry.columns + Math.floor(spare / row.length) + (at < spare % row.length ? 1 : 0)] as const);
+  }));
+  return layout.map((entry) => ({ ...entry, columns: widths.get(entry.widget) ?? entry.columns }));
+}
+
 /** Moves a widget to where another one stands. */
 export function moveOnto(layout: readonly Placed[], widget: WidgetId, target: WidgetId): Placed[] {
   const from = layout.findIndex((entry) => entry.widget === widget);

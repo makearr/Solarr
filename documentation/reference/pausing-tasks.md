@@ -1,6 +1,6 @@
 # Pausing tasks
 
-Settings > Scheduler has a **Pause** button on every task and **Pause all tasks** above the list. `PATCH /schedules/{key}` takes `paused`; `PUT /schedules/paused` pauses or resumes every task.
+Status > Schedule has a **Pause** button on every task and **Pause all tasks** above the list. `PATCH /schedules/{key}` takes `paused`; `PUT /schedules/paused` pauses or resumes every task.
 
 A pause:
 

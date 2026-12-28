@@ -48,5 +48,5 @@ directory's own owner and mode, when the filesystem can report them. Invariant
 ## Provider definitions
 
 At start Solarr writes the built-in definition files under `providers/*/builtin/` and reads the custom ones. A custom file with
-a problem is skipped and listed with its line under Settings > Providers; it never stops start-up. A custom provider that needs
+a problem is skipped and listed with its line under Settings > Provider definitions; it never stops start-up. A custom provider that needs
 new hosts does nothing until an administrator approves them.

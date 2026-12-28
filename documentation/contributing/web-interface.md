@@ -39,13 +39,11 @@ This is the one thing kept in browser storage, because it is needed before any r
 made. View state stays server-side per architecture section 21.2.
 
 Two settings (2026-09-30): the mode (System, Light, Dark) and the colour scheme. A scheme in
-`SCHEMES` (`src/lib/theme.ts`) names its light and dark token set; one with a single set (Jellyfin,
-Arr, Nord, Paper) keeps it whatever the mode, and the mode picker is disabled for it. Stored as
-`solarr.mode` and `solarr.scheme`. With nothing stored, the scheme is Nord (`DEFAULT_SCHEME`).
+`SCHEMES` (`src/lib/theme.ts`) names its light and dark token set; one with a single set (Nord) keeps it whatever the mode, and the mode picker is disabled for it. Stored as
+`solarr.mode` and `solarr.scheme`. With nothing stored, the scheme is Solarr (`DEFAULT_SCHEME`).
 
-The top bar carries one switch that flips light and dark (`ThemeToggle`); the mode including System and the
-colour scheme are in the user menu under Appearance. Both read and write one shared choice (`src/lib/useTheme.ts`),
-so they always agree. A scheme with a single token set disables the switch and the mode.
+The mode including System and the colour scheme are in the user menu and under Settings -> Appearance; both read and
+write one shared choice (`src/lib/useTheme.ts`). A scheme with a single token set disables the mode.
 
 A token set is a block of values in `src/index.css`, an entry in `THEMES`, and its place in
 `SCHEMES` and in `index.html`'s pre-paint copy of it. The Lidarr, Sonarr and Radarr schemes
@@ -65,7 +63,7 @@ without a total (a first scan, the cover sweep) the count is shown alone. Only j
 library's job is shown only to those who can see that library.
 
 Each item (events, work running, download queue, public IP, server time, version) is switched on and placed by the
-user in Settings -> Web UI (`ui.footer_items`, `src/lib/interfacePreferences.ts`); IP and time start off so a
+user in Settings -> Appearance (`ui.footer_items`, `src/lib/interfacePreferences.ts`); IP and time start off so a
 screenshot shows neither. The gap opens after the last shown events or work item. The queue item polls `/queue`
 every 15 s, and only while shown, since that asks the download clients.
 
@@ -75,15 +73,26 @@ A list's filters and sort are stored per user and list route (`list.view.<route 
 reached with a bare URL, from the sidebar or a typed address, gets its last view back, as the *Arrs do. A URL that
 carries a view wins and becomes the remembered one. The title search is not kept.
 
-## The navigation tree (ADR-54)
+## Navigation (ADR-54)
 
-**One sidebar entry per section, its pages as tabs** (2026-10-04; the sidebar listed every page before). After
-its own levels every library has the same four entries: Wanted, Insights (Statistics, Activity), Files
-(Unidentified, Import, Duplicates, Packs) and Settings (Quality, Naming, File management, Import lists). Activity,
-Storage, Connections and Settings are single entries too. `src/app/sections.ts` declares each section and its tabs
-with the tier and role that may see them; `SectionTabs` draws the tabs above whatever page the address names, so a
-page does not know it is a tab and every address stayed what it was. A tab the viewer may not open is absent, and a
-section's entry returns to the tab last opened there.
+`src/app/sections.ts` is the one model of the navigation: groups (Overview, Libraries, Tasks, System), one sidebar entry
+each, its pages as tabs, with the tier, role and condition (`discover`, `calendar`, `music`) that show them. A page never
+knows it is a tab: `PageTabs.tsx` draws the title and the one tab row above whatever page the address names, and a page's
+own `PageHeader` is portalled into that slot. A tab flagged `whole` (All, an overview) keeps the entry's name as title.
+A tab the viewer may not open is absent. A library's tabs are Browse, Wanted, Files, Insights, Watched and Library
+settings; its sidebar rows come from the types' `NavigationLevels`. Old addresses redirect in `src/app/moved.ts`
+(`moved.test.ts` is the table), and `internal/archtest` keeps the addresses the server links to resolvable.
+
+The top bar holds the search box (not on the Dashboard, Discover's suggestions or Settings, which have their own),
+the notification bell and the user menu. Deep pages (a title, person, studio, collection) use `PageHeader` with an image
+and breadcrumbs as their head.
+
+## Dashboard
+
+A grid of widgets (`src/app/dashboard/`: `widgets.tsx` declares each with its default size and whether it needs an
+administrator, `DashboardGrid.tsx` places them). The layout is kept per person in `ui.dashboard_layout`; Customize
+moves, resizes, hides and adds widgets by pointer or by each widget's menu. An earlier `ui.dashboard_widgets` value is
+still read.
 
 The sidebar reads `GET /libraries`: each category the caller may see, with the entity levels
 its media type declares (`NavigationLevels`, an ADR-23 extension point — core renders the
@@ -143,7 +152,7 @@ dependencies; depending on the array closed and reopened the event stream on eve
 
 ## Transcode
 
-Transcode is a Manage entry (`Transcode.tsx`, `/transcode?page=`: overview, queue, files, history, settings; the old `/settings/transcode*` URLs redirect). `TranscodeSettings.tsx` holds, over the overview and settings tabs, the switch with its banners (setup warnings, backoff with Try now, folders short of space), the pipeline table whose numbers link into the file list, savings, libraries, a Target qualities card (each target's warning count, linking to its editor), lane limits, originals (bytes, count, first expiry) and the hardware table. `TranscodeSetupForm.tsx` (`/settings/transcode/targets/$targetId`) edits one target's setup; engines the machine lacks are greyed with the reason. `TranscodeFiles.tsx` (the files tab) is the virtualised file list with Retry, Retry with... (count first), Restore original (with the date the original is kept until) and the plan dialog. At the expert tier a work's file list shows "Converted by Solarr" with the same Restore (`TranscodedLine` in `work/FileExpert.tsx`, administrators only). All of it reads the `/transcode/*` API and refreshes on the `transcode:<id>` library event.
+Transcoding is a sidebar entry (`Transcode.tsx`: `/transcoding`, `/queue`, `/files`, `/history`; its settings are `/settings/transcoding`, and the old addresses redirect). `TranscodeSettings.tsx` holds, over the overview and settings tabs, the switch with its banners (setup warnings, backoff with Try now, folders short of space), the pipeline table whose numbers link into the file list, savings, libraries, a Target qualities card (each target's warning count, linking to its editor), lane limits, originals (bytes, count, first expiry) and the hardware table. `TranscodeSetupForm.tsx` (`/settings/transcode/targets/$targetId`) edits one target's setup; engines the machine lacks are greyed with the reason. `TranscodeFiles.tsx` (the files tab) is the virtualised file list with Retry, Retry with... (count first), Restore original (with the date the original is kept until) and the plan dialog. At the expert tier a work's file list shows "Converted by Solarr" with the same Restore (`TranscodedLine` in `work/FileExpert.tsx`, administrators only). All of it reads the `/transcode/*` API and refreshes on the `transcode:<id>` library event.
 
 ## Components
 
@@ -183,9 +192,9 @@ until it existed, and both mutations are caught by it.
 
 **Search words.** The global search (FTS5) and the list filters match every word in any order; the last word is a prefix unless the text ends in a space ("Kat " is not "Kate"). The box keeps a trailing space.
 
-**Settings.** Settings opens in the sidebar like a library (its pages listed under it, no tab row above the page). A long
+**Settings.** Settings takes over the sidebar (its pages listed under it, no tab row above the page). A long
 page is split into sub pages with `SubTabs` (`?page=` in the address): Libraries (Libraries, Priority), Metadata (Providers,
-Air times), Quality profiles (Targets, Profiles, Languages), Scheduler (Overview, Tasks). The Scheduler overview is a heatmap of a
+Air times), Quality (Targets, Profiles, Languages), Schedule (Overview, Tasks). The Schedule overview is a heatmap of a
 week: the runs per hour of every enabled task, worked out from the cadences (`schedulerLoad.ts`). Libraries have up/down
 buttons; the order is the sidebar's and `POST /categories/order` ranks them ten apart (a library's further media types follow).
 **General** holds the instance switches that belong to no page: hashing videos (`scan.video_phash`) and the automatic search of

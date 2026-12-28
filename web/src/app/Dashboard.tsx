@@ -7,7 +7,7 @@ import { Button } from "@/ui/Button";
 
 import { customizeAsked, customizeHandled } from "./dashboard/customize";
 import { Grid } from "./dashboard/Grid";
-import { add, DEFAULT_LAYOUT, fromSections, normaliseLayout, notPlaced, type Placed, type WidgetId } from "./dashboard/layout";
+import { add, DEFAULT_LAYOUT, fillRows, fromSections, normaliseLayout, notPlaced, type Placed, type WidgetId } from "./dashboard/layout";
 import { useSwitchedOff, visibleWidgets } from "./dashboard/widgets";
 import { SetupChecklist } from "./DashboardSetup";
 import { SearchBox } from "./SearchBox";
@@ -22,8 +22,10 @@ export function Dashboard() {
   const [draft, setDraft] = useState<readonly Placed[]>();
   const [asked] = useState(customizeAsked);
 
-  const layout = draft ?? (stored ? normaliseLayout(stored) : fromSections(sections));
   const widgets = visibleWidgets(viewer, off);
+  // Only the layout nobody arranged is widened; an arranged one stays as it was left.
+  const byDefault = () => fillRows(DEFAULT_LAYOUT, (id) => widgets.has(id));
+  const layout = draft ?? (stored ? normaliseLayout(stored) : sections.length > 0 ? fromSections(sections) : byDefault());
   // The checklist was a section of the released dashboard; whoever switched it off there does not get it back.
   const setupHidden = !stored && sections.some((entry) => entry.widget === "setup" && !entry.shown);
 
@@ -74,7 +76,7 @@ export function Dashboard() {
                 <option value="">{t("dashboard.addWidget", { count: gallery.length })}</option>
                 {gallery.map((id) => <option key={id} value={id}>{t(widgets.get(id)!.title)}</option>)}
               </select>
-              <Button onClick={() => setDraft(DEFAULT_LAYOUT)}><RotateCcw aria-hidden className="size-4" />{t("dashboard.reset")}</Button>
+              <Button onClick={() => setDraft(byDefault())}><RotateCcw aria-hidden className="size-4" />{t("dashboard.reset")}</Button>
               <Button onClick={() => setDraft(undefined)}>{t("action.cancel")}</Button>
               <Button variant="primary" onClick={done}><Check aria-hidden className="size-4" />{t("dashboard.done")}</Button>
             </>

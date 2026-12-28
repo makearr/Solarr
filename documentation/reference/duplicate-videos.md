@@ -16,7 +16,7 @@ already taken. The files that failed it ("no usable video frames") were checked:
 a path that no longer exists is not hashed.
 
 Cost: about five times the own hash per file (measured 2026-11-03: 6.8 s against 1.45 s for 1080p, one core), one ffmpeg call per
-frame. The pass runs by default; the switch is `scan.video_phash` (default on) under Storage > Duplicates, and
+frame. The pass runs by default; the switch is `scan.video_phash` (default on) under Review > Duplicates, and
 `scan.video_parallel_files` (default 2, 1 to 8) is how many files it reads at once. Raise it on a network share only after measuring.
 
 Two videos are the same when their phashes differ by at most the level's bits and their durations agree (2% or 5 s).
@@ -34,7 +34,7 @@ interface shows the frame in front of each file on a work's own page (each episo
 a movie or scene, every row of the Files tab) and the sheet in look-alike duplicates, unless the person switched Settings >
 Web UI > Show thumbnails off. The library lists (grid, overview, table) show no previews. Gap: previews of a deleted file stay on disk.
 
-The pass is a setting, `scan.video_phash` (default off), edited by an administrator under Storage > Duplicates
+The pass is a setting, `scan.video_phash` (default off), edited by an administrator under Review > Duplicates
 (`GET/PUT /settings/video-hashing`). Off, nothing new is hashed; hashes already stored still serve the finder, and the
 report says so (`hashing_enabled`). The tolerance is `scan.video_phash_frame_bits` (default 10, 2 to 20): the frame
 distance at the medium level; exact, high, low and lowest scale it to 0, one half, 1.3 and 1.8 times.
@@ -51,7 +51,7 @@ The levels are the only tolerance: the old per-frame setting `scan.video_phash_f
 ## Finding and resolving
 
 - One library: `GET /categories/{id}/similar-videos`, on the library's Duplicates page; resolving needs manage access.
-- Every library: `GET /duplicates/similar-videos`, Storage > Duplicates, administrators only.
+- Every library: `GET /duplicates/similar-videos`, Review > Duplicates, administrators only.
 - `POST .../duplicates/resolve` (one library) and `POST /duplicates/similar-videos/resolve` (all) keep the chosen file
   and, per other file, either merge it into the kept one (every path becomes a link; the old file waits in the recycle
   bin) or recycle it. Recycling needs no kept file: the request may omit `keep_media_object_id`, and the interface offers Delete on every file and Delete all. A merge across libraries is refused: a merged file would belong to two libraries.
@@ -77,7 +77,7 @@ nothing about which episode a download is.
 - The held file at its cutoff: the unit is skipped with `batch.ReasonDuplicate`.
 - Each placed file keeps its hash, so the check works without the background sweep for files imported later.
 
-Settings (`GET/PUT /settings/import-duplicates`, administrators, Storage > Duplicates): `import.duplicate_check` (on) and
+Settings (`GET/PUT /settings/import-duplicates`, administrators, Review > Duplicates): `import.duplicate_check` (on) and
 `import.duplicate_blocklist` (off). Blocklisting covers a download skipped as a duplicate and one the cutoff step recycled
 as no better (reason `REJECTED_WORSE`, 30 days). Off, a duplicate download is only removed from the client; a later search
 can grab the same release again. Music (Chromaprint is not stored for the library yet) and movies are not covered.

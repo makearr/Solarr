@@ -20,7 +20,7 @@ A person has one page wherever you open them:
   everything tagged with it.
 
 Networks and labels work the same way. A music library's **Labels** level lists the labels of its albums (from
-MusicBrainz, filled in by the hourly metadata run; their logos come from Wikidata, Settings → Scheduler → Find
+MusicBrainz, filled in by the hourly metadata run; their logos come from Wikidata, Status → Schedule → Find
 label logos).
 
 ## Follow (🟢)

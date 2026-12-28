@@ -7,10 +7,7 @@ import { t } from "@/lib/i18n";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { useIsAdministrator } from "@/lib/useAdministrator";
-import { useLibraryLabel } from "@/lib/libraryLabel";
-import { useCategories } from "@/lib/resources";
 import { useMediaTypes } from "@/lib/useMediaTypes";
-import { PageHeader } from "@/ui/PageHeader";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/EmptyState";
 
@@ -23,26 +20,6 @@ type Misplaced = components["schemas"]["MisplacedWork"];
 export function LibraryCheck() {
   const { categoryId } = useParams({ strict: false }) as { categoryId: string };
   return <LibraryCheckBody id={Number(categoryId)} />;
-}
-
-/** Storage -> Belongs elsewhere: the same check for every library, one section each; each library's own is under its Files. */
-export function LibraryCheckAll() {
-  const categories = useCategories();
-  const label = useLibraryLabel();
-  return (
-    <div className="h-full overflow-y-auto">
-      <div className="flex flex-col gap-4 p-6">
-        <PageHeader title={t("pageTitle.belongsElsewhere")} />
-        {categories.data?.filter((category) => category.library_id == null).map((category) => (
-          <section key={category.id} className="rounded-lg border border-border-subtle bg-surface p-2">
-            <h2 className="px-4 pt-2 text-sm font-medium">{label(category)}</h2>
-            <LibraryCheckBody id={category.id} />
-          </section>
-        ))}
-        {categories.data?.length === 0 && <p className="text-sm text-ink-muted">{t("renameAll.noLibrary")}</p>}
-      </div>
-    </div>
-  );
 }
 
 /** One row of the check, flattened so the list can be virtualised: a missing kind, a group's heading or one work. */

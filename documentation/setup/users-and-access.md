@@ -26,7 +26,7 @@ it; collection pages are not filtered by it yet. A file placed in several roots 
 
 ## API keys
 
-Settings > User lists your keys; Manage > Users shows each account's to an administrator. A key is sent as
+Settings > User lists your keys; Settings > Users shows each account's to an administrator. A key is sent as
 `X-Api-Key` or as a Bearer token and acts as its account.
 
 | What | Effect |

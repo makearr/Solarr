@@ -42,7 +42,7 @@ Unmonitor too), **Edit** in the toolbar applies only what you change to all of t
 
 With an empty search box, Discover lists **artists you have albums of, but not all**: your library compared with
 each artist's discography (live albums and compilations left out), the most missing first, with one click to
-follow the artist and add the rest. It fills in after the weekly comparison has run (Settings → Scheduler →
+follow the artist and add the rest. It fills in after the weekly comparison has run (Status → Schedule →
 Compare discographies).
 
 ## Pictures (🟢)
@@ -87,7 +87,7 @@ it.
   into one after each disk scan; **Navidrome profile** (under naming → tags) also fills the track artist's tags
   and puts a `cover.jpg` in each album folder that has none. See [naming.md](../reference/naming.md) and
   [file-management.md](../reference/file-management.md).
-- **Library → Music → Quality** and **Quality profiles**: a profile ranks codecs, file extensions and
+- **Settings → Quality**: a profile ranks codecs, file extensions and
   containers (an `.m4a` and an `.mp4` are both MP4), channels and bitrate targets. See
   [library-quality.md](../reference/library-quality.md).
 

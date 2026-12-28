@@ -1,13 +1,13 @@
 # Nodes
 
 Work on library files is handed out as **errands**, to the instance itself or to worker nodes approved under
-Settings > Nodes.
+Nodes.
 
 ## A node
 
 A node is the same image started with `SOLARR_MODE=node`. It has no database, no web interface and no open port: it
 connects out to the instance, asks for work and reports. It needs the instance's address and an API key of purpose
-**Worker node** (Users). It appears under **Settings > Nodes** and does nothing until approved there.
+**Worker node** (Users). It appears under **Nodes** and does nothing until approved there.
 
 A node beside the files (for example on the NAS that holds them):
 

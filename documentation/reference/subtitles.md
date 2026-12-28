@@ -36,7 +36,7 @@ which is why 60 is the default minimum. Components are returned as data and show
 
 * Manually: the work page's Files tab, "Find subtitles", lists every candidate with its score parts. Download writes the
   file beside the video; "Never this one" blocks it for that file.
-* Automatically: after the probe measures new files, and nightly (Settings, Scheduler, "Fetch missing subtitles", off
+* Automatically: after the probe measures new files, and nightly (Status, Schedule, "Fetch missing subtitles", off
   at startup), a bounded run (at most 15 downloads and 60 searches) fetches what the profiles want and resumes where
   the last run stopped. Safe mode skips it.
 

@@ -3,7 +3,7 @@
 > **Level: 🟡 Advanced**, administrators. For connecting a Lidarr/Sonarr/Radarr instead, see
 > [arr-import.md](../reference/arr-import.md).
 
-**Storage → Import**: point at any folder (one album, a whole collection, a messy download folder). Solarr works
+**Files → Import**: point at any folder (one album, a whole collection, a messy download folder). Solarr works
 out what is in it. Every import can be **reverted** from its session.
 
 ## The options (🟡)

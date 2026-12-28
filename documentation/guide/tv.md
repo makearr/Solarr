@@ -115,7 +115,7 @@ HDR and audio best first, set the lowest and highest resolution accepted, name c
 an audio language, and list **preferred release groups** that rank above an otherwise equal release. A profile's
 target for video also takes file types (mkv, mp4, avi, wmv, mpeg, ts ...), audio channels, audio and subtitle
 languages, audio and video bitrate (kbit/s, within a tolerance) and frame rate. **Language profiles** are made
-under Quality profiles, below Target qualities.
+under Settings → Quality, below Target qualities.
 
 A TV library's **Quality** page takes a **target** of picture quality (resolution, video codec, HDR, audio codec,
 file type; a part left on "any" is free). Releases that match it are ranked first inside the profile's own

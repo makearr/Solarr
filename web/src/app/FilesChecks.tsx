@@ -1,3 +1,5 @@
+import { useIsAdministrator } from "@/lib/useAdministrator";
+import { DuplicateSwitches } from "./VideoDuplicates";
 import { type ReactNode, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 
@@ -78,10 +80,12 @@ export function FilesUnidentified() {
 
 export function FilesDuplicates() {
   const { category_id: selected } = useSearch({ strict: false }) as { category_id?: string | number };
+  const administrator = useIsAdministrator();
   return (
     <>
-      {selected === undefined && (
-        <div className="px-6 pt-6">
+      {selected === undefined && administrator && (
+        <div className="flex flex-col gap-4 px-6 pt-6">
+          <DuplicateSwitches />
           <SimilarVideos scope="everywhere" />
         </div>
       )}

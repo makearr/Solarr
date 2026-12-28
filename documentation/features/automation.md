@@ -2,7 +2,7 @@
 
 > **Level: 🟡 Advanced.** Everything Solarr does by itself is visible, explainable and pausable. No gremlins.
 
-<p align="center"><img src="../screenshots/scheduler.png" alt="Settings, Scheduler: run time per hour over the last week, pause all, running now" width="900"></p>
+<p align="center"><img src="../screenshots/scheduler.png" alt="Status, Schedule: run time per hour over the last week, pause all, running now" width="900"></p>
 
 ## Feature set
 
@@ -15,7 +15,7 @@
   missing tools, failing tasks, stale backups.
 - **Backups** of the databases, and a settings snapshot at startup and once a day after a change.
 
-<p align="center"><img src="../screenshots/activity-jobs.png" alt="Activity, Jobs: every job with its pool and state" width="900"></p>
+<p align="center"><img src="../screenshots/activity-jobs.png" alt="History, Jobs: every job with its pool and state" width="900"></p>
 
 | | |
 |---|---|

@@ -32,10 +32,10 @@ and an event is lossy notification data (ADR-9) that must never block one.
 
 Download history is `statistics.db`'s `history` table: one row per grab, import, failure and removal (taken out of
 the queue by a person), with the library, work, acquisition, release, indexer and client, and the work's title and
-lead as they were then, so a row outlives its work. Activity → History and a work's History tab read it, newest
+lead as they were then, so a row outlives its work. History and a work's History tab read it, newest
 first by id; the API filters on the library. It used to be `event_log` rows in `jobs.db`, which is pruned; `event_id` keeps the
 old event's number.
-Activity → Queue is not stored: `GET /queue` joins the in-flight `acquisition` rows to each
+Downloads is not stored: `GET /queue` joins the in-flight `acquisition` rows to each
 download client's live answer on every request, as Lidarr's queue does.
 
 ## Which database a table belongs in
@@ -224,7 +224,7 @@ newer build" and the path of the newest pre-migration copy. Start the newer buil
 
 ## Maintenance and backups
 
-Both are scheduler tasks (Settings -> Scheduler, Maintenance), since 2026-09-24:
+Both are scheduler tasks (Status -> Schedule, Maintenance), since 2026-09-24:
 
 | Task | Default | What |
 |---|---|---|
@@ -236,7 +236,7 @@ Both are scheduler tasks (Settings -> Scheduler, Maintenance), since 2026-09-24:
 | Clean old jobs | daily 03:20 | Jobs that finished more than 14 days ago, with their attempts, 200 a transaction |
 | Clean old history | daily | Finished imports, downloads and move jobs past **Keep import history for** (30 days), and activity past **Keep activity history for** (365 days) |
 
-Every task can also be set to run **at startup** (Settings -> Scheduler, "Add at startup"), as one of its schedules or
+Every task can also be set to run **at startup** (Status -> Schedule, "Add at startup"), as one of its schedules or
 as its only one (the cadence `startup` in the API). Database maintenance and
 backup are heavy: their startup run waits five minutes and is skipped when the task last ran within its own
 interval, so a restart two days after the weekly maintenance does not repeat it.

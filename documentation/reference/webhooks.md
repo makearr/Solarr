@@ -31,7 +31,7 @@ Payload `schema: 1`: `schema`, `event`, `at`, `delivery`, `instance{name, versio
 `work{id, title, year, ids}`, `parts`, `release`, `files`, `previous_files`, `message`, `quality_profile{id, name}`. Fields are only ever added.
 `quality_profile` is present on grab, download, import and upgrade events whose release or file fits a quality profile.
 
-Presets (Settings > Providers, Webhook presets): `generic` (the payload), `discord`, `slack`, `ntfy`, `gotify`, `apprise`. A
+Presets (Settings > Provider definitions, Webhook presets): `generic` (the payload), `discord`, `slack`, `ntfy`, `gotify`, `apprise`. A
 preset is a method, headers, a content type and a body template; `json` quotes a value so a title with quotes cannot break
 the body.
 

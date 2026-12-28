@@ -5,6 +5,9 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- **Upgrading: things moved.** Activity is now Downloads and History; Storage is Files, Review and Storage; Manage is split between Review, Files and Transcoding; Scheduler, Logs and Backups are under Status; Nodes has its own entry; Import lists, Rules and the transcoding settings are under Settings, and quality profiles are Settings > Quality. Web UI settings are Settings > Appearance. Old bookmarks open the new place. The Jellyfin, Arr and Paper colour schemes are removed.
+- On a phone the libraries, tags and disk settings show full names, and the dashboard fills each row with the widgets you may see.
+- The switches for background video hashing and import duplicate checks are back, under Review → Duplicates.
 - A person's page keeps their other names to one line, has one row of buttons with the rare ones under More, and a collection page has the same head as a title page. Section headings no longer say a library's name twice.
 - Discover keeps the large search box on Suggestions, shows each list as its own row until you filter, and Hidden says when there is nothing.
 - Episode and track rows are one line; Interactive search, Transcode and Stop wanting sit in the row's More menu, which says why Transcode cannot run.

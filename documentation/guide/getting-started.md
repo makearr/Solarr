@@ -127,8 +127,8 @@ TV and movies work the same way under their own library. See [guide/music.md](mu
 
 | Where | What you see |
 |---|---|
-| **Activity → Queue** | What is downloading, and what is held waiting for room |
-| **Activity → History** | What was grabbed, imported or failed, and why |
+| **Downloads** | What is downloading, and what is held waiting for room |
+| **History** | What was grabbed, imported or failed, and why |
 | A work's own page → **Search** | When it was last searched, when it will be again, or **why it will not be** |
 | The bell | What needs you: warnings and the week's failures |
 

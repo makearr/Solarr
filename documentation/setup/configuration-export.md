@@ -110,4 +110,4 @@ a connection as its name.
 
 An import adds and updates by name and deletes nothing. A webhook the instance does not have yet arrives switched off (an
 outgoing one has no address, an incoming one a token nobody saw: rotate it); one naming a library or connection that does not
-exist is switched off too. An imported definition file is written to `custom/` and still needs its approval in Settings > Providers.
+exist is switched off too. An imported definition file is written to `custom/` and still needs its approval in Settings > Provider definitions.

@@ -9,7 +9,7 @@ to**: the folder with most free space (the default) or with the largest free sha
 folder that got the fewest so far, or each folder by a share you give it. Folders that are full, offline, read-only or
 draining are passed over, and an item that already has files stays on its folder.
 
-**Storage → Folders** holds the root folders, grouped under their library (a root folder belongs to at most
+**Storage** holds the root folders, grouped under their library (a root folder belongs to at most
 one), and the download folders. Each root's card carries:
 
 - the policy (read only, allow rename, **reserve**: free space kept, 8 GB by default; automatic downloads stop
@@ -38,14 +38,14 @@ scan once the disk is back, or press **Accept as gone** on the root's card.
 
 ## Recycle bin (🟡, administrators)
 
-**Storage → Recycle bin** lists what the bins hold, newest first, with the day each file is removed for good.
+**Files → Recycle bin** lists what the bins hold, newest first, with the day each file is removed for good.
 An administrator can **Empty recycle bin** by hand. Besides the size limits, **Keep free on a root folder** (GB and/or a share of the root) empties a root's bin, oldest first, while the root has less free space than the larger of the two (`recycle_bin.min_free_*`). Nothing in Solarr is deleted directly; it goes here first. Each entry keeps the reason and the job or user that put it there.
 Reference: [file-management.md](../reference/file-management.md).
 
 ## Similar videos (🔴)
 
 **Similar videos** (the Duplicates page of TV, movie and other video libraries; administrators see every library's
-at **Storage → Duplicates**, with a **Library** menu that defaults to All) lists files that look like one cut in several
+at **Review → Duplicates**, with a **Library** menu that defaults to All) lists files that look like one cut in several
 encodes. Each file shows the chips of its work page, including its percentage of the library's target, a play button
 for a preview, a link to its item in its library and how many of the 64 hash bits differ from the kept file. The file
 closest to its library's target is ticked to keep; tick more than one to keep several. Every file that is not kept has
@@ -53,7 +53,7 @@ closest to its library's target is ticked to keep; tick more than one to keep se
 the recycle bin) and **Delete** (recycle bin). Merging needs the same library and the same file kind, otherwise only
 Delete is offered. A warning shows when the file names give different episodes (SxxExx).
 
-How it decides: a background pass at the end of the probe sweep (**off by default**, switch it on under Storage →
+How it decides: a background pass at the end of the probe sweep (**off by default**, switch it on under Review →
 Duplicates) samples nine moments of every video, crops black bars, and keeps a 64-bit perceptual hash of up to five
 frames per moment and of their average (a file ffmpeg cannot decode stays unhashed and is tried again next sweep).
 Two files are grouped when:
@@ -100,5 +100,5 @@ Export and import of the settings as YAML: [configuration-export.md](../setup/co
 
 ## Rename files (🟡, administrators)
 
-**Storage → Rename** previews, library by library (or all at once with *Preview every library*), the files whose names differ
+**Files → Rename** previews, library by library (or all at once with *Preview every library*), the files whose names differ
 from what the library's naming would give, then renames them with the move engine (`POST /categories/{id}/rename`).

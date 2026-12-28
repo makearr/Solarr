@@ -33,7 +33,7 @@ enough: the shipped profiles have no gates, so every release "passes" every one 
   and a zero-point `profile-priority` component records it in the stored breakdown.
 - **Cutoff** is one profile of the list. A file meets it when it meets the target, or fits a
   profile at or before the cutoff. Upgrades stop there.
-- **Target** is one named quality a library aims for. Targets are made under Quality profiles (Target qualities), several
+- **Target** is one named quality a library aims for. Targets are made under Settings → Quality (Target qualities), several
   per media type, and a library picks one on its own Quality page; editing a target changes every library aiming for it, and
   one a library still aims for cannot be removed. A target names the container (one file type, chosen from a list), the
   picture (resolution, codec, HDR, frame rate, video bitrate and **CRF**), the sound (codec, channels, bitrate, languages)
@@ -56,7 +56,7 @@ enough: the shipped profiles have no gates, so every release "passes" every one 
   gets a `freeleech` component of `freeleech_score` x (1 - factor) in its decision; the profile key defaults to 1 (a language or
   group preference is 2), 0 switches it off, and the editor has a "Freeleech bonus" field. It sits in the score, which only
   breaks ties the tiers left open, so a free release never beats a better quality.
-  **Content profiles** (migration 0064; Quality profiles > Content profiles) are what kind of material a target is for:
+  **Content profiles** (migration 0064; Settings > Quality > Content profiles) are what kind of material a target is for:
   video 4K, Sports, Anime, Old movies, TV series, Cartoon, CRT / VHS; audio Radio, CD, Lossless, Spoken, Spoken (mono).
   A profile carries suggested settings (resolution, CRF, encoder tune such as animation or grain, deinterlace, channels, rates)
   and the shipped target that fits it and is nearest the preferred "Space conscious" settings. A target picks one and
@@ -90,7 +90,7 @@ Files the probe has not measured yet are not judged either way.
 ## Cutoff unmet
 
 Lidarr's Wanted -> Cutoff Unmet. The **Check quality cutoff** task (daily at 02:40, after the probe;
-Settings -> Scheduler, advanced) judges every monitored album that has all its tracks: when any of its
+Status -> Schedule, advanced) judges every monitored album that has all its tracks: when any of its
 files, as the probe measured it, misses the library's target and fits no profile at or above the
 cutoff, the album is **UPGRADABLE**; otherwise it is COMPLETE. An album with a file the probe has not
 measured yet is left as it is. The judgment is the same one the album page shows per file

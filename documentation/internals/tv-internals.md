@@ -311,7 +311,7 @@ them after the upgrade check, since a preferred word ranks releases and no owned
 A single-numbered file whose name carries an episode title that exactly (case, punctuation, quotes ignored) names one episode other than its
 number's belongs to the titled episode, inside a season too. The scan, an import (`placeUnit`) and a manual Identify that takes the episodes from
 the name apply it; episodes a person types stand. When the titled episode is already held, the file is kept beside the held one (both listed under
-Manage > Files > Duplicates) instead of being skipped as nothing new.
+Review > Duplicates) instead of being skipped as nothing new.
 
 ## Episodes a provider drops (`library.Series.PruneParts`, `Service.pruneVanished`)
 

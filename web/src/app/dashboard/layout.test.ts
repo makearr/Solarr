@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { DEFAULT_DASHBOARD } from "@/lib/interfacePreferences";
 
-import { add, DEFAULT_LAYOUT, fromSections, hide, moveOnto, normaliseLayout, notPlaced, resize, step, type Placed, type WidgetId } from "./layout";
+import { add, DEFAULT_LAYOUT, fillRows, fromSections, hide, moveOnto, normaliseLayout, notPlaced, resize, step, type Placed, type WidgetId } from "./layout";
 
 const layout: Placed[] = [
   { widget: "wanted", columns: 3, rows: 2 },
@@ -51,4 +51,11 @@ test("an arranged released dashboard keeps what it hid and its order", () => {
   expect(result).toContain("scans");
   expect(new Set(result).size).toBe(result.length);
   expect(result.length).toBe(DEFAULT_LAYOUT.length - 1 + 2);
+});
+
+test("the default layout fills its rows when a viewer may not see some widgets", () => {
+  const hidden: WidgetId[] = ["free_space", "transcoding", "attention"];
+  const widths = Object.fromEntries(fillRows(DEFAULT_LAYOUT, (widget) => !hidden.includes(widget)).map((entry) => [entry.widget, entry.columns]));
+  expect([widths.libraries_count, widths.available, widths.wanted, widths.downloads, widths.recent]).toEqual([4, 4, 4, 12, 12]);
+  expect(fillRows(DEFAULT_LAYOUT, () => true)).toEqual(DEFAULT_LAYOUT);
 });
