@@ -809,7 +809,7 @@ export function CollectionPage() {
   });
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4 p-4">
+      <div className="flex flex-col gap-4 px-4 py-6 sm:px-6">
         <Link to="/library/$categoryId/$level" params={{ categoryId, level: "collections" }} className="text-xs text-ink-muted hover:text-ink">
           ← {t("franchise.title")}
         </Link>

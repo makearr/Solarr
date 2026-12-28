@@ -254,7 +254,7 @@ export function PeopleIndex() {
         {list.isLoading && <p className="p-4 text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
         {list.error !== null && <p className="p-4 text-sm text-danger">{t("people.loadFailed")}</p>}
         {!list.isLoading && list.error === null && list.items.length === 0 && (
-          <div className="max-w-xl p-4">
+          <div className="max-w-xl px-6 py-4">
             <EmptyState icon={<Users aria-hidden className="size-6" />} title={view.query.filters.favorite === "only"
               ? t("peopleIndex.noFavoritesHereYetPress")
               : monitored === "true"

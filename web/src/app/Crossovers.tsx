@@ -278,7 +278,7 @@ export function CrossoverPage() {
   return (
     <div className="h-full overflow-y-auto">
       {dialog}
-      <div className="mx-auto flex max-w-4xl flex-col gap-4 p-4">
+      <div className="flex flex-col gap-4 px-4 py-6 sm:px-6">
         <PageHeader
           title={crossover.name}
           subtitle={t("crossover.parts", { count: crossover.members.length, of: crossover.total_parts })}

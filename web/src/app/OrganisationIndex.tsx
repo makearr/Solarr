@@ -197,7 +197,7 @@ export function OrganisationPage() {
   const profiled = [...new Map(sectionIds.map((categoryId) => [libraries.data?.find((entry) => entry.id === categoryId)?.media_type ?? "", categoryId])).values()];
   const fromType = types.find((type) => type.key === fromLibrary?.media_type);
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5 p-4">
+    <div className="flex flex-col gap-5 px-4 py-6 sm:px-6">
       <PageHeader
         breadcrumbs={[
           from ? (

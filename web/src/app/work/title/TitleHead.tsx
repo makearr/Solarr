@@ -1,5 +1,5 @@
-import { Fragment, useState } from "react";
-import { ChevronRight, Ellipsis } from "lucide-react";
+import { useState } from "react";
+import { Ellipsis } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -10,6 +10,7 @@ import { invalidateWorkLists } from "@/lib/resources";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { type MediaTypeInfo } from "@/lib/useMediaTypes";
 import { Chip } from "@/ui/Chip";
+import { PageHeader } from "@/ui/PageHeader";
 import { Zoomable } from "@/ui/Lightbox";
 import { Image } from "@/ui/Image";
 import { type Tab } from "@/ui/Tabs";
@@ -78,35 +79,20 @@ export function WorkHeader({
   const chip = "inline-flex w-fit items-center rounded-full border border-border-subtle px-2 py-px text-xs text-ink-muted";
   return (
     <>
-      <header className="rise relative -mx-4 px-4 pt-6 pb-1 sm:-mx-6 sm:px-6">
-        {work.pictures?.fanart && (
-          <div aria-hidden className="absolute inset-0 overflow-hidden">
-            <div className="absolute inset-0 bg-cover bg-center opacity-35" style={{ backgroundImage: `url(${remoteImage(work.pictures.fanart, "small")})` }} />
-            <div className="absolute inset-0 bg-linear-to-t from-canvas to-transparent" />
-          </div>
-        )}
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end">
-          <div className="flex w-40 shrink-0 flex-col items-center gap-2 sm:w-48">
+      <PageHeader
+        backdrop={work.pictures?.fanart ? remoteImage(work.pictures.fanart, "small") : undefined}
+        breadcrumbs={breadcrumbs}
+        image={
+          <div className="flex flex-col items-center gap-2">
             <Zoomable original={poster ? remoteImage(poster, "original") : originalArtwork("works", work.id)} title={work.title} className="w-full">
               <Image shape={shape} title={work.title} src={poster ? remoteImage(poster, "small") : undefined} artwork={poster ? undefined : { subject: "works", id: work.id, size: "full" }} />
             </Zoomable>
             <ChooseImage subject="works" id={work.id} title={work.title} shape={shape} onChosen={changed} />
           </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            {breadcrumbs.length > 1 && (
-              <nav aria-label={t("pageHeader.breadcrumbs")} className="flex flex-wrap items-center gap-1 text-xs text-ink-muted">
-                {breadcrumbs.map((crumb, index) => (
-                  <Fragment key={index}>
-                    {index > 0 && <ChevronRight aria-hidden className="size-3 shrink-0" />}
-                    {crumb}
-                  </Fragment>
-                ))}
-              </nav>
-            )}
-            <h1 className="text-3xl leading-tight font-bold tracking-tight">
-              {work.pictures?.logo ? <img src={remoteImage(work.pictures.logo, "small")} alt={work.title} className="max-h-20 max-w-xs object-contain object-left" /> : work.preferred_title ?? work.title}
-            </h1>
-            <div className="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
+        }
+        title={work.pictures?.logo ? <img src={remoteImage(work.pictures.logo, "small")} alt={work.title} className="max-h-20 max-w-xs object-contain object-left" /> : work.preferred_title ?? work.title}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-x-2">
               {work.preferred_title && <span>{t("workPage.ownTitle", { title: work.title })}</span>}
               {lead && (
                 <>
@@ -134,7 +120,9 @@ export function WorkHeader({
                   </span>
                 );
               })}
-            </div>
+          </span>
+        }
+        facts={
             <div className="flex flex-wrap items-center gap-1.5">
               {isUnverified(work.external_ids) && (
                 <Chip tone="warn" title={t("workPage.namedFromItsOwnTags")}>
@@ -196,7 +184,9 @@ export function WorkHeader({
                   ))
                 : genres.map((genre) => <Chip key={genre}>{genre}</Chip>)}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+        }
+        actions={
+          <>
               {actions.searchAction}
               {actions.interactiveAction}
               {actions.monitorAction}
@@ -206,7 +196,9 @@ export function WorkHeader({
                 <Ellipsis aria-hidden className="size-4" />
                 {t("addAnywhere.more")}
               </button>
-            </div>
+          </>
+        }
+      />
             {more && (
               <div className="flex flex-wrap items-center gap-2">
                 {actions.ignoreAction}
@@ -214,8 +206,6 @@ export function WorkHeader({
                 {actions.restAction}
               </div>
             )}
-          </div>
-        </div>
         <div className="relative mt-3 flex flex-col gap-2">
           {work.description && <p className="max-w-[80ch] text-sm text-ink-muted">{work.description}</p>}
           {work.facets?.numbering_disagrees?.[0] && (
@@ -223,7 +213,6 @@ export function WorkHeader({
           )}
           {administrator && <TagEffects workId={work.id} />}
         </div>
-      </header>
       {actions.after}
     </>
   );

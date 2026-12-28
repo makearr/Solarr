@@ -116,7 +116,7 @@ export function PersonPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
+      <div className="flex flex-col gap-6 px-4 py-6 sm:px-6">
         <PageHeader
           breadcrumbs={[
             from !== undefined ? (
@@ -176,7 +176,7 @@ export function PersonPage() {
           facts={
             <div className="flex flex-col gap-1.5">
             {facts.length > 0 && <p className="text-sm text-ink-muted">{facts.join(" · ")}</p>}
-            {person.aliases.length > 0 && <p className="text-xs text-ink-muted">{t("personPage.alsoKnownAs", { names: person.aliases.join(", ") })}</p>}
+            {person.aliases.length > 0 && <p className="line-clamp-2 text-xs text-ink-muted" title={person.aliases.join(", ")}>{t("personPage.alsoKnownAs", { names: person.aliases.join(", ") })}</p>}
             {person.genres.length > 0 && (
               <GenreChips genres={person.genres} tags={person.genre_tags ?? []} categoryId={tagLibrary === undefined ? undefined : String(tagLibrary)} level={tagLevel} />
             )}

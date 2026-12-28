@@ -23,6 +23,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Settings and connection pages use the whole width, with the groups side by side. Appearance gathers light or dark, the colour scheme, motion, the detail panel and which libraries the sidebar keeps, in your order.
 - Libraries is a table: what each holds, its folders, a switch to keep it in the sidebar, a button to its settings, dragging to order them, and an Add library button that opens the form.
 - A title's page opens with its artwork, poster, facts and actions, the less used ones under More, and on a wide screen keeps details, people, collections and links in a column beside the content.
+- Person, studio, collection and provider title pages share that head and use the whole width.
 - Fixed: on a phone the buttons of an episode or track row were cut off.
 - Fixed: a newly added root folder did not record which disk it is on, so folders sharing a disk were not recognised as such.
 

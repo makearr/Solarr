@@ -54,7 +54,7 @@ export function ExternalItem() {
   const preview = described.data;
   const item = found.data?.find((candidate) => candidate.provider === provider && candidate.external_id === externalId);
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
+    <div className="flex flex-col gap-4 px-4 py-6 sm:px-6">
       <PageHeader
         breadcrumbs={[
           <Link key="library" to="/library/$categoryId/discover" params={{ categoryId }} className="hover:text-ink hover:underline">{library?.name ?? ""}</Link>,
