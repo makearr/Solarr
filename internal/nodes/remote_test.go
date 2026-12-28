@@ -130,3 +130,23 @@ func TestAssign_ReadsTheLanePerNode(t *testing.T) {
 		}
 	}
 }
+
+type laneSeen struct{ lane string }
+
+func (l *laneSeen) Run(_ context.Context, errand nodes.Errand) error {
+	l.lane = errand.Lane
+	return nil
+}
+
+// A conversion learns its queue only with its node, and the node's page counts by it.
+func TestBroker_TheNodeIsToldTheLaneItsErrandWasGiven(t *testing.T) {
+	runner := &laneSeen{}
+	broker := nodes.NewBroker(func() []nodes.NodeState {
+		return []nodes.NodeState{{ID: 2, Online: true, Enabled: true, Lanes: map[string]int{"cpu": 1, "gpu": 2},
+			Groups: map[nodes.Group]bool{nodes.GroupTranscode: true}, Roots: map[int64]nodes.RootAccess{1: {Mapped: true}}}}
+	}, func(int64) nodes.Runner { return runner })
+	err := broker.Do(t.Context(), nodes.Errand{ID: "a", Group: nodes.GroupTranscode, Root: 1, LanesOn: func(int64) []string { return []string{"gpu", "cpu"} }})
+	if err != nil || runner.lane != "gpu" {
+		t.Errorf("lane = %q, err %v, want the gpu queue", runner.lane, err)
+	}
+}

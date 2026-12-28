@@ -64,7 +64,10 @@ func (b *Broker) Do(ctx context.Context, errand Errand) error {
 		if errand.Assigned != nil {
 			errand.Assigned(node, taken.Lane)
 		}
-		err = b.runner(node).Run(ctx, errand)
+		// The node's page counts its conversions by the queue this one was given.
+		given := errand
+		given.Lane = taken.Lane
+		err = b.runner(node).Run(ctx, given)
 		b.done(node, errand)
 		if errors.Is(err, ErrUnseen) && ctx.Err() == nil {
 			errand.refused = append(errand.refused, node)
