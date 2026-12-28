@@ -414,40 +414,54 @@ function CollectionDetail({
   const custom = franchise.kind === "custom";
   const words = mediaType?.work.many.toLowerCase() ?? "works";
   return (
-    <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-3">
-      <div className="flex flex-wrap items-center gap-3">
-        {franchise.poster_url && (
-          <Zoomable original={remoteImage(franchise.poster_url, "original")} title={franchise.name} className="shrink-0 rounded">
-            <RemoteImg address={franchise.poster_url} size="small" className="size-16 rounded object-cover" />
-          </Zoomable>
-        )}
-        <h2 className="font-medium">{franchise.name}</h2>
-        <HeartButton subject="collection" id={franchise.id} name={franchise.name} />
-        <span className="text-xs text-ink-muted">{heldLabel(franchise)}</span>
-        {custom && <Chip>{t("collection.mine")}</Chip>}
-        {administrator && (
-          <span className="ml-auto flex gap-2">
-            <Button onClick={() => setRenaming(true)}>{t("collection.rename")}</Button>
-            <Button busy={monitor.isPending && monitor.variables?.id === franchise.id} onClick={() => monitor.mutate(franchise)}>
-              {franchise.monitored ? t("franchise.monitored") : t("franchise.monitor")}
-            </Button>
-            <Button variant="icon" aria-label={t("collection.delete")} title={t("collection.delete")} onClick={() => setDeleting(true)}>
-              <Trash2 aria-hidden className="size-4" />
-            </Button>
+    <section className="flex flex-col gap-3">
+      <PageHeader
+        breadcrumbs={[
+          <Link key="list" to="/library/$categoryId/$level" params={{ categoryId, level: "collections" }} className="hover:text-ink hover:underline">
+            {t("franchise.title")}
+          </Link>,
+          <span key="collection" aria-current="page">{franchise.name}</span>,
+        ]}
+        image={
+          franchise.poster_url ? (
+            <Zoomable original={remoteImage(franchise.poster_url, "original")} title={franchise.name} className="block w-full">
+              <RemoteImg address={franchise.poster_url} size="small" className="aspect-[2/3] w-full rounded-lg border border-border-subtle object-cover" />
+            </Zoomable>
+          ) : undefined
+        }
+        title={
+          <span className="flex items-center gap-2">
+            {franchise.name}
+            <HeartButton subject="collection" id={franchise.id} name={franchise.name} />
           </span>
-        )}
-      </div>
-      {(franchise.description || franchise.author) && (
-        <div className="flex gap-3 text-xs text-ink-muted">
-          <div className="flex min-w-0 flex-col gap-1">
-            {franchise.author && <span className="font-medium text-ink">{franchise.author}</span>}
-            {franchise.description && <p className="line-clamp-4">{franchise.description}</p>}
+        }
+        facts={
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Chip>{heldLabel(franchise)}</Chip>
+              {custom && <Chip>{t("collection.mine")}</Chip>}
+            </div>
+            {franchise.author && <span className="text-sm font-medium">{franchise.author}</span>}
+            {franchise.description && <p className="max-w-[80ch] text-sm text-ink-muted">{franchise.description}</p>}
             {franchise.external_ids?.some((one) => one.startsWith("podcast:feed:")) && (
-              <span className="truncate font-mono">{franchise.external_ids.find((one) => one.startsWith("podcast:feed:"))?.slice("podcast:feed:".length)}</span>
+              <span className="truncate font-mono text-xs text-ink-muted">{franchise.external_ids.find((one) => one.startsWith("podcast:feed:"))?.slice("podcast:feed:".length)}</span>
             )}
           </div>
-        </div>
-      )}
+        }
+        actions={
+          administrator ? (
+            <>
+              <Button busy={monitor.isPending && monitor.variables?.id === franchise.id} onClick={() => monitor.mutate(franchise)}>
+                {franchise.monitored ? t("franchise.monitored") : t("franchise.monitor")}
+              </Button>
+              <Button onClick={() => setRenaming(true)}>{t("collection.rename")}</Button>
+              <Button variant="icon" aria-label={t("collection.delete")} title={t("collection.delete")} onClick={() => setDeleting(true)}>
+                <Trash2 aria-hidden className="size-4" />
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
       {monitor.isSuccess && monitor.variables?.id === franchise.id && !custom && (
         <p className="text-xs text-ink-muted">{monitor.data?.added ? t("franchise.added", { count: monitor.data.added }) : franchise.monitored ? "" : t("franchise.noKey")}</p>
       )}
@@ -810,9 +824,6 @@ export function CollectionPage() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="flex flex-col gap-4 px-4 py-6 sm:px-6">
-        <Link to="/library/$categoryId/$level" params={{ categoryId, level: "collections" }} className="text-xs text-ink-muted hover:text-ink">
-          ← {t("franchise.title")}
-        </Link>
         {detail.isLoading && <p className="text-sm text-ink-muted">{t("work.loading")}</p>}
         {detail.isError && <p className="text-sm text-danger">{t("franchise.failed")}</p>}
         {detail.data && (

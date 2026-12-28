@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A person's page keeps their other names to one line, has one row of buttons with the rare ones under More, and a collection page has the same head as a title page. Section headings no longer say a library's name twice.
 - Discover keeps the large search box on Suggestions, shows each list as its own row until you filter, and Hidden says when there is nothing.
 - Episode and track rows are one line; Interactive search, Transcode and Stop wanting sit in the row's More menu, which says why Transcode cannot run.
 - A title with a file on disk leads with Play (or Read), and on a phone the poster sits beside the title.

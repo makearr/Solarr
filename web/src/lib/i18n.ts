@@ -2418,6 +2418,8 @@ const catalogue = {
   "indexerCatalog.nothingChosen": "Nothing is chosen. {link}.",
   "customFilterMenu.alsoKeeps": "Also keeps the list's {kept}.",
   "followPanel.alsoAddOlder": "Also add older {works}, not only new ones",
+  "personPage.showAllNames": "Show all",
+  "personPage.showFewerNames": "Show less",
   "personPage.alsoKnownAs": "Also known as {names}",
   "recycleBin.inBinCounted": "In the bin: {count} {count?file|files}, {size}",
   "recycleBin.showingNewest": "Showing the newest {count}.",

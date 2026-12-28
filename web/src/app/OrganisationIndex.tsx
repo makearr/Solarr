@@ -6,7 +6,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2 } from "lucide-react";
 import { t, vocabularyOf } from "@/lib/i18n";
-import { sectionName } from "@/lib/sectionName";
+import { useLibraryLabel } from "@/lib/libraryLabel";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -179,6 +179,7 @@ export function OrganisationPage() {
   const id = Number(params.organisationId ?? params.id);
   const from = params.categoryId;
   const types = useMediaTypes();
+  const libraryLabel = useLibraryLabel();
   const detail = useQuery({
     queryKey: ["organisation", id],
     enabled: Number.isFinite(id),
@@ -234,7 +235,7 @@ export function OrganisationPage() {
         return (
           <section key={categoryId} className="flex flex-col gap-3">
             <h2 className="text-sm font-semibold">
-              {sectionName(library, type)}{" "}
+              {library ? libraryLabel(library) : ""}{" "}
               <span className="font-normal text-ink-muted">
                 · {credits.length}{further.hasMore ? "+" : ""} {vocabularyOf(type, library?.kind)[credits.length === 1 ? "work" : "works"]}
               </span>

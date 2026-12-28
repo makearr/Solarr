@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
+import { Ellipsis } from "lucide-react";
 
 import { PageHeader } from "@/ui/PageHeader";
 import { useConfirm } from "@/ui/useConfirm";
@@ -20,7 +21,7 @@ import { useMoreCredits } from "@/lib/useMoreCredits";
 import { VirtualWall } from "./VirtualWall";
 
 import { t, vocabularyOf, type MessageKey } from "@/lib/i18n";
-import { sectionName } from "@/lib/sectionName";
+import { useLibraryLabel } from "@/lib/libraryLabel";
 import { AddToLibrary } from "./work/AddToSolarr";
 import { ChooseImage } from "./ChooseImage";
 import { externalItemLink } from "./ExternalItem";
@@ -56,6 +57,7 @@ export function PersonPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const types = useMediaTypes();
+  const libraryLabel = useLibraryLabel();
   const administrator = useIsAdministrator();
 
   const detail = useQuery({
@@ -77,6 +79,7 @@ export function PersonPage() {
   const [editing, setEditing] = useState(false);
   const [merging, setMerging] = useState(false);
   const [showingIds, setShowingIds] = useState(false);
+  const [more, setMore] = useState(false);
   const { ask, dialog } = useConfirm();
   const remove = useMutation({
     mutationFn: async () => {
@@ -127,12 +130,12 @@ export function PersonPage() {
             <span key="person" aria-current="page">{person.name}</span>,
           ].filter((crumb) => crumb !== undefined)}
           image={
-            <div className="flex shrink-0 flex-col items-center gap-2">
+            <div className="flex flex-col items-center gap-2">
               <Zoomable original={person.image_url ? remoteImage(person.image_url, "original") : originalArtwork("people", person.id)} title={person.name} className="rounded-full">
                 {person.image_url ? (
-                  <img src={remoteImage(person.image_url, "small")} alt="" className="size-40 rounded-full border border-border-subtle object-cover" />
+                  <img src={remoteImage(person.image_url, "small")} alt="" className="size-24 rounded-full border border-border-subtle object-cover sm:size-40" />
                 ) : (
-                  <CoverArt subject="people" workId={person.id} title={person.name} size="full" className="size-40 shrink-0 rounded-full object-cover" />
+                  <CoverArt subject="people" workId={person.id} title={person.name} size="full" className="size-24 shrink-0 rounded-full object-cover sm:size-40" />
                 )}
               </Zoomable>
               {leads && <ChooseImage subject="people" id={person.id} title={person.name} />}
@@ -142,41 +145,22 @@ export function PersonPage() {
             <span className="flex items-center gap-2">
               {person.name}
               <HeartButton subject="person" id={person.id} name={person.name} />
-              {from !== undefined && <IgnoreHeldButton item={{ categoryId: from, subject: "person", id: person.id }} />}
             </span>
           }
           actions={
-            <>
-              {administrator && (
-                <>
-                  <Button onClick={() => setEditing(true)}>{t("mediaServers.edit")}</Button>
-                  <Button onClick={() => setMerging(true)}>{t("categories.mergeInto")}</Button>
-                  <Button onClick={() => setShowingIds(true)}>{t("personPage.providerIds")}</Button>
-                </>
-              )}
-              {administrator && leads && (
-                <button
-                  type="button"
-                  disabled={remove.isPending}
-                  onClick={() =>
-                    ask({
-                      title: t("personPage.remove", { name: person.name }),
-                      consequence: t("personPage.stopsFollowingThemAndRemovesThem"),
-                      confirmLabel: t("mediaServers.removePair"),
-                      run: () => remove.mutate(),
-                    })
-                  }
-                  className="shrink-0 rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted enabled:hover:text-danger"
-                >
-                  {t("mediaServers.removePair")}
-                </button>
-              )}
-            </>
+            administrator || leads || from !== undefined ? (
+              <>
+                {leads && canRequestLead && <Button disabled={searchMissing.isPending} onClick={() => searchMissing.mutate()}>{t("personPage.searchAllMissing")}</Button>}
+                {leads && administrator && <Button disabled={monitorAll.isPending} onClick={() => monitorAll.mutate()}>{t("personPage.monitorAll")}</Button>}
+                {administrator && <Button onClick={() => setEditing(true)}>{t("mediaServers.edit")}</Button>}
+                <Button aria-expanded={more} onClick={() => setMore(!more)} icon={<Ellipsis aria-hidden className="size-4" />}>{t("addAnywhere.more")}</Button>
+              </>
+            ) : undefined
           }
           facts={
             <div className="flex flex-col gap-1.5">
             {facts.length > 0 && <p className="text-sm text-ink-muted">{facts.join(" · ")}</p>}
-            {person.aliases.length > 0 && <p className="line-clamp-2 text-xs text-ink-muted" title={person.aliases.join(", ")}>{t("personPage.alsoKnownAs", { names: person.aliases.join(", ") })}</p>}
+            {person.aliases.length > 0 && <Aliases names={person.aliases} />}
             {person.genres.length > 0 && (
               <GenreChips genres={person.genres} tags={person.genre_tags ?? []} categoryId={tagLibrary === undefined ? undefined : String(tagLibrary)} level={tagLevel} />
             )}
@@ -214,37 +198,43 @@ export function PersonPage() {
           </section>
         )}
 
-        {leads && (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-            {canRequestLead && (
-              <button type="button" disabled={searchMissing.isPending} onClick={() => searchMissing.mutate()} className="rounded-md border border-border-subtle px-2 py-1 hover:text-ink disabled:opacity-50">
-                {t("personPage.searchAllMissing")}
-              </button>
+        {more && (
+          <div className="flex flex-wrap items-center gap-2">
+            {from !== undefined && <IgnoreHeldButton item={{ categoryId: from, subject: "person", id: person.id }} />}
+            {leads && (
+              <Button disabled={refresh.isPending} onClick={() => refresh.mutate()} title={t("personPage.fetchThisArtistS")}>{t("action.refresh")}</Button>
             )}
-            <button
-              type="button"
-              disabled={refresh.isPending}
-              onClick={() => refresh.mutate()}
-              title={t("personPage.fetchThisArtistS")}
-              className="rounded-md border border-border-subtle px-2 py-1 hover:text-ink disabled:opacity-50"
-            >
-              {t("action.refresh")}
-            </button>
             {administrator && (
-              <button
-                type="button"
-                disabled={monitorAll.isPending}
-                onClick={() => monitorAll.mutate()}
-                className="rounded-md border border-border-subtle px-2 py-1 hover:text-ink disabled:opacity-50"
-              >
-                {t("personPage.monitorAll")}
-              </button>
+              <>
+                <Button onClick={() => setMerging(true)}>{t("categories.mergeInto")}</Button>
+                <Button onClick={() => setShowingIds(true)}>{t("personPage.providerIds")}</Button>
+              </>
             )}
+            {administrator && leads && (
+              <Button
+                variant="danger"
+                disabled={remove.isPending}
+                onClick={() =>
+                  ask({
+                    title: t("personPage.remove", { name: person.name }),
+                    consequence: t("personPage.stopsFollowingThemAndRemovesThem"),
+                    confirmLabel: t("mediaServers.removePair"),
+                    run: () => remove.mutate(),
+                  })
+                }
+              >
+                {t("mediaServers.removePair")}
+              </Button>
+            )}
+          </div>
+        )}
+        {(searchMissing.isSuccess || refresh.isSuccess || monitorAll.isSuccess || searchMissing.isError || refresh.isError || monitorAll.isError) && (
+          <p className="flex flex-wrap gap-2 text-xs text-ink-muted">
             {searchMissing.isSuccess && <span>{t("personPage.searchingInTheBackground")}</span>}
             {refresh.isSuccess && <span>{t("personPage.refreshingInTheBackground")}</span>}
             {monitorAll.isSuccess && <span>{t("personPage.monitored")}</span>}
             {(searchMissing.isError || refresh.isError || monitorAll.isError) && <span className="text-danger">{t("incompleteDiscographies.thatCouldNotBe")}</span>}
-          </div>
+          </p>
         )}
 
         <FollowPanel subject="person" subjectId={person.id} libraryIds={sectionIds} />
@@ -254,7 +244,7 @@ export function PersonPage() {
           return (
             <LibrarySection
               key={categoryId}
-              name={sectionName(library, typeOf(library))}
+              name={library ? libraryLabel(library) : ""}
               type={typeOf(library)}
               kind={library?.kind}
               credits={[...person.credits, ...further.credits].filter((credit) => credit.category_id === categoryId)}
@@ -275,6 +265,21 @@ export function PersonPage() {
         {profiled.length > 0 && <KnownForSection personId={person.id} categoryIds={profiled} />}
       </div>
     </div>
+  );
+}
+
+/** The other names of a person, one line until asked for. */
+function Aliases({ names }: { names: readonly string[] }) {
+  const [all, setAll] = useState(false);
+  return (
+    <p className="flex max-w-3xl items-baseline gap-2 text-xs text-ink-muted">
+      <span className={all ? "" : "min-w-0 truncate"}>{t("personPage.alsoKnownAs", { names: names.join(", ") })}</span>
+      {names.length > 3 && (
+        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="shrink-0 text-accent hover:underline">
+          {all ? t("personPage.showFewerNames") : t("personPage.showAllNames")}
+        </button>
+      )}
+    </p>
   );
 }
 
