@@ -54,7 +54,7 @@ export function LibraryMetadata() {
   };
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
+      <div className="page-body flex flex-col gap-4">
         <PageHeader
           title={t("libraryMetadata.providers")}
           subtitle={t("libraryMetadata.whereThisLibraryS")}
@@ -158,7 +158,7 @@ export function LibraryMetadata() {
         )}
         {mediaType?.cover_sources && <ReleaseTypes id={id} />}
         {mediaType?.cover_sources && <CoverOrder />}
-        <p className="text-xs text-ink-muted">
+        <p className="max-w-[70ch] text-xs text-ink-muted">
           {t("libraryMetadata.aLibraryFollowsTheDefaultOf")}
         </p>
       </div>

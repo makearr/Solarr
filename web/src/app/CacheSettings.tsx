@@ -31,14 +31,14 @@ export function CacheSettingsPage() {
   const tier = useTier();
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
+      <div className="page-body flex flex-col gap-4">
         <header className="flex flex-col gap-1">
           <PageHeader title={t("systemStatistics.tab.cache")} />
         </header>
         {isTierVisible(tier, "expert") ? (
           <CacheSettings />
         ) : (
-          <p className="text-sm text-ink-muted">
+          <p className="max-w-[70ch] text-sm text-ink-muted">
             {t("cacheSettings.expertOnly")}
           </p>
         )}
@@ -87,7 +87,7 @@ export function CacheSettings() {
   if (!report.data) return null;
 
   return (
-    <section className="flex flex-col gap-4">
+    <div className="settings-grid">
       <p className="max-w-2xl text-sm text-ink-muted">
         {t("cacheSettings.providerResponsesAndResizedArtwork")}
       </p>
@@ -103,16 +103,16 @@ export function CacheSettings() {
           bytes={report.data.metadata_bytes}
           budgetBytes={(report.data.max_bytes * report.data.metadata_share_percent) / 100}
         />
-        <p className="text-xs text-ink-muted">
+        <p className="max-w-[70ch] text-xs text-ink-muted">
           {t("cacheSettings.hitRatioSinceTheStart", { images_misses: hitRatio(report.data.images_hits, report.data.images_misses), metadata_misses: hitRatio(report.data.metadata_hits, report.data.metadata_misses) })}
         </p>
-        <p className="text-xs text-ink-muted">
+        <p className="max-w-[70ch] text-xs text-ink-muted">
           {report.data.measured_at
             ? t("cacheSettings.measured", { value: new Date(report.data.measured_at).toLocaleString() })
             : t("cacheSettings.notMeasuredYetTheCache")}
         </p>
         {report.data.disk_total_bytes != null && report.data.disk_free_bytes != null && (
-          <p className="text-xs text-ink-muted">
+          <p className="max-w-[70ch] text-xs text-ink-muted">
             {t("cacheSettings.diskUnderCache", { free: formatBytes(report.data.disk_free_bytes), total: formatBytes(report.data.disk_total_bytes) })}
             {report.data.max_bytes > report.data.disk_total_bytes && (
               <span className="text-warn">{t("cacheSettings.theSizeLimitIsLargerThan")}</span>
@@ -147,7 +147,7 @@ export function CacheSettings() {
         <ClearButton onClear={() => clear.mutate()} busy={clear.isPending} />
         {clear.isError && <Failed error={clear.error}>{t("cacheSettings.theCacheCouldNot2")}</Failed>}
       </Card>
-    </section>
+    </div>
   );
 }
 
@@ -225,7 +225,7 @@ function MemoryCopiesCard() {
           {t("cacheSettings.theSharedMemoryIsSmaller")}
         </p>
       )}
-      <p className="text-xs text-ink-muted">
+      <p className="max-w-[70ch] text-xs text-ink-muted">
         {t("cacheSettings.hasRoomForRaiseShmSize", { value: data.limit_bytes > 0
           ? t("cacheSettings.thisContainerMayUseAndHas", { limit_bytes: formatBytes(data.limit_bytes), available_bytes: formatBytes(data.available_bytes) })
           : t("cacheSettings.theContainerHasNoMemoryLimit", { available_bytes: formatBytes(data.available_bytes) }), tmpfs_dir: data.tmpfs_dir, tmpfs_free_bytes: formatBytes(data.tmpfs_free_bytes) })}
@@ -352,7 +352,7 @@ function DatabaseMemoryCard() {
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="settings-grid"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -484,7 +484,7 @@ function BudgetForm({
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="settings-grid"
       onSubmit={(event) => {
         event.preventDefault();
         submit();

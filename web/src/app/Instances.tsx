@@ -49,7 +49,7 @@ export function Instances() {
   const open = (value: boolean) => void navigate({ to: "/connections/instances", search: (value ? { add: true } : {}) as never });
 
   return (
-    <div className="mx-auto flex h-full max-w-3xl flex-col gap-3 overflow-y-auto p-6">
+    <div className="page-body flex h-full flex-col gap-3 overflow-y-auto">
       <PageHeader title={t("instances.title")} />
       <p className="text-sm text-ink-muted">{t("instances.intro")}</p>
       {peers.isError && <p className="text-sm text-danger">{t("instances.couldNotRead")}</p>}

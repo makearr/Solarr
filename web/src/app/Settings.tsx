@@ -18,8 +18,9 @@ import { Searching } from "./Searching";
 import { UnwantedFiles } from "./UnwantedFiles";
 import { PageHeader } from "@/ui/PageHeader";
 import { askToCustomize } from "./dashboard/customize";
+import { SidebarLibrariesCard, ThemeCard } from "./AppearanceSettings";
 import { useDensity } from "@/lib/density";
-import { useFooterItems, useShowCalendar, useShowFooter, useShowThumbnails, type FooterItem } from "@/lib/interfacePreferences";
+import { useDetailPanel, useFooterItems, useShowCalendar, useShowFooter, useShowThumbnails, type FooterItem } from "@/lib/interfacePreferences";
 import { isTierVisible, useTier, type Tier } from "@/lib/useTier";
 
 import { SubTabs } from "@/ui/SubTabs";
@@ -44,14 +45,14 @@ function SettingsPage({
   const hidden = !isTierVisible(tier, requiredTier);
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
+      <div className="page-body flex flex-col gap-4">
         <PageHeader title={title} />
         {hidden ? (
           <p className="text-sm text-ink-muted">
             {t("settings.tierGate", { tier: requiredTier === "expert" ? t("qualityProfileEditor.expert") : t("priority.advanced") })}
           </p>
         ) : (
-          children
+          <div className="settings-grid">{children}</div>
         )}
       </div>
     </div>
@@ -376,8 +377,10 @@ export function WebUISettings() {
   const [showFooter, setShowFooter] = useShowFooter();
   const [showThumbnails, setShowThumbnails] = useShowThumbnails();
   const [density, setDensity] = useDensity();
+  const [panel, setPanel] = useDetailPanel();
   return (
-    <SettingsPage title={t("settings.webUi")}>
+    <SettingsPage title={t("nav.appearance")}>
+      <ThemeCard />
       <Card title={t("settings.layout")} help={t("settings.yourOwnViewOnly")}>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={showCalendar} onChange={(event) => setShowCalendar(event.target.checked)} />
@@ -391,6 +394,11 @@ export function WebUISettings() {
           <input type="checkbox" checked={showThumbnails} onChange={(event) => setShowThumbnails(event.target.checked)} />
           {t("settings.showThumbnailsOfVideos")}
         </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={panel} onChange={(event) => setPanel(event.target.checked)} />
+          {t("appearance.detailPanel")}
+        </label>
+        <Link to="/" onClick={askToCustomize} className="self-start text-sm text-accent hover:underline">{t("appearance.arrangeDashboard")}</Link>
       </Card>
       <Card title={t("density.title")} help={t("density.help")}>
         <fieldset className="flex flex-col gap-2">
@@ -403,18 +411,9 @@ export function WebUISettings() {
           ))}
         </fieldset>
       </Card>
-      <DashboardWidgets />
+      <SidebarLibrariesCard />
       {showFooter && <FooterItems />}
     </SettingsPage>
-  );
-}
-
-/** The dashboard is arranged on the page itself. */
-function DashboardWidgets() {
-  return (
-    <Card title={t("dashboard.widgets")} help={t("dashboard.widgetsHelp")}>
-      <Link to="/" onClick={askToCustomize} className="self-start rounded-md border border-border-subtle px-3 py-1.5 text-sm hover:border-accent">{t("dashboard.customise")}</Link>
-    </Card>
   );
 }
 

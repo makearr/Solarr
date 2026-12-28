@@ -41,13 +41,13 @@ export function Network() {
   if (!network.data) return null;
 
   return (
-    <section className="flex flex-col gap-3">
+    <div className="settings-grid">
       <p className="max-w-2xl text-sm text-ink-muted">
         {t("network.whereSolarrListensHowIt")}
       </p>
       <NetworkForm network={network.data} onSave={(body) => update.mutate(body)} busy={update.isPending} />
       {update.isError && <Failed error={update.error} className="text-sm text-danger">{t("network.refused")}</Failed>}
-    </section>
+    </div>
   );
 }
 
@@ -92,7 +92,7 @@ function NetworkForm({
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="settings-grid"
       onSubmit={(event) => {
         event.preventDefault();
         submit();

@@ -53,7 +53,7 @@ export function curlLine(origin: string, id: number, token: string, action: Acti
 /** Connections > Webhooks: what Solarr tells other services, and what other tools may ask of Solarr. */
 export function Webhooks() {
   return (
-    <div className="mx-auto flex h-full max-w-3xl flex-col gap-8 overflow-y-auto p-6">
+    <div className="page-body flex h-full flex-col gap-8 overflow-y-auto">
       <Outgoing />
       <Incoming />
     </div>

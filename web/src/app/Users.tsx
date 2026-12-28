@@ -61,7 +61,7 @@ export function UserSettings() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
+      <div className="page-body settings-grid">
         <PageHeader title={t("users.user")} />
 
         {me.data && <MyTierSection tier={me.data.tier} tierMax={me.data.tier_max} />}
@@ -84,7 +84,7 @@ export function UsersPage() {
   });
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
+      <div className="page-body settings-grid">
         <PageHeader title={t("nav.users")} />
         {/* Only an administrator may change it; the server refuses anyone else. */}
         {me.data?.role === "admin" && <AccessSection />}
@@ -671,7 +671,7 @@ export function Users({ currentUserId }: { currentUserId: number }) {
   const libraries = (categories.data ?? []).filter((category) => category.library_id == null);
 
   return (
-    <Card title={t("nav.users")} help={t("users.whoMaySignInWhat")}>
+    <Card wide title={t("nav.users")} help={t("users.whoMaySignInWhat")}>
       <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
         {(users.data ?? []).map((user) => (
           <Row

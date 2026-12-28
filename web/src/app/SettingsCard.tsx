@@ -14,6 +14,7 @@ export function Card({
   help,
   toggle,
   tone = "plain",
+  wide = false,
   children,
 }: {
   title: string;
@@ -21,10 +22,13 @@ export function Card({
   toggle?: ReactNode;
   /** "warn" borders a group whose current setting deserves a second look. */
   tone?: "plain" | "warn";
+  /** Takes a whole row of the settings grid, for a table or a long list. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
     <UiCard
+      className={wide ? "col-span-full" : ""}
       title={
         <>
           {title}

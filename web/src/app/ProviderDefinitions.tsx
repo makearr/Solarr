@@ -42,9 +42,9 @@ export function ProviderDefinitionsPage() {
   });
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4 p-6">
+      <div className="page-body flex flex-col gap-4">
         <header className="flex flex-col gap-1">
-          <PageHeader title={t("providerDefs.title")} />
+          <PageHeader title={t("nav.providerDefinitions")} />
           <p className="text-sm text-ink-muted">{t("providerDefs.intro")}</p>
         </header>
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border-subtle bg-surface p-3 text-xs text-ink-muted">

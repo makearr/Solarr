@@ -46,7 +46,7 @@ export function MediaServers() {
   const editing = edit === "new" ? "new" : servers.data?.find((server) => String(server.id) === edit);
 
   return (
-    <div className="mx-auto flex h-full max-w-3xl flex-col gap-4 overflow-y-auto p-6">
+    <div className="page-body flex h-full flex-col gap-4 overflow-y-auto">
       <header className="flex flex-col gap-1">
         <PageHeader title={t("mediaServers.title")} />
         <p className="text-sm text-ink-muted">{t("mediaServers.intro")}</p>

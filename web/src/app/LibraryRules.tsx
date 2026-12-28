@@ -49,7 +49,7 @@ export function LibraryRules() {
   const setRule = (index: number, rule: LibraryRule) => setDraft(draft.map((entry, at) => (at === index ? rule : entry)));
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
+    <div className="page-body flex flex-col gap-4">
       <Card
         title={t("libraryRules.suggestedFor")}
         help={t("libraryRules.whenYouAddSomething")}

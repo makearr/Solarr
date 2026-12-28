@@ -28,7 +28,7 @@ export function parseLanguages(text: string): string[] {
 export function SubtitleSettingsPage() {
   const settings = useQuery({ queryKey: ["subtitle-settings"], queryFn: () => ok(api.GET("/settings/subtitles")) });
   return (
-    <div className="flex flex-col gap-6 p-4">
+    <div className="page-body flex flex-col gap-4">
       <PageHeader title={t("subtitleSettings.page")} subtitle={t("subtitleSettings.intro")} />
       {settings.isError && <p className="text-sm text-danger">{t("subtitleSettings.couldNotRead")}</p>}
       <Card title={t("subtitleSettings.providers")} help={t("subtitleSettings.providersHelp")}>
@@ -37,7 +37,7 @@ export function SubtitleSettingsPage() {
       <Card title={t("subtitleSettings.bazarr")} help={t("subtitleSettings.bazarrHelp")}>
         <BazarrImport libraries={settings.data?.libraries ?? []} />
       </Card>
-      <Card title={t("subtitleSettings.libraries")} help={t("subtitleSettings.librariesHelp")}>
+      <Card wide title={t("subtitleSettings.libraries")} help={t("subtitleSettings.librariesHelp")}>
         {settings.data?.libraries.length === 0 && <p className="text-sm text-ink-muted">{t("subtitleSettings.noLibraries")}</p>}
         {settings.data?.libraries.map((library) => <LibraryRowForm key={library.category_id} library={library} />)}
       </Card>
@@ -124,7 +124,7 @@ function BazarrImport({ libraries }: { libraries: Library[] }) {
       )}
       {apply.isError && <Failed error={apply.error}>{t("subtitleSettings.couldNotSave")}</Failed>}
       {apply.data && (
-        <p className="text-xs text-ink-muted">
+        <p className="max-w-[70ch] text-xs text-ink-muted">
           {t("subtitleSettings.bazarrDone", { libraries: apply.data.libraries, providers: apply.data.providers })}
           {apply.data.needs_credentials.length > 0 && ` ${t("subtitleSettings.bazarrNeeds", { providers: apply.data.needs_credentials.join(", ") })}`}
         </p>
@@ -150,7 +150,7 @@ function ProviderRow({ provider }: { provider: Provider }) {
         <span className="flex-1 text-sm font-medium">{provider.label}</span>
         <Toggle label={t("subtitleSettings.on")} checked={provider.enabled} disabled={save.isPending} onChange={(enabled) => save.mutate({ enabled })} />
       </div>
-      <p className="text-xs text-ink-muted">
+      <p className="max-w-[70ch] text-xs text-ink-muted">
         {provider.account ? (provider.has_credentials ? t("subtitleSettings.accountStored") : t("subtitleSettings.account", { format: provider.account })) : t("subtitleSettings.noAccountNeeded")}{" "}
         {provider.tv_only && t("subtitleSettings.tvOnly")}
       </p>

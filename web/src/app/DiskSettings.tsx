@@ -47,7 +47,7 @@ export function DiskSettingsPage() {
   const tier = useTier();
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
+      <div className="page-body flex flex-col gap-4">
         <header className="flex flex-col gap-1">
           <PageHeader title={t("diskSettings.disk")} />
         </header>
@@ -98,12 +98,12 @@ function DiskSettings() {
   const dirty = JSON.stringify(corrections) !== JSON.stringify(Object.fromEntries(data.paths.filter((row) => row.overridden).map((row) => [row.path, row.group])));
 
   return (
-    <section className="flex flex-col gap-4">
+    <div className="settings-grid">
       <p className="max-w-2xl text-sm text-ink-muted">
         {t("diskSettings.pathsInTheSameGroup")}
       </p>
 
-      <Card title={t("diskSettings.detectedLayout")} help={t("diskSettings.eachFolderSolarrUses")}>
+      <Card wide title={t("diskSettings.detectedLayout")} help={t("diskSettings.eachFolderSolarrUses")}>
         <div className="overflow-x-auto">
           <DataTable
             name="disk-paths"
@@ -148,6 +148,7 @@ function DiskSettings() {
       </Card>
 
       <Card
+        wide
         title={t("diskSettings.latency")}
         help={t("diskSettings.howLongADirectory")}
       >
@@ -175,6 +176,7 @@ function DiskSettings() {
       </Card>
 
       <Card
+        wide
         title={t("diskSettings.timings")}
         help={t("diskSettings.timingsHelp")}
       >
@@ -213,6 +215,7 @@ function DiskSettings() {
       </Card>
 
       <Card
+        wide
         title={t("diskSettings.libraryScans")}
         help={t("diskSettings.solarrScansARootWhen")}
       >
@@ -260,7 +263,7 @@ function DiskSettings() {
         />
       </Card>
 
-      <Card title={t("diskSettings.inotifyWatches")} help={t("diskSettings.solarrWatchesFoldersFor")}>
+      <Card wide title={t("diskSettings.inotifyWatches")} help={t("diskSettings.solarrWatchesFoldersFor")}>
         <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-xs">
           <dt className="text-ink-muted">{t("diskSettings.hostLimit")}</dt>
           <dd title={RAISE_WATCHES_HELP}>{data.inotify.max_user_watches > 0 ? data.inotify.max_user_watches.toLocaleString() : t("diskSettings.unreadable")}</dd>
@@ -278,6 +281,6 @@ function DiskSettings() {
         </dl>
         <p className="text-xs text-ink-muted">{RAISE_WATCHES_HELP}</p>
       </Card>
-    </section>
+    </div>
   );
 }

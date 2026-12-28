@@ -18,6 +18,12 @@ export function useShowThumbnails(): [boolean, (value: boolean) => void] {
   return [shown, set];
 }
 
+/** Whether a click in a library shows the title beside the list; on by default. */
+export function useDetailPanel(): [boolean, (value: boolean) => void] {
+  const [shown, set] = usePreference("ui.detail_panel", true);
+  return [shown, set];
+}
+
 /** What the status bar can show, each its own switch and place in Settings -> Web UI (2026-10-24). */
 export const FOOTER_ITEMS = ["events", "work", "queue", "transcode", "ip", "time", "version"] as const;
 export type FooterItem = (typeof FOOTER_ITEMS)[number];

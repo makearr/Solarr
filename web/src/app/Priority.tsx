@@ -43,13 +43,13 @@ export function Priority() {
   if (!priority.data) return null;
 
   return (
-    <section className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <p className="text-sm text-ink-muted">
         {t("searching.movedHere")} <Link to="/settings/searching" className="text-accent hover:underline">{t("searching.link")}</Link>
       </p>
       <PriorityForm priority={priority.data} onSave={(body) => update.mutate(body)} busy={update.isPending} />
       {update.isError && <Failed error={update.error} className="text-sm text-danger">{t("importLists.refused")}</Failed>}
-    </section>
+    </div>
   );
 }
 
@@ -86,7 +86,7 @@ function PriorityForm({ priority, onSave, busy }: { priority: PrioritySettings; 
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="settings-grid"
       onSubmit={(event) => {
         event.preventDefault();
         submit();

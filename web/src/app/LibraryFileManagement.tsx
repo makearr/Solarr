@@ -88,7 +88,7 @@ export function LibraryFileManagement() {
   const set = (key: string, value: unknown) => setDraft({ ...draft, [key]: value });
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-5 p-6">
+    <div className="page-body flex flex-col gap-4">
       <header className="flex flex-col gap-1">
         <PageHeader title={t("pageTitle.fileManagement")} />
         <p className="text-sm leading-relaxed text-ink-muted">

@@ -80,7 +80,7 @@ export function Searching() {
     return unread ? <ReadFailed error={unread} /> : null;
   }
   return (
-    <section className="flex flex-col gap-4">
+    <div className="settings-grid">
       <SafeModeBanner />
       <GlobalCard
         key={`${huntCadences?.join("|")}/${priority.data.searches_per_hour}/${priority.data.hunt_mode}/${searching.data.hunt_old_missing}/${JSON.stringify(priority.data.search_split)}`}
@@ -103,7 +103,7 @@ export function Searching() {
       )}
       {saveGlobal.isError && <Failed error={saveGlobal.error} className="text-sm text-danger">{t("importLists.refused")}</Failed>}
       <LibraryTable libraries={searching.data.libraries} general={priority.data.search_split ?? DEFAULT_SPLIT} generalOldMissing={searching.data.hunt_old_missing} />
-    </section>
+    </div>
   );
 }
 
@@ -199,7 +199,7 @@ function GlobalCard({
 function LibraryTable({ libraries, general, generalOldMissing }: { libraries: SearchingLibrary[]; general: SearchSplit; generalOldMissing: boolean }) {
   const shareTotal = libraries.reduce((sum, library) => sum + (library.enabled ? library.share : 0), 0);
   return (
-    <Card title={t("searching.libraries")} help={t("searching.libraryHelp")}>
+    <Card wide title={t("searching.libraries")} help={t("searching.libraryHelp")}>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>

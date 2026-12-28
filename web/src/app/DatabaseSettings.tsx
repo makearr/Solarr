@@ -19,7 +19,7 @@ export function DatabaseSettingsPage() {
   const tier = useTier();
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
+      <div className="page-body flex flex-col gap-4">
         <header className="flex flex-col gap-1">
           <PageHeader title={t("databaseSettings.database")} />
         </header>
@@ -35,12 +35,12 @@ export function DatabaseSettingsPage() {
 
 function DatabaseSettings() {
   return (
-    <section className="flex flex-col gap-4">
+    <div className="settings-grid">
       <UsageCard />
       <PicturesCard />
       <BackupsCard />
       <MaintenanceCard />
-    </section>
+    </div>
   );
 }
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { PageHeader } from "@/ui/PageHeader";
 import { t } from "@/lib/i18n";
 import { isTierVisible, useTier } from "@/lib/useTier";
 
@@ -40,5 +41,11 @@ export function TranscodingHistory() {
 }
 
 export function TranscodingSettings() {
-  return <TranscodePage title={t("nav.transcoding")}><TranscodeSettingsTab /></TranscodePage>;
+  const tier = useTier();
+  return (
+    <div className="page-body flex h-full flex-col gap-4 overflow-y-auto">
+      <PageHeader title={t("nav.transcoding")} actions={<RetryFailed />} />
+      {isTierVisible(tier, "advanced") ? <TranscodeSettingsTab /> : <p className="text-sm text-ink-muted">{t("transcode.tierGate")}</p>}
+    </div>
+  );
 }

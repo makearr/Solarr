@@ -24,3 +24,9 @@ export function useSidebarPins(): [SidebarPins | null, (value: SidebarPins) => v
   const [stored, set] = usePreference<SidebarPins | null>("ui.sidebar_libraries", null);
   return [stored && Array.isArray(stored.pinned) && Array.isArray(stored.unpinned) ? stored : null, set];
 }
+
+/** The order with one library moved to a place. */
+export function moveTo(order: readonly number[], id: number, to: number): number[] {
+  const rest = order.filter((other) => other !== id);
+  return [...rest.slice(0, to), id, ...rest.slice(to)];
+}

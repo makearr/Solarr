@@ -43,6 +43,7 @@ import { STATUS_PRESETS, type StatusPreset } from "@/lib/statusPresets";
 import { TagChips } from "../TagChips";
 import { WatchBadge } from "../WatchBadge";
 import { currentOutline } from "./panelSelection";
+import { useDetailPanel } from "@/lib/interfacePreferences";
 import { usePanelSelection } from "./usePanelSelection";
 import { WorkPanel } from "./WorkPanel";
 import { PersonFilter } from "../PersonFilter";
@@ -230,7 +231,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
   const choosable = useMemo(() => buildColumns(info, categoryId, new Set(), libraryKind).filter((column) => column.header !== ""), [info, categoryId, libraryKind]);
   // The A-Z jump is for the orderings by name, ascending: it starts the list at the letter.
   const filters = routeView.query.filters;
-  const [panelOn, setPanelOn] = usePreference("ui.detail_panel", true);
+  const [panelOn, setPanelOn] = useDetailPanel();
   const { selected, select, onAreaClick } = usePanelSelection({ enabled: panelOn && !narrow, list });
   const [more, setMore] = useState(false);
   const jumpable = (sort === "title" || sort === "artist") && routeView.query.direction !== "desc";

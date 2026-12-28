@@ -83,7 +83,7 @@ export function Downloaders() {
   });
 
   return (
-    <div className="mx-auto flex h-full max-w-3xl flex-col gap-4 overflow-y-auto p-6">
+    <div className="page-body flex h-full flex-col gap-4 overflow-y-auto">
       <header className="flex flex-col gap-1">
         <PageHeader title={t("pageTitle.downloadClients")} />
       </header>

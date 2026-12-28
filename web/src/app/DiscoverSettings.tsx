@@ -70,7 +70,7 @@ export function DiscoverSettings() {
   const [draftOrNull, setDraftGlobal] = useDraft<Global>(global);
   const draftGlobal = draftOrNull ?? GLOBAL_DEFAULTS;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="settings-grid">
       <Card title={t("discover.title")} help={t("discover.help")}>
         <label className="flex items-center gap-2 text-sm">
           <input

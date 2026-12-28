@@ -34,7 +34,7 @@ export function SubTabs({ tabs }: { tabs: readonly SubTab[] }) {
           ))}
         </nav>
       )}
-      {active.content}
+      <div className="settings-grid">{active.content}</div>
     </div>
   );
 }

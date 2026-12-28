@@ -66,7 +66,7 @@ export function ImportLists({ library: chosen }: { library?: string } = {}) {
   const takesLists = (types.data?.types.length ?? 0) > 0;
 
   return (
-    <div className="mx-auto flex h-full max-w-4xl flex-col gap-4 overflow-y-auto p-6">
+    <div className="page-body flex h-full flex-col gap-4 overflow-y-auto">
       <header className="flex flex-wrap items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <PageHeader title={t("importLists.title")} />

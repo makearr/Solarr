@@ -72,7 +72,7 @@ function StreamingForm({
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="settings-grid"
       onSubmit={(event) => {
         event.preventDefault();
         onSave({ ...draft, device: draft.device?.trim() || undefined });

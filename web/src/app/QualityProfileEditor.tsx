@@ -170,9 +170,9 @@ export function QualityProfilesPage() {
   );
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
+    <div className="page-body flex flex-col gap-4">
       <PageHeader title={t("player.quality")} />
-      <p className="text-sm text-ink-muted">
+      <p className="max-w-[70ch] text-sm text-ink-muted">
         {t("qualityProfileEditor.aLibrarySGoalIs")}
         <strong className="font-medium text-ink">{t("qualityProfileEditor.targetQuality")}</strong>{t("qualityProfileEditor.pickOnePerLibraryAndThat")}
       </p>
@@ -421,7 +421,7 @@ function VideoRulesForm({ rules, onChange }: { rules: VideoRules; onChange: (rul
         <OptionalRange label={t("transcode.retryWith.bitrate")} value={rules.videoBitrate} fallback={{ min: "2000", ideal: "4000", max: "8000" }} onChange={(videoBitrate) => set({ videoBitrate })} />
         <OptionalRange label={t("qualityProfileEditor.audioBitrateKbitS")} value={rules.audioBitrate} fallback={{ min: "128", ideal: "384", max: "640" }} onChange={(audioBitrate) => set({ audioBitrate })} />
         <OptionalRange label={t("qualityProfileEditor.frameRateFramesASecond")} value={rules.frameRate} fallback={{ min: "", ideal: "24", max: "" }} onChange={(frameRate) => set({ frameRate })} />
-        <p className="text-xs text-ink-muted">
+        <p className="max-w-[70ch] text-xs text-ink-muted">
           {t("qualityProfileEditor.aReleaseShowsNoBitrateBefore")}
         </p>
       </fieldset>
@@ -493,7 +493,7 @@ function AudioRulesForm({ rules, onChange }: { rules: AudioRules; onChange: (rul
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-xs font-medium">{t("qualityProfileEditor.bitrateTargetsKbps")}</legend>
-        <p className="text-xs text-ink-muted">
+        <p className="max-w-[70ch] text-xs text-ink-muted">
           {t("qualityProfileEditor.nearestToTheIdeal")}
         </p>
         {rules.bitrates.map((target, index) => (
@@ -550,7 +550,7 @@ function AudioRulesForm({ rules, onChange }: { rules: AudioRules; onChange: (rul
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-xs font-medium">{t("qualityProfileEditor.preferredLanguages")}</legend>
-        <p className="text-xs text-ink-muted">
+        <p className="max-w-[70ch] text-xs text-ink-muted">
           {t("qualityProfileEditor.aPreferenceOnlyBreaksATie")}
         </p>
         {(

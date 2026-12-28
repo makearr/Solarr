@@ -41,7 +41,7 @@ export function IndexerCatalog() {
   const toggle = (id: string, on: boolean) => setChosen((current) => (on ? [...current, id] : current.filter((one) => one !== id)));
 
   return (
-    <div ref={scroller} className="mx-auto flex h-full max-w-4xl flex-col gap-4 overflow-y-auto p-6">
+    <div ref={scroller} className="page-body flex h-full flex-col gap-4 overflow-y-auto">
       <PageHeader
         breadcrumbs={[
           <Link key="indexers" to="/connections/indexers" className="hover:text-ink hover:underline">{t("providerDefs.tab.indexer")}</Link>,
@@ -237,7 +237,7 @@ export function IndexerSetup() {
   });
 
   return (
-    <div className="mx-auto flex h-full max-w-3xl flex-col gap-4 overflow-y-auto p-6">
+    <div className="page-body flex h-full flex-col gap-4 overflow-y-auto">
       <PageHeader
         breadcrumbs={[
           <Link key="indexers" to="/connections/indexers" className="hover:text-ink hover:underline">{t("providerDefs.tab.indexer")}</Link>,

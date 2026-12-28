@@ -369,3 +369,14 @@ html[data-motion="off"] *::after {
 @utility page-body {
   padding: 1rem 1.5rem;
 }
+
+/* Setting cards side by side as the window allows; what is not a card keeps a whole row. */
+@utility settings-grid {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  & > :not(section) {
+    grid-column: 1 / -1;
+  }
+}

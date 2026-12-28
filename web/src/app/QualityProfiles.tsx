@@ -32,7 +32,7 @@ function InheritNote({ inherited, onReset }: { inherited: boolean; onReset: () =
  *  the one quality it aims for. The profiles themselves are made under Quality profiles. */
 export function QualityProfiles() {
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-3 p-6">
+    <div className="page-body flex flex-col gap-3">
       <div className="flex items-baseline gap-3">
         <PageHeader title={t("player.quality")} />
         <Link to="/settings/quality" className="ml-auto text-xs text-ink-muted hover:text-ink hover:underline">
@@ -159,7 +159,7 @@ function LibraryQualityEditor() {
     <div className="flex flex-col gap-4">
       <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
         <h2 className="text-sm font-medium">{t("qualityProfiles.targetQualityTheGoal")}</h2>
-        <p className="text-xs text-ink-muted">
+        <p className="max-w-[70ch] text-xs text-ink-muted">
           {t("qualityProfiles.whatYouWantThisLibrary")}{" "}
           <Link to="/settings/quality" className="underline hover:text-ink">
             {t("qualityProfiles.createAndEditTargets")}
@@ -197,7 +197,7 @@ function LibraryQualityEditor() {
 
       <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
         <h2 className="text-sm font-medium">{t("metadataSettings.language")}</h2>
-        <p className="text-xs text-ink-muted">
+        <p className="max-w-[70ch] text-xs text-ink-muted">
           {t("qualityProfiles.whichAudioAndSubtitleLanguages")}
         </p>
         <select
@@ -218,7 +218,7 @@ function LibraryQualityEditor() {
       {isTierVisible(tier, "expert") && (
       <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
         <h2 className="text-sm font-medium">{t("qualityProfiles.qualityProfilesExpert")}</h2>
-        <p className="text-xs text-ink-muted">
+        <p className="max-w-[70ch] text-xs text-ink-muted">
           {t("qualityProfiles.optionalForExpertsAndAnyoneComing")}
         </p>
         {order.length === 0 ? (
@@ -312,7 +312,7 @@ function LibraryQualityEditor() {
             </span>
           </span>
         </label>
-        <p className="text-xs text-ink-muted">
+        <p className="max-w-[70ch] text-xs text-ink-muted">
           {t("qualityProfiles.onceAFileIs")}
         </p>
         <select

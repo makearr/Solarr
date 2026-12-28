@@ -142,7 +142,7 @@ export function LibraryNaming() {
   };
 
   return (
-    <div className="mx-auto flex h-full max-w-3xl flex-col gap-5 overflow-y-auto p-6">
+    <div className="page-body flex h-full flex-col gap-4 overflow-y-auto">
       <header className="flex flex-col gap-1">
         <PageHeader title={t("libraryNaming.naming")} />
         <p className="text-sm leading-relaxed text-ink-muted">
@@ -285,7 +285,7 @@ export function LibraryNaming() {
       {taggingDraft && !isTV && (
         <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
           <h2 className="text-sm font-medium">{t("settings.tags")}</h2>
-          <p className="text-xs text-ink-muted">
+          <p className="max-w-[70ch] text-xs text-ink-muted">
             {t("libraryNaming.tagsHelp")}
           </p>
           <Toggle
