@@ -5,31 +5,23 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- **The web interface has been redesigned.** A new default look, **Solarr** in blue, dark and light. The Jellyfin, Arr and Paper colour schemes are gone: a browser that had one of them shows Solarr; Lidarr, Sonarr, Radarr and Nord stay.
 - **Upgrading: things moved.** Activity is now Downloads and History; Storage is Files, Review and Storage; Manage is split between Review, Files and Transcoding; Scheduler, Logs and Backups are under Status; Nodes has its own entry; Import lists, Rules and the transcoding settings are under Settings, and quality profiles are Settings > Quality. Web UI settings are Settings > Appearance. Old bookmarks open the new place. The Jellyfin, Arr and Paper colour schemes are removed.
 - **Conversions have separate queues.** CPU video, GPU video, audio and books each have their own limit, here and on every node, so a busy processor no longer holds up the graphics hardware. If you typed limits yourself, more can run at once than before: each number now counts only its own queue.
 - **Nodes know their hardware.** A node reports its processor cores and how many conversions its GPU handles at once, and its limits follow from that until you type a number. A node with Converting on whose limits you never set now starts converting.
 - **Nodes have readable names.** This instance is "Main", others "Worker 1", "Worker 2" or their host name; a pencil in the list renames any of them, and a coloured badge says whether it is online, paused or offline.
-- Fixed: the Storage page and the free space on the dashboard stayed empty for many seconds while a network share answered slowly.
-- Fixed: free space counted the same ZFS pool or server once per shared folder, which added up to many times the real space. The figures are right after the next storage check, which runs by itself.
-- Fixed: a crossover said all its parts were held when only one was on disk; it now counts parts with a file.
-- Fixed: the studio page of an anime library was titled Networks.
 - On a phone the libraries, tags and disk settings show full names, and the dashboard fills each row with the widgets you may see.
-- The switches for background video hashing and import duplicate checks are back, under Review → Duplicates.
 - A long menu, such as Filter, now scrolls instead of running off the bottom of the screen.
-- Fixed: pages no longer stand on "Loading" while provider pictures are slow to arrive; a picture still on its way appears a little later.
 - A person's page keeps their other names to one line, has one row of buttons with the rare ones under More, and a collection page has the same head as a title page. Section headings no longer say a library's name twice.
 - Discover keeps the large search box on Suggestions, shows each list as its own row until you filter, and Hidden says when there is nothing.
 - Episode and track rows are one line; Interactive search, Transcode and Stop wanting sit in the row's More menu, which says why Transcode cannot run.
 - A title with a file on disk leads with Play (or Read), and on a phone the poster sits beside the title.
-- **The web interface is being redesigned.** A new default look, **Solarr** in blue, dark and light. The Jellyfin, Arr and Paper colour schemes are gone: a browser that had one of them shows Solarr; Lidarr, Sonarr, Radarr and Nord stay.
 - **New menu.** The sidebar holds your libraries and the daily work: Downloads, Wanted, Review (everything that waits for a decision), Transcoding, Files and History, with the system pages below. Each page has one row of tabs, Settings has its own menu with a search over every setting, and old bookmarks still open the right page.
 - **Library pages** have chips for All, Monitored, Missing, Upgrade wanted and Unmonitored, the other filters in the Filter menu, and a detail panel beside the grid: click a title to see it with Search, Edit and Monitor, move with the arrow keys, press Enter to open its page. The panel can be switched off, and Ctrl-click still opens the page.
 - **One Collections, one people page and one studio or label page per library**, covering all its parts together; chips narrow Collections to one part or show the crossovers.
 - **Library tabs:** the job list now sits under Insights, and Library settings has its own menu, with the library's folders in it.
 - **One search for new titles.** The box at the top (large on the dashboard and Discover) asks every kind of library at once, shows each answer as it arrives and adds or requests a title from the list; it also searches your libraries, `/` focuses it, Ctrl+K lists new titles too, and "Add new" on a library page narrows it to that library.
 - **A dashboard you arrange yourself.** Widgets for your libraries, wanted items, free space, downloads, transcoding, what needs attention, recent additions, duplicates, nodes, storage and more can be moved, resized, hidden and added with Customize; the setup checklist is one compact card. An arrangement of the old dashboard keeps what you hid and your order.
-- Fixed: the albums wall of a music library, grouped by artist, redrew itself without end and kept a processor core busy.
-- Fixed: on a phone the cards of a list (unidentified files, history, jobs, conversions) lay over one another when they held more lines than a table row.
 - On a phone, list cards have a selection box, so bulk actions work there as on a desktop.
 - Statistics and the dashboard draw one growth line per library, its parts added up.
 - Wanted has tabs for All, Missing, Upgrades, Subtitles and Incomplete, filtered by library. Subtitles lists the videos of every library that lack a wanted subtitle.
@@ -40,6 +32,12 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Libraries is a table: what each holds, its folders, a switch to keep it in the sidebar, a button to its settings, dragging to order them, and an Add library button that opens the form.
 - A title's page opens with its artwork, poster, facts and actions, the less used ones under More, and on a wide screen keeps details, people, collections and links in a column beside the content.
 - Person, studio, collection and provider title pages share that head and use the whole width.
+- Fixed: the Storage page and the free space on the dashboard stayed empty for many seconds while a network share answered slowly.
+- Fixed: free space counted the same ZFS pool or server once per shared folder, which added up to many times the real space. The figures are right after the next storage check, which runs by itself.
+- Fixed: a crossover said all its parts were held when only one was on disk; it now counts parts with a file.
+- Fixed: pages no longer stand on "Loading" while provider pictures are slow to arrive; a picture still on its way appears a little later.
+- Fixed: the albums wall of a music library, grouped by artist, redrew itself without end and kept a processor core busy.
+- Fixed: on a phone the cards of a list (unidentified files, history, jobs, conversions) lay over one another when they held more lines than a table row.
 - Fixed: on a phone the buttons of an episode or track row were cut off.
 - Fixed: a newly added root folder did not record which disk it is on, so folders sharing a disk were not recognised as such.
 

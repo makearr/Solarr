@@ -110,7 +110,7 @@ The dashboard lists what is still missing until you do this.
 > Never reuse the category Lidarr, Sonarr or Radarr download into: they would import Solarr's downloads. The test
 > fails if it finds a clash.
 
-These screens need the **advanced** interface level: **Settings → User → Interface level**. The levels are
+These screens need the **advanced** interface level: **account menu → User profile → Interface level**. The levels are
 explained in [the guide hub](user-guide.md#interface-levels).
 
 ## 5. Add something

@@ -66,7 +66,7 @@ done >> "$SCRATCH/stats.log" &
 Poll every one or two minutes; do not hammer the API. Then record the recognition figures (recognised, unverified,
 unidentified) as in recognition-test.md step 5, without file names.
 
-Optionally, measure a **second scan** of the same library (*Settings → Scheduler*, run the scan task, or restart the
+Optionally, measure a **second scan** of the same library (*Status → Schedule*, run the scan task, or restart the
 container): a rescan should be much faster than the first, and that is worth knowing too.
 
 ## Step 5: write the report
@@ -94,7 +94,7 @@ container): a rescan should be much faster than the first, and that is worth kno
 
 **Recognition:** recognised x %, unverified y, unidentified z
 **Browsing at T2:** list page ... ms, search ... ms
-**Observations:** what was slow, anything odd in Settings → Logs (message only)
+**Observations:** what was slow, anything odd in Status → Logs (message only)
 ```
 
 Show it to the person, then print:

@@ -8,7 +8,7 @@ named file, linked from the code by path.
 
 **Levels.** Every page opens with its level: 🟢 **Beginner** (run a library), 🟡 **Advanced** (decide where files go,
 how they are named, how hard Solarr searches), 🔴 **Expert** (internals, and contributing). They match the
-interface levels *normal / advanced / expert* in Settings → User.
+interface levels *normal / advanced / expert* in the account menu → User profile.
 
 **New? Read [getting-started.md](guide/getting-started.md)**, then follow the [user guide](guide/user-guide.md).
 **What can it do?** The [feature pages](features/README.md): one per feature, each with its feature set, benefits and technical details.

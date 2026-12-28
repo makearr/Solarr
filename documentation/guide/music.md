@@ -1,7 +1,7 @@
 # Music
 
 > **Level: 🟢 Beginner** for adding and following music. Sections marked 🟡 or 🔴 need the *advanced* or *expert*
-> interface level (Settings → User).
+> interface level (account menu → User profile).
 
 ## Add music (🟢)
 

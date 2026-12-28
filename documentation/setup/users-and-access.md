@@ -1,6 +1,6 @@
 # Users and access
 
-Settings -> User (administrators). An account has a **role**, a **grant per library**, and limits.
+Settings -> Users (administrators). An account has a **role**, a **grant per library**, and limits.
 
 | Role | What it is |
 |---|---|
@@ -11,7 +11,7 @@ Settings -> User (administrators). An account has a **role**, a **grant per libr
 | Library grant | The account may |
 |---|---|
 | No access | Nothing: the library is not there for it (a 404, never a 403). |
-| Request | Browse, and ask for additions; an administrator approves each (Activity -> Requests). |
+| Request | Browse, and ask for additions; an administrator approves each (Review -> Requests). |
 | Add | Like Request, but approved at once: the item is added and the request is recorded as fulfilled. |
 | Manage | Add, monitor, edit and delete. |
 
@@ -26,7 +26,7 @@ it; collection pages are not filtered by it yet. A file placed in several roots 
 
 ## API keys
 
-Settings > User lists your keys; Settings > Users shows each account's to an administrator. A key is sent as
+The account menu > User profile lists your keys; Settings > Users shows each account's to an administrator. A key is sent as
 `X-Api-Key` or as a Bearer token and acts as its account.
 
 | What | Effect |

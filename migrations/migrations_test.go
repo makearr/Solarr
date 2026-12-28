@@ -54,7 +54,7 @@ var shippedBaselines = map[string]string{
 // Every change file after the baseline that the last release shipped, in order: an upgraded database recorded these
 // checksums, so an edit makes it refuse to start (ErrMigrationChanged). A release adds its new files here.
 var shippedChangeFiles = map[string][]string{
-	"settings":   {"41b0b205eb379f170e98453adaa2be83bbf6f8629ac06ee97f04e39182e2419e", "76de51d38be070cf8d2ef8bd92fe42861745fa40f7b9803f7cb93798a04dfb1f", "13a258e9b684e28039e162610ee3735f1b7b374e0014b6bace5e99597d523b11"},
+	"settings":   {"41b0b205eb379f170e98453adaa2be83bbf6f8629ac06ee97f04e39182e2419e", "76de51d38be070cf8d2ef8bd92fe42861745fa40f7b9803f7cb93798a04dfb1f", "13a258e9b684e28039e162610ee3735f1b7b374e0014b6bace5e99597d523b11", "ce96bc00b133ebd9563e2e991912b9ef15d0a1a2d79275f96dae8f2a000878e3"},
 	"jobs":       {"f8fbf58d539e409d3c2289031308114ca430f330c782b4eff71401151394d101", "6b257b39a88648ae00b46f9d4a77814d38cb0e4ae47531687874eba7e238d988"},
 	"library":    {"c7150bbe707ac36708f97ae9de34d4d620bbeab604b9832518cc8e70cb057511", "eae89c87201f93c71c3416ac7c5daf120a7f33ad7563bedca0db295cdc904604", "3a5a16aaec0921e33ef398dd400012af62a85234967c11890b98ffeeca891ea8"},
 	"metadata":   {"74051eaa028d8f3f4764d457de26cde3234787d93a7b20f99b107c610b385657"},

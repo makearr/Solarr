@@ -9,7 +9,7 @@ Every outbound call goes through `httpx`, one `Client` per provider on a shared 
 | Fresh | Items wanted and released in the last 48 hours or due within 7 days, RSS sync, the hunt's new-release share | `works.RefreshJob` and the artist refresh mark a work from `library.RefreshCandidate.Fresh`; RSS and the hunt mark their own context |
 | Background | Everything else; a request nobody marked | The default (`httpx.PriorityUnset`) |
 
-Each lane gets its weight over the sum of the weights of the lanes waiting (default 70/20/10, **Settings → Priority →
+Each lane gets its weight over the sum of the weights of the lanes waiting (default 70/20/10, **Settings → Network →
 Outbound requests**). A lane nobody waits in gives its part to the others, so a user hammering the interface cannot shut
 the other two out, and idle capacity is never held back. The same turns decide who gets the next rate token and the
 next concurrency slot (`lanes.go`, `gate.go`); within a lane the more urgent request goes first, then the oldest.

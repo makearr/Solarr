@@ -8,7 +8,7 @@ of it a beginner can use.
 ## Interface levels
 
 Every page of this documentation carries a level, and Solarr's own screens follow the same three steps
-(**Settings → User → Interface level**).
+(**account menu → User profile → Interface level**).
 
 | Level | In these docs | In the interface | Means |
 |---|---|---|---|

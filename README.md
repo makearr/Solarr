@@ -85,13 +85,12 @@ arrive. Afterwards the dashboard tells you what is still missing, such as an ind
 | [![Podcast](documentation/screenshots/podcast.png)](documentation/screenshots/podcast.png) **Podcasts**: shows and episodes with the feed's cover, description and dates | [![Dashboard](documentation/screenshots/dashboard.png)](documentation/screenshots/dashboard.png) **Dashboard**: recently added, every library at a glance, what needs attention |
 | [![Quality](documentation/screenshots/quality-settings.png)](documentation/screenshots/quality-settings.png) **Quality**: pick a target and you are done; profiles when you want more | [![Light theme](documentation/screenshots/tv-series-page-light.png)](documentation/screenshots/tv-series-page-light.png) **Themes**: Solarr blue by default, dark and light; Nord and more under *Appearance* |
 
-<sub>Screenshots are from a demo instance with silent and blank placeholder files, which is why every episode is the
-same tiny 720p file.</sub>
+<sub>Screenshots are from a demo instance: every title, name and picture in them is invented.</sub>
 
 ## Features
 
 - **Paired instances.** Two Solarr instances keep linked libraries in step and take missing files from each other ([how](documentation/federation.md)).
-- **Worker nodes.** Start the same image on the NAS or on a machine with a GPU and let it scan, probe, make previews and convert for your instance ([how](documentation/nodes.md)).
+- **Worker nodes.** Start the same image on the NAS or on a machine with a GPU and let it scan, probe, make previews and convert for your instance, its processor and graphics hardware each with a queue of their own ([how](documentation/nodes.md)).
 
 Each feature has its own page: what it does, why you would want it, and how it works underneath.
 The full list: [documentation/features](documentation/features/README.md).
@@ -203,11 +202,11 @@ four-way split, WAL mode, the priority writer queue), the quality model, the saf
 
 | | |
 |---|---|
-| Development started | 31 August 2026 (over three months ago, as of December 2026) |
-| Go | about 510,000 lines, of which about 170,000 are tests |
-| TypeScript (web interface) | about 88,000 lines |
-| Commits | over 3,700 |
-| Docker image | about 196 MB to download, 514 MB on disk (December 2026) |
+| Development started | 31 August 2026 (almost four months ago, as of December 2026) |
+| Go | about 637,000 lines, of which about 213,000 are tests |
+| TypeScript (web interface) | about 110,000 lines |
+| Commits | over 4,600 |
+| Docker image | about 199 MB to download, 514 MB on disk (December 2026) |
 
 **Want to support Solarr?** Gift a Claude subscription: the compute goes straight into the project, and it is the only
 fuel this thing runs on. Ask through a GitHub issue where to send it.

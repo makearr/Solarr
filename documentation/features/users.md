@@ -2,13 +2,13 @@
 
 > **Level: 🟢 Beginner.** The kids get the kids' library. You get the expert settings. Everybody is happy.
 
-<p align="center"><img src="../screenshots/interface-levels.png" alt="Settings, User: interface level, API keys, access and users" width="900"></p>
+<p align="center"><img src="../screenshots/interface-levels.png" alt="User profile: interface level and API keys" width="900"></p>
 
 ## Feature set
 
 - **Several accounts**, each with a role: administrator, user, or read only.
 - **Access per library:** no access, request, add, or manage. Requests wait for an administrator's approval
-  (Activity → Requests) unless the account may add directly.
+  (Review → Requests) unless the account may add directly.
 - **Hide items by tag** from an account, whatever its library access.
 - **Per-user preferences:** views, filters, favourites and interface level are remembered per account.
 - **Interface levels: normal, advanced, expert.** Each level shows more settings; normal hides everything you do not need

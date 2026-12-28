@@ -50,7 +50,7 @@ allows that. The target's encoder tune (animation, grain) reaches x265 and x264;
 
 ## Languages and tracks
 
-A library keeps the languages set in its row (Settings > Transcode > Libraries), else the target's, else those of its
+A library keeps the languages set in its row (Settings > Transcoding > Libraries), else the target's, else those of its
 language profile (sound only). Changing them judges its files again. A track whose title or flag says commentary, audio
 description, narration, isolated score or karaoke is never chosen while the film's own sound is there.
 

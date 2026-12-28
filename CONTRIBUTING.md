@@ -8,7 +8,7 @@ page is the long version.
 Solarr has been tested on one person's library, and yours is different.
 
 - **Bugs.** Open an [issue](https://github.com/makearr/Solarr/issues) with: the Solarr version (bottom right of the
-  web interface), what you did, what you expected, what happened, and the relevant lines from *Settings → Logs* (the
+  web interface), what you did, what you expected, what happened, and the relevant lines from *Status → Logs* (the
   messages, not the whole log; no keys or addresses). Screenshots of confusing screens are gold.
 - **Recognition problems.** A file matched to the wrong album, edition, series, episode, film or book, or not matched at
   all: give the file name and its folder, the embedded tags (`ffprobe -hide_banner -show_format <file>`), what Solarr

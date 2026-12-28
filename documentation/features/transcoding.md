@@ -2,7 +2,7 @@
 
 > **Level: 🟡 Advanced.** Shrink a library to its target quality while you sleep, and change your mind tomorrow.
 
-<p align="center"><img src="../screenshots/transcode.png" alt="Settings, Transcode: the switch, where each library's files stand, and the space saved" width="900"></p>
+<p align="center"><img src="../screenshots/transcode.png" alt="Transcoding: what is running, where each library's files stand, and the space saved" width="900"></p>
 
 ## Feature set
 
@@ -27,7 +27,8 @@
 ## Technical details
 
 - **Pipeline:** analyse (judge every file from stored probe facts, reading no disk) → dispatch → convert → check → replace.
-- **Lowest priority:** `nice 19`, `ionice` idle, three lanes (`cpu`, `gpu`, `audio`) with their own limits, and a smaller
+- **Lowest priority:** `nice 19`, `ionice` idle, four separate queues (CPU video, GPU video, audio, books), each with a limit of its own that follows the hardware until
+  you set it, and a smaller
   set of limits while the [player](player.md) converts.
 - **Graceful GPU fallback:** a GPU step that fails in the first 5 % hands the file to CPU decode, then to software.
 - **Checks:** streams, duration, size against the original and the target's range. Too large? Down the setup's ladder

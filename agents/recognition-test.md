@@ -123,7 +123,7 @@ Write `solarr-recognition-report-YYYY-MM-DD.md` in the person's current folder:
 ...
 
 ### Anything else
-Confusing screens, errors in Settings → Logs (copy the message, not the whole log), slowness.
+Confusing screens, errors in Status → Logs (copy the message, not the whole log), slowness.
 ```
 
 For a wrong or missing match, the most useful details are: the file name and its folder, embedded tags

@@ -9,7 +9,7 @@
 - **A scheduler you can see.** Every periodic task (scans, RSS sync, hunt, metadata refresh, artwork, backups, ...) is
   listed with its schedule, last run and next run; any of them can be **run now**, **paused** or resumed (or all at once).
 - **Running now** with time left and estimated load, and a **heatmap** of real run time per hour over the last week.
-- **Activity:** the download queue, history, requests, notifications and every job with its state.
+- **Downloads, History and Review:** the download queue; what happened, notifications and every job with its state; and requests with everything else that waits for a decision.
 - **Calendar** of what airs or releases, with a subscribable link (and a comic pull list).
 - **Statistics** per library: completeness, biggest items, formats, growth, and a **health** page that names what is wrong: unreadable files (with ffprobe's message),
   missing tools, failing tasks, stale backups.

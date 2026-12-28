@@ -8,7 +8,7 @@
 |---|---|
 | **Downloads** | What is downloading, and what is held waiting for room |
 | **History** | What was grabbed, imported or failed, and why |
-| **Activity → Notifications** (and the bell in the header) | What needs you: the warnings the dashboard shows, and the last week's failed downloads and imports |
+| **History → Notifications** (and the bell in the header) | What needs you: the warnings the dashboard shows, and the last week's failed downloads and imports |
 | **Library → Wanted** | **Missing**, and under **Cutoff Unmet** the complete albums whose files are below the library's quality. **Search all** looks for a strictly better release of each |
 | **Library → Statistics** | See [music.md](music.md#statistics-) and [tv.md](tv.md) |
 | **Calendar** | Month, week, a seven-day forecast, one day, an agenda and a year view of the releases of artists you follow and albums you have asked for. Green has it, blue is wanted and not out yet, red wanted and out |
@@ -50,7 +50,7 @@ when the library's root folders have no space above their reserve.
 Before a release goes to the client, its own file list is read from the NZB or torrent. One holding a program or
 script (`.exe`, `.scr`, `.lnk` and the like; books also allow `.js` and `.jar`), or one named lossless that holds only
 MP3 or other lossy music, is blocked and the next release is taken. This applies to your own grabs too; remove the
-entry under **Settings → Blocklists** to allow it. A magnet link lists no files and passes.
+entry under **Settings → Unwanted files** to allow it. A magnet link lists no files and passes.
 
 ## Tuning the search (🟡)
 

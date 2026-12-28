@@ -31,8 +31,8 @@ in the video's own shape, uncropped, JPEG. They live in `<config dir>/previews/<
 (`internal/platform/previewstore`), belong to the file (`media_object`), and are listed in `video_preview` with the algorithm
 version, so a hash bump makes them again. `GET /files/{id}/preview/{kind}` serves them to whoever may read the file. The web
 interface shows the frame in front of each file on a work's own page (each episode row of the Overview tab, the File box of
-a movie or scene, every row of the Files tab) and the sheet in look-alike duplicates, unless the person switched Settings >
-Web UI > Show thumbnails off. The library lists (grid, overview, table) show no previews. Gap: previews of a deleted file stay on disk.
+a movie or scene, every row of the Files tab) and the sheet in look-alike duplicates, unless the person switched
+Settings > Appearance > Show thumbnails off. The library lists (grid, overview, table) show no previews. Gap: previews of a deleted file stay on disk.
 
 The pass is a setting, `scan.video_phash` (default off), edited by an administrator under Review > Duplicates
 (`GET/PUT /settings/video-hashing`). Off, nothing new is hashed; hashes already stored still serve the finder, and the
