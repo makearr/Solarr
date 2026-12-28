@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+## 2026.12.4.2272 — 2026-12-28
+
 - **The web interface has been redesigned.** A new default look, **Solarr** in blue, dark and light. The Jellyfin, Arr and Paper colour schemes are gone: a browser that had one of them shows Solarr; Lidarr, Sonarr, Radarr and Nord stay.
 - **Upgrading** from 2026.12.3.2268 happens by itself at the first start: one small update of the settings database (0081), the others are unchanged. An older version cannot open the updated database, so keep a copy of `/config` if you may want to go back.
 - **Things moved.** Activity is now Downloads and History; Storage is Files, Review and Storage; Manage is split between Review, Files and Transcoding; Scheduler, Logs and Backups are under Status; Nodes has its own entry; Import lists, Rules and the transcoding settings are under Settings, and quality profiles are Settings > Quality. Web UI settings are Settings > Appearance. Old bookmarks open the new place.
