@@ -1,5 +1,6 @@
 import { t, vocabularyOf } from "@/lib/i18n";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -8,14 +9,16 @@ import type { components } from "@/api/schema";
 import { mediaTypeName } from "@/lib/mediaTypeIcon";
 import { invalidateWorkLists, useCategories, useLanguageProfiles, useQualityProfiles, useRootFolders } from "@/lib/resources";
 import { settingHelp, settingName } from "@/lib/settingWords";
+import { arrangeLibraries, moveTo, useSidebarPins } from "@/lib/sidebarLibraries";
 import { usePreference } from "@/lib/usePreference";
 import { useTier } from "@/lib/useTier";
 import { useMediaType, useMediaTypes, type MediaTypeInfo } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
+import { MediaTypeIcon } from "@/ui/MediaTypeIcon";
 import { RemoveButton } from "@/ui/RemoveButton";
 import { inputStyle, labelStyle } from "@/ui/form";
 
-import { Card } from "./SettingsCard";
+import { Card, Switch } from "./SettingsCard";
 import { AddLibraryForm } from "./NewLibrary";
 import { KindSelect } from "./LibraryKindSelect";
 import { LibrarySettingControl } from "./LibrarySettingControl";
@@ -77,6 +80,8 @@ export function Categories() {
     },
   });
 
+  const [pins, setPins] = useSidebarPins();
+  const [dragged, setDragged] = useState<number>();
   const [searchMessages, setSearchMessages] = useState<Record<number, string>>({});
   const search = useMutation({
     mutationFn: async (id: number) => {
@@ -96,7 +101,7 @@ export function Categories() {
   return (
     <>
     <Card title={t("categories.defaultLanguages")} help={t("categories.whatALibraryYou")}><DefaultLanguagesEditor /></Card>
-    <Card title={t("categories.everyLibrary")} help={t("categories.aLibraryHoldsOneOrMore")}>
+    <Card wide title={t("categories.everyLibrary")} help={t("categories.aLibraryHoldsOneOrMore")}>
       {categories.data && categories.data.length > 0 ? (
         <>
           <div className="flex justify-end gap-2">
@@ -107,12 +112,41 @@ export function Categories() {
               {t("categories.collapseAll")}
             </button>
           </div>
+          <div aria-hidden className={`hidden items-center gap-3 px-3 text-xs text-ink-muted md:flex`}>
+            <span className="w-4" />
+            <span className={columns}>
+              <span />
+              <span>{t("categories.column.library")}</span>
+              <span>{t("categories.column.holds")}</span>
+              <span>{t("categories.column.folder")}</span>
+              <span />
+            </span>
+            <span className="w-16">{t("categories.column.pinned")}</span>
+            <span className="w-20" />
+          </div>
           <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
-            {libraryGroups(categories.data).map((group) => {
+            {libraryGroups(categories.data).map((group, at, groups) => {
+              const heads = groups.map((other) => other.head.id);
+              const { shown, more } = arrangeLibraries(groups.map((other) => other.head), pins);
+              const pinned = shown.map((other) => other.id);
+              const unpinned = more.map((other) => other.id);
+              const kept = pinned.includes(group.head.id);
               const open = openLibraries.includes(group.head.id) || group.members.some((member) => member.id === editingId);
               const checks = (health.data ?? []).filter((check) => group.members.some((member) => check.id === `category_without_root_${member.id}`));
               return (
-                <li key={group.head.id}>
+                <li
+                  key={group.head.id}
+                  onDragOver={(event) => dragged !== undefined && event.preventDefault()}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    if (dragged !== undefined && dragged !== group.head.id) order.mutate(moveTo(heads, dragged, at));
+                    setDragged(undefined);
+                  }}
+                >
+                  <div className="flex items-center gap-3 px-3 hover:bg-canvas">
+                  <span draggable onDragStart={() => setDragged(group.head.id)} title={t("categories.dragToOrder")} className="cursor-grab text-ink-muted">
+                    <GripVertical aria-hidden className="size-4" />
+                  </span>
                   <LibraryHeader
                     group={group}
                     roots={roots.filter((root) => (root.categories ?? []).some((entry) => group.members.some((member) => member.id === entry.id)))}
@@ -120,6 +154,19 @@ export function Categories() {
                     open={open}
                     onToggle={() => setOpenLibraries(open ? openLibraries.filter((id) => id !== group.head.id) : [...openLibraries, group.head.id])}
                   />
+                  <span className="flex w-16 shrink-0">
+                    <Switch
+                      label={t("categories.pin", { name: group.head.name })}
+                      checked={kept}
+                      onChange={(keep) => setPins(keep
+                        ? { pinned: [...pinned, group.head.id], unpinned: unpinned.filter((id) => id !== group.head.id) }
+                        : { pinned: pinned.filter((id) => id !== group.head.id), unpinned: [...unpinned, group.head.id] })}
+                    />
+                  </span>
+                  <Link to="/library/$categoryId/config/folders" params={{ categoryId: String(group.head.id) }} className="w-20 shrink-0 text-right text-xs text-accent hover:underline">
+                    {t("categories.librarySettings")}
+                  </Link>
+                  </div>
                   {open && (
                     <ul className="flex flex-col divide-y divide-border-subtle border-t border-border-subtle">
                       {group.members.map((category) =>
@@ -180,6 +227,9 @@ export function Categories() {
   );
 }
 
+/** The library table's columns, shared by its heading and every row. */
+const columns = "grid min-w-0 flex-1 grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_0.75rem] items-center gap-3 md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,2fr)_0.75rem]";
+
 const collapseButton =
   "rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink focus-visible:outline-2 " +
   "focus-visible:outline-offset-2 focus-visible:outline-accent";
@@ -216,18 +266,23 @@ function LibraryHeader({
   const dot = severity === "error" ? "bg-danger" : severity === "warning" ? "bg-warn" : "bg-ok";
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
-    <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full min-w-0 items-center gap-3 px-3 py-2.5 text-left hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent">
-      <Chevron aria-hidden className="size-4 shrink-0 text-ink-muted" />
-      <span className="truncate text-sm font-medium">{group.head.name}</span>
-      <span className="flex shrink-0 gap-1">
-        {group.members.map((member) => (
-          <span key={member.id} className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">
-            {sectionLabel(mediaTypes.find((info) => info.key === member.media_type), member)}
-          </span>
-        ))}
+    <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center py-2.5 text-left focus-visible:outline-2 focus-visible:outline-accent">
+      <span className={columns}>
+        <Chevron aria-hidden className="size-4 text-ink-muted" />
+        <span className="flex min-w-0 items-center gap-2">
+          <MediaTypeIcon mediaType={group.head.media_type} aria-hidden className="size-4 shrink-0 text-accent" />
+          <span className="truncate text-sm font-medium">{group.head.name}</span>
+        </span>
+        <span className="flex min-w-0 flex-wrap gap-1">
+          {group.members.map((member) => (
+            <span key={member.id} className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">
+              {sectionLabel(mediaTypes.find((info) => info.key === member.media_type), member)}
+            </span>
+          ))}
+        </span>
+        <span className="min-w-0 truncate text-xs text-ink-muted max-md:hidden">{roots.length > 0 ? roots.map((root) => root.path).join(", ") : t("categories.noRoots")}</span>
+        <span role="img" aria-label={t(`categories.health.${severity}`)} title={t(`categories.health.${severity}`)} className={`size-2.5 rounded-full ${dot}`} />
       </span>
-      <span className="min-w-0 flex-1 truncate text-xs text-ink-muted">{roots.length > 0 ? roots.map((root) => root.path).join(", ") : t("categories.noRoots")}</span>
-      <span role="img" aria-label={t(`categories.health.${severity}`)} title={t(`categories.health.${severity}`)} className={`size-2.5 shrink-0 rounded-full ${dot}`} />
     </button>
   );
 }
