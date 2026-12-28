@@ -248,7 +248,8 @@
   --glow: 16%;
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  /* Not hidden: that still scrolls when something is focused, and the glow reaches past the edges. */
+  overflow: clip;
 }
 :root:not(.dark) .backdrop {
   --glow: 8%;
