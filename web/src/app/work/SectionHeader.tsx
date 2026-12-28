@@ -7,8 +7,8 @@ export function SectionHeader({ embedded, ...header }: ComponentProps<typeof Pag
   if (!embedded) return <PageHeader {...header} />;
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-medium">{header.title}</h2>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {header.title && <h2 className="mr-auto text-base font-medium">{header.title}</h2>}
         {header.actions}
       </div>
       {header.facts}

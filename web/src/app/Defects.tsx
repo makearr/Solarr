@@ -74,7 +74,7 @@ export function DefectsBody({ categoryId, embedded = false }: { categoryId?: str
   const virtualizer = useVirtualizer({ count: rows.length, getScrollElement: () => scrollRef.current, estimateSize: () => ROW_HEIGHT, overscan: 8 });
   const toggle = (id: number) => setChosen((current) => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; });
   return (
-    <div className={embedded ? "flex flex-col gap-3 p-3" : "mx-auto flex max-w-5xl flex-col gap-3 p-6"}>
+    <div className={embedded ? "flex flex-col gap-3 p-3" : "flex flex-col gap-3 p-6"}>
       {embedded ? <p className="text-xs text-ink-muted">{t("defects.intro")}</p> : <PageHeader title={t("defects.title", { library: library?.name ?? "" })} subtitle={t("defects.intro")} />}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="tabular-nums text-ink-muted">{t("defects.count", { count: total })}</span>

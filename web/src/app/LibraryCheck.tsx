@@ -31,7 +31,7 @@ export function LibraryCheckAll() {
   const label = useLibraryLabel();
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
+      <div className="flex flex-col gap-4 p-6">
         <PageHeader title={t("pageTitle.belongsElsewhere")} />
         {categories.data?.filter((category) => category.library_id == null).map((category) => (
           <section key={category.id} className="rounded-lg border border-border-subtle bg-surface p-2">
@@ -105,7 +105,7 @@ export function LibraryCheckBody({ id }: { id: number }) {
   const waiting = check.data.checked_at === undefined;
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-2 p-4">
+    <div className="flex flex-col gap-2 p-4">
       <p className="text-xs text-ink-muted">
         {waiting
           ? t("libraryCheck.firstCheck")

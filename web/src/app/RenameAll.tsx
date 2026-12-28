@@ -16,7 +16,7 @@ export function RenameAll() {
   const [previews, setPreviews] = useState(0);
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
+      <div className="flex flex-col gap-4 p-6">
         <div className="flex flex-wrap items-center gap-3">
           <PageHeader title={t("pageTitle.renameFiles")} />
           <Button className="ml-auto" onClick={() => setPreviews(previews + 1)}>

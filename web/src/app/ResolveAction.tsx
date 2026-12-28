@@ -10,7 +10,7 @@ import { invalidateWorkLists } from "@/lib/resources";
  *  (internal/media/music.ErrUnsupportedProvider) -- other strategies (hash,
  *  fingerprint) do not carry a provider id the resolve action can look a
  *  title up from. */
-export function ResolveAction({ file }: { file: components["schemas"]["UnidentifiedFile"] }) {
+export function ResolveAction({ file, label = t("similarVideos.confirm") }: { file: components["schemas"]["UnidentifiedFile"]; label?: string }) {
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const resolve = useMutation({
@@ -40,7 +40,7 @@ export function ResolveAction({ file }: { file: components["schemas"]["Unidentif
                    hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2
                    focus-visible:outline-accent"
       >
-        {t("similarVideos.confirm")}
+        {label}
       </button>
     );
   }

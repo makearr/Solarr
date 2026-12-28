@@ -14,9 +14,10 @@ type FilesCountFigures struct {
 	Unidentified, Duplicates, Defective, BelongsElsewhere *int64
 }
 
-// FilesCounters reads the check figures the counter sweep keeps, summed over the libraries.
+// FilesCounters keeps the check figures: the sweep writes them, and a scan made for a page renews the duplicate one.
 type FilesCounters interface {
 	FilesCounts(ctx context.Context, categoryIDs []int64) (FilesCountFigures, error)
+	RecordDuplicates(ctx context.Context, categoryID int64, groups int) error
 }
 
 // GetFilesCounts answers the check figures of the libraries the caller can read, or of one library with its media types.

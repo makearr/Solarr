@@ -11,6 +11,13 @@ import (
 // FilesCounts answers the Manage > Files tab figures from the counters, summed over libraries; none is a live count.
 type FilesCounts struct {
 	Counters library.Counters
+	Records  library.CategoryCounters
+}
+
+// RecordDuplicates renews one category's duplicate figure after a scan, so it does not wait for the sweep.
+func (f FilesCounts) RecordDuplicates(ctx context.Context, categoryID int64, groups int) error {
+	_, err := f.Records.Record(ctx, categoryID, map[string]int64{library.MetricFilesDuplicates: int64(min(groups, library.DuplicateCountLimit))})
+	return err
 }
 
 func (f FilesCounts) FilesCounts(ctx context.Context, categoryIDs []int64) (apiserver.FilesCountFigures, error) {

@@ -27,12 +27,16 @@ type View = "missing" | "cutoff";
 
 /** Sonarr's Wanted for a type wanted part by part: Missing (monitored, out, no file) and Cutoff unmet (files below the
  *  library's target or cutoff). A search covers the part's whole group, so a pack can fill several rows at once. */
-export function PartWanted({ info, libraryId, all = false, view: fixed, embedded = false }: {
+export function PartWanted({ info, libraryId, all = false, view: fixed, embedded = false, titled = false, whole = false }: {
   info: MediaTypeInfo | undefined;
   libraryId?: string;
   all?: boolean;
   /** The list this is, where the page around it decides; without it the reader switches. */
   view?: View;
+  /** The section names itself, where the page shows more than one. */
+  titled?: boolean;
+  /** The library named holds several media types and all of them are listed. */
+  whole?: boolean;
   /** A section of a longer page: its own heading. */
   embedded?: boolean;
 }) {
@@ -54,10 +58,10 @@ export function PartWanted({ info, libraryId, all = false, view: fixed, embedded
   const [notes, setNotes] = useState<Record<string, string>>({});
 
   const pages = useInfiniteQuery({
-    queryKey: ["wanted", "parts", categoryId ?? "all", view, filter, oldest],
+    queryKey: ["wanted", "parts", categoryId ?? "all", whole, view, filter, oldest],
     initialPageParam: "",
     queryFn: ({ pageParam }) => ok(api.GET("/wanted/parts", {
-      params: { query: { category_id: categoryId ? Number(categoryId) : undefined, limit: 100, view, ...(filter ? { q: filter } : {}), ...(oldest ? { sort: "oldest" as const } : {}), ...(pageParam ? { cursor: pageParam } : {}) } },
+      params: { query: { category_id: categoryId ? Number(categoryId) : undefined, whole_library: whole || undefined, limit: 100, view, ...(filter ? { q: filter } : {}), ...(oldest ? { sort: "oldest" as const } : {}), ...(pageParam ? { cursor: pageParam } : {}) } },
     })),
     getNextPageParam: (last) => last.next_cursor || undefined,
   });
@@ -115,7 +119,7 @@ export function PartWanted({ info, libraryId, all = false, view: fixed, embedded
     <section className={`flex flex-col gap-3 p-4 ${embedded ? "border-b border-border-subtle" : ""}`}>
       <SectionHeader
         embedded={embedded}
-        title={embedded ? (view === "missing" ? t("nav.missing") : t("nav.upgrades")) : t("workIndex.status.wanted")}
+        title={embedded ? (titled ? (view === "missing" ? t("nav.missing") : t("nav.upgrades")) : undefined) : t("workIndex.status.wanted")}
         facts={
       <div className="flex flex-wrap items-center gap-2">
         {fixed === undefined && (["missing", "cutoff"] as const).map((key) => (

@@ -122,7 +122,7 @@ function ImportSwitches() {
 /** Videos held more than once across every library; administrators only. One library's are under its own Files. */
 export function VideoDuplicates() {
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
+    <div className="flex flex-col gap-4 p-6">
       <header className="flex flex-col gap-1">
         <PageHeader title={t("files.tab.duplicates")} />
         <p className="text-sm text-ink-muted">

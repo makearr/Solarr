@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 
 import { api, ok } from "@/api/client";
 import { t } from "@/lib/i18n";
-import { useLibraries } from "@/lib/resources";
+import { useLibraryTree } from "@/lib/resources";
 import { chipStyle } from "@/ui/ChipLinks";
 import { EmptyState } from "@/ui/EmptyState";
 import { ReadFailed } from "@/ui/Failed";
@@ -21,16 +21,18 @@ const keyOf = (want: { language: string; forced: boolean }) => (want.forced ? `$
 
 /** The videos lacking a wanted subtitle, across libraries, narrowed by language and library in the address. */
 export function SubtitlesWanted() {
-  const search = useSearch({ strict: false }) as { library?: string; language?: string };
+  const raw = useSearch({ strict: false }) as { library?: string | number; language?: string };
+  // A number in a typed address arrives as a number.
+  const search = { ...raw, library: raw.library === undefined ? undefined : String(raw.library) };
   const navigate = useNavigate();
-  const libraries = useLibraries().data ?? [];
+  const libraries = (useLibraryTree().data ?? []).map((library) => ({ ...library, missing: [library, ...(library.members ?? [])].flatMap((member) => member.subtitles_missing ?? []) }));
   const set = (next: { library?: string | undefined; language?: string | undefined }) =>
     void navigate({ to: ".", search: (held: Record<string, unknown>) => ({ ...held, ...next }), replace: true });
-  const lacking = libraries.filter((library) => (library.subtitles_missing ?? []).length > 0);
+  const lacking = libraries.filter((library) => library.missing.length > 0);
   const languages = new Map<string, { label: string; count: number }>();
   for (const library of lacking) {
     if (search.library && String(library.id) !== search.library) continue;
-    for (const row of library.subtitles_missing ?? []) {
+    for (const row of library.missing) {
       const key = keyOf(row);
       const label = row.forced ? t("subtitleSettings.forcedWord", { language: row.language }) : row.language;
       languages.set(key, { label, count: (languages.get(key)?.count ?? 0) + row.count });

@@ -19,6 +19,7 @@ import { Copy } from "lucide-react";
 import { EmptyState } from "@/ui/EmptyState";
 import { formatBytes, formatPlaytime } from "@/lib/format";
 import { Failed } from "@/ui/Failed";
+import { useFreshDuplicateFigure } from "./useFreshDuplicateFigure";
 
 const skipReasons: Record<string, string> = {
   missing: "not found on disk",
@@ -296,9 +297,10 @@ export function DuplicatesBody({ categoryId, embedded = false }: { categoryId?: 
     },
   );
   const data = report.pages?.[0];
+  useFreshDuplicateFigure(data?.checking ? undefined : data?.checked_at);
   const groups = report.pages?.flatMap((page) => page.groups) ?? [];
   return (
-    <div className={embedded ? "flex flex-col gap-4 p-3" : "mx-auto flex max-w-4xl flex-col gap-4 p-6"}>
+    <div className={embedded ? "flex flex-col gap-4 p-3" : "flex flex-col gap-4 p-6"}>
       <header className="flex flex-col gap-1">
         {!embedded && <PageHeader title={t("files.tab.duplicates")} />}
         <p className="text-sm text-ink-muted">

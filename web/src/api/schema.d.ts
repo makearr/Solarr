@@ -7151,7 +7151,7 @@ export interface paths {
     "/subtitles/missing": {
         parameters: {
             query?: {
-                /** @description One library; every library the caller may read when absent. */
+                /** @description One library with its media types; every library the caller may read when absent. */
                 category_id?: number;
                 /** @description One wanted subtitle as the counters name it, "en" or "en.forced"; any when absent. */
                 language?: string;
@@ -26805,6 +26805,8 @@ export interface operations {
         parameters: {
             query?: {
                 category_id?: number;
+                /** @description With category_id, every media type of that library which is wanted by part. */
+                whole_library?: boolean;
                 view?: "missing" | "cutoff";
                 /** @description Only parts whose work or own title holds this text, case ignored. */
                 q?: string;
@@ -31671,7 +31673,7 @@ export interface operations {
     listSubtitlesMissing: {
         parameters: {
             query?: {
-                /** @description One library; every library the caller may read when absent. */
+                /** @description One library with its media types; every library the caller may read when absent. */
                 category_id?: number;
                 /** @description One wanted subtitle as the counters name it, "en" or "en.forced"; any when absent. */
                 language?: string;

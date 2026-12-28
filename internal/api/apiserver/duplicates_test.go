@@ -76,6 +76,10 @@ func TestCategoryDuplicates_RecommendsOneCopyAndCountsWhatTheOthersFree(t *testi
 		body.Groups[0].Copies[1].Paths[0] != "/media/music/B/01.mp3" || body.Groups[0].KeepReason == "" {
 		t.Errorf("report = %+v, want the flac kept, the mp3 (100 bytes) reclaimable, full paths", body)
 	}
+	// The figure tabs and badges show is the count of the list just read, without waiting for the sweep.
+	if groups, recorded := fixture.filesCounters.duplicatesOf(category.ID); !recorded || groups != 1 {
+		t.Errorf("recorded figure = %d (%v), want 1", groups, recorded)
+	}
 }
 
 func TestCategoryDuplicates_ALibraryTheCallerCannotReadIs404(t *testing.T) {

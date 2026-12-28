@@ -50,7 +50,7 @@ function PerLibrary({ render }: { render: (categoryId: string) => ReactNode }) {
   const { category_id: selected } = useSearch({ strict: false }) as { category_id?: string | number };
   const heads = categories.data?.filter((category) => category.library_id == null && (selected === undefined || String(category.id) === String(selected))) ?? [];
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-3 p-6">
+    <div className="flex flex-col gap-3 p-6">
       {heads.map((category) => (
         <LibrarySection key={category.id} category={category} startOpen={selected !== undefined}>
           {render(String(category.id))}
@@ -81,7 +81,7 @@ export function FilesDuplicates() {
   return (
     <>
       {selected === undefined && (
-        <div className="mx-auto max-w-5xl px-6 pt-6">
+        <div className="px-6 pt-6">
           <SimilarVideos scope="everywhere" />
         </div>
       )}

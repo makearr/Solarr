@@ -3,6 +3,7 @@ package apiserver
 import (
 	"cmp"
 	"context"
+	"log/slog"
 	"net/http"
 	"path"
 	"slices"
@@ -129,7 +130,18 @@ func (s *Server) readDuplicates(ctx context.Context, id int64) (duplicateReport,
 			report.Total, report.Pending = total, pending
 		}
 	}
+	s.recordDuplicates(ctx, id, len(groups))
 	return report, nil
+}
+
+// recordDuplicates keeps the figure tabs and badges show in step with the list just read; best effort.
+func (s *Server) recordDuplicates(ctx context.Context, id int64, groups int) {
+	if s.filesCounters == nil {
+		return
+	}
+	if err := s.filesCounters.RecordDuplicates(ctx, id, groups); err != nil {
+		s.logger.WarnContext(ctx, "record duplicate figure", slog.Int64("category", id), slog.Any("error", err))
+	}
 }
 
 // withoutResolved drops the groups holding a copy a resolution acted on, so they leave the cached report at once.
@@ -279,6 +291,9 @@ func (s *Server) ResolveCategoryDuplicates(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	s.duplicateScans.Edit(func(report *duplicateReport) { withoutResolved(report, keepID, drops) })
+	if answer := s.duplicateScans.Get(id, false); answer.Has {
+		s.recordDuplicates(r.Context(), id, len(answer.Value.Groups))
+	}
 	problems := outcome.Problems
 	if problems == nil {
 		problems = []string{}

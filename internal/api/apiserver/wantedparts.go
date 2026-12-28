@@ -3,6 +3,7 @@ package apiserver
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -45,6 +46,14 @@ func (s *Server) routeListWantedParts(w http.ResponseWriter, r *http.Request) {
 		}
 		params.CategoryId = &categoryID
 	}
+	if raw := query.Get("whole_library"); raw != "" {
+		whole, err := strconv.ParseBool(raw)
+		if err != nil {
+			s.badRequest(w, "whole_library must be true or false")
+			return
+		}
+		params.WholeLibrary = &whole
+	}
 	if raw := query.Get("cursor"); raw != "" {
 		params.Cursor = &raw
 	}
@@ -77,7 +86,7 @@ func (s *Server) ListWantedParts(w http.ResponseWriter, r *http.Request, params 
 		writeError(w, s.logger, err)
 		return
 	}
-	categories, err := s.wantedPartCategories(access, params.CategoryId)
+	categories, err := s.wantedPartCategories(access, params.CategoryId, derefOr(params.WholeLibrary, false))
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -176,8 +185,8 @@ func wantedPartView(row WantedPartRow) gen.WantedPart {
 }
 
 // wantedPartCategories is the named library, or every readable one whose type is wanted by part.
-func (s *Server) wantedPartCategories(access authz.Access, named *int64) ([]settings.Category, error) {
-	if named != nil {
+func (s *Server) wantedPartCategories(access authz.Access, named *int64, whole bool) ([]settings.Category, error) {
+	if named != nil && !whole {
 		category, err := access.Category(*named, settings.PermissionRead)
 		if err != nil {
 			return nil, err
@@ -185,7 +194,17 @@ func (s *Server) wantedPartCategories(access authz.Access, named *int64) ([]sett
 		return []settings.Category{category}, nil
 	}
 	var categories []settings.Category
+	var library []int64
+	if named != nil {
+		var err error
+		if _, library, err = s.libraryVisibility(access, named, true, settings.PermissionRead); err != nil {
+			return nil, err
+		}
+	}
 	for _, category := range access.Categories(settings.PermissionRead) {
+		if named != nil && !slices.Contains(library, category.ID) {
+			continue
+		}
 		if info, known := s.mediaTypeInfo(category.MediaType); known && info.WantedGrain == "part" {
 			categories = append(categories, category)
 		}

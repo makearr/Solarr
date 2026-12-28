@@ -1022,7 +1022,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			Service: p.importListService(), Forgetter: library.NewImportLists(p.library), Queue: p.queue,
 		},
 		LibrarySuggester:   p.suggester(),
-		FilesCounters:      storage.FilesCounts{Counters: library.NewCounters(p.library)},
+		FilesCounters:      storage.FilesCounts{Counters: library.NewCounters(p.library), Records: library.NewCategoryCounters(p.library, clock.NewSystem())},
 		ArrSync:            p.arrSync(),
 		MediaServerClients: p.mediaServerClients, AfterMediaServerDelete: p.forgetMediaServer,
 		WatchState: workcatalog.WatchState{Store: library.NewPlayback(p.library)}, SyncMediaServerPlayback: func(ctx context.Context, id int64) error { return p.syncMediaServerPlayback(ctx, id, true) },

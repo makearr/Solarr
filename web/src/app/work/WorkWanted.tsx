@@ -55,12 +55,16 @@ const GRID = "flex flex-wrap items-center gap-3 px-3 md:grid md:grid-cols-[1fr_1
 
 /** Lidarr's Wanted for a type wanted work by work: sortable by header, paged, searched one work, one page or the
  *  whole library at a time. Search sends the best release; the list icon lets a person choose it. */
-export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded = false }: {
+export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded = false, titled = false, whole = false }: {
   info: MediaTypeInfo | undefined;
   libraryId?: string;
   all?: boolean;
   /** The list this is, where the page around it decides; without it the reader switches. */
   view?: "missing" | "cutoff";
+  /** The section names itself, where the page shows more than one. */
+  titled?: boolean;
+  /** The library named holds several media types and all of them are listed. */
+  whole?: boolean;
   /** A section of a longer page: its own heading, and the page scrolls. */
   embedded?: boolean;
 }) {
@@ -94,7 +98,7 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
 
   // Cursor paging (never OFFSET): the cursor that opened each page seen so far.
   // Kept per view, so the first fetch after a sort or view change already starts over rather than sending the old cursor.
-  const pagingKey = [categoryId, sort, dir, size, view, cause].join("|");
+  const pagingKey = [categoryId, whole, sort, dir, size, view, cause].join("|");
   const [paging, setPaging] = useState<{ key: string; cursors: (string | undefined)[] }>({ key: pagingKey, cursors: [undefined] });
   const cursors = paging.key === pagingKey ? paging.cursors : [undefined];
   const setCursors = (next: (held: (string | undefined)[]) => (string | undefined)[]) =>
@@ -102,13 +106,14 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
   const page = cursors.length - 1;
 
   const works = useQuery({
-    queryKey: ["wanted", categoryId, view, sort, dir, size, cause, cursors[page]],
+    queryKey: ["wanted", categoryId, whole, view, sort, dir, size, cause, cursors[page]],
     queryFn: () => ok(api.GET("/works", {
       params: {
         query: {
           cursor: cursors[page], limit: size, sort, dir,
           wanted: view === "missing", cutoff_unmet: view === "cutoff", cause,
           category_id: categoryId ? Number(categoryId) : undefined,
+          whole_library: whole || undefined,
         },
       },
     })),
@@ -118,13 +123,15 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
   const libraries = useLibraries();
   const total = cause
     ? causeTotals(causes.data?.items ?? []).find((entry) => entry.cause === cause)?.works
-    : view === "missing" ? libraries.data?.find((library) => String(library.id) === categoryId)?.wanted : undefined;
+    : view === "missing" && !whole ? libraries.data?.find((library) => String(library.id) === categoryId)?.wanted : undefined;
   const pages = total === undefined ? undefined : Math.max(1, Math.ceil(total / size));
 
   const canAdd = useCanAdd((library) => all || String(library.id) === categoryId);
   const searchable = canAdd;
   // A search of the page or of everything is one library's; across libraries each row searches itself.
-  const searchesLibrary = searchable && !all;
+  const searchesLibrary = searchable && !all && !whole;
+  // A work of a mixed library opens on its own page, not under the first member.
+  const linked = whole ? undefined : categoryId;
 
   const setView = (next: {
     sort?: Sort; dir?: "asc" | "desc"; size?: number; view?: "missing" | "cutoff"; layout?: IndexView; cause?: Cause;
@@ -163,7 +170,7 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
       <div className="shrink-0 border-b border-border-subtle px-4 py-2">
       <SectionHeader
         embedded={embedded}
-        title={embedded ? (view === "missing" ? t("nav.missing") : t("nav.upgrades")) : t("workIndex.status.wanted")}
+        title={embedded ? (titled ? (view === "missing" ? t("nav.missing") : t("nav.upgrades")) : undefined) : t("workIndex.status.wanted")}
         subtitle={view === "missing"
             ? t("workWanted.monitoredAndNotYetComplete")
             : t("workWanted.completeButAFile")}
@@ -222,7 +229,7 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
       />
       </div>
 
-      {view === "missing" && <WantedCauses categoryId={categoryId} selected={cause} onSelect={(next) => setView({ cause: next })} />}
+      {view === "missing" && !whole && <WantedCauses categoryId={categoryId} selected={cause} onSelect={(next) => setView({ cause: next })} />}
 
       {layout !== "list" && (
         <div className={embedded ? undefined : "min-h-0 flex-1 overflow-y-auto"}>
@@ -232,9 +239,9 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
             <EmptyState icon={<Search aria-hidden className="size-6" />} title={t("workWanted.nothingWanted", { work: words.work ?? "" })} />
           )}
           {layout === "poster" ? (
-            <PosterWall entries={items.map((work) => workEntry(work, categoryId, info, kind))} options={posterOptions} />
+            <PosterWall entries={items.map((work) => workEntry(work, linked, info, kind))} options={posterOptions} />
           ) : (
-            <OverviewRows entries={items.map((work) => workEntry(work, categoryId, info, kind))} />
+            <OverviewRows entries={items.map((work) => workEntry(work, linked, info, kind))} />
           )}
         </div>
       )}
@@ -266,7 +273,7 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
         {items.map((work) => (
           <div key={work.id} role="row" className={`${GRID} border-b border-border-subtle py-1.5 text-sm`}>
             <span className="truncate max-md:basis-full max-md:text-xs max-md:text-ink-muted">{work.artist ?? ""}</span>
-            <Link {...workEntry(work, categoryId, info, kind).link} className="truncate hover:underline max-md:min-w-0 max-md:flex-1">
+            <Link {...workEntry(work, linked, info, kind).link} className="truncate hover:underline max-md:min-w-0 max-md:flex-1">
               {work.title}
               {work.catalogue_only && <span className="ml-2"><CatalogueBadge /></span>}
             </Link>

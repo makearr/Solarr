@@ -242,6 +242,9 @@ const (
 	MetricFilesBelongsElsewhere = "files_belongs_elsewhere"
 )
 
+// DuplicateCountLimit bounds the groups a library's duplicate figure counts.
+const DuplicateCountLimit = 500
+
 // Record stores figures only a caller with settings.db rules can work out (the duplicate and misplaced counts) in a category's scope.
 func (c CategoryCounters) Record(ctx context.Context, categoryID int64, figures map[string]int64) ([]Correction, error) {
 	return c.writeScope(ctx, librarydb.New(c.store.Read()), c.clock.Now().Unix(), fmt.Sprintf("category:%d", categoryID), figures)

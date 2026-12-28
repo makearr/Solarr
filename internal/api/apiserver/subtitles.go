@@ -248,17 +248,18 @@ func subtitleCursor(text string) (categoryID, afterID int64, ok bool) {
 	return categoryID, afterID, found && firstErr == nil && secondErr == nil
 }
 
-// subtitleLibraries are the video libraries a listing covers, by id: the named one, else every one the caller may read.
+// subtitleLibraries are the video libraries a listing covers, by id: the named library with its media types, else every one the caller may read.
 func (s *Server) subtitleLibraries(access authz.Access, named *int64) ([]int64, error) {
+	var library []int64
 	if named != nil {
-		if _, err := access.Category(*named, settings.PermissionRead); err != nil {
+		var err error
+		if _, library, err = s.libraryVisibility(access, named, true, settings.PermissionRead); err != nil {
 			return nil, err
 		}
-		return []int64{*named}, nil
 	}
 	var ids []int64
 	for _, category := range access.Categories(settings.PermissionRead) {
-		if s.subtitles.VideoLibrary(category.MediaType) {
+		if (named == nil || slices.Contains(library, category.ID)) && s.subtitles.VideoLibrary(category.MediaType) {
 			ids = append(ids, category.ID)
 		}
 	}

@@ -4,6 +4,7 @@ import { CheckCircle2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { api, ok } from "@/api/client";
+import type { components } from "@/api/schema";
 import { t, type MessageKey } from "@/lib/i18n";
 import { invalidateWorkLists, useCategories } from "@/lib/resources";
 import { Button } from "@/ui/Button";
@@ -13,9 +14,12 @@ import { EmptyState } from "@/ui/EmptyState";
 import { describeBest } from "./describeBest";
 import { useReviewCounts } from "./navBadges";
 import { ResolveAction } from "./ResolveAction";
+import { useFreshDuplicateFigure } from "./useFreshDuplicateFigure";
 import { useViewer } from "./useViewer";
 
 const SHOWN = 5;
+
+type Finding = components["schemas"]["Finding"];
 
 /** Everything that waits for a decision: the kinds one below another, each its count, first rows and the way to all of them. */
 export function ReviewAll() {
@@ -35,8 +39,10 @@ export function ReviewAll() {
     queries: heads.map((category) => ({
       queryKey: ["duplicates", "first", category.id],
       queryFn: () => ok(api.GET("/categories/{id}/duplicates", { params: { path: { id: category.id }, query: { limit: SHOWN } } })),
+      refetchInterval: (query: { state: { data?: { checking: boolean } } }) => (query.state.data?.checking ? 4000 : false),
     })),
   });
+  useFreshDuplicateFigure(duplicates.map((report) => report.data?.checked_at).join("|"));
   const checks = useQueries({
     queries: heads.map((category) => ({
       queryKey: ["library-check", category.id],
@@ -50,7 +56,7 @@ export function ReviewAll() {
   const findings = useQuery({
     queryKey: ["findings", "first", categoryId ?? "all"],
     enabled: viewer.administrator,
-    queryFn: () => ok(api.GET("/library/findings", { params: { query: { category_id: categoryId, state: "open", limit: SHOWN } } })),
+    queryFn: () => ok(api.GET("/library/findings", { params: { query: { category_id: categoryId, state: "open", limit: 100 } } })),
   });
   const requests = useQuery({
     queryKey: ["requests", "first"],
@@ -79,7 +85,7 @@ export function ReviewAll() {
     },
   });
   const dismiss = useMutation({
-    mutationFn: (id: number) => ok(api.POST("/library/findings/dismiss", { body: { ids: [id] } })),
+    mutationFn: (ids: number[]) => ok(api.POST("/library/findings/dismiss", { body: { ids } })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["findings"] }),
   });
   const approve = useMutation({
@@ -101,7 +107,9 @@ export function ReviewAll() {
           <>
             <Link to="/review/unidentified/$mediaObjectId" params={{ mediaObjectId: String(file.media_object_id) }} className={link}>{file.rel_path}</Link>
             <span className={`${note} max-w-80 truncate max-md:hidden`}>{describeBest(file)}</span>
-            <ResolveAction file={file} />
+            {isSure(file) ? <ResolveAction file={file} label={t("reviewAll.accept")} /> : (
+              <Link to="/review/unidentified/$mediaObjectId" params={{ mediaObjectId: String(file.media_object_id) }} className={action}>{t("reviewAll.choose")}</Link>
+            )}
           </>
         ),
       })),
@@ -150,16 +158,24 @@ export function ReviewAll() {
     },
     {
       path: "/review/problems", title: t("nav.problems"),
-      rows: (findings.data?.items ?? []).map((finding) => ({
-        key: String(finding.id),
-        body: (
-          <>
-            <span className="min-w-0 flex-1 truncate font-medium" title={finding.path}>{finding.path}</span>
-            <span className={note}>{t(`finding.${finding.check}.label` as MessageKey)}</span>
-            <Button disabled={dismiss.isPending} onClick={() => dismiss.mutate(finding.id)}>{t("reviewAll.dismiss")}</Button>
-          </>
-        ),
-      })),
+      rows: byFile(findings.data?.items ?? []).slice(0, SHOWN).map((problems) => {
+        const first = problems[0]!;
+        return {
+          key: String(first.id),
+          body: (
+            <>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium" title={first.path}>{first.path}</span>
+                <span className="block truncate text-xs text-ink-muted">{problems.map((finding) => t(`finding.${finding.check}.label` as MessageKey)).join(", ")}</span>
+              </span>
+              {first.work_id !== undefined
+                ? <Link to="/works/$id" params={{ id: String(first.work_id) }} className={action}>{t("reviewAll.details")}</Link>
+                : <Link to="/review/problems" search={{ category_id: selected } as never} className={action}>{t("reviewAll.details")}</Link>}
+              <Button disabled={dismiss.isPending} onClick={() => dismiss.mutate(problems.map((finding) => finding.id))}>{t("reviewAll.dismiss")}</Button>
+            </>
+          ),
+        };
+      }),
     },
     {
       path: "/review/requests", title: t("sections.requests"),
@@ -214,6 +230,22 @@ export function ReviewAll() {
       )}
     </div>
   );
+}
+
+/** A candidate the app can confirm itself and is confident of. */
+function isSure(file: components["schemas"]["UnidentifiedFile"]): boolean {
+  const best = file.candidates[0];
+  return best?.provider === "musicbrainz:release-group" && best.external_id !== undefined && best.confidence >= 0.9;
+}
+
+/** Problems of one file together, in the order the files first appear. */
+function byFile(findings: readonly Finding[]): Finding[][] {
+  const files = new Map<string, Finding[]>();
+  for (const finding of findings) {
+    const key = finding.media_object_id !== undefined ? String(finding.media_object_id) : finding.path;
+    files.set(key, [...(files.get(key) ?? []), finding]);
+  }
+  return [...files.values()];
 }
 
 interface Section {

@@ -247,7 +247,7 @@ function Duplicates() {
   const group = report.data?.groups[0];
   return (
     <Card icon={Copy} title={t("dashboard.w.duplicates")} to="/review/duplicates">
-      <Status query={total} empty={total.data && !total.data.duplicates ? t("dashboard.noDuplicates") : undefined} />
+      <Status query={total} empty={total.data && !total.data.duplicates ? t(total.data.duplicates === undefined ? "dashboard.notCounted" : "dashboard.noDuplicates") : undefined} />
       {group && first && (
         <div className="flex flex-col gap-1">
           <span className="truncate font-medium">{group.title}</span>

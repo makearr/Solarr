@@ -24,9 +24,6 @@ var ruleFiguresDefinition = jobs.Definition{
 	Name: "Checking libraries", Type: ruleFiguresJobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 2, Task: "library_checks",
 }
 
-// duplicateCountLimit bounds the groups one library's duplicate figure reads.
-const duplicateCountLimit = 500
-
 // ruleFiguresJob counts each library's duplicate tracks and the works that belong in another library, for the Manage >
 // Files tabs. It reads every library's files, so it runs on its own schedule and never from an event; a library one fails
 // on keeps its last figure.
@@ -53,7 +50,7 @@ func (j ruleFiguresJob) Run(ctx context.Context, _ jobs.Job) error {
 		}
 		started := j.clock.Now()
 		figures := map[string]int64{}
-		if groups, err := j.duplicates.Duplicates(ctx, category.ID, roots[category.ID], duplicateCountLimit); err != nil {
+		if groups, err := j.duplicates.Duplicates(ctx, category.ID, roots[category.ID], library.DuplicateCountLimit); err != nil {
 			j.logger.Warn("count duplicate tracks", slog.Int64("category", category.ID), slog.Any("error", err))
 		} else {
 			figures[library.MetricFilesDuplicates] = int64(len(groups))

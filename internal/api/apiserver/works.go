@@ -214,8 +214,8 @@ func (s *Server) ListWorks(w http.ResponseWriter, r *http.Request, params gen.Li
 		return
 	}
 
-	if params.CategoryId == nil && (derefOr(params.Wanted, false) || derefOr(params.CutoffUnmet, false)) {
-		// Wanted across libraries lists works only where the type is wanted by work; the rest is /wanted/parts.
+	if (params.CategoryId == nil || derefOr(params.WholeLibrary, false)) && (derefOr(params.Wanted, false) || derefOr(params.CutoffUnmet, false)) {
+		// Wanted across libraries or a whole mixed one lists works only where the type is wanted by work; the rest is /wanted/parts.
 		categoryIDs = s.workGrainedCategories(access, categoryIDs)
 		rootFolderIDs = s.rootsOf(categoryIDs)
 	}

@@ -18259,7 +18259,7 @@ type BrowsePathParams struct {
 
 // ListSubtitlesMissingParams defines parameters for ListSubtitlesMissing.
 type ListSubtitlesMissingParams struct {
-	// CategoryId One library; every library the caller may read when absent.
+	// CategoryId One library with its media types; every library the caller may read when absent.
 	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
 
 	// Language One wanted subtitle as the counters name it, "en" or "en.forced"; any when absent.
@@ -18443,8 +18443,11 @@ type ListWantedCausesParams struct {
 
 // ListWantedPartsParams defines parameters for ListWantedParts.
 type ListWantedPartsParams struct {
-	CategoryId *int64                     `form:"category_id,omitempty" json:"category_id,omitempty"`
-	View       *ListWantedPartsParamsView `form:"view,omitempty" json:"view,omitempty"`
+	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// WholeLibrary With category_id, every media type of that library which is wanted by part.
+	WholeLibrary *bool                      `form:"whole_library,omitempty" json:"whole_library,omitempty"`
+	View         *ListWantedPartsParamsView `form:"view,omitempty" json:"view,omitempty"`
 
 	// Q Only parts whose work or own title holds this text, case ignored.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
@@ -41190,6 +41193,19 @@ func (siw *ServerInterfaceWrapper) ListWantedParts(w http.ResponseWriter, r *htt
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "whole_library" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "whole_library", r.URL.Query(), &params.WholeLibrary, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "whole_library"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whole_library", Err: err})
 		}
 		return
 	}

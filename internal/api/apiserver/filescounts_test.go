@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"reflect"
+	"sync"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -34,6 +35,26 @@ func (f *fakeDefects) ResolveDefects(context.Context, []int64, []int64) (apiserv
 type fakeFilesCounters struct {
 	figures apiserver.FilesCountFigures
 	asked   []int64
+
+	mu       sync.Mutex
+	recorded map[int64]int
+}
+
+func (f *fakeFilesCounters) RecordDuplicates(_ context.Context, categoryID int64, groups int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.recorded == nil {
+		f.recorded = map[int64]int{}
+	}
+	f.recorded[categoryID] = groups
+	return nil
+}
+
+func (f *fakeFilesCounters) duplicatesOf(categoryID int64) (int, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	groups, recorded := f.recorded[categoryID]
+	return groups, recorded
 }
 
 func (f *fakeFilesCounters) FilesCounts(_ context.Context, categoryIDs []int64) (apiserver.FilesCountFigures, error) {

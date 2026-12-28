@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -14,9 +15,13 @@ import (
 )
 
 // fakeWantedParts answers canned held parts.
-type fakeWantedParts struct{ held, missing []apiserver.WantedPartRow }
+type fakeWantedParts struct {
+	held, missing []apiserver.WantedPartRow
+	asked         []int64
+}
 
-func (f *fakeWantedParts) Missing(context.Context, []int64, paginate.TextCursor, string, bool, int) ([]apiserver.WantedPartRow, error) {
+func (f *fakeWantedParts) Missing(_ context.Context, categoryIDs []int64, _ paginate.TextCursor, _ string, _ bool, _ int) ([]apiserver.WantedPartRow, error) {
+	f.asked = categoryIDs
 	return f.missing, nil
 }
 
@@ -88,5 +93,33 @@ func TestWantedParts_CutoffListsTheFilesBelowTheCutoff(t *testing.T) {
 	}
 	if !page.Judged || !reflect.DeepEqual(below, []int64{2, 4}) {
 		t.Errorf("below the cutoff, page by page = %v (judged %v), want [2 4]", below, page.Judged)
+	}
+}
+
+// A mixed library's Wanted takes each media type at its own grain: films by work, series by part.
+func TestWanted_AMixedLibraryIsSplitByGrain(t *testing.T) {
+	fixture := newWorksFixture(t)
+	series, _ := fixture.createCategoryWithRoot(t, "Cartoons", "/media/cartoons")
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	shows, err := fixture.cache.CreateCategory(t.Context(), "tv", "Shows", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	films, err := fixture.cache.AddLibraryType(t.Context(), shows.ID, "movie", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recorder := fixture.do(authedGet(t, cookies, fmt.Sprintf("/api/v1/wanted/parts?category_id=%d&whole_library=true", films.ID))); recorder.Code != http.StatusOK {
+		t.Fatalf("parts = %d %s", recorder.Code, recorder.Body)
+	}
+	if !slices.Equal(fixture.wantedParts.asked, []int64{shows.ID}) {
+		t.Errorf("parts asked of %v, want the series of the library alone (%d), not %d", fixture.wantedParts.asked, shows.ID, series.ID)
+	}
+	if recorder := fixture.do(authedGet(t, cookies, fmt.Sprintf("/api/v1/works?wanted=true&category_id=%d&whole_library=true", shows.ID))); recorder.Code != http.StatusOK {
+		t.Fatalf("works = %d %s", recorder.Code, recorder.Body)
+	}
+	if got := fixture.works.lastFilter.CategoryIDs; !slices.Equal(got, []int64{films.ID}) {
+		t.Errorf("works wanted of %v, want the films of the library alone (%d)", got, films.ID)
 	}
 }

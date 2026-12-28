@@ -69,7 +69,7 @@ export function RecycleBin() {
     ageDays !== (limits.data.max_age_days ?? 30);
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-3 p-6">
+    <div className="flex flex-col gap-3 p-6">
       {dialog}
       <PageHeader title={t("pageTitle.recycleBin")} />
       <p className="text-xs text-ink-muted">
