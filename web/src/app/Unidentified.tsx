@@ -1,3 +1,4 @@
+import { useIsAdministrator } from "@/lib/useAdministrator";
 import { Timestamp } from "@/ui/Timestamp";
 import { useMemo } from "react";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
@@ -160,7 +161,9 @@ export function Unidentified() {
 
 /** Import units held below the threshold wait in their session; they are the other half of this queue. */
 function HeldImports({ categoryId }: { categoryId?: number }) {
+  const administrator = useIsAdministrator();
   const sessions = useQuery({
+    enabled: administrator,
     queryKey: ["import-sessions"],
     queryFn: () => ok(api.GET("/import/sessions", { params: { query: { attention: true, limit: 200 } } })),
     refetchInterval: 15000,

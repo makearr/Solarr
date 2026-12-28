@@ -25,13 +25,11 @@ export function Card({ icon: Icon, title, to, action, children }: Titled & { act
   );
 }
 
-/** One number with its name, the whole card a link to the page that explains it. */
-export function Figure({ icon: Icon, label, value, to, tone = "text-accent" }: { icon: LucideIcon; label: string; value: string; to: string; tone?: string }) {
-  return (
-    <Link
-      to={to}
-      className="flex h-full min-w-0 items-center gap-3 max-md:min-h-[82px] rounded-[14px] border border-border-subtle bg-surface px-4 hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
-    >
+/** One number with its name, the whole card a link to the page that explains it, where the viewer may open one. */
+export function Figure({ icon: Icon, label, value, to, tone = "text-accent" }: { icon: LucideIcon; label: string; value: string; to?: string; tone?: string }) {
+  const box = "flex h-full min-w-0 items-center gap-3 max-md:min-h-[82px] rounded-[14px] border border-border-subtle bg-surface px-4";
+  const body = (
+    <>
       <span className={`flex size-10 shrink-0 items-center justify-center rounded-lg bg-canvas ${tone}`}>
         <Icon aria-hidden className="size-5" />
       </span>
@@ -39,8 +37,10 @@ export function Figure({ icon: Icon, label, value, to, tone = "text-accent" }: {
         <span className="block truncate text-2xl leading-7 font-semibold tabular-nums">{value}</span>
         <span className="block truncate text-xs text-ink-muted">{label}</span>
       </span>
-    </Link>
+    </>
   );
+  if (!to) return <div className={box}>{body}</div>;
+  return <Link to={to} className={`${box} hover:border-accent focus-visible:outline-2 focus-visible:outline-accent`}>{body}</Link>;
 }
 
 /** What a widget says while it has nothing to list: still loading, failed, or empty. */

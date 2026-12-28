@@ -1,3 +1,4 @@
+import { useIsAdministrator } from "@/lib/useAdministrator";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -65,12 +66,14 @@ function useAllLibraries() {
 
 function LibrariesCount() {
   const libraries = useLibraryTree();
-  return <Figure icon={LibraryIcon} label={t("dashboard.w.libraries_count")} value={libraries.data?.length.toLocaleString() ?? "–"} to="/settings/libraries" />;
+  const administrator = useIsAdministrator();
+  return <Figure icon={LibraryIcon} label={t("dashboard.w.libraries_count")} value={libraries.data?.length.toLocaleString() ?? "–"} to={administrator ? "/settings/libraries" : undefined} />;
 }
 
 function Available() {
   const summary = useSummary();
-  return <Figure icon={CheckCircle2} tone="text-ok" label={t("dashboard.w.available")} value={summary.data?.library.files.toLocaleString() ?? "–"} to="/statistics" />;
+  const administrator = useIsAdministrator();
+  return <Figure icon={CheckCircle2} tone="text-ok" label={t("dashboard.w.available")} value={summary.data?.library.files.toLocaleString() ?? "–"} to={administrator ? "/statistics" : undefined} />;
 }
 
 function Wanted() {
@@ -317,9 +320,10 @@ function Suggested() {
 }
 
 function Growth() {
+  const administrator = useIsAdministrator();
   const libraries = useLibraryTree();
   return (
-    <Card icon={TrendingUp} title={t("dashboard.w.growth")} to="/statistics">
+    <Card icon={TrendingUp} title={t("dashboard.w.growth")} to={administrator ? "/statistics" : undefined}>
       <MetricChart bare title={t("dashboard.w.growth")} format="bytes" range="month" lines={(libraries.data ?? []).map((library) => ({ label: library.name, series: "library.bytes", scope: String(library.id), also: (library.members ?? []).map((member) => String(member.id)) }))} />
     </Card>
   );
@@ -327,10 +331,11 @@ function Growth() {
 
 /** One row per library: what it holds and what it still wants; a click opens it. */
 function Libraries() {
+  const administrator = useIsAdministrator();
   const libraries = useLibraryTree();
   const mediaTypes = useMediaTypes();
   return (
-    <Card icon={LibraryIcon} title={t("dashboard.widget.libraries")} to="/settings/libraries">
+    <Card icon={LibraryIcon} title={t("dashboard.widget.libraries")} to={administrator ? "/settings/libraries" : undefined}>
       <Status query={libraries} />
       {libraries.data && libraries.data.length === 0 && (
         <p className="text-xs text-ink-muted">

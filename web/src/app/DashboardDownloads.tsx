@@ -3,6 +3,7 @@ import { useWhenChanged } from "@/lib/useWhenChanged";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { t } from "@/lib/i18n";
+import { useIsAdministrator } from "@/lib/useAdministrator";
 
 import { appendSample, ownSpeed, sparkPath, type SpeedSample } from "@/lib/speedHistory";
 import { labelStyle } from "@/ui/form";
@@ -17,6 +18,7 @@ const SHOWN = 6;
  *  graph is drawn from the readings taken while the page is open. */
 export function DashboardDownloads() {
   const queue = useQueue(undefined, GLANCE_REFRESH_MS);
+  const administrator = useIsAdministrator();
   const [samples, setSamples] = useState<SpeedSample[]>([]);
   const clients = queue.data?.clients;
   const ownItems = queue.data?.items;
@@ -30,6 +32,7 @@ export function DashboardDownloads() {
   if (!queue.data) return null;
   const { items } = queue.data;
   if (queue.data.clients.length === 0) {
+    if (!administrator) return <p className="text-sm text-ink-muted">{t("dashboardDownloads.noClientYet")}</p>;
     return (
       <p className="text-sm text-ink-muted">
         {tr("dashboardDownloads.noClient", { link: <Link to="/connections/downloaders" className="text-accent underline underline-offset-2">
