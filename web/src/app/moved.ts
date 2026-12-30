@@ -20,7 +20,7 @@ const without = (search: Search, ...keys: string[]): Search => Object.fromEntrie
 const to = (path: string): Rule => (search) => ({ to: path, search });
 
 const FILES_PAGES: Readonly<Record<string, string>> = {
-  import: "/files",
+  import: "/import",
   "tag-changes": "/files/tag-changes",
   "recycle-bin": "/files/recycle-bin",
   unidentified: "/review/unidentified",
@@ -47,9 +47,8 @@ export const MOVED: Readonly<Record<string, Rule>> = {
   "/activity/jobs": to("/history/jobs"),
   "/activity/requests": async (search, _params, context) => ({ to: (await context.administrator()) ? "/review/requests" : "/discover/requests", search }),
   "/wanted": (search) => (search.tab === "recent" ? { to: "/history/added", search: without(search, "tab") } : undefined),
-  "/files": (search) => (search.page === undefined ? undefined : { to: FILES_PAGES[String(search.page)] ?? "/files", search: without(search, "page") }),
-  "/import": (search) => ({ to: "/files", search: without(search, "page") }),
-  "/storage/import": (search) => ({ to: "/files", search: without(search, "page") }),
+  "/files": (search) => ({ to: FILES_PAGES[String(search.page)] ?? "/files/tag-changes", search: without(search, "page") }),
+  "/storage/import": (search) => ({ to: "/import", search: without(search, "page") }),
   "/storage/recycle-bin": (search) => ({ to: "/files/recycle-bin", search: without(search, "page") }),
   "/library/findings": to("/review/problems"),
   "/unidentified": (search) =>

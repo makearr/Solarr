@@ -476,6 +476,7 @@ func (r Resolver) profileOf(categoryID int64) int64 {
 // EnsureWork implements batch.WorkAdder: it stores the series in the library the file is in, unmonitored: its files, not
 // the provider's whole back catalogue, are what the person has asked to keep.
 func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID, asked string) (int64, bool, error) {
+	asked = cmp.Or(asked, batch.AskedMonitor(ctx))
 	named, kept := r.Named.Take(external)
 	if !kept {
 		named = NamedSeries{ids: map[string]string{external.Provider: external.ExternalID}}

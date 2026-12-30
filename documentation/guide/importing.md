@@ -138,3 +138,15 @@ An album's page has **Fix a wrong match** (administrator, music). Search, or pas
 named is read first, so a bad id or a source that is down changes nothing. Then this album's files, and only these,
 become that album's; nothing moves on disk. An interrupted run is finished by running it again on what is left. To undo
 it, fix the match back.
+
+## Correct what was found, then import
+
+Every file an import found is a row: file, item, library, quality, language and why it waits. Change the library
+in the row, or tick several rows (or "All waiting") and set library, quality, monitoring and what they are at once,
+then import them. "Monitoring" says what an item added by this import is watched for. A single row is still
+identified, matched track by track or imported with its own buttons.
+
+## Where to find it
+
+Import is the first entry under Tasks. "Automatic" shows what watched folders and download clients brought in and
+what waits for you; "Manual" is where you point at a folder yourself. The dashboard has an Import widget with the same.

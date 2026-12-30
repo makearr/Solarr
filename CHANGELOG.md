@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Import has its own entry under Tasks with Automatic and Manual sections and a dashboard widget showing what waits.
+- Import shows what was found as a table (file, item, library, quality, language, why it waits), and you can correct many rows at once before importing: library, quality, monitoring, identity.
 - **Files of items you do not have yet are imported.** A watched folder adds the film, series, album, book or comic a file belongs to, unmonitored, and imports it. **Add unknown items** (on by default) switches that off; then the file waits in Review with the suggested library. Items already in your libraries are unaffected.
 - **Downloads Solarr did not send.** A download client can be set to import what finishes in its category anyway: copied or linked, never removed, and never from a category a connected *Arr uses. Off by default.
 - **Import folders choose more.** Each watched folder takes one library or **Best match**, its own answer to adding unknown items, and what an added item is monitored for.

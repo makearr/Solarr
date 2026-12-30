@@ -29,6 +29,7 @@ export const WIDGET_SIZES = {
   scans: { size: { columns: 6, rows: 4 }, min: { columns: 3, rows: 3 }, byDefault: false },
   problems: { size: { columns: 6, rows: 5 }, min: { columns: 3, rows: 4 }, byDefault: false },
   requests: { size: { columns: 4, rows: 5 }, min: { columns: 3, rows: 4 }, byDefault: false },
+  imports: { size: { columns: 12, rows: 3 }, min: { columns: 3, rows: 3 }, byDefault: true },
   schedule: { size: { columns: 6, rows: 6 }, min: { columns: 4, rows: 5 }, byDefault: false },
 } as const satisfies Record<string, { size: Size; min: Size; byDefault: boolean }>;
 

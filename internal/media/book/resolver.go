@@ -1,6 +1,7 @@
 package book
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -411,6 +412,7 @@ func (r Resolver) profileOf(categoryID int64) int64 {
 
 // EnsureWork implements batch.WorkAdder: it stores the book with the library's profile and monitoring.
 func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID, asked string) (int64, bool, error) {
+	asked = cmp.Or(asked, batch.AskedMonitor(ctx))
 	named, kept := r.Named.Take(external)
 	if !kept {
 		ids, ok := r.Service.Format.NamedIDs(external.Provider, external.ExternalID)

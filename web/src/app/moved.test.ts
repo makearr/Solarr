@@ -25,7 +25,7 @@ describe("addresses that moved", () => {
     ["/activity", "/downloads"], ["/activity/queue", "/downloads"], ["/activity/history", "/history"],
     ["/activity/notifications", "/history/notifications"], ["/activity/jobs", "/history/jobs"],
     ["/activity/requests", "/review/requests"], ["/wanted?tab=recent&library=3", "/history/added?library=3"],
-    ["/files?page=import", "/files"], ["/import", "/files"], ["/storage/import", "/files"],
+    ["/files?page=import", "/import"], ["/files", "/files/tag-changes"], ["/storage/import", "/import"],
     ["/files?page=tag-changes", "/files/tag-changes"], ["/files?page=recycle-bin", "/files/recycle-bin"], ["/storage/recycle-bin", "/files/recycle-bin"],
     ["/files?page=unidentified", "/review/unidentified"], ["/files?page=duplicates", "/review/duplicates"], ["/files?page=defective", "/review/defective"],
     ["/files?page=belongs-elsewhere", "/review/wrong-library"], ["/files?page=findings", "/review/problems"], ["/library/findings", "/review/problems"],

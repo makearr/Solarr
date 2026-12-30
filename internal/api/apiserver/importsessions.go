@@ -37,7 +37,7 @@ type ImportSessionLister interface {
 	// CommitImportUnit force-commits one QUEUE-decision unit by hand
 	// ("commit what was held"), using the same top-ranked candidate IDENTIFY
 	// already found.
-	CommitImportUnit(ctx context.Context, sessionID, unitID int64, as *ImportIdentity) (ImportUnitRow, error)
+	CommitImportUnit(ctx context.Context, sessionID, unitID int64, as *ImportIdentity, choice ImportChoice) (ImportUnitRow, error)
 	// DismissImportUnit gives up the files a pairing left out.
 	DismissImportUnit(ctx context.Context, sessionID, unitID int64) (ImportUnitRow, error)
 	// PairImportUnit shows a held unit's files beside an album's tracks; a nil as takes its top candidate.
@@ -47,7 +47,7 @@ type ImportSessionLister interface {
 	// CommitHeldImportUnits force-commits the units a session held for
 	// review, all of them or the named subset -- CommitImportUnit repeated,
 	// best-effort.
-	CommitHeldImportUnits(ctx context.Context, sessionID int64, unitIDs []int64) (ImportPlacementJob, error)
+	CommitHeldImportUnits(ctx context.Context, sessionID int64, unitIDs []int64, choice ImportChoice) (ImportPlacementJob, error)
 }
 
 // ImportUnitOtherType is CommitImportUnit's refusal of a unit whose best reading is another media type's.
@@ -74,6 +74,14 @@ var ErrImportSessionPlacing = errors.New("apiserver: a placement of this import 
 // ErrImportSessionCategoryAlreadySet is AssignImportCategory's refusal to
 // re-point an already-targeted session at a different category.
 var ErrImportSessionCategoryAlreadySet = errors.New("apiserver: import session already has a category")
+
+// ImportChoice is what a person chose for units imported by hand; the zero value places each as its own guess.
+type ImportChoice struct {
+	CategoryID           int64
+	Monitor, Source      string
+	Provider, ExternalID string
+	ExcludedIDs          []int64
+}
 
 // ImportIdentity is the album a person named for a unit, instead of the one identification ranked first.
 type ImportIdentity struct {
@@ -191,6 +199,9 @@ type ImportUnitRow struct {
 	WorkID, EditionID *int64
 	// CategoryID is the library a Best match import routed the unit to; nil for one placed into its session's.
 	CategoryID *int64
+	// Quality and Languages are what the unit's name says of its files; both empty when it says nothing.
+	Quality    string
+	Languages  []string
 	Evidence   ImportEvidence
 	Candidates []ImportCandidate
 	Reason     string
@@ -557,8 +568,19 @@ func (s *Server) CommitHeldImportUnits(w http.ResponseWriter, r *http.Request, i
 	if body.UnitIds != nil {
 		unitIDs = *body.UnitIds
 	}
+	choice := ImportChoice{
+		CategoryID: derefOr(body.CategoryId, 0), Source: string(derefOr(body.Source, "")),
+		Provider: derefOr(body.Provider, ""), ExternalID: derefOr(body.ExternalId, ""), ExcludedIDs: derefOr(body.ExcludedIds, nil),
+	}
+	if body.Monitor != nil {
+		choice.Monitor = string(*body.Monitor)
+	}
+	if (choice.Provider == "") != (choice.ExternalID == "") {
+		s.badRequest(w, "provider and external_id are both needed")
+		return
+	}
 
-	result, err := s.importSessions.CommitHeldImportUnits(r.Context(), id, unitIDs)
+	result, err := s.importSessions.CommitHeldImportUnits(r.Context(), id, unitIDs, choice)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		s.notFound(w, "no such import session")
@@ -589,16 +611,22 @@ func (s *Server) CommitImportUnit(w http.ResponseWriter, r *http.Request, id, un
 
 	var as *ImportIdentity
 	var body gen.CommitImportUnitJSONRequestBody
-	switch err := decodeOptionalJSONBody(w, r, &body, maxImportBody); {
+	err := decodeOptionalJSONBody(w, r, &body, maxImportBody)
+	provider, external := derefOr(body.Provider, ""), derefOr(body.ExternalId, "")
+	switch {
 	case err != nil:
 		s.badRequest(w, "the request body could not be read")
 		return
-	case body.Provider == "" && body.ExternalId == "": // no body: the unit's own top candidate
-	case body.Provider == "" || body.ExternalId == "":
+	case provider == "" && external == "": // no identity: the unit's own top candidate
+	case provider == "" || external == "":
 		s.badRequest(w, "provider and external_id are both needed")
 		return
 	default:
-		as = &ImportIdentity{Provider: body.Provider, ExternalID: body.ExternalId}
+		as = &ImportIdentity{Provider: provider, ExternalID: external}
+	}
+	choice := ImportChoice{Source: string(derefOr(body.Source, ""))}
+	if body.Monitor != nil {
+		choice.Monitor = string(*body.Monitor)
 	}
 	if body.Pairs != nil && len(*body.Pairs) > 0 {
 		if as == nil || body.ReleaseId == nil || *body.ReleaseId == "" {
@@ -608,7 +636,7 @@ func (s *Server) CommitImportUnit(w http.ResponseWriter, r *http.Request, id, un
 		as.Pairs, as.ReleaseID = *body.Pairs, *body.ReleaseId
 	}
 
-	row, err := s.importSessions.CommitImportUnit(r.Context(), id, unitID, as)
+	row, err := s.importSessions.CommitImportUnit(r.Context(), id, unitID, as, choice)
 	s.writeImportUnit(w, row, err)
 }
 
@@ -833,6 +861,12 @@ func importUnitView(row ImportUnitRow) gen.ImportUnit {
 	}
 	if row.FileName != "" {
 		view.FileName = &row.FileName
+	}
+	if row.Quality != "" {
+		view.Quality = &row.Quality
+	}
+	if len(row.Languages) > 0 {
+		view.Languages = &row.Languages
 	}
 	if row.WorkID != nil {
 		view.WorkId = row.WorkID

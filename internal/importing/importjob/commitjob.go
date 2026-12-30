@@ -33,6 +33,8 @@ type CommitPayload struct {
 	UnitIDs []int64 `json:"unit_ids,omitempty"`
 	// Unplaced places the units already decided COMMIT instead of committing held ones.
 	Unplaced bool `json:"unplaced,omitempty"`
+	// Choice is what the person chose for every unit.
+	Choice Choice `json:"choice,omitzero"`
 }
 
 // CommitActionKey allows one manual placement per session at a time; a second request answers the running job.
@@ -70,7 +72,7 @@ func (j *CommitJob) Run(ctx context.Context, job jobs.Job) error {
 	if payload.Unplaced {
 		placed, errs = j.committer.PlaceUnplaced(ctx, payload.SessionID)
 	} else {
-		placed, errs = j.committer.CommitAllHeld(ctx, payload.SessionID, payload.UnitIDs)
+		placed, errs = j.committer.With(payload.Choice).CommitAllHeld(ctx, payload.SessionID, payload.UnitIDs)
 	}
 	for _, err := range errs {
 		j.logger.Warn("manual placement", slog.Int64("session_id", payload.SessionID), slog.Any("error", err))

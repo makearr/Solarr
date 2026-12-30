@@ -1649,6 +1649,7 @@ func (e ImportListPreviewEntryVerdict) Valid() bool {
 const (
 	ImportSessionOriginAcquisition ImportSessionOrigin = "acquisition"
 	ImportSessionOriginAdoption    ImportSessionOrigin = "adoption"
+	ImportSessionOriginClient      ImportSessionOrigin = "client"
 	ImportSessionOriginManual      ImportSessionOrigin = "manual"
 	ImportSessionOriginPeer        ImportSessionOrigin = "peer"
 	ImportSessionOriginWatched     ImportSessionOrigin = "watched"
@@ -1660,6 +1661,8 @@ func (e ImportSessionOrigin) Valid() bool {
 	case ImportSessionOriginAcquisition:
 		return true
 	case ImportSessionOriginAdoption:
+		return true
+	case ImportSessionOriginClient:
 		return true
 	case ImportSessionOriginManual:
 		return true
@@ -1699,6 +1702,45 @@ func (e ImportSessionState) Valid() bool {
 	case ImportSessionStateINSPECTING:
 		return true
 	case ImportSessionStateREVERTED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportSource.
+const (
+	ImportSourceBluray ImportSource = "bluray"
+	ImportSourceCd     ImportSource = "cd"
+	ImportSourceDvd    ImportSource = "dvd"
+	ImportSourceHdtv   ImportSource = "hdtv"
+	ImportSourceRemux  ImportSource = "remux"
+	ImportSourceVinyl  ImportSource = "vinyl"
+	ImportSourceWeb    ImportSource = "web"
+	ImportSourceWebdl  ImportSource = "webdl"
+	ImportSourceWebrip ImportSource = "webrip"
+)
+
+// Valid indicates whether the value is a known member of the ImportSource enum.
+func (e ImportSource) Valid() bool {
+	switch e {
+	case ImportSourceBluray:
+		return true
+	case ImportSourceCd:
+		return true
+	case ImportSourceDvd:
+		return true
+	case ImportSourceHdtv:
+		return true
+	case ImportSourceRemux:
+		return true
+	case ImportSourceVinyl:
+		return true
+	case ImportSourceWeb:
+		return true
+	case ImportSourceWebdl:
+		return true
+	case ImportSourceWebrip:
 		return true
 	default:
 		return false
@@ -10294,7 +10336,22 @@ type ImportCandidate struct {
 
 // ImportCommitHeldRequest Which held units to commit. An empty or absent list means all of them.
 type ImportCommitHeldRequest struct {
-	UnitIds *[]int64 `json:"unit_ids,omitempty"`
+	// CategoryId Import into this library instead of the one each unit was routed to.
+	CategoryId *int64 `json:"category_id,omitempty"`
+
+	// ExcludedIds Units an "all of them" commit leaves held.
+	ExcludedIds *[]int64 `json:"excluded_ids,omitempty"`
+	ExternalId  *string  `json:"external_id,omitempty"`
+
+	// Monitor What an item an import folder adds is monitored for: nothing (the default), everything, what comes out later, or the library's own choice.
+	Monitor *ImportFolderMonitor `json:"monitor,omitempty"`
+
+	// Provider With external_id, place every committed unit as this one item.
+	Provider *string `json:"provider,omitempty"`
+
+	// Source The release source the files are recorded as, instead of what their names say.
+	Source  *ImportSource `json:"source,omitempty"`
+	UnitIds *[]int64      `json:"unit_ids,omitempty"`
 }
 
 // ImportDecisionRecord defines model for ImportDecisionRecord.
@@ -10615,6 +10672,9 @@ type ImportSettings struct {
 	TransferLadder *[]TransferMethod `json:"transfer_ladder,omitempty"`
 }
 
+// ImportSource The release source the files are recorded as, instead of what their names say.
+type ImportSource string
+
 // ImportUnit One unit ADR-48's pipeline found and decided.
 type ImportUnit struct {
 	Bytes      int64              `json:"bytes"`
@@ -10631,12 +10691,16 @@ type ImportUnit struct {
 	FileCount int64           `json:"file_count"`
 
 	// FileName The file of a one-file unit that sits in a folder shared with other units, so that rel_path alone does not tell it apart.
-	FileName *string `json:"file_name,omitempty"`
-	Id       int64   `json:"id"`
+	FileName  *string   `json:"file_name,omitempty"`
+	Id        int64     `json:"id"`
+	Languages *[]string `json:"languages,omitempty"`
 
 	// PackId Non-null once todo 4.11's own detection finds this unit belongs to a pack.
-	PackId *int64  `json:"pack_id,omitempty"`
-	Reason *string `json:"reason,omitempty"`
+	PackId *int64 `json:"pack_id,omitempty"`
+
+	// Quality The quality the unit's name states; absent when it states none.
+	Quality *string `json:"quality,omitempty"`
+	Reason  *string `json:"reason,omitempty"`
 
 	// RelPath The unit's own root, relative to the session's source_path.
 	RelPath   string          `json:"rel_path"`
@@ -17729,16 +17793,22 @@ type ListImportUnitsParamsDecision string
 
 // CommitImportUnitJSONBody defines body for CommitImportUnit for application/json ContentType.
 type CommitImportUnitJSONBody struct {
-	ExternalId string `json:"external_id"`
+	ExternalId *string `json:"external_id,omitempty"`
+
+	// Monitor What an item an import folder adds is monitored for: nothing (the default), everything, what comes out later, or the library's own choice.
+	Monitor *ImportFolderMonitor `json:"monitor,omitempty"`
 
 	// Pairs A person's own file-by-file placing; only these files are placed, the others stay where they are.
 	Pairs *[]ImportPair `json:"pairs,omitempty"`
 
 	// Provider Example: musicbrainz:release-group
-	Provider string `json:"provider"`
+	Provider *string `json:"provider,omitempty"`
 
 	// ReleaseId The release the pairs are of, as the pairing answered it.
 	ReleaseId *string `json:"release_id,omitempty"`
+
+	// Source The release source the files are recorded as, instead of what their names say.
+	Source *ImportSource `json:"source,omitempty"`
 }
 
 // MoveImportUnitJSONBody defines body for MoveImportUnit for application/json ContentType.

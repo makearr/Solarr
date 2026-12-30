@@ -3,10 +3,11 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle, CalendarDays, CheckCircle2, Clock, Compass, Copy, Download, HardDrive, Inbox, Library as LibraryIcon,
-  ListChecks, MessageSquare, Network, RefreshCw, ScanLine as ScanIcon, Server, Timer, TrendingUp, TriangleAlert, XCircle, type LucideIcon,
+  ListChecks, MessageSquare, Network, RefreshCw, ScanLine as ScanIcon, Server, Timer, TrendingUp, TriangleAlert, XCircle, type LucideIcon, FolderInput,
 } from "lucide-react";
 import type { ComponentType } from "react";
 
+import { summarise, useImportSummary } from "../ImportSummary";
 import { api, ok } from "@/api/client";
 import { diskSpace } from "@/lib/diskSpace";
 import { formatBytes } from "@/lib/format";
@@ -477,6 +478,25 @@ function Schedule() {
   );
 }
 
+function Imports() {
+  const { waiting, recent } = useImportSummary();
+  return (
+    <Card icon={FolderInput} title={t("files.tab.import")} to="/import">
+      <ul className="flex flex-col gap-2">
+        {[true, false].map((automatic) => {
+          const summary = summarise(waiting, recent, automatic);
+          return (
+            <li key={String(automatic)} className="flex flex-col">
+              <span>{automatic ? t("importPage.automatic") : t("importPage.manual")} · {t("importPage.waiting", { count: summary.waiting })}</span>
+              {summary.last && <span className="truncate text-xs text-ink-muted" title={summary.last.source_path}>{summary.last.source_path}</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
 export const WIDGETS: readonly Widget[] = [
   { id: "libraries_count", title: "dashboard.w.libraries_count", Body: LibrariesCount },
   { id: "available", title: "dashboard.w.available", Body: Available },
@@ -497,6 +517,7 @@ export const WIDGETS: readonly Widget[] = [
   { id: "scans", title: "dashboard.section.scanning", Body: Scans },
   { id: "problems", title: "dashboard.w.problems", administrator: true, Body: Problems },
   { id: "requests", title: "dashboard.w.requests", administrator: true, Body: Requests },
+  { id: "imports", title: "files.tab.import", administrator: true, Body: Imports },
   { id: "schedule", title: "dashboard.w.schedule", administrator: true, Body: Schedule },
 ];
 

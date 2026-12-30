@@ -59,6 +59,19 @@ func WaitToPlace(decision library.UnitDecision, workID int64, err error) library
 	return decision
 }
 
+type monitorKey struct{}
+
+// WithMonitor carries what a person asked an item added by a manual commit to be monitored for, down to the type's adder.
+func WithMonitor(ctx context.Context, monitor string) context.Context {
+	return context.WithValue(ctx, monitorKey{}, monitor)
+}
+
+// AskedMonitor is WithMonitor's value, "" when none was asked.
+func AskedMonitor(ctx context.Context) string {
+	monitor, _ := ctx.Value(monitorKey{}).(string)
+	return monitor
+}
+
 // Unknown is what an import does with an item no library tracks yet; the zero value adds it with the library's own monitoring.
 type Unknown struct {
 	// Hold leaves the unit in Review, with the library it would go to, instead of adding the item.

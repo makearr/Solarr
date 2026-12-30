@@ -32,6 +32,44 @@ type ManualCommitter struct {
 	guessFloor func(categoryID int64) float64
 	// committed is told of each unit placed, as the walk's Config.OnCommitted is; nil is told nothing.
 	committed func(ctx context.Context)
+	// choice is what the person chose for this commit.
+	choice Choice
+}
+
+// Choice is what a person chose for the units being imported by hand; the zero value places each as its own guess.
+type Choice struct {
+	// CategoryID moves a unit to this library before it is placed; 0 leaves it where it is.
+	CategoryID int64 `json:"category_id,omitempty"`
+	// Monitor is what an item this commit adds is monitored for: a batch.Monitor value, MonitorLibrary, or "" for
+	// what the unit's import would have done.
+	Monitor string `json:"monitor,omitempty"`
+	// Source is the release source the files are recorded as (bluray, webdl, cd ...) instead of what the name says.
+	Source string `json:"source,omitempty"`
+	// Provider and ExternalID name one item every unit is placed as; both empty leaves each its own.
+	Provider   string `json:"provider,omitempty"`
+	ExternalID string `json:"external_id,omitempty"`
+	// ExcludedIDs are units a "commit everything" leaves held.
+	ExcludedIDs []int64 `json:"excluded_ids,omitempty"`
+}
+
+// With is the committer placing the way choice says.
+func (m ManualCommitter) With(choice Choice) ManualCommitter {
+	m.choice = choice
+	return m
+}
+
+// monitorOf is what an item a commit adds is monitored for.
+func (m ManualCommitter) monitorOf(session library.Session) string {
+	switch {
+	case m.choice.Monitor == MonitorLibrary:
+		return ""
+	case m.choice.Monitor != "":
+		return m.choice.Monitor
+	case session.Origin == library.ImportOriginWatched || session.Origin == library.ImportOriginClient:
+		return importbatch.MonitorNone
+	default:
+		return ""
+	}
 }
 
 // WithCommitted has what follows an import (tracklists, probing, counts) follow a unit placed by hand too.
@@ -217,8 +255,14 @@ func (m ManualCommitter) placeHeld(
 	if err != nil {
 		return library.Placement{}, err
 	}
+	if named == nil && m.choice.Provider != "" {
+		named = &importbatch.Named{Provider: m.choice.Provider, ExternalID: m.choice.ExternalID}
+	}
+	monitor := m.monitorOf(session)
+	ctx = importbatch.WithMonitor(ctx, monitor)
 	root, own := unitsRoot(m.fsys, session.SourcePath)
 	request := importbatch.HeldRequest{
+		Monitor:   monitor,
 		SessionID: session.ID, CategoryID: categoryID, AcquisitionID: session.AcquisitionID,
 		SourcePath: root, Loose: own != nil, Unit: reconstructed, As: named,
 		ReleaseTitle: m.releases.titleOf(ctx, session.AcquisitionID), ReleaseID: paired.releaseID, Pairs: paired.pairs, CopyOnly: paired.copyOnly,
@@ -263,6 +307,16 @@ func (m ManualCommitter) placeHeld(
 	}
 	placement.ByHand = named != nil
 	placement.Release = m.releases.originOf(ctx, importer, session.AcquisitionID, nameOfSource(session.SourcePath, own != nil))
+	if m.choice.Source != "" {
+		origin := library.ReleaseOrigin{Title: nameOfSource(session.SourcePath, own != nil), Revision: 1}
+		if placement.Release != nil {
+			origin = *placement.Release
+		} else if m.releases.clock != nil {
+			origin.GrabbedAt = m.releases.clock.Now().Unix()
+		}
+		origin.Source = m.choice.Source
+		placement.Release = &origin
+	}
 	if err := m.sessions.RecordPlacement(ctx, unit.ID, placement); err != nil {
 		return library.Placement{}, fmt.Errorf("importjob: record placement for unit %d: %w", unit.ID, err)
 	}
@@ -393,16 +447,23 @@ func (m ManualCommitter) CommitAllHeld(ctx context.Context, sessionID int64, onl
 	if err != nil {
 		return 0, []error{fmt.Errorf("importjob: list units for session %d: %w", sessionID, err)}
 	}
-	units, err = placeable(session, units)
-	if err != nil {
-		return 0, []error{err}
+	if m.choice.CategoryID == 0 {
+		if units, err = placeable(session, units); err != nil {
+			return 0, []error{err}
+		}
 	}
 	for _, unit := range units {
 		if ctx.Err() != nil {
 			return committed, append(errs, ctx.Err())
 		}
 		// Files a person left out of a pairing are not placed by a bulk guess.
-		if unit.Decision != library.UnitQueue || unit.Reason == library.UnitReasonUnpaired || (len(only) > 0 && !slices.Contains(only, unit.ID)) {
+		if unit.Decision != library.UnitQueue || unit.Reason == library.UnitReasonUnpaired || (len(only) > 0 && !slices.Contains(only, unit.ID)) ||
+			slices.Contains(m.choice.ExcludedIDs, unit.ID) {
+			continue
+		}
+		unit, err = m.moved(ctx, unit)
+		if err != nil {
+			errs = append(errs, err)
 			continue
 		}
 		if _, err := m.placeHeld(ctx, session, unit, nil, pairedOn{}); err != nil {
@@ -412,6 +473,17 @@ func (m ManualCommitter) CommitAllHeld(ctx context.Context, sessionID int64, onl
 		committed++
 	}
 	return committed, errs
+}
+
+// moved is the unit after it went to the library the choice names, read again there; unchanged without one.
+func (m ManualCommitter) moved(ctx context.Context, unit library.Unit) (library.Unit, error) {
+	if m.choice.CategoryID == 0 || unit.CategoryID != nil && *unit.CategoryID == m.choice.CategoryID {
+		return unit, nil
+	}
+	if err := m.MoveUnit(ctx, unit.ID, m.choice.CategoryID); err != nil {
+		return library.Unit{}, err
+	}
+	return m.sessions.GetUnit(ctx, unit.ID)
 }
 
 // checkPlaceable refuses a session whose placements were already undone: ClearImportUnitPlacement leaves the decision,

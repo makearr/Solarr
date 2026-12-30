@@ -1,21 +1,28 @@
 package review
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
+	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/identify/parse"
+	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/importjob"
 	"github.com/makearr/Solarr/internal/importing/inspect"
@@ -246,7 +253,7 @@ func (a ImportSessions) AssignImportCategory(ctx context.Context, id, categoryID
 // CommitHeldImportUnits refuses what stops the whole call before queueing it; a per-unit failure is the job's to log,
 // since the bulk commit is best-effort the same way PlaceUnplaced is.
 func (a ImportSessions) CommitHeldImportUnits(
-	ctx context.Context, sessionID int64, unitIDs []int64,
+	ctx context.Context, sessionID int64, unitIDs []int64, choice apiserver.ImportChoice,
 ) (apiserver.ImportPlacementJob, error) {
 	if err := a.heldCommitBuilt(ctx, sessionID, 0); err != nil {
 		return apiserver.ImportPlacementJob{}, err
@@ -258,10 +265,10 @@ func (a ImportSessions) CommitHeldImportUnits(
 	switch {
 	case session.State == library.ImportReverted:
 		return apiserver.ImportPlacementJob{}, apiserver.ErrImportSessionReverted
-	case session.CategoryID == nil:
+	case session.CategoryID == nil && choice.CategoryID == 0:
 		return apiserver.ImportPlacementJob{}, apiserver.ErrImportSessionHasNoCategory
 	}
-	return a.enqueuePlacement(ctx, importjob.CommitPayload{SessionID: sessionID, UnitIDs: unitIDs})
+	return a.enqueuePlacement(ctx, importjob.CommitPayload{SessionID: sessionID, UnitIDs: unitIDs, Choice: choiceOf(choice)})
 }
 
 func (a ImportSessions) enqueuePlacement(ctx context.Context, payload importjob.CommitPayload) (apiserver.ImportPlacementJob, error) {
@@ -312,7 +319,7 @@ func (a ImportSessions) MoveImportUnit(ctx context.Context, sessionID, unitID, c
 // CommitImportUnit maps importjob.ManualCommitter's own sentinel errors to
 // their apiserver counterparts.
 func (a ImportSessions) CommitImportUnit(
-	ctx context.Context, sessionID, unitID int64, as *apiserver.ImportIdentity,
+	ctx context.Context, sessionID, unitID int64, as *apiserver.ImportIdentity, choice apiserver.ImportChoice,
 ) (apiserver.ImportUnitRow, error) {
 	unit, err := a.Sessions.GetUnit(ctx, unitID)
 	if err != nil {
@@ -325,6 +332,7 @@ func (a ImportSessions) CommitImportUnit(
 		return apiserver.ImportUnitRow{}, err
 	}
 
+	manual := a.Manual.With(choiceOf(choice))
 	var commitErr error
 	switch {
 	case as != nil && len(as.Pairs) > 0:
@@ -332,11 +340,11 @@ func (a ImportSessions) CommitImportUnit(
 		for index, pair := range as.Pairs {
 			pairs[index] = batch.Pair{RelPath: pair.RelPath, Disc: pair.Disc, Track: pair.Track}
 		}
-		_, commitErr = a.Manual.CommitHeldPaired(ctx, unitID, batch.Named{Provider: as.Provider, ExternalID: as.ExternalID}, as.ReleaseID, pairs)
+		_, commitErr = manual.CommitHeldPaired(ctx, unitID, batch.Named{Provider: as.Provider, ExternalID: as.ExternalID}, as.ReleaseID, pairs)
 	case as != nil:
-		_, commitErr = a.Manual.CommitHeldAs(ctx, unitID, as.Provider, as.ExternalID)
+		_, commitErr = manual.CommitHeldAs(ctx, unitID, as.Provider, as.ExternalID)
 	default:
-		_, commitErr = a.Manual.CommitHeld(ctx, unitID)
+		_, commitErr = manual.CommitHeld(ctx, unitID)
 	}
 	if err := commitErr; err != nil {
 		var other importjob.OtherTypeReading
@@ -478,6 +486,7 @@ func (a ImportSessions) ListImportUnits(
 			}
 			if len(media) == 1 {
 				rows[i].FileName = media[0].RelPath
+				rows[i].Quality, rows[i].Languages = nameClaims(path.Base(media[0].RelPath))
 			}
 		}
 		for _, m := range methods[u.ID] {
@@ -508,6 +517,30 @@ func importSessionRow(s library.Session) apiserver.ImportSessionRow {
 	return row
 }
 
+func choiceOf(choice apiserver.ImportChoice) importjob.Choice {
+	return importjob.Choice{
+		CategoryID: choice.CategoryID, Monitor: choice.Monitor, Source: choice.Source,
+		Provider: choice.Provider, ExternalID: choice.ExternalID, ExcludedIDs: choice.ExcludedIDs,
+	}
+}
+
+// nameClaims is the quality and languages a unit's name states, as the Import table shows them.
+func nameClaims(name string) (string, []string) {
+	claims := parsetv.ParseClaims(name)
+	var parts []string
+	if claims.Resolution != 0 {
+		parts = append(parts, strconv.Itoa(claims.Resolution)+"p")
+	}
+	source := releasefacts.Source(claims)
+	attributes := parse.Parse(name).Attributes
+	for _, part := range []string{cmp.Or(source, attributes.Source), claims.VideoCodec, attributes.Format} {
+		if part != "" && !slices.Contains(parts, part) {
+			parts = append(parts, part)
+		}
+	}
+	return strings.Join(parts, " "), claims.Languages
+}
+
 // importUnitRow decodes evidence_json/candidates_json into the types they were marshaled from rather than re-deriving the JSON shape by hand.
 func importUnitRow(u library.Unit) apiserver.ImportUnitRow {
 	row := apiserver.ImportUnitRow{
@@ -515,6 +548,7 @@ func importUnitRow(u library.Unit) apiserver.ImportUnitRow {
 		FileCount: u.FileCount, Bytes: u.Bytes, Confidence: u.Confidence, Decision: u.Decision,
 		WorkID: u.WorkID, EditionID: u.EditionID, Reason: u.Reason, CategoryID: u.CategoryID,
 	}
+	row.Quality, row.Languages = nameClaims(path.Base(u.RelPath))
 	var evidence inspect.Evidence
 	if u.EvidenceJSON != "" && json.Unmarshal([]byte(u.EvidenceJSON), &evidence) == nil {
 		row.Evidence = importEvidenceFrom(evidence)

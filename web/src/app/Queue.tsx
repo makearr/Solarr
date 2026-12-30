@@ -201,7 +201,7 @@ const QUEUE_COLUMNS: readonly DataColumn<QueueItem>[] = [
             {item.state === "IMPORTING" && (
               <>
                 {" "}
-                <Link to="/files" className="underline">
+                <Link to="/import" className="underline">
                   {t("setup.step.review")}
                 </Link>
               </>

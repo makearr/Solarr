@@ -48,10 +48,11 @@ describe("the sidebar", () => {
   test("an administrator at the normal level", () => {
     expect(tree(viewer("normal", true))).toEqual([
       ...OVERVIEW,
+      "Tasks / Import",
       "Tasks / Downloads: Active, Waiting",
       WANTED,
       "Tasks / Review: All, Unidentified, Wrong library, Defective, Problems, Requests",
-      "Tasks / Files: Import, Tag changes, Recycle bin",
+      "Tasks / Files: Tag changes, Recycle bin",
       HISTORY,
       "System / Connections: All, Download clients, Indexers, Arr apps, Media servers",
       "System / Nodes",
@@ -64,11 +65,12 @@ describe("the sidebar", () => {
   test.each(["advanced", "expert"] as const)("an administrator at the %s level", (tier) => {
     expect(tree(viewer(tier, true))).toEqual([
       ...OVERVIEW,
+      "Tasks / Import",
       "Tasks / Downloads: Active, Waiting, Blocklist",
       WANTED,
       "Tasks / Review: All, Unidentified, Duplicates, Wrong library, Defective, Problems, Requests",
       "Tasks / Transcoding: Overview, Queue, Files, History",
-      "Tasks / Files: Import, Rename, Tag changes, Moves, Recycle bin",
+      "Tasks / Files: Rename, Tag changes, Moves, Recycle bin",
       `${HISTORY}, Jobs`,
       "System / Connections: All, Download clients, Indexers, Arr apps, Media servers, Instances, Webhooks",
       "System / Storage",

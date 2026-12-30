@@ -9040,10 +9040,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [provider, external_id]
               properties:
                 provider: { type: string, example: "musicbrainz:release-group" }
                 external_id: { type: string }
+                monitor: { $ref: "#/components/schemas/ImportFolderMonitor" }
+                source: { $ref: "#/components/schemas/ImportSource" }
                 release_id:
                   type: string
                   description: The release the pairs are of, as the pairing answered it.
@@ -21958,6 +21959,25 @@ components:
         unit_ids:
           type: array
           items: { type: integer, format: int64 }
+        excluded_ids:
+          type: array
+          description: Units an "all of them" commit leaves held.
+          items: { type: integer, format: int64 }
+        category_id:
+          type: integer
+          format: int64
+          description: Import into this library instead of the one each unit was routed to.
+        monitor: { $ref: "#/components/schemas/ImportFolderMonitor" }
+        source: { $ref: "#/components/schemas/ImportSource" }
+        provider:
+          type: string
+          description: With external_id, place every committed unit as this one item.
+        external_id: { type: string }
+
+    ImportSource:
+      type: string
+      enum: [remux, bluray, webdl, webrip, hdtv, dvd, cd, vinyl, web]
+      description: The release source the files are recorded as, instead of what their names say.
 
     ImportPlacementQueued:
       type: object
@@ -22022,7 +22042,7 @@ components:
       properties:
         id: { type: integer, format: int64 }
         source_path: { type: string }
-        origin: { type: string, enum: [manual, acquisition, watched, adoption, peer] }
+        origin: { type: string, enum: [manual, acquisition, watched, adoption, peer, client] }
         category_id: { type: integer, format: int64 }
         state:
           type: string
@@ -22123,6 +22143,12 @@ components:
           enum: [SINGLE, SET, PACK, MULTI_DISC]
         file_count: { type: integer, format: int64 }
         bytes: { type: integer, format: int64 }
+        quality:
+          type: string
+          description: The quality the unit's name states; absent when it states none.
+        languages:
+          type: array
+          items: { type: string }
         confidence: { type: number, format: float }
         decision:
           type: string

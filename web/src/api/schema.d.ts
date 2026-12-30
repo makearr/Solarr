@@ -16781,7 +16781,24 @@ export interface components {
         /** @description Which held units to commit. An empty or absent list means all of them. */
         ImportCommitHeldRequest: {
             unit_ids?: number[];
+            /** @description Units an "all of them" commit leaves held. */
+            excluded_ids?: number[];
+            /**
+             * Format: int64
+             * @description Import into this library instead of the one each unit was routed to.
+             */
+            category_id?: number;
+            monitor?: components["schemas"]["ImportFolderMonitor"];
+            source?: components["schemas"]["ImportSource"];
+            /** @description With external_id, place every committed unit as this one item. */
+            provider?: string;
+            external_id?: string;
         };
+        /**
+         * @description The release source the files are recorded as, instead of what their names say.
+         * @enum {string}
+         */
+        ImportSource: "remux" | "bluray" | "webdl" | "webrip" | "hdtv" | "dvd" | "cd" | "vinyl" | "web";
         /** @description A manual placement (assign a library, commit held units) handed to the import pool. Its progress arrives as `import_session:<id>` events. */
         ImportPlacementQueued: {
             /** Format: int64 */
@@ -16815,7 +16832,7 @@ export interface components {
             id: number;
             source_path: string;
             /** @enum {string} */
-            origin: "manual" | "acquisition" | "watched" | "adoption" | "peer";
+            origin: "manual" | "acquisition" | "watched" | "adoption" | "peer" | "client";
             /** Format: int64 */
             category_id?: number;
             /** @enum {string} */
@@ -16905,6 +16922,9 @@ export interface components {
             file_count: number;
             /** Format: int64 */
             bytes: number;
+            /** @description The quality the unit's name states; absent when it states none. */
+            quality?: string;
+            languages?: string[];
             /** Format: float */
             confidence: number;
             /** @enum {string} */
@@ -29699,8 +29719,10 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @example musicbrainz:release-group */
-                    provider: string;
-                    external_id: string;
+                    provider?: string;
+                    external_id?: string;
+                    monitor?: components["schemas"]["ImportFolderMonitor"];
+                    source?: components["schemas"]["ImportSource"];
                     /** @description The release the pairs are of, as the pairing answered it. */
                     release_id?: string;
                     /** @description A person's own file-by-file placing; only these files are placed, the others stay where they are. */

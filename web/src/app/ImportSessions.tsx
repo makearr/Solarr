@@ -15,6 +15,7 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { inputStyle } from "@/ui/form";
 import { IdentificationCandidates } from "./IdentificationCandidates";
+import { ImportBulkBar, isSelected, NOTHING_SELECTED, toggleSelected, type UnitSelection } from "./ImportBulkBar";
 import { IdentifyAs, type IdentityChoice, queryFromPath } from "./IdentifyAs";
 import { ImportMatcher } from "./ImportMatcher";
 import type { TransferMethod } from "./ImportRules";
@@ -436,6 +437,9 @@ function AssignCategory({ sessionId }: { sessionId: number }) {
 
 const UNIT_PAGE = 200;
 
+/** The found files as a table; a narrow screen stacks the same cells. */
+const UNIT_COLUMNS = "md:grid md:grid-cols-[1rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)_4rem_minmax(0,1.6fr)] md:items-center md:gap-2";
+
 export function UnitList({ sessionId }: { sessionId: number }) {
   const units = useInfiniteQuery({
     queryKey: ["import-units", sessionId],
@@ -477,8 +481,29 @@ export function UnitList({ sessionId }: { sessionId: number }) {
     },
   });
 
+  const [selection, setSelection] = useState<UnitSelection>(NOTHING_SELECTED);
+  const held = shown.filter((unit) => unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && unit.reason !== "UNPAIRED");
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const rows = useVirtualizer({
+    count: shown.length, getScrollElement: () => scrollRef.current, estimateSize: () => 72, overscan: 8,
+    getItemKey: (index) => shown[index]!.id,
+  });
+
   return (
     <div className="min-w-0 flex-1 rounded-lg border border-border-subtle bg-surface">
+      {(held.length > 0 || selection.all) && (
+        <ImportBulkBar
+          sessionId={sessionId}
+          selection={selection}
+          onSelection={setSelection}
+          held={held}
+          sessionCategoryId={categoryId}
+          onQueued={() => {
+            void queryClient.invalidateQueries({ queryKey: ["import-units", sessionId] });
+            void queryClient.invalidateQueries({ queryKey: ["import-sessions"] });
+          }}
+        />
+      )}
       {shown.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle px-3 py-2 text-xs text-ink-muted">
           <span className="flex-1">{describeSessionTransfers(shown)}</span>
@@ -498,11 +523,41 @@ export function UnitList({ sessionId }: { sessionId: number }) {
       {units.error !== null && <PanelMessage>{t("import.unitsCouldNotBe")}</PanelMessage>}
       {units.data && shown.length === 0 && <PanelMessage>{t("import.nothingFoundUnderThis")}</PanelMessage>}
       {shown.length > 0 && (
-        <ul className="divide-y divide-border-subtle">
-          {shown.map((unit) => (
-            <UnitRow key={unit.id} sessionId={sessionId} unit={unit} categoryId={categoryId} />
-          ))}
-        </ul>
+        <>
+          <div aria-hidden className={`hidden border-b border-border-subtle px-3 py-1.5 text-[0.6875rem] uppercase text-ink-muted ${UNIT_COLUMNS}`}>
+            <span />
+            <span>{t("importTable.file")}</span>
+            <span>{t("importTable.item")}</span>
+            <span>{t("importBulk.library")}</span>
+            <span>{t("importBulk.quality")}</span>
+            <span>{t("importTable.language")}</span>
+            <span>{t("importTable.why")}</span>
+          </div>
+          <div ref={scrollRef} className="max-h-[70vh] overflow-auto">
+            <ul className="relative" style={{ height: rows.getTotalSize() }}>
+              {rows.getVirtualItems().map((row) => {
+                const unit = shown[row.index]!;
+                return (
+                  <li
+                    key={row.key}
+                    ref={rows.measureElement}
+                    data-index={row.index}
+                    className="absolute inset-x-0 border-b border-border-subtle"
+                    style={{ transform: `translateY(${row.start}px)` }}
+                  >
+                    <UnitRow
+                      sessionId={sessionId}
+                      unit={unit}
+                      categoryId={categoryId}
+                      selected={isSelected(selection, unit.id)}
+                      onSelect={held.includes(unit) ? () => setSelection(toggleSelected(selection, unit.id)) : undefined}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </>
       )}
       {units.hasNextPage && (
         <div className="p-3">
@@ -554,7 +609,16 @@ function reasonText(reason: string): string {
   return reason;
 }
 
-function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId: number; unit: ImportUnit; categoryId: number | null }) {
+function UnitRow({ sessionId, unit, categoryId: sessionCategoryId, selected, onSelect }: {
+  sessionId: number;
+  unit: ImportUnit;
+  categoryId: number | null;
+  selected: boolean;
+  /** Absent for a unit nothing is waiting on. */
+  onSelect?: () => void;
+}) {
+  const libraryLabel = useLibraryLabel();
+  const categories = useCategories().data ?? [];
   const [expanded, setExpanded] = useState(false);
   const [identifying, setIdentifying] = useState(false);
   const [matching, setMatching] = useState(false);
@@ -567,7 +631,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
   const commitsHeld = mediaType?.commits_held_imports === true;
   // A best reading of another type cannot be confirmed here: the unit is sent to a library of that type first.
   const otherType = factsOf(unit.candidates?.[0]?.evidence).other_type;
-  const otherLibraries = (useCategories().data ?? []).filter((entry) => entry.media_type === otherType);
+  const otherLibraries = categories.filter((entry) => entry.media_type === otherType);
   const move = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async (target: number) => {
@@ -620,12 +684,18 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
   });
 
   return (
-    <li className="flex flex-col gap-1.5 px-3 py-2.5 text-xs">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-col gap-1.5 px-3 py-2.5 text-xs">
+      <div className={`flex flex-col gap-1 ${UNIT_COLUMNS}`}>
+        <span>
+          {onSelect && (
+            <input type="checkbox" checked={selected} onChange={onSelect} aria-label={t("importTable.select", { name: unit.rel_path || unit.file_name || "" })} />
+          )}
+        </span>
         <button
           type="button"
           onClick={() => setExpanded((value) => !value)}
-          className="flex flex-1 flex-wrap items-center gap-2 text-left focus-visible:outline-2
+          aria-expanded={expanded}
+          className="flex min-w-0 items-center gap-1.5 text-left focus-visible:outline-2
                      focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {expanded ? (
@@ -633,23 +703,44 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
           ) : (
             <ChevronRight aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
           )}
-          <span className="font-mono text-sm text-ink">{unit.rel_path || unit.file_name || t("importSessions.thisFolder")}</span>
+          <span className="min-w-0 break-all font-mono text-ink">{unit.rel_path || unit.file_name || t("importSessions.thisFolder")}</span>
+        </button>
+        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
           {/* A person chose among several episodes: the first guess is not necessarily what was placed. */}
-          {matchedAlbum(unit) && !(unit.decision === "COMMIT" && partChoices.length > 0) && <span className="text-ink">→ {matchedAlbum(unit)}</span>}
-          {clearLeadOf(unit) && <span className="text-ink-muted">{t("importSessions.clearLead", clearLeadOf(unit)!)}</span>}
+          {matchedAlbum(unit) && !(unit.decision === "COMMIT" && partChoices.length > 0) && <span className="min-w-0 break-words text-ink">{matchedAlbum(unit)}</span>}
           <ShapeBadge shape={unit.shape} />
           <DecisionBadge decision={unit.decision} identifying={unit.reason === "IDENTIFYING"} waiting={unit.decision === "COMMIT" && unit.work_id == null} />
-          {unit.category_id != null && library && <span className="text-ink-muted">{t("importSessions.in", { name: library.name })}</span>}
           <span className="text-ink-muted">
             {unit.decision === "SKIP" || unit.confidence === 0
               ? t("importSessions.fileCount", { count: unit.file_count })
               : t("importSessions.fileCountConfidence", { count: unit.file_count, percent: Math.round(unit.confidence * 100) })}
           </span>
-          {unit.reason && unit.reason !== "IDENTIFYING" && <span className="text-ink-muted">{t("importSessions.reason", { reason: reasonText(unit.reason) })}</span>}
-          {(unit.transfer_methods?.length ?? 0) > 0 && (
-            <span className="text-ink-muted">{describeTransfer(unit.transfer_methods!)}</span>
+        </span>
+        <span className="min-w-0">
+          {onSelect && unit.work_id == null ? (
+            <select
+              aria-label={t("importBulk.library")}
+              className={`${inputStyle} w-full`}
+              value={categoryId ?? ""}
+              disabled={move.isPending}
+              onChange={(event) => event.target.value !== "" && move.mutate(Number(event.target.value))}
+            >
+              <option value="">{t("import.noCategoryYet")}</option>
+              {categories.map((entry) => <option key={entry.id} value={entry.id}>{libraryLabel(entry)}</option>)}
+            </select>
+          ) : (
+            <span className="text-ink-muted">{library?.name}</span>
           )}
-        </button>
+        </span>
+        <span className="text-ink-muted">{unit.quality}</span>
+        <span className="text-ink-muted">{unit.languages?.join(", ")}</span>
+        <span className="flex min-w-0 flex-col break-words text-ink-muted">
+          {unit.reason && unit.reason !== "IDENTIFYING" && <span>{reasonText(unit.reason)}</span>}
+          {clearLeadOf(unit) && <span>{t("importSessions.clearLead", clearLeadOf(unit)!)}</span>}
+          {(unit.transfer_methods?.length ?? 0) > 0 && <span>{describeTransfer(unit.transfer_methods!)}</span>}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-2 empty:hidden">
         {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && !otherType && !unpaired && ((unit.candidates?.length ?? 0) > 0 || unit.work_id != null) && guessPlaceable && partChoices.length === 0 && (
           <button
             type="button"
@@ -778,7 +869,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
           )}
         </div>
       )}
-    </li>
+    </div>
   );
 }
 

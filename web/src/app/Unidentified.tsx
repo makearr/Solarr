@@ -183,7 +183,7 @@ function HeldImports({ categoryId }: { categoryId?: number }) {
             </span>
             <span>{t("unidentified.held", { units_queued: session.units_queued })}</span>
             <Link
-              to="/files"
+              to="/import"
               search={{ session: session.id }}
               className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink"
             >

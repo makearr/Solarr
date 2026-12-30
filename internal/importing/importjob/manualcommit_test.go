@@ -47,11 +47,12 @@ type fakeCommitterCall struct {
 	mediaPaths []string
 	externalID string
 	categoryID int64
+	monitor    string
 }
 
 func (f *fakeCommitter) CommitMatchedUnit(
 	_ context.Context, sourceRoot string, unit inspect.Unit, best model.Identification, _ music.Resolved,
-	categoryID int64, matched *music.AlbumPlacement, ladder []string, _, _ string,
+	categoryID int64, matched *music.AlbumPlacement, ladder []string, _, monitor string,
 ) (music.Placed, error) {
 	f.lastPlacement = matched
 	f.lastLadder = ladder
@@ -62,7 +63,7 @@ func (f *fakeCommitter) CommitMatchedUnit(
 	}
 	f.calls = append(f.calls, fakeCommitterCall{
 		sourceRoot: sourceRoot, directory: unit.Directory, fileCount: len(unit.Media), mediaPaths: mediaPaths,
-		externalID: best.ExternalID.ExternalID, categoryID: categoryID,
+		externalID: best.ExternalID.ExternalID, categoryID: categoryID, monitor: monitor,
 	})
 	if err, ok := f.errFor[key]; ok {
 		return music.Placed{}, err
@@ -613,6 +614,41 @@ func TestManualCommitter_CommitAllHeldRefusesWithNoCategory(t *testing.T) {
 	_, errs := manual.CommitAllHeld(t.Context(), done[0].ID, nil)
 	if len(errs) != 1 || !errors.Is(errs[0], importjob.ErrSessionHasNoCategory) {
 		t.Errorf("errs = %v, want one ErrSessionHasNoCategory", errs)
+	}
+}
+
+// A bulk commit's choice moves every unit to the chosen library, leaves the excluded ones held and carries the monitoring.
+func TestManualCommitter_CommitAllHeldAppliesTheChoice(t *testing.T) {
+	fx := newFixture(t, "Artist/Album1/01.flac", "Artist/Album2/01.flac")
+	fx.tool.byPath[filepath.Join(root, "Artist/Album1/01.flac")] = mediatool.Tags{"musicbrainz_releasegroupid": releaseGroupMBID}
+	fx.tool.byPath[filepath.Join(root, "Artist/Album2/01.flac")] = mediatool.Tags{"musicbrainz_releasegroupid": releaseGroupMBID}
+
+	job := fx.job(t, 0.90)
+	payload := importjob.Payload{SourcePath: root, Origin: library.ImportOriginManual, Preview: true}
+	if err := fx.run(t, job, payload); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	sessions := fx.sessions()
+	done, _ := sessions.List(t.Context(), library.ImportDone, false)
+	units, _ := sessions.ListUnits(t.Context(), done[0].ID)
+
+	committer := &fakeCommitter{workID: seedWork(t, fx)}
+	manual := manualCommitter(fx, committer).With(importjob.Choice{
+		CategoryID: 9, Monitor: batch.MonitorFuture, ExcludedIDs: []int64{units[0].ID},
+	})
+	committed, errs := manual.CommitAllHeld(t.Context(), done[0].ID, nil)
+	if len(errs) != 0 || committed != 1 {
+		t.Fatalf("committed = %d, errs = %v, want one and none", committed, errs)
+	}
+	if len(committer.calls) != 1 || committer.calls[0].categoryID != 9 || committer.calls[0].monitor != batch.MonitorFuture {
+		t.Errorf("calls = %+v, want one into library 9 monitoring what comes later", committer.calls)
+	}
+	left, err := sessions.GetUnit(t.Context(), units[0].ID)
+	if err != nil {
+		t.Fatalf("GetUnit: %v", err)
+	}
+	if left.WorkID != nil || left.CategoryID != nil {
+		t.Errorf("excluded unit = %+v, want it untouched", left)
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
@@ -117,6 +118,14 @@ func findOrAddSeries(
 	if category, found := categories.Category(categoryID); found {
 		profile = categories.ProfileFor(category, profile)
 		monitor = scanMonitor(category.TVMonitor)
+	}
+	switch batch.AskedMonitor(ctx) {
+	case batch.MonitorNone:
+		monitor = MonitorNone
+	case batch.MonitorAll:
+		monitor = MonitorAll
+	case batch.MonitorFuture:
+		monitor = MonitorFuture
 	}
 	workID, _, err := media.AddFast(ctx, enrich, func(ctx context.Context) (int64, bool, error) {
 		added, err := service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: monitor})

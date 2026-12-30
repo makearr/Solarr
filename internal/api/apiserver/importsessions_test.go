@@ -61,6 +61,7 @@ type fakeImportSessionLister struct {
 	// heldErr/heldResult are what CommitHeldImportUnits returns; heldSessionID/
 	// heldUnitIDs are the last arguments it was called with.
 	heldErr       error
+	choice        apiserver.ImportChoice
 	heldResult    apiserver.ImportPlacementJob
 	heldSessionID int64
 	heldUnitIDs   []int64
@@ -74,9 +75,9 @@ type fakeImportSessionLister struct {
 }
 
 func (f *fakeImportSessionLister) CommitHeldImportUnits(
-	_ context.Context, sessionID int64, unitIDs []int64,
+	_ context.Context, sessionID int64, unitIDs []int64, choice apiserver.ImportChoice,
 ) (apiserver.ImportPlacementJob, error) {
-	f.heldSessionID, f.heldUnitIDs = sessionID, unitIDs
+	f.heldSessionID, f.heldUnitIDs, f.choice = sessionID, unitIDs, choice
 	return f.heldResult, f.heldErr
 }
 
@@ -88,9 +89,9 @@ func (f *fakeImportSessionLister) AssignImportCategory(
 }
 
 func (f *fakeImportSessionLister) CommitImportUnit(
-	_ context.Context, sessionID, unitID int64, as *apiserver.ImportIdentity,
+	_ context.Context, sessionID, unitID int64, as *apiserver.ImportIdentity, choice apiserver.ImportChoice,
 ) (apiserver.ImportUnitRow, error) {
-	f.commitSessionID, f.commitUnitID, f.commitAs = sessionID, unitID, as
+	f.commitSessionID, f.commitUnitID, f.commitAs, f.choice = sessionID, unitID, as, choice
 	return f.commitResult, f.commitErr
 }
 

@@ -1,6 +1,7 @@
 package movie
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"maps"
@@ -291,6 +292,7 @@ func (r Resolver) Named(ctx context.Context, categoryID int64, ids IDs) int64 {
 
 // EnsureWork implements batch.WorkAdder, ENSURE for a film the library does not hold: it fetches and stores it with the category's profile and monitoring.
 func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID, asked string) (int64, bool, error) {
+	asked = cmp.Or(asked, batch.AskedMonitor(ctx))
 	ids, err := namedIDs(external.Provider, external.ExternalID)
 	if err != nil {
 		return 0, false, err

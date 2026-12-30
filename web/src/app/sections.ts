@@ -1,6 +1,6 @@
 import {
   Activity, CalendarDays, Compass, Download, FolderOpen, HardDrive, HeartPulse, History, Inbox, LayoutDashboard, ListChecks, Plug, RefreshCw, Server, Settings,
-  type LucideIcon,
+  type LucideIcon, FolderInput,
 } from "lucide-react";
 
 import { t } from "@/lib/i18n";
@@ -73,6 +73,7 @@ export const NAVIGATION: readonly NavGroup[] = [
     key: "tasks",
     label: t("nav.tasks"),
     entries: [
+      { key: "import", label: t("files.tab.import"), icon: FolderInput, path: "/import", tier: "normal", administrator: true, tabs: [] },
       {
         key: "downloads", label: t("nav.downloads"), icon: Download, path: "/downloads", tier: "normal", badge: "downloads",
         tabs: [
@@ -115,7 +116,6 @@ export const NAVIGATION: readonly NavGroup[] = [
       {
         key: "files", label: t("nav.files"), icon: FolderOpen, path: "/files", tier: "normal", administrator: true,
         tabs: [
-          page(t("files.tab.import"), "/files", admin),
           page(t("sections.rename"), "/files/rename", { ...advanced, ...admin }),
           page(t("files.tab.tag-changes"), "/files/tag-changes", admin),
           page(t("nav.moves"), "/files/moves", { ...advanced, ...admin }),

@@ -264,6 +264,7 @@ func (r Resolver) inLibrary(ctx context.Context, categoryID int64, info parseadu
 // EnsureWork implements batch.WorkAdder: it stores the scene with the library's profile and monitoring, from what
 // IDENTIFY read of it when that is kept.
 func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID, asked string) (int64, bool, error) {
+	asked = cmp.Or(asked, batch.AskedMonitor(ctx))
 	scene, kept := r.Listed.Take(external)
 	if !kept {
 		ids, ok := NamedIDs(external.Provider, external.ExternalID)

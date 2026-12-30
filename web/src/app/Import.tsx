@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { PageHeader } from "@/ui/PageHeader";
-import { useSearch } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { t } from "@/lib/i18n";
 import { subscribe } from "@/lib/eventStream";
@@ -9,6 +9,7 @@ import { throttle } from "@/lib/throttle";
 
 import { InspectForm } from "./ImportInspectForm";
 import { ImportRules } from "./ImportRules";
+import { ImportSummaryLine } from "./ImportSummary";
 import { type ImportProgress, SessionList, UnitList } from "./ImportSessions";
 
 export { TransferLadderControl, TransferLadderEditor, type TransferMethod } from "./ImportRules";
@@ -46,7 +47,22 @@ export function Import() {
     <div className="flex flex-col gap-5 p-6">
       <PageHeader title={t("files.tab.import")} />
 
-      <InspectForm />
+      <section aria-labelledby="import-automatic" className="flex flex-col gap-2">
+        <h2 id="import-automatic" className="text-sm font-semibold">{t("importPage.automatic")}</h2>
+        <p className="text-xs text-ink-muted">{t("importPage.automaticHelp")}</p>
+        <ImportSummaryLine automatic />
+        <p className="flex flex-wrap gap-4 text-xs">
+          <Link to="/storage" className="underline">{t("importPage.folders")}</Link>
+          <Link to="/connections/downloaders" className="underline">{t("importPage.clients")}</Link>
+        </p>
+        <ImportRules />
+      </section>
+
+      <section aria-labelledby="import-manual" className="flex flex-col gap-2">
+        <h2 id="import-manual" className="text-sm font-semibold">{t("importPage.manual")}</h2>
+        <ImportSummaryLine automatic={false} />
+        <InspectForm />
+      </section>
 
       <h2 className="text-sm font-semibold">{t("setup.finish.imports")}</h2>
       <div className="flex flex-col gap-4 md:flex-row md:items-start">
@@ -63,8 +79,6 @@ export function Import() {
           </p>
         )}
       </div>
-
-      <ImportRules />
     </div>
   );
 }
