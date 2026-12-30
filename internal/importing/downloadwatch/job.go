@@ -94,8 +94,10 @@ func (j *Job) watchOne(ctx context.Context, folder settings.DownloadFolder) erro
 	}
 	// Only a folder kept from before a library was required can lack one; it waits until a person gives it one.
 	categoryID := folder.CategoryID
-	if categoryID == nil {
-		return fmt.Errorf("%s names no library; choose one under Storage, Download folders", folder.Path)
+	if folder.BestMatch {
+		categoryID = nil
+	} else if categoryID == nil {
+		return fmt.Errorf("%s names no library; choose one, or Best match, under Storage, Download folders", folder.Path)
 	}
 	settledBefore := j.config.Clock.Now().Add(-j.config.Settle)
 	names := make([]string, 0, len(entries))
@@ -125,7 +127,7 @@ func (j *Job) watchOne(ctx context.Context, folder settings.DownloadFolder) erro
 		}
 		payload := importjob.Payload{
 			SourcePath: source, Origin: library.ImportOriginWatched, CategoryID: categoryID,
-			TransferLadder: folder.TransferLadder,
+			TransferLadder: folder.TransferLadder, BestMatch: folder.BestMatch, AddUnknown: folder.AddUnknown, Monitor: folder.Monitor,
 		}
 		if err := j.config.Enqueue(ctx, payload); err != nil {
 			return err

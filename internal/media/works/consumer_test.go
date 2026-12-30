@@ -556,7 +556,7 @@ type addsInSeries struct {
 	fail    bool
 }
 
-func (a addsInSeries) EnsureWork(ctx context.Context, _ int64, external model.ExternalID) (int64, bool, error) {
+func (a addsInSeries) EnsureWork(ctx context.Context, _ int64, external model.ExternalID, _ string) (int64, bool, error) {
 	*a.asked++
 	if a.fail {
 		return 0, false, fmt.Errorf("provider down")

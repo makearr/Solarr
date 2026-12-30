@@ -32,6 +32,8 @@ const (
 	ImportOriginWatched     = "watched"
 	ImportOriginAdoption    = "adoption"
 	ImportOriginPeer        = "peer"
+	// ImportOriginClient is a finished download of a client that Solarr did not send.
+	ImportOriginClient = "client"
 )
 
 // Import unit shapes (import_unit.shape) re-export inspect.Shape values as strings; UnitPack has no equivalent because PACK is a cross-unit fact (ADR-50).

@@ -9989,10 +9989,20 @@ export interface components {
             watch: boolean;
             /** @description This folder's own transfer order; absent means the Import screen's. */
             transfer_ladder?: string[];
+            /** @description Each item goes to the library it fits instead of category_id. */
+            best_match?: boolean;
+            /** @description This folder's answer to adding unknown items; absent follows the import setting. */
+            add_unknown?: boolean;
+            monitor?: components["schemas"]["ImportFolderMonitor"];
             /** @description Probed once, at creation. Nothing refreshes it after -- the same gap root_folder.writable had before the capacity job existed. */
             readable: boolean;
             readable_reason?: string;
         };
+        /**
+         * @description What an item an import folder adds is monitored for: nothing (the default), everything, what comes out later, or the library's own choice.
+         * @enum {string}
+         */
+        ImportFolderMonitor: "none" | "all" | "future" | "library";
         /** @description One top-level entry a live directory read found. Not matched against import state -- that comparison is stage 5's own job, not built yet, so this is a plain listing, not an "unimported files" view. */
         DownloadFolderEntry: {
             name: string;
@@ -16654,6 +16664,8 @@ export interface components {
             transfer_ladder?: components["schemas"]["TransferMethod"][];
             /** @description Whether a committed file is named by the library's own template (on, the default) or keeps the name it arrived with. The folder structure comes from the template either way. Omitted on a PATCH leaves the stored value alone. */
             rename_on_import?: boolean;
+            /** @description Whether an automatic import adds an item no library tracks yet, unmonitored (default on). Off, it waits in Review. Omitted on a PATCH leaves the stored value alone. */
+            add_unknown?: boolean;
             /**
              * Format: int64
              * @description The most an archive may unpack to (default 20 GiB); a bigger release is held and says why. Omitted on a PATCH leaves the stored value alone.
@@ -21598,6 +21610,9 @@ export interface operations {
                     watch?: boolean;
                     /** @description This folder's own transfer order; absent means the Import screen's. */
                     transfer_ladder?: string[];
+                    best_match?: boolean;
+                    add_unknown?: boolean;
+                    monitor?: components["schemas"]["ImportFolderMonitor"];
                 };
             };
         };
@@ -21661,6 +21676,10 @@ export interface operations {
                     watch: boolean;
                     /** @description Absent means the Import screen's order. */
                     transfer_ladder?: string[];
+                    best_match?: boolean;
+                    /** @description Absent follows the import setting. */
+                    add_unknown?: boolean;
+                    monitor?: components["schemas"]["ImportFolderMonitor"];
                 };
             };
         };

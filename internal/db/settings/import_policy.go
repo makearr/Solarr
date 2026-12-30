@@ -115,9 +115,15 @@ func (s *Snapshot) ImportRenameOnImport() bool {
 	return s.policyBool(KeyImportRenameOnImport, DefaultImportRenameOnImport)
 }
 
+// KeyImportAddUnknown is whether an automatic import adds an item no library tracks yet, tier normal.
+const KeyImportAddUnknown = "import.add_unknown"
+
+// ImportAddUnknown reads the switch, on when nothing is stored.
+func (s *Snapshot) ImportAddUnknown() bool { return s.policyBool(KeyImportAddUnknown, true) }
+
 // UpdateImportSettings validates and writes the supplied import policy values
 // in one transaction. A nil value leaves that setting untouched.
-func (c *Cache) UpdateImportSettings(ctx context.Context, cl clock.Clock, confidence *float64, ladder *[]string, rename *bool, maxArchiveBytes, historyKeepDays *int64) error {
+func (c *Cache) UpdateImportSettings(ctx context.Context, cl clock.Clock, confidence *float64, ladder *[]string, rename, addUnknown *bool, maxArchiveBytes, historyKeepDays *int64) error {
 	var problems config.Problems
 	values := map[string]string{}
 	if confidence != nil {
@@ -134,6 +140,9 @@ func (c *Cache) UpdateImportSettings(ctx context.Context, cl clock.Clock, confid
 	}
 	if rename != nil {
 		values[KeyImportRenameOnImport] = boolPolicy(*rename)
+	}
+	if addUnknown != nil {
+		values[KeyImportAddUnknown] = boolPolicy(*addUnknown)
 	}
 	if maxArchiveBytes != nil {
 		problems = append(problems, validateImportMaxArchiveBytes(*maxArchiveBytes)...)

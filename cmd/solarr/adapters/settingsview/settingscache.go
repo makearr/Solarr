@@ -54,6 +54,9 @@ func (c ImportPolicy) ImportAutoCommitConfidence() float64 {
 	return c.Cache.Snapshot().ImportAutoCommitConfidence()
 }
 
+// ImportAddUnknown is the Add unknown items switch.
+func (c ImportPolicy) ImportAddUnknown() bool { return c.Cache.Snapshot().ImportAddUnknown() }
+
 // RefusedByExclusion implements importjob.Policy's own ADR-53 gate (todo
 // 4.15) over settings.MatchExclusion -- an ignore-action match is never
 // reported found, since only a refuse action poisons a unit.

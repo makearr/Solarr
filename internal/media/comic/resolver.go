@@ -475,7 +475,7 @@ func (r Resolver) profileOf(categoryID int64) int64 {
 
 // EnsureWork implements batch.WorkAdder: it stores the series in the library the file is in, unmonitored: its files, not
 // the provider's whole back catalogue, are what the person has asked to keep.
-func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, bool, error) {
+func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID, asked string) (int64, bool, error) {
 	named, kept := r.Named.Take(external)
 	if !kept {
 		named = NamedSeries{ids: map[string]string{external.Provider: external.ExternalID}}
@@ -487,7 +487,7 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 	var result AddResult
 	_, _, err := media.AddFast(ctx, r.Enrich, func(ctx context.Context) (int64, bool, error) {
 		var err error
-		result, err = r.Service.Add(ctx, AddRequest{IDs: named.ids, Hint: named.hint, CategoryID: categoryID, ProfileID: r.Categories.ProfileFor(category, r.DefaultProfileID), Monitor: MonitorNone})
+		result, err = r.Service.Add(ctx, AddRequest{IDs: named.ids, Hint: named.hint, CategoryID: categoryID, ProfileID: r.Categories.ProfileFor(category, r.DefaultProfileID), Monitor: askedMonitor(asked)})
 		return result.WorkID, result.Created, err
 	})
 	if err != nil {
@@ -496,6 +496,18 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 	}
 	r.Service.Reader.ForgetTitles(MediaType, categoryID)
 	return result.WorkID, result.Created, nil
+}
+
+// askedMonitor is what an import asked a new series to be monitored for; a series is otherwise added unmonitored.
+func askedMonitor(asked string) MonitorOption {
+	switch asked {
+	case batch.MonitorAll:
+		return MonitorAll
+	case batch.MonitorFuture:
+		return MonitorFuture
+	default:
+		return MonitorNone
+	}
 }
 
 func (r Resolver) warn(what, title string, err error) {

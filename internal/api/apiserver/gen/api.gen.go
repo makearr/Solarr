@@ -1507,6 +1507,30 @@ func (e ImportDecisionRecordWinner) Valid() bool {
 	}
 }
 
+// Defines values for ImportFolderMonitor.
+const (
+	ImportFolderMonitorAll     ImportFolderMonitor = "all"
+	ImportFolderMonitorFuture  ImportFolderMonitor = "future"
+	ImportFolderMonitorLibrary ImportFolderMonitor = "library"
+	ImportFolderMonitorNone    ImportFolderMonitor = "none"
+)
+
+// Valid indicates whether the value is a known member of the ImportFolderMonitor enum.
+func (e ImportFolderMonitor) Valid() bool {
+	switch e {
+	case ImportFolderMonitorAll:
+		return true
+	case ImportFolderMonitorFuture:
+		return true
+	case ImportFolderMonitorLibrary:
+		return true
+	case ImportFolderMonitorNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ImportInspectRequestOrigin.
 const (
 	ImportInspectRequestOriginAcquisition ImportInspectRequestOrigin = "acquisition"
@@ -8686,11 +8710,20 @@ type DismissedImportSessions struct {
 
 // DownloadFolder One upstream-download destination (todo 4.18). Watched: each entry is imported once it has settled, once only.
 type DownloadFolder struct {
+	// AddUnknown This folder's answer to adding unknown items; absent follows the import setting.
+	AddUnknown *bool `json:"add_unknown,omitempty"`
+
+	// BestMatch Each item goes to the library it fits instead of category_id.
+	BestMatch *bool `json:"best_match,omitempty"`
+
 	// CategoryId The library hint; absent means any library.
 	CategoryId *int64  `json:"category_id,omitempty"`
 	Id         int64   `json:"id"`
 	Label      *string `json:"label,omitempty"`
-	Path       string  `json:"path"`
+
+	// Monitor What an item an import folder adds is monitored for: nothing (the default), everything, what comes out later, or the library's own choice.
+	Monitor *ImportFolderMonitor `json:"monitor,omitempty"`
+	Path    string               `json:"path"`
 
 	// Readable Probed once, at creation. Nothing refreshes it after -- the same gap root_folder.writable had before the capacity job existed.
 	Readable       bool    `json:"readable"`
@@ -10304,6 +10337,9 @@ type ImportEvidenceSignal struct {
 	Kind   string  `json:"kind"`
 }
 
+// ImportFolderMonitor What an item an import folder adds is monitored for: nothing (the default), everything, what comes out later, or the library's own choice.
+type ImportFolderMonitor string
+
 // ImportInspectRequest Where to look, and what kind of import this is (ADR-48).
 type ImportInspectRequest struct {
 	// BestMatch Without a `category_id`, route each unit to a library of the media type its files fit best: a library no rule narrows before one that is, then by priority. A unit that fits two types equally waits for a library; one no library's type takes is skipped.
@@ -10557,6 +10593,9 @@ type ImportSessionState string
 
 // ImportSettings ADR-48's commit-line knob (import.auto_commit_confidence) and the transfer ladder import walks when it places a file.
 type ImportSettings struct {
+	// AddUnknown Whether an automatic import adds an item no library tracks yet, unmonitored (default on). Off, it waits in Review. Omitted on a PATCH leaves the stored value alone.
+	AddUnknown *bool `json:"add_unknown,omitempty"`
+
 	// AutoCommitConfidence 0.75-0.95, the section 11.4 table's five named levels. Default 0.90.
 	AutoCommitConfidence float32 `json:"auto_commit_confidence"`
 
@@ -17397,10 +17436,16 @@ type SetDownloaderCredentialsJSONBody struct {
 
 // AddDownloadFolderJSONBody defines body for AddDownloadFolder for application/json ContentType.
 type AddDownloadFolderJSONBody struct {
+	AddUnknown *bool `json:"add_unknown,omitempty"`
+	BestMatch  *bool `json:"best_match,omitempty"`
+
 	// CategoryId The library what lands in the folder is imported into; a watched folder must name one.
 	CategoryId *int64  `json:"category_id,omitempty"`
 	Label      *string `json:"label,omitempty"`
-	Path       string  `json:"path"`
+
+	// Monitor What an item an import folder adds is monitored for: nothing (the default), everything, what comes out later, or the library's own choice.
+	Monitor *ImportFolderMonitor `json:"monitor,omitempty"`
+	Path    string               `json:"path"`
 
 	// TransferLadder This folder's own transfer order; absent means the Import screen's.
 	TransferLadder *[]string `json:"transfer_ladder,omitempty"`
@@ -17411,9 +17456,16 @@ type AddDownloadFolderJSONBody struct {
 
 // UpdateDownloadFolderJSONBody defines body for UpdateDownloadFolder for application/json ContentType.
 type UpdateDownloadFolderJSONBody struct {
+	// AddUnknown Absent follows the import setting.
+	AddUnknown *bool `json:"add_unknown,omitempty"`
+	BestMatch  *bool `json:"best_match,omitempty"`
+
 	// CategoryId The library hint; absent means any library.
 	CategoryId *int64  `json:"category_id,omitempty"`
 	Label      *string `json:"label,omitempty"`
+
+	// Monitor What an item an import folder adds is monitored for: nothing (the default), everything, what comes out later, or the library's own choice.
+	Monitor *ImportFolderMonitor `json:"monitor,omitempty"`
 
 	// TransferLadder Absent means the Import screen's order.
 	TransferLadder *[]string `json:"transfer_ladder,omitempty"`

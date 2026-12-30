@@ -1,0 +1,5 @@
+-- Import folders: Best match instead of one library, its own answer to adding unknown items (NULL follows the setting)
+-- and what an item it adds is monitored for.
+ALTER TABLE download_folder ADD COLUMN best_match INTEGER NOT NULL DEFAULT 0 CHECK (best_match IN (0, 1));
+ALTER TABLE download_folder ADD COLUMN add_unknown INTEGER CHECK (add_unknown IN (0, 1));
+ALTER TABLE download_folder ADD COLUMN monitor TEXT NOT NULL DEFAULT 'none' CHECK (monitor IN ('none', 'all', 'future', 'library'));

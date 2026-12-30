@@ -52,19 +52,21 @@ func TestRun_ImportsEachSettledEntryOnce(t *testing.T) {
 		write(t, fsys, "/other/"+loose)
 	}
 	write(t, fsys, "/nowhere/An Album/01.flac")
+	write(t, fsys, "/any/Some Film.mkv")
 	fake.Advance(15 * time.Minute)
 	write(t, fsys, "/downloads/Still Writing/01.flac")
 	write(t, fsys, "/downloads/.incomplete/part.flac")
 	write(t, fsys, "/unwatched/Album/01.flac")
 	fake.Advance(time.Minute)
 
-	first, hint := int64(7), int64(3)
+	first, hint, off := int64(7), int64(3), false
 	var enqueued []importjob.Payload
 	job := downloadwatch.NewJob(downloadwatch.Config{
 		Folders: folders{
 			{Path: "/downloads", Watch: true, Readable: true, CategoryID: &first},
 			{Path: "/other", Watch: true, Readable: true, CategoryID: &hint, TransferLadder: []string{"copy"}},
 			{Path: "/nowhere", Watch: true, Readable: true},
+			{Path: "/any", Watch: true, Readable: true, CategoryID: &first, BestMatch: true, AddUnknown: &off, Monitor: "all"},
 			{Path: "/unwatched", Watch: false, Readable: true},
 		},
 		FS: fsys, Sessions: sessions{"/downloads/Imported Before": true},
@@ -82,6 +84,7 @@ func TestRun_ImportsEachSettledEntryOnce(t *testing.T) {
 	// The folder that names no library is left alone rather than imported into a guessed one.
 	named, hinted := int64(7), hint
 	want := []importjob.Payload{
+		{SourcePath: "/any/Some Film.mkv", Origin: "watched", BestMatch: true, AddUnknown: &off, Monitor: "all"},
 		{SourcePath: "/downloads/Settled Album", Origin: "watched", CategoryID: &named},
 		{SourcePath: "/other/Hinted Album", Origin: "watched", CategoryID: &hinted, TransferLadder: []string{"copy"}},
 		{SourcePath: "/other/Loose Film.mkv", Origin: "watched", CategoryID: &hinted, TransferLadder: []string{"copy"}},

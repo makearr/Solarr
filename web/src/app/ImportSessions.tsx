@@ -45,6 +45,9 @@ const FINISHED_STATES = new Set<ImportSession["state"]>(["DONE", "FAILED", "CANC
  *  is a cheap, tag-free, possibly-undercounting pre-count, not a real
  *  count), so this reads units_committed+queued+skipped+failed against
  *  started_at rather than trusting any single "N of M" framing. */
+/** How the server begins the reason of a unit held because adding unknown items is off. */
+const UNKNOWN_ITEM = "not in your library yet";
+
 function describeProgress(session: ImportSession): string | null {
   const processed =
     session.units_committed + session.units_waiting + session.units_queued + session.units_skipped + session.units_failed;
@@ -656,7 +659,8 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
             className="shrink-0 rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink
                        disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            {commit.isPending ? t("importSessions.committing") : t("importSessions.commitAnyway")}
+            {commit.isPending ? t("importSessions.committing")
+              : unit.reason?.startsWith(UNKNOWN_ITEM) ? t("importSessions.addAndImport") : t("importSessions.commitAnyway")}
           </button>
         )}
         {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && !guessPlaceable && !unpaired && exact !== undefined && (

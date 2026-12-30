@@ -232,14 +232,15 @@ func (p *AlbumPlacement) trackOf(relPath string, tags mediatool.Tags) (TrackFile
 func (c Committer) CommitUnit(
 	ctx context.Context, sourceRoot string, unit inspect.Unit, best model.Identification, tags Resolved, categoryID int64,
 ) (Placed, error) {
-	return c.CommitMatchedUnit(ctx, sourceRoot, unit, best, tags, categoryID, nil, nil, "")
+	return c.CommitMatchedUnit(ctx, sourceRoot, unit, best, tags, categoryID, nil, nil, "", "")
 }
 
 // CommitMatchedUnit is CommitUnit knowing the album match, which is recorded as the edition (nil falls back to the files'
-// tags), the transfer ladder for this unit (nil keeps the configured one) and what the download was named.
+// tags), the transfer ladder for this unit (nil keeps the configured one), what the download was named and what a new
+// album is monitored for (a batch.Monitor value, "" for the library's own choice).
 func (c Committer) CommitMatchedUnit(
 	ctx context.Context, sourceRoot string, unit inspect.Unit, best model.Identification, tags Resolved,
-	categoryID int64, matched *AlbumPlacement, ladder []string, releaseTitle string,
+	categoryID int64, matched *AlbumPlacement, ladder []string, releaseTitle, monitor string,
 ) (Placed, error) {
 	if best.ExternalID == nil {
 		return Placed{}, fmt.Errorf("music: commit unit %q: %w", unit.Directory, errNoExternalID)
@@ -388,8 +389,8 @@ func (c Committer) CommitMatchedUnit(
 	resolution := resolutions[0]
 	resolution.WorkCreated, resolution.EditionCreated = created.WorkCreated, created.EditionCreated
 
-	if err := DiscoverWanted(
-		ctx, c.desired, c.categories, c.clock, c.defaultProfileID, categoryID, resolution.WorkID, trackFiles,
+	if err := discoverWanted(
+		ctx, c.desired, c.categories, c.clock, c.defaultProfileID, categoryID, resolution.WorkID, trackFiles, monitor,
 	); err != nil {
 		// The files are placed and linked; the next scan finds the wanted parts again.
 		c.logger.Warn("wanted parts of a placed album not discovered", slog.String("unit", unit.Directory), slog.Any("error", err))

@@ -2102,6 +2102,9 @@ paths:
                   type: array
                   description: This folder's own transfer order; absent means the Import screen's.
                   items: { type: string }
+                best_match: { type: boolean }
+                add_unknown: { type: boolean }
+                monitor: { $ref: "#/components/schemas/ImportFolderMonitor" }
       responses:
         "201":
           description: Added.
@@ -2143,6 +2146,11 @@ paths:
                   type: array
                   description: Absent means the Import screen's order.
                   items: { type: string }
+                best_match: { type: boolean }
+                add_unknown:
+                  type: boolean
+                  description: Absent follows the import setting.
+                monitor: { $ref: "#/components/schemas/ImportFolderMonitor" }
       responses:
         "200":
           description: Updated.
@@ -14816,12 +14824,26 @@ components:
           type: array
           description: This folder's own transfer order; absent means the Import screen's.
           items: { type: string }
+        best_match:
+          type: boolean
+          description: Each item goes to the library it fits instead of category_id.
+        add_unknown:
+          type: boolean
+          description: This folder's answer to adding unknown items; absent follows the import setting.
+        monitor: { $ref: "#/components/schemas/ImportFolderMonitor" }
         readable:
           type: boolean
           description: >-
             Probed once, at creation. Nothing refreshes it after -- the same
             gap root_folder.writable had before the capacity job existed.
         readable_reason: { type: string }
+
+    ImportFolderMonitor:
+      type: string
+      enum: [none, all, future, library]
+      description: >-
+        What an item an import folder adds is monitored for: nothing (the default), everything, what comes out later,
+        or the library's own choice.
 
     DownloadFolderEntry:
       type: object
@@ -21771,6 +21793,11 @@ components:
             (on, the default) or keeps the name it arrived with. The folder
             structure comes from the template either way. Omitted on a PATCH
             leaves the stored value alone.
+        add_unknown:
+          type: boolean
+          description: >-
+            Whether an automatic import adds an item no library tracks yet, unmonitored (default on). Off, it waits in
+            Review. Omitted on a PATCH leaves the stored value alone.
         max_archive_bytes:
           type: integer
           format: int64

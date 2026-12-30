@@ -86,7 +86,7 @@ func (i Importer) MatchUnits(ctx context.Context, request batch.MatchRequest) []
 
 // ImportBatch implements batch.Importer through the one import pipeline.
 func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch.Result, error) {
-	return Pipeline[singleWork]{Type: singleWorkUnits{i}, MediaType: i.config.MediaType, Logger: i.logger, AfterPlacing: i.config.AfterPlacing, Releaser: i.config.Identity}.ImportBatch(ctx, request)
+	return Pipeline[singleWork]{Type: singleWorkUnits{i}, MediaType: i.config.MediaType, Logger: i.logger, AfterPlacing: i.config.AfterPlacing, Releaser: i.config.Identity, Known: i.config.Identity}.ImportBatch(ctx, request)
 }
 
 // singleWork is PLACE's plan for a unit of one work: whether it may add a better version of what is held.
@@ -187,7 +187,7 @@ func (u singleWorkUnits) PlaceUnit(ctx context.Context, request batch.Request, u
 
 // EnsureUnit implements Ensurer: the film, scene or book the unit resolved to is added now, after the preview and the names stage.
 func (u singleWorkUnits) EnsureUnit(ctx context.Context, request batch.Request, external model.ExternalID) (int64, bool, error) {
-	return u.importer.config.Adder.EnsureWork(ctx, request.CategoryID, external)
+	return u.importer.config.Adder.EnsureWork(ctx, request.CategoryID, external, request.Unknown.Monitor)
 }
 
 // skipClips leaves out what matches no work and is only small videos, where the same folder holds an identified full one.

@@ -101,19 +101,21 @@ function DownloadFolderCard({
   const importSettings = useImportSettings();
   const update = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: async (change: Partial<Pick<DownloadFolder, "category_id" | "watch" | "transfer_ladder">>) => {
+    mutationFn: async (change: Partial<Pick<DownloadFolder, "category_id" | "watch" | "transfer_ladder" | "best_match" | "add_unknown" | "monitor">>) => {
       const next = { ...folder, ...change };
       await ok(api.PATCH("/downloadfolders/{id}", {
         params: { path: { id: folder.id } },
         body: {
           label: next.label, category_id: next.category_id ?? undefined, watch: next.watch,
           transfer_ladder: next.transfer_ladder ?? undefined,
+          best_match: next.best_match ?? false, add_unknown: next.add_unknown, monitor: next.monitor,
         },
       }));
     },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["downloadfolders"] }),
   });
   const ownLadder = folder.transfer_ladder != null;
+  const routed = folder.best_match === true || folder.category_id != null;
 
   const contents = useQuery({
     queryKey: ["downloadfolders", folder.id, "contents"],
@@ -160,8 +162,8 @@ function DownloadFolderCard({
           <input
             type="checkbox"
             checked={folder.watch}
-            disabled={update.isPending || (folder.category_id == null && !folder.watch)}
-            title={folder.category_id == null ? t("downloadFolders.chooseTheLibraryThisFolder") : undefined}
+            disabled={update.isPending || (!routed && !folder.watch)}
+            title={routed ? undefined : t("downloadFolders.chooseTheLibraryThisFolder")}
             onChange={(event) => update.mutate({ watch: event.target.checked })}
           />
           {t("downloadFolders.watchForImports")}
@@ -169,17 +171,21 @@ function DownloadFolderCard({
         <label className="flex items-center gap-1.5 text-ink-muted">
           {t("addDialog.library")}
           <select
-            value={folder.category_id ?? ""}
+            value={folder.best_match ? "best" : (folder.category_id ?? "")}
             disabled={update.isPending}
-            onChange={(event) =>
-              // Without a library nothing says where a download belongs, so watching stops with it.
+            onChange={(event) => {
+              const value = event.target.value;
+              // Without a library or Best match nothing says where a download belongs, so watching stops with it.
               update.mutate(
-                event.target.value === "" ? { category_id: undefined, watch: false } : { category_id: Number(event.target.value) },
-              )
-            }
+                value === "" ? { category_id: undefined, best_match: false, watch: false }
+                  : value === "best" ? { category_id: undefined, best_match: true }
+                    : { category_id: Number(value), best_match: false },
+              );
+            }}
             className={inputStyle}
           >
             <option value="">{t("downloadFolders.noLibrary")}</option>
+            <option value="best">{t("downloadFolders.bestMatch")}</option>
             {libraries.map((library) => (
               <option key={library.id} value={library.id}>
                 {libraryLabel(library)}
@@ -187,7 +193,13 @@ function DownloadFolderCard({
             ))}
           </select>
         </label>
-        {folder.watch && folder.category_id == null && (
+        <FolderItemOptions
+          addUnknown={folder.add_unknown}
+          monitor={folder.monitor}
+          disabled={update.isPending}
+          onChange={(change) => update.mutate(change)}
+        />
+        {folder.watch && !routed && (
           <span className="text-warn">{t("downloadFolders.nothingIsImportedFrom")}</span>
         )}
         {update.isError && <Failed error={update.error} inline className="text-danger">{t("downloadFolders.theChangeWasRefused")}</Failed>}
@@ -259,6 +271,51 @@ function DownloadFolderCard({
   );
 }
 
+/** What a folder does with an item no library holds yet, and what it monitors on one it adds. */
+function FolderItemOptions({
+  addUnknown,
+  monitor,
+  disabled,
+  onChange,
+}: {
+  addUnknown: boolean | undefined;
+  monitor: DownloadFolder["monitor"];
+  disabled: boolean;
+  onChange: (change: Pick<DownloadFolder, "add_unknown" | "monitor">) => void;
+}) {
+  return (
+    <>
+      <label className="flex items-center gap-1.5 text-ink-muted" title={t("downloadFolders.addUnknownHelp")}>
+        {t("downloadFolders.addUnknownItems")}
+        <select
+          className={inputStyle}
+          disabled={disabled}
+          value={addUnknown === undefined ? "" : String(addUnknown)}
+          onChange={(event) => onChange({ add_unknown: event.target.value === "" ? undefined : event.target.value === "true", monitor })}
+        >
+          <option value="">{t("downloadFolders.asTheImportSetting")}</option>
+          <option value="true">{t("downloadFolders.yes")}</option>
+          <option value="false">{t("downloadFolders.no")}</option>
+        </select>
+      </label>
+      <label className="flex items-center gap-1.5 text-ink-muted" title={t("downloadFolders.monitorAddedHelp")}>
+        {t("downloadFolders.monitorAddedItems")}
+        <select
+          className={inputStyle}
+          disabled={disabled}
+          value={monitor ?? "none"}
+          onChange={(event) => onChange({ add_unknown: addUnknown, monitor: event.target.value as DownloadFolder["monitor"] })}
+        >
+          <option value="none">{t("downloadFolders.monitorNone")}</option>
+          <option value="all">{t("downloadFolders.monitorAll")}</option>
+          <option value="future">{t("downloadFolders.monitorFuture")}</option>
+          <option value="library">{t("downloadFolders.monitorLibrary")}</option>
+        </select>
+      </label>
+    </>
+  );
+}
+
 function AddDownloadFolder({
   categories,
   onAdded,
@@ -270,6 +327,7 @@ function AddDownloadFolder({
   const [path, setPath] = useState("");
   const [label, setLabel] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [options, setOptions] = useState<Pick<DownloadFolder, "add_unknown" | "monitor">>({});
 
   const create = useMutation({
     meta: { handlesErrors: true },
@@ -278,7 +336,10 @@ function AddDownloadFolder({
         body: {
           path,
           label: label || undefined,
-          category_id: categoryId ? Number(categoryId) : undefined,
+          category_id: categoryId && categoryId !== "best" ? Number(categoryId) : undefined,
+          best_match: categoryId === "best",
+          watch: categoryId !== "",
+          ...options,
         },
       }));
     },
@@ -286,6 +347,7 @@ function AddDownloadFolder({
       setPath("");
       setLabel("");
       setCategoryId("");
+      setOptions({});
       onAdded();
     },
   });
@@ -312,7 +374,8 @@ function AddDownloadFolder({
       <label className={labelStyle}>
         {t("addDialog.library")}
         <select className={inputStyle} value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
-          <option value="">{t("systemStatistics.allLibraries")}</option>
+          <option value="">{t("downloadFolders.noLibrary")}</option>
+          <option value="best">{t("downloadFolders.bestMatch")}</option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
               {libraryLabel(category)}
@@ -320,6 +383,14 @@ function AddDownloadFolder({
           ))}
         </select>
       </label>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+        <FolderItemOptions
+          addUnknown={options.add_unknown}
+          monitor={options.monitor}
+          disabled={create.isPending}
+          onChange={setOptions}
+        />
+      </div>
       <Button
         variant="primary"
         type="submit"

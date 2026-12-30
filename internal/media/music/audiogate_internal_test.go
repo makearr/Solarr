@@ -75,7 +75,7 @@ type recordedCommit struct {
 }
 
 func (r *recordedCommit) CommitMatchedUnit(
-	_ context.Context, _ string, _ inspect.Unit, _ model.Identification, tags Resolved, _ int64, _ *AlbumPlacement, _ []string, _ string,
+	_ context.Context, _ string, _ inspect.Unit, _ model.Identification, tags Resolved, _ int64, _ *AlbumPlacement, _ []string, _, _ string,
 ) (Placed, error) {
 	r.lossy = append(r.lossy, tags.LossyOrigin)
 	return Placed{}, nil

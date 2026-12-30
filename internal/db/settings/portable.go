@@ -50,6 +50,7 @@ type ScalarSettingsEntry struct {
 	ImportAutoCommitConfidence float64  `yaml:"import_auto_commit_confidence"`
 	ImportTransferLadder       []string `yaml:"import_transfer_ladder,omitempty"`
 	ImportRenameOnImport       bool     `yaml:"import_rename_on_import"`
+	ImportAddUnknown           bool     `yaml:"import_add_unknown"`
 	NetworkPort                int      `yaml:"network_port,omitempty"`
 	NetworkProxyEnabled        bool     `yaml:"network_proxy_enabled"`
 	NetworkProxyURL            string   `yaml:"network_proxy_url,omitempty"`
@@ -555,6 +556,7 @@ func (c *Cache) Export() Document {
 		ImportAutoCommitConfidence:   snapshot.ImportAutoCommitConfidence(),
 		ImportTransferLadder:         snapshot.ImportTransferLadder(),
 		ImportRenameOnImport:         snapshot.ImportRenameOnImport(),
+		ImportAddUnknown:             snapshot.ImportAddUnknown(),
 		NetworkPort:                  network.Port,
 		NetworkProxyEnabled:          network.ProxyEnabled,
 		NetworkProxyURL:              network.ProxyURLPublic,
@@ -1407,6 +1409,9 @@ func (c *Cache) importScalarSettings(ctx context.Context, queries *settingsdb.Qu
 	}
 	if entry.has("import_auto_commit_confidence") {
 		values[KeyImportAutoCommitConfidence] = strconv.FormatFloat(entry.ImportAutoCommitConfidence, 'f', -1, 64)
+	}
+	if entry.has("import_add_unknown") {
+		values[KeyImportAddUnknown] = strconv.FormatBool(entry.ImportAddUnknown)
 	}
 	if entry.has("import_rename_on_import") {
 		values[KeyImportRenameOnImport] = strconv.FormatBool(entry.ImportRenameOnImport)

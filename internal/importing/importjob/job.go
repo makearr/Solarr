@@ -4,6 +4,7 @@
 package importjob
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -84,6 +85,10 @@ type Payload struct {
 	Only []string `json:"only,omitempty"`
 	// BestMatch routes each unit of a session without a library to the library that fits it, instead of holding it.
 	BestMatch bool `json:"best_match,omitempty"`
+	// AddUnknown overrides the Add unknown items setting for what a watched folder or a client's download brings; nil follows it.
+	AddUnknown *bool `json:"add_unknown,omitempty"`
+	// Monitor is what an item added by such an import is monitored for, a batch.Monitor value; "" is none.
+	Monitor string `json:"monitor,omitempty"`
 	// Use places the one file of the source on a named track once it has been inspected.
 	Use *UseFile `json:"use,omitempty"`
 }
@@ -91,6 +96,8 @@ type Payload struct {
 // Policy is what this job needs from settings.db, asked fresh per run; no internal/db/settings import (architecture section 2), cmd/solarr/adapters bridges it.
 type Policy interface {
 	ImportAutoCommitConfidence() float64
+	// ImportAddUnknown says whether an automatic import may add an item no library tracks yet.
+	ImportAddUnknown() bool
 	// RefusedByExclusion reports the ADR-53 refuse-action pattern matching name (todo 4.15); ignore-action matches are not surfaced because CLASSIFY already treats them as junk.
 	RefusedByExclusion(name, mediaType string, categoryID *int64) (pattern string, found bool)
 }
@@ -449,7 +456,7 @@ func (j *Job) runSession(ctx context.Context, job jobs.Job, payload Payload) err
 					return err
 				}
 				err = j.commitCluster(ctx, sessionID, root, own != nil, threshold, payload.Preview,
-					payload.BestMatch, payload.TransferLadder, batch)
+					payload.BestMatch, payload.TransferLadder, j.unknownFor(payload), batch)
 				j.reportProgress(ctx, sessionID, job.Progress)
 				return err
 			})
@@ -566,6 +573,26 @@ func (j *Job) notifyCommitted(ctx context.Context, sessionID int64) {
 		j.onCommitted(ctx)
 	}
 }
+
+// unknownFor is what the import does with untracked items. A person's import and Solarr's own download keep the
+// library's monitoring; what arrives by itself follows the setting and is added unmonitored.
+func (j *Job) unknownFor(payload Payload) importbatch.Unknown {
+	if payload.Origin != library.ImportOriginWatched && payload.Origin != library.ImportOriginClient {
+		return importbatch.Unknown{}
+	}
+	add := j.policy.ImportAddUnknown()
+	if payload.AddUnknown != nil {
+		add = *payload.AddUnknown
+	}
+	monitor := cmp.Or(payload.Monitor, importbatch.MonitorNone)
+	if monitor == MonitorLibrary {
+		monitor = ""
+	}
+	return importbatch.Unknown{Hold: !add, Monitor: monitor}
+}
+
+// MonitorLibrary is the Payload.Monitor that keeps the library's own monitoring choice.
+const MonitorLibrary = "library"
 
 // walkFinished is the resume cursor of a session whose last cluster, the source's own folder, was already recorded.
 const walkFinished = "."
@@ -859,7 +886,7 @@ func (j *Job) poisonedByExclusion(unit inspect.Unit, mediaType string, categoryI
 // payload: a library assigned while the session walks places every cluster after it.
 func (j *Job) commitCluster(
 	ctx context.Context, sessionID int64, root string, loose bool, threshold float64, preview, bestMatch bool,
-	ladder []string, batch []inspect.Unit,
+	ladder []string, unknown importbatch.Unknown, batch []inspect.Unit,
 ) error {
 	session, err := j.sessions.Get(ctx, sessionID)
 	if err != nil {
@@ -960,6 +987,7 @@ func (j *Job) commitCluster(
 		request := importbatch.Request{
 			SessionID: sessionID, AcquisitionID: session.AcquisitionID, SourcePath: root, Loose: loose,
 			Preview: preview, Ladder: ladder, Threshold: threshold, ReleaseTitle: j.releases.titleOf(ctx, session.AcquisitionID),
+			Unknown: unknown,
 		}
 		if group.category != nil {
 			request.CategoryID = *group.category

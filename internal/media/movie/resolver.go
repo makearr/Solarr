@@ -282,7 +282,7 @@ func (r Resolver) Named(ctx context.Context, categoryID int64, ids IDs) int64 {
 	if external == nil {
 		return id
 	}
-	added, _, err := r.EnsureWork(ctx, categoryID, *external)
+	added, _, err := r.EnsureWork(ctx, categoryID, *external, "")
 	if err != nil {
 		return 0
 	}
@@ -290,7 +290,7 @@ func (r Resolver) Named(ctx context.Context, categoryID int64, ids IDs) int64 {
 }
 
 // EnsureWork implements batch.WorkAdder, ENSURE for a film the library does not hold: it fetches and stores it with the category's profile and monitoring.
-func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, bool, error) {
+func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID, asked string) (int64, bool, error) {
 	ids, err := namedIDs(external.Provider, external.ExternalID)
 	if err != nil {
 		return 0, false, err
@@ -302,6 +302,12 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 		if category.TVMonitor == settings.TVMonitorNone {
 			monitor = MonitorNone
 		}
+	}
+	switch asked {
+	case batch.MonitorNone, batch.MonitorFuture:
+		monitor = MonitorNone
+	case batch.MonitorAll:
+		monitor = MonitorMovieOnly
 	}
 	var result AddResult
 	_, _, err = media.AddFast(ctx, r.Enrich, func(ctx context.Context) (int64, bool, error) {

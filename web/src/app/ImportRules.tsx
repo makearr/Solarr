@@ -54,6 +54,39 @@ function RenameOnImportControl() {
   );
 }
 
+/** What an automatic import does with an item no library holds yet. */
+function AddUnknownControl() {
+  const queryClient = useQueryClient();
+  const settings = useImportSettings();
+  const update = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: async (add: boolean) => {
+      await ok(api.PATCH("/import/settings", {
+        body: { auto_commit_confidence: settings.data?.auto_commit_confidence ?? 0.9, add_unknown: add },
+      }));
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["import-settings"] }),
+  });
+
+  if (!settings.data) return null;
+  return (
+    <label className="flex items-start gap-2 text-xs">
+      <input
+        type="checkbox"
+        className="mt-0.5"
+        checked={settings.data.add_unknown ?? true}
+        disabled={update.isPending}
+        onChange={(event) => update.mutate(event.target.checked)}
+      />
+      <span className="flex flex-col">
+        <span className="text-ink">{t("downloadFolders.addUnknownItems")}</span>
+        <span className="text-[0.6875rem] text-ink-muted">{t("downloadFolders.addUnknownHelp")}</span>
+        {update.isError && <Failed error={update.error} className="text-danger">{t("downloadFolders.thatCouldNotBe")}</Failed>}
+      </span>
+    </label>
+  );
+}
+
 const GIB = 1024 ** 3;
 
 /** The most an archive may unpack to; a bigger release is held and says why. */
@@ -435,6 +468,7 @@ export function ImportRules() {
         <TransferLadderControl />
         <div className="flex flex-col gap-6">
           <RenameOnImportControl />
+          <AddUnknownControl />
           <LargestArchiveControl />
           <HistoryKeepControl />
         </div>

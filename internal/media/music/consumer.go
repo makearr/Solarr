@@ -154,6 +154,14 @@ func DiscoverWanted(
 	ctx context.Context, desired *library.Desired, categories Categories, cl clock.Clock,
 	defaultProfileID, categoryID, workID int64, candidates []TrackFile,
 ) error {
+	return discoverWanted(ctx, desired, categories, cl, defaultProfileID, categoryID, workID, candidates, "")
+}
+
+// discoverWanted is DiscoverWanted where an import says what a newly wanted album is monitored for.
+func discoverWanted(
+	ctx context.Context, desired *library.Desired, categories Categories, cl clock.Clock,
+	defaultProfileID, categoryID, workID int64, candidates []TrackFile, monitor string,
+) error {
 	if desired == nil || categories == nil || categoryID == 0 {
 		return nil
 	}
@@ -162,6 +170,12 @@ func DiscoverWanted(
 		return nil
 	}
 	monitored := category.MonitorDiscovered == settings.MonitorDiscoveredMonitored
+	switch monitor {
+	case batch.MonitorNone, batch.MonitorFuture:
+		monitored = false
+	case batch.MonitorAll:
+		monitored = true
+	}
 	now := cl.Now().Unix()
 
 	item, err := desired.EnsureAlbumItem(ctx, library.AlbumRequest{

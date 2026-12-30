@@ -421,7 +421,7 @@ func (c Resolver) seriesByIDs(ctx context.Context, ids IDs, confidence float64, 
 }
 
 // EnsureWork implements batch.WorkAdder: it stores the series with its episodes, with the library's profile and monitoring.
-func (c Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, bool, error) {
+func (c Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID, asked string) (int64, bool, error) {
 	var ids IDs
 	switch external.Provider {
 	case ProviderTVDB, ProviderTMDB:
@@ -444,6 +444,14 @@ func (c Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 	if category, ok := c.Categories.Category(categoryID); ok {
 		profile = c.Categories.ProfileFor(category, profile)
 		monitor = scanMonitor(category.TVMonitor)
+	}
+	switch asked {
+	case batch.MonitorNone:
+		monitor = MonitorNone
+	case batch.MonitorAll:
+		monitor = MonitorAll
+	case batch.MonitorFuture:
+		monitor = MonitorFuture
 	}
 	var result AddResult
 	_, _, err := media.AddFast(ctx, c.Enrich, func(ctx context.Context) (int64, bool, error) {

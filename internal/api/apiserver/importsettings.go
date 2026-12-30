@@ -38,7 +38,7 @@ func (s *Server) UpdateImportSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.auth.Registry.LookupAll(settings.KeyImportAutoCommitConfidence, settings.KeyImportTransferLadder,
-		settings.KeyImportRenameOnImport, settings.KeyImportMaxArchiveBytes, settings.KeyImportHistoryKeepDays); err != nil {
+		settings.KeyImportRenameOnImport, settings.KeyImportAddUnknown, settings.KeyImportMaxArchiveBytes, settings.KeyImportHistoryKeepDays); err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
@@ -54,7 +54,7 @@ func (s *Server) UpdateImportSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	// Absent means "say nothing about renaming", the same shape the ladder
 	// above keeps.
-	if err := s.auth.Settings.UpdateImportSettings(r.Context(), s.auth.Clock, sent.AutoCommitConfidence, ladderValue, body.RenameOnImport, body.MaxArchiveBytes, body.HistoryKeepDays); err != nil {
+	if err := s.auth.Settings.UpdateImportSettings(r.Context(), s.auth.Clock, sent.AutoCommitConfidence, ladderValue, body.RenameOnImport, body.AddUnknown, body.MaxArchiveBytes, body.HistoryKeepDays); err != nil {
 		s.writeImportSettingsError(w, err)
 		return
 	}
@@ -75,12 +75,14 @@ func (s *Server) importSettingsView() gen.ImportSettings {
 		ladder = append(ladder, gen.TransferMethod(method))
 	}
 	rename := snapshot.ImportRenameOnImport()
+	addUnknown := snapshot.ImportAddUnknown()
 	maxArchive := snapshot.ImportMaxArchiveBytes()
 	keepDays := snapshot.ImportHistoryKeepDays()
 	return gen.ImportSettings{
 		AutoCommitConfidence: float32(snapshot.ImportAutoCommitConfidence()),
 		TransferLadder:       &ladder,
 		RenameOnImport:       &rename,
+		AddUnknown:           &addUnknown,
 		MaxArchiveBytes:      &maxArchive,
 		HistoryKeepDays:      &keepDays,
 	}

@@ -315,6 +315,14 @@ func NewDefaultRegistry() *Registry {
 	})
 
 	registry.MustRegister(SettingDef{
+		Key: KeyImportAddUnknown, Kind: KindBool, Tier: TierNormal,
+		Name: "Add unknown items",
+		HelpText: "On, a file found by itself (an import folder, a download Solarr did not send) that belongs to an " +
+			"item you do not have yet adds that item, unmonitored, and imports it. Off, it waits in Review.",
+		Default: "true",
+	})
+
+	registry.MustRegister(SettingDef{
 		Key: KeyImportMaxArchiveBytes, Kind: KindInt, Tier: TierNormal,
 		Name: "Largest archive to unpack",
 		HelpText: "A download kept in archives is unpacked only up to this many bytes (1 GiB to 2 TiB); " +

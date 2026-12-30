@@ -30,7 +30,7 @@ import (
 type UnitCommitter interface {
 	CommitMatchedUnit(
 		ctx context.Context, sourceRoot string, unit inspect.Unit, best model.Identification, tags Resolved,
-		categoryID int64, matched *AlbumPlacement, ladder []string, releaseTitle string,
+		categoryID int64, matched *AlbumPlacement, ladder []string, releaseTitle, monitor string,
 	) (Placed, error)
 }
 
@@ -71,6 +71,8 @@ type ImporterConfig struct {
 	// Spoken is the spoken-word check of an identified album; nil trusts every identification.
 	Spoken SpokenSource
 	Logger *slog.Logger
+	// Identity tells a tracked album from a new one when unknown items are held; nil holds nothing.
+	Identity works.Knower
 }
 
 // ProfileGate is the check at import of a release that claimed no format: the probe decides against the library's profiles.
@@ -302,7 +304,9 @@ func (i Importer) identify(ctx context.Context, request batch.Request) (identifi
 
 // ImportBatch implements batch.Importer through the one import pipeline (plan/09 section 11).
 func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch.Result, error) {
-	return works.Pipeline[albumPlan]{Type: albumUnits{i}, MediaType: "music", Logger: i.logger}.ImportBatch(ctx, request)
+	pipeline := works.Pipeline[albumPlan]{Type: albumUnits{i}, MediaType: "music", Logger: i.logger}
+	pipeline.Known = i.config.Identity
+	return pipeline.ImportBatch(ctx, request)
 }
 
 // albumPlan is what PLACE reads of a unit: the batch IDENTIFY read it in, its place there, and whether the profile gate applies.
@@ -416,7 +420,7 @@ func (u albumUnits) PlaceUnit(ctx context.Context, request batch.Request, unit i
 		return nil, &batch.SkipError{Reason: library.UnitReasonBelowProfile}
 	}
 	placed, err := i.config.Committer.CommitMatchedUnit(ctx, request.SourcePath, unit, *best, tags, request.CategoryID, plan.read.matched[plan.index], request.Ladder,
-		cmp.Or(request.ReleaseTitle, request.FolderName()))
+		cmp.Or(request.ReleaseTitle, request.FolderName()), request.Unknown.Monitor)
 	if err != nil {
 		return nil, err
 	}
@@ -578,7 +582,7 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 		ladder = placer.CopyOnly()
 	}
 	placed, err := i.config.Committer.CommitMatchedUnit(ctx, request.SourcePath, request.Unit, best,
-		UnitTagSourceFor(request.SourcePath, probes), request.CategoryID, matched, ladder, cmp.Or(request.ReleaseTitle, request.FolderName()))
+		UnitTagSourceFor(request.SourcePath, probes), request.CategoryID, matched, ladder, cmp.Or(request.ReleaseTitle, request.FolderName()), request.Monitor)
 	if err != nil {
 		return library.Placement{}, err
 	}

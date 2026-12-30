@@ -207,7 +207,7 @@ func (r Resolver) ByIDs(ctx context.Context, categoryID int64, ids IDs, hint Hin
 	if external == nil {
 		return id
 	}
-	added, _, err := r.EnsureWork(ctx, categoryID, *external)
+	added, _, err := r.EnsureWork(ctx, categoryID, *external, "")
 	if err != nil {
 		return 0
 	}
@@ -263,7 +263,7 @@ func (r Resolver) inLibrary(ctx context.Context, categoryID int64, info parseadu
 
 // EnsureWork implements batch.WorkAdder: it stores the scene with the library's profile and monitoring, from what
 // IDENTIFY read of it when that is kept.
-func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, bool, error) {
+func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID, asked string) (int64, bool, error) {
 	scene, kept := r.Listed.Take(external)
 	if !kept {
 		ids, ok := NamedIDs(external.Provider, external.ExternalID)
@@ -273,6 +273,12 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 		scene = ListedScene{ids: ids}
 	}
 	profile, monitor := r.addChoices(categoryID)
+	switch asked {
+	case batch.MonitorNone, batch.MonitorFuture:
+		monitor = MonitorNone
+	case batch.MonitorAll:
+		monitor = MonitorScene
+	}
 	var result AddResult
 	_, _, err := media.AddFast(ctx, r.Enrich, func(ctx context.Context) (int64, bool, error) {
 		var err error

@@ -221,6 +221,9 @@ type DownloadFolder struct {
 	ReadableReason sql.NullString
 	Watch          int64
 	TransferLadder sql.NullString
+	BestMatch      int64
+	AddUnknown     sql.NullInt64
+	Monitor        string
 }
 
 type Downloader struct {

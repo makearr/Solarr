@@ -43,6 +43,8 @@ const releaseGroupMBID = "49e5a381-3297-4e76-867b-7b5ddc80d5f9"
 // own fake (see poisoningPolicy below).
 type fixedPolicy float64
 
+func (p fixedPolicy) ImportAddUnknown() bool { return true }
+
 func (p fixedPolicy) ImportAutoCommitConfidence() float64 { return float64(p) }
 
 func (p fixedPolicy) RefusedByExclusion(string, string, *int64) (string, bool) { return "", false }

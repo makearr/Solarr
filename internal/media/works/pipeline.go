@@ -66,6 +66,11 @@ func (p Pipeline[P]) routed(ctx context.Context, request batch.Request, index in
 	return request
 }
 
+// Knower says whether a work is already tracked under a provider id.
+type Knower interface {
+	KnownWork(ctx context.Context, provider, externalID string) (library.KnownWorkNaming, bool, error)
+}
+
 // Pipeline imports a batch through a media type's UnitType; MediaType prefixes what is logged, Logger and
 // AfterPlacing are optional.
 type Pipeline[P any] struct {
@@ -76,6 +81,8 @@ type Pipeline[P any] struct {
 	AfterPlacing func(ctx context.Context, categoryID, workID int64)
 	// Releaser takes a work back that ENSURE created for a unit nothing of which was placed; nil keeps it.
 	Releaser Releaser
+	// Known tells a tracked item from a new one for Request.Unknown.Hold; nil holds nothing.
+	Known Knower
 }
 
 // Releaser deletes a work an import created and then placed nothing into, unless a file or a person holds it.
@@ -151,6 +158,16 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 			continue
 		}
 		placing := p.routed(ctx, request, index, unit)
+		if held, err := p.holdsUnknown(ctx, request, unit); held || err != nil {
+			if err != nil {
+				return batch.Result{}, err
+			}
+			decision.Decision, decision.Reason = library.UnitQueue, ReasonUnknownItem
+			if decision.CandidatesJSON == "" {
+				decision.CandidatesJSON = library.CandidatesJSON([]model.Identification{externalCandidate(*unit.External)})
+			}
+			continue
+		}
 		workCreated := false
 		if ensurer, ensures := p.Type.(Ensurer); ensures && unit.WorkID == 0 && unit.External != nil {
 			ensured, created, err := ensurer.EnsureUnit(ctx, placing, *unit.External)
@@ -184,6 +201,15 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 	return result, nil
 }
 
+// holdsUnknown says the unit is an item nothing tracks and the import was told not to add one.
+func (p Pipeline[P]) holdsUnknown(ctx context.Context, request batch.Request, unit Identified[P]) (bool, error) {
+	if !request.Unknown.Hold || p.Known == nil || unit.WorkID != 0 || unit.External == nil || unit.External.Local() {
+		return false, nil
+	}
+	_, known, err := p.Known.KnownWork(ctx, unit.External.Provider, unit.External.ExternalID)
+	return !known, err
+}
+
 // unitsHeldElsewhere are the units of a download that are another work than the one it was grabbed for, which a library
 // holds whole: index to work. None when any unit may be the wanted work, as in a pack.
 func unitsHeldElsewhere[P any](ctx context.Context, request batch.Request, units []Identified[P]) map[int]int64 {
@@ -211,6 +237,9 @@ func unitsHeldElsewhere[P any](ctx context.Context, request batch.Request, units
 
 // ReasonNotAdded holds a unit whose work was identified but could not be added (a provider failed, or a person removed it).
 const ReasonNotAdded = "the work it is could not be added"
+
+// ReasonUnknownItem holds a unit of an item nothing tracks yet, while adding unknown items is off.
+const ReasonUnknownItem = "not in your library yet, and adding unknown items is off; choose it here to add it"
 
 // externalCandidate is the candidate a held unit shows for a work that is identified and not yet added.
 func externalCandidate(external model.ExternalID) model.Identification {

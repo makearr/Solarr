@@ -319,7 +319,7 @@ func (r Resolver) ByIDs(ctx context.Context, categoryID int64, ids IDs) int64 {
 	if external == nil {
 		return id
 	}
-	added, _, err := r.EnsureWork(ctx, categoryID, *external)
+	added, _, err := r.EnsureWork(ctx, categoryID, *external, "")
 	if err != nil {
 		return 0
 	}
@@ -410,7 +410,7 @@ func (r Resolver) profileOf(categoryID int64) int64 {
 }
 
 // EnsureWork implements batch.WorkAdder: it stores the book with the library's profile and monitoring.
-func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, bool, error) {
+func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID, asked string) (int64, bool, error) {
 	named, kept := r.Named.Take(external)
 	if !kept {
 		ids, ok := r.Service.Format.NamedIDs(external.Provider, external.ExternalID)
@@ -426,6 +426,12 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 		if category.TVMonitor == settings.TVMonitorNone {
 			monitor = MonitorNone
 		}
+	}
+	switch asked {
+	case batch.MonitorNone, batch.MonitorFuture:
+		monitor = MonitorNone
+	case batch.MonitorAll:
+		monitor = MonitorBook
 	}
 	var result AddResult
 	_, _, err := media.AddFast(ctx, r.Enrich, func(ctx context.Context) (int64, bool, error) {

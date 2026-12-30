@@ -74,6 +74,11 @@ func (s *Server) AddDownloadFolder(w http.ResponseWriter, r *http.Request) {
 	if body.TransferLadder != nil {
 		request.TransferLadder = *body.TransferLadder
 	}
+	request.BestMatch = body.BestMatch != nil && *body.BestMatch
+	request.AddUnknown = body.AddUnknown
+	if body.Monitor != nil {
+		request.Monitor = string(*body.Monitor)
+	}
 
 	created, err := s.auth.Settings.CreateDownloadFolder(r.Context(), request)
 	if err != nil {
@@ -102,7 +107,11 @@ func (s *Server) UpdateDownloadFolder(w http.ResponseWriter, r *http.Request, id
 	if !s.decodeBody(w, r, maxUserBody, &body, "the request body could not be read") {
 		return
 	}
-	update := settings.DownloadFolderUpdate{CategoryID: body.CategoryId, Watch: body.Watch}
+	update := settings.DownloadFolderUpdate{CategoryID: body.CategoryId, Watch: body.Watch, AddUnknown: body.AddUnknown}
+	update.BestMatch = body.BestMatch != nil && *body.BestMatch
+	if body.Monitor != nil {
+		update.Monitor = string(*body.Monitor)
+	}
 	if body.Label != nil {
 		update.Label = *body.Label
 	}
@@ -171,7 +180,15 @@ func (s *Server) ListDownloadFolderContents(w http.ResponseWriter, r *http.Reque
 func downloadFolderView(folder settings.DownloadFolder) gen.DownloadFolder {
 	view := gen.DownloadFolder{
 		Id: folder.ID, Path: folder.Path, CategoryId: folder.CategoryID, Readable: folder.Readable,
-		Watch: folder.Watch,
+		Watch: folder.Watch, AddUnknown: folder.AddUnknown,
+	}
+	if folder.BestMatch {
+		best := true
+		view.BestMatch = &best
+	}
+	if folder.Monitor != "" {
+		monitor := gen.ImportFolderMonitor(folder.Monitor)
+		view.Monitor = &monitor
 	}
 	if folder.TransferLadder != nil {
 		ladder := folder.TransferLadder

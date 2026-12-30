@@ -146,6 +146,7 @@ func (p *process) musicImporter() music.Importer {
 		Audio:     p.audioGate(),
 		Spoken:    music.BrainzSpoken{Provider: p.musicBrainzProvider()},
 		Threshold: p.acceptThreshold, Categories: settingsview.Categories{Cache: p.cache},
+		Identity: library.NewIdentity(p.library),
 	})
 }
 
@@ -233,9 +234,9 @@ type pushingCommitter struct {
 
 func (c pushingCommitter) CommitMatchedUnit(
 	ctx context.Context, sourceRoot string, unit inspect.Unit, best model.Identification, tags music.Resolved,
-	categoryID int64, matched *music.AlbumPlacement, ladder []string, releaseTitle string,
+	categoryID int64, matched *music.AlbumPlacement, ladder []string, releaseTitle, monitor string,
 ) (music.Placed, error) {
-	placed, err := c.Committer.CommitMatchedUnit(ctx, sourceRoot, unit, best, tags, categoryID, matched, ladder, releaseTitle)
+	placed, err := c.Committer.CommitMatchedUnit(ctx, sourceRoot, unit, best, tags, categoryID, matched, ladder, releaseTitle, monitor)
 	if err == nil {
 		c.push(ctx, categoryID, placed.WorkID)
 	}

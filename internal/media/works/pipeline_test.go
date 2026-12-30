@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -368,5 +369,50 @@ func TestPipeline_TheRulesLibraryIsWhereAUnitIsPlaced(t *testing.T) {
 	}
 	if !reflect.DeepEqual(told, []int64{9, 3}) || !reflect.DeepEqual(asked, ids) {
 		t.Errorf("told %v of units asked %v", told, asked)
+	}
+}
+
+type knownIDs map[string]bool
+
+func (k knownIDs) KnownWork(_ context.Context, _, id string) (library.KnownWorkNaming, bool, error) {
+	return library.KnownWorkNaming{}, k[id], nil
+}
+
+// With adding unknown items off, an item nothing tracks waits with the library it was routed to; a tracked one, or one
+// added while it is on, is placed.
+func TestPipeline_AnUntrackedItemWaitsWhenAddingIsOff(t *testing.T) {
+	named := works.Identified[string]{
+		Decision: library.UnitDecision{UnitID: 1, Decision: library.UnitCommit, Confidence: 1}, Plan: "unit 1",
+		External: &model.ExternalID{Provider: "test", ExternalID: "x1", Confidence: 0.92, Title: "Harbour Lights"},
+	}
+	units, ids := unitsIn("film")
+	for _, c := range []struct {
+		name    string
+		hold    bool
+		known   knownIDs
+		ensured []string
+		want    string
+	}{
+		{"off", true, knownIDs{}, nil, library.UnitQueue},
+		{"off but tracked", true, knownIDs{"x1": true}, []string{"x1"}, library.UnitCommit},
+		{"on", false, knownIDs{}, []string{"x1"}, library.UnitCommit},
+	} {
+		var visits, ensured []string
+		fake := ensuringType{
+			fakeType: fakeType{units: []works.Identified[string]{named}, visits: &visits, placed: map[string]*library.Placement{"film": {WorkID: 5}}},
+			ensured:  &ensured, added: 5,
+		}
+		result, err := works.Pipeline[string]{Type: fake, Known: c.known}.ImportBatch(t.Context(),
+			batch.Request{CategoryID: 3, Units: units, UnitIDs: ids, Unknown: batch.Unknown{Hold: c.hold}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		decision := result.Decisions[0]
+		if decision.Decision != c.want || !slices.Equal(ensured, c.ensured) {
+			t.Errorf("%s: %s with %v added, want %s with %v", c.name, decision.Decision, ensured, c.want, c.ensured)
+		}
+		if c.want == library.UnitQueue && (decision.Reason != works.ReasonUnknownItem || !strings.Contains(decision.CandidatesJSON, `"title":"Harbour Lights"`)) {
+			t.Errorf("%s: held as %q with %s, want the unknown-item reason and the candidate", c.name, decision.Reason, decision.CandidatesJSON)
+		}
 	}
 }

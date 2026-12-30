@@ -68,6 +68,8 @@ func (oneAlbum) SearchReleases(context.Context, musicbrainz.Priority, musicbrain
 
 type previewPolicy struct{}
 
+func (previewPolicy) ImportAddUnknown() bool { return true }
+
 func (previewPolicy) ImportAutoCommitConfidence() float64 { return 0.9 }
 
 func (previewPolicy) RefusedByExclusion(string, string, *int64) (string, bool) { return "", false }

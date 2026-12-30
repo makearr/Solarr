@@ -5,6 +5,10 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- **Files of items you do not have yet are imported.** A watched folder adds the film, series, album, book or comic a file belongs to, unmonitored, and imports it. **Add unknown items** (on by default) switches that off; then the file waits in Review with the suggested library. Items already in your libraries are unaffected.
+- **Import folders choose more.** Each watched folder takes one library or **Best match**, its own answer to adding unknown items, and what an added item is monitored for.
+- **Upgrading** updates the settings database (0082); an older version cannot open it afterwards.
+
 ## 2026.12.4.2272 — 2026-12-28
 
 - **The web interface has been redesigned.** A new default look, **Solarr** in blue, dark and light. The Jellyfin, Arr and Paper colour schemes are gone: a browser that had one of them shows Solarr; Lidarr, Sonarr, Radarr and Nord stay.

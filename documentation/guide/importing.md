@@ -41,6 +41,20 @@ waits for a library, as below; one that no library holds is skipped. Each folder
 it went to, and reverting the session undoes every one of them. **Assign** on the session gives the waiting folders
 a library afterwards.
 
+## Items you do not have yet (🟡)
+
+What arrives by itself, in a watched folder or as a download Solarr did not send, can belong to a film, series, album,
+book or comic that is in no library. **Add unknown items** (Import, *How imports are judged*; on by default) then adds
+it, **unmonitored**, to the folder's library or, with *Best match*, to the library its
+[rules](libraries.md#which-library-does-a-work-go-in-) fit, and imports the file. Off, the folder waits in Review with
+the library it would go to and the item found, and choosing it there adds it. A preview adds nothing, and reverting an
+import removes only what that import created.
+
+Each watched folder (**Files → Folders**) has a library or *Best match*, its own answer to adding unknown items, what
+an added item is monitored for (nothing, everything, what comes out later, or the library's own choice) and, under
+*Custom import method*, whether files are moved, copied or linked. A folder is only read once nothing in it has changed
+for ten minutes, so a file still being written is left alone.
+
 ## Archives (🟡)
 
 A zip, rar or 7z (multipart sets as one, archives inside archives too) is opened into a workspace under the

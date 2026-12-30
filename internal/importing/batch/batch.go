@@ -59,8 +59,23 @@ func WaitToPlace(decision library.UnitDecision, workID int64, err error) library
 	return decision
 }
 
+// Unknown is what an import does with an item no library tracks yet; the zero value adds it with the library's own monitoring.
+type Unknown struct {
+	// Hold leaves the unit in Review, with the library it would go to, instead of adding the item.
+	Hold    bool
+	Monitor string
+}
+
+// What an added item is monitored for; each media type takes the nearest thing it offers.
+const (
+	MonitorNone   = "none"
+	MonitorAll    = "all"
+	MonitorFuture = "future"
+)
+
 // Request is one walked batch of units a media type identifies and places in its own way.
 type Request struct {
+	Unknown   Unknown
 	SessionID int64
 	// CategoryID is the library to place into; 0 for a session that has none yet, which is identified and placed nowhere.
 	CategoryID int64
@@ -286,7 +301,8 @@ func UnitMatchOfResolved(workID int64, external *model.ExternalID, candidates []
 // WorkAdder is a media type's ENSURE for a work it does not hold yet: the type stores it with what it gives a new work
 // (profile, monitoring, provider data), which IDENTIFY, a pure read, never does. It answers Excluded for a work a person removed, and whether this call created the work (a revert removes only those).
 type WorkAdder interface {
-	EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (workID int64, created bool, err error)
+	// monitor is one of the Monitor values, "" for the library's own choice.
+	EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID, monitor string) (workID int64, created bool, err error)
 }
 
 // FileMatcher is a Matcher whose answers per file need the unit's work to exist (a series' episodes): the unit is first matched
@@ -433,6 +449,8 @@ type HeldRequest struct {
 	Pairs     []Pair
 	// CopyOnly places copies of files the person keeps: the source is never moved or linked.
 	CopyOnly bool
+	// Monitor is Unknown.Monitor for an item this commit adds.
+	Monitor string
 }
 
 // Pair is one file and the track a person says it is.

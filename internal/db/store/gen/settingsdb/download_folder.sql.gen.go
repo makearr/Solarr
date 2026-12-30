@@ -12,10 +12,10 @@ import (
 
 const createDownloadFolder = `-- name: CreateDownloadFolder :one
 
-INSERT INTO download_folder (path, label, category_id, readable, readable_reason, watch, transfer_ladder)
+INSERT INTO download_folder (path, label, category_id, readable, readable_reason, watch, transfer_ladder, best_match, add_unknown, monitor)
 VALUES (?1, ?2, ?3, ?4, ?5,
-        ?6, ?7)
-RETURNING id, path, label, category_id, readable, readable_reason, watch, transfer_ladder
+        ?6, ?7, ?8, ?9, ?10)
+RETURNING id, path, label, category_id, readable, readable_reason, watch, transfer_ladder, best_match, add_unknown, monitor
 `
 
 type CreateDownloadFolderParams struct {
@@ -26,6 +26,9 @@ type CreateDownloadFolderParams struct {
 	ReadableReason sql.NullString
 	Watch          int64
 	TransferLadder sql.NullString
+	BestMatch      int64
+	AddUnknown     sql.NullInt64
+	Monitor        string
 }
 
 // Download folders (todo 4.18): watched for imports, with an optional library hint and their
@@ -39,6 +42,9 @@ func (q *Queries) CreateDownloadFolder(ctx context.Context, arg CreateDownloadFo
 		arg.ReadableReason,
 		arg.Watch,
 		arg.TransferLadder,
+		arg.BestMatch,
+		arg.AddUnknown,
+		arg.Monitor,
 	)
 	var i DownloadFolder
 	err := row.Scan(
@@ -50,6 +56,9 @@ func (q *Queries) CreateDownloadFolder(ctx context.Context, arg CreateDownloadFo
 		&i.ReadableReason,
 		&i.Watch,
 		&i.TransferLadder,
+		&i.BestMatch,
+		&i.AddUnknown,
+		&i.Monitor,
 	)
 	return i, err
 }
@@ -64,7 +73,7 @@ func (q *Queries) DeleteDownloadFolder(ctx context.Context, id int64) error {
 }
 
 const getDownloadFolder = `-- name: GetDownloadFolder :one
-SELECT id, path, label, category_id, readable, readable_reason, watch, transfer_ladder
+SELECT id, path, label, category_id, readable, readable_reason, watch, transfer_ladder, best_match, add_unknown, monitor
 FROM download_folder WHERE id = ?
 `
 
@@ -80,12 +89,15 @@ func (q *Queries) GetDownloadFolder(ctx context.Context, id int64) (DownloadFold
 		&i.ReadableReason,
 		&i.Watch,
 		&i.TransferLadder,
+		&i.BestMatch,
+		&i.AddUnknown,
+		&i.Monitor,
 	)
 	return i, err
 }
 
 const listDownloadFolders = `-- name: ListDownloadFolders :many
-SELECT id, path, label, category_id, readable, readable_reason, watch, transfer_ladder
+SELECT id, path, label, category_id, readable, readable_reason, watch, transfer_ladder, best_match, add_unknown, monitor
 FROM download_folder ORDER BY path
 `
 
@@ -107,6 +119,9 @@ func (q *Queries) ListDownloadFolders(ctx context.Context) ([]DownloadFolder, er
 			&i.ReadableReason,
 			&i.Watch,
 			&i.TransferLadder,
+			&i.BestMatch,
+			&i.AddUnknown,
+			&i.Monitor,
 		); err != nil {
 			return nil, err
 		}
@@ -122,7 +137,7 @@ func (q *Queries) ListDownloadFolders(ctx context.Context) ([]DownloadFolder, er
 }
 
 const updateDownloadFolder = `-- name: UpdateDownloadFolder :exec
-UPDATE download_folder SET label = ?, category_id = ?, watch = ?, transfer_ladder = ? WHERE id = ?
+UPDATE download_folder SET label = ?, category_id = ?, watch = ?, transfer_ladder = ?, best_match = ?, add_unknown = ?, monitor = ? WHERE id = ?
 `
 
 type UpdateDownloadFolderParams struct {
@@ -130,6 +145,9 @@ type UpdateDownloadFolderParams struct {
 	CategoryID     sql.NullInt64
 	Watch          int64
 	TransferLadder sql.NullString
+	BestMatch      int64
+	AddUnknown     sql.NullInt64
+	Monitor        string
 	ID             int64
 }
 
@@ -139,6 +157,9 @@ func (q *Queries) UpdateDownloadFolder(ctx context.Context, arg UpdateDownloadFo
 		arg.CategoryID,
 		arg.Watch,
 		arg.TransferLadder,
+		arg.BestMatch,
+		arg.AddUnknown,
+		arg.Monitor,
 		arg.ID,
 	)
 	return err

@@ -159,7 +159,7 @@ func (u *upgradeEnv) commit(t *testing.T, folder string, files []arrival) (music
 	for _, file := range files {
 		matched.Tracks[u.source(folder, file)] = music.ReleaseTrack{Disc: 1, Position: file.track, Title: "Track " + strconv.Itoa(file.track)}
 	}
-	return u.committer.CommitMatchedUnit(t.Context(), commitSourceRoot, unit, best, music.UnitTagSourceFor(commitSourceRoot, probes), u.item.CategoryID, matched, nil, u.releaseTitle)
+	return u.committer.CommitMatchedUnit(t.Context(), commitSourceRoot, unit, best, music.UnitTagSourceFor(commitSourceRoot, probes), u.item.CategoryID, matched, nil, u.releaseTitle, "")
 }
 
 func (u *upgradeEnv) relPathOf(t *testing.T, mediaObjectID int64) string {
@@ -419,8 +419,7 @@ type refusalOfHeld struct {
 }
 
 func (r refusalOfHeld) CommitMatchedUnit(
-	context.Context, string, inspect.Unit, model.Identification, music.Resolved, int64, *music.AlbumPlacement, []string, string,
-) (music.Placed, error) {
+	context.Context, string, inspect.Unit, model.Identification, music.Resolved, int64, *music.AlbumPlacement, []string, string, string) (music.Placed, error) {
 	return r.env.commit(r.t, "worse", []arrival{{track: 1, codec: "mp3", kbps: 96}, {track: 2, codec: "mp3", kbps: 96}})
 }
 
