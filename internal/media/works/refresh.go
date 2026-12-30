@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -40,8 +41,10 @@ type RefreshJob struct {
 	Settled time.Duration
 	// NoSource is the type's error for a work no provider answered, logged as such.
 	NoSource error
-	Clock    clock.Clock
-	Logger   *slog.Logger
+	// Again queues the sweep once more while works it has not just read are still due; nil leaves them to the schedule.
+	Again  func(ctx context.Context)
+	Clock  clock.Clock
+	Logger *slog.Logger
 }
 
 // Run refreshes the due works, refreshWorkers at a time; one failing never stops the rest.
@@ -100,5 +103,21 @@ func (j RefreshJob) Run(ctx context.Context, _ jobs.Job) error {
 	if unavailable > 0 {
 		return jobs.Retryablef(j.Name+".refresh.source", string(j.JobType), media.ErrSourceUnavailable)
 	}
+	if j.Again != nil && refreshed > 0 && j.moreDue(ctx, due) {
+		j.Again(ctx)
+	}
 	return nil
+}
+
+// moreDue says others are due than the ones just read; one of those still due means a repeat would read it for ever.
+func (j RefreshJob) moreDue(ctx context.Context, done []library.RefreshCandidate) bool {
+	next, err := j.Due(ctx)
+	if err != nil || len(next) == 0 {
+		return false
+	}
+	read := make(map[int64]bool, len(done))
+	for _, candidate := range done {
+		read[candidate.WorkID] = true
+	}
+	return !slices.ContainsFunc(next, func(candidate library.RefreshCandidate) bool { return read[candidate.WorkID] })
 }

@@ -276,3 +276,33 @@ func TestHeldByKeys_AsksOncePerProviderAndAnswersByCandidate(t *testing.T) {
 		t.Errorf("questions per provider = %v, want one each", asked)
 	}
 }
+
+// A sweep repeats while works it has not just read are due, and never for one that stays due.
+func TestRefreshJob_RepeatsOnlyWhileOthersAreDue(t *testing.T) {
+	for name, c := range map[string]struct {
+		next []int64
+		want int
+	}{"others": {next: []int64{2}, want: 1}, "none": {}, "the same one": {next: []int64{1}}} {
+		calls, again := 0, 0
+		job := works.RefreshJob{
+			Name: "test", Clock: clock.NewFakeAtEpoch(),
+			Due: func(context.Context) ([]library.RefreshCandidate, error) {
+				calls++
+				if calls == 1 {
+					return []library.RefreshCandidate{{WorkID: 1}}, nil
+				}
+				var due []library.RefreshCandidate
+				for _, id := range c.next {
+					due = append(due, library.RefreshCandidate{WorkID: id})
+				}
+				return due, nil
+			},
+			Refresh:     func(context.Context, library.RefreshCandidate) error { return nil },
+			MarkAttempt: func(context.Context, time.Time, int64) error { return nil },
+			Again:       func(context.Context) { again++ },
+		}
+		if err := job.Run(t.Context(), jobs.Job{}); err != nil || again != c.want {
+			t.Errorf("%s: asked again %d times, %v; want %d", name, again, err, c.want)
+		}
+	}
+}

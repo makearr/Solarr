@@ -547,9 +547,9 @@ func (p *process) movieModule() movie.Module {
 func (p *process) movieJobs() []media.JobRegistration {
 	return []media.JobRegistration{
 		p.imdbJob(),
-		{Definition: movie.RefreshDefinition, Handler: movie.NewRefreshJob(movie.RefreshConfig{
+		{Definition: movie.RefreshDefinition, Handler: p.repeating(movie.NewRefreshJob(movie.RefreshConfig{
 			Reader: library.NewSeriesReader(p.library), Service: p.movieService(), Clock: clock.NewSystem(), Logger: p.logger,
-		})},
+		}))},
 		{Definition: movie.UniversePassDefinition, Handler: &movie.UniversePass{
 			Source: p.wikidataFetcher(), Franchises: library.NewFranchises(p.library), Logger: p.logger,
 		}},
@@ -618,7 +618,7 @@ func (p *process) bookModule(format book.Format) book.Module {
 		Identifying: p.bookMatcher(format),
 		Format:      format, Feeds: p.bookFeeds(format),
 		Registrations: append([]media.JobRegistration{
-			{Definition: format.RefreshDefinition(), Handler: format.NewRefreshJob(library.NewSeriesReader(p.library), service, clock.NewSystem(), p.logger)},
+			{Definition: format.RefreshDefinition(), Handler: p.repeating(format.NewRefreshJob(library.NewSeriesReader(p.library), service, clock.NewSystem(), p.logger))},
 			{Definition: format.ArtworkDefinition(), Handler: format.NewArtworkJob(p.pictureReader(format.MediaType), p.patientImages(), p.logger)},
 		}, p.bookSeriesKeysJob(format)...),
 		Sweep: scan.Sweep{
@@ -694,7 +694,7 @@ func (p *process) adultModule() adult.Module {
 	return adult.Module{
 		Identifying: p.adultMatcher(),
 		Registrations: []media.JobRegistration{
-			{Definition: adult.RefreshDefinition(), Handler: adult.NewRefreshJob(library.NewSeriesReader(p.library), service, clock.NewSystem(), p.logger)},
+			{Definition: adult.RefreshDefinition(), Handler: p.repeating(adult.NewRefreshJob(library.NewSeriesReader(p.library), service, clock.NewSystem(), p.logger))},
 			{Definition: adult.ServerFilesDefinition, Handler: adult.ServerFilesJob{
 				Writer: adult.ServerFiles{
 					Sidecar: sidecar.Writer{FS: p.fsys, Picture: p.remoteImages().Original}, Reader: library.NewSeriesReader(p.library),
@@ -1053,7 +1053,7 @@ func (p *process) comicModule() comic.Module {
 			OnSwept: p.afterSweep,
 		},
 		Registrations: []media.JobRegistration{
-			{Definition: comic.RefreshDefinition(), Handler: comic.NewRefreshJob(library.NewSeriesReader(p.library), service, clock.NewSystem(), p.logger)},
+			{Definition: comic.RefreshDefinition(), Handler: p.repeating(comic.NewRefreshJob(library.NewSeriesReader(p.library), service, clock.NewSystem(), p.logger))},
 			{Definition: comic.ArtworkDefinition(), Handler: comic.NewArtworkJob(p.pictureReader(comic.MediaType), p.patientImages(), p.logger)},
 			{Definition: comic.CoverDefinition, Handler: comicCovers},
 			{Definition: comic.ReaderFilesDefinition, Handler: comic.ReaderFilesJob{
