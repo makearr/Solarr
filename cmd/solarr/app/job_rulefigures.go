@@ -34,6 +34,7 @@ type ruleFiguresJob struct {
 	clock      clock.Clock
 	duplicates storage.Duplicates
 	suggester  workcatalog.Suggester
+	checks     workcatalog.CheckStore
 }
 
 func (j ruleFiguresJob) Run(ctx context.Context, _ jobs.Job) error {
@@ -66,6 +67,9 @@ func (j ruleFiguresJob) Run(ctx context.Context, _ jobs.Job) error {
 			} else {
 				checked[firstOfLibrary] = check
 				done = true
+				if err := j.checks.SaveLibraryCheck(ctx, category.ID, check, j.clock.Now()); err != nil {
+					j.logger.Warn("store the library check", slog.Int64("category", category.ID), slog.Any("error", err))
+				}
 			}
 		}
 		if done {
@@ -90,9 +94,22 @@ func (p *process) registerRuleFiguresJob(registry *jobs.Registry, executor *jobs
 		duplicates: storage.Duplicates{
 			Store: library.NewDuplicates(p.library), Settings: p.cache, ByName: workcatalog.MediaTypes{Registry: p.media}.DuplicatesByName, Registry: p.media,
 		},
-		suggester: p.suggester(),
+		suggester: p.suggester(), checks: p.checkStore(),
 	})
 	return nil
+}
+
+// ruleFiguresAfterScan is how long after a scan the check runs, so a pass over many roots is checked once.
+const ruleFiguresAfterScan = 10 * time.Minute
+
+// recheckAfterScan queues the check behind a finished scan; one already waiting covers it.
+func (p *process) recheckAfterScan(ctx context.Context) {
+	if _, err := p.queue.Enqueue(ctx, jobs.Request{
+		Type: ruleFiguresJobType, ActionKey: ruleFiguresActionKey, Priority: jobs.PriorityLow, Payload: []byte("{}"),
+		RunAfter: clock.NewSystem().Now().Add(ruleFiguresAfterScan),
+	}); err != nil {
+		p.logger.Warn("library check after a scan not queued", slog.Any("error", err))
+	}
 }
 
 // enqueueRuleFigures submits one check, from the schedule or "Run now".

@@ -4,11 +4,18 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
 )
+
+// LibraryCheckStore keeps a library check's last answer across restarts.
+type LibraryCheckStore interface {
+	LoadLibraryCheck(ctx context.Context, categoryID int64) (LibraryCheck, time.Time, bool, error)
+	SaveLibraryCheck(ctx context.Context, categoryID int64, check LibraryCheck, at time.Time) error
+}
 
 // LibrarySuggestion is the library a work belongs in by the libraries' rules, and why (plan 10-libraries L5).
 type LibrarySuggestion struct {

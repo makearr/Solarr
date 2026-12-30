@@ -46,7 +46,13 @@ func (p *process) registerScanJob(ctx context.Context, registry *jobs.Registry, 
 	fresh := jobs.HandlerFunc(func(ctx context.Context, job jobs.Job) error {
 		return handler.Run(httpx.WithPriorityAtLeast(ctx, httpx.PriorityFresh), job)
 	})
-	executor.Handle(scan.JobType, fresh)
+	executor.Handle(scan.JobType, jobs.HandlerFunc(func(ctx context.Context, job jobs.Job) error {
+		err := fresh.Run(ctx, job)
+		if err == nil {
+			p.recheckAfterScan(ctx)
+		}
+		return err
+	}))
 	executor.Handle(scan.RescanJobType, fresh)
 	return p.registerMediaJobs(registry, executor)
 }

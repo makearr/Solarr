@@ -658,6 +658,12 @@ type ItemSearchLatest struct {
 	Refusal       string
 }
 
+type LibraryCheck struct {
+	CategoryID int64
+	CheckedAt  int64
+	Result     string
+}
+
 type LibraryPath struct {
 	ID            int64
 	MediaObjectID int64

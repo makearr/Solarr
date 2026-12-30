@@ -276,8 +276,3 @@ func (p *process) mediaSweeps() workcatalog.MediaSweeps {
 		Hold: review.ScreenHold{FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Clock: clock.NewSystem()},
 	}
 }
-
-// screenPath is that type's claim on a library path by its name alone.
-func (p *process) screenPath(ctx context.Context, relPath string) string {
-	return p.adultImporter().ScreenPath(ctx, relPath)
-}

@@ -657,6 +657,7 @@ type Querier interface {
 	GetItemRating(ctx context.Context, id int64) (GetItemRatingRow, error)
 	// An item's release date of the given kind, empty when unknown: held releases rank new before backfill.
 	GetItemReleaseDate(ctx context.Context, arg GetItemReleaseDateParams) (string, error)
+	GetLibraryCheck(ctx context.Context, categoryID int64) (LibraryCheck, error)
 	GetMediaObject(ctx context.Context, id int64) (MediaObject, error)
 	// oshash is exact identity: the same bytes, with no decoding (ADR-35).
 	GetMediaObjectByOshash(ctx context.Context, oshash sql.NullString) (MediaObject, error)
@@ -1851,6 +1852,7 @@ type Querier interface {
 	SamplePathFrom(ctx context.Context, arg SamplePathFromParams) (SamplePathFromRow, error)
 	// The id range of a root's present files, to spread samples over it.
 	SamplePathRange(ctx context.Context, rootFolderID int64) (SamplePathRangeRow, error)
+	SaveLibraryCheck(ctx context.Context, arg SaveLibraryCheckParams) error
 	// Ranked cross-media search over titles and aliases (migration 0010, section 21.1).
 	// One row per matching work, even if several of its titles match: the best (lowest) bm25
 	// rank wins, so a common alias never crowds out the rest of the results. media_type is

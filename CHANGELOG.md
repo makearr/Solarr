@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The "wrong library" check is many times faster, its list is kept across restarts and shown at once with its time, and it runs again after scans (upgrade adds library database 0150).
 - Import has its own entry under Tasks with Automatic and Manual sections and a dashboard widget showing what waits.
 - Import shows what was found as a table (file, item, library, quality, language, why it waits), and you can correct many rows at once before importing: library, quality, monitoring, identity.
 - **Files of items you do not have yet are imported.** A watched folder adds the film, series, album, book or comic a file belongs to, unmonitored, and imports it. **Add unknown items** (on by default) switches that off; then the file waits in Review with the suggested library. Items already in your libraries are unaffected.

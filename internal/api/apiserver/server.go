@@ -240,6 +240,8 @@ type Config struct {
 	LibraryMover LibraryMover
 	// LibrarySuggester checks libraries against their rules; nil answers 503 and no kind's rules.
 	LibrarySuggester LibrarySuggester
+	// LibraryChecks keeps the check's answers across restarts; nil holds them in memory only.
+	LibraryChecks LibraryCheckStore
 	// Franchises are the groups a provider puts works in. Optional: without it every library lists none.
 	Franchises Franchises
 	// Crossovers are events across works and one broadcast listed twice. Optional: without it, 503.
@@ -1493,6 +1495,9 @@ func New(config Config) (*Server, error) {
 	server.libraryChecks = newSlowChecks(server.streams, "belongs elsewhere", server.logger, server.wall.Now, func(ctx context.Context, id int64) (LibraryCheck, error) {
 		return server.librarySuggester.Check(ctx, id)
 	})
+	if config.LibraryChecks != nil {
+		server.libraryChecks.load, server.libraryChecks.save = config.LibraryChecks.LoadLibraryCheck, config.LibraryChecks.SaveLibraryCheck
+	}
 	server.http.RegisterOnShutdown(server.closeStreams)
 	return server, nil
 }

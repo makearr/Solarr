@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"path"
+	"sync"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/acquiring/judge"
@@ -52,12 +53,19 @@ func (p *process) ratingLimit(categoryID int64) (library.RatingLimit, bool) {
 
 // suggester names the library a work belongs in by the libraries' rules (plan 10-libraries L5).
 func (p *process) suggester() workcatalog.Suggester {
+	// One screening importer per suggester: each new one reads every held studio again.
+	screener := sync.OnceValue(p.adultImporter)
 	return workcatalog.Suggester{
 		Registry: p.media, Settings: p.cache, People: library.NewPeople(p.library), Works: library.NewWorks(p.library),
 		Identity: library.NewIdentity(p.library), Unidentified: library.NewUnidentified(p.library), FitFile: p.fitFile(),
-		ScreenType: p.screenType(), ScreenPath: p.screenPath, Paths: library.NewHeldNames(p.library).WorkPathsIn,
-		Now: func() int64 { return clock.NewSystem().Now().Unix() },
+		ScreenType: p.screenType(), ScreenPath: func(ctx context.Context, relPath string) string { return screener().ScreenPath(ctx, relPath) },
+		Paths: library.NewHeldNames(p.library).WorkPathsIn,
+		Now:   func() int64 { return clock.NewSystem().Now().Unix() },
 	}
+}
+
+func (p *process) checkStore() workcatalog.CheckStore {
+	return workcatalog.CheckStore{Results: library.NewCheckResults(p.library), Works: library.NewWorks(p.library), Settings: p.cache}
 }
 
 // pinProfilesOfLibrariesWithoutAList runs once: items added under another profile than their library's default keep

@@ -1022,6 +1022,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			Service: p.importListService(), Forgetter: library.NewImportLists(p.library), Queue: p.queue,
 		},
 		LibrarySuggester:   p.suggester(),
+		LibraryChecks:      p.checkStore(),
 		FilesCounters:      storage.FilesCounts{Counters: library.NewCounters(p.library), Records: library.NewCategoryCounters(p.library, clock.NewSystem())},
 		ArrSync:            p.arrSync(),
 		MediaServerClients: p.mediaServerClients, AfterMediaServerDelete: p.forgetMediaServer,
