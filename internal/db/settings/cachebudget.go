@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -22,7 +23,7 @@ const (
 
 // ADR-60's own shipped defaults.
 const (
-	DefaultCacheMaxBytes             = 50 * 1024 * 1024 * 1024 // 50 GB
+	DefaultCacheMaxBytes             = 0 // automatic: only the disk's free share bounds it
 	DefaultCacheMaxAgeDays           = 90
 	DefaultCacheImagesSharePercent   = 80
 	DefaultCacheMetadataSharePercent = 20
@@ -34,6 +35,7 @@ const (
 // ceiling, and how the total splits between namespaces so images cannot
 // starve metadata.
 type CacheBudget struct {
+	// MaxBytes is the size the cache is held to; 0 is automatic.
 	MaxBytes             int64
 	MaxAgeDays           int64
 	ImagesSharePercent   int64
@@ -90,9 +92,9 @@ func formatInts(values map[string]int64) map[string]string {
 
 func validateCacheBudget(budget CacheBudget) config.Problems {
 	var problems config.Problems
-	if budget.MaxBytes <= 0 {
+	if budget.MaxBytes < 0 {
 		problems = append(problems, config.Problem{
-			Path: "max_bytes", Value: strconv.FormatInt(budget.MaxBytes, 10), Expectation: "a positive number of bytes",
+			Path: "max_bytes", Value: strconv.FormatInt(budget.MaxBytes, 10), Expectation: "a number of bytes, or 0 for automatic",
 		})
 	}
 	if budget.MaxAgeDays <= 0 {
@@ -174,4 +176,29 @@ func (c *Cache) SetCacheMeasurement(ctx context.Context, cl clock.Clock, measure
 	return c.writeFact(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		return setInstanceSettings(ctx, queries, cl, values)
 	})
+}
+
+// picturePrefix keys a media type's picture progress, "wanted,missing", a measured fact like the sizes.
+const picturePrefix = "cache.pictures."
+
+// SetPictureProgress records what a media type's last picture sweep wanted to keep and still lacked.
+func (c *Cache) SetPictureProgress(ctx context.Context, cl clock.Clock, mediaType string, wanted, missing int) error {
+	values := map[string]string{picturePrefix + mediaType: strconv.Itoa(wanted) + "," + strconv.Itoa(missing)}
+	return c.writeFact(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return setInstanceSettings(ctx, queries, cl, values)
+	})
+}
+
+// PictureProgress sums the picture sweeps' last counts; found is false before any has run.
+func (s *Snapshot) PictureProgress() (wanted, missing int64, found bool) {
+	for key, value := range s.policy {
+		if !strings.HasPrefix(key, picturePrefix) {
+			continue
+		}
+		first, second, _ := strings.Cut(value, ",")
+		of, _ := strconv.ParseInt(first, 10, 64)
+		lacking, _ := strconv.ParseInt(second, 10, 64)
+		wanted, missing, found = wanted+of, missing+lacking, true
+	}
+	return wanted, missing, found
 }

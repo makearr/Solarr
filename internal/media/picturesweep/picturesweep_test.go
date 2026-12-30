@@ -89,6 +89,39 @@ func TestJob_FetchesAtMostOneBatchAPassAndLeavesTheRestForTheNext(t *testing.T) 
 	}
 }
 
+type followingCache struct {
+	*fakeCache
+	wanted, missing, again int
+}
+
+func (f *followingCache) Progress(_ context.Context, _ string, wanted, missing int) {
+	f.wanted, f.missing = wanted, missing
+}
+
+func (f *followingCache) Again(context.Context, string) { f.again++ }
+
+// A sweep with pictures left over asks to run again and says how many it still lacks.
+func TestJob_AsksToRunAgainWhileMoreAreLeft(t *testing.T) {
+	var photos []string
+	for i := range 1600 {
+		photos = append(photos, fmt.Sprintf("photo-%d", i))
+	}
+	cache := &followingCache{fakeCache: &fakeCache{stored: map[string]bool{}, cached: map[string]bool{}}}
+	job := picturesweep.New(picturesweep.Config{MediaType: "tv", Reader: fakeReader{set: library.PictureSet{Photos: photos}}, Cache: cache})
+	if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if cache.wanted != 1600 || cache.missing != 100 || cache.again != 1 {
+		t.Fatalf("wanted %d missing %d again %d, want 1600, 100, 1", cache.wanted, cache.missing, cache.again)
+	}
+	for _, address := range cache.adopted {
+		cache.stored[address] = true
+	}
+	if err := job.Run(t.Context(), jobs.Job{}); err != nil || cache.missing != 0 || cache.again != 1 {
+		t.Errorf("last chunk: missing %d again %d, %v; want 0 and no further run", cache.missing, cache.again, err)
+	}
+}
+
 func sorted(values []string) []string {
 	out := append([]string(nil), values...)
 	for i := range out {

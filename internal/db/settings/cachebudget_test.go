@@ -39,13 +39,14 @@ func TestSetCacheBudget_RejectsSharesThatDoNotSumTo100(t *testing.T) {
 	}
 }
 
-func TestSetCacheBudget_RejectsNonPositiveMaxBytes(t *testing.T) {
+// 0 is automatic, so only a negative size is refused.
+func TestSetCacheBudget_RejectsANegativeMaxBytes(t *testing.T) {
 	cache, cl := newCache(t)
 	err := cache.SetCacheBudget(t.Context(), cl, settings.CacheBudget{
-		MaxBytes: 0, MaxAgeDays: 1, ImagesSharePercent: 80, MetadataSharePercent: 20,
+		MaxBytes: -1, MaxAgeDays: 1, ImagesSharePercent: 80, MetadataSharePercent: 20,
 	})
 	if err == nil {
-		t.Fatal("a zero max_bytes was accepted")
+		t.Fatal("a negative max_bytes was accepted")
 	}
 }
 

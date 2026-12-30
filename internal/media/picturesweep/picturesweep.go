@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	// perRun bounds one run so a first pass over a big library is spread over several.
+	// perRun is one run's chunk; a sweep with more left queues itself again, so other work gets a turn between.
 	perRun = 1500
 	// workers fetch side by side: a provider's CDN answers in about 0.7 s, so one at a time is seven posters a second at best.
 	workers = 6
@@ -48,6 +48,13 @@ type Patience interface {
 	Waiting(ctx context.Context, scope string) (func(address string) bool, error)
 	Failed(ctx context.Context, scope string, addresses []string) error
 	Fetched(ctx context.Context, scope string, addresses []string) error
+}
+
+// Follower hears how far a sweep is; a Cache that implements it is told, and asked to run the type's sweep again while
+// pictures are left.
+type Follower interface {
+	Progress(ctx context.Context, mediaType string, wanted, missing int)
+	Again(ctx context.Context, mediaType string)
 }
 
 // Config is what a Job needs; OrganisationKind is the organisations whose logos are shown (networks, studios).
@@ -128,6 +135,7 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 			missing = append(missing, fetch{address: address, keep: true})
 		}
 	}
+	wanted := len(set.Posters) + len(set.Backdrops) + len(set.Logos) + len(set.Photos) + len(suggestions)
 	total := len(missing)
 	if len(missing) > perRun {
 		missing = missing[:perRun]
@@ -168,5 +176,12 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 	j.logger.Info("pictures fetched", slog.String("media_type", j.config.MediaType),
 		slog.Int("fetched", fetched), slog.Int("failed", bad), slog.Int("waiting_to_retry", backedOff),
 		slog.Int("still_missing", total-fetched-bad))
+	if follower, follows := j.config.Cache.(Follower); follows && ctx.Err() == nil {
+		follower.Progress(ctx, j.config.MediaType, wanted, total-fetched+backedOff)
+		// A chunk that fetched nothing has no reason to think the next would.
+		if total > len(missing) && fetched > 0 {
+			follower.Again(ctx, j.config.MediaType)
+		}
+	}
 	return ctx.Err()
 }

@@ -7899,6 +7899,12 @@ type CacheReport struct {
 	// MinFreePercent Percent of the disk under the cache kept free; the cache shrinks below max_bytes to keep it. 0 is off. Default 10.
 	MinFreePercent int64 `json:"min_free_percent"`
 
+	// PicturesMissing How many of those are not kept yet.
+	PicturesMissing *int64 `json:"pictures_missing,omitempty"`
+
+	// PicturesWanted Pictures the libraries show
+	PicturesWanted *int64 `json:"pictures_wanted,omitempty"`
+
 	// ShrunkToBytes The size the last sweep held the cache to for the disk's free space; absent when max_bytes held.
 	ShrunkToBytes *int64 `json:"shrunk_to_bytes,omitempty"`
 }

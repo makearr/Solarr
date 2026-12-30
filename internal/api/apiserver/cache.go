@@ -31,6 +31,8 @@ type CacheReport struct {
 	MeasuredAt                 *time.Time
 	// DiskTotalBytes, DiskFreeBytes and ShrunkToBytes are nil until measured, ShrunkToBytes also when MaxBytes held.
 	DiskTotalBytes, DiskFreeBytes, ShrunkToBytes *int64
+	// PicturesWanted and PicturesMissing are what the picture sweeps last counted; nil before one ran.
+	PicturesWanted, PicturesMissing *int64
 	// The lookups the picture and provider response caches answered or missed since the process started.
 	ImagesHits, ImagesMisses, MetadataHits, MetadataMisses int64
 }
@@ -172,6 +174,7 @@ func cacheReportView(report CacheReport) gen.CacheReport {
 		ImagesBytes: report.ImagesBytes, MetadataBytes: report.MetadataBytes, MeasuredAt: report.MeasuredAt,
 		MinFreePercent: derefOr(report.Budget.MinFreePercent, 0), DiskTotalBytes: report.DiskTotalBytes,
 		DiskFreeBytes: report.DiskFreeBytes, ShrunkToBytes: report.ShrunkToBytes,
+		PicturesWanted: report.PicturesWanted, PicturesMissing: report.PicturesMissing,
 		ImagesHits: &report.ImagesHits, ImagesMisses: &report.ImagesMisses,
 		MetadataHits: &report.MetadataHits, MetadataMisses: &report.MetadataMisses,
 	}

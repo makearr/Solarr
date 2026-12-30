@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Pictures: the cache now has no fixed size by default (the free disk share bounds it; a size you set still wins), a library's pictures are fetched in one pass instead of over days, browsers keep them for a month, and Cache settings show how many are kept and missing.
 - The "wrong library" check is many times faster, its list is kept across restarts and shown at once with its time, and it runs again after scans (upgrade adds library database 0150).
 - Import has its own entry under Tasks with Automatic and Manual sections and a dashboard widget showing what waits.
 - Import shows what was found as a table (file, item, library, quality, language, why it waits), and you can correct many rows at once before importing: library, quality, monitoring, identity.

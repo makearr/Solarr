@@ -270,8 +270,10 @@ func (p *process) cacheSamples(seen map[string][2]int64) []statistics.MetricSamp
 		budget := snapshot.CacheBudget()
 		add("cache.bytes", "images", float64(measured.ImagesBytes))
 		add("cache.bytes", "metadata", float64(measured.MetadataBytes))
-		add("cache.budget_bytes", "images", float64(budget.MaxBytes*budget.ImagesSharePercent/100))
-		add("cache.budget_bytes", "metadata", float64(budget.MaxBytes*budget.MetadataSharePercent/100))
+		if budget.MaxBytes > 0 {
+			add("cache.budget_bytes", "images", float64(budget.MaxBytes*budget.ImagesSharePercent/100))
+			add("cache.budget_bytes", "metadata", float64(budget.MaxBytes*budget.MetadataSharePercent/100))
+		}
 	}
 	for scope, counter := range map[string]*hitcount.Counter{"images": &p.imageLookups, "metadata": &p.metadataLookups} {
 		hits, misses := counter.Totals()

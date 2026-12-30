@@ -15462,6 +15462,8 @@ components:
           type: integer
           format: int64
           description: The size the last sweep held the cache to for the disk's free space; absent when max_bytes held.
+        pictures_wanted: { type: integer, format: int64, description: Pictures the libraries show, as the picture sweeps last counted; absent before one ran. }
+        pictures_missing: { type: integer, format: int64, description: How many of those are not kept yet. }
         images_bytes:
           type: integer
           format: int64

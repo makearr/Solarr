@@ -117,6 +117,10 @@ func (s *Sweep) measure(ctx context.Context, imagesBytes int64) (Report, error) 
 // heldToFreeSpace lowers the budget's ceiling by however far the disk under the cache is below MinFreePercent free;
 // answers the lowered ceiling, or 0 when the budget stands (user, 2026-10-23).
 func (s *Sweep) heldToFreeSpace(ctx context.Context, imagesBytes int64, budget *settings.CacheBudget) (int64, error) {
+	// Automatic has no size of its own, so only the disk's free share lowers it.
+	if budget.MaxBytes <= 0 {
+		budget.MaxBytes = math.MaxInt64
+	}
 	if budget.MinFreePercent <= 0 {
 		return 0, nil
 	}

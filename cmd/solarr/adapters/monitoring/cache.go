@@ -65,6 +65,9 @@ func (a CacheManager) Report(_ context.Context) (apiserver.CacheReport, error) {
 	if a.Metadata != nil {
 		report.MetadataHits, report.MetadataMisses = a.Metadata.Totals()
 	}
+	if wanted, missing, found := a.Cache.Snapshot().PictureProgress(); found {
+		report.PicturesWanted, report.PicturesMissing = &wanted, &missing
+	}
 	return report, nil
 }
 

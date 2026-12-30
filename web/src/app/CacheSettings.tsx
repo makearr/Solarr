@@ -433,7 +433,7 @@ function NamespaceBar({ label, bytes, budgetBytes }: { label: string; bytes?: nu
       <div className="flex items-center justify-between text-xs">
         <span className="font-medium">{label}</span>
         <span className="text-ink-muted">
-          {bytes === undefined ? t("cacheSettings.notMeasured") : `${formatBytes(used)} / ${formatBytes(budgetBytes)}`}
+          {bytes === undefined ? t("cacheSettings.notMeasured") : budgetBytes > 0 ? `${formatBytes(used)} / ${formatBytes(budgetBytes)}` : t("cacheSettings.noFixedSize", { used: formatBytes(used) })}
         </span>
       </div>
       <div className="h-2.5 overflow-hidden rounded-full bg-canvas">
@@ -490,13 +490,21 @@ function BudgetForm({
         submit();
       }}
     >
+      {report.pictures_wanted !== undefined && (
+        <p className="text-xs text-ink-muted">
+          {t("cacheSettings.pictures", {
+            kept: (report.pictures_wanted - (report.pictures_missing ?? 0)).toLocaleString(),
+            missing: (report.pictures_missing ?? 0).toLocaleString(),
+          })}
+        </p>
+      )}
       <Card
         title={t("cacheSettings.limits")}
         help={t("cacheSettings.theCacheIsTrimmedWhen")}
       >
         <div className="flex flex-wrap items-start gap-4">
-          <Field label={t("cacheSettings.maxSizeGb")} className="w-36">
-            {number(maxGB, setMaxGB, 1)}
+          <Field label={t("cacheSettings.maxSizeGb")} help={t("cacheSettings.0IsAutomatic")} className="w-36">
+            {number(maxGB, setMaxGB, 0)}
           </Field>
           <Field label={t("cacheSettings.maxAgeDays")} className="w-36">
             {number(maxAgeDays, setMaxAgeDays, 1)}

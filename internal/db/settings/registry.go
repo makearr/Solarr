@@ -410,7 +410,7 @@ func NewDefaultRegistry() *Registry {
 	// ADR-26's own table.
 	registry.MustRegister(SettingDef{
 		Key: KeyCacheMaxBytes, Kind: KindInt, Tier: TierExpert,
-		Name: "Cache size limit", HelpText: "Total byte ceiling across every namespace.",
+		Name: "Cache size limit", HelpText: "Total byte ceiling across every namespace; 0 lets the disk's free share decide.",
 		Default: fmt.Sprintf("%d", DefaultCacheMaxBytes),
 	})
 	registry.MustRegister(SettingDef{

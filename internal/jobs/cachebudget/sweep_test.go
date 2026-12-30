@@ -376,3 +376,23 @@ func TestSweep_ClearTouchesNothingButTheImages(t *testing.T) {
 		t.Error("the image survived the clear")
 	}
 }
+
+// Automatic has no size: with disk to spare nothing leaves, and a short disk still shrinks the cache.
+func TestSweep_EnforceAutomaticSizeFollowsTheDisk(t *testing.T) {
+	f := newFixture(t)
+	for _, name := range []string{"a.webp", "b.webp"} {
+		f.writeImage(t, name, 100)
+		f.clock.Advance(time.Minute)
+	}
+	budget := settings.CacheBudget{MaxAgeDays: 30, ImagesSharePercent: 100, MinFreePercent: 10}
+	f.fs.SetDiskUsage(1000, 500)
+	result, err := f.sweep.Enforce(t.Context(), budget)
+	if err != nil || result.ImagesEvicted != 0 || result.ShrunkToBytes != 0 {
+		t.Fatalf("with room: %+v, %v; want nothing evicted", result, err)
+	}
+	f.fs.SetDiskUsage(1000, 50)
+	result, err = f.sweep.Enforce(t.Context(), budget)
+	if err != nil || result.ImagesEvicted != 1 || result.ShrunkToBytes != 150 {
+		t.Errorf("short disk: %+v, %v; want one evicted, held to 150", result, err)
+	}
+}

@@ -26,7 +26,9 @@ type RemoteImages interface {
 // A browser holds six connections to a server, so a picture still queued at its provider must not keep one for long.
 const (
 	defaultPictureWait = 3 * time.Second
-	pictureFetchLimit  = 2 * time.Minute
+	// providerPictureCaching: a provider's picture keeps its address, so a browser holds it for a month.
+	providerPictureCaching = "private, max-age=2592000"
+	pictureFetchLimit      = 2 * time.Minute
 )
 
 var errPictureOnItsWay = errors.New("apiserver: the picture is still being fetched")
@@ -64,7 +66,7 @@ func (s *Server) serveOriginal(w http.ResponseWriter, r *http.Request, address s
 		return err
 	}
 	w.Header().Set("Content-Type", http.DetectContentType(source))
-	w.Header().Set("Cache-Control", imageCacheControl(r, "private, max-age=86400"))
+	w.Header().Set("Cache-Control", imageCacheControl(r, providerPictureCaching))
 	_, _ = w.Write(source)
 	return nil
 }
@@ -156,6 +158,6 @@ func (s *Server) GetRemoteImage(w http.ResponseWriter, r *http.Request, params g
 	}
 	defer func() { _ = file.Close() }()
 	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Cache-Control", imageCacheControl(r, "private, max-age=86400"))
+	w.Header().Set("Cache-Control", imageCacheControl(r, providerPictureCaching))
 	http.ServeContent(w, r, "", time.Time{}, file)
 }

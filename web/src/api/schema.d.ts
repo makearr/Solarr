@@ -10608,6 +10608,16 @@ export interface components {
             shrunk_to_bytes?: number;
             /**
              * Format: int64
+             * @description Pictures the libraries show
+             */
+            pictures_wanted?: number;
+            /**
+             * Format: int64
+             * @description How many of those are not kept yet.
+             */
+            pictures_missing?: number;
+            /**
+             * Format: int64
              * @description Absent until the cache maintenance task has run once.
              */
             images_bytes?: number;
