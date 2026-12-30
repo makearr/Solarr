@@ -1,3 +1,4 @@
+import { ItemPath } from "./ItemPath";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -96,7 +97,7 @@ export function SubtitlesWanted() {
               <li key={item.media_object_id} className="absolute inset-x-0 flex items-center gap-3 border-b border-border-subtle/60 px-6 text-sm" style={{ height: row.size, transform: `translateY(${row.start}px)` }}>
                 <span className="min-w-0 flex-1">
                   <Link to="/works/$id" params={{ id: String(item.work_id) }} className="block truncate font-medium hover:text-accent">{item.title}</Link>
-                  <span className="block truncate text-xs text-ink-muted">{item.path}</span>
+                  <ItemPath workId={item.work_id} path={item.path} className="block truncate text-xs text-ink-muted" />
                 </span>
                 <span className="flex shrink-0 gap-1">
                   {item.missing.map((want) => (

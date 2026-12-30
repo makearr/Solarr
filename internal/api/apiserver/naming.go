@@ -121,7 +121,7 @@ func (s *Server) RenameLibrary(w http.ResponseWriter, r *http.Request, id int64)
 	}
 	view := gen.LibraryRenamePlan{Roots: make([]gen.RootRenamePlan, len(renames))}
 	for i, rename := range renames {
-		view.Roots[i] = gen.RootRenamePlan{RootFolderId: rename.RootFolderID, Plan: drainPlanView(rename.Plan)}
+		view.Roots[i] = gen.RootRenamePlan{RootFolderId: rename.RootFolderID, Plan: s.drainPlanView(r.Context(), rename.Plan)}
 	}
 	writeJSON(w, s.logger, http.StatusOK, view)
 }

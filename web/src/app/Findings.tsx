@@ -1,3 +1,4 @@
+import { ItemPath } from "./ItemPath";
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
@@ -262,7 +263,7 @@ export function Findings() {
                 )}
                 <span role="gridcell" className="min-w-0 flex-1">
                   <span className="block truncate font-mono text-xs" title={finding.path}>
-                    {finding.work_id ? <Link to="/works/$id" params={{ id: String(finding.work_id) }} className="hover:underline">{finding.path}</Link> : finding.path}
+                    <ItemPath workId={finding.work_id} path={finding.path} />
                   </span>
                   <span className="block truncate text-xs text-ink-muted" title={evidence(finding)}>
                     {[evidence(finding), finding.asked_at ? t("findings.askedAt", { date: new Date(finding.asked_at * 1000).toLocaleDateString() }) : ""].filter(Boolean).join(" · ")}

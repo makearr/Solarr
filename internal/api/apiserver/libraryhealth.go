@@ -27,8 +27,9 @@ type LibraryHealthReport struct {
 
 // UnprobedFile is one file with no measured attributes yet (ADR-39).
 type UnprobedFile struct {
-	RootFolderID int64
-	RelPath      string
+	MediaObjectID int64
+	RootFolderID  int64
+	RelPath       string
 	// FFprobeOutput is what ffprobe printed the last time it could not read the file; empty when it never failed.
 	FFprobeOutput string
 }
@@ -86,7 +87,7 @@ func (s *Server) GetLibraryHealth(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, s.logger, http.StatusOK, gen.LibraryHealth{
 		UnprobedCount:          report.UnprobedCount,
-		UnprobedFiles:          unprobedFilesView(report.UnprobedFiles),
+		UnprobedFiles:          s.unprobedFilesView(r.Context(), report.UnprobedFiles),
 		UnmatchedCount:         report.UnmatchedCount,
 		IncompleteCount:        report.IncompleteCount,
 		IncompleteWorks:        incompleteWorksView(report.IncompleteWorks),
@@ -134,10 +135,13 @@ func categoriesOfflineFilesView(rows []CategoryOfflineFiles) []gen.CategoryOffli
 	return views
 }
 
-func unprobedFilesView(files []UnprobedFile) []gen.UnprobedFile {
+func (s *Server) unprobedFilesView(ctx context.Context, files []UnprobedFile) []gen.UnprobedFile {
 	views := make([]gen.UnprobedFile, len(files))
 	for i, f := range files {
 		views[i] = gen.UnprobedFile{RootFolderId: f.RootFolderID, RelPath: f.RelPath, FfprobeOutput: f.FFprobeOutput}
+		if work := s.workOfFile(ctx, f.MediaObjectID); work != 0 {
+			views[i].WorkId = &work
+		}
 	}
 	return views
 }

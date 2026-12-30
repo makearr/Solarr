@@ -16173,6 +16173,7 @@ components:
       required: [media_object_id, dest_root_folder_id, dest_rel_path, size_bytes, affinity_key]
       properties:
         media_object_id: { type: integer, format: int64 }
+        work_id: { type: integer, format: int64, description: The item the file belongs to; absent when none does. }
         source_rel_path:
           type: string
           description: >-
@@ -17493,6 +17494,7 @@ components:
       required: [root_folder_id, rel_path, ffprobe_output]
       properties:
         root_folder_id: { type: integer, format: int64 }
+        work_id: { type: integer, format: int64, description: The item the file belongs to, when it has one. }
         rel_path: { type: string }
         # What ffprobe printed the last time it could not read the file, empty for a file never tried or one that printed nothing.
         ffprobe_output: { type: string }
@@ -23735,6 +23737,7 @@ components:
       properties:
         id: { type: integer, format: int64 }
         media_object_id: { type: integer, format: int64 }
+        work_id: { type: integer, format: int64, description: The item the file belongs to, when it has one. }
         path: { type: string }
         field: { type: string, description: A tag name, or cover. }
         before: { type: string, description: Empty when the file had no such value. }

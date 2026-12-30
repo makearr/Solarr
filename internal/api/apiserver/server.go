@@ -242,6 +242,8 @@ type Config struct {
 	LibrarySuggester LibrarySuggester
 	// LibraryChecks keeps the check's answers across restarts; nil holds them in memory only.
 	LibraryChecks LibraryCheckStore
+	// FileWorks answers the items a file belongs to; nil lists files without a link to one.
+	FileWorks func(ctx context.Context, mediaObjectID int64) ([]int64, error)
 	// Franchises are the groups a provider puts works in. Optional: without it every library lists none.
 	Franchises Franchises
 	// Crossovers are events across works and one broadcast listed twice. Optional: without it, 503.
@@ -590,6 +592,7 @@ type Server struct {
 	remoteImages            RemoteImages
 	pictureWait             time.Duration
 	failedPictures          sync.Map
+	fileWorks               func(ctx context.Context, mediaObjectID int64) ([]int64, error)
 	imageCropper            ImageCrops
 	candidateSearcher       CandidateSearcher
 	// effectivePort is the port actually bound at startup (ADR-58); a port changed on the Network screen needs a restart to match.
@@ -709,6 +712,7 @@ func New(config Config) (*Server, error) {
 		workMover:               config.WorkMover,
 		libraryMover:            config.LibraryMover,
 		librarySuggester:        config.LibrarySuggester,
+		fileWorks:               config.FileWorks,
 		vanishedFiles:           config.VanishedFiles,
 		workMerger:              config.WorkMerger,
 		workNumbering:           config.WorkNumbering,

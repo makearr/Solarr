@@ -59,7 +59,7 @@ func (s *Server) MoveWorkToLibrary(w http.ResponseWriter, r *http.Request, id in
 		writeError(w, s.logger, err)
 		return
 	}
-	view := gen.LibraryMovePlan{Plan: drainPlanView(result)}
+	view := gen.LibraryMovePlan{Plan: s.drainPlanView(r.Context(), result)}
 	if refusal != "" {
 		view.Refusal = &refusal
 	}

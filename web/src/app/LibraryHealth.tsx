@@ -1,3 +1,4 @@
+import { ItemPath } from "./ItemPath";
 import { Link } from "@tanstack/react-router";
 import { PageHeader } from "@/ui/PageHeader";
 import { useQuery } from "@tanstack/react-query";
@@ -130,7 +131,7 @@ function FileList({ files }: { files: UnprobedFile[] }) {
     <ul className="divide-y divide-border-subtle text-xs">
       {files.map((file) => (
         <li key={`${file.root_folder_id}:${file.rel_path}`} className="py-2">
-          <div className="truncate font-mono">{file.rel_path}</div>
+          <div className="truncate font-mono"><ItemPath workId={file.work_id} path={file.rel_path} /></div>
           {file.ffprobe_output !== "" && (
             <details className="mt-1">
               <summary className="cursor-pointer text-ink-muted">{t("health.ffprobeOutput")}</summary>

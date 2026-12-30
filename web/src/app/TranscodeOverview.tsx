@@ -1,3 +1,4 @@
+import { ItemPath } from "./ItemPath";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
@@ -34,8 +35,8 @@ export function TranscodeQueue() {
       <ol className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface text-sm">
         {items.map((item) => (
           <li key={item.media_object_id} className="flex items-baseline justify-between gap-3 px-3 py-1.5">
-            <span className="min-w-0 truncate" title={item.path}>
-              {item.path}
+            <span className="min-w-0 truncate">
+              <ItemPath workId={item.work_id} path={item.path} />
               {item.waiting && <span className="ml-2 text-warn">{t(`transcode.waiting.${item.waiting}` as MessageKey)}</span>}
             </span>
             <span className="shrink-0 tabular-nums text-ink-muted">{formatBytes(item.original_size_bytes ?? 0)}</span>
@@ -115,7 +116,7 @@ export function TranscodeHistory() {
             {failed.data?.items.map((item) => (
               <li key={item.media_object_id} className="flex items-center justify-between gap-3 px-3 py-1.5">
                 <span className="min-w-0">
-                  <span className="block truncate" title={item.path}>{item.path}</span>
+                  <ItemPath workId={item.work_id} path={item.path} className="block truncate" />
                   <span className="block truncate text-xs text-danger">{lastErrorText(item.last_error || item.failure_code || "")}</span>
                 </span>
                 <Button busy={retry.isPending} disabled={item.waiting === "read_only"} title={item.waiting === "read_only" ? t("transcode.now.readOnly") : undefined} onClick={() => retry.mutate(item)}>

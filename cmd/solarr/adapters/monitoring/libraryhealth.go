@@ -36,7 +36,7 @@ func (a LibraryHealth) unprobedSample(ctx context.Context) ([]apiserver.Unprobed
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("library health: probe output: %w", err)
 		}
-		files[i] = apiserver.UnprobedFile{RootFolderID: f.RootFolderID, RelPath: f.RelPath, FFprobeOutput: raw}
+		files[i] = apiserver.UnprobedFile{MediaObjectID: f.MediaObjectID, RootFolderID: f.RootFolderID, RelPath: f.RelPath, FFprobeOutput: raw}
 	}
 	return files, nil
 }

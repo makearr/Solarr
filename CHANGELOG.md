@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A file path on a review, maintenance or transcoding page links to the item the file belongs to.
 - A picture that is not kept yet no longer holds the page: it appears when it has arrived. Artist pictures, organisation logos and Discover pictures are fetched completely too.
 - What an imported item is monitored for can be chosen for each found file, with the choices its library type offers.
 - The side panel's "Open page" is now the large button at its top.

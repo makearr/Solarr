@@ -1,3 +1,4 @@
+import { ItemPath } from "./ItemPath";
 import { useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
@@ -106,7 +107,9 @@ export function DefectsBody({ categoryId, embedded = false }: { categoryId?: str
                 <input type="checkbox" checked={chosen.has(row.media_object_id)} onChange={() => toggle(row.media_object_id)} aria-label={row.path} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{row.work_id ? <Link to="/works/$id" params={{ id: String(row.work_id) }} className="hover:underline">{row.work_title}</Link> : row.path}</span>
-                  <span className="block truncate font-mono text-[0.6875rem] text-ink-muted" title={row.detail || row.path}>{row.path}{row.detail ? ` - ${row.detail}` : ""}</span>
+                  <span className="flex gap-1 font-mono text-[0.6875rem] text-ink-muted" title={row.detail || row.path}>
+                    <ItemPath workId={row.work_id} path={row.path} className="truncate" />{row.detail && <span className="truncate">- {row.detail}</span>}
+                  </span>
                 </span>
                 <Chip tone={row.reason === "decode_error" ? "caution" : "danger"}>{t(`defects.reason.${row.reason}` as MessageKey)}</Chip>
                 <span className="w-20 text-right text-xs tabular-nums text-ink-muted">{formatBytes(row.size_bytes)}</span>

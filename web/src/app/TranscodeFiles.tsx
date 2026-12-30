@@ -1,7 +1,7 @@
+import { ItemPath } from "./ItemPath";
 import { useCategoryLabel } from "@/lib/libraryLabel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -107,13 +107,7 @@ export function TranscodeFiles() {
       sortable: true,
       width: "minmax(10rem,1fr)",
       render: (item) =>
-        item.work_id != null ? (
-          <Link to="/works/$id" params={{ id: String(item.work_id) }} className="block truncate hover:underline" title={item.path} onClick={(event) => event.stopPropagation()}>
-            {item.path}
-          </Link>
-        ) : (
-          <span className="block truncate" title={item.path}>{item.path}</span>
-        ),
+        <ItemPath workId={item.work_id} path={item.path} className="block truncate" />,
     },
     { key: "state", header: t("transcode.files.state"), sortable: true, width: "7rem", render: (item) => <StateBadge item={item} /> },
     { key: "why", header: t("transcode.files.why"), width: "minmax(6rem,1fr)", render: (item) => <span className="block truncate" title={item.reasons.map(reasonText).join("; ")}>{item.reasons.map(reasonText).join("; ")}</span> },

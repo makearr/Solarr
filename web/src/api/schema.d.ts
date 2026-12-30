@@ -11480,6 +11480,11 @@ export interface components {
         DrainMove: {
             /** Format: int64 */
             media_object_id: number;
+            /**
+             * Format: int64
+             * @description The item the file belongs to; absent when none does.
+             */
+            work_id?: number;
             /** @description The file's current path -- present so a caller can render the full "current vs proposed" diff section 11.8 asks for, not just the proposed side. */
             source_rel_path?: string;
             /** Format: int64 */
@@ -12711,6 +12716,11 @@ export interface components {
         UnprobedFile: {
             /** Format: int64 */
             root_folder_id: number;
+            /**
+             * Format: int64
+             * @description The item the file belongs to
+             */
+            work_id?: number;
             rel_path: string;
             ffprobe_output: string;
         };
@@ -18473,6 +18483,11 @@ export interface components {
             id: number;
             /** Format: int64 */
             media_object_id: number;
+            /**
+             * Format: int64
+             * @description The item the file belongs to
+             */
+            work_id?: number;
             path: string;
             /** @description A tag name */
             field: string;

@@ -75,7 +75,9 @@ type DrainPlanResult struct {
 
 // DrainMoveRow is one file a drain plan approved.
 type DrainMoveRow struct {
-	MediaObjectID    int64
+	MediaObjectID int64
+	// WorkID is the item the file belongs to, 0 when none does.
+	WorkID           int64
 	SourceRelPath    string
 	DestRootFolderID int64
 	DestRelPath      string
@@ -156,7 +158,7 @@ func (s *Server) DrainRootFolder(w http.ResponseWriter, r *http.Request, id int6
 		writeError(w, s.logger, err)
 		return
 	}
-	writeJSON(w, s.logger, http.StatusOK, drainPlanView(result))
+	writeJSON(w, s.logger, http.StatusOK, s.drainPlanView(r.Context(), result))
 }
 
 // MoveWork moves one work's files to another root folder of its library, administrator only.
@@ -181,7 +183,7 @@ func (s *Server) MoveWork(w http.ResponseWriter, r *http.Request, id int64) {
 		writeError(w, s.logger, err)
 		return
 	}
-	writeJSON(w, s.logger, http.StatusOK, drainPlanView(result))
+	writeJSON(w, s.logger, http.StatusOK, s.drainPlanView(r.Context(), result))
 }
 
 // RenameRootFolder computes section 11.8's own rename plan for one root,
@@ -209,7 +211,7 @@ func (s *Server) RenameRootFolder(w http.ResponseWriter, r *http.Request, id int
 		writeError(w, s.logger, err)
 		return
 	}
-	writeJSON(w, s.logger, http.StatusOK, drainPlanView(result))
+	writeJSON(w, s.logger, http.StatusOK, s.drainPlanView(r.Context(), result))
 }
 
 // StopDrainingRootFolder clears drain_state and restores accepts_new,
@@ -280,7 +282,23 @@ func (s *Server) ListMoveJobs(w http.ResponseWriter, r *http.Request, params gen
 	writeJSON(w, s.logger, http.StatusOK, views)
 }
 
-func drainPlanView(result DrainPlanResult) gen.DrainPlan {
+// workOfFile is the item a file belongs to, 0 when it has none or cannot be read: its path is then shown without a link.
+func (s *Server) workOfFile(ctx context.Context, mediaObjectID int64) int64 {
+	if s.fileWorks == nil {
+		return 0
+	}
+	works, err := s.fileWorks(ctx, mediaObjectID)
+	if err != nil || len(works) == 0 {
+		return 0
+	}
+	return works[0]
+}
+
+// drainPlanView names each moved file's item, so the plan can link to it.
+func (s *Server) drainPlanView(ctx context.Context, result DrainPlanResult) gen.DrainPlan {
+	for i, move := range result.Moves {
+		result.Moves[i].WorkID = s.workOfFile(ctx, move.MediaObjectID)
+	}
 	view := gen.DrainPlan{
 		Accepted: result.Accepted, FilesTotal: result.FilesTotal, BytesTotal: result.BytesTotal,
 		Moves: make([]gen.DrainMove, len(result.Moves)), Refused: make([]gen.DrainRefusal, len(result.Refused)),
@@ -293,6 +311,9 @@ func drainPlanView(result DrainPlanResult) gen.DrainPlan {
 		view.Moves[i] = gen.DrainMove{
 			MediaObjectId: m.MediaObjectID, DestRootFolderId: m.DestRootFolderID,
 			DestRelPath: m.DestRelPath, SizeBytes: m.SizeBytes, AffinityKey: m.AffinityKey,
+		}
+		if m.WorkID != 0 {
+			view.Moves[i].WorkId = &m.WorkID
 		}
 		if m.SourceRelPath != "" {
 			view.Moves[i].SourceRelPath = &m.SourceRelPath

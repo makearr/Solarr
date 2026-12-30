@@ -1023,6 +1023,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		},
 		LibrarySuggester:   p.suggester(),
 		LibraryChecks:      p.checkStore(),
+		FileWorks:          library.NewPhysical(p.library).WorksOfFile,
 		FilesCounters:      storage.FilesCounts{Counters: library.NewCounters(p.library), Records: library.NewCategoryCounters(p.library, clock.NewSystem())},
 		ArrSync:            p.arrSync(),
 		MediaServerClients: p.mediaServerClients, AfterMediaServerDelete: p.forgetMediaServer,

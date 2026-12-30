@@ -1,3 +1,4 @@
+import { ItemPath } from "./ItemPath";
 import { tr } from "@/lib/i18nRich";
 import { PageHeader } from "@/ui/PageHeader";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -178,7 +179,9 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
                 </label>
               )}
             </div>
-            <span className="break-all font-mono text-ink-muted">{copy.paths.join("  =  ")}</span>
+            <span className="break-all font-mono text-ink-muted">
+              {copy.paths.map((path, index) => <span key={path}>{index > 0 && "  =  "}<ItemPath workId={copy.work_id} path={path} /></span>)}
+            </span>
           </li>
         ))}
       </ul>
@@ -218,7 +221,9 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
                       ? t("duplicates.movedToTheRecycleBinRestorable", { work: words.work ?? "", part: words.part ?? "" })
                       : t("duplicates.linkExplain")}
                   </span>
-                  <span className="break-all font-mono text-ink-muted">{copy.paths.join("\n")}</span>
+                  <span className="flex flex-col break-all font-mono text-ink-muted">
+                    {copy.paths.map((path) => <ItemPath key={path} workId={copy.work_id} path={path} />)}
+                  </span>
                 </li>
               ))}
             </ul>

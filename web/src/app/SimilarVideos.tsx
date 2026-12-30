@@ -1,3 +1,4 @@
+import { ItemPath } from "./ItemPath";
 import { t } from "@/lib/i18n";
 import { usePreference } from "@/lib/usePreference";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
@@ -164,7 +165,7 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
               ))}
               <TargetChip file={video.file} />
             </div>
-            <span className="break-all font-mono text-ink-muted">{video.path}</span>
+            <ItemPath workId={video.work_id} path={video.path} className="break-all font-mono text-ink-muted" />
             {video.path_count > 1 && <span className="text-warn">{t("similarVideos.linkedAt", { count: video.path_count })}</span>}
             {!done && (
               <div className="flex flex-wrap gap-2">

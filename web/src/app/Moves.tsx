@@ -1,3 +1,4 @@
+import { ItemPath } from "./ItemPath";
 import { t } from "@/lib/i18n";
 import { type ReactNode, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -227,8 +228,8 @@ function PlanPreview({
             <ul className="flex flex-col gap-0.5 pl-2 text-[0.6875rem] text-ink-muted">
               {group.moves.map((move) => (
                 <li key={move.media_object_id} className="flex flex-col">
-                  <span className="truncate line-through opacity-60">{move.source_rel_path}</span>
-                  <span className="truncate text-ink">{move.dest_rel_path}</span>
+                  <ItemPath workId={move.work_id} path={move.source_rel_path ?? ""} className="truncate line-through opacity-60" />
+                  <ItemPath workId={move.work_id} path={move.dest_rel_path} className="truncate text-ink" />
                   {(move.warnings ?? []).map((warning) => (
                     <span key={warning} className="pl-2 text-warn">
                       ⚠ {warning}

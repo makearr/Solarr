@@ -8945,6 +8945,9 @@ type DrainMove struct {
 
 	// Warnings Non-fatal notices about dest_rel_path -- today, only naming's own total-path-length recommendation. Always present but only ever populated for a rename plan; a drain never renames a file, so this is always empty there.
 	Warnings *[]string `json:"warnings,omitempty"`
+
+	// WorkId The item the file belongs to; absent when none does.
+	WorkId *int64 `json:"work_id,omitempty"`
 }
 
 // DrainPlan What one drainRootFolder call computed -- a preview, a refusal, or an accepted and enqueued plan (ADR-51).
@@ -15383,6 +15386,9 @@ type TagWrite struct {
 	// Replaced An undo found another file
 	Replaced bool `json:"replaced"`
 	Undone   bool `json:"undone"`
+
+	// WorkId The item the file belongs to
+	WorkId *int64 `json:"work_id,omitempty"`
 }
 
 // TagWritePage defines model for TagWritePage.
@@ -16352,6 +16358,9 @@ type UnprobedFile struct {
 	FfprobeOutput string `json:"ffprobe_output"`
 	RelPath       string `json:"rel_path"`
 	RootFolderId  int64  `json:"root_folder_id"`
+
+	// WorkId The item the file belongs to
+	WorkId *int64 `json:"work_id,omitempty"`
 }
 
 // UnreadableFilesRetry defines model for UnreadableFilesRetry.

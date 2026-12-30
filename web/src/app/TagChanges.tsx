@@ -1,3 +1,4 @@
+import { ItemPath } from "./ItemPath";
 import { useRef, useState } from "react";
 import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -124,7 +125,7 @@ export function TagChanges() {
             const redo = one.undone && one.field !== "cover";
             return (
               <li key={one.id} className="absolute inset-x-0 flex items-center gap-3 border-b border-border-subtle px-3 text-xs" style={{ height: item.size, transform: `translateY(${item.start}px)` }}>
-                <span className="w-2/5 truncate font-mono" title={one.path}>{first ? one.path : ""}</span>
+                <span className="w-2/5 truncate font-mono">{first && <ItemPath workId={one.work_id} path={one.path} />}</span>
                 <span className="w-28 truncate text-ink-muted">{one.field}</span>
                 <span className="min-w-0 flex-1 truncate">
                   {one.field === "cover" ? t("tagChanges.cover") : `${value(one.before)} → ${value(one.after)}`}

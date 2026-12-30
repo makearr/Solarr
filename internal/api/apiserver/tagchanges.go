@@ -117,9 +117,13 @@ func (s *Server) ListTagWrites(w http.ResponseWriter, r *http.Request, runID str
 	}
 	page := gen.TagWritePage{Items: []gen.TagWrite{}}
 	for _, row := range rows {
-		page.Items = append(page.Items, gen.TagWrite{
+		write := gen.TagWrite{
 			Id: row.ID, MediaObjectId: row.MediaObjectID, Path: row.Path, Field: row.Field, Before: row.Before, After: row.After, Undone: row.Undone, Replaced: row.Replaced,
-		})
+		}
+		if work := s.workOfFile(r.Context(), row.MediaObjectID); work != 0 {
+			write.WorkId = &work
+		}
+		page.Items = append(page.Items, write)
 	}
 	if len(rows) == tagWritePageLimit {
 		next := strconv.FormatInt(rows[len(rows)-1].ID, 10)

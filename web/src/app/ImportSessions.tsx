@@ -1,3 +1,4 @@
+import { ItemPath } from "./ItemPath";
 import { useRef, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -717,9 +718,11 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId, selected, onS
           ) : (
             <ChevronRight aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
           )}
-          <span className="min-w-0 break-all font-mono text-ink">{unit.rel_path || unit.file_name || t("importSessions.thisFolder")}</span>
+          {unit.work_id == null && <span className="min-w-0 break-all font-mono text-ink">{unit.rel_path || unit.file_name || t("importSessions.thisFolder")}</span>}
         </button>
         <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {/* A placed unit's path leads to its item, so it stands outside the row's expand button. */}
+          {unit.work_id != null && <ItemPath workId={unit.work_id} path={unit.rel_path || unit.file_name || t("importSessions.thisFolder")} className="min-w-0 break-all font-mono text-ink" />}
           {/* A person chose among several episodes: the first guess is not necessarily what was placed. */}
           {matchedAlbum(unit) && !(unit.decision === "COMMIT" && partChoices.length > 0) && <span className="min-w-0 break-words text-ink">{matchedAlbum(unit)}</span>}
           <ShapeBadge shape={unit.shape} />
