@@ -11676,6 +11676,18 @@ type LogoutStatus struct {
 // LogoutStatusStatus defines model for LogoutStatus.Status.
 type LogoutStatusStatus string
 
+// MachineUsage defines model for MachineUsage.
+type MachineUsage struct {
+	// Name Empty for this instance.
+	Name string `json:"name"`
+
+	// NodeId 0 for this instance.
+	NodeId int64 `json:"node_id"`
+
+	// Points The last few minutes, oldest first; empty for a node that has not reported.
+	Points []ProcessUsage `json:"points"`
+}
+
 // Me defines model for Me.
 type Me struct {
 	// AuthRequired False means every request is served as the administrator, so signing out does nothing.
@@ -12544,10 +12556,11 @@ type NodePathUpdate struct {
 // NodePoll defines model for NodePoll.
 type NodePoll struct {
 	// Free Room under the node's own cap; absent without one.
-	Free       *int       `json:"free,omitempty"`
-	InstanceId string     `json:"instance_id"`
-	Running    []NodeHeld `json:"running"`
-	TempFree   int64      `json:"temp_free"`
+	Free       *int          `json:"free,omitempty"`
+	InstanceId string        `json:"instance_id"`
+	Running    []NodeHeld    `json:"running"`
+	TempFree   int64         `json:"temp_free"`
+	Usage      *ProcessUsage `json:"usage,omitempty"`
 }
 
 // NodeProgress defines model for NodeProgress.
@@ -13554,6 +13567,17 @@ type Problem struct {
 
 // ProblemType defines model for ProblemType.
 type ProblemType string
+
+// ProcessUsage defines model for ProcessUsage.
+type ProcessUsage struct {
+	At time.Time `json:"at"`
+
+	// CpuPercent Percent of one core.
+	CpuPercent           float64 `json:"cpu_percent"`
+	DiskReadBytesPerSec  float64 `json:"disk_read_bytes_per_sec"`
+	DiskWriteBytesPerSec float64 `json:"disk_write_bytes_per_sec"`
+	ResidentBytes        int64   `json:"resident_bytes"`
+}
 
 // ProviderDefinition defines model for ProviderDefinition.
 type ProviderDefinition struct {
@@ -17298,6 +17322,12 @@ type GetCalendarFeedICSParams struct {
 	FutureDays *int   `form:"future_days,omitempty" json:"future_days,omitempty"`
 }
 
+// ListOnThisDayParams defines parameters for ListOnThisDay.
+type ListOnThisDayParams struct {
+	// Date The day asked about, as "2024-03-01".
+	Date string `form:"date" json:"date"`
+}
+
 // CreateCategoryJSONBody defines body for CreateCategory for application/json ContentType.
 type CreateCategoryJSONBody struct {
 	// Kind One of the media type's kinds (MediaTypeInfo.kinds); omitted takes its first. The kind's quality profiles and language profile become the library's own.
@@ -19998,6 +20028,9 @@ type ServerInterface interface {
 	// GetCalendarFeedICS The calendar as iCalendar, for a calendar client. Authenticated by the token alone.
 	// (GET /calendar/feed.ics)
 	GetCalendarFeedICS(w http.ResponseWriter, r *http.Request, params GetCalendarFeedICSParams)
+	// ListOnThisDay What the caller's libraries hold that was released on this day of an earlier year.
+	// (GET /calendar/on-this-day)
+	ListOnThisDay(w http.ResponseWriter, r *http.Request, params ListOnThisDayParams)
 	// ListCategories Every category the caller may read (ADR-27).
 	// (GET /categories)
 	ListCategories(w http.ResponseWriter, r *http.Request)
@@ -21483,6 +21516,9 @@ type ServerInterface interface {
 	// UploadRestore Upload one chunk (at most 8 MiB) of a backup bundle. Administrator only.
 	// (PUT /system/restore/upload)
 	UploadRestore(w http.ResponseWriter, r *http.Request, params UploadRestoreParams)
+	// GetSystemUsage What Solarr's own process and each worker node's used in the last few minutes. Administrator only.
+	// (GET /system/usage)
+	GetSystemUsage(w http.ResponseWriter, r *http.Request)
 	// ListTags The tag tree, every genre tree's and the free labels, by name; genre tree narrows it to one ("" for the free labels).
 	// (GET /tags)
 	ListTags(w http.ResponseWriter, r *http.Request, params ListTagsParams)
@@ -22058,6 +22094,12 @@ func (_ Unimplemented) ListCalendarDates(w http.ResponseWriter, r *http.Request,
 // GetCalendarFeedICS The calendar as iCalendar, for a calendar client. Authenticated by the token alone.
 // (GET /calendar/feed.ics)
 func (_ Unimplemented) GetCalendarFeedICS(w http.ResponseWriter, r *http.Request, params GetCalendarFeedICSParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListOnThisDay What the caller's libraries hold that was released on this day of an earlier year.
+// (GET /calendar/on-this-day)
+func (_ Unimplemented) ListOnThisDay(w http.ResponseWriter, r *http.Request, params ListOnThisDayParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25031,6 +25073,12 @@ func (_ Unimplemented) UploadRestore(w http.ResponseWriter, r *http.Request, par
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetSystemUsage What Solarr's own process and each worker node's used in the last few minutes. Administrator only.
+// (GET /system/usage)
+func (_ Unimplemented) GetSystemUsage(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListTags The tag tree, every genre tree's and the free labels, by name; genre tree narrows it to one ("" for the free labels).
 // (GET /tags)
 func (_ Unimplemented) ListTags(w http.ResponseWriter, r *http.Request, params ListTagsParams) {
@@ -26739,6 +26787,39 @@ func (siw *ServerInterfaceWrapper) GetCalendarFeedICS(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetCalendarFeedICS(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOnThisDay operation middleware
+func (siw *ServerInterfaceWrapper) ListOnThisDay(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOnThisDayParams
+
+	// ------------- Required query parameter "date" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date", r.URL.Query(), &params.Date, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOnThisDay(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -40261,6 +40342,20 @@ func (siw *ServerInterfaceWrapper) UploadRestore(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetSystemUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetSystemUsage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSystemUsage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTags operation middleware
 func (siw *ServerInterfaceWrapper) ListTags(w http.ResponseWriter, r *http.Request) {
 
@@ -43983,6 +44078,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/about/attribution", wrapper.GetAboutAttribution)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/system/usage", wrapper.GetSystemUsage)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/system/egress", wrapper.GetEgress)
 	})
 	r.Group(func(r chi.Router) {
@@ -43999,6 +44097,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/calendar", wrapper.ListCalendar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/calendar/on-this-day", wrapper.ListOnThisDay)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/calendar/dates", wrapper.ListCalendarDates)

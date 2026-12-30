@@ -289,6 +289,7 @@ func (s *Server) PollNode(w http.ResponseWriter, r *http.Request) {
 	for _, held := range body.Running {
 		report.Running = append(report.Running, hub.Held{Token: held.Token, ID: held.Id})
 	}
+	s.keepNodeUsage(node.ID, body.Usage)
 	s.clearWriteDeadline(w)
 	orders, err := s.nodes.Hub.Poll(r.Context(), node.ID, report, node.State == settings.NodeEnabled)
 	if err != nil {

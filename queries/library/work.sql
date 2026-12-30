@@ -410,6 +410,24 @@ GROUP BY w.id
 ORDER BY release_date, w.sort_title, w.id
 LIMIT sqlc.arg(page_size);
 
+-- Held works first released on one day of the year before the asked date; only libraries the caller can see.
+-- name: ListOnThisDay :many
+SELECT w.id, w.canonical_title, w.sort_title, w.subtype,
+       COALESCE(pa.name, '') AS artist_name,
+       MIN(wd.date) AS release_date
+FROM work_date wd
+JOIN work w ON w.id = wd.work_id
+LEFT JOIN person pa ON pa.id = w.lead_person_id
+WHERE wd.kind IN (sqlc.arg(kind), 'release')
+  AND substr(wd.date, 5) = sqlc.arg(month_day) AND wd.date < sqlc.arg(before)
+  AND EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id
+              WHERE wf.work_id = w.id AND lp.missing_since IS NULL)
+  AND EXISTS (SELECT 1 FROM desired_item di WHERE di.work_id = w.id
+              AND di.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids))))
+GROUP BY w.id
+ORDER BY release_date, w.sort_title, w.id
+LIMIT sqlc.arg(page_size);
+
 -- How many releases fall on each date of a window, for the calendar's year view: the same works
 -- ListCalendarEntries answers, counted rather than listed, so a busy year is never truncated.
 -- name: CountCalendarDates :many

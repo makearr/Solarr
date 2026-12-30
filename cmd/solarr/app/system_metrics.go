@@ -46,6 +46,33 @@ func (r *runCounts) take() map[string]int {
 // childPollEvery is how often the ffmpeg children are read between the minute samples.
 const childPollEvery = 2 * time.Second
 
+// usageEvery is how often the live view of this process is sampled.
+const usageEvery = 5 * time.Second
+
+// startUsage keeps the last minutes of this process's CPU, memory and disk IO in memory.
+func (p *process) startUsage(ctx context.Context) {
+	go func() {
+		wall := clock.NewSystem()
+		sampler := procstat.New(p.fsys, wall)
+		sampler.Rates()
+		tick := wall.NewTicker(usageEvery)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C():
+				if rates, ok := sampler.Rates(); ok {
+					p.usage.Add(0, procstat.Point{
+						At: wall.Now(), CPUPercent: rates.CPUPercent, ResidentBytes: rates.ResidentBytes,
+						DiskReadBytesPerSec: rates.DiskReadBytesPerSec, DiskWriteBytesPerSec: rates.DiskWriteBytesPerSec,
+					})
+				}
+			}
+		}
+	}()
+}
+
 // startMetrics writes one row per measured figure every minute: the process's own CPU, memory and IO, how its disk
 // and network calls answered, and how many scans and metadata jobs finished.
 func (p *process) startMetrics(ctx context.Context) {

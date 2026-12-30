@@ -1511,6 +1511,78 @@ func (q *Queries) ListFilelessUnrequestedWorks(ctx context.Context, workIds any)
 	return items, nil
 }
 
+const listOnThisDay = `-- name: ListOnThisDay :many
+SELECT w.id, w.canonical_title, w.sort_title, w.subtype,
+       COALESCE(pa.name, '') AS artist_name,
+       MIN(wd.date) AS release_date
+FROM work_date wd
+JOIN work w ON w.id = wd.work_id
+LEFT JOIN person pa ON pa.id = w.lead_person_id
+WHERE wd.kind IN (?1, 'release')
+  AND substr(wd.date, 5) = ?2 AND wd.date < ?3
+  AND EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id
+              WHERE wf.work_id = w.id AND lp.missing_since IS NULL)
+  AND EXISTS (SELECT 1 FROM desired_item di WHERE di.work_id = w.id
+              AND di.category_id IN (SELECT value FROM json_each(?4)))
+GROUP BY w.id
+ORDER BY release_date, w.sort_title, w.id
+LIMIT ?5
+`
+
+type ListOnThisDayParams struct {
+	Kind        string
+	MonthDay    string
+	Before      string
+	CategoryIds any
+	PageSize    int64
+}
+
+type ListOnThisDayRow struct {
+	ID             int64
+	CanonicalTitle string
+	SortTitle      string
+	Subtype        sql.NullString
+	ArtistName     string
+	ReleaseDate    any
+}
+
+// Held works first released on one day of the year before the asked date; only libraries the caller can see.
+func (q *Queries) ListOnThisDay(ctx context.Context, arg ListOnThisDayParams) ([]ListOnThisDayRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOnThisDay,
+		arg.Kind,
+		arg.MonthDay,
+		arg.Before,
+		arg.CategoryIds,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOnThisDayRow{}
+	for rows.Next() {
+		var i ListOnThisDayRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CanonicalTitle,
+			&i.SortTitle,
+			&i.Subtype,
+			&i.ArtistName,
+			&i.ReleaseDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPlaceholderEditions = `-- name: ListPlaceholderEditions :many
 SELECT id, work_id, kind, label, year, format, catalogue_number,
        barcode, runtime_ms, is_default

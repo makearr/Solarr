@@ -59,3 +59,8 @@ func TestCalendar_ScopedToTheCallersLibraries(t *testing.T) {
 		t.Errorf("dates scoped to %v, want %v", fixture.calendar.datesCategories, want)
 	}
 }
+
+func (f *fakeCalendar) OnThisDay(_ context.Context, _ string, categoryIDs []int64, _ int) ([]apiserver.CalendarRow, error) {
+	f.entriesCategories = categoryIDs
+	return f.rows, nil
+}

@@ -37,6 +37,7 @@ import { MetricChart } from "../SystemChart";
 import { useViewer } from "../useViewer";
 import { DiskList } from "../DiskList";
 import { Bar, Card, Figure, Status } from "./Card";
+import { CacheFigures, ClockWidget, MonthCalendar, OnThisDay, RecentHistory, Subtitles, SystemUsage } from "./moreWidgets";
 import type { WidgetId } from "./layout";
 
 // A scan moves in batches; a slower poll than the status bar is enough for a figure this coarse.
@@ -519,6 +520,13 @@ export const WIDGETS: readonly Widget[] = [
   { id: "requests", title: "dashboard.w.requests", administrator: true, Body: Requests },
   { id: "imports", title: "files.tab.import", administrator: true, Body: Imports },
   { id: "schedule", title: "dashboard.w.schedule", administrator: true, Body: Schedule },
+  { id: "clock", title: "dashboard.w.clock", Body: ClockWidget },
+  { id: "month_calendar", title: "dashboard.w.month_calendar", Body: MonthCalendar },
+  { id: "system", title: "dashboard.w.system", administrator: true, Body: SystemUsage },
+  { id: "history", title: "dashboard.w.history", Body: RecentHistory },
+  { id: "subtitles", title: "dashboard.w.subtitles", Body: Subtitles },
+  { id: "cache", title: "dashboard.w.cache", administrator: true, tier: "advanced", Body: CacheFigures },
+  { id: "on_this_day", title: "dashboard.w.on_this_day", Body: OnThisDay },
 ];
 
 /** The widgets this person may see at their level, without those whose feature is off. */
@@ -530,5 +538,5 @@ export function visibleWidgets(viewer: Viewer, off: ReadonlySet<WidgetId>): Map<
 /** Widgets whose feature is switched off. */
 export function useSwitchedOff(): ReadonlySet<WidgetId> {
   const [calendar] = useShowCalendar();
-  return new Set<WidgetId>(calendar ? [] : ["coming_soon"]);
+  return new Set<WidgetId>(calendar ? [] : ["coming_soon", "month_calendar"]);
 }

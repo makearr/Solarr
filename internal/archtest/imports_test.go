@@ -24,7 +24,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/nodes":                 {},
 	"internal/nodes/hub":             {"internal/nodes", "internal/nodes/runner", "internal/platform/clock", "internal/platform/fsx"},
 	"internal/service/federation":    {"internal/api/apiclient/gen", "internal/db/settings", "internal/platform/clock", "internal/platform/fsx", "internal/platform/instancelink", "internal/platform/pathmatch", "internal/platform/secrets", "internal/platform/boundedio"},
-	"internal/nodes/nodeagent":       {"internal/api/apiclient/gen", "internal/jobs", "internal/nodes", "internal/nodes/runner", "internal/platform/clock", "internal/platform/fsx", "internal/platform/instancelink", "internal/platform/pathmatch", "internal/scanning/watch"},
+	"internal/nodes/nodeagent":       {"internal/platform/procstat", "internal/api/apiclient/gen", "internal/jobs", "internal/nodes", "internal/nodes/runner", "internal/platform/clock", "internal/platform/fsx", "internal/platform/instancelink", "internal/platform/pathmatch", "internal/scanning/watch"},
 	"internal/nodes/runner":          {"internal/jobs", "internal/platform/transcode", "internal/service/transcoder", "internal/scanning/scan", "internal/identify/subtitlesync", "internal/nodes", "internal/platform/mediatool"},
 	"internal/nodes/delegate":        {"internal/platform/transcode", "internal/service/transcoder", "internal/scanning/scan", "internal/identify/subtitlesync", "internal/nodes", "internal/nodes/runner", "internal/platform/mediatool"},
 	"cmd/solarr": {
@@ -127,7 +127,7 @@ var allowedInternalImports = map[string][]string{
 	},
 	"internal/api/auth":  {"internal/platform/clock", "internal/platform/secrets"},
 	"internal/api/authz": {"internal/db/settings"},
-	"internal/api/apiserver": {"internal/platform/instancelink", "internal/nodes", "internal/nodes/hub", "internal/nodes/runner", "internal/platform/pathmatch", "internal/platform/origin", "internal/identify/findings", "internal/mediaserver", "internal/platform/artwork", "internal/platform/iogate", "internal/platform/parallel",
+	"internal/api/apiserver": {"internal/platform/procstat", "internal/platform/instancelink", "internal/nodes", "internal/nodes/hub", "internal/nodes/runner", "internal/platform/pathmatch", "internal/platform/origin", "internal/identify/findings", "internal/mediaserver", "internal/platform/artwork", "internal/platform/iogate", "internal/platform/parallel",
 		"internal/platform/remoteimage", "internal/api/apiserver/gen", "internal/api/apiserver/legal", "internal/api/auth", "internal/api/authz",
 		"internal/platform/logbuffer", "internal/platform/redact", "internal/platform/disktopo", "internal/platform/clock", "internal/platform/config", "internal/platform/events", "internal/platform/fsx",
 		"internal/jobs", "internal/identify/model", "internal/platform/paginate", "internal/identify/parse", "internal/identify/parsetv",

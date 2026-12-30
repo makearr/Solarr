@@ -704,10 +704,11 @@ type NodePart struct {
 // NodePoll defines model for NodePoll.
 type NodePoll struct {
 	// Free Room under the node's own cap; absent without one.
-	Free       *int       `json:"free,omitempty"`
-	InstanceId string     `json:"instance_id"`
-	Running    []NodeHeld `json:"running"`
-	TempFree   int64      `json:"temp_free"`
+	Free       *int          `json:"free,omitempty"`
+	InstanceId string        `json:"instance_id"`
+	Running    []NodeHeld    `json:"running"`
+	TempFree   int64         `json:"temp_free"`
+	Usage      *ProcessUsage `json:"usage,omitempty"`
 }
 
 // NodeProgress defines model for NodeProgress.
@@ -783,6 +784,17 @@ type Problem struct {
 
 // ProblemType defines model for ProblemType.
 type ProblemType string
+
+// ProcessUsage defines model for ProcessUsage.
+type ProcessUsage struct {
+	At time.Time `json:"at"`
+
+	// CpuPercent Percent of one core.
+	CpuPercent           float64 `json:"cpu_percent"`
+	DiskReadBytesPerSec  float64 `json:"disk_read_bytes_per_sec"`
+	DiskWriteBytesPerSec float64 `json:"disk_write_bytes_per_sec"`
+	ResidentBytes        int64   `json:"resident_bytes"`
+}
 
 // ProviderDefinitionKind defines model for ProviderDefinitionKind.
 type ProviderDefinitionKind string

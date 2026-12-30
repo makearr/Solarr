@@ -20,6 +20,19 @@ func (a Calendar) Entries(
 	if err != nil {
 		return nil, err
 	}
+	return calendarRows(entries), nil
+}
+
+// OnThisDay satisfies apiserver.CalendarReader's anniversaries.
+func (a Calendar) OnThisDay(ctx context.Context, date string, categoryIDs []int64, limit int) ([]apiserver.CalendarRow, error) {
+	entries, err := a.Calendar.OnThisDay(ctx, date, categoryIDs, limit)
+	if err != nil {
+		return nil, err
+	}
+	return calendarRows(entries), nil
+}
+
+func calendarRows(entries []library.CalendarEntry) []apiserver.CalendarRow {
 	rows := make([]apiserver.CalendarRow, len(entries))
 	for i, entry := range entries {
 		rows[i] = apiserver.CalendarRow{
@@ -28,7 +41,7 @@ func (a Calendar) Entries(
 			PartID: entry.PartID, MediaRef: entry.MediaRef, CategoryID: entry.CategoryID, AirTime: entry.AirTime,
 		}
 	}
-	return rows, nil
+	return rows
 }
 
 // Dates satisfies apiserver.CalendarReader's per-date count.

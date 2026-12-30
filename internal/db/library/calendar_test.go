@@ -1,6 +1,7 @@
 package library_test
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -213,5 +214,45 @@ func TestCalendar_ListsDatedPartsOfThePartListingTypes(t *testing.T) {
 	}
 	if entries, _ = library.NewCalendar(opened, []string{"tv"}).Entries(t.Context(), "2026-06-01", "2026-06-30", []int64{1}, 50); len(entries) != 0 {
 		t.Fatalf("a type that lists no parts is not shown: %+v", entries)
+	}
+}
+
+func TestCalendar_OnThisDayAnswersHeldWorksOfEarlierYears(t *testing.T) {
+	opened, queries := newLibrary(t)
+	held := createWork(t, opened, "movie", "Held Film")
+	today := createWork(t, opened, "movie", "Todays Film")
+	otherDay := createWork(t, opened, "movie", "Other Day Film")
+	absent := createWork(t, opened, "movie", "Absent Film")
+	setDate(t, queries, held.ID, "1999-03-01")
+	setDate(t, queries, today.ID, "2026-03-01")
+	setDate(t, queries, otherDay.ID, "1999-03-02")
+	setDate(t, queries, absent.ID, "2001-03-01")
+	for i, work := range []int64{held.ID, today.ID, otherDay.ID, absent.ID} {
+		createDesired(t, opened, work, "SET", 1)
+		if work == absent.ID {
+			continue
+		}
+		for _, statement := range []string{
+			fmt.Sprintf(`INSERT INTO media_object (id, size_bytes, quick_hash, first_seen_at) VALUES (%d, 1, 'h%d', 1)`, i+1, i),
+			fmt.Sprintf(`INSERT INTO library_path (media_object_id, root_folder_id, rel_path, link_kind, is_primary, created_at) VALUES (%d, 1, 'f%d', 'copy', 1, 1)`, i+1, i),
+			fmt.Sprintf(`INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (%d, %d, 1)`, work, i+1),
+		} {
+			if _, err := opened.WriteDB().ExecContext(t.Context(), statement); err != nil {
+				t.Fatalf("%s: %v", statement, err)
+			}
+		}
+	}
+	calendar := library.NewCalendar(opened, nil)
+
+	got, err := calendar.OnThisDay(t.Context(), "2026-03-01", []int64{1}, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []library.CalendarEntry{{WorkID: held.ID, Title: "Held Film", ReleaseDate: "1999-03-01", OnDisk: true}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("entries = %+v, want %+v", got, want)
+	}
+	if hidden, err := calendar.OnThisDay(t.Context(), "2026-03-01", []int64{2}, 50); err != nil || len(hidden) != 0 {
+		t.Errorf("another library's caller got %+v, %v", hidden, err)
 	}
 }

@@ -30,6 +30,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/iogate"
 	"github.com/makearr/Solarr/internal/platform/logbuffer"
+	"github.com/makearr/Solarr/internal/platform/procstat"
 	"github.com/makearr/Solarr/internal/platform/transcode"
 )
 
@@ -242,6 +243,8 @@ type Config struct {
 	LibrarySuggester LibrarySuggester
 	// LibraryChecks keeps the check's answers across restarts; nil holds them in memory only.
 	LibraryChecks LibraryCheckStore
+	// Usage keeps the recent process figures of this instance and its nodes; nil keeps none.
+	Usage *procstat.History
 	// FileWorks answers the items a file belongs to; nil lists files without a link to one.
 	FileWorks func(ctx context.Context, mediaObjectID int64) ([]int64, error)
 	// Franchises are the groups a provider puts works in. Optional: without it every library lists none.
@@ -593,6 +596,7 @@ type Server struct {
 	pictureWait             time.Duration
 	failedPictures          sync.Map
 	fileWorks               func(ctx context.Context, mediaObjectID int64) ([]int64, error)
+	usage                   *procstat.History
 	imageCropper            ImageCrops
 	candidateSearcher       CandidateSearcher
 	// effectivePort is the port actually bound at startup (ADR-58); a port changed on the Network screen needs a restart to match.
@@ -713,6 +717,7 @@ func New(config Config) (*Server, error) {
 		libraryMover:            config.LibraryMover,
 		librarySuggester:        config.LibrarySuggester,
 		fileWorks:               config.FileWorks,
+		usage:                   config.Usage,
 		vanishedFiles:           config.VanishedFiles,
 		workMerger:              config.WorkMerger,
 		workNumbering:           config.WorkNumbering,
@@ -924,6 +929,7 @@ func New(config Config) (*Server, error) {
 			secured.Post("/peers/{id}/disable", wrapped.DisablePeer)
 			secured.Get("/calendar", server.routeListCalendar)
 			secured.Get("/calendar/dates", server.routeListCalendarDates)
+			secured.Get("/calendar/on-this-day", wrapped.ListOnThisDay)
 			secured.Get("/system/logs", server.routeListLogs)
 			secured.Get("/system/logs/problems", server.ListLogProblems)
 			secured.Post("/system/logs/problems/{id}/reviewed", server.routeReviewLogProblem)
@@ -946,6 +952,7 @@ func New(config Config) (*Server, error) {
 			secured.Delete("/queue/{id}", server.routeRemoveQueueItem)
 			secured.Post("/queue/clients/{id}/{action}", server.routeSetQueueClientPaused)
 			secured.Get("/system/egress", server.GetEgress)
+			secured.Get("/system/usage", server.GetSystemUsage)
 			secured.Get("/system/activity", server.GetActivity)
 			secured.Post("/system/activity/{jobId}/stop", wrapped.StopActivity)
 			secured.Get("/jobs", server.routeListJobs)

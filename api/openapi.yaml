@@ -119,6 +119,23 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/LegalText" }
 
+  /system/usage:
+    get:
+      operationId: getSystemUsage
+      tags: [system]
+      summary: What Solarr's own process and each worker node's used in the last few minutes. Administrator only.
+      description: Only Solarr's processes; nothing about the rest of a machine.
+      responses:
+        "200":
+          description: This instance first, then each node that is not built in.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MachineUsage" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /system/egress:
     get:
       operationId: getEgress
@@ -239,6 +256,24 @@ paths:
       responses:
         "200":
           description: Matching releases.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CalendarEntry" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+
+  /calendar/on-this-day:
+    get:
+      operationId: listOnThisDay
+      tags: [library]
+      summary: What the caller's libraries hold that was released on this day of an earlier year.
+      parameters:
+        - { name: date, in: query, required: true, schema: { type: string }, description: 'The day asked about, as "2024-03-01".' }
+      responses:
+        "200":
+          description: Oldest first, at most 50.
           content:
             application/json:
               schema:
@@ -16473,6 +16508,26 @@ components:
         running: { type: array, items: { $ref: "#/components/schemas/NodeHeld" } }
         temp_free: { type: integer, format: int64 }
         free: { type: integer, description: "Room under the node's own cap; absent without one." }
+        usage: { $ref: "#/components/schemas/ProcessUsage" }
+    ProcessUsage:
+      type: object
+      required: [at, cpu_percent, resident_bytes, disk_read_bytes_per_sec, disk_write_bytes_per_sec]
+      properties:
+        at: { type: string, format: date-time }
+        cpu_percent: { type: number, format: double, description: Percent of one core. }
+        resident_bytes: { type: integer, format: int64 }
+        disk_read_bytes_per_sec: { type: number, format: double }
+        disk_write_bytes_per_sec: { type: number, format: double }
+    MachineUsage:
+      type: object
+      required: [node_id, name, points]
+      properties:
+        node_id: { type: integer, format: int64, description: 0 for this instance. }
+        name: { type: string, description: Empty for this instance. }
+        points:
+          type: array
+          description: The last few minutes, oldest first; empty for a node that has not reported.
+          items: { $ref: "#/components/schemas/ProcessUsage" }
     NodeErrand:
       type: object
       required: [token, id, kind, group, payload]

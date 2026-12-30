@@ -31,6 +31,8 @@ type CalendarRow struct {
 type CalendarReader interface {
 	// Entries answers only works wanted by one of categoryIDs, the libraries the caller can see.
 	Entries(ctx context.Context, from, to string, categoryIDs []int64, limit int) ([]CalendarRow, error)
+	// OnThisDay answers held works released on date's day of an earlier year.
+	OnThisDay(ctx context.Context, date string, categoryIDs []int64, limit int) ([]CalendarRow, error)
 	// Dates counts the same releases per date.
 	Dates(ctx context.Context, from, to string, categoryIDs []int64) ([]CalendarDate, error)
 }
@@ -103,6 +105,36 @@ func (s *Server) ListCalendar(w http.ResponseWriter, r *http.Request, params gen
 		writeError(w, s.logger, err)
 		return
 	}
+	s.writeCalendar(w, r, access, rows)
+}
+
+const onThisDayLimit = 50
+
+// ListOnThisDay answers what the caller's libraries hold from this day of earlier years.
+func (s *Server) ListOnThisDay(w http.ResponseWriter, r *http.Request, params gen.ListOnThisDayParams) {
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	if s.calendar == nil {
+		s.unavailable(w, "the calendar is not available")
+		return
+	}
+	if _, err := time.Parse(time.DateOnly, params.Date); err != nil {
+		s.badRequest(w, "date must look like 2024-03-01")
+		return
+	}
+	rows, err := s.calendar.OnThisDay(r.Context(), params.Date, access.VisibleCategoryIDs(settings.PermissionRead), onThisDayLimit)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	s.writeCalendar(w, r, access, rows)
+}
+
+// writeCalendar answers the rows the caller may view.
+func (s *Server) writeCalendar(w http.ResponseWriter, r *http.Request, access authz.Access, rows []CalendarRow) {
 	rows = onlyViewable(r.Context(), s, access, rows, func(row CalendarRow) int64 { return row.WorkID })
 	views := make([]gen.CalendarEntry, len(rows))
 	for i, row := range rows {

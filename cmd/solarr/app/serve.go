@@ -71,6 +71,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/measure"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/platform/privilege"
+	"github.com/makearr/Solarr/internal/platform/procstat"
 	"github.com/makearr/Solarr/internal/platform/remoteimage"
 	"github.com/makearr/Solarr/internal/platform/secrets"
 	"github.com/makearr/Solarr/internal/platform/transcode"
@@ -97,7 +98,9 @@ type process struct {
 	restore     restoreState
 	// timings records how long Solarr's own disk calls and requests take.
 	timings *timings
-	health  healthWatch
+	// usage is the last few minutes of this process and of each node, never written down.
+	usage  procstat.History
+	health healthWatch
 	// sendLocks makes a release go to a download client once per item at a time, across every media type's dispatch.
 	sendLocks keyedlock.Locks
 	// resolverLocks makes one new title resolve once at a time per media type across scan, import and watch.
@@ -822,6 +825,7 @@ func (p *process) startServer(ctx context.Context) error {
 	p.closeOrphanedImportSessions(ctx)
 	p.startTaskHistory(background)
 	p.startMetrics(background)
+	p.startUsage(background)
 	go p.hub.Run(background)
 	p.startLibraryWatch(background)
 	p.startRestoreGate(background)
@@ -1024,6 +1028,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		LibrarySuggester:   p.suggester(),
 		LibraryChecks:      p.checkStore(),
 		FileWorks:          library.NewPhysical(p.library).WorksOfFile,
+		Usage:              &p.usage,
 		FilesCounters:      storage.FilesCounts{Counters: library.NewCounters(p.library), Records: library.NewCategoryCounters(p.library, clock.NewSystem())},
 		ArrSync:            p.arrSync(),
 		MediaServerClients: p.mediaServerClients, AfterMediaServerDelete: p.forgetMediaServer,

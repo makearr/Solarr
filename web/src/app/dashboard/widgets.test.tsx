@@ -10,7 +10,7 @@ afterEach(cleanup);
 
 test("role, level and switched-off features decide which widgets there are", () => {
   const member = [...visibleWidgets({ tier: "expert", administrator: false }, new Set()).keys()];
-  expect(member).toEqual(["libraries_count", "available", "wanted", "downloads", "recent", "coming_soon", "suggested", "libraries", "scans"]);
+  expect(member).toEqual(["libraries_count", "available", "wanted", "downloads", "recent", "coming_soon", "suggested", "libraries", "scans", "clock", "month_calendar", "history", "subtitles", "on_this_day"]);
   const normal = visibleWidgets({ tier: "normal", administrator: true }, new Set(["coming_soon"]));
   expect(normal.has("storage")).toBe(false);
   expect(normal.has("nodes")).toBe(true);

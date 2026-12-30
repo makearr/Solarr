@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
 	"github.com/makearr/Solarr/internal/platform/pathmatch"
+	"github.com/makearr/Solarr/internal/platform/procstat"
 )
 
 const (
@@ -57,12 +58,15 @@ type master struct {
 	samples map[int64][]pathmatch.Sample
 	lost    atomic.Bool
 	watcher *watching
+	// usage reads this process between two polls, so each master needs its own.
+	usage *procstat.Sampler
 }
 
 func newMaster(agent *Agent, one Master, temp string) *master {
 	return &master{
 		agent: agent, name: one.Name, calls: one.Calls, temp: temp,
 		mapping: map[int64]string{}, writable: map[int64]bool{}, runs: map[string]*run{}, grace: defaultGrace,
+		usage: procstat.New(agent.config.FS, agent.config.Clock),
 	}
 }
 
@@ -157,7 +161,14 @@ func (m *master) report() gen.NodePoll {
 	if err != nil {
 		temp = 0
 	}
-	return gen.NodePoll{InstanceId: m.agent.config.ID, Running: held, TempFree: temp, Free: m.agent.free()}
+	poll := gen.NodePoll{InstanceId: m.agent.config.ID, Running: held, TempFree: temp, Free: m.agent.free()}
+	if rates, ok := m.usage.Rates(); ok {
+		poll.Usage = &gen.ProcessUsage{
+			At: m.agent.config.Clock.Now(), CpuPercent: rates.CPUPercent, ResidentBytes: rates.ResidentBytes,
+			DiskReadBytesPerSec: rates.DiskReadBytesPerSec, DiskWriteBytesPerSec: rates.DiskWriteBytesPerSec,
+		}
+	}
+	return poll
 }
 
 // apply takes the mapping, the cancellations and the new errands of one answer.

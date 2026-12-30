@@ -101,6 +101,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What Solarr's own process and each worker node's used in the last few minutes. Administrator only.
+         * @description Only Solarr's processes; nothing about the rest of a machine.
+         */
+        get: operations["getSystemUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/egress": {
         parameters: {
             query?: never;
@@ -215,6 +235,23 @@ export interface paths {
          * @description Only works this library has a reason to care about: something wants the work, or an artist credited on it is monitored. Dates come from the provider and may be partial ("2024", "2024-03"), which is shown as given rather than guessed into a day.
          */
         get: operations["listCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calendar/on-this-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller's libraries hold that was released on this day of an earlier year. */
+        get: operations["listOnThisDay"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11776,6 +11813,33 @@ export interface components {
             temp_free: number;
             /** @description Room under the node's own cap; absent without one. */
             free?: number;
+            usage?: components["schemas"]["ProcessUsage"];
+        };
+        ProcessUsage: {
+            /** Format: date-time */
+            at: string;
+            /**
+             * Format: double
+             * @description Percent of one core.
+             */
+            cpu_percent: number;
+            /** Format: int64 */
+            resident_bytes: number;
+            /** Format: double */
+            disk_read_bytes_per_sec: number;
+            /** Format: double */
+            disk_write_bytes_per_sec: number;
+        };
+        MachineUsage: {
+            /**
+             * Format: int64
+             * @description 0 for this instance.
+             */
+            node_id: number;
+            /** @description Empty for this instance. */
+            name: string;
+            /** @description The last few minutes, oldest first; empty for a node that has not reported. */
+            points: components["schemas"]["ProcessUsage"][];
         };
         NodeErrand: {
             token: string;
@@ -19049,6 +19113,28 @@ export interface operations {
             };
         };
     };
+    getSystemUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description This instance first, then each node that is not built in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineUsage"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
     getEgress: {
         parameters: {
             query?: never;
@@ -19172,6 +19258,31 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Matching releases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarEntry"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+        };
+    };
+    listOnThisDay: {
+        parameters: {
+            query: {
+                /** @description The day asked about, as "2024-03-01". */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest first, at most 50. */
             200: {
                 headers: {
                     [name: string]: unknown;

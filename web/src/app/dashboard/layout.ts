@@ -31,6 +31,13 @@ export const WIDGET_SIZES = {
   requests: { size: { columns: 4, rows: 5 }, min: { columns: 3, rows: 4 }, byDefault: false },
   imports: { size: { columns: 12, rows: 3 }, min: { columns: 3, rows: 3 }, byDefault: true },
   schedule: { size: { columns: 6, rows: 6 }, min: { columns: 4, rows: 5 }, byDefault: false },
+  clock: { size: { columns: 3, rows: 2 }, min: { columns: 2, rows: 2 }, byDefault: false },
+  month_calendar: { size: { columns: 4, rows: 7 }, min: { columns: 3, rows: 6 }, byDefault: false },
+  system: { size: { columns: 4, rows: 6 }, min: { columns: 3, rows: 5 }, byDefault: false },
+  history: { size: { columns: 4, rows: 5 }, min: { columns: 3, rows: 4 }, byDefault: false },
+  subtitles: { size: { columns: 4, rows: 5 }, min: { columns: 3, rows: 4 }, byDefault: false },
+  cache: { size: { columns: 3, rows: 4 }, min: { columns: 3, rows: 3 }, byDefault: false },
+  on_this_day: { size: { columns: 4, rows: 5 }, min: { columns: 3, rows: 4 }, byDefault: false },
 } as const satisfies Record<string, { size: Size; min: Size; byDefault: boolean }>;
 
 export type WidgetId = keyof typeof WIDGET_SIZES;

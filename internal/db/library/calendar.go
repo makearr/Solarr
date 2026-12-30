@@ -174,3 +174,22 @@ func (c Calendar) Dates(ctx context.Context, from, to string, categoryIDs []int6
 	slices.SortFunc(dates, func(a, b CalendarDate) int { return cmp.Compare(a.Date, b.Date) })
 	return dates, nil
 }
+
+// OnThisDay answers held works first released on date's month and day in an earlier year.
+func (c Calendar) OnThisDay(ctx context.Context, date string, categoryIDs []int64, pageSize int) ([]CalendarEntry, error) {
+	encoded, err := json.Marshal(categoryIDs)
+	if err != nil {
+		return nil, fmt.Errorf("library: calendar categories: %w", err)
+	}
+	rows, err := librarydb.New(c.store.Read()).ListOnThisDay(ctx, librarydb.ListOnThisDayParams{
+		Kind: WorkDateStreet, MonthDay: date[4:], Before: date[:4], CategoryIds: string(encoded), PageSize: int64(pageSize),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: released on %s: %w", date, err)
+	}
+	entries := make([]CalendarEntry, len(rows))
+	for i, row := range rows {
+		entries[i] = CalendarEntry{WorkID: row.ID, Title: row.CanonicalTitle, Artist: row.ArtistName, Subtype: row.Subtype.String, ReleaseDate: asString(row.ReleaseDate), OnDisk: true}
+	}
+	return entries, nil
+}

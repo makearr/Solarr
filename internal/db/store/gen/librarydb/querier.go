@@ -1166,6 +1166,8 @@ type Querier interface {
 	// The files whose primary path is directly in, or (recursive = 1) anywhere below, a directory of a root; '' is the root itself.
 	ListObjectsUnderDirectory(ctx context.Context, arg ListObjectsUnderDirectoryParams) ([]ListObjectsUnderDirectoryRow, error)
 	ListOldestTranscodeOriginals(ctx context.Context, limit int64) ([]ListOldestTranscodeOriginalsRow, error)
+	// Held works first released on one day of the year before the asked date; only libraries the caller can see.
+	ListOnThisDay(ctx context.Context, arg ListOnThisDayParams) ([]ListOnThisDayRow, error)
 	ListOpenPeerFetches(ctx context.Context, page int64) ([]PeerFetch, error)
 	// A part's places in the other orderings of its source (schemes "order:<key>"), for a whole work.
 	ListOrderNumbersForWork(ctx context.Context, workID int64) ([]ListOrderNumbersForWorkRow, error)
