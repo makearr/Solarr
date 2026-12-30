@@ -16,6 +16,8 @@ type DownloaderOptions struct {
 	// is, and where Solarr sees the same folder.
 	RemotePath string `json:"remote_path,omitempty"`
 	LocalPath  string `json:"local_path,omitempty"`
+	// ImportForeign also imports what finished in the category without Solarr sending it (default off).
+	ImportForeign bool `json:"import_foreign,omitempty"`
 	// Category is Lidarr's client category; empty means the media type's own name ("music").
 	Category string `json:"category,omitempty"`
 	// Priority is 1 to 50, lower first: of the clients that take a release, the lowest number is sent to.

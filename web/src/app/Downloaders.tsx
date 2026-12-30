@@ -300,6 +300,7 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
   const [fields, setFields] = useState<FieldValues>({});
   const [category, setCategory] = useState("");
   const [removeChoice, setRemoveChoice] = useState<boolean | null>(null);
+  const [importForeign, setImportForeign] = useState(false);
   const removeCompleted = removeChoice ?? !kind?.keeps_completed;
   const [maxQueued, setMaxQueued] = useState(DEFAULT_MAX_QUEUED);
   const [priority, setPriority] = useState(25);
@@ -340,6 +341,7 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
       const options: DownloaderOptions = {
         category: category || undefined,
         remove_completed: removeCompleted,
+        import_foreign: importForeign || undefined,
         max_queued: maxQueued,
         priority,
         always_send_user_grabs: sendUser,
@@ -458,6 +460,8 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
         onCategory={setCategory}
         removeCompleted={removeCompleted}
         onRemoveCompleted={setRemoveChoice}
+        importForeign={importForeign}
+        onImportForeign={setImportForeign}
         maxQueued={maxQueued}
         onMaxQueued={setMaxQueued}
         priority={priority}
@@ -570,6 +574,8 @@ function OptionFields({
   onCategory,
   removeCompleted,
   onRemoveCompleted,
+  importForeign,
+  onImportForeign,
   maxQueued,
   onMaxQueued,
   priority,
@@ -586,6 +592,8 @@ function OptionFields({
   onCategory: (value: string) => void;
   removeCompleted: boolean;
   onRemoveCompleted: (value: boolean) => void;
+  importForeign: boolean;
+  onImportForeign: (value: boolean) => void;
   maxQueued: number;
   onMaxQueued: (value: number) => void;
   priority: number;
@@ -615,6 +623,12 @@ function OptionFields({
         <input type="checkbox" checked={removeCompleted} onChange={(event) => onRemoveCompleted(event.target.checked)} />
         {t("downloaders.removeCompletedDownloadsOnce")}
       </label>
+      {categories && (
+        <label className="flex items-center gap-2 pb-2 text-ink-muted" title={t("downloaders.importForeignHelp")}>
+          <input type="checkbox" checked={importForeign} onChange={(event) => onImportForeign(event.target.checked)} />
+          {t("downloaders.importForeign")}
+        </label>
+      )}
       <label
         className="flex w-36 flex-col gap-1 text-ink-muted"
         title={t("downloaders.automaticSearchesBeyondThis")}
@@ -687,6 +701,7 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
   const [baseUrl, setBaseUrl] = useState(downloader.base_url);
   const [category, setCategory] = useState(current.category ?? "");
   const [removeCompleted, setRemoveCompleted] = useState(current.remove_completed ?? true);
+  const [importForeign, setImportForeign] = useState(current.import_foreign ?? false);
   const [remotePath, setRemotePath] = useState(current.remote_path ?? "");
   const [localPath, setLocalPath] = useState(current.local_path ?? "");
   const [maxQueued, setMaxQueued] = useState(current.max_queued ?? DEFAULT_MAX_QUEUED);
@@ -733,7 +748,7 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
           name: name.trim(), impl: downloader.impl, base_url: baseUrl.trim(), protocol: downloader.protocol,
           enabled: downloader.enabled,
           options: {
-            category: category || undefined, remove_completed: removeCompleted, max_queued: maxQueued, priority,
+            category: category || undefined, remove_completed: removeCompleted, import_foreign: importForeign || undefined, max_queued: maxQueued, priority,
             always_send_user_grabs: sendUser, always_send_rss_grabs: sendRSS,
             seed_ratio: downloader.protocol === "torrent" && Number(seedRatio) > 0 ? Number(seedRatio) : undefined,
             seed_minutes: downloader.protocol === "torrent" && Number(seedMinutes) > 0 ? Math.round(Number(seedMinutes)) : undefined,
@@ -768,6 +783,8 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
         onCategory={setCategory}
         removeCompleted={removeCompleted}
         onRemoveCompleted={setRemoveCompleted}
+        importForeign={importForeign}
+        onImportForeign={setImportForeign}
         maxQueued={maxQueued}
         onMaxQueued={setMaxQueued}
         priority={priority}

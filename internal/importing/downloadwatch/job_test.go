@@ -94,3 +94,32 @@ func TestRun_ImportsEachSettledEntryOnce(t *testing.T) {
 		t.Errorf("enqueued %+v\nwant     %+v", enqueued, want)
 	}
 }
+
+// A client's own download is copied or linked, never moved, to the library it fits, once, and only when it has settled.
+func TestRun_ImportsClientDownloadsWithoutMovingThem(t *testing.T) {
+	fake := clock.NewFake(time.Date(2026, 9, 24, 10, 0, 0, 0, time.UTC))
+	fsys := fsx.NewMem(fake)
+	write(t, fsys, "/client/Ready/01.flac")
+	write(t, fsys, "/client/Seen/01.flac")
+	fake.Advance(15 * time.Minute)
+	write(t, fsys, "/client/Fresh/01.flac")
+	var enqueued []importjob.Payload
+	job := downloadwatch.NewJob(downloadwatch.Config{
+		Folders: folders{}, FS: fsys, Sessions: sessions{"/client/Seen": true},
+		Foreign: func(context.Context) ([]downloadwatch.Finished, error) {
+			return []downloadwatch.Finished{{Path: "/client/Ready"}, {Path: "/client/Seen"}, {Path: "/client/Fresh"}, {Path: "/client/Gone"}}, nil
+		},
+		Enqueue: func(_ context.Context, payload importjob.Payload) error {
+			enqueued = append(enqueued, payload)
+			return nil
+		},
+		Clock: fake, Settle: downloadwatch.DefaultSettle, Logger: slog.New(slog.DiscardHandler),
+	})
+	if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	want := []importjob.Payload{{SourcePath: "/client/Ready", Origin: "client", BestMatch: true, TransferLadder: []string{"reflink", "hardlink", "copy"}}}
+	if !reflect.DeepEqual(enqueued, want) {
+		t.Errorf("enqueued %+v\nwant     %+v", enqueued, want)
+	}
+}

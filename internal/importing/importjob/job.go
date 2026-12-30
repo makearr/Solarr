@@ -214,7 +214,7 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 	if err := json.Unmarshal(job.Payload, &payload); err != nil {
 		return jobs.Terminalf("importjob.payload", string(job.Type), err)
 	}
-	if payload.Origin == library.ImportOriginWatched && j.tracked != nil {
+	if (payload.Origin == library.ImportOriginWatched || payload.Origin == library.ImportOriginClient) && j.tracked != nil {
 		if id, tracked := j.tracked(ctx, payload.SourcePath); tracked {
 			j.logger.Info("watched folder left to its tracked download",
 				slog.String("source_path", payload.SourcePath), slog.Int64("acquisition_id", id))

@@ -247,7 +247,7 @@ func optionsJSON(options *gen.DownloaderOptions) string {
 		return ""
 	}
 	stored := settings.DownloaderOptions{
-		RemoveCompleted: options.RemoveCompleted, Category: derefOr(options.Category, ""),
+		RemoveCompleted: options.RemoveCompleted, Category: derefOr(options.Category, ""), ImportForeign: derefOr(options.ImportForeign, false),
 		RemotePath: derefOr(options.RemotePath, ""), LocalPath: derefOr(options.LocalPath, ""),
 		MaxQueued: options.MaxQueued, Priority: options.Priority, AlwaysSendUserGrabs: options.AlwaysSendUserGrabs,
 		AlwaysSendRSSGrabs: options.AlwaysSendRssGrabs, SeedRatio: positiveFloat(options.SeedRatio), SeedMinutes: positiveInt(options.SeedMinutes),
@@ -299,7 +299,7 @@ func downloaderView(downloader settings.Downloader) gen.Downloader {
 
 func downloaderOptionsView(options settings.DownloaderOptions) *gen.DownloaderOptions {
 	return &gen.DownloaderOptions{
-		Category: strPtr(options.Category), RemoveCompleted: options.RemoveCompleted,
+		Category: strPtr(options.Category), RemoveCompleted: options.RemoveCompleted, ImportForeign: boolPtrIf(options.ImportForeign),
 		RemotePath: strPtr(options.RemotePath), LocalPath: strPtr(options.LocalPath),
 		MaxQueued: options.MaxQueued, Priority: options.Priority, AlwaysSendUserGrabs: options.AlwaysSendUserGrabs,
 		AlwaysSendRssGrabs: options.AlwaysSendRSSGrabs,

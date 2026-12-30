@@ -2258,6 +2258,8 @@ const catalogue = {
   "downloaders.heldReleases": "Held releases",
   "downloaders.downloadClient": "Download client",
   "downloaders.alsoAddItsDownload": "Also add its download folder",
+  "downloaders.importForeign": "Import downloads Solarr did not send",
+  "downloaders.importForeignHelp": "What finishes in this client's category and was sent by you or another program is imported too, copied or linked and never removed. A category a connected *Arr uses is left alone.",
   "downloaders.removeCompletedDownloadsOnce": "Remove completed downloads once imported",
   "downloaders.automaticSearchesBeyondThis": "Automatic searches beyond this wait in Solarr, best first, and go as downloads finish",
   "downloaders.alwaysSendMyGrabs": "Always send my grabs",

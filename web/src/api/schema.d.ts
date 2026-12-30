@@ -14694,6 +14694,8 @@ export interface components {
             category?: string;
             /** @description Remove a download from the client once imported. Absent means yes. */
             remove_completed?: boolean;
+            /** @description Also import what finishes in the client's category without Solarr having sent it, copied or linked, never moved or removed. A category a connected *Arr uses is left alone. Absent means no. */
+            import_foreign?: boolean;
             /** @description Where the client says its downloads are (remote path mapping). */
             remote_path?: string;
             /** @description Where Solarr sees that same folder. */

@@ -8828,6 +8828,9 @@ type DownloaderOptions struct {
 	// DropFolder A blackhole's folder Solarr writes each .torrent or .nzb into, as Solarr sees it.
 	DropFolder *string `json:"drop_folder,omitempty"`
 
+	// ImportForeign Also import what finishes in the client's category without Solarr having sent it, copied or linked, never moved or removed. A category a connected *Arr uses is left alone. Absent means no.
+	ImportForeign *bool `json:"import_foreign,omitempty"`
+
 	// LocalPath Where Solarr sees that same folder.
 	LocalPath *string `json:"local_path,omitempty"`
 

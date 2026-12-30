@@ -17,7 +17,7 @@ func (p *process) registerDownloadWatchJob(registry *jobs.Registry, executor *jo
 		return err
 	}
 	executor.Handle(downloadwatch.JobType, downloadwatch.NewJob(downloadwatch.Config{
-		Folders: p.cache, FS: p.fsys, Sessions: library.NewImportSessions(p.library),
+		Folders: p.cache, Foreign: p.foreignDownloads, FS: p.fsys, Sessions: library.NewImportSessions(p.library),
 		Enqueue: func(ctx context.Context, payload importjob.Payload) error {
 			result, err := importjob.Enqueue(ctx, p.queue, payload)
 			if err == nil && result.Duplicate {

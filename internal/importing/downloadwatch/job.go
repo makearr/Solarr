@@ -46,9 +46,14 @@ type Sessions interface {
 	HasSessionFor(ctx context.Context, sourcePath string) (bool, error)
 }
 
-// Config is what a Job needs; every field is required.
+// Finished is a download a client completed that Solarr did not send, at the path Solarr sees it.
+type Finished struct{ Path, Client string }
+
+// Config is what a Job needs; every field but Foreign is required.
 type Config struct {
-	Folders  Folders
+	Folders Folders
+	// Foreign answers the finished downloads of clients set to import what Solarr did not send; nil asks none.
+	Foreign  func(ctx context.Context) ([]Finished, error)
 	FS       fsx.FS
 	Sessions Sessions
 	Enqueue  func(ctx context.Context, payload importjob.Payload) error
@@ -84,7 +89,49 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 				slog.String("path", folder.Path), slog.Any("error", err))
 		}
 	}
+	j.importForeign(ctx)
 	return nil
+}
+
+// foreignLimit bounds what one pass takes of clients' old downloads; the next pass takes more.
+const foreignLimit = 50
+
+// foreignLadder never moves: the files stay the client's.
+var foreignLadder = []string{"reflink", "hardlink", "copy"}
+
+// importForeign imports each settled download another program sent, once, to the library it fits.
+func (j *Job) importForeign(ctx context.Context) {
+	if j.config.Foreign == nil {
+		return
+	}
+	finished, err := j.config.Foreign(ctx)
+	if err != nil {
+		j.config.Logger.Warn("downloads Solarr did not send are left alone this pass", slog.Any("error", err))
+		return
+	}
+	settledBefore := j.config.Clock.Now().Add(-j.config.Settle)
+	taken := 0
+	for _, download := range finished {
+		if taken == foreignLimit {
+			return
+		}
+		seen, err := j.config.Sessions.HasSessionFor(ctx, download.Path)
+		if err != nil {
+			j.config.Logger.Warn("finished download not checked", slog.String("path", download.Path), slog.Any("error", err))
+			return
+		}
+		if seen || !j.settled(download.Path, settledBefore) {
+			continue
+		}
+		payload := importjob.Payload{SourcePath: download.Path, Origin: library.ImportOriginClient, BestMatch: true, TransferLadder: foreignLadder}
+		if err := j.config.Enqueue(ctx, payload); err != nil {
+			j.config.Logger.Warn("finished download not queued", slog.String("path", download.Path), slog.Any("error", err))
+			return
+		}
+		taken++
+		j.config.Logger.Info("importing a download Solarr did not send",
+			slog.String("path", download.Path), slog.String("client", download.Client))
+	}
 }
 
 func (j *Job) watchOne(ctx context.Context, folder settings.DownloadFolder) error {

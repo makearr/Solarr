@@ -55,6 +55,13 @@ an added item is monitored for (nothing, everything, what comes out later, or th
 *Custom import method*, whether files are moved, copied or linked. A folder is only read once nothing in it has changed
 for ten minutes, so a file still being written is left alone.
 
+## Downloads Solarr did not send (🟡)
+
+A download client has its own switch, **Import downloads Solarr did not send** (Settings, off by default). With it on,
+what finishes in the client's category and was sent by you or another program is imported like a watched folder, to the
+library it fits: copied or linked, never moved and never removed from the client. A category one of the connected
+Lidarr, Sonarr, Radarr, Readarr or Whisparr uses is left alone, and while one of them cannot be asked nothing is taken.
+
 ## Archives (🟡)
 
 A zip, rar or 7z (multipart sets as one, archives inside archives too) is opened into a workspace under the
