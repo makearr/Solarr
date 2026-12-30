@@ -20,6 +20,7 @@ var Definition = jobs.Definition{
 }
 
 const (
+	// perRun is one run's chunk; with more left the job runs again.
 	perRun = 1000
 	batch  = 100
 )
@@ -41,8 +42,10 @@ type Job struct {
 	Source        Source
 	// SkipProvider names organisations another job asks for by id (music labels with a MusicBrainz id).
 	SkipProvider string
-	Clock        clock.Clock
-	Logger       *slog.Logger
+	// Again queues the job once more; nil leaves the rest to the schedule.
+	Again  func(ctx context.Context)
+	Clock  clock.Clock
+	Logger *slog.Logger
 }
 
 // Run implements jobs.Handler.
@@ -73,6 +76,10 @@ func (j Job) Run(ctx context.Context, _ jobs.Job) error {
 		}
 		asked, found, after = asked+len(page), found+len(logos), page[len(page)-1].OrganisationID
 		j.Logger.InfoContext(ctx, "organisation logos asked", slog.Int("asked", asked), slog.Int("found", found))
+	}
+	// Every one asked is answered for good, so a repeat only ever reads new ones.
+	if j.Again != nil && asked >= perRun {
+		j.Again(ctx)
 	}
 	return nil
 }

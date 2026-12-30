@@ -1,4 +1,4 @@
-const WAITS_MS = [4_000, 8_000, 16_000, 32_000];
+const WAITS_MS = [1_000, 3_000, 8_000, 16_000, 32_000];
 
 /** The server answers at once for a picture still queued at its provider, so it is asked for again here before the
  *  component showing it is told it failed. */

@@ -308,8 +308,10 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 	switch asked {
 	case batch.MonitorNone, batch.MonitorFuture:
 		monitor = MonitorNone
-	case batch.MonitorAll:
+	case batch.MonitorAll, string(MonitorMovieOnly):
 		monitor = MonitorMovieOnly
+	case string(MonitorMovieAndCollection):
+		monitor = MonitorMovieAndCollection
 	}
 	var result AddResult
 	_, _, err = media.AddFast(ctx, r.Enrich, func(ctx context.Context) (int64, bool, error) {

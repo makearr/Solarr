@@ -589,6 +589,7 @@ type Server struct {
 	tvProviders             TVProviders
 	remoteImages            RemoteImages
 	pictureWait             time.Duration
+	failedPictures          sync.Map
 	imageCropper            ImageCrops
 	candidateSearcher       CandidateSearcher
 	// effectivePort is the port actually bound at startup (ADR-58); a port changed on the Network screen needs a restart to match.

@@ -77,6 +77,7 @@ type ArtworkJob struct {
 	coverSources    func() []string
 	theAudioDBCover artworkSource
 	onDone          func(context.Context)
+	again           func(context.Context)
 	crops           func(ctx context.Context, address string) (artwork.Crop, bool)
 	pace            func(ctx context.Context, address string) error
 	patience        *jobs.Patience
@@ -121,6 +122,8 @@ type ArtworkJobConfig struct {
 	Pace func(ctx context.Context, address string) error
 	// Patience is optional: an album whose lookup failed is left alone for a day, then a week, then a month.
 	Patience *jobs.Patience
+	// Again queues the job once more while portraits are left; nil leaves them to the schedule.
+	Again func(context.Context)
 }
 
 // NewArtworkJob builds the handler.
@@ -132,7 +135,7 @@ func NewArtworkJob(config ArtworkJobConfig) *ArtworkJob {
 	return &ArtworkJob{
 		artworks: config.Artworks, coverArt: config.CoverArt, pictures: config.Pictures, roots: config.Roots,
 		http: config.HTTP, coverSources: config.CoverSources, theAudioDBCover: config.TheAudioDBCover,
-		fs: config.FS, imagesDir: config.ImagesDir, clock: config.Clock, logger: logger, onDone: config.OnDone, crops: config.Crops, pace: config.Pace, patience: config.Patience,
+		fs: config.FS, imagesDir: config.ImagesDir, clock: config.Clock, logger: logger, onDone: config.OnDone, again: config.Again, crops: config.Crops, pace: config.Pace, patience: config.Patience,
 	}
 }
 
@@ -183,7 +186,7 @@ func (j *ArtworkJob) Run(ctx context.Context, job jobs.Job) error {
 	return nil
 }
 
-// peopleImagesPerRun bounds the portraits one run fetches; the rest wait for the next.
+// peopleImagesPerRun is one run's chunk of portraits; with more left the job runs again.
 const peopleImagesPerRun = 200
 
 // sweepPeopleImages fetches the portraits of credited artists whose picture address is known and whose picture is not
@@ -234,6 +237,10 @@ func (j *ArtworkJob) sweepPeopleImages(ctx context.Context, progress *jobs.Progr
 			fetched++
 			progress.Add(1)
 		}
+	}
+	// A fetched portrait is stored, a missing one noted and a failed one waits, so a repeat reads others.
+	if j.again != nil {
+		j.again(ctx)
 	}
 	return nil
 }

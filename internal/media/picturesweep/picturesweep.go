@@ -5,6 +5,7 @@ package picturesweep
 import (
 	"context"
 	"log/slog"
+	"math"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -16,10 +17,6 @@ const (
 	perRun = 1500
 	// workers fetch side by side: a provider's CDN answers in about 0.7 s, so one at a time is seven posters a second at best.
 	workers = 6
-	// maxPhotos bounds the credited people whose photo is kept ready, newest works first.
-	maxPhotos = 250000
-	// maxSuggestions bounds the Discover suggestions whose picture is kept ready.
-	maxSuggestions = 2000
 )
 
 // Reader lists the picture addresses of a media type's works, organisations and billed-first people.
@@ -89,13 +86,13 @@ type fetch struct {
 
 // Run fetches what is missing, posters first, at most perRun pictures.
 func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
-	set, err := j.config.Reader.PictureAddressesOf(ctx, j.config.MediaType, j.config.OrganisationKind, maxPhotos)
+	set, err := j.config.Reader.PictureAddressesOf(ctx, j.config.MediaType, j.config.OrganisationKind, math.MaxInt32)
 	if err != nil {
 		return err
 	}
 	var suggestions []string
 	if reader, able := j.config.Reader.(SuggestionReader); able {
-		if suggestions, err = reader.SuggestionPicturesOf(ctx, j.config.MediaType, maxSuggestions); err != nil {
+		if suggestions, err = reader.SuggestionPicturesOf(ctx, j.config.MediaType, math.MaxInt32); err != nil {
 			return err
 		}
 	}

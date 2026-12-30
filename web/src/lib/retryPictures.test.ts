@@ -15,7 +15,7 @@ test("a remote picture is asked for again before its own handler hears of the fa
   const failed = vi.fn();
   image.addEventListener("error", failed);
 
-  for (let round = 1; round <= 4; round++) {
+  for (let round = 1; round <= 5; round++) {
     image.dispatchEvent(new Event("error"));
     vi.advanceTimersByTime(32_000);
     expect(image.getAttribute("src")).toContain(`&again=${round}`);

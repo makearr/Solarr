@@ -10349,8 +10349,14 @@ type ImportCommitHeldRequest struct {
 	ExcludedIds *[]int64 `json:"excluded_ids,omitempty"`
 	ExternalId  *string  `json:"external_id,omitempty"`
 
-	// Monitor What an item an import folder adds is monitored for: nothing (the default), everything, what comes out later, or the library's own choice.
-	Monitor *ImportFolderMonitor `json:"monitor,omitempty"`
+	// Monitor What an item added is monitored for, none, all, future, library or one of the type's monitor options.
+	Monitor *string `json:"monitor,omitempty"`
+
+	// Monitors The same for single units, where a row was set on its own.
+	Monitors *[]struct {
+		Monitor string `json:"monitor"`
+		UnitId  int64  `json:"unit_id"`
+	} `json:"monitors,omitempty"`
 
 	// Provider With external_id, place every committed unit as this one item.
 	Provider *string `json:"provider,omitempty"`
@@ -17801,8 +17807,8 @@ type ListImportUnitsParamsDecision string
 type CommitImportUnitJSONBody struct {
 	ExternalId *string `json:"external_id,omitempty"`
 
-	// Monitor What an item an import folder adds is monitored for: nothing (the default), everything, what comes out later, or the library's own choice.
-	Monitor *ImportFolderMonitor `json:"monitor,omitempty"`
+	// Monitor As in ImportCommitHeldRequest.
+	Monitor *string `json:"monitor,omitempty"`
 
 	// Pairs A person's own file-by-file placing; only these files are placed, the others stay where they are.
 	Pairs *[]ImportPair `json:"pairs,omitempty"`

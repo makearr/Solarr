@@ -417,6 +417,7 @@ func (p *process) musicJobs() []media.JobRegistration {
 	registrations := p.enrichJobs()
 	labelLogos := media.JobRegistration{Definition: music.LabelLogosDefinition, Handler: music.LabelLogosJob{
 		Organisations: library.NewOrganisations(p.library), Source: p.wikidataFetcher(), Clock: clock.NewSystem(), Logger: p.logger,
+		Again: p.again(music.LabelLogosJobType),
 	}}
 	collections := media.JobRegistration{Definition: music.CollectionPassDefinition, Handler: music.CollectionPass{
 		Wikidata: p.wikidataFetcher(), MusicBrainz: p.musicBrainzProvider(), Franchises: library.NewFranchises(p.library), Logger: p.logger,

@@ -23,9 +23,11 @@ type RemoteImages interface {
 	Original(ctx context.Context, address string) ([]byte, error)
 }
 
-// A browser holds six connections to a server, so a picture still queued at its provider must not keep one for long.
+// No page waits for a provider: the wait only covers a picture already on disk and an address that is refused.
 const (
-	defaultPictureWait = 3 * time.Second
+	defaultPictureWait = 150 * time.Millisecond
+	// pictureFailureHeld is how long an address that failed answers so without being asked again.
+	pictureFailureHeld = 5 * time.Minute
 	// providerPictureCaching: a provider's picture keeps its address, so a browser holds it for a month.
 	providerPictureCaching = "private, max-age=2592000"
 	pictureFetchLimit      = 2 * time.Minute
@@ -33,8 +35,20 @@ const (
 
 var errPictureOnItsWay = errors.New("apiserver: the picture is still being fetched")
 
-// ensurePicture waits a short while for a picture; the fetch goes on without the request, so a later one finds it.
+// pictureFailure is why an address answered no picture, and when.
+type pictureFailure struct {
+	err error
+	at  time.Time
+}
+
+// ensurePicture answers a picture that is at hand; another is fetched without the request and a later one finds it.
 func (s *Server) ensurePicture(ctx context.Context, address string) (string, error) {
+	if failure, held := s.failedPictures.Load(address); held {
+		if known := failure.(pictureFailure); s.wall.Now().Sub(known.at) < pictureFailureHeld {
+			return "", known.err
+		}
+		s.failedPictures.Delete(address)
+	}
 	type answer struct {
 		key string
 		err error
@@ -44,6 +58,9 @@ func (s *Server) ensurePicture(ctx context.Context, address string) (string, err
 	go func() {
 		defer stop()
 		key, err := s.remoteImages.Ensure(fetch, address)
+		if err != nil {
+			s.failedPictures.Store(address, pictureFailure{err: err, at: s.wall.Now()})
+		}
 		done <- answer{key, err}
 	}()
 	wait, cancel := context.WithTimeout(ctx, s.pictureWait)

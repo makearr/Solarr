@@ -453,6 +453,8 @@ func (c Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 		monitor = MonitorAll
 	case batch.MonitorFuture:
 		monitor = MonitorFuture
+	case string(MonitorMissing), string(MonitorExisting), string(MonitorRecent), string(MonitorPilot), string(MonitorFirstSeason), string(MonitorLastSeason):
+		monitor = MonitorOption(asked)
 	}
 	var result AddResult
 	_, _, err := media.AddFast(ctx, c.Enrich, func(ctx context.Context) (int64, bool, error) {

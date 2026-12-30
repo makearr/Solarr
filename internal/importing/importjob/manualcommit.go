@@ -1,6 +1,7 @@
 package importjob
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -43,6 +44,8 @@ type Choice struct {
 	// Monitor is what an item this commit adds is monitored for: a batch.Monitor value, MonitorLibrary, or "" for
 	// what the unit's import would have done.
 	Monitor string `json:"monitor,omitempty"`
+	// Monitors is Monitor for single units, by unit id, where a row was set on its own.
+	Monitors map[int64]string `json:"monitors,omitempty"`
 	// Source is the release source the files are recorded as (bluray, webdl, cd ...) instead of what the name says.
 	Source string `json:"source,omitempty"`
 	// Provider and ExternalID name one item every unit is placed as; both empty leaves each its own.
@@ -59,12 +62,13 @@ func (m ManualCommitter) With(choice Choice) ManualCommitter {
 }
 
 // monitorOf is what an item a commit adds is monitored for.
-func (m ManualCommitter) monitorOf(session library.Session) string {
+func (m ManualCommitter) monitorOf(session library.Session, unitID int64) string {
+	chosen := cmp.Or(m.choice.Monitors[unitID], m.choice.Monitor)
 	switch {
-	case m.choice.Monitor == MonitorLibrary:
+	case chosen == MonitorLibrary:
 		return ""
-	case m.choice.Monitor != "":
-		return m.choice.Monitor
+	case chosen != "":
+		return chosen
 	case session.Origin == library.ImportOriginWatched || session.Origin == library.ImportOriginClient:
 		return importbatch.MonitorNone
 	default:
@@ -258,7 +262,7 @@ func (m ManualCommitter) placeHeld(
 	if named == nil && m.choice.Provider != "" {
 		named = &importbatch.Named{Provider: m.choice.Provider, ExternalID: m.choice.ExternalID}
 	}
-	monitor := m.monitorOf(session)
+	monitor := m.monitorOf(session, unit.ID)
 	ctx = importbatch.WithMonitor(ctx, monitor)
 	root, own := unitsRoot(m.fsys, session.SourcePath)
 	request := importbatch.HeldRequest{

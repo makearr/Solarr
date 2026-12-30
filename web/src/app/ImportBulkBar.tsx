@@ -34,7 +34,7 @@ export function toggleSelected(selection: UnitSelection, id: number): UnitSelect
 const SOURCES = ["remux", "bluray", "webdl", "webrip", "hdtv", "dvd", "cd", "vinyl", "web"] as const;
 
 /** Corrects many held units at once and imports them: library, quality, monitoring and, when they are one thing, what they are. */
-export function ImportBulkBar({ sessionId, selection, onSelection, held, sessionCategoryId, onQueued }: {
+export function ImportBulkBar({ sessionId, selection, onSelection, held, sessionCategoryId, onQueued, monitor, onMonitor, rowMonitors }: {
   sessionId: number;
   selection: UnitSelection;
   onSelection: (selection: UnitSelection) => void;
@@ -42,11 +42,14 @@ export function ImportBulkBar({ sessionId, selection, onSelection, held, session
   held: ImportUnit[];
   sessionCategoryId: number | null;
   onQueued: () => void;
+  /** What every row is monitored for unless it was set on its own; choosing it here fills the rows. */
+  monitor: string;
+  onMonitor: (monitor: string) => void;
+  rowMonitors: ReadonlyMap<number, string>;
 }) {
   const libraryLabel = useLibraryLabel();
   const categories = useCategories().data ?? [];
   const [library, setLibrary] = useState<number | "">("");
-  const [monitor, setMonitor] = useState<NonNullable<Commit["monitor"]> | "">("");
   const [source, setSource] = useState<NonNullable<Commit["source"]> | "">("");
   const [identity, setIdentity] = useState<IdentityChoice | null>(null);
   const [identifying, setIdentifying] = useState(false);
@@ -62,6 +65,7 @@ export function ImportBulkBar({ sessionId, selection, onSelection, held, session
         ...(selection.all ? { excluded_ids: [...selection.ids] } : { unit_ids: [...selection.ids] }),
         ...(library === "" ? {} : { category_id: library }),
         ...(monitor === "" ? {} : { monitor }),
+        ...(rowMonitors.size === 0 ? {} : { monitors: [...rowMonitors].map(([unit_id, value]) => ({ unit_id, monitor: value })) }),
         ...(source === "" ? {} : { source }),
         ...(identity ? { provider: identity.provider, external_id: identity.external_id } : {}),
       },
@@ -93,14 +97,7 @@ export function ImportBulkBar({ sessionId, selection, onSelection, held, session
         <option value="">{t("importBulk.qualityFromName")}</option>
         {SOURCES.map((value) => <option key={value} value={value}>{value}</option>)}
       </select>
-      <select aria-label={t("downloadFolders.monitorAddedItems")} title={t("downloadFolders.monitorAddedHelp")} className={inputStyle} value={monitor}
-        onChange={(event) => setMonitor(event.target.value as typeof monitor)}>
-        <option value="">{t("importBulk.monitorDefault")}</option>
-        <option value="none">{t("downloadFolders.monitorNone")}</option>
-        <option value="all">{t("downloadFolders.monitorAll")}</option>
-        <option value="future">{t("downloadFolders.monitorFuture")}</option>
-        <option value="library">{t("downloadFolders.monitorLibrary")}</option>
-      </select>
+      <MonitorSelect value={monitor} onChange={onMonitor} empty={t("importBulk.monitorDefault")} />
       <Button disabled={none || searchIn === null} onClick={() => setIdentifying(true)}>
         {identity ? t("importBulk.identified") : t("importSessions.identifyAs")}
       </Button>
@@ -120,5 +117,28 @@ export function ImportBulkBar({ sessionId, selection, onSelection, held, session
         </Dialog>
       )}
     </div>
+  );
+}
+
+/** What an item an import adds is monitored for: the common choices, then the ones the library's type offers. */
+export function MonitorSelect({ value, onChange, empty, options = [] }: {
+  value: string;
+  onChange: (value: string) => void;
+  empty: string;
+  options?: readonly { key: string; label: string }[];
+}) {
+  const common = [
+    { key: "none", label: t("downloadFolders.monitorNone") },
+    { key: "all", label: t("downloadFolders.monitorAll") },
+    { key: "future", label: t("downloadFolders.monitorFuture") },
+    { key: "library", label: t("downloadFolders.monitorLibrary") },
+  ];
+  const own = options.filter((option) => !common.some((entry) => entry.key === option.key));
+  return (
+    <select aria-label={t("downloadFolders.monitorAddedItems")} title={t("downloadFolders.monitorAddedHelp")} className={inputStyle} value={value}
+      onChange={(event) => onChange(event.target.value)}>
+      <option value="">{empty}</option>
+      {[...common, ...own].map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+    </select>
   );
 }

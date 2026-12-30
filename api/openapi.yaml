@@ -9043,7 +9043,7 @@ paths:
               properties:
                 provider: { type: string, example: "musicbrainz:release-group" }
                 external_id: { type: string }
-                monitor: { $ref: "#/components/schemas/ImportFolderMonitor" }
+                monitor: { type: string, description: As in ImportCommitHeldRequest. }
                 source: { $ref: "#/components/schemas/ImportSource" }
                 release_id:
                   type: string
@@ -21969,7 +21969,18 @@ components:
           type: integer
           format: int64
           description: Import into this library instead of the one each unit was routed to.
-        monitor: { $ref: "#/components/schemas/ImportFolderMonitor" }
+        monitor:
+          type: string
+          description: What an item added is monitored for, none, all, future, library or one of the type's monitor options.
+        monitors:
+          type: array
+          description: The same for single units, where a row was set on its own.
+          items:
+            type: object
+            required: [unit_id, monitor]
+            properties:
+              unit_id: { type: integer, format: int64 }
+              monitor: { type: string }
         source: { $ref: "#/components/schemas/ImportSource" }
         provider:
           type: string

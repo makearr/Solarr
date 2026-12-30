@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowRight, Ellipsis, X } from "lucide-react";
+import { Ellipsis, X } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -13,6 +13,7 @@ import { useLibrary } from "@/lib/useLibrary";
 import { useMediaTypes, type MediaTypeInfo } from "@/lib/useMediaTypes";
 import { useBelow } from "@/list/useNarrow";
 import { Image } from "@/ui/Image";
+import { OpenPageButton } from "../OpenPageButton";
 
 import { PANEL_BESIDE } from "./panelSelection";
 import { useWorkActions } from "./WorkActions";
@@ -97,6 +98,7 @@ function PanelBody({ work, info, categoryId, listed, onClose }: { work: Detail; 
       <div className="flex flex-col gap-3 px-4">
         <h2 className="text-lg font-semibold leading-snug">{work.preferred_title ?? work.title}</h2>
         {facts.length > 0 && <p className="text-xs text-ink-muted">{facts.join(" · ")}</p>}
+        <OpenPageButton to="/library/$categoryId/works/$workId" params={{ categoryId, workId: String(work.id) }} />
         {listed?.status && <span className="w-fit rounded-full border border-border-subtle px-2 py-0.5 text-xs">{albumStatusLabel(listed.status)}</span>}
         {work.description && <p className="line-clamp-5 text-sm text-ink-muted">{work.description}</p>}
         <div className="flex items-center gap-1.5 whitespace-nowrap text-xs [&_button]:px-2.5">
@@ -125,10 +127,6 @@ function PanelBody({ work, info, categoryId, listed, onClose }: { work: Detail; 
             </div>
           ))}
         </dl>
-        <Link data-open-page to="/library/$categoryId/works/$workId" params={{ categoryId, workId: String(work.id) }} className="flex items-center justify-center gap-1.5 rounded-md border border-border-subtle py-2 text-sm hover:border-accent">
-          {t("workPanel.openPage")}
-          <ArrowRight aria-hidden className="size-4" />
-        </Link>
       </div>
     </div>
   );

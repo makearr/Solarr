@@ -143,7 +143,7 @@ it, fix the match back.
 
 Every file an import found is a row: file, item, library, quality, language and why it waits. Change the library
 in the row, or tick several rows (or "All waiting") and set library, quality, monitoring and what they are at once,
-then import them. "Monitoring" says what an item added by this import is watched for. A single row is still
+then import them. "Monitoring" says what an item added by this import is watched for; choosing it above fills every row, and a row can be set on its own. A single row is still
 identified, matched track by track or imported with its own buttons.
 
 ## Where to find it

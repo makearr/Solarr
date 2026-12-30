@@ -506,6 +506,8 @@ func askedMonitor(asked string) MonitorOption {
 		return MonitorAll
 	case batch.MonitorFuture:
 		return MonitorFuture
+	case string(MonitorMissing), string(MonitorFirst), string(MonitorLatest):
+		return MonitorOption(asked)
 	default:
 		return MonitorNone
 	}

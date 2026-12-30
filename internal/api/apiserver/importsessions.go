@@ -79,6 +79,7 @@ var ErrImportSessionCategoryAlreadySet = errors.New("apiserver: import session a
 type ImportChoice struct {
 	CategoryID           int64
 	Monitor, Source      string
+	Monitors             map[int64]string
 	Provider, ExternalID string
 	ExcludedIDs          []int64
 }
@@ -573,7 +574,13 @@ func (s *Server) CommitHeldImportUnits(w http.ResponseWriter, r *http.Request, i
 		Provider: derefOr(body.Provider, ""), ExternalID: derefOr(body.ExternalId, ""), ExcludedIDs: derefOr(body.ExcludedIds, nil),
 	}
 	if body.Monitor != nil {
-		choice.Monitor = string(*body.Monitor)
+		choice.Monitor = *body.Monitor
+	}
+	for _, row := range derefOr(body.Monitors, nil) {
+		if choice.Monitors == nil {
+			choice.Monitors = map[int64]string{}
+		}
+		choice.Monitors[row.UnitId] = row.Monitor
 	}
 	if (choice.Provider == "") != (choice.ExternalID == "") {
 		s.badRequest(w, "provider and external_id are both needed")
@@ -626,7 +633,7 @@ func (s *Server) CommitImportUnit(w http.ResponseWriter, r *http.Request, id, un
 	}
 	choice := ImportChoice{Source: string(derefOr(body.Source, ""))}
 	if body.Monitor != nil {
-		choice.Monitor = string(*body.Monitor)
+		choice.Monitor = *body.Monitor
 	}
 	if body.Pairs != nil && len(*body.Pairs) > 0 {
 		if as == nil || body.ReleaseId == nil || *body.ReleaseId == "" {

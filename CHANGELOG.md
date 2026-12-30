@@ -5,6 +5,9 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A picture that is not kept yet no longer holds the page: it appears when it has arrived. Artist pictures, organisation logos and Discover pictures are fetched completely too.
+- What an imported item is monitored for can be chosen for each found file, with the choices its library type offers.
+- The side panel's "Open page" is now the large button at its top.
 - Metadata of everything in your libraries is fetched in one go: a refresh with more works due carries on instead of waiting for the next run.
 - Pictures: the cache now has no fixed size by default (the free disk share bounds it; a size you set still wins), a library's pictures are fetched in one pass instead of over days, browsers keep them for a month, and Cache settings show how many are kept and missing.
 - The "wrong library" check is many times faster, its list is kept across restarts and shown at once with its time, and it runs again after scans (upgrade adds library database 0150).

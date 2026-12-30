@@ -126,6 +126,8 @@ func findOrAddSeries(
 		monitor = MonitorAll
 	case batch.MonitorFuture:
 		monitor = MonitorFuture
+	case string(MonitorMissing), string(MonitorExisting), string(MonitorRecent), string(MonitorPilot), string(MonitorFirstSeason), string(MonitorLastSeason):
+		monitor = MonitorOption(batch.AskedMonitor(ctx))
 	}
 	workID, _, err := media.AddFast(ctx, enrich, func(ctx context.Context) (int64, bool, error) {
 		added, err := service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: monitor})

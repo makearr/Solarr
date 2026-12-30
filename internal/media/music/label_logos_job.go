@@ -18,7 +18,7 @@ var LabelLogosDefinition = jobs.Definition{
 	Type: LabelLogosJobType, Pool: jobs.PoolMetadata, Mutating: true, MaxAttempts: 2,
 }
 
-// labelLogosPerRun bounds the labels one run asks about; the query service answers a batch of them in one request.
+// labelLogosPerRun is one run's chunk of labels, more running the job again; the query service answers a batch of them in one request.
 const labelLogosPerRun = 1000
 
 // labelLogoBatch is how many labels one Wikidata query names.
@@ -33,8 +33,10 @@ type LabelLogoSource interface {
 type LabelLogosJob struct {
 	Organisations library.Organisations
 	Source        LabelLogoSource
-	Clock         clock.Clock
-	Logger        *slog.Logger
+	// Again queues the job once more; nil leaves the rest to the schedule.
+	Again  func(ctx context.Context)
+	Clock  clock.Clock
+	Logger *slog.Logger
 }
 
 // Run implements jobs.Handler.
@@ -65,6 +67,9 @@ func (j LabelLogosJob) Run(ctx context.Context, _ jobs.Job) error {
 		}
 		asked, found, after = asked+len(batch), found+len(logos), batch[len(batch)-1].OrganisationID
 		j.Logger.InfoContext(ctx, "label logos asked", slog.Int("asked", asked), slog.Int("found", found))
+	}
+	if j.Again != nil && asked >= labelLogosPerRun {
+		j.Again(ctx)
 	}
 	return nil
 }

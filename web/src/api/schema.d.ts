@@ -16798,7 +16798,14 @@ export interface components {
              * @description Import into this library instead of the one each unit was routed to.
              */
             category_id?: number;
-            monitor?: components["schemas"]["ImportFolderMonitor"];
+            /** @description What an item added is monitored for, none, all, future, library or one of the type's monitor options. */
+            monitor?: string;
+            /** @description The same for single units, where a row was set on its own. */
+            monitors?: {
+                /** Format: int64 */
+                unit_id: number;
+                monitor: string;
+            }[];
             source?: components["schemas"]["ImportSource"];
             /** @description With external_id, place every committed unit as this one item. */
             provider?: string;
@@ -29731,7 +29738,8 @@ export interface operations {
                     /** @example musicbrainz:release-group */
                     provider?: string;
                     external_id?: string;
-                    monitor?: components["schemas"]["ImportFolderMonitor"];
+                    /** @description As in ImportCommitHeldRequest. */
+                    monitor?: string;
                     source?: components["schemas"]["ImportSource"];
                     /** @description The release the pairs are of, as the pairing answered it. */
                     release_id?: string;

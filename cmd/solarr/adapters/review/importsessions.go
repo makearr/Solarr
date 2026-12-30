@@ -519,7 +519,7 @@ func importSessionRow(s library.Session) apiserver.ImportSessionRow {
 
 func choiceOf(choice apiserver.ImportChoice) importjob.Choice {
 	return importjob.Choice{
-		CategoryID: choice.CategoryID, Monitor: choice.Monitor, Source: choice.Source,
+		CategoryID: choice.CategoryID, Monitor: choice.Monitor, Monitors: choice.Monitors, Source: choice.Source,
 		Provider: choice.Provider, ExternalID: choice.ExternalID, ExcludedIDs: choice.ExcludedIDs,
 	}
 }

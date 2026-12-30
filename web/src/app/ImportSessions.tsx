@@ -15,7 +15,7 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { inputStyle } from "@/ui/form";
 import { IdentificationCandidates } from "./IdentificationCandidates";
-import { ImportBulkBar, isSelected, NOTHING_SELECTED, toggleSelected, type UnitSelection } from "./ImportBulkBar";
+import { ImportBulkBar, MonitorSelect, isSelected, NOTHING_SELECTED, toggleSelected, type UnitSelection } from "./ImportBulkBar";
 import { IdentifyAs, type IdentityChoice, queryFromPath } from "./IdentifyAs";
 import { ImportMatcher } from "./ImportMatcher";
 import type { TransferMethod } from "./ImportRules";
@@ -482,6 +482,13 @@ export function UnitList({ sessionId }: { sessionId: number }) {
   });
 
   const [selection, setSelection] = useState<UnitSelection>(NOTHING_SELECTED);
+  const [monitor, setMonitor] = useState("");
+  const [rowMonitors, setRowMonitors] = useState<ReadonlyMap<number, string>>(new Map());
+  // Choosing for all fills the rows, so what a row was set to before gives way.
+  const monitorAll = (next: string) => {
+    setMonitor(next);
+    setRowMonitors(new Map());
+  };
   const held = shown.filter((unit) => unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && unit.reason !== "UNPAIRED");
   const scrollRef = useRef<HTMLDivElement>(null);
   const rows = useVirtualizer({
@@ -497,6 +504,9 @@ export function UnitList({ sessionId }: { sessionId: number }) {
           selection={selection}
           onSelection={setSelection}
           held={held}
+          monitor={monitor}
+          onMonitor={monitorAll}
+          rowMonitors={rowMonitors}
           sessionCategoryId={categoryId}
           onQueued={() => {
             void queryClient.invalidateQueries({ queryKey: ["import-units", sessionId] });
@@ -549,6 +559,8 @@ export function UnitList({ sessionId }: { sessionId: number }) {
                       sessionId={sessionId}
                       unit={unit}
                       categoryId={categoryId}
+                      monitor={rowMonitors.get(unit.id) ?? monitor}
+                      onMonitor={(next) => setRowMonitors((held) => new Map(held).set(unit.id, next))}
                       selected={isSelected(selection, unit.id)}
                       onSelect={held.includes(unit) ? () => setSelection(toggleSelected(selection, unit.id)) : undefined}
                     />
@@ -609,13 +621,15 @@ function reasonText(reason: string): string {
   return reason;
 }
 
-function UnitRow({ sessionId, unit, categoryId: sessionCategoryId, selected, onSelect }: {
+function UnitRow({ sessionId, unit, categoryId: sessionCategoryId, selected, onSelect, monitor, onMonitor }: {
   sessionId: number;
   unit: ImportUnit;
   categoryId: number | null;
   selected: boolean;
   /** Absent for a unit nothing is waiting on. */
   onSelect?: () => void;
+  monitor: string;
+  onMonitor: (monitor: string) => void;
 }) {
   const libraryLabel = useLibraryLabel();
   const categories = useCategories().data ?? [];
@@ -661,7 +675,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId, selected, onS
     mutationFn: async (as?: IdentityChoice) => {
       await ok(api.POST("/import/sessions/{id}/units/{unitId}/commit", {
         params: { path: { id: sessionId, unitId: unit.id } },
-        ...(as ? { body: { provider: as.provider, external_id: as.external_id } } : {}),
+        body: { ...(as ? { provider: as.provider, external_id: as.external_id } : {}), ...(monitor === "" ? {} : { monitor }) },
       }));
     },
     onSuccess: () => {
@@ -741,6 +755,10 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId, selected, onS
         </span>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2 empty:hidden">
+        {/* Only an item the import may add has a monitoring to choose. */}
+        {onSelect && unit.work_id == null && (
+          <MonitorSelect value={monitor} onChange={onMonitor} empty={t("importBulk.monitorDefault")} options={mediaType?.monitor_options} />
+        )}
         {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && !otherType && !unpaired && ((unit.candidates?.length ?? 0) > 0 || unit.work_id != null) && guessPlaceable && partChoices.length === 0 && (
           <button
             type="button"

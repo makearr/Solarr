@@ -24,13 +24,17 @@ func (p *process) tvRefreshJob() media.JobRegistration {
 // repeating lets a refresh sweep go on while works are due, so a library's provider answers are all fetched rather
 // than one run's worth an hour; each provider's own rate still holds.
 func (p *process) repeating(sweep works.RefreshJob) works.RefreshJob {
-	jobType := sweep.JobType
-	sweep.Again = func(ctx context.Context) {
+	sweep.Again = p.again(sweep.JobType)
+	return sweep
+}
+
+// again queues the running sweep of a type once more behind itself, for one that stops at a chunk with more left.
+func (p *process) again(jobType jobs.Type) func(ctx context.Context) {
+	return func(ctx context.Context) {
 		if _, err := p.queue.Enqueue(ctx, jobs.Request{
 			Type: jobType, ActionKey: string(jobType), Priority: jobs.PriorityLow, Payload: []byte("{}"), Repeat: true,
 		}); err != nil {
-			p.logger.Warn("the rest of the refresh not queued", slog.String("sweep", string(jobType)), slog.Any("error", err))
+			p.logger.Warn("the rest of a sweep not queued", slog.String("sweep", string(jobType)), slog.Any("error", err))
 		}
 	}
-	return sweep
 }

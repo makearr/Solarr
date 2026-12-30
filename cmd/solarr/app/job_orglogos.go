@@ -20,6 +20,7 @@ func (p *process) registerOrganisationLogoJob(registry *jobs.Registry, executor 
 	}
 	executor.Handle(orglogos.JobType, orglogos.Job{
 		Organisations: library.NewOrganisations(p.library), Source: p.wikidataFetcher(), SkipProvider: orglogos.LabelProvider,
+		Again: p.again(orglogos.JobType),
 		Clock: clock.NewSystem(), Logger: p.logger,
 	})
 	return nil

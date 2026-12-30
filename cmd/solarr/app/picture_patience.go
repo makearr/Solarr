@@ -18,13 +18,13 @@ type patientImages struct {
 	*remoteimage.Backfill
 	retries *jobs.ItemRetries
 	clock   clock.Clock
-	queue   *jobs.Queue
+	again   func(jobs.Type) func(context.Context)
 	cache   *settings.Cache
 	logger  *slog.Logger
 }
 
 func (p *process) patientImages() patientImages {
-	return patientImages{Backfill: p.backfillImages(), retries: jobs.NewItemRetries(p.jobs), clock: clock.NewSystem(), queue: p.queue, cache: p.cache, logger: p.logger}
+	return patientImages{Backfill: p.backfillImages(), retries: jobs.NewItemRetries(p.jobs), clock: clock.NewSystem(), again: p.again, cache: p.cache, logger: p.logger}
 }
 
 // addressItem is the ledger's key for a picture address: long URLs would only bloat the table.
@@ -69,8 +69,5 @@ func (i patientImages) Progress(ctx context.Context, mediaType string, wanted, m
 
 // Again implements picturesweep.Follower: the running sweep is repeated once it has ended.
 func (i patientImages) Again(ctx context.Context, mediaType string) {
-	sweep := jobs.Type(mediaType + ".artwork")
-	if _, err := i.queue.Enqueue(ctx, jobs.Request{Type: sweep, ActionKey: string(sweep), Priority: jobs.PriorityLow, Payload: []byte("{}"), Repeat: true}); err != nil {
-		i.logger.Warn("the rest of the pictures not queued", slog.String("sweep", string(sweep)), slog.Any("error", err))
-	}
+	i.again(jobs.Type(mediaType + ".artwork"))(ctx)
 }
