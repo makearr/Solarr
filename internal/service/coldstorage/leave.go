@@ -91,8 +91,3 @@ func Leave(ctx context.Context, file library.ColdFile, steps Steps, now func() t
 	}
 	return "", nil
 }
-
-// ArrivesHot says whether a file the peer holds and this instance never had belongs here.
-func ArrivesHot(pinned bool, addedAt int64, rules settings.PeerLibrary, now time.Time) bool {
-	return pinned || now.Sub(time.Unix(addedAt, 0)) < time.Duration(rules.ColdNewDays)*day
-}

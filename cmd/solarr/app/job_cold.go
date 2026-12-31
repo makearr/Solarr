@@ -91,48 +91,28 @@ func (p *process) coldUnits(ctx context.Context, link settings.PeerLibrary) ([]c
 }
 
 func (p *process) coldPass(ctx context.Context, link settings.PeerLibrary) error {
+	if err := p.coldForget(ctx, link); err != nil {
+		return err
+	}
+	var asked error
+	if p.federation.Online(link.PeerID) {
+		asked = p.coldNeverArrived(ctx, link, func(ctx context.Context, item instancelink.Item) []federation.PeerHaving {
+			return p.federation.AskHave(ctx, item)
+		})
+	}
 	units, err := p.coldUnits(ctx, link)
 	if err != nil {
 		return err
 	}
-	var failed []error
-	arrivals := 0
-	for _, unit := range units {
-		switch {
-		case !unit.Cold:
-		case unit.Hot && len(unit.Files) > 0:
-			// It is back: monitored as it was, and no longer away.
-			if err := p.coldMonitor(ctx, unit, unit.WasMonitored); err != nil {
-				return err
-			}
-			if err := library.NewCold(p.library).Back(ctx, unit.ItemID, unit.Ref); err != nil {
-				return err
-			}
-		case unit.Hot && arrivals < coldPerRun:
-			arrivals++
-			// Wanted here again while it arrives: a part switched off would not be fetched.
-			if err := p.coldMonitor(ctx, unit, true); err != nil {
-				return err
-			}
-			hunt := peerHunt{p: p}
-			if err := hunt.arrive(ctx, unit.ItemID, link.PeerID); err != nil {
-				failed = append(failed, err)
-			}
-		case !unit.Hot && unit.Monitored:
-			// Switched on again by a sync or a sweep: it is still away.
-			if err := p.coldMonitor(ctx, unit, false); err != nil {
-				return err
-			}
-		}
-	}
-	if err := p.coldForget(ctx, link); err != nil {
+	arrivals, err := p.coldApply(ctx, units)
+	if err != nil {
 		return err
 	}
-	if p.federation.Online(link.PeerID) {
-		ask := func(ctx context.Context, item instancelink.Item) []federation.PeerHaving {
-			return p.federation.AskHave(ctx, item)
-		}
-		if err := p.coldNeverArrived(ctx, link, ask); err != nil {
+	failed := []error{asked}
+	// An item's parts are asked for together: one transfer of an item runs at a time.
+	hunt := peerHunt{p: p}
+	for _, itemID := range arrivals.items {
+		if err := hunt.arrive(ctx, itemID, link.PeerID, arrivals.refs[itemID]); err != nil {
 			failed = append(failed, err)
 		}
 	}
@@ -152,6 +132,91 @@ func (p *process) coldPass(ctx context.Context, link settings.PeerLibrary) error
 		removed++
 	}
 	return errors.Join(failed...)
+}
+
+// coldApply switches every unit to where the rules have it and answers the parts to ask for, at most coldPerRun.
+func (p *process) coldApply(ctx context.Context, units []coldstorage.ColdUnit) (coldArrivals, error) {
+	arrivals := coldArrivals{refs: map[int64][]string{}}
+	for _, unit := range units {
+		switch {
+		case !unit.Cold:
+		case unit.Hot && len(unit.Files) > 0:
+			// It is back: monitored as it was, and no longer away.
+			if err := p.coldMonitor(ctx, unit, unit.WasMonitored); err != nil {
+				return arrivals, err
+			}
+			if err := library.NewCold(p.library).Back(ctx, unit.ItemID, unit.Ref); err != nil {
+				return arrivals, err
+			}
+		case unit.Hot && arrivals.count < coldPerRun:
+			// Wanted here again while it arrives: a part switched off would not be fetched.
+			if err := p.coldMonitor(ctx, unit, true); err != nil {
+				return arrivals, err
+			}
+			arrivals.add(unit)
+		case !unit.Hot && unit.Monitored:
+			// Switched on again by a sync or a sweep: it is still away.
+			if err := p.coldMonitor(ctx, unit, false); err != nil {
+				return arrivals, err
+			}
+		}
+	}
+	return arrivals, nil
+}
+
+// coldArrivals are the parts a pass asks the paired instance for, by item.
+type coldArrivals struct {
+	items []int64
+	refs  map[int64][]string
+	count int
+}
+
+func (a *coldArrivals) add(unit coldstorage.ColdUnit) {
+	if a.refs[unit.ItemID] == nil {
+		a.items = append(a.items, unit.ItemID)
+	}
+	a.refs[unit.ItemID] = append(a.refs[unit.ItemID], unit.Ref)
+	a.count++
+}
+
+// offered keeps of one peer's answer the files holding any of the parts named; "" is an item that is one whole.
+func offered(answers []federation.PeerHaving, peerID int64, refs []string) []federation.PeerHaving {
+	var out []federation.PeerHaving
+	for _, answer := range answers {
+		if answer.PeerID != peerID {
+			continue
+		}
+		files := slices.Clone(answer.Files)
+		answer.Files = slices.DeleteFunc(files, func(file instancelink.HeldFile) bool {
+			if len(file.Parts) == 0 {
+				return !slices.Contains(refs, "")
+			}
+			return !slices.ContainsFunc(file.Parts, func(part string) bool { return slices.Contains(refs, part) })
+		})
+		out = append(out, answer)
+	}
+	return out
+}
+
+// coldSettle switches what of a work is away and not here: wanted where the rules bring it, off where they leave it.
+func (p *process) coldSettle(ctx context.Context, link settings.PeerLibrary, workID int64) error {
+	work, err := library.NewCold(p.library).Work(ctx, link.CategoryID, workID)
+	if err != nil {
+		return err
+	}
+	units := coldstorage.JudgeCold(workID, work, link, clock.NewSystem().Now())
+	// On before off: an item left without a wanted part is switched off with its last one.
+	for _, hot := range []bool{true, false} {
+		for _, unit := range units {
+			if !unit.Cold || len(unit.Files) > 0 || unit.Hot != hot {
+				continue
+			}
+			if err := p.coldMonitor(ctx, unit, hot); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 const coldAskPage = 200
@@ -376,19 +441,20 @@ func (p *process) playingNow(ctx context.Context, fileName string) (bool, error)
 	return false, nil
 }
 
-// arrive fetches a part that belongs here again, from the peer that holds it.
-func (h peerHunt) arrive(ctx context.Context, itemID, peerID int64) error {
+// arrive fetches the parts of an item the rules bring back from the paired instance, and nothing else of it.
+func (h peerHunt) arrive(ctx context.Context, itemID, peerID int64, refs []string) error {
 	item, found, err := library.NewPeers(h.p.library).PeerItem(ctx, itemID)
 	if err != nil || !found {
 		return err
 	}
 	answers := h.p.federation.AskHave(ctx, instancelink.Item{MediaType: item.MediaType, ExternalIDs: item.ExternalIDs, MediaRef: item.MediaRef})
-	_, _, err = h.fetch(ctx, itemID, slices.DeleteFunc(answers, func(one federation.PeerHaving) bool { return one.PeerID != peerID }))
+	_, _, err = h.fetch(ctx, itemID, offered(answers, peerID, refs))
 	return err
 }
 
 // stored says whether an item is left with a paired instance, so nothing fetches or searches for it on its own: it is
-// recorded as such, or the peer of a cold-storage pair holds files of it that are not in the hot set here.
+// recorded as such, or the peer of a cold-storage pair holds parts of it this instance has not. What of those belongs
+// here is brought by cold storage's own pass.
 func (h peerHunt) stored(ctx context.Context, itemID int64, origin dispatch.GrabOrigin, answers []federation.PeerHaving) (bool, []federation.PeerHaving, error) {
 	cold := library.NewCold(h.p.library)
 	recorded, err := cold.Is(ctx, itemID)
@@ -410,17 +476,23 @@ func (h peerHunt) stored(ctx context.Context, itemID int64, origin dispatch.Grab
 	if at < 0 {
 		return false, answers, nil
 	}
-	return h.keptAway(ctx, itemID, links[at], answers)
-}
-
-// keptAway records what of the peer's answer the rules leave there, and answers with what is to arrive here.
-func (h peerHunt) keptAway(ctx context.Context, itemID int64, link settings.PeerLibrary, answers []federation.PeerHaving) (bool, []federation.PeerHaving, error) {
-	cold := library.NewCold(h.p.library)
-	item, err := library.NewDesired(h.p.library).Get(ctx, itemID)
+	held, rest, err := h.keptAway(ctx, itemID, links[at], answers)
 	if err != nil {
 		return false, nil, err
 	}
-	pinned, err := cold.Pinned(ctx, item.WorkID)
+	if held {
+		if _, err := h.p.enqueueCold(ctx); err != nil {
+			return false, nil, err
+		}
+	}
+	return held, rest, nil
+}
+
+// keptAway records every part the paired instance holds of an item and this one does not, and settles the work by the
+// rules; it says whether there is such a part, and answers without that peer's files.
+func (h peerHunt) keptAway(ctx context.Context, itemID int64, link settings.PeerLibrary, answers []federation.PeerHaving) (bool, []federation.PeerHaving, error) {
+	cold := library.NewCold(h.p.library)
+	item, err := library.NewDesired(h.p.library).Get(ctx, itemID)
 	if err != nil {
 		return false, nil, err
 	}
@@ -428,54 +500,66 @@ func (h peerHunt) keptAway(ctx context.Context, itemID int64, link settings.Peer
 	if err != nil {
 		return false, nil, err
 	}
-	now := clock.NewSystem().Now()
-	var away []library.ColdPart
-	kept := slices.Clone(answers)
-	for index, answer := range kept {
+	work, err := cold.Work(ctx, link.CategoryID, item.WorkID)
+	if err != nil {
+		return false, nil, err
+	}
+	here := map[string]bool{}
+	for _, file := range own {
+		if len(file.Parts) == 0 {
+			here[""] = true
+		}
+		for _, ref := range file.Parts {
+			here[ref] = true
+		}
+	}
+	recorded := map[string]bool{}
+	for _, part := range work.Cold {
+		if part.ItemID == itemID {
+			recorded[part.Ref] = true
+		}
+	}
+	monitored := map[string]bool{}
+	for _, piece := range work.Pieces {
+		monitored[piece.Ref] = piece.Monitored
+	}
+	held := false
+	var fresh []library.ColdPart
+	rest := slices.Clone(answers)
+	for index, answer := range rest {
 		if answer.PeerID != link.PeerID {
 			continue
 		}
-		var arriving []instancelink.HeldFile
 		for _, file := range answer.Files {
-			if len(own) > 0 || coldstorage.ArrivesHot(pinned, file.AddedAt, link, now) {
-				arriving = append(arriving, file)
-				continue
-			}
 			refs := file.Parts
 			if len(refs) == 0 {
 				refs = []string{""}
 			}
 			for _, ref := range refs {
-				away = append(away, library.ColdPart{ItemID: itemID, Ref: ref, Size: file.Size, AddedAt: file.AddedAt, WasMonitored: item.Monitored != 0})
+				if here[ref] {
+					continue
+				}
+				held = true
+				if recorded[ref] {
+					continue
+				}
+				recorded[ref] = true
+				wanted, known := monitored[ref]
+				if !known {
+					wanted = item.Monitored != 0
+				}
+				fresh = append(fresh, library.ColdPart{ItemID: itemID, Ref: ref, Size: file.Size, AddedAt: file.AddedAt, WasMonitored: wanted})
 			}
 		}
-		kept[index].Files = arriving
+		rest[index].Files = nil
 	}
-	if len(away) == 0 {
-		return false, kept, nil
+	if len(fresh) == 0 {
+		return held, rest, nil
 	}
-	if err := h.p.coldAway(ctx, item.WorkID, away, now.Unix()); err != nil {
+	if err := cold.Record(ctx, fresh, clock.NewSystem().Now().Unix()); err != nil {
 		return false, nil, err
 	}
-	return !slices.ContainsFunc(kept, func(one federation.PeerHaving) bool { return one.PeerID == link.PeerID && len(one.Files) > 0 }), kept, nil
-}
-
-// coldAway records parts that never arrived, unmonitored so they are not reported missing.
-func (p *process) coldAway(ctx context.Context, workID int64, away []library.ColdPart, now int64) error {
-	work, err := library.NewCold(p.library).Work(ctx, 0, workID)
-	if err != nil {
-		return err
-	}
-	for at, part := range away {
-		unit := coldstorage.ColdUnit{WorkID: workID, ItemID: part.ItemID, Ref: part.Ref}
-		if piece := slices.IndexFunc(work.Pieces, func(one library.ColdPiece) bool { return one.Ref == part.Ref }); piece >= 0 {
-			unit.PartID, away[at].WasMonitored = work.Pieces[piece].ID, work.Pieces[piece].Monitored
-		}
-		if err := p.coldMonitor(ctx, unit, false); err != nil {
-			return err
-		}
-	}
-	return library.NewCold(p.library).Leave(ctx, away, now)
+	return held, rest, h.p.coldSettle(ctx, link, item.WorkID)
 }
 
 // coldView is cold storage as the web interface asks about it.

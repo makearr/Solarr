@@ -922,7 +922,8 @@ type Querier interface {
 	ListColdFiles(ctx context.Context, arg ListColdFilesParams) ([]ListColdFilesRow, error)
 	// Parts recorded as away whose work the paired instance was last seen without any file of.
 	ListColdGone(ctx context.Context, arg ListColdGoneParams) ([]ListColdGoneRow, error)
-	// Items of which this instance has nothing and records nothing as away, though the paired instance has files of the work.
+	// Items the paired instance may hold something of that is neither here nor recorded as away: nothing here at all, still
+	// wanted, or fewer parts known here and away than the peer has files.
 	ListColdNeverArrived(ctx context.Context, arg ListColdNeverArrivedParams) ([]int64, error)
 	ListColdParts(ctx context.Context, arg ListColdPartsParams) ([]ListColdPartsRow, error)
 	ListColdRefsOfWork(ctx context.Context, workID int64) ([]string, error)

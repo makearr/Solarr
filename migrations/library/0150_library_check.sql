@@ -36,4 +36,5 @@ SELECT d.work_id FROM cold_part c JOIN desired_item d ON d.id = c.desired_item_i
 WHERE NOT EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id
                   WHERE wf.work_id = d.work_id AND lp.missing_since IS NULL)
   AND NOT EXISTS (SELECT 1 FROM desired_item g WHERE g.work_id = d.work_id AND g.monitored = 1 AND g.state IN ('MISSING', 'PARTIAL')
-                  AND NOT EXISTS (SELECT 1 FROM cold_part gc WHERE gc.desired_item_id = g.id));
+                  AND (COALESCE(g.required_count, 0) > 0
+                       OR NOT EXISTS (SELECT 1 FROM cold_part gc WHERE gc.desired_item_id = g.id AND gc.media_ref <> '')));

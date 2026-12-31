@@ -49,13 +49,17 @@ SELECT COUNT(*) FROM transcode_item WHERE media_object_id = ? AND (state = 'runn
 -- name: ForgetColdFetches :exec
 DELETE FROM peer_fetch WHERE desired_item_id = ?;
 
--- Items of which this instance has nothing and records nothing as away, though the paired instance has files of the work.
+-- Items the paired instance may hold something of that is neither here nor recorded as away: nothing here at all, still
+-- wanted, or fewer parts known here and away than the peer has files.
 -- name: ListColdNeverArrived :many
 SELECT d.id FROM desired_item d
+JOIN peer_work p ON p.work_id = d.work_id AND p.peer_id = sqlc.arg(peer_id) AND p.their_files > 0
 WHERE d.category_id = sqlc.arg(category_id) AND d.id > sqlc.arg(after_id)
-  AND EXISTS (SELECT 1 FROM peer_work p WHERE p.work_id = d.work_id AND p.peer_id = sqlc.arg(peer_id) AND p.their_files > 0)
-  AND NOT EXISTS (SELECT 1 FROM desired_item_file f WHERE f.desired_item_id = d.id)
-  AND NOT EXISTS (SELECT 1 FROM cold_part c WHERE c.desired_item_id = d.id)
+  AND ((NOT EXISTS (SELECT 1 FROM desired_item_file f WHERE f.desired_item_id = d.id)
+        AND NOT EXISTS (SELECT 1 FROM cold_part c WHERE c.desired_item_id = d.id))
+    OR (d.monitored = 1 AND d.state IN ('MISSING', 'PARTIAL'))
+    OR p.their_files > (SELECT COUNT(*) FROM desired_item i JOIN desired_item_file f ON f.desired_item_id = i.id AND f.role = 'primary' WHERE i.work_id = d.work_id)
+                     + (SELECT COUNT(*) FROM desired_item i JOIN cold_part c ON c.desired_item_id = i.id WHERE i.work_id = d.work_id))
 ORDER BY d.id LIMIT sqlc.arg(page);
 
 -- Parts recorded as away whose work the paired instance was last seen without any file of.

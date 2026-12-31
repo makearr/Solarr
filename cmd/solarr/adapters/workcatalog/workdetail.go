@@ -156,7 +156,7 @@ func (a WorkDetail) ListWorkParts(ctx context.Context, id int64, group string, a
 		return nil, err
 	}
 	for index := range rows {
-		rows[index].Elsewhere = rows[index].File == nil && away[rows[index].MediaRef]
+		rows[index].Elsewhere = rows[index].File == nil && !rows[index].Monitored && away[rows[index].MediaRef]
 	}
 	if a.Names == nil {
 		return rows, nil

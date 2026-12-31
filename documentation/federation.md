@@ -229,6 +229,9 @@ runs on it, no Jellyfin or Emby session plays it, it was not played in the last 
 link (a seeding download). It goes to the recycle bin. A media server that cannot be asked stops the removal. Other
 kinds of media server are not asked about what is playing. A pass runs hourly and moves at most 20 files.
 
+The rules are applied to each episode, track or issue on its own, to what has left and to what has never been here
+alike: watching one episode of a long series brings the next five, not the rest of the season.
+
 What has left is not monitored here, so it is not reported missing, searched or fetched, and leaving is never a removal
 the archive follows. A rule or **Keep here** brings it back from the archive and monitors it as before. Switching cold
 storage off leaves what has left where it is.

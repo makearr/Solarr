@@ -235,26 +235,30 @@ func (q *Queries) ListColdGone(ctx context.Context, arg ListColdGoneParams) ([]L
 
 const listColdNeverArrived = `-- name: ListColdNeverArrived :many
 SELECT d.id FROM desired_item d
-WHERE d.category_id = ?1 AND d.id > ?2
-  AND EXISTS (SELECT 1 FROM peer_work p WHERE p.work_id = d.work_id AND p.peer_id = ?3 AND p.their_files > 0)
-  AND NOT EXISTS (SELECT 1 FROM desired_item_file f WHERE f.desired_item_id = d.id)
-  AND NOT EXISTS (SELECT 1 FROM cold_part c WHERE c.desired_item_id = d.id)
+JOIN peer_work p ON p.work_id = d.work_id AND p.peer_id = ?1 AND p.their_files > 0
+WHERE d.category_id = ?2 AND d.id > ?3
+  AND ((NOT EXISTS (SELECT 1 FROM desired_item_file f WHERE f.desired_item_id = d.id)
+        AND NOT EXISTS (SELECT 1 FROM cold_part c WHERE c.desired_item_id = d.id))
+    OR (d.monitored = 1 AND d.state IN ('MISSING', 'PARTIAL'))
+    OR p.their_files > (SELECT COUNT(*) FROM desired_item i JOIN desired_item_file f ON f.desired_item_id = i.id AND f.role = 'primary' WHERE i.work_id = d.work_id)
+                     + (SELECT COUNT(*) FROM desired_item i JOIN cold_part c ON c.desired_item_id = i.id WHERE i.work_id = d.work_id))
 ORDER BY d.id LIMIT ?4
 `
 
 type ListColdNeverArrivedParams struct {
+	PeerID     int64
 	CategoryID int64
 	AfterID    int64
-	PeerID     int64
 	Page       int64
 }
 
-// Items of which this instance has nothing and records nothing as away, though the paired instance has files of the work.
+// Items the paired instance may hold something of that is neither here nor recorded as away: nothing here at all, still
+// wanted, or fewer parts known here and away than the peer has files.
 func (q *Queries) ListColdNeverArrived(ctx context.Context, arg ListColdNeverArrivedParams) ([]int64, error) {
 	rows, err := q.db.QueryContext(ctx, listColdNeverArrived,
+		arg.PeerID,
 		arg.CategoryID,
 		arg.AfterID,
-		arg.PeerID,
 		arg.Page,
 	)
 	if err != nil {

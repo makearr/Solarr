@@ -122,13 +122,24 @@ func (c Cold) SetPinned(ctx context.Context, workID int64, pinned bool) error {
 	return nil
 }
 
-// Leave records parts as staying with the paired instance.
+// Leave records parts whose files went as staying with the paired instance; what was fetched of them before is forgotten.
 func (c Cold) Leave(ctx context.Context, parts []ColdPart, now int64) error {
+	return c.record(ctx, parts, now, true)
+}
+
+// Record records parts that never arrived as staying with the paired instance; a transfer of the item goes on.
+func (c Cold) Record(ctx context.Context, parts []ColdPart, now int64) error {
+	return c.record(ctx, parts, now, false)
+}
+
+func (c Cold) record(ctx context.Context, parts []ColdPart, now int64, gone bool) error {
 	err := c.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
 		for _, part := range parts {
-			if err := queries.ForgetColdFetches(ctx, part.ItemID); err != nil {
-				return err
+			if gone {
+				if err := queries.ForgetColdFetches(ctx, part.ItemID); err != nil {
+					return err
+				}
 			}
 			if err := queries.InsertColdPart(ctx, librarydb.InsertColdPartParams{DesiredItemID: part.ItemID, MediaRef: part.Ref,
 				SizeBytes: part.Size, AddedAt: part.AddedAt, WasMonitored: boolToInt(part.WasMonitored), LeftAt: now}); err != nil {
@@ -172,7 +183,7 @@ func (c Cold) Converting(ctx context.Context, mediaObjectID int64) (bool, error)
 	return count > 0, nil
 }
 
-// NeverArrived pages the items of a category the peer has files for and this instance neither has nor records as away.
+// NeverArrived pages the items of a category the peer may hold something of that is neither here nor recorded as away.
 func (c Cold) NeverArrived(ctx context.Context, categoryID, peerID, after, limit int64) ([]int64, error) {
 	ids, err := librarydb.New(c.store.Read()).ListColdNeverArrived(ctx, librarydb.ListColdNeverArrivedParams{CategoryID: categoryID, PeerID: peerID, AfterID: after, Page: limit})
 	if err != nil {
