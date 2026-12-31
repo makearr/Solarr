@@ -50,6 +50,8 @@ type Run struct {
 	Record func(ctx context.Context, item library.NewArrImportItem) error
 	// Link remembers what an *Arr item is here, for sending monitoring back.
 	Link func(ctx context.Context, sourceKind string, sourceID int64, localKind string, localID int64)
+	// LinkNamed is Link for an app whose ids are not numbers.
+	LinkNamed func(ctx context.Context, sourceKind, sourceID, localKind string, localID int64)
 	// Logger, when set, gets every per-item failure, which the run's message only summarises.
 	Logger *slog.Logger
 }

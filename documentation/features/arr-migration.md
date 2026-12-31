@@ -86,3 +86,11 @@ Chaptarr connects like Readarr (address, usually port 8789, and API key). Its eb
 read apart: each keeps its own root folder, quality profile and monitoring, so map the two folders to a book library
 and an audiobook library. Books are read author by author, so a large collection takes a while. A book whose only id
 is an Amazon one is listed as skipped. Sending monitoring back sets the flag of the same format.
+
+## Comicarr
+
+Comicarr connects with its address (usually port 8090) and the user name and password of its web interface: its
+series list does not answer to an API key. Series are matched by ComicVine id, manga by MangaDex id, and take the
+paused state. Unlike Kapowarr and Mylar3 it can be written to: with "Send monitoring back" on, pausing or resuming a
+series here does the same there, and an issue set to wanted or unwanted here is marked wanted or skipped. An issue
+Comicarr has downloaded, snatched, archived or ignored is left as it is. The first send only notes each issue.

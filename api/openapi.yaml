@@ -18639,7 +18639,7 @@ components:
 
     ArrApp:
       type: string
-      enum: [lidarr, sonarr, radarr, readarr, chaptarr, whisparr, prowlarr, mylar3, kapowarr]
+      enum: [lidarr, sonarr, radarr, readarr, chaptarr, whisparr, prowlarr, mylar3, kapowarr, comicarr]
       description: >-
         Which *Arr application a connection talks to (ADR-52). Only lidarr
         has a real sync this pass (music exists); the other four can be
@@ -18785,7 +18785,7 @@ components:
       type: object
       required: [kind, host, port, base_url]
       properties:
-        kind: { type: string, enum: [lidarr, sonarr, radarr, readarr, chaptarr, whisparr, prowlarr, sabnzbd, qbittorrent] }
+        kind: { type: string, enum: [lidarr, sonarr, radarr, readarr, chaptarr, whisparr, prowlarr, comicarr, sabnzbd, qbittorrent] }
         host: { type: string }
         port: { type: integer }
         base_url: { type: string }

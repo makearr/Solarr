@@ -211,6 +211,15 @@ func (a ArrSync) runAndFinish(
 
 // run is one import as a mapping sees it: what a walk records and links, the walk's place and progress.
 func (a ArrSync) run(importID int64, instance settings.ArrInstance, client arrimport.LidarrClient, options apiserver.ArrSyncOptions) arrmap.Run {
+	link := func(ctx context.Context, sourceKind, sourceID, localKind string, localID int64) {
+		if localID == 0 {
+			return
+		}
+		err := a.Links.Link(ctx, instance.ID, library.ArrLink{SourceKind: sourceKind, SourceID: sourceID, LocalKind: localKind, LocalID: localID})
+		if err != nil && a.Logger != nil {
+			a.Logger.Warn("arr import: link not kept", "kind", sourceKind, "id", sourceID, "error", err)
+		}
+	}
 	return arrmap.Run{
 		Client: client, Logger: a.Logger,
 		Options: arrmap.Options{
@@ -227,14 +236,9 @@ func (a ArrSync) run(importID int64, instance settings.ArrInstance, client arrim
 			return err
 		},
 		Link: func(ctx context.Context, sourceKind string, sourceID int64, localKind string, localID int64) {
-			if localID == 0 {
-				return
-			}
-			err := a.Links.Link(ctx, instance.ID, library.ArrLink{SourceKind: sourceKind, SourceID: strconv.FormatInt(sourceID, 10), LocalKind: localKind, LocalID: localID})
-			if err != nil && a.Logger != nil {
-				a.Logger.Warn("arr import: link not kept", "kind", sourceKind, "id", sourceID, "error", err)
-			}
+			link(ctx, sourceKind, strconv.FormatInt(sourceID, 10), localKind, localID)
 		},
+		LinkNamed: link,
 	}
 }
 

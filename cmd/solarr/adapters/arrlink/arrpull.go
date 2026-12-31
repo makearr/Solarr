@@ -80,6 +80,8 @@ func arrRootFolders(ctx context.Context, app settings.ArrApp, client arrimport.L
 		return client.Whisparr().RootFolders(ctx)
 	case settings.ArrAppKapowarr:
 		return client.Kapowarr().RootFolders(ctx)
+	case settings.ArrAppComicarr:
+		return client.Comicarr().RootFolders(ctx)
 	case settings.ArrAppMylar:
 		// Mylar3 keeps no root folders: its series are placed by the folder each lives in.
 		return nil, nil

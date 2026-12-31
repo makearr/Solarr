@@ -1,3 +1,4 @@
+import { SignInFields, signsIn } from "../AppSecret";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -32,6 +33,7 @@ export const CONNECT_APPS: readonly { app: ArrApp; title: string; port: number; 
   { app: "whisparr", title: t("connectStep.whisparr"), port: 6969, mediaType: "adult", library: t("indexerCatalog.adult") },
   { app: "kapowarr", title: t("connectStep.kapowarr"), port: 5656, mediaType: "comic", library: t("webhooks.comics") },
   { app: "mylar3", title: t("connectStep.mylar3"), port: 8090, mediaType: "comic", library: t("webhooks.comics") },
+  { app: "comicarr", title: t("connectStep.comicarr"), port: 8090, mediaType: "comic", library: t("webhooks.comics") },
   { app: "prowlarr", title: t("connectStep.prowlarr"), port: 9696 },
 ];
 
@@ -240,9 +242,13 @@ export function ConnectionForm({ initial, state, onAdded, onCancel, only }: {
       <Field label={t("setup.connect.address")} hint={t("setup.connect.addressHint", { app: entry.title })}>
         <input className={inputStyle} value={baseUrl} placeholder={t("connectStep.http", { app, port: entry.port })} autoComplete="off" onChange={(event) => setBaseUrl(event.target.value)} />
       </Field>
-      <Field label={t("setup.connect.key")} hint={SIX.includes(app) ? t("setup.connect.keyHint", { app: entry.title }) : t("setup.connect.keyHintOther", { app: entry.title })}>
-        <input className={inputStyle} type="password" value={apiKey} autoComplete="off" onChange={(event) => setApiKey(event.target.value)} />
-      </Field>
+      {signsIn(app) ? (
+        <SignInFields key={app} onChange={setApiKey} className={inputStyle} labelClassName="flex flex-col gap-1 text-sm" />
+      ) : (
+        <Field label={t("setup.connect.key")} hint={SIX.includes(app) ? t("setup.connect.keyHint", { app: entry.title }) : t("setup.connect.keyHintOther", { app: entry.title })}>
+          <input className={inputStyle} type="password" value={apiKey} autoComplete="off" onChange={(event) => setApiKey(event.target.value)} />
+        </Field>
+      )}
       {duplicate && <Verdict ok={false}>{t("setup.connect.duplicate", { name: duplicate.name })}</Verdict>}
       {verdict?.ok && <Verdict ok>{t("setup.test.ok", { app: verdict.app_name ?? entry.title, version: verdict.version ?? "" })}</Verdict>}
       {verdict && !verdict.ok && <Verdict ok={false}>{problemText(verdict, entry.title, entry.port)}</Verdict>}

@@ -118,6 +118,7 @@ func (e AddDownloaderRequestProtocol) Valid() bool {
 // Defines values for ArrApp.
 const (
 	ArrAppChaptarr ArrApp = "chaptarr"
+	ArrAppComicarr ArrApp = "comicarr"
 	ArrAppKapowarr ArrApp = "kapowarr"
 	ArrAppLidarr   ArrApp = "lidarr"
 	ArrAppMylar3   ArrApp = "mylar3"
@@ -132,6 +133,8 @@ const (
 func (e ArrApp) Valid() bool {
 	switch e {
 	case ArrAppChaptarr:
+		return true
+	case ArrAppComicarr:
 		return true
 	case ArrAppKapowarr:
 		return true
@@ -661,6 +664,7 @@ func (e DiscoverTypeSettingsType) Valid() bool {
 // Defines values for DiscoveredServiceKind.
 const (
 	DiscoveredServiceKindChaptarr    DiscoveredServiceKind = "chaptarr"
+	DiscoveredServiceKindComicarr    DiscoveredServiceKind = "comicarr"
 	DiscoveredServiceKindLidarr      DiscoveredServiceKind = "lidarr"
 	DiscoveredServiceKindProwlarr    DiscoveredServiceKind = "prowlarr"
 	DiscoveredServiceKindQbittorrent DiscoveredServiceKind = "qbittorrent"
@@ -675,6 +679,8 @@ const (
 func (e DiscoveredServiceKind) Valid() bool {
 	switch e {
 	case DiscoveredServiceKindChaptarr:
+		return true
+	case DiscoveredServiceKindComicarr:
 		return true
 	case DiscoveredServiceKindLidarr:
 		return true

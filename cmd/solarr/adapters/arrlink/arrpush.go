@@ -35,11 +35,12 @@ func (a ArrSync) Run(ctx context.Context, _ jobs.Job) error {
 	mode := a.Cache.Snapshot().SolarrMode()
 	var failures []error
 	for _, instance := range instances {
-		if !instance.Enabled || !mode.PushesMonitoring(instance.PushMonitoring) || !a.supported(instance.App) || instance.App.ComicManager() {
+		if !instance.Enabled || !mode.PushesMonitoring(instance.PushMonitoring) || !a.supported(instance.App) || instance.App.ReadOnly() {
 			continue
 		}
 		// Pull first: a change made in the *Arr since the last run is taken in before Solarr's older value is sent.
-		if mode == settings.ModeArrCompanion {
+		// A comic manager's series flags are not pulled: the pull would take them over Solarr's own.
+		if mode == settings.ModeArrCompanion && !instance.App.ComicManager() {
 			if err := a.pullMonitored(ctx, instance); err != nil {
 				failures = append(failures, fmt.Errorf("%s: %w", instance.Name, err))
 			}
@@ -89,7 +90,7 @@ func (a ArrSync) PushMonitoring(ctx context.Context, instanceID int64) (apiserve
 		}
 		return apiserver.ArrPushResult{}, errors.New("this connection does not send monitoring back")
 	}
-	if !a.supported(instance.App) || instance.App.ComicManager() {
+	if !a.supported(instance.App) || instance.App.ReadOnly() {
 		return apiserver.ArrPushResult{}, fmt.Errorf("no sending back for %s", instance.App)
 	}
 	apiKey, err := a.Cache.DecryptedAPIKey(ctx, instanceID)
@@ -118,6 +119,8 @@ func (a ArrSync) PushMonitoring(ctx context.Context, instanceID int64) (apiserve
 		err = push.whisparr(ctx)
 	case settings.ArrAppReadarr, settings.ArrAppChaptarr:
 		err = push.books(ctx)
+	case settings.ArrAppComicarr:
+		err = push.comics(ctx)
 	default:
 		err = push.artists(ctx)
 	}
@@ -140,6 +143,8 @@ type pusher struct {
 // studio when someone follows them. known is false for a work with no wanted item, which says nothing either way.
 func (p pusher) local(ctx context.Context, link library.ArrLink) (monitored, known bool, err error) {
 	switch link.LocalKind {
+	case linkedPart:
+		return p.sync.Desired.PartMonitored(ctx, link.LocalID)
 	case "work":
 		items, err := p.sync.Desired.AlbumItemsForWork(ctx, link.LocalID)
 		if err != nil || len(items) == 0 {
@@ -161,7 +166,14 @@ func (p pusher) local(ctx context.Context, link library.ArrLink) (monitored, kno
 // agreed on says which side moved: only the *Arr's change is left for the pull, only Solarr's is sent, and when both
 // moved Solarr's stands. Nothing is written for an item Solarr holds no wanted item of.
 func (p *pusher) send(ctx context.Context, kind string, sourceID int64, upstream bool, path string, write func(context.Context, string, int64, bool) error) error {
-	link, linked := p.links[kind][strconv.FormatInt(sourceID, 10)]
+	return p.sendNamed(ctx, kind, strconv.FormatInt(sourceID, 10), upstream, func(here bool) error {
+		return write(ctx, path, sourceID, here)
+	})
+}
+
+// sendNamed is send for an item whose id is not a number.
+func (p *pusher) sendNamed(ctx context.Context, kind, sourceID string, upstream bool, write func(bool) error) error {
+	link, linked := p.links[kind][sourceID]
 	if !linked {
 		return nil
 	}
@@ -181,8 +193,8 @@ func (p *pusher) send(ctx context.Context, kind string, sourceID int64, upstream
 		// Solarr did not change and the *Arr did: its value is not overwritten, the pull takes it.
 		return nil
 	}
-	if err := write(ctx, path, sourceID, here); err != nil {
-		return fmt.Errorf("%s %d: %w", kind, sourceID, err)
+	if err := write(here); err != nil {
+		return fmt.Errorf("%s %s: %w", kind, sourceID, err)
 	}
 	p.result.Changed++
 	return p.remember(ctx, link, here)
@@ -282,6 +294,60 @@ func (p *pusher) whisparr(ctx context.Context) error {
 		}
 		for _, scene := range scenes {
 			failures = append(failures, p.send(ctx, arrmap.LinkScene, scene.ID, scene.Monitored, arrimport.WhisparrScenePath, whisparr.SetMonitored))
+		}
+	}
+	return errors.Join(failures...)
+}
+
+// linkedPart is the local kind of a link to a part, as episodes and issues are.
+const linkedPart = "episode"
+
+// comics sends a series' pause state and, for its issues, wanted or skipped. An issue met for the first time only has
+// Solarr's value noted, so that what was skipped at the app is not undone by the import's defaults.
+func (p *pusher) comics(ctx context.Context) error {
+	comicarr := p.client.Comicarr()
+	series, err := comicarr.Series(ctx)
+	if err != nil {
+		return err
+	}
+	var failures []error
+	for _, one := range series {
+		link, linked := p.links[arrmap.LinkSeries][one.ID]
+		if !linked {
+			continue
+		}
+		failures = append(failures, p.sendNamed(ctx, arrmap.LinkSeries, one.ID, one.Monitored, func(here bool) error {
+			return comicarr.SetSeriesMonitored(ctx, one.ID, here)
+		}))
+		kind := "issue:"
+		if one.Manga {
+			kind = "chapter:"
+		}
+		parts, err := p.sync.Desired.PartsByRef(ctx, link.LocalID)
+		if err != nil {
+			return errors.Join(append(failures, err)...)
+		}
+		issues, err := comicarr.Issues(ctx, one.ID)
+		if err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		for _, issue := range issues {
+			part, held := parts[kind+issue.Number]
+			if !held || (issue.Status != arrimport.ComicIssueWanted && issue.Status != arrimport.ComicIssueSkipped) {
+				continue
+			}
+			if _, known := p.links[arrmap.LinkIssue][issue.ID]; !known {
+				noted := library.ArrLink{SourceKind: arrmap.LinkIssue, SourceID: issue.ID, LocalKind: linkedPart, LocalID: part.ID}
+				if err := p.sync.Links.Link(ctx, p.instanceID, noted); err != nil {
+					return errors.Join(append(failures, err)...)
+				}
+				failures = append(failures, p.remember(ctx, noted, part.Monitored))
+				continue
+			}
+			failures = append(failures, p.sendNamed(ctx, arrmap.LinkIssue, issue.ID, issue.Status == arrimport.ComicIssueWanted, func(here bool) error {
+				return comicarr.SetIssueMonitored(ctx, issue.ID, here)
+			}))
 		}
 	}
 	return errors.Join(failures...)

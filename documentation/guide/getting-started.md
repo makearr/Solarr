@@ -63,7 +63,7 @@ Open `http://<your-host>:5454`.
 
 The assistant starts with an **administrator** (user name and password), then asks how you start:
 
-- **I already use an Arr stack**: connect Lidarr, Sonarr, Radarr, Readarr, Chaptarr, Whisparr, Kapowarr, Mylar3 or Prowlarr,
+- **I already use an Arr stack**: connect Lidarr, Sonarr, Radarr, Readarr, Chaptarr, Whisparr, Kapowarr, Mylar3, Comicarr or Prowlarr,
   then paste each API key and press **Test** (it says the app and version, or whether the key, the port or the address
   is wrong). Library managers get a library and a mapping of their folders to the same folders inside Solarr's
   container, plus a choice of what comes over. The available items (monitoring, indexers, download clients and import

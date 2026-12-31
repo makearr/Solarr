@@ -31,12 +31,19 @@ const (
 	// ArrAppMylar and ArrAppKapowarr are comic managers: their series become comic works, nothing else is read.
 	ArrAppMylar    ArrApp = "mylar3"
 	ArrAppKapowarr ArrApp = "kapowarr"
+	// ArrAppComicarr is the comic manager whose monitoring can be written back.
+	ArrAppComicarr ArrApp = "comicarr"
 	// ArrAppProwlarr has no library: its active indexers and download clients are used from here.
 	ArrAppProwlarr ArrApp = "prowlarr"
 )
 
 // ComicManager says the app is one of the comic managers, which share one reading of what they hold and nothing of an *Arr's setup.
-func (a ArrApp) ComicManager() bool { return a == ArrAppMylar || a == ArrAppKapowarr }
+func (a ArrApp) ComicManager() bool {
+	return a == ArrAppMylar || a == ArrAppKapowarr || a == ArrAppComicarr
+}
+
+// ReadOnly says nothing is ever written to the app.
+func (a ArrApp) ReadOnly() bool { return a == ArrAppMylar || a == ArrAppKapowarr }
 
 // ErrSecretsUnavailable means Cache.EnableSecrets was never called -- an
 // *Arr instance's own API key can be neither sealed nor opened, refused
@@ -229,11 +236,11 @@ type ArrInstanceRequest struct {
 func validateArrInstance(request ArrInstanceRequest) config.Problems {
 	var problems config.Problems
 	switch request.App {
-	case ArrAppLidarr, ArrAppSonarr, ArrAppRadarr, ArrAppReadarr, ArrAppChaptarr, ArrAppWhisparr, ArrAppProwlarr, ArrAppMylar, ArrAppKapowarr:
+	case ArrAppLidarr, ArrAppSonarr, ArrAppRadarr, ArrAppReadarr, ArrAppChaptarr, ArrAppWhisparr, ArrAppProwlarr, ArrAppMylar, ArrAppKapowarr, ArrAppComicarr:
 	default:
 		problems = append(problems, config.Problem{
 			Path: "app", Value: string(request.App),
-			Expectation: "one of lidarr, sonarr, radarr, readarr, chaptarr, whisparr, mylar3, kapowarr",
+			Expectation: "one of lidarr, sonarr, radarr, readarr, chaptarr, whisparr, mylar3, kapowarr, comicarr",
 		})
 	}
 	if strings.TrimSpace(request.Name) == "" {

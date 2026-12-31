@@ -43,12 +43,16 @@ func (s *scriptedArr) RoundTrip(request *http.Request) (*http.Response, error) {
 func (s *scriptedArr) joined() string { return strings.Join(s.writes, "\n") }
 
 func lidarrOver(transport http.RoundTripper) arrimport.LidarrClient {
+	return lidarrKeyed(transport, "key")
+}
+
+func lidarrKeyed(transport http.RoundTripper, key string) arrimport.LidarrClient {
 	fake := clock.NewFakeAtEpoch()
 	limiter := httpx.NewLimiter(fake, httpx.Config{Defaults: httpx.Limits{}}, httpx.NoJitter)
 	breaker := httpx.NewBreaker(fake, httpx.BreakerConfig{FailureThreshold: 100, Cooldown: time.Minute})
 	return arrimport.NewLidarrClient(httpx.NewClient(fake, httpx.NewGuard(nil, nil, nil), limiter, breaker, httpx.ClientConfig{
 		Provider: "companion-test", UserAgent: "test", Transport: transport,
-	}), "http://arr.local", "key")
+	}), "http://arr.local", key)
 }
 
 var musicShelf = map[string]string{

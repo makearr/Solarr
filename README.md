@@ -105,7 +105,7 @@ The full list: [documentation/features](documentation/features/README.md).
 | [**Hunting and downloads**](documentation/features/hunting.md) | A planner searches within an hourly budget, plus RSS sync and upgrade hunting. Prowlarr, Newznab/Torznab or the built-in indexer catalogue; SABnzbd, NZBGet, qBittorrent, Transmission, Deluge and more |
 | [**Quality**](documentation/features/quality.md) | Judged from the measured file. Upgrades must strictly win, ties keep yours, fakes are blocked by their exact bytes |
 | [**Files, folders and storage**](documentation/features/storage.md) | \*Arr-style naming with rename previews, many disks per library, one-button disk drain, recycle bin, duplicates merged into one copy |
-| [**Moving from an Arr stack**](documentation/features/arr-migration.md) | Imports Lidarr, Sonarr, Radarr, Readarr, Chaptarr, Whisparr and Kapowarr; syncs indexers from Prowlarr; preview and mapping, no renames on adoption |
+| [**Moving from an Arr stack**](documentation/features/arr-migration.md) | Imports Lidarr, Sonarr, Radarr, Readarr, Chaptarr, Whisparr, Kapowarr and Comicarr; syncs indexers from Prowlarr; preview and mapping, no renames on adoption |
 
 ### Advanced: for when you are hooked
 

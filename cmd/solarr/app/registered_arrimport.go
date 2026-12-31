@@ -58,6 +58,7 @@ func (p *process) arrImporters() map[settings.ArrApp]arrmap.Importer {
 		},
 		settings.ArrAppKapowarr: comic.ManagerImport{App: settings.ArrAppKapowarr, Adding: p.comicCatalog(), Monitors: monitors},
 		settings.ArrAppMylar:    comic.ManagerImport{App: settings.ArrAppMylar, Adding: p.comicCatalog(), Monitors: monitors},
+		settings.ArrAppComicarr: comic.ManagerImport{App: settings.ArrAppComicarr, Adding: p.comicCatalog(), Monitors: monitors},
 	}
 }
 

@@ -171,4 +171,5 @@ const (
 	LinkScene     = "scene"
 	LinkPerformer = "performer"
 	LinkStudio    = "studio"
+	LinkIssue     = "issue"
 )

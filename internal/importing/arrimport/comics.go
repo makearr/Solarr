@@ -22,6 +22,9 @@ type ComicSeries struct {
 	HasFiles   bool
 	Folder     string
 	RootFolder string
+	// Manga and MangaDex are what Comicarr alone says of a series.
+	Manga    bool
+	MangaDex string
 }
 
 // KapowarrClient is the REST client for one Kapowarr instance: GET only, the key as the api_key query parameter.

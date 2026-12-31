@@ -13819,7 +13819,7 @@ export interface components {
          * @description Which *Arr application a connection talks to (ADR-52). Only lidarr has a real sync this pass (music exists); the other four can be connected for when their own stage ships. prowlarr has no library: its active indexers and download clients are used from it.
          * @enum {string}
          */
-        ArrApp: "lidarr" | "sonarr" | "radarr" | "readarr" | "chaptarr" | "whisparr" | "prowlarr" | "mylar3" | "kapowarr";
+        ArrApp: "lidarr" | "sonarr" | "radarr" | "readarr" | "chaptarr" | "whisparr" | "prowlarr" | "mylar3" | "kapowarr" | "comicarr";
         /** @description A credential, shown without ever exposing it (section 13.1). The raw value exists only between the database and the one outbound request that needs it. */
         SecretMask: {
             has_value: boolean;
@@ -13930,7 +13930,7 @@ export interface components {
         };
         DiscoveredService: {
             /** @enum {string} */
-            kind: "lidarr" | "sonarr" | "radarr" | "readarr" | "chaptarr" | "whisparr" | "prowlarr" | "sabnzbd" | "qbittorrent";
+            kind: "lidarr" | "sonarr" | "radarr" | "readarr" | "chaptarr" | "whisparr" | "prowlarr" | "comicarr" | "sabnzbd" | "qbittorrent";
             host: string;
             port: number;
             base_url: string;

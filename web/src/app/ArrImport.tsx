@@ -1,3 +1,4 @@
+import { SignInFields, signsIn } from "./AppSecret";
 import { useState } from "react";
 import { PageHeader } from "@/ui/PageHeader";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,7 +29,7 @@ function librariesOfApp(app: ArrApp, mediaType: string): boolean {
   return own === undefined || own === mediaType || ((app === "readarr" || app === "chaptarr") && mediaType === "audiobook");
 }
 
-const APPS: readonly ArrApp[] = ["lidarr", "prowlarr", "sonarr", "radarr", "readarr", "chaptarr", "whisparr", "kapowarr", "mylar3"];
+const APPS: readonly ArrApp[] = ["lidarr", "prowlarr", "sonarr", "radarr", "readarr", "chaptarr", "whisparr", "kapowarr", "mylar3", "comicarr"];
 
 /** The *Arr connections (ADR-52): each imports over the app's own REST API, matching items by their provider ids. */
 export function ArrImport() {
@@ -256,10 +257,14 @@ function EditInstance({ instance, onDone }: { instance: ArrInstance; onDone: () 
         {t("indexers.baseUrl")}
         <input className={inputStyle} value={baseUrl} autoComplete="off" onChange={(event) => setBaseUrl(event.target.value)} />
       </label>
-      <label className="flex min-w-40 flex-col gap-1 text-xs text-ink-muted">
-        {t("arrImport.newApiKey")}
-        <input className={inputStyle} type="password" value={apiKey} placeholder={t("arrImport.unchanged")} autoComplete="off" onChange={(event) => setApiKey(event.target.value)} />
-      </label>
+      {signsIn(instance.app) ? (
+        <SignInFields onChange={setApiKey} className={inputStyle} labelClassName="flex min-w-40 flex-col gap-1 text-xs text-ink-muted" />
+      ) : (
+        <label className="flex min-w-40 flex-col gap-1 text-xs text-ink-muted">
+          {t("arrImport.newApiKey")}
+          <input className={inputStyle} type="password" value={apiKey} placeholder={t("arrImport.unchanged")} autoComplete="off" onChange={(event) => setApiKey(event.target.value)} />
+        </label>
+      )}
       <label className={labelStyle}>
         {t("addDialog.library")}
         <select className={inputStyle} value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
@@ -358,7 +363,7 @@ function RunSummary({ run }: { run: ArrImportRun }) {
   }
   return (
     <div className="rounded-md bg-canvas px-2 py-1.5 text-xs text-ink-muted">
-      {run.state === "DONE" && (run.app === "sonarr" || run.app === "radarr" || run.app === "readarr" || run.app === "chaptarr" || run.app === "whisparr" || run.app === "kapowarr" || run.app === "mylar3") ? (
+      {run.state === "DONE" && (run.app === "sonarr" || run.app === "radarr" || run.app === "readarr" || run.app === "chaptarr" || run.app === "whisparr" || run.app === "kapowarr" || run.app === "mylar3" || run.app === "comicarr") ? (
         <>
           {t("arrImport.added", { count: run.artists_created, what: t(`arrImport.added.${run.app}`), matched: run.artists_matched })}
           {run.items_parked > 0 ? t("arrImport.notHere", { items_parked: run.items_parked }) : ""}
@@ -486,6 +491,8 @@ function AddInstance({
           setApp(event.target.value as ArrApp);
           // The library chosen for the other app is not offered for this one.
           setCategoryId("");
+          // A key typed for one app is not another's.
+          setApiKey("");
         }}>
           {APPS.map((value) => (
             <option key={value} value={value}>
@@ -514,16 +521,14 @@ function AddInstance({
           onChange={(event) => setBaseUrl(event.target.value)}
         />
       </label>
-      <label className="flex min-w-40 flex-col gap-1 text-xs text-ink-muted">
-        {t("setup.connect.key")}
-        <input
-          className={inputStyle}
-          type="password"
-          value={apiKey}
-          autoComplete="off"
-          onChange={(event) => setApiKey(event.target.value)}
-        />
-      </label>
+      {signsIn(app) ? (
+        <SignInFields onChange={setApiKey} className={inputStyle} labelClassName="flex min-w-40 flex-col gap-1 text-xs text-ink-muted" />
+      ) : (
+        <label className="flex min-w-40 flex-col gap-1 text-xs text-ink-muted">
+          {t("setup.connect.key")}
+          <input className={inputStyle} type="password" value={apiKey} autoComplete="off" onChange={(event) => setApiKey(event.target.value)} />
+        </label>
+      )}
       <label className={labelStyle}>
         {t("addDialog.library")}
         <select className={inputStyle} value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>

@@ -1061,3 +1061,34 @@ func albumState(required sql.NullInt64, present int64) string {
 		return "PARTIAL"
 	}
 }
+
+// PartMonitored says whether a part is monitored; known is false once the part is gone.
+func (d Desired) PartMonitored(ctx context.Context, partID int64) (monitored, known bool, err error) {
+	part, err := librarydb.New(d.store.Read()).GetWorkPart(ctx, partID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, fmt.Errorf("library: part %d: %w", partID, err)
+	}
+	return part.Monitored == 1, true, nil
+}
+
+// MonitoredPart is a part and whether it is wanted.
+type MonitoredPart struct {
+	ID        int64
+	Monitored bool
+}
+
+// PartsByRef answers a work's parts by their media ref.
+func (d Desired) PartsByRef(ctx context.Context, workID int64) (map[string]MonitoredPart, error) {
+	rows, err := librarydb.New(d.store.Read()).ListWorkParts(ctx, workID)
+	if err != nil {
+		return nil, fmt.Errorf("library: parts of work %d: %w", workID, err)
+	}
+	parts := make(map[string]MonitoredPart, len(rows))
+	for _, row := range rows {
+		parts[row.MediaRef] = MonitoredPart{ID: row.ID, Monitored: row.Monitored == 1}
+	}
+	return parts, nil
+}

@@ -30,6 +30,7 @@ const APP_WORDS: Partial<Record<ArrInstance["app"], { mediaType: string; also?: 
   whisparr: { mediaType: "adult", monitored: "arrSyncOptions.monitored.whisparr", path: "/porn" },
   kapowarr: { mediaType: "comic", monitored: "arrSyncOptions.monitored.kapowarr", path: "/comics" },
   mylar3: { mediaType: "comic", monitored: "arrSyncOptions.monitored.mylar3", path: "/comics" },
+  comicarr: { mediaType: "comic", monitored: "arrSyncOptions.monitored.comicarr", path: "/comics" },
 };
 
 /** What one *Arr import brings in (asked 2026-09-30): its library's folders, monitored and unmonitored
@@ -47,7 +48,7 @@ export function ArrSyncOptions({
 }) {
   const libraryLabel = useLibraryLabel();
   const words = APP_WORDS[instance.app] ?? APP_WORDS.lidarr!;
-  const comicManager = instance.app === "kapowarr" || instance.app === "mylar3";
+  const comicManager = instance.app === "kapowarr" || instance.app === "mylar3" || instance.app === "comicarr";
   const [monitoringOnly, setMonitoringOnly] = useState(false);
   const [indexers, setIndexers] = useState(true);
   const [downloadClients, setDownloadClients] = useState(true);

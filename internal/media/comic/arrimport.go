@@ -11,7 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/media"
 )
 
-// ManagerImport adds the series of a comic manager (Kapowarr or Mylar3, whichever App names), four at once, each by its
+// ManagerImport adds the series of a comic manager (Kapowarr, Mylar3 or Comicarr, whichever App names), four at once, each by its
 // ComicVine volume id. A series Solarr already holds is matched and left as it is. Series count in the run's first-kind
 // tally; a monitoring-only run sets the flags of what is held.
 type ManagerImport struct {
@@ -21,20 +21,44 @@ type ManagerImport struct {
 }
 
 func (m ManagerImport) list(ctx context.Context, client arrimport.LidarrClient) ([]arrimport.ComicSeries, error) {
-	if m.App == settings.ArrAppKapowarr {
+	switch m.App {
+	case settings.ArrAppKapowarr:
 		return client.Kapowarr().Volumes(ctx)
+	case settings.ArrAppComicarr:
+		return client.Comicarr().Series(ctx)
 	}
 	return client.Mylar().Comics(ctx)
 }
 
 func (m ManagerImport) connect(ctx context.Context, client arrimport.LidarrClient) error {
 	var err error
-	if m.App == settings.ArrAppKapowarr {
+	switch m.App {
+	case settings.ArrAppKapowarr:
 		_, err = client.Kapowarr().SystemStatus(ctx)
-	} else {
+	case settings.ArrAppComicarr:
+		_, err = client.Comicarr().SystemStatus(ctx)
+	default:
 		_, err = client.Mylar().SystemStatus(ctx)
 	}
 	return err
+}
+
+// identity is the id a series is known by: ComicVine's volume, else the MangaDex one.
+func identity(series arrimport.ComicSeries) (provider, id string) {
+	if series.ComicVine != "" {
+		return ProviderComicVine, series.ComicVine
+	}
+	if series.MangaDex != "" {
+		return ProviderMangaDex, series.MangaDex
+	}
+	return ProviderComicVine, ""
+}
+
+// link remembers which series here an app's own is, for sending monitoring back.
+func (m ManagerImport) link(ctx context.Context, run arrmap.Run, sourceID string, workID int64) {
+	if run.LinkNamed != nil {
+		run.LinkNamed(ctx, arrmap.LinkSeries, sourceID, "work", workID)
+	}
 }
 
 // Import walks the manager's series.
@@ -52,10 +76,14 @@ func (m ManagerImport) Import(ctx context.Context, run arrmap.Run) (library.ArrI
 		},
 		Workers: 4,
 		Monitor: func(ctx context.Context, categoryID int64, series arrimport.ComicSeries) (library.ArrImportCounts, error) {
-			if series.ComicVine == "" {
+			provider, id := identity(series)
+			if id == "" {
 				return library.ArrImportCounts{}, nil
 			}
-			_, held, err := m.Monitors.Work(ctx, categoryID, MediaType, ProviderComicVine, series.ComicVine, series.Monitored)
+			workID, held, err := m.Monitors.Work(ctx, categoryID, MediaType, provider, id, series.Monitored)
+			if held && err == nil {
+				m.link(ctx, run, series.ID, workID)
+			}
 			return arrmap.Found(held, err)
 		},
 		Sync: func(ctx context.Context, categoryID int64, series arrimport.ComicSeries) (library.ArrImportCounts, error) {
@@ -65,12 +93,13 @@ func (m ManagerImport) Import(ctx context.Context, run arrmap.Run) (library.ArrI
 }
 
 func (m ManagerImport) syncSeries(ctx context.Context, run arrmap.Run, categoryID int64, series arrimport.ComicSeries) (bool, error) {
-	if series.ComicVine == "" {
+	provider, id := identity(series)
+	if id == "" {
 		return false, errors.New("no ComicVine id")
 	}
 	result, err := m.Adding.AddWork(ctx, media.AddRequest{
-		CategoryID: categoryID, Kind: AddKindSeries, Provider: ProviderComicVine, ExternalID: series.ComicVine, Monitored: series.Monitored,
-		Fallback: &media.Fallback{Title: series.Title, Year: series.Year, ExternalIDs: map[string]string{ProviderComicVine: series.ComicVine}},
+		CategoryID: categoryID, Kind: AddKindSeries, Provider: provider, ExternalID: id, Monitored: series.Monitored,
+		Fallback: &media.Fallback{Title: series.Title, Year: series.Year, ExternalIDs: map[string]string{provider: id}},
 	})
 	if err != nil {
 		return false, err
@@ -81,6 +110,7 @@ func (m ManagerImport) syncSeries(ctx context.Context, run arrmap.Run, categoryI
 	}); err != nil {
 		return false, err
 	}
+	m.link(ctx, run, series.ID, workID)
 	return result.Created, nil
 }
 
@@ -93,9 +123,8 @@ func (m ManagerImport) Preview(ctx context.Context, client arrimport.LidarrClien
 	source := arrmap.PreviewSource{ItemKind: "series", MediaType: MediaType}
 	seen := map[string]bool{}
 	for _, one := range series {
-		source.Items = append(source.Items, arrmap.PreviewItem{
-			RootFolder: one.RootFolder, Monitored: one.Monitored, Provider: ProviderComicVine, ExternalID: one.ComicVine,
-		})
+		provider, id := identity(one)
+		source.Items = append(source.Items, arrmap.PreviewItem{RootFolder: one.RootFolder, Monitored: one.Monitored, Provider: provider, ExternalID: id})
 		if one.RootFolder != "" && !seen[one.RootFolder] {
 			seen[one.RootFolder] = true
 			source.Roots = append(source.Roots, one.RootFolder)

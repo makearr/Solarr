@@ -38,6 +38,8 @@ func (a ArrSync) TestConnection(ctx context.Context, app settings.ArrApp, baseUR
 		status, err = client.Whisparr().SystemStatus(ctx)
 	case settings.ArrAppKapowarr:
 		status, err = client.Kapowarr().SystemStatus(ctx)
+	case settings.ArrAppComicarr:
+		status, err = client.Comicarr().SystemStatus(ctx)
 	case settings.ArrAppMylar:
 		status, err = client.Mylar().SystemStatus(ctx)
 	default:
@@ -119,7 +121,7 @@ func qbittorrentVersion(status int, body []byte) (string, bool) {
 // discoveryTargets are the apps the setup assistant looks for, on the ports their own images use.
 var discoveryTargets = []discoveryTarget{
 	{"lidarr", 8686, "/ping", arrPing}, {"sonarr", 8989, "/ping", arrPing}, {"radarr", 7878, "/ping", arrPing},
-	{"readarr", 8787, "/ping", arrPing}, {"whisparr", 6969, "/ping", arrPing}, {"chaptarr", 8789, "/ping", arrPing}, {"prowlarr", 9696, "/ping", arrPing},
+	{"readarr", 8787, "/ping", arrPing}, {"whisparr", 6969, "/ping", arrPing}, {"chaptarr", 8789, "/ping", arrPing}, {"comicarr", 8090, "/api/health", arrPing}, {"prowlarr", 9696, "/ping", arrPing},
 	{"sabnzbd", 8080, "/api?mode=version&output=json", sabnzbdVersion},
 	{"qbittorrent", 8080, "/api/v2/app/webapiVersion", qbittorrentVersion},
 }
