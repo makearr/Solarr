@@ -268,3 +268,45 @@ func TestLearned_AliasSuggestion(t *testing.T) {
 		t.Fatalf("undone: %d aliases, %v", aliases(), err)
 	}
 }
+
+// A rescan that reads a file as another series leaves it where it is and lists both titles.
+func TestPhysical_HoldSwitched(t *testing.T) {
+	opened, _ := newLibrary(t)
+	ctx := context.Background()
+	for _, statement := range []string{
+		`INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (1, 'tv', 'Harbour Lights', 'h', 0, 0)`,
+		`INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (2, 'tv', 'Paper Moth', 'p', 0, 0)`,
+		`INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (3, 'tv', 'Unsorted', 'u', 0, 0)`,
+		`INSERT INTO work_external_id (provider, external_id, work_id, first_seen_at) VALUES ('local:series', 'u', 3, 0)`,
+		`INSERT INTO media_object (id, size_bytes, quick_hash, first_seen_at) VALUES (1, 1, 'q', 0)`,
+		`INSERT INTO media_object (id, size_bytes, quick_hash, first_seen_at) VALUES (2, 1, 'r', 0)`,
+		`INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (1, 1, 0)`,
+		`INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (3, 2, 0)`,
+	} {
+		if _, err := opened.WriteDB().ExecContext(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	held := func(placing library.Placing) bool {
+		t.Helper()
+		got, err := library.NewPhysical(opened).HoldSwitched(ctx, 1000, 4, []library.Placing{placing})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got[placing.MediaObjectID]
+	}
+	if held(library.Placing{MediaObjectID: 1, WorkID: 1}) || held(library.Placing{MediaObjectID: 1, Title: "The Harbour Lights"}) {
+		t.Error("the same series is held")
+	}
+	if held(library.Placing{MediaObjectID: 2, WorkID: 2}) {
+		t.Error("a file of an unverified placeholder is held")
+	}
+	if !held(library.Placing{MediaObjectID: 1, WorkID: 2, Title: "Paper Moth"}) {
+		t.Fatal("another series is not held")
+	}
+	found, err := library.NewFindings(opened, clock.NewFake(time.Unix(1000, 0))).List(ctx,
+		library.FindingFilter{State: findings.Open, Checks: []findings.Key{findings.WorkSwitched}, RootFolderIDs: []int64{4}}, 0, 10)
+	if err != nil || len(found) != 1 || found[0].WorkID != 1 {
+		t.Fatalf("findings = %+v, %v", found, err)
+	}
+}

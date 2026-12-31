@@ -41,6 +41,9 @@ func TestEvaluateWork(t *testing.T) {
 	if got := failing(WorkFacts{Year: 2040, CurrentYear: 2026}); len(got) != 1 {
 		t.Errorf("a year beyond anything announced = %v", got)
 	}
+	if got := failing(WorkFacts{CurrentYear: 2026, Parted: true, BadDate: "0001-01-01", ListedMs: 6_000_000, MeasuredMs: 100}); len(got) != 1 {
+		t.Errorf("an issue dated before print, its length not judged = %v", got)
+	}
 	if got := EvaluateWork(WorkFacts{CurrentYear: 2026, ListedMs: 120_000, MeasuredMs: 10_000}); got != nil {
 		t.Errorf("unknown year and a short work are judged: %v", got)
 	}

@@ -1731,6 +1731,7 @@ const catalogue = {
   "finding.cover_missing.label": "No cover",
   "finding.metadata_gaps.label": "Details missing",
   "finding.title_changed.label": "Now reads as another title",
+  "finding.work_switched.label": "A rescan read the file as another title; it was left where it is",
   "finding.parts_lost.label": "Many episodes gone from the source",
   "finding.runtime_implausible.label": "Length does not fit",
   "finding.date_impossible.label": "Impossible date",

@@ -80,3 +80,10 @@ is fixed by filling, logged under the finding's batch, and its undo puts exactly
 A refresh fix only asks: the finding stays open, shows when it was asked (`finding.asked_at`) and closes when a check
 passes. A run over a filter ("Fix all safe") leaves an album asked about in the last 30 days alone; findings chosen by
 hand are always asked. The run report counts these as "asked again", never as fixed.
+
+`work_switched`: a scan reads a file again when it changed, moved or came back. Where that reading names another title
+than the one the file is on (not by id, not by folded title; an unverified placeholder counts as none), the file is not
+attached to it and the finding names both (`Physical.HoldSwitched`, asked by the shared scan consumer and comic's).
+Keep it with Dismiss; to move it, use Fix a wrong match on the work. An album whose files name several albums or album
+artists is `tags_disagree`, and a file carrying another release group's id `tags_other_album`.
+

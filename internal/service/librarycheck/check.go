@@ -233,14 +233,14 @@ func (e *Engine) evaluateWorks(ctx context.Context, progress func(int)) error {
 	year := int64(e.Clock.Now().Year())
 	var afterID int64
 	for {
-		works, err := e.Findings.Works(ctx, afterID, chunk)
+		works, err := e.Findings.Works(ctx, afterID, int(year), chunk)
 		if err != nil {
 			return err
 		}
 		var observations []findings.Observation
 		for _, work := range works {
 			for _, verdict := range findings.EvaluateWork(findings.WorkFacts{
-				Year: work.Year, CurrentYear: year, ListedMs: work.ListedMs, MeasuredMs: work.MeasuredMs,
+				Year: work.Year, CurrentYear: year, ListedMs: work.ListedMs, MeasuredMs: work.MeasuredMs, Parted: work.Parted, BadDate: work.BadDate,
 			}) {
 				observations = append(observations, findings.Observation{
 					Check: verdict.Check, Kind: findings.SubjectWork, SubjectID: work.WorkID, RootFolderID: work.RootFolderID,

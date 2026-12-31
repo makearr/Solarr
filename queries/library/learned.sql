@@ -43,6 +43,15 @@ UPDATE learned_rule SET applied_count = applied_count + 1, applied_at = sqlc.arg
 -- name: CountWorkParts :one
 SELECT CAST(COUNT(*) AS INTEGER) FROM (SELECT 1 FROM work_part WHERE work_id = ? LIMIT 2);
 
+-- The works a file is on that a person or a source named: an unverified placeholder is no decision to defend.
+-- name: AnomalyFileWorks :many
+SELECT w.id, w.canonical_title,
+       EXISTS (SELECT 1 FROM work_external_id x WHERE x.work_id = w.id AND x.provider = sqlc.arg('provider') AND x.external_id = sqlc.arg('external_id')) AS named
+FROM work_file wf JOIN work w ON w.id = wf.work_id
+WHERE wf.media_object_id = sqlc.arg('media_object_id')
+  AND NOT EXISTS (SELECT 1 FROM work_external_id l WHERE l.work_id = w.id AND l.provider >= 'local:' AND l.provider < 'local;')
+ORDER BY w.id;
+
 -- The one credited first: the artist or author a correction's other name belongs to.
 -- name: LearnedMaker :one
 SELECT p.id, p.name FROM work w JOIN person p ON p.id = w.lead_person_id WHERE w.id = ?;
@@ -89,15 +98,18 @@ WHERE w.id IN (SELECT value FROM json_each(sqlc.arg('works'))) AND o.id IN (SELE
 SELECT lp.root_folder_id FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id
 WHERE wf.work_id = ? ORDER BY lp.root_folder_id LIMIT 1;
 
--- The works of one file or folder whose year or length can be judged; a work made of parts is judged by none.
+-- The works with files whose year, part dates or length can be judged.
 -- name: AnomalyWorks :many
 SELECT w.id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year,
        CAST(COALESCE(w.runtime_ms, 0) AS INTEGER) AS runtime_ms,
        CAST(COALESCE(MAX(o.duration_ms), 0) AS INTEGER) AS duration_ms,
-       CAST(MIN(lp.root_folder_id) AS INTEGER) AS root_folder_id
+       CAST(MIN(lp.root_folder_id) AS INTEGER) AS root_folder_id,
+       CAST(EXISTS (SELECT 1 FROM work_part p WHERE p.work_id = w.id) AS INTEGER) AS parted,
+       CAST(COALESCE((SELECT MIN(p.date) FROM work_part p WHERE p.work_id = w.id AND p.date <> ''
+                      AND (p.date < sqlc.arg('earliest') OR p.date >= sqlc.arg('latest'))), '') AS TEXT) AS bad_date
 FROM work w
 JOIN work_file wf ON wf.work_id = w.id
 JOIN media_object o ON o.id = wf.media_object_id
 JOIN library_path lp ON lp.media_object_id = o.id AND lp.missing_since IS NULL
-WHERE w.id > sqlc.arg('after') AND NOT EXISTS (SELECT 1 FROM work_part p WHERE p.work_id = w.id)
+WHERE w.id > sqlc.arg('after')
 GROUP BY w.id ORDER BY w.id LIMIT sqlc.arg('page');

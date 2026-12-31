@@ -141,6 +141,12 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 		if series == works.Excluded {
 			continue
 		}
+		if series > 0 {
+			var err error
+			if group, err = c.withoutSwitched(ctx, now, root.ID, series, match.Title, group); err != nil {
+				return fmt.Errorf("comic: %w", err)
+			}
+		}
 		if match.External != nil && match.External.Local() {
 			if err := c.holdUnverified(ctx, root, categoryID, now, group, match); err != nil {
 				return fmt.Errorf("comic: %w", err)
@@ -376,4 +382,19 @@ func wholeNumbers(keys []library.PartKey) []int {
 		}
 	}
 	return numbers
+}
+
+// withoutSwitched is the group without the files a rescan reads as another series than the one they are on.
+func (c Consumer) withoutSwitched(ctx context.Context, now time.Time, rootFolderID, series int64, title string, group []observedFile) ([]observedFile, error) {
+	var placings []library.Placing
+	for _, file := range group {
+		if !file.registered.Created {
+			placings = append(placings, library.Placing{MediaObjectID: file.registered.MediaObjectID, WorkID: series, Title: title, RelPath: file.File.RelPath})
+		}
+	}
+	held, err := c.config.Physical.HoldSwitched(ctx, now.Unix(), rootFolderID, placings)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(slices.Clone(group), func(file observedFile) bool { return held[file.registered.MediaObjectID] }), nil
 }

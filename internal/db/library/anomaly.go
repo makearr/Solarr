@@ -5,9 +5,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 
+	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/identify/findings"
+	"github.com/makearr/Solarr/internal/identify/titlekey"
 )
 
 // lostListed is how many lost parts a finding names.
@@ -79,11 +82,18 @@ func acceptedLoss(ctx context.Context, queries *librarydb.Queries, workID int64)
 type WorkSubject struct {
 	WorkID, RootFolderID, Year, ListedMs, MeasuredMs int64
 	Title                                            string
+	// Parted is a work made of episodes or issues, whose own length is none of a file's; BadDate is one of their dates
+	// that cannot be.
+	Parted  bool
+	BadDate string
 }
 
 // Works pages through the works the sweep judges, by id.
-func (f Findings) Works(ctx context.Context, afterID int64, limit int) ([]WorkSubject, error) {
-	rows, err := librarydb.New(f.store.Read()).AnomalyWorks(ctx, librarydb.AnomalyWorksParams{After: afterID, Page: int64(limit)})
+func (f Findings) Works(ctx context.Context, afterID int64, currentYear, limit int) ([]WorkSubject, error) {
+	rows, err := librarydb.New(f.store.Read()).AnomalyWorks(ctx, librarydb.AnomalyWorksParams{
+		After: afterID, Page: int64(limit), Earliest: sql.NullString{String: strconv.Itoa(findings.EarliestYear), Valid: true},
+		Latest: sql.NullString{String: strconv.Itoa(currentYear + findings.Announced + 1), Valid: true},
+	})
 	if err != nil {
 		return nil, fmt.Errorf("library: list works to judge: %w", err)
 	}
@@ -91,8 +101,66 @@ func (f Findings) Works(ctx context.Context, afterID int64, limit int) ([]WorkSu
 	for index, row := range rows {
 		out[index] = WorkSubject{
 			WorkID: row.ID, RootFolderID: row.RootFolderID, Year: row.Year, ListedMs: row.RuntimeMs, MeasuredMs: row.DurationMs,
-			Title: row.CanonicalTitle,
+			Title: row.CanonicalTitle, Parted: row.Parted != 0, BadDate: row.BadDate,
 		}
 	}
 	return out, nil
+}
+
+// Placing is one file a scan is about to put on a work: the library's own by WorkID, or a source's by its id.
+type Placing struct {
+	MediaObjectID, WorkID int64
+	Provider, ExternalID  string
+	Title, RelPath        string
+}
+
+// HoldSwitched finds the files a scan would move to another title than the one they are on, and keeps them where they
+// are: the answer is those, each listed for a person with both titles.
+func (p Physical) HoldSwitched(ctx context.Context, now, rootFolderID int64, placings []Placing) (map[int64]bool, error) {
+	held := map[int64]bool{}
+	var observations []findings.Observation
+	queries := librarydb.New(p.store.Read())
+	for _, placing := range placings {
+		on, err := queries.AnomalyFileWorks(ctx, librarydb.AnomalyFileWorksParams{
+			MediaObjectID: placing.MediaObjectID, Provider: placing.Provider, ExternalID: placing.ExternalID,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("library: works of file %d: %w", placing.MediaObjectID, err)
+		}
+		if len(on) == 0 {
+			continue
+		}
+		// The same title under another source's id is the same work.
+		title := titlekey.Fold(placing.Title, titlekey.WordsNoArticle)
+		switched := title != "" || placing.WorkID > 0
+		for _, work := range on {
+			if work.ID == placing.WorkID || work.Named || title != "" && titlekey.Fold(work.CanonicalTitle, titlekey.WordsNoArticle) == title {
+				switched = false
+			}
+		}
+		if switched {
+			held[placing.MediaObjectID] = true
+		}
+		observations = append(observations, findings.Observation{
+			Check: findings.WorkSwitched, Kind: findings.SubjectFile, SubjectID: placing.MediaObjectID, RootFolderID: rootFolderID,
+			WorkID: on[0].ID, Label: placing.RelPath, Failing: switched,
+			Evidence: []findings.Fact{{Key: "old", Value: on[0].CanonicalTitle}, {Key: "new", Value: placing.Title}},
+		})
+	}
+	if len(observations) == 0 {
+		return held, nil
+	}
+	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		for _, one := range observations {
+			if err := recordOne(ctx, queries, one, now); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: record switched files: %w", err)
+	}
+	return held, nil
 }

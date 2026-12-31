@@ -348,6 +348,34 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	return nil
 }
 
+// holdSwitched leaves a file on the title it is on when a rescan reads it as another one: a person decides.
+func (c Consumer) holdSwitched(
+	ctx context.Context, now time.Time, root settings.RootFolder, readable []scan.Observed, matches []scanMatch, kinds []fileKind,
+	registered []library.RegisteredFile,
+) error {
+	var placings []library.Placing
+	for i, kind := range kinds {
+		if registered[i].Created || kind != fileExisting && kind != fileEnsured {
+			continue
+		}
+		placing := library.Placing{MediaObjectID: registered[i].MediaObjectID, WorkID: max(matches[i].WorkID, 0), RelPath: readable[i].File.RelPath}
+		if work := matches[i].Work; work != nil {
+			placing.Provider, placing.ExternalID, placing.Title = work.External.Provider, work.External.ExternalID, work.Work.CanonicalTitle
+		}
+		placings = append(placings, placing)
+	}
+	held, err := c.config.Physical.HoldSwitched(ctx, now.Unix(), root.ID, placings)
+	if err != nil {
+		return err
+	}
+	for i := range kinds {
+		if held[registered[i].MediaObjectID] {
+			kinds[i] = fileExcluded
+		}
+	}
+	return nil
+}
+
 // roundCounts is what one round recorded, for the log.
 type roundCounts struct{ attached, ensured, queued int }
 
@@ -406,6 +434,9 @@ func (c Consumer) recordRound(
 		workOf[i] = max(match.WorkID, 0)
 	}
 	if err := c.recordAttempts(ctx, now, matches, kinds, registered); err != nil {
+		return counts, fmt.Errorf("%s: %w", c.config.MediaType, err)
+	}
+	if err := c.holdSwitched(ctx, now, root, readable, matches, kinds, registered); err != nil {
 		return counts, fmt.Errorf("%s: %w", c.config.MediaType, err)
 	}
 	created, err := c.ensure(ctx, root, matches, kinds, registered, workOf)

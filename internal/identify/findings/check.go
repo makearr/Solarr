@@ -28,7 +28,9 @@ const (
 	CoverMissing           Key = "cover_missing"
 	MetadataGaps           Key = "metadata_gaps"
 	// TitleChanged and PartsLost are changes a refresh holds until a person accepts them.
-	TitleChanged       Key = "title_changed"
+	TitleChanged Key = "title_changed"
+	// WorkSwitched is a file a rescan reads as another title than the one it is on; it stays where it is.
+	WorkSwitched       Key = "work_switched"
 	PartsLost          Key = "parts_lost"
 	RuntimeImplausible Key = "runtime_implausible"
 	DateImpossible     Key = "date_impossible"
@@ -94,6 +96,7 @@ var checks = []Check{
 	{MetadataGaps, Albums, Safe, Refetch},
 	{TitleChanged, Albums, Destructive, Accept},
 	{PartsLost, Albums, Destructive, Accept},
+	{WorkSwitched, Albums, Review, NoAction},
 	{RuntimeImplausible, Albums, Review, NoAction},
 	{DateImpossible, Albums, Review, NoAction},
 }

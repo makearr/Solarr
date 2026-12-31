@@ -33,8 +33,8 @@ func Renamed(oldTitle string, oldYear int64, newTitle string, newNames []string,
 
 // The first year of film, and how far ahead a work is announced.
 const (
-	earliestYear = 1870
-	announced    = 10
+	EarliestYear = 1870
+	Announced    = 10
 	// A file under half or over twice its listed length is another cut at the least; short works vary more.
 	runtimeLeast, runtimeMost = 0.5, 2.0
 	shortestJudged            = 10 * 60 * 1000
@@ -44,16 +44,23 @@ const (
 type WorkFacts struct {
 	Year, CurrentYear    int64
 	ListedMs, MeasuredMs int64
+	// Parted is a work of episodes or issues, and BadDate one of their dates outside those years.
+	Parted  bool
+	BadDate string
 }
 
 // EvaluateWork answers the checks that can tell.
 func EvaluateWork(work WorkFacts) []Verdict {
 	var out []Verdict
-	if work.Year != 0 {
-		out = append(out, Verdict{Check: DateImpossible, Failing: work.Year < earliestYear || work.Year > work.CurrentYear+announced,
-			Evidence: []Fact{{"year", strconv.FormatInt(work.Year, 10)}}})
+	if work.Year != 0 || work.Parted {
+		bad := work.Year != 0 && (work.Year < EarliestYear || work.Year > work.CurrentYear+Announced)
+		evidence := []Fact{{"year", strconv.FormatInt(work.Year, 10)}}
+		if !bad && work.BadDate != "" {
+			evidence = []Fact{{"year", work.BadDate}}
+		}
+		out = append(out, Verdict{Check: DateImpossible, Failing: bad || work.BadDate != "", Evidence: evidence})
 	}
-	if work.ListedMs >= shortestJudged && work.MeasuredMs > 0 {
+	if !work.Parted && work.ListedMs >= shortestJudged && work.MeasuredMs > 0 {
 		share := float64(work.MeasuredMs) / float64(work.ListedMs)
 		out = append(out, Verdict{Check: RuntimeImplausible, Failing: share < runtimeLeast || share > runtimeMost,
 			Evidence: []Fact{{"measured", clockText(work.MeasuredMs)}, {"known", clockText(work.ListedMs)}}})
