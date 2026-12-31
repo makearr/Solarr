@@ -18406,7 +18406,7 @@ type ListLibraryLevelParams struct {
 	// Favorite Only what the caller hearted, at the Albums, Artists and Tracks levels. Other levels ignore it.
 	Favorite *bool `form:"favorite,omitempty" json:"favorite,omitempty"`
 
-	// Where A custom filter, a JSON array of conditions (field, op, value) that must all hold. Albums: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified (bool); status. Artists: name, country (text); albums_wanted, albums_complete (number); monitored (bool). Tracks: title, album, artist (text); year (number); monitored, has_file (bool). Other levels ignore it.
+	// Where A custom filter, a JSON array of conditions (field, op, value) that must all hold. Albums: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified (bool); status. Artists: name, country (text); albums_wanted, albums_complete, size_mb (number); monitored (bool); path (text). Tracks: title, album, artist (text); year (number); monitored, has_file (bool). Other levels ignore it.
 	Where *string `form:"where,omitempty" json:"where,omitempty"`
 
 	// Q Tracks only, for now -- the tracks whose title, album or artist contains it, any case.
@@ -18726,7 +18726,7 @@ type ListPeopleParams struct {
 	// Role Comma-separated credit roles, as the media types declare them; any when absent.
 	Role *string `form:"role,omitempty" json:"role,omitempty"`
 
-	// Where A custom filter, a JSON array of conditions (field, op, value) that must all hold. Fields: name, country, gender, nationality, measurements, hair_colour, ethnicity, tattoos and piercings (text), height and weight (number), status (active, inactive, deceased), monitored and photo (bool), works, wanted and complete (number), role (one of the roles).
+	// Where A custom filter, a JSON array of conditions (field, op, value) that must all hold. Fields: name, country, gender, nationality, measurements, hair_colour, ethnicity, tattoos, piercings and path (text), height, weight and size_mb (number), status (active, inactive, deceased), monitored and photo (bool), works, wanted and complete (number), role (one of the roles).
 	Where *string               `form:"where,omitempty" json:"where,omitempty"`
 	Sort  *ListPeopleParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
 	Dir   *ListPeopleParamsDir  `form:"dir,omitempty" json:"dir,omitempty"`
@@ -19251,7 +19251,7 @@ type ListWorksParams struct {
 	// MediaType Only works of this media type (the All list's type chip).
 	MediaType *string `form:"media_type,omitempty" json:"media_type,omitempty"`
 
-	// Where A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified, catalogue_only (bool); status; profile (a quality profile's id).
+	// Where A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag, path (text); year, size_mb (number); monitored, on_disk, verified, catalogue_only (bool); status; profile (a quality profile's id); a date facet such as next_airing (before, after, in_next, not_in_next, in_last, not_in_last).
 	Where *string `form:"where,omitempty" json:"where,omitempty"`
 
 	// Tags The list's tag chips, comma-separated tag ids: a work must carry each (or a tag below it); a negative id is a tag it must not carry.

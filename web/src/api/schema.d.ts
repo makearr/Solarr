@@ -24990,7 +24990,7 @@ export interface operations {
                 watched?: "yes" | "no" | "in_progress";
                 /** @description Only works of this media type (the All list's type chip). */
                 media_type?: string;
-                /** @description A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified, catalogue_only (bool); status; profile (a quality profile's id). */
+                /** @description A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag, path (text); year, size_mb (number); monitored, on_disk, verified, catalogue_only (bool); status; profile (a quality profile's id); a date facet such as next_airing (before, after, in_next, not_in_next, in_last, not_in_last). */
                 where?: string;
                 /** @description The list's tag chips, comma-separated tag ids: a work must carry each (or a tag below it); a negative id is a tag it must not carry. */
                 tags?: string;
@@ -30965,7 +30965,7 @@ export interface operations {
                 fresh?: boolean;
                 /** @description Only what the caller hearted, at the Albums, Artists and Tracks levels. Other levels ignore it. */
                 favorite?: boolean;
-                /** @description A custom filter, a JSON array of conditions (field, op, value) that must all hold. Albums: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified (bool); status. Artists: name, country (text); albums_wanted, albums_complete (number); monitored (bool). Tracks: title, album, artist (text); year (number); monitored, has_file (bool). Other levels ignore it. */
+                /** @description A custom filter, a JSON array of conditions (field, op, value) that must all hold. Albums: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified (bool); status. Artists: name, country (text); albums_wanted, albums_complete, size_mb (number); monitored (bool); path (text). Tracks: title, album, artist (text); year (number); monitored, has_file (bool). Other levels ignore it. */
                 where?: string;
                 /** @description Tracks only, for now -- the tracks whose title, album or artist contains it, any case. */
                 q?: string;
@@ -34497,7 +34497,7 @@ export interface operations {
                 whole_library?: boolean;
                 /** @description Comma-separated credit roles, as the media types declare them; any when absent. */
                 role?: string;
-                /** @description A custom filter, a JSON array of conditions (field, op, value) that must all hold. Fields: name, country, gender, nationality, measurements, hair_colour, ethnicity, tattoos and piercings (text), height and weight (number), status (active, inactive, deceased), monitored and photo (bool), works, wanted and complete (number), role (one of the roles). */
+                /** @description A custom filter, a JSON array of conditions (field, op, value) that must all hold. Fields: name, country, gender, nationality, measurements, hair_colour, ethnicity, tattoos, piercings and path (text), height, weight and size_mb (number), status (active, inactive, deceased), monitored and photo (bool), works, wanted and complete (number), role (one of the roles). */
                 where?: string;
                 sort?: "name" | "works" | "latest" | "added";
                 dir?: "asc" | "desc";
