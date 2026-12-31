@@ -4,14 +4,17 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/tv"
 	"github.com/makearr/Solarr/internal/metadata/tvdb"
 	"github.com/makearr/Solarr/internal/metadata/tvmaze"
+	"github.com/makearr/Solarr/internal/moving/renamejob"
 )
 
 // fakeOrderings is TheTVDB with a DVD order of the fixture show: the first two episodes trade places, the second
@@ -82,6 +85,17 @@ func TestApplyNumberingMovesTheEpisodesAndTheirFilesAndKeepsTheOrdering(t *testi
 		t.Fatalf("plan = %+v\nwant %+v", plan, want)
 	}
 
+	// The names the change would bring are known before it is made, and are the ones it brings.
+	held := []renamejob.File{{FileOnRoot: library.FileOnRoot{MediaObjectID: registered[0].MediaObjectID, RelPath: "Example Show/Season 1/e1.mkv"}, WorkID: added.WorkID, MediaRefs: []string{tv.MediaRef(1, 1)}}}
+	category := settings.Category{ID: 7, MediaType: tv.MediaType}
+	ahead, err := service.NamingAfter(t.Context(), added.WorkID, "tvdb:dvd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	previewed, err := ahead.NameFiles(t.Context(), category, added.WorkID, held)
+	if err != nil || len(previewed) != 1 || !strings.Contains(previewed[0].RelPath, "S01E02") || held[0].MediaRefs[0] != tv.MediaRef(1, 1) {
+		t.Fatalf("previewed = %+v (%v), want the file named S01E02 and the input untouched", previewed, err)
+	}
 	if _, err := service.ApplyNumbering(t.Context(), tv.RefreshRequest{WorkID: added.WorkID, CategoryID: 7, ProfileID: profileID(t, cache, "Any")}, "tvdb:dvd"); err != nil {
 		t.Fatal(err)
 	}
@@ -92,6 +106,11 @@ func TestApplyNumberingMovesTheEpisodesAndTheirFilesAndKeepsTheOrdering(t *testi
 			t.Fatalf("files = %+v, %v", rows, err)
 		}
 		return rows[0].MediaRef
+	}
+	held[0].MediaRefs = []string{tv.MediaRef(1, 2)}
+	named, err := tv.RenameConfig{Series: service.Reader, Clock: service.Clock}.NameFiles(t.Context(), category, added.WorkID, held)
+	if err != nil || !reflect.DeepEqual(named, previewed) {
+		t.Errorf("named after the change %+v (%v), previewed %+v", named, err, previewed)
 	}
 	if got := refOfFile(); got != tv.MediaRef(1, 2) {
 		t.Errorf("the file covers %s after the renumbering, want s01:e02 (its episode's DVD place)", got)

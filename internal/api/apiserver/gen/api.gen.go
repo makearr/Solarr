@@ -12972,11 +12972,15 @@ type NumberingPlan struct {
 	Blocked []NumberingMove `json:"blocked"`
 
 	// Doubtful Matched on weak evidence
-	Doubtful  []NumberingMove `json:"doubtful"`
-	Moves     []NumberingMove `json:"moves"`
-	New       int             `json:"new"`
-	SetAside  []NumberingMove `json:"set_aside"`
-	Unchanged int             `json:"unchanged"`
+	Doubtful []NumberingMove `json:"doubtful"`
+	Moves    []NumberingMove `json:"moves"`
+	New      int             `json:"new"`
+
+	// RenameOff A library of the work never renames files; its files keep their names.
+	RenameOff bool              `json:"rename_off"`
+	Renames   LibraryRenamePlan `json:"renames"`
+	SetAside  []NumberingMove   `json:"set_aside"`
+	Unchanged int               `json:"unchanged"`
 
 	// Unmatched Parts the new list could not be told to hold.
 	Unmatched []NumberingMove `json:"unmatched"`
@@ -19553,8 +19557,11 @@ type MoveWorkJSONBody struct {
 
 // SetWorkNumberingJSONBody defines body for SetWorkNumbering for application/json ContentType.
 type SetWorkNumberingJSONBody struct {
-	Basis   string `json:"basis"`
-	Preview *bool  `json:"preview,omitempty"`
+	Basis string `json:"basis"`
+
+	// KeepFiles Change the order and leave the files' names.
+	KeepFiles *bool `json:"keep_files,omitempty"`
+	Preview   *bool `json:"preview,omitempty"`
 }
 
 // ListWorkPartsParams defines parameters for ListWorkParts.

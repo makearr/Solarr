@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
@@ -9,7 +10,7 @@ import { Dialog } from "@/ui/Dialog";
 import { ReadFailed } from "@/ui/Failed";
 import { labelStyle } from "@/ui/form";
 
-import { RenamePlanner } from "../RenamePlanner";
+import { RenameList } from "../RenamePlanner";
 
 type Plan = components["schemas"]["NumberingPlan"];
 
@@ -26,15 +27,16 @@ export function useNumberingChoices(workId: number, enabled: boolean) {
   });
 }
 
-/** Sonarr's and Medusa's DVD order, as SickGear switches a show's list: preview every episode that moves, apply, then the files whose names no longer fit. */
-export function NumberingDialog({ workId, categoryId, title, onClose }: { workId: number; categoryId: number; title: string; onClose: () => void }) {
+/** Sonarr's and Medusa's DVD order, as SickGear switches a show's list: preview every episode that moves and every file renamed with it, then apply both. */
+export function NumberingDialog({ workId, title, onClose }: { workId: number; title: string; onClose: () => void }) {
   const queryClient = useQueryClient();
   const numbering = useNumberingChoices(workId, true);
   const [basis, setBasis] = useState<string>();
   const chosen = basis ?? numbering.data?.current ?? "";
+  const [keepFiles, setKeepFiles] = useState(false);
   const change = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: (preview: boolean) => ok(api.POST("/works/{id}/numbering", { params: { path: { id: workId } }, body: { basis: chosen, preview } })),
+    mutationFn: (preview: boolean) => ok(api.POST("/works/{id}/numbering", { params: { path: { id: workId } }, body: { basis: chosen, preview, keep_files: keepFiles } })),
     onSuccess: (_, preview) => {
       if (preview) return;
       void queryClient.invalidateQueries({ queryKey: ["work", workId] });
@@ -42,7 +44,7 @@ export function NumberingDialog({ workId, categoryId, title, onClose }: { workId
     },
   });
   const preview: Plan | undefined = change.variables === true ? change.data : undefined;
-  const applied = change.variables === false && change.isSuccess;
+  const applied = change.variables === false && change.isSuccess ? change.data : undefined;
   return (
     <Dialog title={t("numbering.title")} description={title} width="wide" onClose={onClose}>
       {numbering.data ? (
@@ -65,12 +67,16 @@ export function NumberingDialog({ workId, categoryId, title, onClose }: { workId
             </select>
           </label>
           {preview && <PlanView plan={preview} />}
-          {applied && (
+          {preview && preview.blocked.length === 0 && (
             <>
-              <p className="text-ok">{t("numbering.applied")}</p>
-              <RenamePlanner categoryId={categoryId} workId={workId} previewAtOnce />
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={keepFiles} onChange={(event) => setKeepFiles(event.target.checked)} />
+                {t("numbering.keepFiles")}
+              </label>
+              {!keepFiles && <Renames plan={preview} />}
             </>
           )}
+          {applied && <Applied plan={applied} keptFiles={keepFiles} />}
           {change.isError && <p className="text-danger">{(change.error as { detail?: string }).detail ?? t("numbering.failed")}</p>}
           <div className="flex gap-2">
             <Button busy={change.isPending && change.variables === true} onClick={() => change.mutate(true)} disabled={chosen === numbering.data.current}>
@@ -89,6 +95,52 @@ export function NumberingDialog({ workId, categoryId, title, onClose }: { workId
         <p className="text-sm text-ink-muted">{numbering.isLoading ? t("work.loading") : t("numbering.none")}</p>
       )}
     </Dialog>
+  );
+}
+
+// What the engine renames: every planned move it did not refuse.
+const renamed = (plan: Plan) => {
+  const refused = new Set(plan.renames.roots.flatMap((root) => root.plan.refused.map((entry) => entry.media_object_id)));
+  return plan.renames.roots.flatMap((root) => root.plan.moves).filter((move) => !refused.has(move.media_object_id));
+};
+
+function Refusals({ plan }: { plan: Plan }) {
+  const refused = plan.renames.roots.flatMap((root) => root.plan.refused);
+  return (
+    <>
+      {plan.rename_off && <p className="text-warn">{t("numbering.renameOff")}</p>}
+      {refused.length > 0 && <p className="text-warn">{t("renamePlanner.leftAlone", { count: refused.length, reason: refused[0]?.reason ?? "" })}</p>}
+    </>
+  );
+}
+
+function Renames({ plan }: { plan: Plan }) {
+  const moves = renamed(plan);
+  return (
+    <>
+      <p>{moves.length === 0 ? t("numbering.noRenames") : t("numbering.renames", { count: moves.length })}</p>
+      {moves.length > 0 && <RenameList moves={moves} />}
+      <Refusals plan={plan} />
+    </>
+  );
+}
+
+function Applied({ plan, keptFiles }: { plan: Plan; keptFiles: boolean }) {
+  const count = renamed(plan).length;
+  return (
+    <>
+      <p className="text-ok">{keptFiles ? t("numbering.appliedKept") : t("numbering.applied")}</p>
+      {count > 0 && (
+        <p>
+          {t("renamePlanner.renamingMovesFilesProgressIs", { moves: count })}
+          <Link to="/storage" className="text-accent hover:underline">
+            {t("renamePlanner.storageFolders")}
+          </Link>
+          .
+        </p>
+      )}
+      {!keptFiles && <Refusals plan={plan} />}
+    </>
   );
 }
 
@@ -119,7 +171,6 @@ function PlanView({ plan }: { plan: Plan }) {
       )}
       {plan.doubtful.length > 0 && <p className="text-warn">{t("numbering.doubtful", { count: plan.doubtful.length, list: names(plan.doubtful) })}</p>}
       {plan.blocked.length > 0 && <p className="text-danger">{t("numbering.blocked", { list: names(plan.blocked) })}</p>}
-      <p className="text-xs text-ink-muted">{t("numbering.renameAfter")}</p>
     </div>
   );
 }

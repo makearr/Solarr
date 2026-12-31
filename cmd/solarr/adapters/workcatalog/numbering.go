@@ -7,14 +7,26 @@ import (
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
-	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/media"
 )
 
 // WorkNumbering implements apiserver.WorkNumbering through the work's media type.
 type WorkNumbering struct {
-	Works    library.Works
+	Works    WorkPlaces
 	Registry *media.Registry
+	Renames  WorkRenames
+}
+
+// WorkPlaces is what a renumbering asks of a work. Satisfied by library.Works.
+type WorkPlaces interface {
+	MediaTypeOf(ctx context.Context, workID int64) (string, error)
+	CategoriesOfWork(ctx context.Context, workID int64) ([]int64, error)
+}
+
+// WorkRenames is the one rename engine, for one work of a library. Satisfied by storage.Rename.
+type WorkRenames interface {
+	PreviewAs(ctx context.Context, categoryID, workID int64, naming media.Renaming) ([]apiserver.RootRename, error)
+	StartLibraryRename(ctx context.Context, categoryID, workID int64, preview bool) ([]apiserver.RootRename, error)
 }
 
 func (a WorkNumbering) renumbering(ctx context.Context, workID int64) (media.Renumbering, error) {
@@ -49,25 +61,64 @@ func (a WorkNumbering) Choices(ctx context.Context, workID int64) ([]apiserver.M
 	return views, current, nil
 }
 
-// Renumber implements apiserver.WorkNumbering.
-func (a WorkNumbering) Renumber(ctx context.Context, workID int64, basis string, preview bool) (gen.NumberingPlan, error) {
+// Renumber implements apiserver.WorkNumbering: the order and, unless the files are to stay, their names in one step.
+func (a WorkNumbering) Renumber(ctx context.Context, workID int64, request apiserver.RenumberRequest) (apiserver.Renumbered, error) {
 	renumbering, err := a.renumbering(ctx, workID)
 	if err != nil {
-		return gen.NumberingPlan{}, err
+		return apiserver.Renumbered{}, err
+	}
+	categories, err := a.Works.CategoriesOfWork(ctx, workID)
+	if err != nil {
+		return apiserver.Renumbered{}, err
 	}
 	var plan media.NumberingPlan
-	if preview {
-		plan, err = renumbering.PlanNumbering(ctx, workID, basis)
+	var done apiserver.Renumbered
+	if request.Preview {
+		// Named before anything moves, from the same plan the change would follow.
+		naming, failed := renumbering.NamingAfter(ctx, workID, request.Basis)
+		if failed != nil {
+			return apiserver.Renumbered{}, noNumbering(failed)
+		}
+		if plan, err = renumbering.PlanNumbering(ctx, workID, request.Basis); err != nil {
+			return apiserver.Renumbered{}, noNumbering(err)
+		}
+		done, err = renameAll(categories, func(categoryID int64) ([]apiserver.RootRename, error) {
+			return a.Renames.PreviewAs(ctx, categoryID, workID, naming)
+		})
 	} else {
-		plan, err = renumbering.ApplyNumbering(ctx, workID, basis)
+		if plan, err = renumbering.ApplyNumbering(ctx, workID, request.Basis); err != nil {
+			return apiserver.Renumbered{}, noNumbering(err)
+		}
+		if !request.KeepFiles {
+			done, err = renameAll(categories, func(categoryID int64) ([]apiserver.RootRename, error) {
+				return a.Renames.StartLibraryRename(ctx, categoryID, workID, false)
+			})
+		}
 	}
 	if err != nil {
-		return gen.NumberingPlan{}, noNumbering(err)
+		return apiserver.Renumbered{}, fmt.Errorf("renames of work %d: %w", workID, err)
 	}
-	return gen.NumberingPlan{
+	done.Plan = gen.NumberingPlan{
 		Moves: moveViews(plan.Moves), SetAside: moveViews(plan.SetAside), Unmatched: moveViews(plan.Unmatched), Doubtful: moveViews(plan.Doubtful),
 		Blocked: moveViews(plan.Blocked), Unchanged: plan.Unchanged, New: plan.New,
-	}, nil
+	}
+	return done, nil
+}
+
+// renameAll renames in every library of a work; one that never renames is noted and the others still are.
+func renameAll(categories []int64, rename func(categoryID int64) ([]apiserver.RootRename, error)) (apiserver.Renumbered, error) {
+	var done apiserver.Renumbered
+	for _, categoryID := range categories {
+		roots, err := rename(categoryID)
+		switch {
+		case errors.Is(err, apiserver.ErrRenameOff):
+			done.RenameOff = true
+		case err != nil:
+			return apiserver.Renumbered{}, err
+		}
+		done.Renames = append(done.Renames, roots...)
+	}
+	return done, nil
 }
 
 // noNumbering turns the media type's answers into the API's.

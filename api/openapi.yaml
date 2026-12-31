@@ -13601,7 +13601,7 @@ paths:
       description: >-
         Its parts move to their places in that list, keeping their files, history and ids, and the choice holds for
         every later refresh. A part the list has no place for whose place it gives to another is set aside, its files
-        kept. Files keep their names until renamed (the work's Rename preview).
+        kept. The files are renamed to their new places in the same step, previewed with it, unless keep_files is set.
       requestBody:
         required: true
         content:
@@ -13612,6 +13612,7 @@ paths:
               properties:
                 basis: { type: string }
                 preview: { type: boolean, default: false }
+                keep_files: { type: boolean, default: false, description: Change the order and leave the files' names. }
       responses:
         "200":
           description: What moved, or would move.
@@ -18289,7 +18290,7 @@ components:
         season_prefix: { type: string, description: "Limits the rule to part of the series ('s03'); empty is all of it." }
     NumberingPlan:
       type: object
-      required: [moves, set_aside, unmatched, doubtful, blocked, unchanged, new]
+      required: [moves, set_aside, unmatched, doubtful, blocked, unchanged, new, renames, rename_off]
       properties:
         moves: { type: array, items: { $ref: "#/components/schemas/NumberingMove" } }
         set_aside: { type: array, items: { $ref: "#/components/schemas/NumberingMove" } }
@@ -18298,6 +18299,8 @@ components:
         blocked: { type: array, items: { $ref: "#/components/schemas/NumberingMove" }, description: Unmatched parts with files whose place another takes; nothing is applied while there is one. }
         unchanged: { type: integer }
         new: { type: integer }
+        renames: { $ref: "#/components/schemas/LibraryRenamePlan", description: The files renamed with it, previewed or started. }
+        rename_off: { type: boolean, description: A library of the work never renames files; its files keep their names. }
 
     PersonMergeEntry:
       type: object

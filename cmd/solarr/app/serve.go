@@ -1225,7 +1225,8 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 				return err
 			},
 		},
-		WorkNumbering:       workcatalog.WorkNumbering{Works: library.NewWorks(p.library), Registry: p.media},
+		WorkNumbering: workcatalog.WorkNumbering{Works: library.NewWorks(p.library), Registry: p.media,
+			Renames: storage.Rename{Registry: p.media, Settings: p.cache, Engine: p.renameEngine()}},
 		FileSettingPreviews: storage.FileSettingPreviews{Cache: p.cache, Registry: p.media},
 		WorkCoverage:        acquire.WorkCoverage{Works: library.NewWorks(p.library), Coverage: library.NewCoverage(p.library), Registry: p.media},
 		WorkReleaseFilters:  acquire.WorkReleaseFilters{Works: library.NewWorks(p.library), Filters: library.NewReleaseFilters(p.library), Registry: p.media},

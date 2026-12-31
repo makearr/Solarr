@@ -85,7 +85,8 @@ time zone**.
 ## Numbering and series type (🟡)
 
 - A series TheTVDB also lists in DVD, absolute or another order has **Numbering** on its page: pick the order,
-  preview which episodes move, apply. The files follow their episodes and keep their names until you rename them.
+  preview which episodes move, apply. The files follow their episodes and are renamed to match in the same step; the
+  preview lists every new name, and "Leave the files' names as they are" skips that.
 - **Edit → Series type** shows what was detected (anime, daily or standard) and lets you change it. Anime
   seasons are also searched by absolute episode number.
 - Where TheXEM maps a series' scene numbering, searches and imports use its numbers, so a release numbered the scene's way lands

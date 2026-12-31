@@ -150,8 +150,14 @@ func (a Rename) StartLibraryRename(
 	if err != nil {
 		return nil, err
 	}
+	return a.renameRoots(ctx, renaming, category, workID, preview)
+}
+
+func (a Rename) renameRoots(
+	ctx context.Context, renaming media.Renaming, category settings.Category, workID int64, preview bool,
+) ([]apiserver.RootRename, error) {
 	var renames []apiserver.RootRename
-	for _, root := range a.Settings.Snapshot().RootFoldersForCategory(categoryID) {
+	for _, root := range a.Settings.Snapshot().RootFoldersForCategory(category.ID) {
 		result, err := a.start(ctx, renaming, category, root.ID, workID, preview)
 		if err != nil {
 			return nil, err
@@ -159,6 +165,16 @@ func (a Rename) StartLibraryRename(
 		renames = append(renames, apiserver.RootRename{RootFolderID: root.ID, Plan: result})
 	}
 	return renames, nil
+}
+
+// PreviewAs answers what one work's files would be renamed to under another naming, such as one for an order not
+// yet applied; ErrRenameOff and the refusals of a preview are the same.
+func (a Rename) PreviewAs(ctx context.Context, categoryID, workID int64, naming media.Renaming) ([]apiserver.RootRename, error) {
+	category, _, err := a.renaming(categoryID)
+	if err != nil {
+		return nil, err
+	}
+	return a.renameRoots(ctx, naming, category, workID, true)
 }
 
 // StartRename renames every file of the library a root belongs to on that root.

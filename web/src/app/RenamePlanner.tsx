@@ -11,6 +11,23 @@ import { Companions } from "./Moves";
 
 type LibraryRenamePlan = components["schemas"]["LibraryRenamePlan"];
 
+type Moves = LibraryRenamePlan["roots"][number]["plan"]["moves"];
+
+/** Each file's old name struck through over its new one. */
+export function RenameList({ moves }: { moves: Moves }) {
+  return (
+    <ul className="max-h-80 overflow-y-auto rounded-md border border-border-subtle text-xs">
+      {moves.map((move) => (
+        <li key={move.media_object_id} className="flex flex-col border-b border-border-subtle px-2 py-1 last:border-0">
+          <span className="break-all font-mono text-ink-muted line-through">{move.source_rel_path}</span>
+          <span className="break-all font-mono">{move.dest_rel_path}</span>
+          <Companions move={move} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** A preview of every file of a library, or of one of its works, whose name would change, then the rename. */
 export function RenamePlanner({
   title,
@@ -81,15 +98,7 @@ export function RenamePlanner({
           <p className="text-sm">
             {t("renamePlanner.wouldBeRenamed", { count: moves.length })}
           </p>
-          <ul className="max-h-80 overflow-y-auto rounded-md border border-border-subtle text-xs">
-            {moves.map((move) => (
-              <li key={move.media_object_id} className="flex flex-col border-b border-border-subtle px-2 py-1 last:border-0">
-                <span className="break-all font-mono text-ink-muted line-through">{move.source_rel_path}</span>
-                <span className="break-all font-mono">{move.dest_rel_path}</span>
-                <Companions move={move} />
-              </li>
-            ))}
-          </ul>
+          <RenameList moves={moves} />
           <div>
             <Button
               variant="primary"

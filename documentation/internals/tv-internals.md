@@ -195,8 +195,10 @@ the `media.Renumbering` capability). TheTVDB's episode ids are the same in every
 (`library.Series.Renumber`, through temporary refs so two parts can trade places in one transaction). A part the list
 lacks whose place it gives to another is set aside under `unplaced:<id>`, its files kept, in no season. The choice is the
 manual field `numbering_basis` (`tvdb:dvd`, ...; empty is aired) and every later refresh numbers by it
-(`Service.keepOrdering`), moving parts again if TheTVDB's list itself shifted. Files keep their names until renamed
-(the series' Rename preview).
+(`Service.keepOrdering`), moving parts again if TheTVDB's list itself shifted. The files are renamed in the same
+step (`workcatalog/numbering.go`): the preview names them as they would be (`Renumbering.NamingAfter`, the type's own
+naming over the moved episodes) and applying starts the ordinary rename job for the series in each of its libraries,
+unless `keep_files` is set. A library that never renames is said so and the others still are.
 
 TMDB's episode groups and TVmaze's alternate lists are offered beside TheTVDB's orderings (`tv/foreignorder.go`). They
 share no ids with TheTVDB, so episodes are matched by air date and title, then title, then a date only one has; a match

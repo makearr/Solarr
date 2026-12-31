@@ -456,6 +456,8 @@ type Renumbering interface {
 	// PlanNumbering answers what numbering by basis would change; ApplyNumbering does it.
 	PlanNumbering(ctx context.Context, workID int64, basis string) (NumberingPlan, error)
 	ApplyNumbering(ctx context.Context, workID int64, basis string) (NumberingPlan, error)
+	// NamingAfter names the work's files as they would be after numbering by basis, so renames can be previewed first.
+	NamingAfter(ctx context.Context, workID int64, basis string) (Renaming, error)
 }
 
 // ReleaseClaim is one thing a release name says about itself, under a stable key the interface words.

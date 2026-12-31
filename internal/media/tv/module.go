@@ -160,6 +160,14 @@ func (m Module) PlaceFile(ctx context.Context, categoryID, mediaObjectID int64, 
 	return m.Files.PlaceFile(ctx, categoryID, mediaObjectID, placement, wholeFolder)
 }
 
+// NamingAfter implements media.Renumbering.
+func (m Module) NamingAfter(ctx context.Context, workID int64, basis string) (media.Renaming, error) {
+	if m.Renumber == nil {
+		return nil, media.ErrNotWired
+	}
+	return m.Renumber.NamingAfter(ctx, workID, basis)
+}
+
 // NumberingChoices implements media.Renumbering.
 func (m Module) NumberingChoices(ctx context.Context, workID int64) ([]media.Choice, string, error) {
 	if m.Renumber == nil {

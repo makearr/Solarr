@@ -154,6 +154,11 @@ func (w observedRenumbering) ApplyNumbering(ctx context.Context, workID int64, b
 	return planned, err
 }
 
+func (w observedRenumbering) NamingAfter(ctx context.Context, workID int64, basis string) (naming Renaming, err error) {
+	err = w.o.run("numbering", func() (e error) { naming, e = w.Renumbering.NamingAfter(ctx, workID, basis); return })
+	return naming, err
+}
+
 type observedFranchising struct {
 	Franchising
 	o observer

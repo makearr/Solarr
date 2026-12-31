@@ -9251,7 +9251,7 @@ export interface paths {
         put?: never;
         /**
          * Number a work by another list, or preview it. Administrator only.
-         * @description Its parts move to their places in that list, keeping their files, history and ids, and the choice holds for every later refresh. A part the list has no place for whose place it gives to another is set aside, its files kept. Files keep their names until renamed (the work's Rename preview).
+         * @description Its parts move to their places in that list, keeping their files, history and ids, and the choice holds for every later refresh. A part the list has no place for whose place it gives to another is set aside, its files kept. The files are renamed to their new places in the same step, previewed with it, unless keep_files is set.
          */
         post: operations["setWorkNumbering"];
         delete?: never;
@@ -13497,6 +13497,10 @@ export interface components {
             blocked: components["schemas"]["NumberingMove"][];
             unchanged: number;
             new: number;
+            /** @description The files renamed with it */
+            renames: components["schemas"]["LibraryRenamePlan"];
+            /** @description A library of the work never renames files; its files keep their names. */
+            rename_off: boolean;
         };
         PersonMergeEntry: {
             /** Format: int64 */
@@ -35975,6 +35979,11 @@ export interface operations {
                     basis: string;
                     /** @default false */
                     preview?: boolean;
+                    /**
+                     * @description Change the order and leave the files' names.
+                     * @default false
+                     */
+                    keep_files?: boolean;
                 };
             };
         };
