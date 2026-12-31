@@ -53,7 +53,7 @@
 | Deployment | One .NET app per media type | One Go binary, four small SQLite databases |
 | Kapowarr | Comic series can be imported | Comics and manga live with the rest of the library |
 | Prowlarr | Indexer and proxy manager | Its indexers, proxies and compatible clients can stay synced |
-| Chaptarr / Narratarr | Book and audiobook managers | Book and audiobook libraries; their folders are adopted by a scan, no direct connection |
+| Chaptarr / Narratarr | Book and audiobook managers | Book and audiobook libraries; Chaptarr connects like Readarr, Narratarr's folders are adopted by a scan |
 | Tdarr | Library-wide transcode workflows | Built-in transcoding to each library's target, originals restorable; Tdarr can run beside it |
 | **Maturity** | Years in production | **Public beta**: core and database stable, upgrade path guaranteed from here |
 
@@ -69,7 +69,7 @@
   download clients are not imported.
 - **Prowlarr:** indexers, proxies and compatible download clients can be synchronised; it is not treated as a library
   manager.
-- **Chaptarr, Narratarr and Tdarr:** no connection, import or configuration sync; their libraries are adopted by scanning their folders.
+- **Narratarr and Tdarr:** no connection, import or configuration sync; their libraries are adopted by scanning their folders.
 - **Measured:** about 4,000 films and 1,000 series came across in 29 to 38 minutes, paced by the metadata providers.
 
 Further reading: [arr-import](../reference/arr-import.md), [Solarr mode](../setup/solarr-mode.md), [configuration export](../setup/configuration-export.md).
@@ -85,7 +85,9 @@ Storage. Folders Solarr already knew keep their own setting.
 Chaptarr connects like Readarr (address, usually port 8789, and API key). Its ebook and audiobook of one book are
 read apart: each keeps its own root folder, quality profile and monitoring, so map the two folders to a book library
 and an audiobook library. Books are read author by author, so a large collection takes a while. A book whose only id
-is an Amazon one is listed as skipped. Sending monitoring back sets the flag of the same format.
+is an Amazon one is listed as skipped. Sending monitoring back sets the flag of the same format, and a book or
+audiobook added here reaches Chaptarr in that format (it needs one author there with a profile and folder for the
+format to add by).
 
 ## Comicarr
 

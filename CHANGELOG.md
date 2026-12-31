@@ -15,7 +15,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Nodes and paired instances have one on/off switch per row (off: no new work, running work finishes), and their settings have help tips.
 - rDownloader as a download client, one entry for Usenet and torrents; the setup assistant finds it.
 - Comicarr connects for comics and manga: import (with its wanted and skipped issues), sync and sending monitoring (pause, resume, wanted and skipped issues) back.
-- Chaptarr connects like Readarr: import, sync and sending monitoring back, with ebooks and audiobooks kept apart.
+- Chaptarr connects like Readarr: import, sync and sending monitoring back, with ebooks and audiobooks kept apart; a book added here reaches it in the right format.
 - New dashboard widgets to add from Customize: clock, month calendar, Solarr's own and each node's processor, memory and disk use, recent history, missing subtitles, cache and "on this day".
 - A file path on a review, maintenance or transcoding page links to the item the file belongs to.
 - A picture that is not kept yet no longer holds the page: it appears when it has arrived. Artist pictures, organisation logos and Discover pictures are fetched completely too.

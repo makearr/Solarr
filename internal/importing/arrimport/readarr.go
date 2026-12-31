@@ -21,6 +21,9 @@ type ReadarrAuthor struct {
 	EbookQualityProfileID   int64  `json:"ebookQualityProfileId"`
 	AudiobookRootFolderPath string `json:"audiobookRootFolderPath"`
 	AudiobookQualityProfile int64  `json:"audiobookQualityProfileId"`
+	// Read only to add a book by.
+	EbookMetadataProfileID     int64 `json:"ebookMetadataProfileId"`
+	AudiobookMetadataProfileID int64 `json:"audiobookMetadataProfileId"`
 }
 
 // ReadarrBook is GET /api/v1/book trimmed to what an import maps. The foreign ids are the ones the instance's own book
@@ -178,4 +181,30 @@ func (c ReadarrClient) AddBook(ctx context.Context, book map[string]any, default
 // SearchBook has Readarr search for a book it already holds.
 func (c ReadarrClient) SearchBook(ctx context.Context, id int64) error {
 	return c.inner.command(ctx, "/api/v1/command", map[string]any{"name": "BookSearch", "bookIds": []int64{id}})
+}
+
+// LookupTerm answers what Chaptarr finds for a term such as "hc:12": one result per format, with its id when held.
+func (c ReadarrClient) LookupTerm(ctx context.Context, term string) ([]map[string]any, error) {
+	return c.inner.lookup(ctx, "/api/v1/book/lookup", term)
+}
+
+// AddFormatBook is AddBook for one format of a Chaptarr book: the profiles, folder and flags are that format's own.
+func (c ReadarrClient) AddFormatBook(ctx context.Context, book map[string]any, format string, defaults AddDefaults) (int64, error) {
+	delete(book, "id")
+	author, _ := book["author"].(map[string]any)
+	if author == nil {
+		author = map[string]any{}
+	}
+	delete(author, "id")
+	author[format+"QualityProfileId"], author[format+"MetadataProfileId"] = defaults.QualityProfileID, defaults.MetadataProfileID
+	author[format+"RootFolderPath"], author[format+"Monitored"], author[format+"MonitorFuture"] = defaults.RootFolderPath, true, false
+	author["monitored"] = true
+	book["author"], book["mediaType"] = author, format
+	book["monitored"], book[format+"Monitored"] = defaults.Monitored, defaults.Monitored
+	book["addOptions"] = map[string]any{"addType": "automatic", "searchForNewBook": defaults.Search}
+	body, err := c.inner.post(ctx, "/api/v1/book", book)
+	if err != nil {
+		return 0, err
+	}
+	return created(body)
 }

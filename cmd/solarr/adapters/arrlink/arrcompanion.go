@@ -22,7 +22,7 @@ func sendsAdds(safeMode bool, mode settings.SolarrMode, instance settings.ArrIns
 }
 
 // Added tells the connected *Arr about an item added here, when the connection sends monitoring back (always in a companion).
-// Movies go to Radarr, series to Sonarr, albums and artists to Lidarr, books to Readarr, scenes to Whisparr; the rest is left to the person.
+// Movies go to Radarr, series to Sonarr, albums and artists to Lidarr, books to Readarr or Chaptarr, scenes to Whisparr; the rest is left to the person.
 func (a ArrSync) Added(ctx context.Context, added apiserver.AddedWork) error {
 	if a.SafeMode || a.Cache.Snapshot().SolarrMode() == settings.ModeObserve {
 		return nil
@@ -30,6 +30,11 @@ func (a ArrSync) Added(ctx context.Context, added apiserver.AddedWork) error {
 	if added.Title == "" {
 		if identity, err := a.Identity.WorkIdentityOf(ctx, added.WorkID); err == nil {
 			added.Title = identity.CanonicalTitle
+		}
+	}
+	if _, isBook := bookFormat(added.Kind); isBook {
+		if handled, err := a.companionChaptarrAdd(ctx, added); handled {
+			return err
 		}
 	}
 	if target, ok := mediaTarget(added); ok {
@@ -284,14 +289,26 @@ type mediaRef struct {
 	linkKind string
 }
 
+// bookFormat is the format an added kind is of a book, in Chaptarr's words; false for what is no book.
+func bookFormat(kind string) (string, bool) {
+	switch kind {
+	case "book":
+		return chaptarrEbook, true
+	case "audiobook":
+		return kind, true
+	}
+	return "", false
+}
+
 // mediaTarget is the *Arr an added album or artist (Lidarr, by MusicBrainz id) or scene (Whisparr, by title) goes to.
 func mediaTarget(added apiserver.AddedWork) (mediaRef, bool) {
+	_, isBook := bookFormat(added.Kind)
 	switch {
 	case added.Kind == "album" && added.Provider == "musicbrainz:release-group":
 		return mediaRef{settings.ArrAppLidarr, added.ExternalID, arrmap.LinkAlbum}, true
 	case added.Kind == "artist" && added.Provider == "musicbrainz:artist":
 		return mediaRef{settings.ArrAppLidarr, added.ExternalID, arrmap.LinkArtist}, true
-	case (added.Kind == "book" || added.Kind == "audiobook") && added.Provider == "goodreads":
+	case isBook && added.Provider == "goodreads":
 		return mediaRef{settings.ArrAppReadarr, added.ExternalID, arrmap.LinkBook}, true
 	case added.Kind == "adult" || added.Kind == "scene":
 		return mediaRef{settings.ArrAppWhisparr, added.ExternalID, arrmap.LinkScene}, true
