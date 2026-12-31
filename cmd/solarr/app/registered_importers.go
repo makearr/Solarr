@@ -102,6 +102,7 @@ func (p *process) importCommitter() music.Committer {
 		Snapshot:         p.cache.Snapshot,
 		VideoReader:      library.NewSeriesReader(p.library),
 		Logger:           p.logger,
+		Probe:            p.probeMeasured,
 	})
 }
 

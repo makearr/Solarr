@@ -42,6 +42,12 @@ const (
 	TokenAudioCodec               = "MediaInfo AudioCodec"
 	TokenAudioBitRate             = "MediaInfo AudioBitRate"
 	TokenOriginalFilename         = "Original Filename"
+	TokenAlbumDisambiguation      = "Album Disambiguation"
+	TokenArtistMbID               = "Artist MbId"
+	TokenAudioChannels            = "MediaInfo AudioChannels"
+	TokenAudioBitsPerSample       = "MediaInfo AudioBitsPerSample"
+	TokenAudioSampleRate          = "MediaInfo AudioSampleRate"
+	TokenQualityTitle             = "Quality Title"
 )
 
 // Naming slots, Lidarr's three formats.
@@ -68,6 +74,7 @@ var NamingScheme = naming.Scheme{
 		{Spelling: "{Artist CleanNameThe}", Group: "Artist", Example: "Artist Name, The", Help: "The clean name with its leading article moved to the end."},
 		{Spelling: "{Artist NameFirstCharacter}", Group: "Artist", Example: "A", Help: "The first letter of the name, ignoring a leading article. For A-Z folders."},
 		{Spelling: "{Artist Disambiguation}", Group: "Artist", Example: "UK rock band", Help: "Tells artists of one name apart: the MusicBrainz comment, else the country. Empty when neither is known."},
+		{Spelling: "{Artist MbId}", Group: "Artist", Example: "b1a9c0e2-…", Help: "The MusicBrainz artist id."},
 		{Spelling: "{Album Title}", Group: "Album", Example: "The Album Title", Help: "The album's title."},
 		{Spelling: "{Album TitleThe}", Group: "Album", Example: "Album Title, The", Help: "The title with a leading The, A or An moved to the end."},
 		{Spelling: "{Album CleanTitle}", Group: "Album", Example: "The Album Title", Help: "The title without punctuation, & written as and."},
@@ -75,6 +82,7 @@ var NamingScheme = naming.Scheme{
 		{Spelling: "{Album Type}", Group: "Album", Example: "Album", Help: "Album, EP, Single, Broadcast or Other, from MusicBrainz."},
 		{Spelling: "{Album Genre}", Group: "Album", Example: "Rock", Help: "The album's first genre."},
 		{Spelling: "{Album MbId}", Group: "Album", Example: "d3f7a7c6-…", Help: "The MusicBrainz release group id."},
+		{Spelling: "{Album Disambiguation}", Group: "Album", Example: "live", Help: "MusicBrainz's comment telling albums of one title apart. Empty for most albums."},
 		{Spelling: "{Release Year}", Group: "Release date", Example: "2016", Help: "The year this release came out."},
 		{Spelling: "{medium:0}", Group: "Medium", Example: "1", Help: "The disc number."},
 		{Spelling: "{medium:00}", Group: "Medium", Example: "01", Help: "The disc number, two digits."},
@@ -90,6 +98,10 @@ var NamingScheme = naming.Scheme{
 		{Spelling: "{Medium Title}", Group: "Medium", Example: "Live in Berlin", Help: "The disc's own name. Empty for most discs."},
 		{Spelling: "{MediaInfo AudioCodec}", Group: "Media info", Example: "FLAC", Help: "The audio codec measured from the file."},
 		{Spelling: "{MediaInfo AudioBitRate}", Group: "Media info", Example: "320 kbps", Help: "The bitrate measured from the file."},
+		{Spelling: "{MediaInfo AudioChannels}", Group: "Media info", Example: "2.0", Help: "The channels measured from the file."},
+		{Spelling: "{MediaInfo AudioBitsPerSample}", Group: "Media info", Example: "24bit", Help: "The bits per sample measured from a lossless file."},
+		{Spelling: "{MediaInfo AudioSampleRate}", Group: "Media info", Example: "44.1kHz", Help: "The sample rate measured from the file."},
+		{Spelling: "{Quality Title}", Group: "Media info", Example: "FLAC 24bit", Help: "The quality as measured: FLAC, FLAC 24bit, MP3-320 and so on."},
 		{Spelling: "{Original Filename}", Group: "Original", Example: "01 - track title", Help: "The name the file arrived with, without its extension."},
 	},
 	Presets: []naming.Preset{
@@ -132,6 +144,16 @@ func DefaultNamingProfile() settings.NamingProfile {
 // ValidateNaming is settings.NamingValidator for music.
 func ValidateNaming(profile settings.NamingProfile) error {
 	return NamingScheme.ValidateProfile(profile)
+}
+
+// saysMeasured says whether a format names anything only a measurement of the file answers.
+func (n Naming) saysMeasured() bool {
+	for _, format := range n.Formats {
+		if lower := strings.ToLower(format); strings.Contains(lower, "mediainfo") || strings.Contains(lower, "quality") {
+			return true
+		}
+	}
+	return false
 }
 
 // RenderTrack renders one track's path below its root: the artist folder, then the standard
@@ -188,6 +210,14 @@ type TrackNaming struct {
 	AudioCodec       string
 	AudioBitRateKbps int64
 	OriginalFilename string
+	// AlbumDisambiguation is the provider's comment on the album itself, apart from the edition's.
+	AlbumDisambiguation string
+	ArtistMbID          string
+	// AudioChannels is the probe's layout or count, "stereo", "5.1(side)" or "6".
+	AudioChannels   string
+	AudioBitDepth   int64
+	AudioSampleRate int64
+	AudioLossless   bool
 }
 
 // Context spells every token out, the derived forms included.
@@ -244,7 +274,65 @@ func (t TrackNaming) Context() naming.Context {
 		set(TokenAudioBitRate, fmt.Sprintf("%d kbps", t.AudioBitRateKbps))
 	}
 	set(TokenOriginalFilename, t.OriginalFilename)
+	set(TokenAlbumDisambiguation, t.AlbumDisambiguation)
+	set(TokenArtistMbID, t.ArtistMbID)
+	set(TokenAudioChannels, channelsText(t.AudioChannels))
+	if t.AudioBitDepth > 0 {
+		set(TokenAudioBitsPerSample, fmt.Sprintf("%dbit", t.AudioBitDepth))
+	}
+	if t.AudioSampleRate > 0 {
+		set(TokenAudioSampleRate, strconv.FormatFloat(float64(t.AudioSampleRate)/1000, 'f', -1, 64)+"kHz")
+	}
+	set(TokenQualityTitle, t.qualityTitle())
 	return ctx
+}
+
+// channelsText writes a probed layout or count as front.lfe, "2.0" or "5.1".
+func channelsText(layout string) string {
+	layout, _, _ = strings.Cut(layout, "(")
+	switch layout {
+	case "mono":
+		return "1.0"
+	case "stereo":
+		return "2.0"
+	case "quad":
+		return "4.0"
+	}
+	if count, err := strconv.Atoi(layout); err == nil {
+		return strconv.Itoa(count) + ".0"
+	}
+	return layout
+}
+
+// lossyRungs are the bit rates a lossy quality is named after; a measured rate within 5% of one is it.
+var lossyRungs = []int64{96, 128, 160, 192, 224, 256, 320}
+
+// qualityTitle names a measured file as the *Arrs name a quality: "FLAC", "FLAC 24bit", "MP3-320".
+func (t TrackNaming) qualityTitle() string {
+	codec := strings.ToUpper(t.AudioCodec)
+	switch {
+	case codec == "":
+		return ""
+	case strings.HasPrefix(codec, "PCM_"):
+		codec = "WAV"
+	}
+	if t.AudioLossless {
+		if t.AudioBitDepth > 16 {
+			return codec + " " + strconv.FormatInt(t.AudioBitDepth, 10) + "bit"
+		}
+		return codec
+	}
+	rate := t.AudioBitRateKbps
+	for _, rung := range lossyRungs {
+		if rate*20 >= rung*19 && rate*20 <= rung*21 {
+			rate = rung
+			break
+		}
+	}
+	if rate <= 0 {
+		return codec
+	}
+	return codec + "-" + strconv.FormatInt(rate, 10)
 }
 
 // NamingExample is one rendered sample for the naming screen.
@@ -261,6 +349,8 @@ var (
 		TrackArtistName: "Vessa Lund", ReleaseDisambiguation: "deluxe edition", MediumTitle: "Harbour Side",
 		ArtistDisambiguation: "UK rock band", Explicit: "[E]",
 		AudioCodec: "flac", AudioBitRateKbps: 1011, OriginalFilename: "01 - wait then go",
+		AlbumDisambiguation: "live", ArtistMbID: "b1a9c0e2-6f4d-4d7a-8a39-0c5e2b7d9f10",
+		AudioChannels: "stereo", AudioBitDepth: 24, AudioSampleRate: 44100, AudioLossless: true,
 	}
 	multiDiscExample = TrackNaming{
 		ArtistName: "Vessa Lund & The Low Tides", AlbumTitle: "Harbour Songs / The Salt Road",
@@ -305,7 +395,9 @@ func NamingContext(
 	}
 	if artist, found := firstArtistCredit(detail.Credits); found {
 		facts.ArtistName, facts.ArtistDisambiguation = artist.PersonName, artist.Disambiguation
+		facts.ArtistMbID = artist.ExternalIDs[ProviderArtist]
 	}
+	facts.AlbumDisambiguation = detail.Disambiguation
 	if year, ok := releaseYear(detail, edition); ok {
 		facts.ReleaseYear = year
 	}
@@ -333,6 +425,8 @@ func NamingContext(
 	if part.File != nil {
 		facts.AudioCodec = part.File.AudioCodec
 		facts.AudioBitRateKbps = part.File.BitrateKbps
+		facts.AudioChannels, facts.AudioLossless = part.File.AudioChannels, part.File.Lossless
+		facts.AudioBitDepth, facts.AudioSampleRate = part.File.BitDepth, part.File.SampleRate
 	}
 	return facts, nil
 }

@@ -41,3 +41,13 @@ SELECT part_id, medium_title, artist_credit
 FROM work_part_detail
 WHERE part_id IN (sqlc.slice('part_ids'))
 ORDER BY part_id;
+
+-- name: SetWorkDisambiguation :exec
+INSERT INTO work_disambiguation (work_id, text) VALUES (?, ?)
+ON CONFLICT (work_id) DO UPDATE SET text = excluded.text;
+
+-- name: DeleteWorkDisambiguation :exec
+DELETE FROM work_disambiguation WHERE work_id = ?;
+
+-- name: ListWorkDisambiguation :many
+SELECT text FROM work_disambiguation WHERE work_id = ?;

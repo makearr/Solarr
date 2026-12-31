@@ -122,6 +122,13 @@ JOIN person p ON p.id = c.person_id
 WHERE c.work_id = ? AND c.edition_id = 0 AND c.part_id = 0
 ORDER BY c.role, c.ord, COALESCE(p.shown_name, p.sort_name) COLLATE NOCASE;
 
+-- The provider ids of the people a work credits, for what names a person by id.
+-- name: ListCreditedPersonIDs :many
+SELECT e.person_id, e.provider, e.external_id
+FROM person_external_id e
+WHERE e.person_id IN (SELECT c.person_id FROM credit c WHERE c.work_id = ? AND c.edition_id = 0 AND c.part_id = 0)
+ORDER BY e.person_id, e.provider, e.external_id;
+
 -- The credits of a page of parts: an episode's guest stars, director and writers.
 -- name: ListCreditsForParts :many
 SELECT c.part_id, c.person_id, c.role, c.character, p.name AS person_name,

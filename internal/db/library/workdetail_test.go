@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"maps"
 	"reflect"
 	"strconv"
 	"testing"
@@ -343,6 +344,11 @@ func TestWorkHeadline_IsTheWorkAndCreditsOfItsDetail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if got := detail.Credits[0].ExternalIDs; !maps.Equal(got, map[string]string{"musicbrainz:artist": "artist-1"}) {
+		t.Errorf("credited person ids = %v", got)
+	}
+	// A list of downloads names no one by id.
+	detail.Credits[0].ExternalIDs = nil
 	if want := (library.WorkHeadline{Work: detail.Work, Credits: detail.Credits}); !reflect.DeepEqual(headline, want) {
 		t.Errorf("headline = %+v, want %+v", headline, want)
 	}

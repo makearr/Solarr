@@ -85,6 +85,7 @@ type directReleaseGroup struct {
 	PrimaryType      string   `json:"primary-type"`
 	SecondaryTypes   []string `json:"secondary-types"`
 	FirstReleaseDate string   `json:"first-release-date"`
+	Disambiguation   string   `json:"disambiguation"`
 	ArtistCredit     []struct {
 		Name   string `json:"name"`
 		Artist struct {
@@ -141,7 +142,8 @@ func (d direct) releaseGroup(ctx context.Context, mbid string) (ReleaseGroup, er
 	return ReleaseGroup{
 		MBID: parsed.ID, Title: parsed.Title,
 		PrimaryType: parsed.PrimaryType, SecondaryTypes: parsed.SecondaryTypes, FirstReleaseDate: parsed.FirstReleaseDate,
-		ArtistCredit: credits, Genres: genres, Tags: tags, Aliases: aliases, Rating: ratingOf(parsed.Rating.Value, parsed.Rating.VotesCount),
+		Disambiguation: parsed.Disambiguation,
+		ArtistCredit:   credits, Genres: genres, Tags: tags, Aliases: aliases, Rating: ratingOf(parsed.Rating.Value, parsed.Rating.VotesCount),
 		WikidataQID: wikidataQIDFromRelations(parsed.Relations),
 	}, nil
 }

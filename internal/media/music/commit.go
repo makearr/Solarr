@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/identify/quality"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/importing/placer"
@@ -36,6 +38,7 @@ type Committer struct {
 	roots            PlacementRoots
 	affinity         PlacementAffinity
 	physical         library.Physical
+	probe            func(ctx context.Context, absPath string) (mediatool.Measured, bool)
 	identity         library.Identity
 	desired          *library.Desired
 	categories       Categories
@@ -103,6 +106,8 @@ type CommitterConfig struct {
 	VideoReader library.SeriesReader
 	// Logger says what was kept despite a failure; optional.
 	Logger *slog.Logger
+	// Probe measures an arriving file for the names that say what it is; optional.
+	Probe func(ctx context.Context, absPath string) (mediatool.Measured, bool)
 }
 
 // NewCommitter builds one.
@@ -117,7 +122,7 @@ func NewCommitter(config CommitterConfig) Committer {
 		blockedContent: config.BlockedContent, clock: config.Clock,
 		defaultProfileID: config.DefaultProfileID, transferLadder: config.TransferLadder, preferred: config.Preferred,
 		renameOnImport: config.RenameOnImport, extraFiles: config.ExtraFiles, groupID: config.GroupID, people: config.People,
-		snapshot: config.Snapshot, videoReader: config.VideoReader, logger: logger,
+		snapshot: config.Snapshot, videoReader: config.VideoReader, logger: logger, probe: config.Probe,
 		placer: placer.New(placer.Config{
 			FS: config.FS, Roots: config.Roots, Affinity: config.Affinity, Identity: config.Identity, Blocked: config.BlockedContent,
 			Clock: config.Clock, Logger: logger, TransferLadder: config.TransferLadder, GroupID: config.GroupID,
@@ -179,8 +184,11 @@ type AlbumPlacement struct {
 	AlbumTitle  string
 	ArtistName  string
 	ReleaseYear *int64
-	DiscCount   int
-	Tracks      map[string]ReleaseTrack
+	// ArtistMbID and AlbumDisambiguation are what names take beyond the titles; empty when the match did not say.
+	ArtistMbID          string
+	AlbumDisambiguation string
+	DiscCount           int
+	Tracks              map[string]ReleaseTrack
 }
 
 // PlacementOf is the album decision as a unit's placement; nil unless an album was identified.
@@ -190,12 +198,16 @@ func PlacementOf(decision AlbumDecision, relPaths []string) *AlbumPlacement {
 	}
 	matched := decision.Best.Candidate
 	placement := &AlbumPlacement{
-		ReleaseMBID: matched.Release.MBID,
-		AlbumTitle:  cmp.Or(matched.ReleaseGroup.Title, matched.Release.Title),
-		ArtistName:  matched.ArtistCredit,
-		ReleaseYear: cmp.Or(parseYear(matched.Release.Date), parseYear(matched.ReleaseGroup.FirstReleaseDate)),
-		DiscCount:   len(matched.Release.Media),
-		Tracks:      make(map[string]ReleaseTrack, len(relPaths)),
+		ReleaseMBID:         matched.Release.MBID,
+		AlbumTitle:          cmp.Or(matched.ReleaseGroup.Title, matched.Release.Title),
+		ArtistName:          matched.ArtistCredit,
+		ReleaseYear:         cmp.Or(parseYear(matched.Release.Date), parseYear(matched.ReleaseGroup.FirstReleaseDate)),
+		AlbumDisambiguation: matched.ReleaseGroup.Disambiguation,
+		DiscCount:           len(matched.Release.Media),
+		Tracks:              make(map[string]ReleaseTrack, len(relPaths)),
+	}
+	if credits := matched.ReleaseGroup.ArtistCredit; len(credits) > 0 {
+		placement.ArtistMbID = credits[0].MBID
 	}
 	for index, relPath := range relPaths {
 		if index < len(decision.Best.Tracks) && decision.Best.Tracks[index] != nil {
@@ -268,7 +280,7 @@ func (c Committer) CommitMatchedUnit(
 	if err != nil {
 		return Placed{}, err
 	}
-	work, edition, artist, disambiguation, year, knownWorkID := named.work, named.edition, named.artist, named.disambiguation, named.year, named.knownWorkID
+	work, edition, artist, year, knownWorkID := named.work, named.edition, named.artist, named.year, named.knownWorkID
 
 	// A known album keeps to the root its files are on, then its artist's.
 	destRoot, err := c.placer.ChooseRoot(ctx, categoryID, knownWorkID, artistAffinityKey(artist), totalBytes)
@@ -324,7 +336,8 @@ func (c Committer) CommitMatchedUnit(
 			discCount = claimedDiscs
 		}
 		namedWork, namedArtist, namedTrack := preferredNaming(preferred, work, artist, track)
-		destRelPath, warnings, err := importRelPath(names, namedWork, namedArtist, disambiguation, year, namedTrack, discCount, media.RelPath)
+		facts := c.arriving(ctx, names, path.Join(sourceRoot, media.RelPath), fileTags, named)
+		destRelPath, warnings, err := importRelPath(names, namedWork, namedArtist, facts, year, namedTrack, discCount, media.RelPath)
 		if err != nil {
 			return undo(fmt.Errorf("music: commit unit %q: %w", unit.Directory, err))
 		}
@@ -523,16 +536,39 @@ func preferredNaming(names library.PreferredNames, work library.WorkIdentity, ar
 	return work, cmp.Or(names.Artist, artist), track
 }
 
+// arriving is what only the file itself says of its name: who it credits and, measured, what it is.
+func (c Committer) arriving(ctx context.Context, names Naming, sourceAbs string, tags mediatool.Tags, named unitNaming) TrackNaming {
+	facts := TrackNaming{
+		TrackArtistName: tags.First("artist"), ArtistDisambiguation: named.disambiguation, ArtistMbID: named.artistMbID,
+		AlbumDisambiguation: named.albumDisambiguation,
+	}
+	if facts.ArtistMbID == "" {
+		facts.ArtistMbID = tags.First("musicbrainz_albumartistid")
+	}
+	// Probing costs a subprocess a file, so only a format that says something measured pays it.
+	if c.probe == nil || !names.saysMeasured() {
+		return facts
+	}
+	if measured, ok := c.probe(ctx, sourceAbs); ok {
+		facts.AudioCodec, facts.AudioBitRateKbps = measured.AudioCodec, cmp.Or(measured.AudioBitrate, measured.OverallBitrate)/1000
+		facts.AudioChannels = cmp.Or(measured.ChannelLayout, strconv.Itoa(measured.Channels))
+		facts.AudioBitDepth, facts.AudioSampleRate = int64(measured.BitDepth), int64(measured.SampleRate)
+		facts.AudioLossless = quality.Lossless(measured.AudioCodec)
+		if measured.Channels == 0 && measured.ChannelLayout == "" {
+			facts.AudioChannels = ""
+		}
+	}
+	return facts
+}
+
 // importRelPath renders one file's destination: MusicBrainz's names where album matching found the release, else tags.
 func importRelPath(
-	names Naming, work library.WorkIdentity, artist, disambiguation string, year *int64, track TrackFile, discCount int,
+	names Naming, work library.WorkIdentity, artist string, facts TrackNaming, year *int64, track TrackFile, discCount int,
 	sourceRelPath string,
 ) (string, []string, error) {
-	facts := TrackNaming{
-		ArtistName: artist, ArtistDisambiguation: disambiguation, AlbumTitle: work.CanonicalTitle, Medium: track.Disc, Track: track.Track,
-		TrackTitle:       track.Title,
-		OriginalFilename: strings.TrimSuffix(path.Base(sourceRelPath), path.Ext(sourceRelPath)),
-	}
+	facts.ArtistName, facts.AlbumTitle = artist, work.CanonicalTitle
+	facts.Medium, facts.Track, facts.TrackTitle = track.Disc, track.Track, track.Title
+	facts.OriginalFilename = strings.TrimSuffix(path.Base(sourceRelPath), path.Ext(sourceRelPath))
 	if year != nil {
 		facts.ReleaseYear = int(*year)
 	}
@@ -570,8 +606,10 @@ type unitNaming struct {
 	work                   library.WorkIdentity
 	edition                *library.EditionLink
 	artist, disambiguation string
-	year                   *int64
-	knownWorkID            int64
+	// artistMbID and albumDisambiguation are what a known work says beyond its names.
+	artistMbID, albumDisambiguation string
+	year                            *int64
+	knownWorkID                     int64
 }
 
 func (c Committer) nameUnit(
@@ -598,6 +636,10 @@ func (c Committer) nameUnit(
 	if matched != nil && matched.ReleaseYear != nil {
 		year = matched.ReleaseYear
 	}
+	var artistMbID, apart string
+	if matched != nil {
+		artistMbID, apart = matched.ArtistMbID, matched.AlbumDisambiguation
+	}
 	var knownWorkID int64
 	known, found, err := c.identity.KnownWork(ctx, best.ExternalID.Provider, best.ExternalID.ExternalID)
 	if err != nil {
@@ -610,6 +652,7 @@ func (c Committer) nameUnit(
 		if known.ArtistName != "" {
 			artist, disambiguation = known.ArtistName, known.ArtistDisambiguation
 		}
+		apart = cmp.Or(known.Disambiguation, apart)
 		if year == nil {
 			year = known.Year
 		}
@@ -620,7 +663,10 @@ func (c Committer) nameUnit(
 			artist = matched.ArtistName
 		}
 	}
-	return unitNaming{work: work, edition: edition, artist: artist, disambiguation: disambiguation, year: year, knownWorkID: knownWorkID}, nil
+	return unitNaming{
+		work: work, edition: edition, artist: artist, disambiguation: disambiguation, year: year, knownWorkID: knownWorkID,
+		artistMbID: artistMbID, albumDisambiguation: apart,
+	}, nil
 }
 
 func (c Committer) namesFor(categoryID int64) (Naming, settings.FileManagement) {
@@ -665,7 +711,8 @@ func (c Committer) PlannedPath(
 	}
 	track, discCount := matched.trackOf(media.RelPath, fileTags)
 	namedWork, namedArtist, namedTrack := preferredNaming(preferred, named.work, named.artist, track)
-	destRelPath, _, err := importRelPath(names, namedWork, namedArtist, named.disambiguation, named.year, namedTrack, discCount, media.RelPath)
+	facts := c.arriving(ctx, names, path.Join(sourceRoot, media.RelPath), fileTags, named)
+	destRelPath, _, err := importRelPath(names, namedWork, namedArtist, facts, named.year, namedTrack, discCount, media.RelPath)
 	if err != nil {
 		return "", fmt.Errorf("music: plan %q: %w", media.RelPath, err)
 	}

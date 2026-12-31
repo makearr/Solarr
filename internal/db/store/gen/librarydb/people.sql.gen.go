@@ -967,6 +967,43 @@ func (q *Queries) ListArtistsWithFreshRelease(ctx context.Context, arg ListArtis
 	return items, nil
 }
 
+const listCreditedPersonIDs = `-- name: ListCreditedPersonIDs :many
+SELECT e.person_id, e.provider, e.external_id
+FROM person_external_id e
+WHERE e.person_id IN (SELECT c.person_id FROM credit c WHERE c.work_id = ? AND c.edition_id = 0 AND c.part_id = 0)
+ORDER BY e.person_id, e.provider, e.external_id
+`
+
+type ListCreditedPersonIDsRow struct {
+	PersonID   int64
+	Provider   string
+	ExternalID string
+}
+
+// The provider ids of the people a work credits, for what names a person by id.
+func (q *Queries) ListCreditedPersonIDs(ctx context.Context, workID int64) ([]ListCreditedPersonIDsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCreditedPersonIDs, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCreditedPersonIDsRow{}
+	for rows.Next() {
+		var i ListCreditedPersonIDsRow
+		if err := rows.Scan(&i.PersonID, &i.Provider, &i.ExternalID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCreditsForEdition = `-- name: ListCreditsForEdition :many
 SELECT person_id, work_id, edition_id, part_id, role, character, ord
 FROM credit WHERE edition_id = ? AND edition_id != 0 ORDER BY role, ord, person_id

@@ -78,8 +78,10 @@ type PartFile struct {
 	SizeBytes int64
 	// What the probe measured of a video; empty for a field it did not read.
 	Resolution, HDR, AudioChannels string
-	VideoBitrateKbps               int64
-	AudioLanguages, Subtitles      []string
+	// SampleRate in Hz and BitDepth in bits are 0 where the probe read none.
+	SampleRate, BitDepth      int64
+	VideoBitrateKbps          int64
+	AudioLanguages, Subtitles []string
 	// FrameRate is measured; CRF is the constant rate factor the encoder states, 0 when it states none.
 	FrameRate, CRF float64
 	// HeightPx and DurationMs are the picture's lines and the running time the probe read; 0 when it read none.
@@ -106,6 +108,8 @@ type Credit struct {
 	ImageURL string
 	// Disambiguation tells same-named people apart: the provider's comment, else the country.
 	Disambiguation string
+	// ExternalIDs are the person's ids by provider; Detail alone fills them.
+	ExternalIDs map[string]string
 }
 
 // Shown is the name the interface shows; naming and searching keep PersonName.
@@ -132,12 +136,14 @@ type DesiredItemStatus struct {
 
 // WorkDetail is a work's fields, editions, parts, credits, genres and external ids; RootFolderIDs is display data (OnDisk, section 21.3) and half of ADR-27 visibility, CategoryIDs the other half.
 type WorkDetail struct {
-	Work        librarydb.Work
-	ExternalIDs []librarydb.WorkExternalID
-	Editions    []EditionDetail
-	Parts       []PartDetail
-	Credits     []Credit
-	Genres      []string
+	Work librarydb.Work
+	// Disambiguation tells a work from another of its title, as its provider says; usually empty.
+	Disambiguation string
+	ExternalIDs    []librarydb.WorkExternalID
+	Editions       []EditionDetail
+	Parts          []PartDetail
+	Credits        []Credit
+	Genres         []string
 	// Tags are the work's tags, genres and free labels, by name, each once.
 	Tags []TagName
 	// Rating is the work's certification ("PG-13"), "" when it has none; RatingAge its youngest age, -1 unrated.
@@ -299,6 +305,26 @@ func (w Works) Detail(ctx context.Context, id int64) (WorkDetail, error) {
 		credits[index] = Credit{PersonID: row.PersonID, PersonName: row.PersonName, ShownName: row.ShownName, Role: row.Role, Character: row.Character, ImageURL: row.ImageUrl, Disambiguation: row.Disambiguation}
 	}
 
+	personIDs, err := queries.ListCreditedPersonIDs(ctx, id)
+	if err != nil {
+		return WorkDetail{}, fmt.Errorf("library: work detail: credited person ids: %w", err)
+	}
+	for _, row := range personIDs {
+		for index := range credits {
+			if credits[index].PersonID != row.PersonID {
+				continue
+			}
+			if credits[index].ExternalIDs == nil {
+				credits[index].ExternalIDs = map[string]string{}
+			}
+			credits[index].ExternalIDs[row.Provider] = row.ExternalID
+		}
+	}
+	apart, err := queries.ListWorkDisambiguation(ctx, id)
+	if err != nil {
+		return WorkDetail{}, fmt.Errorf("library: work detail: disambiguation: %w", err)
+	}
+
 	tagRows, err := queries.ListTagsForSubjectWithName(ctx, librarydb.ListTagsForSubjectWithNameParams{
 		SubjectType: "work", SubjectID: id,
 	})
@@ -386,6 +412,7 @@ func (w Works) Detail(ctx context.Context, id int64) (WorkDetail, error) {
 				Lossless: row.Lossless.Valid && row.Lossless.Int64 == 1, Extension: strings.ToLower(strings.TrimPrefix(path.Ext(row.RelPath), ".")),
 				RelPath: row.RelPath, SizeBytes: row.SizeBytes, Resolution: row.Resolution.String, HDR: row.Hdr.String,
 				AudioChannels: row.AudioChannels.String, VideoBitrateKbps: row.VideoBitrate.Int64 / 1000,
+				SampleRate: row.SampleRate.Int64, BitDepth: row.BitDepth.Int64,
 				AudioLanguages: jsonStrings(row.Languages), Subtitles: jsonStrings(row.Subtitles),
 				FrameRate: row.FrameRate.Float64, CRF: row.Crf.Float64, HeightPx: row.Height.Int64, DurationMs: row.DurationMs.Int64,
 				PageCount: row.PageCount.Int64, PageShort: row.Width.Int64, PageLong: row.Height.Int64, ImageFormat: row.ImageFormat.String,
@@ -423,7 +450,7 @@ func (w Works) Detail(ctx context.Context, id int64) (WorkDetail, error) {
 	return WorkDetail{
 		Scores: scores, Rating: rating.Rating, RatingAge: rating.Age, Tags: tags,
 		Files: wholeFiles, Organisations: named,
-		Work: work, ExternalIDs: externalIDs, Editions: editionDetails,
+		Work: work, Disambiguation: strings.Join(apart, ""), ExternalIDs: externalIDs, Editions: editionDetails,
 		Parts: partDetails, Credits: credits, Genres: genres, RootFolderIDs: rootFolderIDs,
 		CategoryIDs: categoryIDs, Wanted: wanted, Groups: groups, HasFiles: hasFiles == 1, Provisional: provisional,
 	}, nil
@@ -486,6 +513,7 @@ func detailParts(ctx context.Context, queries *librarydb.Queries, id int64, part
 			RelPath:       row.RelPath,
 			SizeBytes:     row.SizeBytes, Resolution: row.Resolution.String, HDR: row.Hdr.String,
 			AudioChannels: row.AudioChannels.String, VideoBitrateKbps: row.VideoBitrate.Int64 / 1000,
+			SampleRate: row.SampleRate.Int64, BitDepth: row.BitDepth.Int64,
 			AudioLanguages: jsonStrings(row.Languages), Subtitles: jsonStrings(row.Subtitles),
 			FrameRate: row.FrameRate.Float64, CRF: row.Crf.Float64, HeightPx: row.Height.Int64, DurationMs: row.DurationMs.Int64,
 			PageCount: row.PageCount.Int64, PageShort: row.Width.Int64, PageLong: row.Height.Int64, ImageFormat: row.ImageFormat.String,

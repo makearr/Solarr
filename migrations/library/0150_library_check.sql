@@ -71,3 +71,9 @@ CREATE TRIGGER work_lead_sorts_as_shown_new AFTER INSERT ON work
 WHEN EXISTS (SELECT 1 FROM person p WHERE p.id = NEW.lead_person_id AND p.shown_name IS NOT NULL) BEGIN
   UPDATE work SET lead_person_sort_name = (SELECT p.shown_name FROM person p WHERE p.id = NEW.lead_person_id) WHERE id = NEW.id;
 END;
+
+-- What tells an album apart from another of its title, as the provider says it; a side table so work keeps its column list.
+CREATE TABLE work_disambiguation (
+  work_id INTEGER PRIMARY KEY REFERENCES work(id) ON DELETE CASCADE,
+  text    TEXT    NOT NULL
+) WITHOUT ROWID;

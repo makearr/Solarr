@@ -413,6 +413,9 @@ func (j *EnrichJob) retitle(ctx context.Context, workID int64, rg musicbrainz.Re
 	if rg.Title == "" {
 		return
 	}
+	if err := j.identity.SetWorkDisambiguation(ctx, workID, rg.Disambiguation); err != nil {
+		j.logger.WarnContext(ctx, "set work disambiguation failed", slog.Int64("work_id", workID), slog.Any("error", err))
+	}
 	if err := j.identity.RetitleWork(ctx, j.clock.Now().Unix(), workID, rg.Title, library.SortTitle(rg.Title)); err != nil {
 		j.logger.WarnContext(ctx, "retitle work failed", slog.Int64("work_id", workID), slog.Any("error", err))
 	}

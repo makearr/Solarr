@@ -49,6 +49,13 @@ leaves no brackets. A first import of an artist the library does not know yet le
 A library under **Explicit or clean** (its metadata page) ranks releases marked that way higher, and takes that edition
 when the files fit both equally. It rejects nothing.
 
+## What a file is (music)
+
+`{Quality Title}`, `{MediaInfo ...}`, `{Artist MbId}` and `{Album Disambiguation}` take what is stored of the file, artist
+and album. At import a file is probed before it is named only when a format holds a `MediaInfo` or `Quality` token. The
+quality is named from the measurement (`FLAC`, `FLAC 24bit`, `MP3-320`), not from the release name. The album comment is
+MusicBrainz's and is stored when the album is next enriched.
+
 ## Rename Tracks
 
 Off, a file keeps the name it arrived with and still goes into the rendered folders. The Import

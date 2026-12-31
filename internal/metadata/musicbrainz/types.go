@@ -15,6 +15,8 @@ type ReleaseGroup struct {
 	// FirstReleaseDate is a partial date (YYYY, YYYY-MM or YYYY-MM-DD), exactly
 	// as MusicBrainz's own work_date convention allows.
 	FirstReleaseDate string
+	// Disambiguation is MusicBrainz's comment telling release groups of one title apart, usually empty.
+	Disambiguation string
 	// SecondaryTypes is MusicBrainz's own vocabulary ("Compilation", "Live",
 	// "Remix", "DJ-mix", "Mixtape/Street", "Soundtrack", ...), stored as-is --
 	// what subscription.expand (section 19.6) filters a discography on.

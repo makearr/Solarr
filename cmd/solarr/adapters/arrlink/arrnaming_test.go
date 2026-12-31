@@ -2,6 +2,7 @@ package arrlink
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/importing/arrimport"
@@ -45,6 +46,17 @@ func TestArrNaming_ATrackArtistTokenIsCarried(t *testing.T) {
 	next, _, unsupported := arrNaming(music.Module{}, music.DefaultNamingProfile(), config)
 
 	if next.Formats[music.SlotStandardTrack] != config.Formats[music.SlotStandardTrack] || len(unsupported) != 0 {
+		t.Errorf("standard = %q, unsupported = %v, want the format carried", next.Formats[music.SlotStandardTrack], unsupported)
+	}
+}
+
+func TestArrNaming_LidarrsFactTokensAreCarried(t *testing.T) {
+	config := lidarrDefaultNaming()
+	config.Formats[music.SlotStandardTrack] = "{Album Title} ({Album Disambiguation})/{Artist MbId} {Track Title} {Quality Title} {MediaInfo AudioChannels} {MediaInfo AudioBitsPerSample} {MediaInfo AudioSampleRate}"
+
+	next, _, unsupported := arrNaming(music.Module{}, music.DefaultNamingProfile(), config)
+
+	if len(unsupported) != 0 || !strings.Contains(next.Formats[music.SlotStandardTrack], "{MediaInfo AudioSampleRate}") {
 		t.Errorf("standard = %q, unsupported = %v, want the format carried", next.Formats[music.SlotStandardTrack], unsupported)
 	}
 }

@@ -1598,6 +1598,11 @@ type WorkDate struct {
 	Source string
 }
 
+type WorkDisambiguation struct {
+	WorkID int64
+	Text   string
+}
+
 type WorkElsewhere struct {
 	WorkID int64
 }

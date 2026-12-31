@@ -278,6 +278,9 @@ var lossyAudioCodecs = []string{"aac", "mp3", "opus", "vorbis", "ogg", "m4a", "a
 
 func isLossless(codec string) bool { return codecNamed(codec, losslessAudioCodecs) }
 
+// Lossless says whether an audio codec loses nothing.
+func Lossless(codec string) bool { return isLossless(codec) }
+
 func isLossyAudio(codec string) bool { return codecNamed(codec, lossyAudioCodecs) }
 
 func codecNamed(codec string, names []string) bool {

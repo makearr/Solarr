@@ -506,6 +506,7 @@ type Querier interface {
 	DeleteWorkArtwork(ctx context.Context, subjectID int64) error
 	DeleteWorkArtworkMisses(ctx context.Context, subjectID int64) error
 	DeleteWorkClassification(ctx context.Context, arg DeleteWorkClassificationParams) error
+	DeleteWorkDisambiguation(ctx context.Context, workID int64) error
 	DeleteWorkExclusion(ctx context.Context, arg DeleteWorkExclusionParams) error
 	// Rows that name a work by (subject_type, subject_id) have no foreign key, so deleting the work does not reach them.
 	DeleteWorkFavorites(ctx context.Context, subjectID int64) error
@@ -961,6 +962,8 @@ type Querier interface {
 	// What an edition's parts cover, in the covered series' words.
 	ListCoverageByEdition(ctx context.Context, workID int64) ([]ListCoverageByEditionRow, error)
 	ListCreatorLinksOfType(ctx context.Context, mediaType string) ([]ListCreatorLinksOfTypeRow, error)
+	// The provider ids of the people a work credits, for what names a person by id.
+	ListCreditedPersonIDs(ctx context.Context, workID int64) ([]ListCreditedPersonIDsRow, error)
 	ListCreditsForEdition(ctx context.Context, editionID int64) ([]Credit, error)
 	// Per-track performers and composers, which is what classical and various-artists
 	// releases need and what a work-level credit cannot express.
@@ -1510,6 +1513,7 @@ type Querier interface {
 	ListWorkArtworkFiles(ctx context.Context, arg ListWorkArtworkFilesParams) ([]ListWorkArtworkFilesRow, error)
 	ListWorkClassifications(ctx context.Context, workID int64) ([]WorkClassification, error)
 	ListWorkDates(ctx context.Context, workID int64) ([]WorkDate, error)
+	ListWorkDisambiguation(ctx context.Context, workID int64) ([]string, error)
 	// One row per removal (the ids of one removed work share title and moment), read in pages.
 	ListWorkExclusionRemovals(ctx context.Context, arg ListWorkExclusionRemovalsParams) ([]ListWorkExclusionRemovalsRow, error)
 	ListWorkExclusions(ctx context.Context, mediaType string) ([]WorkExclusion, error)
@@ -2056,6 +2060,7 @@ type Querier interface {
 	SetWorkClassification(ctx context.Context, arg SetWorkClassificationParams) error
 	SetWorkDate(ctx context.Context, arg SetWorkDateParams) error
 	SetWorkDescription(ctx context.Context, arg SetWorkDescriptionParams) error
+	SetWorkDisambiguation(ctx context.Context, arg SetWorkDisambiguationParams) error
 	SetWorkField(ctx context.Context, arg SetWorkFieldParams) error
 	// A work is listed under the first person credited in the role: a movie's director.
 	SetWorkLeadFromRole(ctx context.Context, arg SetWorkLeadFromRoleParams) error

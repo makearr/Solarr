@@ -166,6 +166,8 @@ type KnownWorkNaming struct {
 	ArtistName string
 	// ArtistDisambiguation tells same-named artists apart: the provider's comment, else the country.
 	ArtistDisambiguation string
+	// Disambiguation tells the work from another of its title.
+	Disambiguation string
 }
 
 // KnownWork answers how the work an external id already resolves to is named, or ok=false.
@@ -179,7 +181,7 @@ func (i Identity) KnownWork(ctx context.Context, provider, externalID string) (K
 		return KnownWorkNaming{}, false, fmt.Errorf("library: known work: %w", err)
 	}
 	known := KnownWorkNaming{WorkID: row.ID, Title: row.CanonicalTitle, ArtistName: row.LeadPersonName.String,
-		ArtistDisambiguation: row.LeadPersonDisambiguation}
+		ArtistDisambiguation: row.LeadPersonDisambiguation, Disambiguation: row.Disambiguation}
 	if row.Year.Valid {
 		known.Year = &row.Year.Int64
 	}
@@ -429,6 +431,20 @@ func (i Identity) SetWorkDescription(ctx context.Context, at, workID int64, desc
 	})
 	if err != nil {
 		return fmt.Errorf("library: set work %d description: %w", workID, err)
+	}
+	return nil
+}
+
+// SetWorkDisambiguation records what tells a work apart from another of its title; empty forgets it.
+func (i Identity) SetWorkDisambiguation(ctx context.Context, workID int64, text string) error {
+	err := i.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		if text == "" {
+			return librarydb.New(tx).DeleteWorkDisambiguation(ctx, workID)
+		}
+		return librarydb.New(tx).SetWorkDisambiguation(ctx, librarydb.SetWorkDisambiguationParams{WorkID: workID, Text: text})
+	})
+	if err != nil {
+		return fmt.Errorf("library: set work %d disambiguation: %w", workID, err)
 	}
 	return nil
 }

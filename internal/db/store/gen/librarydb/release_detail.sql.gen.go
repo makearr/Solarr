@@ -19,6 +19,15 @@ func (q *Queries) ClearEditionAdvisory(ctx context.Context, editionID int64) err
 	return err
 }
 
+const deleteWorkDisambiguation = `-- name: DeleteWorkDisambiguation :exec
+DELETE FROM work_disambiguation WHERE work_id = ?
+`
+
+func (q *Queries) DeleteWorkDisambiguation(ctx context.Context, workID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteWorkDisambiguation, workID)
+	return err
+}
+
 const getWorkPartDetail = `-- name: GetWorkPartDetail :one
 SELECT part_id, medium_title, artist_credit
 FROM work_part_detail WHERE part_id = ?
@@ -85,6 +94,33 @@ func (q *Queries) ListEditionDetailsOfWork(ctx context.Context, workID int64) ([
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkDisambiguation = `-- name: ListWorkDisambiguation :many
+SELECT text FROM work_disambiguation WHERE work_id = ?
+`
+
+func (q *Queries) ListWorkDisambiguation(ctx context.Context, workID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkDisambiguation, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var text string
+		if err := rows.Scan(&text); err != nil {
+			return nil, err
+		}
+		items = append(items, text)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -177,6 +213,21 @@ func (q *Queries) SetEditionDetail(ctx context.Context, arg SetEditionDetailPara
 		arg.Language,
 		arg.Script,
 	)
+	return err
+}
+
+const setWorkDisambiguation = `-- name: SetWorkDisambiguation :exec
+INSERT INTO work_disambiguation (work_id, text) VALUES (?, ?)
+ON CONFLICT (work_id) DO UPDATE SET text = excluded.text
+`
+
+type SetWorkDisambiguationParams struct {
+	WorkID int64
+	Text   string
+}
+
+func (q *Queries) SetWorkDisambiguation(ctx context.Context, arg SetWorkDisambiguationParams) error {
+	_, err := q.db.ExecContext(ctx, setWorkDisambiguation, arg.WorkID, arg.Text)
 	return err
 }
 

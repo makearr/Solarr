@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Music naming knows more: **{Album Disambiguation}**, **{Artist MbId}**, **{MediaInfo AudioChannels}**, **{MediaInfo AudioBitsPerSample}**, **{MediaInfo AudioSampleRate}** and **{Quality Title}**, so a Lidarr naming format that uses them is taken over whole. A newly imported file is measured before it is named when the format asks for it, and **{Track ArtistName}** is now filled at import too, not only when renaming.
 - Wanted has a **Near misses** list: the items whose search found releases that were all refused, each with the three closest to being taken, why each was refused, and **Send anyway**. That button now also stands beside every refused or held-back release in interactive search.
 - A box set (more than four and a half times the tracks of the same album's smallest edition) is no longer chosen as an album's edition by itself, unless your files can only be the box set.
 - Followed artists also get releases **Discogs** lists and MusicBrainz lacks, beside Deezer (needs your Discogs token under Metadata sources). A release both list appears once; the mark now reads **Not on MusicBrainz**.
