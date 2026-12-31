@@ -26,17 +26,33 @@ import (
 	"github.com/makearr/Solarr/internal/scanning/audiofacts"
 )
 
-// acquisitionReleaseGroups are the release groups of the album a download was grabbed for.
-func (p *process) acquisitionReleaseGroups(ctx context.Context, acquisitionID int64) ([]string, error) {
-	acquisition, err := library.NewAcquisitions(p.library).Get(ctx, acquisitionID)
-	if err != nil || acquisition.DesiredItemID == nil {
-		return nil, err
+// wantedWorkID is the work of the item files were brought in for.
+func (p *process) wantedWorkID(ctx context.Context, wanted batch.Wanted) (int64, bool, error) {
+	itemID := wanted.ItemID
+	if wanted.AcquisitionID != nil {
+		acquisition, err := library.NewAcquisitions(p.library).Get(ctx, *wanted.AcquisitionID)
+		if err != nil {
+			return 0, false, err
+		}
+		itemID = acquisition.DesiredItemID
 	}
-	item, err := library.NewDesired(p.library).Get(ctx, *acquisition.DesiredItemID)
+	if itemID == nil {
+		return 0, false, nil
+	}
+	item, err := library.NewDesired(p.library).Get(ctx, *itemID)
 	if err != nil {
+		return 0, false, err
+	}
+	return item.WorkID, true, nil
+}
+
+// acquisitionReleaseGroups are the release groups of the album a download was grabbed for.
+func (p *process) acquisitionReleaseGroups(ctx context.Context, wanted batch.Wanted) ([]string, error) {
+	workID, found, err := p.wantedWorkID(ctx, wanted)
+	if err != nil || !found {
 		return nil, err
 	}
-	detail, err := library.NewWorks(p.library).Detail(ctx, item.WorkID)
+	detail, err := library.NewWorks(p.library).Detail(ctx, workID)
 	if err != nil {
 		return nil, err
 	}
@@ -50,16 +66,12 @@ func (p *process) acquisitionReleaseGroups(ctx context.Context, acquisitionID in
 }
 
 // acquisitionVideo is the video work a download was grabbed for: its own provider id, which the import then resolves to the wanted work.
-func (p *process) acquisitionVideo(ctx context.Context, acquisitionID int64) (*music.VideoIdentity, error) {
-	acquisition, err := library.NewAcquisitions(p.library).Get(ctx, acquisitionID)
-	if err != nil || acquisition.DesiredItemID == nil {
+func (p *process) acquisitionVideo(ctx context.Context, wanted batch.Wanted) (*music.VideoIdentity, error) {
+	workID, found, err := p.wantedWorkID(ctx, wanted)
+	if err != nil || !found {
 		return nil, err
 	}
-	item, err := library.NewDesired(p.library).Get(ctx, *acquisition.DesiredItemID)
-	if err != nil {
-		return nil, err
-	}
-	detail, err := library.NewWorks(p.library).Detail(ctx, item.WorkID)
+	detail, err := library.NewWorks(p.library).Detail(ctx, workID)
 	if err != nil {
 		return nil, err
 	}

@@ -76,6 +76,8 @@ type Payload struct {
 	Origin        string `json:"origin"`
 	CategoryID    *int64 `json:"category_id,omitempty"`
 	AcquisitionID *int64 `json:"acquisition_id,omitempty"`
+	// ItemID names the desired item of files brought for it without a download; see batch.Request.
+	ItemID *int64 `json:"item_id,omitempty"`
 	// Preview holds every unit for review instead of placing the confident
 	// ones (Lidarr's interactive import, revision.md 7.9).
 	Preview bool `json:"preview,omitempty"`
@@ -459,7 +461,7 @@ func (j *Job) runSession(ctx context.Context, job jobs.Job, payload Payload) err
 				if err != nil || len(batch) == 0 {
 					return err
 				}
-				err = j.commitCluster(ctx, sessionID, root, own != nil, threshold, payload.Preview,
+				err = j.commitCluster(ctx, sessionID, root, own != nil, payload.ItemID, threshold, payload.Preview,
 					payload.BestMatch, payload.TransferLadder, j.unknownFor(payload), batch)
 				j.reportProgress(ctx, sessionID, job.Progress)
 				return err
@@ -889,7 +891,7 @@ func (j *Job) poisonedByExclusion(unit inspect.Unit, mediaType string, categoryI
 // their media type to identify, decide and place. The session's category is read here rather than taken from the
 // payload: a library assigned while the session walks places every cluster after it.
 func (j *Job) commitCluster(
-	ctx context.Context, sessionID int64, root string, loose bool, threshold float64, preview, bestMatch bool,
+	ctx context.Context, sessionID int64, root string, loose bool, itemID *int64, threshold float64, preview, bestMatch bool,
 	ladder []string, unknown importbatch.Unknown, batch []inspect.Unit,
 ) error {
 	session, err := j.sessions.Get(ctx, sessionID)
@@ -989,7 +991,7 @@ func (j *Job) commitCluster(
 	}
 	for _, group := range groups {
 		request := importbatch.Request{
-			SessionID: sessionID, AcquisitionID: session.AcquisitionID, SourcePath: root, Loose: loose,
+			SessionID: sessionID, AcquisitionID: session.AcquisitionID, SourcePath: root, Loose: loose || itemID != nil, ItemID: itemID,
 			Preview: preview, Ladder: ladder, Threshold: threshold, ReleaseTitle: j.releases.titleOf(ctx, session.AcquisitionID),
 			Unknown: unknown,
 		}
@@ -1000,7 +1002,9 @@ func (j *Job) commitCluster(
 			request.Units = append(request.Units, routes[i].unit)
 			request.UnitIDs = append(request.UnitIDs, ids[i])
 		}
-		request.Names = j.namesOf(sessionID, request.Units)
+		if itemID == nil {
+			request.Names = j.namesOf(sessionID, request.Units)
+		}
 		if j.target != nil && session.AcquisitionID != nil {
 			request.Target = j.target(ctx, *session.AcquisitionID)
 		}
@@ -1014,7 +1018,10 @@ func (j *Job) commitCluster(
 		if err != nil {
 			return fmt.Errorf("importjob: import batch: %w", err)
 		}
-		j.settleHeld(placing, request, group, ids, &result, bestMatch && session.CategoryID == nil)
+		// Files brought for a known item are not offered to other types.
+		if itemID == nil {
+			j.settleHeld(placing, request, group, ids, &result, bestMatch && session.CategoryID == nil)
+		}
 		groupDecisions := make([]library.UnitDecision, len(group.members))
 		for k := range group.members {
 			groupDecisions[k] = result.Decisions[k]

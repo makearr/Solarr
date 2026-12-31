@@ -32,7 +32,22 @@ func (p *process) registerImportJob(registry *jobs.Registry, executor *jobs.Exec
 	if err := registry.Register(importjob.Definition); err != nil {
 		return err
 	}
-	job := importjob.NewJob(importjob.Config{
+	job := importjob.NewJob(p.importConfig())
+	executor.Handle(importjob.JobType, job)
+	if err := registry.Register(importjob.RetryDefinition); err != nil {
+		return err
+	}
+	executor.Handle(importjob.RetryJobType, importjob.NewRetryJob(library.NewImportSessions(p.library), p.manualCommitter(), p.logger))
+	if err := registry.Register(importjob.CommitDefinition); err != nil {
+		return err
+	}
+	executor.Handle(importjob.CommitJobType, importjob.NewCommitJob(library.NewImportSessions(p.library), p.manualCommitter(), p.bus, p.logger))
+	return nil
+}
+
+// importConfig is what the import job is built from.
+func (p *process) importConfig() importjob.Config {
+	return importjob.Config{
 		FS:         p.fsys,
 		Sessions:   library.NewImportSessions(p.library),
 		Policy:     settingsview.ImportPolicy{Cache: p.cache},
@@ -70,17 +85,7 @@ func (p *process) registerImportJob(registry *jobs.Registry, executor *jobs.Exec
 		OnCommitted: p.afterImport,
 		Clock:       clock.NewSystem(),
 		Logger:      p.logger,
-	})
-	executor.Handle(importjob.JobType, job)
-	if err := registry.Register(importjob.RetryDefinition); err != nil {
-		return err
 	}
-	executor.Handle(importjob.RetryJobType, importjob.NewRetryJob(library.NewImportSessions(p.library), p.manualCommitter(), p.logger))
-	if err := registry.Register(importjob.CommitDefinition); err != nil {
-		return err
-	}
-	executor.Handle(importjob.CommitJobType, importjob.NewCommitJob(library.NewImportSessions(p.library), p.manualCommitter(), p.bus, p.logger))
-	return nil
 }
 
 // otherTypeReadings is what a library scan weighs a doubtful match against (batch.Readings).

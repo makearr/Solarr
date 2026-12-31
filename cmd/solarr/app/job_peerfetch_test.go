@@ -8,7 +8,7 @@ import (
 
 func TestStagedName_NeverFollowsThePeersPath(t *testing.T) {
 	for path, want := range map[string][3]string{
-		"Some Show/Season 1/e1.mkv": {"e1.mkv", "Season 1", "true"},
+		"Some Show/Season 1/e1.mkv": {"e1.mkv", "Some Show/Season 1", "true"},
 		"film.mkv":                  {"film.mkv", "", "true"},
 		"../../../etc/passwd":       {"passwd", "etc", "true"},
 		"..":                        {"", "", "false"},

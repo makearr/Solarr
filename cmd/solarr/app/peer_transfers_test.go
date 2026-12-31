@@ -96,14 +96,14 @@ func TestPeerFetch_ARefusedFileEndsAsFailed(t *testing.T) {
 		return id
 	}
 	// An earlier try's session of the same folder says nothing about these files.
-	finished(1, []library.NewUnit{{RelPath: "Album/02.flac", Shape: "FILE"}}, func(int) string { return library.UnitQueue })
+	finished(1, []library.NewUnit{{RelPath: "Music/Album/02.flac", Shape: "FILE"}}, func(int) string { return library.UnitQueue })
 	if err := p.finishPeerFetches(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if left, err := peers.Fetches(ctx, item); err != nil || left[0].State != library.PeerFetchImporting {
 		t.Fatalf("settled by an earlier try: %+v %v", left, err)
 	}
-	held := finished(20, []library.NewUnit{{RelPath: "Album/01.flac", Shape: "FILE"}, {RelPath: "Album/02.flac", Shape: "FILE"}},
+	held := finished(20, []library.NewUnit{{RelPath: "Music/Album/01.flac", Shape: "FILE"}, {RelPath: "Music/Album/02.flac", Shape: "FILE"}},
 		func(at int) string { return []string{library.UnitQueue, library.UnitCommit}[at] })
 	if err := p.finishPeerFetches(ctx); err != nil {
 		t.Fatal(err)

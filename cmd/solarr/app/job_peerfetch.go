@@ -114,7 +114,7 @@ func (j peerFetchJob) Run(ctx context.Context, request jobs.Job) error {
 		return nil
 	}
 	category := item.CategoryID
-	if _, err := importjob.Enqueue(ctx, j.p.queue, importjob.Payload{SourcePath: staging, Origin: library.ImportOriginPeer, CategoryID: &category}); err != nil {
+	if _, err := importjob.Enqueue(ctx, j.p.queue, importjob.Payload{SourcePath: staging, Origin: library.ImportOriginPeer, CategoryID: &category, ItemID: &payload.ItemID}); err != nil {
 		return fmt.Errorf("federation.fetch: queue the import: %w", err)
 	}
 	for _, fetch := range staged {
@@ -185,16 +185,14 @@ func (p *process) sharedPath(ctx context.Context, fetch library.PeerFetch) strin
 	return ""
 }
 
-// stagedName is the file and folder a peer's path is staged under; the peer's path is never followed.
+// stagedName splits a peer's path into what it is staged under, its folders kept for the import to read; "..", never followed.
 func stagedName(relPath string) (name, folder string, ok bool) {
 	clean := path.Clean("/" + relPath)
 	name = path.Base(clean)
 	if name == "/" || name == "." {
 		return "", "", false
 	}
-	if parent := path.Base(path.Dir(clean)); parent != "/" && parent != "." {
-		folder = parent
-	}
+	folder = strings.TrimPrefix(path.Dir(clean), "/")
 	return name, folder, true
 }
 

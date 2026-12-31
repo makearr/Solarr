@@ -99,7 +99,7 @@ func TestCommitCluster_ALaterTypesFailureIsDecidedByTheRetry(t *testing.T) {
 		{Directory: "Set", Media: []inspect.File{{RelPath: "Set/01.flac", SizeBytes: 5 << 20}}},
 		{Directory: "Set", Media: []inspect.File{{RelPath: "Set/e01.mkv", SizeBytes: 5 << 20}}},
 	}
-	if err := job.commitCluster(t.Context(), sessionID, "/dl", false, 0.9, false, true, nil, importbatch.Unknown{}, cluster); !errors.Is(err, broken) {
+	if err := job.commitCluster(t.Context(), sessionID, "/dl", false, nil, 0.9, false, true, nil, importbatch.Unknown{}, cluster); !errors.Is(err, broken) {
 		t.Fatalf("commitCluster = %v, want the tv batch's failure", err)
 	}
 	outcomes := func() []string {
@@ -135,7 +135,7 @@ func TestCommitCluster_ALaterTypesFailureIsDecidedByTheRetry(t *testing.T) {
 		t.Fatalf("undecided in the other order = %+v, %v; want the video unit alone", reversed, err)
 	}
 	job.importers["tv"] = typedImporter{extension: ".mkv"}
-	if err := job.commitCluster(t.Context(), sessionID, "/dl", false, 0.9, false, true, nil, importbatch.Unknown{}, remaining); err != nil {
+	if err := job.commitCluster(t.Context(), sessionID, "/dl", false, nil, 0.9, false, true, nil, importbatch.Unknown{}, remaining); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := outcomes(), []string{"COMMIT ", "COMMIT "}; !slices.Equal(got, want) {

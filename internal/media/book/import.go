@@ -336,7 +336,7 @@ func (m Matcher) episodesOf(ctx context.Context, request batch.Request, files []
 	}
 	for i, file := range files {
 		// The download's own folder names the show of a file that sits loose in it.
-		one := EpisodeFile{RelPath: path.Join(path.Base(request.SourcePath), file.RelPath), Readable: true}
+		one := EpisodeFile{RelPath: path.Join(request.FolderName(), file.RelPath), Readable: true}
 		if tags != nil && tags[i].Err == nil {
 			one.Tags, one.Seconds = tags[i].Tags, tags[i].Measured.Duration.Seconds()
 		}

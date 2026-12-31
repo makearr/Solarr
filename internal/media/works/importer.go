@@ -114,6 +114,12 @@ func (u singleWorkUnits) IdentifyBatch(ctx context.Context, request batch.Reques
 		if seeded, upgrade, err = i.seeded(ctx, *request.AcquisitionID); err != nil {
 			return IdentifiedBatch[singleWork]{}, fmt.Errorf("%s import: read the download's target: %w", i.config.MediaType, err)
 		}
+	} else if request.ItemID != nil {
+		item, err := i.config.Desired.Get(ctx, *request.ItemID)
+		if err != nil {
+			return IdentifiedBatch[singleWork]{}, fmt.Errorf("%s import: read the wanted item: %w", i.config.MediaType, err)
+		}
+		seeded = item.WorkID
 	}
 	var matches []batch.UnitMatch
 	if others := i.otherWorks(ctx, request, seeded); others != nil {

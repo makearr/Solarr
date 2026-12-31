@@ -94,7 +94,9 @@ type Request struct {
 	CategoryID int64
 	// AcquisitionID is the download this import brings in, nil for a folder a person pointed at.
 	AcquisitionID *int64
-	SourcePath    string
+	// ItemID is the desired item the files were brought for when no download says so (a paired instance); its work is not guessed at.
+	ItemID     *int64
+	SourcePath string
 	// Loose says the unit is a file with no folder of its own: SourcePath is a folder of unrelated downloads, whose name says nothing.
 	Loose bool
 	// ReleaseTitle is the release name the download was grabbed as, the one place an obfuscated download keeps it;
@@ -126,6 +128,14 @@ type Request struct {
 	Target *Target
 }
 
+// Wanted is what files were brought in for: a download, or else the desired item itself; both nil for a folder a person pointed at.
+type Wanted struct {
+	AcquisitionID, ItemID *int64
+}
+
+// Known says the files were brought for something.
+func (w Wanted) Known() bool { return w.AcquisitionID != nil || w.ItemID != nil }
+
 // Target is the work a download was grabbed for.
 type Target struct {
 	WorkID int64
@@ -144,6 +154,9 @@ type Facts struct {
 
 // FolderName is the name the download's own folder says, empty for a loose file.
 func (r Request) FolderName() string { return folderName(r.SourcePath, r.Loose) }
+
+// Wanted is what the request's files were brought in for.
+func (r Request) Wanted() Wanted { return Wanted{AcquisitionID: r.AcquisitionID, ItemID: r.ItemID} }
 
 // FolderName is Request.FolderName.
 func (r HeldRequest) FolderName() string { return folderName(r.SourcePath, r.Loose) }

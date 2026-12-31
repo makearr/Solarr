@@ -164,6 +164,12 @@ func (u seriesUnits) IdentifyBatch(ctx context.Context, request batch.Request) (
 		if request.ReleaseTitle, request.ExpectedParts, err = i.grabbed(ctx, *request.AcquisitionID); err != nil {
 			return works.IdentifiedBatch[seriesPlan]{}, fmt.Errorf("tv import: read the download's release: %w", err)
 		}
+	} else if request.ItemID != nil {
+		item, err := i.config.Desired.Get(ctx, *request.ItemID)
+		if err != nil {
+			return works.IdentifiedBatch[seriesPlan]{}, fmt.Errorf("tv import: read the wanted item: %w", err)
+		}
+		seeded = item.WorkID
 	}
 	var matches []batch.UnitMatch
 	if seeded == 0 {
@@ -513,7 +519,7 @@ func countVideos(unit inspect.Unit) int {
 
 // nameFromRelease reads the episode of an unnamed file from the download's folder, then from the release title it was grabbed as.
 func (i Importer) nameFromRelease(request batch.Request, media inspect.File, now time.Time) (parsetv.Info, bool) {
-	if info, ok := parsetv.ParsePath(path.Join(path.Base(request.SourcePath), media.RelPath), now); ok {
+	if info, ok := parsetv.ParsePath(path.Join(request.FolderName(), media.RelPath), now); ok {
 		i.logger.Info("tv import: episode named by the download folder", slog.String("file", media.RelPath))
 		return info, true
 	}

@@ -57,13 +57,13 @@ type ImporterConfig struct {
 	AcoustID   AcoustIDLookup
 	// Videos names the videos of a download from MusicBrainz; nil leaves them unverified.
 	Videos VideoLookup
-	// WantedVideo answers the video work a download was grabbed for, nil when it was grabbed for none.
-	WantedVideo func(ctx context.Context, acquisitionID int64) (*VideoIdentity, error)
+	// WantedVideo answers the video work the files were brought in for, nil when it is none.
+	WantedVideo func(ctx context.Context, wanted batch.Wanted) (*VideoIdentity, error)
 	// Kinds answers a library's kind (Concert videos, Music videos); nil for none.
 	Kinds     func(categoryID int64) string
 	Committer UnitCommitter
-	// Provenance answers the release groups a download was grabbed for, which album identification always scores.
-	Provenance func(ctx context.Context, acquisitionID int64) ([]string, error)
+	// Provenance answers the release groups the files were brought in for, which album identification always scores.
+	Provenance func(ctx context.Context, wanted batch.Wanted) ([]string, error)
 	// Profile holds a download that named no format to what the probe finds; nil trusts every release.
 	Profile *ProfileGate
 	// Audio holds arriving files to their samples before anything is placed; nil checks nothing.
@@ -276,7 +276,7 @@ func (i Importer) identify(ctx context.Context, request batch.Request) (identifi
 		AcceptThreshold: max(DefaultAcceptThreshold, request.Threshold), AmbiguityThreshold: request.Threshold,
 		Lead: works.LeadRule(i.matcher.categories, request.CategoryID, i.matcher.threshold, batch.MatchRequest{Threshold: request.Threshold}),
 	}
-	refine := i.matcher.albumRefiner(request.SourcePath, relPaths, probes, request.Threshold, i.provenanceSeeds(ctx, request.AcquisitionID))
+	refine := i.matcher.albumRefiner(request.SourcePath, relPaths, probes, request.Threshold, i.provenanceSeeds(ctx, request.Wanted()))
 
 	decisions := make([]library.UnitDecision, len(request.Units))
 	results := make([]model.ChainResult, len(request.Units))
@@ -494,10 +494,10 @@ func (i Importer) decideVideoUnit(
 	var confidence float64
 	// A download grabbed for one wanted video is that video, whatever its name says; with several files it cannot tell which.
 	var grabbedFor *VideoIdentity
-	if i.config.WantedVideo != nil && request.AcquisitionID != nil && len(unit.Media) == 1 {
+	if i.config.WantedVideo != nil && request.Wanted().Known() && len(unit.Media) == 1 {
 		var err error
-		if grabbedFor, err = i.config.WantedVideo(ctx, *request.AcquisitionID); err != nil {
-			i.logger.Warn("music: wanted video of a download not read", slog.Int64("acquisition_id", *request.AcquisitionID), slog.Any("error", err))
+		if grabbedFor, err = i.config.WantedVideo(ctx, request.Wanted()); err != nil {
+			i.logger.Warn("music: wanted video of an import not read", slog.Any("error", err))
 		}
 	}
 	for at, file := range unit.Media {
@@ -627,14 +627,14 @@ func (i Importer) placement(unitID int64, placed Placed) *library.Placement {
 	}
 }
 
-// provenanceSeeds are the release groups a download was grabbed for, none for any other import; best-effort.
-func (i Importer) provenanceSeeds(ctx context.Context, acquisitionID *int64) []string {
-	if i.config.Provenance == nil || acquisitionID == nil {
+// provenanceSeeds are the release groups the files were brought in for, none for any other import; best-effort.
+func (i Importer) provenanceSeeds(ctx context.Context, wanted batch.Wanted) []string {
+	if i.config.Provenance == nil || !wanted.Known() {
 		return nil
 	}
-	seeds, err := i.config.Provenance(ctx, *acquisitionID)
+	seeds, err := i.config.Provenance(ctx, wanted)
 	if err != nil {
-		i.logger.Warn("import provenance unreadable", slog.Int64("acquisition_id", *acquisitionID), slog.Any("error", err))
+		i.logger.Warn("import provenance unreadable", slog.Any("error", err))
 	}
 	return seeds
 }
