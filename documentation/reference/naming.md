@@ -71,6 +71,13 @@ engine (ADR-51), touching only that library's works. Preview first; read-only ro
 they allow renaming. Music, TV and movies share one engine (`renamejob.Engine`); the media type only names a
 work's files. A file two works hold (a crossover episode) stays where it is.
 
+A file whose new name another file of the job still holds moves after it, so a chain runs from its free end. Files
+that hold each other's names (renumbered episodes swapping) are opened by setting one aside as
+`<name>.solarr-swap-<job>.<ext>` in its own folder, companions too, recorded in the library; the others move and it
+follows. A pause waits for the round to finish, a stopped run is completed by the next one, and a file that cannot
+move gets its own name back, or stays under the waiting name, which its error then states. This is the move job's,
+so every kind of move has it.
+
 Files that are no media move with their file in the same item (`move_item_companion`): one named like it plus an
 ending (`.en.srt`, `.nfo`, `-thumb.jpg`, `.lrc`) takes the new name with that ending; when every media file of a
 folder moves to one new folder (an album, a season, a movie, and the artist or series folder above), the folder's

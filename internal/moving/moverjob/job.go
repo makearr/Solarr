@@ -147,6 +147,11 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 	}
 
 	permissions := j.permissionsFor(moveJob)
+	names, err := j.orderOf(ctx, moveJob.ID)
+	if err != nil {
+		return err
+	}
+	run := run{job: job, moveJob: moveJob, names: names, olderPlan: olderPlan, permissions: permissions}
 	for {
 		current, err := j.moveJobs.Get(ctx, moveJob.ID)
 		if err != nil {
@@ -164,24 +169,8 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 			return fmt.Errorf("moverjob: next pending item for job %d: %w", moveJob.ID, err)
 		}
 
-		if err := j.applyItem(ctx, item, diskKind(moveJob.Reason), permissions, plannedMoveOf(item, olderPlan)); err != nil {
-			// FAILED is terminal, and no node to copy with is no fault of the item: the job is asked again.
-			if errors.Is(err, nodes.ErrNoRunner) {
-				return jobs.Retryablef("moverjob.no_node", string(job.Type), err)
-			}
-			if errors.Is(err, errAfterMove) {
-				// The bytes are already at the new path: FAILED is terminal, so the job fails retryably and the next run's
-				// recovery (destination present, source gone) finishes the bookkeeping.
-				return fmt.Errorf("moverjob: move job %d: %w", moveJob.ID, err)
-			}
-			j.logger.Warn("move item failed",
-				slog.Int64("move_job_id", moveJob.ID), slog.Int64("media_object_id", item.MediaObjectID),
-				slog.String("error", err.Error()))
-			if setErr := j.moveJobs.SetItemState(
-				ctx, moveJob.ID, item.MediaObjectID, library.MoveItemFailed, err.Error(),
-			); setErr != nil {
-				return fmt.Errorf("moverjob: record failure for item %d: %w", item.MediaObjectID, setErr)
-			}
+		if err := j.moveInOrder(ctx, run, item); err != nil {
+			return err
 		}
 	}
 
@@ -215,6 +204,87 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 				slog.String("error", err.Error()))
 		}
 	}
+	return nil
+}
+
+// run is what every item of one Apply run shares.
+type run struct {
+	job         jobs.Job
+	moveJob     library.Job
+	names       *order
+	olderPlan   map[int64]mover.PlannedMove
+	permissions *mover.Permissions
+}
+
+// moveInOrder moves item after whatever stands at its new name; files waiting for each other move as one, so a pause
+// never leaves one of them set aside.
+func (j *Job) moveInOrder(ctx context.Context, r run, item library.Item) error {
+	chain, cycle := r.names.ahead(item)
+	if len(cycle) > 0 {
+		turn := opened(cycle)
+		first := turn[len(turn)-1]
+		if err := j.park(ctx, first); err != nil {
+			if errors.Is(err, context.Canceled) {
+				return err
+			}
+			return j.settle(ctx, r, first, err)
+		}
+		r.names.release(first)
+		for _, member := range turn {
+			if err := j.moveOne(ctx, r, member); err != nil {
+				return err
+			}
+		}
+	}
+	for index := len(chain) - 1; index >= 0; index-- {
+		current, err := j.moveJobs.Get(ctx, r.moveJob.ID)
+		if err != nil {
+			return fmt.Errorf("moverjob: reread move job %d: %w", r.moveJob.ID, err)
+		}
+		if stopped(current.State) {
+			return nil
+		}
+		if err := j.moveOne(ctx, r, chain[index]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// moveOne moves one item; only an error that ends the whole run comes back.
+func (j *Job) moveOne(ctx context.Context, r run, item library.Item) error {
+	err := j.applyItem(ctx, r.names, item, diskKind(r.moveJob.Reason), r.permissions, plannedMoveOf(item, r.olderPlan))
+	if err == nil {
+		r.names.release(item)
+		return nil
+	}
+	return j.settle(ctx, r, item, err)
+}
+
+// settle records an item's failure, or hands back the error the job is to be retried for.
+func (j *Job) settle(ctx context.Context, r run, item library.Item, err error) error {
+	// FAILED is terminal, and no node to copy with is no fault of the item: the job is asked again.
+	if errors.Is(err, nodes.ErrNoRunner) {
+		return jobs.Retryablef("moverjob.no_node", string(r.job.Type), err)
+	}
+	if errors.Is(err, errAfterMove) {
+		// The bytes are already at the new path: FAILED is terminal, so the job fails retryably and the next run's
+		// recovery (destination present, source gone) finishes the bookkeeping.
+		return fmt.Errorf("moverjob: move job %d: %w", r.moveJob.ID, err)
+	}
+	if ctx.Err() != nil {
+		return fmt.Errorf("moverjob: move job %d: %w", r.moveJob.ID, err)
+	}
+	if back := j.unpark(ctx, item); back != nil {
+		err = errors.Join(err, back)
+	}
+	j.logger.Warn("move item failed",
+		slog.Int64("move_job_id", r.moveJob.ID), slog.Int64("media_object_id", item.MediaObjectID),
+		slog.String("error", err.Error()))
+	if setErr := j.moveJobs.SetItemState(ctx, r.moveJob.ID, item.MediaObjectID, library.MoveItemFailed, err.Error()); setErr != nil {
+		return fmt.Errorf("moverjob: record failure for item %d: %w", item.MediaObjectID, setErr)
+	}
+	r.names.release(item)
 	return nil
 }
 
@@ -255,7 +325,7 @@ func diskKind(reason string) string {
 
 // applyItem moves one file in ADR-51's copy-verify-repoint-unlink order (Invariant 77): ApplyOne, RECORD, UNLINK, then TIDY; repoint and unlink are here because ApplyOne imports no store.
 func (j *Job) applyItem(
-	ctx context.Context, item library.Item, kind string, permissions *mover.Permissions, planned mover.PlannedMove,
+	ctx context.Context, names *order, item library.Item, kind string, permissions *mover.Permissions, planned mover.PlannedMove,
 ) error {
 	paths, err := j.physical.PathsForObject(ctx, item.MediaObjectID)
 	if err != nil {
@@ -274,14 +344,16 @@ func (j *Job) applyItem(
 	}
 	// A rename of a shared file's further path names that path; the primary is only the default.
 	for _, candidate := range paths {
-		if item.SourceRootID != 0 && candidate.RootFolderID == item.SourceRootID && candidate.RelPath == item.SourceRelPath && !candidate.MissingSince.Valid {
+		if item.SourceRootID != 0 && candidate.RootFolderID == item.SourceRootID && !candidate.MissingSince.Valid &&
+			(candidate.RelPath == item.SourceRelPath || candidate.RelPath == parkedName(item.SourceRelPath, item.MoveJobID)) {
 			primary = candidate
 		}
 	}
 
 	if primary.RootFolderID == item.DestRootID && primary.RelPath == item.DestRelPath {
 		// The saved plan supplies the old path if a crash followed RECORD but preceded UNLINK.
-		if !item.KeepSource && planned.MediaObjectID == item.MediaObjectID {
+		// A name another item moves to may hold that item's file by now.
+		if !item.KeepSource && planned.MediaObjectID == item.MediaObjectID && !names.claimed[place{planned.SourceRootFolderID, planned.SourceRelPath}] {
 			j.removeMovedSource(ctx, planned)
 		}
 		j.moveCompanions(ctx, item, primary.RootFolderID, permissions)
@@ -487,6 +559,12 @@ func (j *Job) moveCompanions(ctx context.Context, item library.Item, sourceRootI
 			j.logger.Warn("companion not moved because its destination path is invalid", slog.Any("error", err))
 			continue
 		}
+		from := companion.SourceRelPath
+		if waiting, err := mover.RootRelativePath(j.fsys, sourceRoot.Path, parkedName(from, item.MoveJobID)); err == nil {
+			if _, err := j.fsys.Stat(waiting); err == nil {
+				sourceAbs, from = waiting, parkedName(from, item.MoveJobID)
+			}
+		}
 		info, err := j.fsys.Stat(sourceAbs)
 		if err != nil || sourceAbs == destAbs {
 			continue
@@ -499,7 +577,7 @@ func (j *Job) moveCompanions(ctx context.Context, item library.Item, sourceRootI
 			continue
 		}
 		move := mover.PlannedMove{
-			MediaObjectID: item.MediaObjectID, SourceRootFolderID: sourceRootID, SourceRelPath: companion.SourceRelPath,
+			MediaObjectID: item.MediaObjectID, SourceRootFolderID: sourceRootID, SourceRelPath: from,
 			DestRootFolderID: item.DestRootID, DestRelPath: companion.DestRelPath, SizeBytes: info.Size,
 			SameFilesystem: sourceRoot.FSID != "" && sourceRoot.FSID == destRoot.FSID,
 		}
