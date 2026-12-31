@@ -101,7 +101,7 @@ func TestMatch(t *testing.T) {
 		root := sample(t, origin, "/media/films")
 		here := fsx.NewMem(clock.NewFakeAtEpoch())
 		check.set(here)
-		if got := pathmatch.Match(here, hash, root, check.candidates); got != check.want {
+		if got := pathmatch.Match(here, hash, root, check.candidates, nil); got != check.want {
 			t.Errorf("%s: %+v, want %+v", name, got, check.want)
 		}
 	}
@@ -109,7 +109,7 @@ func TestMatch(t *testing.T) {
 
 func TestMatch_AnEmptyRootIsNeverMapped(t *testing.T) {
 	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
-	if got := pathmatch.Match(fsys, hash, pathmatch.RootSample{Path: "/media"}, []string{"/media"}); got.State != pathmatch.Unknown || got.Path != "" {
+	if got := pathmatch.Match(fsys, hash, pathmatch.RootSample{Path: "/media"}, []string{"/media"}, nil); got.State != pathmatch.Unknown || got.Path != "" {
 		t.Errorf("empty root = %+v", got)
 	}
 }

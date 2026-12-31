@@ -437,7 +437,7 @@ func (s *Service) convert(ctx context.Context, run *fileRun) error {
 
 // follow lists a delegated conversion as running from the start: waiting until a node takes it, then with that node's
 // name and the progress it reports to the job. A conversion made here is listed by its own ffmpeg instead.
-func (s *Service) follow(ctx context.Context, run *fileRun) (taken func(node string), end func()) {
+func (s *Service) follow(ctx context.Context, run *fileRun) (taken func(node string, on Hardware), end func()) {
 	id, began := run.item.MediaObjectID, s.Clock.Now()
 	s.Live.Begin(Running{
 		MediaObjectID: id, CategoryID: run.item.CategoryID, Path: run.relPath, Kind: run.item.Kind, Pass: int(run.item.Pass),
@@ -446,8 +446,13 @@ func (s *Service) follow(ctx context.Context, run *fileRun) (taken func(node str
 	ctx, cancel := context.WithCancel(ctx)
 	var watching sync.WaitGroup
 	var once sync.Once
-	return func(node string) {
-			s.Live.Taken(id, node)
+	return func(node string, on Hardware) {
+			// The engine a node starts with; it reports none itself until the file is made.
+			engine := ""
+			if engines, err := enginesOn(on, run); node != "" && err == nil && len(engines) > 0 {
+				engine = string(engines[0])
+			}
+			s.Live.Taken(id, node, engine)
 			if node == "" {
 				return
 			}

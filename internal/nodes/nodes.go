@@ -9,7 +9,7 @@ import (
 )
 
 // Protocol is the wire version shared by the node and federation calls; an unequal number is refused.
-const Protocol = 1
+const Protocol = 2
 
 // NewID is a random version 4 UUID, the identity of one instance.
 func NewID() (string, error) {

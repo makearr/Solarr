@@ -153,6 +153,8 @@ type PeerPath struct {
 	Source              PeerPathSource
 	State               PeerPathState
 	CheckedAt           time.Time
+	// Confirmed says a proof showed it is the very same folder.
+	Confirmed bool
 }
 
 // PeerUser maps a peer's account to one here; UserID 0 is nobody.
@@ -353,10 +355,21 @@ func (c *Cache) PeerPaths(ctx context.Context, peerID int64) ([]PeerPath, error)
 	for _, row := range rows {
 		paths = append(paths, PeerPath{
 			PeerID: row.PeerID, PeerRootID: row.PeerRootID, PeerPath: row.PeerPath, LocalPath: row.LocalPath.String,
-			Source: PeerPathSource(row.Source), State: PeerPathState(row.State), CheckedAt: unixOrZero(row.CheckedAt),
+			Source: PeerPathSource(row.Source), State: PeerPathState(row.State), CheckedAt: unixOrZero(row.CheckedAt), Confirmed: row.Confirmed != 0,
 		})
 	}
 	return paths, nil
+}
+
+// ConfirmPeerPath records whether a folder a person mapped is proven to be the same one.
+func (c *Cache) ConfirmPeerPath(ctx context.Context, peerID, rootID int64, confirmed bool) error {
+	err := c.writeFact(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.ConfirmPeerPath(ctx, settingsdb.ConfirmPeerPathParams{Confirmed: boolToInt(confirmed), PeerID: peerID, PeerRootID: rootID})
+	})
+	if err != nil {
+		return fmt.Errorf("settings: confirm a folder of peer %d: %w", peerID, err)
+	}
+	return nil
 }
 
 // SetPeerPath stores one folder's mapping. An automatic finding never replaces a person's (G10).
@@ -376,7 +389,7 @@ func (c *Cache) SetPeerPath(ctx context.Context, path PeerPath) error {
 		return queries.SetPeerPath(ctx, settingsdb.SetPeerPathParams{
 			PeerID: path.PeerID, PeerRootID: path.PeerRootID, PeerPath: path.PeerPath,
 			LocalPath: sql.NullString{String: path.LocalPath, Valid: path.LocalPath != ""},
-			Source:    string(path.Source), State: string(path.State), CheckedAt: unixOrNull(path.CheckedAt),
+			Source:    string(path.Source), State: string(path.State), CheckedAt: unixOrNull(path.CheckedAt), Confirmed: boolToInt(path.Confirmed),
 		})
 	})
 	if err != nil {

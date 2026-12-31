@@ -125,6 +125,13 @@ func newNodeMain(t *testing.T) *nodeMain {
 			Samples: func(context.Context, int64) ([]pathmatch.Sample, error) {
 				return []pathmatch.Sample{{RelPath: "a.flac", SizeBytes: 18, QuickHash: quick}}, nil
 			},
+			Prove: func(root settings.RootFolder) *pathmatch.Proof {
+				proof, err := pathmatch.Prover{FS: fsx.NewOS(), Clock: wall, BinDir: library.RecycleBinDirectory}.Write(root.Path)
+				if err != nil {
+					t.Error(err)
+				}
+				return &proof
+			},
 			Changed:    func(context.Context, int64, []string, bool) error { return nil },
 			Reschedule: func() {}, Tools: func() map[string]string { return map[string]string{} },
 			Machine: func() apiserver.NodeMachine {
@@ -577,6 +584,36 @@ func TestNodeHardware_AMachineWithoutAGPUHasNoPlaceForOne(t *testing.T) {
 	} {
 		if got := c.hardware.Lanes(map[string]int{"gpu": 3}); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: lanes = %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+// Whatever a node claims, a folder it found itself is written only when the claim comes with the proof.
+func TestReportNodePaths_UnprovenFoldersAreReadOnly(t *testing.T) {
+	m := newNodeMain(t)
+	wall := clock.NewSystem()
+	link, err := instancelink.NewNode(instancelink.Config{
+		BaseURL: m.url, Key: m.key, Clock: wall, Limiter: httpx.NewLimiter(wall, httpx.Config{}, nil),
+		Breaker: httpx.NewBreaker(wall, httpx.BreakerConfig{FailureThreshold: 1 << 30}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cores, engines := 1, 0
+	if _, err := link.Register(t.Context(), gen.NodeRegistration{
+		InstanceId: "claiming", Name: "claiming", Version: "test", Protocol: nodes.Protocol,
+		Encoders: []gen.NodeEncoder{}, Tools: map[string]string{}, CpuCores: &cores, GpuEngines: &engines,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, one := range []struct{ verified, manual, writable bool }{{false, false, false}, {true, false, true}, {false, true, true}} {
+		if err := link.ReportPaths(t.Context(), gen.NodeFindings{InstanceId: "claiming", Findings: []gen.NodeFinding{{
+			RootFolderId: m.root, State: gen.NodeFindingStateMapped, Path: "/there", Writable: true, Verified: one.verified, Manual: one.manual,
+		}}}); err != nil {
+			t.Fatal(err)
+		}
+		if paths := m.cache.Snapshot().NodePaths(m.node(t).ID); len(paths) != 1 || paths[0].Writable != one.writable {
+			t.Errorf("verified %t, by hand %t: %+v", one.verified, one.manual, paths)
 		}
 	}
 }

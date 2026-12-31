@@ -2003,6 +2003,7 @@ type Querier interface {
 	SetOrganisationMonitored(ctx context.Context, arg SetOrganisationMonitoredParams) error
 	SetOshash(ctx context.Context, arg SetOshashParams) error
 	SetPartRef(ctx context.Context, arg SetPartRefParams) error
+	SetPeerFetchProblem(ctx context.Context, arg SetPeerFetchProblemParams) error
 	SetPeerFetchState(ctx context.Context, arg SetPeerFetchStateParams) error
 	SetPeerFollowed(ctx context.Context, arg SetPeerFollowedParams) error
 	SetPeerRemovalHold(ctx context.Context, arg SetPeerRemovalHoldParams) error

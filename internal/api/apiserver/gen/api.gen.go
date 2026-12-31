@@ -3376,6 +3376,36 @@ func (e PeerSuggestionReasons) Valid() bool {
 	}
 }
 
+// Defines values for PeerTransferReason.
+const (
+	PeerTransferReasonAway      PeerTransferReason = "away"
+	PeerTransferReasonBroken    PeerTransferReason = "broken"
+	PeerTransferReasonDamaged   PeerTransferReason = "damaged"
+	PeerTransferReasonGone      PeerTransferReason = "gone"
+	PeerTransferReasonNotShared PeerTransferReason = "not_shared"
+	PeerTransferReasonRefused   PeerTransferReason = "refused"
+)
+
+// Valid indicates whether the value is a known member of the PeerTransferReason enum.
+func (e PeerTransferReason) Valid() bool {
+	switch e {
+	case PeerTransferReasonAway:
+		return true
+	case PeerTransferReasonBroken:
+		return true
+	case PeerTransferReasonDamaged:
+		return true
+	case PeerTransferReasonGone:
+		return true
+	case PeerTransferReasonNotShared:
+		return true
+	case PeerTransferReasonRefused:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PeerUserOfferedRole.
 const (
 	PeerUserOfferedRoleAdmin PeerUserOfferedRole = "admin"
@@ -9607,7 +9637,10 @@ type FederationRemovals struct {
 
 // FederationRoot defines model for FederationRoot.
 type FederationRoot struct {
-	Path         string                 `json:"path"`
+	Path string `json:"path"`
+
+	// Proof A file the owner has just written in the folder; only the same folder shows it, a copy never does.
+	Proof        *SameFolderProof       `json:"proof,omitempty"`
 	RootFolderId int64                  `json:"root_folder_id"`
 	Samples      []FederationFileSample `json:"samples"`
 }
@@ -12818,10 +12851,13 @@ type NodeResult struct {
 
 // NodeRoot defines model for NodeRoot.
 type NodeRoot struct {
-	Path         string       `json:"path"`
-	RootFolderId int64        `json:"root_folder_id"`
-	Samples      []NodeSample `json:"samples"`
-	Writable     bool         `json:"writable"`
+	Path string `json:"path"`
+
+	// Proof A file the owner has just written in the folder; only the same folder shows it, a copy never does.
+	Proof        *SameFolderProof `json:"proof,omitempty"`
+	RootFolderId int64            `json:"root_folder_id"`
+	Samples      []NodeSample     `json:"samples"`
+	Writable     bool             `json:"writable"`
 }
 
 // NodeSample defines model for NodeSample.
@@ -13257,6 +13293,8 @@ type PeerDetail struct {
 
 // PeerFolder defines model for PeerFolder.
 type PeerFolder struct {
+	// Confirmed Proven to be the very same folder
+	Confirmed bool             `json:"confirmed"`
 	LocalPath *string          `json:"local_path,omitempty"`
 	Path      string           `json:"path"`
 	RootId    int64            `json:"root_id"`
@@ -13473,12 +13511,18 @@ type PeerTransfer struct {
 	Peer string `json:"peer"`
 
 	// Problem Why the last try failed; empty when it did not.
-	Problem       string `json:"problem"`
-	ReceivedBytes int64  `json:"received_bytes"`
-	SizeBytes     int64  `json:"size_bytes"`
-	Title         string `json:"title"`
-	WorkId        int64  `json:"work_id"`
+	Problem string `json:"problem"`
+
+	// Reason The kind of the problem
+	Reason        *PeerTransferReason `json:"reason,omitempty"`
+	ReceivedBytes int64               `json:"received_bytes"`
+	SizeBytes     int64               `json:"size_bytes"`
+	Title         string              `json:"title"`
+	WorkId        int64               `json:"work_id"`
 }
+
+// PeerTransferReason The kind of the problem
+type PeerTransferReason string
 
 // PeerTransferList defines model for PeerTransferList.
 type PeerTransferList struct {
@@ -14959,6 +15003,14 @@ type SameContentSuggestion struct {
 	Title          string `json:"title"`
 	WorkId         int64  `json:"work_id"`
 	WorkTitle      string `json:"work_title"`
+}
+
+// SameFolderProof A file the owner has just written in the folder; only the same folder shows it, a copy never does.
+type SameFolderProof struct {
+	Content string `json:"content"`
+
+	// Name Below the root folder.
+	Name string `json:"name"`
 }
 
 // ScanRun defines model for ScanRun.

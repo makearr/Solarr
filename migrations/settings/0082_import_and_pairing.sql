@@ -72,3 +72,9 @@ ALTER TABLE arr_instance_rebuilt RENAME TO arr_instance;
 
 -- What the last send of monitoring back did, as JSON; empty until one has run.
 ALTER TABLE arr_instance ADD COLUMN last_push_json TEXT NOT NULL DEFAULT '';
+
+-- Folders found by their content alone may be copies, so what was found is checked again with a proof.
+ALTER TABLE peer_path ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0;
+UPDATE peer_path SET state = 'unknown', local_path = NULL WHERE source = 'auto' AND state = 'shared';
+UPDATE node_path SET verified = 0;
+UPDATE node_path SET writable = 0 WHERE source = 'auto';

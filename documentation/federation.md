@@ -72,7 +72,11 @@ The pairing can also be set to "Same address" or "Another address". Without peer
 
 "Folders and libraries" under a pairing shows the other side's root folders and libraries, as far as its key's account
 may read. A folder counts as the same one here when most of a sample of its files is found at the right size with equal
-content; the path may differ. It can be set by hand or marked not shared, which detection then leaves alone.
+content; the path may differ. Equal content alone is no proof, since mirrored instances hold the same files: the owner
+writes a fresh file into the root's recycle folder for each look and the other side must find it there. Where the owner
+may not write (a read-only folder or instance), the state stays "unknown": nothing is shared and cold storage keeps the
+files. It can be set by hand or marked not shared, which detection then leaves alone; a hand-set folder the proof does
+not bear out is shown as not confirmed.
 
 A library is suggested when the media type matches and the name, a shared folder or at least half of a sample of its
 titles agree. A suggestion links nothing. Folders and libraries are looked at once a day and on "Detect again".

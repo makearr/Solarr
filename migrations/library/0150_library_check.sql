@@ -43,3 +43,5 @@ WHERE NOT EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_ob
 -- import refused the file (refused_by is the version that did).
 ALTER TABLE peer_fetch ADD COLUMN retry_at INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE peer_fetch ADD COLUMN refused_by TEXT NOT NULL DEFAULT '';
+-- Why the last try failed, in kinds the page words for a person; last_error keeps the raw text.
+ALTER TABLE peer_fetch ADD COLUMN problem TEXT NOT NULL DEFAULT '';

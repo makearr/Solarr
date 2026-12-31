@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
@@ -27,6 +28,8 @@ type RootSample struct {
 	RootFolderID int64    `json:"root_folder_id"`
 	Path         string   `json:"path"`
 	Samples      []Sample `json:"samples"`
+	// Proof is nil where the owner could not write one, so that nothing found can be told from a copy.
+	Proof *Proof `json:"proof,omitempty"`
 }
 
 // Hasher takes a file's quick hash; the two sides must use the same one.
@@ -49,6 +52,8 @@ const (
 type Finding struct {
 	State State
 	Path  string
+	// Proven says the folder at Path is the owner's very folder; without it only the content agrees.
+	Proven bool
 	// Ambiguous says more than one folder here holds the files.
 	Ambiguous bool
 }
@@ -56,10 +61,9 @@ type Finding struct {
 // minHashed is how many samples must have their content compared, where there are as many.
 const minHashed = 3
 
-// Match looks for a root folder among candidate folders: most samples present at the right size and every compared
-// content equal. The identical path wins over others, then the one whose last folders are named alike; copies nothing
-// tells apart (a backup beside the library) are left to a person.
-func Match(fsys fsx.FS, hash Hasher, root RootSample, candidates []string) Finding {
+// Match looks for a root folder among candidates: the samples' content, and the owner's proof where there is one, since a
+// copy has the same content. The identical path wins, then like-named folders. settle waits between looks for the proof.
+func Match(fsys fsx.FS, hash Hasher, root RootSample, candidates []string, settle func(time.Duration)) Finding {
 	if len(root.Samples) == 0 {
 		return Finding{State: Unknown}
 	}
@@ -71,6 +75,10 @@ func Match(fsys fsx.FS, hash Hasher, root RootSample, candidates []string) Findi
 		found = append(found, path.Clean(candidate))
 	}
 	found = dedupe(found)
+	proven := false
+	if root.Proof != nil && len(found) > 0 {
+		found, proven = provenOf(fsys, *root.Proof, found, settle), true
+	}
 	if len(found) == 0 {
 		return Finding{State: Unmapped}
 	}
@@ -78,10 +86,31 @@ func Match(fsys fsx.FS, hash Hasher, root RootSample, candidates []string) Findi
 	slices.SortFunc(found, func(a, b string) int {
 		return cmp.Or(cmp.Compare(alike(b, same), alike(a, same)), cmp.Compare(len(a), len(b)), cmp.Compare(a, b))
 	})
+	if proven {
+		return Finding{State: Mapped, Path: found[0], Proven: true}
+	}
 	if len(found) > 1 && found[0] != same && alike(found[0], same) == alike(found[1], same) {
 		return Finding{State: Unknown, Ambiguous: true}
 	}
 	return Finding{State: Mapped, Path: found[0], Ambiguous: len(found) > 1}
+}
+
+func provenOf(fsys fsx.FS, proof Proof, found []string, settle func(time.Duration)) []string {
+	for try := range proofTries {
+		if try > 0 {
+			settle(proofSettle)
+		}
+		var same []string
+		for _, folder := range found {
+			if shows(fsys, folder, proof) {
+				same = append(same, folder)
+			}
+		}
+		if len(same) > 0 {
+			return same
+		}
+	}
+	return nil
 }
 
 // alike counts the folder names two paths share, from the end; the same path counts most.

@@ -35,6 +35,8 @@ type Nodes struct {
 	Hub *hub.Hub
 	// Samples are known files of a root folder, which a node looks its own path up by.
 	Samples func(ctx context.Context, root int64) ([]pathmatch.Sample, error)
+	// Prove writes a proof into a root folder, nil where this instance may not write there.
+	Prove func(settings.RootFolder) *pathmatch.Proof
 	// Changed rescans folders a node saw change; full asks for a scan of the root.
 	Changed func(ctx context.Context, root int64, directories []string, full bool) error
 	// Reschedule looks at the waiting errands again.
@@ -221,12 +223,22 @@ func (s *Server) ListNodeRoots(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		view := gen.NodeRoot{RootFolderId: root.ID, Path: root.Path, Writable: s.rootWritable(root), Samples: []gen.NodeSample{}}
+		if s.nodes.Prove != nil {
+			view.Proof = proofView(s.nodes.Prove(root))
+		}
 		for _, sample := range samples {
 			view.Samples = append(view.Samples, gen.NodeSample{RelPath: sample.RelPath, SizeBytes: sample.SizeBytes, QuickHash: sample.QuickHash})
 		}
 		out = append(out, view)
 	}
 	writeJSON(w, s.logger, http.StatusOK, out)
+}
+
+func proofView(proof *pathmatch.Proof) *gen.SameFolderProof {
+	if proof == nil {
+		return nil
+	}
+	return &gen.SameFolderProof{Name: proof.Name, Content: proof.Content}
 }
 
 // ReportNodePaths stores where a node found the root folders.
@@ -256,7 +268,7 @@ func (s *Server) ReportNodePaths(w http.ResponseWriter, r *http.Request) {
 		}
 		found = append(found, settings.NodePath{
 			RootFolderID: finding.RootFolderId, Path: finding.Path, Source: source, State: settings.NodePathState(finding.State),
-			Writable: finding.Writable, Verified: finding.Verified, Local: finding.Local,
+			Writable: finding.Writable && (finding.Manual || finding.Verified), Verified: finding.Verified, Local: finding.Local,
 		})
 	}
 	if err := s.auth.Settings.SaveDetectedPaths(r.Context(), s.wall, node.ID, found); err != nil {

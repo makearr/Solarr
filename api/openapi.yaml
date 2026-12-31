@@ -16648,10 +16648,18 @@ components:
       type: object
       required: [root_folder_id, path, writable, samples]
       properties:
+        proof: { $ref: "#/components/schemas/SameFolderProof" }
         root_folder_id: { type: integer, format: int64 }
         path: { type: string }
         writable: { type: boolean }
         samples: { type: array, items: { $ref: "#/components/schemas/NodeSample" } }
+    SameFolderProof:
+      type: object
+      description: A file the owner has just written in the folder; only the same folder shows it, a copy never does.
+      required: [name, content]
+      properties:
+        name: { type: string, description: Below the root folder. }
+        content: { type: string }
     NodeFinding:
       type: object
       required: [root_folder_id, state, path, writable, verified, local, manual]
@@ -17125,6 +17133,7 @@ components:
       type: object
       required: [root_folder_id, path, samples]
       properties:
+        proof: { $ref: "#/components/schemas/SameFolderProof" }
         root_folder_id: { type: integer, format: int64 }
         path: { type: string }
         samples: { type: array, items: { $ref: "#/components/schemas/FederationFileSample" } }
@@ -17156,8 +17165,9 @@ components:
 
     PeerFolder:
       type: object
-      required: [root_id, path, state, source]
+      required: [root_id, path, state, source, confirmed]
       properties:
+        confirmed: { type: boolean, description: Proven to be the very same folder, not only the same content. }
         root_id: { type: integer, format: int64 }
         path: { type: string }
         state: { type: string, enum: [shared, unique, unknown, disabled] }
@@ -17435,6 +17445,7 @@ components:
         importing: { type: boolean, description: The file is here and waits for the import. }
         failed: { type: boolean, description: "The file was given up, for the reason in problem." }
         problem: { type: string, description: Why the last try failed; empty when it did not. }
+        reason: { type: string, enum: [gone, away, damaged, not_shared, refused, broken], description: The kind of the problem, where known. }
 
     PeerTransferRetried:
       type: object

@@ -459,6 +459,7 @@ type PeerPath struct {
 	Source     string
 	State      string
 	CheckedAt  sql.NullInt64
+	Confirmed  int64
 }
 
 type PeerUser struct {

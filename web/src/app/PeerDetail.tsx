@@ -73,6 +73,7 @@ function FolderRow({ peerId, folder, onChanged }: { peerId: number; folder: Fold
       <span className="text-xs text-ink-muted">
         {t(`instances.folder.${folder.state}`)} · {t(`instances.folder.${folder.source}`)}
       </span>
+      {folder.state === "shared" && !folder.confirmed && <span className="text-xs text-warn">{t("instances.folder.unconfirmed")}</span>}
       <input
         className={`${inputStyle} min-w-40 flex-1`} value={local} onChange={(event) => setLocal(event.target.value)}
         aria-label={t("instances.folder.local", { path: folder.path })} placeholder={t("instances.folder.localPlaceholder")}

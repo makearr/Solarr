@@ -72,11 +72,11 @@ VALUES (sqlc.arg(desired_item_id), sqlc.arg(peer_id), sqlc.arg(peer_media_object
 ON CONFLICT (desired_item_id, size_bytes, quick_hash) DO NOTHING;
 
 -- name: ListPeerFetches :many
-SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at, retry_at, refused_by
+SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at, retry_at, refused_by, problem
 FROM peer_fetch WHERE desired_item_id = ? ORDER BY id;
 
 -- name: ListOpenPeerFetches :many
-SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at, retry_at, refused_by
+SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at, retry_at, refused_by, problem
 FROM peer_fetch WHERE state IN ('wanted', 'importing') OR (state = 'failed' AND updated_at >= sqlc.arg(failed_since))
 ORDER BY state = 'failed', id LIMIT sqlc.arg(page);
 
@@ -99,8 +99,11 @@ SELECT DISTINCT desired_item_id FROM peer_fetch WHERE state = 'importing' AND de
 
 -- name: SetPeerFetchState :exec
 UPDATE peer_fetch SET state = sqlc.arg(state), attempts = attempts + sqlc.arg(tried), last_error = sqlc.arg(last_error), updated_at = sqlc.arg(at),
-  retry_at = 0, refused_by = ''
+  retry_at = 0, refused_by = '', problem = ''
 WHERE id = sqlc.arg(id);
+
+-- name: SetPeerFetchProblem :exec
+UPDATE peer_fetch SET problem = sqlc.arg(problem) WHERE id = sqlc.arg(id);
 
 -- name: FailPeerFetch :exec
 UPDATE peer_fetch SET state = 'failed', attempts = attempts + sqlc.arg(tried), last_error = sqlc.arg(last_error), updated_at = sqlc.arg(at),
@@ -124,7 +127,7 @@ ORDER BY f.id LIMIT sqlc.arg(page);
 -- A person's try starts the count over; the sweep keeps it, so the wait grows.
 -- name: RetryPeerFetch :exec
 UPDATE peer_fetch SET state = 'wanted', attempts = CASE WHEN CAST(sqlc.arg(afresh) AS INTEGER) = 1 THEN 0 ELSE attempts END,
-  last_error = '', retry_at = 0, refused_by = '', updated_at = sqlc.arg(at)
+  last_error = '', retry_at = 0, refused_by = '', problem = '', updated_at = sqlc.arg(at)
 WHERE id = sqlc.arg(id) AND state = 'failed';
 
 -- A failed fetch of a file the other instance has since replaced is dropped with the new one recorded.

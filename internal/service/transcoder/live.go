@@ -68,7 +68,7 @@ func (l *Live) Begin(item Running, now time.Time) {
 }
 
 // Taken records which machine took a waiting conversion.
-func (l *Live) Taken(id int64, node string) {
+func (l *Live) Taken(id int64, node, engine string) {
 	if l == nil {
 		return
 	}
@@ -79,6 +79,9 @@ func (l *Live) Taken(id int64, node string) {
 		return
 	}
 	item.Node, item.Waiting = node, false
+	if engine != "" {
+		item.Engine = engine
+	}
 	l.items[id] = item
 	l.mu.Unlock()
 	if l.Announce != nil {

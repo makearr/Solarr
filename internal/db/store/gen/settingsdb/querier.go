@@ -23,6 +23,7 @@ type Querier interface {
 	ClearCategoryTarget(ctx context.Context, categoryID int64) error
 	ClearCategoryTargetAuto(ctx context.Context, categoryID int64) error
 	ClearDefaultLanguages(ctx context.Context) error
+	ConfirmPeerPath(ctx context.Context, arg ConfirmPeerPathParams) error
 	CopyLibrarySharedSettingsToMembers(ctx context.Context, headID int64) error
 	CopyUserBlockedTag(ctx context.Context, arg CopyUserBlockedTagParams) error
 	CountArrInstancesClashing(ctx context.Context, arg CountArrInstancesClashingParams) (int64, error)

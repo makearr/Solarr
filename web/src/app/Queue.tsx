@@ -105,7 +105,15 @@ function PeerTransfers() {
               ? t("queue.fromInstance.importing", { name: item.peer })
               : t("queue.fromInstance.receiving", { name: item.peer, percent: Math.floor((item.received_bytes / Math.max(item.size_bytes, 1)) * 100) })}
           </span>
-          {item.problem && <span className="text-danger">{item.problem}</span>}
+          {item.problem && (
+            <>
+              {item.reason && <span className="text-danger">{t(`queue.fromInstance.reason.${item.reason}`)}</span>}
+              <details className="text-xs text-ink-muted">
+                <summary>{t("queue.fromInstance.details")}</summary>
+                <span className="break-all">{item.problem}</span>
+              </details>
+            </>
+          )}
           {item.failed && (
             <Button variant="secondary" disabled={retry.isPending} onClick={() => retry.mutate(item.id)}>{t("queue.fromInstance.retry")}</Button>
           )}

@@ -64,7 +64,11 @@ func (s *Service) Libraries(ctx context.Context, categories []settings.Category)
 			if err != nil {
 				return nil, err
 			}
-			library.Roots = append(library.Roots, pathmatch.RootSample{RootFolderID: root.ID, Path: root.Path, Samples: samples})
+			sample := pathmatch.RootSample{RootFolderID: root.ID, Path: root.Path, Samples: samples}
+			if s.config.Prove != nil {
+				sample.Proof = s.config.Prove(root)
+			}
+			library.Roots = append(library.Roots, sample)
 		}
 		libraries = append(libraries, library)
 	}
@@ -186,23 +190,24 @@ func (s *Service) mapFolders(ctx context.Context, peerID int64, theirs []gen.Fed
 			for _, one := range root.Samples {
 				sample.Samples = append(sample.Samples, pathmatch.Sample{RelPath: one.RelPath, SizeBytes: one.SizeBytes, QuickHash: one.QuickHash})
 			}
+			if root.Proof != nil {
+				sample.Proof = &pathmatch.Proof{Name: root.Proof.Name, Content: root.Proof.Content}
+			}
 			roots[root.RootFolderId] = sample
 		}
 	}
+	settle := func(wait time.Duration) { _ = s.config.Clock.Sleep(ctx, wait) }
 	for id, root := range roots {
-		finding := pathmatch.Match(s.config.FS, s.config.Hash, root, s.folderCandidates(root.Path))
-		state := settings.PeerPathUnknown
-		switch finding.State {
-		case pathmatch.Mapped:
-			state = settings.PeerPathShared
-		case pathmatch.Unmapped:
-			state = settings.PeerPathUnique
+		finding := pathmatch.Match(s.config.FS, s.config.Hash, root, s.folderCandidates(root.Path), settle)
+		found := settings.PeerPath{PeerID: peerID, PeerRootID: id, PeerPath: root.Path, Source: settings.PeerPathAuto, State: settings.PeerPathUnknown, CheckedAt: s.config.Clock.Now()}
+		switch {
+		// The same content without the proof may be a copy or the folder itself, so it is neither shared nor unique.
+		case finding.State == pathmatch.Mapped && finding.Proven:
+			found.State, found.LocalPath, found.Confirmed = settings.PeerPathShared, finding.Path, true
+		case finding.State == pathmatch.Unmapped:
+			found.State = settings.PeerPathUnique
 		}
-		err := s.config.Settings.SetPeerPath(ctx, settings.PeerPath{
-			PeerID: peerID, PeerRootID: id, PeerPath: root.Path, LocalPath: finding.Path,
-			Source: settings.PeerPathAuto, State: state, CheckedAt: s.config.Clock.Now(),
-		})
-		if err != nil {
+		if err := s.config.Settings.SetPeerPath(ctx, found); err != nil {
 			return nil, err
 		}
 	}
@@ -217,6 +222,13 @@ func (s *Service) mapFolders(ctx context.Context, peerID int64, theirs []gen.Fed
 				return nil, err
 			}
 			continue
+		}
+		if root, still := roots[one.PeerRootID]; still && one.Source == settings.PeerPathManual && one.State == settings.PeerPathShared {
+			// The person's word stands; this only records whether the proof bears it out.
+			confirmed := pathmatch.Match(s.config.FS, s.config.Hash, root, []string{one.LocalPath}, settle).Proven
+			if err := s.config.Settings.ConfirmPeerPath(ctx, peerID, one.PeerRootID, confirmed); err != nil {
+				return nil, err
+			}
 		}
 		if one.State == settings.PeerPathShared {
 			shared[one.PeerRootID] = one.LocalPath

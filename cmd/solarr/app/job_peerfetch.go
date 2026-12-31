@@ -107,10 +107,16 @@ func (j peerFetchJob) Run(ctx context.Context, request jobs.Job) error {
 			if err := store.SetFetch(ctx, one.fetch.ID, library.PeerFetchWanted, true, one.cause.Error(), now); err != nil {
 				return err
 			}
+			if err := store.SetProblem(ctx, one.fetch.ID, peerProblem(one.cause)); err != nil {
+				return err
+			}
 			continue
 		}
 		hold := library.FailHold{RetryAt: now + int64(peerRetryWait(one.fetch.Attempts+1).Seconds())}
 		if err := store.Fail(ctx, one.fetch.ID, true, one.cause.Error(), hold, now); err != nil {
+			return err
+		}
+		if err := store.SetProblem(ctx, one.fetch.ID, peerProblem(one.cause)); err != nil {
 			return err
 		}
 	}
@@ -142,6 +148,21 @@ func (j peerFetchJob) Run(ctx context.Context, request jobs.Job) error {
 type brokenFetch struct {
 	fetch library.PeerFetch
 	cause error
+}
+
+// peerProblem names what went wrong with a transfer, where it is a kind a person can be told.
+func peerProblem(err error) library.PeerProblem {
+	switch {
+	case errors.Is(err, instancelink.ErrNoFile):
+		return library.PeerFileGone
+	case errors.Is(err, federation.ErrOffline):
+		return library.PeerAway
+	case errors.Is(err, federation.ErrDamaged):
+		return library.PeerFileDamaged
+	case errors.Is(err, instancelink.ErrForbidden):
+		return library.PeerNotShared
+	}
+	return ""
 }
 
 // The wait before a broken transfer is tried again, growing with each try.
@@ -393,9 +414,11 @@ func (p *process) finishPeerFetches(ctx context.Context) error {
 					err = store.SetFetch(ctx, fetch.ID, library.PeerFetchDone, false, "", now)
 				case broken:
 					// The import broke down and judged nothing: tried again in a while.
-					err = store.Fail(ctx, fetch.ID, true, reason, library.FailHold{RetryAt: now + int64(peerRetryWait(fetch.Attempts+1).Seconds())}, now)
+					err = errors.Join(store.Fail(ctx, fetch.ID, true, reason, library.FailHold{RetryAt: now + int64(peerRetryWait(fetch.Attempts+1).Seconds())}, now),
+						store.SetProblem(ctx, fetch.ID, library.PeerImportBroke))
 				default:
-					err = store.Fail(ctx, fetch.ID, false, reason, library.FailHold{RefusedBy: p.build.Version}, now)
+					err = errors.Join(store.Fail(ctx, fetch.ID, false, reason, library.FailHold{RefusedBy: p.build.Version}, now),
+						store.SetProblem(ctx, fetch.ID, library.PeerImportRefused))
 				}
 				if err != nil {
 					return err
@@ -503,7 +526,7 @@ func (p *process) peerTransfers(ctx context.Context) ([]instancelink.Transfer, e
 		data, workID := describe(library.Acquisition{DesiredItemID: &fetch.ItemID})
 		one := instancelink.Transfer{
 			ID: fetch.ID, PeerID: fetch.PeerID, WorkID: workID, CategoryID: data.CategoryID, Title: data.Album, Artist: data.Artist,
-			File: path.Base(fetch.RelPath), SizeBytes: fetch.SizeBytes, Importing: fetch.State == library.PeerFetchImporting, Failed: fetch.State == library.PeerFetchFailed, Problem: fetch.LastError,
+			File: path.Base(fetch.RelPath), SizeBytes: fetch.SizeBytes, Importing: fetch.State == library.PeerFetchImporting, Failed: fetch.State == library.PeerFetchFailed, Problem: fetch.LastError, Reason: string(fetch.Problem),
 		}
 		if one.Importing {
 			one.ReceivedBytes = fetch.SizeBytes

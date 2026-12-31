@@ -244,7 +244,21 @@ func TestPeerFoldersAndLibraries(t *testing.T) {
 		}
 	}
 	here := newInstance(t, "here", catalog())
-	there := newInstance(t, "there", catalog(pathmatch.Sample{RelPath: "one.mkv", SizeBytes: int64(len(content)), QuickHash: sum}))
+	// Where "there" writes its proof: its /data/films is this /library/films until a case below says otherwise.
+	mounted := "/library/films"
+	there := newInstance(t, "there", catalog(pathmatch.Sample{RelPath: "one.mkv", SizeBytes: int64(len(content)), QuickHash: sum}),
+		func(paired *federation.Config, _ *apiserver.Config) {
+			paired.Prove = func(settings.RootFolder) *pathmatch.Proof {
+				if mounted == "" {
+					return nil
+				}
+				proof, err := pathmatch.Prover{FS: disk, Clock: clock.NewSystem(), BinDir: "recycle-bin"}.Write(mounted)
+				if err != nil {
+					t.Error(err)
+				}
+				return &proof
+			}
+		})
 	attach := func(on instance, path string) int64 {
 		t.Helper()
 		category := on.cache.Snapshot().Categories()[0]
@@ -271,6 +285,37 @@ func TestPeerFoldersAndLibraries(t *testing.T) {
 	if err != nil || len(paths) != 1 || paths[0].State != settings.PeerPathShared || paths[0].LocalPath != "/library/films" {
 		t.Fatalf("folders %+v, %v", paths, err)
 	}
+	// The same content in another folder is a copy; without a proof nobody can say either way.
+	for _, one := range []struct {
+		mounted string
+		state   settings.PeerPathState
+		local   string
+	}{{"/data/films", settings.PeerPathUnique, ""}, {"", settings.PeerPathUnknown, ""}, {"/library/films", settings.PeerPathShared, "/library/films"}} {
+		mounted = one.mounted
+		if _, err := here.service.Detected(t.Context(), peerID, true); err != nil {
+			t.Fatal(err)
+		}
+		paths, err := here.cache.PeerPaths(t.Context(), peerID)
+		if err != nil || len(paths) != 1 || paths[0].State != one.state || paths[0].LocalPath != one.local || paths[0].Confirmed != (one.local != "") {
+			t.Errorf("proof at %q: %+v, %v", one.mounted, paths, err)
+		}
+	}
+	// A folder mapped by hand is the person's word, and says whether the proof bears it out.
+	byHand := paths[0]
+	byHand.Source, byHand.Confirmed = settings.PeerPathManual, false
+	if err := here.cache.SetPeerPath(t.Context(), byHand); err != nil {
+		t.Fatal(err)
+	}
+	for _, mounted = range []string{"/library/films", "/data/films"} {
+		if _, err := here.service.Detected(t.Context(), peerID, true); err != nil {
+			t.Fatal(err)
+		}
+		paths, err := here.cache.PeerPaths(t.Context(), peerID)
+		if err != nil || len(paths) != 1 || paths[0].State != settings.PeerPathShared || paths[0].Confirmed != (mounted == "/library/films") {
+			t.Errorf("by hand, proof at %q: %+v, %v", mounted, paths, err)
+		}
+	}
+	mounted = "/library/films"
 	found, err := here.service.Detected(t.Context(), peerID, false)
 	if err != nil {
 		t.Fatal(err)

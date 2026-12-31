@@ -39,9 +39,11 @@ services:
 
 A node that mounts the library somewhere else (a GPU server or a laptop on a network share) needs no path settings:
 it looks for each root folder at the same path, at every mount and two levels below, by comparing sample files. Name
-further places in `SOLARR_NODE_PATHS`, or set the path by hand on the node's page. Where the machine also holds a copy of
-the library (a backup), the folder at the same path or with the most alike folder names is taken; when that does not
-tell them apart, none is, until you set the path. Give a GPU node the devices as for
+further places in `SOLARR_NODE_PATHS`, or set the path by hand on the node's page. A copy of the library (a backup, a
+mirrored instance) holds the same files, so the instance also writes a fresh file into each root's recycle folder for every
+look: only the folder that shows it counts. Where the instance cannot write one (a read-only folder), a folder found by
+its files is only read from and shown as not confirmed. A path set by hand is taken at your word, and shown as not
+confirmed when the file is not there. Give a GPU node the devices as for
 the instance (`container-runtime.md`) and turn on its *Converting* switch, which is off for a new node. Every machine converts with what it has: a file that would take the GPU on one
 takes the processor on a node without one, where that node has CPU places. An instance without a GPU uses a node's.
 

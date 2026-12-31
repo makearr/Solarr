@@ -96,6 +96,7 @@ func (p *process) newFederation() *federation.Service {
 		},
 		FS:          p.fsys,
 		Hash:        library.QuickHash,
+		Prove:       p.prove,
 		Providers:   p.askedProviders,
 		CanDownload: p.canDownload,
 		PublicIP:    p.federationAddress(wall),

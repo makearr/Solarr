@@ -876,7 +876,7 @@ func (q *Queries) ListLibraryWorkIDs(ctx context.Context, categoryID int64) ([]i
 }
 
 const listOpenPeerFetches = `-- name: ListOpenPeerFetches :many
-SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at, retry_at, refused_by
+SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at, retry_at, refused_by, problem
 FROM peer_fetch WHERE state IN ('wanted', 'importing') OR (state = 'failed' AND updated_at >= ?1)
 ORDER BY state = 'failed', id LIMIT ?2
 `
@@ -911,6 +911,7 @@ func (q *Queries) ListOpenPeerFetches(ctx context.Context, arg ListOpenPeerFetch
 			&i.UpdatedAt,
 			&i.RetryAt,
 			&i.RefusedBy,
+			&i.Problem,
 		); err != nil {
 			return nil, err
 		}
@@ -1047,7 +1048,7 @@ func (q *Queries) ListPeerCompare(ctx context.Context, arg ListPeerCompareParams
 }
 
 const listPeerFetches = `-- name: ListPeerFetches :many
-SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at, retry_at, refused_by
+SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at, retry_at, refused_by, problem
 FROM peer_fetch WHERE desired_item_id = ? ORDER BY id
 `
 
@@ -1076,6 +1077,7 @@ func (q *Queries) ListPeerFetches(ctx context.Context, desiredItemID int64) ([]P
 			&i.UpdatedAt,
 			&i.RetryAt,
 			&i.RefusedBy,
+			&i.Problem,
 		); err != nil {
 			return nil, err
 		}
@@ -1528,7 +1530,7 @@ func (q *Queries) PeerWantedItem(ctx context.Context, id int64) (PeerWantedItemR
 
 const retryPeerFetch = `-- name: RetryPeerFetch :exec
 UPDATE peer_fetch SET state = 'wanted', attempts = CASE WHEN CAST(?1 AS INTEGER) = 1 THEN 0 ELSE attempts END,
-  last_error = '', retry_at = 0, refused_by = '', updated_at = ?2
+  last_error = '', retry_at = 0, refused_by = '', problem = '', updated_at = ?2
 WHERE id = ?3 AND state = 'failed'
 `
 
@@ -1544,9 +1546,23 @@ func (q *Queries) RetryPeerFetch(ctx context.Context, arg RetryPeerFetchParams) 
 	return err
 }
 
+const setPeerFetchProblem = `-- name: SetPeerFetchProblem :exec
+UPDATE peer_fetch SET problem = ?1 WHERE id = ?2
+`
+
+type SetPeerFetchProblemParams struct {
+	Problem string
+	ID      int64
+}
+
+func (q *Queries) SetPeerFetchProblem(ctx context.Context, arg SetPeerFetchProblemParams) error {
+	_, err := q.db.ExecContext(ctx, setPeerFetchProblem, arg.Problem, arg.ID)
+	return err
+}
+
 const setPeerFetchState = `-- name: SetPeerFetchState :exec
 UPDATE peer_fetch SET state = ?1, attempts = attempts + ?2, last_error = ?3, updated_at = ?4,
-  retry_at = 0, refused_by = ''
+  retry_at = 0, refused_by = '', problem = ''
 WHERE id = ?5
 `
 

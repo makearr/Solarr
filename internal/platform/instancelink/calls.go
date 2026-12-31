@@ -204,6 +204,10 @@ func (c *Client) File(ctx context.Context, mediaObjectID, from int64) (Incoming,
 	}
 	response, err := c.api.GetFederationFile(ctx, mediaObjectID, editors...)
 	if err != nil {
+		var status *httpx.StatusError
+		if errors.As(err, &status) && (status.Status == http.StatusNotFound || status.Status == http.StatusInternalServerError) {
+			return Incoming{}, fmt.Errorf("instancelink: file: %w: %w", ErrNoFile, err)
+		}
 		return Incoming{}, fmt.Errorf("instancelink: file: %w", classify(err))
 	}
 	want := http.StatusOK

@@ -241,6 +241,8 @@ type Transfer struct {
 	// Failed says the file was given up; a changed one there is fetched anew.
 	Failed  bool
 	Problem string
+	// Reason is the kind of Problem; empty when it is none the page words.
+	Reason string
 }
 
 // Unreachable is an active pairing that has not worked for a while.

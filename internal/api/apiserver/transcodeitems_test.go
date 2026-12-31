@@ -68,7 +68,7 @@ func (f *fakeTranscodePipeline) Overview(_ context.Context, categoryID int64, ki
 }
 
 func (f *fakeTranscodePipeline) Running(context.Context) ([]apiserver.TranscodeRunningView, error) {
-	return []apiserver.TranscodeRunningView{{MediaObjectID: 4, LibraryName: "Films", Path: "a/b.mkv", Engine: "qsv", Pass: 1, Percent: 41.5, Speed: 3.2, EtaSeconds: 90}}, nil
+	return []apiserver.TranscodeRunningView{{MediaObjectID: 4, LibraryName: "Films", Path: "a/b.mkv", Engine: "qsv", Pass: 1, Percent: 41.5, Speed: 3.2, EtaSeconds: 90, Node: "Loft", Waiting: true}}, nil
 }
 
 func (f *fakeTranscodePipeline) Figures(_ context.Context, from, to int64) (apiserver.TranscodeFiguresView, error) {
@@ -269,7 +269,8 @@ func TestTranscodeRunningAndFigures_AreAdministratorOnlyAndAnswerWhatThePipeline
 	}
 	var running gen.RunningConversions
 	recorder := fixture.do(authedGet(t, admin, "/api/v1/transcode/running"))
-	if recorder.Code != http.StatusOK || json.Unmarshal(recorder.Body.Bytes(), &running) != nil || len(running.Items) != 1 || running.Items[0].Engine != "qsv" || running.Items[0].Percent != 41.5 {
+	if recorder.Code != http.StatusOK || json.Unmarshal(recorder.Body.Bytes(), &running) != nil || len(running.Items) != 1 || running.Items[0].Engine != "qsv" || running.Items[0].Percent != 41.5 ||
+		running.Items[0].Node == nil || *running.Items[0].Node != "Loft" || running.Items[0].Waiting == nil {
 		t.Fatalf("running = %d %s", recorder.Code, recorder.Body)
 	}
 	var figures gen.TranscodeFigures

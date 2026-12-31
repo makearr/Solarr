@@ -619,6 +619,12 @@ func (s *Server) ListRunningConversions(w http.ResponseWriter, r *http.Request) 
 			Pass: one.Pass, Percent: one.Percent, Speed: one.Speed, OutSeconds: one.OutSeconds, TotalSeconds: one.TotalSeconds,
 			ElapsedSeconds: one.ElapsedSeconds, EtaSeconds: one.EtaSeconds,
 		}
+		if one.Node != "" {
+			out.Items[i].Node = &one.Node
+		}
+		if one.Waiting {
+			out.Items[i].Waiting = &one.Waiting
+		}
 	}
 	writeJSON(w, s.logger, http.StatusOK, out)
 }

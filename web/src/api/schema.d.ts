@@ -11952,11 +11952,18 @@ export interface components {
             quick_hash: string;
         };
         NodeRoot: {
+            proof?: components["schemas"]["SameFolderProof"];
             /** Format: int64 */
             root_folder_id: number;
             path: string;
             writable: boolean;
             samples: components["schemas"]["NodeSample"][];
+        };
+        /** @description A file the owner has just written in the folder; only the same folder shows it, a copy never does. */
+        SameFolderProof: {
+            /** @description Below the root folder. */
+            name: string;
+            content: string;
         };
         NodeFinding: {
             /** Format: int64 */
@@ -12431,6 +12438,7 @@ export interface components {
             quick_hash: string;
         };
         FederationRoot: {
+            proof?: components["schemas"]["SameFolderProof"];
             /** Format: int64 */
             root_folder_id: number;
             path: string;
@@ -12455,6 +12463,8 @@ export interface components {
             }[];
         };
         PeerFolder: {
+            /** @description Proven to be the very same folder */
+            confirmed: boolean;
             /** Format: int64 */
             root_id: number;
             path: string;
@@ -12711,6 +12721,11 @@ export interface components {
             failed: boolean;
             /** @description Why the last try failed; empty when it did not. */
             problem: string;
+            /**
+             * @description The kind of the problem
+             * @enum {string}
+             */
+            reason?: "gone" | "away" | "damaged" | "not_shared" | "refused" | "broken";
         };
         PeerTransferRetried: {
             retried: number;

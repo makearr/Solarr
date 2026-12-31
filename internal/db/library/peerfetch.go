@@ -29,6 +29,7 @@ type PeerFetch struct {
 	Attempts  int64
 	LastError string
 	CreatedAt int64
+	Problem   PeerProblem
 }
 
 // ItemFiles is what an item holds now.
@@ -102,7 +103,7 @@ func peerFetches(rows []librarydb.PeerFetch) []PeerFetch {
 	for at, row := range rows {
 		fetches[at] = PeerFetch{ID: row.ID, ItemID: row.DesiredItemID, PeerID: row.PeerID, PeerMediaObjectID: row.PeerMediaObjectID,
 			PeerRootID: row.PeerRootID, RelPath: row.RelPath, FileKey: FileKey{SizeBytes: row.SizeBytes, QuickHash: row.QuickHash},
-			State: PeerFetchState(row.State), Attempts: row.Attempts, LastError: row.LastError, CreatedAt: row.CreatedAt}
+			State: PeerFetchState(row.State), Attempts: row.Attempts, LastError: row.LastError, CreatedAt: row.CreatedAt, Problem: PeerProblem(row.Problem)}
 	}
 	return fetches
 }
@@ -127,6 +128,31 @@ func (p Peers) SetFetch(ctx context.Context, id int64, state PeerFetchState, tri
 	})
 	if err != nil {
 		return fmt.Errorf("library: set fetch %d: %w", id, err)
+	}
+	return nil
+}
+
+// PeerProblem is the kind of thing that went wrong with a fetch; empty when none is known.
+type PeerProblem string
+
+// Why a fetch failed: the other side no longer has or cannot read the file, was away, sent it damaged or does not share it,
+// or the import here refused it or broke down.
+const (
+	PeerFileGone      PeerProblem = "gone"
+	PeerAway          PeerProblem = "away"
+	PeerFileDamaged   PeerProblem = "damaged"
+	PeerNotShared     PeerProblem = "not_shared"
+	PeerImportRefused PeerProblem = "refused"
+	PeerImportBroke   PeerProblem = "broken"
+)
+
+// SetProblem records the kind of a fetch's last failure, after the state that carries its text.
+func (p Peers) SetProblem(ctx context.Context, id int64, problem PeerProblem) error {
+	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).SetPeerFetchProblem(ctx, librarydb.SetPeerFetchProblemParams{Problem: string(problem), ID: id})
+	})
+	if err != nil {
+		return fmt.Errorf("library: problem of fetch %d: %w", id, err)
 	}
 	return nil
 }

@@ -7,7 +7,9 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 - "Send now" for monitoring back no longer breaks off on a large Chaptarr: only linked items are read, it runs in the background and the connection shows the result. A Chaptarr import shows how many authors it has read.
 - A file from a paired instance that the import refuses now ends as failed with the reason, instead of showing "importing" for ever.
-- The list of running conversions shows those made on another node too, with the node's name and progress.
+- The list of running conversions shows those made on another node too, with the node's name, engine and progress.
+- A copy of a library is no longer taken for the shared folder, by worker nodes or paired instances: a folder counts as the same only when a file written there just now is seen. Folders found earlier are checked again after the update.
+- A failed file from a paired instance says in plain words what went wrong, with the raw message under Details.
 - A file from a paired instance that failed is tried again: after a broken transfer with a growing wait, after a refused import when the file or this version changes, or with "Try again" in the queue.
 - A paired instance no longer shows as "Key refused" (and offline) because it was asked for something it does not share.
 - Cold storage for paired instances: keep only what is being watched, is new or you pin on this one; a file leaves only after the other side's copy is verified, through the recycle bin, with a preview before it is switched on. A title the other side keeps is shown as "On <name>", not as missing or wanted.

@@ -110,6 +110,8 @@ type Config struct {
 	Catalog Catalog
 	FS      fsx.FS
 	Hash    pathmatch.Hasher
+	// Prove writes a proof into a root folder, nil where this instance may not write there.
+	Prove func(settings.RootFolder) *pathmatch.Proof
 }
 
 // Service is this instance's side of every pairing.

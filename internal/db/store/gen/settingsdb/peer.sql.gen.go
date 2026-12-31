@@ -10,6 +10,21 @@ import (
 	"database/sql"
 )
 
+const confirmPeerPath = `-- name: ConfirmPeerPath :exec
+UPDATE peer_path SET confirmed = ? WHERE peer_id = ? AND peer_root_id = ? AND source = 'manual'
+`
+
+type ConfirmPeerPathParams struct {
+	Confirmed  int64
+	PeerID     int64
+	PeerRootID int64
+}
+
+func (q *Queries) ConfirmPeerPath(ctx context.Context, arg ConfirmPeerPathParams) error {
+	_, err := q.db.ExecContext(ctx, confirmPeerPath, arg.Confirmed, arg.PeerID, arg.PeerRootID)
+	return err
+}
+
 const countPeersOfKey = `-- name: CountPeersOfKey :one
 SELECT CAST(COUNT(*) AS INTEGER) AS peers FROM peer WHERE inbound_key_id = ?
 `
@@ -197,7 +212,7 @@ func (q *Queries) ListPeerLibraries(ctx context.Context) ([]PeerLibrary, error) 
 }
 
 const listPeerPaths = `-- name: ListPeerPaths :many
-SELECT peer_id, peer_root_id, peer_path, local_path, source, state, checked_at
+SELECT peer_id, peer_root_id, peer_path, local_path, source, state, checked_at, confirmed
 FROM peer_path WHERE peer_id = ? ORDER BY peer_path, peer_root_id
 `
 
@@ -218,6 +233,7 @@ func (q *Queries) ListPeerPaths(ctx context.Context, peerID int64) ([]PeerPath, 
 			&i.Source,
 			&i.State,
 			&i.CheckedAt,
+			&i.Confirmed,
 		); err != nil {
 			return nil, err
 		}
@@ -460,11 +476,11 @@ func (q *Queries) SetPeerLibraryCursor(ctx context.Context, arg SetPeerLibraryCu
 }
 
 const setPeerPath = `-- name: SetPeerPath :exec
-INSERT INTO peer_path (peer_id, peer_root_id, peer_path, local_path, source, state, checked_at)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO peer_path (peer_id, peer_root_id, peer_path, local_path, source, state, checked_at, confirmed)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (peer_id, peer_root_id) DO UPDATE SET
   peer_path = excluded.peer_path, local_path = excluded.local_path, source = excluded.source, state = excluded.state,
-  checked_at = excluded.checked_at
+  checked_at = excluded.checked_at, confirmed = excluded.confirmed
 `
 
 type SetPeerPathParams struct {
@@ -475,6 +491,7 @@ type SetPeerPathParams struct {
 	Source     string
 	State      string
 	CheckedAt  sql.NullInt64
+	Confirmed  int64
 }
 
 func (q *Queries) SetPeerPath(ctx context.Context, arg SetPeerPathParams) error {
@@ -486,6 +503,7 @@ func (q *Queries) SetPeerPath(ctx context.Context, arg SetPeerPathParams) error 
 		arg.Source,
 		arg.State,
 		arg.CheckedAt,
+		arg.Confirmed,
 	)
 	return err
 }

@@ -32,8 +32,8 @@ func TestRunFile_AConversionOnAnotherNodeIsListed(t *testing.T) {
 		if got := listed(); !got.Waiting || got.Node != "" {
 			t.Errorf("before a node took it: %+v", got)
 		}
-		conversion.Taken("Loft")
-		if got := listed(); got.Waiting || got.Node != "Loft" || got.Percent() != 0 {
+		conversion.Taken("Loft", p.svc.Hardware)
+		if got := listed(); got.Waiting || got.Node != "Loft" || got.Engine == "" || got.Percent() != 0 {
 			t.Errorf("taken: %+v", got)
 		}
 		<-announced

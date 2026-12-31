@@ -27,6 +27,8 @@ var (
 	ErrRefused = errors.New("instancelink: the other instance refused the key")
 	// ErrForbidden comes with ErrRefused for a 403: once paired it is one kind of data not shared, not the key.
 	ErrForbidden = errors.New("instancelink: the other instance does not allow it")
+	// ErrNoFile is a file the other instance no longer has or cannot read.
+	ErrNoFile = errors.New("instancelink: the other instance cannot send the file")
 	// ErrAnswer is any other answer than the expected one.
 	ErrAnswer = errors.New("instancelink: unexpected answer")
 )

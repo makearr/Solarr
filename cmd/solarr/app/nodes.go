@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -238,7 +239,7 @@ func (p *process) convertDelegated(ctx context.Context, conversion transcoder.Co
 			release()
 		}
 		if conversion.Taken != nil {
-			conversion.Taken(row.Name)
+			conversion.Taken(row.Name, p.hardwareOf(node))
 		}
 	}, p.pipeline.Convert)
 }
@@ -261,10 +262,24 @@ func (p *process) toolVersions() map[string]string {
 	return p.tools
 }
 
+// prove lets another instance tell this very folder from a copy of it, which only a folder that may be written can.
+func (p *process) prove(root settings.RootFolder) *pathmatch.Proof {
+	if !root.Online || !root.Writable || root.ReadOnly || p.solarrMode().LibrariesReadOnly() {
+		return nil
+	}
+	proof, err := pathmatch.Prover{FS: p.fsys, Clock: clock.NewSystem(), BinDir: library.RecycleBinDirectory}.Write(root.Path)
+	if err != nil {
+		p.logger.Warn("no proof written for a root folder", slog.Int64("root_folder", root.ID), slog.Any("error", err))
+		return nil
+	}
+	return &proof
+}
+
 // nodeServices is the worker node side of the API.
 func (p *process) nodeServices() *apiserver.Nodes {
 	return &apiserver.Nodes{
-		Hub: p.hub,
+		Hub:   p.hub,
+		Prove: p.prove,
 		Samples: func(ctx context.Context, root int64) ([]pathmatch.Sample, error) {
 			return library.NewPhysical(p.library).SampleFilesForRoot(ctx, root, nodeSamples)
 		},

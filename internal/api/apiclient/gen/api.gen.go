@@ -545,7 +545,10 @@ type FederationRemovals struct {
 
 // FederationRoot defines model for FederationRoot.
 type FederationRoot struct {
-	Path         string                 `json:"path"`
+	Path string `json:"path"`
+
+	// Proof A file the owner has just written in the folder; only the same folder shows it, a copy never does.
+	Proof        *SameFolderProof       `json:"proof,omitempty"`
 	RootFolderId int64                  `json:"root_folder_id"`
 	Samples      []FederationFileSample `json:"samples"`
 }
@@ -828,10 +831,13 @@ type NodeResult struct {
 
 // NodeRoot defines model for NodeRoot.
 type NodeRoot struct {
-	Path         string       `json:"path"`
-	RootFolderId int64        `json:"root_folder_id"`
-	Samples      []NodeSample `json:"samples"`
-	Writable     bool         `json:"writable"`
+	Path string `json:"path"`
+
+	// Proof A file the owner has just written in the folder; only the same folder shows it, a copy never does.
+	Proof        *SameFolderProof `json:"proof,omitempty"`
+	RootFolderId int64            `json:"root_folder_id"`
+	Samples      []NodeSample     `json:"samples"`
+	Writable     bool             `json:"writable"`
 }
 
 // NodeSample defines model for NodeSample.
@@ -880,6 +886,14 @@ type ProviderDefinitionKind string
 type RatingLimit struct {
 	AllowUnrated bool   `json:"allow_unrated"`
 	MaxAge       *int64 `json:"max_age"`
+}
+
+// SameFolderProof A file the owner has just written in the folder; only the same folder shows it, a copy never does.
+type SameFolderProof struct {
+	Content string `json:"content"`
+
+	// Name Below the root folder.
+	Name string `json:"name"`
 }
 
 // SubtitlesMissing defines model for SubtitlesMissing.

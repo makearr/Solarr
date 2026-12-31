@@ -2,6 +2,7 @@ package apiserver
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"path"
 	"slices"
@@ -33,7 +34,7 @@ func (s *Server) ListFederationLibraries(w http.ResponseWriter, r *http.Request)
 	for _, library := range libraries {
 		view := gen.FederationLibrary{Id: library.ID, Name: library.Name, MediaType: library.MediaType, WorkCount: library.WorkCount, Roots: []gen.FederationRoot{}}
 		for _, root := range library.Roots {
-			folder := gen.FederationRoot{RootFolderId: root.RootFolderID, Path: root.Path, Samples: []gen.FederationFileSample{}}
+			folder := gen.FederationRoot{RootFolderId: root.RootFolderID, Path: root.Path, Samples: []gen.FederationFileSample{}, Proof: proofView(root.Proof)}
 			for _, sample := range root.Samples {
 				folder.Samples = append(folder.Samples, gen.FederationFileSample{RelPath: sample.RelPath, SizeBytes: sample.SizeBytes, QuickHash: sample.QuickHash})
 			}
@@ -97,9 +98,14 @@ func (s *Server) ListPeerTransfers(w http.ResponseWriter, r *http.Request) {
 	items := make([]gen.PeerTransfer, 0, len(transfers))
 	for _, one := range transfers {
 		peer, _ := snapshot.Peer(one.PeerID)
+		var reason *gen.PeerTransferReason
+		if one.Reason != "" {
+			kind := gen.PeerTransferReason(one.Reason)
+			reason = &kind
+		}
 		items = append(items, gen.PeerTransfer{
 			Id: one.ID, Peer: peer.Name, WorkId: one.WorkID, Title: one.Title, Artist: one.Artist, File: one.File,
-			SizeBytes: one.SizeBytes, ReceivedBytes: one.ReceivedBytes, Importing: one.Importing, Failed: one.Failed, Problem: one.Problem,
+			SizeBytes: one.SizeBytes, ReceivedBytes: one.ReceivedBytes, Importing: one.Importing, Failed: one.Failed, Problem: one.Problem, Reason: reason,
 		})
 	}
 	writeJSON(w, s.logger, http.StatusOK, gen.PeerTransferList{Items: items})
@@ -158,7 +164,7 @@ func (s *Server) writeAccessiblePeerDetail(w http.ResponseWriter, r *http.Reques
 		detail.DetectedAt = &detection.At
 	}
 	for _, one := range paths {
-		folder := gen.PeerFolder{RootId: one.PeerRootID, Path: one.PeerPath, State: gen.PeerFolderState(one.State), Source: gen.PeerFolderSource(one.Source)}
+		folder := gen.PeerFolder{RootId: one.PeerRootID, Path: one.PeerPath, State: gen.PeerFolderState(one.State), Source: gen.PeerFolderSource(one.Source), Confirmed: one.Confirmed}
 		if one.LocalPath != "" {
 			folder.LocalPath = &one.LocalPath
 		}
@@ -255,9 +261,16 @@ func (s *Server) SetPeerFolder(w http.ResponseWriter, r *http.Request, id, rootI
 		}
 		folder.State, folder.LocalPath = settings.PeerPathShared, local
 	}
+	folder.Confirmed = false
 	if err := s.auth.Settings.SetPeerPath(r.Context(), folder); err != nil {
 		writeError(w, s.logger, err)
 		return
+	}
+	// Looked at at once, so that the page says whether the folder is proven; a peer that is away is looked at later.
+	if folder.State == settings.PeerPathShared && s.federation != nil {
+		if _, err := s.federation.Detected(r.Context(), id, true); err != nil {
+			s.logger.Debug("a folder mapped by hand is not checked yet", slog.Any("error", err))
+		}
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

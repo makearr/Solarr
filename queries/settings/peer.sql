@@ -40,15 +40,18 @@ DELETE FROM peer WHERE id = ?;
 SELECT CAST(COUNT(*) AS INTEGER) AS peers FROM peer WHERE inbound_key_id = ?;
 
 -- name: ListPeerPaths :many
-SELECT peer_id, peer_root_id, peer_path, local_path, source, state, checked_at
+SELECT peer_id, peer_root_id, peer_path, local_path, source, state, checked_at, confirmed
 FROM peer_path WHERE peer_id = ? ORDER BY peer_path, peer_root_id;
 
 -- name: SetPeerPath :exec
-INSERT INTO peer_path (peer_id, peer_root_id, peer_path, local_path, source, state, checked_at)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO peer_path (peer_id, peer_root_id, peer_path, local_path, source, state, checked_at, confirmed)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (peer_id, peer_root_id) DO UPDATE SET
   peer_path = excluded.peer_path, local_path = excluded.local_path, source = excluded.source, state = excluded.state,
-  checked_at = excluded.checked_at;
+  checked_at = excluded.checked_at, confirmed = excluded.confirmed;
+
+-- name: ConfirmPeerPath :exec
+UPDATE peer_path SET confirmed = ? WHERE peer_id = ? AND peer_root_id = ? AND source = 'manual';
 
 -- name: DeletePeerPath :exec
 DELETE FROM peer_path WHERE peer_id = ? AND peer_root_id = ?;
