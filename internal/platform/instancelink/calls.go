@@ -323,6 +323,35 @@ func (c *Client) Accounts(ctx context.Context) ([]Account, error) {
 	return accounts, nil
 }
 
+// ErrNotShared is a peer that does not have user sync on for this pairing.
+var ErrNotShared = errors.New("instancelink: accounts are not shared")
+
+// SharedAccounts asks for the accounts user sync takes over.
+func (c *Client) SharedAccounts(ctx context.Context) ([]SharedAccount, error) {
+	answer, err := c.api.ListFederationAccountsWithResponse(ctx)
+	if err != nil {
+		if classified := classify(err); !errors.Is(classified, ErrRefused) {
+			return nil, fmt.Errorf("instancelink: accounts: %w", classified)
+		}
+		return nil, ErrNotShared
+	}
+	if answer.StatusCode() == http.StatusForbidden {
+		return nil, ErrNotShared
+	}
+	if answer.JSON200 == nil {
+		return nil, fmt.Errorf("instancelink: accounts: %w: status %d", ErrAnswer, answer.StatusCode())
+	}
+	accounts := make([]SharedAccount, len(answer.JSON200.Accounts))
+	for at, one := range answer.JSON200.Accounts {
+		accounts[at] = SharedAccount{ID: one.Id, Name: one.Name, Role: string(one.Role), PasswordHash: one.PasswordHash,
+			Access: map[int64]string{}, MaxAge: one.MaxAge, Restricted: one.Restricted}
+		for _, grant := range one.Access {
+			accounts[at].Access[grant.LibraryId] = grant.Permission
+		}
+	}
+	return accounts, nil
+}
+
 // Watched asks what its users played in one of its libraries since a time of its own clock.
 func (c *Client) Watched(ctx context.Context, libraryID, since, after int64) (WatchPage, error) {
 	answer, err := c.api.ListFederationPlaybackWithResponse(ctx, libraryID, &gen.ListFederationPlaybackParams{Since: &since, After: &after})

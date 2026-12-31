@@ -1107,6 +1107,20 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /federation/accounts:
+    get:
+      operationId: listFederationAccounts
+      tags: [federation]
+      summary: The accounts with their password hashes, for a pairing with user sync on; never over plain HTTP beyond a private network.
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationSharedAccounts" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /federation/libraries/{id}/playback:
     get:
       operationId: listFederationPlayback
@@ -1271,6 +1285,19 @@ paths:
       responses:
         "204": { description: Done. }
         "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}/users/{peer_user_id}/role:
+    post:
+      operationId: acceptPeerRole
+      tags: [peers]
+      summary: Gives the account the higher role the other instance has. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: peer_user_id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "204": { description: Done. }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
@@ -17189,6 +17216,36 @@ components:
         peer_user_id: { type: integer, format: int64 }
         name: { type: string }
         user_id: { type: integer, format: int64, description: The user here; 0 is nobody. }
+        offered_role: { type: string, enum: [admin, user], description: A higher role on the other instance, waiting for an administrator here. }
+
+    FederationSharedAccounts:
+      type: object
+      required: [accounts]
+      properties:
+        accounts:
+          type: array
+          items: { $ref: "#/components/schemas/FederationSharedAccount" }
+
+    FederationSharedAccount:
+      type: object
+      required: [id, name, role, password_hash, access, restricted]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        role: { type: string, enum: [admin, user, readonly] }
+        password_hash: { type: string }
+        access:
+          type: array
+          items: { $ref: "#/components/schemas/FederationSharedGrant" }
+        max_age: { type: integer, format: int64 }
+        restricted: { type: boolean }
+
+    FederationSharedGrant:
+      type: object
+      required: [library_id, permission]
+      properties:
+        library_id: { type: integer, format: int64 }
+        permission: { type: string }
 
     PeerUserChange:
       type: object
@@ -17298,13 +17355,15 @@ components:
         fetch_limit_kbps: { type: integer, minimum: 0 }
         name: { type: string, maxLength: 80, description: "A name for this pairing here, which wins over the one it reports; empty goes back to that." }
         work_for: { type: boolean, description: Runs this machine as a worker node for the other instance, which approves it under its nodes. }
+        sync_users: { type: boolean, description: Takes accounts over with the other instance; it has to be on there too. }
 
     Peer:
       type: object
       required: [id, instance_id, name, reported_name, url, state, online, incompatible, refused, accepts_changes, reverse, ip_mode, same_address,
-        share_metadata, share_facts, fetch_files, sync_watch, fetch_limit_kbps, work_for]
+        share_metadata, share_facts, fetch_files, sync_watch, fetch_limit_kbps, work_for, sync_users]
       properties:
         work_for: { type: boolean }
+        sync_users: { type: boolean }
         metadata_answered: { type: integer, format: int64, description: Metadata answers taken since the start. }
         facts_answered: { type: integer, format: int64, description: Files it told the facts of since the start. }
         files_fetched: { type: integer, format: int64 }

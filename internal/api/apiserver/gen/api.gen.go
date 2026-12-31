@@ -964,6 +964,27 @@ func (e FavoriteSubject) Valid() bool {
 	}
 }
 
+// Defines values for FederationSharedAccountRole.
+const (
+	FederationSharedAccountRoleAdmin    FederationSharedAccountRole = "admin"
+	FederationSharedAccountRoleReadonly FederationSharedAccountRole = "readonly"
+	FederationSharedAccountRoleUser     FederationSharedAccountRole = "user"
+)
+
+// Valid indicates whether the value is a known member of the FederationSharedAccountRole enum.
+func (e FederationSharedAccountRole) Valid() bool {
+	switch e {
+	case FederationSharedAccountRoleAdmin:
+		return true
+	case FederationSharedAccountRoleReadonly:
+		return true
+	case FederationSharedAccountRoleUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileManagementChangeFileDate.
 const (
 	FileManagementChangeFileDateNone        FileManagementChangeFileDate = "none"
@@ -3343,6 +3364,24 @@ func (e PeerSuggestionReasons) Valid() bool {
 	case PeerSuggestionReasonsName:
 		return true
 	case PeerSuggestionReasonsOverlap:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerUserOfferedRole.
+const (
+	PeerUserOfferedRoleAdmin PeerUserOfferedRole = "admin"
+	PeerUserOfferedRoleUser  PeerUserOfferedRole = "user"
+)
+
+// Valid indicates whether the value is a known member of the PeerUserOfferedRole enum.
+func (e PeerUserOfferedRole) Valid() bool {
+	switch e {
+	case PeerUserOfferedRoleAdmin:
+		return true
+	case PeerUserOfferedRoleUser:
 		return true
 	default:
 		return false
@@ -9490,6 +9529,31 @@ type FederationSample struct {
 	Works []map[string]string `json:"works"`
 }
 
+// FederationSharedAccount defines model for FederationSharedAccount.
+type FederationSharedAccount struct {
+	Access       []FederationSharedGrant     `json:"access"`
+	Id           int64                       `json:"id"`
+	MaxAge       *int64                      `json:"max_age,omitempty"`
+	Name         string                      `json:"name"`
+	PasswordHash string                      `json:"password_hash"`
+	Restricted   bool                        `json:"restricted"`
+	Role         FederationSharedAccountRole `json:"role"`
+}
+
+// FederationSharedAccountRole defines model for FederationSharedAccount.Role.
+type FederationSharedAccountRole string
+
+// FederationSharedAccounts defines model for FederationSharedAccounts.
+type FederationSharedAccounts struct {
+	Accounts []FederationSharedAccount `json:"accounts"`
+}
+
+// FederationSharedGrant defines model for FederationSharedGrant.
+type FederationSharedGrant struct {
+	LibraryId  int64  `json:"library_id"`
+	Permission string `json:"permission"`
+}
+
 // FederationUser defines model for FederationUser.
 type FederationUser struct {
 	Id   int64  `json:"id"`
@@ -13039,6 +13103,7 @@ type Peer struct {
 	ShareFacts    bool            `json:"share_facts"`
 	ShareMetadata bool            `json:"share_metadata"`
 	State         PeerState       `json:"state"`
+	SyncUsers     bool            `json:"sync_users"`
 	SyncWatch     bool            `json:"sync_watch"`
 	Url           string          `json:"url"`
 	Version       *string         `json:"version,omitempty"`
@@ -13068,8 +13133,11 @@ type PeerChange struct {
 	Name          *string `json:"name,omitempty"`
 	ShareFacts    *bool   `json:"share_facts,omitempty"`
 	ShareMetadata *bool   `json:"share_metadata,omitempty"`
-	SyncWatch     *bool   `json:"sync_watch,omitempty"`
-	Url           *string `json:"url,omitempty"`
+
+	// SyncUsers Takes accounts over with the other instance; it has to be on there too.
+	SyncUsers *bool   `json:"sync_users,omitempty"`
+	SyncWatch *bool   `json:"sync_watch,omitempty"`
+	Url       *string `json:"url,omitempty"`
 
 	// WorkFor Runs this machine as a worker node for the other instance
 	WorkFor *bool `json:"work_for,omitempty"`
@@ -13311,12 +13379,18 @@ type PeerTransferList struct {
 
 // PeerUser defines model for PeerUser.
 type PeerUser struct {
-	Name       string `json:"name"`
-	PeerUserId int64  `json:"peer_user_id"`
+	Name string `json:"name"`
+
+	// OfferedRole A higher role on the other instance
+	OfferedRole *PeerUserOfferedRole `json:"offered_role,omitempty"`
+	PeerUserId  int64                `json:"peer_user_id"`
 
 	// UserId The user here; 0 is nobody.
 	UserId int64 `json:"user_id"`
 }
+
+// PeerUserOfferedRole A higher role on the other instance
+type PeerUserOfferedRole string
 
 // PeerUserChange defines model for PeerUserChange.
 type PeerUserChange struct {
@@ -20441,6 +20515,9 @@ type ServerInterface interface {
 	// AcceptFederationPairing The instance that was offered to says an administrator approved.
 	// (POST /federation/accepted)
 	AcceptFederationPairing(w http.ResponseWriter, r *http.Request)
+	// ListFederationAccounts The accounts with their password hashes, for a pairing with user sync on; never over plain HTTP beyond a private network.
+	// (GET /federation/accounts)
+	ListFederationAccounts(w http.ResponseWriter, r *http.Request)
 	// ExportFederationSettings The quality, language and library settings, as a settings document. No accounts, keys, paths or addresses.
 	// (GET /federation/export)
 	ExportFederationSettings(w http.ResponseWriter, r *http.Request, params ExportFederationSettingsParams)
@@ -21155,6 +21232,9 @@ type ServerInterface interface {
 	// SetPeerUser Says who a user of the other instance is here. Administrator only.
 	// (PUT /peers/{id}/users/{peer_user_id})
 	SetPeerUser(w http.ResponseWriter, r *http.Request, id int64, peerUserId int64)
+	// AcceptPeerRole Gives the account the higher role the other instance has. Administrator only.
+	// (POST /peers/{id}/users/{peer_user_id}/role)
+	AcceptPeerRole(w http.ResponseWriter, r *http.Request, id int64, peerUserId int64)
 	// ListPeople A page of people of one library, or of every library the caller may read (ADR-32).
 	// (GET /people)
 	ListPeople(w http.ResponseWriter, r *http.Request, params ListPeopleParams)
@@ -22813,6 +22893,12 @@ func (_ Unimplemented) AcceptFederationPairing(w http.ResponseWriter, r *http.Re
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListFederationAccounts The accounts with their password hashes, for a pairing with user sync on; never over plain HTTP beyond a private network.
+// (GET /federation/accounts)
+func (_ Unimplemented) ListFederationAccounts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ExportFederationSettings The quality, language and library settings, as a settings document. No accounts, keys, paths or addresses.
 // (GET /federation/export)
 func (_ Unimplemented) ExportFederationSettings(w http.ResponseWriter, r *http.Request, params ExportFederationSettingsParams) {
@@ -24238,6 +24324,12 @@ func (_ Unimplemented) ListPeerUsers(w http.ResponseWriter, r *http.Request, id 
 // SetPeerUser Says who a user of the other instance is here. Administrator only.
 // (PUT /peers/{id}/users/{peer_user_id})
 func (_ Unimplemented) SetPeerUser(w http.ResponseWriter, r *http.Request, id int64, peerUserId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AcceptPeerRole Gives the account the higher role the other instance has. Administrator only.
+// (POST /peers/{id}/users/{peer_user_id}/role)
+func (_ Unimplemented) AcceptPeerRole(w http.ResponseWriter, r *http.Request, id int64, peerUserId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29601,6 +29693,20 @@ func (siw *ServerInterfaceWrapper) AcceptFederationPairing(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AcceptFederationPairing(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFederationAccounts operation middleware
+func (siw *ServerInterfaceWrapper) ListFederationAccounts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFederationAccounts(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36784,6 +36890,41 @@ func (siw *ServerInterfaceWrapper) SetPeerUser(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetPeerUser(w, r, id, peerUserId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptPeerRole operation middleware
+func (siw *ServerInterfaceWrapper) AcceptPeerRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "peer_user_id" -------------
+	var peerUserId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "peer_user_id", chi.URLParam(r, "peer_user_id"), &peerUserId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "peer_user_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptPeerRole(w, r, id, peerUserId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -44562,6 +44703,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/federation/users", wrapper.ListFederationUsers)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/accounts", wrapper.ListFederationAccounts)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/federation/libraries/{id}/playback", wrapper.ListFederationPlayback)
 	})
 	r.Group(func(r chi.Router) {
@@ -44590,6 +44734,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/peers/{id}/users/{peer_user_id}", wrapper.SetPeerUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/peers/{id}/users/{peer_user_id}/role", wrapper.AcceptPeerRole)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/peers/{id}/migrate", wrapper.GetPeerMigration)

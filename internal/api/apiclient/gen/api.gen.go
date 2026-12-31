@@ -45,6 +45,27 @@ func (e FavoriteSubject) Valid() bool {
 	}
 }
 
+// Defines values for FederationSharedAccountRole.
+const (
+	FederationSharedAccountRoleAdmin    FederationSharedAccountRole = "admin"
+	FederationSharedAccountRoleReadonly FederationSharedAccountRole = "readonly"
+	FederationSharedAccountRoleUser     FederationSharedAccountRole = "user"
+)
+
+// Valid indicates whether the value is a known member of the FederationSharedAccountRole enum.
+func (e FederationSharedAccountRole) Valid() bool {
+	switch e {
+	case FederationSharedAccountRoleAdmin:
+		return true
+	case FederationSharedAccountRoleReadonly:
+		return true
+	case FederationSharedAccountRoleUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LibraryLevelEntity.
 const (
 	LibraryLevelEntityCollection   LibraryLevelEntity = "collection"
@@ -525,6 +546,31 @@ type FederationRoot struct {
 type FederationSample struct {
 	// Works Per work its external ids by provider.
 	Works []map[string]string `json:"works"`
+}
+
+// FederationSharedAccount defines model for FederationSharedAccount.
+type FederationSharedAccount struct {
+	Access       []FederationSharedGrant     `json:"access"`
+	Id           int64                       `json:"id"`
+	MaxAge       *int64                      `json:"max_age,omitempty"`
+	Name         string                      `json:"name"`
+	PasswordHash string                      `json:"password_hash"`
+	Restricted   bool                        `json:"restricted"`
+	Role         FederationSharedAccountRole `json:"role"`
+}
+
+// FederationSharedAccountRole defines model for FederationSharedAccount.Role.
+type FederationSharedAccountRole string
+
+// FederationSharedAccounts defines model for FederationSharedAccounts.
+type FederationSharedAccounts struct {
+	Accounts []FederationSharedAccount `json:"accounts"`
+}
+
+// FederationSharedGrant defines model for FederationSharedGrant.
+type FederationSharedGrant struct {
+	LibraryId  int64  `json:"library_id"`
+	Permission string `json:"permission"`
 }
 
 // FederationUser defines model for FederationUser.
@@ -1013,6 +1059,11 @@ type ClientInterface interface {
 	// Corresponds with POST /federation/accepted (the `AcceptFederationPairing` operationId).
 	AcceptFederationPairing(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListFederationAccounts The accounts with their password hashes, for a pairing with user sync on; never over plain HTTP beyond a private network.
+	//
+	// Corresponds with GET /federation/accounts (the `ListFederationAccounts` operationId).
+	ListFederationAccounts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ExportFederationSettings The quality, language and library settings, as a settings document. No accounts, keys, paths or addresses.
 	//
 	// With secrets=1, answers accounts and connections with their keys instead, and only to a full-purpose key of an administrator, over HTTPS or with confirm_plain=1. A federation key never gets them.
@@ -1298,6 +1349,21 @@ type ClientInterface interface {
 // Corresponds with POST /federation/accepted (the `AcceptFederationPairing` operationId).
 func (c *Client) AcceptFederationPairing(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAcceptFederationPairingRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListFederationAccounts The accounts with their password hashes, for a pairing with user sync on; never over plain HTTP beyond a private network.
+//
+// Corresponds with GET /federation/accounts (the `ListFederationAccounts` operationId).
+func (c *Client) ListFederationAccounts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFederationAccountsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -2057,6 +2123,33 @@ func NewAcceptFederationPairingRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListFederationAccountsRequest constructs an http.Request for the ListFederationAccounts method
+func NewListFederationAccountsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/accounts"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -3606,6 +3699,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /federation/accepted (the `AcceptFederationPairing` operationId).
 	AcceptFederationPairingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*AcceptFederationPairingResponse, error)
 
+	// ListFederationAccountsWithResponse The accounts with their password hashes, for a pairing with user sync on; never over plain HTTP beyond a private network.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /federation/accounts (the `ListFederationAccounts` operationId).
+	ListFederationAccountsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListFederationAccountsResponse, error)
+
 	// ExportFederationSettingsWithResponse The quality, language and library settings, as a settings document. No accounts, keys, paths or addresses.
 	//
 	// With secrets=1, answers accounts and connections with their keys instead, and only to a full-purpose key of an administrator, over HTTPS or with confirm_plain=1. A federation key never gets them.
@@ -3966,6 +4066,61 @@ func (r AcceptFederationPairingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AcceptFederationPairingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListFederationAccountsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FederationSharedAccounts
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListFederationAccountsResponse) GetJSON200() *FederationSharedAccounts {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListFederationAccountsResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListFederationAccountsResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ListFederationAccountsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFederationAccountsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFederationAccountsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListFederationAccountsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -5955,6 +6110,19 @@ func (c *ClientWithResponses) AcceptFederationPairingWithResponse(ctx context.Co
 	return ParseAcceptFederationPairingResponse(rsp)
 }
 
+// ListFederationAccountsWithResponse The accounts with their password hashes, for a pairing with user sync on; never over plain HTTP beyond a private network.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /federation/accounts (the `ListFederationAccounts` operationId).
+func (c *ClientWithResponses) ListFederationAccountsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListFederationAccountsResponse, error) {
+	rsp, err := c.ListFederationAccounts(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFederationAccountsResponse(rsp)
+}
+
 // ExportFederationSettingsWithResponse The quality, language and library settings, as a settings document. No accounts, keys, paths or addresses.
 //
 // With secrets=1, answers accounts and connections with their keys instead, and only to a full-purpose key of an administrator, over HTTPS or with confirm_plain=1. A federation key never gets them.
@@ -6558,6 +6726,46 @@ func ParseAcceptFederationPairingResponse(rsp *http.Response) (*AcceptFederation
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListFederationAccountsResponse parses an HTTP response from a ListFederationAccountsWithResponse call
+func ParseListFederationAccountsResponse(rsp *http.Response) (*ListFederationAccountsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFederationAccountsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FederationSharedAccounts
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Problem

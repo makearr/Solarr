@@ -799,9 +799,18 @@ func (s *Server) ListPeerUsers(w http.ResponseWriter, r *http.Request, id int64)
 		writeError(w, s.logger, err)
 		return
 	}
+	offered, err := federation.OfferedRoles(r.Context(), id)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
 	views := []gen.PeerUser{}
 	for _, one := range accounts {
-		views = append(views, gen.PeerUser{PeerUserId: one.PeerUserID, Name: one.PeerUsername, UserId: one.UserID})
+		view := gen.PeerUser{PeerUserId: one.PeerUserID, Name: one.PeerUsername, UserId: one.UserID}
+		if role := offered[one.PeerUserID]; role != "" {
+			view.OfferedRole = new(gen.PeerUserOfferedRole(role))
+		}
+		views = append(views, view)
 	}
 	writeJSON(w, s.logger, http.StatusOK, views)
 }

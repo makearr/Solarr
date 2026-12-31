@@ -412,6 +412,21 @@ type Peer struct {
 	LocalName      string
 	AnswersCursor  string
 	WorkFor        int64
+	SyncUsers      int64
+}
+
+type PeerAccount struct {
+	PeerID      int64
+	PeerUserID  int64
+	UserID      sql.NullInt64
+	Created     int64
+	TheirHash   string
+	TheirRole   string
+	TheirAccess string
+	OurHash     string
+	OurRole     string
+	OurAccess   string
+	OfferedRole string
 }
 
 type PeerLibrary struct {

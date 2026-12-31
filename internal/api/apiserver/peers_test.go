@@ -867,3 +867,129 @@ func TestPeerWorkSwitch(t *testing.T) {
 		t.Error("the run outlived the service")
 	}
 }
+
+// Password hashes go only to an active pairing with user sync on here, never over plain HTTP beyond a private network;
+// the other side applies only with its own switch on.
+func TestPeerUserSync(t *testing.T) {
+	here, there := newInstance(t, "here"), newInstance(t, "there")
+	if _, err := here.service.Add(t.Context(), there.url, there.key, here.url, here.admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := there.service.Approve(t.Context(), there.peer(t).ID); err != nil {
+		t.Fatal(err)
+	}
+	share := func(i instance, on bool) {
+		peer := i.peer(t)
+		peer.SyncUsers = on
+		if err := i.cache.SetPeerOptions(t.Context(), peer); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key, err := here.cache.PeerKey(here.peer(t).ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ask := func(remoteAddr string) int {
+		request := httptest.NewRequest(http.MethodGet, "/api/v1/federation/accounts", nil)
+		request.Header.Set("X-Api-Key", key.Reveal())
+		request.Header.Set(instancelink.HeaderInstance, "here")
+		request.RemoteAddr = remoteAddr
+		response := httptest.NewRecorder()
+		there.handler.ServeHTTP(response, request)
+		return response.Code
+	}
+	if code := ask("10.0.0.5:4000"); code != http.StatusForbidden {
+		t.Errorf("switched off there = %d", code)
+	}
+	share(there, true)
+	if code := ask("10.0.0.5:4000"); code != http.StatusOK {
+		t.Errorf("switched on there = %d", code)
+	}
+	if code := ask("203.0.113.9:4000"); code != http.StatusForbidden {
+		t.Errorf("plain HTTP from a public address = %d", code)
+	}
+	there.service.Presence(t.Context())
+	public := there.peer(t)
+	address := public.URL
+	public.URL = "http://solarr.example.org"
+	if err := there.cache.SetPeerOptions(t.Context(), public); err != nil {
+		t.Fatal(err)
+	}
+	if code := ask("10.0.0.5:4000"); code != http.StatusForbidden {
+		t.Errorf("with a plain public address for the other side = %d", code)
+	}
+	public.URL = address
+	if err := there.cache.SetPeerOptions(t.Context(), public); err != nil {
+		t.Fatal(err)
+	}
+	wall := clock.NewSystem()
+	for name, role := range map[string]settings.Role{"newcomer": settings.RoleUser, "boss": settings.RoleAdmin} {
+		if _, err := there.cache.CreateAccount(t.Context(), wall, settings.NewAccount{
+			Username: name, PasswordHash: "hash-of-" + name, Role: role, Limits: there.cache.DefaultLimits(role),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sync := func() {
+		if err := here.service.SyncUsers(t.Context(), here.peer(t).ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	role := func(name string) (settings.Role, bool) {
+		for _, user := range here.cache.Snapshot().Users() {
+			if user.Username == name {
+				return user.Role, true
+			}
+		}
+		return "", false
+	}
+	sync()
+	if _, found := role("newcomer"); found {
+		t.Fatal("applied with the switch off here")
+	}
+	share(here, true)
+	sync()
+	if got, _ := role("newcomer"); got != settings.RoleUser {
+		t.Errorf("newcomer = %q", got)
+	}
+	if got, _ := role("boss"); got != settings.RoleUser {
+		t.Errorf("an administrator there became %q without consent", got)
+	}
+	if hash, err := here.cache.PasswordHash(t.Context(), "newcomer"); err != nil || hash != "hash-of-newcomer" {
+		t.Errorf("hash = %q, %v", hash, err)
+	}
+	offered, err := here.service.OfferedRoles(t.Context(), here.peer(t).ID)
+	if err != nil || len(offered) != 1 {
+		t.Fatalf("offered = %v, %v", offered, err)
+	}
+	for id := range offered {
+		if err := here.service.AcceptRole(t.Context(), here.peer(t).ID, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, _ := role("boss"); got != settings.RoleAdmin {
+		t.Errorf("accepted role = %q", got)
+	}
+
+	// The one administrator here is left alone, also one the sync made.
+	if err := here.cache.UpdateAccount(t.Context(), here.admin.ID, settings.AccountPatch{Role: new(settings.RoleUser)}); err != nil {
+		t.Fatal(err)
+	}
+	changed := "changed-there"
+	if err := there.cache.UpdateAccount(t.Context(), idOf(there, "boss"), settings.AccountPatch{PasswordHash: &changed}); err != nil {
+		t.Fatal(err)
+	}
+	sync()
+	if hash, err := here.cache.PasswordHash(t.Context(), "boss"); err != nil || hash != "hash-of-boss" {
+		t.Errorf("the only administrator's password became %q, %v", hash, err)
+	}
+}
+
+func idOf(i instance, name string) int64 {
+	for _, user := range i.cache.Snapshot().Users() {
+		if user.Username == name {
+			return user.ID
+		}
+	}
+	return 0
+}

@@ -184,6 +184,17 @@ type Account struct {
 	Name string
 }
 
+// SharedAccount is one account as user sync carries it; API keys never travel.
+type SharedAccount struct {
+	ID                       int64
+	Name, Role, PasswordHash string
+	// Access is by the sender's library id.
+	Access map[int64]string
+	MaxAge *int64
+	// Restricted says the account is kept from tagged items, which cannot be carried.
+	Restricted bool
+}
+
 // Watch is what one user of another instance played of a work or one of its parts (no reference: the whole work).
 type Watch struct {
 	UserID       int64

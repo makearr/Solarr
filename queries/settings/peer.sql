@@ -2,12 +2,12 @@
 
 -- name: ListPeers :many
 SELECT id, instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, ip_mode, share_metadata,
-  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name, answers_cursor, work_for
+  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name, answers_cursor, work_for, sync_users
 FROM peer ORDER BY COALESCE(NULLIF(local_name, ''), name) COLLATE NOCASE, id;
 
 -- name: GetPeer :one
 SELECT id, instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, ip_mode, share_metadata,
-  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name, answers_cursor, work_for
+  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name, answers_cursor, work_for, sync_users
 FROM peer WHERE id = ?;
 
 -- name: UpsertPeer :one
@@ -17,7 +17,7 @@ ON CONFLICT (instance_id) DO UPDATE SET
   name = excluded.name, url = excluded.url, key_sealed = excluded.key_sealed, inbound_key_id = excluded.inbound_key_id,
   state = excluded.state, accepts_changes = excluded.accepts_changes
 RETURNING id, instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, ip_mode, share_metadata,
-  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name, answers_cursor, work_for;
+  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name, answers_cursor, work_for, sync_users;
 
 -- name: SetPeerState :exec
 UPDATE peer SET state = ? WHERE id = ?;
@@ -30,7 +30,7 @@ UPDATE peer SET name = ?, accepts_changes = ? WHERE id = ?;
 
 -- name: UpdatePeerOptions :exec
 UPDATE peer SET url = ?, ip_mode = ?, share_metadata = ?, share_facts = ?, fetch_files = ?, sync_watch = ?,
-  fetch_limit_kbps = ?, local_name = ?, work_for = ?
+  fetch_limit_kbps = ?, local_name = ?, work_for = ?, sync_users = ?
 WHERE id = ?;
 
 -- name: DeletePeer :exec
@@ -82,3 +82,14 @@ ON CONFLICT (peer_id, peer_user_id) DO UPDATE SET peer_username = excluded.peer_
 
 -- name: GetSealedAPIKey :one
 SELECT user_id, purpose, key_sealed FROM api_key WHERE id = ?;
+
+-- name: ListPeerAccounts :many
+SELECT peer_id, peer_user_id, user_id, created, their_hash, their_role, their_access, our_hash, our_role, our_access, offered_role
+FROM peer_account WHERE peer_id = ? ORDER BY peer_user_id;
+
+-- name: SetPeerAccount :exec
+INSERT INTO peer_account (peer_id, peer_user_id, user_id, created, their_hash, their_role, their_access, our_hash, our_role, our_access, offered_role)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (peer_id, peer_user_id) DO UPDATE SET user_id = excluded.user_id, created = excluded.created,
+  their_hash = excluded.their_hash, their_role = excluded.their_role, their_access = excluded.their_access,
+  our_hash = excluded.our_hash, our_role = excluded.our_role, our_access = excluded.our_access, offered_role = excluded.offered_role;

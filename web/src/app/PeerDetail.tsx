@@ -209,7 +209,7 @@ function SyncNow({ peerId, onDone }: { peerId: number; onDone: () => void }) {
   );
 }
 
-/** Who each of the other instance's users is here, for watch state. */
+/** Who each of the other instance's users is here, for watch state and user sync. */
 function Accounts({ peerId }: { peerId: number }) {
   const queryClient = useQueryClient();
   const key = ["peers", peerId, "users"];
@@ -219,6 +219,10 @@ function Accounts({ peerId }: { peerId: number }) {
     mutationFn: ({ account, user }: { account: number; user: number }) => ok(api.PUT("/peers/{id}/users/{peer_user_id}", {
       params: { path: { id: peerId, peer_user_id: account } }, body: { user_id: user },
     })),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: key }),
+  });
+  const accept = useMutation({
+    mutationFn: (account: number) => ok(api.POST("/peers/{id}/users/{peer_user_id}/role", { params: { path: { id: peerId, peer_user_id: account } } })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: key }),
   });
   return (
@@ -235,8 +239,17 @@ function Accounts({ peerId }: { peerId: number }) {
             <option value={0}>{t("instances.users.nobody")}</option>
             {users.data?.map((user) => <option key={user.id} value={user.id}>{user.username}</option>)}
           </select>
+          {account.offered_role && (
+            <>
+              <Button disabled={accept.isPending} onClick={(event) => { event.preventDefault(); accept.mutate(account.peer_user_id); }}>
+                {t(`instances.users.accept.${account.offered_role}`)}
+              </Button>
+              <HelpTip>{t("instances.users.acceptHelp")}</HelpTip>
+            </>
+          )}
         </label>
       ))}
+      {accept.isError && <p className="text-danger">{t("common.saveFailed")}</p>}
       {set.isError && <p className="text-danger">{t("common.saveFailed")}</p>}
     </div>
   );

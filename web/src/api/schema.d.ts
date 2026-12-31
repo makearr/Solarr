@@ -952,6 +952,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/federation/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The accounts with their password hashes, for a pairing with user sync on; never over plain HTTP beyond a private network. */
+        get: operations["listFederationAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/federation/libraries/{id}/playback": {
         parameters: {
             query?: never;
@@ -1116,6 +1133,23 @@ export interface paths {
         /** Says who a user of the other instance is here. Administrator only. */
         put: operations["setPeerUser"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/peers/{id}/users/{peer_user_id}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gives the account the higher role the other instance has. Administrator only. */
+        post: operations["acceptPeerRole"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12478,6 +12512,31 @@ export interface components {
              * @description The user here; 0 is nobody.
              */
             user_id: number;
+            /**
+             * @description A higher role on the other instance
+             * @enum {string}
+             */
+            offered_role?: "admin" | "user";
+        };
+        FederationSharedAccounts: {
+            accounts: components["schemas"]["FederationSharedAccount"][];
+        };
+        FederationSharedAccount: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @enum {string} */
+            role: "admin" | "user" | "readonly";
+            password_hash: string;
+            access: components["schemas"]["FederationSharedGrant"][];
+            /** Format: int64 */
+            max_age?: number;
+            restricted: boolean;
+        };
+        FederationSharedGrant: {
+            /** Format: int64 */
+            library_id: number;
+            permission: string;
         };
         PeerUserChange: {
             /** Format: int64 */
@@ -12571,9 +12630,12 @@ export interface components {
             name?: string;
             /** @description Runs this machine as a worker node for the other instance */
             work_for?: boolean;
+            /** @description Takes accounts over with the other instance; it has to be on there too. */
+            sync_users?: boolean;
         };
         Peer: {
             work_for: boolean;
+            sync_users: boolean;
             /**
              * Format: int64
              * @description Metadata answers taken since the start.
@@ -20563,6 +20625,28 @@ export interface operations {
             403: components["responses"]["Problem"];
         };
     };
+    listFederationAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationSharedAccounts"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
     listFederationPlayback: {
         parameters: {
             query?: {
@@ -20814,6 +20898,29 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    acceptPeerRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                peer_user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };

@@ -185,6 +185,7 @@ type Querier interface {
 	ListNodePaths(ctx context.Context) ([]NodePath, error)
 	// The machines that take delegable work.
 	ListNodes(ctx context.Context) ([]Node, error)
+	ListPeerAccounts(ctx context.Context, peerID int64) ([]PeerAccount, error)
 	ListPeerLibraries(ctx context.Context) ([]PeerLibrary, error)
 	ListPeerPaths(ctx context.Context, peerID int64) ([]PeerPath, error)
 	ListPeerUsers(ctx context.Context, peerID int64) ([]PeerUser, error)
@@ -263,6 +264,7 @@ type Querier interface {
 	SetNodePaused(ctx context.Context, arg SetNodePausedParams) error
 	SetNodeSeen(ctx context.Context, arg SetNodeSeenParams) error
 	SetNodeState(ctx context.Context, arg SetNodeStateParams) error
+	SetPeerAccount(ctx context.Context, arg SetPeerAccountParams) error
 	SetPeerAnswersCursor(ctx context.Context, arg SetPeerAnswersCursorParams) error
 	SetPeerHello(ctx context.Context, arg SetPeerHelloParams) error
 	SetPeerLibrary(ctx context.Context, arg SetPeerLibraryParams) error

@@ -17,3 +17,25 @@ ALTER TABLE peer ADD COLUMN answers_cursor TEXT NOT NULL DEFAULT '';
 
 -- Whether this instance works for the paired one as a worker node.
 ALTER TABLE peer ADD COLUMN work_for INTEGER NOT NULL DEFAULT 0 CHECK (work_for IN (0, 1));
+
+-- Whether accounts are taken over with the paired instance; both sides have to say so.
+ALTER TABLE peer ADD COLUMN sync_users INTEGER NOT NULL DEFAULT 0 CHECK (sync_users IN (0, 1));
+
+-- What the last user sync saw of one account, so only a change on the other side since then is applied.
+CREATE TABLE peer_account (
+  peer_id      INTEGER NOT NULL REFERENCES peer(id) ON DELETE CASCADE,
+  peer_user_id INTEGER NOT NULL,
+  -- NULL once the account was deleted here: it is not made again.
+  user_id      INTEGER REFERENCES app_user(id) ON DELETE SET NULL,
+  created      INTEGER NOT NULL CHECK (created IN (0, 1)),
+  their_hash   TEXT    NOT NULL,
+  their_role   TEXT    NOT NULL,
+  their_access TEXT    NOT NULL,
+  our_hash     TEXT    NOT NULL,
+  our_role     TEXT    NOT NULL,
+  our_access   TEXT    NOT NULL,
+  -- A higher role the other side has, waiting for an administrator here.
+  offered_role TEXT    NOT NULL DEFAULT '' CHECK (offered_role IN ('', 'admin', 'user')),
+  PRIMARY KEY (peer_id, peer_user_id)
+) WITHOUT ROWID;
+CREATE INDEX peer_account_by_user ON peer_account(user_id) WHERE user_id IS NOT NULL;

@@ -509,6 +509,11 @@ func (j peerSyncJob) Run(ctx context.Context, _ jobs.Job) error {
 	if err := p.federation.Exchange(ctx); err != nil {
 		failed = append(failed, err)
 	}
+	for _, peer := range snapshot.Peers() {
+		if err := p.federation.SyncUsers(ctx, peer.ID); err != nil {
+			failed = append(failed, err)
+		}
+	}
 	if err := library.NewPeers(p.library).PruneRemovals(ctx, clock.NewSystem().Now().Add(-removalsKept).Unix()); err != nil {
 		failed = append(failed, err)
 	}
@@ -753,7 +758,9 @@ func (p *process) tellPeers(ctx context.Context) {
 // enqueuePeerSync asks for one pass, only where some libraries are linked.
 func (p *process) enqueuePeerSync(ctx context.Context) (jobs.EnqueueResult, error) {
 	snapshot := p.cache.Snapshot()
-	shares := slices.ContainsFunc(snapshot.Peers(), func(peer settings.Peer) bool { return peer.State == settings.PeerActive && peer.ShareMetadata })
+	shares := slices.ContainsFunc(snapshot.Peers(), func(peer settings.Peer) bool {
+		return peer.State == settings.PeerActive && (peer.ShareMetadata || peer.SyncUsers)
+	})
 	if len(snapshot.PeerLibraries()) == 0 && !shares {
 		return jobs.EnqueueResult{}, nil
 	}

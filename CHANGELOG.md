@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Paired instances can sync users (name, role, library access, password), switched on on both sides, over HTTPS or a private network only; a higher role waits for an administrator.
 - A paired instance can work for the other one as a worker node: one switch on its row, off by default, approved once under Nodes.
 - Metadata between paired instances is much faster: what the other side has looked up is taken over in pages instead of being asked one title at a time (where its key is an administrator's), pictures it already keeps are taken from it, and a single question waits for it less than a second.
 - Per linked library between instances: "Send new files to it" has the other side fetch new files at once (where it allows it with "Fetch what it sends"), and "My removals do not reach it" keeps what you remove here to yourself.

@@ -195,3 +195,19 @@ Files on their way show in Downloads with their progress; History names the inst
 
 The other instance hands out only files of libraries the calling instance's key may read, and only while file fetching
 is on for that pair.
+
+## User sync
+
+**Sync users** on a pairing's row takes accounts over in both directions. It has to be on on both sides, and password
+hashes are only sent over HTTPS or inside a private network (judged by the address: private IP ranges, names without a
+dot, `.local`, `.lan`, `.internal`, `.home.arpa`). API keys never travel.
+
+- An account that is only on the other side is created here with its password, age limit and access to the linked
+  libraries. One that is kept from tagged items there gets no library here, because tags cannot be carried.
+- An account already here (same name, or mapped under *Users*) is not touched at first sight. Afterwards, a password,
+  a lower role or changed access on the other side is applied, unless it was changed here in the meantime.
+- A higher role is never applied by itself: *Make administrator* appears under *Users*.
+- Administrators that were not created by the sync, and the only administrator, are never changed. Accounts are never
+  deleted, and one deleted here is not created again.
+
+Changes arrive with the next pass over the paired instances (hourly, or *Sync now*).

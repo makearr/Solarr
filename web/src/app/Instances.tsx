@@ -20,7 +20,7 @@ type Peer = components["schemas"]["Peer"];
 
 export const PEERS_KEY = ["peers"];
 
-const SWITCHES = ["share_metadata", "share_facts", "fetch_files", "sync_watch", "work_for"] as const;
+const SWITCHES = ["share_metadata", "share_facts", "fetch_files", "sync_watch", "sync_users", "work_for"] as const;
 const PRIVATE_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?f[cd]|\[?::1)|\.(local|lan|home\.arpa)$/i;
 
 /** Whether a key sent to this address can be read on the way: plain HTTP beyond the own network. */
@@ -169,7 +169,7 @@ function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
           <Button aria-expanded={detailed} onClick={() => setDetailed(!detailed)}>{t("instances.detail.open")}</Button>
         </div>
       )}
-      {peer.state === "active" && detailed && <PeerDetail peerId={peer.id} name={peer.name} url={peer.url} watch={peer.sync_watch} />}
+      {peer.state === "active" && detailed && <PeerDetail peerId={peer.id} name={peer.name} url={peer.url} watch={peer.sync_watch || peer.sync_users} />}
     </li>
   );
 }

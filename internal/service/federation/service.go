@@ -55,6 +55,7 @@ type Remote interface {
 	Followed(ctx context.Context, libraryID int64) ([]instancelink.Followed, error)
 	Removals(ctx context.Context, libraryID, after int64) ([]instancelink.Removal, error)
 	Accounts(ctx context.Context) ([]instancelink.Account, error)
+	SharedAccounts(ctx context.Context) ([]instancelink.SharedAccount, error)
 	Watched(ctx context.Context, libraryID, since, after int64) (instancelink.WatchPage, error)
 	Notify(ctx context.Context, libraryID int64) error
 	Export(ctx context.Context) (string, error)
