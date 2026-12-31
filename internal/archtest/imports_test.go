@@ -189,7 +189,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/identify/score": {"internal/identify/model"},
 	// The audio measurements' judgement and the library checks: pure, no I/O.
 	"internal/identify/audiotruth": {"internal/identify/model"},
-	"internal/identify/findings":   {"internal/identify/audiotruth", "internal/identify/model"},
+	"internal/identify/findings":   {"internal/identify/titlekey", "internal/identify/audiotruth", "internal/identify/model"},
 	"internal/scanning/audiofacts": {"internal/identify/audiotruth", "internal/identify/model", "internal/platform/fsx", "internal/platform/iogate", "internal/platform/mediatool"},
 	"internal/service/librarycheck": {"internal/jobs", "internal/db/library", "internal/identify/findings", "internal/platform/clock", "internal/platform/fsx",
 		"internal/platform/mediatool", "internal/scanning/audiofacts",

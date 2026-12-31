@@ -99,6 +99,9 @@ type Querier interface {
 	AllowPersonExternalID(ctx context.Context, arg AllowPersonExternalIDParams) (int64, error)
 	// Taking such an entry off is the person's word that the release may be taken as it is.
 	AllowRefusedRelease(ctx context.Context, id int64) error
+	AnomalyWorkRoot(ctx context.Context, workID int64) (int64, error)
+	// The works of one file or folder whose year or length can be judged; a work made of parts is judged by none.
+	AnomalyWorks(ctx context.Context, arg AnomalyWorksParams) ([]AnomalyWorksRow, error)
 	// Whether any unverified work exists (only local ids, D6), so a scan skips the per-file check on a library with none.
 	// The range is every 'local:' provider over the key, which a LIKE would scan.
 	AnyUnverifiedWork(ctx context.Context) (int64, error)

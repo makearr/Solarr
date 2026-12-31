@@ -1224,6 +1224,7 @@ func (e FilePlaybackKind) Valid() bool {
 
 // Defines values for FindingAction.
 const (
+	FindingActionAccept   FindingAction = "accept"
 	FindingActionEmpty    FindingAction = ""
 	FindingActionFillTags FindingAction = "fill_tags"
 	FindingActionRefresh  FindingAction = "refresh"
@@ -1233,6 +1234,8 @@ const (
 // Valid indicates whether the value is a known member of the FindingAction enum.
 func (e FindingAction) Valid() bool {
 	switch e {
+	case FindingActionAccept:
+		return true
 	case FindingActionEmpty:
 		return true
 	case FindingActionFillTags:

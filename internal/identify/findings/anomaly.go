@@ -1,0 +1,62 @@
+package findings
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/makearr/Solarr/internal/identify/titlekey"
+)
+
+// Accepted is the resolution of a held change a person accepted: the same change then applies.
+const Accepted = "accepted"
+
+// Renamed says a refresh reads like another work under the same id: the new title shares no word with the old one, the
+// old one is among none of the new names, and the year moved too. A translation or a respelling keeps one of the three.
+func Renamed(oldTitle string, oldYear int64, newTitle string, newNames []string, newYear int64) bool {
+	if oldYear == 0 || newYear == 0 || max(oldYear-newYear, newYear-oldYear) <= 1 {
+		return false
+	}
+	old := titlekey.Fold(oldTitle, titlekey.WordsNoArticle)
+	if old == "" {
+		return false
+	}
+	words := strings.Fields(old)
+	for _, name := range append([]string{newTitle}, newNames...) {
+		key := titlekey.Fold(name, titlekey.WordsNoArticle)
+		if slices.ContainsFunc(strings.Fields(key), func(word string) bool { return slices.Contains(words, word) }) {
+			return false
+		}
+	}
+	return true
+}
+
+// The first year of film, and how far ahead a work is announced.
+const (
+	earliestYear = 1870
+	announced    = 10
+	// A file under half or over twice its listed length is another cut at the least; short works vary more.
+	runtimeLeast, runtimeMost = 0.5, 2.0
+	shortestJudged            = 10 * 60 * 1000
+)
+
+// WorkFacts is what the anomaly checks read of one work with files; a zero is unknown.
+type WorkFacts struct {
+	Year, CurrentYear    int64
+	ListedMs, MeasuredMs int64
+}
+
+// EvaluateWork answers the checks that can tell.
+func EvaluateWork(work WorkFacts) []Verdict {
+	var out []Verdict
+	if work.Year != 0 {
+		out = append(out, Verdict{Check: DateImpossible, Failing: work.Year < earliestYear || work.Year > work.CurrentYear+announced,
+			Evidence: []Fact{{"year", strconv.FormatInt(work.Year, 10)}}})
+	}
+	if work.ListedMs >= shortestJudged && work.MeasuredMs > 0 {
+		share := float64(work.MeasuredMs) / float64(work.ListedMs)
+		out = append(out, Verdict{Check: RuntimeImplausible, Failing: share < runtimeLeast || share > runtimeMost,
+			Evidence: []Fact{{"measured", clockText(work.MeasuredMs)}, {"known", clockText(work.ListedMs)}}})
+	}
+	return out
+}

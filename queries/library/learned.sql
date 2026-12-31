@@ -77,3 +77,20 @@ WHERE to_type = 'work' AND from_type = 'work' AND to_id IN (SELECT value FROM js
 SELECT DISTINCT w.id FROM work w
 JOIN work o ON o.lead_person_id = w.lead_person_id AND o.id <> w.id
 WHERE w.id IN (SELECT value FROM json_each(sqlc.arg('works'))) AND o.id IN (SELECT value FROM json_each(sqlc.arg('others')));
+
+-- name: AnomalyWorkRoot :one
+SELECT lp.root_folder_id FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id
+WHERE wf.work_id = ? ORDER BY lp.root_folder_id LIMIT 1;
+
+-- The works of one file or folder whose year or length can be judged; a work made of parts is judged by none.
+-- name: AnomalyWorks :many
+SELECT w.id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year,
+       CAST(COALESCE(w.runtime_ms, 0) AS INTEGER) AS runtime_ms,
+       CAST(COALESCE(MAX(o.duration_ms), 0) AS INTEGER) AS duration_ms,
+       CAST(MIN(lp.root_folder_id) AS INTEGER) AS root_folder_id
+FROM work w
+JOIN work_file wf ON wf.work_id = w.id
+JOIN media_object o ON o.id = wf.media_object_id
+JOIN library_path lp ON lp.media_object_id = o.id AND lp.missing_since IS NULL
+WHERE w.id > sqlc.arg('after') AND NOT EXISTS (SELECT 1 FROM work_part p WHERE p.work_id = w.id)
+GROUP BY w.id ORDER BY w.id LIMIT sqlc.arg('page');

@@ -24374,7 +24374,7 @@ components:
         id: { type: integer, format: int64 }
         check: { type: string }
         nature: { $ref: "#/components/schemas/FindingNature" }
-        action: { type: string, enum: ["", replace, fill_tags, refresh], description: "What a fix of it does." }
+        action: { type: string, enum: ["", replace, fill_tags, refresh, accept], description: "What a fix of it does." }
         fixable: { type: boolean }
         state: { $ref: "#/components/schemas/FindingState" }
         category_id: { type: integer, format: int64 }

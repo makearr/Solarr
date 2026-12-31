@@ -57,6 +57,76 @@ func (q *Queries) ActiveProviderRules(ctx context.Context) ([]LearnedRule, error
 	return items, nil
 }
 
+const anomalyWorkRoot = `-- name: AnomalyWorkRoot :one
+SELECT lp.root_folder_id FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id
+WHERE wf.work_id = ? ORDER BY lp.root_folder_id LIMIT 1
+`
+
+func (q *Queries) AnomalyWorkRoot(ctx context.Context, workID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, anomalyWorkRoot, workID)
+	var root_folder_id int64
+	err := row.Scan(&root_folder_id)
+	return root_folder_id, err
+}
+
+const anomalyWorks = `-- name: AnomalyWorks :many
+SELECT w.id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year,
+       CAST(COALESCE(w.runtime_ms, 0) AS INTEGER) AS runtime_ms,
+       CAST(COALESCE(MAX(o.duration_ms), 0) AS INTEGER) AS duration_ms,
+       CAST(MIN(lp.root_folder_id) AS INTEGER) AS root_folder_id
+FROM work w
+JOIN work_file wf ON wf.work_id = w.id
+JOIN media_object o ON o.id = wf.media_object_id
+JOIN library_path lp ON lp.media_object_id = o.id AND lp.missing_since IS NULL
+WHERE w.id > ?1 AND NOT EXISTS (SELECT 1 FROM work_part p WHERE p.work_id = w.id)
+GROUP BY w.id ORDER BY w.id LIMIT ?2
+`
+
+type AnomalyWorksParams struct {
+	After int64
+	Page  int64
+}
+
+type AnomalyWorksRow struct {
+	ID             int64
+	CanonicalTitle string
+	Year           int64
+	RuntimeMs      int64
+	DurationMs     int64
+	RootFolderID   int64
+}
+
+// The works of one file or folder whose year or length can be judged; a work made of parts is judged by none.
+func (q *Queries) AnomalyWorks(ctx context.Context, arg AnomalyWorksParams) ([]AnomalyWorksRow, error) {
+	rows, err := q.db.QueryContext(ctx, anomalyWorks, arg.After, arg.Page)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnomalyWorksRow{}
+	for rows.Next() {
+		var i AnomalyWorksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CanonicalTitle,
+			&i.Year,
+			&i.RuntimeMs,
+			&i.DurationMs,
+			&i.RootFolderID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countWorkParts = `-- name: CountWorkParts :one
 SELECT CAST(COUNT(*) AS INTEGER) FROM (SELECT 1 FROM work_part WHERE work_id = ? LIMIT 2)
 `

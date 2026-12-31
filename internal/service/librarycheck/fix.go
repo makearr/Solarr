@@ -182,6 +182,8 @@ func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Fin
 	switch {
 	case found && check.Action == findings.FillTags && finding.Kind == findings.SubjectFile:
 		return e.fillTags(ctx, batchID, finding)
+	case found && check.Action == findings.Accept && finding.Kind == findings.SubjectWork:
+		return e.accept(ctx, finding)
 	case asksProviders(finding):
 		return e.refreshAlbum(ctx, finding)
 	case !found || check.Action != findings.Replace || finding.Kind != findings.SubjectFile:
@@ -629,4 +631,23 @@ func (e *Engine) restoreTags(ctx context.Context, finding library.Finding) (bool
 		return false, nil
 	}
 	return e.Tagger.Restore(ctx, finding.BatchID, finding.RootFolderID, finding.SubjectID)
+}
+
+// accept lets a held change through: the next read of the work applies it, so it is read at once.
+func (e *Engine) accept(ctx context.Context, finding library.Finding) (string, error) {
+	if e.Refresh == nil {
+		return KeptNotFixable, nil
+	}
+	moved, err := e.Findings.Move(ctx, finding.ID, findings.Open, findings.Fixed, findings.Accepted, "")
+	if err != nil {
+		return "", err
+	}
+	if !moved {
+		return KeptNotOpen, nil
+	}
+	if err := e.Refresh(ctx, finding.SubjectID); err != nil {
+		_, moveErr := e.Findings.Move(context.WithoutCancel(ctx), finding.ID, findings.Fixed, findings.Open, "", "")
+		return "", errors.Join(err, moveErr)
+	}
+	return "", nil
 }

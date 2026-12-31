@@ -48,6 +48,15 @@ they held is wanted again. Undo restores the files, lifts those two blocks and d
 undone: there is no log of them yet. A run's report is held in memory; after a restart the run answers as finished and
 lost, with the count that can still be undone.
 
+## Held changes and anomalies
+
+A refresh that reads like another work under the same id (the new title shares no word with the old, no other name
+keeps the old one and the year moved by more than one) writes nothing of the work, and one that would remove more than a
+quarter of a series' episodes removes none. Both raise a finding with old and new values (`title_changed`,
+`parts_lost`; action `accept`): **Accept** reads the work again and applies exactly that change, **Keep old** (dismiss)
+leaves it held. Only works with files are held. The daily task also flags, without acting, an impossible year and a
+file under half or over twice the listed length of its work (works made of parts are not judged).
+
 ## What counts as damaged
 
 Only the decoder's complaints during decoding count; what ffmpeg prints while opening a file is about headers, tags and

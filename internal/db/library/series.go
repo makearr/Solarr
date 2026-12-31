@@ -14,6 +14,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/findings"
 )
 
 // seriesPartChunk keeps each write transaction under the bulk-write budget (ADR-3); a part is several statements.
@@ -247,6 +248,15 @@ func (s Series) upsert(ctx context.Context, at time.Time, write SeriesWrite) (Se
 			unchanged = true
 			// The work counts as refreshed: the sweep orders by this stamp.
 			return queries.UpdateWorkTimestamp(ctx, librarydb.UpdateWorkTimestampParams{UpdatedAt: at.Unix(), ID: workID})
+		}
+		if write.RefreshOf != 0 {
+			if held, err := holdsRename(ctx, queries, at.Unix(), workID, write); err != nil || held {
+				unchanged = held
+				if err != nil {
+					return err
+				}
+				return queries.UpdateWorkTimestamp(ctx, librarydb.UpdateWorkTimestampParams{UpdatedAt: at.Unix(), ID: workID})
+			}
 		}
 		return writeSeriesMetadata(ctx, queries, at, workID, write)
 	})
@@ -830,6 +840,7 @@ var ErrPruneTooLarge = errors.New("library: prune would remove too many parts")
 // would empty a series. It answers the refs removed and the ones held on to, and recounts.
 func (s Series) PruneParts(ctx context.Context, workID int64, keep map[string]bool, maxShare float64) (Pruned, error) {
 	var result Pruned
+	var tooLarge error
 	err := s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
 		all, err := queries.ListWorkPartRefs(ctx, workID)
@@ -853,11 +864,31 @@ func (s Series) PruneParts(ctx context.Context, workID int64, keep map[string]bo
 				result.Stranded = append(result.Stranded, part.MediaRef)
 			}
 		}
-		if len(drop) == 0 {
-			return nil
+		large := float64(len(drop)) > maxShare*float64(len(all))
+		lost := make([]string, 0, lostListed)
+		for _, part := range drop[:min(len(drop), lostListed)] {
+			lost = append(lost, part.MediaRef)
 		}
-		if float64(len(drop)) > maxShare*float64(len(all)) {
-			return fmt.Errorf("%w: %d of %d", ErrPruneTooLarge, len(drop), len(all))
+		work, err := queries.GetWork(ctx, workID)
+		if err != nil {
+			return err
+		}
+		held, err := observeChange(ctx, queries, s.store.Now().Unix(), findings.PartsLost, workID, work.CanonicalTitle, large, []findings.Fact{
+			{Key: "removed", Value: strings.Join(lost, ", ")}, {Key: "of", Value: fmt.Sprintf("%d / %d", len(drop), len(all))},
+		})
+		if err != nil {
+			return err
+		}
+		// A work without files has nowhere to show the finding, and keeps its parts as before.
+		if large && !held {
+			if accepted, err := acceptedLoss(ctx, queries, workID); err != nil || !accepted {
+				tooLarge = fmt.Errorf("%w: %d of %d", ErrPruneTooLarge, len(drop), len(all))
+				return err
+			}
+		}
+		if held {
+			tooLarge = fmt.Errorf("%w: %d of %d", ErrPruneTooLarge, len(drop), len(all))
+			return nil
 		}
 		for _, part := range drop {
 			if err := queries.DeleteWorkPart(ctx, part.ID); err != nil {
@@ -869,6 +900,9 @@ func (s Series) PruneParts(ctx context.Context, workID int64, keep map[string]bo
 	})
 	if err != nil {
 		return Pruned{}, err
+	}
+	if tooLarge != nil {
+		return Pruned{}, tooLarge
 	}
 	slices.Sort(result.Stranded)
 	return result, nil

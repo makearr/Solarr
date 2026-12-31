@@ -27,6 +27,11 @@ const (
 	TagsOtherAlbum         Key = "tags_other_album"
 	CoverMissing           Key = "cover_missing"
 	MetadataGaps           Key = "metadata_gaps"
+	// TitleChanged and PartsLost are changes a refresh holds until a person accepts them.
+	TitleChanged       Key = "title_changed"
+	PartsLost          Key = "parts_lost"
+	RuntimeImplausible Key = "runtime_implausible"
+	DateImpossible     Key = "date_impossible"
 )
 
 // Nature says who may act on a finding: Safe is part of "fix all safe", Destructive is fixed only when chosen and
@@ -52,6 +57,8 @@ const (
 	FillTags Action = "fill_tags"
 	// Refresh asks the providers about the album again.
 	Refetch Action = "refresh"
+	// Accept applies a change that was held.
+	Accept Action = "accept"
 )
 
 // Category groups checks for the type filter.
@@ -85,6 +92,10 @@ var checks = []Check{
 	{TagsOtherAlbum, Tags, Review, NoAction},
 	{CoverMissing, Albums, Safe, Refetch},
 	{MetadataGaps, Albums, Safe, Refetch},
+	{TitleChanged, Albums, Destructive, Accept},
+	{PartsLost, Albums, Destructive, Accept},
+	{RuntimeImplausible, Albums, Review, NoAction},
+	{DateImpossible, Albums, Review, NoAction},
 }
 
 // Checks is every check, in the order a page lists them.

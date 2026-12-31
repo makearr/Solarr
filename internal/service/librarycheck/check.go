@@ -228,11 +228,45 @@ func (e *Engine) evaluateAlbums(ctx context.Context, rootIDs []int64, progress f
 	}
 }
 
+// evaluateWorks looks for impossible years and lengths in every library; it reads no file, so audio checks need not be on.
+func (e *Engine) evaluateWorks(ctx context.Context, progress func(int)) error {
+	year := int64(e.Clock.Now().Year())
+	var afterID int64
+	for {
+		works, err := e.Findings.Works(ctx, afterID, chunk)
+		if err != nil {
+			return err
+		}
+		var observations []findings.Observation
+		for _, work := range works {
+			for _, verdict := range findings.EvaluateWork(findings.WorkFacts{
+				Year: work.Year, CurrentYear: year, ListedMs: work.ListedMs, MeasuredMs: work.MeasuredMs,
+			}) {
+				observations = append(observations, findings.Observation{
+					Check: verdict.Check, Kind: findings.SubjectWork, SubjectID: work.WorkID, RootFolderID: work.RootFolderID,
+					WorkID: work.WorkID, Label: work.Title, Failing: verdict.Failing, Evidence: verdict.Evidence,
+				})
+			}
+		}
+		if err := e.Findings.Record(ctx, observations); err != nil {
+			return err
+		}
+		progress(len(works))
+		if len(works) < chunk {
+			return nil
+		}
+		afterID = works[len(works)-1].WorkID
+	}
+}
+
 // Evaluate judges every measured file on the online roots again; progress is told how many files each chunk held.
 // It answers the last file judged when stop says to make way, and 0 when it is through.
 func (e *Engine) Evaluate(ctx context.Context, afterID int64, progress func(int), stop func() bool) (int64, error) {
 	_, ids := e.onlineRoots()
 	if len(ids) == 0 {
+		if err := e.evaluateWorks(ctx, progress); err != nil {
+			return 0, fmt.Errorf("librarycheck: %w", err)
+		}
 		return 0, nil
 	}
 	for {
@@ -253,6 +287,9 @@ func (e *Engine) Evaluate(ctx context.Context, afterID int64, progress func(int)
 		progress(len(subjects))
 		if len(subjects) < chunk {
 			if err := e.evaluateAlbums(ctx, ids, progress); err != nil {
+				return afterID, fmt.Errorf("librarycheck: %w", err)
+			}
+			if err := e.evaluateWorks(ctx, progress); err != nil {
 				return afterID, fmt.Errorf("librarycheck: %w", err)
 			}
 			return 0, nil

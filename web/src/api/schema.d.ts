@@ -19105,7 +19105,7 @@ export interface components {
              * @description What a fix of it does.
              * @enum {string}
              */
-            action: "" | "replace" | "fill_tags" | "refresh";
+            action: "" | "replace" | "fill_tags" | "refresh" | "accept";
             fixable: boolean;
             state: components["schemas"]["FindingState"];
             /** Format: int64 */

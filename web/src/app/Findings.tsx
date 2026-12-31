@@ -271,7 +271,7 @@ export function Findings() {
                 </span>
                 <span className="max-sm:hidden"><Chip tone={finding.nature === "safe" ? "danger" : finding.nature === "destructive" ? "caution" : "neutral"}>{label(finding.check)}</Chip></span>
                 {finding.state === "open" && finding.fixable && <Button variant="ghost" onClick={() => setAsking({ ids: [finding.id] })}>{t(`finding.verb.${finding.action || "replace"}`)}</Button>}
-                {finding.state === "open" && <Button variant="ghost" onClick={() => dismiss.mutate({ ids: [finding.id] })}>{t("findings.dismiss")}</Button>}
+                {finding.state === "open" && <Button variant="ghost" onClick={() => dismiss.mutate({ ids: [finding.id] })}>{t(finding.action === "accept" ? "findings.keepOld" : "findings.dismiss")}</Button>}
                 {finding.state === "dismissed" && <Button variant="ghost" onClick={() => dismiss.mutate({ ids: [finding.id], reopen: true })}>{t("findings.reopen")}</Button>}
                 {finding.state === "fixed" && finding.batch_id && <Button variant="ghost" onClick={() => undo.mutate({ finding_id: finding.id })}>{t("findings.undo")}</Button>}
               </div>

@@ -2,12 +2,16 @@ package library_test
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/findings"
 	"github.com/makearr/Solarr/internal/identify/learned"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
 func TestLearned_Teach(t *testing.T) {
@@ -105,5 +109,95 @@ func TestLearned_Kin(t *testing.T) {
 	// A person's own collection (2) says nothing; the maker is shared with another work only.
 	if want := []learned.Tie{{Related: true}, {Maker: true}, {}, {}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ties = %+v, want %+v", got, want)
+	}
+}
+
+func TestPruneParts_HoldsALargeLossUntilAccepted(t *testing.T) {
+	opened, _ := newLibrary(t)
+	ctx := context.Background()
+	for _, statement := range []string{
+		`INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (1, 'tv', 'Harbour', 'Harbour', 0, 0)`,
+		`INSERT INTO media_object (id, size_bytes, quick_hash, first_seen_at) VALUES (1, 1, 'q', 0)`,
+		`INSERT INTO library_path (media_object_id, root_folder_id, rel_path, link_kind, created_at) VALUES (1, 4, 'a.mkv', 'hardlink', 0)`,
+		`INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (1, 1, 0)`,
+		`INSERT INTO work_part (work_id, media_ref) VALUES (1, 's01e01'), (1, 's01e02')`,
+	} {
+		if _, err := opened.WriteDB().ExecContext(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	series, listed := library.NewSeries(opened), library.NewFindings(opened, clock.NewFake(time.Unix(1_000_000, 0)))
+	prune := func() error {
+		_, err := series.PruneParts(ctx, 1, map[string]bool{"s01e01": true}, 0.25)
+		return err
+	}
+	if err := prune(); !errors.Is(err, library.ErrPruneTooLarge) {
+		t.Fatalf("a large loss = %v", err)
+	}
+	found, err := listed.List(ctx, library.FindingFilter{State: findings.Open, Checks: []findings.Key{findings.PartsLost}, RootFolderIDs: []int64{4}}, 0, 10)
+	if err != nil || len(found) != 1 {
+		t.Fatalf("finding = %+v, %v", found, err)
+	}
+	if _, err := listed.Move(ctx, found[0].ID, findings.Open, findings.Fixed, findings.Accepted, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := prune(); err != nil {
+		t.Fatalf("an accepted loss = %v", err)
+	}
+}
+
+func TestSeriesUpsert_HoldsAnotherWorksTitle(t *testing.T) {
+	opened, _ := newLibrary(t)
+	ctx := context.Background()
+	series, listed := library.NewSeries(opened), library.NewFindings(opened, clock.NewFake(time.Unix(1_000_000, 0)))
+	write := func(title string, year int64, refreshOf int64) library.SeriesWrite {
+		return library.SeriesWrite{
+			Work: library.WorkIdentity{MediaType: "tv", CanonicalTitle: title, SortTitle: title}, Year: &year, RefreshOf: refreshOf,
+			IDs: []library.ExternalIDWrite{{Provider: "p", ExternalID: "1"}},
+		}
+	}
+	created, err := series.Upsert(ctx, opened.Now(), write("Harbour Lights", 1990, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{
+		`INSERT INTO media_object (id, size_bytes, quick_hash, first_seen_at) VALUES (1, 1, 'q', 0)`,
+		`INSERT INTO library_path (media_object_id, root_folder_id, rel_path, link_kind, created_at) VALUES (1, 4, 'a.mkv', 'hardlink', 0)`,
+		`INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (1, 1, 0)`,
+	} {
+		if _, err := opened.WriteDB().ExecContext(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	title := func() (title string) {
+		t.Helper()
+		if err := opened.Read().QueryRowContext(ctx, `SELECT canonical_title FROM work WHERE id = ?`, created.WorkID).Scan(&title); err != nil {
+			t.Fatal(err)
+		}
+		return title
+	}
+	refresh := func() {
+		t.Helper()
+		if _, err := series.Upsert(ctx, opened.Now(), write("Paper Moth", 2015, created.WorkID)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refresh()
+	found, err := listed.List(ctx, library.FindingFilter{State: findings.Open, Checks: []findings.Key{findings.TitleChanged}, RootFolderIDs: []int64{4}}, 0, 10)
+	if err != nil || len(found) != 1 || title() != "Harbour Lights" {
+		t.Fatalf("held: title %q, findings %+v, %v", title(), found, err)
+	}
+	if _, err := listed.Move(ctx, found[0].ID, findings.Open, findings.Fixed, findings.Accepted, ""); err != nil {
+		t.Fatal(err)
+	}
+	refresh()
+	if title() != "Paper Moth" {
+		t.Errorf("an accepted change is not applied: %q", title())
+	}
+	if _, err := series.Upsert(ctx, opened.Now(), write("Quiet Orchard", 1950, created.WorkID)); err != nil {
+		t.Fatal(err)
+	}
+	if title() != "Paper Moth" {
+		t.Errorf("accepting one change lets the next one through: %q", title())
 	}
 }
