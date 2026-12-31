@@ -455,6 +455,7 @@ func evaluateRawItems(
 				claimed.Title, against = rest, albumTarget
 			}
 		}
+		claimed.Title = strings.TrimRight(trailingBarcodeRe.ReplaceAllString(claimed.Title, ""), " -.")
 		// "Live at Amber Hall 1970": a year the album's own title holds was read as the release's.
 		if year := strconv.Itoa(parsed.Identity.Year); parsed.Identity.Year > 0 && strings.Contains(albumTarget.Title, year) && !strings.Contains(claimed.Title, year) {
 			claimed.Title, claimed.Year = claimed.Title+" "+year, 0
@@ -509,6 +510,9 @@ func withoutLeadingArtist(name, artist string) (string, bool) {
 // videoMarkerRe matches scene tokens only a video release carries; a concert DVD rip was accepted
 // for an album by the first automatic search (2026-09-29).
 var videoMarkerRe = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])(?:dvd-?rip|dvd[r59]|bd-?rip|br-?rip|blu-?ray|web-?dl|web-?rip|hdtv|hdrip|x26[45]|h\.?26[45]|xvid|divx|hevc|(?:480|576|720|1080|2160)[pi])(?:$|[^a-z0-9])`)
+
+// trailingBarcodeRe is a barcode written after the title with dots or spaces; its five digits keep a date from being one.
+var trailingBarcodeRe = regexp.MustCompile(`[ .-]+\d{4}(?:[ .]\d+)*[ .]\d{5}(?:[ .]\d+)*$`)
 
 // minReleaseTitleSimilarity drops a release whose album title is another record's: a matching year alone carried
 // "Discography" and a single's title under the distance cut-off for a self-titled album (2026-10-21).

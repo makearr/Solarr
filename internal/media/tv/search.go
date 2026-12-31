@@ -613,6 +613,10 @@ func (seasonSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, now time.
 // titled says whether the release names this series. A bare title the release dates is accepted only when its year is
 // the series' (a year late or early is tolerated): the namesake of another decade is not this show.
 func (w wanted) titled(info parsetv.Info) bool {
+	// A release named exactly like another held series is that one's: "Show" for the plain show, not for "Show (US)".
+	if w.anotherWork != nil && parsetv.CleanTitle(info.SeriesTitle) != parsetv.CleanTitle(w.title) && w.anotherWork(info.SeriesTitle) {
+		return false
+	}
 	if w.names[parsetv.CleanTitle(info.SeriesTitle)] {
 		return true
 	}

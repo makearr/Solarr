@@ -392,7 +392,7 @@ func TestSearchItem_AReleaseLackingAWordOfTheAlbumIsNoMatch(t *testing.T) {
 		responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
 			return []indexer.RawItem{
 				rawItem("guid-short", "Kavelori-Amber Tide-WEB-2013-GROUP"),
-				rawItem("guid-headline", "Kavelori-Amber Tide Rarities-WEB-2013-GROUP"),
+				rawItem("guid-headline", "Kavelori-Amber.Tide.Rarities-3984.21218.2-CD-2013-GROUP"),
 			}, nil
 		},
 	}
