@@ -2,12 +2,12 @@
 
 -- name: ListPeers :many
 SELECT id, instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, ip_mode, share_metadata,
-  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at
-FROM peer ORDER BY name COLLATE NOCASE, id;
+  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name
+FROM peer ORDER BY COALESCE(NULLIF(local_name, ''), name) COLLATE NOCASE, id;
 
 -- name: GetPeer :one
 SELECT id, instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, ip_mode, share_metadata,
-  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at
+  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name
 FROM peer WHERE id = ?;
 
 -- name: UpsertPeer :one
@@ -17,7 +17,7 @@ ON CONFLICT (instance_id) DO UPDATE SET
   name = excluded.name, url = excluded.url, key_sealed = excluded.key_sealed, inbound_key_id = excluded.inbound_key_id,
   state = excluded.state, accepts_changes = excluded.accepts_changes
 RETURNING id, instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, ip_mode, share_metadata,
-  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at;
+  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name;
 
 -- name: SetPeerState :exec
 UPDATE peer SET state = ? WHERE id = ?;
@@ -27,7 +27,7 @@ UPDATE peer SET name = ?, accepts_changes = ? WHERE id = ?;
 
 -- name: UpdatePeerOptions :exec
 UPDATE peer SET url = ?, ip_mode = ?, share_metadata = ?, share_facts = ?, fetch_files = ?, sync_watch = ?,
-  fetch_limit_kbps = ?
+  fetch_limit_kbps = ?, local_name = ?
 WHERE id = ?;
 
 -- name: DeletePeer :exec

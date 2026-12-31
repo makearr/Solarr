@@ -7,11 +7,14 @@ import type { components } from "@/api/schema";
 import { formatBytes } from "@/lib/format";
 import { t, type MessageKey } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
+import { HelpTip } from "@/ui/HelpTip";
 import { PageHeader } from "@/ui/PageHeader";
 import { RemoveButton } from "@/ui/RemoveButton";
 import { inputStyle, labelStyle } from "@/ui/form";
 
 import { PeerDetail } from "./PeerDetail";
+import { RenameName } from "./RenameName";
+import { Switch } from "./SettingsCard";
 
 type Peer = components["schemas"]["Peer"];
 
@@ -91,7 +94,10 @@ function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
   return (
     <li className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{peer.name}</span>
+        <RenameName
+          name={peer.name} mayBeEmpty hint={t("instances.nameHint", { name: peer.reported_name })} onSaved={onChanged}
+          save={(name) => ok(api.PATCH("/peers/{id}", { ...path, body: { name } }))}
+        />
         <span className={`rounded-full border px-1.5 py-px text-[0.6875rem] ${good ? "border-ok text-ok" : "border-border-subtle text-ink-muted"}`}>
           {t(peerStateKey(peer))}
         </span>
@@ -102,8 +108,15 @@ function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
             <Button variant="primary" disabled={act.isPending} onClick={() => act.mutate("approve")}>{t("instances.approve")}</Button>
           )}
           {peer.state === "offered" && <Button disabled={act.isPending} onClick={() => act.mutate("remove")}>{t("instances.decline")}</Button>}
-          {peer.state === "active" && <Button disabled={act.isPending} onClick={() => act.mutate("disable")}>{t("instances.disable")}</Button>}
-          {peer.state === "disabled" && <Button disabled={act.isPending} onClick={() => act.mutate("enable")}>{t("instances.enable")}</Button>}
+          {(peer.state === "active" || peer.state === "disabled") && (
+            <>
+              <Switch
+                label={t("instances.use", { name: peer.name })} checked={peer.state === "active"} disabled={act.isPending}
+                onChange={(on) => act.mutate(on ? "enable" : "disable")}
+              />
+              <HelpTip>{t("instances.useHelp")}</HelpTip>
+            </>
+          )}
           {peer.state !== "offered" && (
             <RemoveButton
               aria-label={t("instances.removeLabel", { name: peer.name })}
@@ -119,6 +132,7 @@ function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
       {peer.state === "active" && (
         <label className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
           {t("instances.sameAddress", { answer: t(`instances.address.${peer.same_address}`) })}
+          <HelpTip>{t("instances.addressModeHelp")}</HelpTip>
           <select
             className={inputStyle} value={peer.ip_mode} disabled={change.isPending} aria-label={t("instances.addressMode")}
             onChange={(event) => change.mutate({ ip_mode: event.target.value as Peer["ip_mode"] })}
@@ -134,10 +148,13 @@ function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
         <fieldset className="flex flex-wrap items-center gap-3 text-sm">
           <legend className="sr-only">{t("instances.shared")}</legend>
           {SWITCHES.map((key) => (
-            <label key={key} className="flex items-center gap-1.5">
-              <input type="checkbox" checked={peer[key]} disabled={change.isPending} onChange={(event) => change.mutate({ [key]: event.target.checked })} />
-              {t(`instances.${key}`)}
-            </label>
+            <span key={key} className="flex items-center gap-1">
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={peer[key]} disabled={change.isPending} onChange={(event) => change.mutate({ [key]: event.target.checked })} />
+                {t(`instances.${key}`)}
+              </label>
+              <HelpTip>{t(`instances.${key}.help`)}</HelpTip>
+            </span>
           ))}
         </fieldset>
       )}
@@ -163,6 +180,7 @@ function SpeedLimit({ peer, busy, onSave }: { peer: Peer; busy: boolean; onSave:
   const kbps = Math.max(0, Math.round(Number(value || 0) * 1000));
   return (
     <form className="flex items-center gap-2 text-xs text-ink-muted" onSubmit={(event) => { event.preventDefault(); onSave(kbps); }}>
+      <HelpTip>{t("instances.speedLimit.help")}</HelpTip>
       <label className="flex items-center gap-2">
         {t("instances.speedLimit")}
         <input className={inputStyle} type="number" min="0" step="0.1" value={value} placeholder={t("instances.speedLimit.none")} onChange={(event) => setValue(event.target.value)} />

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -13,10 +12,12 @@ import { isTierVisible, useTier } from "@/lib/useTier";
 import { Button } from "@/ui/Button";
 import { Chip, type ChipTone } from "@/ui/Chip";
 import { ReadFailed } from "@/ui/Failed";
+import { HelpTip } from "@/ui/HelpTip";
 import { inputStyle, labelStyle } from "@/ui/form";
 import { PageHeader } from "@/ui/PageHeader";
 import { RemoveButton } from "@/ui/RemoveButton";
 
+import { RenameName } from "./RenameName";
 import { Card, Field, SettingRow, Switch } from "./SettingsCard";
 
 type Node = components["schemas"]["Node"];
@@ -122,7 +123,7 @@ export function NodesSettings() {
       ok(api.POST(`/nodes/{id}/${action}`, { params: { path: { id } } })),
     onSuccess: (_data, { id, action }) => {
       store();
-      if (action === "approve") show(id);
+      if (action === "approve" && nodes.data?.find((node) => node.id === id)?.state === "pending") show(id);
     },
   });
   const remove = useMutation({
@@ -131,6 +132,14 @@ export function NodesSettings() {
     onSuccess: store,
   });
   const failure = act.error ?? remove.error;
+  // One switch stands for both ways a node can be held back.
+  const turn = (node: Node, on: boolean) => {
+    if (!on) act.mutate({ id: node.id, action: "pause" });
+    else {
+      if (node.state === "disabled") act.mutate({ id: node.id, action: "approve" });
+      if (node.paused) act.mutate({ id: node.id, action: "resume" });
+    }
+  };
 
   return (
     <div className="h-full overflow-y-auto">
@@ -148,7 +157,7 @@ export function NodesSettings() {
               className={`flex flex-col gap-2 rounded-lg border bg-surface p-3 ${node.state === "pending" ? "border-accent" : "border-border-subtle"}`}
             >
               <div className="flex flex-wrap items-center gap-2">
-                <NodeName node={node} onSaved={store} />
+                <RenameName name={node.name} onSaved={store} save={(name) => ok(api.PATCH("/nodes/{id}", { params: { path: { id: node.id } }, body: { name } }))} />
                 <NodeStatusChip node={node} />
                 {node.builtin && <Chip>{t("nodes.thisInstance")}</Chip>}
                 {node.problem === "new_key" && <span className="text-xs text-warn">{t("nodes.newKey")}</span>}
@@ -163,6 +172,15 @@ export function NodesSettings() {
                   <span className="text-xs text-ink-muted">{t("nodes.lastSeen", { when: new Date(node.last_seen_at).toLocaleString() })}</span>
                 )}
                 <span className="ml-auto flex flex-wrap items-center gap-2">
+                  {node.state !== "pending" && (
+                    <>
+                      <Switch
+                        label={t("nodes.takesWork", { name: node.name })} checked={node.state === "enabled" && !node.paused}
+                        onChange={(on) => turn(node, on)}
+                      />
+                      <HelpTip>{t("nodes.takesWorkHelp")}</HelpTip>
+                    </>
+                  )}
                   {node.state === "pending" && (
                     <Button variant="primary" onClick={() => act.mutate({ id: node.id, action: "approve" })}>{t("nodes.approve")}</Button>
                   )}
@@ -200,47 +218,6 @@ export function NodesSettings() {
   );
 }
 
-/** The name with its pencil; the pencil turns it into a field that Enter saves and Escape leaves. */
-function NodeName({ node, onSaved }: { node: Node; onSaved: () => void }) {
-  const [typed, setTyped] = useState<string>();
-  const rename = useMutation({
-    meta: { handlesErrors: true },
-    mutationFn: (name: string) => ok(api.PATCH("/nodes/{id}", { params: { path: { id: node.id } }, body: { name } })),
-    onSuccess: () => {
-      setTyped(undefined);
-      onSaved();
-    },
-  });
-  if (typed === undefined) {
-    return (
-      <span className="inline-flex items-center gap-1">
-        <span className="font-medium">{node.name}</span>
-        <Button variant="ghost" className="p-1" aria-label={t("nodes.rename", { name: node.name })} title={t("nodes.rename", { name: node.name })}
-          icon={<Pencil aria-hidden className="size-3.5" />} onClick={() => setTyped(node.name)} />
-      </span>
-    );
-  }
-  const name = typed.trim();
-  return (
-    <form
-      className="flex flex-wrap items-center gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (name === node.name) setTyped(undefined);
-        else if (name !== "") rename.mutate(name);
-      }}
-    >
-      <input
-        autoFocus className={inputStyle} maxLength={80} aria-label={t("nodes.name")} value={typed}
-        onChange={(event) => setTyped(event.target.value)} onKeyDown={(event) => event.key === "Escape" && setTyped(undefined)}
-      />
-      <Button type="submit" variant="primary" busy={rename.isPending} disabled={name === ""}>{t("nodes.save")}</Button>
-      <Button variant="ghost" onClick={() => setTyped(undefined)}>{t("nodes.cancel")}</Button>
-      {rename.isError && <span className="text-sm text-danger">{problemText(rename.error)}</span>}
-    </form>
-  );
-}
-
 /** What the machine has and how full its conversion queues are. */
 function Capacity({ node }: { node: Node }) {
   return (
@@ -272,7 +249,7 @@ function HowTo() {
   );
 }
 
-function Detail({ node, act, onSaved }: { node: Node; act: (action: "disable" | "approve" | "pause" | "resume" | "stop-work" | "detect") => void; onSaved: () => void }) {
+function Detail({ node, act, onSaved }: { node: Node; act: (action: "stop-work" | "detect") => void; onSaved: () => void }) {
   const [draft, setDraft] = useState<NodeUpdate>({});
   const save = useMutation({
     meta: { handlesErrors: true },
@@ -301,6 +278,7 @@ function Detail({ node, act, onSaved }: { node: Node; act: (action: "disable" | 
       </div>
       <fieldset className="flex flex-col gap-3">
         <legend className="text-sm font-medium">{t("nodes.groups")}</legend>
+        <p className="flex items-center gap-1 text-xs text-ink-muted">{t("nodes.groupPriorityColumn")}<HelpTip>{t("nodes.groupPriorityHelp")}</HelpTip></p>
         {GROUPS.map((group) => (
           <SettingRow key={group} label={t(GROUP_NAMES[group].name)} help={t(GROUP_NAMES[group].help)}>
             <input
@@ -330,14 +308,15 @@ function Detail({ node, act, onSaved }: { node: Node; act: (action: "disable" | 
             </p>
             <div className="grid gap-2 sm:grid-cols-3">
               {LANES.map((lane) => (
-                <label key={lane} className={labelStyle} title={t(`transcode.lane.${lane}.help`)}>
-                  {t(`transcode.lane.${lane}`)}
+                <div key={lane} className={labelStyle}>
+                  <span className="flex items-center gap-1">{t(`transcode.lane.${lane}`)}<HelpTip>{t(`transcode.lane.${lane}.help`)}</HelpTip></span>
                   <input
+                    aria-label={t(`transcode.lane.${lane}`)}
                     className={inputStyle} type="number" min={0} max={64} value={manualLanes[lane] ?? ""}
                     placeholder={node.lanes_manual[lane] === undefined ? t("transcode.auto", { count: node.lanes[lane] ?? 0 }) : t("nodes.auto")}
                     onChange={(event) => edit({ lanes: withLane(manualLanes, lane, event.target.value) })}
                   />
-                </label>
+                </div>
               ))}
             </div>
             <p className="text-xs text-ink-muted">{t("nodes.lanesHelp")}</p>
@@ -351,14 +330,12 @@ function Detail({ node, act, onSaved }: { node: Node; act: (action: "disable" | 
         <Button variant="primary" busy={save.isPending} disabled={!dirty} onClick={() => save.mutate(draft)}>{t("nodes.save")}</Button>
         {dirty && <Button variant="ghost" onClick={() => setDraft({})}>{t("discover.undo")}</Button>}
         <span className="ml-auto flex flex-wrap gap-2">
-          <Button onClick={() => act(node.paused ? "resume" : "pause")}>{node.paused ? t("nodes.resume") : t("nodes.pause")}</Button>
           {!node.builtin && (
             <>
               <Button disabled={node.running.length === 0} onClick={() => act("stop-work")}>{t("nodes.stopWork")}</Button>
-              <Button onClick={() => act(node.state === "disabled" ? "approve" : "disable")}>
-                {node.state === "disabled" ? t("nodes.enable") : t("nodes.disable")}
-              </Button>
+              <HelpTip>{t("nodes.stopWorkHelp")}</HelpTip>
               <Button onClick={() => act("detect")}>{t("nodes.detect")}</Button>
+              <HelpTip>{t("nodes.detectHelp")}</HelpTip>
             </>
           )}
         </span>
@@ -381,6 +358,7 @@ function Folders({ node, onSaved }: { node: Node; onSaved: () => void }) {
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm font-medium">{t("nodes.folders")}</legend>
+      <p className="flex items-center gap-1 text-xs text-ink-muted">{t("nodes.foldersIntro")}<HelpTip>{t("nodes.foldersHelp")}</HelpTip></p>
       <ul className="flex flex-col gap-2">
         {node.paths.map((folder) => (
           <FolderRow key={folder.root_folder_id} node={node} folder={folder} onSaved={onSaved} />

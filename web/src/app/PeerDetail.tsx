@@ -6,6 +6,7 @@ import type { components } from "@/api/schema";
 import { t, type MessageKey } from "@/lib/i18n";
 import { useCategories } from "@/lib/resources";
 import { Button } from "@/ui/Button";
+import { HelpTip } from "@/ui/HelpTip";
 import { inputStyle } from "@/ui/form";
 import { PeerMigrate } from "./PeerMigrate";
 import { PeerSkipped } from "./PeerSkipped";
@@ -37,13 +38,14 @@ export function PeerDetail({ peerId, name, url, watch }: { peerId: number; name:
     <div className="flex flex-col gap-3 border-t border-border-subtle pt-2">
       <div className="flex items-center gap-2">
         <h4 className="text-sm font-semibold">{t("instances.detail.folders")}</h4>
+        <HelpTip>{t("instances.detail.foldersHelp")}</HelpTip>
         <Button className="ml-auto" disabled={detect.isPending} onClick={() => detect.mutate()}>{t("instances.detail.detect")}</Button>
       </div>
       <ul className="flex flex-col gap-2">
         {detail.data.folders.map((folder) => <FolderRow key={folder.root_id} peerId={peerId} folder={folder} onChanged={changed} />)}
       </ul>
       {detail.data.folders.length === 0 && <p className="text-sm text-ink-muted">{t("instances.detail.noFolders")}</p>}
-      <h4 className="text-sm font-semibold">{t("instances.detail.libraries")}</h4>
+      <h4 className="flex items-center gap-1 text-sm font-semibold">{t("instances.detail.libraries")}<HelpTip>{t("instances.detail.librariesHelp")}</HelpTip></h4>
       <ul className="flex flex-col gap-2">
         {detail.data.libraries.map((library) => <LibraryRow key={library.id} peerId={peerId} library={library} onChanged={changed} />)}
       </ul>
@@ -142,12 +144,15 @@ function LastSync({ counts }: { counts: NonNullable<Link["last_sync"]> }) {
 
 function LinkRow({ name, link, busy, onChange, onUnlink }: { name: string; link: Link; busy: boolean; onChange: (link: Link) => void; onUnlink: () => void }) {
   const choice = <K extends "direction" | "files" | "acquire">(field: K, values: readonly Link[K][]) => (
-    <label className="flex items-center gap-1 text-xs">
-      {t(`instances.link.${field}`)}
-      <select className={inputStyle} value={link[field]} disabled={busy} onChange={(event) => onChange({ ...link, [field]: event.target.value })}>
-        {values.map((value) => <option key={value} value={value}>{t(`instances.link.${field}.${value}` as MessageKey)}</option>)}
-      </select>
-    </label>
+    <span className="flex items-center gap-1">
+      <label className="flex items-center gap-1 text-xs">
+        {t(`instances.link.${field}`)}
+        <select className={inputStyle} value={link[field]} disabled={busy} onChange={(event) => onChange({ ...link, [field]: event.target.value })}>
+          {values.map((value) => <option key={value} value={value}>{t(`instances.link.${field}.${value}` as MessageKey)}</option>)}
+        </select>
+      </label>
+      <HelpTip>{t(`instances.link.${field}.help`)}</HelpTip>
+    </span>
   );
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -156,10 +161,13 @@ function LinkRow({ name, link, busy, onChange, onUnlink }: { name: string; link:
       {choice("files", ["none", "wanted", "all"])}
       {choice("acquire", ["either", "me", "peer"])}
       {(["sync_removals", "sync_watch"] as const).map((field) => (
-        <label key={field} className="flex items-center gap-1 text-xs">
-          <input type="checkbox" checked={link[field]} disabled={busy} onChange={(event) => onChange({ ...link, [field]: event.target.checked })} />
-          {t(`instances.link.${field}`)}
-        </label>
+        <span key={field} className="flex items-center gap-1">
+          <label className="flex items-center gap-1 text-xs">
+            <input type="checkbox" checked={link[field]} disabled={busy} onChange={(event) => onChange({ ...link, [field]: event.target.checked })} />
+            {t(`instances.link.${field}`)}
+          </label>
+          <HelpTip>{t(field === "sync_removals" ? "instances.link.sync_removals.hint" : "instances.link.sync_watch.help")}</HelpTip>
+        </span>
       ))}
       <Button disabled={busy} onClick={onUnlink}>{t("instances.library.unlink")}</Button>
       {link.last_sync && <LastSync counts={link.last_sync} />}
@@ -198,7 +206,7 @@ function Accounts({ peerId }: { peerId: number }) {
   });
   return (
     <div className="flex flex-col gap-1 text-sm">
-      <h4 className="font-semibold">{t("instances.users")}</h4>
+      <h4 className="flex items-center gap-1 font-semibold">{t("instances.users")}<HelpTip>{t("instances.users.help")}</HelpTip></h4>
       {accounts.data?.length === 0 && <p className="text-ink-muted">{t("instances.users.none")}</p>}
       {accounts.data?.map((account) => (
         <label key={account.peer_user_id} className="flex flex-wrap items-center gap-2">

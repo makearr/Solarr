@@ -409,6 +409,7 @@ type Peer struct {
 	SyncWatch      int64
 	FetchLimitKbps int64
 	CreatedAt      int64
+	LocalName      string
 }
 
 type PeerLibrary struct {

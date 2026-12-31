@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -39,6 +40,9 @@ const (
 
 // Peer is one paired instance; its key stays sealed until PeerKey asks.
 type Peer struct {
+	// Name is LocalName where one was given here, else ReportedName.
+	ReportedName     string
+	LocalName        string
 	ID               int64
 	InstanceID, Name string
 	// URL is empty for a peer that cannot be connected to.
@@ -193,7 +197,7 @@ func (c *Cache) loadPeers(ctx context.Context, snapshot *Snapshot) error {
 
 func peerFromRow(row settingsdb.Peer) Peer {
 	return Peer{
-		ID: row.ID, InstanceID: row.InstanceID, Name: row.Name, URL: row.Url, HasKey: len(row.KeySealed) > 0,
+		ID: row.ID, InstanceID: row.InstanceID, Name: cmp.Or(row.LocalName, row.Name), ReportedName: row.Name, LocalName: row.LocalName, URL: row.Url, HasKey: len(row.KeySealed) > 0,
 		InboundKeyID: row.InboundKeyID.Int64, State: PeerState(row.State), AcceptsChanges: row.AcceptsChanges != 0,
 		IPMode: PeerIPMode(row.IpMode), ShareMetadata: row.ShareMetadata != 0, ShareFacts: row.ShareFacts != 0,
 		FetchFiles: row.FetchFiles != 0, SyncWatch: row.SyncWatch != 0, FetchLimitKbps: int(row.FetchLimitKbps),
@@ -283,7 +287,7 @@ func (c *Cache) SetPeerOptions(ctx context.Context, peer Peer) error {
 		return queries.UpdatePeerOptions(ctx, settingsdb.UpdatePeerOptionsParams{
 			Url: peer.URL, IpMode: string(peer.IPMode), ShareMetadata: boolToInt(peer.ShareMetadata),
 			ShareFacts: boolToInt(peer.ShareFacts), FetchFiles: boolToInt(peer.FetchFiles),
-			SyncWatch: boolToInt(peer.SyncWatch), FetchLimitKbps: int64(peer.FetchLimitKbps), ID: peer.ID,
+			SyncWatch: boolToInt(peer.SyncWatch), FetchLimitKbps: int64(peer.FetchLimitKbps), LocalName: peer.LocalName, ID: peer.ID,
 		})
 	})
 	if err != nil {

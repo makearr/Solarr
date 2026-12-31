@@ -47,6 +47,29 @@ func TestSavePeer(t *testing.T) {
 	}
 }
 
+// A name given here wins over the reported one until it is emptied.
+func TestPeerLocalName(t *testing.T) {
+	cache, saved := peerCache(t)
+	saved.LocalName = "Shed"
+	if err := cache.SetPeerOptions(t.Context(), saved); err != nil {
+		t.Fatal(err)
+	}
+	if err := cache.SetPeerHello(t.Context(), saved.ID, "Attic", true); err != nil {
+		t.Fatal(err)
+	}
+	peer, _ := cache.Snapshot().Peer(saved.ID)
+	if peer.Name != "Shed" || peer.ReportedName != "Attic" {
+		t.Fatalf("named %q, reported %q", peer.Name, peer.ReportedName)
+	}
+	peer.LocalName = ""
+	if err := cache.SetPeerOptions(t.Context(), peer); err != nil {
+		t.Fatal(err)
+	}
+	if peer, _ = cache.Snapshot().Peer(saved.ID); peer.Name != "Attic" {
+		t.Errorf("name after emptying = %q", peer.Name)
+	}
+}
+
 // G10: detection never replaces what a person set for a folder.
 func TestSetPeerPath_ManualWins(t *testing.T) {
 	cache, peer := peerCache(t)

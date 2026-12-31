@@ -12477,6 +12477,8 @@ export interface components {
             fetch_files?: boolean;
             sync_watch?: boolean;
             fetch_limit_kbps?: number;
+            /** @description A name for this pairing here, which wins over the one it reports; empty goes back to that. */
+            name?: string;
         };
         Peer: {
             /**
@@ -12499,6 +12501,8 @@ export interface components {
             id: number;
             instance_id: string;
             name: string;
+            /** @description The name the other instance gives itself. */
+            reported_name: string;
             url: string;
             state: components["schemas"]["PeerState"];
             online: boolean;

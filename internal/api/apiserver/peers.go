@@ -107,7 +107,7 @@ func (s *Server) peerAccess(w http.ResponseWriter, r *http.Request) (Federation,
 
 func (s *Server) peerView(peer settings.Peer) gen.Peer {
 	view := gen.Peer{
-		Id: peer.ID, InstanceId: peer.InstanceID, Name: peer.Name, Url: peer.URL, State: gen.PeerState(peer.State),
+		Id: peer.ID, InstanceId: peer.InstanceID, Name: peer.Name, ReportedName: peer.ReportedName, Url: peer.URL, State: gen.PeerState(peer.State),
 		AcceptsChanges: peer.AcceptsChanges, IpMode: gen.PeerIPMode(peer.IPMode), ShareMetadata: peer.ShareMetadata,
 		ShareFacts: peer.ShareFacts, FetchFiles: peer.FetchFiles, SyncWatch: peer.SyncWatch, FetchLimitKbps: peer.FetchLimitKbps,
 	}
@@ -279,6 +279,14 @@ func (s *Server) UpdatePeer(w http.ResponseWriter, r *http.Request, id int64) {
 	if !found {
 		s.notFound(w, "no such instance")
 		return
+	}
+	if body.Name != nil {
+		name := strings.TrimSpace(*body.Name)
+		if len([]rune(name)) > maxInstanceName {
+			s.badRequest(w, "name is at most 80 characters")
+			return
+		}
+		peer.LocalName = name
 	}
 	if body.Url != nil {
 		peer.URL = strings.TrimSpace(*body.Url)

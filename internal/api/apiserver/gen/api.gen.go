@@ -12983,6 +12983,9 @@ type Peer struct {
 	// Refused It turns this instance's key down.
 	Refused bool `json:"refused"`
 
+	// ReportedName The name the other instance gives itself.
+	ReportedName string `json:"reported_name"`
+
 	// Reverse It is reached through its own connection.
 	Reverse       bool            `json:"reverse"`
 	SameAddress   PeerSameAddress `json:"same_address"`
@@ -13012,10 +13015,13 @@ type PeerChange struct {
 	FetchFiles     *bool       `json:"fetch_files,omitempty"`
 	FetchLimitKbps *int        `json:"fetch_limit_kbps,omitempty"`
 	IpMode         *PeerIPMode `json:"ip_mode,omitempty"`
-	ShareFacts     *bool       `json:"share_facts,omitempty"`
-	ShareMetadata  *bool       `json:"share_metadata,omitempty"`
-	SyncWatch      *bool       `json:"sync_watch,omitempty"`
-	Url            *string     `json:"url,omitempty"`
+
+	// Name A name for this pairing here, which wins over the one it reports; empty goes back to that.
+	Name          *string `json:"name,omitempty"`
+	ShareFacts    *bool   `json:"share_facts,omitempty"`
+	ShareMetadata *bool   `json:"share_metadata,omitempty"`
+	SyncWatch     *bool   `json:"sync_watch,omitempty"`
+	Url           *string `json:"url,omitempty"`
 }
 
 // PeerDetail defines model for PeerDetail.

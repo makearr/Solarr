@@ -38,8 +38,9 @@ the instance (`container-runtime.md`) and turn on its *Converting* switch, which
 takes the processor on a node without one, where that node has CPU places. An instance without a GPU uses a node's.
 
 - **Names.** This instance is called *Main* and a node *Worker 1*, *Worker 2* and so on, unless `SOLARR_NODE_NAME` or a
-  real host name says more (a container's own id does not). The pencil beside a name renames any of them; on this
-  instance that is also its name towards paired instances. The coloured badge says how it stands: online, paused,
+  real host name says more (a container's own id does not). Click a name to rename it; on this
+  instance that is also its name towards paired instances (also in Settings > General). The switch on each row turns
+  a node off: it gets no new work, and what it runs is finished. The coloured badge says how it stands: online, paused,
   unreachable, offline.
 - **Queues.** CPU video, GPU video and audio conversions wait in queues of their own, each with its own limit, so a busy
   processor never holds up the graphics hardware. A node reports its processor cores and how many conversions its

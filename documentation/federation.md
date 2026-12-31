@@ -34,7 +34,9 @@ instance still asks the others for its own requests.
 
 ## Per pairing
 
-Metadata, file facts, fetch files and watch state can each be switched off per instance.
+Metadata, file facts, fetch files and watch state can each be switched off per instance, and the whole pairing with
+the switch on its row (running work is finished). Click the instance's name to give it a name of your own, which wins
+over the one it reports; emptied, the reported name is shown again.
 
 ## Public address and provider paces
 

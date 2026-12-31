@@ -17201,10 +17201,11 @@ components:
         fetch_files: { type: boolean }
         sync_watch: { type: boolean }
         fetch_limit_kbps: { type: integer, minimum: 0 }
+        name: { type: string, maxLength: 80, description: "A name for this pairing here, which wins over the one it reports; empty goes back to that." }
 
     Peer:
       type: object
-      required: [id, instance_id, name, url, state, online, incompatible, refused, accepts_changes, reverse, ip_mode, same_address,
+      required: [id, instance_id, name, reported_name, url, state, online, incompatible, refused, accepts_changes, reverse, ip_mode, same_address,
         share_metadata, share_facts, fetch_files, sync_watch, fetch_limit_kbps]
       properties:
         metadata_answered: { type: integer, format: int64, description: Metadata answers taken since the start. }
@@ -17215,6 +17216,7 @@ components:
         id: { type: integer, format: int64 }
         instance_id: { type: string }
         name: { type: string }
+        reported_name: { type: string, description: The name the other instance gives itself. }
         url: { type: string }
         state: { $ref: "#/components/schemas/PeerState" }
         online: { type: boolean }
