@@ -102,6 +102,8 @@ type Config struct {
 	ForgetWatch func(ctx context.Context, peerID int64) error
 	// Notified is told when a peer says one of its libraries changed.
 	Notified func(peerID int64)
+	// Work runs this machine as a worker node for one peer until ctx ends; optional.
+	Work func(ctx context.Context, peerID int64, baseURL string, key secrets.Secret)
 	// Catalog is the library database as pairing needs it; FS and Hash look a peer's files up here.
 	Catalog Catalog
 	FS      fsx.FS

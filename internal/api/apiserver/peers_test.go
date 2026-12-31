@@ -753,3 +753,117 @@ func TestLinkPeerLibrary_ReadsAtOnce(t *testing.T) {
 		}
 	}
 }
+
+// A paired instance's key reaches the node routes only while the pairing is active and its owner administers here.
+func TestPeerWorksAsANode(t *testing.T) {
+	for _, owner := range []string{"admin", "housemate"} {
+		t.Run(owner, func(t *testing.T) {
+			here, there := newInstance(t, "here"), newInstance(t, "there")
+			key, hash, err := auth.GenerateAPIKey()
+			if err != nil {
+				t.Fatal(err)
+			}
+			user := there.admin.ID
+			if owner == "housemate" {
+				user = there.housemate.ID
+			}
+			if _, err := there.cache.CreateAPIKey(t.Context(), clock.NewSystem(), settings.NewAPIKey{
+				UserID: user, Name: "worker", Hash: hash, Key: key, Purpose: settings.KeyFederation,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			register := func() int {
+				request := httptest.NewRequest(http.MethodPost, "/api/v1/node/register",
+					strings.NewReader(`{"instance_id":"here-worker","name":"here","version":"1","protocol":1,"encoders":[],"tools":{}}`))
+				request.Header.Set("X-Api-Key", key.Reveal())
+				request.Header.Set("Content-Type", "application/json")
+				response := httptest.NewRecorder()
+				there.handler.ServeHTTP(response, request)
+				return response.Code
+			}
+			if code := register(); code != http.StatusForbidden {
+				t.Fatalf("a key with no pairing = %d", code)
+			}
+			if _, err := here.service.Add(t.Context(), there.url, key, here.url, here.admin.ID); err != nil {
+				t.Fatal(err)
+			}
+			if code := register(); code != http.StatusForbidden {
+				t.Errorf("an offered pairing = %d", code)
+			}
+			if err := there.service.Approve(t.Context(), there.peer(t).ID); err != nil {
+				t.Fatal(err)
+			}
+			// This fixture takes no nodes, so a caller let through is told that instead.
+			want := http.StatusServiceUnavailable
+			if owner == "housemate" {
+				want = http.StatusForbidden
+			}
+			if code := register(); code != want {
+				t.Errorf("an active pairing = %d, want %d", code, want)
+			}
+			if err := there.cache.SetPeerState(t.Context(), there.peer(t).ID, settings.PeerDisabled); err != nil {
+				t.Fatal(err)
+			}
+			if code := register(); code != http.StatusForbidden {
+				t.Errorf("a disabled pairing = %d", code)
+			}
+		})
+	}
+}
+
+// Work for a peer is off until switched on here, runs with its address and key, and ends when switched off.
+func TestPeerWorkSwitch(t *testing.T) {
+	started, ended := make(chan string, 4), make(chan struct{}, 4)
+	here := newInstance(t, "here", func(paired *federation.Config, _ *apiserver.Config) {
+		paired.Work = func(ctx context.Context, _ int64, address string, key secrets.Secret) {
+			started <- address + " " + key.Reveal()
+			<-ctx.Done()
+			ended <- struct{}{}
+		}
+	})
+	there := newInstance(t, "there")
+	if _, err := here.service.Add(t.Context(), there.url, there.key, here.url, here.admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := there.service.Approve(t.Context(), there.peer(t).ID); err != nil {
+		t.Fatal(err)
+	}
+	run := func(on bool) context.CancelFunc {
+		peer := here.peer(t)
+		if peer.WorkFor != on {
+			peer.WorkFor = on
+			if err := here.cache.SetPeerOptions(t.Context(), peer); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ctx, stop := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			here.service.Run(ctx, here.handler)
+		}()
+		return func() { stop(); <-done }
+	}
+	stop := run(false)
+	select {
+	case got := <-started:
+		t.Fatalf("working while switched off: %s", got)
+	case <-time.After(200 * time.Millisecond):
+	}
+	stop()
+	stop = run(true)
+	select {
+	case got := <-started:
+		if want := there.url + " " + there.key.Reveal(); got != want {
+			t.Errorf("started with %q, want %q", got, want)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("never started")
+	}
+	stop()
+	select {
+	case <-ended:
+	default:
+		t.Error("the run outlived the service")
+	}
+}

@@ -56,14 +56,24 @@ const (
 	maxNodeChanges = 500
 )
 
-// nodeCaller admits a worker node's key, or an administrator's full one, and answers which key it is.
+// pairedKey says whether a key is the one an active pairing calls in with.
+func (s *Server) pairedKey(id int64) bool {
+	return slices.ContainsFunc(s.auth.Settings.Snapshot().Peers(), func(peer settings.Peer) bool {
+		return peer.InboundKeyID == id && peer.State == settings.PeerActive
+	})
+}
+
+// nodeCaller admits a worker node's key, a paired instance's, or an administrator's full one, and answers which key it is.
 func (s *Server) nodeCaller(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	access, err := authz.FromContext(r.Context())
 	if err != nil {
 		writeError(w, s.logger, err)
 		return 0, false
 	}
-	allowed := access.Purpose() == settings.KeyNode || (access.Purpose() == settings.KeyFull && access.Role() == settings.RoleAdmin)
+	admin := access.Role() == settings.RoleAdmin
+	// A node is handed any library's files, so a key that only sees some is not enough.
+	allowed := access.Purpose() == settings.KeyNode || (access.Purpose() == settings.KeyFull && admin) ||
+		(access.Purpose() == settings.KeyFederation && admin && s.pairedKey(access.KeyID()))
 	if access.KeyID() == 0 || !allowed {
 		writeProblem(w, s.logger, http.StatusForbidden, TypeForbidden, "Forbidden", "worker nodes sign in with an API key for nodes")
 		return 0, false

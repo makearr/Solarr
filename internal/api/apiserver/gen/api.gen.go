@@ -13042,6 +13042,7 @@ type Peer struct {
 	SyncWatch     bool            `json:"sync_watch"`
 	Url           string          `json:"url"`
 	Version       *string         `json:"version,omitempty"`
+	WorkFor       bool            `json:"work_for"`
 }
 
 // PeerSameAddress defines model for Peer.SameAddress.
@@ -13069,6 +13070,9 @@ type PeerChange struct {
 	ShareMetadata *bool   `json:"share_metadata,omitempty"`
 	SyncWatch     *bool   `json:"sync_watch,omitempty"`
 	Url           *string `json:"url,omitempty"`
+
+	// WorkFor Runs this machine as a worker node for the other instance
+	WorkFor *bool `json:"work_for,omitempty"`
 }
 
 // PeerComparePage defines model for PeerComparePage.

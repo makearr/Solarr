@@ -10,13 +10,13 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 )
 
-// A node key reaches the node protocol only and a federation key the federation one, by the matched route.
+// A node key reaches the node protocol only, a federation key that and the federation one, by the matched route.
 func TestPurposeAllows_ByTheMatchedRoute(t *testing.T) {
 	routes := []string{"/node/poll", "/federation/offer", "/system/status", "/settings/node", "/federation/hello"}
 	want := map[settings.KeyPurpose][]bool{
 		settings.KeyFull:        {true, true, true, true, true},
 		settings.KeyNode:        {true, false, false, false, true},
-		settings.KeyFederation:  {false, true, false, false, true},
+		settings.KeyFederation:  {true, true, false, false, true},
 		settings.KeyPurpose(""): {false, false, false, false, false},
 	}
 	for purpose, allowed := range want {

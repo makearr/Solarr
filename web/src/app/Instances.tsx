@@ -20,7 +20,7 @@ type Peer = components["schemas"]["Peer"];
 
 export const PEERS_KEY = ["peers"];
 
-const SWITCHES = ["share_metadata", "share_facts", "fetch_files", "sync_watch"] as const;
+const SWITCHES = ["share_metadata", "share_facts", "fetch_files", "sync_watch", "work_for"] as const;
 const PRIVATE_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?f[cd]|\[?::1)|\.(local|lan|home\.arpa)$/i;
 
 /** Whether a key sent to this address can be read on the way: plain HTTP beyond the own network. */
@@ -150,7 +150,7 @@ function PeerRow({ peer, onChanged }: { peer: Peer; onChanged: () => void }) {
           {SWITCHES.map((key) => (
             <span key={key} className="flex items-center gap-1">
               <label className="flex items-center gap-1.5">
-                <input type="checkbox" checked={peer[key]} disabled={change.isPending} onChange={(event) => change.mutate({ [key]: event.target.checked })} />
+                <input type="checkbox" checked={peer[key]} disabled={change.isPending || (key === "work_for" && !peer.url)} onChange={(event) => change.mutate({ [key]: event.target.checked })} />
                 {t(`instances.${key}`)}
               </label>
               <HelpTip>{t(`instances.${key}.help`)}</HelpTip>

@@ -411,6 +411,7 @@ type Peer struct {
 	CreatedAt      int64
 	LocalName      string
 	AnswersCursor  string
+	WorkFor        int64
 }
 
 type PeerLibrary struct {

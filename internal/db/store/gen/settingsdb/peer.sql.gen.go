@@ -61,7 +61,7 @@ func (q *Queries) DeletePeerPath(ctx context.Context, arg DeletePeerPathParams) 
 
 const getPeer = `-- name: GetPeer :one
 SELECT id, instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, ip_mode, share_metadata,
-  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name, answers_cursor
+  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name, answers_cursor, work_for
 FROM peer WHERE id = ?
 `
 
@@ -86,6 +86,7 @@ func (q *Queries) GetPeer(ctx context.Context, id int64) (Peer, error) {
 		&i.CreatedAt,
 		&i.LocalName,
 		&i.AnswersCursor,
+		&i.WorkFor,
 	)
 	return i, err
 }
@@ -221,7 +222,7 @@ func (q *Queries) ListPeerUsers(ctx context.Context, peerID int64) ([]PeerUser, 
 const listPeers = `-- name: ListPeers :many
 
 SELECT id, instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, ip_mode, share_metadata,
-  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name, answers_cursor
+  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name, answers_cursor, work_for
 FROM peer ORDER BY COALESCE(NULLIF(local_name, ''), name) COLLATE NOCASE, id
 `
 
@@ -253,6 +254,7 @@ func (q *Queries) ListPeers(ctx context.Context) ([]Peer, error) {
 			&i.CreatedAt,
 			&i.LocalName,
 			&i.AnswersCursor,
+			&i.WorkFor,
 		); err != nil {
 			return nil, err
 		}
@@ -429,7 +431,7 @@ func (q *Queries) SetPeerUser(ctx context.Context, arg SetPeerUserParams) error 
 
 const updatePeerOptions = `-- name: UpdatePeerOptions :exec
 UPDATE peer SET url = ?, ip_mode = ?, share_metadata = ?, share_facts = ?, fetch_files = ?, sync_watch = ?,
-  fetch_limit_kbps = ?, local_name = ?
+  fetch_limit_kbps = ?, local_name = ?, work_for = ?
 WHERE id = ?
 `
 
@@ -442,6 +444,7 @@ type UpdatePeerOptionsParams struct {
 	SyncWatch      int64
 	FetchLimitKbps int64
 	LocalName      string
+	WorkFor        int64
 	ID             int64
 }
 
@@ -455,6 +458,7 @@ func (q *Queries) UpdatePeerOptions(ctx context.Context, arg UpdatePeerOptionsPa
 		arg.SyncWatch,
 		arg.FetchLimitKbps,
 		arg.LocalName,
+		arg.WorkFor,
 		arg.ID,
 	)
 	return err
@@ -467,7 +471,7 @@ ON CONFLICT (instance_id) DO UPDATE SET
   name = excluded.name, url = excluded.url, key_sealed = excluded.key_sealed, inbound_key_id = excluded.inbound_key_id,
   state = excluded.state, accepts_changes = excluded.accepts_changes
 RETURNING id, instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, ip_mode, share_metadata,
-  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name, answers_cursor
+  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name, answers_cursor, work_for
 `
 
 type UpsertPeerParams struct {
@@ -511,6 +515,7 @@ func (q *Queries) UpsertPeer(ctx context.Context, arg UpsertPeerParams) (Peer, e
 		&i.CreatedAt,
 		&i.LocalName,
 		&i.AnswersCursor,
+		&i.WorkFor,
 	)
 	return i, err
 }

@@ -12569,8 +12569,11 @@ export interface components {
             fetch_limit_kbps?: number;
             /** @description A name for this pairing here, which wins over the one it reports; empty goes back to that. */
             name?: string;
+            /** @description Runs this machine as a worker node for the other instance */
+            work_for?: boolean;
         };
         Peer: {
+            work_for: boolean;
             /**
              * Format: int64
              * @description Metadata answers taken since the start.

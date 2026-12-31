@@ -60,7 +60,9 @@ type Peer struct {
 	SyncWatch      bool
 	// FetchLimitKbps bounds what is fetched from this peer; 0 is no limit.
 	FetchLimitKbps int
-	CreatedAt      time.Time
+	// WorkFor runs this machine as a worker node for the peer.
+	WorkFor   bool
+	CreatedAt time.Time
 
 	sealed []byte
 }
@@ -208,7 +210,7 @@ func peerFromRow(row settingsdb.Peer) Peer {
 		InboundKeyID: row.InboundKeyID.Int64, State: PeerState(row.State), AcceptsChanges: row.AcceptsChanges != 0,
 		IPMode: PeerIPMode(row.IpMode), ShareMetadata: row.ShareMetadata != 0, ShareFacts: row.ShareFacts != 0,
 		FetchFiles: row.FetchFiles != 0, SyncWatch: row.SyncWatch != 0, FetchLimitKbps: int(row.FetchLimitKbps),
-		CreatedAt: time.Unix(row.CreatedAt, 0).UTC(), sealed: row.KeySealed,
+		WorkFor: row.WorkFor != 0, CreatedAt: time.Unix(row.CreatedAt, 0).UTC(), sealed: row.KeySealed,
 	}
 }
 
@@ -305,7 +307,8 @@ func (c *Cache) SetPeerOptions(ctx context.Context, peer Peer) error {
 		return queries.UpdatePeerOptions(ctx, settingsdb.UpdatePeerOptionsParams{
 			Url: peer.URL, IpMode: string(peer.IPMode), ShareMetadata: boolToInt(peer.ShareMetadata),
 			ShareFacts: boolToInt(peer.ShareFacts), FetchFiles: boolToInt(peer.FetchFiles),
-			SyncWatch: boolToInt(peer.SyncWatch), FetchLimitKbps: int64(peer.FetchLimitKbps), LocalName: peer.LocalName, ID: peer.ID,
+			SyncWatch: boolToInt(peer.SyncWatch), FetchLimitKbps: int64(peer.FetchLimitKbps), LocalName: peer.LocalName,
+			WorkFor: boolToInt(peer.WorkFor), ID: peer.ID,
 		})
 	})
 	if err != nil {

@@ -92,7 +92,8 @@ func purposeAllows(purpose settings.KeyPurpose, route string) bool {
 		// Hello is how a node learns who it is talking to before it registers.
 		return strings.HasPrefix(route, "/node/") || route == "/federation/hello"
 	case settings.KeyFederation:
-		return strings.HasPrefix(route, "/federation/")
+		// The node routes further ask for an active pairing with an administrator's key.
+		return strings.HasPrefix(route, "/federation/") || strings.HasPrefix(route, "/node/")
 	}
 	return false
 }

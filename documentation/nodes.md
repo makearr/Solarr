@@ -5,6 +5,14 @@ Nodes.
 
 <p align="center"><img src="screenshots/nodes.png" alt="Nodes: this instance and a worker with their status, cores, GPU conversions, queues and running work" width="900"></p>
 
+## A paired instance as a node
+
+A paired instance can work for the other one without a second container: switch on **Work for it** on its row under
+Connections > Instances, on the machine that is to do the work. It appears under **Nodes** on the other side, is
+approved there once and is limited like any node. It needs an instance it can connect to (not one that only connects
+here), and the pairing's key must belong to an administrator on the other side. Off by default; disabling or removing the
+pairing stops it.
+
 ## A node
 
 A node is the same image started with `SOLARR_MODE=node`. It has no database, no web interface and no open port: it

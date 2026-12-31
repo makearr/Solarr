@@ -17297,12 +17297,14 @@ components:
         sync_watch: { type: boolean }
         fetch_limit_kbps: { type: integer, minimum: 0 }
         name: { type: string, maxLength: 80, description: "A name for this pairing here, which wins over the one it reports; empty goes back to that." }
+        work_for: { type: boolean, description: Runs this machine as a worker node for the other instance, which approves it under its nodes. }
 
     Peer:
       type: object
       required: [id, instance_id, name, reported_name, url, state, online, incompatible, refused, accepts_changes, reverse, ip_mode, same_address,
-        share_metadata, share_facts, fetch_files, sync_watch, fetch_limit_kbps]
+        share_metadata, share_facts, fetch_files, sync_watch, fetch_limit_kbps, work_for]
       properties:
+        work_for: { type: boolean }
         metadata_answered: { type: integer, format: int64, description: Metadata answers taken since the start. }
         facts_answered: { type: integer, format: int64, description: Files it told the facts of since the start. }
         files_fetched: { type: integer, format: int64 }

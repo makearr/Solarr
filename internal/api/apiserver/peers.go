@@ -110,7 +110,7 @@ func (s *Server) peerAccess(w http.ResponseWriter, r *http.Request) (Federation,
 
 func (s *Server) peerView(peer settings.Peer) gen.Peer {
 	view := gen.Peer{
-		Id: peer.ID, InstanceId: peer.InstanceID, Name: peer.Name, ReportedName: peer.ReportedName, Url: peer.URL, State: gen.PeerState(peer.State),
+		Id: peer.ID, InstanceId: peer.InstanceID, Name: peer.Name, ReportedName: peer.ReportedName, WorkFor: peer.WorkFor, Url: peer.URL, State: gen.PeerState(peer.State),
 		AcceptsChanges: peer.AcceptsChanges, IpMode: gen.PeerIPMode(peer.IPMode), ShareMetadata: peer.ShareMetadata,
 		ShareFacts: peer.ShareFacts, FetchFiles: peer.FetchFiles, SyncWatch: peer.SyncWatch, FetchLimitKbps: peer.FetchLimitKbps,
 	}
@@ -306,7 +306,7 @@ func (s *Server) UpdatePeer(w http.ResponseWriter, r *http.Request, id int64) {
 	for _, change := range []struct {
 		to   *bool
 		from *bool
-	}{{&peer.ShareMetadata, body.ShareMetadata}, {&peer.ShareFacts, body.ShareFacts}, {&peer.FetchFiles, body.FetchFiles}, {&peer.SyncWatch, body.SyncWatch}} {
+	}{{&peer.ShareMetadata, body.ShareMetadata}, {&peer.ShareFacts, body.ShareFacts}, {&peer.FetchFiles, body.FetchFiles}, {&peer.SyncWatch, body.SyncWatch}, {&peer.WorkFor, body.WorkFor}} {
 		if change.from != nil {
 			*change.to = *change.from
 		}

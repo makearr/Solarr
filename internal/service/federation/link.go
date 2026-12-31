@@ -29,9 +29,13 @@ func (s *Service) Run(ctx context.Context, handler http.Handler) {
 	var running sync.WaitGroup
 	defer running.Wait()
 	polling := map[int64]context.CancelFunc{}
+	working := map[int64]worker{}
 	defer func() {
 		for _, stop := range polling {
 			stop()
+		}
+		for _, one := range working {
+			one.stop()
 		}
 	}()
 	for ctx.Err() == nil {
@@ -53,6 +57,7 @@ func (s *Service) Run(ctx context.Context, handler http.Handler) {
 				delete(polling, id)
 			}
 		}
+		s.reconcileWorkers(ctx, &running, working)
 		if s.config.Clock.Sleep(ctx, pollEvery) != nil {
 			return
 		}
@@ -133,5 +138,52 @@ func (s *Service) answer(ctx context.Context, peer settings.Peer, call instancel
 	})
 	if err != nil && ctx.Err() == nil {
 		s.config.Logger.Debug("the answer to a fetched call was not delivered", slog.String("instance", peer.Name), slog.Any("error", err))
+	}
+}
+
+// worker is one run of this machine as a node for a peer.
+type worker struct {
+	address string
+	stop    context.CancelFunc
+	done    chan struct{}
+}
+
+// reconcileWorkers starts and stops the node runs to match the pairings switched on here.
+func (s *Service) reconcileWorkers(ctx context.Context, running *sync.WaitGroup, working map[int64]worker) {
+	if s.config.Work == nil {
+		return
+	}
+	wanted := map[int64]string{}
+	for _, peer := range s.snapshot().Peers() {
+		// Only a peer that can be connected to: a node moves files over its own calls.
+		if peer.State == settings.PeerActive && peer.WorkFor && peer.URL != "" && peer.HasKey {
+			wanted[peer.ID] = peer.URL
+		}
+	}
+	for id, one := range working {
+		if wanted[id] == one.address {
+			continue
+		}
+		one.stop()
+		// Waited for, so two runs never share a temporary folder.
+		<-one.done
+		delete(working, id)
+	}
+	for id, address := range wanted {
+		if _, found := working[id]; found {
+			continue
+		}
+		key, err := s.config.Settings.PeerKey(id)
+		if err != nil {
+			s.config.Logger.Warn("cannot work for a paired instance", "peer", id, "error", err)
+			continue
+		}
+		run, stop := context.WithCancel(ctx)
+		one := worker{address: address, stop: stop, done: make(chan struct{})}
+		working[id] = one
+		running.Go(func() {
+			defer close(one.done)
+			s.config.Work(run, id, address, key)
+		})
 	}
 }

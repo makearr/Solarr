@@ -14,3 +14,6 @@ ALTER TABLE peer_library ADD COLUMN keep_removals INTEGER NOT NULL DEFAULT 0 CHE
 
 -- Where the exchange of cached metadata answers with a paired instance has come to.
 ALTER TABLE peer ADD COLUMN answers_cursor TEXT NOT NULL DEFAULT '';
+
+-- Whether this instance works for the paired one as a worker node.
+ALTER TABLE peer ADD COLUMN work_for INTEGER NOT NULL DEFAULT 0 CHECK (work_for IN (0, 1));
