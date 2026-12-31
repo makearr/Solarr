@@ -209,7 +209,7 @@ func (s shared) Downloads(ctx context.Context, wanted string) ([]download.Downlo
 			continue
 		}
 		listed[one.PackageID] = true
-		entry := download.Download{ClientRef: one.PackageID, Name: one.Name, Category: one.Category, SizeBytes: one.TotalBytes}
+		entry := download.Download{ClientRef: one.PackageID, Name: one.Name, Category: one.Category, SizeBytes: int64(one.TotalBytes)}
 		if one.Outcome == "completed" {
 			entry.State, entry.Path = download.StateCompleted, one.Destination
 		} else {
@@ -223,10 +223,10 @@ func (s shared) Downloads(ctx context.Context, wanted string) ([]download.Downlo
 func fromPackage(one pack, categoryName string, files []file) download.Download {
 	entry := download.Download{ClientRef: one.ID, Name: one.Name, Category: categoryName, NoSeedingTime: true}
 	paused, open, seeding := 0, 0, 0
-	message := ""
+	message, retrying := "", ""
 	for _, f := range files {
-		entry.SizeBytes += f.Total
-		entry.SizeLeftBytes += max(f.Total-f.Done, 0)
+		entry.SizeBytes += int64(f.Total)
+		entry.SizeLeftBytes += max(int64(f.Total-f.Done), 0)
 		switch f.State {
 		case "completed", "skipped", "cancelled":
 		case "seeding":
@@ -239,6 +239,9 @@ func fromPackage(one pack, categoryName string, files []file) download.Download 
 		}
 		if f.LastError != nil && message == "" {
 			message = f.LastError.Message
+		}
+		if f.State == "retry_wait" && f.LastError != nil && retrying == "" {
+			retrying = f.LastError.Message
 		}
 	}
 	switch one.State {
@@ -269,6 +272,11 @@ func fromPackage(one pack, categoryName string, files []file) download.Download 
 			entry.Error = "rDownloader reports " + message
 		}
 		entry.LocalError = download.LocalFaultText(message)
+	default:
+		// Why it is waiting to try again, such as no news server being set up there.
+		if retrying != "" {
+			entry.Error = "rDownloader reports " + retrying
+		}
 	}
 	return entry
 }

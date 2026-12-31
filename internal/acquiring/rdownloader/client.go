@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/platform/httpx"
@@ -79,6 +80,24 @@ func notFound(err error) bool {
 	return errors.As(err, &refused) && refused.Status == http.StatusNotFound
 }
 
+// amount is a 64-bit figure, which rDownloader sends as a string; a number and null are taken too.
+type amount int64
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (a *amount) UnmarshalJSON(raw []byte) error {
+	text := strings.Trim(string(raw), `"`)
+	if text == "null" || text == "" {
+		*a = 0
+		return nil
+	}
+	value, err := strconv.ParseInt(text, 10, 64)
+	if err != nil {
+		return fmt.Errorf("not a whole number: %s", raw)
+	}
+	*a = amount(value)
+	return nil
+}
+
 type pack struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
@@ -92,8 +111,8 @@ type file struct {
 	ID        string `json:"id"`
 	PackageID string `json:"package_id"`
 	State     string `json:"state"`
-	Total     int64  `json:"total_bytes"`
-	Done      int64  `json:"committed_bytes"`
+	Total     amount `json:"total_bytes"`
+	Done      amount `json:"committed_bytes"`
 	LastError *struct {
 		Message string `json:"message"`
 	} `json:"last_error"`
@@ -106,7 +125,7 @@ type past struct {
 	Category    string `json:"category"`
 	Outcome     string `json:"outcome"`
 	Destination string `json:"destination"`
-	TotalBytes  int64  `json:"total_bytes"`
+	TotalBytes  amount `json:"total_bytes"`
 	ErrorCode   string `json:"error_code"`
 }
 

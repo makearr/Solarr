@@ -53,12 +53,12 @@ func TestDownloadsAreOneProtocolsPackagesWithTheirFilesAndTheHistoryOfClearedOne
 			{"id":"p4","name":"Other protocol","kind":"torrent","category_id":"c1","state":"completed","destination":"/d/x"},
 			{"id":"p5","name":"Elsewhere","kind":"usenet","state":"completed","destination":"/d/y"}]`,
 		"/api/v1/downloads": `[
-			{"id":"f1","package_id":"p1","state":"downloading","total_bytes":100,"committed_bytes":40},
-			{"id":"f2","package_id":"p2","state":"completed","total_bytes":50,"committed_bytes":50},
-			{"id":"f3","package_id":"p3","state":"paused","total_bytes":10,"committed_bytes":0}]`,
+			{"id":"f1","package_id":"p1","state":"downloading","total_bytes":"100","committed_bytes":"40"},
+			{"id":"f2","package_id":"p2","state":"completed","total_bytes":"50","committed_bytes":"50"},
+			{"id":"f3","package_id":"p3","state":"paused","total_bytes":"10","committed_bytes":"0"}]`,
 		"/api/v1/history": `[
 			{"package_id":"p2","name":"Two","kind":"usenet","category":"solarr","outcome":"completed","destination":"/d/Two"},
-			{"package_id":"p6","name":"Cleared","kind":"usenet","category":"solarr","outcome":"failed","error_code":"x.y","total_bytes":7}]`,
+			{"package_id":"p6","name":"Cleared","kind":"usenet","category":"solarr","outcome":"failed","error_code":"x.y","total_bytes":"7"}]`,
 	}}
 	got, err := rdownloader.NewUsenet(client(app, "tok")).Downloads(t.Context(), "solarr")
 	if err != nil {
@@ -108,5 +108,31 @@ func TestAddingAndRemoving(t *testing.T) {
 	}
 	if _, err := rdownloader.NewUsenet(client(app, "wrong")).Probe(t.Context()); !errors.Is(err, rdownloader.ErrBadToken) {
 		t.Errorf("Probe with a wrong token = %v", err)
+	}
+}
+
+// The shape the real program answers: 64-bit figures as strings, and a queued package whose files wait to be retried.
+func TestAStuckPackageShowsWhyItIsRetrying(t *testing.T) {
+	app := &server{answers: map[string]string{
+		"/api/v1/categories": `[{"id":"c1","name":"solarr"}]`,
+		"/api/v1/packages": `[{"id":"p1","name":"Quiet Pier","kind":"usenet","category_id":"c1","state":"queued","nzb_import_id":"n1",
+			"destination":"/downloads/solarr/Quiet Pier","completed_at":null,"postprocess":{"stage":null,"percent":null}}]`,
+		"/api/v1/downloads": `[
+			{"id":"f1","package_id":"p1","state":"retry_wait","total_bytes":"54946941","committed_bytes":"0","retry_count":6,"next_retry_at":"2026-01-01T00:00:00Z",
+			 "last_error":{"category":{"kind":"transient","retry_after_seconds":null},"message":"no enabled NNTP server is configured"}},
+			{"id":"f2","package_id":"p1","state":"queued","total_bytes":null,"committed_bytes":5,"last_error":null}]`,
+		"/api/v1/history": `[{"package_id":"p2","name":"Cleared","kind":"usenet","category":"solarr","outcome":"completed","destination":"/d","total_bytes":"7"}]`,
+	}}
+	got, err := rdownloader.NewUsenet(client(app, "tok")).Downloads(t.Context(), "solarr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []download.Download{
+		{ClientRef: "p1", Name: "Quiet Pier", Category: "solarr", State: download.StateQueued, SizeBytes: 54946941, SizeLeftBytes: 54946941,
+			Error: "rDownloader reports no enabled NNTP server is configured", NoSeedingTime: true},
+		{ClientRef: "p2", Name: "Cleared", Category: "solarr", State: download.StateCompleted, SizeBytes: 7, Path: "/d"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("downloads = %+v\nwant %+v", got, want)
 	}
 }
