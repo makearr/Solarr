@@ -2,11 +2,13 @@ package music_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/acquiring/clienttest"
 	"github.com/makearr/Solarr/internal/acquiring/dispatch"
@@ -14,6 +16,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/indexer"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
@@ -437,5 +440,68 @@ func TestGrab_ARefusedAccountSkipsTheIndexersOtherReleases(t *testing.T) {
 		[]music.IndexerConn{{ID: 1, Impl: "newznab", Client: searcher}}, music.GrabAutomatic, env.clock.Now())
 	if !errors.Is(err, music.ErrReleaseFetchFailed) || len(fetched) != 1 || len(sender.requests) != 0 {
 		t.Errorf("err = %v after %d fetches, sent %d; want one fetch, the failure reported and nothing sent", err, len(fetched), len(sender.requests))
+	}
+}
+
+// Section 9.2: an automatic grab of a complete album waits while its files are new or it was imported often; a person's
+// own grab does not (B3).
+func TestGrab_AnUpgradeWaitsForTheHysteresis(t *testing.T) {
+	env := newSearchTestEnv(t)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
+	if err := env.desired.SetAlbumState(t.Context(), item.ID, music.ItemStateUpgradable, 1); err != nil {
+		t.Fatal(err)
+	}
+	now := env.clock.Now()
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if err := env.library.Write(t.Context(), store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, query, args...)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("INSERT INTO work_arrival (work_id, arrived_at) VALUES (?, ?)", item.WorkID, now.Add(-2*time.Hour).Unix())
+	sender := &fakeSabnzbdSender{clientRef: "nzo-1"}
+	var minAge time.Duration
+	var perWindow int64
+	held := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: sender}})
+	held.Upgrades = func(int64) (time.Duration, int64, time.Duration) { return minAge, perWindow, 7 * 24 * time.Hour }
+	automatic := dispatch.Automatic{Dispatch: held, Name: "music"}
+	send := func(origin dispatch.GrabOrigin) bool {
+		t.Helper()
+		best, err := automatic.Send(t.Context(), item.ID, nil, origin, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return best.UpgradeHeld
+	}
+	for name, test := range map[string]struct {
+		minAge    time.Duration
+		perWindow int64
+		origin    dispatch.GrabOrigin
+		want      bool
+	}{
+		"a file too new":      {3 * time.Hour, 0, dispatch.GrabRSS, true},
+		"a file old enough":   {time.Hour, 0, dispatch.GrabRSS, false},
+		"a person's own grab": {3 * time.Hour, 0, dispatch.GrabUser, false},
+		"under the window":    {0, 1, dispatch.GrabAutomatic, false},
+	} {
+		minAge, perWindow = test.minAge, test.perWindow
+		if got := send(test.origin); got != test.want {
+			t.Errorf("%s: held %v, want %v", name, got, test.want)
+		}
+	}
+	exec("INSERT INTO acquisition (desired_item_id, downloader_id, download_client_ref, protocol, state, created_at, updated_at) VALUES (?, 5, 'nzo-0', 'usenet', 'IMPORTED', ?, ?)",
+		item.ID, now.Unix(), now.Add(-time.Hour).Unix())
+	minAge, perWindow = 0, 1
+	if !send(dispatch.GrabAutomatic) {
+		t.Error("an album at its limit of imports was not held")
+	}
+	if err := env.desired.SetAlbumState(t.Context(), item.ID, "MISSING", 0); err != nil {
+		t.Fatal(err)
+	}
+	if send(dispatch.GrabAutomatic) {
+		t.Error("a missing album was held as an upgrade")
 	}
 }

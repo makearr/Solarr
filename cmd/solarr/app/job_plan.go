@@ -4,13 +4,13 @@ import (
 	"context"
 	"time"
 
+	"github.com/makearr/Solarr/internal/acquiring/judge"
 	"github.com/makearr/Solarr/internal/acquiring/plan"
 	"github.com/makearr/Solarr/internal/acquiring/rss"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/priority"
-	"github.com/makearr/Solarr/internal/identify/score"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -115,7 +115,7 @@ func (p *process) planFacts(context.Context) (plan.Facts, error) {
 	}
 	return plan.Facts{
 		Policy:  plan.Policy{Weights: weights, NewReleaseDays: int(stored.NewReleaseDays), RSSFreshHours: int(*stored.RSSFreshHours)},
-		Upgrade: p.upgradeRules(snapshot), UpgradeWindows: upgradeWindows(snapshot),
+		Upgrade: upgradeRules(snapshot), UpgradeWindows: upgradeWindows(snapshot),
 		Admits: p.ratingAdmits,
 		CategoryRank: func(categoryID int64) int64 {
 			if rank, found := ranks[categoryID]; found {
@@ -126,48 +126,19 @@ func (p *process) planFacts(context.Context) (plan.Facts, error) {
 	}, nil
 }
 
-// upgradeRules reads each library's upgrade hysteresis from its first quality profile (section 9.2), the
-// shipped 24 hours and three imports where it states none.
-func (p *process) upgradeRules(snapshot *settings.Snapshot) func(categoryID int64) plan.UpgradeRules {
-	rules := make(map[int64]plan.UpgradeRules)
-	for _, category := range snapshot.Categories() {
-		found := plan.UpgradeRules{MinFileAge: 24 * time.Hour, MaxPerWindow: 3}
-		if len(category.QualityProfileIDs) > 0 {
-			if profile, ok := snapshot.QualityProfile(category.QualityProfileIDs[0]); ok {
-				if policy, err := score.ParseUpgrade([]byte(profile.UpgradeJSON)); err == nil {
-					if policy.MinFileAge > 0 {
-						found.MinFileAge = time.Duration(policy.MinFileAge)
-					}
-					if policy.MaxPerWindow > 0 {
-						found.MaxPerWindow = int64(policy.MaxPerWindow)
-					}
-				}
-			}
-		}
-		rules[category.ID] = found
-	}
+// upgradeRules answers each library's upgrade hysteresis, the planner's share of what dispatch holds to as well.
+func upgradeRules(snapshot *settings.Snapshot) func(categoryID int64) plan.UpgradeRules {
 	return func(categoryID int64) plan.UpgradeRules {
-		if found, ok := rules[categoryID]; ok {
-			return found
-		}
-		return plan.UpgradeRules{MinFileAge: 24 * time.Hour, MaxPerWindow: 3}
+		held := judge.UpgradeHysteresis(snapshot, categoryID)
+		return plan.UpgradeRules{MinFileAge: held.MinFileAge, MaxPerWindow: held.MaxPerWindow}
 	}
 }
 
-// upgradeWindows reads the window of each library whose first quality profile states one.
+// upgradeWindows is each library's window for MaxPerWindow.
 func upgradeWindows(snapshot *settings.Snapshot) map[int64]time.Duration {
 	windows := make(map[int64]time.Duration)
 	for _, category := range snapshot.Categories() {
-		if len(category.QualityProfileIDs) == 0 {
-			continue
-		}
-		profile, ok := snapshot.QualityProfile(category.QualityProfileIDs[0])
-		if !ok {
-			continue
-		}
-		if policy, err := score.ParseUpgrade([]byte(profile.UpgradeJSON)); err == nil && policy.Window > 0 {
-			windows[category.ID] = time.Duration(policy.Window)
-		}
+		windows[category.ID] = judge.UpgradeHysteresis(snapshot, category.ID).Window
 	}
 	return windows
 }

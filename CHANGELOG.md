@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A quality profile's waiting time before an upgrade, and its limit of upgrades per week, now hold for releases from RSS feeds and every search, not only for the planned hunt; music albums are no longer upgraded from a feed the moment they arrive.
 - Whenever work is held back (safe mode, Solarr mode, paused tasks, a full or paused download client, a failing provider, no free space, a switched-off node or paired instance with work waiting) a warning says what, why and when it resumes. Such warnings can be dismissed until they happen again.
 - A stop (crash or restart) at the moment an import records what it placed can no longer leave files in the library looking unimported.
 - Album covers are also taken from the cover.jpg or folder.jpg in the album folder (first in the order on new installs; add it under a music library's cover sources otherwise), and from any track's embedded picture, not only the first.

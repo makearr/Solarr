@@ -21,22 +21,19 @@ import (
 // ErrNotSearchable reports an item a media type does not search: not the one wanted item of a work it knows.
 var ErrNotSearchable = media.Refusal("works: search: the item is not one the media type searches")
 
-// UpgradeMinFileAge keeps a file that has just arrived from being replaced at once.
-const UpgradeMinFileAge = 24 * time.Hour
-
 type searchAskedFor struct{}
 
-// AskedFor marks a search a person started: it lists upgrades for files of any age, as the 24 h wait is for automatic ones.
+// AskedFor marks a search a person started: it lists upgrades for files of any age, as the library's wait is for automatic ones.
 func AskedFor(ctx context.Context) context.Context {
 	return context.WithValue(ctx, searchAskedFor{}, true)
 }
 
-// UpgradeNewest is the newest file added time (Unix seconds) an upgrade search may replace.
-func UpgradeNewest(ctx context.Context, now time.Time) int64 {
+// UpgradeNewest is the newest file added time (Unix seconds) an upgrade search may replace in a library.
+func UpgradeNewest(ctx context.Context, snapshot *settings.Snapshot, categoryID int64, now time.Time) int64 {
 	if asked, _ := ctx.Value(searchAskedFor{}).(bool); asked {
 		return now.Unix()
 	}
-	return now.Add(-UpgradeMinFileAge).Unix()
+	return now.Add(-judge.UpgradeHysteresis(snapshot, categoryID).MinFileAge).Unix()
 }
 
 // Spec is a media type's part of a search: what an item wants (W is the type's own account of it), the queries that

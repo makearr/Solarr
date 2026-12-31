@@ -122,6 +122,8 @@ type Dispatch struct {
 	ReadyLimit func() int64
 	// Blocklist is optional: a held release blocklisted meanwhile is dropped, not sent.
 	Blocklist *library.BlocklistStore
+	// Upgrades is optional: a library's upgrade hysteresis, which an automatic grab of a complete item waits for.
+	Upgrades func(categoryID int64) (minFileAge time.Duration, maxPerWindow int64, window time.Duration)
 	// Admits is optional: whether a library's maximum rating lets in a work admitting age (-1 unrated); an automatic
 	// grab of a work it does not admit is not sent.
 	Admits func(categoryID, age int64) bool

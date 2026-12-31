@@ -2125,6 +2125,8 @@ type Querier interface {
 	// A work's year is never overwritten once set -- by a person, or by an earlier
 	// enrichment pass -- so this is conditional rather than a plain UPDATE.
 	UpdateWorkYearIfNull(ctx context.Context, arg UpdateWorkYearIfNullParams) error
+	// What holds an item's next automatic upgrade back (section 9.2): its newest file and its imports since a time.
+	UpgradeHistoryForItem(ctx context.Context, arg UpgradeHistoryForItemParams) (UpgradeHistoryForItemRow, error)
 	UpsertArrLink(ctx context.Context, arg UpsertArrLinkParams) error
 	UpsertArtwork(ctx context.Context, arg UpsertArtworkParams) error
 	UpsertAudioFacts(ctx context.Context, arg UpsertAudioFactsParams) error

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/acquiring/judge"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/score"
 )
@@ -47,10 +48,11 @@ func TestAWholeWorkIsUpgradedOnlyByABetterFile(t *testing.T) {
 
 func TestUpgradeNewest_AskedForSearchIgnoresTheWait(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
-	if got, want := UpgradeNewest(t.Context(), now), now.Add(-UpgradeMinFileAge).Unix(); got != want {
+	nothing := &settings.Snapshot{}
+	if got, want := UpgradeNewest(t.Context(), nothing, 1, now), now.Add(-24*time.Hour).Unix(); got != want {
 		t.Errorf("automatic search newest = %d, want %d", got, want)
 	}
-	if got, want := UpgradeNewest(AskedFor(t.Context()), now), now.Unix(); got != want {
+	if got, want := UpgradeNewest(AskedFor(t.Context()), nothing, 1, now), now.Unix(); got != want {
 		t.Errorf("asked-for search newest = %d, want %d", got, want)
 	}
 }

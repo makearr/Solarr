@@ -13,6 +13,8 @@
 - **Measured, not claimed.** After a download, Solarr measures the file with ffprobe. A "1080p" that is really 720p is
   treated as 720p.
 - **Upgrades must strictly win.** Ties keep what you have.
+- **Upgrades take their time.** A file is not replaced automatically within 24 hours of arriving, nor an item imported
+  three times in a week; a quality profile can state other values. A release you pick yourself is not held back.
 - **Bigger is not automatically better.** 192 kHz does not beat a clean 48 kHz just for being larger.
 - **Remove and block.** Recycles a bad file, blocks its exact bytes, and wants the item again.
 - **Delay profiles** give usenet or torrent a head start before the other is considered.

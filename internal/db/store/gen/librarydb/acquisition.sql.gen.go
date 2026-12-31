@@ -1490,3 +1490,28 @@ func (q *Queries) TransitionAcquisitionState(ctx context.Context, arg Transition
 	}
 	return result.RowsAffected()
 }
+
+const upgradeHistoryForItem = `-- name: UpgradeHistoryForItem :one
+SELECT CAST(COALESCE((SELECT a.arrived_at FROM work_arrival a WHERE a.work_id = di.work_id), 0) AS INTEGER) AS arrived_at,
+       CAST((SELECT COUNT(*) FROM acquisition aq WHERE aq.desired_item_id = di.id AND aq.state = 'IMPORTED'
+             AND aq.updated_at >= ?1) AS INTEGER) AS recent_imports
+FROM desired_item di WHERE di.id = ?2
+`
+
+type UpgradeHistoryForItemParams struct {
+	ImportsSince int64
+	ItemID       int64
+}
+
+type UpgradeHistoryForItemRow struct {
+	ArrivedAt     int64
+	RecentImports int64
+}
+
+// What holds an item's next automatic upgrade back (section 9.2): its newest file and its imports since a time.
+func (q *Queries) UpgradeHistoryForItem(ctx context.Context, arg UpgradeHistoryForItemParams) (UpgradeHistoryForItemRow, error) {
+	row := q.db.QueryRowContext(ctx, upgradeHistoryForItem, arg.ImportsSince, arg.ItemID)
+	var i UpgradeHistoryForItemRow
+	err := row.Scan(&i.ArrivedAt, &i.RecentImports)
+	return i, err
+}

@@ -319,3 +319,10 @@ DELETE FROM acquisition_missing WHERE acquisition_id = ?;
 -- name: ListAcquisitionClientRefs :many
 SELECT downloader_id, download_client_ref FROM acquisition
 WHERE download_client_ref <> '' AND downloader_id <> 0;
+
+-- What holds an item's next automatic upgrade back (section 9.2): its newest file and its imports since a time.
+-- name: UpgradeHistoryForItem :one
+SELECT CAST(COALESCE((SELECT a.arrived_at FROM work_arrival a WHERE a.work_id = di.work_id), 0) AS INTEGER) AS arrived_at,
+       CAST((SELECT COUNT(*) FROM acquisition aq WHERE aq.desired_item_id = di.id AND aq.state = 'IMPORTED'
+             AND aq.updated_at >= sqlc.arg(imports_since)) AS INTEGER) AS recent_imports
+FROM desired_item di WHERE di.id = sqlc.arg(item_id);

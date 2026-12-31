@@ -396,7 +396,7 @@ func OwnedBelowCutoff(ctx context.Context, snapshot *settings.Snapshot, category
 
 // OwnedBelowCutoffOf is OwnedBelowCutoff for a library whose items of this kind are judged by another quality than its own.
 func OwnedBelowCutoffOf(ctx context.Context, snapshot *settings.Snapshot, category settings.Category, files []File, now time.Time) *score.Facts {
-	owned, below := belowCutoffOf(snapshot, category, files, UpgradeNewest(ctx, now))[""]
+	owned, below := belowCutoffOf(snapshot, category, files, UpgradeNewest(ctx, snapshot, category.ID, now))[""]
 	if !below {
 		return nil
 	}
