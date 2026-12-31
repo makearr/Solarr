@@ -116,7 +116,7 @@ func (a ArrSync) PushMonitoring(ctx context.Context, instanceID int64) (apiserve
 		err = push.movies(ctx)
 	case settings.ArrAppWhisparr:
 		err = push.whisparr(ctx)
-	case settings.ArrAppReadarr:
+	case settings.ArrAppReadarr, settings.ArrAppChaptarr:
 		err = push.books(ctx)
 	default:
 		err = push.artists(ctx)

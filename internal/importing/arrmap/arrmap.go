@@ -61,6 +61,11 @@ type Importer interface {
 	Preview(ctx context.Context, client arrimport.LidarrClient) (PreviewSource, error)
 }
 
+// NamingByType is an importer of an app that names its media types apart.
+type NamingByType interface {
+	NamingFor(mediaType string, all arrimport.Naming) arrimport.Naming
+}
+
 // PreviewItem is one *Arr item as a preview counts it.
 type PreviewItem struct {
 	RootFolder string

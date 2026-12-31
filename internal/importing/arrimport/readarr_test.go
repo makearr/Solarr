@@ -50,3 +50,20 @@ func TestReadarrSetMonitoredWritesTheBookBackWithOnlyTheFlagChanged(t *testing.T
 		t.Errorf("put = %s", got)
 	}
 }
+
+// Chaptarr's whole book list is too large for one call, so its books are read author by author.
+func TestChaptarrBooksAreReadByAuthor(t *testing.T) {
+	transport := &recordingTransport{responses: map[string]string{
+		"/api/v1/system/status": `{"appName":"Chaptarr","version":"0.9"}`,
+		"/api/v1/author":        `[{"id":3,"authorName":"Ada Quill","ebookRootFolderPath":"/shelf/ebooks","ebookQualityProfileId":1}]`,
+		"/api/v1/book":          `[{"id":11,"title":"The Quiet Pier","mediaType":"ebook","foreignBookId":"hc:5","monitored":true,"ebookMonitored":true}]`,
+	}, puts: map[string]string{}}
+	client := arrimport.NewLidarrClient(newTestClient(t, transport), "http://chaptarr.local", "key").Readarr()
+	books, err := client.Books(t.Context())
+	if err != nil || len(books) != 1 {
+		t.Fatalf("books = %+v, %v", books, err)
+	}
+	if got := books[0]; got.Author.RootFolderPath != "/shelf/ebooks" || got.Author.QualityProfileID != 1 || got.Author.AuthorName != "Ada Quill" || !got.Monitored {
+		t.Errorf("book = %+v", got)
+	}
+}

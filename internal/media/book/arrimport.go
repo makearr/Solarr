@@ -49,11 +49,17 @@ func (r ReadarrImport) source(run arrmap.Run) arrmap.Source[arrimport.ReadarrBoo
 		},
 		Workers: 4,
 		Monitor: func(ctx context.Context, categoryID int64, book arrimport.ReadarrBook) (library.ArrImportCounts, error) {
-			workID, held, err := r.Monitors.Work(ctx, categoryID, r.mediaTypeOf(categoryID), ProviderGoodreads, book.ForeignBookID, book.Monitored)
-			if held && err == nil {
-				run.Link(ctx, arrmap.LinkBook, book.ID, "work", workID)
+			mediaType := r.mediaTypeOf(categoryID)
+			for _, name := range book.Names() {
+				workID, held, err := r.Monitors.Work(ctx, categoryID, mediaType, formatOfType(mediaType).Provider(name.Provider), name.ID, book.Monitored)
+				if held || err != nil {
+					if err == nil {
+						run.Link(ctx, arrmap.LinkBook, book.ID, "work", workID)
+					}
+					return arrmap.Found(held, err)
+				}
 			}
-			return arrmap.Found(held, err)
+			return arrmap.Found(false, nil)
 		},
 		Sync: func(ctx context.Context, categoryID int64, book arrimport.ReadarrBook) (library.ArrImportCounts, error) {
 			return arrmap.Tally(r.syncBook(ctx, run, categoryID, book, profileNames))
@@ -81,11 +87,12 @@ func readarrProfileNames(ctx context.Context, client arrimport.ReadarrClient) ma
 }
 
 func (r ReadarrImport) syncBook(ctx context.Context, run arrmap.Run, categoryID int64, book arrimport.ReadarrBook, profileNames map[int64]string) (bool, error) {
-	if book.ForeignBookID == "" {
-		return false, errors.New("no Goodreads id")
+	names := book.Names()
+	if len(names) == 0 {
+		return false, errors.New("no Hardcover or Goodreads id")
 	}
 	request := media.AddRequest{
-		CategoryID: categoryID, Provider: ProviderGoodreads, ExternalID: book.ForeignBookID, Monitored: book.Monitored,
+		CategoryID: categoryID, Provider: names[0].Provider, ExternalID: names[0].ID, Monitored: book.Monitored,
 		Fallback: &media.Fallback{Title: book.Title, Year: book.Year(), Author: book.Author.AuthorName},
 	}
 	if profile, ok := r.bookProfile(categoryID, book, profileNames, run.Options.ProfileMap); ok {
@@ -131,10 +138,27 @@ func (r ReadarrImport) Preview(ctx context.Context, client arrimport.LidarrClien
 		return arrmap.PreviewSource{}, err
 	}
 	for _, book := range books {
-		source.Items = append(source.Items, arrmap.PreviewItem{
-			RootFolder: book.Author.RootFolderPath, Monitored: book.Monitored, ProfileID: book.Author.QualityProfileID,
-			Provider: ProviderGoodreads, ExternalID: book.ForeignBookID,
-		})
+		item := arrmap.PreviewItem{RootFolder: book.Author.RootFolderPath, Monitored: book.Monitored, ProfileID: book.Author.QualityProfileID}
+		if names := book.Names(); len(names) > 0 {
+			item.Provider, item.ExternalID = names[0].Provider, names[0].ID
+		}
+		source.Items = append(source.Items, item)
 	}
 	return arrmap.ReadPreview(ctx, source, readarr, readarrProfileNames(ctx, readarr))
+}
+
+// formatOfType is the book format of a library's media type.
+func formatOfType(mediaType string) Format {
+	if mediaType == Audiobook.MediaType {
+		return Audiobook
+	}
+	return Ebook
+}
+
+// NamingFor implements arrmap.NamingByType: Chaptarr names ebooks apart from audiobooks.
+func (r ReadarrImport) NamingFor(mediaType string, all arrimport.Naming) arrimport.Naming {
+	if mediaType == Ebook.MediaType && all.Ebook != nil {
+		return *all.Ebook
+	}
+	return all
 }

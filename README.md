@@ -105,7 +105,7 @@ The full list: [documentation/features](documentation/features/README.md).
 | [**Hunting and downloads**](documentation/features/hunting.md) | A planner searches within an hourly budget, plus RSS sync and upgrade hunting. Prowlarr, Newznab/Torznab or the built-in indexer catalogue; SABnzbd, NZBGet, qBittorrent, Transmission, Deluge and more |
 | [**Quality**](documentation/features/quality.md) | Judged from the measured file. Upgrades must strictly win, ties keep yours, fakes are blocked by their exact bytes |
 | [**Files, folders and storage**](documentation/features/storage.md) | \*Arr-style naming with rename previews, many disks per library, one-button disk drain, recycle bin, duplicates merged into one copy |
-| [**Moving from an Arr stack**](documentation/features/arr-migration.md) | Imports Lidarr, Sonarr, Radarr, Readarr, Whisparr and Kapowarr; syncs indexers from Prowlarr; preview and mapping, no renames on adoption |
+| [**Moving from an Arr stack**](documentation/features/arr-migration.md) | Imports Lidarr, Sonarr, Radarr, Readarr, Chaptarr, Whisparr and Kapowarr; syncs indexers from Prowlarr; preview and mapping, no renames on adoption |
 
 ### Advanced: for when you are hooked
 
@@ -134,7 +134,7 @@ familiar on purpose: add dialogs, monitor options, naming tokens, Wanted, *Cutof
 | You use | In Solarr |
 |---|---|
 | Lidarr, Sonarr, Radarr, Whisparr | Music, series, anime, movies and adult libraries; what they monitor, their folders, profiles, naming, indexers and download clients imported |
-| Readarr, Chaptarr, Narratarr | Book and audiobook libraries with authors, series and narrators; Readarr is imported, Chaptarr and Narratarr libraries are adopted by scanning their folders |
+| Readarr, Chaptarr, Narratarr | Book and audiobook libraries with authors, series and narrators; Readarr and Chaptarr are imported, Narratarr libraries are adopted by scanning their folders |
 | Kapowarr, Mylar3 | Comic and manga libraries with a pull list; comic series imported |
 | Prowlarr | Stays your indexer manager; indexers, proxies and download clients synced |
 | **Tdarr** | Built-in **transcoding**: pick a target quality per library and Solarr converts in the background (GPU on Intel and AMD), keeps the originals restorable and never re-converts a file already at target. Tdarr can keep running its own workflows beside it |

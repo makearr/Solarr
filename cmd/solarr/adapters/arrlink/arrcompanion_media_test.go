@@ -228,9 +228,10 @@ func TestPusherBooks_SendsSolarrsMonitoringOfLinkedBooksToReadarrOnly(t *testing
 		t.Fatal(err)
 	}
 	arr := &scriptedArr{answers: map[string]string{
-		"/api/v1/book":    `[{"id":11,"monitored":false},{"id":12,"monitored":false}]`,
-		"/api/v1/book/11": `{"id":11,"title":"Keep","monitored":false}`,
-		"/api/v1/book/12": `{"id":12,"monitored":false}`,
+		"/api/v1/system/status": `{}`,
+		"/api/v1/book":          `[{"id":11,"monitored":false},{"id":12,"monitored":false}]`,
+		"/api/v1/book/11":       `{"id":11,"title":"Keep","monitored":false}`,
+		"/api/v1/book/12":       `{"id":12,"monitored":false}`,
 	}}
 	push := &pusher{
 		sync: ArrSync{Desired: desired, Links: links}, instanceID: 5, client: lidarrOver(arr),

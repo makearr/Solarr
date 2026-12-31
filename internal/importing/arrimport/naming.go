@@ -13,6 +13,8 @@ type Naming struct {
 	// ColonReplacement is Lidarr's numbering (0 delete, 1 dash, 2 space dash, 3 space dash space, 4 smart); -1 is one Solarr has no counterpart for.
 	ColonReplacement int
 	Formats          map[string]string
+	// Ebook is what ebooks are named by in an app that names them apart from audiobooks; nil elsewhere.
+	Ebook *Naming
 }
 
 // Naming answers Lidarr's naming, its formats filed under music's slots.
@@ -67,6 +69,9 @@ type namingWire struct {
 	MovieFolderFormat                         string
 	StandardBookFormat                        string
 	AuthorFolderFormat                        string
+	EbookRenameBooks                          bool
+	EbookStandardBookFormat                   string
+	EbookAuthorFolderFormat                   string
 }
 
 func (c LidarrClient) namingWire(ctx context.Context, path string) (namingWire, error) {
@@ -91,6 +96,7 @@ func (c LidarrClient) namingWire(ctx context.Context, path string) (namingWire, 
 		SeriesFolderFormat: text("seriesFolderFormat"), SeasonFolderFormat: text("seasonFolderFormat"), SpecialsFolderFormat: text("specialsFolderFormat"),
 		StandardMovieFormat: text("standardMovieFormat"), MovieFolderFormat: text("movieFolderFormat"),
 		StandardBookFormat: text("standardBookFormat"), AuthorFolderFormat: text("authorFolderFormat"),
+		EbookRenameBooks: flag("ebookRenameBooks"), EbookStandardBookFormat: text("ebookStandardBookFormat"), EbookAuthorFolderFormat: text("ebookAuthorFolderFormat"),
 	}, nil
 }
 
@@ -134,10 +140,17 @@ func (c ReadarrClient) Naming(ctx context.Context) (Naming, error) {
 	if err != nil {
 		return Naming{}, err
 	}
-	return Naming{
+	naming := Naming{
 		RenameFiles: wire.RenameBooks, ReplaceIllegalCharacters: wire.ReplaceIllegalCharacters, ColonReplacement: wire.colon(),
 		Formats: map[string]string{"standard_book": wire.StandardBookFormat, "author_folder": wire.AuthorFolderFormat},
-	}, nil
+	}
+	if wire.EbookStandardBookFormat != "" {
+		ebook := naming
+		ebook.RenameFiles = wire.EbookRenameBooks
+		ebook.Formats = map[string]string{"standard_book": wire.EbookStandardBookFormat, "author_folder": wire.EbookAuthorFolderFormat}
+		naming.Ebook = &ebook
+	}
+	return naming, nil
 }
 
 // Naming answers Whisparr's naming under the scene slots: v2 is Sonarr-shaped (episodes in series folders), v3 Radarr-shaped.

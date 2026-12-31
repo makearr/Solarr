@@ -377,6 +377,13 @@ func (c LidarrClient) SetMonitored(ctx context.Context, path string, id int64, m
 		return err
 	}
 	resource["monitored"] = flag
+	// Chaptarr's book also carries the flag under its format's name.
+	var format string
+	if json.Unmarshal(resource["mediaType"], &format) == nil {
+		if _, kept := resource[format+"Monitored"]; kept {
+			resource[format+"Monitored"] = flag
+		}
+	}
 	body, err := json.Marshal(resource)
 	if err != nil {
 		return err

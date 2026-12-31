@@ -21,10 +21,12 @@ type ArrApp string
 
 // Every app a connection can name.
 const (
-	ArrAppLidarr   ArrApp = "lidarr"
-	ArrAppSonarr   ArrApp = "sonarr"
-	ArrAppRadarr   ArrApp = "radarr"
-	ArrAppReadarr  ArrApp = "readarr"
+	ArrAppLidarr  ArrApp = "lidarr"
+	ArrAppSonarr  ArrApp = "sonarr"
+	ArrAppRadarr  ArrApp = "radarr"
+	ArrAppReadarr ArrApp = "readarr"
+	// ArrAppChaptarr is Readarr's fork that keeps ebooks and audiobooks of one book apart.
+	ArrAppChaptarr ArrApp = "chaptarr"
 	ArrAppWhisparr ArrApp = "whisparr"
 	// ArrAppMylar and ArrAppKapowarr are comic managers: their series become comic works, nothing else is read.
 	ArrAppMylar    ArrApp = "mylar3"
@@ -227,11 +229,11 @@ type ArrInstanceRequest struct {
 func validateArrInstance(request ArrInstanceRequest) config.Problems {
 	var problems config.Problems
 	switch request.App {
-	case ArrAppLidarr, ArrAppSonarr, ArrAppRadarr, ArrAppReadarr, ArrAppWhisparr, ArrAppProwlarr, ArrAppMylar, ArrAppKapowarr:
+	case ArrAppLidarr, ArrAppSonarr, ArrAppRadarr, ArrAppReadarr, ArrAppChaptarr, ArrAppWhisparr, ArrAppProwlarr, ArrAppMylar, ArrAppKapowarr:
 	default:
 		problems = append(problems, config.Problem{
 			Path: "app", Value: string(request.App),
-			Expectation: "one of lidarr, sonarr, radarr, readarr, whisparr, mylar3, kapowarr",
+			Expectation: "one of lidarr, sonarr, radarr, readarr, chaptarr, whisparr, mylar3, kapowarr",
 		})
 	}
 	if strings.TrimSpace(request.Name) == "" {

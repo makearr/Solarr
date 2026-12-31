@@ -82,7 +82,7 @@ func TestReadarrImportAddsEachMappedBookByItsGoodreadsIdWithReadarrsRecordAsFall
 		},
 	}
 	counts, err := (ReadarrImport{Adding: map[string]media.Adding{"book": adding}}).Import(t.Context(), run)
-	if err == nil || !strings.Contains(err.Error(), "no Goodreads id") || !strings.Contains(err.Error(), "/elsewhere") {
+	if err == nil || !strings.Contains(err.Error(), "no Hardcover or Goodreads id") || !strings.Contains(err.Error(), "/elsewhere") {
 		t.Errorf("error = %v, want the unnamed book and the unmapped folder reported", err)
 	}
 	if len(adding.requests) != 1 {

@@ -1,6 +1,11 @@
 package arrimport
 
-import "context"
+import (
+	"context"
+	"slices"
+	"strconv"
+	"strings"
+)
 
 // ReadarrAuthor is GET /api/v1/author trimmed to what an import maps: the foreign id is the identity.
 type ReadarrAuthor struct {
@@ -11,6 +16,11 @@ type ReadarrAuthor struct {
 	RootFolderPath    string `json:"rootFolderPath"`
 	QualityProfileID  int64  `json:"qualityProfileId"`
 	MetadataProfileID int64  `json:"metadataProfileId"`
+	// Chaptarr keeps a folder and a profile per format instead.
+	EbookRootFolderPath     string `json:"ebookRootFolderPath"`
+	EbookQualityProfileID   int64  `json:"ebookQualityProfileId"`
+	AudiobookRootFolderPath string `json:"audiobookRootFolderPath"`
+	AudiobookQualityProfile int64  `json:"audiobookQualityProfileId"`
 }
 
 // ReadarrBook is GET /api/v1/book trimmed to what an import maps. The foreign ids are the ones the instance's own book
@@ -23,7 +33,13 @@ type ReadarrBook struct {
 	ForeignEditionID string `json:"foreignEditionId"`
 	Monitored        bool   `json:"monitored"`
 	ReleaseDate      string `json:"releaseDate"`
-	Author           struct {
+	// Chaptarr lists a book once per format, "ebook" or "audiobook", with ids that name their source ("hc:12").
+	MediaType          string `json:"mediaType"`
+	GoodreadsWorkID    string `json:"goodreadsWorkId"`
+	HardcoverBookID    string `json:"hardcoverBookId"`
+	EbookMonitored     bool   `json:"ebookMonitored"`
+	AudiobookMonitored bool   `json:"audiobookMonitored"`
+	Author             struct {
 		ID               int64  `json:"id"`
 		AuthorName       string `json:"authorName"`
 		ForeignAuthorID  string `json:"foreignAuthorId"`
@@ -50,6 +66,43 @@ func (b ReadarrBook) Year() int {
 	return year
 }
 
+// BookName is one id a book goes by, under the source that gave it.
+type BookName struct{ Provider, ID string }
+
+// Names answers the ids a book can be found by, the best first: an unprefixed id is Readarr's own Goodreads one.
+func (b ReadarrBook) Names() []BookName {
+	var names []BookName
+	add := func(value, unprefixed string) {
+		prefix, id, found := strings.Cut(value, ":")
+		if !found {
+			prefix, id = unprefixed, value
+		}
+		provider := map[string]string{"hc": "hardcover", "gr": "goodreads"}[prefix]
+		if provider != "" && id != "" && !slices.Contains(names, BookName{provider, id}) {
+			names = append(names, BookName{provider, id})
+		}
+	}
+	add(b.HardcoverBookID, "hc")
+	add(b.ForeignBookID, "gr")
+	add(b.GoodreadsWorkID, "gr")
+	return names
+}
+
+// inFormat gives a Chaptarr book the folder, profile and monitoring of its own format.
+func (b ReadarrBook) inFormat(author ReadarrAuthor) ReadarrBook {
+	b.Author.ID, b.Author.AuthorName, b.Author.ForeignAuthorID = author.ID, author.AuthorName, author.ForeignAuthorID
+	switch {
+	case b.MediaType == "ebook":
+		b.Author.RootFolderPath, b.Author.QualityProfileID = author.EbookRootFolderPath, author.EbookQualityProfileID
+		b.Monitored = b.Monitored && b.EbookMonitored
+	case b.MediaType != "":
+		// The only other format Chaptarr lists is the audiobook.
+		b.Author.RootFolderPath, b.Author.QualityProfileID = author.AudiobookRootFolderPath, author.AudiobookQualityProfile
+		b.Monitored = b.Monitored && b.AudiobookMonitored
+	}
+	return b
+}
+
 // ReadarrClient is the REST client for one Readarr v0.4 instance (API v1): API key only (ADR-52); reads, plus the few
 // writes of a companion.
 type ReadarrClient struct{ app }
@@ -62,9 +115,31 @@ func (c ReadarrClient) Authors(ctx context.Context) ([]ReadarrAuthor, error) {
 	return read[[]ReadarrAuthor](ctx, c.inner, "/api/v1/author")
 }
 
-// Books answers every book in the instance, each with its author.
+// Books answers every book in the instance, each with its author. Chaptarr's whole list is too large and slow for one
+// call, so it is read author by author.
 func (c ReadarrClient) Books(ctx context.Context) ([]ReadarrBook, error) {
-	return read[[]ReadarrBook](ctx, c.inner, "/api/v1/book")
+	status, err := c.SystemStatus(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !strings.EqualFold(status.AppName, "Chaptarr") {
+		return read[[]ReadarrBook](ctx, c.inner, "/api/v1/book")
+	}
+	authors, err := c.Authors(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var books []ReadarrBook
+	for _, author := range authors {
+		of, err := read[[]ReadarrBook](ctx, c.inner, "/api/v1/book?authorId="+strconv.FormatInt(author.ID, 10))
+		if err != nil {
+			return nil, err
+		}
+		for _, book := range of {
+			books = append(books, book.inFormat(author))
+		}
+	}
+	return books, nil
 }
 
 // MetadataProfiles answers the instance's metadata profiles.

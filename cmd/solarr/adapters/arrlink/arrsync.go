@@ -284,7 +284,7 @@ func readNaming(ctx context.Context, app settings.ArrApp, client arrimport.Lidar
 		return client.Sonarr().Naming(ctx)
 	case settings.ArrAppRadarr:
 		return client.Radarr().Naming(ctx)
-	case settings.ArrAppReadarr:
+	case settings.ArrAppReadarr, settings.ArrAppChaptarr:
 		return client.Readarr().Naming(ctx)
 	case settings.ArrAppWhisparr:
 		return client.Whisparr().Naming(ctx)
@@ -316,7 +316,11 @@ func (a ArrSync) takeNaming(ctx context.Context, app settings.ArrApp, client arr
 		if category.Naming != nil {
 			profile = *category.Naming
 		}
-		next, _, _ := arrNaming(module, profile, config)
+		own := config
+		if choose, ok := a.Importers[app].(arrmap.NamingByType); ok {
+			own = choose.NamingFor(category.MediaType, config)
+		}
+		next, _, _ := arrNaming(module, profile, own)
 		if err := a.Cache.SetCategoryNaming(ctx, id, next); err != nil {
 			failures = append(failures, fmt.Errorf("%s: naming: %w", category.Name, err))
 		}

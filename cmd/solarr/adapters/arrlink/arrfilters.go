@@ -46,7 +46,7 @@ func (a ArrSync) readFilters(ctx context.Context, instance settings.ArrInstance,
 		return arrFilters{}, nil
 	}
 	version := "v3"
-	if instance.App == settings.ArrAppLidarr || instance.App == settings.ArrAppReadarr {
+	if instance.App == settings.ArrAppLidarr || instance.App == settings.ArrAppReadarr || instance.App == settings.ArrAppChaptarr {
 		version = "v1"
 	}
 	common := client.Common(version)

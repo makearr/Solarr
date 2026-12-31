@@ -25,10 +25,10 @@ type ArrImportRun = components["schemas"]["ArrImportRun"];
 /** A connection feeds libraries of its own media type only: Readarr also fills audiobook libraries, Prowlarr none. */
 function librariesOfApp(app: ArrApp, mediaType: string): boolean {
   const own = CONNECT_APPS.find((entry) => entry.app === app)?.mediaType;
-  return own === undefined || own === mediaType || (app === "readarr" && mediaType === "audiobook");
+  return own === undefined || own === mediaType || ((app === "readarr" || app === "chaptarr") && mediaType === "audiobook");
 }
 
-const APPS: readonly ArrApp[] = ["lidarr", "prowlarr", "sonarr", "radarr", "readarr", "whisparr", "kapowarr", "mylar3"];
+const APPS: readonly ArrApp[] = ["lidarr", "prowlarr", "sonarr", "radarr", "readarr", "chaptarr", "whisparr", "kapowarr", "mylar3"];
 
 /** The *Arr connections (ADR-52): each imports over the app's own REST API, matching items by their provider ids. */
 export function ArrImport() {
@@ -358,7 +358,7 @@ function RunSummary({ run }: { run: ArrImportRun }) {
   }
   return (
     <div className="rounded-md bg-canvas px-2 py-1.5 text-xs text-ink-muted">
-      {run.state === "DONE" && (run.app === "sonarr" || run.app === "radarr" || run.app === "readarr" || run.app === "whisparr" || run.app === "kapowarr" || run.app === "mylar3") ? (
+      {run.state === "DONE" && (run.app === "sonarr" || run.app === "radarr" || run.app === "readarr" || run.app === "chaptarr" || run.app === "whisparr" || run.app === "kapowarr" || run.app === "mylar3") ? (
         <>
           {t("arrImport.added", { count: run.artists_created, what: t(`arrImport.added.${run.app}`), matched: run.artists_matched })}
           {run.items_parked > 0 ? t("arrImport.notHere", { items_parked: run.items_parked }) : ""}

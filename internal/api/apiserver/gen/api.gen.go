@@ -117,6 +117,7 @@ func (e AddDownloaderRequestProtocol) Valid() bool {
 
 // Defines values for ArrApp.
 const (
+	ArrAppChaptarr ArrApp = "chaptarr"
 	ArrAppKapowarr ArrApp = "kapowarr"
 	ArrAppLidarr   ArrApp = "lidarr"
 	ArrAppMylar3   ArrApp = "mylar3"
@@ -130,6 +131,8 @@ const (
 // Valid indicates whether the value is a known member of the ArrApp enum.
 func (e ArrApp) Valid() bool {
 	switch e {
+	case ArrAppChaptarr:
+		return true
 	case ArrAppKapowarr:
 		return true
 	case ArrAppLidarr:
@@ -657,6 +660,7 @@ func (e DiscoverTypeSettingsType) Valid() bool {
 
 // Defines values for DiscoveredServiceKind.
 const (
+	DiscoveredServiceKindChaptarr    DiscoveredServiceKind = "chaptarr"
 	DiscoveredServiceKindLidarr      DiscoveredServiceKind = "lidarr"
 	DiscoveredServiceKindProwlarr    DiscoveredServiceKind = "prowlarr"
 	DiscoveredServiceKindQbittorrent DiscoveredServiceKind = "qbittorrent"
@@ -670,6 +674,8 @@ const (
 // Valid indicates whether the value is a known member of the DiscoveredServiceKind enum.
 func (e DiscoveredServiceKind) Valid() bool {
 	switch e {
+	case DiscoveredServiceKindChaptarr:
+		return true
 	case DiscoveredServiceKindLidarr:
 		return true
 	case DiscoveredServiceKindProwlarr:

@@ -18,7 +18,7 @@ func TakenCategories(ctx context.Context, cache *settings.Cache, clients LidarrC
 	taken := map[string]bool{}
 	for _, instance := range instances {
 		switch instance.App {
-		case settings.ArrAppLidarr, settings.ArrAppSonarr, settings.ArrAppRadarr, settings.ArrAppReadarr, settings.ArrAppWhisparr:
+		case settings.ArrAppLidarr, settings.ArrAppSonarr, settings.ArrAppRadarr, settings.ArrAppReadarr, settings.ArrAppChaptarr, settings.ArrAppWhisparr:
 		default:
 			// Prowlarr imports nothing, and Mylar and Kapowarr do not say which categories they use.
 			continue

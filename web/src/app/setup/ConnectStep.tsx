@@ -28,13 +28,14 @@ export const CONNECT_APPS: readonly { app: ArrApp; title: string; port: number; 
   { app: "sonarr", title: t("connectStep.sonarr"), port: 8989, mediaType: "tv", library: "TV" },
   { app: "lidarr", title: t("connectStep.lidarr"), port: 8686, mediaType: "music", library: t("indexerCatalog.music") },
   { app: "readarr", title: t("connectStep.readarr"), port: 8787, mediaType: "book", library: t("transcode.lane.books") },
+  { app: "chaptarr", title: t("connectStep.chaptarr"), port: 8789, mediaType: "book", library: t("transcode.lane.books") },
   { app: "whisparr", title: t("connectStep.whisparr"), port: 6969, mediaType: "adult", library: t("indexerCatalog.adult") },
   { app: "kapowarr", title: t("connectStep.kapowarr"), port: 5656, mediaType: "comic", library: t("webhooks.comics") },
   { app: "mylar3", title: t("connectStep.mylar3"), port: 8090, mediaType: "comic", library: t("webhooks.comics") },
   { app: "prowlarr", title: t("connectStep.prowlarr"), port: 9696 },
 ];
 
-const SIX: readonly ArrApp[] = ["radarr", "sonarr", "lidarr", "readarr", "whisparr", "prowlarr"];
+const SIX: readonly ArrApp[] = ["radarr", "sonarr", "lidarr", "readarr", "chaptarr", "whisparr", "prowlarr"];
 
 export function appTitle(app: string): string {
   return CONNECT_APPS.find((entry) => entry.app === app)?.title ?? app;

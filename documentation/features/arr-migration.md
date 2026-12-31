@@ -79,3 +79,10 @@ Further reading: [arr-import](../reference/arr-import.md), [Solarr mode](../setu
 An import that adds the \*Arr's root folders can start them **read only**, on by default while Solarr runs beside the
 \*Arr. Solarr then writes nothing into them, also after you leave companion mode, until you switch a folder under
 Storage. Folders Solarr already knew keep their own setting.
+
+## Chaptarr
+
+Chaptarr connects like Readarr (address, usually port 8789, and API key). Its ebook and audiobook of one book are
+read apart: each keeps its own root folder, quality profile and monitoring, so map the two folders to a book library
+and an audiobook library. Books are read author by author, so a large collection takes a while. A book whose only id
+is an Amazon one is listed as skipped. Sending monitoring back sets the flag of the same format.

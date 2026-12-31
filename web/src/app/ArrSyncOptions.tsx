@@ -26,6 +26,7 @@ const APP_WORDS: Partial<Record<ArrInstance["app"], { mediaType: string; also?: 
   sonarr: { mediaType: "tv", monitored: "arrSyncOptions.monitored.sonarr", path: "/tv" },
   radarr: { mediaType: "movie", monitored: "arrSyncOptions.monitored.radarr", path: "/movies" },
   readarr: { mediaType: "book", also: ["audiobook"], monitored: "arrSyncOptions.monitored.readarr", path: "/books" },
+  chaptarr: { mediaType: "book", also: ["audiobook"], monitored: "arrSyncOptions.monitored.chaptarr", path: "/books" },
   whisparr: { mediaType: "adult", monitored: "arrSyncOptions.monitored.whisparr", path: "/porn" },
   kapowarr: { mediaType: "comic", monitored: "arrSyncOptions.monitored.kapowarr", path: "/comics" },
   mylar3: { mediaType: "comic", monitored: "arrSyncOptions.monitored.mylar3", path: "/comics" },
