@@ -220,3 +220,13 @@ func TestEvidenceOfPath_ARealShapeFileNamedWithSeriesYearVolumeAndIssue(t *testi
 		t.Errorf("series %q year %d: evidence %+v, want exact_title_year", ev.Series, ev.Year, got[0].Evidence)
 	}
 }
+
+func TestEvidenceOfPath_TheVolumeFolderYearOutranksAnIssuesCoverYear(t *testing.T) {
+	ev := evidenceOfPath("Vorpal Brundle/Volume 01 (1963)/Vorpal Brundle 283 (1986) (Digital).cbz", Facts{})
+	if ev.Year != 1963 {
+		t.Errorf("year %d, want the series' 1963", ev.Year)
+	}
+	if ev := evidenceOfPath("Vorpal Brundle 283 (1986) (Digital).cbz", Facts{}); ev.Year != 1986 {
+		t.Errorf("year %d, want the only one named", ev.Year)
+	}
+}

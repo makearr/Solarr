@@ -61,6 +61,12 @@ func EvidenceOf(info *comicinfo.Info, claims ...parsecomic.Claim) Evidence {
 			ev.Year = info.Year
 		}
 	}
+	// An issue's year is its cover's; a volume folder's is the series', which is what tells runs apart.
+	if ev.Year == 0 {
+		if at := slices.IndexFunc(claims, func(c parsecomic.Claim) bool { return c.Year != 0 && c.IssueNumber == "" && c.Volume > 0 }); at >= 0 {
+			ev.Year = claims[at].Year
+		}
+	}
 	for _, claim := range claims {
 		if ev.Series == "" && namesASeries(claim.Series) {
 			ev.Series = claim.Series

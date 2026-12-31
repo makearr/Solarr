@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Comic issues inside a volume folder ("Volume 01 (1963)") are matched by the series' year, not the issue's cover year, so far more of an existing comic library is recognised. "The Series" at the end of a name no longer hides a title you hold.
 - A library scan and an import now find a title you hold when the name writes it differently: split or joined words ("Spider Man"), "G.I." or "GI", "III" or "3", "Zwölf" or "Zwoelf", a left-out "the", "movie" or "part". Only when nothing matched as written, only if exactly one work reads that way, and never across a different year or sequel number.
 - **Alias lists** (Settings > Alias lists): add the other names titles go by from a web address, a file (JSON or CSV) or the AniDB and IMDb title dumps, per library, read again on a schedule, with a report of skipped lines and an export of the library's own names. Listed names are used to recognise files and releases and to build searches; a name shared by several works never decides alone.
 - More of the other names providers list are now kept: TheTVDB's translated film titles and other series names, ComicVine volume aliases, and the alternative titles of MyAnimeList and Kitsu. Files and releases named that way are recognised.

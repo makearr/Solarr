@@ -50,7 +50,7 @@ type fuzzyToken struct {
 
 // fuzzyTokens is title as the words that tell works apart, numbers in digits.
 func fuzzyTokens(title string) []fuzzyToken {
-	words := strings.Fields(titlekey.Fold(respell(moveTrailingArticle(strings.TrimSpace(strings.ToLower(title)))), titlekey.Words))
+	words := strings.Fields(titlekey.Fold(respell(moveTrailingArticle(strings.TrimSpace(strings.ToLower(titlekey.WithoutForm(title))))), titlekey.Words))
 	tokens := make([]fuzzyToken, 0, len(words))
 	for _, word := range words {
 		if fillerWords[word] {
