@@ -455,6 +455,10 @@ func evaluateRawItems(
 				claimed.Title, against = rest, albumTarget
 			}
 		}
+		// "Live at Amber Hall 1970": a year the album's own title holds was read as the release's.
+		if year := strconv.Itoa(parsed.Identity.Year); parsed.Identity.Year > 0 && strings.Contains(albumTarget.Title, year) && !strings.Contains(claimed.Title, year) {
+			claimed.Title, claimed.Year = claimed.Title+" "+year, 0
+		}
 		distance := match.Compute(claimed, against, nil)
 		if distance.Total > maxCandidateMatchDistance || albumTitleSimilarity(claimed.Title, against) < minReleaseTitleSimilarity {
 			continue

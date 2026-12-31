@@ -410,6 +410,25 @@ func TestSearchItem_AReleaseLackingAWordOfTheAlbumIsNoMatch(t *testing.T) {
 	}
 }
 
+// A year in the album's own title stays part of it, though a release name's year is read apart.
+func TestSearchItem_AYearInTheAlbumTitleIsPartOfTheTitle(t *testing.T) {
+	env := newSearchTestEnv(t)
+	item := env.createSearchableWork(t, "Kavelori", "Live at Amber Hall 1970", 2012, alwaysAcceptRules)
+	searcher := &fakeIndexerSearcher{
+		responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
+			return []indexer.RawItem{rawItem("guid-own", "Kavelori-Live_At_Amber_Hall_1970-2CD-FLAC-2012-GROUP")}, nil
+		},
+	}
+	result, err := env.search().SearchItem(t.Context(), item.ID,
+		[]music.IndexerConn{{ID: 1, Impl: "newznab", Client: searcher}}, env.clock.Now())
+	if err != nil {
+		t.Fatalf("SearchItem: %v", err)
+	}
+	if len(result.Decisions) != 1 {
+		t.Errorf("%d decisions, want the release accepted", len(result.Decisions))
+	}
+}
+
 // A self-titled album's year let a discography pack and a single through (accepted live 2026-10-21).
 func TestSearchItem_ADiscographyOrAnotherTitleIsNoMatchForASelfTitledAlbum(t *testing.T) {
 	env := newSearchTestEnv(t)

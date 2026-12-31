@@ -340,7 +340,7 @@ func extractBrackets(title, group string, claims *claimSet) string {
 }
 
 // catalogueRe is a label catalogue number in a bracket ("LAB12345", "ABC 123"); upper case only, so "(Skit)" stays a title.
-var catalogueRe = regexp.MustCompile(`^[A-Z]{2,6}[- ]?\d{2,6}$`)
+var catalogueRe = regexp.MustCompile(`^(?:[A-Z]{2,6}[- ]?\d{2,8}|\d{5,}(?:[- ]\d+)+)$`)
 
 // isNoise reports whether a phrase is a technical claim, edition marker or credit, recording what it claimed; tokenised on more than whitespace ("2007/MP3/V0(VBR)").
 func isNoise(phrase string, claims *claimSet) bool {

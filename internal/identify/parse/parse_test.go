@@ -251,3 +251,14 @@ func TestParse_WhatFollowsADateStays(t *testing.T) {
 		t.Errorf("album %q, format %q", got.Identity.Album, got.Attributes.Format)
 	}
 }
+
+func TestParse_ACatalogueNumberIsNoPartOfTheTitle(t *testing.T) {
+	for name, album := range map[string]string{
+		"Kavelori-Amber Tide-(88697-48782-2)-CDS-FLAC-2009-GRP": "Amber Tide",
+		"Kavelori - Amber Tide-(ABC 1234)-WEB-2010-GRP":         "Amber Tide",
+	} {
+		if got := parse.Parse(name).Identity.Album; got != album {
+			t.Errorf("Parse(%q) album = %q, want %q", name, got, album)
+		}
+	}
+}
