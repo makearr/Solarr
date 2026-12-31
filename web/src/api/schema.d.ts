@@ -1106,6 +1106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/peers/{id}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A linked library's titles with files here, at the other instance or both, by title. Administrator only. */
+        get: operations["comparePeerLibrary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/peers/{id}/skipped": {
         parameters: {
             query?: never;
@@ -12078,6 +12095,8 @@ export interface components {
                 [key: string]: string;
             };
             monitored: boolean;
+            /** @description How many files the library holds of it. */
+            files?: number;
             fields: components["schemas"]["FederationField"][];
             tags: string[];
             parts: components["schemas"]["FederationPart"][];
@@ -12303,6 +12322,19 @@ export interface components {
              * @description The library here; 0 creates one like theirs.
              */
             category_id: number;
+        };
+        PeerComparedTitle: {
+            /** Format: int64 */
+            work_id: number;
+            title: string;
+            sort_title: string;
+            year: number;
+            here: boolean;
+            there: boolean;
+        };
+        PeerComparePage: {
+            titles: components["schemas"]["PeerComparedTitle"][];
+            more: boolean;
         };
         PeerSkippedPage: {
             titles: components["schemas"]["PeerSkippedTitle"][];
@@ -20726,6 +20758,35 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+        };
+    };
+    comparePeerLibrary: {
+        parameters: {
+            query: {
+                category_id: number;
+                side?: "all" | "here" | "there" | "both";
+                after_title?: string;
+                after_id?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerComparePage"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     listPeerSkipped: {

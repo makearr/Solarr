@@ -1214,6 +1214,8 @@ type Querier interface {
 	// A vanished path is MISSING, not deleted, until the root is confirmed online
 	// (section 10.4), so the scan lists a root rather than removing from it.
 	ListPathsInRoot(ctx context.Context, arg ListPathsInRootParams) ([]LibraryPath, error)
+	// The titles of a library with files here, at the paired instance or both, by title. A side of -1 takes either.
+	ListPeerCompare(ctx context.Context, arg ListPeerCompareParams) ([]ListPeerCompareRow, error)
 	ListPeerFetches(ctx context.Context, desiredItemID int64) ([]PeerFetch, error)
 	ListPeerItemFiles(ctx context.Context, desiredItemID int64) ([]ListPeerItemFilesRow, error)
 	ListPeerItems(ctx context.Context, arg ListPeerItemsParams) ([]int64, error)

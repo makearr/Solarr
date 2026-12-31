@@ -19,6 +19,9 @@ const RuleNotAnUpgrade = model.RuleNotAnUpgrade
 func RefuseWorse(
 	ctx context.Context, desired library.Desired, snapshot *settings.Snapshot, itemID, categoryID, ownedObjectID int64, arrived, owned score.Facts,
 ) (*model.Rejection, error) {
+	if model.KeepsOwned(ctx) {
+		return &model.Rejection{Rule: RuleNotAnUpgrade, Field: "source", Wanted: "a missing file", Got: "one is owned here"}, nil
+	}
 	contest, err := ContestFor(ctx, desired, snapshot, itemID, categoryID)
 	if errors.Is(err, ErrNoQualityProfile) {
 		return nil, nil

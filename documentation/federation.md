@@ -38,6 +38,13 @@ Metadata, file facts, fetch files and watch state can each be switched off per i
 the switch on its row (running work is finished). Click the instance's name to give it a name of your own, which wins
 over the one it reports; emptied, the reported name is shown again.
 
+## Own versions per instance
+
+Linked libraries share titles and metadata. Each instance keeps its own quality profile, folders and file versions: a
+file fetched from the other side only fills what is missing here and never replaces one owned here, however much
+better it is. Under a linked library that takes their changes, **Here, there, both** lists the titles by where their
+files are (as of the last sync).
+
 ## Public address and provider paces
 
 Providers limit by address. While a pairing is set to "Detect", each side looks up its public address (at most every

@@ -818,6 +818,81 @@ func (q *Queries) ListPartsOfWorks(ctx context.Context, ids any) ([]ListPartsOfW
 	return items, nil
 }
 
+const listPeerCompare = `-- name: ListPeerCompare :many
+SELECT c.id, c.canonical_title, c.sort_title, c.year, c.here, c.there FROM (
+  SELECT w.id, w.canonical_title, w.sort_title, w.year,
+    CAST(EXISTS (SELECT 1 FROM desired_item i JOIN desired_item_file f ON f.desired_item_id = i.id AND f.role = 'primary'
+      JOIN library_path lp ON lp.media_object_id = f.media_object_id AND lp.missing_since IS NULL
+      WHERE i.work_id = w.id AND i.category_id = ?1) AS INTEGER) AS here,
+    CAST(EXISTS (SELECT 1 FROM peer_work p WHERE p.work_id = w.id AND p.peer_id = ?2 AND p.their_files > 0) AS INTEGER) AS there
+  FROM work w
+  WHERE (w.sort_title > ?3 OR (w.sort_title = ?3 AND w.id > ?4))
+    AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = ?1)
+) AS c
+WHERE (c.here = 1 OR c.there = 1)
+  AND (?5 = -1 OR c.here = ?5)
+  AND (?6 = -1 OR c.there = ?6)
+ORDER BY c.sort_title, c.id LIMIT ?7
+`
+
+type ListPeerCompareParams struct {
+	CategoryID int64
+	PeerID     int64
+	AfterTitle string
+	AfterID    int64
+	WantHere   any
+	WantThere  any
+	Page       int64
+}
+
+type ListPeerCompareRow struct {
+	ID             int64
+	CanonicalTitle string
+	SortTitle      string
+	Year           sql.NullInt64
+	Here           int64
+	There          int64
+}
+
+// The titles of a library with files here, at the paired instance or both, by title. A side of -1 takes either.
+func (q *Queries) ListPeerCompare(ctx context.Context, arg ListPeerCompareParams) ([]ListPeerCompareRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPeerCompare,
+		arg.CategoryID,
+		arg.PeerID,
+		arg.AfterTitle,
+		arg.AfterID,
+		arg.WantHere,
+		arg.WantThere,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPeerCompareRow{}
+	for rows.Next() {
+		var i ListPeerCompareRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CanonicalTitle,
+			&i.SortTitle,
+			&i.Year,
+			&i.Here,
+			&i.There,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPeerFetches = `-- name: ListPeerFetches :many
 SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at
 FROM peer_fetch WHERE desired_item_id = ? ORDER BY id
@@ -1073,7 +1148,10 @@ func (q *Queries) ListPeerSkipsAskedAgain(ctx context.Context, arg ListPeerSkips
 }
 
 const listSharedWorks = `-- name: ListSharedWorks :many
-SELECT w.id, w.media_type, w.canonical_title, w.year, CAST(MAX(d.monitored) AS INTEGER) AS monitored
+SELECT w.id, w.media_type, w.canonical_title, w.year, CAST(MAX(d.monitored) AS INTEGER) AS monitored,
+  CAST((SELECT COUNT(DISTINCT f.media_object_id) FROM desired_item i JOIN desired_item_file f ON f.desired_item_id = i.id AND f.role = 'primary'
+    JOIN library_path lp ON lp.media_object_id = f.media_object_id AND lp.missing_since IS NULL
+    WHERE i.work_id = w.id AND i.category_id = ?1) AS INTEGER) AS files
 FROM work w JOIN desired_item d ON d.work_id = w.id
 WHERE d.category_id = ?1 AND w.id IN (SELECT value FROM json_each(?2))
 GROUP BY w.id ORDER BY w.id
@@ -1090,6 +1168,7 @@ type ListSharedWorksRow struct {
 	CanonicalTitle string
 	Year           sql.NullInt64
 	Monitored      int64
+	Files          int64
 }
 
 // The works of the ids that the library holds, with whether any of their items there is monitored.
@@ -1108,6 +1187,7 @@ func (q *Queries) ListSharedWorks(ctx context.Context, arg ListSharedWorksParams
 			&i.CanonicalTitle,
 			&i.Year,
 			&i.Monitored,
+			&i.Files,
 		); err != nil {
 			return nil, err
 		}
@@ -1410,12 +1490,12 @@ func (q *Queries) SetPeerWait(ctx context.Context, arg SetPeerWaitParams) error 
 }
 
 const setPeerWork = `-- name: SetPeerWork :exec
-INSERT INTO peer_work (peer_id, peer_work_id, work_id, their_seq, declined_at, synced_at, their_monitored, their_parts_off)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO peer_work (peer_id, peer_work_id, work_id, their_seq, declined_at, synced_at, their_monitored, their_parts_off, their_files)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (peer_id, peer_work_id) DO UPDATE SET
   work_id = excluded.work_id, their_seq = excluded.their_seq, declined_at = excluded.declined_at,
   synced_at = excluded.synced_at, their_monitored = excluded.their_monitored,
-  their_parts_off = excluded.their_parts_off
+  their_parts_off = excluded.their_parts_off, their_files = excluded.their_files
 `
 
 type SetPeerWorkParams struct {
@@ -1427,6 +1507,7 @@ type SetPeerWorkParams struct {
 	SyncedAt       int64
 	TheirMonitored int64
 	TheirPartsOff  string
+	TheirFiles     int64
 }
 
 func (q *Queries) SetPeerWork(ctx context.Context, arg SetPeerWorkParams) error {
@@ -1439,6 +1520,7 @@ func (q *Queries) SetPeerWork(ctx context.Context, arg SetPeerWorkParams) error 
 		arg.SyncedAt,
 		arg.TheirMonitored,
 		arg.TheirPartsOff,
+		arg.TheirFiles,
 	)
 	return err
 }

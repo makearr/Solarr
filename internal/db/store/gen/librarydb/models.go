@@ -969,6 +969,7 @@ type PeerWork struct {
 	SyncedAt       int64
 	TheirMonitored int64
 	TheirPartsOff  string
+	TheirFiles     int64
 }
 
 type Person struct {

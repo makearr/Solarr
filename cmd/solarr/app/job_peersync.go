@@ -184,7 +184,7 @@ func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, a
 	if err != nil {
 		return err
 	}
-	link := library.PeerWorkLink{TheirSeq: seq, TheirMonitored: work.Monitored, TheirPartsOff: before.TheirPartsOff}
+	link := library.PeerWorkLink{TheirSeq: seq, TheirMonitored: work.Monitored, TheirFiles: work.Files, TheirPartsOff: before.TheirPartsOff}
 	var workID int64
 	added := false
 	var elsewhere []int64

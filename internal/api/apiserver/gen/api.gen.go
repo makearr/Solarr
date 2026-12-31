@@ -6298,6 +6298,30 @@ func (e ListOrganisationsParamsDir) Valid() bool {
 	}
 }
 
+// Defines values for ComparePeerLibraryParamsSide.
+const (
+	ComparePeerLibraryParamsSideAll   ComparePeerLibraryParamsSide = "all"
+	ComparePeerLibraryParamsSideBoth  ComparePeerLibraryParamsSide = "both"
+	ComparePeerLibraryParamsSideHere  ComparePeerLibraryParamsSide = "here"
+	ComparePeerLibraryParamsSideThere ComparePeerLibraryParamsSide = "there"
+)
+
+// Valid indicates whether the value is a known member of the ComparePeerLibraryParamsSide enum.
+func (e ComparePeerLibraryParamsSide) Valid() bool {
+	switch e {
+	case ComparePeerLibraryParamsSideAll:
+		return true
+	case ComparePeerLibraryParamsSideBoth:
+		return true
+	case ComparePeerLibraryParamsSideHere:
+		return true
+	case ComparePeerLibraryParamsSideThere:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListPeopleParamsSort.
 const (
 	ListPeopleParamsSortAdded  ListPeopleParamsSort = "added"
@@ -9477,13 +9501,16 @@ type FederationWatch struct {
 type FederationWork struct {
 	ExternalIds map[string]string `json:"external_ids"`
 	Fields      []FederationField `json:"fields"`
-	Id          int64             `json:"id"`
-	MediaType   string            `json:"media_type"`
-	Monitored   bool              `json:"monitored"`
-	Parts       []FederationPart  `json:"parts"`
-	Tags        []string          `json:"tags"`
-	Title       string            `json:"title"`
-	Year        int               `json:"year"`
+
+	// Files How many files the library holds of it.
+	Files     *int             `json:"files,omitempty"`
+	Id        int64            `json:"id"`
+	MediaType string           `json:"media_type"`
+	Monitored bool             `json:"monitored"`
+	Parts     []FederationPart `json:"parts"`
+	Tags      []string         `json:"tags"`
+	Title     string           `json:"title"`
+	Year      int              `json:"year"`
 }
 
 // FederationWorks defines model for FederationWorks.
@@ -13022,6 +13049,22 @@ type PeerChange struct {
 	ShareMetadata *bool   `json:"share_metadata,omitempty"`
 	SyncWatch     *bool   `json:"sync_watch,omitempty"`
 	Url           *string `json:"url,omitempty"`
+}
+
+// PeerComparePage defines model for PeerComparePage.
+type PeerComparePage struct {
+	More   bool                `json:"more"`
+	Titles []PeerComparedTitle `json:"titles"`
+}
+
+// PeerComparedTitle defines model for PeerComparedTitle.
+type PeerComparedTitle struct {
+	Here      bool   `json:"here"`
+	SortTitle string `json:"sort_title"`
+	There     bool   `json:"there"`
+	Title     string `json:"title"`
+	WorkId    int64  `json:"work_id"`
+	Year      int    `json:"year"`
 }
 
 // PeerDetail defines model for PeerDetail.
@@ -18239,6 +18282,17 @@ type LinkSameContentJSONBody struct {
 	PartId int64 `json:"part_id"`
 }
 
+// ComparePeerLibraryParams defines parameters for ComparePeerLibrary.
+type ComparePeerLibraryParams struct {
+	CategoryId int64                         `form:"category_id" json:"category_id"`
+	Side       *ComparePeerLibraryParamsSide `form:"side,omitempty" json:"side,omitempty"`
+	AfterTitle *string                       `form:"after_title,omitempty" json:"after_title,omitempty"`
+	AfterId    *int64                        `form:"after_id,omitempty" json:"after_id,omitempty"`
+}
+
+// ComparePeerLibraryParamsSide defines parameters for ComparePeerLibrary.
+type ComparePeerLibraryParamsSide string
+
 // UnlinkPeerLibraryParams defines parameters for UnlinkPeerLibrary.
 type UnlinkPeerLibraryParams struct {
 	CategoryId int64 `form:"category_id" json:"category_id"`
@@ -21000,6 +21054,9 @@ type ServerInterface interface {
 	// ApprovePeer Accepts an offered pairing. Administrator only.
 	// (POST /peers/{id}/approve)
 	ApprovePeer(w http.ResponseWriter, r *http.Request, id int64)
+	// ComparePeerLibrary A linked library's titles with files here, at the other instance or both, by title. Administrator only.
+	// (GET /peers/{id}/compare)
+	ComparePeerLibrary(w http.ResponseWriter, r *http.Request, id int64, params ComparePeerLibraryParams)
 	// GetPeerDetail A paired instance's folders and libraries and how they are linked here. Administrator only.
 	// (GET /peers/{id}/detail)
 	GetPeerDetail(w http.ResponseWriter, r *http.Request, id int64)
@@ -24017,6 +24074,12 @@ func (_ Unimplemented) UpdatePeer(w http.ResponseWriter, r *http.Request, id int
 // ApprovePeer Accepts an offered pairing. Administrator only.
 // (POST /peers/{id}/approve)
 func (_ Unimplemented) ApprovePeer(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ComparePeerLibrary A linked library's titles with files here, at the other instance or both, by title. Administrator only.
+// (GET /peers/{id}/compare)
+func (_ Unimplemented) ComparePeerLibrary(w http.ResponseWriter, r *http.Request, id int64, params ComparePeerLibraryParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -35967,6 +36030,87 @@ func (siw *ServerInterfaceWrapper) ApprovePeer(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ComparePeerLibrary operation middleware
+func (siw *ServerInterfaceWrapper) ComparePeerLibrary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ComparePeerLibraryParams
+
+	// ------------- Required query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "side" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "side", r.URL.Query(), &params.Side, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "side"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "side", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after_title" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after_title", r.URL.Query(), &params.AfterTitle, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after_title"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after_title", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after_id", r.URL.Query(), &params.AfterId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ComparePeerLibrary(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPeerDetail operation middleware
 func (siw *ServerInterfaceWrapper) GetPeerDetail(w http.ResponseWriter, r *http.Request) {
 
@@ -44292,6 +44436,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers/{id}/migrate", wrapper.MigratePeer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/peers/{id}/compare", wrapper.ComparePeerLibrary)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/peers/{id}/skipped", wrapper.ListPeerSkipped)

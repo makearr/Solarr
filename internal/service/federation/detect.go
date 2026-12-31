@@ -39,6 +39,7 @@ type Catalog interface {
 	Fetched(ctx context.Context, peerID int64) (files, bytes int64, err error)
 	PairFetches(ctx context.Context, peerID, categoryID int64) (instancelink.PairFetches, error)
 	Skipped(ctx context.Context, peerID, categoryID int64, afterTitle string, afterID int64) (instancelink.Skipped, error)
+	Compare(ctx context.Context, peerID, categoryID int64, side, afterTitle string, afterID int64) (instancelink.Compared, error)
 	SkipAgain(ctx context.Context, peerID, categoryID, peerWorkID int64) error
 	Transfers(ctx context.Context) ([]instancelink.Transfer, error)
 	Removed(ctx context.Context, categoryID, after int64) ([]instancelink.Removal, error)

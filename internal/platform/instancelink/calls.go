@@ -246,6 +246,9 @@ func (c *Client) Works(ctx context.Context, libraryID int64, ids []int64) ([]Wor
 	works := make([]Work, len(answer.JSON200.Works))
 	for at, one := range answer.JSON200.Works {
 		work := Work{ID: one.Id, MediaType: one.MediaType, Title: one.Title, Year: one.Year, ExternalIDs: one.ExternalIds, Monitored: one.Monitored, Tags: one.Tags}
+		if one.Files != nil {
+			work.Files = *one.Files
+		}
 		for _, field := range one.Fields {
 			work.Fields = append(work.Fields, Field{Field: field.Field, Provider: field.Provider, Value: field.Value, FetchedAt: field.FetchedAt})
 		}

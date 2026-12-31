@@ -29,6 +29,7 @@ func TestChoose(t *testing.T) {
 			[]instancelink.HeldFile{file(2, "b"), file(4, "c")}},
 		"a tried file is not asked again": {[]PeerHaving{answer(1, file(9)), answer(2, file(5))}, 0, nil,
 			func(key instancelink.FileKey) bool { return key.Size == 9 }, 2, []instancelink.HeldFile{file(5)}},
+		"a file that also covers a held part is left": {[]PeerHaving{answer(1, file(1, "a", "b"))}, 1, []string{"a"}, none, 0, nil},
 		"nobody": {nil, 0, nil, none, 0, nil},
 	} {
 		peer, files := Choose(one.answers, one.ownFiles, one.ownParts, one.tried)

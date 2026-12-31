@@ -4,3 +4,6 @@ CREATE TABLE library_check (
   checked_at  INTEGER NOT NULL,
   result      TEXT    NOT NULL
 );
+
+-- How many files the other instance had of a work when last seen, for the list of what is here, there and on both.
+ALTER TABLE peer_work ADD COLUMN their_files INTEGER NOT NULL DEFAULT 0;

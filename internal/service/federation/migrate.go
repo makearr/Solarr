@@ -99,6 +99,11 @@ func (s *Service) Skipped(ctx context.Context, peerID, categoryID int64, afterTi
 	return s.config.Catalog.Skipped(ctx, peerID, categoryID, afterTitle, afterID)
 }
 
+// Compare is a page of a linked library's titles by where their files are.
+func (s *Service) Compare(ctx context.Context, peerID, categoryID int64, side, afterTitle string, afterID int64) (instancelink.Compared, error) {
+	return s.config.Catalog.Compare(ctx, peerID, categoryID, side, afterTitle, afterID)
+}
+
 // SkipAgain takes a title removed here over again, with a pass started now.
 func (s *Service) SkipAgain(ctx context.Context, peerID, categoryID, peerWorkID int64) error {
 	if err := s.config.Catalog.SkipAgain(ctx, peerID, categoryID, peerWorkID); err != nil {

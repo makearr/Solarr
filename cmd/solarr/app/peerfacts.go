@@ -62,6 +62,22 @@ func (c federationCatalog) Skipped(ctx context.Context, peerID, categoryID int64
 	return page, nil
 }
 
+// comparedPage is how many titles one answer of the comparison holds.
+const comparedPage = 200
+
+// Compare implements federation.Catalog.
+func (c federationCatalog) Compare(ctx context.Context, peerID, categoryID int64, side, afterTitle string, afterID int64) (instancelink.Compared, error) {
+	titles, err := c.PeerCompare(ctx, peerID, categoryID, library.PeerSide(side), afterTitle, afterID, comparedPage+1)
+	if err != nil {
+		return instancelink.Compared{}, err
+	}
+	page := instancelink.Compared{More: len(titles) > comparedPage}
+	for _, one := range titles[:min(len(titles), comparedPage)] {
+		page.Titles = append(page.Titles, instancelink.ComparedTitle(one))
+	}
+	return page, nil
+}
+
 // SkipAgain implements federation.Catalog.
 func (c federationCatalog) SkipAgain(ctx context.Context, peerID, categoryID, peerWorkID int64) error {
 	err := c.AskPeerSkipAgain(ctx, peerID, categoryID, peerWorkID)
@@ -192,7 +208,7 @@ func (c federationCatalog) Works(ctx context.Context, categoryID int64, ids []in
 	}
 	works := make([]instancelink.Work, len(known))
 	for at, one := range known {
-		works[at] = instancelink.Work{ID: one.ID, MediaType: one.MediaType, Title: one.Title, Year: one.Year, ExternalIDs: one.ExternalIDs, Monitored: one.Monitored, Tags: one.Tags}
+		works[at] = instancelink.Work{ID: one.ID, MediaType: one.MediaType, Title: one.Title, Year: one.Year, ExternalIDs: one.ExternalIDs, Monitored: one.Monitored, Files: one.Files, Tags: one.Tags}
 		for _, field := range one.Fields {
 			works[at].Fields = append(works[at].Fields, instancelink.Field{Field: field.Field, Provider: field.Provider, Value: field.Value, FetchedAt: field.FetchedAt})
 		}

@@ -23,6 +23,8 @@ type SharedField struct {
 
 // SharedWork is what a paired instance is told of a work.
 type SharedWork struct {
+	// Files is how many files the library holds of it.
+	Files       int
 	ID          int64
 	MediaType   string
 	Title       string
@@ -96,7 +98,7 @@ func (p Peers) SharedWorks(ctx context.Context, categoryID int64, ids []int64) (
 	at := map[int64]*SharedWork{}
 	held := make([]int64, len(rows))
 	for i, row := range rows {
-		works[i] = SharedWork{ID: row.ID, MediaType: row.MediaType, Title: row.CanonicalTitle, Year: int(row.Year.Int64), Monitored: row.Monitored != 0, ExternalIDs: map[string]string{}}
+		works[i] = SharedWork{ID: row.ID, MediaType: row.MediaType, Title: row.CanonicalTitle, Year: int(row.Year.Int64), Monitored: row.Monitored != 0, Files: int(row.Files), ExternalIDs: map[string]string{}}
 		at[row.ID], held[i] = &works[i], row.ID
 	}
 	heldRaw, err := jsonList(held)
@@ -208,6 +210,8 @@ type PeerWorkLink struct {
 	WorkID, TheirSeq int64
 	Declined         bool
 	TheirMonitored   bool
+	// TheirFiles is how many files the peer had of it when last seen.
+	TheirFiles int
 	// TheirPartsOff are the peer's parts not monitored when last seen; nil before its parts were first seen.
 	TheirPartsOff []string
 }
@@ -250,7 +254,7 @@ func (p Peers) SetPeerWork(ctx context.Context, peerID, peerWorkID int64, link P
 	}
 	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		return librarydb.New(tx).SetPeerWork(ctx, librarydb.SetPeerWorkParams{PeerID: peerID, PeerWorkID: peerWorkID,
-			WorkID: sql.NullInt64{Int64: link.WorkID, Valid: link.WorkID != 0}, TheirSeq: link.TheirSeq, DeclinedAt: declined, SyncedAt: at, TheirMonitored: monitored, TheirPartsOff: partsOff})
+			WorkID: sql.NullInt64{Int64: link.WorkID, Valid: link.WorkID != 0}, TheirSeq: link.TheirSeq, DeclinedAt: declined, SyncedAt: at, TheirMonitored: monitored, TheirPartsOff: partsOff, TheirFiles: int64(link.TheirFiles)})
 	})
 	if err != nil {
 		return fmt.Errorf("library: keep peer work %d of %d: %w", peerWorkID, peerID, err)

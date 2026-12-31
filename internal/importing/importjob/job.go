@@ -221,6 +221,10 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 			return nil
 		}
 	}
+	// Each instance keeps its own versions: a file from a peer never replaces one owned here.
+	if payload.Origin == library.ImportOriginPeer {
+		ctx = model.KeepOwned(ctx)
+	}
 	// An archive is a folder (ADR-49): its contents are opened into a workspace and imported as one, then the
 	// source's own loose files, if it has any.
 	// A download's finished files are imported as they are: its other archive parts are missing or half written.

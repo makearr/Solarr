@@ -538,13 +538,16 @@ type FederationWatch struct {
 type FederationWork struct {
 	ExternalIds map[string]string `json:"external_ids"`
 	Fields      []FederationField `json:"fields"`
-	Id          int64             `json:"id"`
-	MediaType   string            `json:"media_type"`
-	Monitored   bool              `json:"monitored"`
-	Parts       []FederationPart  `json:"parts"`
-	Tags        []string          `json:"tags"`
-	Title       string            `json:"title"`
-	Year        int               `json:"year"`
+
+	// Files How many files the library holds of it.
+	Files     *int             `json:"files,omitempty"`
+	Id        int64            `json:"id"`
+	MediaType string           `json:"media_type"`
+	Monitored bool             `json:"monitored"`
+	Parts     []FederationPart `json:"parts"`
+	Tags      []string         `json:"tags"`
+	Title     string           `json:"title"`
+	Year      int              `json:"year"`
 }
 
 // FederationWorks defines model for FederationWorks.

@@ -1276,6 +1276,26 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /peers/{id}/compare:
+    get:
+      operationId: comparePeerLibrary
+      tags: [peers]
+      summary: A linked library's titles with files here, at the other instance or both, by title. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: category_id, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: side, in: query, schema: { type: string, enum: [all, here, there, both] } }
+        - { name: after_title, in: query, schema: { type: string } }
+        - { name: after_id, in: query, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeerComparePage" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /peers/{id}/skipped:
     get:
       operationId: listPeerSkipped
@@ -16757,6 +16777,7 @@ components:
         year: { type: integer }
         external_ids: { type: object, additionalProperties: { type: string } }
         monitored: { type: boolean }
+        files: { type: integer, description: How many files the library holds of it. }
         fields: { type: array, items: { $ref: "#/components/schemas/FederationField" } }
         tags: { type: array, items: { type: string } }
         parts: { type: array, items: { $ref: "#/components/schemas/FederationPart" } }
@@ -17007,6 +17028,24 @@ components:
       properties:
         library_id: { type: integer, format: int64 }
         category_id: { type: integer, format: int64, description: The library here; 0 creates one like theirs. }
+
+    PeerComparedTitle:
+      type: object
+      required: [work_id, title, sort_title, year, here, there]
+      properties:
+        work_id: { type: integer, format: int64 }
+        title: { type: string }
+        sort_title: { type: string }
+        year: { type: integer }
+        here: { type: boolean }
+        there: { type: boolean }
+
+    PeerComparePage:
+      type: object
+      required: [titles, more]
+      properties:
+        titles: { type: array, items: { $ref: "#/components/schemas/PeerComparedTitle" } }
+        more: { type: boolean }
 
     PeerSkippedPage:
       type: object

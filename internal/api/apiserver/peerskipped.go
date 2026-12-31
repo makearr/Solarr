@@ -61,6 +61,40 @@ func (s *Server) ListPeerSkipped(w http.ResponseWriter, r *http.Request, id int6
 	writeJSON(w, s.logger, http.StatusOK, answer)
 }
 
+// ComparePeerLibrary lists a linked library's titles by where their files are. Administrator only.
+func (s *Server) ComparePeerLibrary(w http.ResponseWriter, r *http.Request, id int64, params gen.ComparePeerLibraryParams) {
+	federation, ok := s.accessiblePeer(w, r, id)
+	if !ok || !s.linkedLibrary(w, r, id, params.CategoryId) {
+		return
+	}
+	side, afterTitle, afterID := "all", "", int64(0)
+	if params.Side != nil {
+		side = string(*params.Side)
+	}
+	switch side {
+	case "all", "here", "there", "both":
+	default:
+		s.badRequest(w, "side is all, here, there or both")
+		return
+	}
+	if params.AfterTitle != nil {
+		afterTitle = *params.AfterTitle
+	}
+	if params.AfterId != nil {
+		afterID = *params.AfterId
+	}
+	page, err := federation.Compare(r.Context(), id, params.CategoryId, side, afterTitle, afterID)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	answer := gen.PeerComparePage{Titles: []gen.PeerComparedTitle{}, More: page.More}
+	for _, one := range page.Titles {
+		answer.Titles = append(answer.Titles, gen.PeerComparedTitle{WorkId: one.WorkID, Title: one.Title, SortTitle: one.SortTitle, Year: one.Year, Here: one.Here, There: one.There})
+	}
+	writeJSON(w, s.logger, http.StatusOK, answer)
+}
+
 // AddPeerSkippedAgain takes a title removed here over again. Administrator only.
 func (s *Server) AddPeerSkippedAgain(w http.ResponseWriter, r *http.Request, id int64) {
 	federation, ok := s.accessiblePeer(w, r, id)

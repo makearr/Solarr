@@ -414,6 +414,10 @@ func (fakeCatalog) Watched(context.Context, int64, int64, int64) (instancelink.W
 	return instancelink.WatchPage{Rows: []instancelink.Watch{{UserID: 1, ExternalIDs: map[string]string{"musicbrainz": "x"}, MediaRef: "1-1", Played: true, UpdatedAt: 5}}}, nil
 }
 func (fakeCatalog) Fetched(context.Context, int64) (int64, int64, error) { return 2, 30, nil }
+func (fakeCatalog) Compare(context.Context, int64, int64, string, string, int64) (instancelink.Compared, error) {
+	return instancelink.Compared{}, nil
+}
+
 func (fakeCatalog) Skipped(_ context.Context, _, _ int64, afterTitle string, afterID int64) (instancelink.Skipped, error) {
 	return instancelink.Skipped{
 		Titles: []instancelink.SkippedTitle{{PeerWorkID: afterID + 1, Title: afterTitle + "a title", Year: 2001, Reason: "declined"}}, Declined: 1, FilesPending: 2,

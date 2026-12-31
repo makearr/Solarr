@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Paired instances keep their own versions: a file from the other side only fills what is missing and never replaces one owned here. Each linked library lists which titles have files here, there or on both.
 - Click a node's or paired instance's name to rename it; a name given to a pairing here wins over the one it reports. This instance's name is a field in Settings > General.
 - Nodes and paired instances have one on/off switch per row (off: no new work, running work finishes), and their settings have help tips.
 - rDownloader as a download client, for Usenet and for torrents; the setup assistant finds it.
