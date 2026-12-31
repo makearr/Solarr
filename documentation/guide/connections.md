@@ -34,9 +34,9 @@ only ever touches downloads in it.
 
 ### rDownloader (🟡)
 
-rDownloader downloads both Usenet and torrents, so it is added once
-per protocol: **rDownloader (Usenet)** and **rDownloader (torrents)**, each with the same address
-(`http://rdownloader:8710`) and an API token made in rDownloader that may read and add downloads and remove them.
+rDownloader downloads both Usenet and torrents and is added once: its address (`http://rdownloader:8710`) and an API
+token made in rDownloader that may read and add downloads and remove them. The list and its options show it as one
+client, with a category for torrents where they should file elsewhere.
 Create the categories (`solarr-music`, ...) in rDownloader first: a release is not added to a category it does not
 have. A finished torrent stays until it is removed, as in qBittorrent; seeding ratio and time are not set by Solarr.
 

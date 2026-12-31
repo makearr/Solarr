@@ -12,6 +12,7 @@ import { useTier } from "@/lib/useTier";
 import { Button } from "@/ui/Button";
 import { ReadFailed } from "@/ui/Failed";
 import { PageHeader } from "@/ui/PageHeader";
+import { withoutTwins } from "./rdownloader";
 
 type Tone = "good" | "bad" | "quiet";
 
@@ -53,7 +54,7 @@ export function ConnectionsAll() {
   const groups: { key: string; title: string; icon: ComponentType<{ className?: string }>; add: string; query: { error: unknown }; items: Connection[] }[] = [
     {
       key: "downloaders", title: t("sections.downloadClients"), icon: Download, add: "/connections/downloaders", query: downloaders,
-      items: (downloaders.data ?? []).map((one) => ({
+      items: withoutTwins(downloaders.data ?? []).map((one) => ({
         key: `downloader-${one.id}`, name: one.name, to: "/connections/downloaders", ...state(one.enabled),
         test: async () => failureOf(await ok(api.POST("/downloaders/{id}/test", { params: { path: { id: one.id } } }))),
       })),

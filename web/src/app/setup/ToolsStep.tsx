@@ -11,6 +11,7 @@ import { ConnectionForm, uniqueName, useDiscovered, useRemoveConnection } from "
 import { StepFrame } from "./StepFrame";
 import { Field, Problem, Verdict, inputStyle, primaryButtonStyle, quietButtonStyle } from "./ui";
 import type { WizardState } from "./wizardState";
+import { addTwin, PAIRED_IMPL } from "../rdownloader";
 
 type Result = components["schemas"]["ConnectionTestResult"];
 type ClientTest = components["schemas"]["TestDownloaderRequest"];
@@ -24,7 +25,6 @@ const CLIENT_KINDS = [
   { impl: "sabnzbd", app: "sabnzbd", port: 8080 },
   { impl: "qbittorrent", app: "qbittorrent", port: 8080 },
   { impl: "rdownloader", app: "rdownloader", port: 8710 },
-  { impl: "rdownloader_torrent", app: "rdownloader", port: 8710 },
 ] as const;
 
 /** The fresh path's search and download tools: Prowlarr or one indexer, and SABnzbd, qBittorrent or rDownloader; each is tested before it is kept. */
@@ -160,13 +160,15 @@ function ClientForm({ category }: { category: string }) {
   });
   const add = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: () =>
-      ok(api.POST("/downloaders", {
-        body: {
-          name: uniqueName(kind?.label ?? impl, added), impl, base_url: baseUrl.trim(), protocol: kind?.protocol ?? "usenet",
-          credentials: credentials || undefined, enabled: true, options: { category: chosenCategory || undefined },
-        },
-      })),
+    mutationFn: async () => {
+      const body = {
+        name: uniqueName(impl === PAIRED_IMPL ? t("downloaders.rdownloader") : kind?.label ?? impl, added), impl, base_url: baseUrl.trim(), protocol: kind?.protocol ?? "usenet",
+        credentials: credentials || undefined, enabled: true, options: { category: chosenCategory || undefined },
+      };
+      const first = await ok(api.POST("/downloaders", { body }));
+      if (impl === PAIRED_IMPL) await addTwin(first, body, chosenCategory);
+      return first;
+    },
     onSuccess: async (downloader) => {
       await queryClient.invalidateQueries({ queryKey: ["downloaders"] });
       setAdded((before) => [...before, downloader.name]);
@@ -191,7 +193,7 @@ function ClientForm({ category }: { category: string }) {
         <Field label={t("setup.tools.clientType")}>
           <select className={inputStyle} value={impl} onChange={(event) => { setImpl(event.target.value as typeof impl); setTypedUrl(undefined); }}>
             {CLIENT_KINDS.map((one) => (
-              <option key={one.impl} value={one.impl}>{kinds.data?.find((known) => known.impl === one.impl)?.label ?? one.impl}</option>
+              <option key={one.impl} value={one.impl}>{one.impl === PAIRED_IMPL ? t("downloaders.rdownloader") : kinds.data?.find((known) => known.impl === one.impl)?.label ?? one.impl}</option>
             ))}
           </select>
         </Field>

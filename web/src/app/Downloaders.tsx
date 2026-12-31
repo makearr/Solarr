@@ -17,6 +17,8 @@ import { Button } from "@/ui/Button";
 import { RemoveButton } from "@/ui/RemoveButton";
 import { inputStyle } from "@/ui/form";
 import { Failed } from "@/ui/Failed";
+import { HelpTip } from "@/ui/HelpTip";
+import { addTwin, PAIRED_IMPL, TWIN_IMPL, twinName, twinOf, withoutTwins } from "./rdownloader";
 
 type Downloader = components["schemas"]["Downloader"];
 type DownloaderKind = components["schemas"]["DownloaderKind"];
@@ -75,9 +77,13 @@ export function Downloaders() {
   const [testResults, setTestResults] = useState<Record<number, ConnectionTestResult>>({});
   const test = useMutation({
     mutationFn: async (id: number) => {
-      const { data, error } = await api.POST("/downloaders/{id}/test", { params: { path: { id } } });
-      if (error) throw error;
-      return { id, result: data! };
+      const run = async (one: number) => ok(api.POST("/downloaders/{id}/test", { params: { path: { id: one } } }));
+      let result = await run(id);
+      const row = downloaders.data?.find((one) => one.id === id);
+      const twin = row && downloaders.data && twinOf(downloaders.data, row);
+      // The pair is one client: the first of its two answers that fails is the answer.
+      if (result.ok && twin) result = await run(twin.id);
+      return { id, result };
     },
     onSuccess: ({ id, result }) => setTestResults((prev) => ({ ...prev, [id]: result })),
   });
@@ -93,7 +99,7 @@ export function Downloaders() {
 
       {downloaders.data && downloaders.data.length > 0 ? (
         <ul className="flex flex-col gap-2">
-          {downloaders.data.map((downloader) => (
+          {withoutTwins(downloaders.data).map((downloader) => (
             <li
               key={downloader.id}
               className="flex flex-col gap-1 rounded-lg border border-border-subtle bg-surface p-3"
@@ -101,10 +107,10 @@ export function Downloaders() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{downloader.name}</span>
                 <span className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">
-                  {kindOf(downloader.impl)?.label ?? downloader.impl}
+                  {twinOf(downloaders.data, downloader) ? t("downloaders.rdownloader") : kindOf(downloader.impl)?.label ?? downloader.impl}
                 </span>
                 <span className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">
-                  {downloader.protocol}
+                  {downloader.protocol}{twinOf(downloaders.data, downloader) && ` ${t("downloaders.plusTorrent")}`}
                 </span>
                 <span className="truncate font-mono text-xs text-ink-muted">{downloader.base_url}</span>
                 <span className="ml-auto flex shrink-0 items-center gap-2 text-xs">
@@ -122,7 +128,7 @@ export function Downloaders() {
                       type="checkbox"
                       checked={downloader.enabled}
                       disabled={setEnabled.isPending}
-                      onChange={(event) => setEnabled.mutate({ downloader, enabled: event.target.checked })}
+                      onChange={(event) => [downloader, twinOf(downloaders.data, downloader)].forEach((one) => one && setEnabled.mutate({ downloader: one, enabled: event.target.checked }))}
                     />
                     {t("downloaders.enabled")}
                   </label>
@@ -137,7 +143,7 @@ export function Downloaders() {
                   <RemoveButton
                     aria-label={t("downloaders.remove", { name: downloader.name })}
                     confirm={{ title: t("downloaders.removeThisDownloadClient"), body: t("downloaders.removesAndItsStoredCredentialsWhich", { name: downloader.name }) }}
-                    onClick={() => remove.mutate(downloader.id)}
+                    onClick={() => [twinOf(downloaders.data, downloader), downloader].forEach((one) => one && remove.mutate(one.id))}
                     disabled={remove.isPending}
                   />
                 </span>
@@ -158,6 +164,7 @@ export function Downloaders() {
               {editing === downloader.id && (
                 <ClientOptionsForm
                   downloader={downloader}
+                  twin={twinOf(downloaders.data, downloader)}
                   kind={kindOf(downloader.impl)}
                   onDone={() => {
                     setEditing(null);
@@ -292,13 +299,15 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
   const kind = kinds.find((one) => one.impl === impl) ?? kinds[0];
   // Unset follows the kind: its label as the name, and whether it keeps what was imported.
   const [name, setName] = useState<string | null>(null);
-  const shownName = name ?? kind?.label ?? "";
+  const paired = kind?.impl === PAIRED_IMPL;
+  const shownName = name ?? (paired ? t("downloaders.rdownloader") : kind?.label ?? "");
   const [baseUrl, setBaseUrl] = useState("");
   const [credentials, setCredentials] = useState("");
   const [username, setUsername] = useState("");
   const secret = kindSecret(kind, username, credentials);
   const [fields, setFields] = useState<FieldValues>({});
   const [category, setCategory] = useState("");
+  const [torrentCategory, setTorrentCategory] = useState("");
   const [removeChoice, setRemoveChoice] = useState<boolean | null>(null);
   const [importForeign, setImportForeign] = useState(false);
   const removeCompleted = removeChoice ?? !kind?.keeps_completed;
@@ -365,13 +374,13 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
         }
         folderId = added.data?.id;
       }
-      const { data, error } = await api.POST("/downloaders", {
-        body: { name: shownName, impl, base_url: address, protocol: kind.protocol, credentials: secret || undefined, enabled: true, options },
-      });
+      const body = { name: shownName, impl, base_url: address, protocol: kind.protocol, credentials: secret || undefined, enabled: true, options };
+      const { data, error } = await api.POST("/downloaders", { body });
       if (error) {
         if (folderId !== undefined) await api.DELETE("/downloadfolders/{id}", { params: { path: { id: folderId } } });
         throw error;
       }
+      if (paired && data) await addTwin(data, body, torrentCategory || category);
       if (searcher && addSearcher && data) {
         const companion = await api.POST("/downloaders/{id}/companion", { params: { path: { id: data.id } } });
         // Said, not thrown: the client is there, and the form kept for another try would add it twice.
@@ -416,8 +425,8 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
         >
           {(["usenet", "torrent", "ddl"] as const).map((protocol) => (
             <optgroup key={protocol} label={PROTOCOL_LABELS[protocol]}>
-              {kinds.filter((one) => one.protocol === protocol).map((one) => (
-                <option key={one.impl} value={one.impl}>{one.label}</option>
+              {kinds.filter((one) => one.protocol === protocol && one.impl !== TWIN_IMPL).map((one) => (
+                <option key={one.impl} value={one.impl}>{one.impl === PAIRED_IMPL ? t("downloaders.rdownloader") : one.label}</option>
               ))}
             </optgroup>
           ))}
@@ -454,6 +463,7 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
         )}
       </div>
       <KindFields kind={kind} values={fields} onChange={setFields} />
+      {paired && <TorrentCategory value={torrentCategory} onChange={setTorrentCategory} />}
       <OptionFields
         categories={kind?.categories ?? false}
         category={category}
@@ -694,9 +704,21 @@ function OptionFields({
   );
 }
 
+/** The category the torrent half of a two-protocol client files under; empty is the one above. */
+function TorrentCategory({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <label className="flex max-w-xs items-center gap-2 text-xs text-ink-muted">
+      {t("downloaders.torrentCategory")}
+      <input className={inputStyle} value={value} autoComplete="off" onChange={(event) => onChange(event.target.value)} />
+      <HelpTip>{t("downloaders.torrentCategoryHelp")}</HelpTip>
+    </label>
+  );
+}
+
 /** An existing client's options, as Lidarr's client dialog edits them. */
-export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Downloader; kind: DownloaderKind | undefined; onDone: () => void }) {
+export function ClientOptionsForm({ downloader, twin, kind, onDone }: { downloader: Downloader; twin?: Downloader; kind: DownloaderKind | undefined; onDone: () => void }) {
   const current = downloader.options ?? {};
+  const [torrentCategory, setTorrentCategory] = useState(twin?.options?.category ?? "");
   const [name, setName] = useState(downloader.name);
   const [baseUrl, setBaseUrl] = useState(downloader.base_url);
   const [category, setCategory] = useState(current.category ?? "");
@@ -742,9 +764,7 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
         });
         if (changed.error) throw changed.error;
       }
-      await ok(api.PATCH("/downloaders/{id}", {
-        params: { path: { id: downloader.id } },
-        body: {
+      const changed = {
           name: name.trim(), impl: downloader.impl, base_url: baseUrl.trim(), protocol: downloader.protocol,
           enabled: downloader.enabled,
           options: {
@@ -757,8 +777,18 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
             stall_cleanup: stall,
             ...fieldOptions(kind, fields),
           },
-        },
-      }));
+        };
+      await ok(api.PATCH("/downloaders/{id}", { params: { path: { id: downloader.id } }, body: changed }));
+      if (twin) {
+        if (newSecret !== "") await ok(api.POST("/downloaders/{id}/credentials", { params: { path: { id: twin.id } }, body: { credentials: newSecret } }));
+        await ok(api.PATCH("/downloaders/{id}", {
+          params: { path: { id: twin.id } },
+          body: {
+            ...changed, impl: twin.impl, protocol: twin.protocol, name: twinName(changed.name),
+            options: { ...twin.options, ...changed.options, category: torrentCategory || category || undefined },
+          },
+        }));
+      }
     },
     onSuccess: onDone,
   });
@@ -777,6 +807,7 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
         )}
       </div>
       <KindFields kind={kind} values={fields} onChange={setFields} />
+      {twin && <TorrentCategory value={torrentCategory} onChange={setTorrentCategory} />}
       <OptionFields
         categories={kind?.categories ?? true}
         category={category}
