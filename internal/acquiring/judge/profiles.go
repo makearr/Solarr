@@ -282,15 +282,15 @@ func evaluateInOrder(profiles []RankedProfile, facts score.Facts, languagePolicy
 	return evaluate(profiles[0].Rules)
 }
 
-// WithRevision appends Sonarr's revision after the quality tiers when the library prefers propers: a proper or
-// repack beats the same quality, never a better one, and before any additive score.
-func WithRevision(decision model.Decision, proper, prefer bool) model.Decision {
+// WithRevision appends Sonarr's revision after the quality tiers when the library prefers propers: a higher revision
+// beats the same quality, never a better one, and before any additive score.
+func WithRevision(decision model.Decision, revision int, prefer bool) model.Decision {
 	if !prefer {
 		return decision
 	}
 	tier := model.TierValue{Dimension: "revision", Rank: 1, Label: "original"}
-	if proper {
-		tier.Rank, tier.Label = 0, "proper or repack"
+	if revision > 1 {
+		tier.Rank, tier.Label = 2-revision, "proper or repack"
 	}
 	decision.Quality.Tiers = append(decision.Quality.Tiers, tier)
 	return decision

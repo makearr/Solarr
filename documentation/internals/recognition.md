@@ -36,6 +36,18 @@ A search runs it only when nothing it found is accepted (`judge.Pipeline.Fallbac
 Films and series use `Fuzzy` (typos included); music, books, audiobooks and comics only `match.WrittenAs` (the same
 key, no typo), which needs no knowledge of the other works. Adult scenes have no second reading. A release it takes carries a `fuzzy-match` score component saying why, and ranks behind an exact one of its quality.
 
+## How a release was named
+
+`internal/identify/releasename` reads what every media type shares, and the parsers keep their own title and numbering.
+
+| Part | Read as |
+|---|---|
+| Convention | `fansub` (leading `[Group]` with a checksum, episode or quality tag), `disc` (remux, BDMV, full disc), `music_scene` (`Artist-Title-SOURCE-year-group`), `web` (WEB-DL, WEBRip), `scene` (dots, a video word, `-GROUP`), `p2p` (the other video names) |
+| Group | The parser's own reading; learned numbering is kept under `GroupKey`, so `Some-Subs` and `SomeSubs` are one group |
+| Revision | PROPER, REPACK, RERIP, REAL and a version number; `Number()` is what upgrades compare. A lone `V2` in a music name is an encoder preset |
+| Episodes | First and last of a name that holds several |
+| Edition, cut | Read only after the year or the quality words, so a title's own words stay the title's |
+
 ## Words and numbers that tell releases apart
 
 Similarity alone takes a sibling for the wanted record, so these are refused whatever the score:

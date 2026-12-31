@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/makearr/Solarr/internal/identify/releasename"
 )
 
 // The ADR-18 port of Lidarr's parser vocabulary and cascades; RE2 rewrites and deviations: documentation/internals/music-identification.md#release-name-parser.
@@ -52,7 +54,7 @@ var (
 	fileExtensionRe = regexp.MustCompile(`(?i)\.[a-z0-9]{2,4}$`)
 
 	// cleanReleaseGroupSuffixRe strips known junk suffixes before group extraction; the leading-artist alternative is not carried (documentation/internals/music-identification.md#release-name-parser).
-	cleanReleaseGroupSuffixRe = regexp.MustCompile(`(?i)(?:-(?:RP|1|NZBGeek|Obfuscated|Scrambled|sample|Pre|postbot|xpost|Rakuv[a-z0-9]*|WhiteRev|BUYMORE|AsRequested|AlternativeToRequested|GEROV|Z0iDS3N|Chamele0n|4P|4Planet|AlteZachen|RePACKPOST))+$`)
+	cleanReleaseGroupSuffixRe = regexp.MustCompile(`(?i)` + releasename.JunkSuffixes)
 
 	// exceptionReleaseGroupExactRe has no lookaround in the original -- ported
 	// directly. A short manual allow-list of groups whose own name would
@@ -252,56 +254,10 @@ func normalizeSixDigitAirDate(s string) string {
 
 func isDigit(b byte) bool { return b >= '0' && b <= '9' }
 
-// Quality-modifier vocabulary; versionRe's lookbehind becomes a digit-before-v match that checks the three preceding bytes so "MP3" is not a version.
-var (
-	properRe         = regexp.MustCompile(`(?i)\b(proper)\b`)
-	repackRe         = regexp.MustCompile(`(?i)\b(repack\d?|rerip\d?)\b`)
-	realRe           = regexp.MustCompile(`\b(REAL)\b`)
-	versionDigitVRe  = regexp.MustCompile(`(?i)\dv(\d)[-._ ]`)
-	versionBracketRe = regexp.MustCompile(`(?i)\[v(\d)\]`)
-	versionRepackRe  = regexp.MustCompile(`(?i)repack(\d)`)
-	versionReripRe   = regexp.MustCompile(`(?i)rerip(\d)`)
-)
-
-// parseVersion ports VersionRegex's four alternatives in priority order,
-// applying the MP3-exclusion filter only to the first (digit-before-"v") form,
-// the only one the lookbehind guarded.
-func parseVersion(lower string) (int, bool) {
-	if m := versionDigitVRe.FindAllStringSubmatchIndex(lower, -1); m != nil {
-		for _, idx := range m {
-			digitPos := idx[0]
-			if digitPos >= 3 && lower[digitPos-3:digitPos] == "mp3" {
-				continue
-			}
-			v, _ := strconv.Atoi(lower[idx[2]:idx[3]])
-			return v, true
-		}
-	}
-	if m := versionBracketRe.FindStringSubmatch(lower); m != nil {
-		v, _ := strconv.Atoi(m[1])
-		return v, true
-	}
-	if m := versionRepackRe.FindStringSubmatch(lower); m != nil {
-		v, _ := strconv.Atoi(m[1])
-		return v, true
-	}
-	if m := versionReripRe.FindStringSubmatch(lower); m != nil {
-		v, _ := strconv.Atoi(m[1])
-		return v, true
-	}
-	return 0, false
-}
-
-// isProperRepack folds the three revision signals into the one flag model.Attributes keeps (a corrected re-release).
+// isProperRepack folds the revision signals into the one flag model.Attributes keeps (a corrected re-release).
 func isProperRepack(name string) bool {
-	lower := strings.ToLower(name)
-	if properRe.MatchString(lower) || repackRe.MatchString(lower) {
-		return true
-	}
-	if _, ok := parseVersion(lower); ok {
-		return true
-	}
-	return realRe.MatchString(name)
+	revision := releasename.ReadRevision(name, releasename.AudioTokens)
+	return revision.Proper || revision.Repack || revision.Rerip || revision.Real > 0 || revision.Version > 0
 }
 
 // barcodeRe discards a bare EAN/UPC run from the title; the value is not stored (EnrichJob sets it once a release is matched).

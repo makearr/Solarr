@@ -23,6 +23,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parse"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/identify/score"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
@@ -392,7 +393,7 @@ func (j yardstick) judged(raws []indexer.RawItem, conn IndexerConn) []judge.Find
 			continue
 		}
 		facts := factsFromRelease(parse.Parse(finds[index].Raw.Title), finds[index].Raw, conn.Impl)
-		challenger := judge.NewChallenger(j.rules, j.languagePolicy, j.preferPropers, facts, facts.File.ProperRepack)
+		challenger := judge.NewChallenger(j.rules, j.languagePolicy, j.preferPropers, facts, facts.File.RevisionNumber())
 		if !challenger.Beats(*j.incumbent, j.incumbentFile) {
 			decision.Outcome = model.OutcomeReject
 			decision.Rejections = append(decision.Rejections, model.Rejection{
@@ -512,7 +513,7 @@ func readRawItems(
 		}
 
 		facts := factsFromRelease(parsed, raw, conn.Impl)
-		decision := judge.WithRevision(judge.EvaluateInOrder(rules, facts, languagePolicy), facts.File.ProperRepack, preferPropers)
+		decision := judge.WithRevision(judge.EvaluateInOrder(rules, facts, languagePolicy), facts.File.RevisionNumber(), preferPropers)
 		accepted = append(accepted, judge.Find{
 			Conn: conn, Raw: raw, ParseConfidence: parsed.Confidence, Distance: distance.Total, Decision: decision,
 		})
@@ -697,6 +698,7 @@ func factsFromRelease(parsed parse.Result, raw indexer.RawItem, impl string) sco
 			AudioCodec: parsed.Attributes.Format, Lossless: parsed.Attributes.Lossless,
 			Source: parsed.Attributes.Source, ReleaseGroup: parsed.Attributes.ReleaseGroup,
 			ProperRepack: parsed.Attributes.ProperRepack,
+			Revision:     releasename.ReadRevision(raw.Title, releasename.AudioTokens).Number(),
 		},
 	}
 	if parsed.Attributes.BitrateKbps > 0 {

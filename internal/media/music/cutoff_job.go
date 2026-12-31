@@ -304,7 +304,7 @@ func measuredFacts(file library.MeasuredFile) score.Facts {
 			AudioCodec: file.AudioCodec, Extension: file.Extension, Lossless: file.Lossless,
 			AudioBitrate: file.BitrateKbps * 1000, OverallBitrate: file.BitrateKbps * 1000,
 			AudioLanguages: file.AudioLanguages, LyricsLanguages: file.LyricsLanguages,
-			Source: file.ReleaseSource, ReleaseGroup: file.ReleaseGroup, ProperRepack: file.Revision > 1, ReleaseKnown: file.Revision > 0,
+			Source: file.ReleaseSource, ReleaseGroup: file.ReleaseGroup, ProperRepack: file.Revision > 1, Revision: int(file.Revision), ReleaseKnown: file.Revision > 0,
 		},
 	}
 	// A fake lossless file is ranked as what it was made from, so it never meets a lossless cutoff.

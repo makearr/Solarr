@@ -825,7 +825,7 @@ func (w wanted) release(info parsetv.Info, raw indexer.RawItem, conn judge.Conn,
 	held := releaseEpisodes(info, len(numbers), w.packSize(info))
 	releasefacts.EstimateBitrate(&facts, raw.SizeBytes, held, w.runtimeMs)
 	release := works.Release{
-		Facts: facts, ReleaseGroup: info.ReleaseGroup, Revised: info.Claims.Version > 1, Parts: numbers, Held: held,
+		Facts: facts, ReleaseGroup: info.ReleaseGroup, Revision: info.Claims.Version, Parts: numbers, Held: held,
 		Share: float64(len(numbers)) / float64(len(w.missing)),
 	}
 	// Named after the other series, the release is numbered by it alone and this one's orderings have no say.

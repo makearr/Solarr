@@ -85,7 +85,7 @@ func TestWithRevision_APreferredProperBreaksOnlyASameQualityTie(t *testing.T) {
 		facts := score.Facts{File: score.FileFacts{
 			AudioCodec: "mp3", AudioBitrate: kbps * 1000, OverallBitrate: kbps * 1000, ProperRepack: proper,
 		}}
-		return judge.WithRevision(judge.EvaluateInOrder(profiles, facts, nil), proper, prefer).Quality
+		return judge.WithRevision(judge.EvaluateInOrder(profiles, facts, nil), facts.File.RevisionNumber(), prefer).Quality
 	}
 
 	for _, tc := range []struct {

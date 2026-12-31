@@ -15,6 +15,14 @@ const CLAIM_LABELS: Record<string, () => string> = {
   source: () => t("release.claim.source"), resolution: () => t("release.claim.resolution"), remux: () => t("release.claim.remux"),
   video_codec: () => t("release.claim.video_codec"), hdr: () => t("release.claim.hdr"), audio_codec: () => t("release.claim.audio_codec"),
   channels: () => t("release.claim.channels"), service: () => t("release.claim.service"), languages: () => t("release.claim.languages"),
+  convention: () => t("release.claim.convention"), group: () => t("release.claim.group"), revision: () => t("release.claim.revision"),
+  episodes: () => t("release.claim.episodes"), edition: () => t("release.claim.edition"), cut: () => t("release.claim.cut"),
+};
+
+/** The naming habits a release can follow. */
+const CONVENTION_NAMES: Record<string, () => string> = {
+  scene: () => t("release.convention.scene"), p2p: () => t("release.convention.p2p"), fansub: () => t("release.convention.fansub"),
+  disc: () => t("release.convention.disc"), music_scene: () => t("release.convention.music_scene"), web: () => t("release.convention.web"),
 };
 
 type CandidateDecision = components["schemas"]["CandidateDecision"];
@@ -128,7 +136,7 @@ export function CandidateList({
               <span className="text-ink-muted">{t("release.recognised")}</span>
               {(decision.recognised ?? []).map((claim) => (
                 <span key={claim.key} className="rounded-full border border-border-subtle px-1.5 py-px" title={CLAIM_LABELS[claim.key]?.()}>
-                  {claim.value}
+                  {claim.key === "convention" ? (CONVENTION_NAMES[claim.value]?.() ?? claim.value) : claim.value}
                 </span>
               ))}
             </div>

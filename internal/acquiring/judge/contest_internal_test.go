@@ -35,7 +35,7 @@ func TestContest_RanksAsTheSearchDid(t *testing.T) {
 		if got := contest.Beats(test.arrived, test.incumbent); got != test.want {
 			t.Errorf("%s: beats = %v, want %v", name, got, test.want)
 		}
-		challenger := NewChallenger(rules, nil, test.preferPropers, test.arrived, test.arrived.File.ProperRepack)
+		challenger := NewChallenger(rules, nil, test.preferPropers, test.arrived, test.arrived.File.RevisionNumber())
 		if got := challenger.Beats(EvaluateInOrder(rules, test.incumbent, nil), test.incumbent.File); got != test.want {
 			t.Errorf("%s: the search says %v, want %v", name, got, test.want)
 		}

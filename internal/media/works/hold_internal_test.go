@@ -47,8 +47,8 @@ func TestRequireUpgrade_HoldsOnlyWhatMerelyReplaces(t *testing.T) {
 			ownedFiles: map[int]score.FileFacts{part: file},
 		}
 		facts := score.Facts{File: score.FileFacts{Source: test.source, ProperRepack: test.revised}}
-		decision := judge.WithRevision(judge.EvaluateInOrder(rules, facts, nil), test.revised, true)
-		yard.requireUpgrade(&decision, Release{Facts: facts, Revised: test.revised, Parts: test.parts})
+		decision := judge.WithRevision(judge.EvaluateInOrder(rules, facts, nil), revisionOf(test.revised), true)
+		yard.requireUpgrade(&decision, Release{Facts: facts, Revision: revisionOf(test.revised), Parts: test.parts})
 		got := ""
 		for _, rejection := range decision.Rejections {
 			got = rejection.Field
@@ -57,4 +57,11 @@ func TestRequireUpgrade_HoldsOnlyWhatMerelyReplaces(t *testing.T) {
 			t.Errorf("%s: rejected for %q, want %q (%+v)", name, got, test.held, decision.Rejections)
 		}
 	}
+}
+
+func revisionOf(revised bool) int {
+	if revised {
+		return 2
+	}
+	return 1
 }

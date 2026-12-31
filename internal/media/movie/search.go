@@ -140,7 +140,7 @@ func (movieSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Tim
 func (w wanted) release(info parsemovie.Info, raw indexer.RawItem, conn judge.Conn) works.Release {
 	facts := releasefacts.FromRelease(info.Claims, info.ReleaseGroup, raw, conn.Impl)
 	releasefacts.EstimateBitrate(&facts, raw.SizeBytes, 1, w.runtimeMs)
-	return works.Release{Facts: facts, ReleaseGroup: info.ReleaseGroup, Revised: info.Claims.Version > 1}
+	return works.Release{Facts: facts, ReleaseGroup: info.ReleaseGroup, Revision: info.Claims.Version}
 }
 
 // another says a title is how the library names a different film.

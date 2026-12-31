@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 )
 
 // Info is what a movie release or file name says about itself: identity separate from the technical Claims (ADR-18).
@@ -52,27 +53,6 @@ var (
 	extensions   = map[string]bool{
 		".mkv": true, ".mp4": true, ".avi": true, ".m4v": true, ".mov": true, ".wmv": true, ".ts": true, ".m2ts": true,
 		".iso": true, ".mpg": true, ".mpeg": true, ".webm": true, ".flv": true, ".vob": true, ".nzb": true,
-	}
-	// editions are the words people give a cut, matched whole, longest first, and the name each gets.
-	editions = []struct {
-		re   *regexp.Regexp
-		name string
-	}{
-		{regexp.MustCompile(`(?i)\bdirector'?s?[ ._-]?cut\b`), "Director's Cut"},
-		{regexp.MustCompile(`(?i)\bfinal[ ._-]?cut\b`), "Final Cut"},
-		{regexp.MustCompile(`(?i)\bextended(?:[ ._-]?(?:cut|edition|version))?\b`), "Extended"},
-		{regexp.MustCompile(`(?i)\btheatrical(?:[ ._-]?(?:cut|edition|version))?\b`), "Theatrical"},
-		{regexp.MustCompile(`(?i)\bunrated(?:[ ._-]?(?:cut|edition|version))?\b`), "Unrated"},
-		{regexp.MustCompile(`(?i)\buncut\b`), "Uncut"},
-		{regexp.MustCompile(`(?i)\bultimate(?:[ ._-]?(?:cut|edition))?\b`), "Ultimate"},
-		{regexp.MustCompile(`(?i)\bspecial[ ._-]?edition\b`), "Special Edition"},
-		{regexp.MustCompile(`(?i)\bcollector'?s?[ ._-]?edition\b`), "Collector's Edition"},
-		{regexp.MustCompile(`(?i)\banniversary[ ._-]?edition\b`), "Anniversary Edition"},
-		{regexp.MustCompile(`(?i)\bremastered\b`), "Remastered"},
-		{regexp.MustCompile(`(?i)\bcriterion(?:[ ._-]?collection)?\b`), "Criterion"},
-		{regexp.MustCompile(`(?i)\bimax\b`), "IMAX"},
-		{regexp.MustCompile(`(?i)\bopen[ ._-]?matte\b`), "Open Matte"},
-		{regexp.MustCompile(`(?i)\b3d\b`), "3D"},
 	}
 )
 
@@ -263,10 +243,13 @@ func readEdition(info *Info, work string, thisYear int) string {
 	if title, year := splitTitle(work, thisYear); year != 0 {
 		titleEnd = strings.Index(work, title) + len(title)
 	}
-	for _, edition := range editions {
-		for _, loc := range edition.re.FindAllStringIndex(work, -1) {
+	for _, edition := range releasename.Words {
+		if edition.Name == "Deluxe" {
+			continue
+		}
+		for _, loc := range edition.Match.FindAllStringIndex(work, -1) {
 			if loc[0] >= titleEnd && (cut < 0 || loc[0] <= cut+1 || cut == 0) {
-				info.Edition = edition.name
+				info.Edition = edition.Name
 				return work
 			}
 		}
@@ -386,4 +369,19 @@ func trimAll(parts []string) []string {
 		}
 	}
 	return out
+}
+
+// Release is how the name was released.
+func (info Info) Release() releasename.Release {
+	release := releasename.Read(info.ReleaseTitle, info.ReleaseGroup)
+	release.Edition, release.Cut = "", ""
+	for _, word := range releasename.Words {
+		if word.Name == info.Edition && !word.Cut {
+			release.Edition = info.Edition
+		}
+	}
+	if release.Edition == "" {
+		release.Cut = info.Edition
+	}
+	return release
 }

@@ -53,9 +53,13 @@ func TestEvaluateInOrderPrefersWhatTheFirstProfileWants(t *testing.T) {
 
 func TestRevisionBreaksTiesOnlyAfterQuality(t *testing.T) {
 	ranked := profiles(t, webProfile)
-	original := judge.WithRevision(judge.EvaluateInOrder(ranked, facts("1080p", "webdl"), nil), false, true)
-	proper := judge.WithRevision(judge.EvaluateInOrder(ranked, facts("1080p", "webdl"), nil), true, true)
-	worseButProper := judge.WithRevision(judge.EvaluateInOrder(ranked, facts("720p", "webdl"), nil), true, true)
+	original := judge.WithRevision(judge.EvaluateInOrder(ranked, facts("1080p", "webdl"), nil), 1, true)
+	proper := judge.WithRevision(judge.EvaluateInOrder(ranked, facts("1080p", "webdl"), nil), 2, true)
+	worseButProper := judge.WithRevision(judge.EvaluateInOrder(ranked, facts("720p", "webdl"), nil), 2, true)
+	third := judge.WithRevision(judge.EvaluateInOrder(ranked, facts("1080p", "webdl"), nil), 3, true)
+	if !judge.StrictlyBetter(third, proper) || judge.StrictlyBetter(proper, third) {
+		t.Error("a later revision beats an earlier one")
+	}
 	if !judge.StrictlyBetter(proper, original) {
 		t.Error("a proper beats the same quality")
 	}

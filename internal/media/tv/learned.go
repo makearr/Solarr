@@ -2,7 +2,6 @@ package tv
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -17,7 +16,7 @@ func numberingKey(info parsetv.Info) string {
 	if series == "" {
 		return ""
 	}
-	return series + " @" + strings.ToLower(info.ReleaseGroup)
+	return series + " @" + info.Release().GroupKey()
 }
 
 // NumberingRule is what placing this file on an episode teaches about its group, ok only where the name says otherwise.

@@ -1,10 +1,11 @@
 package parsetv
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/dlclark/regexp2"
+
+	"github.com/makearr/Solarr/internal/identify/releasename"
 )
 
 // Claims is the technical half of a release name: claims, never facts (ADR-39). A dimension the name does not state stays zero.
@@ -43,10 +44,6 @@ var (
 	sourceNames     = []string{"bluray", "webdl", "webrip", "hdtv", "bdrip", "brrip", "dvd", "dsr", "pdtv", "sdtv", "tvrip"}
 	rawHDRe         = compile(`\b(?<rawhd>RawHD|Raw[-_. ]HD)\b`, regexp2.IgnoreCase)
 	mpeg2Re         = compile(`\b(?<mpeg2>MPEG[-_. ]?2)\b`, 0)
-	properRe        = compile(`\b(?<proper>proper)\b`, regexp2.IgnoreCase)
-	repackRe        = compile(`\b(?<repack>repack\d?|rerip\d?)\b`, regexp2.IgnoreCase)
-	versionRe       = compile(`\d[-._ ]?v(?<version>\d)[-._ ]|\[v(?<version>\d)\]|repack(?<version>\d)|rerip(?<version>\d)|(?:480|576|720|1080|2160)p[._ ]v(?<version>\d)`, regexp2.IgnoreCase)
-	realRe          = compile(`\b(?<real>REAL)\b`, 0)
 	resolutionRe    = compile(`\b(?:(?<R360p>360p)|(?<R480p>480p|480i|640x480|848x480)|(?<R540p>540p)|(?<R576p>576p|576i)|(?<R720p>720p|1280x720|960p)|(?<R1080p>1080p|1920x1080|1440p|FHD|1080i|4kto1080p)|(?<R2160p>2160p|3840x2160|4k[-_. ](?:UHD|HEVC|BD|H265)|(?:UHD|HEVC|BD|H265)[-_. ]4k))\b`, regexp2.IgnoreCase)
 	altResolutionRe = compile(`\b(?<R2160p>UHD)\b|(?<R2160p>\[4K\])`, regexp2.IgnoreCase)
 	resolutionNames = []struct {
@@ -77,7 +74,8 @@ func ParseClaims(name string) Claims {
 	normalized := strings.TrimSpace(strings.ReplaceAll(name, "_", " "))
 	claims := Claims{Version: 1}
 	claims.Multi = isMatch(multiRe, normalized)
-	parseRevision(&claims, name, normalized)
+	revision := releasename.ReadRevision(name, releasename.VideoTokens)
+	claims.Version, claims.Real = revision.Number(), revision.Real
 
 	if isMatch(rawHDRe, normalized) {
 		claims.Source = "rawhd"
@@ -173,23 +171,6 @@ func impliedResolution(source, normalized string) int {
 		}
 	}
 	return 0
-}
-
-func parseRevision(claims *Claims, name, normalized string) {
-	version := 0
-	if m := firstMatch(versionRe, normalized); m != nil {
-		value, _ := groupValue(m, "version")
-		version, _ = strconv.Atoi(value)
-		claims.Version = version
-	}
-	if isMatch(properRe, normalized) || isMatch(repackRe, normalized) {
-		if version > 0 {
-			claims.Version = version + 1
-		} else {
-			claims.Version = 2
-		}
-	}
-	claims.Real = len(allMatches(realRe, name))
 }
 
 func finishClaims(claims Claims, normalized string) Claims {

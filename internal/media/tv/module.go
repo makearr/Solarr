@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/screen"
 	"github.com/makearr/Solarr/internal/media/works"
@@ -241,7 +243,12 @@ var scanMonitoring = media.ScanMonitor{Setting: media.ScanMonitorParts, Text: "s
 
 // RecogniseRelease implements media.RecognisingReleases.
 func (Module) RecogniseRelease(title string) []media.ReleaseClaim {
-	return works.RecogniseVideoRelease(title)
+	release := releasename.Read(title, parsetv.ParseReleaseGroup(title))
+	// No clock is needed: only the numbering is read, and no air date.
+	if info, ok := parsetv.Parse(title, time.Time{}); ok {
+		release = info.Release()
+	}
+	return works.RecogniseVideoRelease(title, release)
 }
 
 // PlacementKey implements media.AffinityKeyer.

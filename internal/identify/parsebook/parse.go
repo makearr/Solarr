@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/makearr/Solarr/internal/identify/edition"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
 )
 
@@ -53,7 +54,6 @@ var (
 	// bracketedASIN is an older book's ASIN, which is its ISBN-10, named in brackets as an audiobook folder does.
 	bracketedASIN    = regexp.MustCompile(`\[([0-9]{9}[0-9X])\]`)
 	bracketPattern   = regexp.MustCompile(`[\[(\{][^\])\}]*[\])\}]`)
-	versionPattern   = regexp.MustCompile(`(?i)\b(?:proper|repack|rerip)\b|\bv([2-9])\b`)
 	groupPattern     = regexp.MustCompile(`-([A-Za-z0-9]{2,15})$`)
 	numberingPattern = regexp.MustCompile(`(?i)^(?:(?:book|vol(?:ume)?|part|no)\.?\s*)?[0-9]{1,3}(?:\.[0-9])?\s*(?:[-.:)]\s*|\s+)`)
 	trailingNumber   = regexp.MustCompile(`\s[0-9]{1,3}$`)
@@ -126,11 +126,12 @@ func (info *Info) read(name string) {
 	info.Unabridged = strings.Contains(lowered, "unabridged")
 	info.Abridged = !info.Unabridged && strings.Contains(lowered, "abridged")
 	info.Retail = strings.Contains(lowered, "retail")
-	if found := versionPattern.FindStringSubmatch(name); found != nil {
+	revision := releasename.ReadRevision(name, releasename.PrintTokens)
+	switch {
+	case revision.Version > 0:
+		info.Version = revision.Version
+	case revision.Proper || revision.Repack || revision.Rerip:
 		info.Version = 2
-		if found[1] != "" {
-			info.Version, _ = strconv.Atoi(found[1])
-		}
 	}
 }
 

@@ -62,7 +62,7 @@ func TestRequireUpgrade_ComparesWhatTheGrabRecorded(t *testing.T) {
 		want    model.Outcome
 	}{
 		"a better source beats the recorded one":    {true, Release{Facts: score.Facts{File: score.FileFacts{Source: "bluray"}}}, model.OutcomeAccept},
-		"a repack beats the recorded original":      {true, Release{Facts: score.Facts{File: score.FileFacts{Source: "webdl"}}, Revised: true}, model.OutcomeAccept},
+		"a repack beats the recorded original":      {true, Release{Facts: score.Facts{File: score.FileFacts{Source: "webdl"}}, Revision: 2}, model.OutcomeAccept},
 		"the same release again is a tie":           {true, Release{Facts: score.Facts{File: score.FileFacts{Source: "webdl"}}}, model.OutcomeReject},
 		"a scanned file is not beaten by its claim": {false, Release{Facts: score.Facts{File: score.FileFacts{Source: "bluray"}}}, model.OutcomeReject},
 	} {

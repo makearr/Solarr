@@ -8,7 +8,9 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/parse"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/moving/naming"
 	"github.com/makearr/Solarr/internal/moving/renamejob"
 	"github.com/makearr/Solarr/internal/scanning/scan"
@@ -157,7 +159,7 @@ func (Module) RecogniseRelease(title string) []media.ReleaseClaim {
 		add("sample_rate", strconv.FormatFloat(float64(attributes.SampleRate)/1000, 'f', -1, 64)+" kHz")
 	}
 	add("source", attributes.Source)
-	return out
+	return append(out, works.RecogniseReleased(releasename.ReadAudio(title, attributes.ReleaseGroup))...)
 }
 
 // FiltersReleases implements media.ReleaseFiltering: the music search applies an album's release filters.

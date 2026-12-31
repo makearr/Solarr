@@ -132,7 +132,7 @@ func (b bookSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Ti
 	if !w.isTheBook(raw.Title) || !b.search.Format.Claims(info) {
 		return works.Release{}, false
 	}
-	return works.Release{Facts: ReleaseFacts(b.search.Format, info, raw, conn.Impl), ReleaseGroup: info.ReleaseGroup, Revised: info.Version > 1}, true
+	return works.Release{Facts: ReleaseFacts(b.search.Format, info, raw, conn.Impl), ReleaseGroup: info.ReleaseGroup, Revision: info.Version}, true
 }
 
 // ReadFuzzy implements works.FuzzySpec: the book under a title written differently, still by one of its authors.
@@ -142,7 +142,7 @@ func (b bookSpec) ReadFuzzy(w wanted, raw indexer.RawItem, conn judge.Conn, _ ti
 	if !ok || !b.search.Format.Claims(info) || !w.byItsAuthor(raw.Title) {
 		return works.Release{}, "", false
 	}
-	release := works.Release{Facts: ReleaseFacts(b.search.Format, info, raw, conn.Impl), ReleaseGroup: info.ReleaseGroup, Revised: info.Version > 1}
+	release := works.Release{Facts: ReleaseFacts(b.search.Format, info, raw, conn.Impl), ReleaseGroup: info.ReleaseGroup, Revision: info.Version}
 	return release, "same words written differently: " + name, true
 }
 
@@ -174,7 +174,7 @@ var audioCodecOf = map[string]string{"m4b": "aac", "m4a": "aac", "aac": "aac", "
 func ReleaseFacts(format Format, info parsebook.Info, raw indexer.RawItem, impl string) score.Facts {
 	facts := score.Facts{
 		Release: score.ReleaseFacts{Title: raw.Title, ReleaseGroup: info.ReleaseGroup, Seeders: raw.Seeders, Leechers: raw.Peers, Protocol: judge.ProtocolFor(impl), DownloadVolumeFactor: raw.DownloadVolumeFactor, PeerBytesPerSec: raw.PeerBytesPerSec},
-		File:    score.FileFacts{ReleaseGroup: info.ReleaseGroup, ProperRepack: info.Version > 1},
+		File:    score.FileFacts{ReleaseGroup: info.ReleaseGroup, ProperRepack: info.Version > 1, Revision: info.Version},
 	}
 	for _, claimed := range info.Formats {
 		if slices.Contains(format.Extensions, claimed) {

@@ -155,7 +155,7 @@ func (videoSpec) Read(w videoWanted, raw indexer.RawItem, conn judge.Conn, _ tim
 		return works.Release{}, false
 	}
 	facts := releasefacts.FromRelease(info.Claims, info.ReleaseGroup, raw, conn.Impl)
-	return works.Release{Facts: facts, ReleaseGroup: info.ReleaseGroup, Revised: info.Claims.Version > 1}, true
+	return works.Release{Facts: facts, ReleaseGroup: info.ReleaseGroup, Revision: info.Claims.Version}, true
 }
 
 // wordsOf is the lower-case letters and digits of a name, split into words.

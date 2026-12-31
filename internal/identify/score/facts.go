@@ -44,6 +44,8 @@ type FileFacts struct {
 	EditionTokens   []string
 	ReleaseGroup    string
 	ProperRepack    bool
+	// Revision counts the corrected releases: 2 for a PROPER, 3 for a v3; 0 where only ProperRepack is known.
+	Revision int
 	// AddedAt is when an owned file arrived, Unix seconds; 0 for a release and where it is not read.
 	AddedAt int64
 	// ReleaseKnown says Source, ReleaseGroup and ProperRepack are what was recorded when the file was grabbed, not a guess.
@@ -175,4 +177,12 @@ func containsFold(list []string, target string) bool {
 		}
 	}
 	return false
+}
+
+// RevisionNumber is 1 for a first release, more for a corrected one.
+func (file FileFacts) RevisionNumber() int {
+	if file.ProperRepack {
+		return max(file.Revision, 2)
+	}
+	return max(file.Revision, 1)
 }

@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/moving/naming"
@@ -131,7 +133,7 @@ func fileSettings() []media.FileSetting {
 
 // RecogniseRelease implements media.RecognisingReleases.
 func (Module) RecogniseRelease(title string) []media.ReleaseClaim {
-	return works.RecogniseVideoRelease(title)
+	return works.RecogniseVideoRelease(title, releasename.Read(title, parsetv.ParseReleaseGroup(title)))
 }
 
 // PlacementKey implements media.AffinityKeyer.

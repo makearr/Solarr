@@ -138,7 +138,7 @@ func (sceneSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Tim
 	claims := parsetv.ParseClaims(raw.Title)
 	facts := releasefacts.FromRelease(claims, info.Group, raw, conn.Impl)
 	releasefacts.EstimateBitrate(&facts, raw.SizeBytes, 1, w.runtimeMs)
-	return works.Release{Facts: facts, ReleaseGroup: info.Group, Revised: claims.Version > 1}, true
+	return works.Release{Facts: facts, ReleaseGroup: info.Group, Revision: claims.Version}, true
 }
 
 // isTheScene says a release name is this scene's. A dated release is the scene on its day when its studio matches (the

@@ -39,8 +39,8 @@ func ContestFor(ctx context.Context, desired library.Desired, snapshot *settings
 // decide judges both files; a revision counts only against a file whose own release is on record.
 func (c Contest) decide(arrived, incumbent score.Facts) (arrivedDecision, incumbentDecision model.Decision) {
 	prefer := c.preferPropers && incumbent.File.ReleaseKnown
-	return WithRevision(EvaluateInOrder(c.rules, arrived, c.language), arrived.File.ProperRepack, prefer),
-		WithRevision(EvaluateInOrder(c.rules, incumbent, c.language), incumbent.File.ProperRepack, prefer)
+	return WithRevision(EvaluateInOrder(c.rules, arrived, c.language), arrived.File.RevisionNumber(), prefer),
+		WithRevision(EvaluateInOrder(c.rules, incumbent, c.language), incumbent.File.RevisionNumber(), prefer)
 }
 
 // Beats says the arrived file strictly wins; a tie keeps the incumbent (ADR-40).
@@ -63,27 +63,28 @@ func (c Contest) Settled(itemID, arrivedID, incumbentID int64, arrived, incumben
 type Challenger struct {
 	rules                   []RankedProfile
 	likeForLike, asRecorded model.Decision
-	revised, preferPropers  bool
+	revision                int
+	preferPropers           bool
 }
 
 // NewChallenger judges a release for UpgradeBeats against any number of owned files.
-func NewChallenger(rules []RankedProfile, language *score.LanguagePolicy, preferPropers bool, release score.Facts, revised bool) Challenger {
+func NewChallenger(rules []RankedProfile, language *score.LanguagePolicy, preferPropers bool, release score.Facts, revision int) Challenger {
 	blanked := release
-	blanked.File.Source, blanked.File.ReleaseGroup, blanked.File.ProperRepack = "", "", false
+	blanked.File.Source, blanked.File.ReleaseGroup, blanked.File.ProperRepack, blanked.File.Revision = "", "", false, 0
 	// A file has a release name and group, never seeders or a protocol, so neither side scores by those here.
 	named := release
 	named.Release = score.ReleaseFacts{Title: release.Release.Title, ReleaseGroup: release.Release.ReleaseGroup}
 	return Challenger{
 		rules: rules, likeForLike: EvaluateInOrder(rules, blanked, language), asRecorded: EvaluateInOrder(rules, named, language),
-		revised: revised, preferPropers: preferPropers,
+		revision: revision, preferPropers: preferPropers,
 	}
 }
 
 // Mends says the release is a proper of what is owned: it wins by being one and by nothing else.
 func (c Challenger) Mends(owned model.Decision, ownedFile score.FileFacts) bool {
 	plain := c
-	plain.revised = false
-	return c.revised && c.preferPropers && c.Beats(owned, ownedFile) && !plain.Beats(owned, ownedFile)
+	plain.revision = 1
+	return c.revision > 1 && c.preferPropers && c.Beats(owned, ownedFile) && !plain.Beats(owned, ownedFile)
 }
 
 // Beats says the release strictly wins over an owned file and its decision.
@@ -94,7 +95,7 @@ func (c Challenger) Beats(owned model.Decision, ownedFile score.FileFacts) bool 
 		if c.preferPropers {
 			// Clipped, so the appended tier lands in a copy and never in an array another comparison shares.
 			candidate.Quality.Tiers, owned.Quality.Tiers = slices.Clip(candidate.Quality.Tiers), slices.Clip(owned.Quality.Tiers)
-			candidate, owned = WithRevision(candidate, c.revised, true), WithRevision(owned, ownedFile.ProperRepack, true)
+			candidate, owned = WithRevision(candidate, c.revision, true), WithRevision(owned, ownedFile.RevisionNumber(), true)
 		}
 	}
 	return UpgradeBeats(c.rules, candidate, owned, ownedFile, MinScoreGain(c.rules, ownedFile))

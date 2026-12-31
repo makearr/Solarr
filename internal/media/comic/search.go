@@ -232,7 +232,7 @@ func (w wanted) read(claim parsecomic.Claim, raw indexer.RawItem, conn judge.Con
 	}
 	return works.Release{
 		Plausible: func(decision *model.Decision) { requirePlausibleArchiveSize(decision, raw.SizeBytes, len(held), pack) },
-		Facts:     ReleaseFacts(claim, raw, conn.Impl), ReleaseGroup: claim.Group, Revised: claim.Edition == "repack" || claim.Edition == "proper" || claim.Edition == "fixed",
+		Facts:     ReleaseFacts(claim, raw, conn.Impl), ReleaseGroup: claim.Group, Revision: revisionOf(claim),
 		Parts: parts, Held: len(held), Share: float64(len(parts)) / float64(len(w.missing)),
 	}, true
 }
@@ -295,7 +295,15 @@ func ReleaseFacts(claim parsecomic.Claim, raw indexer.RawItem, impl string) scor
 		Release: score.ReleaseFacts{Title: raw.Title, ReleaseGroup: claim.Group, Seeders: raw.Seeders, Leechers: raw.Peers, Protocol: judge.ProtocolFor(impl), DownloadVolumeFactor: raw.DownloadVolumeFactor, PeerBytesPerSec: raw.PeerBytesPerSec},
 		File: score.FileFacts{
 			Extension: claim.Extension, Container: claim.Extension, Source: claim.Source, ReleaseGroup: claim.Group,
-			ProperRepack: claim.Edition == "repack" || claim.Edition == "proper" || claim.Edition == "fixed",
+			ProperRepack: revisionOf(claim) > 1,
 		},
 	}
+}
+
+// revisionOf is 2 for a comic release its name calls corrected.
+func revisionOf(claim parsecomic.Claim) int {
+	if claim.Edition == "repack" || claim.Edition == "proper" || claim.Edition == "fixed" {
+		return 2
+	}
+	return 1
 }

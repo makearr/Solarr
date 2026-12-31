@@ -163,7 +163,7 @@ func partFiles(ctx context.Context, reader library.SeriesReader, itemID int64) (
 func FileFacts(file library.ArchivePartFile) score.Facts {
 	return score.Facts{Release: score.ReleaseFacts{Title: file.ReleaseTitle, ReleaseGroup: file.ReleaseGroup}, File: score.FileFacts{
 		Container: file.Container, Extension: file.Container, Width: file.Short, Height: file.Long,
-		Source: file.ReleaseSource, ReleaseGroup: file.ReleaseGroup, ProperRepack: file.Revision > 1, ReleaseKnown: file.Revision > 0,
+		Source: file.ReleaseSource, ReleaseGroup: file.ReleaseGroup, ProperRepack: file.Revision > 1, Revision: int(file.Revision), ReleaseKnown: file.Revision > 0,
 	}}
 }
 

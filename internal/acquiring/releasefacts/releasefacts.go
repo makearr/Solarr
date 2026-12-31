@@ -26,7 +26,7 @@ func FromRelease(claims parsetv.Claims, releaseGroup string, raw indexer.RawItem
 		Release: score.ReleaseFacts{Title: raw.Title, ReleaseGroup: releaseGroup, Seeders: raw.Seeders, Leechers: raw.Peers, Protocol: judge.ProtocolFor(impl), DownloadVolumeFactor: raw.DownloadVolumeFactor, PeerBytesPerSec: raw.PeerBytesPerSec},
 		File: score.FileFacts{
 			Source: Source(claims), VideoCodec: claims.VideoCodec, HDR: claims.HDR, AudioCodec: claims.AudioCodec,
-			AudioChannels: claims.AudioChannels, AudioLanguages: claims.Languages, ReleaseGroup: releaseGroup, ProperRepack: claims.Version > 1,
+			AudioChannels: claims.AudioChannels, AudioLanguages: claims.Languages, ReleaseGroup: releaseGroup, ProperRepack: claims.Version > 1, Revision: claims.Version,
 		},
 	}
 	if claims.Resolution > 0 {
@@ -163,7 +163,7 @@ func FromFile(file library.EpisodeFile) score.Facts {
 	}
 	// The release name and group are what a score by name reads, so an owned file is scored like the release it was.
 	return score.Facts{Release: score.ReleaseFacts{Title: file.ReleaseTitle, ReleaseGroup: file.ReleaseGroup}, File: score.FileFacts{
-		Source: source, ReleaseGroup: file.ReleaseGroup, ProperRepack: file.Revision > 1, ReleaseKnown: file.ReleaseKnown(),
+		Source: source, ReleaseGroup: file.ReleaseGroup, ProperRepack: file.Revision > 1, Revision: int(file.Revision), ReleaseKnown: file.ReleaseKnown(),
 		Resolution: file.Resolution, VideoCodec: file.VideoCodec, HDR: file.HDR, AudioCodec: file.AudioCodec,
 		AudioChannels: file.AudioChannels, Container: file.Container, AudioLanguages: file.Languages, SubtitleLanguages: file.Subtitles,
 		FrameRate: file.FrameRate, VideoBitrate: file.VideoBitrate, AudioBitrate: file.AudioBitrate, CRF: file.CRF,
@@ -194,6 +194,7 @@ func Arrived(measured mediatool.Measured, name, releaseTitle string) score.Facts
 	claims, group := parsetv.ParseClaims(releaseTitle), parsetv.ParseReleaseGroup(releaseTitle)
 	// What the import records with the file, so the cutoff check afterwards compares the same.
 	facts.File.Source, facts.File.ProperRepack = cmp.Or(Source(claims), facts.File.Source), claims.Version > 1
+	facts.File.Revision = claims.Version
 	facts.Release = score.ReleaseFacts{Title: releaseTitle, ReleaseGroup: group}
 	facts.File.ReleaseGroup = group
 	return facts

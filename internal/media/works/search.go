@@ -49,8 +49,8 @@ type Release struct {
 	// Facts are what its name claims, standing in for the file until it arrives (ADR-39).
 	Facts        score.Facts
 	ReleaseGroup string
-	// Revised is a PROPER, REPACK or v2.
-	Revised bool
+	// Revision is 2 and up for a PROPER, REPACK or v2; 0 or 1 for a first release.
+	Revision int
 	// Parts are the wanted parts it holds; nil is the whole work, part 0.
 	Parts []int
 	// Held is how many parts it holds in all, wanted or not: a season pack holds the season.
@@ -255,7 +255,7 @@ func (y yardstick[W]) judged(raws []indexer.RawItem, conn judge.Conn, read func(
 		if !ok {
 			continue
 		}
-		decision := judge.WithRevision(judge.EvaluateInOrder(y.rules, release.Facts, y.languagePolicy), release.Revised, y.preferPropers)
+		decision := judge.WithRevision(judge.EvaluateInOrder(y.rules, release.Facts, y.languagePolicy), release.Revision, y.preferPropers)
 		decision = judge.ApplyFilters(decision, y.filters, raw.Title, release.ReleaseGroup, y.mediaRef)
 		if release.Parts == nil {
 			requirePlausibleSize(&decision, release.Facts)
@@ -297,7 +297,7 @@ func (y yardstick[W]) requireUpgrade(decision *model.Decision, release Release) 
 		})
 		return
 	}
-	challenger := judge.NewChallenger(y.rules, y.languagePolicy, y.preferPropers, release.Facts, release.Revised)
+	challenger := judge.NewChallenger(y.rules, y.languagePolicy, y.preferPropers, release.Facts, release.Revision)
 	wanted := "better than the files you have"
 	if release.Parts == nil {
 		wanted = "better than the file you have"
