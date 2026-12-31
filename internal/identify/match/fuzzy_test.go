@@ -17,6 +17,7 @@ func TestFuzzy(t *testing.T) {
 		"Skarnmooor":                            false,
 		"Dax":                                   false,
 		"Skarnmoor The Series":                  true,
+		"Skarnmoor: The Animated Series":        false,
 		"Quorv Plimber":                         false,
 		"Quorv Plimber The Vintle Cobble 2":     false,
 	} {

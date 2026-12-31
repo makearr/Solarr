@@ -18,5 +18,7 @@ var (
 
 // LibrarySettings implements media.LibrarySettings: the keys of a TV library that core knows nothing of.
 func (Module) LibrarySettings() []settings.LibrarySettingDef {
-	return []settings.LibrarySettingDef{MonitorNewSeasonsKey.Def(), EpisodeTitleRequiredKey.Def()}
+	fuzzy := settings.FuzzySearchKey.Def()
+	fuzzy.MediaTypes = []string{MediaType}
+	return []settings.LibrarySettingDef{MonitorNewSeasonsKey.Def(), EpisodeTitleRequiredKey.Def(), fuzzy}
 }

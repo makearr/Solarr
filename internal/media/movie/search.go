@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/parsemovie"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/identify/score"
@@ -69,6 +70,8 @@ type wanted struct {
 	runtimeMs int64
 	// owned is, for an upgrade, the file the movie has now: a release must strictly beat it.
 	owned *score.Facts
+	// anotherWork says a title reads as a different held work.
+	anotherWork func(string) bool
 }
 
 // movieSpec is works.Spec for movies.
@@ -89,6 +92,10 @@ func (m movieSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int
 	}
 	w := wanted{title: basics.Title, aliases: basics.Aliases, year: int(basics.Year), tmdb: ids[ProviderTMDB], imdb: ids[ProviderIMDb], runtimeMs: basics.RuntimeMs}
 	w.titles = parsetv.CleanTitleSet(w.title, w.aliases)
+	w.anotherWork = func(title string) bool {
+		id, held := works.FuzzyHeld(ctx, m.search.Reader, MediaType, item.CategoryID, []string{title}, func(library.SeriesTitle) bool { return true })
+		return held && id != item.WorkID
+	}
 	if item.PresentCount == 0 {
 		return w, true, nil
 	}
@@ -126,10 +133,39 @@ func (movieSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Tim
 			return works.Release{}, false
 		}
 	}
+	return w.release(info, raw, conn), true
+}
+
+// release is what a release of the film claims to be.
+func (w wanted) release(info parsemovie.Info, raw indexer.RawItem, conn judge.Conn) works.Release {
 	facts := releasefacts.FromRelease(info.Claims, info.ReleaseGroup, raw, conn.Impl)
 	releasefacts.EstimateBitrate(&facts, raw.SizeBytes, 1, w.runtimeMs)
-	return works.Release{Facts: facts, ReleaseGroup: info.ReleaseGroup, Revised: info.Claims.Version > 1}, true
+	return works.Release{Facts: facts, ReleaseGroup: info.ReleaseGroup, Revised: info.Claims.Version > 1}
 }
+
+// another says a title is how the library names a different film.
+func (w wanted) another(title string) bool { return w.anotherWork != nil && w.anotherWork(title) }
+
+// ReadFuzzy implements works.FuzzySpec: the film under a title written or typed differently, in its year. A release
+// without a year stays refused, as a title alone cannot tell a film from its remake.
+func (movieSpec) ReadFuzzy(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Time) (works.Release, string, bool) {
+	info, ok := parsemovie.Parse(raw.Title)
+	if !ok || isExtra(raw.Title) || info.Year == 0 || w.year == 0 || !yearsAgree(w.year, info.Year) {
+		return works.Release{}, "", false
+	}
+	if works.CompareIDs(raw.IDs, map[string]string{"imdb": w.imdb, "tmdb": w.tmdb}) == works.IDsDiffer {
+		return works.Release{}, "", false
+	}
+	for _, title := range append([]string{info.Title}, info.AllTitles...) {
+		if hit, found := match.Fuzzy(title, append([]string{w.title}, w.aliases...), nil); found && !w.another(title) {
+			return w.release(info, raw, conn), strings.Join(hit.Reasons, ", "), true
+		}
+	}
+	return works.Release{}, "", false
+}
+
+// WiderNames implements works.FuzzySpec.
+func (movieSpec) WiderNames(w wanted) []string { return append([]string{w.title}, w.aliases...) }
 
 // queries builds the tiers of one movie's search: the id queries first, then text in the spellings releases use.
 func (w wanted) queries() [][]judge.Query {

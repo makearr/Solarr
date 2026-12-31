@@ -99,6 +99,12 @@ var QualityUpgradesKey = NewLibraryKey(LibrarySettingDef{
 	Key: "acquisition.quality_upgrades", Tier: TierNormal, Section: "upgrades",
 }, true)
 
+// FuzzySearchKey lets a search that found nothing eligible read titles more loosely and ask with other words; the
+// media types that have the second reading register it.
+var FuzzySearchKey = NewLibraryKey(LibrarySettingDef{
+	Key: "search.fuzzy", Tier: TierNormal, Section: "search",
+}, true)
+
 // ClearLeadKey lets a match that is clearly ahead be placed below the commit threshold.
 var ClearLeadKey = NewLibraryKey(LibrarySettingDef{
 	Key: "identification.clear_lead", Tier: TierNormal, Section: "identification",
@@ -169,11 +175,17 @@ var (
 	moduleLibraryDefs      []LibrarySettingDef
 )
 
-// RegisterLibrarySettings adds the keys a media module declares for its libraries; a key registered again is replaced.
+// RegisterLibrarySettings adds the keys a media module declares for its libraries; a key registered again is replaced,
+// keeping the media types both named.
 func RegisterLibrarySettings(defs ...LibrarySettingDef) {
 	moduleLibraryDefsMutex.Lock()
 	defer moduleLibraryDefsMutex.Unlock()
 	for _, def := range defs {
+		for _, old := range moduleLibraryDefs {
+			if old.Key == def.Key && len(def.MediaTypes) > 0 {
+				def.MediaTypes = slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(old.MediaTypes), def.MediaTypes...))))
+			}
+		}
 		moduleLibraryDefs = slices.DeleteFunc(moduleLibraryDefs, func(old LibrarySettingDef) bool { return old.Key == def.Key })
 		moduleLibraryDefs = append(moduleLibraryDefs, def)
 	}

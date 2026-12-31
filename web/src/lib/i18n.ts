@@ -5116,6 +5116,8 @@ const catalogue = {
   "librarySetting.acquisition.preferred_protocol.help": "The protocol whose releases are taken first; the other waits the delay below. Empty prefers none.",
   "librarySetting.acquisition.protocol_delay_minutes.name": "Protocol delay (minutes)",
   "librarySetting.acquisition.protocol_delay_minutes.help": "How long the other protocol's releases wait after they were posted. Zero is no delay.",
+  "librarySetting.search.fuzzy.name": "Fuzzy search",
+  "librarySetting.search.fuzzy.help": "When a search finds nothing you would take, releases are read again allowing for split or joined words, number spellings, umlauts and single typos, and the indexers are asked up to three more times with shorter titles. A different year or number is still refused.",
   "librarySetting.search.share.name": "Search share",
   "librarySetting.search.share.help": "The library's weight in the automatic search budget against the other libraries'; 0 is none.",
   "librarySetting.tagging.embed_cover_in_tags.name": "Embed cover in tags",

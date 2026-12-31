@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/identify/score"
@@ -77,6 +78,8 @@ type wanted struct {
 	owned map[int]score.Facts
 	// names are every title a release may call the series by, cleaned for comparison.
 	names map[string]bool
+	// anotherWork says a title reads as a different held series.
+	anotherWork func(string) bool
 	// scene reads a release's numbers as the scene's where TheXEM maps the series.
 	scene sceneNumbers
 	// numbers reads a release by every stored ordering.
@@ -158,6 +161,10 @@ func (s Search) wantedFor(ctx context.Context, item librarydb.DesiredItem, only 
 		}
 	}
 	w.names = parsetv.CleanTitleSet(w.title, w.aliases)
+	w.anotherWork = func(title string) bool {
+		id, held := works.FuzzyHeld(ctx, s.Series, MediaType, item.CategoryID, []string{title}, func(library.SeriesTitle) bool { return true })
+		return held && id != item.WorkID
+	}
 	if err := s.addBroadcasts(ctx, season, detail, &w); err != nil {
 		return wanted{}, err
 	}
@@ -600,22 +607,7 @@ func (seasonSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, now time.
 			return works.Release{}, false
 		}
 	}
-	facts := releasefacts.FromRelease(info.Claims, info.ReleaseGroup, raw, conn.Impl)
-	held := releaseEpisodes(info, len(numbers), w.packSize(info))
-	releasefacts.EstimateBitrate(&facts, raw.SizeBytes, held, w.runtimeMs)
-	release := works.Release{
-		Facts: facts, ReleaseGroup: info.ReleaseGroup, Revised: info.Claims.Version > 1, Parts: numbers, Held: held,
-		Share: float64(len(numbers)) / float64(len(w.missing)),
-	}
-	// Named after the other series, the release is numbered by it alone and this one's orderings have no say.
-	if rivals := w.ambiguousNumbering(info, raw.Title); rivals != nil && !broadcast {
-		rejection := w.numbers.ambiguity(rivals)
-		release.Plausible = func(decision *model.Decision) {
-			decision.Outcome = model.OutcomeReject
-			decision.Rejections = append(decision.Rejections, rejection)
-		}
-	}
-	return release, true
+	return w.release(info, raw, conn, numbers, broadcast), true
 }
 
 // titled says whether the release names this series. A bare title the release dates is accepted only when its year is
@@ -822,3 +814,52 @@ func releaseEpisodes(info parsetv.Info, covered, seasonEpisodes int) int {
 	}
 	return max(covered, 1)
 }
+
+// release is what a release holding these episodes claims to be.
+func (w wanted) release(info parsetv.Info, raw indexer.RawItem, conn judge.Conn, numbers []int, broadcast bool) works.Release {
+	facts := releasefacts.FromRelease(info.Claims, info.ReleaseGroup, raw, conn.Impl)
+	held := releaseEpisodes(info, len(numbers), w.packSize(info))
+	releasefacts.EstimateBitrate(&facts, raw.SizeBytes, held, w.runtimeMs)
+	release := works.Release{
+		Facts: facts, ReleaseGroup: info.ReleaseGroup, Revised: info.Claims.Version > 1, Parts: numbers, Held: held,
+		Share: float64(len(numbers)) / float64(len(w.missing)),
+	}
+	// Named after the other series, the release is numbered by it alone and this one's orderings have no say.
+	if rivals := w.ambiguousNumbering(info, raw.Title); rivals != nil && !broadcast {
+		rejection := w.numbers.ambiguity(rivals)
+		release.Plausible = func(decision *model.Decision) {
+			decision.Outcome = model.OutcomeReject
+			decision.Rejections = append(decision.Rejections, rejection)
+		}
+	}
+	return release
+}
+
+// ReadFuzzy implements works.FuzzySpec: the series under a title written or typed differently, in its year when the
+// release names one; which episodes it holds is read as ever.
+func (seasonSpec) ReadFuzzy(w wanted, raw indexer.RawItem, conn judge.Conn, now time.Time) (works.Release, string, bool) {
+	info, ok := parsetv.Parse(raw.Title, now)
+	if !ok || works.CompareIDs(raw.IDs, w.providerIDs()) == works.IDsDiffer {
+		return works.Release{}, "", false
+	}
+	title := info.SeriesTitle
+	if info.Year > 0 {
+		title = info.TitleWithoutYear
+		if w.year > 0 && (int(w.year)-info.Year < -1 || int(w.year)-info.Year > 1) {
+			return works.Release{}, "", false
+		}
+	}
+	hit, found := match.Fuzzy(title, append([]string{w.title}, w.aliases...), nil)
+	// Without a year an article is all that may tell two series apart.
+	if !found || info.Year == 0 && hasArticle(title) != hasArticle(hit.Title) || w.anotherWork != nil && w.anotherWork(title) {
+		return works.Release{}, "", false
+	}
+	numbers, ok := w.coverageOf(info, true, raw.Title)
+	if !ok {
+		return works.Release{}, "", false
+	}
+	return w.release(info, raw, conn, numbers, false), strings.Join(hit.Reasons, ", "), true
+}
+
+// WiderNames implements works.FuzzySpec.
+func (seasonSpec) WiderNames(w wanted) []string { return append([]string{w.title}, w.aliases...) }

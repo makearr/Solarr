@@ -2,10 +2,13 @@ package movie_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/acquiring/indexer"
@@ -208,5 +211,56 @@ func TestSearchTrustsTheIDsAnIndexerAttached(t *testing.T) {
 	}
 	if len(result.Decisions) != 1 || result.Decisions[0].ReleaseCandidate.GUID != "tagged" {
 		t.Fatalf("decisions = %+v, want only the release tagged with the film's id", result.Decisions)
+	}
+}
+
+func TestSearchReadsAMistypedTitleOnlyWhenNothingElseIsEligibleAndTheLibraryAllowsIt(t *testing.T) {
+	cache := settingsCache(t)
+	service, opened := newService(t, fakeTMDB{configured: true, movie: theExample()}, nil)
+	films, err := cache.CreateCategory(t.Context(), movie.MediaType, "Films", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	added, _ := service.Add(t.Context(), movie.AddRequest{IDs: movie.IDs{TMDB: 603}, CategoryID: films.ID, ProfileID: movieProfile(t, cache, "Movie Any"), Monitor: movie.MonitorMovieOnly})
+	pinProfile(t, opened, added.WorkID, movieProfile(t, cache, "Movie Any"))
+	search := movie.Search{
+		Reader: library.NewSeriesReader(opened),
+		Deps:   works.Deps{Desired: library.NewDesired(opened), Candidates: statistics.NewCandidates(statisticstest.Open(t)), Settings: cache, Clock: atAddNow()},
+	}
+	raw := func(title, guid string) indexer.RawItem {
+		return indexer.RawItem{Title: title, GUID: guid, Link: "https://example.test/" + guid}
+	}
+	mistyped := raw("The.Exbmple.Film.1999.720p.BluRay.x264-GRP", "typo")
+	ask := func(found ...indexer.RawItem) []string {
+		fake := &fakeIndexer{byFunction: map[string][]indexer.RawItem{"search": found}}
+		result, err := search.SearchItem(t.Context(), added.ItemID, []judge.Conn{{ID: 1, Impl: "newznab", Client: fake}}, addNow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var guids []string
+		for _, decision := range result.Decisions {
+			guid := decision.ReleaseCandidate.GUID
+			if strings.Contains(decision.Decision.ComponentsJSON, "fuzzy-match") {
+				guid += " (fuzzy)"
+			}
+			guids = append(guids, guid)
+		}
+		return guids
+	}
+	if got := ask(mistyped); !slices.Equal(got, []string{"typo (fuzzy)"}) {
+		t.Errorf("only a mistyped release: %v", got)
+	}
+	if got := ask(mistyped, raw("The.Example.Film.1999.720p.BluRay.x264-GRP", "exact")); !slices.Equal(got, []string{"exact"}) {
+		t.Errorf("beside an exact one: %v", got)
+	}
+	if got := ask(raw("The.Exbmple.Film.1990.720p.BluRay.x264-GRP", "year")); len(got) != 0 {
+		t.Errorf("another year: %v", got)
+	}
+	settings.RegisterLibrarySettings(movie.Module{}.LibrarySettings()...)
+	if err := cache.SetLibrarySettings(t.Context(), films.ID, map[string]json.RawMessage{settings.FuzzySearchKey.Def().Key: json.RawMessage("false")}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ask(mistyped); len(got) != 0 {
+		t.Errorf("with the fuzzy search off: %v", got)
 	}
 }

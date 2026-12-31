@@ -13,7 +13,7 @@ import (
 // (split words, number spellings, filler words, umlauts, two names run together) and past single typos.
 
 // fillerWords say nothing about which work a title names.
-var fillerWords = wordSet("the a an and of movie film part")
+var fillerWords = wordSet("the a an and of movie part")
 
 func wordSet(words string) map[string]bool {
 	set := map[string]bool{}
@@ -50,7 +50,7 @@ type fuzzyToken struct {
 
 // fuzzyTokens is title as the words that tell works apart, numbers in digits.
 func fuzzyTokens(title string) []fuzzyToken {
-	words := strings.Fields(titlekey.Fold(respell(moveTrailingArticle(strings.TrimSpace(strings.ToLower(titlekey.WithoutForm(title))))), titlekey.Words))
+	words := strings.Fields(titlekey.Fold(respell(moveTrailingArticle(strings.TrimSpace(strings.ToLower(withoutPlainForm(title))))), titlekey.Words))
 	tokens := make([]fuzzyToken, 0, len(words))
 	for _, word := range words {
 		if fillerWords[word] {
@@ -77,6 +77,15 @@ func fuzzyTokens(title string) []fuzzyToken {
 		}
 	}
 	return tokens
+}
+
+// withoutPlainForm is title without "The Series" or "The Movie"; an animated series is another work than its original.
+func withoutPlainForm(title string) string {
+	cut := titlekey.WithoutForm(title)
+	if strings.Contains(strings.ToLower(title[len(cut):]), "animated") {
+		return title
+	}
+	return cut
 }
 
 func joinFuzzy(tokens []fuzzyToken) string {

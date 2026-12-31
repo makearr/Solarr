@@ -52,6 +52,15 @@ type Pipeline struct {
 	Blocklist *library.BlocklistStore
 	// Deadline bounds each tier's fan-out; zero is GroupDeadline.
 	Deadline time.Duration
+	// Fallback, when set, is the second reading of a search that found nothing eligible.
+	Fallback *Fallback
+}
+
+// Fallback is what a search does when none of its finds is accepted: the releases already read are read again with
+// Evaluate, which answers only those the first reading left out, and Queries are asked if that gives nothing either.
+type Fallback struct {
+	Queries  []Query
+	Evaluate Evaluate
 }
 
 // Search widens each indexer through the tiers until it finds a release for the item (AskThroughTiers), then records
@@ -82,19 +91,55 @@ func (p Pipeline) logSearch(ctx context.Context, itemID int64, result Result, at
 }
 
 func (p Pipeline) search(ctx context.Context, itemID int64, conns []Conn, tiers [][]Query, evaluate Evaluate, at time.Time) (Result, error) {
-	walk, err := AskThroughTiers(ctx, conns, tiers, cmp.Or(p.Deadline, GroupDeadline), func(conn Conn, raws []indexer.RawItem) ([]Find, error) {
-		kept, err := p.withoutBlocklisted(ctx, conn.ID, raws, at)
-		if err != nil {
-			return nil, err
+	seen := map[int64][]indexer.RawItem{}
+	read := func(reading Evaluate) func(Conn, []indexer.RawItem) ([]Find, error) {
+		return func(conn Conn, raws []indexer.RawItem) ([]Find, error) {
+			kept, err := p.withoutBlocklisted(ctx, conn.ID, raws, at)
+			if err != nil {
+				return nil, err
+			}
+			seen[conn.ID] = append(seen[conn.ID], kept...)
+			return reading(kept, conn), nil
 		}
-		return evaluate(kept, conn), nil
-	})
+	}
+	walk, err := AskThroughTiers(ctx, conns, tiers, cmp.Or(p.Deadline, GroupDeadline), read(evaluate))
+	if err == nil && p.Fallback != nil && !slices.ContainsFunc(walk.Finds, accepted) {
+		err = p.fallBack(ctx, conns, seen, &walk, read(p.Fallback.Evaluate))
+	}
 	result := Result{TierUsed: walk.TierUsed, IndexerErrors: walk.IndexerErrors, Answered: walk.Answered}
 	if err != nil || len(walk.Finds) == 0 {
 		return result, err
 	}
 	result.Decisions, err = p.decide(ctx, itemID, walk.Finds, "search", at)
 	return result, err
+}
+
+func accepted(find Find) bool { return find.Decision.Outcome == model.OutcomeAccept }
+
+// fallBack adds what the second reading finds: among the releases already listed first, which costs no request, else
+// among the answers to its queries.
+func (p Pipeline) fallBack(ctx context.Context, conns []Conn, seen map[int64][]indexer.RawItem, walk *TierWalk, read func(Conn, []indexer.RawItem) ([]Find, error)) error {
+	before := len(walk.Finds)
+	for _, conn := range conns {
+		walk.Finds = append(walk.Finds, p.Fallback.Evaluate(seen[conn.ID], conn)...)
+	}
+	if slices.ContainsFunc(walk.Finds[before:], accepted) || len(p.Fallback.Queries) == 0 {
+		return nil
+	}
+	// An indexer that just failed is not asked again.
+	failed := map[int64]bool{}
+	for _, broken := range walk.IndexerErrors {
+		failed[broken.IndexerID] = true
+	}
+	conns = slices.DeleteFunc(slices.Clone(conns), func(conn Conn) bool { return failed[conn.ID] })
+	wider, err := AskThroughTiers(ctx, conns, [][]Query{p.Fallback.Queries}, cmp.Or(p.Deadline, GroupDeadline), read)
+	if err != nil {
+		return err
+	}
+	walk.Finds = append(walk.Finds, wider.Finds...)
+	walk.IndexerErrors = append(walk.IndexerErrors, wider.IndexerErrors...)
+	walk.Answered += wider.Answered
+	return nil
 }
 
 // TierWalk is what asking through the tiers found: every indexer's finds in indexer order, the first tier that found

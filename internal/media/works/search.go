@@ -36,6 +36,14 @@ type Spec[W any] interface {
 	Read(wanted W, raw indexer.RawItem, conn judge.Conn, now time.Time) (Release, bool)
 }
 
+// FuzzySpec is a Spec that can read a release by the second comparison, for a search that found nothing eligible.
+type FuzzySpec[W any] interface {
+	// ReadFuzzy is Read for a name the first comparison did not take; why says what made it one.
+	ReadFuzzy(wanted W, raw indexer.RawItem, conn judge.Conn, now time.Time) (release Release, why string, ok bool)
+	// WiderNames are the titles worth asking the indexers again with, beyond what Queries asked.
+	WiderNames(wanted W) []string
+}
+
 // Release is one release as a media type reads it.
 type Release struct {
 	// Facts are what its name claims, standing in for the file until it arrives (ADR-39).
@@ -100,7 +108,22 @@ func (s Search[W]) SearchPart(ctx context.Context, itemID int64, part int, conns
 	if err != nil {
 		return judge.Result{}, fmt.Errorf("%s: search item %d: %w", s.Name, itemID, err)
 	}
-	result, err := s.pipeline().Search(ctx, itemID, conns, s.Spec.Queries(wanted), measure.evaluate, at)
+	pipeline := s.pipeline()
+	if fuzzy, ok := s.Spec.(FuzzySpec[W]); ok && settings.GetLibrary(s.Settings.Snapshot(), item.CategoryID, settings.FuzzySearchKey) {
+		queries := s.Spec.Queries(wanted)
+		pipeline.Fallback = &judge.Fallback{
+			Queries: widerQueries(fuzzy.WiderNames(wanted), queries),
+			Evaluate: func(raws []indexer.RawItem, conn judge.Conn) []judge.Find {
+				return measure.judged(raws, conn, func(raw indexer.RawItem) (Release, string, bool) {
+					if _, taken := s.Spec.Read(wanted, raw, conn, measure.now); taken {
+						return Release{}, "", false
+					}
+					return fuzzy.ReadFuzzy(wanted, raw, conn, measure.now)
+				})
+			},
+		}
+	}
+	result, err := pipeline.Search(ctx, itemID, conns, s.Spec.Queries(wanted), measure.evaluate, at)
 	if err != nil {
 		return result, fmt.Errorf("%s: search item %d: %w", s.Name, itemID, err)
 	}
@@ -219,9 +242,16 @@ func (s Search[W]) yardstick(ctx context.Context, item librarydb.DesiredItem, wa
 }
 
 func (y yardstick[W]) evaluate(raws []indexer.RawItem, conn judge.Conn) []judge.Find {
+	return y.judged(raws, conn, func(raw indexer.RawItem) (Release, string, bool) {
+		release, ok := y.spec.Read(y.wanted, raw, conn, y.now)
+		return release, "", ok
+	})
+}
+
+func (y yardstick[W]) judged(raws []indexer.RawItem, conn judge.Conn, read func(indexer.RawItem) (Release, string, bool)) []judge.Find {
 	var finds []judge.Find
 	for _, raw := range raws {
-		release, ok := y.spec.Read(y.wanted, raw, conn, y.now)
+		release, why, ok := read(raw)
 		if !ok {
 			continue
 		}
@@ -237,6 +267,11 @@ func (y yardstick[W]) evaluate(raws []indexer.RawItem, conn judge.Conn) []judge.
 		find := judge.Find{Conn: conn, Raw: raw, ParseConfidence: 1, MatchConfidence: 1, Decision: decision}
 		if release.Share > 0 {
 			find.Distance, find.MatchConfidence = 1-release.Share, max(0.5, release.Share)
+		}
+		if why != "" {
+			// A looser reading ranks behind an exact one of the same quality, and says why it was taken.
+			find.Distance, find.MatchConfidence = max(find.Distance, fuzzyDistance), min(find.MatchConfidence, 1-fuzzyDistance)
+			find.Decision.Components = append(find.Decision.Components, model.ScoreComponent{Rule: "fuzzy-match", Label: "Found by the fuzzy search: " + why})
 		}
 		finds = append(finds, find)
 	}
