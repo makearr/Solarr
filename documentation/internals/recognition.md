@@ -99,11 +99,11 @@ When no naming rule places a film, the likeliest four hits whose title the name 
 
 The weights are a logistic fit on the tuning half of a labelled set of library files with derived hard cases (obfuscated or numbered name, no year, wrong year, misleading folder, translated title). Held-out half, 3485 cases: placed correctly 2625 before and 2744 after, wrongly 7 and 7; answers at 0.90 or above 2634 right of 2641. Almost all of the gain is the wrong-year case (3 to 120 of 450).
 
-## Series: a season directory numbers no episode
+## Series: what a path does not number
 
-The path reading falls back to the folder's name when a file's says nothing, and "Season 02" reads as absolute episode 2.
-The series module drops that number (`media/tv/parsepath.go`), so such a file is matched by its tags, its title or its
-subtitles, and otherwise is left for Review. A bare number ("07.mkv") still counts.
+A file whose name says nothing is read with its folder's name, but a season directory's own number is never an episode
+("Season 02" is not absolute 2): such a file is matched by its tags, title or subtitles, else left for Review. In
+"Title 13 - 041" the 13 ends the title; a range pads both of its ends alike.
 
 ## Scenes: a studio before the title
 

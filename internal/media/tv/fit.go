@@ -1,6 +1,7 @@
 package tv
 
 import (
+	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 )
@@ -13,7 +14,7 @@ func (i Importer) Fit(unit inspect.Unit) float64 {
 	if !ok {
 		return 0
 	}
-	if _, parsed := parsePath(feature.RelPath, i.config.Clock.Now()); parsed {
+	if _, parsed := parsetv.ParsePath(feature.RelPath, i.config.Clock.Now()); parsed {
 		return batch.FitCertain
 	}
 	return batch.FitFallback

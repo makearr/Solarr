@@ -164,7 +164,7 @@ func (l *secondLook) bySidecar(relPath string, now time.Time) []library.PartKey 
 		case filekind.Of(name) == filekind.Video && filekind.IsFeature(name):
 			return nil
 		case filekind.Of(name) == filekind.Subtitle:
-			info, ok := parsePath(strings.TrimSuffix(name, path.Ext(name)), now)
+			info, ok := parsetv.ParsePath(strings.TrimSuffix(name, path.Ext(name)), now)
 			found := partKeys(info)
 			if !ok || len(found) == 0 || (keys != nil && !slices.Equal(keys, found)) {
 				return nil
@@ -239,7 +239,7 @@ func runsPast(episodes []library.SeriesEpisode, season, number int) (int, int, b
 // continued is the Review choice for a numbered file its series has no such episode for, when counting on past the
 // season's end lands on an episode. A release that numbers a whole show as one season duplicates the seasons held.
 func (l *secondLook) continued(ctx context.Context, relPath string) (model.Identification, bool) {
-	info, ok := parsePath(relPath, l.now)
+	info, ok := parsetv.ParsePath(relPath, l.now)
 	if !ok || info.Special || info.SeasonNumber == 0 || len(info.EpisodeNumbers) == 0 {
 		return model.Identification{}, false
 	}

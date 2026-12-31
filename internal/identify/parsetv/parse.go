@@ -423,6 +423,9 @@ func digitValue(r rune) rune {
 func parseMatches(matches []*regexp2.Match, releaseTitle string, now time.Time) (Info, bool, error) {
 	first := matches[0]
 	title, _ := groupValue(first, "title")
+	if numbers, titles := captures(first, "absoluteepisode"), captures(first, "title"); titleEndsInNumber(numbers) && len(titles) > 0 {
+		title = string([]rune(first.String())[titles[0].Index-first.Index : numbers[0].Index+numbers[0].Length-first.Index])
+	}
 	seriesName := strings.NewReplacer(".", " ", "_", " ").Replace(title)
 	seriesName = strings.Trim(replace(requestInfoRe, seriesName, ""), " ")
 
@@ -547,6 +550,9 @@ func applyNumbering(info *Info, m, first *regexp2.Match, lastIndex *int) bool {
 	}
 
 	if len(absoluteCaps) > 0 {
+		if titleEndsInNumber(absoluteCaps) {
+			absoluteCaps = absoluteCaps[1:]
+		}
 		low, err1 := parseDecimal(absoluteCaps[0].String())
 		high, err2 := parseDecimal(absoluteCaps[len(absoluteCaps)-1].String())
 		if err1 != nil || err2 != nil || math.IsNaN(low) || math.IsInf(low, 0) ||
@@ -802,9 +808,13 @@ func ParsePath(path string, now time.Time) (Info, bool) {
 	}
 	if !ok {
 		info, ok = Parse(dir+" "+file, now)
-	}
-	if !ok {
-		info, ok = Parse(dir+extensionOf(file), now)
+		if !ok {
+			info, ok = Parse(dir+extensionOf(file), now)
+		}
+		// A season directory's own number is not the episode of a file whose name has none.
+		if ok && len(info.AbsoluteNumbers) > 0 && firstMatch(seasonFolderRe, dir) != nil {
+			return Info{}, false
+		}
 	}
 	return info, ok
 }
@@ -821,6 +831,15 @@ func abbreviates(short, title string) bool {
 		}
 	}
 	return short == ""
+}
+
+// titleEndsInNumber says a "13 - 041" is a title's number and an episode: a range pads both its ends alike.
+func titleEndsInNumber(caps []regexp2.Capture) bool {
+	if len(caps) != 2 {
+		return false
+	}
+	first, last := caps[0].String(), caps[1].String()
+	return len(first) < len(last) && first[0] != '0' && last[0] == '0'
 }
 
 func splitPath(path string) (dir, file string) {

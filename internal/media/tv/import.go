@@ -525,7 +525,7 @@ func countVideos(unit inspect.Unit) int {
 
 // nameFromRelease reads the episode of an unnamed file from the download's folder, then from the release title it was grabbed as.
 func (i Importer) nameFromRelease(request batch.Request, media inspect.File, now time.Time) (parsetv.Info, bool) {
-	if info, ok := parsePath(path.Join(request.FolderName(), media.RelPath), now); ok {
+	if info, ok := parsetv.ParsePath(path.Join(request.FolderName(), media.RelPath), now); ok {
 		i.logger.Info("tv import: episode named by the download folder", slog.String("file", media.RelPath))
 		return info, true
 	}
@@ -576,7 +576,7 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 	named := map[string]bool{}
 	for _, media := range ordered {
 		clip := hasFull && media.Small
-		info, ok := parsePath(media.RelPath, now)
+		info, ok := parsetv.ParsePath(media.RelPath, now)
 		if !ok && single {
 			info, ok = i.nameFromRelease(request, media, now)
 		}
@@ -816,7 +816,7 @@ func (i Importer) prepareHeldChecks(ctx context.Context, sourcePath string, work
 	}
 	var wanted []string
 	for _, media := range unit.Media {
-		if _, ok := parsePath(media.RelPath, now); ok || single {
+		if _, ok := parsetv.ParsePath(media.RelPath, now); ok || single {
 			wanted = append(wanted, media.RelPath)
 		}
 	}
