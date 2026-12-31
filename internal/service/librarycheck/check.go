@@ -61,6 +61,8 @@ type Engine struct {
 	FillsTags func(rootFolderID int64) bool
 	// Refresh asks the providers about an album again; optional.
 	Refresh func(ctx context.Context, workID int64) error
+	// Place puts one file on the title one of these ids names, taking it off the one it is on; optional.
+	Place func(ctx context.Context, rootFolderID, mediaObjectID int64, ids []findings.ID) error
 	// Retain is how long the recycle bin keeps what a fix removes: the person's own setting.
 	Retain func() time.Duration
 

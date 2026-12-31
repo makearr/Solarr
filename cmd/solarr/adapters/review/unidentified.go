@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/findings"
 	"github.com/makearr/Solarr/internal/identify/learned"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/moving/mover"
@@ -194,6 +195,40 @@ func (a UnidentifiedResolver) RematchWork(ctx context.Context, workID, categoryI
 		}
 	}
 	return target, nil
+}
+
+// PlaceElsewhere takes one file off the title it is on and places it on the one an id names, as a person's choice in
+// Review would, so it is learned from like one. A file no library can place stays in the queue.
+func (a UnidentifiedResolver) PlaceElsewhere(ctx context.Context, rootFolderID, mediaObjectID int64, ids []findings.ID) error {
+	paths, err := a.Objects.PathsForObject(ctx, mediaObjectID)
+	if err != nil {
+		return err
+	}
+	relPath := ""
+	for _, one := range paths {
+		if one.RootFolderID == rootFolderID {
+			relPath = one.RelPath
+		}
+	}
+	if relPath == "" {
+		return fmt.Errorf("file %d is no longer on that root folder", mediaObjectID)
+	}
+	if err := a.Identity.TakeBackFile(ctx, rootFolderID, mediaObjectID, relPath, a.Clock.Now().Unix()); err != nil {
+		return err
+	}
+	refused := fmt.Errorf("no library of that folder places file %d by these ids", mediaObjectID)
+	for _, categoryID := range a.Cache.Snapshot().CategoriesForRootFolder(rootFolderID) {
+		for _, id := range ids {
+			_, placed, err := a.ResolveUnidentified(ctx, mediaObjectID, &categoryID, apiserver.FilePlacement{Provider: id.Provider, ExternalID: id.ExternalID}, false)
+			if err == nil && placed > 0 {
+				return nil
+			}
+			if err != nil {
+				refused = err
+			}
+		}
+	}
+	return refused
 }
 
 // MoveUnidentified moves a queued file under the same path into a root folder of a library its own folder does not serve.

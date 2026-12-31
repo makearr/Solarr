@@ -143,6 +143,9 @@ func (s *Server) ListFindings(w http.ResponseWriter, r *http.Request, params gen
 			State: gen.FindingState(row.State), Path: row.Path, CreatedAt: row.CreatedAt, Evidence: []gen.FindingFact{},
 		}
 		for _, fact := range row.Evidence {
+			if findings.Hidden(fact) {
+				continue
+			}
 			item.Evidence = append(item.Evidence, gen.FindingFact{Key: fact.Key, Value: fact.Value})
 		}
 		if row.Kind == findings.SubjectFile {

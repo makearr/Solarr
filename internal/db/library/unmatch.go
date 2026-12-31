@@ -61,3 +61,23 @@ func (i Identity) TakeBackMatch(ctx context.Context, rootFolderID int64, directo
 		after = rows[len(rows)-1].MediaObjectID
 	}
 }
+
+// TakeBackFile detaches one file from its works and holds it in the queue, as TakeBackMatch does a folder's.
+func (i Identity) TakeBackFile(ctx context.Context, rootFolderID, mediaObjectID int64, relPath string, at int64) error {
+	if _, err := i.LetFilesGo(ctx, []int64{mediaObjectID}); err != nil {
+		return err
+	}
+	err := i.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		if err := queries.HoldIdentification(ctx, librarydb.HoldIdentificationParams{MediaObjectID: mediaObjectID, HeldAt: at}); err != nil {
+			return err
+		}
+		return queries.UpsertUnidentified(ctx, librarydb.UpsertUnidentifiedParams{
+			MediaObjectID: mediaObjectID, RootFolderID: rootFolderID, RelPath: relPath, CandidatesJson: "[]", FirstSeenAt: at, LastSeenAt: at,
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("library: hold file %d: %w", mediaObjectID, err)
+	}
+	return nil
+}

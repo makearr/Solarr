@@ -96,7 +96,7 @@ var checks = []Check{
 	{MetadataGaps, Albums, Safe, Refetch},
 	{TitleChanged, Albums, Destructive, Accept},
 	{PartsLost, Albums, Destructive, Accept},
-	{WorkSwitched, Albums, Review, NoAction},
+	{WorkSwitched, Albums, Review, Accept},
 	{RuntimeImplausible, Albums, Review, NoAction},
 	{DateImpossible, Albums, Review, NoAction},
 }

@@ -84,6 +84,8 @@ hand are always asked. The run report counts these as "asked again", never as fi
 `work_switched`: a scan reads a file again when it changed, moved or came back. Where that reading names another title
 than the one the file is on (not by id, not by folded title; an unverified placeholder counts as none), the file is not
 attached to it and the finding names both (`Physical.HoldSwitched`, asked by the shared scan consumer and comic's).
-Keep it with Dismiss; to move it, use Fix a wrong match on the work. An album whose files name several albums or album
+Dismiss keeps it. Accept moves only that file, the way placing it in Review does (`PlaceElsewhere`: taken off its work,
+queued, placed by the new reading's source id, and learned as a correction); Undo moves it back by the old ids, which
+the evidence keeps (`id_new`, `id_old`, never shown). A file no library places stays in Review. An album whose files name several albums or album
 artists is `tags_disagree`, and a file carrying another release group's id `tags_other_album`.
 

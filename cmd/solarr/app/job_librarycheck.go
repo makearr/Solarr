@@ -31,11 +31,14 @@ func (p *process) libraryChecks() *librarycheck.Engine {
 	tool := p.fileTool()
 	remover := p.fileRemover().Action
 	p.checks = &librarycheck.Engine{
-		Facts:      library.NewAudioFacts(p.library),
-		Findings:   library.NewFindings(p.library, clk),
-		Measurer:   audiofacts.Measurer{Meter: tool, FS: p.fsys},
-		Probe:      tool,
-		Roots:      p.checkedRoots,
+		Facts:    library.NewAudioFacts(p.library),
+		Findings: library.NewFindings(p.library, clk),
+		Measurer: audiofacts.Measurer{Meter: tool, FS: p.fsys},
+		Probe:    tool,
+		Roots:    p.checkedRoots,
+		Place: func(ctx context.Context, rootFolderID, mediaObjectID int64, ids []findings.ID) error {
+			return p.unidentifiedResolver().PlaceElsewhere(ctx, rootFolderID, mediaObjectID, ids)
+		},
 		Remover:    remover,
 		Blocks:     library.NewBlockedContentStore(p.library),
 		Blocklist:  library.NewBlocklistStore(p.library),

@@ -98,7 +98,7 @@ var allowedInternalImports = map[string][]string{
 		"internal/media", "internal/metadata/metacache", "internal/metadata/musicbrainz", "internal/platform/clock",
 		"internal/platform/listfilter", "internal/platform/paginate", "internal/service/follow",
 	},
-	"cmd/solarr/adapters/review": {"internal/identify/learned",
+	"cmd/solarr/adapters/review": {"internal/identify/findings", "internal/identify/learned",
 		"cmd/solarr/adapters/acquire", "cmd/solarr/adapters/settingsview", "internal/acquiring/judge", "internal/acquiring/releasefacts",
 		"internal/api/apiserver", "internal/api/apiserver/gen", "internal/db/library", "internal/db/settings",
 		"internal/identify/model", "internal/identify/parse", "internal/identify/parsetv", "internal/importing/batch", "internal/importing/importjob",

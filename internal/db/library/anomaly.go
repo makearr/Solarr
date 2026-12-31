@@ -141,10 +141,16 @@ func (p Physical) HoldSwitched(ctx context.Context, now, rootFolderID int64, pla
 		if switched {
 			held[placing.MediaObjectID] = true
 		}
+		var evidence []findings.Fact
+		if switched {
+			if evidence, err = switchEvidence(ctx, queries, on[0].ID, on[0].CanonicalTitle, placing); err != nil {
+				return nil, err
+			}
+		}
 		observations = append(observations, findings.Observation{
 			Check: findings.WorkSwitched, Kind: findings.SubjectFile, SubjectID: placing.MediaObjectID, RootFolderID: rootFolderID,
 			WorkID: on[0].ID, Label: placing.RelPath, Failing: switched,
-			Evidence: []findings.Fact{{Key: "old", Value: on[0].CanonicalTitle}, {Key: "new", Value: placing.Title}},
+			Evidence: evidence,
 		})
 	}
 	if len(observations) == 0 {
@@ -163,4 +169,39 @@ func (p Physical) HoldSwitched(ctx context.Context, now, rootFolderID int64, pla
 		return nil, fmt.Errorf("library: record switched files: %w", err)
 	}
 	return held, nil
+}
+
+// switchEvidence names both titles for a person, and both sources' ids for accepting the change and taking it back.
+func switchEvidence(ctx context.Context, queries *librarydb.Queries, oldID int64, oldTitle string, placing Placing) ([]findings.Fact, error) {
+	ids := func(key string, workID int64) ([]findings.Fact, error) {
+		rows, err := queries.ListWorkExternalIDs(ctx, workID)
+		if err != nil {
+			return nil, fmt.Errorf("library: ids of work %d: %w", workID, err)
+		}
+		facts := make([]findings.Fact, len(rows))
+		for index, row := range rows {
+			facts[index] = findings.IDFact(key, row.Provider, row.ExternalID)
+		}
+		return facts, nil
+	}
+	title := placing.Title
+	if title == "" && placing.WorkID > 0 {
+		var err error
+		if title, err = queries.LearnedWorkTitle(ctx, placing.WorkID); err != nil {
+			return nil, fmt.Errorf("library: title of work %d: %w", placing.WorkID, err)
+		}
+	}
+	evidence := []findings.Fact{{Key: "old", Value: oldTitle}, {Key: "new", Value: title}}
+	switch {
+	case placing.ExternalID != "":
+		evidence = append(evidence, findings.IDFact(findings.FactNewID, placing.Provider, placing.ExternalID))
+	case placing.WorkID > 0:
+		added, err := ids(findings.FactNewID, placing.WorkID)
+		if err != nil {
+			return nil, err
+		}
+		evidence = append(evidence, added...)
+	}
+	before, err := ids(findings.FactOldID, oldID)
+	return append(evidence, before...), err
 }

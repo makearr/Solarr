@@ -67,3 +67,32 @@ func EvaluateWork(work WorkFacts) []Verdict {
 	}
 	return out
 }
+
+// The facts that carry a source's id of the title a switched file would move to, and of the one it is on. They are for
+// the action, not for reading.
+const (
+	FactNewID = "id_new"
+	FactOldID = "id_old"
+)
+
+// ID is one source's id of a title.
+type ID struct{ Provider, ExternalID string }
+
+// IDFact keeps a source's id as evidence; no provider name holds a space.
+func IDFact(key, provider, externalID string) Fact {
+	return Fact{Key: key, Value: provider + " " + externalID}
+}
+
+// IDs are the ids the evidence keeps under key.
+func IDs(evidence []Fact, key string) []ID {
+	var ids []ID
+	for _, fact := range evidence {
+		if provider, externalID, found := strings.Cut(fact.Value, " "); found && fact.Key == key {
+			ids = append(ids, ID{provider, externalID})
+		}
+	}
+	return ids
+}
+
+// Hidden says a fact is not for a person to read.
+func Hidden(fact Fact) bool { return fact.Key == FactNewID || fact.Key == FactOldID }

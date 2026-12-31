@@ -1072,21 +1072,11 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			Desired: library.NewDesired(p.library), BlockedContent: library.NewBlockedContentStore(p.library),
 			Counters: library.NewCounters(p.library),
 		},
-		Search:       workcatalog.Search{Search: library.NewSearch(p.library)},
-		Unidentified: review.Unidentified{Unidentified: library.NewUnidentified(p.library)},
-		FileUser:     p.fileUser(),
-		UnidentifiedResolver: review.UnidentifiedResolver{
-			Learned: library.NewLearned(p.library), Teach: p.teach(),
-			Unidentified: library.NewUnidentified(p.library), Identity: library.NewIdentity(p.library), Attempts: library.NewAttempts(p.library), Cache: p.cache,
-			PlacingFiles: workcatalog.MediaTypes{Registry: p.media}.PlacingFilesOf, Clock: clock.NewSystem(),
-			Rematching: workcatalog.MediaTypes{Registry: p.media}.RematchingOf,
-			Moves:      p.renameEngine(), FS: p.fsys, Objects: library.NewPhysical(p.library), Desired: library.NewDesired(p.library),
-			Monitor: func(ctx context.Context, workID int64) error {
-				_, err := p.worksMonitor().MonitorWork(ctx, workID, apiserver.MonitorScope{Monitored: true})
-				return err
-			},
-		},
-		Artwork: persons.Artwork{Artworks: library.NewArtworks(p.library), Works: library.NewWorks(p.library)},
+		Search:               workcatalog.Search{Search: library.NewSearch(p.library)},
+		Unidentified:         review.Unidentified{Unidentified: library.NewUnidentified(p.library)},
+		FileUser:             p.fileUser(),
+		UnidentifiedResolver: p.unidentifiedResolver(),
+		Artwork:              persons.Artwork{Artworks: library.NewArtworks(p.library), Works: library.NewWorks(p.library)},
 		ArtworkChoices: persons.ArtworkChoices{
 			Artworks: library.NewArtworks(p.library),
 			Works:    library.NewWorks(p.library), Picturing: workcatalog.MediaTypes{Registry: p.media}.PicturingOf, People: p.musicPictures(),
@@ -1539,4 +1529,19 @@ func (p *process) workAdding() webhookWorkAdder {
 		ListedNames: library.NewListAliases(p.library).NamesFor,
 		Logger:      p.logger,
 	}}
+}
+
+// unidentifiedResolver is the one way a person's choice places a file, from Review or from accepting a finding.
+func (p *process) unidentifiedResolver() review.UnidentifiedResolver {
+	return review.UnidentifiedResolver{
+		Learned: library.NewLearned(p.library), Teach: p.teach(),
+		Unidentified: library.NewUnidentified(p.library), Identity: library.NewIdentity(p.library), Attempts: library.NewAttempts(p.library), Cache: p.cache,
+		PlacingFiles: workcatalog.MediaTypes{Registry: p.media}.PlacingFilesOf, Clock: clock.NewSystem(),
+		Rematching: workcatalog.MediaTypes{Registry: p.media}.RematchingOf,
+		Moves:      p.renameEngine(), FS: p.fsys, Objects: library.NewPhysical(p.library), Desired: library.NewDesired(p.library),
+		Monitor: func(ctx context.Context, workID int64) error {
+			_, err := p.worksMonitor().MonitorWork(ctx, workID, apiserver.MonitorScope{Monitored: true})
+			return err
+		},
+	}
 }

@@ -66,6 +66,8 @@ type resolution struct {
 	Tagged bool `json:"tagged,omitempty"`
 	// With is the finding whose fix removed the file this one is about too; undoing either brings the file back.
 	With int64 `json:"with,omitempty"`
+	// Moved says the fix moved the file to another title; undoing moves it back.
+	Moved bool `json:"moved,omitempty"`
 }
 
 // Tagger writes the tag findings' fixes into one file and takes them back.
@@ -184,6 +186,8 @@ func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Fin
 		return e.fillTags(ctx, batchID, finding)
 	case found && check.Action == findings.Accept && finding.Kind == findings.SubjectWork:
 		return e.accept(ctx, finding)
+	case found && check.Action == findings.Accept && finding.Kind == findings.SubjectFile:
+		return e.moveFile(ctx, batchID, finding)
 	case asksProviders(finding):
 		return e.refreshAlbum(ctx, finding)
 	case !found || check.Action != findings.Replace || finding.Kind != findings.SubjectFile:
@@ -506,7 +510,7 @@ func encode(done resolution) string {
 // undoable answers what a fix did to a finding it can still take back.
 func undoable(finding library.Finding) (resolution, bool) {
 	var done resolution
-	ok := finding.State == findings.Fixed && json.Unmarshal([]byte(finding.Resolution), &done) == nil && done.By == byFix && (len(done.Recycled) > 0 || done.Tagged || done.With != 0)
+	ok := finding.State == findings.Fixed && json.Unmarshal([]byte(finding.Resolution), &done) == nil && done.By == byFix && (len(done.Recycled) > 0 || done.Tagged || done.With != 0 || done.Moved)
 	return done, ok
 }
 
@@ -562,6 +566,17 @@ func (e *Engine) Undo(ctx context.Context, batchID string, findingID int64) (Out
 		siblings, err := e.closedWith(ctx, finding)
 		if err != nil {
 			return err
+		}
+		if done.Moved {
+			if e.Place == nil {
+				outcome.keep(KeptNotRestored)
+				return nil
+			}
+			if err := e.Place(ctx, finding.RootFolderID, finding.SubjectID, findings.IDs(finding.Evidence, findings.FactOldID)); err != nil {
+				e.Logger.WarnContext(ctx, "move a file back", slog.Int64("finding_id", finding.ID), slog.Any("error", err))
+				outcome.keep(KeptNotRestored)
+				return nil
+			}
 		}
 		if done.Tagged {
 			restored, err := e.restoreTags(ctx, finding)
@@ -631,6 +646,19 @@ func (e *Engine) restoreTags(ctx context.Context, finding library.Finding) (bool
 		return false, nil
 	}
 	return e.Tagger.Restore(ctx, finding.BatchID, finding.RootFolderID, finding.SubjectID)
+}
+
+// moveFile moves one file to the title a rescan read, the way a person placing it in Review would.
+func (e *Engine) moveFile(ctx context.Context, batchID string, finding library.Finding) (string, error) {
+	ids := findings.IDs(finding.Evidence, findings.FactNewID)
+	if e.Place == nil || len(ids) == 0 {
+		return KeptNotFixable, nil
+	}
+	if err := e.Place(ctx, finding.RootFolderID, finding.SubjectID, ids); err != nil {
+		return "", err
+	}
+	_, err := e.Findings.Move(ctx, finding.ID, findings.Open, findings.Fixed, encode(resolution{By: byFix, Moved: true}), batchID)
+	return "", err
 }
 
 // accept lets a held change through: the next read of the work applies it, so it is read at once.
