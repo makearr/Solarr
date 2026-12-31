@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -40,6 +41,8 @@ type replaced struct {
 }
 
 type pool struct {
+	// mu guards what the overlapping runs of the budget test append to.
+	mu       sync.Mutex
 	replaced []replaced
 	states   []library.FeedState
 	// stored is what FeedState answers; appended is what AppendFeed was given.
@@ -58,21 +61,28 @@ func (p *pool) FeedState(_ context.Context, ref library.FeedRef) (library.FeedSt
 }
 
 func (p *pool) AppendFeed(_ context.Context, ref library.FeedRef, items []library.PoolItem, _ int64, state library.FeedState, _ int64) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	p.appended = append(p.appended, replaced{ref, items, state})
 	return nil
 }
 
 func (p *pool) ReplaceFeed(_ context.Context, ref library.FeedRef, items []library.PoolItem, state library.FeedState, _ int64) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	p.replaced = append(p.replaced, replaced{ref, items, state})
 	return nil
 }
 
 func (p *pool) SetFeedState(_ context.Context, _ library.FeedRef, state library.FeedState) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	p.states = append(p.states, state)
 	return nil
 }
 
 type module struct {
+	mu    sync.Mutex
 	feeds []media.RecommendationFeed
 	pages map[media.RecommendationType][][]media.Recommendation
 	fail  map[media.RecommendationType]error
@@ -84,7 +94,9 @@ func (m *module) RecommendationFeeds(context.Context, int64) ([]media.Recommenda
 }
 
 func (m *module) Recommend(_ context.Context, query media.RecommendQuery) ([]media.Recommendation, bool, error) {
+	m.mu.Lock()
 	m.asked = append(m.asked, query)
+	m.mu.Unlock()
 	if err := m.fail[query.Feed.Type]; err != nil {
 		return nil, false, err
 	}
