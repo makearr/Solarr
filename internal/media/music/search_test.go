@@ -356,16 +356,16 @@ func TestSearchItem_AnotherAlbumByTheSameArtistIsNoMatch(t *testing.T) {
 	}
 }
 
-// A single or EP named like the album plus more words is another record ("I Am Happy" was grabbed for "I Am").
+// A single or EP named like the album plus more words is another record ("We Go Happy" was grabbed for "We Go").
 func TestSearchItem_ASingleWithExtraTitleWordsIsNoMatch(t *testing.T) {
 	env := newSearchTestEnv(t)
-	item := env.createSearchableWork(t, "Kavelori", "I Am", 2013, alwaysAcceptRules)
+	item := env.createSearchableWork(t, "Kavelori", "We Go", 2013, alwaysAcceptRules)
 	searcher := &fakeIndexerSearcher{
 		responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
 			return []indexer.RawItem{
-				rawItem("guid-single", "Kavelori-I Am Happy-SINGLE-WEB-2013-GROUP"),
-				rawItem("guid-album", "Kavelori-I Am Deluxe Edition-WEB-2013-GROUP"),
-				rawItem("guid-own", "Kavelori-I Am-SINGLE-WEB-2013-GROUP"),
+				rawItem("guid-single", "Kavelori-We Go Happy-SINGLE-WEB-2013-GROUP"),
+				rawItem("guid-album", "Kavelori-We Go Deluxe Edition-WEB-2013-GROUP"),
+				rawItem("guid-own", "Kavelori-We Go-SINGLE-WEB-2013-GROUP"),
 			}, nil
 		},
 	}

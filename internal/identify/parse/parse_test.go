@@ -123,16 +123,16 @@ func TestParse_EANBarcodedWebReleaseSplitsTheTagRun(t *testing.T) {
 }
 
 // Regression: a hyphenated artist name must never feed its own dash into
-// release-group extraction -- "Jay-Z" has no scene group here at all, but
+// release-group extraction -- "Vay-K" has no scene group here at all, but
 // ReleaseGroupRegex's dash-token scan would otherwise read "-Z" as one.
 func TestParse_HyphenatedArtistNameIsNotMistakenForAReleaseGroup(t *testing.T) {
-	result := parse.Parse("Jay-Z - 4:44 (Deluxe Edition) (2017) 320")
+	result := parse.Parse("Vay-K - 5:55 (Deluxe Edition) (2017) 320")
 	if result.Attributes.ReleaseGroup != "" {
-		t.Errorf("ReleaseGroup = %q, want none -- \"Jay-Z\" is the artist, not scene-group evidence",
+		t.Errorf("ReleaseGroup = %q, want none -- \"Vay-K\" is the artist, not scene-group evidence",
 			result.Attributes.ReleaseGroup)
 	}
-	if result.Identity.Artist != "Jay-Z" {
-		t.Errorf("Artist = %q, want \"Jay-Z\"", result.Identity.Artist)
+	if result.Identity.Artist != "Vay-K" {
+		t.Errorf("Artist = %q, want \"Vay-K\"", result.Identity.Artist)
 	}
 }
 

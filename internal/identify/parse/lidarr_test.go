@@ -73,7 +73,7 @@ func TestParse_BitrateModeAndVBRPreset(t *testing.T) {
 		t.Errorf("BitrateKbps = %d, want 0 -- a VBR preset is not a fixed rate", result.Attributes.BitrateKbps)
 	}
 
-	cbr := parse.Parse("Jay-Z - 4:44 (Deluxe Edition) (2017) 320")
+	cbr := parse.Parse("Vay-K - 5:55 (Deluxe Edition) (2017) 320")
 	if cbr.Attributes.BitrateMode != "cbr" {
 		t.Errorf("BitrateMode = %q, want \"cbr\"", cbr.Attributes.BitrateMode)
 	}

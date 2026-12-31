@@ -752,8 +752,8 @@ func TestCommitMatchedUnit_UsesTheMatchedReleaseAndDiscPrefixedNames(t *testing.
 	}
 }
 
-// A new album takes MusicBrainz's spelling at import, as enrichment would: tags saying "Come The Runts" showed up
-// as a rename to "Come the Runts" right after the import (found live 2026-10-21).
+// A new album takes MusicBrainz's spelling at import, as enrichment would: tags saying "Come The Reeds" showed up
+// as a rename to "Come the Reeds" right after the import (found live 2026-10-21).
 func TestCommitMatchedUnit_NamesANewAlbumAsMusicBrainzSpellsIt(t *testing.T) {
 	committer, _, fsys := newCommitter(t, true)
 	content := []byte("passion bytes")

@@ -84,7 +84,7 @@ later is unreliable, and AGPL-3.0 §5 requires that modified files carry promine
     the way its dash alternative does, so a trailing quality bracket like `[FLAC]` or `[WEB]`
     was captured as if it were the group on several golden-corpus titles that have no real scene
     group at all — excluded by value, not just by lookahead. (2) `ReleaseGroupRegex` runs on the
-    *whole* release title upstream, which reads a hyphenated artist name ("Jay-Z", "Bovo
+    *whole* release title upstream, which reads a hyphenated artist name ("Vay-K", "Bovo
     Thugs-n-Sabedup") as its own dash-token candidate; the artist portion is stripped first here
     (`stripArtistPrefixForGroup`) before the cascade runs. Both are recorded as behaviour changes
     per the reuse table's own obligation, not silent fixes.

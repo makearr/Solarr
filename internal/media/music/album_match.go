@@ -828,7 +828,7 @@ func folderAlbum(locals []LocalTrack) string {
 }
 
 // withoutCollidingDiscs drops every disc claim once at least half the files share their disc
-// and track with a different song: NETA' three-disc "Kick" is tagged disc 3 throughout. Copies
+// and track with a different song: NETA' three-disc "Rook" is tagged disc 3 throughout. Copies
 // of one song collide too, and prove only duplicates ("Hazorihelo the Mahopep", the main library).
 func withoutCollidingDiscs(locals []LocalTrack) []LocalTrack {
 	titles := make(map[[2]int][]string, len(locals))
@@ -896,7 +896,7 @@ func namedAlbum(locals []LocalTrack, scores []ReleaseScore, margin float64) int 
 }
 
 // namesRelease is a release whose title the files' album tag gives exactly as written, or, untagged,
-// their folder: cleaning "LESA: Vs." to "Vs." named the 1993 original too (Safav Jam, 2026-09-28).
+// their folder: cleaning "LESA: Ebb." to "Ebb." named the 1993 original too (Safav Jam, 2026-09-28).
 func namesRelease(locals []LocalTrack, score ReleaseScore) bool {
 	name := folderAlbum(locals)
 	if album := consensusClaim(locals, func(t LocalTrack) Claim { return t.Album }); album.present() {

@@ -412,7 +412,7 @@ Lidarr's flat quality enum (ADR-18, ADR-40). The golden corpus in `testdata/rele
 - **Release group.** The original `ReleaseGroupRegex` reuses a group name across alternatives and uses lookahead. The rewrite collects every
   `-token` and `[-._ ]\[token\]$` candidate, drops those with a codec word after them and takes the last, as `MatchCollection.Last()` does. A name
   ending bare in a codec word is its own group, as in the original. A candidate that is wholly a codec or source name is never a group.
-- **Differences from upstream.** The artist portion is stripped before group extraction (a hyphenated artist such as "Jay-Z" would collide with
+- **Differences from upstream.** The artist portion is stripped before group extraction (a hyphenated artist such as "Vay-K" would collide with
   the dash-token scan), so a bracketed anime sub-group is recognised only at the start of the album segment. The leading-artist alternative of
   `CleanReleaseGroupRegex` is not carried: `extractReleaseGroup` already takes the last valid candidate, and a leading strip risks eating a dash
   inside an artist name. The artist/album segmentation is the project's own; it measured more accurate than `ReportAlbumTitleRegex`.

@@ -8,7 +8,7 @@ func discTagged(disc, track int, title string) LocalTrack {
 	return LocalTrack{Disc: disc, Track: track, Title: Claim{Value: title, Provenance: ProvenanceTag}}
 }
 
-// NETA' "Kick": three discs tagged disc 3, every number shared by different songs.
+// NETA' "Rook": three discs tagged disc 3, every number shared by different songs.
 func TestWithoutCollidingDiscs_ASetTaggedOneDiscThroughoutAbstains(t *testing.T) {
 	locals := []LocalTrack{
 		discTagged(3, 1, "Fuku in the Zet"), discTagged(3, 1, "Move On"), discTagged(3, 1, "Never Zadu Us Tuhuh"),

@@ -264,7 +264,7 @@ func TestDistance_NoApplicableDimensionsGivesMaximalDistance(t *testing.T) {
 
 // Soundtracks share their descriptor words and are different albums: only the distinctive words may agree.
 func TestTitleDistance_ADescriptorOnlyOverlapIsNotAMatch(t *testing.T) {
-	part, _ := titleDistance("Wijdt Sirtuvz 3: Original Motion Picture Soundtrack", "Trainspotting Music From the Motion Picture [1996] [FLAC]")
+	part, _ := titleDistance("Wijdt Sirtuvz 3: Original Motion Picture Soundtrack", "Nightjar Music From the Motion Picture [1996] [FLAC]")
 	if part.Distance < 0.5 {
 		t.Errorf("distance = %.2f (%s), want far apart", part.Distance, part.Detail)
 	}
@@ -283,7 +283,7 @@ func TestExtraDistinctiveWords(t *testing.T) {
 		wanted, claimed string
 		want            bool
 	}{
-		{"I Am", "I Am Happy", true},
+		{"We Go", "We Go Happy", true},
 		{"Only Time", "Only Time - The Collection", true},
 		{"Album", "Album (Deluxe Edition)", false},
 		{"Guiding Lights", "Guiding Lights EP", false},

@@ -335,7 +335,7 @@ func querySearcherFor(t *testing.T, source musicbrainz.Source) musicbrainz.Query
 // artist:/releasegroup: fields to split it into -- and parses the exact same
 // response shape SearchReleaseGroups already does.
 func TestDirect_SearchReleaseGroupsByQueryParsesTheRealFieldShape(t *testing.T) {
-	query := "Vutu Doci Kick Inside"
+	query := "Vutu Doci Rook Inside"
 	requestURL := "https://musicbrainz.invalid/release-group/?query=" + url.QueryEscape(query) + "&fmt=json&limit=5"
 	transport := &fakeTransport{responses: map[string]fakeResponse{
 		requestURL: {status: http.StatusOK, body: directSearchBody},

@@ -220,7 +220,7 @@ func bestNormalizedSimilarity(a, b, normalizedA, normalizedB string) (score floa
 	return score, method
 }
 
-// fusedPrefixCap keeps a title with a word fused onto the front of the other ("RESail" for "Sail") below the 0.75 title gate.
+// fusedPrefixCap keeps a title with a word fused onto the front of the other ("REMoor" for "Moor") below the 0.75 title gate.
 const fusedPrefixCap = 0.6
 
 // fusedPrefix reports whether one title is the other with letters glued on in front, no word boundary between.
@@ -232,7 +232,7 @@ func fusedPrefix(a, b string) bool {
 }
 
 // descriptorWords say what kind of release a title is, not which one: two soundtracks share "original motion
-// picture soundtrack" and are different albums (a Trainspotting release was accepted for Wijdt Sirtuvz 3, 2026-10-02).
+// picture soundtrack" and are different albums (a Nightjar release was accepted for Wijdt Sirtuvz 3, 2026-10-02).
 var descriptorWords = map[string]bool{
 	"the": true, "of": true, "and": true, "from": true, "original": true, "motion": true, "picture": true,
 	"soundtrack": true, "music": true, "ost": true, "score": true, "deluxe": true, "edition": true, "expanded": true,
@@ -261,7 +261,7 @@ func distinctiveSimilarity(a, b string) (float64, bool) {
 }
 
 // ExtraDistinctiveWords reports whether claimed holds every distinctive (non-descriptor) word of wanted and at least
-// one more: "I Am Happy" for "I Am". It says nothing about whether that matters; the caller decides.
+// one more: "We Go Happy" for "We Go". It says nothing about whether that matters; the caller decides.
 func ExtraDistinctiveWords(wanted, claimed string) bool {
 	distinctive := func(title string) map[string]bool {
 		words := map[string]bool{}

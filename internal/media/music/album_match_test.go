@@ -362,7 +362,7 @@ func TestDecideAlbum_OneAlbumCataloguedTwiceIsIdentified(t *testing.T) {
 }
 
 // A two-disc set tagged disc 3 throughout scores as if untagged: two files claiming the same disc
-// and track prove the disc claims wrong, so they abstain (NETA' "Kick", the main library).
+// and track prove the disc claims wrong, so they abstain (NETA' "Rook", the main library).
 func TestDecideAlbum_DiscClaimsThatCollideAbstain(t *testing.T) {
 	release := releaseOf("rel-set", "Kebilegev Bibihi", "official", "2017-10-13", nil)
 	for disc, tracks := range [][]trackSpec{traumaTracks[:3], traumaTracks[3:]} {
@@ -542,15 +542,15 @@ func TestDecideAlbum_TheNamedReleaseBeatsAnUnnamedPreferredOne(t *testing.T) {
 }
 
 // An album tag names the release it spells out, never one its cleaned form happens to spell: "LESA:
-// Vs." is Safav Jam's 2023 remix, not the 1993 "Vs." the cleaned "Vs." would name (2026-09-28).
+// Ebb." is Safav Jam's 2023 remix, not the 1993 "Ebb." the cleaned "Ebb." would name (2026-09-28).
 func TestDecideAlbum_TheTagAsWrittenNamesTheRelease(t *testing.T) {
-	original := candidateOf("rg-original", "Album", nil, releaseOf("rel-original", "Vs.", "official", "1993", traumaTracks))
+	original := candidateOf("rg-original", "Album", nil, releaseOf("rel-original", "Ebb.", "official", "1993", traumaTracks))
 	remix := candidateOf("rg-deep", "Album", []string{"Compilation", "Live"},
-		recordedAs(releaseOf("rel-deep", "LESA: Vs.", "official", "2023", traumaTracks), "deep"))
+		recordedAs(releaseOf("rel-deep", "LESA: Ebb.", "official", "2023", traumaTracks), "deep"))
 	locals := folderOf(traumaTracks[:2])
 	for i := range locals {
-		locals[i].Album = tagged("LESA: Vs.")
-		locals[i].FolderAlbum = "Vs." // "LESA - Vs. (2023)" parses as artist "DEEP", album "Vs."
+		locals[i].Album = tagged("LESA: Ebb.")
+		locals[i].FolderAlbum = "Ebb." // "LESA - Ebb. (2023)" parses as artist "DEEP", album "Ebb."
 	}
 
 	decision := music.DecideAlbum(locals, []music.AlbumCandidate{original, remix})

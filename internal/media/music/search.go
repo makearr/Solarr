@@ -438,7 +438,7 @@ func evaluateRawItems(
 			continue
 		}
 		// The artist is gated above; comparing "artist - album" whole let the shared artist carry
-		// another album of theirs through (Third for Portishead, 2026-09-29).
+		// another album of theirs through.
 		claimed := match.Claimed{Identity: match.Identity{Title: parsed.Identity.Album, Year: parsed.Identity.Year}}
 		against := albumTarget
 		if parsed.Identity.Artist == "" || parsed.Identity.Album == "" {
@@ -458,7 +458,7 @@ func evaluateRawItems(
 		if distance.Total > maxCandidateMatchDistance || albumTitleSimilarity(claimed.Title, against) < minReleaseTitleSimilarity {
 			continue
 		}
-		// A single or EP named like the wanted album plus words ("I Am Happy" for "I Am") is another record.
+		// A single or EP named like the wanted album plus words ("We Go Happy" for "We Go") is another record.
 		if smallFormat(raw.Title) && match.ExtraDistinctiveWords(albumTarget.Title, claimed.Title) {
 			continue
 		}
