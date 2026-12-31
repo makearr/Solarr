@@ -20,7 +20,8 @@ type albumShelf struct {
 }
 
 func (s *albumShelf) RoundTrip(request *http.Request) (*http.Response, error) {
-	status, body := 200, ""
+	status := 200
+	var body string
 	ids := request.URL.Query()["albumIds"]
 	switch {
 	case len(ids) > 0:
