@@ -90,6 +90,10 @@ time zone**.
   seasons are also searched by absolute episode number.
 - Where TheXEM maps a series' scene numbering, searches and imports use its numbers, so a release numbered the scene's way lands
   on the right episode.
+- A release or file numbered by TMDB, TVmaze or a DVD order is understood without switching the series, and an anime
+  release named after one part ("Title Second Part - 02") counts within that part. The series' own order always wins
+  where it has that episode aired; another order only counts for numbers yours lacks, or when the episode title or date in
+  the name shows it was meant. A number yours lacks that the others disagree on waits in Review.
 
 ## Crossovers (🟡)
 

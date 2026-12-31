@@ -119,6 +119,8 @@ type Service struct {
 	Fanart PictureSource
 	// AnimeIDs gives the anime registry ids of a TheTVDB series (AniDB, MyAnimeList, AniList) from an id map; nil asks none.
 	AnimeIDs func(ctx context.Context, tvdb int64) (anidb, mal, anilist []int64)
+	// AnimeEntries says where each anime registry entry of a TheTVDB series sits in it; nil asks none.
+	AnimeEntries func(ctx context.Context, tvdb int64) []AnimeEntryPlace
 	// Records answers the definition-file provider of a key, nil for one that is not (or no longer) active.
 	Records func(key string) RecordProvider
 	// Priority is the configured TV source order, read per fetch; nil is the default order.

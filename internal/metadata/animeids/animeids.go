@@ -26,6 +26,14 @@ type Getter interface {
 // Links are the ids of one series on the anime registries, in the file's order.
 type Links struct {
 	AniDB, MAL, AniList []int64
+	// Entries says where each registry entry sits in the series; one the file gives no season for is left out.
+	Entries []Entry
+}
+
+// Entry is one registry entry inside a TheTVDB series: its episode n is episode Offset+n of Season.
+type Entry struct {
+	AniDB, AniList int64
+	Season, Offset int
 }
 
 // entry is one line of the file; only what the map needs is read.
@@ -35,6 +43,12 @@ type entry struct {
 	AniList int64  `json:"anilist_id"`
 	MAL     int64  `json:"mal_id"`
 	TVDB    int64  `json:"tvdb_id"`
+	Season  struct {
+		TVDB int `json:"tvdb"`
+	} `json:"season"`
+	Offset struct {
+		TVDB int `json:"tvdb"`
+	} `json:"episode_offset"`
 }
 
 // Map is the id map, read on first use and again when a day old.
@@ -82,6 +96,9 @@ func (m *Map) load(ctx context.Context) error {
 		links.AniDB = appendID(links.AniDB, one.AniDB)
 		links.MAL = appendID(links.MAL, one.MAL)
 		links.AniList = appendID(links.AniList, one.AniList)
+		if one.Season.TVDB > 0 && (one.AniDB != 0 || one.AniList != 0) {
+			links.Entries = append(links.Entries, Entry{AniDB: one.AniDB, AniList: one.AniList, Season: one.Season.TVDB, Offset: one.Offset.TVDB})
+		}
 		byTVDB[one.TVDB] = links
 	}
 	m.byTVDB, m.loaded = byTVDB, m.clock.Now()

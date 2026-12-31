@@ -226,6 +226,10 @@ func ToWrite(series Series, options WriteOptions) library.SeriesWrite {
 			part.ReplaceAltProviders = []string{ProviderXEM}
 		}
 		part.ReplaceAltProviders = append(part.ReplaceAltProviders, series.OrdersRead...)
+		part.ReplaceAltProviders = append(part.ReplaceAltProviders, slices.Sorted(maps.Keys(episode.Places))...)
+		if series.EntriesRead {
+			part.ReplaceAltProviders = append(part.ReplaceAltProviders, ProviderAniDB)
+		}
 		write.Parts = append(write.Parts, part)
 	}
 	return write
@@ -288,7 +292,11 @@ func partWrite(episode Episode, monitored bool, grace *library.AvailabilityGrace
 	}
 	for _, order := range slices.Sorted(maps.Keys(episode.Orders)) {
 		place := episode.Orders[order]
-		part.AltNumbers = append(part.AltNumbers, library.AltNumberWrite{Scheme: library.AltSchemeOrderPrefix + order, Provider: order, Ref: MediaRef(place.Season, place.Number)})
+		provider := order
+		if _, entry := entryOrder(order); entry {
+			provider = ProviderAniDB
+		}
+		part.AltNumbers = append(part.AltNumbers, library.AltNumberWrite{Scheme: library.AltSchemeOrderPrefix + order, Provider: provider, Ref: MediaRef(place.Season, place.Number)})
 	}
 	for provider, id := range episode.IDs {
 		part.ExternalIDs = append(part.ExternalIDs, library.ExternalIDWrite{Provider: provider + ":episode", ExternalID: strconv.FormatInt(id, 10)})

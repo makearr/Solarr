@@ -1,6 +1,8 @@
 package tv_test
 
 import (
+	"context"
+	"errors"
 	"path"
 	"strings"
 	"testing"
@@ -11,21 +13,39 @@ import (
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/tv"
+	"github.com/makearr/Solarr/internal/metadata/tvdb"
 	"github.com/makearr/Solarr/internal/metadata/tvmaze"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
-// A downloaded S01E01 of a series whose DVD order trades the first two episodes waits with both as choices, and the
-// one picked is the one placed.
+// twoOrderings lists a third season the aired order lacks, and disagrees with itself about its opener.
+type twoOrderings struct{ fakeOrderings }
+
+func (twoOrderings) Series(context.Context, int64) (tvdb.Series, error) {
+	return tvdb.Series{SeasonTypes: []tvdb.SeasonType{{Name: "Alternate Order", Type: "alternate"}, {Name: "DVD Order", Type: "dvd"}}}, nil
+}
+
+func (twoOrderings) Episodes(_ context.Context, _ int64, order string) ([]tvdb.Episode, error) {
+	switch order {
+	case "alternate":
+		return []tvdb.Episode{{ID: 2, SeasonNumber: 3, Number: 1}}, nil
+	case "dvd":
+		return []tvdb.Episode{{ID: 3, SeasonNumber: 3, Number: 1}}, nil
+	}
+	return nil, errors.New("not faked")
+}
+
+// A downloaded S03E01, a number only the other orders have and give to different episodes, waits with both as choices,
+// and the one picked is the one placed.
 func TestImportOfAnAmbiguousNumberWaitsWithBothEpisodes(t *testing.T) {
 	service, opened := newService(t, searchSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
 	reader := library.NewSeriesReader(opened)
-	service.Reader, service.Orderings = reader, fakeOrderings{}
+	service.Reader, service.Orderings = reader, twoOrderings{}
 	fake := clock.NewFakeAtEpoch()
 	fake.Set(addNow)
 	fsys := fsx.NewMem(fake)
-	const rel = "Example.Show.S01E01.GRP/Example.Show.S01E01.1080p.WEB-DL.H.264-GRP.mkv"
+	const rel = "Example.Show.S03E01.GRP/Example.Show.S03E01.1080p.WEB-DL.H.264-GRP.mkv"
 	for _, dir := range []string{path.Dir("/downloads/" + rel), "/library"} {
 		if err := fsys.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
@@ -45,7 +65,7 @@ func TestImportOfAnAmbiguousNumberWaitsWithBothEpisodes(t *testing.T) {
 		Resolver:   tv.Resolver{Service: service, Reader: reader, Clock: fake, DefaultProfileID: 1, Categories: categories{}},
 		Categories: categories{}, Clock: fake,
 	})
-	unit := inspect.Unit{Directory: "Example.Show.S01E01.GRP", Media: []inspect.File{{RelPath: rel, SizeBytes: 5, Class: inspect.ClassMedia}}}
+	unit := inspect.Unit{Directory: "Example.Show.S03E01.GRP", Media: []inspect.File{{RelPath: rel, SizeBytes: 5, Class: inspect.ClassMedia}}}
 	result, err := importer.ImportBatch(t.Context(), batch.Request{SessionID: 1, CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}, UnitIDs: []int64{5}})
 	if err != nil {
 		t.Fatal(err)

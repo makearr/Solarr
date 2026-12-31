@@ -47,6 +47,11 @@ func FromTMDB(in tmdb.Series, seasons []tmdb.Season, country string) Series {
 		series.Aliases = appendDistinct(series.Aliases, title.Title)
 	}
 	series.Images = tmdbImages(in)
+	for _, group := range in.EpisodeGroups.Results {
+		if group.Type == tmdbDVDGroupType {
+			series.DiscGroups = append(series.DiscGroups, group.ID)
+		}
+	}
 	for _, season := range in.Seasons {
 		series.Seasons = append(series.Seasons, Season{Number: season.SeasonNumber, Poster: tmdb.ImageURL(season.PosterPath)})
 	}

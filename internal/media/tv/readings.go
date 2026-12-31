@@ -16,21 +16,36 @@ import (
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 )
 
-// numbering reads a name's season and episode numbers by the series' own order (the scene's where TheXEM maps it) and by
-// the other orderings stored for it, since releases keep using whichever order they were made in.
+// airedAhead is how far ahead of its listed date an episode is taken as out, time zones being what they are.
+const airedAhead = 48 * time.Hour
+
+// numbering reads a name's season and episode numbers by the series' own order (the scene's where TheXEM maps it); the
+// other orderings stored for it speak where that order has no aired episode, or the name proves one of them.
 type numbering struct {
 	scene    sceneNumbers
 	episodes map[Key]library.SeriesEpisode
 	// moved is each other ordering's places that differ, place to own number.
 	moved map[string]map[Key]Key
+	// entries is each anime entry title's numbers, the entry's own to the series'.
+	entries map[string]map[int]Key
+	// latest is the last listed date that counts as aired; a release a day or two early is still the listed episode.
+	latest string
 }
 
-func newNumbering(episodes []library.SeriesEpisode) numbering {
-	n := numbering{scene: newSceneNumbers(episodes), episodes: make(map[Key]library.SeriesEpisode, len(episodes)), moved: map[string]map[Key]Key{}}
+func newNumbering(episodes []library.SeriesEpisode, now time.Time) numbering {
+	n := numbering{scene: newSceneNumbers(episodes), episodes: make(map[Key]library.SeriesEpisode, len(episodes)), moved: map[string]map[Key]Key{}, entries: map[string]map[int]Key{}, latest: now.Add(airedAhead).Format(time.DateOnly)}
 	for _, episode := range episodes {
 		own := Key{episode.Season, episode.Number}
 		n.episodes[own] = episode
 		for order, ref := range episode.Orders {
+			if title, entry := entryOrder(order); entry {
+				if n.entries[title] == nil {
+					n.entries[title] = map[int]Key{}
+				}
+				_, number := splitRef(ref)
+				n.entries[title][number] = own
+				continue
+			}
 			if n.moved[order] == nil {
 				n.moved[order] = map[Key]Key{}
 			}
@@ -103,20 +118,78 @@ func compareKeys(a, b Key) int {
 	return cmp.Or(cmp.Compare(a.Season, b.Season), cmp.Compare(a.Number, b.Number))
 }
 
-// read is the episodes a name covers; rivals are the readings nothing else in the name (or a file's length) chooses
-// between, keys then being the series' own order's.
+// byEntry reads a release's running numbers as those of the anime entry its title names; false when it names none or
+// the entry does not hold them all.
+func (n numbering) byEntry(info parsetv.Info) ([]Key, bool) {
+	if len(info.AbsoluteNumbers) == 0 || len(info.EpisodeNumbers) > 0 {
+		return nil, false
+	}
+	for _, title := range append([]string{info.SeriesTitle}, info.AllTitles...) {
+		numbers, named := n.entries[episodeKey(title)]
+		if !named {
+			continue
+		}
+		var out []Key
+		for _, number := range info.AbsoluteNumbers {
+			if own, held := numbers[number]; held {
+				out = append(out, own)
+			}
+		}
+		return out, len(out) == len(info.AbsoluteNumbers)
+	}
+	return nil, false
+}
+
+// read is the episodes a name covers; rivals are the readings nothing chooses between, keys then being the numbers as
+// the series' own order would read them.
 func (n numbering) read(info parsetv.Info, name string, duration time.Duration) (keys []library.PartKey, rivals [][]Key) {
+	if own, named := n.byEntry(info); named {
+		return refKeys(own), nil
+	}
+	reading, rivals := n.decide(info, name, duration)
+	if reading != nil {
+		return refKeys(reading), nil
+	}
+	return n.scene.partKeys(info), rivals
+}
+
+// decide picks the reading of a name's numbers: the one its title, date or length proves, else the series' own order
+// where that has the episodes aired, else the others' where they agree. Neither is returned when no order knows them.
+func (n numbering) decide(info parsetv.Info, name string, duration time.Duration) (reading []Key, rivals [][]Key) {
 	readings := n.readings(info)
 	switch len(readings) {
 	case 0:
-		return n.scene.partKeys(info), nil
+		return nil, nil
 	case 1:
-		return refKeys(readings[0]), nil
+		return readings[0], nil
 	}
 	if chosen, found := n.choose(readings, info, name, duration); found {
-		return refKeys(chosen), nil
+		return chosen, nil
 	}
-	return n.scene.partKeys(info), readings
+	own := make([]Key, len(info.EpisodeNumbers))
+	for index, number := range info.EpisodeNumbers {
+		own[index] = Key{info.SeasonNumber, number}
+	}
+	slices.SortFunc(own, compareKeys)
+	if n.aired(own) {
+		return own, nil
+	}
+	others := slices.DeleteFunc(readings, func(one []Key) bool { return slices.Equal(one, own) })
+	if len(others) == 1 {
+		return others[0], nil
+	}
+	if chosen, found := n.choose(others, info, name, duration); found {
+		return chosen, nil
+	}
+	return nil, others
+}
+
+// aired says the series' own order lists every one of the places and none of them as still to come.
+func (n numbering) aired(places []Key) bool {
+	return !slices.ContainsFunc(places, func(key Key) bool {
+		episode, held := n.episodes[key]
+		return !held || episode.Date > n.latest
+	})
 }
 
 func refKeys(reading []Key) []library.PartKey {

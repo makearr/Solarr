@@ -89,6 +89,8 @@ type Episode struct {
 	Scene *SceneNumber
 	// Orders is the episode's place in each other ordering where it differs from its own.
 	Orders map[string]Key
+	// Places is the episode's number as each other source gave it.
+	Places map[string]Key
 }
 
 // SceneNumber is an episode's place in the scene's numbering; Absolute is zero when TheXEM gives none.
@@ -212,6 +214,11 @@ type Series struct {
 	Basis string
 	// OrdersRead names the other orderings that answered, whose stored places a write replaces.
 	OrdersRead []string
+	// DiscGroups are TMDB's episode groups that follow a disc order.
+	DiscGroups []string
+	// Entries are the anime registry entries a source described; EntriesRead says their numbering was made afresh.
+	Entries     []AnimeEntry
+	EntriesRead bool
 	// Sources lists the providers that contributed, in priority order.
 	Sources []string
 	// Failed lists the sources that were asked and answered an error, not "no such series".

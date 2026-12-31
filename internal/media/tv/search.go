@@ -122,7 +122,7 @@ func (s Search) wantedFor(ctx context.Context, item librarydb.DesiredItem, only 
 		season: season, missing: map[int]library.SeriesEpisode{}, title: detail.Summary.Title, aliases: detail.Aliases,
 		tvdb: detail.IDs[ProviderTVDB], otherIDs: otherQueryIDs(detail.IDs), year: detail.Summary.Year, absolute: map[int]int{},
 		anime: SeriesType(detail.Summary.Fields["series_type"]) == SeriesAnime,
-		daily: SeriesType(detail.Summary.Fields["series_type"]) == SeriesDaily, scene: newSceneNumbers(detail.Episodes), numbers: newNumbering(detail.Episodes),
+		daily: SeriesType(detail.Summary.Fields["series_type"]) == SeriesDaily, scene: newSceneNumbers(detail.Episodes), numbers: newNumbering(detail.Episodes, now),
 	}
 	var runtimeSum, runtimeCount int64
 	for _, episode := range detail.Episodes {
@@ -667,6 +667,10 @@ func (w wanted) coverageOf(info parsetv.Info, titleKnown bool, name string) ([]i
 		return numbers, len(numbers) > 0
 	case len(info.AbsoluteNumbers) > 0 && w.anime:
 		var numbers []int
+		if own, named := w.numbers.byEntry(info); named {
+			numbers, _ := w.covered([][]Key{own})
+			return numbers, len(numbers) > 0
+		}
 		for _, absolute := range info.AbsoluteNumbers {
 			number, known := w.absolute[absolute]
 			if episode, scene := w.scene.fromAbsolute[absolute]; scene {
@@ -687,11 +691,9 @@ func (w wanted) coverageOf(info parsetv.Info, titleKnown bool, name string) ([]i
 // numberCoverage is the wanted episodes a release numbering its episodes holds; rivals are the readings nothing in the
 // name chooses between, the coverage then being all of theirs.
 func (w wanted) numberCoverage(info parsetv.Info, name string) (numbers []int, rivals [][]Key) {
-	readings := w.numbers.readings(info)
-	if len(readings) > 1 {
-		if chosen, found := w.numbers.choose(readings, info, name, 0); found {
-			readings = [][]Key{chosen}
-		}
+	reading, readings := w.numbers.decide(info, name, 0)
+	if reading != nil {
+		readings = [][]Key{reading}
 	}
 	if len(readings) == 0 {
 		var own []Key

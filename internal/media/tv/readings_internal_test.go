@@ -25,6 +25,8 @@ func dvdEpisodes() []library.SeriesEpisode {
 	}
 }
 
+var readingDay = time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
+
 func refs(names ...string) []library.PartKey {
 	keys := make([]library.PartKey, len(names))
 	for index, name := range names {
@@ -34,25 +36,25 @@ func refs(names ...string) []library.PartKey {
 }
 
 func TestANameIsReadByEveryStoredOrder(t *testing.T) {
-	numbers := newNumbering(dvdEpisodes())
+	numbers := newNumbering(dvdEpisodes(), readingDay)
 	cases := map[string]struct {
 		duration time.Duration
 		keys     []library.PartKey
 		rivals   [][]Key
 	}{
-		// Aired E1 and DVD E1 differ and nothing else is said.
-		"Example.Show.S01E01.1080p.WEB-DL-GRP": {keys: refs("s01:e01"), rivals: [][]Key{{{1, 1}}, {{1, 3}}}},
+		// Aired E1 and DVD E1 differ and nothing else is said: the series' own order wins.
+		"Example.Show.S01E01.1080p.WEB-DL-GRP": {keys: refs("s01:e01")},
 		// The episode title chooses, in either direction.
 		"Example.Show.S01E01.The.Long.Tide.1080p.WEB-DL-GRP":  {keys: refs("s01:e03")},
 		"Example.Show.S01E01.Harbor.Lights.1080p.WEB-DL-GRP":  {keys: refs("s01:e01")},
 		"Example Show - S01E01 - The Long Tide.mkv":           {keys: refs("s01:e03")},
-		"Example.Show.S01E01.Something.Else.1080p.WEB-DL-GRP": {keys: refs("s01:e01"), rivals: [][]Key{{{1, 1}}, {{1, 3}}}},
+		"Example.Show.S01E01.Something.Else.1080p.WEB-DL-GRP": {keys: refs("s01:e01")},
 		// Both orders agree on E4, whatever it is called.
 		"Example.Show.S01E04.Wrong.Title.1080p.WEB-DL-GRP": {keys: refs("s01:e04")},
 		// Only the DVD order has an E5.
 		"Example.Show.S01E05.1080p.WEB-DL-GRP": {keys: refs("s02:e01")},
 		// A multi-episode name reads as a set: the same two episodes by either order.
-		"Example.Show.S01E01E02.1080p.WEB-DL-GRP":    {keys: refs("s01:e01", "s01:e02"), rivals: [][]Key{{{1, 1}, {1, 2}}, {{1, 1}, {1, 3}}}},
+		"Example.Show.S01E01E02.1080p.WEB-DL-GRP":    {keys: refs("s01:e01", "s01:e02")},
 		"Example.Show.S01E01E02E03.1080p.WEB-DL-GRP": {keys: refs("s01:e01", "s01:e02", "s01:e03")},
 		// A file's length chooses when only one reading fits it.
 		"Example Show S01E01.mkv": {duration: 40 * time.Minute, keys: refs("s01:e03")},
@@ -70,7 +72,7 @@ func TestANameIsReadByEveryStoredOrder(t *testing.T) {
 }
 
 func TestADateOrAnAbsoluteNumberChoosesBetweenReadings(t *testing.T) {
-	numbers := newNumbering(dvdEpisodes())
+	numbers := newNumbering(dvdEpisodes(), readingDay)
 	readings := [][]Key{{{1, 1}}, {{1, 3}}}
 	for name, info := range map[string]parsetv.Info{
 		"date":     {SeasonNumber: 1, EpisodeNumbers: []int{1}, AirDate: "2025-03-15"},
@@ -91,7 +93,7 @@ func TestASeriesWithOneOrderReadsAsBefore(t *testing.T) {
 	for index := range episodes {
 		episodes[index].Orders = nil
 	}
-	numbers := newNumbering(episodes)
+	numbers := newNumbering(episodes, readingDay)
 	for _, name := range []string{"Example.Show.S01E01.The.Long.Tide.1080p.WEB-DL-GRP", "Example.Show.S01E05.1080p.WEB-DL-GRP"} {
 		info := parsed(t, name)
 		keys, rivals := numbers.read(info, name, 40*time.Minute)
@@ -105,7 +107,7 @@ func TestASeriesWithOneOrderReadsAsBefore(t *testing.T) {
 func TestASceneNumberHasOneReading(t *testing.T) {
 	episodes := dvdEpisodes()
 	episodes[2].Scene = "s01:e01"
-	numbers := newNumbering(episodes)
+	numbers := newNumbering(episodes, readingDay)
 	info := parsed(t, "Example.Show.S01E01.1080p.WEB-DL-GRP")
 	keys, rivals := numbers.read(info, "Example.Show.S01E01.1080p.WEB-DL-GRP", 0)
 	if !reflect.DeepEqual(keys, refs("s01:e03")) || rivals != nil {
@@ -114,7 +116,7 @@ func TestASceneNumberHasOneReading(t *testing.T) {
 }
 
 func wantedSeason(episodes []library.SeriesEpisode, season int, missing ...int) wanted {
-	w := wanted{season: season, title: "Example Show", missing: map[int]library.SeriesEpisode{}, scene: newSceneNumbers(episodes), numbers: newNumbering(episodes)}
+	w := wanted{season: season, title: "Example Show", missing: map[int]library.SeriesEpisode{}, scene: newSceneNumbers(episodes), numbers: newNumbering(episodes, readingDay)}
 	for _, episode := range episodes {
 		for _, number := range missing {
 			if episode.Season == season && episode.Number == number {
@@ -134,7 +136,7 @@ func TestASearchReadsReleasesByBothOrders(t *testing.T) {
 		covered   []int
 		ambiguous bool
 	}{
-		"Example.Show.S01E01.1080p.WEB-DL-GRP":               {covered: []int{1}, ambiguous: true},
+		"Example.Show.S01E01.1080p.WEB-DL-GRP":               {covered: []int{1}},
 		"Example.Show.S01E01.The.Long.Tide.1080p.WEB-DL-GRP": {},
 		"Example.Show.S01E02.Harbor.Lights.1080p.WEB-DL-GRP": {covered: []int{1}},
 		"Example.Show.S01E01.Harbor.Lights.1080p.WEB-DL-GRP": {covered: []int{1}},
@@ -183,7 +185,7 @@ func TestASeasonPackIsTakenByTheSeriesOwnOrder(t *testing.T) {
 }
 
 func TestAnAmbiguityCarriesBothEpisodesAsDataAndChoices(t *testing.T) {
-	numbers := newNumbering(dvdEpisodes())
+	numbers := newNumbering(dvdEpisodes(), readingDay)
 	rivals := [][]Key{{{1, 1}}, {{1, 3}}}
 	want := model.Rejection{Rule: model.RuleAmbiguousNumbering, Field: "episode", Wanted: `S01E01 "Harbor Lights"`, Got: `S01E03 "The Long Tide"`,
 		Choices: []model.PartChoice{{Label: `S01E01 "Harbor Lights"`, Parts: []string{"s01:e01"}}, {Label: `S01E03 "The Long Tide"`, Parts: []string{"s01:e03"}}}}

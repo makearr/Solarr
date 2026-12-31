@@ -59,7 +59,7 @@ func (i Identifier) Resolve(ctx context.Context, categoryID int64, entry library
 	// Episodes a person gave stand; the ones the name states give way to the title it carries, as in a scan.
 	if named {
 		look := secondLook{reader: i.Service.Reader, categoryID: categoryID, workID: workID, now: i.Clock.Now()}
-		numbers := newNumbering(look.series(ctx).Episodes)
+		numbers := newNumbering(look.series(ctx).Episodes, look.now)
 		numbers.scene = sceneNumbers{}
 		read, rivals := numbers.read(info, entry.RelPath, 0)
 		keys = look.byTitleOverNumber(ctx, entry.RelPath, read)

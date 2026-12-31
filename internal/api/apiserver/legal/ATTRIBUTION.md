@@ -315,6 +315,11 @@ enters their own supporter key. The images and texts are contributed by TheAudio
 are fetched for the person's own library and cached locally, never redistributed by this project.
 It can be switched off under Settings -> Metadata, and removed from the cover sources.
 
+**Anime id map** — `github.com/Fribb/anime-lists` (`anime-list-full.json`), made available under the **Open Database
+License (ODbL-1.0)**. Downloaded at run time to link a TheTVDB series with its AniDB, AniList and MyAnimeList entries
+and their season and episode offset; it is cached in memory and not redistributed. The episode mapping of
+`Anime-Lists/anime-lists` carries no licence and is not read.
+
 ## Indexer specs — converted from Prowlarr's definitions
 
 - Source: `github.com/Prowlarr/Indexers`, `definitions/v11`, commit `7cb7f2659ca503b956ef154403960a81c395cf5a`, fetched

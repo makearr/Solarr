@@ -59,3 +59,16 @@ func TestByTVDB_GathersTheSeriesProperAndReadsTheFileOncePerDay(t *testing.T) {
 		t.Errorf("reads = %d, want 2: a failed refresh is not retried within the hour", source.reads)
 	}
 }
+
+func TestByTVDB_AnEntryWithASeasonSaysWhereItSits(t *testing.T) {
+	source := &file{body: `[
+ {"type":"TV","anidb_id":10,"anilist_id":20,"tvdb_id":500,"season":{"tvdb":1,"tmdb":1}},
+ {"type":"TV","anidb_id":11,"tvdb_id":500,"season":{"tvdb":2},"episode_offset":{"tvdb":12,"tmdb":3}},
+ {"type":"TV","anidb_id":12,"tvdb_id":500}
+]`}
+	got, _, err := animeids.New(source, clock.NewFakeAtEpoch()).ByTVDB(t.Context(), 500)
+	want := []animeids.Entry{{AniDB: 10, AniList: 20, Season: 1}, {AniDB: 11, Season: 2, Offset: 12}}
+	if err != nil || !reflect.DeepEqual(got.Entries, want) {
+		t.Errorf("entries = %+v, %v; want %+v", got.Entries, err, want)
+	}
+}

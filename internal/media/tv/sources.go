@@ -233,6 +233,7 @@ func tvmazeEpisode(in tvmaze.Episode, timezone string) Episode {
 func FromAniList(entries []anilist.Media) Series {
 	series := Series{Sources: []string{sourceAniList}}
 	for _, entry := range entries {
+		series.Entries = append(series.Entries, AnimeEntry{AniList: entry.ID, Titles: entry.Titles()})
 		for _, title := range entry.Titles() {
 			series.Aliases = appendDistinct(series.Aliases, title)
 		}
@@ -269,6 +270,11 @@ func Merge(sources ...Series) Series {
 		mergeInto(&merged, source)
 	}
 	merged.Ratings = ratings
+	if len(sources) > 1 {
+		for _, source := range sources {
+			notePlaces(&merged, source)
+		}
+	}
 	return merged
 }
 
@@ -312,6 +318,10 @@ func mergeInto(into *Series, other Series) {
 	}
 	if len(into.Seasons) == 0 {
 		into.Seasons = other.Seasons
+	}
+	into.Entries = append(into.Entries, other.Entries...)
+	if len(into.DiscGroups) == 0 {
+		into.DiscGroups = other.DiscGroups
 	}
 	into.Images = append(into.Images, other.Images...)
 	into.Aliases = appendDistinct(into.Aliases, other.Aliases...)
@@ -456,6 +466,14 @@ func counterpart(have Episode, others []Episode) int {
 
 // announcedAhead are the episodes only the other source lists that come after the last one the basis lists in their
 // season (or open the season after its last); a hole inside a season is another numbering's, never filled.
+// listedElsewhere says an episode of the same day and title is already held, under whatever number.
+func listedElsewhere(have []Episode, episode Episode) bool {
+	title := normalised(episode.Title)
+	return title != "" && !genericTitle(episode.Title) && slices.ContainsFunc(have, func(held Episode) bool {
+		return held.AirDate == episode.AirDate && normalised(held.Title) == title
+	})
+}
+
 func announcedAhead(have, others []Episode, joined map[int]bool) []Episode {
 	highest := map[int]int{}
 	lastAired := map[int]string{}
@@ -470,7 +488,8 @@ func announcedAhead(have, others []Episode, joined map[int]bool) []Episode {
 		if joined[index] || episode.Season == 0 || episode.AirDate == "" || episode.Season > topSeason+1 {
 			continue
 		}
-		if episode.Number <= highest[episode.Season] || episode.AirDate <= lastAired[episode.Season] {
+		// One already listed under another number, a source counting one running season, is not announced again.
+		if episode.Number <= highest[episode.Season] || episode.AirDate <= lastAired[episode.Season] || listedElsewhere(have, episode) {
 			continue
 		}
 		ahead = append(ahead, episode)

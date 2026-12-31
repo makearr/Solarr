@@ -68,6 +68,7 @@ func (p *process) theAudioDBArtist(client theaudiodb.Client) music.ArtistArt {
 func (p *process) tvService() tv.Service {
 	p.tvOnce.Do(func() {
 		wall := clock.NewSystem()
+		links := p.animeLinks()
 		client := func(name string) *httpx.Client { return p.providerClient(name, nil, httpx.ClientConfig{}) }
 		p.tmdbShared = tmdb.New(p.readThrough(providerTMDB, client(providerTMDB), metacache.ReadThroughConfig{
 			IgnoredParams: []string{"api_key"}, Bypass: tmdb.IsConnectionTest,
@@ -78,7 +79,18 @@ func (p *process) tvService() tv.Service {
 		p.xemShared = thexem.New(client(providerTheXEM), p.metadataCache(), wall)
 		p.tvShared = tv.Service{
 			Skyhook: p.skyhookShared, TVmaze: p.tvmazeShared, TMDB: p.tmdbShared, AniList: p.anilistShared, Wikidata: p.wikidataFacts(),
-			Local: p.localMetadata(), Records: p.tvRecords, AnimeIDs: p.animeIDs(),
+			Local: p.localMetadata(), Records: p.tvRecords,
+			AnimeIDs: func(ctx context.Context, tvdb int64) ([]int64, []int64, []int64) {
+				found := links(ctx, tvdb)
+				return found.AniDB, found.MAL, found.AniList
+			},
+			AnimeEntries: func(ctx context.Context, tvdb int64) []tv.AnimeEntryPlace {
+				var places []tv.AnimeEntryPlace
+				for _, entry := range links(ctx, tvdb).Entries {
+					places = append(places, tv.AnimeEntryPlace(entry))
+				}
+				return places
+			},
 			Kitsu:  kitsu.New(p.providerClient(providerKitsu, nil, httpx.ClientConfig{})),
 			MAL:    myanimelist.New(p.providerClient(providerMAL, nil, httpx.ClientConfig{}), p.providerKey(settings.TVSourceMAL)),
 			AniDB:  anidb.New(p.providerClient(providerAniDB, nil, httpx.ClientConfig{AnswerFailed: anidb.AnswerFailed}), p.providerKey(settings.TVSourceAniDB)),

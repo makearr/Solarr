@@ -426,17 +426,17 @@ func (p *process) indexerJar(indexerID int64) http.CookieJar {
 }
 
 // animeIDs is the Fribb id map as the TV service asks it, only while the provider is switched on; a failed read answers no ids.
-func (p *process) animeIDs() func(ctx context.Context, tvdb int64) (anidb, mal, anilist []int64) {
+func (p *process) animeLinks() func(ctx context.Context, tvdb int64) animeids.Links {
 	idMap := animeids.New(p.providerClient(providerAnimeIDs, nil, httpx.ClientConfig{}), clock.NewSystem())
-	return func(ctx context.Context, tvdb int64) ([]int64, []int64, []int64) {
+	return func(ctx context.Context, tvdb int64) animeids.Links {
 		if !p.cache.Snapshot().ProviderEnabled(settings.SourceAnimeIDs) {
-			return nil, nil, nil
+			return animeids.Links{}
 		}
 		links, _, err := idMap.ByTVDB(ctx, tvdb)
 		if err != nil {
 			p.logger.Warn("anime id map", slog.Any("error", err))
 		}
-		return links.AniDB, links.MAL, links.AniList
+		return links
 	}
 }
 

@@ -145,7 +145,7 @@ func (m Matcher) matchFiles(ctx context.Context, resolver Resolver, request batc
 	look := secondLook{reader: m.Reader, categoryID: request.CategoryID, workID: series, now: now, fs: m.FS, root: request.SourcePath}
 	match.Files = make(map[string]batch.FileMatch, len(unit.Media))
 	look.placing = map[string]bool{}
-	numbers := newNumbering(look.series(ctx).Episodes)
+	numbers := newNumbering(look.series(ctx).Episodes, now)
 	// The library's own files are numbered as the library is, not as the scene releases them.
 	numbers.scene = sceneNumbers{}
 	for _, file := range unit.Media {

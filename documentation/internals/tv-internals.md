@@ -209,11 +209,23 @@ back to a TheTVDB ordering goes by ids.
 Releases mostly keep the order they were made in, so `S01E03` can mean two episodes. Every refresh stores, for each
 ordering TheTVDB lists (absolute apart), the places that differ from the series' own (`alt_numbering`, scheme
 `order:tvdb:<type>`); an ordering that does not answer keeps what was stored. One step (`tv/readings.go`) reads the
-numbers of a release or file for search, RSS, import and scan: equal or single readings are taken as they are, else the
-episode title, air date, absolute number and (for a file) length choose. When nothing does, a release is refused as
-`ambiguous_numbering` (a person may still send it) and a file waits in Review with each reading to pick from. A number
-TheXEM maps is the scene's own statement and is read one way. A season pack is taken by the series' own order, so
+numbers of a release or file for search, RSS, import and scan. **The series' own order wins** wherever it has the episode
+aired (up to two days ahead): another order's numbering never refuses or holds such a name. The episode title, air date,
+absolute number and (for a file) length still choose another order when they prove it. A number the own order has not
+aired is taken from the other orders where they agree; where they do not, a release is refused as `ambiguous_numbering`
+(a person may still send it) and a file waits in Review with each reading to pick from. A number TheXEM maps is the
+scene's own statement and is read one way. A season pack is taken by the series' own order, so
 seasons cut differently cost no packs; each of its files is read by both at import.
+
+The other sources' own numbers are orders too (`tv/sourcenumbers.go`): `order:tmdb`, `order:tvmaze` and, when the
+series is numbered by TMDB first, `order:tvdb:aired` from Skyhook, matched by air date and title; a pairing by the day
+or the title alone is left out. Where TheTVDB gives no DVD order (no key, or none listed), TMDB's disc-type episode
+groups and TVmaze's DVD lists are read instead.
+
+**Anime split over registry entries**: the Fribb anime id map says which season and offset each AniList/AniDB entry
+has in TheTVDB's series. A title that names one entry alone (from AniList, plus AniDB's main title when a client name
+is stored) numbers that part's episodes from 1 (`order:anidb:<title key>`), so `<Entry title> - 02` lands on the right
+episode. Only TheTVDB's aired order is mapped; single-episode exceptions inside an entry are not.
 
 ## Scene numbering (TheXEM, pain point 30)
 

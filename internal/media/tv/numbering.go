@@ -233,9 +233,9 @@ func applyOrdering(series *Series, episodes []tvdb.Episode, basis string) {
 	series.Episodes, series.Basis = ordered, basis
 }
 
-// addOrderNumbers notes where each episode sits in the source's other orderings, so a name numbered by one of them can be
-// read without switching; an ordering that does not answer keeps the places stored before.
-func (s Service) addOrderNumbers(ctx context.Context, series *Series) {
+// addTVDBOrders notes where each episode sits in TheTVDB's other orderings; one that does not answer keeps the places
+// stored before.
+func (s Service) addTVDBOrders(ctx context.Context, series *Series) {
 	if s.Orderings == nil || series.IDs.TVDB <= 0 {
 		return
 	}

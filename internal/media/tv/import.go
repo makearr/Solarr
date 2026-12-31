@@ -552,7 +552,7 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 		}
 	}
 
-	numbers := newNumbering(detail.Episodes)
+	numbers := newNumbering(detail.Episodes, i.config.Clock.Now())
 	titles := titlesOf(detail.Episodes)
 	var undecided [][]Key
 	var files []fileEpisodes
