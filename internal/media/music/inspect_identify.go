@@ -238,7 +238,8 @@ func preferHeardEdition(ctx context.Context, lookup AcoustIDLookup, decision Alb
 	for _, file := range files {
 		matches, err := releases.LookupReleases(ctx, file.print.Chromaprint, file.print.Duration)
 		if err != nil {
-			continue
+			// An outage or a refused key fails for every file alike.
+			return decision
 		}
 		on := map[string]bool{}
 		for _, match := range matches {
@@ -265,6 +266,8 @@ func preferHeardEdition(ctx context.Context, lookup AcoustIDLookup, decision Alb
 	}
 	scores := slices.Clone(decision.Scores)
 	chosen := scores[pick]
+	// The audio names the edition, not the album: the fit that committed the album stays.
+	chosen.Distance, chosen.GateDistance = min(chosen.Distance, best.Distance), min(chosen.GateDistance, best.GateDistance)
 	copy(scores[1:pick+1], scores[:pick])
 	scores[0] = chosen
 	decision.Scores, decision.Best = scores, &scores[0]
