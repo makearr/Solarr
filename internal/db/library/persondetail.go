@@ -94,6 +94,14 @@ func (p People) Get(ctx context.Context, id int64, visible []int64) (PersonProfi
 	if profile.Aliases, err = queries.ListAliasesForPerson(ctx, id); err != nil {
 		return PersonProfile{}, fmt.Errorf("library: person %d aliases: %w", id, err)
 	}
+	// Listed under a style's name, the page still says what they are called.
+	if person.ShownName.Valid {
+		profile.Name, profile.SortName = person.ShownName.String, person.ShownName.String
+		profile.Aliases = slices.DeleteFunc(profile.Aliases, func(alias string) bool { return alias == profile.Name })
+		if !slices.Contains(profile.Aliases, person.Name) {
+			profile.Aliases = append([]string{person.Name}, profile.Aliases...)
+		}
+	}
 	genres, err := queries.ListGenresForPersonDiscography(ctx, id)
 	if err != nil {
 		return PersonProfile{}, fmt.Errorf("library: person %d genres: %w", id, err)

@@ -332,7 +332,7 @@ INSERT INTO person (name, sort_name, disambiguation, kind, gender, country,
                     born, died, fields_json, monitored, added_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id, name, sort_name, disambiguation, kind, gender, country, born, died,
-          fields_json, monitored, added_at, name_locked
+          fields_json, monitored, added_at, name_locked, shown_name
 `
 
 type CreatePersonParams struct {
@@ -379,6 +379,7 @@ func (q *Queries) CreatePerson(ctx context.Context, arg CreatePersonParams) (Per
 		&i.Monitored,
 		&i.AddedAt,
 		&i.NameLocked,
+		&i.ShownName,
 	)
 	return i, err
 }
@@ -657,7 +658,7 @@ func (q *Queries) GetOrganisation(ctx context.Context, id int64) (Organisation, 
 
 const getPerson = `-- name: GetPerson :one
 SELECT id, name, sort_name, disambiguation, kind, gender, country, born, died,
-       fields_json, monitored, added_at, name_locked
+       fields_json, monitored, added_at, name_locked, shown_name
 FROM person WHERE id = ?
 `
 
@@ -678,13 +679,14 @@ func (q *Queries) GetPerson(ctx context.Context, id int64) (Person, error) {
 		&i.Monitored,
 		&i.AddedAt,
 		&i.NameLocked,
+		&i.ShownName,
 	)
 	return i, err
 }
 
 const getPersonByExternalID = `-- name: GetPersonByExternalID :one
 SELECT p.id, p.name, p.sort_name, p.disambiguation, p.kind, p.gender, p.country,
-       p.born, p.died, p.fields_json, p.monitored, p.added_at, p.name_locked
+       p.born, p.died, p.fields_json, p.monitored, p.added_at, p.name_locked, p.shown_name
 FROM person p
 JOIN person_external_id e ON e.person_id = p.id
 WHERE e.provider = ? AND e.external_id = ?
@@ -712,6 +714,7 @@ func (q *Queries) GetPersonByExternalID(ctx context.Context, arg GetPersonByExte
 		&i.Monitored,
 		&i.AddedAt,
 		&i.NameLocked,
+		&i.ShownName,
 	)
 	return i, err
 }
@@ -1039,7 +1042,8 @@ func (q *Queries) ListCreditsForPart(ctx context.Context, partID int64) ([]Credi
 }
 
 const listCreditsForParts = `-- name: ListCreditsForParts :many
-SELECT c.part_id, c.person_id, c.role, c.character, p.name AS person_name
+SELECT c.part_id, c.person_id, c.role, c.character, p.name AS person_name,
+       CAST(COALESCE(p.shown_name, '') AS TEXT) AS shown_name
 FROM credit c
 JOIN person p ON p.id = c.person_id
 WHERE c.work_id = ?1 AND c.part_id IN (/*SLICE:part_ids*/?)
@@ -1057,6 +1061,7 @@ type ListCreditsForPartsRow struct {
 	Role       string
 	Character  string
 	PersonName string
+	ShownName  string
 }
 
 // The credits of a page of parts: an episode's guest stars, director and writers.
@@ -1086,6 +1091,7 @@ func (q *Queries) ListCreditsForParts(ctx context.Context, arg ListCreditsForPar
 			&i.Role,
 			&i.Character,
 			&i.PersonName,
+			&i.ShownName,
 		); err != nil {
 			return nil, err
 		}
@@ -1142,12 +1148,13 @@ func (q *Queries) ListCreditsForWork(ctx context.Context, workID int64) ([]Credi
 
 const listCreditsForWorkWithPerson = `-- name: ListCreditsForWorkWithPerson :many
 SELECT c.person_id, c.role, c.ord, p.name AS person_name, c.character,
+       CAST(COALESCE(p.shown_name, '') AS TEXT) AS shown_name,
        CAST(COALESCE(NULLIF(p.disambiguation, ''), p.country, '') AS TEXT) AS disambiguation,
        CAST(COALESCE(json_extract(p.fields_json, '$.image_url'), '') AS TEXT) AS image_url
 FROM credit c
 JOIN person p ON p.id = c.person_id
 WHERE c.work_id = ? AND c.edition_id = 0 AND c.part_id = 0
-ORDER BY c.role, c.ord, p.sort_name COLLATE NOCASE
+ORDER BY c.role, c.ord, COALESCE(p.shown_name, p.sort_name) COLLATE NOCASE
 `
 
 type ListCreditsForWorkWithPersonRow struct {
@@ -1156,6 +1163,7 @@ type ListCreditsForWorkWithPersonRow struct {
 	Ord            sql.NullInt64
 	PersonName     string
 	Character      string
+	ShownName      string
 	Disambiguation string
 	ImageUrl       string
 }
@@ -1178,6 +1186,7 @@ func (q *Queries) ListCreditsForWorkWithPerson(ctx context.Context, workID int64
 			&i.Ord,
 			&i.PersonName,
 			&i.Character,
+			&i.ShownName,
 			&i.Disambiguation,
 			&i.ImageUrl,
 		); err != nil {
@@ -1782,7 +1791,7 @@ func (q *Queries) RefusePersonExternalID(ctx context.Context, arg RefusePersonEx
 }
 
 const renamePersonByHand = `-- name: RenamePersonByHand :exec
-UPDATE person SET name = ?1, sort_name = ?1, name_locked = 1 WHERE id = ?2
+UPDATE person SET name = ?1, sort_name = ?1, name_locked = 1, shown_name = NULL WHERE id = ?2
 `
 
 type RenamePersonByHandParams struct {

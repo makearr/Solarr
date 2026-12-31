@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The music **Names** setting now applies wherever an artist's name is shown, not only in tags, file names and the album page: lists, search, credits and artist pages show and sort by the chosen form. Every spelling stays searchable, the artist page keeps the original, and switching back restores it.
 - Changing a series's numbering (DVD, TMDB and other orders) now renames its files in the same step: the preview lists every new name, and a checkbox leaves the names as they are.
 - TV releases and files numbered the way TMDB, TVmaze or a DVD list counts are understood without switching the series's numbering, and anime releases named after one part of a show count within that part. The series' own order now always wins where it has the episode aired (also against its DVD order, which used to hold such releases in Review); other numberings only count for numbers it lacks, or when the episode title or date shows them.
 - The preview of a *Arr import no longer counts follows for items in root folders that no library uses.

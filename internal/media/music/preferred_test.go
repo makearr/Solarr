@@ -9,6 +9,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
@@ -35,6 +36,16 @@ func TestPreferredNames_AskedOnceAndUsedInNaming(t *testing.T) {
 		t.Fatal(err)
 	}
 	store, asked := library.NewNamesStore(env.search.library), 0
+	credited := library.NewPeople(env.search.library)
+	singer, err := credited.ResolvePerson(t.Context(), env.search.clock.Now(), library.PersonLink{
+		Provider: music.ProviderArtist, ExternalID: "mb-singer", Person: library.PersonIdentity{Name: "Gasshodan"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := credited.AddCredit(t.Context(), work.WorkID, singer, "artist", 1); err != nil {
+		t.Fatal(err)
+	}
 	job := music.RecordingCreditsJob{
 		Credits: library.NewRecordingCredits(env.search.library), Logger: slog.New(slog.DiscardHandler),
 		Names: &music.NameFetch{Store: store, Source: namedSource{asked: &asked}, Clock: env.search.clock, Logger: slog.New(slog.DiscardHandler)},
@@ -48,8 +59,56 @@ func TestPreferredNames_AskedOnceAndUsedInNaming(t *testing.T) {
 		}
 	}
 	names, err := store.Of(t.Context(), work.WorkID, settings.NamesEnglish)
-	if want := (library.PreferredNames{Album: "Harbor Light"}); err != nil || asked != 1 || !reflect.DeepEqual(names, want) {
+	if want := (library.PreferredNames{Album: "Harbor Light", Artist: "Harbour Choir"}); err != nil || asked != 1 || !reflect.DeepEqual(names, want) {
 		t.Fatalf("names = %+v after %d requests, %v; want %+v after one", names, asked, err, want)
+	}
+
+	// The artist is listed, sorted and shown under the style's name, their own name still being the one worked with.
+	people := library.NewPeople(env.search.library)
+	listed := func(search string) []string {
+		t.Helper()
+		page, err := people.List(t.Context(), library.PeopleFilter{NameContains: search}, library.PeopleCursor{}, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, person := range page {
+			names = append(names, person.Name+"/"+person.SortName)
+		}
+		return names
+	}
+	shown := []string{"Harbour Choir/Harbour Choir"}
+	for _, search := range []string{"gasshodan", "harbour ch"} {
+		if got := listed(search); !reflect.DeepEqual(got, shown) {
+			t.Fatalf("searched for %q = %v, want %v", search, got, shown)
+		}
+	}
+	// A refresh from the provider changes nothing that is shown.
+	if err := people.BackfillDetails(t.Context(), singer, library.PersonIdentity{Name: "Gasshodan", Aliases: []string{"Gasshodan"}}); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := librarydb.New(env.search.library.Read()).GetPerson(t.Context(), singer)
+	if err != nil || stored.Name != "Gasshodan" || stored.SortName != "Gasshodan" || stored.ShownName.String != "Harbour Choir" {
+		t.Errorf("stored = %q/%q shown %q, %v", stored.Name, stored.SortName, stored.ShownName.String, err)
+	}
+	if err := store.ShowOriginal(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := listed("gasshodan"); !reflect.DeepEqual(got, []string{"Gasshodan/Gasshodan"}) {
+		t.Errorf("back to original names = %v", got)
+	}
+	if err := store.Show(t.Context(), settings.NamesEnglish); err != nil {
+		t.Fatal(err)
+	}
+	// A name typed by hand is what is shown from then on.
+	if err := librarydb.New(env.search.library.WriteDB()).RenamePersonByHand(t.Context(), librarydb.RenamePersonByHandParams{Name: "The Choir", ID: singer}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Show(t.Context(), settings.NamesEnglish); err != nil {
+		t.Fatal(err)
+	}
+	if got := listed("Choir"); !reflect.DeepEqual(got, []string{"The Choir/The Choir"}) {
+		t.Errorf("renamed by hand = %v", got)
 	}
 
 	category := env.categories[env.item.CategoryID]

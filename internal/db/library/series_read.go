@@ -232,9 +232,9 @@ func (r SeriesReader) GetOf(ctx context.Context, mediaType string, categoryID, w
 
 func (r SeriesReader) credits(ctx context.Context, workID int64) ([]SeriesCreditRow, error) {
 	rows, err := r.store.Read().QueryContext(ctx,
-		`SELECT c.person_id, p.name, COALESCE(json_extract(p.fields_json, '$.image_url'), ''), c.role, c.character, COALESCE(c.ord, 0), c.part_id
+		`SELECT c.person_id, COALESCE(p.shown_name, p.name), COALESCE(json_extract(p.fields_json, '$.image_url'), ''), c.role, c.character, COALESCE(c.ord, 0), c.part_id
 FROM credit c JOIN person p ON p.id = c.person_id
-WHERE c.work_id = ? ORDER BY c.part_id != 0, c.ord, p.name COLLATE NOCASE, p.id`, workID)
+WHERE c.work_id = ? ORDER BY c.part_id != 0, c.ord, COALESCE(p.shown_name, p.name) COLLATE NOCASE, p.id`, workID)
 	if err != nil {
 		return nil, fmt.Errorf("library: series credits: %w", err)
 	}

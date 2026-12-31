@@ -19,7 +19,7 @@ const workColumns = `work.id, work.media_type, work.canonical_title, work.sort_t
 // workArtistColumn reads work.lead_person_id (migration 0021) via a plain
 // LEFT JOIN -- a correlated subquery here used to force SQLite to sort the
 // whole result regardless of index (ADR-28; see notes.md for the story).
-const workArtistColumn = `lead_person.name AS artist`
+const workArtistColumn = `COALESCE(lead_person.shown_name, lead_person.name) AS artist`
 
 // workArtistJoin is workArtistColumn's join, appended to every list query's
 // FROM clause. "lead_person" avoids colliding with any other query in this
@@ -32,7 +32,7 @@ const listedWhileWanted = "(EXISTS (SELECT 1 FROM work_part tracklist WHERE trac
 	" OR (work.subtype IN (SELECT value FROM json_each(?)) AND di.category_id IN (SELECT value FROM json_each(?))))"
 
 // narratorsColumn lists a work's narrators in credit order, empty for anything but an audiobook.
-const narratorsColumn = `CAST(COALESCE((SELECT GROUP_CONCAT(name, ', ') FROM (SELECT DISTINCT pe.name AS name FROM credit cr
+const narratorsColumn = `CAST(COALESCE((SELECT GROUP_CONCAT(name, ', ') FROM (SELECT DISTINCT COALESCE(pe.shown_name, pe.name) AS name FROM credit cr
       JOIN person pe ON pe.id = cr.person_id WHERE cr.work_id = work.id AND cr.role = 'narrator' ORDER BY cr.ord, pe.id)), '') AS TEXT) AS narrators`
 
 // workStateColumn is the work's album-level state: its monitored SET item first, a track's own

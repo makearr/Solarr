@@ -38,7 +38,7 @@ var TrackFields = map[string]listfilter.Field{
 }
 
 const (
-	trackArtistName = "COALESCE((SELECT p.name FROM person p WHERE p.id = work.lead_person_id), '')"
+	trackArtistName = "COALESCE((SELECT COALESCE(p.shown_name, p.name) FROM person p WHERE p.id = work.lead_person_id), '')"
 	trackHasFile    = "EXISTS (SELECT 1 FROM desired_item_file f JOIN desired_item d ON d.id = f.desired_item_id" +
 		" JOIN library_path lp ON lp.media_object_id = f.media_object_id" +
 		" WHERE d.work_id = wp.work_id AND f.media_ref = wp.media_ref AND f.role = 'primary' AND lp.missing_since IS NULL)"
@@ -135,7 +135,7 @@ func composeAlbumPage(filter TrackFilter, after TrackAlbumCursor, albumPageSize 
 		after.ArtistSortName, after.ArtistSortName, after.AlbumSortTitle, after.AlbumSortTitle, after.AlbumID)
 
 	query := "SELECT id, sort_title, canonical_title, year, lead_person_sort_name,\n" +
-		"       (SELECT p.name FROM person p WHERE p.id = work.lead_person_id) AS artist_name\n" +
+		"       (SELECT COALESCE(p.shown_name, p.name) FROM person p WHERE p.id = work.lead_person_id) AS artist_name\n" +
 		"FROM work" + predicates.Where() +
 		"\nORDER BY " + artistExpr + direction + ", sort_title" + direction + ", id" + direction + "\nLIMIT ?"
 	return query, predicates.Args(albumPageSize)

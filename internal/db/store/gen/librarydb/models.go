@@ -1003,6 +1003,7 @@ type Person struct {
 	Monitored      int64
 	AddedAt        int64
 	NameLocked     int64
+	ShownName      sql.NullString
 }
 
 type PersonAlias struct {
@@ -1047,6 +1048,12 @@ type PersonMergeLog struct {
 type PersonMergeRefused struct {
 	PersonID int64
 	OtherID  int64
+}
+
+type PersonNameStyle struct {
+	PersonID int64
+	Style    string
+	Name     string
 }
 
 type PersonRefresh struct {

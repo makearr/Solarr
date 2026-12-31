@@ -122,9 +122,16 @@ only one there is. Few artists have a `*_Latn` alias, so for a name written in a
 script stands in; a name already in Latin script stays. Nothing is guessed: without such a source the name
 stays as it is.
 
+The artist name chosen here is also the one pages show and sort by: lists, search results, credits and artist pages.
+It changes no stored name (`person.shown_name` sits beside it), so identification, search, *Arr sync, folders and tags
+keep matching as before; the shown form becomes an alias, the artist page lists the original, and a name typed by hand
+stays. The recording credits task applies it, asking MusicBrainz once per artist and style; switching back asks nothing.
+One person is shown one way, so where music libraries differ the first choice other than MusicBrainz's is used.
+People in film and TV libraries follow the metadata language instead.
+
 The style is used in tags (only as the library's tag switches allow), in the names of files placed by later imports, in
-the rename preview, and on the album's page, which shows the album's own title beside it. Lists and search keep
-MusicBrainz's names. Folders already there change only through the rename preview.
+the rename preview, and on the album's page, which shows the album's own title beside it. Album and track titles in
+lists stay MusicBrainz's. Folders already there change only through the rename preview.
 
 The names are fetched by **Fetch recording credits and names**: for each album with files, one request for its releases
 and one for its artist, both cached, once per album and style, at most 500 albums a run.

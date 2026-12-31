@@ -1,6 +1,7 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -56,8 +57,10 @@ type PartDetail struct {
 type PartCredit struct {
 	PersonID   int64
 	PersonName string
-	Role       string
-	Character  string
+	// ShownName is the name a name style lists them under, empty for their own.
+	ShownName string
+	Role      string
+	Character string
 }
 
 // PartFile is the one file covering a part, and what probing measured of it.
@@ -95,13 +98,21 @@ type PartFile struct {
 type Credit struct {
 	PersonID   int64
 	PersonName string
-	Role       string
-	Character  string
+	// ShownName is the name a name style lists them under, empty for their own.
+	ShownName string
+	Role      string
+	Character string
 	// ImageURL is the person's photo at its provider, empty without one.
 	ImageURL string
 	// Disambiguation tells same-named people apart: the provider's comment, else the country.
 	Disambiguation string
 }
+
+// Shown is the name the interface shows; naming and searching keep PersonName.
+func (c Credit) Shown() string { return cmp.Or(c.ShownName, c.PersonName) }
+
+// Shown is the name the interface shows.
+func (c PartCredit) Shown() string { return cmp.Or(c.ShownName, c.PersonName) }
 
 // DesiredItemStatus is one desired_item's own status -- the work's
 // album-level SET (section 19.6) or one track's own SINGLE (todo 4.4) --
@@ -200,7 +211,7 @@ func (w Works) Headline(ctx context.Context, id int64) (WorkHeadline, error) {
 	}
 	credits := make([]Credit, len(rows))
 	for index, row := range rows {
-		credits[index] = Credit{PersonID: row.PersonID, PersonName: row.PersonName, Role: row.Role, Character: row.Character, ImageURL: row.ImageUrl, Disambiguation: row.Disambiguation}
+		credits[index] = Credit{PersonID: row.PersonID, PersonName: row.PersonName, ShownName: row.ShownName, Role: row.Role, Character: row.Character, ImageURL: row.ImageUrl, Disambiguation: row.Disambiguation}
 	}
 	return WorkHeadline{Work: work, Credits: credits}, nil
 }
@@ -285,7 +296,7 @@ func (w Works) Detail(ctx context.Context, id int64) (WorkDetail, error) {
 	}
 	credits := make([]Credit, len(creditRows))
 	for index, row := range creditRows {
-		credits[index] = Credit{PersonID: row.PersonID, PersonName: row.PersonName, Role: row.Role, Character: row.Character, ImageURL: row.ImageUrl, Disambiguation: row.Disambiguation}
+		credits[index] = Credit{PersonID: row.PersonID, PersonName: row.PersonName, ShownName: row.ShownName, Role: row.Role, Character: row.Character, ImageURL: row.ImageUrl, Disambiguation: row.Disambiguation}
 	}
 
 	tagRows, err := queries.ListTagsForSubjectWithName(ctx, librarydb.ListTagsForSubjectWithNameParams{
@@ -494,7 +505,7 @@ func detailParts(ctx context.Context, queries *librarydb.Queries, id int64, part
 		}
 		for _, credit := range credits {
 			creditsOf[credit.PartID] = append(creditsOf[credit.PartID], PartCredit{
-				PersonID: credit.PersonID, PersonName: credit.PersonName, Role: credit.Role, Character: credit.Character,
+				PersonID: credit.PersonID, PersonName: credit.PersonName, ShownName: credit.ShownName, Role: credit.Role, Character: credit.Character,
 			})
 		}
 		numbers, err := queries.ListAltNumbersForParts(ctx, partIDs)

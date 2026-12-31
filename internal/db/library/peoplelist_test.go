@@ -129,8 +129,8 @@ func TestListPeople_ArtistFilterPlanReachesTheIndexAndNeverSorts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ExplainList: %v", err)
 	}
-	if !strings.Contains(plan, "person_sort") {
-		t.Errorf("plan does not reach person_sort:\n%s", plan)
+	if !strings.Contains(plan, "person_shown_sort") {
+		t.Errorf("plan does not reach person_shown_sort:\n%s", plan)
 	}
 	if sortsOuterResult(plan) {
 		t.Errorf("plan sorts the whole result:\n%s", plan)

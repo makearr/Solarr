@@ -187,7 +187,7 @@ func creditRows(from []library.Credit) []apiserver.CreditRow {
 	rows := make([]apiserver.CreditRow, len(from))
 	for index, credit := range from {
 		rows[index] = apiserver.CreditRow{
-			PersonID: credit.PersonID, PersonName: credit.PersonName, Role: credit.Role,
+			PersonID: credit.PersonID, PersonName: credit.Shown(), Role: credit.Role,
 			Character: credit.Character, ImageURL: credit.ImageURL,
 		}
 	}
@@ -256,7 +256,7 @@ func (a WorkDetail) partRows(mediaType string, from []library.PartDetail) []apis
 		row.AvailableGrace = library.PartGrace(detail.Part.AvailableGrace, detail.Part.AvailableConfidence)
 		for _, credit := range detail.Credits {
 			row.Credits = append(row.Credits, apiserver.CreditRow{
-				PersonID: credit.PersonID, PersonName: credit.PersonName, Role: credit.Role, Character: credit.Character,
+				PersonID: credit.PersonID, PersonName: credit.Shown(), Role: credit.Role, Character: credit.Character,
 			})
 		}
 		if detail.Wanted != nil {

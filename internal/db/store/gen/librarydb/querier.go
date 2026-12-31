@@ -1261,6 +1261,10 @@ type Querier interface {
 	// internal/media/music.ProviderArtist.
 	ListPeopleNeedingArtwork(ctx context.Context, arg ListPeopleNeedingArtworkParams) ([]ListPeopleNeedingArtworkRow, error)
 	ListPeopleOfWork(ctx context.Context, workID int64) ([]int64, error)
+	// Artists not asked for this style yet: those followed, and those credited on an album with a file under these roots.
+	ListPeopleToName(ctx context.Context, arg ListPeopleToNameParams) ([]ListPeopleToNameRow, error)
+	// One batch of people whose shown name is not the style's yet; a name typed by hand is left alone.
+	ListPeopleToShow(ctx context.Context, arg ListPeopleToShowParams) ([]ListPeopleToShowRow, error)
 	// What subscription.expand needs to go from a subscribed person back to the
 	// provider id their discography is browsed by.
 	ListPersonExternalIDs(ctx context.Context, personID int64) ([]PersonExternalID, error)
@@ -2021,6 +2025,7 @@ type Querier interface {
 	// A provider's picture of a person is kept in fields_json and never replaces one already there.
 	SetPersonImageURL(ctx context.Context, arg SetPersonImageURLParams) error
 	SetPersonMonitored(ctx context.Context, arg SetPersonMonitoredParams) error
+	SetPersonNameStyle(ctx context.Context, arg SetPersonNameStyleParams) error
 	SetPhash(ctx context.Context, arg SetPhashParams) error
 	SetPlaybackSince(ctx context.Context, arg SetPlaybackSinceParams) error
 	SetPreferredNamesAsked(ctx context.Context, arg SetPreferredNamesAskedParams) error
@@ -2067,6 +2072,8 @@ type Querier interface {
 	// A work is named after its release group once enrichment has it, not after whichever file came first.
 	SetWorkTitle(ctx context.Context, arg SetWorkTitleParams) error
 	SetWorkWriteDigest(ctx context.Context, arg SetWorkWriteDigestParams) error
+	ShowOriginalNames(ctx context.Context, pageSize int64) (int64, error)
+	ShowPersonAs(ctx context.Context, arg ShowPersonAsParams) error
 	// A person's removal is listed at once, though nothing changed over there to bring a pass to it.
 	SkipRemovedPeerWork(ctx context.Context, arg SkipRemovedPeerWorkParams) error
 	StampPartGrace(ctx context.Context, arg StampPartGraceParams) (int64, error)

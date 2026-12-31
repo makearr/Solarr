@@ -45,3 +45,29 @@ ALTER TABLE peer_fetch ADD COLUMN retry_at INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE peer_fetch ADD COLUMN refused_by TEXT NOT NULL DEFAULT '';
 -- Why the last try failed, in kinds the page words for a person; last_error keeps the raw text.
 ALTER TABLE peer_fetch ADD COLUMN problem TEXT NOT NULL DEFAULT '';
+
+-- The name a person has in a name style, asked once; empty says the source gives none.
+CREATE TABLE person_name_style (
+  person_id INTEGER NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+  style     TEXT    NOT NULL,
+  name      TEXT    NOT NULL,
+  PRIMARY KEY (person_id, style)
+) WITHOUT ROWID;
+
+-- The name a person is listed and sorted under when a name style picks another; name stays the one everything works with.
+ALTER TABLE person ADD COLUMN shown_name TEXT;
+CREATE INDEX person_shown_sort ON person(COALESCE(shown_name, sort_name) COLLATE NOCASE);
+
+-- Works sort by their lead person as listed.
+CREATE TRIGGER person_shown_name_sorts AFTER UPDATE OF shown_name ON person
+WHEN OLD.shown_name IS NOT NEW.shown_name BEGIN
+  UPDATE work SET lead_person_sort_name = COALESCE(NEW.shown_name, NEW.sort_name) WHERE lead_person_id = NEW.id;
+END;
+CREATE TRIGGER work_lead_sorts_as_shown AFTER UPDATE OF lead_person_id, lead_person_sort_name ON work
+WHEN EXISTS (SELECT 1 FROM person p WHERE p.id = NEW.lead_person_id AND p.shown_name IS NOT NEW.lead_person_sort_name AND p.shown_name IS NOT NULL) BEGIN
+  UPDATE work SET lead_person_sort_name = (SELECT p.shown_name FROM person p WHERE p.id = NEW.lead_person_id) WHERE id = NEW.id;
+END;
+CREATE TRIGGER work_lead_sorts_as_shown_new AFTER INSERT ON work
+WHEN EXISTS (SELECT 1 FROM person p WHERE p.id = NEW.lead_person_id AND p.shown_name IS NOT NULL) BEGIN
+  UPDATE work SET lead_person_sort_name = (SELECT p.shown_name FROM person p WHERE p.id = NEW.lead_person_id) WHERE id = NEW.id;
+END;

@@ -142,6 +142,13 @@ func rollupRoles(alias string, roles []string) sqlPart {
 	return sqlPart{sql: alias + ".role IN (" + marks + ")", args: arguments}
 }
 
+// A person is listed and sorted under the name a style shows, else their own; shownSort is the index's expression.
+const (
+	shownName       = "COALESCE(p.shown_name, p.name)"
+	shownSortColumn = "COALESCE(p.shown_name, p.sort_name)"
+	shownSort       = shownSortColumn + " COLLATE NOCASE"
+)
+
 // peopleQuery holds the expressions every part of the list is built from.
 type peopleQuery struct {
 	scope  []int64
@@ -213,7 +220,7 @@ var attributeOfField = map[string]string{
 func (q peopleQuery) condition(condition listfilter.Condition) sqlPart {
 	switch condition.Field {
 	case "name":
-		fragment, arguments := condition.SQL(listfilter.Text, "p.name")
+		fragment, arguments := condition.SQL(listfilter.Text, shownName)
 		return sqlPart{fragment, arguments}
 	case "country":
 		fragment, arguments := condition.SQL(listfilter.Text, "COALESCE(p.country, '')")
@@ -270,7 +277,8 @@ func composePeople(filter PeopleFilter, after PeopleCursor, pageSize int) (strin
 	predicates.AddIf(filter.FavoriteUserID != 0, favoriteSQL(FavoritePerson, "p.id"), filter.FavoriteUserID)
 	if filter.NameContains != "" {
 		like := containsPattern(filter.NameContains)
-		predicates.Add("(LOWER(p.name) LIKE ? ESCAPE '\\' OR LOWER(p.sort_name) LIKE ? ESCAPE '\\')", like, like)
+		predicates.Add("(LOWER(p.name) LIKE ? ESCAPE '\\' OR LOWER(p.sort_name) LIKE ? ESCAPE '\\' OR EXISTS "+
+			"(SELECT 1 FROM person_alias pa WHERE pa.person_id = p.id AND LOWER(pa.alias) LIKE ? ESCAPE '\\'))", like, like, like)
 	}
 	if fragment, arguments, ok := statusPredicate(filter.Status, filter.Now); ok {
 		scope := inScope("d.category_id", query.scope)
@@ -302,7 +310,7 @@ func composePeople(filter PeopleFilter, after PeopleCursor, pageSize int) (strin
 	case PeopleByAdded:
 		key = sqlPart{sql: "p.added_at"}
 	default:
-		key = sqlPart{sql: "p.sort_name COLLATE NOCASE"}
+		key = sqlPart{sql: shownSort}
 	}
 	if aggregated {
 		source, sourceArgs = query.rolledUp()
@@ -314,7 +322,7 @@ func composePeople(filter PeopleFilter, after PeopleCursor, pageSize int) (strin
 	order := key.sql + direction + ", p.id" + direction
 	if after.Set {
 		var value any = after.Value
-		if key.sql == "p.sort_name COLLATE NOCASE" {
+		if key.sql == shownSort {
 			value = after.Name
 		}
 		predicates.Add("("+key.sql+" "+compare+" ? OR ("+key.sql+" = ? AND p.id "+compare+" ?))",
@@ -326,7 +334,7 @@ func composePeople(filter PeopleFilter, after PeopleCursor, pageSize int) (strin
 	wanted, complete := query.coverage(false), query.coverage(true)
 	downloadScope := inScope("di.category_id", query.scope)
 	columns := []sqlPart{
-		{sql: "p.id, p.name, p.sort_name, COALESCE(p.disambiguation, ''), COALESCE(p.kind, ''), COALESCE(p.country, ''), " +
+		{sql: "p.id, " + shownName + ", " + shownSortColumn + ", COALESCE(p.disambiguation, ''), COALESCE(p.kind, ''), COALESCE(p.country, ''), " +
 			"COALESCE(p.born, ''), COALESCE(p.died, ''), COALESCE(json_extract(p.fields_json, '$.image_url'), ''), p.monitored, p.added_at"},
 		{sql: "COALESCE((SELECT GROUP_CONCAT(DISTINCT pl.role) FROM person_library pl WHERE pl.person_id = p.id AND pl.role <> '' AND " +
 			roleScope.sql + "), '')", args: roleScope.args},

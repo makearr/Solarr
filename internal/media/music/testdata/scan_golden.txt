@@ -454,9 +454,9 @@ file_track_claim: media_object_id=<shelf-25/Brask Elm - Quiet Engines (2011) [FL
 credit: person_id=<Hobb Carrow> work_id=<local:album=/media/music/shelf-11/hobb carrow/basement tapes|basement tapes> edition_id=<> part_id=<> role=artist character= ord=0
 credit: person_id=<Velmora Quist> work_id=<local:video=/media/music/shelf-26/velmora quist/videos/velmora quist - lantern field (live)> edition_id=<> part_id=<> role=artist character= ord=0
 credit: person_id=<Wenna Lusk> work_id=<local:album=/media/music/shelf-24/wenna lusk/loose|loose> edition_id=<> part_id=<> role=artist character= ord=0
-person: id=<Hobb Carrow> name=Hobb Carrow sort_name=Hobb Carrow disambiguation=NULL kind=NULL gender=NULL country=NULL born=NULL died=NULL fields_json=NULL monitored=0 added_at=1577836800 name_locked=0
-person: id=<Velmora Quist> name=Velmora Quist sort_name=Velmora Quist disambiguation=NULL kind=NULL gender=NULL country=NULL born=NULL died=NULL fields_json=NULL monitored=0 added_at=1577836800 name_locked=0
-person: id=<Wenna Lusk> name=Wenna Lusk sort_name=Wenna Lusk disambiguation=NULL kind=NULL gender=NULL country=NULL born=NULL died=NULL fields_json=NULL monitored=0 added_at=1577836800 name_locked=0
+person: id=<Hobb Carrow> name=Hobb Carrow sort_name=Hobb Carrow disambiguation=NULL kind=NULL gender=NULL country=NULL born=NULL died=NULL fields_json=NULL monitored=0 added_at=1577836800 name_locked=0 shown_name=NULL
+person: id=<Velmora Quist> name=Velmora Quist sort_name=Velmora Quist disambiguation=NULL kind=NULL gender=NULL country=NULL born=NULL died=NULL fields_json=NULL monitored=0 added_at=1577836800 name_locked=0 shown_name=NULL
+person: id=<Wenna Lusk> name=Wenna Lusk sort_name=Wenna Lusk disambiguation=NULL kind=NULL gender=NULL country=NULL born=NULL died=NULL fields_json=NULL monitored=0 added_at=1577836800 name_locked=0 shown_name=NULL
 person_external_id: provider=local:artist external_id=hobb carrow person_id=<Hobb Carrow>
 person_external_id: provider=local:artist external_id=velmora quist person_id=<Velmora Quist>
 person_external_id: provider=local:artist external_id=wenna lusk person_id=<Wenna Lusk>
@@ -1487,9 +1487,9 @@ work_part: id=<musicbrainz:release-group=00000a1b-0000-4000-8000-00000000000f|di
 credit: person_id=<Hobb Carrow> work_id=<local:album=/media/music/shelf-11/hobb carrow/basement tapes|basement tapes> edition_id=<> part_id=<> role=artist character= ord=0
 credit: person_id=<Velmora Quist> work_id=<local:video=/media/music/shelf-26/velmora quist/videos/velmora quist - lantern field (live)> edition_id=<> part_id=<> role=artist character= ord=0
 credit: person_id=<Wenna Lusk> work_id=<local:album=/media/music/shelf-24/wenna lusk/loose|loose> edition_id=<> part_id=<> role=artist character= ord=0
-person: id=<Hobb Carrow> name=Hobb Carrow sort_name=Hobb Carrow disambiguation=NULL kind=NULL gender=NULL country=NULL born=NULL died=NULL fields_json=NULL monitored=0 added_at=1577836800 name_locked=0
-person: id=<Velmora Quist> name=Velmora Quist sort_name=Velmora Quist disambiguation=NULL kind=NULL gender=NULL country=NULL born=NULL died=NULL fields_json=NULL monitored=0 added_at=1577836800 name_locked=0
-person: id=<Wenna Lusk> name=Wenna Lusk sort_name=Wenna Lusk disambiguation=NULL kind=NULL gender=NULL country=NULL born=NULL died=NULL fields_json=NULL monitored=0 added_at=1577836800 name_locked=0
+person: id=<Hobb Carrow> name=Hobb Carrow sort_name=Hobb Carrow disambiguation=NULL kind=NULL gender=NULL country=NULL born=NULL died=NULL fields_json=NULL monitored=0 added_at=1577836800 name_locked=0 shown_name=NULL
+person: id=<Velmora Quist> name=Velmora Quist sort_name=Velmora Quist disambiguation=NULL kind=NULL gender=NULL country=NULL born=NULL died=NULL fields_json=NULL monitored=0 added_at=1577836800 name_locked=0 shown_name=NULL
+person: id=<Wenna Lusk> name=Wenna Lusk sort_name=Wenna Lusk disambiguation=NULL kind=NULL gender=NULL country=NULL born=NULL died=NULL fields_json=NULL monitored=0 added_at=1577836800 name_locked=0 shown_name=NULL
 person_external_id: provider=local:artist external_id=hobb carrow person_id=<Hobb Carrow>
 person_external_id: provider=local:artist external_id=velmora quist person_id=<Velmora Quist>
 person_external_id: provider=local:artist external_id=wenna lusk person_id=<Wenna Lusk>

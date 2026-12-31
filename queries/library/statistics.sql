@@ -126,7 +126,7 @@ GROUP BY lp.root_folder_id, resolution, video_codec;
 -- The wanted items searched most that are still missing, most first; the statistics job keeps the top of each library.
 -- name: ListMostSearchedMissing :many
 SELECT d.category_id, w.id AS work_id, w.canonical_title AS title, d.media_ref,
-       CAST(COALESCE((SELECT p.name FROM person p WHERE p.id = w.lead_person_id), '') AS TEXT) AS lead_name,
+       CAST(COALESCE((SELECT COALESCE(p.shown_name, p.name) FROM person p WHERE p.id = w.lead_person_id), '') AS TEXT) AS lead_name,
        h.search_count, h.last_searched_at
 FROM hunt_queue h
 JOIN desired_item d ON d.id = h.desired_item_id

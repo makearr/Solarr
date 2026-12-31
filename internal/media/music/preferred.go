@@ -172,7 +172,39 @@ func (f NameFetch) run(ctx context.Context, roots []TagRoot) error {
 			}
 		}
 	}
-	return nil
+	for _, style := range []string{settings.NamesEnglish, settings.NamesRomanised} {
+		if len(byStyle[style]) > 0 {
+			// One name is shown per artist, so one style leads where libraries differ.
+			return f.showArtists(ctx, style, byStyle[style])
+		}
+	}
+	return f.Store.ShowOriginal(ctx)
+}
+
+// showArtists asks, once per artist and style, what they are called in it, and shows everyone asked under that name;
+// at most recordingCreditsPerRun are asked a run.
+func (f NameFetch) showArtists(ctx context.Context, style string, roots []int64) error {
+	of := library.NamesAskedOf{ArtistProvider: ProviderArtist, ArtistRole: CreditRoleArtist}
+	people, err := f.Store.PeopleToName(ctx, of, style, roots, 0, recordingCreditsPerRun)
+	if err != nil {
+		return err
+	}
+	failures := 0
+	for _, person := range people {
+		artist, err := f.Source.Artist(ctx, musicbrainz.PriorityBackfill, person.ArtistID)
+		if err != nil && !errors.Is(err, musicbrainz.ErrNotFound) {
+			if failures++; ctx.Err() != nil || failures >= recordingCreditsFailures {
+				return fmt.Errorf("music: artist names: %w", err)
+			}
+			f.Logger.WarnContext(ctx, "artist name not read", slog.Int64("person", person.ID), slog.Any("error", err))
+			continue
+		}
+		failures = 0
+		if err := f.Store.AnswerPerson(ctx, person.ID, style, aliasOf(artist, style)); err != nil {
+			return err
+		}
+	}
+	return f.Store.Show(ctx, style)
 }
 
 // ask reads one album's names; one equal to the album's own is not another name.

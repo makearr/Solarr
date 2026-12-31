@@ -46,6 +46,109 @@ func (q *Queries) DeletePreferredNames(ctx context.Context, arg DeletePreferredN
 	return err
 }
 
+const listPeopleToName = `-- name: ListPeopleToName :many
+SELECT p.id, p.name, CAST(x.external_id AS TEXT) AS artist_id
+FROM person p
+JOIN person_external_id x ON x.person_id = p.id AND x.provider = ?1
+WHERE p.id > ?2 AND p.name_locked = 0
+  AND NOT EXISTS (SELECT 1 FROM person_name_style s WHERE s.person_id = p.id AND s.style = ?3)
+  AND (p.monitored = 1 OR EXISTS (SELECT 1 FROM credit c
+    JOIN work_file wf ON wf.work_id = c.work_id JOIN library_path lp ON lp.media_object_id = wf.media_object_id
+    WHERE c.person_id = p.id AND c.role = ?4 AND lp.missing_since IS NULL
+      AND lp.root_folder_id IN (SELECT value FROM json_each(?5))))
+ORDER BY p.id LIMIT ?6
+`
+
+type ListPeopleToNameParams struct {
+	ArtistProvider string
+	AfterID        int64
+	Style          string
+	ArtistRole     string
+	RootFolderIds  any
+	PageSize       int64
+}
+
+type ListPeopleToNameRow struct {
+	ID       int64
+	Name     string
+	ArtistID string
+}
+
+// Artists not asked for this style yet: those followed, and those credited on an album with a file under these roots.
+func (q *Queries) ListPeopleToName(ctx context.Context, arg ListPeopleToNameParams) ([]ListPeopleToNameRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPeopleToName,
+		arg.ArtistProvider,
+		arg.AfterID,
+		arg.Style,
+		arg.ArtistRole,
+		arg.RootFolderIds,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPeopleToNameRow{}
+	for rows.Next() {
+		var i ListPeopleToNameRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.ArtistID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPeopleToShow = `-- name: ListPeopleToShow :many
+SELECT p.id, s.name AS styled
+FROM person_name_style s
+JOIN person p ON p.id = s.person_id
+WHERE s.style = ?1 AND p.name_locked = 0 AND p.id > ?2
+  AND COALESCE(p.shown_name, p.name) <> CASE WHEN s.name = '' THEN p.name ELSE s.name END
+ORDER BY p.id LIMIT ?3
+`
+
+type ListPeopleToShowParams struct {
+	Style    string
+	AfterID  int64
+	PageSize int64
+}
+
+type ListPeopleToShowRow struct {
+	ID     int64
+	Styled string
+}
+
+// One batch of people whose shown name is not the style's yet; a name typed by hand is left alone.
+func (q *Queries) ListPeopleToShow(ctx context.Context, arg ListPeopleToShowParams) ([]ListPeopleToShowRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPeopleToShow, arg.Style, arg.AfterID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPeopleToShowRow{}
+	for rows.Next() {
+		var i ListPeopleToShowRow
+		if err := rows.Scan(&i.ID, &i.Styled); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPreferredNames = `-- name: ListPreferredNames :many
 SELECT kind, recording, name FROM preferred_name WHERE work_id = ? AND style = ? ORDER BY kind, recording
 `
@@ -155,6 +258,21 @@ func (q *Queries) ListWorksToAskNames(ctx context.Context, arg ListWorksToAskNam
 	return items, nil
 }
 
+const setPersonNameStyle = `-- name: SetPersonNameStyle :exec
+INSERT OR REPLACE INTO person_name_style (person_id, style, name) VALUES (?, ?, ?)
+`
+
+type SetPersonNameStyleParams struct {
+	PersonID int64
+	Style    string
+	Name     string
+}
+
+func (q *Queries) SetPersonNameStyle(ctx context.Context, arg SetPersonNameStyleParams) error {
+	_, err := q.db.ExecContext(ctx, setPersonNameStyle, arg.PersonID, arg.Style, arg.Name)
+	return err
+}
+
 const setPreferredNamesAsked = `-- name: SetPreferredNamesAsked :exec
 INSERT INTO preferred_name_asked (work_id, style, asked_at) VALUES (?, ?, ?)
 ON CONFLICT (work_id, style) DO UPDATE SET asked_at = excluded.asked_at
@@ -168,5 +286,32 @@ type SetPreferredNamesAskedParams struct {
 
 func (q *Queries) SetPreferredNamesAsked(ctx context.Context, arg SetPreferredNamesAskedParams) error {
 	_, err := q.db.ExecContext(ctx, setPreferredNamesAsked, arg.WorkID, arg.Style, arg.AskedAt)
+	return err
+}
+
+const showOriginalNames = `-- name: ShowOriginalNames :execrows
+UPDATE person SET shown_name = NULL
+WHERE id IN (SELECT p.id FROM person p WHERE p.shown_name IS NOT NULL LIMIT ?1)
+`
+
+func (q *Queries) ShowOriginalNames(ctx context.Context, pageSize int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, showOriginalNames, pageSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const showPersonAs = `-- name: ShowPersonAs :exec
+UPDATE person SET shown_name = NULLIF(NULLIF(CAST(?1 AS TEXT), ''), name) WHERE id = ?2
+`
+
+type ShowPersonAsParams struct {
+	Shown string
+	ID    int64
+}
+
+func (q *Queries) ShowPersonAs(ctx context.Context, arg ShowPersonAsParams) error {
+	_, err := q.db.ExecContext(ctx, showPersonAs, arg.Shown, arg.ID)
 	return err
 }

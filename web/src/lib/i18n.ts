@@ -5067,7 +5067,7 @@ const catalogue = {
   "libraryNaming.namesOriginal": "As MusicBrainz has them",
   "libraryNaming.namesEnglish": "English where known",
   "libraryNaming.namesRomanised": "Latin script where known",
-  "libraryNaming.namesHelp": "Used in tags, in the names of new files and on an album's page. A name without such a form stays as it is. New imports use these names at once; folders already there keep theirs until renamed, so an artist can have two folders until then.",
+  "libraryNaming.namesHelp": "Used in tags, in the names of new files and wherever an artist is shown or sorted: lists, search, album and artist pages. Pages change once the recording credits task has asked MusicBrainz for the artists. Artists stay findable under every spelling, and the artist page keeps the original. A name without such a form, or one you typed yourself, stays. Where libraries differ, pages use the first choice that is not MusicBrainz's. New imports use these names at once; folders already there keep theirs until renamed, so an artist can have two folders until then.",
   "libraryNaming.namesRename": "Rename preview",
   "libraryNaming.classical": "Classical tagging",
   "libraryNaming.classicalAuto": "Albums with a classical genre",

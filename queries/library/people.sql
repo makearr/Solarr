@@ -5,11 +5,11 @@ INSERT INTO person (name, sort_name, disambiguation, kind, gender, country,
                     born, died, fields_json, monitored, added_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id, name, sort_name, disambiguation, kind, gender, country, born, died,
-          fields_json, monitored, added_at, name_locked;
+          fields_json, monitored, added_at, name_locked, shown_name;
 
 -- name: GetPerson :one
 SELECT id, name, sort_name, disambiguation, kind, gender, country, born, died,
-       fields_json, monitored, added_at, name_locked
+       fields_json, monitored, added_at, name_locked, shown_name
 FROM person WHERE id = ?;
 
 -- name: SetPersonMonitored :exec
@@ -83,7 +83,7 @@ WHERE provider = sqlc.arg(provider) AND external_id IN (SELECT value FROM json_e
 
 -- name: GetPersonByExternalID :one
 SELECT p.id, p.name, p.sort_name, p.disambiguation, p.kind, p.gender, p.country,
-       p.born, p.died, p.fields_json, p.monitored, p.added_at, p.name_locked
+       p.born, p.died, p.fields_json, p.monitored, p.added_at, p.name_locked, p.shown_name
 FROM person p
 JOIN person_external_id e ON e.person_id = p.id
 WHERE e.provider = ? AND e.external_id = ?;
@@ -114,16 +114,18 @@ ORDER BY role, ord, person_id;
 -- a join for.
 -- name: ListCreditsForWorkWithPerson :many
 SELECT c.person_id, c.role, c.ord, p.name AS person_name, c.character,
+       CAST(COALESCE(p.shown_name, '') AS TEXT) AS shown_name,
        CAST(COALESCE(NULLIF(p.disambiguation, ''), p.country, '') AS TEXT) AS disambiguation,
        CAST(COALESCE(json_extract(p.fields_json, '$.image_url'), '') AS TEXT) AS image_url
 FROM credit c
 JOIN person p ON p.id = c.person_id
 WHERE c.work_id = ? AND c.edition_id = 0 AND c.part_id = 0
-ORDER BY c.role, c.ord, p.sort_name COLLATE NOCASE;
+ORDER BY c.role, c.ord, COALESCE(p.shown_name, p.sort_name) COLLATE NOCASE;
 
 -- The credits of a page of parts: an episode's guest stars, director and writers.
 -- name: ListCreditsForParts :many
-SELECT c.part_id, c.person_id, c.role, c.character, p.name AS person_name
+SELECT c.part_id, c.person_id, c.role, c.character, p.name AS person_name,
+       CAST(COALESCE(p.shown_name, '') AS TEXT) AS shown_name
 FROM credit c
 JOIN person p ON p.id = c.person_id
 WHERE c.work_id = sqlc.arg(work_id) AND c.part_id IN (sqlc.slice('part_ids'))
@@ -346,7 +348,7 @@ WHERE work.id = sqlc.arg(work_id)
   AND EXISTS (SELECT 1 FROM credit cr WHERE cr.work_id = sqlc.arg(work_id) AND cr.part_id = 0 AND cr.edition_id = 0 AND cr.role = sqlc.arg(role));
 
 -- name: RenamePersonByHand :exec
-UPDATE person SET name = sqlc.arg(name), sort_name = sqlc.arg(name), name_locked = 1 WHERE id = sqlc.arg(id);
+UPDATE person SET name = sqlc.arg(name), sort_name = sqlc.arg(name), name_locked = 1, shown_name = NULL WHERE id = sqlc.arg(id);
 
 -- A provider's own spelling replaces the stored one unless a person typed the name.
 -- name: RenamePersonFromProvider :exec
