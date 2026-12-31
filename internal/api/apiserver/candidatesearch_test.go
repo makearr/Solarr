@@ -19,6 +19,7 @@ import (
 // fakeCandidateSearcher serves apiserver.CandidateSearcher over canned
 // results, recording every call it saw.
 type fakeCandidateSearcher struct {
+	anyway         bool
 	searchResult   apiserver.SearchItemResult
 	searchErr      error
 	candidates     []apiserver.CandidateDecision
@@ -42,7 +43,8 @@ type fakeCandidateSearcher struct {
 	lastSendParts        []string
 }
 
-func (f *fakeCandidateSearcher) SendCandidate(_ context.Context, workID int64, scope apiserver.SearchScope, decisionID int64, parts []string) (apiserver.Acquisition, error) {
+func (f *fakeCandidateSearcher) SendCandidate(_ context.Context, workID int64, scope apiserver.SearchScope, decisionID int64, parts []string, anyway bool) (apiserver.Acquisition, error) {
+	f.anyway = anyway
 	f.lastSendWorkID, f.lastScope = workID, scope
 	f.lastSendDecisionID, f.lastSendParts = decisionID, parts
 	return f.acquisition, f.sendErr
@@ -300,6 +302,16 @@ func TestSendCandidate_PassesTheChosenPartsOn(t *testing.T) {
 	}
 	if recorder := fixture.do(authedPost(t, cookies, "/api/v1/works/42/candidates/7/send", `{"parts":3}`)); recorder.Code != http.StatusBadRequest {
 		t.Errorf("a malformed body = %d, want 400", recorder.Code)
+	}
+}
+
+func TestSendCandidate_PassesAnywayOnOnlyWhenAsked(t *testing.T) {
+	fixture, cookies := searchableWorkFixture(t, settings.PermissionManage)
+	for body, want := range map[string]bool{`{"anyway":true}`: true, `{"parts":[]}`: false} {
+		fixture.do(authedPost(t, cookies, "/api/v1/works/42/candidates/7/send", body))
+		if fixture.candidateSearcher.anyway != want {
+			t.Errorf("%s: anyway = %v, want %v", body, fixture.candidateSearcher.anyway, want)
+		}
 	}
 }
 

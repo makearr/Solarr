@@ -235,6 +235,19 @@ func TestDispatch_RefusesANonAcceptDecision(t *testing.T) {
 	}
 }
 
+func TestDispatch_SendAnywaySendsARefusedDecision(t *testing.T) {
+	env := newSearchTestEnv(t)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
+	detail := env.recordDecision(t, item.ID, "REJECT")
+	sender := &fakeSabnzbdSender{clientRef: "nzo-123"}
+
+	acquisition, err := env.dispatch([]music.DownloaderConn{{ID: 5, Protocol: "usenet", Client: sender}}).
+		SendAnyway(t.Context(), item.ID, detail.Decision.ID, nil, env.clock.Now())
+	if err != nil || acquisition.DownloadClientRef != "nzo-123" || len(sender.requests) != 1 {
+		t.Errorf("SendAnyway = %+v, %v, %d sent; want the refused release sent once", acquisition, err, len(sender.requests))
+	}
+}
+
 func TestDispatch_RefusesWhenNoDownloaderMatchesTheProtocol(t *testing.T) {
 	env := newSearchTestEnv(t)
 	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)

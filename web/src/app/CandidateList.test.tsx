@@ -43,3 +43,14 @@ it("leaves the question to Review when nobody knows", () => {
   fireEvent.click(screen.getByRole("button", { name: "I do not know" }));
   expect(onSend.mock.calls).toEqual([[7, undefined]]);
 });
+
+it("sends a refused release only as sent anyway, and offers it for no blocked one", () => {
+  const onSend = vi.fn();
+  const refused = decision({ outcome: "REJECT", rejections: [{ rule: "size", field: "size", wanted: "under 1 GB", got: "2 GB" }] });
+  const { rerender } = render(<CandidateList decisions={[refused]} loading={false} onSend={onSend} sendPendingId={undefined} sendError={undefined} />);
+  expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Send anyway" }));
+  expect(onSend.mock.calls).toEqual([[7, undefined, true]]);
+  rerender(<CandidateList decisions={[{ ...refused, blocklisted: true }]} loading={false} onSend={onSend} sendPendingId={undefined} sendError={undefined} />);
+  expect(screen.queryByRole("button", { name: "Send anyway" })).toBeNull();
+});

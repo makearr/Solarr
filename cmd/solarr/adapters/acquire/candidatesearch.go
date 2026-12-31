@@ -253,7 +253,7 @@ func latestRun(details []library.DecisionDetail) []library.DecisionDetail {
 const candidateHistoryLimit = 100
 
 // SendCandidate dispatches decisionID, one of the scope's decisions, to a matching downloader (ADR-57's acquire.send).
-func (c CandidateSearch) SendCandidate(ctx context.Context, workID int64, scope apiserver.SearchScope, decisionID int64, parts []string) (apiserver.Acquisition, error) {
+func (c CandidateSearch) SendCandidate(ctx context.Context, workID int64, scope apiserver.SearchScope, decisionID int64, parts []string, anyway bool) (apiserver.Acquisition, error) {
 	itemID, _, err := c.target(ctx, workID, scope)
 	if errors.Is(err, apiserver.ErrWorkNotWanted) {
 		return apiserver.Acquisition{}, apiserver.ErrCandidateDecisionNotFound
@@ -265,7 +265,11 @@ func (c CandidateSearch) SendCandidate(ctx context.Context, workID int64, scope 
 	if mediaType, err := c.Works.MediaTypeOf(ctx, workID); c.DispatchFor != nil && err == nil {
 		sender = c.DispatchFor(mediaType)
 	}
-	acquisition, err := sender.Send(ctx, itemID, decisionID, parts, c.Clock.Now())
+	send := sender.Send
+	if anyway {
+		send = sender.SendAnyway
+	}
+	acquisition, err := send(ctx, itemID, decisionID, parts, c.Clock.Now())
 	if err != nil {
 		return apiserver.Acquisition{}, translateDispatchError(err)
 	}

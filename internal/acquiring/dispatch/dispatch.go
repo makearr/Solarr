@@ -155,11 +155,20 @@ var ErrNoSuchChoice = errors.New("dispatch: the release was not read as those pa
 // Send dispatches a decision recorded against itemID to whichever configured downloader matches its protocol. chosen are
 // the parts a person says an ambiguous release holds, one of the decision's choices; empty leaves it to the import.
 func (d Dispatch) Send(ctx context.Context, itemID, decisionID int64, chosen []string, at time.Time) (library.Acquisition, error) {
+	return d.send(ctx, itemID, decisionID, chosen, false, at)
+}
+
+// SendAnyway is a person sending a release the rules refused or deferred; the send's own checks and the import's still apply.
+func (d Dispatch) SendAnyway(ctx context.Context, itemID, decisionID int64, chosen []string, at time.Time) (library.Acquisition, error) {
+	return d.send(ctx, itemID, decisionID, chosen, true, at)
+}
+
+func (d Dispatch) send(ctx context.Context, itemID, decisionID int64, chosen []string, anyway bool, at time.Time) (library.Acquisition, error) {
 	detail, err := d.findDecision(ctx, itemID, decisionID)
 	if err != nil {
 		return library.Acquisition{}, err
 	}
-	if detail.Decision.Outcome != "ACCEPT" && !confirmable(detail.Decision.RejectionsJSON) {
+	if !anyway && detail.Decision.Outcome != "ACCEPT" && !confirmable(detail.Decision.RejectionsJSON) {
 		return library.Acquisition{}, ErrDecisionNotAccepted
 	}
 	if len(chosen) > 0 && !offered(detail.Decision.RejectionsJSON, chosen) {

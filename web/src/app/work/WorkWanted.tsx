@@ -22,6 +22,8 @@ import {
 import { usePreference } from "@/lib/usePreference";
 import { SectionHeader } from "./SectionHeader";
 import { SearchingLink } from "./SearchingLink";
+import { NearMisses } from "./NearMisses";
+import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/EmptyState";
 import { PageMessage } from "@/ui/Message";
 import { Failed } from "@/ui/Failed";
@@ -78,7 +80,7 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
     sort?: Sort;
     dir?: "asc" | "desc";
     size?: number;
-    view?: "missing" | "cutoff";
+    view?: "missing" | "cutoff" | "near";
     layout?: IndexView;
     cause?: Cause;
   };
@@ -89,6 +91,7 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
   const size = PAGE_SIZES.find((candidate) => candidate === Number(search.size)) ?? 50;
   // Lidarr's two Wanted lists: albums missing tracks, and albums below the library's cutoff (M1d).
   const view = fixed ?? (search.view === "cutoff" ? "cutoff" : "missing");
+  const near = fixed === undefined && search.view === "near";
   // Radarr's three views here too (asked 2026-09-30); the table stays the default, as Lidarr's Wanted.
   const layout: IndexView = search.layout === "poster" || search.layout === "overview" ? search.layout : "list";
   const cause = view === "missing" ? search.cause : undefined;
@@ -134,7 +137,7 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
   const linked = whole ? undefined : categoryId;
 
   const setView = (next: {
-    sort?: Sort; dir?: "asc" | "desc"; size?: number; view?: "missing" | "cutoff"; layout?: IndexView; cause?: Cause;
+    sort?: Sort; dir?: "asc" | "desc"; size?: number; view?: "missing" | "cutoff" | "near"; layout?: IndexView; cause?: Cause;
   }) => void navigate({ to: ".", search: (held: Record<string, unknown>) => ({ ...held, sort, dir, size, view, layout, ...next }), replace: true });
 
   const [rowResult, setRowResult] = useState<Record<number, string>>({});
@@ -165,6 +168,18 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
   const items = works.data?.items ?? [];
   const nextCursor = works.data?.next_cursor;
 
+  if (near) {
+    return (
+      <section className="flex h-full flex-col">
+        <div className="flex shrink-0 items-center gap-2 border-b border-border-subtle px-4 py-2">
+          <Button onClick={() => setView({ view: "missing" })}>{t("nearMisses.back")}</Button>
+          <h2 className="text-sm font-medium">{t("nearMisses.title")}</h2>
+        </div>
+        <NearMisses categoryId={categoryId} whole={whole} />
+      </section>
+    );
+  }
+
   return (
     <section className={embedded ? "flex flex-col border-b border-border-subtle" : "flex h-full flex-col"}>
       <div className="shrink-0 border-b border-border-subtle px-4 py-2">
@@ -180,17 +195,16 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
             <button
               key={option}
               type="button"
-              aria-pressed={view === option}
+              aria-pressed={!near && view === option}
               onClick={() => setView({ view: option })}
-              className={`rounded-md border px-2 py-1 text-xs ${
-                view === option
-                  ? "border-accent bg-active text-active-ink"
-                  : "border-border-subtle text-ink-muted hover:text-ink"
-              }`}
+              className={viewButton(!near && view === option)}
             >
               {option === "missing" ? t("workIndex.status.missing") : t("workWanted.cutoffUnmet")}
             </button>
           ))}
+          <button type="button" aria-pressed={near} onClick={() => setView({ view: "near" })} className={viewButton(near)}>
+            {t("nearMisses.title")}
+          </button>
         </div>
         )}
         actions={
@@ -372,6 +386,9 @@ function StateBadge({ state }: { state?: string }) {
     </span>
   );
 }
+
+const viewButton = (pressed: boolean) =>
+  `rounded-md border px-2 py-1 text-xs ${pressed ? "border-accent bg-active text-active-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`;
 
 const toolbarButton =
   "flex items-center gap-1 rounded-md border border-border-subtle px-2 py-1 hover:text-ink disabled:opacity-50";

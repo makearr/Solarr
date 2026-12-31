@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Wanted has a **Near misses** list: the items whose search found releases that were all refused, each with the three closest to being taken, why each was refused, and **Send anyway**. That button now also stands beside every refused or held-back release in interactive search.
 - A box set (more than four and a half times the tracks of the same album's smallest edition) is no longer chosen as an album's edition by itself, unless your files can only be the box set.
 - Followed artists also get releases **Discogs** lists and MusicBrainz lacks, beside Deezer (needs your Discogs token under Metadata sources). A release both list appears once; the mark now reads **Not on MusicBrainz**.
 - Music libraries know the composer: an album list column, sort and filter **Composer**, and on an artist's page the order **Composer** (surname first, then year).

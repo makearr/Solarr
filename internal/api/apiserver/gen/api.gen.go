@@ -12660,6 +12660,27 @@ type NamingToken struct {
 	Spelling string `json:"spelling"`
 }
 
+// NearMiss defines model for NearMiss.
+type NearMiss struct {
+	Artist     *string `json:"artist,omitempty"`
+	CategoryId int64   `json:"category_id"`
+
+	// Group The part group the wanted item is for, absent for a whole work.
+	Group *string `json:"group,omitempty"`
+
+	// Releases Its refused releases, the nearest to being taken first.
+	Releases   []CandidateDecision `json:"releases"`
+	SearchedAt time.Time           `json:"searched_at"`
+	Title      string              `json:"title"`
+	WorkId     int64               `json:"work_id"`
+}
+
+// NearMisses defines model for NearMisses.
+type NearMisses struct {
+	Items      []NearMiss `json:"items"`
+	NextCursor *string    `json:"next_cursor,omitempty"`
+}
+
 // NetworkSettings ADR-58's own port resolution, proxy and IP whitelist. The whitelist can only ever deny -- it never authenticates and never grants (Invariant 89) -- and neither it nor the proxy does anything until its own enable flag is on.
 type NetworkSettings struct {
 	// AllowCidrs Prefilled with the private ranges on a fresh instance, so enabling the whitelist is one click rather than four lines of typing.
@@ -19134,6 +19155,15 @@ type ListWantedCausesParams struct {
 	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
 }
 
+// ListNearMissesParams defines parameters for ListNearMisses.
+type ListNearMissesParams struct {
+	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// WholeLibrary Every media type of the library category_id names.
+	WholeLibrary *bool   `form:"whole_library,omitempty" json:"whole_library,omitempty"`
+	Cursor       *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListWantedPartsParams defines parameters for ListWantedParts.
 type ListWantedPartsParams struct {
 	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
@@ -19503,6 +19533,9 @@ type BlocklistCandidateParams struct {
 
 // SendCandidateJSONBody defines body for SendCandidate for application/json ContentType.
 type SendCandidateJSONBody struct {
+	// Anyway Send a release the rules refused or deferred, because a person says so.
+	Anyway *bool `json:"anyway,omitempty"`
+
 	// Parts Which parts the release holds, the parts of one of the choices of its "ambiguous_numbering" rejection; the import places its files there. Absent, the import decides, and asks in Review when it cannot.
 	Parts *[]string `json:"parts,omitempty"`
 }
@@ -22148,6 +22181,9 @@ type ServerInterface interface {
 	// ListWantedCauses Why the wanted works are missing, counted by cause.
 	// (GET /wanted/causes)
 	ListWantedCauses(w http.ResponseWriter, r *http.Request, params ListWantedCausesParams)
+	// ListNearMisses Wanted items whose last search listed releases and refused them all, each with its best refused releases and why. An item leaves the list once it is satisfied.
+	// (GET /wanted/near-misses)
+	ListNearMisses(w http.ResponseWriter, r *http.Request, params ListNearMissesParams)
 	// ListWantedParts Wanted at the grain of a part (Sonarr's episodes) for a library whose type declares it: missing (monitored, out, no file; newest first) or cutoff (held, measured, and below the library's target or cutoff). Without a library it spans every library the caller can read whose type is wanted by part.
 	// (GET /wanted/parts)
 	ListWantedParts(w http.ResponseWriter, r *http.Request, params ListWantedPartsParams)
@@ -25903,6 +25939,12 @@ func (_ Unimplemented) ReactivateUserAPIKey(w http.ResponseWriter, r *http.Reque
 // ListWantedCauses Why the wanted works are missing, counted by cause.
 // (GET /wanted/causes)
 func (_ Unimplemented) ListWantedCauses(w http.ResponseWriter, r *http.Request, params ListWantedCausesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListNearMisses Wanted items whose last search listed releases and refused them all, each with its best refused releases and why. An item leaves the list once it is satisfied.
+// (GET /wanted/near-misses)
+func (_ Unimplemented) ListNearMisses(w http.ResponseWriter, r *http.Request, params ListNearMissesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -42528,6 +42570,65 @@ func (siw *ServerInterfaceWrapper) ListWantedCauses(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListNearMisses operation middleware
+func (siw *ServerInterfaceWrapper) ListNearMisses(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNearMissesParams
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "whole_library" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "whole_library", r.URL.Query(), &params.WholeLibrary, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "whole_library"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whole_library", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNearMisses(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWantedParts operation middleware
 func (siw *ServerInterfaceWrapper) ListWantedParts(w http.ResponseWriter, r *http.Request) {
 
@@ -46105,6 +46206,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/arr/imports/{id}/revert", wrapper.RevertArrImport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/wanted/near-misses", wrapper.ListNearMisses)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/wanted/causes", wrapper.ListWantedCauses)

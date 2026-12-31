@@ -99,6 +99,13 @@ measured yet is left as it is. The judgment is the same one the album page shows
 **Library -> Wanted** has two lists: **Missing** (MISSING and PARTIAL) and **Cutoff Unmet**
 (UPGRADABLE).
 
+**Near misses** (also in Wanted) are the wanted items whose last search listed releases and refused them all. Each shows
+the three releases nearest to being taken, with the reasons (waiting ones first, then
+those missing a limit, then those that gain nothing or look too small to be true, blocklisted last; a search never records
+a release of another work, artist or episode), from that search's stored decisions; an item leaves the list once it is
+satisfied, downloading or searched with another result. **Send anyway** downloads a refused or deferred release on your
+word; the file-list rules before the download and every check of the import still apply. A blocklisted release is not offered.
+
 Searching a cutoff-unmet album judges every release against the album's **worst owned file**, by the
 same profiles: a release must strictly beat it -- better by the quality tiers, or equal there and higher
 in score -- or it is rejected as "not better than the files you have" (Invariant 72: ties keep the

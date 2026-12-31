@@ -27,9 +27,9 @@ export function InteractiveSearchResults({ workId, scope = {}, onSent }: { workI
   });
   const send = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: async ({ decisionId, parts }: SendRequest) => {
+    mutationFn: async ({ decisionId, parts, anyway }: SendRequest) => {
       await ok(api.POST("/works/{id}/candidates/{decisionId}/send", {
-        params: { path: { id: workId, decisionId }, query }, body: parts && { parts },
+        params: { path: { id: workId, decisionId }, query }, body: parts || anyway ? { parts, anyway } : undefined,
       }));
     },
     onSuccess: () => {
@@ -48,7 +48,7 @@ export function InteractiveSearchResults({ workId, scope = {}, onSent }: { workI
         <CandidateList
           decisions={found.data?.decisions ?? []}
           loading={found.isLoading}
-          onSend={(decisionId, parts) => send.mutate({ decisionId, parts })}
+          onSend={(decisionId, parts, anyway) => send.mutate({ decisionId, parts, anyway })}
           sendPendingId={send.isPending ? send.variables.decisionId : undefined}
           sendError={send.isError ? send.variables.decisionId : undefined}
           sendErrorDetail={send.isError ? (send.error as { detail?: string }).detail : undefined}

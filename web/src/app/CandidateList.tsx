@@ -23,6 +23,8 @@ type CandidateDecision = components["schemas"]["CandidateDecision"];
 export interface SendRequest {
   decisionId: number;
   parts?: string[];
+  /** A release the rules refused or deferred, sent on the person's word. */
+  anyway?: boolean;
 }
 
 /** The latest search's releases, best first, each sendable: the album page and Wanted's
@@ -35,15 +37,18 @@ export function CandidateList({
   sendError,
   sendErrorDetail,
   onBlocklist,
+  partial = false,
 }: {
   decisions: CandidateDecision[];
   loading: boolean;
-  onSend: (decisionId: number, parts?: string[]) => void;
+  onSend: (decisionId: number, parts?: string[], anyway?: boolean) => void;
   sendPendingId: number | undefined;
   sendError: number | undefined;
   /** The server's own reason, e.g. the download client refusing the release. */
   sendErrorDetail?: string;
   onBlocklist?: (decisionId: number) => void;
+  /** Only some of a search's releases are passed, so no count of them is said. */
+  partial?: boolean;
 }) {
   const [asking, setAsking] = useState<CandidateDecision>();
   if (loading) return <p className="text-xs text-ink-muted">{t("mediaServers.loading")}</p>;
@@ -52,7 +57,7 @@ export function CandidateList({
   }
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-xs text-ink-muted">{candidateSummary(decisions)}</p>
+      {!partial && <p className="text-xs text-ink-muted">{candidateSummary(decisions)}</p>}
       <ul className="flex flex-col gap-2">
       {decisions.map((decision) => (
         <li
@@ -98,6 +103,18 @@ export function CandidateList({
                            text-ink-muted hover:text-ink disabled:opacity-50"
               >
                 {sendPendingId === decision.id ? t("webhooks.testing") : t("candidateList.send")}
+              </button>
+            )}
+            {!sendable(decision) && !decision.blocklisted && !decision.no_client && (
+              <button
+                type="button"
+                onClick={() => onSend(decision.id, undefined, true)}
+                disabled={sendPendingId === decision.id}
+                title={t("candidateList.sendAnywayHelp")}
+                className="shrink-0 rounded-md border border-border-subtle px-2 py-0.5 text-xs
+                           text-ink-muted hover:text-ink disabled:opacity-50"
+              >
+                {sendPendingId === decision.id ? t("webhooks.testing") : t("candidateList.sendAnyway")}
               </button>
             )}
           </div>

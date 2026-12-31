@@ -12,6 +12,7 @@ import { useLibrary } from "@/lib/useLibrary";
 import { useLibraries } from "@/lib/resources";
 import { useLibraryLabel } from "@/lib/libraryLabel";
 import type { MediaTypeInfo } from "@/lib/useMediaTypes";
+import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
 
 import { InteractiveSearch } from "../InteractiveSearch";
@@ -19,6 +20,7 @@ import { grabNote } from "./grabNote";
 import { fileTagChips } from "./workFormat";
 import { SectionHeader } from "./SectionHeader";
 import { SearchingLink } from "./SearchingLink";
+import { NearMisses } from "./NearMisses";
 import { useDebouncedValue } from "../useDebouncedValue";
 
 type Part = components["schemas"]["WantedPart"];
@@ -49,6 +51,7 @@ export function PartWanted({ info, libraryId, all = false, view: fixed, embedded
   const libraryName = (id: number) => { const found = libraries.data?.find((library) => library.id === id); return found ? label(found) : ""; };
   const [chosenView, setView] = useState<View>("missing");
   const view = fixed ?? chosenView;
+  const [near, setNear] = useState(false);
   const [text, setText] = useState("");
   const filter = useDebouncedValue(text.trim(), 300);
   const [oldest, setOldest] = useState(false);
@@ -115,6 +118,18 @@ export function PartWanted({ info, libraryId, all = false, view: fixed, embedded
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, rows.length]);
 
+  if (near) {
+    return (
+      <section className="flex flex-col gap-3 p-4">
+        <div className="flex items-center gap-2">
+          <Button onClick={() => setNear(false)}>{t("nearMisses.back")}</Button>
+          <h2 className="text-sm font-medium">{t("nearMisses.title")}</h2>
+        </div>
+        <NearMisses categoryId={categoryId} whole={whole} />
+      </section>
+    );
+  }
+
   return (
     <section className={`flex flex-col gap-3 p-4 ${embedded ? "border-b border-border-subtle" : ""}`}>
       <SectionHeader
@@ -133,6 +148,11 @@ export function PartWanted({ info, libraryId, all = false, view: fixed, embedded
             {key === "missing" ? t("workIndex.status.missing") : t("partWanted.cutoffUnmet")}
           </button>
         ))}
+        {fixed === undefined && (
+          <button type="button" onClick={() => setNear(true)} className="rounded-full border border-border-subtle px-3 py-1 text-xs text-ink-muted hover:text-ink">
+            {t("nearMisses.title")}
+          </button>
+        )}
         <input
           type="search"
           value={text}

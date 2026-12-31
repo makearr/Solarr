@@ -17,6 +17,7 @@ import { chipStyle } from "@/ui/ChipLinks";
 import { DEFAULT_POSTER_OPTIONS, PosterWall, workEntry, type PosterOptions } from "../IndexViews";
 import { LibraryChips } from "../LibraryChips";
 import { IncompleteDiscographies } from "./IncompleteDiscographies";
+import { NearMisses } from "./NearMisses";
 import { PartWanted } from "./PartWanted";
 import { WorkWanted } from "./WorkWanted";
 
@@ -89,6 +90,12 @@ export function GlobalWanted() {
           <>
             {tab !== "cutoff" && list("missing")}
             {tab !== "missing" && list("cutoff")}
+            {tab === "all" && (
+              <section className="flex flex-col">
+                <h2 className="px-4 pt-3 text-base font-medium">{t("nearMisses.title")}</h2>
+                <NearMisses key={libraryId ?? "all"} categoryId={libraryId} whole={mixed} />
+              </section>
+            )}
           </>
         )}
       </div>

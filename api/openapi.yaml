@@ -6602,6 +6602,26 @@ paths:
           $ref: "#/components/responses/Problem"
           description: The run is not in a revertible state (still running, or already reverted).
 
+  /wanted/near-misses:
+    get:
+      operationId: listNearMisses
+      tags: [library]
+      summary: >-
+        Wanted items whose last search listed releases and refused them all, each with its best refused releases
+        and why. An item leaves the list once it is satisfied.
+      parameters:
+        - { name: category_id, in: query, required: false, schema: { type: integer, format: int64 } }
+        - { name: whole_library, in: query, required: false, schema: { type: boolean }, description: "Every media type of the library category_id names." }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: One page, the latest searched first; a page may hold fewer items than it has a cursor for.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NearMisses" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /wanted/causes:
     get:
       operationId: listWantedCauses
@@ -7800,6 +7820,9 @@ paths:
                     Which parts the release holds, the parts of one of the choices of its "ambiguous_numbering" rejection;
                     the import places its files there. Absent, the import decides, and asks in Review when it cannot.
                   items: { type: string }
+                anyway:
+                  type: boolean
+                  description: Send a release the rules refused or deferred, because a person says so.
       responses:
         "200":
           description: The acquisition this dispatch created.
@@ -21274,6 +21297,28 @@ components:
           items: { type: integer, format: int64 }
           description: The root folders holding the work's files; moving it is POST /works/{id}/move.
 
+    NearMisses:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/NearMiss" }
+        next_cursor: { type: string }
+    NearMiss:
+      type: object
+      required: [work_id, title, category_id, searched_at, releases]
+      properties:
+        work_id: { type: integer, format: int64 }
+        title: { type: string }
+        artist: { type: string }
+        category_id: { type: integer, format: int64 }
+        group: { type: string, description: "The part group the wanted item is for, absent for a whole work." }
+        searched_at: { type: string, format: date-time }
+        releases:
+          type: array
+          description: "Its refused releases, the nearest to being taken first."
+          items: { $ref: "#/components/schemas/CandidateDecision" }
     WantedCauses:
       type: object
       required: [items]

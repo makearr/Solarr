@@ -178,3 +178,48 @@ func (w Works) ExplainWantedCauses(ctx context.Context, filter WorkFilter) (stri
 	query, arguments := composeCauses(filter)
 	return w.store.ExplainQueryPlan(ctx, query, arguments...)
 }
+
+// NearMiss is a wanted item whose last search listed releases and refused them all.
+type NearMiss struct {
+	ItemID, WorkID, CategoryID int64
+	// Group is the part group the item asks for, empty for a whole work.
+	Group, Title, Artist string
+	SearchedAt           int64
+}
+
+// NearMissCursor is the last near miss of a page; the zero value asks for the first.
+type NearMissCursor struct{ At, ItemID int64 }
+
+// NearMisses pages the near misses of a filter's wanted items, the latest searched first.
+func (w Works) NearMisses(ctx context.Context, filter WorkFilter, before NearMissCursor, limit int) ([]NearMiss, error) {
+	clock := filter.CauseClock
+	filter.Cause, filter.WantedOnly = "", false
+	categoryIDs := filter.CategoryIDs
+	if categoryIDs != nil {
+		filter.CategoryIDs, filter.RootFolderIDs = nil, nil
+	}
+	predicates := listPredicates(filter)
+	conditions, itemArguments := wantedItems(categoryIDs)
+	predicates.Add(conditions, itemArguments...)
+	videoCategories, videoSubtypes, _ := filter.WantedVideos.encoded()
+	predicates.Add(listedWhileWanted, videoSubtypes, videoCategories)
+	predicates.Add(causeSQL+" = 'refused'", clock.ReleasedBefore, clock.Now)
+	predicates.AddIf(before.ItemID != 0, "(s.at, di.id) < (?, ?)", before.At, before.ItemID)
+	query := "SELECT di.id, work.id, di.category_id, di.media_ref, work.canonical_title, COALESCE(lead_person.shown_name, lead_person.name, ''), s.at" +
+		" FROM desired_item di CROSS JOIN work ON work.id = di.work_id" + workArtistJoin + causeJoins + predicates.Where() +
+		" ORDER BY s.at DESC, di.id DESC LIMIT ?"
+	rows, err := w.store.Read().QueryContext(ctx, query, append(predicates.Args(), limit)...)
+	if err != nil {
+		return nil, fmt.Errorf("library: near misses: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var misses []NearMiss
+	for rows.Next() {
+		var miss NearMiss
+		if err := rows.Scan(&miss.ItemID, &miss.WorkID, &miss.CategoryID, &miss.Group, &miss.Title, &miss.Artist, &miss.SearchedAt); err != nil {
+			return nil, fmt.Errorf("library: scan near miss: %w", err)
+		}
+		misses = append(misses, miss)
+	}
+	return misses, rows.Err()
+}

@@ -4675,6 +4675,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/wanted/near-misses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wanted items whose last search listed releases and refused them all, each with its best refused releases and why. An item leaves the list once it is satisfied. */
+        get: operations["listNearMisses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/wanted/causes": {
         parameters: {
             query?: never;
@@ -16422,6 +16439,24 @@ export interface components {
             /** @description The root folders holding the work's files; moving it is POST /works/{id}/move. */
             readonly root_folder_ids?: number[];
         };
+        NearMisses: {
+            items: components["schemas"]["NearMiss"][];
+            next_cursor?: string;
+        };
+        NearMiss: {
+            /** Format: int64 */
+            work_id: number;
+            title: string;
+            artist?: string;
+            /** Format: int64 */
+            category_id: number;
+            /** @description The part group the wanted item is for, absent for a whole work. */
+            group?: string;
+            /** Format: date-time */
+            searched_at: string;
+            /** @description Its refused releases, the nearest to being taken first. */
+            releases: components["schemas"]["CandidateDecision"][];
+        };
         WantedCauses: {
             items: {
                 /** @enum {string} */
@@ -27645,6 +27680,34 @@ export interface operations {
             409: components["responses"]["Problem"];
         };
     };
+    listNearMisses: {
+        parameters: {
+            query?: {
+                category_id?: number;
+                /** @description Every media type of the library category_id names. */
+                whole_library?: boolean;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page, the latest searched first; a page may hold fewer items than it has a cursor for. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NearMisses"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
     listWantedCauses: {
         parameters: {
             query?: {
@@ -29055,6 +29118,8 @@ export interface operations {
                 "application/json": {
                     /** @description Which parts the release holds, the parts of one of the choices of its "ambiguous_numbering" rejection; the import places its files there. Absent, the import decides, and asks in Review when it cannot. */
                     parts?: string[];
+                    /** @description Send a release the rules refused or deferred, because a person says so. */
+                    anyway?: boolean;
                 };
             };
         };

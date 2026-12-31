@@ -136,6 +136,23 @@ func TestWantedCauses_EachItemFallsUnderTheFirstCauseThatHolds(t *testing.T) {
 	}
 }
 
+func TestNearMisses_PagesTheRefusedItemsAndNoOthers(t *testing.T) {
+	works := library.NewWorks(wantedByCause(t))
+	filter := causeFilter([]int64{3, 4})
+	first, err := works.NearMisses(t.Context(), filter, library.NearMissCursor{}, 1)
+	if want := []library.NearMiss{{ItemID: 20, WorkID: 20, CategoryID: 4, Title: "Album 20", SearchedAt: 500}}; err != nil || !slices.Equal(first, want) {
+		t.Fatalf("first page = %+v, %v; want %+v", first, err, want)
+	}
+	rest, err := works.NearMisses(t.Context(), filter, library.NearMissCursor{At: 500, ItemID: 20}, 10)
+	if want := []library.NearMiss{{ItemID: 8, WorkID: 8, CategoryID: 3, Title: "Album 8", SearchedAt: 500}}; err != nil || !slices.Equal(rest, want) {
+		t.Errorf("second page = %+v, %v; want %+v", rest, err, want)
+	}
+	own, err := works.NearMisses(t.Context(), causeFilter([]int64{3}), library.NearMissCursor{}, 10)
+	if err != nil || !slices.Equal(own, rest) {
+		t.Errorf("one library = %+v, %v; want only its own %+v", own, err, rest)
+	}
+}
+
 func TestNoteSearch_KeepsTheNewestTwenty(t *testing.T) {
 	opened := wantedByCause(t)
 	desired := library.NewDesired(opened)

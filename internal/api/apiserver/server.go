@@ -1092,6 +1092,7 @@ func New(config Config) (*Server, error) {
 			secured.Post("/works/{id}/refresh", wrapped.RefreshWork)
 			secured.Get("/wanted/parts", server.routeListWantedParts)
 			secured.Get("/wanted/causes", wrapped.ListWantedCauses)
+			secured.Get("/wanted/near-misses", wrapped.ListNearMisses)
 			secured.Get("/works/{id}/timeline", wrapped.ListWorkTimeline)
 			secured.Get("/images/remote", server.routeGetRemoteImage)
 			secured.Get("/requests", server.routeListRequests)

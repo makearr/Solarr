@@ -374,3 +374,23 @@ func linkedIDs(linked []apiserver.LinkedID) []library.LinkedID {
 	}
 	return converted
 }
+
+// NearMisses pages the wanted items of a list filter whose releases were all refused.
+func (a Works) NearMisses(ctx context.Context, filter apiserver.WorksFilter, before apiserver.NearMissCursor, limit int) ([]apiserver.NearMissRow, error) {
+	query, err := a.filterOf(filter)
+	if err != nil {
+		return nil, err
+	}
+	misses, err := a.Works.NearMisses(ctx, query, library.NearMissCursor(before), limit)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]apiserver.NearMissRow, len(misses))
+	for i, miss := range misses {
+		rows[i] = apiserver.NearMissRow{
+			ItemID: miss.ItemID, WorkID: miss.WorkID, CategoryID: miss.CategoryID, Group: miss.Group, Title: miss.Title, Artist: miss.Artist,
+			SearchedAt: time.Unix(miss.SearchedAt, 0).UTC(),
+		}
+	}
+	return rows, nil
+}

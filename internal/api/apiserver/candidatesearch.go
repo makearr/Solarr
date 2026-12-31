@@ -163,8 +163,9 @@ type CandidateSearcher interface {
 	// GrabWork is the automatic search of the scope: search, then send the best release.
 	GrabWork(ctx context.Context, workID int64, scope SearchScope) (GrabResult, error)
 	// SendCandidate is ADR-57's acquire.send: dispatch decisionID, which must be the scope's and ACCEPT, or refused only
-	// for which parts it holds; parts is the person's answer to that, ErrInvalidChoice when it was not offered.
-	SendCandidate(ctx context.Context, workID int64, scope SearchScope, decisionID int64, parts []string) (Acquisition, error)
+	// for which parts it holds; parts is the person's answer to that, ErrInvalidChoice when it was not offered. anyway
+	// is a person sending a release the rules refused.
+	SendCandidate(ctx context.Context, workID int64, scope SearchScope, decisionID int64, parts []string, anyway bool) (Acquisition, error)
 	// BlocklistCandidate never offers decisionID's release again (section 10.11).
 	BlocklistCandidate(ctx context.Context, workID int64, scope SearchScope, decisionID int64) error
 }
@@ -315,7 +316,7 @@ func (s *Server) sendCandidate(w http.ResponseWriter, r *http.Request, id, decis
 		s.badRequest(w, "expected a JSON object with parts, or no body")
 		return
 	}
-	acquisition, err := s.candidateSearcher.SendCandidate(r.Context(), id, scope, decisionID, derefOr(body.Parts, nil))
+	acquisition, err := s.candidateSearcher.SendCandidate(r.Context(), id, scope, decisionID, derefOr(body.Parts, nil), derefOr(body.Anyway, false))
 	if err != nil {
 		writeCandidateSearchError(w, s, err)
 		return

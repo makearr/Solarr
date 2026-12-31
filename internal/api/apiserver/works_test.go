@@ -38,6 +38,16 @@ type fakeWorksReader struct {
 	lastFilter apiserver.WorksFilter
 	lastCursor apiserver.WorksCursor
 	calls      int
+
+	nearMisses []apiserver.NearMissRow
+	nearBefore apiserver.NearMissCursor
+}
+
+func (f *fakeWorksReader) NearMisses(
+	_ context.Context, filter apiserver.WorksFilter, before apiserver.NearMissCursor, limit int,
+) ([]apiserver.NearMissRow, error) {
+	f.lastFilter, f.nearBefore = filter, before
+	return f.nearMisses[:min(limit, len(f.nearMisses))], nil
 }
 
 func (f *fakeWorksReader) ListWorks(

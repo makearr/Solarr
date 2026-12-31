@@ -60,8 +60,8 @@ export function WorkSearchTab({ work, info, words, lead }: { work: Work; info: M
   });
   const send = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: async ({ decisionId, parts }: SendRequest) => {
-      await ok(api.POST("/works/{id}/candidates/{decisionId}/send", { params: { path: { id: work.id, decisionId }, query }, body: parts && { parts } }));
+    mutationFn: async ({ decisionId, parts, anyway }: SendRequest) => {
+      await ok(api.POST("/works/{id}/candidates/{decisionId}/send", { params: { path: { id: work.id, decisionId }, query }, body: parts || anyway ? { parts, anyway } : undefined }));
     },
     onSuccess: changed,
   });
@@ -122,7 +122,7 @@ export function WorkSearchTab({ work, info, words, lead }: { work: Work; info: M
       <CandidateList
         decisions={candidates.data ?? []}
         loading={candidates.isLoading}
-        onSend={(decisionId, parts) => send.mutate({ decisionId, parts })}
+        onSend={(decisionId, parts, anyway) => send.mutate({ decisionId, parts, anyway })}
         sendPendingId={send.isPending ? send.variables.decisionId : undefined}
         sendError={send.isError ? send.variables.decisionId : undefined}
         sendErrorDetail={send.isError ? (send.error as { detail?: string }).detail : undefined}
