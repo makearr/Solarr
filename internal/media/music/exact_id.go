@@ -61,6 +61,17 @@ func spotifyTrack(tags mediatool.Tags) string {
 	return ""
 }
 
+// trackCodes are a release track's well-formed ISRCs.
+func trackCodes(track musicbrainz.Track) []string {
+	var codes []string
+	for _, value := range track.ISRCs {
+		if code := isrcCode(value); code != "" && !slices.Contains(codes, code) {
+			codes = append(codes, code)
+		}
+	}
+	return codes
+}
+
 type exactGroup struct {
 	recalled
 	files int

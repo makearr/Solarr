@@ -218,6 +218,8 @@ type PartIdentity struct {
 	// ExternalID links the resolved (or created) part to a provider id, e.g. a
 	// MusicBrainz recording MBID. Optional: not every source names one.
 	ExternalID *PartExternalID
+	// AlsoKnownAs are further ids of the part, shared with other parts where the provider shares them.
+	AlsoKnownAs []PartExternalID
 }
 
 // PartExternalID is one (provider, external id) pairing for a work_part.
@@ -480,13 +482,18 @@ func resolvePart(ctx context.Context, queries *librarydb.Queries, workID int64, 
 			return fmt.Errorf("set part detail: %w", err)
 		}
 	}
-	if part.ExternalID == nil {
-		return nil
+	ids := part.AlsoKnownAs
+	if part.ExternalID != nil {
+		ids = append([]PartExternalID{*part.ExternalID}, ids...)
 	}
-	return queries.LinkWorkPartExternalID(ctx, librarydb.LinkWorkPartExternalIDParams{
-		Provider: part.ExternalID.Provider, ExternalID: part.ExternalID.ExternalID,
-		PartID: partID, Confidence: part.ExternalID.Confidence,
-	})
+	for _, id := range ids {
+		if err := queries.LinkWorkPartExternalID(ctx, librarydb.LinkWorkPartExternalIDParams{
+			Provider: id.Provider, ExternalID: id.ExternalID, PartID: partID, Confidence: id.Confidence,
+		}); err != nil {
+			return fmt.Errorf("link part id %s: %w", id.Provider, err)
+		}
+	}
+	return nil
 }
 
 func findOrCreatePart(ctx context.Context, queries *librarydb.Queries, workID int64, part PartIdentity) (int64, error) {

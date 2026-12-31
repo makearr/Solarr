@@ -210,10 +210,15 @@ func scorePair(local LocalTrack, track musicbrainz.Track, disc, absolute int, lo
 		onPosition := local.Track == track.Position && (local.Disc == 0 || local.Disc == disc)
 		d.addBool(dimensionTrackIndex, !onPosition && local.Track != absolute)
 	}
-	if local.RecordingMBID != "" && track.RecordingMBID != "" {
+	switch {
+	case local.RecordingMBID != "" && track.RecordingMBID != "":
 		score.sameRecord = local.RecordingMBID == track.RecordingMBID
 		score.conflict = score.conflict || !score.sameRecord
 		d.addBool(dimensionRecordingID, !score.sameRecord)
+	case local.ISRC != "" && slices.Contains(trackCodes(track), local.ISRC):
+		// Only agreement counts: one recording is released under several codes.
+		score.sameRecord = true
+		d.addBool(dimensionRecordingID, false)
 	}
 	score.cost = d.normalized()
 	score.costUntitled = d.normalized(dimensionTrackTitle)
@@ -280,7 +285,7 @@ func tracklistKey(release musicbrainz.Release) string {
 		key.WriteString(strconv.Itoa(medium.Position))
 		for _, track := range medium.Tracks {
 			key.WriteString("\x1e" + strconv.Itoa(track.Position) + "\x1f" + track.Title + "\x1f" +
-				strconv.FormatInt(track.DurationMs, 10) + "\x1f" + track.RecordingMBID)
+				strconv.FormatInt(track.DurationMs, 10) + "\x1f" + track.RecordingMBID + "\x1f" + strings.Join(track.ISRCs, ","))
 		}
 		key.WriteString("\x1d")
 	}

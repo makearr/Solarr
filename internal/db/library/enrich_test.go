@@ -297,6 +297,7 @@ func TestRefineEdition_CreatesPartsAndLinksTheirExternalID(t *testing.T) {
 				ExternalID: &library.PartExternalID{
 					Provider: "musicbrainz:recording", ExternalID: "04f5ec2b-3222-4ab9-82eb-989f27b4287b", Confidence: 1.0,
 				},
+				AlsoKnownAs: []library.PartExternalID{{Provider: "isrc", ExternalID: "XXA000000001", Confidence: 1.0}},
 			},
 		})
 	if err != nil {
@@ -319,6 +320,10 @@ func TestRefineEdition_CreatesPartsAndLinksTheirExternalID(t *testing.T) {
 	}
 	if len(byExternal) != 1 || byExternal[0].ID != part.ID {
 		t.Errorf("FindPartsByExternalID = %+v, want exactly the part just created", byExternal)
+	}
+	byCode, err := queries.FindPartsByExternalID(t.Context(), librarydb.FindPartsByExternalIDParams{Provider: "isrc", ExternalID: "XXA000000001"})
+	if err != nil || len(byCode) != 1 || byCode[0].ID != part.ID {
+		t.Errorf("by ISRC = %+v, %v; want the part", byCode, err)
 	}
 }
 

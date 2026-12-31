@@ -18,6 +18,8 @@ const (
 	// ProviderRecording identifies the part: one recording, which MUSICBRAINZ_TRACKID
 	// carries.
 	ProviderRecording = "musicbrainz:recording"
+	// ProviderISRC identifies the part by the codes its recording was released under.
+	ProviderISRC = "isrc"
 	// ProviderArtist identifies a person or group.
 	ProviderArtist = "musicbrainz:artist"
 )

@@ -85,6 +85,9 @@ func partFor(medium musicbrainz.Medium, track musicbrainz.Track, albumCredit str
 		duration := track.DurationMs
 		part.RuntimeMs = &duration
 	}
+	for _, code := range trackCodes(track) {
+		part.AlsoKnownAs = append(part.AlsoKnownAs, library.PartExternalID{Provider: ProviderISRC, ExternalID: code, Confidence: 1.0})
+	}
 	if track.RecordingMBID != "" {
 		part.ExternalID = &library.PartExternalID{
 			Provider: ProviderRecording, ExternalID: track.RecordingMBID, Confidence: 1.0,
