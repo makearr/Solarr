@@ -31,6 +31,8 @@ type Document struct {
 	TargetProfiles   []TargetProfileEntry   `yaml:"target_profiles,omitempty"`
 	DefaultLanguages []string               `yaml:"default_languages,omitempty"`
 	LanguageProfiles []LanguageProfileEntry `yaml:"language_profiles,omitempty"`
+	// InstanceSettings are the stored settings without a key of their own above, by their setting key; secrets never.
+	InstanceSettings map[string]string `yaml:"instance_settings,omitempty"`
 	// TypeDefaults are what a media type's libraries use until they set their own, by media type.
 	TypeDefaults      map[string]TypeDefaultsEntry `yaml:"type_defaults,omitempty"`
 	ExclusionPatterns []ExclusionPatternEntry      `yaml:"exclusion_patterns,omitempty"`
@@ -512,6 +514,31 @@ type AttachedRoot struct {
 type RootEntry struct {
 	Path  string `yaml:"path"`
 	Label string `yaml:"label,omitempty"`
+	// The root's placement policy; one left out keeps what is stored.
+	ReadOnly       *bool  `yaml:"read_only,omitempty"`
+	AllowRename    *bool  `yaml:"allow_rename,omitempty"`
+	MinFreeBytes   *int64 `yaml:"min_free_bytes,omitempty"`
+	MinFreePercent *int64 `yaml:"min_free_percent,omitempty"`
+}
+
+// policy is the root's policy with the entry's stated values over current.
+func (e RootEntry) policy(current RootFolder) settingsdb.SetRootFolderPolicyParams {
+	readOnly, allowRename, minBytes, minPercent := current.ReadOnly, current.AllowRename, current.MinFreeBytes, current.MinFreePercent
+	if e.ReadOnly != nil {
+		readOnly = *e.ReadOnly
+	}
+	if e.AllowRename != nil {
+		allowRename = *e.AllowRename
+	}
+	if e.MinFreeBytes != nil {
+		minBytes = *e.MinFreeBytes
+	}
+	if e.MinFreePercent != nil {
+		minPercent = *e.MinFreePercent
+	}
+	return settingsdb.SetRootFolderPolicyParams{
+		ReadOnly: boolToInt(readOnly), AllowRename: boolToInt(allowRename), MinFreeBytes: minBytes, MinFreePercent: minPercent, ID: current.ID,
+	}
 }
 
 // ExclusionPatternEntry is one ADR-53 pattern keyed by natural category (ids are not portable); builtin patterns are not exported because every install gets them from its migration and an import would only add a non-builtin copy.
@@ -603,7 +630,10 @@ func (c *Cache) Export() Document {
 	document := Document{Version: DocumentVersion, Settings: &settingsEntry, Schedules: snapshot.scheduleOverrides()}
 	for _, root := range roots {
 		pathOf[root.ID] = root.Path
-		document.Roots = append(document.Roots, RootEntry{Path: root.Path, Label: root.Label})
+		document.Roots = append(document.Roots, RootEntry{
+			Path: root.Path, Label: root.Label, ReadOnly: &root.ReadOnly, AllowRename: &root.AllowRename,
+			MinFreeBytes: &root.MinFreeBytes, MinFreePercent: &root.MinFreePercent,
+		})
 	}
 	// Redundant while ListRootFolders orders by path; kept so the ordering does
 	// not rest on a query written for the interface.
@@ -651,6 +681,7 @@ func (c *Cache) Export() Document {
 	})
 
 	document.TypeDefaults = snapshot.exportedTypeDefaults()
+	document.InstanceSettings = snapshot.exportedInstanceSettings()
 	attachments := snapshot.CategoryRoots()
 	for _, category := range snapshot.Categories() {
 		entry := CategoryEntry{
@@ -772,6 +803,7 @@ func prefixed(section string, problem config.Problem) config.Problem {
 func (d Document) Validate(callerAddress netip.Addr) config.Problems {
 	var problems config.Problems
 	problems = append(problems, validateScheduleEntries(d.Schedules)...)
+	problems = append(problems, validateInstanceSettings(d.InstanceSettings)...)
 
 	if d.Settings != nil {
 		problems = append(problems, d.Settings.missingFromGroups()...)
@@ -844,6 +876,12 @@ func (d Document) Validate(callerAddress netip.Addr) config.Problems {
 	for index, root := range d.Roots {
 		where := fmt.Sprintf("root_folders[%d]", index)
 		for _, problem := range validateRootFolder(root.Path) {
+			problem.Path = where + "." + problem.Path
+			problems = append(problems, problem)
+		}
+
+		policy := root.policy(RootFolder{})
+		for _, problem := range validateRootFolderPolicy(policy.MinFreeBytes, policy.MinFreePercent) {
 			problem.Path = where + "." + problem.Path
 			problems = append(problems, problem)
 		}
@@ -1104,6 +1142,9 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 	}
 
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		if err := setInstanceSettings(ctx, queries, cl, portableInstanceSettings(document.InstanceSettings)); err != nil {
+			return fmt.Errorf("instance_settings: %w", err)
+		}
 		if document.Settings != nil {
 			if err := c.importScalarSettings(ctx, queries, cl, *document.Settings); err != nil {
 				return err
@@ -1177,7 +1218,11 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 		}
 
 		for _, root := range document.Roots {
-			if _, exists := rootIDByPath[root.Path]; exists {
+			if id, exists := rootIDByPath[root.Path]; exists {
+				current, _ := snapshot.RootFolder(id)
+				if err := queries.SetRootFolderPolicy(ctx, root.policy(current)); err != nil {
+					return fmt.Errorf("root folder %q: %w", root.Path, err)
+				}
 				continue
 			}
 			created, err := queries.CreateRootFolder(ctx, settingsdb.CreateRootFolderParams{
@@ -1190,6 +1235,9 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 				return fmt.Errorf("root folder %q: %w", root.Path, err)
 			}
 			rootIDByPath[root.Path] = created.ID
+			if err := queries.SetRootFolderPolicy(ctx, root.policy(convertRootFolder(created))); err != nil {
+				return fmt.Errorf("root folder %q: %w", root.Path, err)
+			}
 		}
 
 		for _, category := range document.Categories {

@@ -2,8 +2,10 @@ package apiserver
 
 import (
 	"io"
+	"maps"
 	"net/http"
 	"reflect"
+	"slices"
 
 	"github.com/goccy/go-yaml"
 
@@ -128,6 +130,13 @@ func (s *Server) ImportSettings(w http.ResponseWriter, r *http.Request) {
 			warning.Suggestion = &suggestion
 		}
 		result.Warnings = append(result.Warnings, warning)
+	}
+	for _, key := range slices.Sorted(maps.Keys(document.InstanceSettings)) {
+		if !settings.PortableSetting(key) {
+			result.Warnings = append(result.Warnings, gen.SettingsImportWarning{
+				Path: "instance_settings." + key, Message: "not a setting an import carries, ignored",
+			})
+		}
 	}
 	writeJSON(w, s.logger, http.StatusOK, result)
 }

@@ -15,14 +15,20 @@ Identifiers are absent too. Rows are matched on natural keys — a category by m
 name, a root folder by path — so a document from one install applies to another, where the
 numbers would mean different things.
 
-The `settings` block carries every registered scalar setting as one flat group, always written
-whole on export. On import **only the keys a document names change**; the rest keep their stored
+The `settings` block carries the scalar settings that have a name of their own, as one flat group,
+always written whole on export. On import **only the keys a document names change**; the rest keep their stored
 values, so a hand-written block of one key cannot switch sign-in off. Keys that only mean
 something together -- the network group, the cache budget, the priority weights -- are asked for
 by name when a document names some of them but not all. `import_transfer_ladder` absent keeps the
 stored order. A non-empty `network_allow_cidrs` is checked against the importing request's own
 remote address the same way `PATCH /network` is (Invariant 89) -- an import with no real caller
 address to check refuses conservatively rather than risk a lockout it cannot verify.
+
+An `instance_settings` block carries every other stored setting by its setting key (worker pool sizes,
+picture sizes, streaming, node waits, history retention and so on). A key an import does not know, or one
+that belongs to the install (a credential, the instance id), is ignored with a warning. Each entry of
+`root_folders` carries its policy too: `read_only`, `allow_rename`, `min_free_bytes`, `min_free_percent`;
+one left out keeps the stored value.
 
 A `transcode` block carries the master switch, the lane limits, the originals policy, each library's row (keyed
 `media_type/name`) and every saved setup (keyed by its target's `media_type/name`, the document as in the API). A library
