@@ -132,15 +132,19 @@ func newArtworkJob(t *testing.T, coverArt *fakeCoverArt, imageServerURL string) 
 // fakePictures answers a canned embedded picture per absolute path, or
 // mediatool.ErrNoEmbeddedPicture for any other.
 type fakePictures struct {
-	byPath map[string][]byte
-	asked  []string
-	lock   sync.Mutex
+	byPath  map[string][]byte
+	damaged map[string]bool
+	asked   []string
+	lock    sync.Mutex
 }
 
 func (f *fakePictures) EmbeddedPicture(_ context.Context, path string) ([]byte, error) {
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	f.asked = append(f.asked, path)
+	if f.damaged[path] {
+		return nil, errors.New("invalid data found when processing input")
+	}
 	picture, ok := f.byPath[path]
 	if !ok {
 		return nil, mediatool.ErrNoEmbeddedPicture

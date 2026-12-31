@@ -320,20 +320,39 @@ func (j *ArtworkJob) embeddedOne(ctx context.Context, candidate library.Embedded
 	if err != nil {
 		return err
 	}
-	none := mediatool.ErrNoEmbeddedPicture
+	var unread error
 	for _, file := range files {
 		// A file in another root is read in that root's own turn, never by a guessed path.
 		if file.RootFolderID != root.ID || filekind.Of(file.RelPath) != filekind.Audio {
 			continue
 		}
 		source, err := j.pictures.EmbeddedPicture(ctx, path.Join(root.Path, file.RelPath))
-		if errors.Is(err, mediatool.ErrNoEmbeddedPicture) {
-			continue
+		if err == nil {
+			err = j.storeCover(ctx, candidate.WorkID, "", source)
+			if !errors.Is(err, errNotAnImage) {
+				return err
+			}
 		}
-		if err != nil {
-			return err
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
-		return j.storeCover(ctx, candidate.WorkID, "", source)
+		// One damaged file says nothing of the others.
+		if !errors.Is(err, mediatool.ErrNoEmbeddedPicture) {
+			j.logger.WarnContext(ctx, "embedded picture not read", slog.String("path", file.RelPath), slog.Any("error", err))
+			unread = err
+		}
+	}
+	return j.unlessRootAway(root.Path, unread, mediatool.ErrNoEmbeddedPicture)
+}
+
+// unlessRootAway is none, or the read error when the root itself cannot be listed, so an offline share is asked again.
+func (j *ArtworkJob) unlessRootAway(root string, unread, none error) error {
+	if unread == nil {
+		return none
+	}
+	// An unmounted share leaves its mount point empty.
+	if entries, err := j.fs.ReadDir(root); err != nil || len(entries) == 0 {
+		return unread
 	}
 	return none
 }
@@ -367,24 +386,24 @@ func (j *ArtworkJob) folderOne(ctx context.Context, candidate library.EmbeddedAr
 	if shared {
 		return errNoFolderCover
 	}
+	var unread error
 	for _, folder := range folders {
-		source, err := j.folderPicture(path.Join(root.Path, folder))
-		if errors.Is(err, errNoFolderCover) {
-			continue
+		err := j.folderPicture(ctx, candidate.WorkID, path.Join(root.Path, folder))
+		if !errors.Is(err, errNoFolderCover) {
+			if err == nil || ctx.Err() != nil {
+				return err
+			}
+			unread = err
 		}
-		if err != nil {
-			return err
-		}
-		return j.storeCover(ctx, candidate.WorkID, "", source)
 	}
-	return errNoFolderCover
+	return j.unlessRootAway(root.Path, unread, errNoFolderCover)
 }
 
-// folderPicture reads the first of the folder's cover files that is large enough.
-func (j *ArtworkJob) folderPicture(folder string) ([]byte, error) {
+// folderPicture stores the first of the folder's cover files that is large enough and can be decoded.
+func (j *ArtworkJob) folderPicture(ctx context.Context, workID int64, folder string) error {
 	entries, err := j.fs.ReadDir(folder)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", folder, err)
+		return fmt.Errorf("read %s: %w", folder, err)
 	}
 	named := make(map[string]string, len(entries))
 	for _, entry := range entries {
@@ -392,6 +411,7 @@ func (j *ArtworkJob) folderPicture(folder string) ([]byte, error) {
 			named[strings.ToLower(entry.Name)] = entry.Name
 		}
 	}
+	unread := errNoFolderCover
 	for _, wanted := range coverFileNames {
 		name, found := named[wanted]
 		if !found {
@@ -399,13 +419,17 @@ func (j *ArtworkJob) folderPicture(folder string) ([]byte, error) {
 		}
 		source, err := j.readPicture(path.Join(folder, name))
 		if err != nil {
-			return nil, err
+			unread = err
+			continue
 		}
-		if config, _, err := image.DecodeConfig(bytes.NewReader(source)); err == nil && min(config.Width, config.Height) >= minFolderCoverEdge {
-			return source, nil
+		if config, _, err := image.DecodeConfig(bytes.NewReader(source)); err != nil || min(config.Width, config.Height) < minFolderCoverEdge {
+			continue
+		}
+		if err := j.storeCover(ctx, workID, "", source); !errors.Is(err, errNotAnImage) {
+			return err
 		}
 	}
-	return nil, errNoFolderCover
+	return unread
 }
 
 func (j *ArtworkJob) readPicture(name string) ([]byte, error) {
