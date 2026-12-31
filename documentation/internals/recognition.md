@@ -92,3 +92,9 @@ The weights are a logistic fit on the tuning half of a labelled set of library f
 The path reading falls back to the folder's name when a file's says nothing, and "Season 02" reads as absolute episode 2.
 The series module drops that number (`media/tv/parsepath.go`), so such a file is matched by its tags, its title or its
 subtitles, and otherwise is left for Review. A bare number ("07.mkv") still counts.
+
+## Scenes: a studio before the title
+
+"Studio - Title" has no brackets and no date, so the parser keeps it whole. When a candidate is of the studio before the
+dash, the rest is the title and only that studio's candidates are compared. A rest that names a performer of several of
+them says who is in the file rather than which scene it is, and decides nothing.

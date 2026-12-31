@@ -300,9 +300,31 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 	return result.WorkID, result.Created, nil
 }
 
+// ofNamedStudio reads "Studio - Title" as that studio's title when a candidate is of that studio, and asks only its scenes.
+func ofNamedStudio(candidates []Candidate, info parseadult.Info) (parseadult.Info, []Candidate) {
+	head, rest, found := strings.Cut(info.Title, " - ")
+	if !found || info.Studio != "" || studioKey(head) == "" {
+		return info, candidates
+	}
+	own := slices.DeleteFunc(slices.Clone(candidates), func(candidate Candidate) bool { return studioKey(candidate.Studio) != studioKey(head) })
+	// A name of several of the studio's scenes' performers is who is in it, not which scene it is.
+	features := 0
+	for _, candidate := range own {
+		if slices.ContainsFunc(candidate.Performers, func(performer string) bool { return NameKey(performer) == NameKey(rest) }) {
+			features++
+		}
+	}
+	if len(own) == 0 || features > 1 {
+		return info, candidates
+	}
+	info.Studio, info.Title = head, rest
+	return info, own
+}
+
 // pickCandidate chooses the one of the provider's top few that is the named scene: the same title and, where both
 // know the day, the same day. Two such hits are told apart by the day, and two on one day are one scene listed twice.
 func pickCandidate(candidates []Candidate, info parseadult.Info) (Candidate, float64, bool) {
+	info, candidates = ofNamedStudio(candidates, info)
 	// A hit numbered otherwise than the file is another scene of the studio, whatever its title says.
 	candidates = slices.DeleteFunc(slices.Clone(candidates), func(candidate Candidate) bool { return numberingDiffers(candidate, info) })
 	// The title on the day wherever the provider ranks it: a studio's numbered scenes push the right day past the top.

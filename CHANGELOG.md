@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A scene named "Studio - Title", without brackets or a date, is now recognised when that studio lists the title.
 - A comic archive named by its number alone ("007.cbz" in the series' folder) is now recognised as that issue.
 - A series release is no longer taken for "Amber Hall (US)" when you also hold "Amber Hall" and the release says only that; music releases with a barcode after the title ("3984.21218.2") are matched.
 - An episode file with no number in its name, inside a season folder, is no longer placed on the episode numbered like the season: it is matched by its episode title, and waits in Review when there is none.
