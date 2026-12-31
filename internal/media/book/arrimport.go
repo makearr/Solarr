@@ -42,6 +42,7 @@ func (r ReadarrImport) source(run arrmap.Run) arrmap.Source[arrimport.ReadarrBoo
 		},
 		List: func(ctx context.Context) ([]arrimport.ReadarrBook, error) {
 			profileNames = readarrProfileNames(ctx, client)
+			client.Reading = run.Reading
 			return client.Books(ctx)
 		},
 		Describe: func(book arrimport.ReadarrBook) arrmap.Item {

@@ -51,6 +51,7 @@ type ArrInstance struct {
 	PushMonitoring int64
 	LastPushedAt   sql.NullInt64
 	SyncJson       sql.NullString
+	LastPushJson   string
 }
 
 type CalendarFeed struct {

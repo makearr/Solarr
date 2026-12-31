@@ -44,6 +44,8 @@ type Run struct {
 	Place func(rootFolder string) (int64, bool)
 	// Progress tells how far the walk is.
 	Progress func(done, total int64)
+	// Reading tells how far a list read piece by piece has come; optional.
+	Reading func(done, total int64)
 	// Counted tells what the walk has added so far, after every item; nil is ignored.
 	Counted func(counts library.ArrImportCounts)
 	// Record adds one item to the run's list, which a revert reads.

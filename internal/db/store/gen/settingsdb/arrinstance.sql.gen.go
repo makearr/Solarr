@@ -15,7 +15,7 @@ const createArrInstance = `-- name: CreateArrInstance :one
 INSERT INTO arr_instance (app, name, base_url, api_key, category_id, enabled, created_at, updated_at, push_monitoring)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id, app, name, base_url, api_key, category_id, enabled, created_at, updated_at,
-          last_synced_at, last_sync_error, push_monitoring, last_pushed_at, sync_json
+          last_synced_at, last_sync_error, push_monitoring, last_pushed_at, sync_json, last_push_json
 `
 
 type CreateArrInstanceParams struct {
@@ -59,6 +59,7 @@ func (q *Queries) CreateArrInstance(ctx context.Context, arg CreateArrInstancePa
 		&i.PushMonitoring,
 		&i.LastPushedAt,
 		&i.SyncJson,
+		&i.LastPushJson,
 	)
 	return i, err
 }
@@ -74,7 +75,7 @@ func (q *Queries) DeleteArrInstance(ctx context.Context, id int64) error {
 
 const getArrInstance = `-- name: GetArrInstance :one
 SELECT id, app, name, base_url, api_key, category_id, enabled, created_at, updated_at,
-       last_synced_at, last_sync_error, push_monitoring, last_pushed_at, sync_json
+       last_synced_at, last_sync_error, push_monitoring, last_pushed_at, sync_json, last_push_json
 FROM arr_instance WHERE id = ?
 `
 
@@ -96,13 +97,14 @@ func (q *Queries) GetArrInstance(ctx context.Context, id int64) (ArrInstance, er
 		&i.PushMonitoring,
 		&i.LastPushedAt,
 		&i.SyncJson,
+		&i.LastPushJson,
 	)
 	return i, err
 }
 
 const listArrInstances = `-- name: ListArrInstances :many
 SELECT id, app, name, base_url, api_key, category_id, enabled, created_at, updated_at,
-       last_synced_at, last_sync_error, push_monitoring, last_pushed_at, sync_json
+       last_synced_at, last_sync_error, push_monitoring, last_pushed_at, sync_json, last_push_json
 FROM arr_instance ORDER BY app, name
 `
 
@@ -130,6 +132,7 @@ func (q *Queries) ListArrInstances(ctx context.Context) ([]ArrInstance, error) {
 			&i.PushMonitoring,
 			&i.LastPushedAt,
 			&i.SyncJson,
+			&i.LastPushJson,
 		); err != nil {
 			return nil, err
 		}
@@ -164,16 +167,17 @@ func (q *Queries) SetArrInstanceAPIKey(ctx context.Context, arg SetArrInstanceAP
 }
 
 const setArrInstancePushed = `-- name: SetArrInstancePushed :exec
-UPDATE arr_instance SET last_pushed_at = ? WHERE id = ?
+UPDATE arr_instance SET last_pushed_at = ?, last_push_json = ? WHERE id = ?
 `
 
 type SetArrInstancePushedParams struct {
 	LastPushedAt sql.NullInt64
+	LastPushJson string
 	ID           int64
 }
 
 func (q *Queries) SetArrInstancePushed(ctx context.Context, arg SetArrInstancePushedParams) error {
-	_, err := q.db.ExecContext(ctx, setArrInstancePushed, arg.LastPushedAt, arg.ID)
+	_, err := q.db.ExecContext(ctx, setArrInstancePushed, arg.LastPushedAt, arg.LastPushJson, arg.ID)
 	return err
 }
 

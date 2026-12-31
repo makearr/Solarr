@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/makearr/Solarr/internal/platform/parallel"
 )
@@ -111,10 +112,16 @@ func (b ReadarrBook) inFormat(author ReadarrAuthor) ReadarrBook {
 
 // ReadarrClient is the REST client for one Readarr v0.4 instance (API v1): API key only (ADR-52); reads, plus the few
 // writes of a companion.
-type ReadarrClient struct{ app }
+type ReadarrClient struct {
+	app
+	// Reading is told how many authors' books have been read where the list is read author by author; optional.
+	Reading func(done, total int64)
+}
 
 // Readarr reads the same instance as a Readarr: the transport and key are shared.
-func (c LidarrClient) Readarr() ReadarrClient { return ReadarrClient{app{inner: c, version: "v1"}} }
+func (c LidarrClient) Readarr() ReadarrClient {
+	return ReadarrClient{app: app{inner: c, version: "v1"}}
+}
 
 // Authors answers every author in the instance.
 func (c ReadarrClient) Authors(ctx context.Context) ([]ReadarrAuthor, error) {
@@ -139,9 +146,16 @@ func (c ReadarrClient) Books(ctx context.Context) ([]ReadarrBook, error) {
 		return nil, err
 	}
 	byAuthor := make([][]ReadarrBook, len(authors))
+	var done atomic.Int64
+	if c.Reading != nil {
+		c.Reading(0, int64(len(authors)))
+	}
 	failures := parallel.Do(ctx, len(authors), authorReads, func(ctx context.Context, index int) error {
 		var err error
 		byAuthor[index], err = read[[]ReadarrBook](ctx, c.inner, "/api/v1/book?authorId="+strconv.FormatInt(authors[index].ID, 10))
+		if c.Reading != nil {
+			c.Reading(done.Add(1), int64(len(authors)))
+		}
 		return err
 	})
 	if err := errors.Join(failures...); err != nil {
@@ -152,6 +166,18 @@ func (c ReadarrClient) Books(ctx context.Context) ([]ReadarrBook, error) {
 		for _, book := range of {
 			books = append(books, book.inFormat(authors[index]))
 		}
+	}
+	return books, nil
+}
+
+// BooksByID answers the books named and no others, without their authors: enough to compare what is monitored.
+func (c ReadarrClient) BooksByID(ctx context.Context, ids []int64) ([]ReadarrBook, error) {
+	books, err := byIDs[ReadarrBook](ctx, c.inner, "/api/v1/book", "bookIds", ids)
+	if err != nil {
+		return nil, err
+	}
+	for index, book := range books {
+		books[index] = book.inFormat(ReadarrAuthor{})
 	}
 	return books, nil
 }

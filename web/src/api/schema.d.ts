@@ -14401,6 +14401,18 @@ export interface components {
             push_monitoring?: boolean;
             /** Format: date-time */
             last_pushed_at?: string;
+            /** @description A send of monitoring is under way. */
+            push_running?: boolean;
+            /** @description What the last send did; error says why it stopped short. */
+            last_push?: {
+                /** Format: int64 */
+                checked: number;
+                /** Format: int64 */
+                changed: number;
+                /** Format: int64 */
+                unknown: number;
+                error?: string;
+            };
         };
         /** @enum {string} */
         ProviderDefinitionKind: "metadata" | "indexer" | "download" | "webhook";
@@ -15187,6 +15199,13 @@ export interface components {
              * @description Artists walked so far; absent once it has finished.
              */
             artists_done?: number;
+            /**
+             * Format: int64
+             * @description Authors whose books are read before the walk
+             */
+            authors_total?: number;
+            /** Format: int64 */
+            authors_done?: number;
         };
         ArrImportItem: {
             /** Format: int64 */
@@ -26326,25 +26345,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description How many items were compared, how many changed at the *Arr, and how many were left alone because Solarr holds no wanted item of them. */
-            200: {
+            /** @description Sending has started; the connection shows push_running, then last_push. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** Format: int64 */
-                        checked: number;
-                        /** Format: int64 */
-                        changed: number;
-                        /** Format: int64 */
-                        unknown: number;
-                    };
-                };
+                content?: never;
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
     };

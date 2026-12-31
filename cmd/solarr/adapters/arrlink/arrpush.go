@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -12,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/importing/arrimport"
 	"github.com/makearr/Solarr/internal/importing/arrmap"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // ErrSafeMode is what a refused write to an *Arr says when the instance runs in safe mode.
@@ -45,7 +47,7 @@ func (a ArrSync) Run(ctx context.Context, _ jobs.Job) error {
 				failures = append(failures, fmt.Errorf("%s: %w", instance.Name, err))
 			}
 		}
-		if _, err := a.PushMonitoring(ctx, instance.ID); err != nil {
+		if _, err := a.PushMonitoring(ctx, instance.ID); err != nil && !errors.Is(err, apiserver.ErrArrSyncAlreadyRunning) {
 			failures = append(failures, fmt.Errorf("%s: %w", instance.Name, err))
 		}
 	}
@@ -77,22 +79,68 @@ func (a ArrSync) pullMonitored(ctx context.Context, instance settings.ArrInstanc
 // PushMonitoring writes Solarr's monitoring of every item an import matched back to the connection's *Arr, where it
 // differs. Only items an import linked are touched, and only their monitored flag; Solarr's state is the one that stands.
 func (a ArrSync) PushMonitoring(ctx context.Context, instanceID int64) (apiserver.ArrPushResult, error) {
-	if a.SafeMode {
-		return apiserver.ArrPushResult{}, ErrSafeMode
-	}
-	instance, err := a.Cache.GetArrInstance(ctx, instanceID)
+	instance, err := a.pushable(ctx, instanceID)
 	if err != nil {
 		return apiserver.ArrPushResult{}, err
 	}
+	if !a.Progress.startPush(instanceID) {
+		return apiserver.ArrPushResult{}, apiserver.ErrArrSyncAlreadyRunning
+	}
+	defer a.Progress.endPush(instanceID)
+	return a.push(ctx, instance)
+}
+
+// StartPush sends apart from the request, which a first send of many items would outlast; the connection keeps what it did.
+func (a ArrSync) StartPush(ctx context.Context, instanceID int64) error {
+	instance, err := a.pushable(ctx, instanceID)
+	if err != nil {
+		return err
+	}
+	if !a.Progress.startPush(instanceID) {
+		return apiserver.ErrArrSyncAlreadyRunning
+	}
+	go func() {
+		defer a.Progress.endPush(instanceID)
+		if _, err := a.push(context.WithoutCancel(ctx), instance); err != nil && a.Logger != nil {
+			a.Logger.Warn("arr push failed", "instance_id", instanceID, "error", err)
+		}
+	}()
+	return nil
+}
+
+// pushable is the connection a send may write to, or why none may.
+func (a ArrSync) pushable(ctx context.Context, instanceID int64) (settings.ArrInstance, error) {
+	if a.SafeMode {
+		return settings.ArrInstance{}, ErrSafeMode
+	}
+	instance, err := a.Cache.GetArrInstance(ctx, instanceID)
+	if err != nil {
+		return settings.ArrInstance{}, err
+	}
 	if mode := a.Cache.Snapshot().SolarrMode(); !mode.PushesMonitoring(instance.PushMonitoring) {
 		if mode == settings.ModeObserve {
-			return apiserver.ArrPushResult{}, errors.New("observe mode sends nothing to an *Arr; arr_companion does")
+			return settings.ArrInstance{}, errors.New("observe mode sends nothing to an *Arr; arr_companion does")
 		}
-		return apiserver.ArrPushResult{}, errors.New("this connection does not send monitoring back")
+		return settings.ArrInstance{}, errors.New("this connection does not send monitoring back")
 	}
 	if !a.supported(instance.App) || instance.App.ReadOnly() {
-		return apiserver.ArrPushResult{}, fmt.Errorf("no sending back for %s", instance.App)
+		return settings.ArrInstance{}, fmt.Errorf("no sending back for %s", instance.App)
 	}
+	return instance, nil
+}
+
+// push sends the differences and records what it did on the connection, a failure too.
+func (a ArrSync) push(ctx context.Context, instance settings.ArrInstance) (result apiserver.ArrPushResult, err error) {
+	instanceID := instance.ID
+	defer func() {
+		stored := settings.ArrPush{Checked: result.Checked, Changed: result.Changed, Unknown: result.Unknown}
+		if err != nil {
+			stored.Error = httpx.Explain(err)
+		}
+		if recordErr := a.Cache.SetArrInstancePushed(ctx, instanceID, a.Clock.Now().Unix(), stored); recordErr != nil && a.Logger != nil {
+			a.Logger.Warn("arr push: recording the result failed", "instance_id", instanceID, "error", recordErr)
+		}
+	}()
 	apiKey, err := a.Cache.DecryptedAPIKey(ctx, instanceID)
 	if err != nil {
 		return apiserver.ArrPushResult{}, err
@@ -123,9 +171,6 @@ func (a ArrSync) PushMonitoring(ctx context.Context, instanceID int64) (apiserve
 		err = push.comics(ctx)
 	default:
 		err = push.artists(ctx)
-	}
-	if recordErr := a.Cache.SetArrInstancePushed(ctx, instanceID, a.Clock.Now().Unix()); recordErr != nil && a.Logger != nil {
-		a.Logger.Warn("arr push: recording the time failed", "instance_id", instanceID, "error", recordErr)
 	}
 	return push.result, err
 }
@@ -236,7 +281,7 @@ func (p *pusher) series(ctx context.Context) error {
 
 func (p *pusher) books(ctx context.Context) error {
 	readarr := p.client.Readarr()
-	books, err := readarr.Books(ctx)
+	books, err := readarr.BooksByID(ctx, p.linkedIDs(arrmap.LinkBook))
 	if err != nil {
 		return err
 	}
@@ -255,19 +300,27 @@ func (p *pusher) artists(ctx context.Context) error {
 	var failures []error
 	for _, artist := range artists {
 		failures = append(failures, p.send(ctx, arrmap.LinkArtist, artist.ID, artist.Monitored, "/api/v1/artist", p.client.SetMonitored))
-		if _, linked := p.links[arrmap.LinkArtist][strconv.FormatInt(artist.ID, 10)]; !linked {
-			continue
-		}
-		albums, err := p.client.Albums(ctx, artist.ID)
-		if err != nil {
-			failures = append(failures, fmt.Errorf("albums of %s: %w", artist.ArtistName, err))
-			continue
-		}
-		for _, album := range albums {
-			failures = append(failures, p.send(ctx, arrmap.LinkAlbum, album.ID, album.Monitored, "/api/v1/album", p.client.SetMonitored))
-		}
+	}
+	albums, err := p.client.AlbumsByID(ctx, p.linkedIDs(arrmap.LinkAlbum))
+	if err != nil {
+		return errors.Join(append(failures, err)...)
+	}
+	for _, album := range albums {
+		failures = append(failures, p.send(ctx, arrmap.LinkAlbum, album.ID, album.Monitored, "/api/v1/album", p.client.SetMonitored))
 	}
 	return errors.Join(failures...)
+}
+
+// linkedIDs are the *Arr's own ids of what an import linked of one kind: all a push needs to read of it.
+func (p *pusher) linkedIDs(kind string) []int64 {
+	ids := make([]int64, 0, len(p.links[kind]))
+	for source := range p.links[kind] {
+		if id, err := strconv.ParseInt(source, 10, 64); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
 }
 
 func (p *pusher) whisparr(ctx context.Context) error {

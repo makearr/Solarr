@@ -152,6 +152,8 @@ type ArrImportRun struct {
 	ItemsParked                    int64
 	// ArtistsTotal and ArtistsDone are the live figure of a running import; zero total means not known.
 	ArtistsTotal, ArtistsDone int64
+	// AuthorsRead and AuthorsToRead are how far the list is read before the walk; zero total where it comes in one.
+	AuthorsRead, AuthorsToRead int64
 }
 
 // ArrImportItem is one entity a run touched.
@@ -194,6 +196,9 @@ type ArrSync interface {
 	RootFolders(ctx context.Context, instanceID int64) ([]string, error)
 	// PushMonitoring writes Solarr's monitoring of what an import linked back to the *Arr, where it differs.
 	PushMonitoring(ctx context.Context, instanceID int64) (ArrPushResult, error)
+	// StartPush does the same apart from the caller and keeps the result on the connection; Pushing says it still runs.
+	StartPush(ctx context.Context, instanceID int64) error
+	Pushing(instanceID int64) bool
 	// Pull runs a sync by the options stored on the connection.
 	Pull(ctx context.Context, instanceID int64) (ArrImportRun, error)
 	// TestConnection asks an *Arr for its version with the key as typed, before anything is stored.
@@ -230,7 +235,7 @@ type DiscoveredService struct {
 // ArrPushResult is what one send of monitoring did; Unknown counts linked items Solarr holds no wanted item of, left alone.
 type ArrPushResult struct{ Checked, Changed, Unknown int64 }
 
-// PushArrMonitoring sends the monitoring of what an import brought in back to its *Arr, now. Administrator only.
+// PushArrMonitoring starts sending the monitoring of what an import brought in back to its *Arr. Administrator only.
 func (s *Server) PushArrMonitoring(w http.ResponseWriter, r *http.Request, id int64) {
 	if !s.requireAdministrator(w, r) {
 		return
@@ -239,14 +244,16 @@ func (s *Server) PushArrMonitoring(w http.ResponseWriter, r *http.Request, id in
 		s.unavailable(w, "*Arr import is not available")
 		return
 	}
-	result, err := s.arrSync.PushMonitoring(r.Context(), id)
+	err := s.arrSync.StartPush(r.Context(), id)
 	switch {
 	case errors.Is(err, settings.ErrNotFound):
 		writeError(w, s.logger, err)
+	case errors.Is(err, ErrArrSyncAlreadyRunning):
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "A send to this connection is already running", "")
 	case err != nil:
 		writeProblem(w, s.logger, http.StatusBadGateway, TypeUnavailable, "The *Arr could not be written", httpx.Explain(err))
 	default:
-		writeJSON(w, s.logger, http.StatusOK, map[string]int64{"checked": result.Checked, "changed": result.Changed, "unknown": result.Unknown})
+		w.WriteHeader(http.StatusAccepted)
 	}
 }
 
@@ -557,6 +564,9 @@ func arrImportRunView(run ArrImportRun) gen.ArrImportRun {
 	}
 	if run.ArtistsTotal > 0 {
 		view.ArtistsTotal, view.ArtistsDone = &run.ArtistsTotal, &run.ArtistsDone
+	}
+	if run.AuthorsToRead > 0 {
+		view.AuthorsTotal, view.AuthorsDone = &run.AuthorsToRead, &run.AuthorsRead
 	}
 	if run.FinishedAt != nil {
 		at := unixTime(*run.FinishedAt)

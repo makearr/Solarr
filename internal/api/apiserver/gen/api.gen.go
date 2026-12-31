@@ -7455,7 +7455,11 @@ type ArrImportRun struct {
 	ArtistsMatched int64  `json:"artists_matched"`
 
 	// ArtistsTotal Artists the running import will walk; absent once it has finished.
-	ArtistsTotal *int64     `json:"artists_total,omitempty"`
+	ArtistsTotal *int64 `json:"artists_total,omitempty"`
+	AuthorsDone  *int64 `json:"authors_done,omitempty"`
+
+	// AuthorsTotal Authors whose books are read before the walk
+	AuthorsTotal *int64     `json:"authors_total,omitempty"`
 	Error        *string    `json:"error,omitempty"`
 	FinishedAt   *time.Time `json:"finished_at,omitempty"`
 	Id           int64      `json:"id"`
@@ -7481,18 +7485,29 @@ type ArrInstance struct {
 	BaseUrl string `json:"base_url"`
 
 	// CategoryId Where imported intent lands. Unset means match each artist's own root folder path against a configured root folder instead.
-	CategoryId    *int64     `json:"category_id,omitempty"`
-	CreatedAt     time.Time  `json:"created_at"`
-	Enabled       bool       `json:"enabled"`
-	Id            int64      `json:"id"`
+	CategoryId *int64    `json:"category_id,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
+	Enabled    bool      `json:"enabled"`
+	Id         int64     `json:"id"`
+
+	// LastPush What the last send did; error says why it stopped short.
+	LastPush *struct {
+		Changed int64   `json:"changed"`
+		Checked int64   `json:"checked"`
+		Error   *string `json:"error,omitempty"`
+		Unknown int64   `json:"unknown"`
+	} `json:"last_push,omitempty"`
 	LastPushedAt  *time.Time `json:"last_pushed_at,omitempty"`
 	LastSyncError *string    `json:"last_sync_error,omitempty"`
 	LastSyncedAt  *time.Time `json:"last_synced_at,omitempty"`
 	Name          string     `json:"name"`
 
 	// PushMonitoring Send the monitored flag of what an import brought in back to the *Arr when it changes here. The one write Solarr ever makes to an *Arr; off unless turned on.
-	PushMonitoring *bool     `json:"push_monitoring,omitempty"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	PushMonitoring *bool `json:"push_monitoring,omitempty"`
+
+	// PushRunning A send of monitoring is under way.
+	PushRunning *bool     `json:"push_running,omitempty"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 // ArrPreviewFilter defines model for ArrPreviewFilter.

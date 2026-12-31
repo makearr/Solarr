@@ -69,3 +69,6 @@ INSERT INTO arr_instance_rebuilt (id, app, name, base_url, api_key, category_id,
 SELECT id, app, name, base_url, api_key, category_id, enabled, created_at, updated_at, last_synced_at, last_sync_error, push_monitoring, last_pushed_at, sync_json FROM arr_instance;
 DROP TABLE arr_instance;
 ALTER TABLE arr_instance_rebuilt RENAME TO arr_instance;
+
+-- What the last send of monitoring back did, as JSON; empty until one has run.
+ALTER TABLE arr_instance ADD COLUMN last_push_json TEXT NOT NULL DEFAULT '';

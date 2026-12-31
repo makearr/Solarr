@@ -62,11 +62,15 @@ type ArrProgress struct {
 	mu     sync.Mutex
 	runs   map[int64][2]int64
 	counts map[int64]library.ArrImportCounts
+	// reading is how far a run has read a list it takes piece by piece, before the walk begins.
+	reading map[int64][2]int64
+	pushing map[int64]bool
 }
 
 // NewArrProgress builds an empty board.
 func NewArrProgress() *ArrProgress {
-	return &ArrProgress{runs: map[int64][2]int64{}, counts: map[int64]library.ArrImportCounts{}}
+	return &ArrProgress{runs: map[int64][2]int64{}, counts: map[int64]library.ArrImportCounts{},
+		reading: map[int64][2]int64{}, pushing: map[int64]bool{}}
 }
 
 func (p *ArrProgress) set(importID, done, total int64) {
@@ -76,6 +80,49 @@ func (p *ArrProgress) set(importID, done, total int64) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.runs[importID] = [2]int64{done, total}
+	delete(p.reading, importID)
+}
+
+func (p *ArrProgress) read(importID, done, total int64) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.reading[importID] = [2]int64{max(done, p.reading[importID][0]), total}
+}
+
+// startPush claims a connection for one send at a time.
+func (p *ArrProgress) startPush(instanceID int64) bool {
+	if p == nil {
+		return true
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.pushing[instanceID] {
+		return false
+	}
+	p.pushing[instanceID] = true
+	return true
+}
+
+func (p *ArrProgress) endPush(instanceID int64) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.pushing, instanceID)
+}
+
+// Pushing says whether a send to the connection is under way.
+func (p *ArrProgress) Pushing(instanceID int64) bool {
+	if p == nil {
+		return false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.pushing[instanceID]
 }
 
 // setCounts keeps what the walk has added so far, which the database only learns when the run ends.
@@ -96,6 +143,7 @@ func (p *ArrProgress) clear(importID int64) {
 	defer p.mu.Unlock()
 	delete(p.runs, importID)
 	delete(p.counts, importID)
+	delete(p.reading, importID)
 }
 
 // annotate adds the live figure to a run still walking.
@@ -107,6 +155,9 @@ func (p *ArrProgress) annotate(view apiserver.ArrImportRun) apiserver.ArrImportR
 	defer p.mu.Unlock()
 	if figure, found := p.runs[view.ID]; found {
 		view.ArtistsDone, view.ArtistsTotal = figure[0], figure[1]
+	}
+	if figure, found := p.reading[view.ID]; found {
+		view.AuthorsRead, view.AuthorsToRead = figure[0], figure[1]
 	}
 	if counts, found := p.counts[view.ID]; found {
 		view.ArtistsCreated, view.ArtistsMatched = counts.ArtistsCreated, counts.ArtistsMatched
@@ -230,6 +281,7 @@ func (a ArrSync) run(importID int64, instance settings.ArrInstance, client arrim
 			return a.categoryFor(instance, rootFolder, rewritePath(rootFolder, options.PathRewrites), a.Cache.Snapshot().RootFolders())
 		},
 		Progress: func(done, total int64) { a.Progress.set(importID, done, total) },
+		Reading:  func(done, total int64) { a.Progress.read(importID, done, total) },
 		Counted:  func(counts library.ArrImportCounts) { a.Progress.setCounts(importID, counts) },
 		Record: func(ctx context.Context, item library.NewArrImportItem) error {
 			_, err := a.Imports.AddItem(ctx, importID, item, a.Clock.Now().Unix())
@@ -501,3 +553,6 @@ func rewritePath(path string, rewrites []apiserver.PathRewrite) string {
 	}
 	return path
 }
+
+// Pushing implements apiserver.ArrSync.
+func (a ArrSync) Pushing(instanceID int64) bool { return a.Progress.Pushing(instanceID) }

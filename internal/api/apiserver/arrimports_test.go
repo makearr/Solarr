@@ -84,6 +84,10 @@ func (f *fakeArrSync) Discover(context.Context) []apiserver.DiscoveredService {
 	return []apiserver.DiscoveredService{{Kind: "radarr", Host: "radarr", Port: 7878, BaseURL: "http://radarr:7878"}}
 }
 
+func (f *fakeArrSync) StartPush(context.Context, int64) error { return f.err }
+
+func (f *fakeArrSync) Pushing(int64) bool { return false }
+
 func (f *fakeArrSync) PushMonitoring(context.Context, int64) (apiserver.ArrPushResult, error) {
 	return apiserver.ArrPushResult{}, f.err
 }

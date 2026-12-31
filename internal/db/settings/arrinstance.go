@@ -65,8 +65,18 @@ type ArrInstance struct {
 	// PushMonitoring sends the monitored flag of what was imported back to the *Arr, when it changes here.
 	PushMonitoring bool
 	LastPushedAt   *int64
+	// LastPush is what the last send did; nil until one has run.
+	LastPush *ArrPush
 	// SyncJSON holds a Prowlarr connection's ProwlarrSync, or another app's ArrPull, empty until set.
 	SyncJSON string
+}
+
+// ArrPush is what one send of monitoring back did; Error is why it stopped short, empty when it did not.
+type ArrPush struct {
+	Checked int64  `json:"checked"`
+	Changed int64  `json:"changed"`
+	Unknown int64  `json:"unknown"`
+	Error   string `json:"error,omitempty"`
 }
 
 // ProwlarrSync is what a Prowlarr connection keeps in step with Solarr.
@@ -419,13 +429,27 @@ func convertArrInstance(row settingsdb.ArrInstance) ArrInstance {
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		LastSyncedAt: nullInt64Ptr(row.LastSyncedAt), LastSyncError: row.LastSyncError.String,
 		PushMonitoring: row.PushMonitoring != 0, LastPushedAt: nullInt64Ptr(row.LastPushedAt), SyncJSON: row.SyncJson.String,
+		LastPush: lastPush(row.LastPushJson),
 	}
 }
 
+// lastPush reads the stored result; an unreadable one is as none.
+func lastPush(stored string) *ArrPush {
+	var push ArrPush
+	if stored == "" || json.Unmarshal([]byte(stored), &push) != nil {
+		return nil
+	}
+	return &push
+}
+
 // SetArrInstancePushed records when monitoring changes were last sent back to the connection's *Arr.
-func (c *Cache) SetArrInstancePushed(ctx context.Context, id, at int64) error {
-	err := c.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return c.queries.WithTx(tx).SetArrInstancePushed(ctx, settingsdb.SetArrInstancePushedParams{LastPushedAt: sql.NullInt64{Int64: at, Valid: true}, ID: id})
+func (c *Cache) SetArrInstancePushed(ctx context.Context, id, at int64, result ArrPush) error {
+	stored, err := json.Marshal(result)
+	if err != nil {
+		return fmt.Errorf("settings: arr instance %d pushed: %w", id, err)
+	}
+	err = c.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return c.queries.WithTx(tx).SetArrInstancePushed(ctx, settingsdb.SetArrInstancePushedParams{LastPushedAt: sql.NullInt64{Int64: at, Valid: true}, LastPushJson: string(stored), ID: id})
 	})
 	if err != nil {
 		return fmt.Errorf("settings: arr instance %d pushed: %w", id, err)

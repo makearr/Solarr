@@ -47,8 +47,10 @@ connection or in the setup assistant). It is the one thing Solarr writes to an *
   changed, and written back whole.
 - Solarr's state stands: a work is monitored when any of its wanted items is, a person or studio when someone follows them. What
   differs at the *Arr is written over it. To take the *Arr's state instead, run an import for the monitoring status only.
-- It runs every six hours (*Send monitoring back to the *Arrs* in the scheduler), and *Send now* on the connection does it at once;
-  the connection shows when it last did and how many items changed.
+- Only what is linked is read: books and albums by their ids, in batches, not the app's whole list.
+- It runs every six hours (*Send monitoring back to the *Arrs* in the scheduler), and *Send now* on the connection starts it at
+  once. It runs apart from the request (`POST /arr/instances/{id}/push` answers 202); the connection shows that it is sending,
+  then when it last did, how many items changed and why it stopped short.
 
 ## Living beside the *Arrs
 

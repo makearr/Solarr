@@ -1,6 +1,15 @@
 package arrimport
 
-import "context"
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+
+	"github.com/makearr/Solarr/internal/platform/httpx"
+)
 
 // app is what Radarr, Sonarr, Readarr and Whisparr answer alike, each under its own API version.
 type app struct {
@@ -63,4 +72,47 @@ func read[T any](ctx context.Context, c LidarrClient, path string) (T, error) {
 		return none, err
 	}
 	return answer, nil
+}
+
+// idBatch is how many ids one read names; the address must stay short.
+const idBatch = 100
+
+// byIDs reads exactly the items named. An app refuses a whole batch naming one it no longer has, so such a batch is
+// read item by item.
+func byIDs[T any](ctx context.Context, c LidarrClient, path, parameter string, ids []int64) ([]T, error) {
+	var found []T
+	for batch := range slices.Chunk(ids, idBatch) {
+		query := url.Values{}
+		for _, id := range batch {
+			query.Add(parameter, strconv.FormatInt(id, 10))
+		}
+		listed, err := read[[]T](ctx, c, path+"?"+query.Encode())
+		if err == nil {
+			found = append(found, listed...)
+			continue
+		}
+		if status := statusOf(err); status != http.StatusInternalServerError && status != http.StatusNotFound {
+			return nil, err
+		}
+		for _, id := range batch {
+			one, err := read[T](ctx, c, path+"/"+strconv.FormatInt(id, 10))
+			if statusOf(err) == http.StatusNotFound {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			found = append(found, one)
+		}
+	}
+	return found, nil
+}
+
+// statusOf is the status an app refused a request with, 0 for any other error.
+func statusOf(err error) int {
+	var refused *httpx.StatusError
+	if errors.As(err, &refused) {
+		return refused.Status
+	}
+	return 0
 }

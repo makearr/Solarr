@@ -1,6 +1,7 @@
 package arrimport_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/importing/arrimport"
@@ -59,9 +60,14 @@ func TestChaptarrBooksAreReadByAuthor(t *testing.T) {
 		"/api/v1/book":          `[{"id":11,"title":"The Quiet Pier","mediaType":"ebook","foreignBookId":"hc:5","monitored":true,"ebookMonitored":true}]`,
 	}, puts: map[string]string{}}
 	client := arrimport.NewLidarrClient(newTestClient(t, transport), "http://chaptarr.local", "key").Readarr()
+	var told [][2]int64
+	client.Reading = func(done, total int64) { told = append(told, [2]int64{done, total}) }
 	books, err := client.Books(t.Context())
 	if err != nil || len(books) != 1 {
 		t.Fatalf("books = %+v, %v", books, err)
+	}
+	if !slices.Equal(told, [][2]int64{{0, 1}, {1, 1}}) {
+		t.Errorf("reading told %v", told)
 	}
 	if got := books[0]; got.Author.RootFolderPath != "/shelf/ebooks" || got.Author.QualityProfileID != 1 || got.Author.AuthorName != "Ada Quill" || !got.Monitored {
 		t.Errorf("book = %+v", got)

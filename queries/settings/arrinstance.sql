@@ -4,16 +4,16 @@
 INSERT INTO arr_instance (app, name, base_url, api_key, category_id, enabled, created_at, updated_at, push_monitoring)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id, app, name, base_url, api_key, category_id, enabled, created_at, updated_at,
-          last_synced_at, last_sync_error, push_monitoring, last_pushed_at, sync_json;
+          last_synced_at, last_sync_error, push_monitoring, last_pushed_at, sync_json, last_push_json;
 
 -- name: GetArrInstance :one
 SELECT id, app, name, base_url, api_key, category_id, enabled, created_at, updated_at,
-       last_synced_at, last_sync_error, push_monitoring, last_pushed_at, sync_json
+       last_synced_at, last_sync_error, push_monitoring, last_pushed_at, sync_json, last_push_json
 FROM arr_instance WHERE id = ?;
 
 -- name: ListArrInstances :many
 SELECT id, app, name, base_url, api_key, category_id, enabled, created_at, updated_at,
-       last_synced_at, last_sync_error, push_monitoring, last_pushed_at, sync_json
+       last_synced_at, last_sync_error, push_monitoring, last_pushed_at, sync_json, last_push_json
 FROM arr_instance ORDER BY app, name;
 
 -- name: UpdateArrInstance :exec
@@ -35,7 +35,7 @@ UPDATE arr_instance SET last_synced_at = ?, last_sync_error = ? WHERE id = ?;
 UPDATE arr_instance SET sync_json = ?, updated_at = ? WHERE id = ?;
 
 -- name: SetArrInstancePushed :exec
-UPDATE arr_instance SET last_pushed_at = ? WHERE id = ?;
+UPDATE arr_instance SET last_pushed_at = ?, last_push_json = ? WHERE id = ?;
 
 -- name: DeleteArrInstance :exec
 DELETE FROM arr_instance WHERE id = ?;

@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- "Send now" for monitoring back no longer breaks off on a large Chaptarr: only linked items are read, it runs in the background and the connection shows the result. A Chaptarr import shows how many authors it has read.
 - A file from a paired instance that the import refuses now ends as failed with the reason, instead of showing "importing" for ever.
 - Cold storage for paired instances: keep only what is being watched, is new or you pin on this one; a file leaves only after the other side's copy is verified, through the recycle bin, with a preview before it is switched on. A title the other side keeps is shown as "On <name>", not as missing or wanted.
 - Paired instances can sync users (name, role, library access, password), switched on on both sides, over HTTPS or a private network only; a higher role waits for an administrator.

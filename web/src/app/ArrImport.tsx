@@ -39,6 +39,7 @@ export function ArrImport() {
   const instances = useQuery({
     queryKey: ["arr-instances"],
     queryFn: () => ok(api.GET("/arr/instances")),
+    refetchInterval: (query) => (query.state.data?.some((instance) => instance.push_running) ? 2000 : false),
   });
 
   const categories = useCategories();
@@ -293,7 +294,6 @@ function EditInstance({ instance, onDone }: { instance: ArrInstance; onDone: () 
 
 /** Whether this connection sends the monitoring of what an import brought in back to its *Arr, and a send now. */
 function PushMonitoring({ instance, onChanged }: { instance: ArrInstance; onChanged: () => void }) {
-  const [result, setResult] = useState<{ checked: number; changed: number; unknown: number } | null>(null);
   const toggle = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async (on: boolean) => {
@@ -307,11 +307,10 @@ function PushMonitoring({ instance, onChanged }: { instance: ArrInstance; onChan
   const send = useMutation({
     meta: { handlesErrors: true },
     mutationFn: () => ok(api.POST("/arr/instances/{id}/push", { params: { path: { id: instance.id } } })),
-    onSuccess: (data) => {
-      setResult(data);
-      onChanged();
-    },
+    onSuccess: onChanged,
   });
+  const result = instance.last_push;
+  const sending = send.isPending || instance.push_running === true;
   const on = instance.push_monitoring === true;
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
@@ -322,13 +321,14 @@ function PushMonitoring({ instance, onChanged }: { instance: ArrInstance; onChan
       </label>
       <span>{t("arrImport.onlyItemsAnImportBrought")}</span>
       {on && (
-        <button type="button" disabled={send.isPending} onClick={() => send.mutate()}
+        <button type="button" disabled={sending} onClick={() => send.mutate()}
           className="rounded-md border border-border-subtle px-2 py-1 hover:text-ink disabled:opacity-50">
-          {send.isPending ? t("webhooks.testing") : t("arrImport.sendNow")}
+          {sending ? t("arrImport.sending") : t("arrImport.sendNow")}
         </button>
       )}
       {on && instance.last_pushed_at && <span>{t("arrImport.lastSentLastPushedAt", { last_pushed_at: new Date(instance.last_pushed_at).toLocaleString() })}</span>}
-      {result && (
+      {result?.error && !sending && <span className="text-danger">{result.error}</span>}
+      {result && !sending && (
         <span>
           {t("arrImport.comparedChangedThere", { checked: result.checked, changed: result.changed })}
           {result.unknown > 0 && t("arrImport.leftAloneSolarrHoldsNothingWanted", { unknown: result.unknown })}.
@@ -357,7 +357,9 @@ function RunSummary({ run }: { run: ArrImportRun }) {
       <p className="rounded-md bg-canvas px-2 py-1.5 text-xs text-ink-muted">
         {t("arrImport.aRealLibraryTakesAWhile", { value: run.artists_total
           ? t("arrImport.walking", { what: t(`arrImport.walk.${run.app}`), done: Math.min((run.artists_done ?? 0) + 1, run.artists_total), total: run.artists_total })
-          : t("transcode.now.started") })}
+          : run.authors_total
+            ? t("arrImport.readingList", { done: run.authors_done ?? 0, total: run.authors_total })
+            : t("arrImport.readingTheList") })}
       </p>
     );
   }

@@ -5644,17 +5644,8 @@ paths:
         Send the monitored flag of what an import brought in back to this *Arr, now, where it differs. The connection must
         have push_monitoring on; only items an import matched are touched, and only their monitored flag. Administrator only.
       responses:
-        "200":
-          description: How many items were compared, how many changed at the *Arr, and how many were left alone because Solarr holds no wanted item of them.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [checked, changed, unknown]
-                properties:
-                  checked: { type: integer, format: int64 }
-                  changed: { type: integer, format: int64 }
-                  unknown: { type: integer, format: int64 }
+        "202": { description: "Sending has started; the connection shows push_running, then last_push." }
+        "409": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
@@ -19227,6 +19218,16 @@ components:
             Send the monitored flag of what an import brought in back to the *Arr when it changes here. The one write
             Solarr ever makes to an *Arr; off unless turned on.
         last_pushed_at: { type: string, format: date-time }
+        push_running: { type: boolean, description: A send of monitoring is under way. }
+        last_push:
+          type: object
+          description: What the last send did; error says why it stopped short.
+          required: [checked, changed, unknown]
+          properties:
+            checked: { type: integer, format: int64 }
+            changed: { type: integer, format: int64 }
+            unknown: { type: integer, format: int64 }
+            error: { type: string }
 
     ProviderDefinitionKind:
       type: string
@@ -20041,6 +20042,8 @@ components:
         items_parked: { type: integer, format: int64 }
         artists_total: { type: integer, format: int64, description: Artists the running import will walk; absent once it has finished. }
         artists_done: { type: integer, format: int64, description: Artists walked so far; absent once it has finished. }
+        authors_total: { type: integer, format: int64, description: Authors whose books are read before the walk, where the list is read author by author. }
+        authors_done: { type: integer, format: int64 }
 
     ArrImportItem:
       type: object

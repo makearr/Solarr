@@ -149,6 +149,11 @@ func (c LidarrClient) Albums(ctx context.Context, artistID int64) ([]LidarrAlbum
 	return read[[]LidarrAlbum](ctx, c, "/api/v1/album?artistId="+strconv.FormatInt(artistID, 10))
 }
 
+// AlbumsByID answers the albums named, in batches, and no others.
+func (c LidarrClient) AlbumsByID(ctx context.Context, ids []int64) ([]LidarrAlbum, error) {
+	return byIDs[LidarrAlbum](ctx, c, "/api/v1/album", "albumIds", ids)
+}
+
 // AllAlbums answers every album of every artist in one read, which a large library makes far bigger than any other answer.
 func (c LidarrClient) AllAlbums(ctx context.Context) ([]LidarrAlbum, error) {
 	return streamList[LidarrAlbum](ctx, c, "/api/v1/album")

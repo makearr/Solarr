@@ -25,7 +25,7 @@ func (s *Server) ListArrInstances(w http.ResponseWriter, r *http.Request) {
 	}
 	views := make([]gen.ArrInstance, len(instances))
 	for index, instance := range instances {
-		views[index] = arrInstanceView(instance)
+		views[index] = s.arrInstanceView(instance)
 	}
 	writeJSON(w, s.logger, http.StatusOK, views)
 }
@@ -50,7 +50,7 @@ func (s *Server) AddArrInstance(w http.ResponseWriter, r *http.Request) {
 		writeArrInstanceError(w, s, err, "The connection has problems", "Nothing was created.")
 		return
 	}
-	writeJSON(w, s.logger, http.StatusCreated, arrInstanceView(created))
+	writeJSON(w, s.logger, http.StatusCreated, s.arrInstanceView(created))
 }
 
 // UpdateArrInstance changes a connection's own facts. Administrator only.
@@ -78,7 +78,7 @@ func (s *Server) UpdateArrInstance(w http.ResponseWriter, r *http.Request, id in
 		writeArrInstanceError(w, s, err, "The connection has problems", "Nothing was changed.")
 		return
 	}
-	writeJSON(w, s.logger, http.StatusOK, arrInstanceView(updated))
+	writeJSON(w, s.logger, http.StatusOK, s.arrInstanceView(updated))
 }
 
 // DeleteArrInstance removes a connection. Administrator only.
@@ -131,7 +131,7 @@ func writeArrInstanceError(w http.ResponseWriter, s *Server, err error, title, c
 	}
 }
 
-func arrInstanceView(instance settings.ArrInstance) gen.ArrInstance {
+func (s *Server) arrInstanceView(instance settings.ArrInstance) gen.ArrInstance {
 	// HasValue only, no mask hint: a hint would mean decrypting the key for a plain list view.
 	view := gen.ArrInstance{
 		Id: instance.ID, App: gen.ArrApp(instance.App), Name: instance.Name, BaseUrl: instance.BaseURL,
@@ -146,6 +146,21 @@ func arrInstanceView(instance settings.ArrInstance) gen.ArrInstance {
 	if instance.LastPushedAt != nil {
 		at := unixTime(*instance.LastPushedAt)
 		view.LastPushedAt = &at
+	}
+	if s.arrSync != nil && s.arrSync.Pushing(instance.ID) {
+		running := true
+		view.PushRunning = &running
+	}
+	if push := instance.LastPush; push != nil {
+		view.LastPush = &struct {
+			Changed int64   `json:"changed"`
+			Checked int64   `json:"checked"`
+			Error   *string `json:"error,omitempty"`
+			Unknown int64   `json:"unknown"`
+		}{Changed: push.Changed, Checked: push.Checked, Unknown: push.Unknown}
+		if push.Error != "" {
+			view.LastPush.Error = &push.Error
+		}
 	}
 	if instance.LastSyncError != "" {
 		reason := instance.LastSyncError
