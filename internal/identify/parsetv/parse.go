@@ -716,6 +716,11 @@ func ParseReleaseGroup(title string) string {
 	return group
 }
 
+// WithoutSiteTags drops the site name a release is prefixed or suffixed with ("www.site.org - ", "[site.to] "), which is no title.
+func WithoutSiteTags(name string) string {
+	return replace(websitePostfixRe, replace(websitePrefixRe, name, ""), "")
+}
+
 // CleanTitle reduces a series title to the form series are matched by.
 func CleanTitle(title string) string {
 	if strings.TrimSpace(title) == "" {

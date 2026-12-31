@@ -180,4 +180,9 @@ func (w wanted) isTheMovie(info parsemovie.Info) bool {
 // extraMarker names a release of bonus material, which carries the film's title but is not the film.
 var extraMarker = regexp.MustCompile(`(?i)\[extras?\b|[._ -]extras[._ -]|featurettes?|behind[._ -]the[._ -]scenes|deleted[._ -]scenes`)
 
-func isExtra(title string) bool { return extraMarker.MatchString(title) }
+func isExtra(title string) bool {
+	return extraMarker.MatchString(plusExtras.ReplaceAllString(title, " "))
+}
+
+// plusExtras marks a release that holds the film and its extras.
+var plusExtras = regexp.MustCompile(`(?i)\+[ ._]*extras?\b`)

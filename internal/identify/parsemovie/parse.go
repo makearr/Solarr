@@ -128,7 +128,7 @@ func (info Info) clone() Info {
 
 func parse(name string, thisYear int) (Info, bool) {
 	info := Info{ReleaseTitle: name}
-	work := strings.TrimSpace(html.UnescapeString(name))
+	work := parsetv.WithoutSiteTags(strings.TrimSpace(html.UnescapeString(name)))
 	if extensions[strings.ToLower(path.Ext(work))] {
 		work = strings.TrimSuffix(work, path.Ext(work))
 	}
@@ -329,7 +329,7 @@ func yearTokens(text string, thisYear int) [][2]int {
 	var spans [][2]int
 	for _, m := range yearRe.FindAllStringSubmatchIndex(text, -1) {
 		start, end := m[2], m[3]
-		if end < len(text) && !strings.ContainsRune(" .])}_-", rune(text[end])) {
+		if end < len(text) && !strings.ContainsRune(" .,])}_-", rune(text[end])) {
 			continue
 		}
 		if thisYear != 0 && mustYear(text[start:end]) > thisYear+1 {

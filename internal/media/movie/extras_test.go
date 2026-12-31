@@ -9,6 +9,7 @@ func TestIsExtra(t *testing.T) {
 		"Heat.1995.Behind.the.Scenes.720p":                        true,
 		"Jaws.1975.1080p.BluRay.x265-LAMA":                        false,
 		"Trailer.Park.Boys.The.Movie.2006.720p.WEB":               false,
+		"The Gadi Strikes (1976) + Extras (1080p BluRay x265)":    false,
 		"Extras.2005.DVDRip":                                      false,
 	} {
 		if got := isExtra(title); got != want {

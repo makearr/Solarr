@@ -14,6 +14,9 @@ func TestParse(t *testing.T) {
 		edition string
 		group   string
 	}{
+		{"www.Example.org    -    Gadi 8 2011 1080p BluRay H 265-iVy", "Gadi 8", 2011, "", ""},
+		{"[Example.to] Vorp.Sisters.2018.1080P-Dual", "Vorp Sisters", 2018, "", ""},
+		{"The Plimbers [1977, BDRip-AVC] MVO + Original (Eng)", "The Plimbers", 1977, "", ""},
 		{"The.Example.Film.1999.1080p.BluRay.x264-GROUP", "The Example Film", 1999, "", "GROUP"},
 		{"The Example Film (1999)", "The Example Film", 1999, "", ""},
 		{"The Example Film (1999).mkv", "The Example Film", 1999, "", ""},
