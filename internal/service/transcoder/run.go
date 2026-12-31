@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -407,7 +408,9 @@ func (s *Service) convert(ctx context.Context, run *fileRun) error {
 	if s.Delegate == nil {
 		product, err = s.Produce(ctx, order, engines, hooks)
 	} else {
-		product, err = s.Delegate(ctx, Conversion{Order: order, Engines: engines, Hooks: hooks, Lanes: func(machine Hardware) []Lane {
+		taken, end := s.follow(ctx, run)
+		defer end()
+		product, err = s.Delegate(ctx, Conversion{Order: order, Engines: engines, Hooks: hooks, Taken: taken, Lanes: func(machine Hardware) []Lane {
 			usable, err := enginesOn(machine, run)
 			if err != nil {
 				return nil
@@ -430,6 +433,51 @@ func (s *Service) convert(ctx context.Context, run *fileRun) error {
 		return s.finish(ctx, run, product.Result, product.Outcome, product.Engine, product.Pass, product.Seconds, product.Output)
 	}
 	return s.refused(ctx, run, product.Outcome, product.State)
+}
+
+// follow lists a delegated conversion as running from the start: waiting until a node takes it, then with that node's
+// name and the progress it reports to the job. A conversion made here is listed by its own ffmpeg instead.
+func (s *Service) follow(ctx context.Context, run *fileRun) (taken func(node string), end func()) {
+	id, began := run.item.MediaObjectID, s.Clock.Now()
+	s.Live.Begin(Running{
+		MediaObjectID: id, CategoryID: run.item.CategoryID, Path: run.relPath, Kind: run.item.Kind, Pass: int(run.item.Pass),
+		TotalSeconds: run.source.Duration.Seconds(), StartedAt: began, Waiting: true,
+	}, began)
+	ctx, cancel := context.WithCancel(ctx)
+	var watching sync.WaitGroup
+	var once sync.Once
+	return func(node string) {
+			s.Live.Taken(id, node)
+			if node == "" {
+				return
+			}
+			once.Do(func() {
+				since := s.Clock.Now()
+				watching.Go(func() {
+					for s.Clock.Sleep(ctx, publishEvery) == nil {
+						s.mirror(id, run.progress, since)
+					}
+				})
+			})
+		}, func() {
+			cancel()
+			watching.Wait()
+			s.Live.End(id)
+		}
+}
+
+// mirror copies what a node last reported into the list; the speed is the average since it took the file.
+func (s *Service) mirror(id int64, progress *jobs.Progress, since time.Time) {
+	done, _ := progress.Counts()
+	if done <= 0 {
+		return
+	}
+	now := s.Clock.Now()
+	var speed float64
+	if elapsed := now.Sub(since).Seconds(); elapsed > 0 {
+		speed = float64(done) / elapsed
+	}
+	s.Live.Update(id, float64(done), speed, now)
 }
 
 // lanesOf are the lanes the engines encode in, each once.

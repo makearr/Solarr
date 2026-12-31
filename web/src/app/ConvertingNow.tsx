@@ -30,7 +30,11 @@ export function ConvertingNow({ title = true }: { title?: boolean }) {
 const RUNNING_COLUMNS: readonly DataColumn<RunningConversion>[] = [
   { key: "file", header: t("transcode.running.file"), width: 320, render: (one) => <span title={one.path}>{one.path}</span>, sortValue: (one) => one.path },
   { key: "library", header: t("transcode.running.library"), render: (one) => one.library_name, sortValue: (one) => one.library_name },
-  { key: "engine", header: t("transcode.running.engine"), render: (one) => one.engine, sortValue: (one) => one.engine },
+  {
+    key: "where", header: t("transcode.running.where"),
+    render: (one) => (one.waiting ? t("transcode.running.waiting") : (one.node ?? t("transcode.running.here"))), sortValue: (one) => one.node ?? "",
+  },
+  { key: "engine", header: t("transcode.running.engine"), render: (one) => one.engine || "-", sortValue: (one) => one.engine },
   { key: "pass", header: t("transcode.running.pass"), render: (one) => one.pass, sortValue: (one) => one.pass, align: "right" },
   { key: "done", header: t("transcode.running.done"), render: (one) => (one.total_seconds > 0 ? `${Math.floor(one.percent)}%` : "-"), sortValue: (one) => one.percent, align: "right" },
   { key: "speed", header: t("transcode.running.speed"), render: (one) => (one.speed > 0 ? `${one.speed.toFixed(one.speed < 10 ? 1 : 0)}x` : "-"), sortValue: (one) => one.speed, align: "right" },

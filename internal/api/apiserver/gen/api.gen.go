@@ -14869,18 +14869,24 @@ type RunningConversion struct {
 	Engine string `json:"engine"`
 
 	// EtaSeconds 0 when it cannot be said.
-	EtaSeconds    int64   `json:"eta_seconds"`
-	Kind          string  `json:"kind"`
-	LibraryName   string  `json:"library_name"`
-	MediaObjectId int64   `json:"media_object_id"`
-	OutSeconds    float64 `json:"out_seconds"`
-	Pass          int     `json:"pass"`
-	Path          string  `json:"path"`
-	Percent       float64 `json:"percent"`
+	EtaSeconds    int64  `json:"eta_seconds"`
+	Kind          string `json:"kind"`
+	LibraryName   string `json:"library_name"`
+	MediaObjectId int64  `json:"media_object_id"`
+
+	// Node The other machine converting it; absent when this one does.
+	Node       *string `json:"node,omitempty"`
+	OutSeconds float64 `json:"out_seconds"`
+	Pass       int     `json:"pass"`
+	Path       string  `json:"path"`
+	Percent    float64 `json:"percent"`
 
 	// Speed Seconds of the file converted per second (x realtime); 0 until ffmpeg reports one.
 	Speed        float64 `json:"speed"`
 	TotalSeconds float64 `json:"total_seconds"`
+
+	// Waiting No node has taken it yet.
+	Waiting *bool `json:"waiting,omitempty"`
 }
 
 // RunningConversions defines model for RunningConversions.

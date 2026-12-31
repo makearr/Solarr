@@ -64,6 +64,8 @@ type Conversion struct {
 	Hooks   Hooks
 	// Lanes are the places the conversion could take on a machine, best first; none where that machine cannot make it.
 	Lanes func(machine Hardware) []Lane
+	// Taken is told the machine that takes it, "" for this one; it may be told again when another takes over.
+	Taken func(node string)
 }
 
 // Convert is Produce with this machine choosing the engines when none are named.

@@ -23673,6 +23673,8 @@ components:
         total_seconds: { type: number, format: double }
         elapsed_seconds: { type: integer, format: int64 }
         eta_seconds: { type: integer, format: int64, description: 0 when it cannot be said. }
+        node: { type: string, description: The other machine converting it; absent when this one does. }
+        waiting: { type: boolean, description: No node has taken it yet. }
 
     RunningConversions:
       type: object

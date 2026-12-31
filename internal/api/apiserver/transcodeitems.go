@@ -571,6 +571,8 @@ type TranscodeRunningView struct {
 	TotalSeconds   float64 `json:"total_seconds"`
 	ElapsedSeconds int64   `json:"elapsed_seconds"`
 	EtaSeconds     int64   `json:"eta_seconds"`
+	Node           string  `json:"node,omitempty"`
+	Waiting        bool    `json:"waiting,omitempty"`
 }
 
 // TranscodeFigureView is what some finished conversions came to.

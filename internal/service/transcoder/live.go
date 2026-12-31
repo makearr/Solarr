@@ -16,6 +16,9 @@ type Running struct {
 	// Speed is how many seconds of the file are converted per second, as ffmpeg measures it.
 	Speed     float64
 	StartedAt time.Time
+	// Node is the other machine converting it, empty when this one does; Waiting while no node has taken it.
+	Node    string
+	Waiting bool
 }
 
 // Percent is how much is done, 0 to 100; 0 when the length is unknown.
@@ -58,6 +61,25 @@ func (l *Live) Begin(item Running, now time.Time) {
 	}
 	l.items[item.MediaObjectID] = item
 	l.announced[item.MediaObjectID] = now
+	l.mu.Unlock()
+	if l.Announce != nil {
+		l.Announce(item, true)
+	}
+}
+
+// Taken records which machine took a waiting conversion.
+func (l *Live) Taken(id int64, node string) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	item, found := l.items[id]
+	if !found {
+		l.mu.Unlock()
+		return
+	}
+	item.Node, item.Waiting = node, false
+	l.items[id] = item
 	l.mu.Unlock()
 	if l.Announce != nil {
 		l.Announce(item, true)

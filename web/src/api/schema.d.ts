@@ -18432,6 +18432,10 @@ export interface components {
              * @description 0 when it cannot be said.
              */
             eta_seconds: number;
+            /** @description The other machine converting it; absent when this one does. */
+            node?: string;
+            /** @description No node has taken it yet. */
+            waiting?: boolean;
         };
         RunningConversions: {
             items: components["schemas"]["RunningConversion"][];

@@ -16,6 +16,7 @@ func RunningView(one transcoder.Running, library string, now time.Time) apiserve
 		MediaObjectID: one.MediaObjectID, CategoryID: one.CategoryID, LibraryName: library, Path: one.Path, Kind: one.Kind, Engine: one.Engine,
 		Pass: one.Pass, Percent: one.Percent(), Speed: one.Speed, OutSeconds: one.OutSeconds, TotalSeconds: one.TotalSeconds,
 		ElapsedSeconds: int64(now.Sub(one.StartedAt).Seconds()), EtaSeconds: int64(one.Remaining().Seconds()),
+		Node: one.Node, Waiting: one.Waiting,
 	}
 }
 

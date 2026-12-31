@@ -230,8 +230,15 @@ func (p *process) convertDelegated(ctx context.Context, conversion transcoder.Co
 	}
 	defer release()
 	return p.seam().Convert(ctx, conversion.Order.MediaObjectID, conversion, func(node int64) {
-		if row, found := p.cache.Snapshot().NodeByID(node); !found || row.Builtin {
+		row, found := p.cache.Snapshot().NodeByID(node)
+		away := found && !row.Builtin
+		if !away {
+			row.Name = ""
+		} else {
 			release()
+		}
+		if conversion.Taken != nil {
+			conversion.Taken(row.Name)
 		}
 	}, p.pipeline.Convert)
 }
