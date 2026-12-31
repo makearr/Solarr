@@ -20,9 +20,14 @@ interface Asked<Body> {
   body: Body;
 }
 
-const CLIENT_PORT: Record<string, number> = { sabnzbd: 8080, qbittorrent: 8080 };
+const CLIENT_KINDS = [
+  { impl: "sabnzbd", app: "sabnzbd", port: 8080 },
+  { impl: "qbittorrent", app: "qbittorrent", port: 8080 },
+  { impl: "rdownloader", app: "rdownloader", port: 8710 },
+  { impl: "rdownloader_torrent", app: "rdownloader", port: 8710 },
+] as const;
 
-/** The fresh path's search and download tools: Prowlarr or one indexer, and SABnzbd or qBittorrent; each is tested before it is kept. */
+/** The fresh path's search and download tools: Prowlarr or one indexer, and SABnzbd, qBittorrent or rDownloader; each is tested before it is kept. */
 export function ToolsStep({ state, update, onBack, onNext }: { state: WizardState; update: (next: WizardState) => void; onBack: () => void; onNext: () => void }) {
   const prowlarr = state.connections.find((connection) => connection.app === "prowlarr");
   const remove = useRemoveConnection(state, update);
@@ -134,9 +139,10 @@ function ClientForm({ category }: { category: string }) {
   const queryClient = useQueryClient();
   const kinds = useDownloaderKinds();
   const found = useDiscovered();
-  const [impl, setImpl] = useState<"sabnzbd" | "qbittorrent">("sabnzbd");
+  const [impl, setImpl] = useState<(typeof CLIENT_KINDS)[number]["impl"]>("sabnzbd");
+  const client = CLIENT_KINDS.find((one) => one.impl === impl) ?? CLIENT_KINDS[0];
   const kind = kinds.data?.find((one) => one.impl === impl);
-  const suggestion = (found.data ?? []).find((service) => service.kind === impl)?.base_url;
+  const suggestion = (found.data ?? []).find((service) => service.kind === client.app)?.base_url;
   const [typedUrl, setTypedUrl] = useState<string>();
   const baseUrl = typedUrl ?? suggestion ?? "";
   const [username, setUsername] = useState("");
@@ -184,8 +190,9 @@ function ClientForm({ category }: { category: string }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t("setup.tools.clientType")}>
           <select className={inputStyle} value={impl} onChange={(event) => { setImpl(event.target.value as typeof impl); setTypedUrl(undefined); }}>
-            <option value="sabnzbd">SABnzbd</option>
-            <option value="qbittorrent">qBittorrent</option>
+            {CLIENT_KINDS.map((one) => (
+              <option key={one.impl} value={one.impl}>{kinds.data?.find((known) => known.impl === one.impl)?.label ?? one.impl}</option>
+            ))}
           </select>
         </Field>
         <Field label={t("setup.clients.category")} hint={t("setup.clients.categoryHint")}>
@@ -193,7 +200,7 @@ function ClientForm({ category }: { category: string }) {
         </Field>
       </div>
       <Field label={t("setup.connect.address")}>
-        <input className={inputStyle} value={baseUrl} placeholder={t("toolsStep.http", { impl, value: CLIENT_PORT[impl] ?? "" })} autoComplete="off" onChange={(event) => setTypedUrl(event.target.value)} />
+        <input className={inputStyle} value={baseUrl} placeholder={t("toolsStep.http", { impl: client.app, value: client.port })} autoComplete="off" onChange={(event) => setTypedUrl(event.target.value)} />
       </Field>
       {kind?.user_name && (
         <Field label={t("setup.clients.username")}>

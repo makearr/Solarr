@@ -669,6 +669,7 @@ const (
 	DiscoveredServiceKindProwlarr    DiscoveredServiceKind = "prowlarr"
 	DiscoveredServiceKindQbittorrent DiscoveredServiceKind = "qbittorrent"
 	DiscoveredServiceKindRadarr      DiscoveredServiceKind = "radarr"
+	DiscoveredServiceKindRdownloader DiscoveredServiceKind = "rdownloader"
 	DiscoveredServiceKindReadarr     DiscoveredServiceKind = "readarr"
 	DiscoveredServiceKindSabnzbd     DiscoveredServiceKind = "sabnzbd"
 	DiscoveredServiceKindSonarr      DiscoveredServiceKind = "sonarr"
@@ -689,6 +690,8 @@ func (e DiscoveredServiceKind) Valid() bool {
 	case DiscoveredServiceKindQbittorrent:
 		return true
 	case DiscoveredServiceKindRadarr:
+		return true
+	case DiscoveredServiceKindRdownloader:
 		return true
 	case DiscoveredServiceKindReadarr:
 		return true

@@ -1,6 +1,7 @@
 package arrlink
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -118,12 +119,18 @@ func qbittorrentVersion(status int, body []byte) (string, bool) {
 	return text, status == http.StatusOK && text != "" && strings.Trim(text, "0123456789.") == ""
 }
 
+// rdownloaderDescribed reads the title of the API description, which rDownloader serves without a token.
+func rdownloaderDescribed(status int, body []byte) (string, bool) {
+	return "", status == http.StatusOK && bytes.Contains(body, []byte(`"title":"rd-api"`))
+}
+
 // discoveryTargets are the apps the setup assistant looks for, on the ports their own images use.
 var discoveryTargets = []discoveryTarget{
 	{"lidarr", 8686, "/ping", arrPing}, {"sonarr", 8989, "/ping", arrPing}, {"radarr", 7878, "/ping", arrPing},
 	{"readarr", 8787, "/ping", arrPing}, {"whisparr", 6969, "/ping", arrPing}, {"chaptarr", 8789, "/ping", arrPing}, {"comicarr", 8090, "/api/health", arrPing}, {"prowlarr", 9696, "/ping", arrPing},
 	{"sabnzbd", 8080, "/api?mode=version&output=json", sabnzbdVersion},
 	{"qbittorrent", 8080, "/api/v2/app/webapiVersion", qbittorrentVersion},
+	{"rdownloader", 8710, "/api/v1/openapi.json", rdownloaderDescribed},
 }
 
 // discoveryHosts are where a container is usually reachable: the app's own container name, this machine, the Docker host.

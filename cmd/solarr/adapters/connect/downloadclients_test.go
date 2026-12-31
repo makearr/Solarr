@@ -29,7 +29,7 @@ func TestDownloadClientDefinitions_AreEveryKindUnderItsArrName(t *testing.T) {
 		}
 	}
 	want := []string{"sabnzbd", "nzbget", "usenetblackhole", "qbittorrent", "transmission", "deluge", "rtorrent", "utorrent",
-		"vuze", "flood", "aria2", "torrentblackhole", "slskd"}
+		"vuze", "flood", "aria2", "torrentblackhole", "rdownloader", "rdownloader_torrent", "slskd"}
 	if !reflect.DeepEqual(impls, want) {
 		t.Errorf("impls = %v, want %v", impls, want)
 	}

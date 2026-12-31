@@ -18785,7 +18785,7 @@ components:
       type: object
       required: [kind, host, port, base_url]
       properties:
-        kind: { type: string, enum: [lidarr, sonarr, radarr, readarr, chaptarr, whisparr, prowlarr, comicarr, sabnzbd, qbittorrent] }
+        kind: { type: string, enum: [lidarr, sonarr, radarr, readarr, chaptarr, whisparr, prowlarr, comicarr, sabnzbd, qbittorrent, rdownloader] }
         host: { type: string }
         port: { type: integer }
         base_url: { type: string }

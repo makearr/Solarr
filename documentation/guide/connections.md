@@ -25,12 +25,20 @@ needs a torrent client.
 ### The category rule (🟢 read this)
 
 Solarr offers every kind Lidarr and Sonarr do: SABnzbd, NZBGet, qBittorrent, Transmission, Vuze, Deluge, rTorrent,
-µTorrent, Flood, aria2, slskd and the two blackholes. The **Test** button reports the folder the client says it
+µTorrent, Flood, aria2, slskd and the two blackholes, and rDownloader besides. The **Test** button reports the folder the client says it
 downloads into and offers it as a download folder. Solarr uses its own category in the client (`solarr-music`, `solarr-tv`, `solarr-movie` unless you name one) and
 only ever touches downloads in it.
 
 > Never give it a category Lidarr, Sonarr or Radarr download into: they would import Solarr's downloads. The
 > connection test fails when a connected *Arr uses the same category on the same client.
+
+### rDownloader (🟡)
+
+rDownloader downloads both Usenet and torrents, so it is added once
+per protocol: **rDownloader (Usenet)** and **rDownloader (torrents)**, each with the same address
+(`http://rdownloader:8710`) and an API token made in rDownloader that may read and add downloads and remove them.
+Create the categories (`solarr-music`, ...) in rDownloader first: a release is not added to a category it does not
+have. A finished torrent stays until it is removed, as in qBittorrent; seeding ratio and time are not set by Solarr.
 
 ### slskd (🟡)
 

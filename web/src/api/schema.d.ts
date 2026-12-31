@@ -13930,7 +13930,7 @@ export interface components {
         };
         DiscoveredService: {
             /** @enum {string} */
-            kind: "lidarr" | "sonarr" | "radarr" | "readarr" | "chaptarr" | "whisparr" | "prowlarr" | "comicarr" | "sabnzbd" | "qbittorrent";
+            kind: "lidarr" | "sonarr" | "radarr" | "readarr" | "chaptarr" | "whisparr" | "prowlarr" | "comicarr" | "sabnzbd" | "qbittorrent" | "rdownloader";
             host: string;
             port: number;
             base_url: string;

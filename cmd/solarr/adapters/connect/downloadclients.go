@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/flood"
 	"github.com/makearr/Solarr/internal/acquiring/nzbget"
 	"github.com/makearr/Solarr/internal/acquiring/qbittorrent"
+	"github.com/makearr/Solarr/internal/acquiring/rdownloader"
 	"github.com/makearr/Solarr/internal/acquiring/rtorrent"
 	"github.com/makearr/Solarr/internal/acquiring/sabnzbd"
 	"github.com/makearr/Solarr/internal/acquiring/slskd"
@@ -119,6 +120,12 @@ func compiledDownloadClientKinds() []downloadClientKind {
 		}},
 		{blackhole.TorrentDefinition(), func(deps DownloadClientDeps, connection download.Connection) download.Driver {
 			return download.NewTorrent(blackhole.Torrent{Folders: folders(deps, connection), SaveMagnetFiles: connection.SaveMagnetFiles})
+		}},
+		{rdownloader.UsenetDefinition(), func(deps DownloadClientDeps, connection download.Connection) download.Driver {
+			return download.NewUsenet(rdownloader.NewUsenet(rdownloader.NewClient(deps.HTTP, connection.BaseURL, connection.Credentials)))
+		}},
+		{rdownloader.TorrentDefinition(), func(deps DownloadClientDeps, connection download.Connection) download.Driver {
+			return download.NewTorrent(rdownloader.NewTorrent(rdownloader.NewClient(deps.HTTP, connection.BaseURL, connection.Credentials)))
 		}},
 		{slskd.Definition(), func(deps DownloadClientDeps, connection download.Connection) download.Driver {
 			return download.NewDirect(slskd.Downloader{
