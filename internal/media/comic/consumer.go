@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -271,7 +272,7 @@ func claimsOfPath(rel string, facts Facts) []parsecomic.Claim {
 	if info := embedded(facts); info != nil {
 		claims = append(claims, claimOfInfo(*info))
 	}
-	claims = append(claims, parsecomic.Parse(path.Base(rel)))
+	claims = append(claims, claimOfFile(path.Base(rel)))
 	if folder := path.Dir(rel); folder != "." {
 		claims = append(claims, parsecomic.Parse(path.Base(folder)))
 		if parent := path.Dir(folder); parent != "." {
@@ -279,6 +280,19 @@ func claimsOfPath(rel string, facts Facts) []parsecomic.Claim {
 		}
 	}
 	return claims
+}
+
+// bareIssue is an archive named by its number alone, as a series folder's files often are.
+var bareIssue = regexp.MustCompile(`(?i)^(\d{1,3})\.cb[zr7t]$`)
+
+// claimOfFile is what a file's name says: a bare number is the issue, not the series.
+func claimOfFile(name string) parsecomic.Claim {
+	claim := parsecomic.Parse(name)
+	if number := bareIssue.FindStringSubmatch(name); number != nil {
+		n, _ := strconv.Atoi(number[1])
+		claim.Series, claim.IssueNumber = "", strconv.Itoa(n)
+	}
+	return claim
 }
 
 func evidenceOf(file observedFile) Evidence { return evidenceOfPath(file.File.RelPath, file.facts) }
