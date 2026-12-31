@@ -16,6 +16,10 @@ type placer struct {
 
 func (p placer) PlaceFile(_ context.Context, _, _ int64, placement media.Placement, _ bool) (int64, int64, error) {
 	*p.asked = append(*p.asked, placement)
+	// The first source answers without a failure and without placing anything.
+	if placement.ExternalID == "1" {
+		return 0, 0, nil
+	}
 	if placement.ExternalID != p.takes {
 		return 0, 0, media.ErrInvalidAdd
 	}

@@ -31,6 +31,8 @@ const GuessFloor = 0.9
 type ImporterConfig struct {
 	works.ImportDeps
 	Resolver Resolver
+	// Recall leaves out the files a person took off a series.
+	Recall batch.Recall
 }
 
 // Importer is the comic module's batch importer: it works out which series a download holds and which issues, volumes or
@@ -50,6 +52,7 @@ func NewImporter(config ImporterConfig) Importer {
 	return Importer{works.NewImporter(works.ImporterConfig{
 		MediaType: MediaType, Noun: "series", Units: units, Matcher: Matcher{Resolver: config.Resolver, FS: config.FS}, Adder: config.Resolver,
 		Acquisitions: config.Acquisitions, Desired: config.Desired, Identity: config.Identity, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
+		Recall: config.Recall,
 	}), units}
 }
 

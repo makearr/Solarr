@@ -71,6 +71,26 @@ func (r Recall) Count(ctx context.Context, ids ...int64) {
 	}
 }
 
+// RuleRefused turns away a file a person took off the work before.
+const RuleRefused = "refused_by_correction"
+
+// Unrefused is a unit an import places on the work without the files a person took off it, and why each was left.
+func (r Recall) Unrefused(ctx context.Context, categoryID int64, unit inspect.Unit, workID int64) (inspect.Unit, []model.Rejection) {
+	var refused []model.Rejection
+	kept := make([]inspect.File, 0, len(unit.Media))
+	for _, file := range unit.Media {
+		if r.RefusesFile(ctx, MatchRequest{CategoryID: categoryID}, file.RelPath, workID) {
+			refused = append(refused, model.Rejection{Rule: RuleRefused, Field: "file", Got: path.Base(file.RelPath)})
+			continue
+		}
+		kept = append(kept, file)
+	}
+	if refused != nil {
+		unit.Media = kept
+	}
+	return unit, refused
+}
+
 // Matching is the active rules that bear on one unit's names.
 func (r Recall) Matching(ctx context.Context, request MatchRequest, unit inspect.Unit) []learned.Rule {
 	if r.Rules == nil || len(unit.Media) == 0 {

@@ -8,10 +8,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/identify/learned"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
@@ -742,7 +744,7 @@ type importFixture struct {
 	opened   *store.Store
 }
 
-func newImportFixture(t *testing.T, series skyhook.Series) importFixture {
+func newImportFixture(t *testing.T, series skyhook.Series, recall ...batch.Recall) importFixture {
 	t.Helper()
 	service, opened := newService(t, searchSkyhook{series: series}, fakeTVmaze{err: tvmaze.ErrNotFound})
 	fake := clock.NewFakeAtEpoch()
@@ -758,7 +760,7 @@ func newImportFixture(t *testing.T, series skyhook.Series) importFixture {
 		Affinity: memoryAffinity{}, Physical: library.NewPhysical(opened), Series: service.Series, Reader: reader,
 		Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened), Acquisitions: noAcquisition{},
 		Resolver:   tv.Resolver{Service: service, Reader: reader, Clock: fake, DefaultProfileID: 1, Categories: categories{}},
-		Categories: categories{}, Clock: fake,
+		Categories: categories{}, Clock: fake, Recall: append(recall, batch.Recall{})[0],
 	})
 	return importFixture{importer: importer, fsys: fsys, opened: opened}
 }
@@ -805,5 +807,31 @@ func TestCommitHeldRefusesTheIDOfAnotherProvider(t *testing.T) {
 	})
 	if !errors.Is(err, tv.ErrNotASeriesID) {
 		t.Errorf("err = %v, want ErrNotASeriesID: the number is not TheTVDB's", err)
+	}
+}
+
+// refusing refuses one file name of whatever work it is asked about first.
+type refusing struct{ name string }
+
+func (r refusing) Lookup(_ context.Context, _ int64, keys []string) ([]learned.Rule, error) {
+	if len(keys) == 1 && keys[0] == r.name {
+		return []learned.Rule{{ID: 1, Kind: learned.KindName, Key: r.name, WorkID: 1, Refuses: true}}, nil
+	}
+	return nil, nil
+}
+
+func (refusing) Applied(context.Context, time.Time, []int64) error { return nil }
+
+func TestImportLeavesOutTheFileAPersonTookOffTheSeries(t *testing.T) {
+	recall := batch.Recall{Rules: refusing{name: "show s01e01"}, Clock: clock.NewFakeAtEpoch()}
+	fixture := newImportFixture(t, fixtureSkyhook(), recall)
+	unit := inspect.Unit{Directory: "Example Show S01", Media: []inspect.File{
+		fixture.download(t, "Example Show S01/show.s01e01.mkv", "one"), fixture.download(t, "Example Show S01/show.s01e02.mkv", "two"),
+	}}
+	result, err := fixture.importer.ImportBatch(t.Context(), batch.Request{
+		SessionID: 1, CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}, UnitIDs: []int64{1},
+	})
+	if err != nil || result.Placements[0] == nil || len(result.Placements[0].MediaObjectIDs) != 1 {
+		t.Fatalf("placement = %+v of %+v, %v; want the second episode only", result.Placements[0], result.Decisions, err)
 	}
 }

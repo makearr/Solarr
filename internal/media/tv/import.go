@@ -218,6 +218,10 @@ func (u seriesUnits) EnsureUnit(ctx context.Context, request batch.Request, exte
 // PlaceUnit implements works.UnitType, saying TV's own refusals in the pipeline's words.
 func (u seriesUnits) PlaceUnit(ctx context.Context, request batch.Request, unit inspect.Unit, identified works.Identified[seriesPlan]) (*library.Placement, error) {
 	request.ReleaseTitle, request.ExpectedParts = identified.Plan.releaseTitle, identified.Plan.expectedParts
+	unit, refused := u.importer.config.Recall.Unrefused(ctx, request.CategoryID, unit, identified.WorkID)
+	if len(unit.Media) == 0 {
+		return nil, &batch.RejectedError{MediaType: MediaType, Rejections: refused}
+	}
 	placed, err := u.importer.placeUnit(ctx, request, unit, identified.WorkID, identified.Plan.upgrade, u.importer.picked(request))
 	switch {
 	case errors.Is(err, errNothingToPlace):

@@ -48,8 +48,10 @@ type ImporterConfig struct {
 	// Matcher is the type's IDENTIFY, the one its library scan asks in place.
 	Matcher batch.Matcher
 	// Adder is ENSURE for a work the match names by provider id and the library does not hold yet.
-	Adder        batch.WorkAdder
-	Units        UnitPlacer
+	Adder batch.WorkAdder
+	Units UnitPlacer
+	// Recall leaves out of an import the files a person took off a work; the zero value leaves out none.
+	Recall       batch.Recall
 	Acquisitions batch.AcquisitionSource
 	Desired      library.Desired
 	Identity     library.Identity
@@ -188,6 +190,10 @@ func (i Importer) otherWorks(ctx context.Context, request batch.Request, wanted 
 
 // PlaceUnit implements UnitType: the type's own placing of the unit as its work.
 func (u singleWorkUnits) PlaceUnit(ctx context.Context, request batch.Request, unit inspect.Unit, identified Identified[singleWork]) (*library.Placement, error) {
+	unit, refused := u.importer.config.Recall.Unrefused(ctx, request.CategoryID, unit, identified.WorkID)
+	if len(unit.Media) == 0 && refused != nil {
+		return nil, &batch.RejectedError{MediaType: u.importer.config.MediaType, Rejections: refused}
+	}
 	return u.importer.config.Units.Place(ctx, request, unit, identified.WorkID, identified.Plan.upgrade)
 }
 

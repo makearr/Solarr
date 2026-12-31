@@ -138,6 +138,7 @@ func (p *process) bookImporter(format book.Format) book.Importer {
 func (p *process) comicImporter() comic.Importer {
 	identity := library.NewIdentity(p.library)
 	return comic.NewImporter(comic.ImporterConfig{
+		Recall: p.recall(),
 		ImportDeps: works.ImportDeps{
 			FS: p.fsys, Physical: library.NewPhysical(p.library), Series: library.NewSeries(p.library),
 			Reader: library.NewSeriesReader(p.library), Identity: identity, Desired: library.NewDesired(p.library),

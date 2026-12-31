@@ -117,3 +117,12 @@ func TestRecallRefusesFile(t *testing.T) {
 		t.Error("a refusal holds for exactly its file name and work")
 	}
 }
+
+func TestRecallUnrefused(t *testing.T) {
+	recall := Recall{Rules: &taught{rules: []learned.Rule{{ID: 4, Kind: learned.KindName, Key: "show s01e01", WorkID: 9, Refuses: true}}}, Clock: clock.NewFake(time.Unix(0, 0))}
+	unit := inspect.Unit{Media: []inspect.File{{RelPath: "a/Show.S01E01.mkv"}, {RelPath: "a/Show.S01E02.mkv"}}}
+	kept, refused := recall.Unrefused(context.Background(), 1, unit, 9)
+	if len(kept.Media) != 1 || kept.Media[0].RelPath != "a/Show.S01E02.mkv" || len(refused) != 1 || refused[0].Got != "Show.S01E01.mkv" {
+		t.Errorf("kept %+v, refused %+v", kept.Media, refused)
+	}
+}
