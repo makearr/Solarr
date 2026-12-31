@@ -220,7 +220,9 @@ func normalizeAirDate(s string) string {
 	dateStart, dateEnd := m[4], m[5]
 	digitBefore := dateStart > 0 && isDigit(s[dateStart-1])
 	digitAfter := dateEnd < len(s) && isDigit(s[dateEnd])
-	if digitBefore || digitAfter {
+	// A bracketed date is part of a live recording's title and is kept as written, day first or not.
+	bracketed := dateStart > 0 && (s[dateStart-1] == '(' || s[dateStart-1] == '[')
+	if digitBefore || digitAfter || bracketed {
 		return s // the original lookaround would have refused this match too
 	}
 	prefix := s[m[2]:m[3]]

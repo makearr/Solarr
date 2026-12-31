@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Release names are read better: a genre tag in front, a date in brackets, audiophile pressing codes (MFSL, XRCD), "wav+mp3" and a group glued behind an edition bracket no longer end up in the album title.
 - Albums are searched for and recognised under their other names too (translations, former titles), and a release or folder using one is no longer turned down for differing from the main title.
 - Music files tagged with an ISRC are placed on their track by it even without MusicBrainz ids; albums keep their tracks' ISRCs from the next metadata refresh.
 - A search that found nothing at a metadata provider is asked again after 12 hours instead of being remembered for a week or longer.

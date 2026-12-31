@@ -100,6 +100,41 @@ var bracketOnlyWords = map[string]bool{
 	"lossless": true, "promo": true, "itunes": true,
 }
 
+// masteringWords name an audiophile pressing or its process; in a bracket they are the edition, in bare text title words.
+var masteringWords = map[string]bool{
+	"mfsl": true, "mofi": true, "udcd": true, "udsacd": true, "xrcd": true, "xrcd2": true, "xrcd24": true,
+	"k2hd": true, "shmcd": true, "shm": true, "bscd2": true, "dcc": true, "hdcd": true,
+}
+
+// genreWords are what a genre heading in front of a name is made of; genreHeads are those one needs, so a band's
+// own bracketed name ("(Hed) ...", "[Black] ...") stays.
+var (
+	genreWords = map[string]bool{
+		"alternative": true, "ambient": true, "black": true, "death": true, "experimental": true, "hard": true, "heavy": true,
+		"indie": true, "neo": true, "new": true, "post": true, "progressive": true, "psychedelic": true, "symphonic": true,
+		"thrash": true, "wave": true, "age": true, "world": true, "and": true, "&": true,
+	}
+	genreHeads = map[string]bool{
+		"blues": true, "classical": true, "country": true, "dance": true, "disco": true, "electronic": true, "folk": true,
+		"funk": true, "hip": true, "hop": true, "house": true, "jazz": true, "latin": true, "metal": true, "pop": true,
+		"punk": true, "rap": true, "reggae": true, "rock": true, "soul": true, "soundtrack": true, "techno": true, "trance": true,
+	}
+)
+
+// genreHeading reports whether a bracket's content is nothing but a genre ("Progressive Rock", "Hip-Hop/Rap").
+func genreHeading(inner string) bool {
+	head := false
+	for _, word := range strings.FieldsFunc(strings.ToLower(inner), func(r rune) bool { return strings.ContainsRune(" /,-", r) }) {
+		switch {
+		case genreHeads[word]:
+			head = true
+		case !genreWords[word]:
+			return false
+		}
+	}
+	return head
+}
+
 // noiseWords are marketing or container words that are debris in a bracket but record nothing.
 var noiseWords = map[string]bool{"hires": true, "mqa": true, "iso": true}
 
@@ -186,6 +221,10 @@ func parseTitle(title, knownArtist string) Result {
 	core := extractBrackets(simple, group, claims)
 	core = dashRunRe.ReplaceAllString(core, "-")
 	core = strings.TrimSpace(strings.ReplaceAll(core, "_", " "))
+	// "Title [Deluxe Edition]-GRP": with the bracket gone the glued group is cut off from the name it was glued to.
+	if group != "" && len(core) > len(group)+2 && strings.EqualFold(core[len(core)-len(group)-2:], " -"+group) {
+		core = strings.TrimSpace(core[:len(core)-len(group)-2])
+	}
 
 	var artist string
 	var albumSegments []string
@@ -277,6 +316,9 @@ type claimSet struct {
 
 // extractBrackets removes every bracket group that classifies as noise (edition, credit, technical claim, the group itself) and leaves the rest, which may be title ("(Skit)").
 func extractBrackets(title, group string, claims *claimSet) string {
+	if at := bracketRe.FindStringIndex(title); at != nil && at[0] == 0 && genreHeading(title[1:at[1]-1]) {
+		title = title[at[1]:]
+	}
 	return bracketRe.ReplaceAllStringFunc(title, func(match string) string {
 		inner := match[1 : len(match)-1]
 		if group != "" && strings.EqualFold(strings.TrimSpace(inner), group) {
@@ -318,6 +360,10 @@ func isNoise(phrase string, claims *claimSet) bool {
 				}
 				if noiseWords[word] {
 					noise = true
+				}
+				if masteringWords[word] {
+					noise = true
+					edition = append(edition, word)
 				}
 			}
 		}
@@ -543,9 +589,25 @@ func normalizeHiResPair(s string) string {
 	})
 }
 
+// allFormats says every part of a "+"-joined word is a codec ("wav+mp3").
+func allFormats(parts []string) bool {
+	for _, part := range parts {
+		if losslessFormats[part] == "" && lossyFormats[part] == "" {
+			return false
+		}
+	}
+	return true
+}
+
 // claimField tries every vocabulary in turn against one already-lowercased word
 // and records the first match.
 func claimField(field string, claims *claimSet) bool {
+	if formats := strings.Split(field, "+"); len(formats) > 1 && allFormats(formats) {
+		for _, format := range formats {
+			claimField(format, claims)
+		}
+		return true
+	}
 	switch {
 	case field == "":
 		return true // an empty split artefact, not a real token

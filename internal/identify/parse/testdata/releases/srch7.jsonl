@@ -23,3 +23,15 @@
 {"input":"Invented Artist-Some Title-DE-CD-FLAC-2003-GRP","artist":"Invented Artist","album":"Some Title","year":2003,"format":"flac","lossless":true,"source":"cd","release_group":"GRP","min_confidence":0.8}
 {"input":"Invented Artist - Some Title [2019, CD, FLAC (tracks+.cue), lossless]","artist":"Invented Artist","album":"Some Title","year":2019,"format":"flac","lossless":true,"source":"cd","edition":"lossless","min_confidence":0.9}
 {"input":"Invented Artist - Some Title 192kbps RIP","artist":"Invented Artist","album":"Some Title","bitrate_kbps":192,"bitrate_mode":"cbr","unparsed":["RIP"],"min_confidence":0.9}
+{"input":"Invented Artist - Collected Works 1990_1995 FLAC","artist":"Invented Artist","album":"Collected Works","year":1990,"year_end":1995,"format":"flac","lossless":true,"min_confidence":0.9}
+{"input":"Invented Artist - Some Title [Deluxe Edition]-V3nom","artist":"Invented Artist","album":"Some Title","edition":"deluxe edition","release_group":"V3nom","min_confidence":0.9}
+{"input":"[Rock] Invented Artist - Some Title (2019) FLAC","artist":"Invented Artist","album":"Some Title","year":2019,"format":"flac","lossless":true,"min_confidence":0.9}
+{"input":"(Progressive Rock) Invented Artist - Some Title - 2019, FLAC","artist":"Invented Artist","album":"Some Title","year":2019,"format":"flac","lossless":true,"min_confidence":0.9}
+{"input":"(Hed) Invented Artist - Some Title (2019) FLAC","artist":"(Hed) Invented Artist","album":"Some Title","year":2019,"format":"flac","lossless":true,"min_confidence":0.9}
+{"input":"Invented Artist - Live Somewhere (12.03.1999) FLAC","artist":"Invented Artist","album":"Live Somewhere (12.03.1999)","format":"flac","lossless":true,"min_confidence":0.9}
+{"input":"Invented Artist - Some Title (MFSL UDCD 123) FLAC","artist":"Invented Artist","album":"Some Title","format":"flac","lossless":true,"edition":"mfsl udcd 123","min_confidence":0.9}
+{"input":"Invented Artist - Some Title [XRCD24] FLAC","artist":"Invented Artist","album":"Some Title","format":"flac","lossless":true,"edition":"xrcd24","min_confidence":0.9}
+{"input":"Invented Artist - Some Title (2019) wav+mp3","artist":"Invented Artist","album":"Some Title","year":2019,"format":"wav","lossless":true,"min_confidence":0.9}
+{"input":"Invented Artist - Some Title FLAC+MP3 2019","artist":"Invented Artist","album":"Some Title","year":2019,"format":"flac","lossless":true,"min_confidence":0.9}
+{"input":"Invented_Artist-Some_Title-2CD-WAV+MP3-2019-GRP","artist":"Invented Artist","album":"Some Title","year":2019,"format":"wav","lossless":true,"discs":2,"release_group":"GRP","min_confidence":0.9}
+{"input":"Invented Artist - One+One (2019) FLAC","artist":"Invented Artist","album":"One+One","year":2019,"format":"flac","lossless":true,"min_confidence":0.9}
