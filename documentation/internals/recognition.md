@@ -31,9 +31,10 @@ The result carries each signal's share (`model.SignalShare`) for the "why" of a 
   has and the other lacks is another work, a one-word title never passes on spelling alone, and a name that reads as
   another known work is refused.
 
-A film or series search runs it only when nothing it found is accepted (`judge.Pipeline.Fallback`, setting
-`search.fuzzy`): first over the releases already listed, then with up to three wider queries (`works.widerQueries`).
-A release it takes carries a `fuzzy-match` score component saying why, and ranks behind an exact one of its quality.
+A search runs it only when nothing it found is accepted (`judge.Pipeline.Fallback`, setting
+`search.fuzzy`): first over the releases already listed, then with up to three wider queries (`works.WiderQueries`).
+Films and series use `Fuzzy` (typos included); music, books, audiobooks and comics only `match.WrittenAs` (the same
+key, no typo), which needs no knowledge of the other works. Adult scenes have no second reading. A release it takes carries a `fuzzy-match` score component saying why, and ranks behind an exact one of its quality.
 
 ## Words and numbers that tell releases apart
 

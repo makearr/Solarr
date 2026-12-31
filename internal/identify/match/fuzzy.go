@@ -110,6 +110,18 @@ func FuzzyKey(title string) string {
 	return key
 }
 
+// WrittenAs says claimed is one of names written differently, with no letter read past: safe without knowing the
+// other works of a shelf.
+func WrittenAs(claimed string, names []string) (string, bool) {
+	key := FuzzyKey(claimed)
+	for _, name := range names {
+		if key != "" && FuzzyKey(name) == key {
+			return name, true
+		}
+	}
+	return "", false
+}
+
 // Fuzzy reads claimed as one of the wanted names; others are the names of other known works, and a claim that reads
 // as one of them is not taken. A number one side has and the other lacks is another work.
 func Fuzzy(claimed string, wanted, others []string) (FuzzyHit, bool) {

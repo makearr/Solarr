@@ -6,6 +6,7 @@ import "github.com/makearr/Solarr/internal/db/settings"
 func (Module) LibrarySettings() []settings.LibrarySettingDef {
 	defs := []settings.LibrarySettingDef{
 		settings.AudioChecksKey.Def(), settings.AudioGateTruncatedKey.Def(), settings.AudioGateSilenceKey.Def(), settings.AudioGateCorruptKey.Def(),
+		settings.FuzzySearchKey.Def(),
 	}
 	for index := range defs {
 		defs[index].MediaTypes = []string{string(MediaType)}

@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsecomic"
 	"github.com/makearr/Solarr/internal/identify/score"
@@ -190,6 +191,27 @@ func (comicSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Tim
 	if !w.names[titleKey(claim.Series)] && (claim.Year == 0 || !w.names[titleKey("The "+claim.Series)]) {
 		return works.Release{}, false
 	}
+	return w.read(claim, raw, conn)
+}
+
+// ReadFuzzy implements works.FuzzySpec: the series under a title written differently; its parts are read as ever.
+func (comicSpec) ReadFuzzy(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Time) (works.Release, string, bool) {
+	claim := parsecomic.Parse(raw.Title)
+	name, ok := match.WrittenAs(claim.Series, w.spellings())
+	if !ok {
+		return works.Release{}, "", false
+	}
+	release, ok := w.read(claim, raw, conn)
+	return release, "same words written differently: " + name, ok
+}
+
+// WiderNames implements works.FuzzySpec.
+func (comicSpec) WiderNames(w wanted) []string { return w.spellings() }
+
+func (w wanted) spellings() []string { return append([]string{w.title}, w.aliases...) }
+
+// read is what a release of the series holds of the wanted parts.
+func (w wanted) read(claim parsecomic.Claim, raw indexer.RawItem, conn judge.Conn) (works.Release, bool) {
 	held := heldNumbers(w, claim)
 	// A manga volume's year is its own edition's, not the series' first year.
 	if claim.Year > 0 && w.year > 0 && !w.manga && !w.datedIn(claim.Year, held) {

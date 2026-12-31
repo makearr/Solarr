@@ -54,9 +54,9 @@ const fuzzyDistance = 0.1
 // maxWiderQueries bounds what the second attempt asks each indexer, so their limits hold.
 const maxWiderQueries = 3
 
-// widerQueries asks for each name as written, without its subtitle and by its two longest words, leaving out what the
+// WiderQueries asks for each name as written, without its subtitle and by its two longest words, leaving out what the
 // first attempt asked already.
-func widerQueries(names []string, asked [][]judge.Query) []judge.Query {
+func WiderQueries(names []string, asked [][]judge.Query) []judge.Query {
 	done := map[string]bool{}
 	for _, tier := range asked {
 		for _, query := range tier {

@@ -25,6 +25,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/parse"
 	"github.com/makearr/Solarr/internal/identify/score"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
@@ -169,7 +170,11 @@ func (s Search) SearchItemWithTerms(
 	for index, terms := range tiers {
 		queries[index] = queriesFor(terms)
 	}
-	result, err := s.pipeline().Search(ctx, itemID, indexers, queries, measure.evaluate, at)
+	pipeline := s.pipeline()
+	if custom == nil && settings.GetLibrary(s.Settings.Snapshot(), item.CategoryID, settings.FuzzySearchKey) {
+		pipeline.Fallback = &judge.Fallback{Queries: works.WiderQueries(measure.writtenNames(), queries), Evaluate: measure.evaluateWritten}
+	}
+	result, err := pipeline.Search(ctx, itemID, indexers, queries, measure.evaluate, at)
 	if err != nil {
 		return result, fmt.Errorf("music: search item %d: %w", itemID, err)
 	}
@@ -209,6 +214,8 @@ type yardstick struct {
 	incumbentFile score.FileFacts
 	waiting       *judge.Waiting
 	now           time.Time
+	// written says releases are read by the second comparison.
+	written bool
 	// cutoffMet rejects every release, as Lidarr's "existing files meet cutoff": the album wants nothing.
 	cutoffMet bool
 	// delay is the library's delay profile: the other protocol's releases wait (D16); zero is none.
@@ -320,7 +327,37 @@ func (s Search) incumbentFor(ctx context.Context, workID int64, j yardstick) (*m
 }
 
 func (j yardstick) evaluate(raws []indexer.RawItem, conn IndexerConn) []judge.Find {
-	finds := j.judged(raws, conn)
+	return j.weighed(j.judged(raws, conn))
+}
+
+// writtenNames are what the second attempt asks for: the artist with each of the album's titles.
+func (j yardstick) writtenNames() []string {
+	var names []string
+	for _, title := range append([]string{j.albumTarget.Title}, j.albumTarget.AlternateTitles...) {
+		names = append(names, j.wantedArtist+" "+title)
+	}
+	return names
+}
+
+// evaluateWritten is evaluate for releases the first reading did not take and that write the album's title differently.
+func (j yardstick) evaluateWritten(raws []indexer.RawItem, conn IndexerConn) []judge.Find {
+	var left []indexer.RawItem
+	for _, raw := range raws {
+		if len(j.judged([]indexer.RawItem{raw}, conn)) == 0 {
+			left = append(left, raw)
+		}
+	}
+	reading := j
+	reading.written = true
+	finds := reading.judged(left, conn)
+	for index := range finds {
+		finds[index].Decision.Components = append(finds[index].Decision.Components,
+			model.ScoreComponent{Rule: "fuzzy-match", Label: "Found by the fuzzy search: same words written differently"})
+	}
+	return j.weighed(finds)
+}
+
+func (j yardstick) weighed(finds []judge.Find) []judge.Find {
 	// After the upgrade check: a preferred word ranks releases, and no owned file could match it.
 	for index := range finds {
 		find := &finds[index]
@@ -332,7 +369,7 @@ func (j yardstick) evaluate(raws []indexer.RawItem, conn IndexerConn) []judge.Fi
 }
 
 func (j yardstick) judged(raws []indexer.RawItem, conn IndexerConn) []judge.Find {
-	finds := evaluateRawItems(raws, conn, j.target, j.albumTarget, j.wantedArtist, j.artistAliases, j.rules, j.languagePolicy, j.preferPropers)
+	finds := readRawItems(j.written, raws, conn, j.target, j.albumTarget, j.wantedArtist, j.artistAliases, j.rules, j.languagePolicy, j.preferPropers)
 	j.delay.Apply(finds)
 	if j.cutoffMet {
 		for index := range finds {
@@ -422,10 +459,10 @@ func (s Search) BlocklistRelease(ctx context.Context, itemID, decisionID int64, 
 	return ErrDecisionNotFound
 }
 
-// evaluateRawItems parses, matches and scores one indexer's results, keeping only those under maxCandidateMatchDistance; a release that is plainly not this album is noise and never persisted.
-func evaluateRawItems(
-	raws []indexer.RawItem, conn IndexerConn, target, albumTarget match.Candidate, wantedArtist string, artistAliases []string,
-	rules []judge.RankedProfile, languagePolicy *score.LanguagePolicy, preferPropers bool,
+// readRawItems keeps one indexer's releases that are the album; written takes its title only as written differently.
+func readRawItems(
+	written bool, raws []indexer.RawItem, conn IndexerConn, target, albumTarget match.Candidate, wantedArtist string,
+	artistAliases []string, rules []judge.RankedProfile, languagePolicy *score.LanguagePolicy, preferPropers bool,
 ) []judge.Find {
 	var accepted []judge.Find
 	for _, raw := range raws {
@@ -461,10 +498,12 @@ func evaluateRawItems(
 			claimed.Title, claimed.Year = claimed.Title+" "+year, 0
 		}
 		distance := match.Compute(claimed, against, nil)
-		if distance.Total > maxCandidateMatchDistance || albumTitleSimilarity(claimed.Title, against) < minReleaseTitleSimilarity {
-			continue
-		}
-		if otherRecord(claimed.Title, against) {
+		if written {
+			if _, ok := match.WrittenAs(claimed.Title, append([]string{against.Title}, against.AlternateTitles...)); !ok {
+				continue
+			}
+			distance.Total = 0.1
+		} else if distance.Total > maxCandidateMatchDistance || albumTitleSimilarity(claimed.Title, against) < minReleaseTitleSimilarity || otherRecord(claimed.Title, against) {
 			continue
 		}
 		// A single or EP named like the wanted album plus words ("We Go Happy" for "We Go") is another record.

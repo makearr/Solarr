@@ -112,7 +112,7 @@ func (s Search[W]) SearchPart(ctx context.Context, itemID int64, part int, conns
 	if fuzzy, ok := s.Spec.(FuzzySpec[W]); ok && settings.GetLibrary(s.Settings.Snapshot(), item.CategoryID, settings.FuzzySearchKey) {
 		queries := s.Spec.Queries(wanted)
 		pipeline.Fallback = &judge.Fallback{
-			Queries: widerQueries(fuzzy.WiderNames(wanted), queries),
+			Queries: WiderQueries(fuzzy.WiderNames(wanted), queries),
 			Evaluate: func(raws []indexer.RawItem, conn judge.Conn) []judge.Find {
 				return measure.judged(raws, conn, func(raw indexer.RawItem) (Release, string, bool) {
 					if _, taken := s.Spec.Read(wanted, raw, conn, measure.now); taken {

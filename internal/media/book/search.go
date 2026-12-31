@@ -4,6 +4,7 @@ import (
 	"context"
 	"path"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/acquiring/indexer"
@@ -11,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
 	"github.com/makearr/Solarr/internal/identify/score"
 	"github.com/makearr/Solarr/internal/media/works"
@@ -131,6 +133,28 @@ func (b bookSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Ti
 		return works.Release{}, false
 	}
 	return works.Release{Facts: ReleaseFacts(b.search.Format, info, raw, conn.Impl), ReleaseGroup: info.ReleaseGroup, Revised: info.Version > 1}, true
+}
+
+// ReadFuzzy implements works.FuzzySpec: the book under a title written differently, still by one of its authors.
+func (b bookSpec) ReadFuzzy(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Time) (works.Release, string, bool) {
+	info, _ := parsebook.Parse(raw.Title)
+	name, ok := match.WrittenAs(info.Title, w.spellings())
+	if !ok || !b.search.Format.Claims(info) || !w.byItsAuthor(raw.Title) {
+		return works.Release{}, "", false
+	}
+	release := works.Release{Facts: ReleaseFacts(b.search.Format, info, raw, conn.Impl), ReleaseGroup: info.ReleaseGroup, Revised: info.Version > 1}
+	return release, "same words written differently: " + name, true
+}
+
+// WiderNames implements works.FuzzySpec.
+func (bookSpec) WiderNames(w wanted) []string { return w.spellings() }
+
+func (w wanted) spellings() []string { return append([]string{w.title}, w.aliases...) }
+
+// byItsAuthor says the name names an author, where the book has one.
+func (w wanted) byItsAuthor(name string) bool {
+	words := " " + parsebook.CleanTitle(strings.NewReplacer(".", " ", "_", " ").Replace(name)) + " "
+	return len(w.authors) == 0 || slices.ContainsFunc(w.authors, func(author string) bool { return parsebook.NamesAuthor(words, author) })
 }
 
 func (w wanted) isTheBook(name string) bool {
