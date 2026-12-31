@@ -2,23 +2,23 @@
 
 -- name: InsertLearnedRule :one
 INSERT INTO learned_rule (category_id, kind, key, shown, refuses, provider, external_id, work_id, title, over_provider,
-                          origin, state, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                          origin, state, created_at, part_group, part)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: LearnedRulesByKey :many
 SELECT id, category_id, kind, key, shown, refuses, provider, external_id, work_id, title, over_provider, origin, state,
-       created_at, applied_count, applied_at
+       created_at, applied_count, applied_at, part_group, part
 FROM learned_rule WHERE key IN (sqlc.slice('keys')) ORDER BY id;
 
 -- name: ActiveProviderRules :many
 SELECT id, category_id, kind, key, shown, refuses, provider, external_id, work_id, title, over_provider, origin, state,
-       created_at, applied_count, applied_at
+       created_at, applied_count, applied_at, part_group, part
 FROM learned_rule WHERE kind = 'provider' AND state = 'active' ORDER BY id;
 
 -- name: ListLearnedRules :many
 SELECT id, category_id, kind, key, shown, refuses, provider, external_id, work_id, title, over_provider, origin, state,
-       created_at, applied_count, applied_at
+       created_at, applied_count, applied_at, part_group, part
 FROM learned_rule
 WHERE id < sqlc.arg('before')
   AND (CAST(sqlc.arg('state') AS TEXT) = '' OR state = CAST(sqlc.arg('state') AS TEXT))
@@ -28,7 +28,7 @@ ORDER BY id DESC LIMIT sqlc.arg('page');
 
 -- name: GetLearnedRule :one
 SELECT id, category_id, kind, key, shown, refuses, provider, external_id, work_id, title, over_provider, origin, state,
-       created_at, applied_count, applied_at
+       created_at, applied_count, applied_at, part_group, part
 FROM learned_rule WHERE id = ?;
 
 -- name: DeleteLearnedRule :execrows
@@ -42,6 +42,13 @@ UPDATE learned_rule SET applied_count = applied_count + 1, applied_at = sqlc.arg
 
 -- name: CountWorkParts :one
 SELECT CAST(COUNT(*) AS INTEGER) FROM (SELECT 1 FROM work_part WHERE work_id = ? LIMIT 2);
+
+-- The one credited first: the artist or author a correction's other name belongs to.
+-- name: LearnedMaker :one
+SELECT p.id, p.name FROM work w JOIN person p ON p.id = w.lead_person_id WHERE w.id = ?;
+
+-- name: DeleteCorrectionAlias :exec
+DELETE FROM person_alias WHERE person_id = ? AND alias = ? AND source = 'correction';
 
 -- name: LearnedWorkTitle :one
 SELECT canonical_title FROM work WHERE id = ?;

@@ -395,6 +395,7 @@ type Querier interface {
 	DeleteCollectionLinks(ctx context.Context, id int64) error
 	DeleteCollectionMemberOrigin(ctx context.Context, arg DeleteCollectionMemberOriginParams) error
 	DeleteCollectionMembers(ctx context.Context, collectionID int64) error
+	DeleteCorrectionAlias(ctx context.Context, arg DeleteCorrectionAliasParams) error
 	DeleteCrossoverExcluded(ctx context.Context, arg DeleteCrossoverExcludedParams) error
 	DeleteCrossoverFamilyChecks(ctx context.Context) error
 	DeleteCrossoverMissingParts(ctx context.Context, collectionID int64) error
@@ -831,6 +832,8 @@ type Querier interface {
 	// The largest release of the item that failed since the cutoff; an automatic retry may not jump far above it.
 	LargestFailedBytesForItem(ctx context.Context, arg LargestFailedBytesForItemParams) (int64, error)
 	LearnedFolderPaths(ctx context.Context, arg LearnedFolderPathsParams) ([]LearnedFolderPathsRow, error)
+	// The one credited first: the artist or author a correction's other name belongs to.
+	LearnedMaker(ctx context.Context, id int64) (LearnedMakerRow, error)
 	LearnedRulesByKey(ctx context.Context, keys []string) ([]LearnedRule, error)
 	LearnedWorkPaths(ctx context.Context, workID int64) ([]string, error)
 	LearnedWorkTitle(ctx context.Context, id int64) (string, error)

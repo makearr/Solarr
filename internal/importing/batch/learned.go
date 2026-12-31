@@ -108,7 +108,13 @@ func (r Recall) Matching(ctx context.Context, request MatchRequest, unit inspect
 		return nil
 	}
 	rules = slices.DeleteFunc(rules, func(rule learned.Rule) bool {
-		return rule.Kind != learned.KindProvider && !names[rule.Kind][rule.Key]
+		if rule.Kind != learned.KindProvider {
+			return !names[rule.Kind][rule.Key]
+		}
+		// A preference learned from one naming convention says nothing of names of another.
+		return rule.Shown != "" && rule.Shown != rule.Key && !slices.ContainsFunc(keys, func(key string) bool {
+			return learned.Convention(key) == rule.Shown
+		})
 	})
 	return rules
 }
@@ -137,6 +143,27 @@ func (r Recall) RefusesFile(ctx context.Context, request MatchRequest, relPath s
 	}
 	r.Count(ctx, rules[index].ID)
 	return true
+}
+
+// Numbered is how a person placed a file of this numbering key in the series, nil when they never did.
+func (r Recall) Numbered(ctx context.Context, categoryID int64, key string, workID int64) *learned.Rule {
+	if r.Rules == nil || key == "" || workID <= 0 {
+		return nil
+	}
+	rules, err := r.Rules.Lookup(ctx, categoryID, []string{key})
+	if err != nil {
+		if r.Logger != nil {
+			r.Logger.Warn("learned rules unreadable", slog.Any("error", err))
+		}
+		return nil
+	}
+	index := slices.IndexFunc(rules, func(rule learned.Rule) bool {
+		return rule.Kind == learned.KindNumbering && rule.Key == key && rule.WorkID == workID
+	})
+	if index < 0 {
+		return nil
+	}
+	return &rules[index]
 }
 
 // Said is the rule that says what a unit of these rules is, for a type that places file by file.
@@ -216,7 +243,7 @@ func strongest(rules []learned.Rule, candidates []model.Identification) (learned
 	var best learned.Rule
 	found := false
 	for _, rule := range rules {
-		if rule.Refuses || rule.Kind == learned.KindProvider || rule.Kind == learned.KindPattern && outweighed(rule, candidates) {
+		if rule.Refuses || rule.Kind != learned.KindName && rule.Kind != learned.KindPattern || rule.Kind == learned.KindPattern && outweighed(rule, candidates) {
 			continue
 		}
 		if !found || rank(rule) > rank(best) || rank(rule) == rank(best) && rule.ID > best.ID {

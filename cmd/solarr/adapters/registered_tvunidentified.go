@@ -9,6 +9,7 @@ import (
 	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/learned"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/tv"
 )
@@ -19,6 +20,8 @@ type UnidentifiedTV struct {
 	Unidentified library.Unidentified
 	// Exclusions lifts a series' exclusion when a person picks it by hand.
 	Exclusions workcatalog.WorkExclusions
+	// Numbering keeps how a release group numbers a series; nil keeps nothing.
+	Numbering func(ctx context.Context, rule learned.Rule)
 }
 
 // PlaceFile places one queued file in the series, season and episodes named, and with wholeFolder every other queued
@@ -52,6 +55,12 @@ func (a UnidentifiedTV) PlaceFile(
 	workID, err := a.Identifier.Resolve(ctx, categoryID, entry, ids, season, episodes)
 	if err != nil {
 		return 0, 0, translateTVResolveError(err)
+	}
+	if len(episodes) > 0 && a.Numbering != nil {
+		if rule, ok := tv.NumberingRule(entry.RelPath, season, episodes[0], a.Identifier.Clock.Now()); ok {
+			rule.CategoryID, rule.WorkID = &categoryID, workID
+			a.Numbering(ctx, rule)
+		}
 	}
 	resolved := int64(1)
 	if wholeFolder {

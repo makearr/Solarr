@@ -53,7 +53,9 @@ sending a release picked in a manual search) is kept in `learned_rule` with its 
 |---|---|---|
 | `name` | the folded file, folder or release name | that very name |
 | `pattern` | the name up to its quality words, or, for a work made of numbered parts, up to its episode, issue or volume number; a date in the name makes no pattern | the next release named alike |
-| `provider` | a metadata source | orders readings in a library, only after a person confirms the suggestion |
+| `provider` | a metadata source | orders readings of one kind of name (dated, numbered, by title) in a library, only after a person confirms the suggestion |
+| `numbering` | a series and release group | a file placed on another episode than its name says: the group's other files of that season, or absolute numbers, move by as much, when the episode exists |
+| `alias` | the artist or author a corrected "Maker - Title" name gave | suggested only; confirmed, it is kept as another name of the person, and undoing removes it |
 
 Each matcher asks the rules of its library about every unit (`batch.Recall`). A rule that names a work is a
 statement: it places the unit (a shared pattern does not override an id the files state, nor a candidate with a hard

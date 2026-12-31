@@ -13,7 +13,7 @@ import (
 
 const activeProviderRules = `-- name: ActiveProviderRules :many
 SELECT id, category_id, kind, key, shown, refuses, provider, external_id, work_id, title, over_provider, origin, state,
-       created_at, applied_count, applied_at
+       created_at, applied_count, applied_at, part_group, part
 FROM learned_rule WHERE kind = 'provider' AND state = 'active' ORDER BY id
 `
 
@@ -43,6 +43,8 @@ func (q *Queries) ActiveProviderRules(ctx context.Context) ([]LearnedRule, error
 			&i.CreatedAt,
 			&i.AppliedCount,
 			&i.AppliedAt,
+			&i.PartGroup,
+			&i.Part,
 		); err != nil {
 			return nil, err
 		}
@@ -138,6 +140,20 @@ func (q *Queries) CountWorkParts(ctx context.Context, workID int64) (int64, erro
 	return column_1, err
 }
 
+const deleteCorrectionAlias = `-- name: DeleteCorrectionAlias :exec
+DELETE FROM person_alias WHERE person_id = ? AND alias = ? AND source = 'correction'
+`
+
+type DeleteCorrectionAliasParams struct {
+	PersonID int64
+	Alias    string
+}
+
+func (q *Queries) DeleteCorrectionAlias(ctx context.Context, arg DeleteCorrectionAliasParams) error {
+	_, err := q.db.ExecContext(ctx, deleteCorrectionAlias, arg.PersonID, arg.Alias)
+	return err
+}
+
 const deleteLearnedRule = `-- name: DeleteLearnedRule :execrows
 DELETE FROM learned_rule WHERE id = ?
 `
@@ -152,7 +168,7 @@ func (q *Queries) DeleteLearnedRule(ctx context.Context, id int64) (int64, error
 
 const getLearnedRule = `-- name: GetLearnedRule :one
 SELECT id, category_id, kind, key, shown, refuses, provider, external_id, work_id, title, over_provider, origin, state,
-       created_at, applied_count, applied_at
+       created_at, applied_count, applied_at, part_group, part
 FROM learned_rule WHERE id = ?
 `
 
@@ -176,6 +192,8 @@ func (q *Queries) GetLearnedRule(ctx context.Context, id int64) (LearnedRule, er
 		&i.CreatedAt,
 		&i.AppliedCount,
 		&i.AppliedAt,
+		&i.PartGroup,
+		&i.Part,
 	)
 	return i, err
 }
@@ -183,8 +201,8 @@ func (q *Queries) GetLearnedRule(ctx context.Context, id int64) (LearnedRule, er
 const insertLearnedRule = `-- name: InsertLearnedRule :one
 
 INSERT INTO learned_rule (category_id, kind, key, shown, refuses, provider, external_id, work_id, title, over_provider,
-                          origin, state, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                          origin, state, created_at, part_group, part)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -202,6 +220,8 @@ type InsertLearnedRuleParams struct {
 	Origin       string
 	State        string
 	CreatedAt    int64
+	PartGroup    int64
+	Part         int64
 }
 
 // What corrections taught (internal/identify/learned).
@@ -220,6 +240,8 @@ func (q *Queries) InsertLearnedRule(ctx context.Context, arg InsertLearnedRulePa
 		arg.Origin,
 		arg.State,
 		arg.CreatedAt,
+		arg.PartGroup,
+		arg.Part,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -267,9 +289,26 @@ func (q *Queries) LearnedFolderPaths(ctx context.Context, arg LearnedFolderPaths
 	return items, nil
 }
 
+const learnedMaker = `-- name: LearnedMaker :one
+SELECT p.id, p.name FROM work w JOIN person p ON p.id = w.lead_person_id WHERE w.id = ?
+`
+
+type LearnedMakerRow struct {
+	ID   int64
+	Name string
+}
+
+// The one credited first: the artist or author a correction's other name belongs to.
+func (q *Queries) LearnedMaker(ctx context.Context, id int64) (LearnedMakerRow, error) {
+	row := q.db.QueryRowContext(ctx, learnedMaker, id)
+	var i LearnedMakerRow
+	err := row.Scan(&i.ID, &i.Name)
+	return i, err
+}
+
 const learnedRulesByKey = `-- name: LearnedRulesByKey :many
 SELECT id, category_id, kind, key, shown, refuses, provider, external_id, work_id, title, over_provider, origin, state,
-       created_at, applied_count, applied_at
+       created_at, applied_count, applied_at, part_group, part
 FROM learned_rule WHERE key IN (/*SLICE:keys*/?) ORDER BY id
 `
 
@@ -309,6 +348,8 @@ func (q *Queries) LearnedRulesByKey(ctx context.Context, keys []string) ([]Learn
 			&i.CreatedAt,
 			&i.AppliedCount,
 			&i.AppliedAt,
+			&i.PartGroup,
+			&i.Part,
 		); err != nil {
 			return nil, err
 		}
@@ -365,7 +406,7 @@ func (q *Queries) LearnedWorkTitle(ctx context.Context, id int64) (string, error
 
 const listLearnedRules = `-- name: ListLearnedRules :many
 SELECT id, category_id, kind, key, shown, refuses, provider, external_id, work_id, title, over_provider, origin, state,
-       created_at, applied_count, applied_at
+       created_at, applied_count, applied_at, part_group, part
 FROM learned_rule
 WHERE id < ?1
   AND (CAST(?2 AS TEXT) = '' OR state = CAST(?2 AS TEXT))
@@ -414,6 +455,8 @@ func (q *Queries) ListLearnedRules(ctx context.Context, arg ListLearnedRulesPara
 			&i.CreatedAt,
 			&i.AppliedCount,
 			&i.AppliedAt,
+			&i.PartGroup,
+			&i.Part,
 		); err != nil {
 			return nil, err
 		}

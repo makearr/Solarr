@@ -311,6 +311,7 @@ func (p *process) unidentifiedTV() adapters.UnidentifiedTV {
 			Categories: settingsview.Categories{Cache: p.cache}, Enrich: p.enrichAfterAdd("tv"),
 		},
 		Unidentified: queue, Exclusions: workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
+		Numbering: p.teachNumbering(),
 	}
 }
 

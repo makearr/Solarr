@@ -19666,12 +19666,15 @@ components:
       properties:
         id: { type: integer, format: int64 }
         category_id: { type: integer, format: int64, description: The library it holds in; absent means every library. }
-        kind: { type: string, enum: [name, pattern, provider] }
+        kind: { type: string, enum: [name, pattern, provider, numbering, alias] }
         name: { type: string, description: The name as it was read, or the source a preference is for. }
         key: { type: string, description: What a later name is compared by. }
         refuses: { type: boolean, description: The name is not the title rather than that it is. }
         title: { type: string }
         work_id: { type: integer, format: int64 }
+        convention: { type: string, enum: [dated, numbered, titled], description: The kind of names a preference holds for. }
+        part_group: { type: integer, description: The season a numbering rule placed the named file in. }
+        part: { type: integer, description: The episode a numbering rule placed the named file on. }
         origin: { type: string, enum: [review, import, rematch, unmatch, search, suggestion] }
         state: { type: string, enum: [active, suggested, refused] }
         created_at: { type: string, format: date-time }

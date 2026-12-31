@@ -2287,17 +2287,44 @@ func (e KnownForLane) Valid() bool {
 	}
 }
 
+// Defines values for LearnedRuleConvention.
+const (
+	LearnedRuleConventionDated    LearnedRuleConvention = "dated"
+	LearnedRuleConventionNumbered LearnedRuleConvention = "numbered"
+	LearnedRuleConventionTitled   LearnedRuleConvention = "titled"
+)
+
+// Valid indicates whether the value is a known member of the LearnedRuleConvention enum.
+func (e LearnedRuleConvention) Valid() bool {
+	switch e {
+	case LearnedRuleConventionDated:
+		return true
+	case LearnedRuleConventionNumbered:
+		return true
+	case LearnedRuleConventionTitled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LearnedRuleKind.
 const (
-	LearnedRuleKindName     LearnedRuleKind = "name"
-	LearnedRuleKindPattern  LearnedRuleKind = "pattern"
-	LearnedRuleKindProvider LearnedRuleKind = "provider"
+	LearnedRuleKindAlias     LearnedRuleKind = "alias"
+	LearnedRuleKindName      LearnedRuleKind = "name"
+	LearnedRuleKindNumbering LearnedRuleKind = "numbering"
+	LearnedRuleKindPattern   LearnedRuleKind = "pattern"
+	LearnedRuleKindProvider  LearnedRuleKind = "provider"
 )
 
 // Valid indicates whether the value is a known member of the LearnedRuleKind enum.
 func (e LearnedRuleKind) Valid() bool {
 	switch e {
+	case LearnedRuleKindAlias:
+		return true
 	case LearnedRuleKindName:
+		return true
+	case LearnedRuleKindNumbering:
 		return true
 	case LearnedRuleKindPattern:
 		return true
@@ -10714,7 +10741,7 @@ type IdentificationEvidence struct {
 	Kind   string `json:"kind"`
 }
 
-// IdentificationPass One pass of a run. pass is embedded_tags, media_server, album_match, text_search, fingerprint, track_match, folder_siblings or clear_lead (placed as the candidate clearly ahead; its evidence holds both fits). outcome is identified, none or failed; embedded_tags also answers retired, an album ID MusicBrainz no longer knows; album_match answers no_candidate, insufficient_evidence, ambiguous or contradictory instead, and unplaced for a file the identified album has no track for; folder_siblings answers joined, siblings_disagree or no_identified_sibling.
+// IdentificationPass One pass of a run. pass is embedded_tags, media_server, album_match, text_search, fingerprint, track_match, folder_siblings, learned (a person's earlier correction) or clear_lead (placed as the candidate clearly ahead; its evidence holds both fits). outcome is identified, none or failed; embedded_tags also answers retired, an album ID MusicBrainz no longer knows; album_match answers no_candidate, insufficient_evidence, ambiguous or contradictory instead, and unplaced for a file the identified album has no track for; folder_siblings answers joined, siblings_disagree or no_identified_sibling.
 type IdentificationPass struct {
 	Candidates []IdentificationCandidate `json:"candidates"`
 	Outcome    string                    `json:"outcome"`
@@ -11645,9 +11672,12 @@ type LearnedRule struct {
 	AppliedAt *time.Time `json:"applied_at,omitempty"`
 
 	// CategoryId The library it holds in; absent means every library.
-	CategoryId *int64    `json:"category_id,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
-	Id         int64     `json:"id"`
+	CategoryId *int64 `json:"category_id,omitempty"`
+
+	// Convention The kind of names a preference holds for.
+	Convention *LearnedRuleConvention `json:"convention,omitempty"`
+	CreatedAt  time.Time              `json:"created_at"`
+	Id         int64                  `json:"id"`
 
 	// Key What a later name is compared by.
 	Key  *string         `json:"key,omitempty"`
@@ -11657,12 +11687,21 @@ type LearnedRule struct {
 	Name   string            `json:"name"`
 	Origin LearnedRuleOrigin `json:"origin"`
 
+	// Part The episode a numbering rule placed the named file on.
+	Part *int `json:"part,omitempty"`
+
+	// PartGroup The season a numbering rule placed the named file in.
+	PartGroup *int `json:"part_group,omitempty"`
+
 	// Refuses The name is not the title rather than that it is.
 	Refuses bool             `json:"refuses"`
 	State   LearnedRuleState `json:"state"`
 	Title   string           `json:"title"`
 	WorkId  *int64           `json:"work_id,omitempty"`
 }
+
+// LearnedRuleConvention The kind of names a preference holds for.
+type LearnedRuleConvention string
 
 // LearnedRuleKind defines model for LearnedRule.Kind.
 type LearnedRuleKind string

@@ -23,8 +23,14 @@ const ROW_HEIGHT = 96;
 export type LearnedSearch = { state?: State; library?: number; q?: string };
 
 /** What a rule says, as a message key: a name that is or is not a title, or a preferred source. */
-export function ruleSentence(rule: Pick<Rule, "kind" | "refuses">): MessageKey {
-  if (rule.kind === "provider") return "learned.says.provider";
+export function ruleSentence(rule: Pick<Rule, "kind" | "refuses" | "convention">): MessageKey {
+  if (rule.kind === "numbering") return "learned.says.numbering";
+  if (rule.kind === "alias") return "learned.says.alias";
+  if (rule.kind === "provider") {
+    if (rule.convention === "dated") return "learned.says.providerDated";
+    if (rule.convention === "numbered") return "learned.says.providerNumbered";
+    return rule.convention === "titled" ? "learned.says.providerTitled" : "learned.says.provider";
+  }
   if (rule.kind === "pattern") return rule.refuses ? "learned.says.patternNot" : "learned.says.pattern";
   return rule.refuses ? "learned.says.nameNot" : "learned.says.name";
 }
@@ -108,7 +114,7 @@ export function Learned() {
                 <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border-subtle bg-surface p-3">
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-sm">
-                      {t(ruleSentence(rule), { name: rule.kind === "pattern" ? rule.key ?? rule.name : rule.name, title: rule.title })}
+                      {t(ruleSentence(rule), { name: rule.kind === "pattern" ? rule.key ?? rule.name : rule.name, title: rule.title, season: rule.part_group ?? 0, episode: rule.part ?? 0 })}
                     </p>
                     <p className="text-xs text-ink-muted">
                       {[

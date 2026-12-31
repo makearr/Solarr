@@ -173,6 +173,7 @@ func (p *process) tvImporter() tv.Importer {
 		Series: service.Series, Reader: library.NewSeriesReader(p.library), Identity: library.NewIdentity(p.library),
 		Desired: library.NewDesired(p.library), Acquisitions: library.NewAcquisitions(p.library),
 		Resolver:   p.tvResolver(),
+		Recall:     p.recall(),
 		Categories: categories, BlockedContent: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 		Exclusions:     workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		TransferLadder: p.transferLadder, RenameOnImport: p.renameOnImport, GroupID: lookupGroupID, BelowCutoff: p.belowCutoff, RefuseWorse: p.refuseWorseEpisode,

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -136,6 +137,9 @@ func (l Learned) Teach(ctx context.Context, at time.Time, correction Teaching) e
 				}
 			}
 		}
+		if err := suggestAlias(ctx, queries, at, correction); err != nil {
+			return err
+		}
 		return suggestProvider(ctx, queries, at, correction)
 	})
 }
@@ -193,6 +197,77 @@ func teach(ctx context.Context, queries *librarydb.Queries, at time.Time, c Teac
 	return err
 }
 
+// suggestAlias asks whether the artist or author a corrected name gave is another name of the work's own.
+func suggestAlias(ctx context.Context, queries *librarydb.Queries, at time.Time, c Teaching) error {
+	if c.Refuses || c.WorkID == 0 {
+		return nil
+	}
+	maker, err := queries.LearnedMaker(ctx, c.WorkID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	known, err := queries.ListAliasesForPerson(ctx, maker.ID)
+	if err != nil {
+		return err
+	}
+	for _, name := range c.Names {
+		other := learned.MakerOf(name, c.Title)
+		key := learned.NameKey(other)
+		if key == "" || slices.ContainsFunc(append(known, maker.Name), func(n string) bool { return normalizedAlias(n) == normalizedAlias(other) }) {
+			continue
+		}
+		rows, err := queries.LearnedRulesByKey(ctx, []string{key})
+		if err != nil {
+			return err
+		}
+		if slices.ContainsFunc(rows, func(row librarydb.LearnedRule) bool { return learned.Kind(row.Kind) == learned.KindAlias }) {
+			continue
+		}
+		_, err = queries.InsertLearnedRule(ctx, librarydb.InsertLearnedRuleParams{
+			CategoryID: nullableID(c.CategoryID), Kind: string(learned.KindAlias), Key: key, Shown: other, WorkID: nullableID(c.WorkID),
+			Title: maker.Name, Origin: string(learned.OriginSuggestion), State: string(learned.StateSuggested), CreatedAt: at.Unix(),
+		})
+		return err
+	}
+	return nil
+}
+
+// TeachNumbering keeps where a person placed a file whose own numbers say otherwise; a group's newest word wins.
+func (l Learned) TeachNumbering(ctx context.Context, at time.Time, rule learned.Rule) error {
+	return l.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		rows, err := queries.LearnedRulesByKey(ctx, []string{rule.Key})
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			old := learnedRule(row)
+			if old.Kind == learned.KindNumbering && old.WorkID == rule.WorkID && old.CategoryID != nil && rule.CategoryID != nil && *old.CategoryID == *rule.CategoryID {
+				if _, err := queries.DeleteLearnedRule(ctx, old.ID); err != nil {
+					return err
+				}
+			}
+		}
+		var categoryID int64
+		if rule.CategoryID != nil {
+			categoryID = *rule.CategoryID
+		}
+		title, err := queries.LearnedWorkTitle(ctx, rule.WorkID)
+		if err != nil {
+			return err
+		}
+		_, err = queries.InsertLearnedRule(ctx, librarydb.InsertLearnedRuleParams{
+			CategoryID: nullableID(categoryID), Kind: string(learned.KindNumbering), Key: rule.Key, Shown: rule.Shown,
+			WorkID: nullableID(rule.WorkID), Title: title, Origin: string(learned.OriginReview), State: string(learned.StateActive),
+			CreatedAt: at.Unix(), PartGroup: int64(rule.PartGroup), Part: int64(rule.Part),
+		})
+		return err
+	})
+}
+
 // suggestProvider asks to prefer a source once enough corrections in a library chose it over another.
 func suggestProvider(ctx context.Context, queries *librarydb.Queries, at time.Time, c Teaching) error {
 	if c.Refuses || c.Provider == "" || c.Over == "" || c.Over == c.Provider {
@@ -202,24 +277,36 @@ func suggestProvider(ctx context.Context, queries *librarydb.Queries, at time.Ti
 	if err != nil {
 		return err
 	}
-	chosen := map[string]bool{}
+	// Three corrections of one naming convention say something of the source for such names, not for every name.
+	chosen := map[string]map[string]bool{}
+	held := map[string]bool{}
 	for _, row := range rows {
 		rule := learnedRule(row)
 		if rule.CategoryID == nil || *rule.CategoryID != c.CategoryID {
 			continue
 		}
 		if rule.Kind == learned.KindProvider && rule.Key == c.Provider {
-			return nil
+			held[rule.Shown] = true
 		}
 		if rule.Kind == learned.KindName && !rule.Refuses && rule.Provider == c.Provider && rule.Over != "" && rule.Over != c.Provider {
-			chosen[rule.Key] = true
+			convention := learned.Convention(rule.Key)
+			if chosen[convention] == nil {
+				chosen[convention] = map[string]bool{}
+			}
+			chosen[convention][rule.Key] = true
 		}
 	}
-	if len(chosen) < providerEvidence {
+	convention := ""
+	for _, one := range slices.Sorted(maps.Keys(chosen)) {
+		if len(chosen[one]) >= providerEvidence && !held[one] {
+			convention = one
+		}
+	}
+	if convention == "" {
 		return nil
 	}
 	_, err = queries.InsertLearnedRule(ctx, librarydb.InsertLearnedRuleParams{
-		CategoryID: nullableID(c.CategoryID), Kind: string(learned.KindProvider), Key: c.Provider, Shown: c.Provider, Provider: c.Provider,
+		CategoryID: nullableID(c.CategoryID), Kind: string(learned.KindProvider), Key: c.Provider, Shown: convention, Provider: c.Provider,
 		Origin: string(learned.OriginSuggestion), State: string(learned.StateSuggested), CreatedAt: at.Unix(),
 	})
 	return err
@@ -297,8 +384,38 @@ func (l Learned) Get(ctx context.Context, id int64) (learned.Rule, error) {
 // Forget undoes a rule: it applies no more.
 func (l Learned) Forget(ctx context.Context, id int64) error {
 	return l.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return oneRule(librarydb.New(tx).DeleteLearnedRule(ctx, id))
+		queries := librarydb.New(tx)
+		if err := unalias(ctx, queries, id); err != nil {
+			return err
+		}
+		return oneRule(queries.DeleteLearnedRule(ctx, id))
 	})
+}
+
+// aliasOf is the rule and the person an alias rule speaks of; ok is false for any other rule or a work with no maker.
+func aliasOf(ctx context.Context, queries *librarydb.Queries, id int64) (rule learned.Rule, personID int64, ok bool, err error) {
+	row, err := queries.GetLearnedRule(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return rule, 0, false, nil
+	}
+	if err != nil || learned.Kind(row.Kind) != learned.KindAlias {
+		return rule, 0, false, err
+	}
+	rule = learnedRule(row)
+	maker, err := queries.LearnedMaker(ctx, rule.WorkID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return rule, 0, false, nil
+	}
+	return rule, maker.ID, err == nil, err
+}
+
+// unalias takes back the other name a confirmed rule added.
+func unalias(ctx context.Context, queries *librarydb.Queries, id int64) error {
+	rule, personID, ok, err := aliasOf(ctx, queries, id)
+	if !ok {
+		return err
+	}
+	return queries.DeleteCorrectionAlias(ctx, librarydb.DeleteCorrectionAliasParams{PersonID: personID, Alias: rule.Shown})
 }
 
 // Answer confirms or refuses a suggested rule.
@@ -308,7 +425,17 @@ func (l Learned) Answer(ctx context.Context, id int64, confirm bool) error {
 		state = learned.StateActive
 	}
 	return l.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return oneRule(librarydb.New(tx).SetLearnedRuleState(ctx, librarydb.SetLearnedRuleStateParams{State: string(state), ID: id}))
+		queries := librarydb.New(tx)
+		if err := oneRule(queries.SetLearnedRuleState(ctx, librarydb.SetLearnedRuleStateParams{State: string(state), ID: id})); err != nil || !confirm {
+			return err
+		}
+		rule, personID, ok, err := aliasOf(ctx, queries, id)
+		if !ok {
+			return err
+		}
+		return queries.AddPersonAlias(ctx, librarydb.AddPersonAliasParams{
+			PersonID: personID, Alias: rule.Shown, Normalized: normalizedAlias(rule.Shown), Source: "correction",
+		})
 	})
 }
 
@@ -325,6 +452,7 @@ func learnedRule(row librarydb.LearnedRule) learned.Rule {
 		Refuses: row.Refuses != 0, Provider: row.Provider, ExternalID: row.ExternalID, Title: row.Title,
 		Over: row.OverProvider, Origin: learned.Origin(row.Origin), State: learned.State(row.State),
 		CreatedAt: row.CreatedAt, Applied: row.AppliedCount, AppliedAt: row.AppliedAt,
+		PartGroup: int(row.PartGroup), Part: int(row.Part),
 	}
 	rule.WorkID = row.WorkID.Int64
 	if row.CategoryID.Valid {

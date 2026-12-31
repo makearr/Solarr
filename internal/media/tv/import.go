@@ -55,7 +55,9 @@ type ImporterConfig struct {
 	Desired      library.Desired
 	Acquisitions AcquisitionSource
 	Resolver     Resolver
-	Categories   interface {
+	// Recall is how a person's placings number a release group.
+	Recall     batch.Recall
+	Categories interface {
 		Category(id int64) (settings.Category, bool)
 	}
 	BlockedContent BlockedContent
@@ -579,8 +581,12 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 			continue
 		}
 		keys, rivals := numbers.read(info, media.RelPath, 0)
+		if moved, taught := learnedNumbers(ctx, i.config.Recall, request.CategoryID, workID, info, detail.Episodes, now); taught {
+			keys, rivals = moved, nil
+		}
 		own, titled := titles.outranksNumber(media.RelPath, keys)
-		if titled {
+		// A person's own placing of this group's numbers outranks what a title says.
+		if _, taught := learnedNumbers(ctx, i.config.Recall, request.CategoryID, workID, info, detail.Episodes, now); titled && !taught {
 			keys, rivals = own, nil
 		}
 		if rivals != nil {

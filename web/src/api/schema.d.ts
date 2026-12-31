@@ -14807,7 +14807,7 @@ export interface components {
              */
             category_id?: number;
             /** @enum {string} */
-            kind: "name" | "pattern" | "provider";
+            kind: "name" | "pattern" | "provider" | "numbering" | "alias";
             /** @description The name as it was read */
             name: string;
             /** @description What a later name is compared by. */
@@ -14817,6 +14817,15 @@ export interface components {
             title: string;
             /** Format: int64 */
             work_id?: number;
+            /**
+             * @description The kind of names a preference holds for.
+             * @enum {string}
+             */
+            convention?: "dated" | "numbered" | "titled";
+            /** @description The season a numbering rule placed the named file in. */
+            part_group?: number;
+            /** @description The episode a numbering rule placed the named file on. */
+            part?: number;
             /** @enum {string} */
             origin: "review" | "import" | "rematch" | "unmatch" | "search" | "suggestion";
             /** @enum {string} */
@@ -16899,7 +16908,7 @@ export interface components {
             confidence: number;
             evidence: components["schemas"]["IdentificationEvidence"][];
         };
-        /** @description One pass of a run. pass is embedded_tags, media_server, album_match, text_search, fingerprint, track_match, folder_siblings or clear_lead (placed as the candidate clearly ahead; its evidence holds both fits). outcome is identified, none or failed; embedded_tags also answers retired, an album ID MusicBrainz no longer knows; album_match answers no_candidate, insufficient_evidence, ambiguous or contradictory instead, and unplaced for a file the identified album has no track for; folder_siblings answers joined, siblings_disagree or no_identified_sibling. */
+        /** @description One pass of a run. pass is embedded_tags, media_server, album_match, text_search, fingerprint, track_match, folder_siblings, learned (a person's earlier correction) or clear_lead (placed as the candidate clearly ahead; its evidence holds both fits). outcome is identified, none or failed; embedded_tags also answers retired, an album ID MusicBrainz no longer knows; album_match answers no_candidate, insufficient_evidence, ambiguous or contradictory instead, and unplaced for a file the identified album has no track for; folder_siblings answers joined, siblings_disagree or no_identified_sibling. */
         IdentificationPass: {
             pass: string;
             outcome: string;

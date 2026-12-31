@@ -154,7 +154,13 @@ func (m Matcher) matchFiles(ctx context.Context, resolver Resolver, request batc
 		probe := request.Scanned[file.RelPath].Probe
 		info, ok := parsetv.ParsePath(file.RelPath, now)
 		keys := partKeys(info)
+		moved, taught := []library.PartKey(nil), false
 		if series != 0 && ok {
+			moved, taught = learnedNumbers(ctx, m.Recall, request.CategoryID, series, info, look.series(ctx).Episodes, now)
+		}
+		if taught {
+			keys = moved
+		} else if series != 0 && ok {
 			read, rivals := numbers.read(info, file.RelPath, probe.Measured.Duration)
 			keys = look.byTitleOverNumber(ctx, file.RelPath, read)
 			if rivals != nil && slices.Equal(keys, read) {

@@ -94,6 +94,39 @@ func stem(words []string, key string) string {
 	return cut
 }
 
+// Convention is how a name key tells one release from another: by date, by number, or by title alone.
+func Convention(key string) string {
+	words := strings.Fields(key)
+	for i := 0; i+2 < len(words); i++ {
+		if yearWord.MatchString(words[i]) && twoDigits.MatchString(words[i+1]) && twoDigits.MatchString(words[i+2]) {
+			return "dated"
+		}
+	}
+	if slices.ContainsFunc(words, episodeWord.MatchString) {
+		return "numbered"
+	}
+	return "titled"
+}
+
+// MakerOf is the artist or author a "Maker - Title" name gives, empty unless what follows the dash is the work's title.
+func MakerOf(name, title string) string {
+	want := strings.Join(strings.Fields(titlekey.Fold(title, titlekey.Words)), " ")
+	if want == "" {
+		return ""
+	}
+	name = strings.ReplaceAll(name, "_", " ")
+	for index, r := range name {
+		if r != '-' {
+			continue
+		}
+		rest := strings.Join(strings.Fields(titlekey.Fold(name[index+1:], titlekey.Words)), " ") + " "
+		if maker := strings.Trim(name[:index], " -."); strings.HasPrefix(rest, want+" ") && NameKey(maker) != "" {
+			return maker
+		}
+	}
+	return ""
+}
+
 // UnitNames are the names a unit of files goes by: the file's own when it is alone, and the folder above it that is no
 // season or disc folder. dirs are the folders that are not the files' own, such as the download's.
 func UnitNames(relPaths []string, dirs ...string) []string {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path"
 	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
@@ -76,6 +77,16 @@ func learnedRuleView(rule learned.Rule) gen.LearnedRule {
 	}
 	if rule.Key != "" {
 		view.Key = &rule.Key
+	}
+	switch rule.Kind {
+	case learned.KindProvider:
+		view.Name = rule.Key
+		if rule.Shown != "" && rule.Shown != rule.Key {
+			convention := gen.LearnedRuleConvention(rule.Shown)
+			view.Convention = &convention
+		}
+	case learned.KindNumbering:
+		view.Name, view.PartGroup, view.Part = path.Base(rule.Shown), &rule.PartGroup, &rule.Part
 	}
 	if rule.WorkID != 0 {
 		view.WorkId = &rule.WorkID

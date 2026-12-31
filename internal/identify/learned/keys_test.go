@@ -71,3 +71,19 @@ func TestCorrectedNames(t *testing.T) {
 		}
 	}
 }
+
+func TestConventionAndMakerOf(t *testing.T) {
+	for key, want := range map[string]string{"studio 2024 03 05 scene": "dated", "show s01e02 1080p": "numbered", "film 1990 1080p": "titled"} {
+		if got := Convention(key); got != want {
+			t.Errorf("Convention(%q) = %q, want %q", key, got, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"Some Band - Quiet Orchard (2004)": "Some Band", "Some_Band-Quiet_Orchard-GRP": "Some Band", "Jay-Zed - Quiet Orchard": "Jay-Zed",
+		"Some Band - Other Record": "", "Quiet Orchard": "",
+	} {
+		if got := MakerOf(name, "Quiet Orchard"); got != want {
+			t.Errorf("MakerOf(%q) = %q, want %q", name, got, want)
+		}
+	}
+}

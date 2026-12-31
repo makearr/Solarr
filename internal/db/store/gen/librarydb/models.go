@@ -701,6 +701,8 @@ type LearnedRule struct {
 	CreatedAt    int64
 	AppliedCount int64
 	AppliedAt    int64
+	PartGroup    int64
+	Part         int64
 }
 
 type LibraryCheck struct {

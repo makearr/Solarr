@@ -11,6 +11,9 @@ const (
 	KindName     Kind = "name"
 	KindPattern  Kind = "pattern"
 	KindProvider Kind = "provider"
+	// KindNumbering is how one group numbers one series, and KindAlias another name of a work's artist or author.
+	KindNumbering Kind = "numbering"
+	KindAlias     Kind = "alias"
 )
 
 // Origin is where a person said it.
@@ -69,6 +72,8 @@ type Rule struct {
 	CreatedAt int64
 	Applied   int64
 	AppliedAt int64
+	// PartGroup and Part are where a person placed the file Shown names, for a numbering rule.
+	PartGroup, Part int
 }
 
 // Targets says whether the rule names this work, by provider id or by the library's own.

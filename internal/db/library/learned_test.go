@@ -228,3 +228,43 @@ func TestLearned_Teach_RefusalOfOneEpisode(t *testing.T) {
 		t.Fatalf("rules = %+v, %v", held, err)
 	}
 }
+
+// A corrected "Maker - Title" name suggests the maker's other name, which holds only while the rule does.
+func TestLearned_AliasSuggestion(t *testing.T) {
+	opened, _ := newLibrary(t)
+	ctx := context.Background()
+	for _, statement := range []string{
+		`INSERT INTO person (id, name, sort_name, added_at) VALUES (3, 'The Lantern Makers', 'l', 0)`,
+		`INSERT INTO work (id, media_type, canonical_title, sort_title, lead_person_id, added_at, updated_at) VALUES (9, 'music', 'Quiet Orchard', 'q', 3, 0, 0)`,
+	} {
+		if _, err := opened.WriteDB().ExecContext(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rules := library.NewLearned(opened)
+	err := rules.Teach(ctx, opened.Now(), library.Teaching{
+		CategoryID: 1, Names: []string{"Lantern.Mkrs-Quiet.Orchard-2004-GRP"}, WorkID: 9, Origin: learned.OriginReview,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, err := rules.List(ctx, learned.Filter{State: learned.StateSuggested}, 0, 10)
+	if err != nil || len(found) != 1 || found[0].Kind != learned.KindAlias || found[0].Shown != "Lantern.Mkrs" {
+		t.Fatalf("suggested = %+v, %v", found, err)
+	}
+	aliases := func() (count int) {
+		if err := opened.Read().QueryRowContext(ctx, `SELECT COUNT(*) FROM person_alias WHERE person_id = 3`).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+	if aliases() != 0 {
+		t.Fatal("a suggestion added the name")
+	}
+	if err := rules.Answer(ctx, found[0].ID, true); err != nil || aliases() != 1 {
+		t.Fatalf("confirmed: %d aliases, %v", aliases(), err)
+	}
+	if err := rules.Forget(ctx, found[0].ID); err != nil || aliases() != 0 {
+		t.Fatalf("undone: %d aliases, %v", aliases(), err)
+	}
+}

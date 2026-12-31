@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/learned"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/importjob"
@@ -294,6 +295,16 @@ func (p *process) mediaSweeps() workcatalog.MediaSweeps {
 	return workcatalog.MediaSweeps{
 		Registry: p.media, Cache: p.cache, Screener: p.adultImporter(), ScreenType: screenMediaType,
 		Hold: review.ScreenHold{FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Clock: clock.NewSystem()},
+	}
+}
+
+// teachNumbering keeps a numbering a person's placing taught; a failure costs the lesson, never the placing.
+func (p *process) teachNumbering() func(context.Context, learned.Rule) {
+	rules := library.NewLearned(p.library)
+	return func(ctx context.Context, rule learned.Rule) {
+		if err := rules.TeachNumbering(ctx, clock.NewSystem().Now(), rule); err != nil {
+			p.logger.Warn("numbering not learned", slog.Any("error", err))
+		}
 	}
 }
 
