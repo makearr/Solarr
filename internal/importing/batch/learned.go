@@ -55,6 +55,27 @@ func (r Recall) Apply(ctx context.Context, request MatchRequest, unit inspect.Un
 	if r.Rules == nil || found.WorkID < 0 || len(unit.Media) == 0 {
 		return found
 	}
+	rules := r.Matching(ctx, request, unit)
+	found, used := applyRules(rules, found)
+	// The names stage of an import asks before the files are read; only the answer that places counts.
+	if len(used) > 0 && !request.NamesOnly {
+		r.Count(ctx, used...)
+	}
+	return found
+}
+
+// Count notes that rules changed an answer.
+func (r Recall) Count(ctx context.Context, ids ...int64) {
+	if err := r.Rules.Applied(ctx, r.Clock.Now(), ids); err != nil && r.Logger != nil {
+		r.Logger.Warn("learned rules not counted", slog.Any("error", err))
+	}
+}
+
+// Matching is the active rules that bear on one unit's names.
+func (r Recall) Matching(ctx context.Context, request MatchRequest, unit inspect.Unit) []learned.Rule {
+	if r.Rules == nil || len(unit.Media) == 0 {
+		return nil
+	}
 	relPaths := make([]string, len(unit.Media))
 	for index, file := range unit.Media {
 		relPaths[index] = file.RelPath
@@ -84,19 +105,49 @@ func (r Recall) Apply(ctx context.Context, request MatchRequest, unit inspect.Un
 		if r.Logger != nil {
 			r.Logger.Warn("learned rules unreadable", slog.Any("error", err))
 		}
-		return found
+		return nil
 	}
 	rules = slices.DeleteFunc(rules, func(rule learned.Rule) bool {
 		return rule.Kind != learned.KindProvider && !names[rule.Kind][rule.Key]
 	})
-	found, used := applyRules(rules, found)
-	// The names stage of an import asks before the files are read; only the answer that places counts.
-	if len(used) > 0 && !request.NamesOnly {
-		if err := r.Rules.Applied(ctx, r.Clock.Now(), used); err != nil && r.Logger != nil {
-			r.Logger.Warn("learned rules not counted", slog.Any("error", err))
-		}
+	return rules
+}
+
+// RefusesFile says a person took exactly this file name off the work: a unit of many files is refused file by file.
+func (r Recall) RefusesFile(ctx context.Context, request MatchRequest, relPath string, workID int64) bool {
+	if r.Rules == nil || workID <= 0 {
+		return false
 	}
-	return found
+	key := learned.NameKey(path.Base(relPath))
+	if key == "" {
+		return false
+	}
+	rules, err := r.Rules.Lookup(ctx, request.CategoryID, []string{key})
+	if err != nil {
+		if r.Logger != nil {
+			r.Logger.Warn("learned rules unreadable", slog.Any("error", err))
+		}
+		return false
+	}
+	index := slices.IndexFunc(rules, func(rule learned.Rule) bool {
+		return rule.Refuses && rule.Kind == learned.KindName && rule.Key == key && rule.WorkID == workID
+	})
+	if index < 0 {
+		return false
+	}
+	r.Count(ctx, rules[index].ID)
+	return true
+}
+
+// Said is the rule that says what a unit of these rules is, for a type that places file by file.
+func Said(rules []learned.Rule) (learned.Rule, bool) { return strongest(rules, nil) }
+
+// SaidConfidence is what a correction is worth: the exact name more than a shared stem.
+func SaidConfidence(rule learned.Rule) float64 {
+	if rule.Kind == learned.KindName {
+		return learnedName
+	}
+	return learnedPattern
 }
 
 // applyRules is found under the rules that bear on it, and the ids of those that changed something.
@@ -224,10 +275,7 @@ func weigh(candidate model.Identification, signals ...match.Signal) model.Identi
 
 // placeAs is the unit as the work a rule names, its candidate first.
 func placeAs(rule learned.Rule, found UnitMatch) UnitMatch {
-	confidence := learnedPattern
-	if rule.Kind == learned.KindName {
-		confidence = learnedName
-	}
+	confidence := SaidConfidence(rule)
 	same := found.WorkID > 0 && found.WorkID == rule.WorkID ||
 		found.External != nil && rule.Targets(found.External.Provider, found.External.ExternalID, 0)
 	said := model.Identification{

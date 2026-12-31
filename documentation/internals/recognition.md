@@ -58,7 +58,12 @@ sending a release picked in a manual search) is kept in `learned_rule` with its 
 Each matcher asks the rules of its library about every unit (`batch.Recall`). A rule that names a work is a
 statement: it places the unit (a shared pattern does not override an id the files state, nor a candidate with a hard
 contradiction). A refusal (from Unmatch) caps that work's confidence through `match.Combine`. The newest word about a
-name replaces the earlier one. Nothing spreads by itself: the same correction in a second library, or three corrections
+name replaces the earlier one.
+
+A folder name is also kept behind its parent's (artist, then album). A library scan asks the same rules: series and
+comics over the unit, then file by file for refusals; music places a unit's files on the release group a rule names
+(an exact name before the files' own ids, a shared stem only where they state none). A refusal of a work made of parts
+is kept for the exact file name only. Nothing spreads by itself: the same correction in a second library, or three corrections
 away from one source, only *suggest* a wider rule.
 
 Settings > Learned lists the rules (`GET /learned-rules`), undoes one (`DELETE /learned-rules/{id}`) and confirms or

@@ -176,6 +176,10 @@ func (m Matcher) matchFiles(ctx context.Context, resolver Resolver, request batc
 			}
 		}
 		duration := probe.Measured.Duration
+		if m.Recall.RefusesFile(ctx, request, file.RelPath, series) {
+			match.Files[file.RelPath] = batch.FileMatch{Unplaced: true, Candidates: candidates}
+			continue
+		}
 		match.Files[file.RelPath] = batch.FileMatch{
 			Parts: keys, Unplaced: series == 0 || len(keys) == 0, Candidates: candidates, Ignored: duration > 0 && duration < sampleRuntime,
 		}

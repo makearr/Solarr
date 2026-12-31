@@ -293,8 +293,12 @@ func (a UnidentifiedResolver) TakeBackMatch(ctx context.Context, rootFolderID in
 				if !recursive {
 					paths = slices.DeleteFunc(slices.Clone(paths), func(p string) bool { return path.Dir(p) != directory })
 				}
+				alone := make([]string, len(paths))
+				for index, file := range paths {
+					alone[index] = path.Base(file)
+				}
 				a.teach(ctx, library.Teaching{
-					CategoryID: categoryID, Names: learned.CorrectedNames(paths), WorkID: workID, Refuses: true,
+					CategoryID: categoryID, Names: learned.CorrectedNames(paths), Alone: alone, WorkID: workID, Refuses: true,
 					Origin: learned.OriginUnmatch,
 				})
 			}

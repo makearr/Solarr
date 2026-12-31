@@ -8,6 +8,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/learned"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
@@ -97,6 +98,8 @@ type inPlaceRequest struct {
 	observed       []scan.Observed
 	mediaObjectIDs []int64
 	at             int64
+	// said is a person's earlier correction of these names, nil for none.
+	said *learned.Rule
 }
 
 // matchInPlace identifies a unit of the library's own files in passes: embedded MBIDs, the media server, whole-album
@@ -188,10 +191,18 @@ func (m Matcher) matchUnitsInPlace(ctx context.Context, request batch.MatchReque
 				Probe: scannedProbe(request, file.RelPath),
 			}
 		}
-		out := m.matchInPlace(ctx, inPlaceRequest{
+		rules := m.Recall.Matching(ctx, request, unit)
+		asked := inPlaceRequest{
 			categoryID: request.CategoryID, root: root, observed: observed, mediaObjectIDs: make([]int64, len(observed)),
-		})
-		matches[index] = out.unitMatch()
+		}
+		if said, ok := batch.Said(rules); ok && said.Provider == ProviderReleaseGroup && said.ExternalID != "" {
+			asked.said = &said
+		}
+		out := m.matchInPlace(ctx, asked)
+		if asked.said != nil && out.usedRule() {
+			m.Recall.Count(ctx, asked.said.ID)
+		}
+		matches[index] = withoutRefused(out.unitMatch(), rules)
 	}
 	return matches
 }
@@ -244,6 +255,24 @@ func (r *batchResult) unitMatch() batch.UnitMatch {
 	if sole, agreed := soleSiblingIdentity(r.links); agreed && sole.Provider == ProviderReleaseGroup && identified == len(r.observed) {
 		match.External = &model.ExternalID{Provider: sole.Provider, ExternalID: sole.ExternalID, Confidence: sole.Confidence}
 		match.Title, match.Confidence = sole.Work.CanonicalTitle, sole.Confidence
+	}
+	return match
+}
+
+// withoutRefused unlinks the files a person took off the release group they were placed on.
+func withoutRefused(match batch.UnitMatch, rules []learned.Rule) batch.UnitMatch {
+	refused := func(external model.ExternalID) bool {
+		return slices.ContainsFunc(rules, func(rule learned.Rule) bool {
+			return rule.Refuses && rule.Targets(external.Provider, external.ExternalID, 0)
+		})
+	}
+	for relPath, file := range match.Files {
+		if file.Work != nil && refused(file.Work.External) {
+			match.Files[relPath] = batch.FileMatch{Passes: file.Passes, Unplaced: true, Candidates: file.Candidates}
+		}
+	}
+	if match.External != nil && refused(*match.External) {
+		match.External, match.Title, match.Confidence = nil, "", 0
 	}
 	return match
 }

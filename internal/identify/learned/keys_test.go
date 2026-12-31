@@ -49,6 +49,8 @@ func TestUnitNames(t *testing.T) {
 		{[]string{"Film (1990)/film.mkv"}, nil, []string{"film.mkv", "Film (1990)"}},
 		{[]string{"Show/Season 1/a.mkv", "Show/Season 1/b.mkv"}, []string{"Show.S01.Pack"}, []string{"Show", "Show.S01.Pack"}},
 		{[]string{"loose.mkv"}, []string{""}, []string{"loose.mkv"}},
+		{[]string{"Music/Live/01.flac", "Music/Live/02.flac"}, nil, []string{"Live"}},
+		{[]string{"Some Band/Live/01.flac", "Some Band/Live/02.flac"}, nil, []string{"Live", "Some Band Live"}},
 	} {
 		if got := UnitNames(c.paths, c.dirs...); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("UnitNames(%q) = %q, want %q", c.paths, got, c.want)
@@ -62,6 +64,7 @@ func TestCorrectedNames(t *testing.T) {
 		{[]string{"Film (1990)/01.mkv"}, []string{"Film (1990)"}},
 		{[]string{"Show/Season 1/a b.mkv", "Show/Season 1/c d.mkv"}, []string{"Show"}},
 		{[]string{"Movies/one two.mkv", "Movies/three four.mkv"}, []string{"one two.mkv", "three four.mkv"}},
+		{[]string{"Some Band/Live/01.flac", "Some Band/Live/02.flac"}, []string{"Some Band Live"}},
 	} {
 		if got := CorrectedNames(c.paths); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("CorrectedNames(%q) = %q, want %q", c.paths, got, c.want)

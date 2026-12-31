@@ -106,3 +106,14 @@ func TestRecallSettle(t *testing.T) {
 		t.Errorf("an unrecognised neighbour supported: %+v", got)
 	}
 }
+
+func TestRecallRefusesFile(t *testing.T) {
+	rules := &taught{rules: []learned.Rule{{ID: 4, Kind: learned.KindName, Key: "show s01e01", WorkID: 9, Refuses: true}}}
+	recall := Recall{Rules: rules, Clock: clock.NewFake(time.Unix(0, 0))}
+	refused := func(relPath string, workID int64) bool {
+		return recall.RefusesFile(context.Background(), MatchRequest{CategoryID: 1}, relPath, workID)
+	}
+	if !refused("Show/Show.S01E01.mkv", 9) || refused("Show/Show.S01E02.mkv", 9) || refused("Show/Show.S01E01.mkv", 8) {
+		t.Error("a refusal holds for exactly its file name and work")
+	}
+}

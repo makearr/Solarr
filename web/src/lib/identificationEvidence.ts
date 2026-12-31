@@ -35,6 +35,7 @@ const PASS_LABELS: Record<string, string> = {
   fingerprint: t("identificationEvidence.audioFingerprintAcoustid"),
   track_match: t("identificationEvidence.theTrackOnItsOwnThen"),
   folder_siblings: t("identificationEvidence.otherFilesInTheSameFolder"),
+  learned: t("identificationEvidence.yourEarlierCorrection"),
   clear_lead: t("identificationEvidence.placedAsTheMatchClearlyAhead"),
   other_type: t("identificationEvidence.alsoReadAsAnotherMediaType"),
 };

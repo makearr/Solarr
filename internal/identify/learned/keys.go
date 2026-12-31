@@ -113,12 +113,23 @@ func UnitNames(relPaths []string, dirs ...string) []string {
 		}
 		if folder != "." {
 			add(path.Base(folder))
+			add(qualified(folder))
 		}
 	}
 	for _, dir := range dirs {
 		add(dir)
 	}
 	return names
+}
+
+// qualified is a folder's name behind the one above it, where that names something: an album folder alone says too
+// little to speak for every artist's.
+func qualified(folder string) string {
+	name, parent := path.Base(folder), path.Dir(folder)
+	if parent == "." || NameKey(path.Base(parent)) == "" {
+		return name
+	}
+	return path.Base(parent) + " " + name
 }
 
 func commonFolder(relPaths []string) string {
@@ -146,7 +157,7 @@ func CorrectedNames(relPaths []string) []string {
 		}
 		name := path.Base(relPath)
 		if folder != "." && NameKey(path.Base(folder)) != "" && (folders[path.Dir(relPath)] > 1 || NameKey(name) == "") {
-			name = path.Base(folder)
+			name = qualified(folder)
 		}
 		if NameKey(name) != "" && !slices.Contains(names, name) {
 			names = append(names, name)

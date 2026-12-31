@@ -8,6 +8,7 @@ const (
 	PassTextSearch     = "text_search"
 	PassFingerprint    = "fingerprint"
 	PassFolderSiblings = "folder_siblings"
+	PassLearned        = "learned"
 )
 
 // What a pass concluded. Album matching records its own AlbumOutcome instead.

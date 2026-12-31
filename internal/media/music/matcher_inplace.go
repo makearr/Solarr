@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/learned"
 	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
@@ -42,9 +43,17 @@ func (m Matcher) identifyBatch(ctx context.Context, request inPlaceRequest, pass
 		all[index] = pendingFile{index: index}
 	}
 
-	pending := m.runChain(ctx, out, PassEmbeddedTags, passes.embedded, all)
+	pending := all
+	// The exact name a person corrected outranks what the files state; a shared stem only speaks where they state nothing.
+	if request.said != nil && request.said.Kind == learned.KindName {
+		pending = out.learned(*request.said, pending)
+	}
+	pending = m.runChain(ctx, out, PassEmbeddedTags, passes.embedded, pending)
 	if len(passes.server) > 0 && len(pending) > 0 {
 		pending = m.runChain(ctx, out, PassMediaServer, passes.server, pending)
+	}
+	if request.said != nil && len(pending) > 0 {
+		pending = out.learned(*request.said, pending)
 	}
 	if m.albums != nil && len(pending) > 0 {
 		pending = m.identifyAlbums(ctx, out, pending)
@@ -101,6 +110,29 @@ func (m Matcher) identifyBatch(ctx context.Context, request inPlaceRequest, pass
 		out.addUnverified(pending)
 	}
 	return out
+}
+
+// learned places every waiting file on the release group a person's correction names, and answers none left.
+func (r *batchResult) learned(said learned.Rule, files []pendingFile) []pendingFile {
+	for _, file := range files {
+		one := r.observed[file.index]
+		r.note(file.index, library.AttemptPass{Pass: PassLearned, Outcome: PassOutcomeIdentified})
+		r.identify(file.index, library.WorkLink{
+			Provider: said.Provider, ExternalID: said.ExternalID, Confidence: batch.SaidConfidence(said),
+			Work: newWorkIdentity(one), RootFolderID: r.rootFolderID, MediaObjectID: r.mediaObjectIDs[file.index],
+		}, ReadTrackFile(r.mediaObjectIDs[file.index], one.File.RelPath, one.Probe.Tags))
+	}
+	return nil
+}
+
+// usedRule says a correction placed at least one file.
+func (r *batchResult) usedRule() bool {
+	for index := range r.observed {
+		if r.noted(index, PassLearned) {
+			return true
+		}
+	}
+	return false
 }
 
 // batchResult accumulates what identifyBatch's passes decide for one batch.

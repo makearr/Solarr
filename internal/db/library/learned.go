@@ -30,7 +30,9 @@ func NewLearned(opened *store.Store) Learned { return Learned{store: opened} }
 type Teaching struct {
 	CategoryID int64
 	// Names are the file, folder or release names the person looked at.
-	Names                []string
+	Names []string
+	// Alone are the lone file names, which a refusal of a work of parts speaks for instead of Names.
+	Alone                []string
 	Provider, ExternalID string
 	WorkID               int64
 	Title                string
@@ -108,16 +110,24 @@ func (l Learned) Teach(ctx context.Context, at time.Time, correction Teaching) e
 			}
 			parted = count > 1
 		}
-		for _, name := range correction.Names {
+		names := correction.Names
+		// Taking one episode back says nothing of the series' other files, whatever folder or stem they share.
+		if correction.Refuses && parted && len(correction.Alone) > 0 {
+			names = correction.Alone
+		}
+		for _, name := range names {
 			key := learned.NameKey(name)
 			if key == "" {
 				continue
 			}
 			keys := []learnedKey{{learned.KindName, key}}
 			source, parts := learned.Stems(key)
-			if parted && parts != "" {
+			switch {
+			case correction.Refuses && parted:
+				// The exact name only.
+			case parted && parts != "":
 				keys = append(keys, learnedKey{learned.KindPattern, parts})
-			} else if source != "" {
+			case source != "":
 				keys = append(keys, learnedKey{learned.KindPattern, source})
 			}
 			for _, k := range keys {

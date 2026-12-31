@@ -5773,6 +5773,7 @@ const catalogue = {
   "identificationEvidence.audioFingerprintAcoustid": "Audio fingerprint (AcoustID)",
   "identificationEvidence.theTrackOnItsOwnThen": "The track on its own, then the album it comes from",
   "identificationEvidence.otherFilesInTheSameFolder": "Other files in the same folder",
+  "identificationEvidence.yourEarlierCorrection": "Your earlier correction",
   "identificationEvidence.placedAsTheMatchClearlyAhead": "Placed as the match clearly ahead of the others",
   "identificationEvidence.nothingFound": "Nothing found",
   "identificationEvidence.lookupFailedRetriedOnTheNext": "Lookup failed -- retried on the next scan",

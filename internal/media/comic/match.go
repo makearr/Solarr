@@ -83,6 +83,9 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 	match.Files = make(map[string]batch.FileMatch, len(files))
 	for _, file := range files {
 		keys := PartKeys(claimsOfPath(file.RelPath, factsOf(file.RelPath)), manga)
+		if m.Recall.RefusesFile(ctx, request, file.RelPath, match.WorkID) {
+			keys = nil
+		}
 		match.Files[file.RelPath] = batch.FileMatch{Parts: keys, Unplaced: (match.WorkID == 0 && match.External == nil) || len(keys) == 0, Candidates: match.Candidates}
 	}
 	return match

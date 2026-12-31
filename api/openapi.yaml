@@ -21835,7 +21835,8 @@ components:
       type: object
       description: >-
         One pass of a run. pass is embedded_tags, media_server, album_match, text_search,
-        fingerprint, track_match, folder_siblings or clear_lead (placed as the
+        fingerprint, track_match, folder_siblings, learned (a person's earlier
+        correction) or clear_lead (placed as the
         candidate clearly ahead; its evidence holds both fits). outcome is identified,
         none or failed; embedded_tags also answers retired, an album ID
         MusicBrainz no longer knows; album_match answers no_candidate,

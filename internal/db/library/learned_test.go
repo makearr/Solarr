@@ -201,3 +201,30 @@ func TestSeriesUpsert_HoldsAnotherWorksTitle(t *testing.T) {
 		t.Errorf("accepting one change lets the next one through: %q", title())
 	}
 }
+
+// A file taken off a series says nothing of the series' other files.
+func TestLearned_Teach_RefusalOfOneEpisode(t *testing.T) {
+	opened, _ := newLibrary(t)
+	ctx := context.Background()
+	for _, statement := range []string{
+		`INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (9, 'tv', 'Harbour Lights', 'h', 0, 0)`,
+		`INSERT INTO work_part (work_id, media_ref) VALUES (9, 's01e01')`,
+		`INSERT INTO work_part (work_id, media_ref) VALUES (9, 's01e02')`,
+	} {
+		if _, err := opened.WriteDB().ExecContext(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rules := library.NewLearned(opened)
+	err := rules.Teach(ctx, opened.Now(), library.Teaching{
+		CategoryID: 1, Names: []string{"Harbour Lights"}, Alone: []string{"Harbour.Lights.S01E01.mkv"}, WorkID: 9, Refuses: true,
+		Origin: learned.OriginUnmatch,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	held, err := rules.List(ctx, learned.Filter{}, 0, 10)
+	if err != nil || len(held) != 1 || held[0].Kind != learned.KindName || held[0].Key != "harbour lights s01e01" {
+		t.Fatalf("rules = %+v, %v", held, err)
+	}
+}
