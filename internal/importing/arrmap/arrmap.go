@@ -36,6 +36,11 @@ type Options struct {
 	Limit int
 }
 
+// Chosen says the options bring in something the *Arr holds, by its monitored flag and whether it has files.
+func (o Options) Chosen(monitored, hasFiles bool) bool {
+	return monitored && o.Monitored || !monitored && o.Unmonitored || hasFiles && o.Present
+}
+
 // Run is one import as a mapping sees it; the run's recording stays with the caller.
 type Run struct {
 	Client  arrimport.LidarrClient
@@ -182,9 +187,8 @@ func Walk[T any](ctx context.Context, run Run, source Source[T]) (library.ArrImp
 	var chosen []T
 	for _, item := range all {
 		described := source.Describe(item)
-		monitored := described.Monitored
 		// Monitoring only follows the flag both ways, so every item counts.
-		if run.Options.MonitoringOnly || (monitored && run.Options.Monitored) || (!monitored && run.Options.Unmonitored) || (described.HasFiles && run.Options.Present) {
+		if run.Options.MonitoringOnly || run.Options.Chosen(described.Monitored, described.HasFiles) {
 			chosen = append(chosen, item)
 		}
 	}

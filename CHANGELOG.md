@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The preview of a *Arr import no longer counts follows for items in root folders that no library uses.
 - An account created with `solarr user add` while Solarr runs can sign in right away, without a restart.
 - Making thumbnails of very large pictures can no longer take gigabytes of memory at once: big ones are made one after another.
 - The settings export (YAML) now carries every stored setting and each root folder's policy (read only, renaming, free space kept), so an import restores them too. Keys and passwords are never exported.

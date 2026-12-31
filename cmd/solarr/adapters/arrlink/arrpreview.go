@@ -63,13 +63,13 @@ func (a ArrSync) Preview(ctx context.Context, instanceID int64, options apiserve
 
 	profileItems, followItems := map[int64]int64{}, map[int64]int64{}
 	for _, item := range source.Items {
-		if !chosenByOptions(options, item.Monitored, item.HasFiles) {
+		if !choiceOf(options).Chosen(item.Monitored, item.HasFiles) {
 			continue
 		}
 		root := rootFor(item.RootFolder)
 		root.Chosen++
 		profileItems[item.ProfileID]++
-		if item.Monitored {
+		if followed(item.Monitored, *root) {
 			followItems[item.FollowProfileID]++
 		}
 		switch held, err := a.held(ctx, item); {
@@ -155,16 +155,21 @@ func (a ArrSync) Preview(ctx context.Context, instanceID int64, options apiserve
 	return preview, nil
 }
 
-// chosenByOptions is the walk's own choice of what to import, so a preview counts what a run would take.
-func chosenByOptions(options apiserver.ArrSyncOptions, monitored, hasFiles bool) bool {
-	return monitored && options.Monitored || !monitored && options.Unmonitored || hasFiles && options.Present
+// choiceOf is the walk's own options, so a preview counts what a run would take.
+func choiceOf(options apiserver.ArrSyncOptions) arrmap.Options {
+	return arrmap.Options{Monitored: options.Monitored, Unmonitored: options.Unmonitored, Present: options.Present}
+}
+
+// followed says an item gets a follow: the walk leaves one in a folder no library uses alone.
+func followed(monitored bool, root apiserver.ArrPreviewRoot) bool {
+	return monitored && root.LibraryID != nil
 }
 
 // chosenParts are an item's parts the options bring in.
 func chosenParts(options apiserver.ArrSyncOptions, parts []arrmap.PreviewPart) []arrmap.PreviewPart {
 	var chosen []arrmap.PreviewPart
 	for _, part := range parts {
-		if !chosenByOptions(options, part.Monitored, part.HasFiles) || options.Albums == "missing" && part.Complete || options.Albums == "complete" && !part.Complete {
+		if !choiceOf(options).Chosen(part.Monitored, part.HasFiles) || options.Albums == "missing" && part.Complete || options.Albums == "complete" && !part.Complete {
 			continue
 		}
 		chosen = append(chosen, part)

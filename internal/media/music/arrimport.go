@@ -95,7 +95,7 @@ func (l LidarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrIm
 				}).Spoken {
 					continue
 				}
-				wanted := (album.Monitored && options.Monitored) || (!album.Monitored && options.Unmonitored) || (options.Present && album.Statistics.TrackFileCount > 0)
+				wanted := options.Chosen(album.Monitored, album.Statistics.TrackFileCount > 0)
 				if !wanted || !albumWanted(album, options.Albums) {
 					continue
 				}

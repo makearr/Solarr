@@ -234,3 +234,23 @@ func TestMonitorsRefuseWhenThereIsNoLibrary(t *testing.T) {
 		t.Error("an organisation's monitoring was applied with no library")
 	}
 }
+
+func TestOptionsChosen(t *testing.T) {
+	for name, tc := range map[string]struct {
+		options            Options
+		monitored, present bool
+		want               bool
+	}{
+		"monitored asked for":       {Options{Monitored: true}, true, false, true},
+		"monitored not asked for":   {Options{Unmonitored: true}, true, false, false},
+		"unmonitored asked for":     {Options{Unmonitored: true}, false, false, true},
+		"unmonitored not asked for": {Options{Monitored: true}, false, false, false},
+		"held, unmonitored":         {Options{Present: true}, false, true, true},
+		"nothing held":              {Options{Present: true}, true, false, false},
+		"monitoring only asks more": {Options{MonitoringOnly: true}, true, true, false},
+	} {
+		if got := tc.options.Chosen(tc.monitored, tc.present); got != tc.want {
+			t.Errorf("%s: Chosen = %v, want %v", name, got, tc.want)
+		}
+	}
+}

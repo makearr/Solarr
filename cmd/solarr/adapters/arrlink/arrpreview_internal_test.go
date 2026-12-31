@@ -37,3 +37,11 @@ func TestChosenParts(t *testing.T) {
 		}
 	}
 }
+
+func TestFollowed_NotInAFolderNoLibraryUses(t *testing.T) {
+	library := int64(3)
+	placed, unplaced := apiserver.ArrPreviewRoot{LibraryID: &library}, apiserver.ArrPreviewRoot{}
+	if !followed(true, placed) || followed(true, unplaced) || followed(false, placed) {
+		t.Errorf("followed = %v %v %v, want true false false", followed(true, placed), followed(true, unplaced), followed(false, placed))
+	}
+}
