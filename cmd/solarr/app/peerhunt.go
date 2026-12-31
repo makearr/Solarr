@@ -170,7 +170,7 @@ func (h peerHunt) fetch(ctx context.Context, itemID int64, answers []federation.
 	// A pair that takes no files is not fetched from, though its download still counts.
 	answers = slices.DeleteFunc(slices.Clone(answers), func(answer federation.PeerHaving) bool {
 		return slices.ContainsFunc(h.p.cache.Snapshot().PeerLibraries(), func(link settings.PeerLibrary) bool {
-			return link.PeerID == answer.PeerID && link.CategoryID == item.CategoryID && link.Files == settings.PeerFilesNone
+			return link.PeerID == answer.PeerID && link.CategoryID == item.CategoryID && link.Files == settings.PeerFilesNone && !link.AcceptNew
 		})
 	})
 	peer, files := federation.Choose(answers, len(own), parts, func(key instancelink.FileKey) bool { return tried[key] })

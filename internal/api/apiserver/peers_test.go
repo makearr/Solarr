@@ -510,6 +510,17 @@ func TestPeerSeesOnlyItsKeysLibraries(t *testing.T) {
 	if err != nil || len(removals) != 1 || removals[0].Seq != 4 || removals[0].ExternalIDs["musicbrainz"] != "r" {
 		t.Errorf("removals %+v, %v", removals, err)
 	}
+	// What this side chose for the pair: its new files are asked to be fetched, its removals stay here.
+	if err := there.cache.SetPeerLibrary(t.Context(), settings.PeerLibrary{PeerID: there.peer(t).ID, CategoryID: music, PeerCategoryID: 2,
+		Direction: settings.PeerDirectionServe, Files: settings.PeerFilesNone, Acquire: settings.PeerAcquireEither, SendNew: true, KeepRemovals: true}); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := remote.Changes(t.Context(), music, 0); err != nil || !reflect.DeepEqual(changed, []instancelink.ChangedWork{{ID: 9, Seq: 3, Send: true}}) {
+		t.Errorf("changes of a pair that sends %+v, %v", changed, err)
+	}
+	if removed, err := remote.Removals(t.Context(), music, 0); err != nil || len(removed) != 1 || removed[0].Seq != 4 || len(removed[0].ExternalIDs) != 0 {
+		t.Errorf("removals kept here %+v, %v", removed, err)
+	}
 	// Watch state only where the pairing shares it.
 	for _, path := range []string{"/federation/users", fmt.Sprintf("/federation/libraries/%d/playback", music)} {
 		if got := ask(path, "here"); got.Code != http.StatusForbidden {

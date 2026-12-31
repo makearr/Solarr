@@ -107,7 +107,7 @@ func (q *Queries) GetSealedAPIKey(ctx context.Context, id int64) (GetSealedAPIKe
 }
 
 const listPeerLibraries = `-- name: ListPeerLibraries :many
-SELECT peer_id, category_id, peer_category_id, peer_name, direction, files, sync_removals, acquire, sync_watch, cursor
+SELECT peer_id, category_id, peer_category_id, peer_name, direction, files, sync_removals, acquire, sync_watch, cursor, send_new, accept_new, keep_removals
 FROM peer_library ORDER BY peer_id, category_id, peer_category_id
 `
 
@@ -131,6 +131,9 @@ func (q *Queries) ListPeerLibraries(ctx context.Context) ([]PeerLibrary, error) 
 			&i.Acquire,
 			&i.SyncWatch,
 			&i.Cursor,
+			&i.SendNew,
+			&i.AcceptNew,
+			&i.KeepRemovals,
 		); err != nil {
 			return nil, err
 		}
@@ -278,11 +281,12 @@ func (q *Queries) SetPeerHello(ctx context.Context, arg SetPeerHelloParams) erro
 }
 
 const setPeerLibrary = `-- name: SetPeerLibrary :exec
-INSERT INTO peer_library (peer_id, category_id, peer_category_id, peer_name, direction, files, sync_removals, acquire, sync_watch)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO peer_library (peer_id, category_id, peer_category_id, peer_name, direction, files, sync_removals, acquire, sync_watch, send_new, accept_new, keep_removals)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (peer_id, category_id, peer_category_id) DO UPDATE SET
   peer_name = excluded.peer_name, direction = excluded.direction, files = excluded.files,
-  sync_removals = excluded.sync_removals, acquire = excluded.acquire, sync_watch = excluded.sync_watch
+  sync_removals = excluded.sync_removals, acquire = excluded.acquire, sync_watch = excluded.sync_watch,
+  send_new = excluded.send_new, accept_new = excluded.accept_new, keep_removals = excluded.keep_removals
 `
 
 type SetPeerLibraryParams struct {
@@ -295,6 +299,9 @@ type SetPeerLibraryParams struct {
 	SyncRemovals   int64
 	Acquire        string
 	SyncWatch      int64
+	SendNew        int64
+	AcceptNew      int64
+	KeepRemovals   int64
 }
 
 func (q *Queries) SetPeerLibrary(ctx context.Context, arg SetPeerLibraryParams) error {
@@ -308,6 +315,9 @@ func (q *Queries) SetPeerLibrary(ctx context.Context, arg SetPeerLibraryParams) 
 		arg.SyncRemovals,
 		arg.Acquire,
 		arg.SyncWatch,
+		arg.SendNew,
+		arg.AcceptNew,
+		arg.KeepRemovals,
 	)
 	return err
 }

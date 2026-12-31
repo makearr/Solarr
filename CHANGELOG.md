@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Per linked library between instances: "Send new files to it" has the other side fetch new files at once (where it allows it with "Fetch what it sends"), and "My removals do not reach it" keeps what you remove here to yourself.
 - Paired instances keep their own versions: a file from the other side only fills what is missing and never replaces one owned here. Each linked library lists which titles have files here, there or on both.
 - Click a node's or paired instance's name to rename it; a name given to a pairing here wins over the one it reports. This instance's name is a field in Settings > General.
 - Nodes and paired instances have one on/off switch per row (off: no new work, running work finishes), and their settings have help tips.

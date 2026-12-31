@@ -16754,6 +16754,7 @@ components:
       properties:
         id: { type: integer, format: int64 }
         seq: { type: integer, format: int64 }
+        send: { type: boolean, description: This side asks for the work's files to be fetched. }
     FederationWorksRequest:
       type: object
       required: [ids]
@@ -16997,7 +16998,7 @@ components:
 
     PeerLink:
       type: object
-      required: [category_id, direction, files, sync_removals, acquire, sync_watch]
+      required: [category_id, direction, files, sync_removals, acquire, sync_watch, send_new, accept_new, keep_removals]
       properties:
         category_id: { type: integer, format: int64 }
         direction: { type: string, enum: ["off", pull, serve, both] }
@@ -17005,6 +17006,9 @@ components:
         sync_removals: { type: boolean }
         acquire: { type: string, enum: [either, me, peer] }
         sync_watch: { type: boolean }
+        send_new: { type: boolean, description: Ask the other side to fetch new files of this library at once. }
+        accept_new: { type: boolean, description: Fetch at once what the other side asks to be fetched. }
+        keep_removals: { type: boolean, description: Removals made here do not reach the other side. }
         last_sync: { $ref: "#/components/schemas/PeerSync" }
 
     PeerMigration:

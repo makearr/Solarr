@@ -18,7 +18,7 @@ type Link = components["schemas"]["PeerLink"];
 
 /** What a new link starts with: nothing moves until the direction says so. */
 export const newLink = (categoryId: number): Link => ({
-  category_id: categoryId, direction: "pull", files: "none", sync_removals: false, acquire: "either", sync_watch: false,
+  category_id: categoryId, direction: "pull", files: "none", sync_removals: false, acquire: "either", sync_watch: false, send_new: false, accept_new: false, keep_removals: false,
 });
 
 /** The paired instance's folders, and which of its libraries go with which here. */
@@ -148,6 +148,17 @@ function LastSync({ counts }: { counts: NonNullable<Link["last_sync"]> }) {
   );
 }
 
+/** The switches a link offers: what taking theirs allows, and what giving mine allows. */
+export function switchesOf(link: Pick<Link, "direction">) {
+  const takes = link.direction === "pull" || link.direction === "both";
+  const gives = link.direction === "serve" || link.direction === "both";
+  return [
+    ...(takes ? (["sync_removals", "accept_new"] as const) : []),
+    ...(gives ? (["send_new", "keep_removals"] as const) : []),
+    "sync_watch" as const,
+  ];
+}
+
 function LinkRow({ name, link, busy, onChange, onUnlink }: { name: string; link: Link; busy: boolean; onChange: (link: Link) => void; onUnlink: () => void }) {
   const choice = <K extends "direction" | "files" | "acquire">(field: K, values: readonly Link[K][]) => (
     <span className="flex items-center gap-1">
@@ -166,13 +177,13 @@ function LinkRow({ name, link, busy, onChange, onUnlink }: { name: string; link:
       {choice("direction", ["off", "pull", "serve", "both"])}
       {choice("files", ["none", "wanted", "all"])}
       {choice("acquire", ["either", "me", "peer"])}
-      {(["sync_removals", "sync_watch"] as const).map((field) => (
+      {switchesOf(link).map((field) => (
         <span key={field} className="flex items-center gap-1">
           <label className="flex items-center gap-1 text-xs">
             <input type="checkbox" checked={link[field]} disabled={busy} onChange={(event) => onChange({ ...link, [field]: event.target.checked })} />
             {t(`instances.link.${field}`)}
           </label>
-          <HelpTip>{t(field === "sync_removals" ? "instances.link.sync_removals.hint" : "instances.link.sync_watch.help")}</HelpTip>
+          <HelpTip>{t(`instances.link.${field}.hint`)}</HelpTip>
         </span>
       ))}
       <Button disabled={busy} onClick={onUnlink}>{t("instances.library.unlink")}</Button>

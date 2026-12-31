@@ -69,14 +69,19 @@ type peerSync struct {
 	// passed is told what the pass has done after each page.
 	passed func(federation.SyncCounts)
 	// took runs for each work added or changed here.
-	took   func(ctx context.Context, items []int64)
-	logger *slog.Logger
-	now    int64
+	took func(ctx context.Context, items []int64)
+	// sentOnly takes files only for the works the peer asks to be fetched; sent are those of the page being read.
+	sentOnly bool
+	sent     map[int64]bool
+	logger   *slog.Logger
+	now      int64
 }
 
 // run reads the pair from after, handing each finished page's place to moved.
 func (s peerSync) run(ctx context.Context, after int64, moved func(int64) error) (federation.SyncCounts, error) {
 	var counts federation.SyncCounts
+	// A pass from the start reads everything again, none of which is new.
+	incremental := after > 0
 	for {
 		changed, err := s.remote.Changes(ctx, s.link.PeerCategoryID, after)
 		if err != nil || len(changed) == 0 {
@@ -85,8 +90,10 @@ func (s peerSync) run(ctx context.Context, after int64, moved func(int64) error)
 		changed = changed[:min(len(changed), syncPage)]
 		ids := make([]int64, len(changed))
 		seqs := map[int64]int64{}
+		s.sent = map[int64]bool{}
 		for at, one := range changed {
 			ids[at], seqs[one.ID] = one.ID, one.Seq
+			s.sent[one.ID] = one.Send && incremental
 		}
 		works, err := s.remote.Works(ctx, s.link.PeerCategoryID, ids)
 		if err != nil {
@@ -117,7 +124,7 @@ const askAgainPage = 200
 
 // askAgain goes round the items the peer had nothing for when last asked: nothing may change there once it has the file.
 func (s peerSync) askAgain(ctx context.Context, after int64) (int64, error) {
-	if s.took == nil {
+	if s.took == nil || s.sentOnly {
 		return 0, nil
 	}
 	items, err := s.store.ItemsToAskAgain(ctx, s.link.PeerID, s.link.CategoryID, after, askAgainPage)
@@ -255,7 +262,7 @@ func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, a
 	if err := s.skip(ctx, work, ""); err != nil {
 		return err
 	}
-	if s.took != nil {
+	if s.took != nil && (!s.sentOnly || s.sent[work.ID]) {
 		items, err := s.store.ItemsOfWork(ctx, workID, s.link.CategoryID)
 		if err != nil {
 			return err
@@ -545,7 +552,8 @@ func (p *process) syncPair(ctx context.Context, peer settings.Peer, link setting
 			pass.personKind = descriptor.AddKinds[1].Key
 		}
 	}
-	if link.Files == settings.PeerFilesAll {
+	if link.Files == settings.PeerFilesAll || link.AcceptNew {
+		pass.sentOnly = link.Files != settings.PeerFilesAll
 		hunt := peerHunt{p: p}
 		pass.took = func(ctx context.Context, items []int64) {
 			for _, item := range items {

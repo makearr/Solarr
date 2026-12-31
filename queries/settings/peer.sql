@@ -51,15 +51,16 @@ ON CONFLICT (peer_id, peer_root_id) DO UPDATE SET
 DELETE FROM peer_path WHERE peer_id = ? AND peer_root_id = ?;
 
 -- name: ListPeerLibraries :many
-SELECT peer_id, category_id, peer_category_id, peer_name, direction, files, sync_removals, acquire, sync_watch, cursor
+SELECT peer_id, category_id, peer_category_id, peer_name, direction, files, sync_removals, acquire, sync_watch, cursor, send_new, accept_new, keep_removals
 FROM peer_library ORDER BY peer_id, category_id, peer_category_id;
 
 -- name: SetPeerLibrary :exec
-INSERT INTO peer_library (peer_id, category_id, peer_category_id, peer_name, direction, files, sync_removals, acquire, sync_watch)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO peer_library (peer_id, category_id, peer_category_id, peer_name, direction, files, sync_removals, acquire, sync_watch, send_new, accept_new, keep_removals)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (peer_id, category_id, peer_category_id) DO UPDATE SET
   peer_name = excluded.peer_name, direction = excluded.direction, files = excluded.files,
-  sync_removals = excluded.sync_removals, acquire = excluded.acquire, sync_watch = excluded.sync_watch;
+  sync_removals = excluded.sync_removals, acquire = excluded.acquire, sync_watch = excluded.sync_watch,
+  send_new = excluded.send_new, accept_new = excluded.accept_new, keep_removals = excluded.keep_removals;
 
 -- name: SetPeerLibraryCursor :exec
 UPDATE peer_library SET cursor = ? WHERE peer_id = ? AND category_id = ? AND peer_category_id = ?;

@@ -186,6 +186,7 @@ func (s *Server) peerLinkView(link settings.PeerLibrary) gen.PeerLink {
 	view := gen.PeerLink{
 		CategoryId: link.CategoryID, Direction: gen.PeerLinkDirection(link.Direction), Files: gen.PeerLinkFiles(link.Files),
 		SyncRemovals: link.SyncRemovals, Acquire: gen.PeerLinkAcquire(link.Acquire), SyncWatch: link.SyncWatch,
+		SendNew: link.SendNew, AcceptNew: link.AcceptNew, KeepRemovals: link.KeepRemovals,
 	}
 	if counts, found := s.federation.LastSync(instancelink.Pair{PeerID: link.PeerID, CategoryID: link.CategoryID, PeerCategoryID: link.PeerCategoryID}); found {
 		view.LastSync = &gen.PeerSync{At: counts.At, Added: counts.Added, Updated: counts.Updated, Removed: counts.Removed,
@@ -280,6 +281,7 @@ func (s *Server) LinkPeerLibrary(w http.ResponseWriter, r *http.Request, id, lib
 		PeerID: id, CategoryID: body.CategoryId, PeerCategoryID: libraryID,
 		Direction: settings.PeerDirection(body.Direction), Files: settings.PeerFiles(body.Files), SyncRemovals: body.SyncRemovals,
 		Acquire: settings.PeerAcquire(body.Acquire), SyncWatch: body.SyncWatch,
+		SendNew: body.SendNew, AcceptNew: body.AcceptNew, KeepRemovals: body.KeepRemovals,
 	}
 	detection, err := federation.Detected(r.Context(), id, false)
 	if err != nil {
@@ -507,11 +509,11 @@ func (s *Server) ListFederationChanges(w http.ResponseWriter, r *http.Request, i
 	if params.After != nil {
 		after = *params.After
 	}
-	if caller, err := authz.FromContext(r.Context()); err == nil {
-		if peer, found := s.federation.PeerFor(caller.KeyID(), r.Header.Get(instancelink.HeaderInstance)); found {
-			s.federation.Pulled(peer.ID, id)
-		}
+	peerID, found := s.callingPeer(r)
+	if found {
+		s.federation.Pulled(peerID, id)
 	}
+	send := found && s.linkSays(peerID, id, func(link settings.PeerLibrary) bool { return link.SendNew && link.Direction.Serves() })
 	changed, err := s.federation.Changes(r.Context(), id, after)
 	if err != nil {
 		writeError(w, s.logger, err)
@@ -519,9 +521,30 @@ func (s *Server) ListFederationChanges(w http.ResponseWriter, r *http.Request, i
 	}
 	answer := gen.FederationChanges{Works: []gen.FederationChange{}}
 	for _, one := range changed {
-		answer.Works = append(answer.Works, gen.FederationChange{Id: one.ID, Seq: one.Seq})
+		change := gen.FederationChange{Id: one.ID, Seq: one.Seq}
+		if send {
+			change.Send = &send
+		}
+		answer.Works = append(answer.Works, change)
 	}
 	writeJSON(w, s.logger, http.StatusOK, answer)
+}
+
+// callingPeer is the paired instance a federation call comes from.
+func (s *Server) callingPeer(r *http.Request) (int64, bool) {
+	caller, err := authz.FromContext(r.Context())
+	if err != nil {
+		return 0, false
+	}
+	peer, found := s.federation.PeerFor(caller.KeyID(), r.Header.Get(instancelink.HeaderInstance))
+	return peer.ID, found
+}
+
+// linkSays says some link of a library here to the peer's has it.
+func (s *Server) linkSays(peerID, categoryID int64, has func(settings.PeerLibrary) bool) bool {
+	return slices.ContainsFunc(s.auth.Settings.Snapshot().PeerLibraries(), func(link settings.PeerLibrary) bool {
+		return link.PeerID == peerID && link.CategoryID == categoryID && has(link)
+	})
 }
 
 // LookupFederationWorks says what is known here of some works of a library.
@@ -608,8 +631,14 @@ func (s *Server) ListFederationRemovals(w http.ResponseWriter, r *http.Request, 
 		writeError(w, s.logger, err)
 		return
 	}
+	peerID, found := s.callingPeer(r)
+	keeps := found && s.linkSays(peerID, id, func(link settings.PeerLibrary) bool { return link.KeepRemovals })
 	answer := gen.FederationRemovals{Removals: []gen.FederationRemoval{}}
 	for _, one := range removals {
+		// The place in the log still moves on, so switching this off later takes nothing removed meanwhile.
+		if keeps {
+			one.ExternalIDs = map[string]string{}
+		}
 		answer.Removals = append(answer.Removals, gen.FederationRemoval{Seq: one.Seq, ExternalIds: one.ExternalIDs})
 	}
 	writeJSON(w, s.logger, http.StatusOK, answer)

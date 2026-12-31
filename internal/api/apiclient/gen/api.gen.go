@@ -268,8 +268,11 @@ type FederationCachedAnswer struct {
 
 // FederationChange defines model for FederationChange.
 type FederationChange struct {
-	Id  int64 `json:"id"`
-	Seq int64 `json:"seq"`
+	Id int64 `json:"id"`
+
+	// Send This side asks for the work's files to be fetched.
+	Send *bool `json:"send,omitempty"`
+	Seq  int64 `json:"seq"`
 }
 
 // FederationChanges defines model for FederationChanges.

@@ -12074,6 +12074,8 @@ export interface components {
             id: number;
             /** Format: int64 */
             seq: number;
+            /** @description This side asks for the work's files to be fetched. */
+            send?: boolean;
         };
         FederationWorksRequest: {
             ids: number[];
@@ -12302,6 +12304,12 @@ export interface components {
             /** @enum {string} */
             acquire: "either" | "me" | "peer";
             sync_watch: boolean;
+            /** @description Ask the other side to fetch new files of this library at once. */
+            send_new: boolean;
+            /** @description Fetch at once what the other side asks to be fetched. */
+            accept_new: boolean;
+            /** @description Removals made here do not reach the other side. */
+            keep_removals: boolean;
             last_sync?: components["schemas"]["PeerSync"];
         };
         PeerMigration: {

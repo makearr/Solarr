@@ -45,6 +45,15 @@ file fetched from the other side only fills what is missing here and never repla
 better it is. Under a linked library that takes their changes, **Here, there, both** lists the titles by where their
 files are (as of the last sync).
 
+## Sending and removals
+
+- **Send new files to it** (the side that gives): the other instance is told of a change at once and fetches the files of
+  what changed, when it has **Fetch what it sends** on. Every transfer stays a pull; only missing files are taken.
+  A full pass (the first, and weekly) is not "new" and takes nothing this way.
+- **My removals do not reach it** (the side that gives): what a person removes here is not reported to the other side.
+  What was removed while it was on stays unreported after it is switched off again.
+- **Removals too** (the side that takes) is still off unless switched on.
+
 ## Public address and provider paces
 
 Providers limit by address. While a pairing is set to "Detect", each side looks up its public address (at most every

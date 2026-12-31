@@ -229,7 +229,7 @@ func (c *Client) Changes(ctx context.Context, libraryID, after int64) ([]Changed
 	}
 	changed := make([]ChangedWork, len(answer.JSON200.Works))
 	for at, one := range answer.JSON200.Works {
-		changed[at] = ChangedWork{ID: one.Id, Seq: one.Seq}
+		changed[at] = ChangedWork{ID: one.Id, Seq: one.Seq, Send: one.Send != nil && *one.Send}
 	}
 	return changed, nil
 }

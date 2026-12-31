@@ -6,3 +6,8 @@ ALTER TABLE download_folder ADD COLUMN monitor TEXT NOT NULL DEFAULT 'none' CHEC
 
 -- A name given to a pairing here; empty shows the name the other instance reports.
 ALTER TABLE peer ADD COLUMN local_name TEXT NOT NULL DEFAULT '';
+
+-- Per linked library: send new files to the other side, take what it sends at once, and keep removals made here to itself.
+ALTER TABLE peer_library ADD COLUMN send_new INTEGER NOT NULL DEFAULT 0 CHECK (send_new IN (0, 1));
+ALTER TABLE peer_library ADD COLUMN accept_new INTEGER NOT NULL DEFAULT 0 CHECK (accept_new IN (0, 1));
+ALTER TABLE peer_library ADD COLUMN keep_removals INTEGER NOT NULL DEFAULT 0 CHECK (keep_removals IN (0, 1));

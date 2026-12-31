@@ -26,6 +26,7 @@ type otherSide struct {
 	works    []instancelink.Work
 	followed []instancelink.Followed
 	removals []instancelink.Removal
+	send     bool
 }
 
 func (o *otherSide) Removals(_ context.Context, _, after int64) ([]instancelink.Removal, error) {
@@ -36,7 +37,7 @@ func (o *otherSide) Changes(_ context.Context, _, after int64) ([]instancelink.C
 	var changed []instancelink.ChangedWork
 	for _, work := range o.works {
 		if work.ID > after {
-			changed = append(changed, instancelink.ChangedWork{ID: work.ID, Seq: work.ID})
+			changed = append(changed, instancelink.ChangedWork{ID: work.ID, Seq: work.ID, Send: o.send})
 		}
 	}
 	return changed, nil
@@ -161,6 +162,48 @@ func TestPeerSync(t *testing.T) {
 	}
 	if !reflect.DeepEqual(added, []string{"person:tmdb:900"}) {
 		t.Fatalf("followed %v", added)
+	}
+}
+
+// Files are taken only for what the peer asks to send, and only for changes since the last pass.
+func TestPeerSync_Sent(t *testing.T) {
+	opened := openSyncLibrary(t)
+	if err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		for _, statement := range []string{
+			`INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (1, 'movie', 'One', 'one', 1, 1), (2, 'movie', 'Two', 'two', 1, 1)`,
+			`INSERT INTO work_external_id (provider, external_id, work_id, first_seen_at) VALUES ('tmdb:movie', '1', 1, 1), ('tmdb:movie', '2', 2, 1)`,
+			`INSERT INTO desired_item (id, work_id, category_id, profile_id, state) VALUES (1, 1, 7, 1, 'MISSING'), (2, 2, 7, 1, 'MISSING')`,
+		} {
+			if _, err := tx.ExecContext(ctx, statement); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	other := &otherSide{works: []instancelink.Work{
+		{ID: 1, MediaType: "movie", ExternalIDs: map[string]string{"tmdb:movie": "1"}},
+		{ID: 2, MediaType: "movie", ExternalIDs: map[string]string{"tmdb:movie": "2"}},
+	}}
+	var taken []int64
+	pass := peerSync{
+		store: library.NewPeers(opened), remote: other, mediaType: "movie", logger: slog.New(slog.DiscardHandler),
+		link: settings.PeerLibrary{PeerID: 3, CategoryID: 7, PeerCategoryID: 8}, sentOnly: true,
+		took: func(_ context.Context, items []int64) { taken = append(taken, items...) },
+	}
+	for _, one := range []struct {
+		send  bool
+		after int64
+		want  []int64
+	}{{false, 1, nil}, {true, 0, nil}, {true, 1, []int64{2}}} {
+		other.send, taken = one.send, nil
+		if _, err := pass.run(t.Context(), one.after, func(int64) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(taken, one.want) {
+			t.Errorf("send %v after %d: took %v, want %v", one.send, one.after, taken, one.want)
+		}
 	}
 }
 

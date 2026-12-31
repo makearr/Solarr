@@ -9231,8 +9231,11 @@ type FederationCachedAnswer struct {
 
 // FederationChange defines model for FederationChange.
 type FederationChange struct {
-	Id  int64 `json:"id"`
-	Seq int64 `json:"seq"`
+	Id int64 `json:"id"`
+
+	// Send This side asks for the work's files to be fetched.
+	Send *bool `json:"send,omitempty"`
+	Seq  int64 `json:"seq"`
 }
 
 // FederationChanges defines model for FederationChanges.
@@ -13108,13 +13111,21 @@ type PeerIPMode string
 
 // PeerLink defines model for PeerLink.
 type PeerLink struct {
-	Acquire      PeerLinkAcquire   `json:"acquire"`
-	CategoryId   int64             `json:"category_id"`
-	Direction    PeerLinkDirection `json:"direction"`
-	Files        PeerLinkFiles     `json:"files"`
-	LastSync     *PeerSync         `json:"last_sync,omitempty"`
-	SyncRemovals bool              `json:"sync_removals"`
-	SyncWatch    bool              `json:"sync_watch"`
+	// AcceptNew Fetch at once what the other side asks to be fetched.
+	AcceptNew  bool              `json:"accept_new"`
+	Acquire    PeerLinkAcquire   `json:"acquire"`
+	CategoryId int64             `json:"category_id"`
+	Direction  PeerLinkDirection `json:"direction"`
+	Files      PeerLinkFiles     `json:"files"`
+
+	// KeepRemovals Removals made here do not reach the other side.
+	KeepRemovals bool      `json:"keep_removals"`
+	LastSync     *PeerSync `json:"last_sync,omitempty"`
+
+	// SendNew Ask the other side to fetch new files of this library at once.
+	SendNew      bool `json:"send_new"`
+	SyncRemovals bool `json:"sync_removals"`
+	SyncWatch    bool `json:"sync_watch"`
 }
 
 // PeerLinkAcquire defines model for PeerLink.Acquire.

@@ -423,6 +423,9 @@ type PeerLibrary struct {
 	Acquire        string
 	SyncWatch      int64
 	Cursor         string
+	SendNew        int64
+	AcceptNew      int64
+	KeepRemovals   int64
 }
 
 type PeerPath struct {

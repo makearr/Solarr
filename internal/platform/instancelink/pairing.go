@@ -125,7 +125,11 @@ type Having struct {
 }
 
 // ChangedWork is a work of a library that changed, by the other instance's id for it.
-type ChangedWork struct{ ID, Seq int64 }
+type ChangedWork struct {
+	ID, Seq int64
+	// Send says the other side asks for its files to be fetched.
+	Send bool
+}
 
 // Field is one stored value of a work as its source stated it.
 type Field struct {
