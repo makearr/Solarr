@@ -29,6 +29,7 @@ export function ColdStorage({ peerId, libraryId, link, busy, onChange }: {
     <details className="w-full text-xs">
       <summary className="cursor-pointer">{t(link.cold ? "instances.cold.on" : "instances.cold.off")}</summary>
       <div className="flex flex-col gap-2 pt-2">
+        {link.cold_kept?.map((reason) => <p key={reason} className="text-warn">{t(`instances.cold.kept.${reason}`)}</p>)}
         <p className="text-ink-muted">{t("instances.cold.help")}</p>
         <div className="flex flex-wrap items-center gap-3">
           {RULES.map((rule) => (
@@ -50,6 +51,9 @@ export function ColdStorage({ peerId, libraryId, link, busy, onChange }: {
           {link.cold && <Button disabled={busy} onClick={() => onChange({ ...link, cold: false })}>{t("instances.cold.switchOff")}</Button>}
         </div>
         {preview.isError && <p className="text-danger">{t("instances.cold.previewFailed")}</p>}
+        {preview.data && preview.data.leave.files === 0 && preview.data.kept.includes("shared_folder")
+          ? <p className="text-warn">{t("instances.cold.nothingShared")}</p>
+          : preview.data?.kept.map((reason) => <p key={reason} className="text-warn">{t(`instances.cold.kept.${reason}`)}</p>)}
         {preview.data && (["leave", "arrive"] as const).map((side) => (
           <div key={side}>
             <p>{t(`instances.cold.${side}`, { files: preview.data[side].files, size: formatBytes(preview.data[side].bytes) })}</p>

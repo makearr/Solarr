@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
-	"github.com/makearr/Solarr/internal/db/settings"
 )
 
 // Why a file that would leave stays for now.
@@ -30,14 +29,34 @@ type Digest struct {
 
 // Steps are what removing one file asks of the instance, each at the moment it is needed.
 type Steps struct {
-	Use   func(context.Context) (ColdUse, error)
-	Copy  func(context.Context) (PeerCopy, bool, error)
-	State func(context.Context, int64) (settings.PeerPathState, error)
+	Online func() bool
+	Use    func(context.Context) (ColdUse, error)
+	Copy   func(context.Context) (PeerCopy, bool, error)
+	// Apart proves now that the copy is another file, or says why it stays.
+	Apart func(context.Context, PeerCopy) (ColdBusy, error)
 	// Ours and Theirs read both copies in full.
 	Ours   func(context.Context) (Digest, error)
 	Theirs func(context.Context, int64) (Digest, error)
 	// Record marks the parts as staying with the peer, so nothing fetches them; Undo takes that back.
 	Record, Recycle, Undo func(context.Context) error
+}
+
+// Provable is the test the preview and the removal both make: the peer, asked now, holds these bytes in another file.
+// It needs Online, Copy and Apart of the steps.
+func Provable(ctx context.Context, file library.ColdFile, steps Steps) (PeerCopy, ColdBusy, error) {
+	if !steps.Online() {
+		return PeerCopy{}, KeptOffline, nil
+	}
+	theirs, found, err := steps.Copy(ctx)
+	if err != nil {
+		return theirs, "", err
+	}
+	if !found || theirs.Size != file.Size || theirs.QuickHash != file.QuickHash {
+		return theirs, KeptNoCopy, nil
+	}
+	// In a folder both see, the peer's "copy" is this very file.
+	kept, err := steps.Apart(ctx, theirs)
+	return theirs, kept, err
 }
 
 // Leave removes a file through the recycle bin once the peer's copy is proven to be another file with the same bytes,
@@ -53,20 +72,9 @@ func Leave(ctx context.Context, file library.ColdFile, steps Steps, now func() t
 	if kept, err := busy(); kept != "" || err != nil {
 		return kept, err
 	}
-	theirs, found, err := steps.Copy(ctx)
-	if err != nil {
-		return "", err
-	}
-	if !found || theirs.Size != file.Size || theirs.QuickHash != file.QuickHash {
-		return KeptNoCopy, nil
-	}
-	// In a folder both see, the peer's "copy" is this very file.
-	state, err := steps.State(ctx, theirs.Root)
-	if err != nil {
-		return "", err
-	}
-	if state != settings.PeerPathUnique {
-		return KeptShared, nil
+	theirs, kept, err := Provable(ctx, file, steps)
+	if kept != "" || err != nil {
+		return kept, err
 	}
 	mine, err := steps.Ours(ctx)
 	if err != nil {

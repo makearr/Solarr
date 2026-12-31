@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/boundedio"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
+	"github.com/makearr/Solarr/internal/platform/pathmatch"
 )
 
 // transferTimeout bounds one file, which may be a film over a slow line.
@@ -68,6 +69,15 @@ func (s *Service) Digest(ctx context.Context, peerID, mediaObjectID int64) (int6
 		return 0, "", fmt.Errorf("federation: %s: %w", peer.Name, err)
 	}
 	return size, sum, nil
+}
+
+// SeesBeside asks a peer whether the folder of one of its files shows a proof just written here.
+func (s *Service) SeesBeside(ctx context.Context, peerID, mediaObjectID int64, proof pathmatch.Proof) (seen bool, err error) {
+	err = s.callWithin(ctx, peerID, detectTimeout, func(ctx context.Context, remote Remote) error {
+		seen, err = remote.SeesBeside(ctx, mediaObjectID, proof)
+		return err
+	})
+	return seen, err
 }
 
 type pacedBody struct {

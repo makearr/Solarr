@@ -223,14 +223,16 @@ Changes arrive with the next pass over the paired instances (hourly, or *Sync no
 ## Cold storage
 
 One instance holds everything (the archive), the other only a hot set. It is switched on per linked library on the hot
-side, under the link; the link has to pull and take files. Look at the preview first: it lists what would leave.
+side, under the link; the link has to pull and take files. Look at the preview first: it lists what would leave, after
+the same folder test a removal makes, and says why files would stay.
 
 Hot is: what is being watched, the next episodes after the last watched one (5), unwatched files added in the last 30
 days, and titles with **Keep here** on their page. A watched file leaves 7 days after the last play. With a size limit
 the oldest files go first; started and kept ones stay.
 
 A file is removed only when all of this holds at that moment: the archive has another file with the same size and
-fingerprint in a folder this instance does **not** see, both copies read in full give the same SHA-256, no conversion
+fingerprint, proven to be another file (this instance writes a small file beside its own, and the archive, asked then,
+does not see it beside its copy; where this instance cannot write or the archive cannot answer, the file stays), both copies read in full give the same SHA-256, no conversion
 runs on it, no Jellyfin or Emby session plays it, it was not played in the last six hours, and it has no second hard
 link (a seeding download). It goes to the recycle bin. A media server that cannot be asked stops the removal. Other
 kinds of media server are not asked about what is playing. A pass runs hourly and moves at most 20 files.

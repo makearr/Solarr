@@ -15,7 +15,9 @@ import (
 
 // ColdStorage is the hot set of cold-storage pairs; cmd composes it.
 type ColdStorage interface {
-	Preview(ctx context.Context, link settings.PeerLibrary) (leave, arrive ColdSet, err error)
+	Preview(ctx context.Context, link settings.PeerLibrary) (leave, arrive ColdSet, kept []string, err error)
+	// Kept says why the last pass left files here.
+	Kept(link settings.PeerLibrary) []string
 	Pinned(ctx context.Context, workID int64) (bool, error)
 	SetPinned(ctx context.Context, workID int64, pinned bool) error
 }
@@ -53,7 +55,7 @@ func (s *Server) PreviewColdStorage(w http.ResponseWriter, r *http.Request, id, 
 	link := links[at]
 	link.ColdNext, link.ColdNewDays = derefOr(params.ColdNext, link.ColdNext), derefOr(params.ColdNewDays, link.ColdNewDays)
 	link.ColdWatchedDays, link.ColdLimit = derefOr(params.ColdWatchedDays, link.ColdWatchedDays), derefOr(params.ColdLimitGb, link.ColdLimit)
-	leave, arrive, err := s.cold.Preview(r.Context(), link)
+	leave, arrive, kept, err := s.cold.Preview(r.Context(), link)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -65,7 +67,7 @@ func (s *Server) PreviewColdStorage(w http.ResponseWriter, r *http.Request, id, 
 		}
 		return out
 	}
-	writeJSON(w, s.logger, http.StatusOK, gen.ColdPreview{Leave: view(leave), Arrive: view(arrive)})
+	writeJSON(w, s.logger, http.StatusOK, gen.ColdPreview{Leave: view(leave), Arrive: view(arrive), Kept: coldReasons(kept)})
 }
 
 // GetWorkPin says whether cold storage keeps a work here. Administrator only.
@@ -141,4 +143,12 @@ func boolRank(value bool) int {
 		return 1
 	}
 	return 0
+}
+
+func coldReasons(reasons []string) []gen.ColdKept {
+	out := make([]gen.ColdKept, len(reasons))
+	for at, one := range reasons {
+		out[at] = gen.ColdKept(one)
+	}
+	return out
 }

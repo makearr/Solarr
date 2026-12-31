@@ -24,7 +24,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/nodes":                 {},
 	"internal/nodes/hub":             {"internal/nodes", "internal/nodes/runner", "internal/platform/clock", "internal/platform/fsx"},
 	"internal/service/federation":    {"internal/api/apiclient/gen", "internal/db/settings", "internal/platform/clock", "internal/platform/fsx", "internal/platform/instancelink", "internal/platform/pathmatch", "internal/platform/secrets", "internal/platform/boundedio"},
-	"internal/service/coldstorage":   {"internal/db/library", "internal/db/settings"},
+	"internal/service/coldstorage":   {"internal/db/library", "internal/db/settings", "internal/platform/instancelink", "internal/platform/pathmatch"},
 	"internal/nodes/nodeagent":       {"internal/platform/procstat", "internal/api/apiclient/gen", "internal/jobs", "internal/nodes", "internal/nodes/runner", "internal/platform/clock", "internal/platform/fsx", "internal/platform/instancelink", "internal/platform/pathmatch", "internal/scanning/watch"},
 	"internal/nodes/runner":          {"internal/jobs", "internal/platform/transcode", "internal/service/transcoder", "internal/scanning/scan", "internal/identify/subtitlesync", "internal/nodes", "internal/platform/mediatool"},
 	"internal/nodes/delegate":        {"internal/platform/transcode", "internal/service/transcoder", "internal/scanning/scan", "internal/identify/subtitlesync", "internal/nodes", "internal/nodes/runner", "internal/platform/mediatool"},

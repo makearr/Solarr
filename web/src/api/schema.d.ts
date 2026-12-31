@@ -986,6 +986,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/federation/files/{id}/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Says whether the folder holding this file shows a file the caller has just written, which only the very same folder does. */
+        post: operations["lookFederationFileProof"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/federation/accounts": {
         parameters: {
             query?: never;
@@ -11959,6 +11976,9 @@ export interface components {
             writable: boolean;
             samples: components["schemas"]["NodeSample"][];
         };
+        FederationProofSeen: {
+            seen: boolean;
+        };
         /** @description A file the owner has just written in the folder; only the same folder shows it, a copy never does. */
         SameFolderProof: {
             /** @description Below the root folder. */
@@ -12479,6 +12499,8 @@ export interface components {
             local_path?: string;
         };
         PeerLink: {
+            /** @description Why the last pass of cold storage left files here. */
+            cold_kept?: components["schemas"]["ColdKept"][];
             /** Format: int64 */
             category_id: number;
             /** @enum {string} */
@@ -12660,7 +12682,13 @@ export interface components {
             /** @description The paired instance's name. */
             name: string;
         };
+        /**
+         * @description Why files that should leave stay, where the reason is about the folders or the other side.
+         * @enum {string}
+         */
+        ColdKept: "shared_folder" | "not_writable" | "peer_offline" | "no_answer" | "unchecked" | "no_copy" | "copy_differs";
         ColdPreview: {
+            kept: components["schemas"]["ColdKept"][];
             leave: components["schemas"]["ColdPreviewSet"];
             arrive: components["schemas"]["ColdPreviewSet"];
         };
@@ -20863,6 +20891,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FederationDigest"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    lookFederationFileProof: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SameFolderProof"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationProofSeen"];
                 };
             };
             403: components["responses"]["Problem"];

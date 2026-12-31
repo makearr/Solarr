@@ -201,7 +201,11 @@ type process struct {
 	// recovered are the metadata providers back from an outage, waiting for the task that retries their files.
 	recoveredMu sync.Mutex
 	// peerSettling keeps the two settlers of fetched files, the import's end and the sweep, one at a time.
-	peerSettling    sync.Mutex
+	peerSettling sync.Mutex
+	// coldKept holds, per link, why the last pass of cold storage left files here.
+	coldKept sync.Map
+	// coldStandIn takes the paired instance's place in a test of cold storage.
+	coldStandIn     coldRemote
 	recovered       map[string]bool
 	lastOutageRetry map[string]time.Time
 	bus             *events.Bus

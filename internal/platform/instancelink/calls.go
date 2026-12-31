@@ -10,6 +10,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/api/apiclient/gen"
 	"github.com/makearr/Solarr/internal/platform/httpx"
+	"github.com/makearr/Solarr/internal/platform/pathmatch"
 )
 
 // Offer asks to pair, or asks where an offered pairing stands; it answers whether the other side has approved.
@@ -337,6 +338,25 @@ func (c *Client) Digest(ctx context.Context, mediaObjectID int64) (size int64, s
 		return 0, "", fmt.Errorf("instancelink: digest: %w: status %d", ErrAnswer, answer.StatusCode())
 	}
 	return answer.JSON200.Size, answer.JSON200.Sha256, nil
+}
+
+// SeesBeside asks whether the folder holding one of its files shows a proof written here.
+func (c *Client) SeesBeside(ctx context.Context, mediaObjectID int64, proof pathmatch.Proof) (bool, error) {
+	answer, err := c.api.LookFederationFileProofWithResponse(ctx, mediaObjectID, gen.SameFolderProof{Name: proof.Name, Content: proof.Content})
+	if err != nil {
+		var status *httpx.StatusError
+		if errors.As(err, &status) && status.Status == http.StatusNotFound {
+			return false, fmt.Errorf("instancelink: proof: %w: %w", ErrNoFile, err)
+		}
+		return false, fmt.Errorf("instancelink: proof: %w", classify(err))
+	}
+	if answer.JSON200 == nil {
+		if answer.StatusCode() == http.StatusNotFound {
+			return false, fmt.Errorf("instancelink: proof: %w", ErrNoFile)
+		}
+		return false, fmt.Errorf("instancelink: proof: %w: status %d", ErrAnswer, answer.StatusCode())
+	}
+	return answer.JSON200.Seen, nil
 }
 
 // ErrNotShared is a peer that does not have user sync on for this pairing.

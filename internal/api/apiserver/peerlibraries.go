@@ -221,6 +221,12 @@ func (s *Server) peerLinkView(link settings.PeerLibrary) gen.PeerLink {
 		view.LastSync = &gen.PeerSync{At: counts.At, Added: counts.Added, Updated: counts.Updated, Removed: counts.Removed,
 			Declined: counts.Declined, Ambiguous: counts.Ambiguous, NoIds: counts.NoIDs, Failed: counts.Failed}
 	}
+	if s.cold != nil && link.Cold {
+		if reasons := s.cold.Kept(link); len(reasons) > 0 {
+			kept := coldReasons(reasons)
+			view.ColdKept = &kept
+		}
+	}
 	return view
 }
 

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
-	"github.com/makearr/Solarr/internal/db/settings"
 )
 
 // Every guard keeps the file on its own, and only a file that passed all of them is recorded and recycled.
@@ -19,13 +18,13 @@ func TestLeave(t *testing.T) {
 		uses         []ColdUse
 		copy         PeerCopy
 		found        bool
-		state        settings.PeerPathState
+		apart        ColdBusy
 		ours, theirs Digest
 		recycle      error
 	}
 	good := func() world {
 		return world{uses: []ColdUse{{Names: 1}, {Names: 1}}, copy: PeerCopy{Root: 2, MediaObject: 3, Size: 10, QuickHash: "q"}, found: true,
-			state: settings.PeerPathUnique, ours: Digest{10, "sum"}, theirs: Digest{10, "sum"}}
+			ours: Digest{10, "sum"}, theirs: Digest{10, "sum"}}
 	}
 	for name, one := range map[string]struct {
 		change func(*world)
@@ -38,8 +37,8 @@ func TestLeave(t *testing.T) {
 		"no copy":             {func(w *world) { w.found = false }, KeptNoCopy, ""},
 		"another size":        {func(w *world) { w.copy.Size = 9 }, KeptNoCopy, ""},
 		"another file":        {func(w *world) { w.copy.QuickHash = "x" }, KeptNoCopy, ""},
-		"shared folder":       {func(w *world) { w.state = settings.PeerPathShared }, KeptShared, ""},
-		"folder not known":    {func(w *world) { w.state = settings.PeerPathUnknown }, KeptShared, ""},
+		"shared folder":       {func(w *world) { w.apart = KeptShared }, KeptShared, ""},
+		"not proven apart":    {func(w *world) { w.apart = KeptOffline }, KeptOffline, ""},
 		"their copy is wrong": {func(w *world) { w.theirs.Sum = "other" }, KeptDiffers, ""},
 		"ours changed":        {func(w *world) { w.ours, w.theirs = Digest{11, "sum"}, Digest{11, "sum"} }, KeptDiffers, ""},
 		"nothing was read":    {func(w *world) { w.ours, w.theirs = Digest{Size: 10}, Digest{Size: 10} }, KeptDiffers, ""},
@@ -52,9 +51,10 @@ func TestLeave(t *testing.T) {
 			return func(context.Context) error { did += name + " "; return err }
 		}
 		kept, err := Leave(t.Context(), file, Steps{
+			Online: func() bool { return true },
 			Use:    func(context.Context) (ColdUse, error) { asked++; return w.uses[asked-1], nil },
 			Copy:   func(context.Context) (PeerCopy, bool, error) { return w.copy, w.found, nil },
-			State:  func(context.Context, int64) (settings.PeerPathState, error) { return w.state, nil },
+			Apart:  func(context.Context, PeerCopy) (ColdBusy, error) { return w.apart, nil },
 			Ours:   func(context.Context) (Digest, error) { return w.ours, nil },
 			Theirs: func(context.Context, int64) (Digest, error) { return w.theirs, nil },
 			Record: step("record", nil), Recycle: step("recycle", w.recycle), Undo: step("undo", nil),

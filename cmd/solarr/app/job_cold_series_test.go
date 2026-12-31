@@ -71,7 +71,7 @@ func TestColdSeriesArrivesEpisodeByEpisode(t *testing.T) {
 			}
 		}
 		// The preview shows the same set.
-		_, arriving, err := coldView{p: p}.Preview(ctx, link)
+		_, arriving, _, err := coldView{p: p}.Preview(ctx, link)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -146,7 +146,7 @@ func TestColdSeriesArrivesEpisodeByEpisode(t *testing.T) {
 	if got, want := fetched(), append(episodes(1, 2), episodes(4, 21)...); !slices.Equal(got, want) {
 		t.Errorf("pinned: %v, want %v", got, want)
 	}
-	if _, arriving, err := (coldView{p: p}).Preview(ctx, link); err != nil || arriving.Files != 30 {
+	if _, arriving, _, err := (coldView{p: p}).Preview(ctx, link); err != nil || arriving.Files != 30 {
 		t.Errorf("pinned preview: %d files, %v", arriving.Files, err)
 	}
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/makearr/Solarr/internal/mediaserver"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/instancelink"
+	"github.com/makearr/Solarr/internal/platform/pathmatch"
 	"github.com/makearr/Solarr/internal/service/coldstorage"
 	"github.com/makearr/Solarr/internal/service/federation"
 )
@@ -95,9 +96,9 @@ func (p *process) coldPass(ctx context.Context, link settings.PeerLibrary) error
 		return err
 	}
 	var asked error
-	if p.federation.Online(link.PeerID) {
+	if p.coldPeer().Online(link.PeerID) {
 		asked = p.coldNeverArrived(ctx, link, func(ctx context.Context, item instancelink.Item) []federation.PeerHaving {
-			return p.federation.AskHave(ctx, item)
+			return p.coldPeer().AskHave(ctx, item)
 		})
 	}
 	units, err := p.coldUnits(ctx, link)
@@ -117,6 +118,8 @@ func (p *process) coldPass(ctx context.Context, link settings.PeerLibrary) error
 		}
 	}
 	removed := 0
+	var reasons []string
+	defer func() { p.coldKept.Store(coldKey(link), reasons) }()
 	for _, file := range coldstorage.ColdLeaving(units) {
 		if removed == coldPerRun {
 			break
@@ -127,6 +130,9 @@ func (p *process) coldPass(ctx context.Context, link settings.PeerLibrary) error
 		}
 		if kept != "" {
 			p.logger.Debug("cold storage keeps a file", slog.Int64("media_object_id", file.MediaObjectID), slog.String("reason", string(kept)))
+			if coldFolderReason(kept) && !slices.Contains(reasons, string(kept)) {
+				reasons = append(reasons, string(kept))
+			}
 			continue
 		}
 		removed++
@@ -311,37 +317,10 @@ func (p *process) coldLeave(ctx context.Context, link settings.PeerLibrary, unit
 		}
 	}
 	store := library.NewCold(p.library)
+	proof := p.coldProof(link, root, file)
 	steps := coldstorage.Steps{
+		Online: proof.Online, Copy: proof.Copy, Apart: proof.Apart,
 		Use: func(ctx context.Context) (coldstorage.ColdUse, error) { return p.coldUse(ctx, file, name, holding) },
-		Copy: func(ctx context.Context) (coldstorage.PeerCopy, bool, error) {
-			item, found, err := library.NewPeers(p.library).PeerItem(ctx, file.ItemID)
-			if err != nil || !found {
-				return coldstorage.PeerCopy{}, false, err
-			}
-			for _, answer := range p.federation.AskHave(ctx, instancelink.Item{MediaType: item.MediaType, ExternalIDs: item.ExternalIDs, MediaRef: item.MediaRef}) {
-				if answer.PeerID != link.PeerID {
-					continue
-				}
-				for _, held := range answer.Files {
-					if held.Size == file.Size && held.QuickHash == file.QuickHash {
-						return coldstorage.PeerCopy{Root: held.RootFolderID, MediaObject: held.MediaObjectID, Size: held.Size, QuickHash: held.QuickHash}, true, nil
-					}
-				}
-			}
-			return coldstorage.PeerCopy{}, false, nil
-		},
-		State: func(ctx context.Context, peerRoot int64) (settings.PeerPathState, error) {
-			paths, err := p.cache.PeerPaths(ctx, link.PeerID)
-			if err != nil {
-				return "", err
-			}
-			for _, one := range paths {
-				if one.PeerRootID == peerRoot {
-					return one.State, nil
-				}
-			}
-			return settings.PeerPathUnknown, nil
-		},
 		Ours: func(context.Context) (coldstorage.Digest, error) {
 			opened, err := p.fsys.Open(name)
 			if err != nil {
@@ -353,7 +332,7 @@ func (p *process) coldLeave(ctx context.Context, link settings.PeerLibrary, unit
 			return coldstorage.Digest{Size: size, Sum: hex.EncodeToString(sum.Sum(nil))}, err
 		},
 		Theirs: func(ctx context.Context, mediaObject int64) (coldstorage.Digest, error) {
-			size, sum, err := p.federation.Digest(ctx, link.PeerID, mediaObject)
+			size, sum, err := p.coldPeer().Digest(ctx, link.PeerID, mediaObject)
 			return coldstorage.Digest{Size: size, Sum: sum}, err
 		},
 		Record: func(ctx context.Context) error {
@@ -386,6 +365,94 @@ func (p *process) coldLeave(ctx context.Context, link settings.PeerLibrary, unit
 		},
 	}
 	return coldstorage.Leave(ctx, file, steps, clock.NewSystem().Now)
+}
+
+// coldRemote is the paired instance as cold storage asks it.
+type coldRemote interface {
+	Online(peerID int64) bool
+	AskHave(ctx context.Context, item instancelink.Item) []federation.PeerHaving
+	SeesBeside(ctx context.Context, peerID, mediaObjectID int64, proof pathmatch.Proof) (bool, error)
+	Digest(ctx context.Context, peerID, mediaObjectID int64) (int64, string, error)
+}
+
+func (p *process) coldPeer() coldRemote {
+	if p.coldStandIn != nil {
+		return p.coldStandIn
+	}
+	return p.federation
+}
+
+// coldProof is what proving one file's copy takes, for the pass and the preview alike.
+func (p *process) coldProof(link settings.PeerLibrary, root settings.RootFolder, file library.ColdFile) coldstorage.Steps {
+	name := path.Join(root.Path, file.RelPath)
+	return coldstorage.Steps{
+		Online: func() bool { return p.coldPeer().Online(link.PeerID) },
+		Copy:   func(ctx context.Context) (coldstorage.PeerCopy, bool, error) { return p.coldCopy(ctx, link, file) },
+		Apart: func(ctx context.Context, theirs coldstorage.PeerCopy) (coldstorage.ColdBusy, error) {
+			return p.coldApart(ctx, link, root, name, theirs), nil
+		},
+	}
+}
+
+// coldCopy is the paired instance's file with the same bytes, as it answers now.
+func (p *process) coldCopy(ctx context.Context, link settings.PeerLibrary, file library.ColdFile) (coldstorage.PeerCopy, bool, error) {
+	item, found, err := library.NewPeers(p.library).PeerItem(ctx, file.ItemID)
+	if err != nil || !found {
+		return coldstorage.PeerCopy{}, false, err
+	}
+	for _, answer := range p.coldPeer().AskHave(ctx, instancelink.Item{MediaType: item.MediaType, ExternalIDs: item.ExternalIDs, MediaRef: item.MediaRef}) {
+		if answer.PeerID != link.PeerID {
+			continue
+		}
+		for _, held := range answer.Files {
+			if held.Size == file.Size && held.QuickHash == file.QuickHash {
+				return coldstorage.PeerCopy{Root: held.RootFolderID, MediaObject: held.MediaObjectID, Size: held.Size, QuickHash: held.QuickHash}, true, nil
+			}
+		}
+	}
+	return coldstorage.PeerCopy{}, false, nil
+}
+
+// coldApart asks the peer, now, whether its copy lies beside our file. A stored state never allows a removal; a person's
+// "same folder" forbids one, and what is seen is recorded.
+func (p *process) coldApart(ctx context.Context, link settings.PeerLibrary, root settings.RootFolder, name string, theirs coldstorage.PeerCopy) coldstorage.ColdBusy {
+	paths, err := p.cache.PeerPaths(ctx, link.PeerID)
+	if err != nil {
+		p.logger.Warn("cold storage: read the shared folders", slog.Any("error", err))
+		return coldstorage.KeptUnchecked
+	}
+	at := slices.IndexFunc(paths, func(one settings.PeerPath) bool { return one.PeerRootID == theirs.Root })
+	if at >= 0 && paths[at].Source == settings.PeerPathManual && paths[at].State == settings.PeerPathShared {
+		return coldstorage.KeptShared
+	}
+	kept, err := coldstorage.Apart{
+		Prover:   pathmatch.Prover{FS: p.fsys, Clock: clock.NewSystem()},
+		MayWrite: root.Online && root.Writable && !root.ReadOnly && !p.solarrMode().LibrariesReadOnly(),
+		Look: func(ctx context.Context, proof pathmatch.Proof) (bool, error) {
+			return p.coldPeer().SeesBeside(ctx, link.PeerID, theirs.MediaObject, proof)
+		},
+	}.Check(ctx, name)
+	if err != nil {
+		p.logger.Warn("cold storage: a folder was not proven apart", slog.String("reason", string(kept)), slog.Any("error", err))
+	}
+	if kept == coldstorage.KeptShared && at >= 0 && paths[at].Source == settings.PeerPathAuto {
+		found := paths[at]
+		found.State, found.LocalPath, found.Confirmed, found.CheckedAt = settings.PeerPathShared, "", true, clock.NewSystem().Now()
+		if err := p.cache.SetPeerPath(ctx, found); err != nil {
+			p.logger.Warn("cold storage: record a shared folder", slog.Any("error", err))
+		}
+	}
+	return kept
+}
+
+// coldFolderReason says whether a reason a file stayed is one a person can act on, not a file merely being in use.
+func coldFolderReason(kept coldstorage.ColdBusy) bool {
+	switch kept {
+	case coldstorage.KeptShared, coldstorage.KeptUnwritable, coldstorage.KeptOffline, coldstorage.KeptNoAnswer, coldstorage.KeptUnchecked,
+		coldstorage.KeptNoCopy, coldstorage.KeptDiffers:
+		return true
+	}
+	return false
 }
 
 // coldUse reads what is using a file: a conversion, a media server's viewer, a second name of its bytes.
@@ -568,10 +635,10 @@ type coldView struct{ p *process }
 const coldPreviewTitles = 200
 
 // Preview implements apiserver.ColdStorage.
-func (v coldView) Preview(ctx context.Context, link settings.PeerLibrary) (leave, arrive apiserver.ColdSet, err error) {
+func (v coldView) Preview(ctx context.Context, link settings.PeerLibrary) (leave, arrive apiserver.ColdSet, kept []string, err error) {
 	units, err := v.p.coldUnits(ctx, link)
 	if err != nil {
-		return leave, arrive, err
+		return leave, arrive, nil, err
 	}
 	titles := map[int64]string{}
 	add := func(set *apiserver.ColdSet, unit coldstorage.ColdUnit, size int64) error {
@@ -590,22 +657,77 @@ func (v coldView) Preview(ctx context.Context, link settings.PeerLibrary) (leave
 		set.Titles = append(set.Titles, apiserver.ColdTitle{Title: titles[unit.WorkID], Ref: unit.Ref, Size: size})
 		return nil
 	}
+	leaves := v.p.coldVerdicts(link)
+	kept = []string{}
 	for _, file := range coldstorage.ColdLeaving(units) {
+		why, err := leaves(ctx, file)
+		if err != nil {
+			return leave, arrive, kept, err
+		}
+		if why != "" {
+			if !slices.Contains(kept, string(why)) {
+				kept = append(kept, string(why))
+			}
+			continue
+		}
 		at := slices.IndexFunc(units, func(unit coldstorage.ColdUnit) bool {
 			return slices.ContainsFunc(unit.Files, func(one library.ColdFile) bool { return one.MediaObjectID == file.MediaObjectID })
 		})
 		if err := add(&leave, units[at], file.Size); err != nil {
-			return leave, arrive, err
+			return leave, arrive, kept, err
 		}
 	}
 	for _, unit := range units {
 		if unit.Cold && unit.Hot && len(unit.Files) == 0 {
 			if err := add(&arrive, unit, unit.Size); err != nil {
-				return leave, arrive, err
+				return leave, arrive, kept, err
 			}
 		}
 	}
-	return leave, arrive, nil
+	return leave, arrive, kept, nil
+}
+
+// Kept implements apiserver.ColdStorage.
+func (v coldView) Kept(link settings.PeerLibrary) []string {
+	reasons, _ := v.p.coldKept.Load(coldKey(link))
+	out, _ := reasons.([]string)
+	return out
+}
+
+// coldProbes is how many files of a root are asked about before the preview takes their answer for the rest.
+const coldProbes = 20
+
+// coldVerdicts answers for the preview why a leaving file would stay. A folder's answer holds for its whole root; a file
+// the peer lacks says nothing of the next, so those are asked one by one up to coldProbes.
+func (p *process) coldVerdicts(link settings.PeerLibrary) func(context.Context, library.ColdFile) (coldstorage.ColdBusy, error) {
+	known := map[int64]coldstorage.ColdBusy{}
+	lacking := map[int64]int{}
+	return func(ctx context.Context, file library.ColdFile) (coldstorage.ColdBusy, error) {
+		if why, found := known[file.RootFolderID]; found {
+			return why, nil
+		}
+		root, found := p.cache.Snapshot().RootFolder(file.RootFolderID)
+		if !found {
+			return coldstorage.KeptNoCopy, nil
+		}
+		_, why, err := coldstorage.Provable(ctx, file, p.coldProof(link, root, file))
+		if err != nil {
+			return "", err
+		}
+		if why == coldstorage.KeptNoCopy {
+			if lacking[root.ID]++; lacking[root.ID] >= coldProbes {
+				known[root.ID] = why
+			}
+			return why, nil
+		}
+		known[root.ID] = why
+		return why, nil
+	}
+}
+
+// coldKey names a link for what is remembered of its last pass.
+func coldKey(link settings.PeerLibrary) string {
+	return fmt.Sprintf("%d:%d:%d", link.PeerID, link.CategoryID, link.PeerCategoryID)
 }
 
 // Pinned implements apiserver.ColdStorage.

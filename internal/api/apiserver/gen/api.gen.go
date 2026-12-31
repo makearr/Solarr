@@ -574,6 +574,39 @@ func (e CategoryWriteTvMonitor) Valid() bool {
 	}
 }
 
+// Defines values for ColdKept.
+const (
+	ColdKeptCopyDiffers  ColdKept = "copy_differs"
+	ColdKeptNoAnswer     ColdKept = "no_answer"
+	ColdKeptNoCopy       ColdKept = "no_copy"
+	ColdKeptNotWritable  ColdKept = "not_writable"
+	ColdKeptPeerOffline  ColdKept = "peer_offline"
+	ColdKeptSharedFolder ColdKept = "shared_folder"
+	ColdKeptUnchecked    ColdKept = "unchecked"
+)
+
+// Valid indicates whether the value is a known member of the ColdKept enum.
+func (e ColdKept) Valid() bool {
+	switch e {
+	case ColdKeptCopyDiffers:
+		return true
+	case ColdKeptNoAnswer:
+		return true
+	case ColdKeptNoCopy:
+		return true
+	case ColdKeptNotWritable:
+		return true
+	case ColdKeptPeerOffline:
+		return true
+	case ColdKeptSharedFolder:
+		return true
+	case ColdKeptUnchecked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DecisionOutcome.
 const (
 	DecisionOutcomeACCEPT DecisionOutcome = "ACCEPT"
@@ -8369,9 +8402,13 @@ type ColdHolder struct {
 	Name string `json:"name"`
 }
 
+// ColdKept Why files that should leave stay, where the reason is about the folders or the other side.
+type ColdKept string
+
 // ColdPreview defines model for ColdPreview.
 type ColdPreview struct {
 	Arrive ColdPreviewSet `json:"arrive"`
+	Kept   []ColdKept     `json:"kept"`
 	Leave  ColdPreviewSet `json:"leave"`
 }
 
@@ -9616,6 +9653,11 @@ type FederationPlayback struct {
 	// Next Ask again with this as after; 0 is the end.
 	Next int64             `json:"next"`
 	Rows []FederationWatch `json:"rows"`
+}
+
+// FederationProofSeen defines model for FederationProofSeen.
+type FederationProofSeen struct {
+	Seen bool `json:"seen"`
 }
 
 // FederationProviderKey defines model for FederationProviderKey.
@@ -13334,6 +13376,9 @@ type PeerLink struct {
 
 	// Cold Cold storage; keeps only the hot set here and leaves everything to the other side.
 	Cold *bool `json:"cold,omitempty"`
+
+	// ColdKept Why the last pass of cold storage left files here.
+	ColdKept *[]ColdKept `json:"cold_kept,omitempty"`
 
 	// ColdLimitGb Size of the hot set; 0 is no limit.
 	ColdLimitGb *int `json:"cold_limit_gb,omitempty"`
@@ -19736,6 +19781,9 @@ type UpdateExclusionPatternJSONRequestBody = ExclusionPatternWrite
 // LookupFederationFactsJSONRequestBody defines body for LookupFederationFacts for application/json ContentType.
 type LookupFederationFactsJSONRequestBody = FederationFactsRequest
 
+// LookFederationFileProofJSONRequestBody defines body for LookFederationFileProof for application/json ContentType.
+type LookFederationFileProofJSONRequestBody = SameFolderProof
+
 // LookupFederationHaveJSONRequestBody defines body for LookupFederationHave for application/json ContentType.
 type LookupFederationHaveJSONRequestBody = FederationHaveRequest
 
@@ -20743,6 +20791,9 @@ type ServerInterface interface {
 	// GetFederationFileDigest Reads a file in full and says its size and SHA-256, so the other side knows the copy here is whole right now.
 	// (GET /federation/files/{id}/digest)
 	GetFederationFileDigest(w http.ResponseWriter, r *http.Request, id int64)
+	// LookFederationFileProof Says whether the folder holding this file shows a file the caller has just written, which only the very same folder does.
+	// (POST /federation/files/{id}/proof)
+	LookFederationFileProof(w http.ResponseWriter, r *http.Request, id int64)
 	// LookupFederationHave What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
 	// (POST /federation/have)
 	LookupFederationHave(w http.ResponseWriter, r *http.Request)
@@ -23154,6 +23205,12 @@ func (_ Unimplemented) GetFederationFile(w http.ResponseWriter, r *http.Request,
 // GetFederationFileDigest Reads a file in full and says its size and SHA-256, so the other side knows the copy here is whole right now.
 // (GET /federation/files/{id}/digest)
 func (_ Unimplemented) GetFederationFileDigest(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LookFederationFileProof Says whether the folder holding this file shows a file the caller has just written, which only the very same folder does.
+// (POST /federation/files/{id}/proof)
+func (_ Unimplemented) LookFederationFileProof(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -30097,6 +30154,32 @@ func (siw *ServerInterfaceWrapper) GetFederationFileDigest(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetFederationFileDigest(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LookFederationFileProof operation middleware
+func (siw *ServerInterfaceWrapper) LookFederationFileProof(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LookFederationFileProof(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -45180,6 +45263,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/federation/files/{id}/digest", wrapper.GetFederationFileDigest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/federation/files/{id}/proof", wrapper.LookFederationFileProof)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/federation/accounts", wrapper.ListFederationAccounts)

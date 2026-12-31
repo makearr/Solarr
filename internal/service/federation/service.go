@@ -56,6 +56,7 @@ type Remote interface {
 	Removals(ctx context.Context, libraryID, after int64) ([]instancelink.Removal, error)
 	Accounts(ctx context.Context) ([]instancelink.Account, error)
 	Digest(ctx context.Context, mediaObjectID int64) (int64, string, error)
+	SeesBeside(ctx context.Context, mediaObjectID int64, proof pathmatch.Proof) (bool, error)
 	SharedAccounts(ctx context.Context) ([]instancelink.SharedAccount, error)
 	Watched(ctx context.Context, libraryID, since, after int64) (instancelink.WatchPage, error)
 	Notify(ctx context.Context, libraryID int64) error

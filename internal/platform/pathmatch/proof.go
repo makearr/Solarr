@@ -80,6 +80,24 @@ func (p Prover) sweep(folder string) {
 	}
 }
 
+// Beside says whether the folder holding file shows the proof, which the same file under any mount or nesting does.
+func Beside(fsys fsx.FS, file string, proof Proof, settle func(time.Duration)) bool {
+	if proof.Name != path.Base(proof.Name) {
+		return false
+	}
+	folders := []string{path.Dir(file)}
+	// A link to the file elsewhere shows nothing where it lies, only where it points.
+	if target, err := fsys.Resolve(file); err == nil && path.Dir(target) != folders[0] {
+		folders = append(folders, path.Dir(target))
+	}
+	return len(provenOf(fsys, proof, folders, settle)) > 0
+}
+
+// Remove takes a proof back before its time.
+func (p Prover) Remove(root string, proof Proof) {
+	_ = p.FS.Remove(path.Join(root, proof.Name))
+}
+
 // shows says whether folder holds the proof. The name comes from another machine, so it may only name a proof inside.
 func shows(fsys fsx.FS, folder string, proof Proof) bool {
 	if path.IsAbs(proof.Name) || path.Clean(proof.Name) != proof.Name || strings.HasPrefix(proof.Name, "..") ||

@@ -526,6 +526,11 @@ type FederationPlayback struct {
 	Rows []FederationWatch `json:"rows"`
 }
 
+// FederationProofSeen defines model for FederationProofSeen.
+type FederationProofSeen struct {
+	Seen bool `json:"seen"`
+}
+
 // FederationProviderKey defines model for FederationProviderKey.
 type FederationProviderKey struct {
 	Key      string `json:"key"`
@@ -969,6 +974,9 @@ type PutErrandFileParams struct {
 // LookupFederationFactsJSONRequestBody defines body for LookupFederationFacts for application/json ContentType.
 type LookupFederationFactsJSONRequestBody = FederationFactsRequest
 
+// LookFederationFileProofJSONRequestBody defines body for LookFederationFileProof for application/json ContentType.
+type LookFederationFileProofJSONRequestBody = SameFolderProof
+
 // LookupFederationHaveJSONRequestBody defines body for LookupFederationHave for application/json ContentType.
 type LookupFederationHaveJSONRequestBody = FederationHaveRequest
 
@@ -1116,6 +1124,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /federation/files/{id}/digest (the `GetFederationFileDigest` operationId).
 	GetFederationFileDigest(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LookFederationFileProofWithBody Says whether the folder holding this file shows a file the caller has just written, which only the very same folder does.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /federation/files/{id}/proof (the `LookFederationFileProof` operationId).
+	LookFederationFileProofWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LookFederationFileProof Says whether the folder holding this file shows a file the caller has just written, which only the very same folder does.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /federation/files/{id}/proof (the `LookFederationFileProof` operationId).
+	LookFederationFileProof(ctx context.Context, id int64, body LookFederationFileProofJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LookupFederationHaveWithBody What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
 	//
@@ -1472,6 +1494,40 @@ func (c *Client) GetFederationFile(ctx context.Context, id int64, reqEditors ...
 // Corresponds with GET /federation/files/{id}/digest (the `GetFederationFileDigest` operationId).
 func (c *Client) GetFederationFileDigest(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetFederationFileDigestRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LookFederationFileProofWithBody Says whether the folder holding this file shows a file the caller has just written, which only the very same folder does.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /federation/files/{id}/proof (the `LookFederationFileProof` operationId).
+func (c *Client) LookFederationFileProofWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLookFederationFileProofRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LookFederationFileProof Says whether the folder holding this file shows a file the caller has just written, which only the very same folder does.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /federation/files/{id}/proof (the `LookFederationFileProof` operationId).
+func (c *Client) LookFederationFileProof(ctx context.Context, id int64, body LookFederationFileProofJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLookFederationFileProofRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2369,6 +2425,53 @@ func NewGetFederationFileDigestRequest(server string, id int64) (*http.Request, 
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewLookFederationFileProofRequest calls the generic LookFederationFileProof builder with application/json body
+func NewLookFederationFileProofRequest(server string, id int64, body LookFederationFileProofJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewLookFederationFileProofRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewLookFederationFileProofRequestWithBody constructs an http.Request for the LookFederationFileProof method, with any body, and a specified content type
+func NewLookFederationFileProofRequestWithBody(server string, id int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/files/" + pathParam0 + "/proof"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -3819,6 +3922,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /federation/files/{id}/digest (the `GetFederationFileDigest` operationId).
 	GetFederationFileDigestWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*GetFederationFileDigestResponse, error)
 
+	// LookFederationFileProofWithBodyWithResponse Says whether the folder holding this file shows a file the caller has just written, which only the very same folder does.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /federation/files/{id}/proof (the `LookFederationFileProof` operationId).
+	LookFederationFileProofWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LookFederationFileProofResponse, error)
+
+	// LookFederationFileProofWithResponse Says whether the folder holding this file shows a file the caller has just written, which only the very same folder does.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /federation/files/{id}/proof (the `LookFederationFileProof` operationId).
+	LookFederationFileProofWithResponse(ctx context.Context, id int64, body LookFederationFileProofJSONRequestBody, reqEditors ...RequestEditorFn) (*LookFederationFileProofResponse, error)
+
 	// LookupFederationHaveWithBodyWithResponse What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -4431,6 +4548,61 @@ func (r GetFederationFileDigestResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetFederationFileDigestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LookFederationFileProofResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FederationProofSeen
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r LookFederationFileProofResponse) GetJSON200() *FederationProofSeen {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r LookFederationFileProofResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r LookFederationFileProofResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r LookFederationFileProofResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LookFederationFileProofResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LookFederationFileProofResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LookFederationFileProofResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6328,6 +6500,32 @@ func (c *ClientWithResponses) GetFederationFileDigestWithResponse(ctx context.Co
 	return ParseGetFederationFileDigestResponse(rsp)
 }
 
+// LookFederationFileProofWithBodyWithResponse Says whether the folder holding this file shows a file the caller has just written, which only the very same folder does.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /federation/files/{id}/proof (the `LookFederationFileProof` operationId).
+func (c *ClientWithResponses) LookFederationFileProofWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LookFederationFileProofResponse, error) {
+	rsp, err := c.LookFederationFileProofWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLookFederationFileProofResponse(rsp)
+}
+
+// LookFederationFileProofWithResponse Says whether the folder holding this file shows a file the caller has just written, which only the very same folder does.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /federation/files/{id}/proof (the `LookFederationFileProof` operationId).
+func (c *ClientWithResponses) LookFederationFileProofWithResponse(ctx context.Context, id int64, body LookFederationFileProofJSONRequestBody, reqEditors ...RequestEditorFn) (*LookFederationFileProofResponse, error) {
+	rsp, err := c.LookFederationFileProof(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLookFederationFileProofResponse(rsp)
+}
+
 // LookupFederationHaveWithBodyWithResponse What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -7083,6 +7281,46 @@ func ParseGetFederationFileDigestResponse(rsp *http.Response) (*GetFederationFil
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest FederationDigest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLookFederationFileProofResponse parses an HTTP response from a LookFederationFileProofWithResponse call
+func ParseLookFederationFileProofResponse(rsp *http.Response) (*LookFederationFileProofResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LookFederationFileProofResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FederationProofSeen
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

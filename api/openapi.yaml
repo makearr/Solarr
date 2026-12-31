@@ -1145,6 +1145,27 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /federation/files/{id}/proof:
+    post:
+      operationId: lookFederationFileProof
+      tags: [federation]
+      summary: Says whether the folder holding this file shows a file the caller has just written, which only the very same folder does.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SameFolderProof" }
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationProofSeen" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /federation/accounts:
     get:
       operationId: listFederationAccounts
@@ -16653,6 +16674,11 @@ components:
         path: { type: string }
         writable: { type: boolean }
         samples: { type: array, items: { $ref: "#/components/schemas/NodeSample" } }
+    FederationProofSeen:
+      type: object
+      required: [seen]
+      properties:
+        seen: { type: boolean }
     SameFolderProof:
       type: object
       description: A file the owner has just written in the folder; only the same folder shows it, a copy never does.
@@ -17183,6 +17209,7 @@ components:
       type: object
       required: [category_id, direction, files, sync_removals, acquire, sync_watch, send_new, accept_new, keep_removals]
       properties:
+        cold_kept: { type: array, items: { $ref: "#/components/schemas/ColdKept" }, description: Why the last pass of cold storage left files here. }
         category_id: { type: integer, format: int64 }
         direction: { type: string, enum: ["off", pull, serve, both] }
         files: { type: string, enum: [none, wanted, all] }
@@ -17370,10 +17397,16 @@ components:
         category_id: { type: integer, format: int64 }
         name: { type: string, description: The paired instance's name. }
 
+    ColdKept:
+      type: string
+      description: Why files that should leave stay, where the reason is about the folders or the other side.
+      enum: [shared_folder, not_writable, peer_offline, no_answer, unchecked, no_copy, copy_differs]
+
     ColdPreview:
       type: object
-      required: [leave, arrive]
+      required: [leave, arrive, kept]
       properties:
+        kept: { type: array, items: { $ref: "#/components/schemas/ColdKept" } }
         leave: { $ref: "#/components/schemas/ColdPreviewSet" }
         arrive: { $ref: "#/components/schemas/ColdPreviewSet" }
 

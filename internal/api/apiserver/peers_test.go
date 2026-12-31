@@ -247,7 +247,9 @@ func TestPeerFoldersAndLibraries(t *testing.T) {
 	// Where "there" writes its proof: its /data/films is this /library/films until a case below says otherwise.
 	mounted := "/library/films"
 	there := newInstance(t, "there", catalog(pathmatch.Sample{RelPath: "one.mkv", SizeBytes: int64(len(content)), QuickHash: sum}),
-		func(paired *federation.Config, _ *apiserver.Config) {
+		func(paired *federation.Config, served *apiserver.Config) {
+			// It waits between two looks for a proof, which a stopped clock never ends.
+			served.Clock = clock.NewSystem()
 			paired.Prove = func(settings.RootFolder) *pathmatch.Proof {
 				if mounted == "" {
 					return nil
@@ -316,6 +318,18 @@ func TestPeerFoldersAndLibraries(t *testing.T) {
 		}
 	}
 	mounted = "/library/films"
+	// Asked over the link whether it sees what was just written beside our copy, the peer looks beside its own.
+	for folder, want := range map[string]bool{"/library/films": true, "/data/films": false} {
+		prover := pathmatch.Prover{FS: disk, Clock: clock.NewSystem()}
+		proof, err := prover.Write(folder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if seen, err := here.service.SeesBeside(t.Context(), peerID, 1, proof); err != nil || seen != want {
+			t.Errorf("beside, written in %s: %t, %v", folder, seen, err)
+		}
+		prover.Remove(folder, proof)
+	}
 	found, err := here.service.Detected(t.Context(), peerID, false)
 	if err != nil {
 		t.Fatal(err)
