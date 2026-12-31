@@ -55,7 +55,7 @@ var allowedInternalImports = map[string][]string{
 		"internal/api/apiserver", "internal/db/library", "internal/importing/importjob", "internal/media", "internal/media/music", "internal/media/tv",
 		"internal/media/works", "internal/metadata/musicbrainz", "internal/platform/clock",
 	},
-	"cmd/solarr/adapters/acquire": {
+	"cmd/solarr/adapters/acquire": {"internal/identify/learned",
 		"cmd/solarr/adapters/settingsview", "internal/acquiring/dispatch", "internal/acquiring/download",
 		"internal/acquiring/judge", "internal/acquiring/orphans", "internal/acquiring/poll", "internal/api/apiserver", "internal/api/apiserver/gen",
 		"internal/db/library", "internal/db/settings", "internal/db/statistics", "internal/db/store",
@@ -98,7 +98,7 @@ var allowedInternalImports = map[string][]string{
 		"internal/media", "internal/metadata/metacache", "internal/metadata/musicbrainz", "internal/platform/clock",
 		"internal/platform/listfilter", "internal/platform/paginate", "internal/service/follow",
 	},
-	"cmd/solarr/adapters/review": {
+	"cmd/solarr/adapters/review": {"internal/identify/learned",
 		"cmd/solarr/adapters/acquire", "cmd/solarr/adapters/settingsview", "internal/acquiring/judge", "internal/acquiring/releasefacts",
 		"internal/api/apiserver", "internal/api/apiserver/gen", "internal/db/library", "internal/db/settings",
 		"internal/identify/model", "internal/identify/parse", "internal/identify/parsetv", "internal/importing/batch", "internal/importing/importjob",
@@ -210,7 +210,7 @@ var allowedInternalImports = map[string][]string{
 	// touches the filesystem. model is F29's queue entry shape (model.Identification,
 	// the ADR-24 chain's own candidate type) -- model has no dependencies of its own,
 	// so this stays a downward arrow like every other entry here.
-	"internal/db/library": {"internal/identify/titlekey", "internal/platform/pathmatch", "internal/platform/origin", "internal/identify/audiotruth", "internal/identify/findings", "internal/platform/filekind",
+	"internal/db/library": {"internal/identify/learned", "internal/identify/titlekey", "internal/platform/pathmatch", "internal/platform/origin", "internal/identify/audiotruth", "internal/identify/findings", "internal/platform/filekind",
 		"internal/platform/clock", "internal/platform/fsx", "internal/importing/inspect", "internal/importing/pack",
 		"internal/identify/model", "internal/platform/paginate", "internal/db/store", "internal/db/store/gen/librarydb",
 		"internal/platform/listfilter", "internal/platform/language", "internal/metadata/metaresolve", "internal/moving/mover",
@@ -384,7 +384,7 @@ var allowedInternalImports = map[string][]string{
 	// The enrichment job adds musicbrainz (ADR-29) and jobs (its own handler,
 	// mirroring scan.Job).
 	"internal/acquiring/judge": {"internal/identify/titlekey", "internal/db/statistics", "internal/platform/parallel", "internal/acquiring/indexer", "internal/db/library", "internal/db/settings", "internal/identify/model", "internal/identify/quality", "internal/identify/score", "internal/platform/mediatool"},
-	"internal/importing/batch": {"internal/db/library", "internal/identify/model", "internal/importing/inspect", "internal/platform/mediatool", "internal/platform/parallel"},
+	"internal/importing/batch": {"internal/db/library", "internal/identify/learned", "internal/identify/match", "internal/platform/clock", "internal/identify/model", "internal/importing/inspect", "internal/platform/mediatool", "internal/platform/parallel"},
 	// The RSS sync of every media type: feeds read once, each type judging its own.
 	"internal/acquiring/rss": {"internal/acquiring/indexer", "internal/acquiring/judge", "internal/jobs", "internal/platform/clock"},
 	// The cutoff check of every media type: paging, state writes and counting once, each type judging its own.
@@ -425,7 +425,7 @@ var allowedInternalImports = map[string][]string{
 	// ADR-48's import.inspect job: internal/importing/inspect for WALK/GROUP/SHAPE,
 	// internal/identify/model for the ADR-24 chain's own types; every media type is reached
 	// through internal/importing/batch, as internal/scanning/scan reaches its Consumer.
-	"internal/importing/importjob": {"internal/platform/parallel", "internal/platform/filekind", "internal/importing/batch",
+	"internal/importing/importjob": {"internal/identify/learned", "internal/platform/parallel", "internal/platform/filekind", "internal/importing/batch",
 		"internal/platform/clock", "internal/platform/fsx", "internal/importing/inspect", "internal/importing/unpack", "internal/platform/archive", "internal/importing/pack",
 		"internal/jobs", "internal/db/library", "internal/identify/model", "internal/platform/events",
 	},
@@ -611,6 +611,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/identify/bookmeta":         {"internal/platform/fsx", "internal/platform/xmltext"},
 	"internal/identify/spokenword":       {},
 	"internal/identify/titlekey":         {},
+	"internal/identify/learned":          {"internal/identify/titlekey"},
 	"internal/identify/parseadult":       {},
 	// Radarr's own keyless movie metadata service, the fallback behind TMDB.
 	"internal/metadata/radarrmeta":      {"internal/platform/httpx"},

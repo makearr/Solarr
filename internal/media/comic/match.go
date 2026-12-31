@@ -18,6 +18,8 @@ type Matcher struct {
 	FS       fsx.FS
 	// read are the facts a scan already read from the archives, by relative path; nil opens each file asked about.
 	read map[string]Facts
+	// Recall is what corrections taught; the zero value recalls nothing.
+	Recall batch.Recall
 }
 
 var _ batch.Matcher = Matcher{}
@@ -68,8 +70,8 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 		}
 	}
 	workID, external, candidates, answered := resolver.Resolve(ctx, request.CategoryID, ev)
-	match := batch.UnitMatchOfResolved(workID, external, candidates).Lead(
-		works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request))
+	match := m.Recall.Apply(ctx, request, unit, batch.UnitMatchOfResolved(workID, external, candidates).Lead(
+		works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request)))
 	if match.WorkID == 0 && match.External == nil && request.InPlace && answered && namesASeries(ev.Series) {
 		local := model.ExternalID{Provider: ProviderLocalSeries, ExternalID: titleKey(ev.Series), Confidence: unverifiedConfidence}
 		match.External, match.Title, match.Confidence = &local, ev.Series, local.Confidence

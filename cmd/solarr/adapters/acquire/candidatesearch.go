@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/statistics"
+	"github.com/makearr/Solarr/internal/identify/learned"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
@@ -44,6 +45,8 @@ type CandidateSearch struct {
 	Clock              clock.Clock
 	// SearchesStopped says the instance's mode (or safe mode) keeps indexers from being asked; nil says it does not.
 	SearchesStopped func() bool
+	// Teach keeps that a release a person sent is the work it was sent for; nil learns nothing.
+	Teach func(ctx context.Context, teaching library.Teaching)
 }
 
 // recogniser is how the work's media type reads a release title, nil when it reads none.
@@ -273,6 +276,7 @@ func (c CandidateSearch) SendCandidate(ctx context.Context, workID int64, scope 
 	if err != nil {
 		return apiserver.Acquisition{}, translateDispatchError(err)
 	}
+	c.teachChoice(ctx, workID, itemID, decisionID)
 	return acquisitionView(acquisition), nil
 }
 
@@ -483,4 +487,27 @@ func (c CandidateSearch) blocklistRelease(ctx context.Context, itemID, decisionI
 		return err
 	}
 	return dispatch.ErrDecisionNotFound
+}
+
+// teachChoice learns the name of the release a person picked; a read that fails only leaves it unlearned.
+func (c CandidateSearch) teachChoice(ctx context.Context, workID, itemID, decisionID int64) {
+	if c.Teach == nil {
+		return
+	}
+	item, err := c.Desired.Get(ctx, itemID)
+	if err != nil {
+		return
+	}
+	details, err := c.Candidates.ListDecisionsForItem(ctx, itemID, candidateHistoryLimit)
+	if err != nil {
+		return
+	}
+	for _, detail := range details {
+		if detail.Decision.ID == decisionID {
+			c.Teach(ctx, library.Teaching{
+				CategoryID: item.CategoryID, Names: []string{detail.ReleaseCandidate.Title}, WorkID: workID, Origin: learned.OriginSearch,
+			})
+			return
+		}
+	}
 }

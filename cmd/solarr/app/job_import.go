@@ -203,7 +203,7 @@ func (p *process) manualCommitter() importjob.ManualCommitter {
 				return nil
 			}
 			return importers[category.MediaType]
-		}).WithReleases(library.NewAcquisitions(p.library), clock.NewSystem()).WithGuessFloor(func(categoryID int64) float64 {
+		}).WithTaught(p.teach()).WithReleases(library.NewAcquisitions(p.library), clock.NewSystem()).WithGuessFloor(func(categoryID int64) float64 {
 		category, found := p.cache.Snapshot().Category(categoryID)
 		if !found {
 			return 0
@@ -294,5 +294,15 @@ func (p *process) mediaSweeps() workcatalog.MediaSweeps {
 	return workcatalog.MediaSweeps{
 		Registry: p.media, Cache: p.cache, Screener: p.adultImporter(), ScreenType: screenMediaType,
 		Hold: review.ScreenHold{FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Clock: clock.NewSystem()},
+	}
+}
+
+// teach keeps what a person's placing said; a correction that cannot be kept does not undo the action it came from.
+func (p *process) teach() func(context.Context, library.Teaching) {
+	rules := library.NewLearned(p.library)
+	return func(ctx context.Context, teaching library.Teaching) {
+		if err := rules.Teach(ctx, clock.NewSystem().Now(), teaching); err != nil {
+			p.logger.Warn("correction not learned", slog.Any("error", err))
+		}
 	}
 }

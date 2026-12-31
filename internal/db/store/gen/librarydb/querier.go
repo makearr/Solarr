@@ -12,6 +12,7 @@ import (
 type Querier interface {
 	// A run still RUNNING when the process starts was cut short by the restart: nothing is working on it any more.
 	AbandonRunningArrImports(ctx context.Context, finishedAt sql.NullInt64) (int64, error)
+	ActiveProviderRules(ctx context.Context) ([]LearnedRule, error)
 	AddAltNumbering(ctx context.Context, arg AddAltNumberingParams) error
 	AddArrImportItem(ctx context.Context, arg AddArrImportItemParams) (ArrImportItem, error)
 	AddCollectionDeclaredKey(ctx context.Context, arg AddCollectionDeclaredKeyParams) error
@@ -291,6 +292,7 @@ type Querier interface {
 	// One work folded into another of its type: everything that pointed at the dropped work points at the kept one.
 	// Each statement moves one kind of row; Identity.MergeWork runs them in one transaction.
 	CountWorkMerge(ctx context.Context, dropID int64) (CountWorkMergeRow, error)
+	CountWorkParts(ctx context.Context, workID int64) (int64, error)
 	// The "parts" count for one category (ADR-54's work_part-entity navigation levels,
 	// e.g. music's Tracks): every work_part belonging to a work visible to the
 	// category, by the same on-disk-or-desired union CountWorksVisibleToCategory uses.
@@ -413,6 +415,7 @@ type Querier interface {
 	// Units a pass recorded but could not finish, so a resumed walk inspects them again.
 	DeleteImportUnits(ctx context.Context, arg DeleteImportUnitsParams) error
 	DeleteIndexersOfTag(ctx context.Context, tagID int64) error
+	DeleteLearnedRule(ctx context.Context, id int64) (int64, error)
 	DeleteLibraryPath(ctx context.Context, id int64) error
 	DeleteListAliasChunk(ctx context.Context, arg DeleteListAliasChunkParams) (int64, error)
 	DeleteMediaObject(ctx context.Context, id int64) error
@@ -680,6 +683,7 @@ type Querier interface {
 	GetItemRating(ctx context.Context, id int64) (GetItemRatingRow, error)
 	// An item's release date of the given kind, empty when unknown: held releases rank new before backfill.
 	GetItemReleaseDate(ctx context.Context, arg GetItemReleaseDateParams) (string, error)
+	GetLearnedRule(ctx context.Context, id int64) (LearnedRule, error)
 	GetLibraryCheck(ctx context.Context, categoryID int64) (LibraryCheck, error)
 	GetMediaObject(ctx context.Context, id int64) (MediaObject, error)
 	// oshash is exact identity: the same bytes, with no decoding (ADR-35).
@@ -788,6 +792,8 @@ type Querier interface {
 	InsertImportUnitMedia(ctx context.Context, arg InsertImportUnitMediaParams) error
 	// Searches of a wanted item and the sources of an item's timeline: every one is read by an index, newest first, below a cursor.
 	InsertItemSearch(ctx context.Context, arg InsertItemSearchParams) error
+	// What corrections taught (internal/identify/learned).
+	InsertLearnedRule(ctx context.Context, arg InsertLearnedRuleParams) (int64, error)
 	// One row per call, looped inside one transaction by the caller (the same
 	// shape ImportSessions.AddUnits already uses) -- modernc's sqlite driver
 	// does not support :copyfrom (pgx/mysql only).
@@ -814,6 +820,10 @@ type Querier interface {
 	KeepWork(ctx context.Context, arg KeepWorkParams) error
 	// The largest release of the item that failed since the cutoff; an automatic retry may not jump far above it.
 	LargestFailedBytesForItem(ctx context.Context, arg LargestFailedBytesForItemParams) (int64, error)
+	LearnedFolderPaths(ctx context.Context, arg LearnedFolderPathsParams) ([]LearnedFolderPathsRow, error)
+	LearnedRulesByKey(ctx context.Context, keys []string) ([]LearnedRule, error)
+	LearnedWorkPaths(ctx context.Context, workID int64) ([]string, error)
+	LearnedWorkTitle(ctx context.Context, id int64) (string, error)
 	LinkCollectionExternalID(ctx context.Context, arg LinkCollectionExternalIDParams) error
 	LinkEditionExternalID(ctx context.Context, arg LinkEditionExternalIDParams) error
 	LinkOrganisationExternalID(ctx context.Context, arg LinkOrganisationExternalIDParams) error
@@ -1154,6 +1164,7 @@ type Querier interface {
 	// Works of a media type with a lead person, in id order, with the lead's name and one id of a provider (an ISBN) when held,
 	// for a pass that matches their titles against what other providers list.
 	ListLeadWorks(ctx context.Context, arg ListLeadWorksParams) ([]ListLeadWorksRow, error)
+	ListLearnedRules(ctx context.Context, arg ListLearnedRulesParams) ([]LearnedRule, error)
 	ListLibrariesOfWorks(ctx context.Context, workIds any) ([]ListLibrariesOfWorksRow, error)
 	ListLibraryWorkIDs(ctx context.Context, categoryID int64) ([]int64, error)
 	ListLinkableCollectionIDs(ctx context.Context) ([]ListLinkableCollectionIDsRow, error)
@@ -1669,6 +1680,7 @@ type Querier interface {
 	// single transaction exceeds the write budget (Invariant 2), and self-terminating:
 	// it stops reporting rows once nothing is left clean.
 	MarkDesiredItemsDirtyBatch(ctx context.Context, batchSize int64) (int64, error)
+	MarkLearnedRuleApplied(ctx context.Context, arg MarkLearnedRuleAppliedParams) error
 	// Bounded per Invariant 2: the caller loops this until a pass affects zero rows,
 	// never one UPDATE over the whole root.
 	MarkLibraryPathsMissing(ctx context.Context, arg MarkLibraryPathsMissingParams) (int64, error)
@@ -2010,6 +2022,7 @@ type Querier interface {
 	// A unit split by a partial pairing keeps only the files that were placed.
 	SetImportUnitSize(ctx context.Context, arg SetImportUnitSizeParams) error
 	SetItemFileRefs(ctx context.Context, arg SetItemFileRefsParams) error
+	SetLearnedRuleState(ctx context.Context, arg SetLearnedRuleStateParams) (int64, error)
 	SetLibraryPathLinkKind(ctx context.Context, arg SetLibraryPathLinkKindParams) error
 	SetLibraryPathMtime(ctx context.Context, arg SetLibraryPathMtimeParams) error
 	SetLibraryPathObject(ctx context.Context, arg SetLibraryPathObjectParams) error

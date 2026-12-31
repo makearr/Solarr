@@ -1,0 +1,322 @@
+package library
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+	"time"
+
+	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/learned"
+)
+
+// ErrNoLearnedRule is a rule that is not there, or not in the state the action needs.
+var ErrNoLearnedRule = errors.New("library: no such learned rule")
+
+// providerEvidence is how many corrections away from another source suggest the one chosen for the library.
+const providerEvidence = 3
+
+// Learned keeps what a person's corrections taught.
+type Learned struct{ store *store.Store }
+
+// NewLearned builds it over an open library store.
+func NewLearned(opened *store.Store) Learned { return Learned{store: opened} }
+
+// Teaching is one thing a person said about names: they are, or are not, a work.
+type Teaching struct {
+	CategoryID int64
+	// Names are the file, folder or release names the person looked at.
+	Names                []string
+	Provider, ExternalID string
+	WorkID               int64
+	Title                string
+	Refuses              bool
+	// Over is the provider of the reading passed over, "" when there was none.
+	Over   string
+	Origin learned.Origin
+}
+
+// WorkPaths is the files of a work, for what a correction of it says of their names.
+func (l Learned) WorkPaths(ctx context.Context, workID int64) ([]string, error) {
+	paths, err := librarydb.New(l.store.Read()).LearnedWorkPaths(ctx, workID)
+	if err != nil {
+		return nil, fmt.Errorf("read the files of work %d: %w", workID, err)
+	}
+	return paths, nil
+}
+
+// FolderPaths is the matched files under a folder of a root, by work.
+func (l Learned) FolderPaths(ctx context.Context, rootFolderID int64, directory string) (map[int64][]string, error) {
+	rows, err := librarydb.New(l.store.Read()).LearnedFolderPaths(ctx, librarydb.LearnedFolderPathsParams{
+		RootFolderID: rootFolderID, FromPath: directory + "/", ToPath: directory + "0",
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read the files of a folder: %w", err)
+	}
+	byWork := map[int64][]string{}
+	for _, row := range rows {
+		byWork[row.WorkID] = append(byWork[row.WorkID], row.RelPath)
+	}
+	return byWork, nil
+}
+
+// named fills in the title and a provider id of a correction that named the library's work only.
+func named(ctx context.Context, queries *librarydb.Queries, c Teaching) (Teaching, error) {
+	if c.WorkID == 0 {
+		return c, nil
+	}
+	if c.Title == "" {
+		title, err := queries.LearnedWorkTitle(ctx, c.WorkID)
+		if err != nil {
+			return c, fmt.Errorf("read work %d: %w", c.WorkID, err)
+		}
+		c.Title = title
+	}
+	if c.ExternalID == "" {
+		ids, err := queries.ListWorkExternalIDs(ctx, c.WorkID)
+		if err != nil {
+			return c, fmt.Errorf("read the ids of work %d: %w", c.WorkID, err)
+		}
+		if len(ids) > 0 {
+			c.Provider, c.ExternalID = ids[0].Provider, ids[0].ExternalID
+		}
+	}
+	return c, nil
+}
+
+// Teach stores what a correction says of each name, replacing what an earlier one said, and suggests a wider rule where
+// several agree.
+func (l Learned) Teach(ctx context.Context, at time.Time, correction Teaching) error {
+	if correction.ExternalID == "" && correction.WorkID == 0 || len(correction.Names) == 0 {
+		return nil
+	}
+	return l.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		correction, err := named(ctx, queries, correction)
+		if err != nil {
+			return err
+		}
+		parted := false
+		if correction.WorkID != 0 {
+			count, err := queries.CountWorkParts(ctx, correction.WorkID)
+			if err != nil {
+				return fmt.Errorf("count parts of work %d: %w", correction.WorkID, err)
+			}
+			parted = count > 1
+		}
+		for _, name := range correction.Names {
+			key := learned.NameKey(name)
+			if key == "" {
+				continue
+			}
+			keys := []learnedKey{{learned.KindName, key}}
+			source, parts := learned.Stems(key)
+			if parted && parts != "" {
+				keys = append(keys, learnedKey{learned.KindPattern, parts})
+			} else if source != "" {
+				keys = append(keys, learnedKey{learned.KindPattern, source})
+			}
+			for _, k := range keys {
+				if err := teach(ctx, queries, at, correction, name, k); err != nil {
+					return fmt.Errorf("learn %q: %w", name, err)
+				}
+			}
+		}
+		return suggestProvider(ctx, queries, at, correction)
+	})
+}
+
+type learnedKey struct {
+	kind learned.Kind
+	key  string
+}
+
+func teach(ctx context.Context, queries *librarydb.Queries, at time.Time, c Teaching, shown string, k learnedKey) error {
+	held, err := queries.LearnedRulesByKey(ctx, []string{k.key})
+	if err != nil {
+		return err
+	}
+	elsewhere := 0
+	for _, row := range held {
+		rule := learnedRule(row)
+		if rule.Kind != k.kind {
+			continue
+		}
+		same := rule.Targets(c.Provider, c.ExternalID, c.WorkID)
+		if rule.CategoryID == nil {
+			// A wider rule that says otherwise loses to the library's own, so it stays.
+			continue
+		}
+		if *rule.CategoryID != c.CategoryID {
+			if same && !rule.Refuses && rule.State == learned.StateActive {
+				elsewhere++
+			}
+			continue
+		}
+		// The newest word wins: what says otherwise, or the same again, goes.
+		if same || !c.Refuses && !rule.Refuses {
+			if _, err := queries.DeleteLearnedRule(ctx, rule.ID); err != nil {
+				return err
+			}
+		}
+	}
+	params := librarydb.InsertLearnedRuleParams{
+		CategoryID: nullableID(c.CategoryID), Kind: string(k.kind), Key: k.key, Shown: shown, Refuses: flag(c.Refuses),
+		Provider: c.Provider, ExternalID: c.ExternalID, WorkID: nullableID(c.WorkID), Title: c.Title, OverProvider: c.Over,
+		Origin: string(c.Origin), State: string(learned.StateActive), CreatedAt: at.Unix(),
+	}
+	if _, err := queries.InsertLearnedRule(ctx, params); err != nil {
+		return err
+	}
+	if c.Refuses || elsewhere == 0 || slices.ContainsFunc(held, func(row librarydb.LearnedRule) bool {
+		rule := learnedRule(row)
+		return rule.CategoryID == nil && rule.Kind == k.kind && rule.Targets(c.Provider, c.ExternalID, c.WorkID)
+	}) {
+		return nil
+	}
+	params.CategoryID, params.State, params.Origin = sql.NullInt64{}, string(learned.StateSuggested), string(learned.OriginSuggestion)
+	_, err = queries.InsertLearnedRule(ctx, params)
+	return err
+}
+
+// suggestProvider asks to prefer a source once enough corrections in a library chose it over another.
+func suggestProvider(ctx context.Context, queries *librarydb.Queries, at time.Time, c Teaching) error {
+	if c.Refuses || c.Provider == "" || c.Over == "" || c.Over == c.Provider {
+		return nil
+	}
+	rows, err := queries.ListLearnedRules(ctx, librarydb.ListLearnedRulesParams{Before: math.MaxInt64, Page: 500})
+	if err != nil {
+		return err
+	}
+	chosen := map[string]bool{}
+	for _, row := range rows {
+		rule := learnedRule(row)
+		if rule.CategoryID == nil || *rule.CategoryID != c.CategoryID {
+			continue
+		}
+		if rule.Kind == learned.KindProvider && rule.Key == c.Provider {
+			return nil
+		}
+		if rule.Kind == learned.KindName && !rule.Refuses && rule.Provider == c.Provider && rule.Over != "" && rule.Over != c.Provider {
+			chosen[rule.Key] = true
+		}
+	}
+	if len(chosen) < providerEvidence {
+		return nil
+	}
+	_, err = queries.InsertLearnedRule(ctx, librarydb.InsertLearnedRuleParams{
+		CategoryID: nullableID(c.CategoryID), Kind: string(learned.KindProvider), Key: c.Provider, Shown: c.Provider, Provider: c.Provider,
+		Origin: string(learned.OriginSuggestion), State: string(learned.StateSuggested), CreatedAt: at.Unix(),
+	})
+	return err
+}
+
+// Lookup is the active rules of a library that any of these keys, or a provider preference, brings to bear.
+func (l Learned) Lookup(ctx context.Context, categoryID int64, keys []string) ([]learned.Rule, error) {
+	queries := librarydb.New(l.store.Read())
+	rows, err := queries.ActiveProviderRules(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read learned provider rules: %w", err)
+	}
+	if len(keys) > 0 {
+		named, err := queries.LearnedRulesByKey(ctx, keys)
+		if err != nil {
+			return nil, fmt.Errorf("read learned rules: %w", err)
+		}
+		rows = append(rows, slices.DeleteFunc(named, func(row librarydb.LearnedRule) bool { return row.Kind == string(learned.KindProvider) })...)
+	}
+	rules := make([]learned.Rule, 0, len(rows))
+	for _, row := range rows {
+		rule := learnedRule(row)
+		if rule.State == learned.StateActive && (rule.CategoryID == nil || *rule.CategoryID == categoryID) {
+			rules = append(rules, rule)
+		}
+	}
+	return rules, nil
+}
+
+// Applied counts a use of each rule.
+func (l Learned) Applied(ctx context.Context, at time.Time, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	return l.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		for _, id := range ids {
+			if err := librarydb.New(tx).MarkLearnedRuleApplied(ctx, librarydb.MarkLearnedRuleAppliedParams{At: at.Unix(), ID: id}); err != nil {
+				return fmt.Errorf("mark learned rule %d applied: %w", id, err)
+			}
+		}
+		return nil
+	})
+}
+
+// List is the rules newest first, those below before (0 for the first page).
+func (l Learned) List(ctx context.Context, before int64, page int) ([]learned.Rule, error) {
+	if before == 0 {
+		before = math.MaxInt64
+	}
+	rows, err := librarydb.New(l.store.Read()).ListLearnedRules(ctx, librarydb.ListLearnedRulesParams{Before: before, Page: int64(page)})
+	if err != nil {
+		return nil, fmt.Errorf("list learned rules: %w", err)
+	}
+	rules := make([]learned.Rule, len(rows))
+	for index, row := range rows {
+		rules[index] = learnedRule(row)
+	}
+	return rules, nil
+}
+
+// Get is one rule.
+func (l Learned) Get(ctx context.Context, id int64) (learned.Rule, error) {
+	row, err := librarydb.New(l.store.Read()).GetLearnedRule(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return learned.Rule{}, ErrNoLearnedRule
+	}
+	if err != nil {
+		return learned.Rule{}, fmt.Errorf("read learned rule %d: %w", id, err)
+	}
+	return learnedRule(row), nil
+}
+
+// Forget undoes a rule: it applies no more.
+func (l Learned) Forget(ctx context.Context, id int64) error {
+	return l.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		return oneRule(librarydb.New(tx).DeleteLearnedRule(ctx, id))
+	})
+}
+
+// Answer confirms or refuses a suggested rule.
+func (l Learned) Answer(ctx context.Context, id int64, confirm bool) error {
+	state := learned.StateRefused
+	if confirm {
+		state = learned.StateActive
+	}
+	return l.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		return oneRule(librarydb.New(tx).SetLearnedRuleState(ctx, librarydb.SetLearnedRuleStateParams{State: string(state), ID: id}))
+	})
+}
+
+func oneRule(rows int64, err error) error {
+	if err == nil && rows == 0 {
+		return ErrNoLearnedRule
+	}
+	return err
+}
+
+func learnedRule(row librarydb.LearnedRule) learned.Rule {
+	rule := learned.Rule{
+		ID: row.ID, Kind: learned.Kind(row.Kind), Key: row.Key, Shown: row.Shown,
+		Refuses: row.Refuses != 0, Provider: row.Provider, ExternalID: row.ExternalID, Title: row.Title,
+		Over: row.OverProvider, Origin: learned.Origin(row.Origin), State: learned.State(row.State),
+		CreatedAt: row.CreatedAt, Applied: row.AppliedCount, AppliedAt: row.AppliedAt,
+	}
+	rule.WorkID = row.WorkID.Int64
+	if row.CategoryID.Valid {
+		rule.CategoryID = &row.CategoryID.Int64
+	}
+	return rule
+}

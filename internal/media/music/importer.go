@@ -277,6 +277,10 @@ func (i Importer) identify(ctx context.Context, request batch.Request) (identifi
 		Lead: works.LeadRule(i.matcher.categories, request.CategoryID, i.matcher.threshold, batch.MatchRequest{Threshold: request.Threshold}),
 	}
 	refine := i.matcher.albumRefiner(request.SourcePath, relPaths, probes, request.Threshold, i.provenanceSeeds(ctx, request.Wanted()))
+	// A grabbed download is what it was grabbed for; a correction only speaks for what a person pointed at.
+	if request.AcquisitionID == nil {
+		refine = i.matcher.recalled(request.CategoryID, request.SourcePath, refine)
+	}
 
 	decisions := make([]library.UnitDecision, len(request.Units))
 	results := make([]model.ChainResult, len(request.Units))

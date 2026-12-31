@@ -111,7 +111,7 @@ func (p *process) candidateSearcher() acquire.CandidateSearch {
 		Works: library.NewWorks(p.library), Desired: library.NewDesired(p.library), Searching: workcatalog.MediaTypes{Registry: p.media}.SearchingOf,
 		Recognising: workcatalog.MediaTypes{Registry: p.media}.RecognisingOf,
 		Candidates:  statistics.NewCandidates(p.statistics), Settings: p.cache, Blocklist: p.blocklistStore(),
-		Dispatch: p.musicDispatch(), DispatchFor: p.dispatchOf, Clock: clock.NewSystem(),
+		Dispatch: p.musicDispatch(), DispatchFor: p.dispatchOf, Clock: clock.NewSystem(), Teach: p.teach(),
 		EnqueueCategory: func(ctx context.Context, categoryID int64) (jobs.EnqueueResult, error) {
 			return music.EnqueueSearchCategory(ctx, p.queue, jobs.PriorityInteractive, categoryID)
 		},

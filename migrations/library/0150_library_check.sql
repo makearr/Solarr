@@ -101,3 +101,28 @@ CREATE INDEX list_alias_list ON list_alias(list_id);
 CREATE INDEX list_alias_name ON list_alias(media_type, entity, name_key) WHERE name_key <> '';
 CREATE INDEX list_alias_id ON list_alias(provider, external_id) WHERE provider <> '';
 CREATE INDEX list_alias_alias ON list_alias(entity, alias_key);
+
+-- What a person's corrections taught: a name, or a name without its episode or quality, is (or is not) a work.
+CREATE TABLE learned_rule (
+  id            INTEGER PRIMARY KEY,
+  -- NULL holds in every library.
+  category_id   INTEGER,
+  kind          TEXT    NOT NULL CHECK (kind IN ('name', 'pattern', 'provider')),
+  key           TEXT    NOT NULL,
+  shown         TEXT    NOT NULL,
+  refuses       INTEGER NOT NULL DEFAULT 0 CHECK (refuses IN (0, 1)),
+  provider      TEXT    NOT NULL DEFAULT '',
+  external_id   TEXT    NOT NULL DEFAULT '',
+  work_id       INTEGER REFERENCES work(id) ON DELETE SET NULL,
+  title         TEXT    NOT NULL DEFAULT '',
+  -- The provider of the reading the person passed over.
+  over_provider TEXT    NOT NULL DEFAULT '',
+  origin        TEXT    NOT NULL CHECK (origin IN ('review', 'import', 'rematch', 'unmatch', 'search', 'suggestion')),
+  state         TEXT    NOT NULL CHECK (state IN ('active', 'suggested', 'refused')),
+  created_at    INTEGER NOT NULL,
+  applied_count INTEGER NOT NULL DEFAULT 0,
+  applied_at    INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX learned_rule_key ON learned_rule(key, kind);
+CREATE INDEX learned_rule_work ON learned_rule(work_id) WHERE work_id IS NOT NULL;
+CREATE INDEX learned_rule_target ON learned_rule(provider, external_id) WHERE external_id <> '';

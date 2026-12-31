@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/learned"
 	"github.com/makearr/Solarr/internal/identify/model"
 	importbatch "github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
@@ -35,6 +36,8 @@ type ManualCommitter struct {
 	committed func(ctx context.Context)
 	// choice is what the person chose for this commit.
 	choice Choice
+	// taught is told what a person said of a unit's names; nil learns nothing.
+	taught func(ctx context.Context, teaching library.Teaching)
 }
 
 // Choice is what a person chose for the units being imported by hand; the zero value places each as its own guess.
@@ -96,6 +99,12 @@ func (m ManualCommitter) WithReleases(acquisitions importbatch.AcquisitionSource
 
 // ErrHeldCommitNotBuilt is a library whose media type cannot place a held unit by hand.
 var ErrHeldCommitNotBuilt = errors.New("importjob: this library's media type does not commit held units by hand")
+
+// WithTaught hands every placement a person made to the knowledge base.
+func (m ManualCommitter) WithTaught(taught func(ctx context.Context, teaching library.Teaching)) ManualCommitter {
+	m.taught = taught
+	return m
+}
 
 // NewManualCommitter builds one; every argument is required.
 func NewManualCommitter(
@@ -327,6 +336,9 @@ func (m ManualCommitter) placeHeld(
 		if err := m.packs.ResolveItem(ctx, unit.ID, placement.WorkID, placement.EditionID); err != nil {
 			return library.Placement{}, fmt.Errorf("importjob: resolve pack item for unit %d: %w", unit.ID, err)
 		}
+	}
+	if m.taught != nil && !paired.copyOnly {
+		m.taught(ctx, teachingOf(categoryID, reconstructed, nameOfSource(session.SourcePath, own != nil), request, placement))
 	}
 	if m.committed != nil {
 		m.committed(ctx)
@@ -639,4 +651,26 @@ func (m ManualCommitter) storedUnit(ctx context.Context, root string, unit libra
 		reconstructed.Other = folder[0].Other
 	}
 	return reconstructed, nil
+}
+
+// teachingOf is what placing a held unit says of its names: these files are that work.
+func teachingOf(categoryID int64, unit inspect.Unit, source string, request importbatch.HeldRequest, placement library.Placement) library.Teaching {
+	relPaths := make([]string, len(unit.Media))
+	for index, file := range unit.Media {
+		relPaths[index] = file.RelPath
+	}
+	teaching := library.Teaching{
+		CategoryID: categoryID, Names: learned.CorrectedNames(relPaths), WorkID: placement.WorkID, Origin: learned.OriginImport,
+	}
+	// A download's folder is the release it was grabbed as; a loose file's source folder says nothing of it.
+	if !request.Loose && learned.NameKey(source) != "" {
+		teaching.Names = append(teaching.Names, source)
+	}
+	if request.As != nil {
+		teaching.Provider, teaching.ExternalID = request.As.Provider, request.As.ExternalID
+	}
+	if top := request.Top; top != nil && top.ExternalID != nil {
+		teaching.Over = top.ExternalID.Provider
+	}
+	return teaching
 }

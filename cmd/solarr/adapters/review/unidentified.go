@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/learned"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/moving/renamejob"
@@ -59,6 +60,15 @@ type UnidentifiedResolver struct {
 	Moves   renamejob.Engine
 	FS      fsx.FS
 	Objects library.Physical
+	// Learned keeps what these corrections say of a name; Teach stores it and never fails the action.
+	Learned library.Learned
+	Teach   func(ctx context.Context, teaching library.Teaching)
+}
+
+func (a UnidentifiedResolver) teach(ctx context.Context, teaching library.Teaching) {
+	if a.Teach != nil {
+		a.Teach(ctx, teaching)
+	}
 }
 
 func (a UnidentifiedResolver) GetUnidentified(
@@ -106,6 +116,20 @@ func (a UnidentifiedResolver) ResolveUnidentified(
 	if errors.Is(err, media.ErrInvalidAdd) {
 		return workID, resolved, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
 	}
+	if err == nil && workID != 0 {
+		names := learned.CorrectedNames([]string{entry.RelPath})
+		if wholeFolder {
+			names = []string{path.Base(path.Dir(entry.RelPath))}
+		}
+		var over string
+		if len(entry.Candidates) > 0 {
+			over = entry.Candidates[0].Provider
+		}
+		a.teach(ctx, library.Teaching{
+			CategoryID: *categoryID, Names: names, Provider: placement.Provider, ExternalID: placement.ExternalID,
+			WorkID: workID, Over: over, Origin: learned.OriginReview,
+		})
+	}
 	return workID, resolved, err
 }
 
@@ -142,6 +166,13 @@ func (a UnidentifiedResolver) RematchWork(ctx context.Context, workID, categoryI
 	for _, item := range items {
 		wanted = wanted || item.Monitored == 1
 	}
+	// Read before the files move to the other work.
+	var renamed []string
+	if a.Teach != nil {
+		if renamed, err = a.Learned.WorkPaths(ctx, workID); err != nil {
+			return 0, err
+		}
+	}
 	target, err := rematcher.Rematch(ctx, categoryID, workID, media.Placement{Provider: provider, ExternalID: externalID})
 	switch {
 	case errors.Is(err, media.ErrNotWired):
@@ -153,6 +184,10 @@ func (a UnidentifiedResolver) RematchWork(ctx context.Context, workID, categoryI
 	case err != nil:
 		return target, err
 	}
+	a.teach(ctx, library.Teaching{
+		CategoryID: categoryID, Names: learned.CorrectedNames(renamed), Provider: provider, ExternalID: externalID,
+		WorkID: target, Origin: learned.OriginRematch,
+	})
 	if wanted {
 		if err := a.Monitor(ctx, target); err != nil {
 			return 0, fmt.Errorf("the files moved, but the album they moved to is not monitored: %w", err)
@@ -247,6 +282,24 @@ func (a UnidentifiedResolver) MoveUnidentified(
 
 // TakeBackMatch detaches a folder's files from their works and holds them in the queue.
 func (a UnidentifiedResolver) TakeBackMatch(ctx context.Context, rootFolderID int64, directory string, recursive bool) (int, []string, error) {
+	// Taught before the works lose their files, and some are removed with them.
+	if a.Teach != nil && directory != "" && directory != "." {
+		byWork, err := a.Learned.FolderPaths(ctx, rootFolderID, directory)
+		if err != nil {
+			return 0, nil, err
+		}
+		for _, categoryID := range a.Cache.Snapshot().CategoriesForRootFolder(rootFolderID) {
+			for workID, paths := range byWork {
+				if !recursive {
+					paths = slices.DeleteFunc(slices.Clone(paths), func(p string) bool { return path.Dir(p) != directory })
+				}
+				a.teach(ctx, library.Teaching{
+					CategoryID: categoryID, Names: learned.CorrectedNames(paths), WorkID: workID, Refuses: true,
+					Origin: learned.OriginUnmatch,
+				})
+			}
+		}
+	}
 	result, err := a.Identity.TakeBackMatch(ctx, rootFolderID, directory, recursive, a.Clock.Now().Unix())
 	return result.Files, result.WorksRemoved, err
 }

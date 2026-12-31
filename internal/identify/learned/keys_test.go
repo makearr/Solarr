@@ -1,0 +1,70 @@
+package learned
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestNameKey(t *testing.T) {
+	for name, want := range map[string]string{
+		"The.Quiet.Harbour.1987.1080p.mkv": "the quiet harbour 1987 1080p",
+		"Season 01":                        "",
+		"Disc 2":                           "",
+		"01 - Lantern.flac":                "",
+		"S01E02.mkv":                       "",
+		"1917 (2019)":                      "1917 2019",
+		"Ember_Falls":                      "ember falls",
+		"Movies":                           "",
+	} {
+		if got := NameKey(name); got != want {
+			t.Errorf("NameKey(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestStems(t *testing.T) {
+	for name, want := range map[string][2]string{
+		"Harbour.Lights.S02E05.1080p.WEB":     {"harbour lights s02e05", "harbour lights"},
+		"Harbour Lights 2019 1x04":            {"", "harbour lights 2019"},
+		"The Quiet Harbour 1987 BluRay x264":  {"the quiet harbour 1987", ""},
+		"Miros Web 2006":                      {"", ""},
+		"Miros Web 2006 WEB":                  {"miros web 2006", ""},
+		"Paper Moth 012 (2020)":               {"", "paper moth"},
+		"Some Studio 2024 03 05 Person 1080p": {"", ""},
+		"Nine Lanterns":                       {"", ""},
+	} {
+		source, parts := Stems(NameKey(name))
+		if got := [2]string{source, parts}; got != want {
+			t.Errorf("Stems(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestUnitNames(t *testing.T) {
+	for _, c := range []struct {
+		paths []string
+		dirs  []string
+		want  []string
+	}{
+		{[]string{"Film (1990)/film.mkv"}, nil, []string{"film.mkv", "Film (1990)"}},
+		{[]string{"Show/Season 1/a.mkv", "Show/Season 1/b.mkv"}, []string{"Show.S01.Pack"}, []string{"Show", "Show.S01.Pack"}},
+		{[]string{"loose.mkv"}, []string{""}, []string{"loose.mkv"}},
+	} {
+		if got := UnitNames(c.paths, c.dirs...); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("UnitNames(%q) = %q, want %q", c.paths, got, c.want)
+		}
+	}
+}
+
+func TestCorrectedNames(t *testing.T) {
+	for _, c := range []struct{ paths, want []string }{
+		{[]string{"Film (1990)/film 1990.mkv"}, []string{"film 1990.mkv"}},
+		{[]string{"Film (1990)/01.mkv"}, []string{"Film (1990)"}},
+		{[]string{"Show/Season 1/a b.mkv", "Show/Season 1/c d.mkv"}, []string{"Show"}},
+		{[]string{"Movies/one two.mkv", "Movies/three four.mkv"}, []string{"one two.mkv", "three four.mkv"}},
+	} {
+		if got := CorrectedNames(c.paths); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("CorrectedNames(%q) = %q, want %q", c.paths, got, c.want)
+		}
+	}
+}

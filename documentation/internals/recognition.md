@@ -30,3 +30,20 @@ The result carries each signal's share (`model.SignalShare`) for the "why" of a 
   letters (two from ten), with at least one word exact, and two of the work's names run together. A number one side
   has and the other lacks is another work, a one-word title never passes on spelling alone, and a name that reads as
   another known work is refused.
+
+## What corrections teach
+
+A person's correction (Identify and Review, committing or naming a held import, Fix a wrong match, Unmatch a folder,
+sending a release picked in a manual search) is kept in `learned_rule` with its library and where it was said.
+
+| Kind | Key | Applies to |
+|---|---|---|
+| `name` | the folded file, folder or release name | that very name |
+| `pattern` | the name up to its quality words, or, for a work made of numbered parts, up to its episode, issue or volume number; a date in the name makes no pattern | the next release named alike |
+| `provider` | a metadata source | orders readings in a library, only after a person confirms the suggestion |
+
+Each matcher asks the rules of its library about every unit (`batch.Recall`). A rule that names a work is a
+statement: it places the unit (a shared pattern does not override an id the files state, nor a candidate with a hard
+contradiction). A refusal (from Unmatch) caps that work's confidence through `match.Combine`. The newest word about a
+name replaces the earlier one. Nothing spreads by itself: the same correction in a second library, or three corrections
+away from one source, only *suggest* a wider rule.

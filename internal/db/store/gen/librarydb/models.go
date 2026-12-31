@@ -671,6 +671,25 @@ type ItemSearchLatest struct {
 	Refusal       string
 }
 
+type LearnedRule struct {
+	ID           int64
+	CategoryID   sql.NullInt64
+	Kind         string
+	Key          string
+	Shown        string
+	Refuses      int64
+	Provider     string
+	ExternalID   string
+	WorkID       sql.NullInt64
+	Title        string
+	OverProvider string
+	Origin       string
+	State        string
+	CreatedAt    int64
+	AppliedCount int64
+	AppliedAt    int64
+}
+
 type LibraryCheck struct {
 	CategoryID int64
 	CheckedAt  int64

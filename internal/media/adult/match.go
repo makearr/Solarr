@@ -21,6 +21,8 @@ type Matcher struct {
 	FS       fsx.FS
 	// Phashes reads the phashes the probe sweep took of a library's files; nil reads none.
 	Phashes StashPhashes
+	// Recall is what corrections taught; the zero value recalls nothing.
+	Recall batch.Recall
 }
 
 // StashPhashes are the phashes of a root's files at some paths, by path.
@@ -86,6 +88,9 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 			works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request))
 		return nil
 	})
+	for index := range matches {
+		matches[index] = m.Recall.Apply(ctx, request, request.Units[index], matches[index])
+	}
 	return matches
 }
 

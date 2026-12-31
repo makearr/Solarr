@@ -1,0 +1,64 @@
+// Package learned turns what a person corrected into keys a later name is looked up by (plan/03, ADR-45).
+package learned
+
+// Kind is how far a rule reaches.
+type Kind string
+
+// The kinds: an exact name, the name without its episode, issue or quality, and a provider a library prefers.
+const (
+	KindName     Kind = "name"
+	KindPattern  Kind = "pattern"
+	KindProvider Kind = "provider"
+)
+
+// Origin is where a person said it.
+type Origin string
+
+// The places a person corrects a match, and a confirmed suggestion.
+const (
+	OriginReview     Origin = "review"
+	OriginImport     Origin = "import"
+	OriginRematch    Origin = "rematch"
+	OriginUnmatch    Origin = "unmatch"
+	OriginSearch     Origin = "search"
+	OriginSuggestion Origin = "suggestion"
+)
+
+// State is whether a rule applies.
+type State string
+
+// A suggested rule waits for a person; a refused one is remembered so that it is not suggested again.
+const (
+	StateActive    State = "active"
+	StateSuggested State = "suggested"
+	StateRefused   State = "refused"
+)
+
+// Rule is one thing learned.
+type Rule struct {
+	ID int64
+	// CategoryID is the library it holds in, nil for every library.
+	CategoryID *int64
+	Kind       Kind
+	// Key is the folded name, or the provider's id for a provider rule.
+	Key string
+	// Shown is the name as it was read.
+	Shown string
+	// Refuses says the name is not the target, rather than that it is.
+	Refuses              bool
+	Provider, ExternalID string
+	WorkID               int64
+	Title                string
+	// Over is the provider of the reading the person passed over.
+	Over      string
+	Origin    Origin
+	State     State
+	CreatedAt int64
+	Applied   int64
+	AppliedAt int64
+}
+
+// Targets says whether the rule names this work, by provider id or by the library's own.
+func (r Rule) Targets(provider, externalID string, workID int64) bool {
+	return r.ExternalID != "" && r.Provider == provider && r.ExternalID == externalID || r.WorkID != 0 && r.WorkID == workID
+}

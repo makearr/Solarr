@@ -37,6 +37,8 @@ type MatcherConfig struct {
 	// Categories gives a library's clear-lead switch; nil leaves it on.
 	Categories works.CategoryReader
 	Logger     *slog.Logger
+	// Recall is what corrections taught; the zero value recalls nothing.
+	Recall batch.Recall
 }
 
 // Matcher is music's IDENTIFY, the one the import and the library scan both ask (plan/09 section 11): the import's
@@ -58,6 +60,8 @@ type Matcher struct {
 	videos     VideoLookup
 	kindOf     func(categoryID int64) string
 	videoReads *works.PendingAdds[videoRead]
+	// Recall is what corrections taught; the zero value recalls nothing.
+	Recall batch.Recall
 }
 
 var _ batch.Matcher = Matcher{}
@@ -74,7 +78,7 @@ func NewMatcher(config MatcherConfig) Matcher {
 	}
 	return Matcher{
 		search: config.Search, servers: config.Servers, albums: config.Albums, fingerprints: config.Fingerprints,
-		acoustID: config.AcoustID, tracks: config.Tracks, chain: chain, threshold: config.Threshold, categories: config.Categories, logger: logger,
+		acoustID: config.AcoustID, tracks: config.Tracks, chain: chain, threshold: config.Threshold, categories: config.Categories, logger: logger, Recall: config.Recall,
 	}
 }
 
@@ -142,7 +146,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 		Lead: works.LeadRule(m.categories, request.CategoryID, m.threshold, batch.MatchRequest{Threshold: request.Threshold}),
 	}
 	identifiers := m.identifiers(request.SourcePath, tags)
-	refine := m.albumRefiner(request.SourcePath, relPaths, probes, cfg.AmbiguityThreshold, nil)
+	refine := m.recalled(request.CategoryID, request.SourcePath, m.albumRefiner(request.SourcePath, relPaths, probes, cfg.AmbiguityThreshold, nil))
 	matches := make([]batch.UnitMatch, len(request.Units))
 	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
 		decision, result, _ := identifyUnit(ctx, 0, request.Units[index], identifiers, cfg, refine)
@@ -290,6 +294,24 @@ func (m Matcher) identifiers(sourcePath string, tags Resolved) []model.Identifie
 
 // refineUnit improves one unit's chain result; it must be safe to call concurrently.
 type refineUnit func(ctx context.Context, unit inspect.Unit, result model.ChainResult) (model.ChainResult, *AlbumPlacement)
+
+// recalled applies what corrections taught over refine's pick; a changed pick drops the tracklist placement fitted to it.
+func (m Matcher) recalled(categoryID int64, sourcePath string, refine refineUnit) refineUnit {
+	if m.Recall.Rules == nil {
+		return refine
+	}
+	return func(ctx context.Context, unit inspect.Unit, result model.ChainResult) (model.ChainResult, *AlbumPlacement) {
+		var placement *AlbumPlacement
+		if refine != nil {
+			result, placement = refine(ctx, unit, result)
+		}
+		result, changed := m.Recall.Chain(ctx, batch.MatchRequest{CategoryID: categoryID, SourcePath: sourcePath}, unit, result)
+		if changed {
+			placement = nil
+		}
+		return result, placement
+	}
+}
 
 // albumRefiner matches units as albums over the batch's probes, then by their audio; nil without an album lookup.
 // seeds are release groups always scored, whatever the files' names recall.

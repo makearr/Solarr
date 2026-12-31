@@ -27,6 +27,8 @@ type Matcher struct {
 	Reader library.SeriesReader
 	// memory remembers the series of a library's folders across a scan's batches; nil remembers none.
 	memory *FolderMemory
+	// Recall is what corrections taught; the zero value recalls nothing.
+	Recall batch.Recall
 }
 
 var _ batch.Matcher = Matcher{}
@@ -79,8 +81,8 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 			}
 		}
 		named.Path = above
-		matches[index] = batch.UnitMatchOfResolved(resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named)).Lead(
-			works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request))
+		matches[index] = m.Recall.Apply(ctx, request, unit, batch.UnitMatchOfResolved(resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named)).Lead(
+			works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request)))
 	})
 	return matches
 }
@@ -120,8 +122,8 @@ func (m Matcher) matchInPlace(ctx context.Context, resolver Resolver, request ba
 	if series == 0 {
 		series, external, candidates = resolver.ResolveFolder(ctx, request.CategoryID, folder, relPaths, named)
 	}
-	match := batch.UnitMatchOfResolved(series, external, candidates).Lead(
-		works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request))
+	match := m.Recall.Apply(ctx, request, unit, batch.UnitMatchOfResolved(series, external, candidates).Lead(
+		works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request)))
 	if match.WorkID == ExcludedSeries || match.External != nil {
 		// A series the library does not hold has no episodes to match the files to until ENSURE adds it (MatchFiles).
 		return match

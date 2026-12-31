@@ -20,6 +20,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/plan"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/adult"
@@ -109,7 +110,7 @@ func (p *process) musicModule() music.Module {
 			Search: provider, Servers: musicServerAsker{asker: p.localMetadata()}, Albums: p.albumLookup(),
 			Fingerprints: p.tool, AcoustID: p.acoustIDLookup(), Tracks: provider, Logger: p.logger,
 			// One identification threshold for scan and import (2026-09-24).
-			Threshold: p.acceptThreshold, Categories: settingsview.Categories{Cache: p.cache},
+			Threshold: p.acceptThreshold, Categories: settingsview.Categories{Cache: p.cache}, Recall: p.recall(),
 		}),
 		Videos:     provider,
 		Clock:      clock.NewSystem(),
@@ -823,7 +824,7 @@ func (p *process) refreshArtistNow(ctx context.Context, personID int64) error {
 
 // tvMatcher is the TV type's IDENTIFY, with its own memory of the series each library folder is.
 func (p *process) tvMatcher() tv.Matcher {
-	return tv.NewMatcher(tv.Matcher{Resolver: p.tvResolver(), FS: p.fsys, Clock: clock.NewSystem(), Reader: library.NewSeriesReader(p.library)})
+	return tv.NewMatcher(tv.Matcher{Resolver: p.tvResolver(), FS: p.fsys, Clock: clock.NewSystem(), Reader: library.NewSeriesReader(p.library), Recall: p.recall()})
 }
 
 func (p *process) tvResolver() tv.Resolver {
@@ -836,7 +837,7 @@ func (p *process) tvResolver() tv.Resolver {
 
 // movieMatcher is the movie type's IDENTIFY, one for its import and its library scan.
 func (p *process) movieMatcher() movie.Matcher {
-	return movie.Matcher{Resolver: p.movieResolver(), FS: p.fsys, Clock: clock.NewSystem()}
+	return movie.Matcher{Resolver: p.movieResolver(), FS: p.fsys, Clock: clock.NewSystem(), Recall: p.recall()}
 }
 
 func (p *process) movieResolver() movie.Resolver {
@@ -849,7 +850,7 @@ func (p *process) movieResolver() movie.Resolver {
 
 // bookMatcher is a book format's IDENTIFY, one for its import and its library scan.
 func (p *process) bookMatcher(format book.Format) book.Matcher {
-	return book.Matcher{Resolver: p.bookResolver(format), FS: p.fsys, Tags: p.mediaTool()}
+	return book.Matcher{Resolver: p.bookResolver(format), FS: p.fsys, Tags: p.mediaTool(), Recall: p.recall()}
 }
 
 func (p *process) bookResolver(format book.Format) book.Resolver {
@@ -867,7 +868,7 @@ func (p *process) bookLanguages(int64) []string {
 
 // adultMatcher is the adult type's IDENTIFY, one for its import and its library scan.
 func (p *process) adultMatcher() adult.Matcher {
-	return adult.Matcher{Resolver: p.adultResolver(), FS: p.fsys, Phashes: library.NewPhysical(p.library)}
+	return adult.Matcher{Resolver: p.adultResolver(), FS: p.fsys, Phashes: library.NewPhysical(p.library), Recall: p.recall()}
 }
 
 func (p *process) adultResolver() adult.Resolver {
@@ -970,7 +971,7 @@ func (p *process) comicGrab() comic.Grab {
 
 // comicMatcher is the comic IDENTIFY its import and its library scan ask.
 func (p *process) comicMatcher() comic.Matcher {
-	return comic.Matcher{Resolver: p.comicResolver(), FS: p.fsys}
+	return comic.Matcher{Resolver: p.comicResolver(), FS: p.fsys, Recall: p.recall()}
 }
 
 // comicResolver finds or adds the series a file or a download names.
@@ -1382,4 +1383,9 @@ func typeFactsOf(descriptor media.Descriptor) settings.TypeFacts {
 		}
 	}
 	return facts
+}
+
+// recall is what a person's corrections taught, asked by every type's matcher.
+func (p *process) recall() batch.Recall {
+	return batch.Recall{Rules: library.NewLearned(p.library), Clock: clock.NewSystem(), Logger: p.logger}
 }
