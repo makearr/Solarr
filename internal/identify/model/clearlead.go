@@ -30,6 +30,8 @@ type Fit struct {
 	Work string
 	// Title is the listed name, how to show a work not yet added.
 	Title string
+	// Shares is what each signal added to the confidence, for the "why".
+	Shares []SignalShare `json:",omitempty"`
 }
 
 // LeadRule is a library's clear-lead rule. The zero value places nothing.

@@ -89,6 +89,7 @@ interface levels *normal / advanced / expert* in the account menu → User profi
 | [architecture.md](internals/architecture.md) | The four databases, why Go, the three kinds of work, the core concepts |
 | [building.md](contributing/building.md) | Compiling the binary and the image yourself, the make targets |
 | [../agents/](../agents/README.md) | Briefs for AI agents: recognition test, benchmark, code review |
+| [recognition.md](internals/recognition.md) | The evidence model: signals, their independence and reliability, the calibrated confidence |
 | [music-identification.md](internals/music-identification.md) | How a music file is identified: the passes, album matching, what was measured |
 | [tv-internals.md](internals/tv-internals.md) | The TV parser, providers, series storage and naming |
 | [tv-providers-benchmark.md](internals/tv-providers-benchmark.md) | Provider speed and richness, and the default order it set |
