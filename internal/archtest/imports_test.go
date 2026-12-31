@@ -279,7 +279,7 @@ var allowedInternalImports = map[string][]string{
 	// application, over its documented API and an API key only -- httpx is
 	// the one dependency, the same "just a client" shape musicbrainz/
 	// wikidata keep. No database of its own, no write back to the source.
-	"internal/importing/arrimport": {"internal/platform/language", "internal/platform/httpx"},
+	"internal/importing/arrimport": {"internal/platform/language", "internal/platform/httpx", "internal/platform/parallel"},
 	// Stage 5's own Newznab/Torznab protocol client (ADR-37/43/47): one
 	// client per indexer connection, over its documented API and an
 	// optional API key -- the same "just a client" shape arrimport/

@@ -67,3 +67,16 @@ func TestChaptarrBooksAreReadByAuthor(t *testing.T) {
 		t.Errorf("book = %+v", got)
 	}
 }
+
+// One author whose books cannot be read fails the whole reading: a silent gap would look like removed books.
+func TestChaptarrBooksFailWithOneAuthor(t *testing.T) {
+	transport := &recordingTransport{responses: map[string]string{
+		"/api/v1/system/status": `{"appName":"Chaptarr","version":"0.9"}`,
+		"/api/v1/author":        `[{"id":3,"authorName":"Ada Quill"}]`,
+		"/api/v1/book":          `not json`,
+	}, puts: map[string]string{}}
+	client := arrimport.NewLidarrClient(newTestClient(t, transport), "http://chaptarr.local", "key").Readarr()
+	if books, err := client.Books(t.Context()); err == nil {
+		t.Fatalf("books = %+v, want the author's error", books)
+	}
+}

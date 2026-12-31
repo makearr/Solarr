@@ -2,9 +2,12 @@ package arrimport
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/makearr/Solarr/internal/platform/parallel"
 )
 
 // ReadarrAuthor is GET /api/v1/author trimmed to what an import maps: the foreign id is the identity.
@@ -118,6 +121,9 @@ func (c ReadarrClient) Authors(ctx context.Context) ([]ReadarrAuthor, error) {
 	return read[[]ReadarrAuthor](ctx, c.inner, "/api/v1/author")
 }
 
+// authorReads is how many authors' books are read side by side: one at a time takes over a minute for a hundred authors.
+const authorReads = 4
+
 // Books answers every book in the instance, each with its author. Chaptarr's whole list is too large and slow for one
 // call, so it is read author by author.
 func (c ReadarrClient) Books(ctx context.Context) ([]ReadarrBook, error) {
@@ -132,14 +138,19 @@ func (c ReadarrClient) Books(ctx context.Context) ([]ReadarrBook, error) {
 	if err != nil {
 		return nil, err
 	}
+	byAuthor := make([][]ReadarrBook, len(authors))
+	failures := parallel.Do(ctx, len(authors), authorReads, func(ctx context.Context, index int) error {
+		var err error
+		byAuthor[index], err = read[[]ReadarrBook](ctx, c.inner, "/api/v1/book?authorId="+strconv.FormatInt(authors[index].ID, 10))
+		return err
+	})
+	if err := errors.Join(failures...); err != nil {
+		return nil, err
+	}
 	var books []ReadarrBook
-	for _, author := range authors {
-		of, err := read[[]ReadarrBook](ctx, c.inner, "/api/v1/book?authorId="+strconv.FormatInt(author.ID, 10))
-		if err != nil {
-			return nil, err
-		}
+	for index, of := range byAuthor {
 		for _, book := range of {
-			books = append(books, book.inFormat(author))
+			books = append(books, book.inFormat(authors[index]))
 		}
 	}
 	return books, nil
