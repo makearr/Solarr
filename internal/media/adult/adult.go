@@ -81,15 +81,17 @@ type Scene struct {
 	// StudioID and NetworkID are the studio's and its parent's ids at the first source, StudioProvider the key they are stored under.
 	StudioID, NetworkID, StudioProvider string
 	// Network is the studio's parent, when it has one.
-	Network     string
-	StudioLogo  string
-	Director    string
-	Code        string
-	Tags        []string
-	URLs        []string
-	Images      []Image
-	Credits     []Credit
-	Fingerprint []Fingerprint
+	Network    string
+	StudioLogo string
+	// StudioAliases are the studio's other names.
+	StudioAliases []string
+	Director      string
+	Code          string
+	Tags          []string
+	URLs          []string
+	Images        []Image
+	Credits       []Credit
+	Fingerprint   []Fingerprint
 	// Sources names the providers that supplied it, in the order they were read.
 	Sources []string
 	// Failed lists the sources that were asked and answered an error, not "no such scene".

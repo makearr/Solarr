@@ -76,7 +76,7 @@ func ToWrite(scene Scene, now time.Time) library.SeriesWrite {
 	}
 	// A network that names the primary studio adds its id and logo to it (library.SeriesWrite.MoreNetworks).
 	if scene.StudioID != "" {
-		write.MoreNetworks = append(write.MoreNetworks, library.SeriesNetworkWrite{Name: scene.Studio, Provider: scene.StudioProvider, ExternalID: scene.StudioID, LogoURL: scene.StudioLogo})
+		write.MoreNetworks = append(write.MoreNetworks, library.SeriesNetworkWrite{Name: scene.Studio, Provider: scene.StudioProvider, ExternalID: scene.StudioID, LogoURL: scene.StudioLogo, Aliases: scene.StudioAliases})
 	}
 	if scene.Network != "" && scene.Network != scene.Studio {
 		network := library.SeriesNetworkWrite{Name: scene.Network, Provider: ProviderStudio, ExternalID: NameKey(scene.Network)}

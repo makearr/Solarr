@@ -277,6 +277,7 @@ type Label struct {
 	Country string
 	Founded string
 	Defunct string
+	Aliases []string
 }
 
 // LabelLookup is an optional Source capability: one label's own details.

@@ -96,3 +96,47 @@ func TestAWorksLabelIsLinkedByItsIDAndAskedOnce(t *testing.T) {
 		t.Errorf("after the second album was answered with no label, labels = %+v; want Mute with one", listed)
 	}
 }
+
+func TestAnOrganisationIsFoundByAnotherNameUnlessTwoShareIt(t *testing.T) {
+	opened, queries := newLibrary(t)
+	identity := library.NewIdentity(opened)
+	organisations := library.NewOrganisations(opened)
+	var works []int64
+	for _, id := range []string{"rg-1", "rg-2", "rg-3", "rg-4"} {
+		work := newWorkForCredits(t, identity, queries, id)
+		createDesiredInCategory(t, opened, work, 2)
+		works = append(works, work)
+	}
+	link := func(work int64, name, externalID string) int64 {
+		t.Helper()
+		l := &library.OrganisationLink{Kind: "label", Name: name}
+		if externalID != "" {
+			l.Provider, l.ExternalID = "musicbrainz:label", externalID
+		}
+		id, _, err := organisations.SetWorkOrganisation(t.Context(), seriesAt, work, "label", "musicbrainz", l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	alias := func(id int64, names ...string) {
+		t.Helper()
+		if err := organisations.FillDetails(t.Context(), id, library.OrganisationDetails{Aliases: names, Source: "musicbrainz:label"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	harbor := link(works[0], "Blue Harbor", "label-1")
+	alias(harbor, "Port Bleu", "Shared Name")
+	if byAlias := link(works[1], "port bleu", ""); byAlias != harbor {
+		t.Errorf("a label named by its alias = %d, want %d", byAlias, harbor)
+	}
+	other := link(works[2], "Red Quay", "label-2")
+	alias(other, "Shared Name")
+	if shared := link(works[3], "Shared Name", ""); shared == harbor || shared == other {
+		t.Errorf("a name two labels share decided for one: %d", shared)
+	}
+	listed, err := organisations.List(t.Context(), library.OrganisationFilter{Category: 2, Visible: []int64{2}, NameContains: "port bl"}, library.PeopleCursor{}, 10)
+	if err != nil || len(listed) != 1 || listed[0].Name != "Blue Harbor" {
+		t.Errorf("search by another name = %+v, %v; want Blue Harbor", listed, err)
+	}
+}

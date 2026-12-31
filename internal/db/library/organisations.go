@@ -125,7 +125,8 @@ func composeOrganisations(filter OrganisationFilter, after PeopleCursor, pageSiz
 	}
 	if filter.NameContains != "" {
 		like := containsPattern(filter.NameContains)
-		predicates.Add("(LOWER(o.name) LIKE ? ESCAPE '\\' OR LOWER(o.sort_name) LIKE ? ESCAPE '\\')", like, like)
+		predicates.Add("(LOWER(o.name) LIKE ? ESCAPE '\\' OR LOWER(o.sort_name) LIKE ? ESCAPE '\\'"+
+			" OR EXISTS (SELECT 1 FROM organisation_alias a WHERE a.organisation_id = o.id AND LOWER(a.alias) LIKE ? ESCAPE '\\'))", like, like, like)
 	}
 	direction, compare := "", ">"
 	if filter.Desc {
@@ -304,6 +305,7 @@ type OrganisationLink struct {
 	ExternalID string
 	// Country is given to an organisation created now.
 	Country string
+	Aliases []string
 }
 
 // SetWorkOrganisation records a provider's answer for a work's organisation in one role, replacing the work's
@@ -363,6 +365,14 @@ func resolveOrganisation(ctx context.Context, queries *librarydb.Queries, link O
 	case err == nil:
 		id = found.ID
 	case errors.Is(err, sql.ErrNoRows):
+		known, found, err := organisationByAlias(ctx, queries, link.Kind, link.Name)
+		if err != nil {
+			return 0, false, err
+		}
+		if found {
+			id = known
+			break
+		}
 		made, err := queries.CreateOrganisation(ctx, librarydb.CreateOrganisationParams{
 			Name: link.Name, SortName: link.Name, Kind: link.Kind, Country: nullString(link.Country),
 		})
@@ -380,7 +390,7 @@ func resolveOrganisation(ctx context.Context, queries *librarydb.Queries, link O
 			return 0, false, err
 		}
 	}
-	return id, created, nil
+	return id, created, addOrganisationAliases(ctx, queries, id, link.Name, link.Provider, link.Aliases)
 }
 
 // OrganisationDetails are what a provider says of an organisation itself; empty values are left as they are.
@@ -389,12 +399,19 @@ type OrganisationDetails struct {
 	Type    string
 	Founded string
 	Defunct string
+	// Aliases are the other names Source gives.
+	Aliases []string
+	Source  string
 }
 
 // FillDetails keeps a provider's details of an organisation; a country already known stays.
 func (o Organisations) FillDetails(ctx context.Context, organisationID int64, details OrganisationDetails) error {
 	err := o.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).FillOrganisationDetails(ctx, librarydb.FillOrganisationDetailsParams{
+		queries := librarydb.New(tx)
+		if err := addOrganisationAliases(ctx, queries, organisationID, "", details.Source, details.Aliases); err != nil {
+			return err
+		}
+		return queries.FillOrganisationDetails(ctx, librarydb.FillOrganisationDetailsParams{
 			Country: sql.NullString{String: details.Country, Valid: details.Country != ""},
 			Type:    details.Type, Founded: details.Founded, Defunct: details.Defunct, ID: organisationID,
 		})

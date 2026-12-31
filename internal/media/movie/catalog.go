@@ -237,7 +237,16 @@ func (c Catalog) FranchiseFacts(ctx context.Context, franchises []media.Franchis
 			found[franchise.ID] = media.FranchiseFact{Failed: true}
 			continue
 		}
-		found[franchise.ID] = media.FranchiseFact{PosterURL: tmdb.ImageURL(detail.PosterPath), Total: len(detail.Parts)}
+		fact := media.FranchiseFact{PosterURL: tmdb.ImageURL(detail.PosterPath), Total: len(detail.Parts), NameSource: ProviderTMDB}
+		// Without its other names the collection is still counted; they are asked again at its next check.
+		names, err := c.Service.TMDB.CollectionNames(ctx, id)
+		if err != nil {
+			c.Service.warn("franchise names", id, err)
+		}
+		for _, name := range names {
+			fact.Names = append(fact.Names, media.FranchiseName{Name: name.Name, Language: name.Language})
+		}
+		found[franchise.ID] = fact
 	}
 	return found
 }

@@ -432,6 +432,10 @@ func franchiseView(row library.FranchiseRow, missing []media.FranchiseMember, no
 	settingsview.SetString(&view.PosterUrl, row.PosterURL)
 	settingsview.SetString(&view.Description, row.Description)
 	settingsview.SetString(&view.Author, row.Author)
+	if len(row.Aliases) > 0 {
+		names := row.Aliases
+		view.OtherNames = &names
+	}
 	if len(row.ExternalIDs) > 0 {
 		ids := row.ExternalIDs
 		view.ExternalIds = &ids

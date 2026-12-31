@@ -133,6 +133,8 @@ type FranchiseRow struct {
 	ExternalIDs []string
 	Monitored   bool
 	PosterURL   string
+	// Aliases are the other names a provider gives the collection.
+	Aliases []string
 	// Description and Author are what a provider says of the series itself (a podcast show), empty when it says nothing.
 	Description, Author string
 	// FactsCheckedAt is when a provider was last asked for the picture and count, unix seconds, 0 never.
@@ -230,6 +232,18 @@ func (f Franchises) collections(ctx context.Context, scopes []FranchiseScope, on
 	idList, err := json.Marshal(ids)
 	if err != nil {
 		return nil, fmt.Errorf("library: collection ids: %w", err)
+	}
+	aliases, err := queries.ListCollectionAliases(ctx, string(idList))
+	if err != nil {
+		return nil, fmt.Errorf("library: collection aliases of categories %v: %w", categories, err)
+	}
+	for _, row := range aliases {
+		// A collection listed under several libraries is one row per library; all carry the names.
+		for index := range out {
+			if out[index].ID == row.CollectionID {
+				out[index].Aliases = append(out[index].Aliases, row.Alias)
+			}
+		}
 	}
 	members, err := queries.ListCollectionMembersInCategory(ctx, librarydb.ListCollectionMembersInCategoryParams{CollectionIds: string(idList), CategoryIds: string(categoryList)})
 	if err != nil {

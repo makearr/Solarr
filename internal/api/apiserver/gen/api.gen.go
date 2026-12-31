@@ -10413,6 +10413,9 @@ type Franchise struct {
 	// NewestYear The year of the newest work of it the library holds.
 	NewestYear *int `json:"newest_year,omitempty"`
 
+	// OtherNames Names a provider gives it in other languages.
+	OtherNames *[]string `json:"other_names,omitempty"`
+
 	// PosterUrl The provider's picture of the franchise.
 	PosterUrl *string `json:"poster_url,omitempty"`
 

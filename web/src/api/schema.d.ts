@@ -13427,6 +13427,8 @@ export interface components {
             external_ids?: string[];
             /** @description The year of the newest work of it the library holds. */
             newest_year?: number;
+            /** @description Names a provider gives it in other languages. */
+            other_names?: string[];
             members: components["schemas"]["FranchiseMember"][];
             /** @description The works the collections linked with this one hold in their libraries. */
             linked_held?: number;

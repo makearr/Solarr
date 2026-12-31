@@ -21,6 +21,10 @@ func (trilogy) Movie(_ context.Context, id int64) (tmdb.Movie, error) {
 	return film, nil
 }
 
+func (trilogy) CollectionNames(context.Context, int64) ([]tmdb.LocalName, error) {
+	return nil, nil
+}
+
 func (trilogy) Collection(context.Context, int64) (tmdb.CollectionDetail, error) {
 	return tmdb.CollectionDetail{ID: 2344, Name: "The Example Collection", Parts: []tmdb.MovieHit{
 		{ID: 603, Title: "The Example Film"}, {ID: 605, Title: "Nobody Knows It"}, {ID: 604, Title: "The Example Sequel"},

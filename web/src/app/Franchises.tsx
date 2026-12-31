@@ -189,7 +189,7 @@ export function FranchiseIndex({ crossoversFirst = false }: { crossoversFirst?: 
   const shown = useMemo(() => {
     const needle = filter.trim().toLowerCase();
     const all = (list.franchises ?? []).filter((franchise) => (!onlyFavorites || favorites.has(franchise.id)) && (!chosenMember || franchise.category_id === chosenMember.id));
-    return sortOf(needle ? all.filter((franchise) => franchise.name.toLowerCase().includes(needle)) : all, sort);
+    return sortOf(needle ? all.filter((franchise) => [franchise.name, ...(franchise.other_names ?? [])].some((name) => name.toLowerCase().includes(needle))) : all, sort);
   }, [list.franchises, filter, sort, onlyFavorites, favorites, chosenMember]);
   if (list.isLoading) return <p className="p-6 text-sm text-ink-muted">{t("work.loading")}</p>;
   if (!list.franchises) return <p className="p-6 text-sm text-danger">{t("franchise.failed")}</p>;

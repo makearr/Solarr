@@ -67,6 +67,10 @@ func (f fakeTMDB) SearchMovies(context.Context, string, int, int) ([]tmdb.MovieH
 func (f fakeTMDB) FindMovieByIMDb(context.Context, string) (tmdb.MovieHit, error) {
 	return tmdb.MovieHit{ID: f.movie.ID}, f.err
 }
+func (fakeTMDB) CollectionNames(context.Context, int64) ([]tmdb.LocalName, error) {
+	return nil, nil
+}
+
 func (f fakeTMDB) Collection(context.Context, int64) (tmdb.CollectionDetail, error) {
 	return tmdb.CollectionDetail{}, nil
 }

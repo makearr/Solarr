@@ -37,6 +37,7 @@ type TMDBSource interface {
 	SearchMovies(ctx context.Context, term string, year, page int) ([]tmdb.MovieHit, error)
 	FindMovieByIMDb(ctx context.Context, imdbID string) (tmdb.MovieHit, error)
 	Collection(ctx context.Context, id int64) (tmdb.CollectionDetail, error)
+	CollectionNames(ctx context.Context, id int64) ([]tmdb.LocalName, error)
 }
 
 // ProxySource is Radarr's keyless metadata service as the service needs it.

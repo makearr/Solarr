@@ -15,6 +15,7 @@ type Querier interface {
 	ActiveProviderRules(ctx context.Context) ([]LearnedRule, error)
 	AddAltNumbering(ctx context.Context, arg AddAltNumberingParams) error
 	AddArrImportItem(ctx context.Context, arg AddArrImportItemParams) (ArrImportItem, error)
+	AddCollectionAlias(ctx context.Context, arg AddCollectionAliasParams) error
 	AddCollectionDeclaredKey(ctx context.Context, arg AddCollectionDeclaredKeyParams) error
 	AddCollectionLinkOrigin(ctx context.Context, arg AddCollectionLinkOriginParams) error
 	AddCollectionLinkRefusal(ctx context.Context, arg AddCollectionLinkRefusalParams) error
@@ -38,6 +39,7 @@ type Querier interface {
 	AddMediaServerPending(ctx context.Context, arg AddMediaServerPendingParams) error
 	// What a file's own name says of its release; a recorded grab is never replaced.
 	AddNameRelease(ctx context.Context, arg AddNameReleaseParams) error
+	AddOrganisationAlias(ctx context.Context, arg AddOrganisationAliasParams) error
 	AddPersonAlias(ctx context.Context, arg AddPersonAliasParams) error
 	// A further id of a person: the first person to claim it keeps it, so a key never moves between same-named people.
 	AddPersonExternalID(ctx context.Context, arg AddPersonExternalIDParams) error
@@ -381,6 +383,7 @@ type Querier interface {
 	DeleteColdPart(ctx context.Context, arg DeleteColdPartParams) error
 	DeleteColdPin(ctx context.Context, workID int64) error
 	DeleteCollection(ctx context.Context, id int64) error
+	DeleteCollectionAliases(ctx context.Context, arg DeleteCollectionAliasesParams) error
 	DeleteCollectionDeclaredKeys(ctx context.Context, arg DeleteCollectionDeclaredKeysParams) error
 	DeleteCollectionLink(ctx context.Context, arg DeleteCollectionLinkParams) error
 	DeleteCollectionLinkOrigin(ctx context.Context, arg DeleteCollectionLinkOriginParams) error
@@ -604,6 +607,7 @@ type Querier interface {
 	// The cheap identity check an incremental scan runs before reading a file.
 	FindMediaObjectsByQuickHash(ctx context.Context, quickHash string) ([]MediaObject, error)
 	FindOrganisationByName(ctx context.Context, arg FindOrganisationByNameParams) (Organisation, error)
+	FindOrganisationsByAlias(ctx context.Context, arg FindOrganisationsByAliasParams) ([]int64, error)
 	// Anime absolute numbering: episode 137 of a series resolves to the part that
 	// aired numbers do not name (ADR-41). Scoped to the work, or two series collide.
 	FindPartByAltNumber(ctx context.Context, arg FindPartByAltNumberParams) (WorkPart, error)
@@ -958,6 +962,7 @@ type Querier interface {
 	ListColdRefsOfWork(ctx context.Context, workID int64) ([]string, error)
 	ListColdWatch(ctx context.Context, workID int64) ([]ListColdWatchRow, error)
 	ListColdWorks(ctx context.Context, arg ListColdWorksParams) ([]int64, error)
+	ListCollectionAliases(ctx context.Context, collectionIds any) ([]CollectionAlias, error)
 	// The collections a work belongs to, any library.
 	ListCollectionIDsOfWork(ctx context.Context, workID int64) ([]int64, error)
 	// The lead people of the works a collection holds, for finding the books of the same writers it does not hold yet.

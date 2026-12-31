@@ -496,10 +496,16 @@ func AddBudgetReached(ctx context.Context, added int) bool {
 	return limited && added >= budget
 }
 
+// FranchiseName is another name of a franchise.
+type FranchiseName struct{ Name, Language string }
+
 // FranchiseFact is what a provider says of a franchise: its picture and how many works it has.
 type FranchiseFact struct {
 	PosterURL string
 	Total     int
+	// Names are the franchise's other names, as NameSource gives them.
+	Names      []FranchiseName
+	NameSource string
 	// Failed says the provider could not be asked, as opposed to answering with nothing; it is asked again soon.
 	Failed bool
 }

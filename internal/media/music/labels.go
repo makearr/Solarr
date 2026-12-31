@@ -54,6 +54,7 @@ func (j *EnrichJob) linkLabel(ctx context.Context, workID int64, release musicbr
 	}
 	if err := j.organisations.FillDetails(ctx, id, library.OrganisationDetails{
 		Country: label.Country, Type: label.Type, Founded: label.Founded, Defunct: label.Defunct,
+		Aliases: label.Aliases, Source: ProviderLabel,
 	}); err != nil {
 		j.logger.WarnContext(ctx, "label details failed", slog.Int64("organisation_id", id), slog.Any("error", err))
 	}

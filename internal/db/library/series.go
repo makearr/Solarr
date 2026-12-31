@@ -91,6 +91,7 @@ type SeriesCreditWrite struct {
 // SeriesNetworkWrite is a further network or streamer the series airs on.
 type SeriesNetworkWrite struct {
 	Name, Country, Provider, ExternalID, LogoURL string
+	Aliases                                      []string
 }
 
 // ErrWorkGone is a refresh of a work that was removed meanwhile; there is nothing to write.
@@ -582,6 +583,7 @@ func writeSeriesNetwork(ctx context.Context, queries *librarydb.Queries, workID 
 func linkSeriesNetwork(ctx context.Context, queries *librarydb.Queries, workID int64, network SeriesNetworkWrite, kind string) error {
 	id, _, err := resolveOrganisation(ctx, queries, OrganisationLink{
 		Kind: kind, Name: network.Name, Provider: network.Provider, ExternalID: network.ExternalID, Country: network.Country,
+		Aliases: network.Aliases,
 	})
 	if err != nil {
 		return fmt.Errorf("library: network %q: %w", network.Name, err)

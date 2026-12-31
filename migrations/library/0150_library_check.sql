@@ -126,3 +126,20 @@ CREATE TABLE learned_rule (
 CREATE INDEX learned_rule_key ON learned_rule(key, kind);
 CREATE INDEX learned_rule_work ON learned_rule(work_id) WHERE work_id IS NOT NULL;
 CREATE INDEX learned_rule_target ON learned_rule(provider, external_id) WHERE external_id <> '';
+
+-- Other names of a label, studio or publisher, and of a collection, as their providers give them.
+CREATE TABLE organisation_alias (
+  organisation_id INTEGER NOT NULL REFERENCES organisation(id) ON DELETE CASCADE,
+  alias           TEXT    NOT NULL,
+  alias_key       TEXT    NOT NULL,
+  source          TEXT    NOT NULL,
+  PRIMARY KEY (organisation_id, alias)
+);
+CREATE INDEX organisation_alias_key ON organisation_alias(alias_key);
+CREATE TABLE collection_alias (
+  collection_id INTEGER NOT NULL REFERENCES collection(id) ON DELETE CASCADE,
+  alias         TEXT    NOT NULL,
+  language      TEXT    NOT NULL DEFAULT '',
+  source        TEXT    NOT NULL,
+  PRIMARY KEY (collection_id, alias)
+);

@@ -88,11 +88,12 @@ type Tag struct {
 
 // Studio is a site or label; Parent is the network it belongs to.
 type Studio struct {
-	ID     string  `json:"id"`
-	Name   string  `json:"name"`
-	Parent *Studio `json:"parent"`
-	URLs   []Link  `json:"urls"`
-	Images []Image `json:"images"`
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	Aliases []string `json:"aliases"`
+	Parent  *Studio  `json:"parent"`
+	URLs    []Link   `json:"urls"`
+	Images  []Image  `json:"images"`
 }
 
 // BodyModification is a tattoo or piercing and where it is.
@@ -155,7 +156,7 @@ type Scene struct {
 
 // sceneFields is what every scene query selects.
 const sceneFields = `id title details release_date duration director code urls{url type}
-	studio{id name parent{id name} urls{url type} images{url width height}}
+	studio{id name aliases parent{id name} urls{url type} images{url width height}}
 	tags{id name} images{url width height}
 	performers{as performer{id name disambiguation gender aliases images{url width height}}}
 	fingerprints{hash algorithm duration}`
@@ -439,7 +440,7 @@ func (c Client) FindStudio(ctx context.Context, id string) (Studio, error) {
 	var found struct {
 		Studio *Studio `json:"findStudio"`
 	}
-	if err := c.query(ctx, `query ($id: ID!) { findStudio(id: $id) { id name parent{id name} urls{url type} images{url width height} } }`, map[string]any{"id": id}, &found); err != nil {
+	if err := c.query(ctx, `query ($id: ID!) { findStudio(id: $id) { id name aliases parent{id name} urls{url type} images{url width height} } }`, map[string]any{"id": id}, &found); err != nil {
 		return Studio{}, err
 	}
 	if found.Studio == nil {

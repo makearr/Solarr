@@ -18265,6 +18265,7 @@ components:
         author: { type: string, description: The series' author or host as a provider names them. }
         external_ids: { type: array, items: { type: string }, description: 'Every id the series is known by, as "provider:id" (a podcast show has its directory id and feed address).' }
         newest_year: { type: integer, description: The year of the newest work of it the library holds. }
+        other_names: { type: array, items: { type: string }, description: Names a provider gives it in other languages. }
         members:
           type: array
           items: { $ref: "#/components/schemas/FranchiseMember" }

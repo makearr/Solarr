@@ -687,16 +687,23 @@ type directLabel struct {
 		Begin string `json:"begin"`
 		End   string `json:"end"`
 	} `json:"life-span"`
+	Aliases []struct {
+		Name string `json:"name"`
+	} `json:"aliases"`
 }
 
 // Label implements LabelLookup.
 func (d direct) Label(ctx context.Context, mbid string) (Label, error) {
 	var parsed directLabel
-	if err := getJSON(ctx, d.client, fmt.Sprintf("%s/label/%s?fmt=json", d.baseURL, url.PathEscape(mbid)), &parsed); err != nil {
+	if err := getJSON(ctx, d.client, fmt.Sprintf("%s/label/%s?fmt=json&inc=aliases", d.baseURL, url.PathEscape(mbid)), &parsed); err != nil {
 		return Label{}, fmt.Errorf("musicbrainz: label %s: %w", mbid, err)
 	}
+	var aliases []string
+	for _, alias := range parsed.Aliases {
+		aliases = append(aliases, alias.Name)
+	}
 	return Label{
-		MBID: parsed.ID, Name: parsed.Name, Type: parsed.Type, Country: parsed.Country,
+		Aliases: aliases, MBID: parsed.ID, Name: parsed.Name, Type: parsed.Type, Country: parsed.Country,
 		Founded: parsed.LifeSpan.Begin, Defunct: parsed.LifeSpan.End,
 	}, nil
 }

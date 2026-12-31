@@ -62,6 +62,10 @@ func (s *store) SetTotal(_ context.Context, id, total int64) error {
 	s.totals[id] = total
 	return nil
 }
+func (s *store) SetAliases(context.Context, int64, string, string, []library.FranchiseAlias) error {
+	return nil
+}
+
 func (s *store) SetPoster(_ context.Context, id int64, url string) error {
 	s.posters[id] = url
 	return nil

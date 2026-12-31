@@ -241,6 +241,13 @@ type Collection struct {
 	FactsCheckedAt int64
 }
 
+type CollectionAlias struct {
+	CollectionID int64
+	Alias        string
+	Language     string
+	Source       string
+}
+
 type CollectionDeclaredKey struct {
 	CollectionID int64
 	Provider     string
@@ -916,6 +923,13 @@ type Organisation struct {
 	Country    sql.NullString
 	FieldsJson sql.NullString
 	Monitored  int64
+}
+
+type OrganisationAlias struct {
+	OrganisationID int64
+	Alias          string
+	AliasKey       string
+	Source         string
 }
 
 type OrganisationExternalID struct {

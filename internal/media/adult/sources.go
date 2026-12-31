@@ -28,6 +28,7 @@ func FromStashBox(provider string, in stashbox.Scene) Scene {
 	setID(&scene.IDs, provider, in.ID)
 	if in.Studio != nil {
 		scene.Studio, scene.StudioID, scene.StudioProvider = in.Studio.Name, in.Studio.ID, studioProvider(provider)
+		scene.StudioAliases = in.Studio.Aliases
 		if in.Studio.Parent != nil {
 			scene.Network, scene.NetworkID = in.Studio.Parent.Name, in.Studio.Parent.ID
 		}
@@ -143,6 +144,9 @@ func Merge(first, second Scene) Scene {
 	merged.Year = cmp.Or(first.Year, second.Year)
 	merged.DurationSec = cmp.Or(first.DurationSec, second.DurationSec)
 	merged.Studio = cmp.Or(first.Studio, second.Studio)
+	if merged.StudioAliases == nil && merged.Studio == second.Studio {
+		merged.StudioAliases = second.StudioAliases
+	}
 	if first.Studio == "" || first.Studio == second.Studio {
 		mergeStudioIDs(&merged, second)
 		merged.StudioLogo = cmp.Or(first.StudioLogo, second.StudioLogo)

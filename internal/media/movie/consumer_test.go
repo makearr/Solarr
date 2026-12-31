@@ -59,6 +59,10 @@ func (b byTitle) SearchMovies(_ context.Context, _ string, _, _ int) ([]tmdb.Mov
 func (byTitle) FindMovieByIMDb(context.Context, string) (tmdb.MovieHit, error) {
 	return tmdb.MovieHit{}, tmdb.ErrNotFound
 }
+func (byTitle) CollectionNames(context.Context, int64) ([]tmdb.LocalName, error) {
+	return nil, nil
+}
+
 func (byTitle) Collection(context.Context, int64) (tmdb.CollectionDetail, error) {
 	return tmdb.CollectionDetail{}, nil
 }

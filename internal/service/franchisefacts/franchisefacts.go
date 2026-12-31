@@ -40,6 +40,7 @@ type Franchises interface {
 	InCategory(ctx context.Context, mediaType string, categoryID int64) ([]library.FranchiseRow, error)
 	SetTotal(ctx context.Context, id, total int64) error
 	SetPoster(ctx context.Context, id int64, posterURL string) error
+	SetAliases(ctx context.Context, id int64, name, source string, aliases []library.FranchiseAlias) error
 	SetFactsChecked(ctx context.Context, id, checkedAt int64) error
 }
 
@@ -108,6 +109,13 @@ func (s Service) Run(ctx context.Context, _ jobs.Job) error {
 			if err == nil && fact.PosterURL != "" && row.PosterURL == "" {
 				err = s.Franchises.SetPoster(ctx, ref.ID, fact.PosterURL)
 				stored++
+			}
+			if err == nil && len(fact.Names) > 0 {
+				names := make([]library.FranchiseAlias, len(fact.Names))
+				for index, name := range fact.Names {
+					names[index] = library.FranchiseAlias{Name: name.Name, Language: name.Language}
+				}
+				err = s.Franchises.SetAliases(ctx, ref.ID, row.Name, fact.NameSource, names)
 			}
 			if err != nil {
 				// Not stamped as asked, so the next pass asks again.

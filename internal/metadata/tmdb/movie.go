@@ -215,6 +215,31 @@ type CollectionDetail struct {
 	Parts        []MovieHit `json:"parts"`
 }
 
+// CollectionNames are the names a franchise carries in other languages.
+func (c Client) CollectionNames(ctx context.Context, id int64) ([]LocalName, error) {
+	var body struct {
+		Translations []struct {
+			Language string `json:"iso_639_1"`
+			Data     struct {
+				Title string `json:"title"`
+			} `json:"data"`
+		} `json:"translations"`
+	}
+	if err := c.get(ctx, "/collection/"+strconv.FormatInt(id, 10)+"/translations", nil, &body); err != nil {
+		return nil, err
+	}
+	var names []LocalName
+	for _, translation := range body.Translations {
+		if translation.Data.Title != "" {
+			names = append(names, LocalName{Name: translation.Data.Title, Language: translation.Language})
+		}
+	}
+	return names, nil
+}
+
+// LocalName is a name and the language it is in.
+type LocalName struct{ Name, Language string }
+
 // Collection reads one franchise by TMDB id.
 func (c Client) Collection(ctx context.Context, id int64) (CollectionDetail, error) {
 	var collection CollectionDetail

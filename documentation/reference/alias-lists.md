@@ -7,6 +7,10 @@ recognise files and releases. **Settings > Alias lists** adds more. A listed nam
 is another work's own name, decides nothing. Removing a list removes only the names it brought; a list turned off loses
 its names at once. A read that fails keeps the names of the last good one.
 
+## Labels, studios and collections
+
+Their other names are not part of alias lists. They are kept from the providers that give them: MusicBrainz (labels, read when a label is first linked), Stash-box servers (studios, with each scene) and TMDB (collection titles in other languages, read with the collection's facts). A label or studio named by another name is linked to the one already known only when no second one of its kind shares that name. TVDB companies, TMDB companies and networks and ComicVine publishers also publish other names; these need a request per organisation and are not read. ThePornDB sites carry none.
+
 ## Sources
 
 | Source | What it reads |
