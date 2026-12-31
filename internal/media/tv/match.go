@@ -152,7 +152,7 @@ func (m Matcher) matchFiles(ctx context.Context, resolver Resolver, request batc
 	numbers.scene = sceneNumbers{}
 	for _, file := range unit.Media {
 		probe := request.Scanned[file.RelPath].Probe
-		info, ok := parsetv.ParsePath(file.RelPath, now)
+		info, ok := parsePath(file.RelPath, now)
 		keys := partKeys(info)
 		moved, taught := []library.PartKey(nil), false
 		if series != 0 && ok {

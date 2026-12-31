@@ -11,7 +11,6 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/moving/mover"
@@ -127,7 +126,7 @@ func (s SharedFiles) placeOne(ctx context.Context, category settings.Category, w
 	if err != nil {
 		return err
 	}
-	info, _ := parsetv.ParsePath(source.RelPath, now)
+	info, _ := parsePath(source.RelPath, now)
 	measured, err := s.Reader.NameFacts(ctx, []int64{source.MediaObjectID})
 	if err != nil {
 		return err

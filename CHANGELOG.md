@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 ## Unreleased
 
 - A series release is no longer taken for "Amber Hall (US)" when you also hold "Amber Hall" and the release says only that; music releases with a barcode after the title ("3984.21218.2") are matched.
+- An episode file with no number in its name, inside a season folder, is no longer placed on the episode numbered like the season: it is matched by its episode title, and waits in Review when there is none.
 - A book or audiobook search no longer takes another book of the same series for the wanted one ("Ember Roads: Flame" for "Ember Roads: Inferno").
 - A scene release folder is read better: an .nfo under any name identifies the film when it is the folder's only one, and an episode file named by initials is matched by the folder's series name.
 - **Fewer wrong releases, more right ones** in searches: a music release lacking a word of the album ("Live", "Era") or a book numbered as another part is refused; catalogue numbers and a year in the album's own title no longer hide a music release; scene listings written "[Studio] 2020-05-14 Title" are recognised; comic issues of a long-running series are no longer refused for their cover year, or for a left-out "The" or a download site's tag in the name.

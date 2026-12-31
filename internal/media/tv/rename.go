@@ -7,7 +7,6 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/moving/renamejob"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -57,7 +56,7 @@ func (cfg RenameConfig) NameFiles(
 		if len(parts) == 0 {
 			continue
 		}
-		info, _ := parsetv.ParsePath(file.RelPath, now)
+		info, _ := parsePath(file.RelPath, now)
 		episode := episodeNaming(detail, fileEpisodes{
 			media: inspect.File{RelPath: file.RelPath, SizeBytes: file.SizeBytes}, info: info, parts: parts,
 		}, measured[file.MediaObjectID])

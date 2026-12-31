@@ -22,7 +22,7 @@ func IsVideo(relPath string) bool { return filekind.IsFeature(relPath) }
 // ClaimOf is the scan claim of a root shared with other types: a path that names episodes is firmly an episode's.
 func ClaimOf(clock clock.Clock) func(relPath string) scan.Claim {
 	return func(relPath string) scan.Claim {
-		if info, ok := parsetv.ParsePath(relPath, clock.Now()); ok && len(partKeys(info)) > 0 {
+		if info, ok := parsePath(relPath, clock.Now()); ok && len(partKeys(info)) > 0 {
 			return scan.ClaimStrong
 		}
 		return scan.ClaimNone

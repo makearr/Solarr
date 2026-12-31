@@ -47,7 +47,7 @@ func (i Identifier) Resolve(ctx context.Context, categoryID int64, entry library
 	var info parsetv.Info
 	if named {
 		var ok bool
-		info, ok = parsetv.ParsePath(entry.RelPath, i.Clock.Now())
+		info, ok = parsePath(entry.RelPath, i.Clock.Now())
 		if keys = partKeys(info); !ok || len(keys) == 0 {
 			return 0, ErrNoEpisodes
 		}

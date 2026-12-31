@@ -86,3 +86,9 @@ neighbourhood, and a person's own collections say nothing.
 When no naming rule places a film, the likeliest four hits whose title the name gives (similarity 0.9 or more) are asked for their running time and scored again from the title, the year and how long the file runs, with the weights in `internal/media/movie/evidence.go`. A length within about one per cent of the listed one outweighs a year the name has wrong, but only when one film of that title is listed. A name that does not give the title is never made up for by a length.
 
 The weights are a logistic fit on the tuning half of a labelled set of library files with derived hard cases (obfuscated or numbered name, no year, wrong year, misleading folder, translated title). Held-out half, 3485 cases: placed correctly 2625 before and 2744 after, wrongly 7 and 7; answers at 0.90 or above 2634 right of 2641. Almost all of the gain is the wrong-year case (3 to 120 of 450).
+
+## Series: a season directory numbers no episode
+
+The path reading falls back to the folder's name when a file's says nothing, and "Season 02" reads as absolute episode 2.
+The series module drops that number (`media/tv/parsepath.go`), so such a file is matched by its tags, its title or its
+subtitles, and otherwise is left for Review. A bare number ("07.mkv") still counts.

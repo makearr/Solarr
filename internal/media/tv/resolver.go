@@ -633,7 +633,7 @@ const episodesToTrustTheNumbers = 8
 func countNumbered(relPaths []string, now time.Time) int {
 	count := 0
 	for _, relPath := range relPaths {
-		if info, ok := parsetv.ParsePath(relPath, now); ok && !info.Special && len(info.EpisodeNumbers) > 0 {
+		if info, ok := parsePath(relPath, now); ok && !info.Special && len(info.EpisodeNumbers) > 0 {
 			count++
 		}
 	}
@@ -659,7 +659,7 @@ func (c Resolver) byEpisodes(ctx context.Context, candidates []Candidate, relPat
 	var seasonal []numbering
 	var absolute []int
 	for _, relPath := range relPaths {
-		info, ok := parsetv.ParsePath(relPath, now)
+		info, ok := parsePath(relPath, now)
 		if !ok || info.Special || info.SeasonNumber == 0 && len(info.AbsoluteNumbers) == 0 {
 			continue
 		}
@@ -763,7 +763,7 @@ func (c Resolver) bySeasonCounts(ctx context.Context, candidates []Candidate, re
 	}
 	held := map[int]map[int]bool{}
 	for _, relPath := range relPaths {
-		info, ok := parsetv.ParsePath(relPath, now)
+		info, ok := parsePath(relPath, now)
 		if !ok || info.Special || info.SeasonNumber == 0 {
 			continue
 		}
