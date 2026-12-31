@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path"
 	"slices"
+	"time"
 
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/inspect"
@@ -173,6 +174,7 @@ func RefineUnitByAudio(
 	artist := consensusArtist(recognised)
 	var locals []LocalTrack
 	var namedPaths []string
+	var named []namedPrint
 	counts := make(map[string]int)
 	var order []string
 	for index, relPath := range relPaths {
@@ -183,6 +185,7 @@ func RefineUnitByAudio(
 		probe := probes[relPath]
 		locals = append(locals, recordedLocal(ReadLocalTrack(probe.Tags, probe.Measured, relPath), recording, prints[index].Duration))
 		namedPaths = append(namedPaths, relPath)
+		named = append(named, namedPrint{print: prints[index], recording: recording.MBID})
 		for _, group := range recording.ReleaseGroupMBIDs {
 			if counts[group] == 0 {
 				order = append(order, group)
@@ -198,6 +201,72 @@ func RefineUnitByAudio(
 	if err != nil {
 		return result, nil, fmt.Errorf("music: identify unit %q from its audio: %w", unit.Directory, err)
 	}
+	decision = preferHeardEdition(ctx, naming.AcoustID, decision, named)
 	refined, placement := albumResult(decision.Within(threshold), namedPaths, result)
 	return refined, placement, nil
+}
+
+// releaseLookup is the AcoustID client's larger lookup, which names the editions a recording is on.
+type releaseLookup interface {
+	LookupReleases(ctx context.Context, fingerprint string, duration time.Duration) ([]acoustid.Match, error)
+}
+
+// namedPrint is a file's fingerprint and the recording it was taken to be.
+type namedPrint struct {
+	print     mediatool.Fingerprint
+	recording string
+}
+
+// preferHeardEdition settles a close call between editions of the identified album by the one AcoustID places most of
+// the files on; it asks only when there is such a call to make, and keeps the decision when the answer says nothing.
+func preferHeardEdition(ctx context.Context, lookup AcoustIDLookup, decision AlbumDecision, files []namedPrint) AlbumDecision {
+	releases, able := lookup.(releaseLookup)
+	if !able || decision.Outcome != AlbumIdentified || decision.Best == nil {
+		return decision
+	}
+	best := decision.Scores[0]
+	var rivals []int
+	for index, score := range decision.Scores[1:] {
+		if score.Accepted && score.Candidate.ReleaseGroup.MBID == best.Candidate.ReleaseGroup.MBID && score.Distance-best.Distance < winnerMargin {
+			rivals = append(rivals, index+1)
+		}
+	}
+	if len(rivals) == 0 {
+		return decision
+	}
+	heard := map[string]int{}
+	for _, file := range files {
+		matches, err := releases.LookupReleases(ctx, file.print.Chromaprint, file.print.Duration)
+		if err != nil {
+			continue
+		}
+		on := map[string]bool{}
+		for _, match := range matches {
+			for _, recording := range match.Recordings {
+				if recording.MBID == file.recording {
+					for _, release := range recording.ReleaseMBIDs {
+						on[release] = true
+					}
+				}
+			}
+		}
+		for release := range on {
+			heard[release]++
+		}
+	}
+	pick := 0
+	for _, index := range rivals {
+		if heard[decision.Scores[index].Candidate.Release.MBID] > heard[decision.Scores[pick].Candidate.Release.MBID] {
+			pick = index
+		}
+	}
+	if pick == 0 {
+		return decision
+	}
+	scores := slices.Clone(decision.Scores)
+	chosen := scores[pick]
+	copy(scores[1:pick+1], scores[:pick])
+	scores[0] = chosen
+	decision.Scores, decision.Best = scores, &scores[0]
+	return decision
 }

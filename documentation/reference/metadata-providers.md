@@ -123,7 +123,7 @@ any other provider picture; only the connection's own item-picture addresses are
 | Cover Art Archive | album covers (front, back, booklet) by release or release group | yes | covers only |
 | TheAudioDB | artist biographies, thumbs, fanart, logos, banners; album art, descriptions, mood, style | yes | free key |
 | Wikidata, Wikipedia | the id bridge between providers, biographies, photos (Commons) | yes | people |
-| AcoustID | an audio fingerprint to a recording id | yes | an identifier, not a source |
+| AcoustID | an audio fingerprint to a recording id | yes | an identifier, not a source; lookups need your own user key from 2027 (the Health page says so). Where an imported folder without tags fits two editions about equally, the editions AcoustID places most files on wins |
 | ListenBrainz | how many people listened to an album (by release group id) | yes | no key; shown as a rating on 0..10, two points a power of ten of listeners; enrichment only, no place in the order |
 | Deezer | an album's fans, found by exact artist and title; explicit flag and cover are read but not yet shown | yes | no key; rating on the same scale; enrichment only |
 | Apple Music (iTunes) | a large cover, found by the album's barcode; offered in the cover picker | yes | no key; asked only for an album that has a barcode; enrichment only |

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -230,5 +231,17 @@ func TestLookup_AnotherRefusalStaysAFailure(t *testing.T) {
 	_, err := client.Lookup(t.Context(), "AQAD", 3*time.Minute)
 	if err == nil || errors.Is(err, acoustid.ErrNoKey) || !client.Enabled() {
 		t.Errorf("err = %v, Enabled = %v", err, client.Enabled())
+	}
+}
+
+func TestLookupReleases_AsksForAndReadsTheEditions(t *testing.T) {
+	transport := &fakeTransport{body: `{"status":"ok","results":[{"score":0.9,"recordings":[{"id":"rec-1",
+		"releases":[{"id":"loose"}],"releasegroups":[{"id":"rg-1","releases":[{"id":"nested"}]}]}]}]}`}
+	matches, err := newClient(t, transport, "secret-key").LookupReleases(t.Context(), "AQAD", 3*time.Minute)
+	if err != nil {
+		t.Fatalf("LookupReleases: %v", err)
+	}
+	if got := matches[0].Recordings[0].ReleaseMBIDs; !slices.Equal(got, []string{"loose", "nested"}) {
+		t.Errorf("ReleaseMBIDs = %v, want both places read", got)
 	}
 }

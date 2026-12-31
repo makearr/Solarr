@@ -63,6 +63,8 @@ type Recording struct {
 	// recording, not merged: one fingerprint can name recordings by different
 	// artists entirely, and their albums must not be pooled.
 	ReleaseGroupMBIDs []string
+	// ReleaseMBIDs are the editions this recording is on; only LookupReleases asks for them.
+	ReleaseMBIDs []string
 }
 
 // Client queries acoustid.org.
@@ -104,6 +106,16 @@ func (c Client) user() string {
 // below MinScore. A fingerprint with no match at all is not an error: most
 // files simply are not in AcoustID.
 func (c Client) Lookup(ctx context.Context, fingerprint string, duration time.Duration) ([]Match, error) {
+	// recordings gives ids and releasegroups the albums they sit on (a recording alone does not say); space-separated, never "+", else AcoustID answers bare ids with no metadata.
+	return c.lookup(ctx, fingerprint, duration, "recordings releasegroups")
+}
+
+// LookupReleases is Lookup naming each recording's editions too: a far larger answer, for telling two apart.
+func (c Client) LookupReleases(ctx context.Context, fingerprint string, duration time.Duration) ([]Match, error) {
+	return c.lookup(ctx, fingerprint, duration, "recordings releasegroups releases")
+}
+
+func (c Client) lookup(ctx context.Context, fingerprint string, duration time.Duration, meta string) ([]Match, error) {
 	if !c.Enabled() {
 		return nil, ErrNoKey
 	}
@@ -119,8 +131,7 @@ func (c Client) Lookup(ctx context.Context, fingerprint string, duration time.Du
 	}
 	query.Set("fingerprint", fingerprint)
 	query.Set("duration", strconv.Itoa(int(duration.Seconds())))
-	// recordings gives ids and releasegroups the albums they sit on (a recording alone does not say); space-separated, never "+", else AcoustID answers bare ids with no metadata.
-	query.Set("meta", "recordings releasegroups")
+	query.Set("meta", meta)
 	query.Set("format", "json")
 
 	var decoded response
@@ -148,8 +159,15 @@ func (c Client) Lookup(ctx context.Context, fingerprint string, duration time.Du
 		match := Match{Score: result.Score}
 		seenGroup := map[string]bool{}
 		for _, recording := range result.Recordings {
-			var groups []string
+			var groups, releases []string
+			for _, release := range recording.Releases {
+				releases = append(releases, release.ID)
+			}
 			for _, group := range recording.ReleaseGroups {
+				// With both asked for, AcoustID nests the releases in their group.
+				for _, release := range group.Releases {
+					releases = append(releases, release.ID)
+				}
 				if group.ID == "" {
 					continue
 				}
@@ -167,7 +185,7 @@ func (c Client) Lookup(ctx context.Context, fingerprint string, duration time.Du
 				match.Recordings = append(match.Recordings, Recording{
 					MBID: recording.ID, Title: recording.Title, Artist: creditOf(recording.Artists),
 					Duration:          time.Duration(duration),
-					ReleaseGroupMBIDs: groups,
+					ReleaseGroupMBIDs: groups, ReleaseMBIDs: releases,
 				})
 			}
 		}
@@ -190,15 +208,21 @@ type response struct {
 	Results []struct {
 		Score      float64 `json:"score"`
 		Recordings []struct {
-			ID            string           `json:"id"`
-			Title         string           `json:"title"`
-			Duration      float64          `json:"duration"`
-			Artists       []responseArtist `json:"artists"`
+			ID            string            `json:"id"`
+			Title         string            `json:"title"`
+			Duration      float64           `json:"duration"`
+			Artists       []responseArtist  `json:"artists"`
+			Releases      []responseRelease `json:"releases"`
 			ReleaseGroups []struct {
-				ID string `json:"id"`
+				ID       string            `json:"id"`
+				Releases []responseRelease `json:"releases"`
 			} `json:"releasegroups"`
 		} `json:"recordings"`
 	} `json:"results"`
+}
+
+type responseRelease struct {
+	ID string `json:"id"`
 }
 
 // responseArtist is one name in a recording's artist credit.
