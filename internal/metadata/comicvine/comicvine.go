@@ -68,6 +68,8 @@ type Series struct {
 	IssueCount  int
 	Description string
 	CoverURL    string
+	// Aliases are the other names ComicVine lists for the volume.
+	Aliases []string
 }
 
 // Issue is one issue of a series.
@@ -117,6 +119,7 @@ type seriesJSON struct {
 	IssueCount  int        `json:"count_of_issues"`
 	Description string     `json:"description"`
 	Image       *imageJSON `json:"image"`
+	Aliases     string     `json:"aliases"`
 }
 
 type namedJSON struct {
@@ -142,7 +145,7 @@ type issueJSON struct {
 }
 
 const (
-	seriesFields = "id,name,start_year,publisher,count_of_issues,description,image"
+	seriesFields = "id,name,start_year,publisher,count_of_issues,description,image,aliases"
 	issueFields  = "id,issue_number,name,cover_date,store_date,description,image,volume"
 )
 
@@ -154,6 +157,11 @@ func (s seriesJSON) series() Series {
 	}
 	if s.Image != nil {
 		out.CoverURL = firstNonEmpty(s.Image.Original, s.Image.Medium)
+	}
+	for _, alias := range strings.Split(s.Aliases, "\n") {
+		if alias = strings.TrimSpace(alias); alias != "" {
+			out.Aliases = append(out.Aliases, alias)
+		}
 	}
 	return out
 }

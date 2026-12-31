@@ -3,6 +3,7 @@ package movie_test
 import (
 	"context"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/media/movie"
@@ -46,7 +47,12 @@ func TestEachMoreProviderGivesWhatItIsBestAt(t *testing.T) {
 		RemoteIDs: []tvdb.RemoteID{{ID: "tt9000001", SourceName: "IMDB"}, {ID: "7001", SourceName: "TheMovieDB.com"}},
 		Artworks:  []tvdb.Artwork{{Image: "https://t/poster.jpg", Type: 14}, {Image: "https://t/poster-de.jpg", Type: 14, Language: "deu"}, {Image: "https://t/logo.png", Type: 25}}}
 	record.Translations.Overviews = []tvdb.Translation{{Language: "deu", Overview: "Lang."}, {Language: "eng", Overview: "Long."}}
+	record.Name = "The Keeper"
+	record.Translations.Names = []tvdb.Translation{{Language: "eng", Name: "The Keeper"}, {Language: "fra", Name: "La Gardienne"}}
 	fromTVDB := movie.FromTVDB(record)
+	if !slices.Equal(fromTVDB.Aliases, []string{"La Gardienne"}) {
+		t.Errorf("TheTVDB aliases = %v", fromTVDB.Aliases)
+	}
 	if fromTVDB.Overview != "Long." || fromTVDB.IDs != (movie.IDs{TMDB: 7001, IMDb: "tt9000001"}) || fromTVDB.Year != 1999 || len(fromTVDB.Images) != 2 {
 		t.Errorf("TheTVDB = %+v", fromTVDB)
 	}

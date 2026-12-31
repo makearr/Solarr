@@ -244,6 +244,9 @@ func (s Service) addTVDBOrders(ctx context.Context, series *Series) {
 		s.warn(ProviderTVDB, series.IDs.TVDB, err)
 		return
 	}
+	for _, alias := range listing.Aliases {
+		series.Aliases = appendDistinct(series.Aliases, alias.Name)
+	}
 	current := series.Basis
 	if current == "" || current == basisPrefix+officialType {
 		current = basisAired

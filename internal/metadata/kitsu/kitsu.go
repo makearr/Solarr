@@ -5,7 +5,9 @@ package kitsu
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -36,9 +38,11 @@ func New(client Getter) Client { return Client{http: client, base: baseURL} }
 
 // Anime is one entry as Kitsu describes it; AverageRating is 0..100 as Kitsu writes it, "" where none.
 type Anime struct {
-	ID            string
-	Slug          string
-	Title         string
+	ID    string
+	Slug  string
+	Title string
+	// Aliases are the translated and abbreviated titles.
+	Aliases       []string
 	Synopsis      string
 	AgeRating     string
 	AverageRating string
@@ -65,15 +69,17 @@ type wireResource struct {
 	ID         string `json:"id"`
 	Type       string `json:"type"`
 	Attributes struct {
-		Slug          string `json:"slug"`
-		Canonical     string `json:"canonicalTitle"`
-		Synopsis      string `json:"synopsis"`
-		AgeRating     string `json:"ageRating"`
-		AverageRating string `json:"averageRating"`
-		UserCount     int    `json:"userCount"`
-		StartDate     string `json:"startDate"`
-		EpisodeCount  int    `json:"episodeCount"`
-		EpisodeLength int    `json:"episodeLength"`
+		Slug          string             `json:"slug"`
+		Canonical     string             `json:"canonicalTitle"`
+		Titles        map[string]*string `json:"titles"`
+		Abbreviated   []string           `json:"abbreviatedTitles"`
+		Synopsis      string             `json:"synopsis"`
+		AgeRating     string             `json:"ageRating"`
+		AverageRating string             `json:"averageRating"`
+		UserCount     int                `json:"userCount"`
+		StartDate     string             `json:"startDate"`
+		EpisodeCount  int                `json:"episodeCount"`
+		EpisodeLength int                `json:"episodeLength"`
 		Poster        *struct {
 			Original string `json:"original"`
 			Large    string `json:"large"`
@@ -87,6 +93,17 @@ func (r wireResource) anime(mappings []wireResource) Anime {
 	a := r.Attributes
 	out := Anime{ID: r.ID, Slug: a.Slug, Title: a.Canonical, Synopsis: a.Synopsis, AgeRating: a.AgeRating, AverageRating: a.AverageRating,
 		UserCount: a.UserCount, StartDate: a.StartDate, EpisodeCount: a.EpisodeCount, EpisodeLength: a.EpisodeLength, Mappings: map[string]string{}}
+	names := append([]string{}, a.Abbreviated...)
+	for _, key := range slices.Sorted(maps.Keys(a.Titles)) {
+		if title := a.Titles[key]; title != nil {
+			names = append(names, *title)
+		}
+	}
+	for _, name := range names {
+		if name != "" && name != a.Canonical && !slices.Contains(out.Aliases, name) {
+			out.Aliases = append(out.Aliases, name)
+		}
+	}
 	if a.Poster != nil {
 		out.Poster = a.Poster.Original
 		if out.Poster == "" {

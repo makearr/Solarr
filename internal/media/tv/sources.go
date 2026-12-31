@@ -31,7 +31,7 @@ const (
 
 // FromKitsu is an anime's synopsis, age rating, average rating (Kitsu writes 0 to 100), poster and the MyAnimeList and AniDB ids its mappings name.
 func FromKitsu(in kitsu.Anime) Series {
-	series := Series{Title: in.Title, Overview: in.Synopsis, ContentRating: in.AgeRating, RuntimeMin: in.EpisodeLength, FirstAired: in.StartDate, Sources: []string{sourceKitsu}}
+	series := Series{Title: in.Title, Aliases: in.Aliases, Overview: in.Synopsis, ContentRating: in.AgeRating, RuntimeMin: in.EpisodeLength, FirstAired: in.StartDate, Sources: []string{sourceKitsu}}
 	if len(in.StartDate) >= 4 {
 		series.Year, _ = strconv.Atoi(in.StartDate[:4])
 	}
@@ -52,7 +52,7 @@ func FromKitsu(in kitsu.Anime) Series {
 
 // FromMAL is an anime's mean score, synopsis and poster from MyAnimeList.
 func FromMAL(in myanimelist.Anime) Series {
-	series := Series{Title: in.Title, Overview: in.Synopsis, FirstAired: in.StartDate, Rating: in.Score, RatingVotes: int(in.Votes), Sources: []string{sourceMAL}}
+	series := Series{Title: in.Title, Aliases: in.Aliases, Overview: in.Synopsis, FirstAired: in.StartDate, Rating: in.Score, RatingVotes: int(in.Votes), Sources: []string{sourceMAL}}
 	if in.Poster != "" {
 		series.Images = []Image{{Kind: "poster", URL: in.Poster, Source: sourceMAL}}
 	}

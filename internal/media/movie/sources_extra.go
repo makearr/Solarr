@@ -133,6 +133,10 @@ func FromTVDB(in tvdb.Movie) Movie {
 		seen[kind] = true
 		movie.Images = append(movie.Images, Image{Kind: kind, URL: artwork.Image, Source: sourceTVDB})
 	}
+	for _, name := range in.Translations.Names {
+		movie.Aliases = append(movie.Aliases, name.Name)
+	}
+	movie.Aliases = aliasesOf(movie, "")
 	return movie
 }
 

@@ -16,7 +16,7 @@ import (
 const (
 	baseURL          = "https://api.myanimelist.net/v2"
 	maxResponseBytes = 1 << 20
-	animeFields      = "title,mean,num_scoring_users,synopsis,start_date,main_picture,media_type"
+	animeFields      = "title,mean,num_scoring_users,synopsis,start_date,main_picture,media_type,alternative_titles"
 )
 
 // ErrNotFound means MyAnimeList holds no anime under that id.
@@ -44,8 +44,10 @@ func (c Client) Configured() bool { return c.key != nil && c.key() != "" }
 
 // Anime is what MyAnimeList says of one anime.
 type Anime struct {
-	ID        int64
-	Title     string
+	ID    int64
+	Title string
+	// Aliases are the synonyms and translated titles.
+	Aliases   []string
 	Synopsis  string
 	StartDate string
 	// Score is the members' mean from 0 to 10 and Votes how many scored.
@@ -85,6 +87,11 @@ func (c Client) Anime(ctx context.Context, id int64) (Anime, error) {
 		StartDate   string  `json:"start_date"`
 		Mean        float64 `json:"mean"`
 		Scoring     int64   `json:"num_scoring_users"`
+		Alternative struct {
+			Synonyms []string `json:"synonyms"`
+			English  string   `json:"en"`
+			Japanese string   `json:"ja"`
+		} `json:"alternative_titles"`
 		MainPicture struct {
 			Large  string `json:"large"`
 			Medium string `json:"medium"`
@@ -97,5 +104,11 @@ func (c Client) Anime(ctx context.Context, id int64) (Anime, error) {
 	if poster == "" {
 		poster = wire.MainPicture.Medium
 	}
-	return Anime{ID: wire.ID, Title: wire.Title, Synopsis: wire.Synopsis, StartDate: wire.StartDate, Score: wire.Mean, Votes: wire.Scoring, Poster: poster}, nil
+	var aliases []string
+	for _, alias := range append(wire.Alternative.Synonyms, wire.Alternative.English, wire.Alternative.Japanese) {
+		if alias != "" && alias != wire.Title {
+			aliases = append(aliases, alias)
+		}
+	}
+	return Anime{Aliases: aliases, ID: wire.ID, Title: wire.Title, Synopsis: wire.Synopsis, StartDate: wire.StartDate, Score: wire.Mean, Votes: wire.Scoring, Poster: poster}, nil
 }

@@ -25,7 +25,7 @@ const (
 	maxCast = 30
 	// maxImages bounds the artwork kept per kind.
 	maxImages = 12
-	maxAlias  = 30
+	maxAlias  = 100
 )
 
 // crewRoles maps TMDB's and Radarr's crew jobs to the roles a movie stores.

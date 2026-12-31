@@ -177,6 +177,7 @@ func (s Sources) askComicVine(ctx context.Context, series *Series, hint Hint) {
 	}
 	series.IDs[ProviderComicVine] = strconv.Itoa(held.ID)
 	series.fill(held.Name, held.Description, held.Publisher, held.CoverURL, held.StartYear, 0)
+	series.addAliases(held.Aliases...)
 	series.Sources = append(series.Sources, settings.ComicSourceComicVine)
 	var parts []Part
 	for page := 0; page < maxIssuePages; page++ {

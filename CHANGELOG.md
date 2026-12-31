@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- More of the other names providers list are now kept: TheTVDB's translated film titles and other series names, ComicVine volume aliases, and the alternative titles of MyAnimeList and Kitsu. Files and releases named that way are recognised.
 - Custom filters can name a file's **path** (lists of works and of people, and people also by **size on disk**), and a series list its **next** and **previous airing** (before or after a day, in or not in the next or last days). Lidarr's and Sonarr's saved filters using these are now taken over.
 - Music naming knows more: **{Album Disambiguation}**, **{Artist MbId}**, **{MediaInfo AudioChannels}**, **{MediaInfo AudioBitsPerSample}**, **{MediaInfo AudioSampleRate}** and **{Quality Title}**, so a Lidarr naming format that uses them is taken over whole. A newly imported file is measured before it is named when the format asks for it, and **{Track ArtistName}** is now filled at import too, not only when renaming.
 - Wanted has a **Near misses** list: the items whose search found releases that were all refused, each with the three closest to being taken, why each was refused, and **Send anyway**. That button now also stands beside every refused or held-back release in interactive search.
