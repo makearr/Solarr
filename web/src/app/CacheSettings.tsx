@@ -111,6 +111,14 @@ export function CacheSettings() {
             ? t("cacheSettings.measured", { value: new Date(report.data.measured_at).toLocaleString() })
             : t("cacheSettings.notMeasuredYetTheCache")}
         </p>
+        <p className="max-w-[70ch] text-xs text-ink-muted">
+          {report.data.pictures_wanted == null
+            ? t("cacheSettings.picturesNotCounted")
+            : t("cacheSettings.pictures", {
+                kept: (report.data.pictures_wanted - (report.data.pictures_missing ?? 0)).toLocaleString(),
+                missing: (report.data.pictures_missing ?? 0).toLocaleString(),
+              })}
+        </p>
         {report.data.disk_total_bytes != null && report.data.disk_free_bytes != null && (
           <p className="max-w-[70ch] text-xs text-ink-muted">
             {t("cacheSettings.diskUnderCache", { free: formatBytes(report.data.disk_free_bytes), total: formatBytes(report.data.disk_total_bytes) })}
@@ -490,14 +498,6 @@ function BudgetForm({
         submit();
       }}
     >
-      {report.pictures_wanted !== undefined && (
-        <p className="text-xs text-ink-muted">
-          {t("cacheSettings.pictures", {
-            kept: (report.pictures_wanted - (report.pictures_missing ?? 0)).toLocaleString(),
-            missing: (report.pictures_missing ?? 0).toLocaleString(),
-          })}
-        </p>
-      )}
       <Card
         title={t("cacheSettings.limits")}
         help={t("cacheSettings.theCacheIsTrimmedWhen")}
