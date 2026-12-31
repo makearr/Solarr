@@ -20,6 +20,10 @@ func (s *Server) ListUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := s.auth.Settings.PickUpAccounts(r.Context()); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
 	snapshot := s.auth.Settings.Snapshot()
 	views := make([]gen.UserAccount, 0, len(snapshot.Users()))
 	for _, user := range snapshot.Users() {
@@ -60,7 +64,7 @@ func (s *Server) CreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, taken := s.auth.Settings.Snapshot().UserByUsername(username); taken {
+	if _, taken := s.auth.Settings.Account(r.Context(), username); taken {
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Name taken", "an account with that name exists already")
 		return
 	}

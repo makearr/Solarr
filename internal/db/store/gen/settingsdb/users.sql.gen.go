@@ -10,6 +10,22 @@ import (
 	"database/sql"
 )
 
+const accountsStamp = `-- name: AccountsStamp :one
+SELECT COUNT(*) AS accounts, CAST(COALESCE(MAX(id), 0) AS INTEGER) AS newest FROM app_user
+`
+
+type AccountsStampRow struct {
+	Accounts int64
+	Newest   int64
+}
+
+func (q *Queries) AccountsStamp(ctx context.Context) (AccountsStampRow, error) {
+	row := q.db.QueryRowContext(ctx, accountsStamp)
+	var i AccountsStampRow
+	err := row.Scan(&i.Accounts, &i.Newest)
+	return i, err
+}
+
 const copyUserBlockedTag = `-- name: CopyUserBlockedTag :exec
 INSERT INTO user_blocked_tag (user_id, tag_id, tag_name)
 SELECT b.user_id, ?1, ?2 FROM user_blocked_tag b WHERE b.tag_id = ?3

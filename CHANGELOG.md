@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- An account created with `solarr user add` while Solarr runs can sign in right away, without a restart.
 - Making thumbnails of very large pictures can no longer take gigabytes of memory at once: big ones are made one after another.
 - The settings export (YAML) now carries every stored setting and each root folder's policy (read only, renaming, free space kept), so an import restores them too. Keys and passwords are never exported.
 - A quality profile's waiting time before an upgrade, and its limit of upgrades per week, now hold for releases from RSS feeds and every automatic search. A release that brings something missing is never held, a proper or repack of the same quality does not wait, a search you start yourself is not held, and a held release says why.

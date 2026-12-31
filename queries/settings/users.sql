@@ -101,3 +101,6 @@ DELETE FROM user_blocked_tag WHERE tag_id = ?;
 
 -- name: CountPreferencesForUser :one
 SELECT CAST(COUNT(*) AS INTEGER) FROM user_preference WHERE user_id = ?;
+
+-- name: AccountsStamp :one
+SELECT COUNT(*) AS accounts, CAST(COALESCE(MAX(id), 0) AS INTEGER) AS newest FROM app_user;

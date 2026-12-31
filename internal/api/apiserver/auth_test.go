@@ -39,6 +39,7 @@ type authFixture struct {
 	bus       *events.Bus
 	clock     *clock.Fake
 	admin     settings.User
+	settings  *store.Store
 	housemate settings.User
 	music     settings.Category
 	adult     settings.Category
@@ -129,7 +130,7 @@ func newAuthFixtureInSafeMode(t *testing.T, mode apiserver.AuthMode, safe bool, 
 	}
 
 	return authFixture{server: server, cache: cache, bus: bus, clock: fake,
-		admin: admin, housemate: housemate, music: music, adult: adult}
+		admin: admin, settings: opened, housemate: housemate, music: music, adult: adult}
 }
 
 func (f authFixture) do(t *testing.T, request *http.Request) *httptest.ResponseRecorder {
@@ -815,5 +816,24 @@ func TestUserAPIKeys_AdministratorMintsAKeyThatExpires(t *testing.T) {
 	fixture.clock.Advance(2 * time.Hour)
 	if got := whoami(); got != http.StatusUnauthorized {
 		t.Errorf("the key after its expiry = %d, want 401", got)
+	}
+}
+
+// An account `solarr user add` makes while the server runs signs in without a restart (B7).
+func TestAuth_AnAccountAddedByTheCommandLineSignsIn(t *testing.T) {
+	fixture := newAuthFixture(t, apiserver.AuthLocal)
+	elsewhere, err := settings.NewCache(t.Context(), fixture.settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hashed, err := auth.HashPassword(testPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := elsewhere.CreateUser(t.Context(), fixture.clock, "ines", hashed, settings.RoleUser); err != nil {
+		t.Fatal(err)
+	}
+	if recorder := fixture.login(t, "ines", testPassword); recorder.Code >= http.StatusMultipleChoices {
+		t.Errorf("sign-in = %d %s", recorder.Code, recorder.Body)
 	}
 }

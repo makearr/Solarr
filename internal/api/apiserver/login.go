@@ -84,7 +84,7 @@ func (s *Server) verifyPassword(r *http.Request, username, password string) (set
 		return settings.User{}, r.Context().Err()
 	}
 
-	user, found := s.auth.Settings.Snapshot().UserByUsername(username)
+	user, found := s.auth.Settings.Account(r.Context(), username)
 	if !found {
 		// Still hash something, so a missing user and a wrong password take
 		// comparable time and cannot be told apart by a stopwatch.

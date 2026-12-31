@@ -45,7 +45,11 @@ func (s *Server) setupCodeNeeded(r *http.Request) bool {
 
 // GetSetupStatus reports what the wizard still has to do. Unauthenticated, and
 // reveals only the outstanding steps.
-func (s *Server) GetSetupStatus(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) GetSetupStatus(w http.ResponseWriter, r *http.Request) {
+	if err := s.auth.Settings.PickUpAccounts(r.Context()); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
 	snapshot := s.auth.Settings.Snapshot()
 	writeJSON(w, s.logger, http.StatusOK, gen.SetupStatus{
 		NeedsAdministrator: len(snapshot.Users()) == 0,
@@ -56,6 +60,10 @@ func (s *Server) GetSetupStatus(w http.ResponseWriter, _ *http.Request) {
 // CreateFirstAdministrator claims the install once. The window closes on the
 // first account, not when the wizard finishes.
 func (s *Server) CreateFirstAdministrator(w http.ResponseWriter, r *http.Request) {
+	if err := s.auth.Settings.PickUpAccounts(r.Context()); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
 	if len(s.auth.Settings.Snapshot().Users()) > 0 {
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict,
 			"Setup is closed", "an account already exists; sign in instead")

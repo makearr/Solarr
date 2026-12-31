@@ -235,7 +235,7 @@ func (s *Server) identifyByProxy(r *http.Request) (settings.User, error) {
 	if username == "" {
 		return settings.User{}, errNoCredential
 	}
-	user, found := s.auth.Settings.Snapshot().UserByUsername(username)
+	user, found := s.auth.Settings.Account(r.Context(), username)
 	if !found {
 		return settings.User{}, errNoCredential
 	}

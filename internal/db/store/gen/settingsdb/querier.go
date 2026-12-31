@@ -10,6 +10,7 @@ import (
 )
 
 type Querier interface {
+	AccountsStamp(ctx context.Context) (AccountsStampRow, error)
 	AddCategoryDiscoverType(ctx context.Context, arg AddCategoryDiscoverTypeParams) error
 	AddDefaultLanguage(ctx context.Context, arg AddDefaultLanguageParams) error
 	AddMediaServerLibrary(ctx context.Context, arg AddMediaServerLibraryParams) error
