@@ -572,6 +572,8 @@ type Querier interface {
 	EndProviderRankPass(ctx context.Context) error
 	// Primed so something dispatches the instant a slot frees (section 10.5).
 	EnqueueReady(ctx context.Context, arg EnqueueReadyParams) error
+	// The aliases a provider delivered as one field, newline separated (MusicBrainz).
+	ExportFieldAliases(ctx context.Context, arg ExportFieldAliasesParams) ([]ExportFieldAliasesRow, error)
 	ExportPartAliases(ctx context.Context, arg ExportPartAliasesParams) ([]ExportPartAliasesRow, error)
 	ExportPersonAliases(ctx context.Context, arg ExportPersonAliasesParams) ([]ExportPersonAliasesRow, error)
 	// The library's own aliases, a page at a time, for the export.

@@ -18,7 +18,7 @@ its names at once. A read that fails keeps the names of the last good one.
 
 ## Format
 
-A list is at most 20 MB and 200,000 entries. Each entry is one other name:
+A list is at most 64 MB and 500,000 entries. Each entry is one other name:
 
 | Field | Meaning |
 |---|---|

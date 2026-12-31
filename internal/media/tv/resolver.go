@@ -377,6 +377,15 @@ func (c Resolver) inLibrary(ctx context.Context, categoryID int64, guess FolderG
 	}
 	// A title matched as written and then set aside is a decision, which the second comparison does not reopen.
 	named := len(seen) > 0
+	// An alias names another series as well, so it decides only where no series is called so and the year agrees.
+	if !named && guess.Year > 0 {
+		for _, title := range titles {
+			if !title.Canonical && parsetv.CleanTitle(title.Title) == want && title.Year != 0 && title.Year-int64(guess.Year) >= -1 && title.Year-int64(guess.Year) <= 1 {
+				seen[title.WorkID], qualified[title.WorkID], unqualified[title.WorkID] = title.Year, false, true
+			}
+		}
+		named = len(seen) > 0
+	}
 	if guess.Year == 0 {
 		// A yearless folder is not shown to be a namesake that differs in a qualifier or an article ("Title (2024)",
 		// "The Title"): the other may be unheld, so the providers' list and the episodes decide.

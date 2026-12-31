@@ -69,6 +69,63 @@ func (q *Queries) DeleteListAliasChunk(ctx context.Context, arg DeleteListAliasC
 	return result.RowsAffected()
 }
 
+const exportFieldAliases = `-- name: ExportFieldAliases :many
+SELECT f.work_id, f.provider, w.media_type, w.canonical_title, f.value
+FROM work_field f JOIN work w ON w.id = f.work_id
+WHERE f.field = ?1 AND ((f.work_id > ?2) OR (f.work_id = ?2 AND f.provider > ?3))
+ORDER BY f.work_id, f.provider LIMIT ?4
+`
+
+type ExportFieldAliasesParams struct {
+	Field         string
+	AfterWork     int64
+	AfterProvider string
+	Page          int64
+}
+
+type ExportFieldAliasesRow struct {
+	WorkID         int64
+	Provider       string
+	MediaType      string
+	CanonicalTitle string
+	Value          sql.NullString
+}
+
+// The aliases a provider delivered as one field, newline separated (MusicBrainz).
+func (q *Queries) ExportFieldAliases(ctx context.Context, arg ExportFieldAliasesParams) ([]ExportFieldAliasesRow, error) {
+	rows, err := q.db.QueryContext(ctx, exportFieldAliases,
+		arg.Field,
+		arg.AfterWork,
+		arg.AfterProvider,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportFieldAliasesRow{}
+	for rows.Next() {
+		var i ExportFieldAliasesRow
+		if err := rows.Scan(
+			&i.WorkID,
+			&i.Provider,
+			&i.MediaType,
+			&i.CanonicalTitle,
+			&i.Value,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportPartAliases = `-- name: ExportPartAliases :many
 SELECT t.id, w.id AS work_id, w.media_type, w.canonical_title, p.media_ref, t.title, COALESCE(t.language, '') AS language
 FROM work_part_title t JOIN work_part p ON p.id = t.part_id JOIN work w ON w.id = p.work_id

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
@@ -269,6 +270,33 @@ func (l ListAliases) Own(ctx context.Context, take func(ListAlias) error) error 
 			after = row.ID
 			if err := emit(row.WorkID, ListAlias{MediaType: row.MediaType, Entity: "part", Name: row.CanonicalTitle, PartRef: row.MediaRef, Alias: row.Title, Language: row.Language}); err != nil {
 				return err
+			}
+		}
+		if len(rows) < exportPage {
+			break
+		}
+	}
+	for afterWork, afterProvider := int64(0), ""; ; {
+		rows, err := queries.ExportFieldAliases(ctx, librarydb.ExportFieldAliasesParams{Field: WorkFieldAliases, AfterWork: afterWork, AfterProvider: afterProvider, Page: exportPage})
+		if err != nil {
+			return fmt.Errorf("library: export alias fields: %w", err)
+		}
+		works := make([]int64, len(rows))
+		for i, row := range rows {
+			works[i] = row.WorkID
+		}
+		if err := identify(works); err != nil {
+			return fmt.Errorf("library: export work ids: %w", err)
+		}
+		for _, row := range rows {
+			afterWork, afterProvider = row.WorkID, row.Provider
+			for _, alias := range strings.Split(row.Value.String, "\n") {
+				if alias == "" || alias == row.CanonicalTitle {
+					continue
+				}
+				if err := emit(row.WorkID, ListAlias{MediaType: row.MediaType, Entity: "work", Name: row.CanonicalTitle, Alias: alias}); err != nil {
+					return err
+				}
 			}
 		}
 		if len(rows) < exportPage {

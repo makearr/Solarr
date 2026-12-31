@@ -73,3 +73,10 @@ ORDER BY work_id, provider;
 -- The names works of one media type are stored under, to narrow a dump that files its titles by name.
 -- name: ListCanonicalTitlesOfType :many
 SELECT canonical_title FROM work WHERE media_type = ?;
+
+-- The aliases a provider delivered as one field, newline separated (MusicBrainz).
+-- name: ExportFieldAliases :many
+SELECT f.work_id, f.provider, w.media_type, w.canonical_title, f.value
+FROM work_field f JOIN work w ON w.id = f.work_id
+WHERE f.field = sqlc.arg(field) AND ((f.work_id > sqlc.arg(after_work)) OR (f.work_id = sqlc.arg(after_work) AND f.provider > sqlc.arg(after_provider)))
+ORDER BY f.work_id, f.provider LIMIT sqlc.arg(page);

@@ -2599,7 +2599,7 @@ const catalogue = {
   "aliases.failure.unreachable": "The address could not be read. The names of the last good read are kept.",
   "aliases.failure.unreadable_file": "The file could not be read. The names of the last good read are kept.",
   "aliases.failure.bad_format": "This is not an alias list in the chosen format.",
-  "aliases.failure.too_large": "The list is larger than 20 MB.",
+  "aliases.failure.too_large": "The list is larger than 64 MB.",
   "aliases.failure.too_many": "The list has too many entries.",
   "aliases.failure.failed": "The names could not be stored.",
   "aliases.exportJSON": "Export the library's names (JSON)",

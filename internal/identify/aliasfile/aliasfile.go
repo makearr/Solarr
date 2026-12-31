@@ -69,10 +69,10 @@ type Report struct {
 }
 
 // MaxBytes bounds the size of one list.
-const MaxBytes = 20 << 20
+const MaxBytes = 64 << 20
 
 // MaxEntries bounds the entries of one list.
-const MaxEntries = 200_000
+const MaxEntries = 500_000
 
 const (
 	// maxDumpEntries bounds what is taken of a published dump, already narrowed to what the library holds.
