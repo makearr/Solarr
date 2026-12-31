@@ -659,6 +659,15 @@ func (p Peers) Fetched(ctx context.Context, peerID int64) (files, bytes int64, e
 	return row.Files, row.Bytes, nil
 }
 
+// ToCome counts the files still to come from a peer.
+func (p Peers) ToCome(ctx context.Context, peerID int64) (int64, error) {
+	open, err := librarydb.New(p.store.Read()).CountOpenPeerFetches(ctx, peerID)
+	if err != nil {
+		return 0, fmt.Errorf("library: open fetches of peer %d: %w", peerID, err)
+	}
+	return open, nil
+}
+
 // PairFetches is what one peer has sent for a library's items and what is still to come.
 type PairFetches struct{ Files, Bytes, Pending, Failed int64 }
 

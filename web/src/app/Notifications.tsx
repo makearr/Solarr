@@ -61,7 +61,7 @@ function useNotificationCentre() {
     },
     refetchInterval: 60_000,
   });
-  const warnings = (health.data ?? []).filter((check) => check.link == null || isTierVisible(tier, pageTier(check.link)));
+  const warnings = (health.data ?? []).filter((check) => !check.dismissed).filter((check) => check.link == null || isTierVisible(tier, pageTier(check.link)));
   const cutoff = now - WEEK_MS;
   const events = (history.data ?? []).filter((item) => new Date(item.at).getTime() >= cutoff);
   return { warnings, events, loading: health.isLoading || history.isLoading, healthError: health.error, historyError: history.error };

@@ -1576,6 +1576,30 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /system/health/{checkId}/dismissal:
+    parameters:
+      - name: checkId
+        in: path
+        required: true
+        schema: { type: string, maxLength: 200 }
+    put:
+      operationId: dismissHealthCheck
+      tags: [system]
+      summary: Dismiss a pause warning until it has gone and come again. Administrators only.
+      responses:
+        "204": { description: Dismissed. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: restoreHealthCheck
+      tags: [system]
+      summary: Show a dismissed warning again. Administrators only.
+      responses:
+        "204": { description: Shown again. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /auth/login:
     post:
       operationId: login
@@ -18999,6 +19023,12 @@ components:
           type: string
           format: date-time
           description: When the condition is next tried again, for a check that clears itself (a paused provider); the interface formats it in the viewer's zone.
+        dismissible:
+          type: boolean
+          description: A warning that work is paused, which may be dismissed until it has gone and come again.
+        dismissed:
+          type: boolean
+          description: Dismissed by an administrator; still true, so still listed.
 
     ArrApp:
       type: string

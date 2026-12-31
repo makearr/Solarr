@@ -1,8 +1,11 @@
 package monitoring
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +19,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/nodes"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
@@ -24,6 +28,19 @@ import (
 // rows rather than cached scalars.
 type SystemHealth struct {
 	Cache *settings.Cache
+	// SafeMode is the instance's safe_mode flag.
+	SafeMode bool
+	// Pauses says which scheduled tasks are held; nil skips that check.
+	Pauses interface {
+		PausedAt(scope string) (time.Time, bool)
+	}
+	// Queued counts Solarr's downloads in one client's queue; nil skips the full-queue check.
+	Queued func(ctx context.Context, downloaderID int64) (int, error)
+	// NodeStates and NodeWaiting are the nodes as the broker sees them and the errands none has taken; nil skips that check.
+	NodeStates  func() []nodes.NodeState
+	NodeWaiting func() map[nodes.Group]int
+	// PeerFetches counts the files still to come from a paired instance; nil skips that check.
+	PeerFetches func(ctx context.Context, peerID int64) (int64, error)
 	// Acquisitions finds downloads waiting on a person; nil skips that check.
 	Acquisitions interface {
 		ListActive(ctx context.Context) ([]library.Acquisition, error)
@@ -125,7 +142,145 @@ func (a SystemHealth) Checks(ctx context.Context) []apiserver.HealthCheck {
 	checks = append(checks, a.danglingReferences(ctx)...)
 	checks = append(checks, a.followsWithoutLibrary(ctx)...)
 	checks = append(checks, a.unreadableFinishedFolders(ctx)...)
+	checks = append(checks, pausedByMode(a.SafeMode, snapshot)...)
+	checks = append(checks, a.pausedTasks()...)
+	checks = append(checks, a.fullQueues(ctx, downloaders)...)
+	if a.NodeStates != nil && a.NodeWaiting != nil {
+		checks = append(checks, pausedNodeWork(snapshot.Nodes(), a.NodeStates(), a.NodeWaiting())...)
+	}
+	checks = append(checks, a.switchedOffPeers(ctx, snapshot.Peers())...)
 	return append(checks, pausedForRoom(snapshot)...)
+}
+
+var nodeWork = map[nodes.Group]string{
+	nodes.GroupScan: "Scanning", nodes.GroupProbe: "Probing", nodes.GroupPictures: "Picture work",
+	nodes.GroupFingerprint: "Fingerprinting", nodes.GroupTranscode: "Converting", nodes.GroupFiles: "File work",
+}
+
+// pausedNodeWork names the kinds of work no node takes because those that would are switched off or paused.
+func pausedNodeWork(rows []settings.Node, states []nodes.NodeState, waiting map[nodes.Group]int) []apiserver.HealthCheck {
+	var checks []apiserver.HealthCheck
+	for _, group := range nodes.Groups {
+		if slices.ContainsFunc(states, func(node nodes.NodeState) bool { return node.Enabled && !node.Paused && node.Groups[group] }) {
+			continue
+		}
+		var off []string
+		for _, row := range rows {
+			if (row.State == settings.NodeDisabled || row.Paused) && (row.Builtin || row.State != settings.NodePending) && row.Groups[string(group)] {
+				off = append(off, cmp.Or(row.Name, "this instance"))
+			}
+		}
+		if len(off) == 0 {
+			continue
+		}
+		checks = append(checks, paused("paused_nodes_"+string(group), nodeWork[group]+" is",
+			fmt.Sprintf("every node that does it is switched off or paused (%s), with %d waiting", strings.Join(off, ", "), waiting[group]),
+			"It resumes when one of them is switched on or resumed.", "/nodes"))
+	}
+	return checks
+}
+
+// switchedOffPeers names each paired instance switched off with files still to come from it.
+func (a SystemHealth) switchedOffPeers(ctx context.Context, peers []settings.Peer) []apiserver.HealthCheck {
+	if a.PeerFetches == nil {
+		return nil
+	}
+	var checks []apiserver.HealthCheck
+	for _, peer := range peers {
+		if peer.State != settings.PeerDisabled {
+			continue
+		}
+		open, err := a.PeerFetches(ctx, peer.ID)
+		if err != nil || open == 0 {
+			continue
+		}
+		checks = append(checks, paused(fmt.Sprintf("paused_peer_%d", peer.ID), "Fetching from "+peer.Name+" is",
+			fmt.Sprintf("that paired instance is switched off, with %d %s still to come", open, plural(int(open), "file", "files")),
+			"It resumes when you switch it on again.", "/nodes"))
+	}
+	return checks
+}
+
+// paused is the one shape of a warning that work is held (invariant 29): what, why with what was measured, and what ends it.
+func paused(id, what, why, resumes, link string) apiserver.HealthCheck {
+	return apiserver.HealthCheck{
+		ID: id, Severity: apiserver.HealthWarning, Message: what + " paused: " + why + ". " + resumes,
+		Link: link, Dismissible: true,
+	}
+}
+
+// pausedByMode names what safe mode and the Solarr mode hold back.
+func pausedByMode(safeMode bool, snapshot *settings.Snapshot) []apiserver.HealthCheck {
+	var checks []apiserver.HealthCheck
+	if safeMode {
+		checks = append(checks, paused("paused_safe_mode",
+			"Automatic searching, RSS, cutoff upgrades, conversions, tag writing and sending monitoring to an *Arr are",
+			"this instance runs in safe mode", "Start it without safe_mode to resume them.", ""))
+	}
+	switch snapshot.SolarrMode() {
+	case settings.ModePauseDownloads:
+		checks = append(checks, paused("paused_mode", "Sending to download clients is",
+			"the Solarr mode is set to pause downloads", "Set the mode back to normal to resume.", "/settings/general"))
+	case settings.ModeObserve:
+		checks = append(checks, paused("paused_mode", "Searching and sending to download clients are",
+			"the Solarr mode is set to observe", "Set the mode back to normal to resume.", "/settings/general"))
+	}
+	return checks
+}
+
+// pausedTasks names the scheduled tasks a person paused and has not resumed.
+func (a SystemHealth) pausedTasks() []apiserver.HealthCheck {
+	if a.Pauses == nil {
+		return nil
+	}
+	since := func(at time.Time) string { return "paused by hand on " + at.UTC().Format("2 Jan 15:04 UTC") }
+	if at, all := a.Pauses.PausedAt(jobs.AllTasks); all {
+		return []apiserver.HealthCheck{paused("paused_all_tasks", "All scheduled tasks are", since(at),
+			"They resume when you resume them.", "/settings/scheduler")}
+	}
+	if a.Tasks == nil {
+		return nil
+	}
+	var names []string
+	var first time.Time
+	for _, task := range a.Tasks() {
+		at, held := a.Pauses.PausedAt(task.Key)
+		if !held {
+			continue
+		}
+		names = append(names, task.Name)
+		if first.IsZero() || at.Before(first) {
+			first = at
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	return []apiserver.HealthCheck{paused("paused_tasks", strings.Join(names, ", ")+" "+plural(len(names), "is", "are"), since(first),
+		"Resume them in the scheduler.", "/settings/scheduler")}
+}
+
+// fullQueues names the clients whose queue depth holds automatic sends back (ADR-57).
+func (a SystemHealth) fullQueues(ctx context.Context, downloaders []settings.Downloader) []apiserver.HealthCheck {
+	if a.Queued == nil {
+		return nil
+	}
+	var checks []apiserver.HealthCheck
+	for _, downloader := range downloaders {
+		limit := downloader.Options().MaxQueuedDownloads()
+		if !downloader.Enabled || limit <= 0 {
+			continue
+		}
+		queued, err := a.Queued(ctx, downloader.ID)
+		if err != nil || queued < limit {
+			continue
+		}
+		checks = append(checks, paused(fmt.Sprintf("full_queue_%d", downloader.ID),
+			"Automatic sends to "+downloader.Name+" are",
+			fmt.Sprintf("%d of Solarr's downloads are in its queue (limit %d)", queued, limit),
+			fmt.Sprintf("They resume when it holds fewer than %d; releases found meanwhile wait.", limit), "/connections/downloaders"))
+	}
+	return checks
 }
 
 // unreadableIndexers names each enabled indexer whose capabilities were never read: searches skip it and say why.
@@ -439,7 +594,7 @@ func waitingForReview(active []library.Acquisition) []apiserver.HealthCheck {
 			ID: "downloads_client_cannot_write", Severity: apiserver.HealthWarning,
 			Message: fmt.Sprintf("%d %s waiting because %s download client cannot use its own files (a full disk or an unmounted share?): free the space or fix the mount, and %s on.",
 				clientFault, plural(clientFault, "download is", "downloads are"), plural(clientFault, "its", "their"), plural(clientFault, "it carries", "they carry")),
-			Link: "/activity/queue",
+			Link: "/activity/queue", Dismissible: true,
 		})
 	}
 	if waiting > 0 {
@@ -494,23 +649,35 @@ func plural(count int, one, many string) string {
 	return many
 }
 
-// pausedForRoom names each library whose automatic downloads stop for want of free space
-// (ADR-12; Invariant 29: every pause is visible, with its resume condition).
+// pausedForRoom names each library whose automatic downloads stop for want of free space (ADR-12).
 func pausedForRoom(snapshot *settings.Snapshot) []apiserver.HealthCheck {
 	var checks []apiserver.HealthCheck
 	for _, category := range snapshot.Categories() {
-		if room, measured := snapshot.AcquisitionHeadroom(category.ID); measured && room <= 0 {
-			checks = append(checks, apiserver.HealthCheck{
-				ID: fmt.Sprintf("no_room_%d", category.ID), Severity: apiserver.HealthWarning,
-				// No link: the fix is free disk space, and the reserve's page is advanced (2026-09-29 tier rule).
-				Message: fmt.Sprintf("Automatic downloads for %s are paused: no root folder taking new files has "+
-					"free space above its reserve. Free up space, or lower the reserve under Storage → Root folders; "+
-					"your own grabs still go.", category.Name),
-			})
+		if room, measured := snapshot.AcquisitionHeadroom(category.ID); !measured || room > 0 {
+			continue
 		}
+		free, reserve := roomiestRoot(snapshot.RootFoldersForCategory(category.ID))
+		// No link: the fix is free disk space, and the reserve's page is advanced (2026-09-29 tier rule).
+		checks = append(checks, paused(fmt.Sprintf("no_room_%d", category.ID), "Automatic downloads for "+category.Name+" are",
+			fmt.Sprintf("its root folder with the most room has %s free, and keeps %s in reserve", gigabytes(free), gigabytes(reserve)),
+			"They resume when a root folder has more free than its reserve: free up space, or lower the reserve under "+
+				"Storage → Root folders. Your own grabs still go.", ""))
 	}
 	return checks
 }
+
+// roomiestRoot is the measured free space and reserve of the root nearest to having room.
+func roomiestRoot(folders []settings.RootFolder) (free, reserve int64) {
+	best := int64(math.MinInt64)
+	for _, folder := range folders {
+		if folder.FreeBytes != nil && folder.Online && folder.Writable && !folder.ReadOnly && *folder.FreeBytes-folder.ReserveBytes() > best {
+			best, free, reserve = *folder.FreeBytes-folder.ReserveBytes(), *folder.FreeBytes, folder.ReserveBytes()
+		}
+	}
+	return free, reserve
+}
+
+func gigabytes(bytes int64) string { return fmt.Sprintf("%.1f GB", float64(bytes)/1e9) }
 
 func anyEnabledIndexer(indexers []settings.Indexer) bool {
 	for _, indexer := range indexers {
@@ -577,7 +744,7 @@ func pausedClientChecks(statuses []poll.ClientStatus, active []library.Acquisiti
 			ID: fmt.Sprintf("paused_client_%d", client.ID), Severity: apiserver.HealthWarning,
 			Message: fmt.Sprintf("Download client %s is paused, so %d %s waiting in it: resume it there.",
 				client.Name, count, plural(count, "download is", "downloads are")),
-			Link: "/activity/queue",
+			Link: "/activity/queue", Dismissible: true,
 		})
 	}
 	return checks
@@ -599,21 +766,21 @@ func (a SystemHealth) pausedProviders(ctx context.Context) []apiserver.HealthChe
 		return nil
 	}
 	var checks []apiserver.HealthCheck
-	for _, paused := range a.Paused() {
-		name, link := a.pausedConnection(ctx, paused.Provider)
+	for _, open := range a.Paused() {
+		name, link := a.pausedConnection(ctx, open.Provider)
 		if name == "" {
 			continue
 		}
-		retryAt := paused.RetryAt
-		reason := "it keeps failing"
-		if paused.KeyRejected {
+		retryAt := open.RetryAt
+		reason := fmt.Sprintf("it failed %d times in a row", open.ConsecutiveFailures)
+		if open.KeyRejected {
 			reason = "its key was rejected, so check it"
 		}
 		checks = append(checks, apiserver.HealthCheck{
-			ID: "provider_paused_" + paused.Provider, Severity: apiserver.HealthWarning,
+			ID: "provider_paused_" + open.Provider, Severity: apiserver.HealthWarning,
 			Message: fmt.Sprintf("%s is paused: %s.", name, reason),
 			Link:    link,
-			Until:   &retryAt,
+			Until:   &retryAt, Dismissible: true,
 		})
 	}
 	return checks

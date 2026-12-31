@@ -10333,6 +10333,12 @@ type GrabResult struct {
 
 // HealthCheck One thing wrong with this instance right now.
 type HealthCheck struct {
+	// Dismissed Dismissed by an administrator; still true, so still listed.
+	Dismissed *bool `json:"dismissed,omitempty"`
+
+	// Dismissible A warning that work is paused, which may be dismissed until it has gone and come again.
+	Dismissible *bool `json:"dismissible,omitempty"`
+
 	// Id A stable identifier for the check, so the interface can route it.
 	//
 	// Example: no_indexer
@@ -21967,6 +21973,12 @@ type ServerInterface interface {
 	// GetSystemHealth Configuration and operational problems with this instance (Lidarr's System health).
 	// (GET /system/health)
 	GetSystemHealth(w http.ResponseWriter, r *http.Request)
+	// RestoreHealthCheck Show a dismissed warning again. Administrators only.
+	// (DELETE /system/health/{checkId}/dismissal)
+	RestoreHealthCheck(w http.ResponseWriter, r *http.Request, checkId string)
+	// DismissHealthCheck Dismiss a pause warning until it has gone and come again. Administrators only.
+	// (PUT /system/health/{checkId}/dismissal)
+	DismissHealthCheck(w http.ResponseWriter, r *http.Request, checkId string)
 	// GetSystemInstance Who this installation is towards worker nodes and other instances.
 	// (GET /system/instance)
 	GetSystemInstance(w http.ResponseWriter, r *http.Request)
@@ -25554,6 +25566,18 @@ func (_ Unimplemented) GetEgress(w http.ResponseWriter, r *http.Request) {
 // GetSystemHealth Configuration and operational problems with this instance (Lidarr's System health).
 // (GET /system/health)
 func (_ Unimplemented) GetSystemHealth(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RestoreHealthCheck Show a dismissed warning again. Administrators only.
+// (DELETE /system/health/{checkId}/dismissal)
+func (_ Unimplemented) RestoreHealthCheck(w http.ResponseWriter, r *http.Request, checkId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DismissHealthCheck Dismiss a pause warning until it has gone and come again. Administrators only.
+// (PUT /system/health/{checkId}/dismissal)
+func (_ Unimplemented) DismissHealthCheck(w http.ResponseWriter, r *http.Request, checkId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -41079,6 +41103,58 @@ func (siw *ServerInterfaceWrapper) GetSystemHealth(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// RestoreHealthCheck operation middleware
+func (siw *ServerInterfaceWrapper) RestoreHealthCheck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "checkId" -------------
+	var checkId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "checkId", chi.URLParam(r, "checkId"), &checkId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "checkId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreHealthCheck(w, r, checkId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DismissHealthCheck operation middleware
+func (siw *ServerInterfaceWrapper) DismissHealthCheck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "checkId" -------------
+	var checkId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "checkId", chi.URLParam(r, "checkId"), &checkId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "checkId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DismissHealthCheck(w, r, checkId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSystemInstance operation middleware
 func (siw *ServerInterfaceWrapper) GetSystemInstance(w http.ResponseWriter, r *http.Request) {
 
@@ -45341,6 +45417,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/system/health", wrapper.GetSystemHealth)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/system/health/{checkId}/dismissal", wrapper.RestoreHealthCheck)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/system/health/{checkId}/dismissal", wrapper.DismissHealthCheck)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/login", wrapper.Login)

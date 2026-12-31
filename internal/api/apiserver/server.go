@@ -337,6 +337,8 @@ type Config struct {
 	// SystemHealth supplies the health checks that need more than the settings
 	// snapshot. Optional: nil means only the settings-derived checks are run.
 	SystemHealth SystemHealthSource
+	// HealthDismissals keeps dismissed warnings. Optional: nil dismisses nothing.
+	HealthDismissals HealthDismissals
 
 	// Blocklist reads and reverses section 10.11's failure memory.
 	Blocklist Blocklist
@@ -568,6 +570,7 @@ type Server struct {
 	filesCounters           FilesCounters
 	libraryHealth           LibraryHealth
 	systemHealth            SystemHealthSource
+	healthDismissals        HealthDismissals
 	blocklist               Blocklist
 	history                 History
 	timeline                Timeline
@@ -769,6 +772,7 @@ func New(config Config) (*Server, error) {
 		filesCounters:           config.FilesCounters,
 		libraryHealth:           config.LibraryHealth,
 		systemHealth:            config.SystemHealth,
+		healthDismissals:        config.HealthDismissals,
 		blocklist:               config.Blocklist,
 		history:                 config.History,
 		timeline:                config.Timeline,
@@ -863,6 +867,12 @@ func New(config Config) (*Server, error) {
 			secured.Get("/dashboard", server.GetDashboard)
 			secured.Get("/library/health", server.GetLibraryHealth)
 			secured.Get("/system/health", server.GetSystemHealth)
+			secured.Put("/system/health/{checkId}/dismissal", func(w http.ResponseWriter, r *http.Request) {
+				server.DismissHealthCheck(w, r, chi.URLParam(r, "checkId"))
+			})
+			secured.Delete("/system/health/{checkId}/dismissal", func(w http.ResponseWriter, r *http.Request) {
+				server.RestoreHealthCheck(w, r, chi.URLParam(r, "checkId"))
+			})
 			secured.Get("/system/instance", server.GetSystemInstance)
 			secured.Patch("/system/instance", server.UpdateSystemInstance)
 			secured.Get("/federation/hello", server.GetFederationHello)

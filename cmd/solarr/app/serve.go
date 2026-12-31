@@ -998,6 +998,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		LibraryIdentifier: p,
 		Scans:             review.ScanProgress{Scans: library.NewScans(p.library), Cache: p.cache},
 		SystemHealth:      p.systemHealth(),
+		HealthDismissals:  jobs.NewDismissals(p.jobs, clock.NewSystem()),
 		Blocklist:         acquire.Blocklist{Store: library.NewBlocklistStore(p.library)},
 		History:           acquire.History{History: statistics.NewHistory(p.statistics)},
 		Timeline: acquire.Timeline{
@@ -1483,6 +1484,8 @@ func (p *process) partListingTypes() []string {
 // systemHealth is the health check set the System page and the health webhooks read.
 func (p *process) systemHealth() monitoring.SystemHealth {
 	return monitoring.SystemHealth{
+		NodeStates: p.nodeStates, NodeWaiting: p.broker.Waiting, PeerFetches: library.NewPeers(p.library).ToCome,
+		SafeMode: p.config.SafeMode, Pauses: p.pauses, Queued: library.NewAcquisitions(p.library).QueuedOn,
 		Cache: p.cache, Acquisitions: library.NewAcquisitions(p.library), Vanished: p.vanishedFiles(), PeerRemovals: p.peerChecks, ClientQueues: func(ctx context.Context) ([]poll.ClientStatus, error) {
 			_, statuses, err := p.pollJob().Queue(ctx)
 			return statuses, err

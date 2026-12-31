@@ -29,6 +29,7 @@ type Querier interface {
 	// One bounded page of retention (Invariant 2).
 	DeleteFinishedJobsBefore(ctx context.Context, arg DeleteFinishedJobsBeforeParams) (int64, error)
 	DeleteOldEvents(ctx context.Context, arg DeleteOldEventsParams) (int64, error)
+	DismissHealthCheck(ctx context.Context, arg DismissHealthCheckParams) error
 	EnqueueJob(ctx context.Context, arg EnqueueJobParams) (Job, error)
 	FailJob(ctx context.Context, arg FailJobParams) (int64, error)
 	// A restore leaves jobs referencing library rows that no longer exist, so unfinished
@@ -44,6 +45,7 @@ type Querier interface {
 	HurryWaitingJob(ctx context.Context, arg HurryWaitingJobParams) error
 	ListAttempts(ctx context.Context, jobID int64) ([]JobAttempt, error)
 	ListEventsByKind(ctx context.Context, arg ListEventsByKindParams) ([]EventLog, error)
+	ListHealthDismissals(ctx context.Context) ([]string, error)
 	// Cursor pagination, never OFFSET (Invariant 32). The id tie-break is not optional:
 	// updated_at is not unique. The first page passes Cursor.Bounds, so the range bound is a plain
 	// comparison the index can seek on.
@@ -72,6 +74,7 @@ type Querier interface {
 	// Renewal is conditional on still owning the lease. A worker whose lease was
 	// reaped must not be able to take it back and race the worker that has it now.
 	RenewLease(ctx context.Context, arg RenewLeaseParams) (int64, error)
+	RestoreHealthCheck(ctx context.Context, checkID string) error
 	ResumeTask(ctx context.Context, scope string) error
 	RetryJob(ctx context.Context, arg RetryJobParams) (int64, error)
 	StartJob(ctx context.Context, arg StartJobParams) (int64, error)

@@ -86,6 +86,17 @@ func (b *Broker) Changed() {
 	b.schedule()
 }
 
+// Waiting counts the errands no node has taken yet, by group.
+func (b *Broker) Waiting() map[Group]int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	counts := map[Group]int{}
+	for _, one := range b.waiting {
+		counts[one.errand.Group]++
+	}
+	return counts
+}
+
 // Running is what each node holds now.
 func (b *Broker) Running() map[int64][]Running {
 	b.mu.Lock()

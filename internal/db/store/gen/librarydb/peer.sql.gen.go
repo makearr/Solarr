@@ -39,6 +39,17 @@ func (q *Queries) CountLibraryWorks(ctx context.Context, categoryID int64) (int6
 	return total, err
 }
 
+const countOpenPeerFetches = `-- name: CountOpenPeerFetches :one
+SELECT COUNT(*) FROM peer_fetch WHERE peer_id = ?1 AND state IN ('wanted', 'importing')
+`
+
+func (q *Queries) CountOpenPeerFetches(ctx context.Context, peerID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countOpenPeerFetches, peerID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countPeerFetchesOfPair = `-- name: CountPeerFetchesOfPair :one
 SELECT CAST(COALESCE(SUM(f.state = 'done'), 0) AS INTEGER) AS files,
        CAST(COALESCE(SUM(CASE WHEN f.state = 'done' THEN f.size_bytes ELSE 0 END), 0) AS INTEGER) AS bytes,

@@ -269,6 +269,9 @@ SELECT CAST(COALESCE(SUM(f.state = 'done'), 0) AS INTEGER) AS files,
 FROM peer_fetch f JOIN desired_item d ON d.id = f.desired_item_id
 WHERE f.peer_id = sqlc.arg(peer_id) AND d.category_id = sqlc.arg(category_id);
 
+-- name: CountOpenPeerFetches :one
+SELECT COUNT(*) FROM peer_fetch WHERE peer_id = sqlc.arg(peer_id) AND state IN ('wanted', 'importing');
+
 -- name: SetPeerSkip :exec
 INSERT INTO peer_skip (peer_id, category_id, peer_work_id, reason, title, year, again, at)
 VALUES (sqlc.arg(peer_id), sqlc.arg(category_id), sqlc.arg(peer_work_id), sqlc.arg(reason), sqlc.arg(title), sqlc.arg(year), 0, sqlc.arg(at))

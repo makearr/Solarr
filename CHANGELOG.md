@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Whenever work is held back (safe mode, Solarr mode, paused tasks, a full or paused download client, a failing provider, no free space, a switched-off node or paired instance with work waiting) a warning says what, why and when it resumes. Such warnings can be dismissed until they happen again.
 - A stop (crash or restart) at the moment an import records what it placed can no longer leave files in the library looking unimported.
 - Album covers are also taken from the cover.jpg or folder.jpg in the album folder (first in the order on new installs; add it under a music library's cover sources otherwise), and from any track's embedded picture, not only the first.
 - Albums left without an artist after a metadata refresh, and followed albums that never got their type and genres, are now filled in by the next runs.

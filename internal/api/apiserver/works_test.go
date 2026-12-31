@@ -226,7 +226,7 @@ func newWorksFixtureWithConfigPath(t *testing.T, configPath string) worksFixture
 
 func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 	t *testing.T, librarySize apiserver.LibrarySize, navigation apiserver.NavigationProvider,
-	libraryArtists apiserver.LibraryArtistsReader, registry *settings.Registry, configPath string,
+	libraryArtists apiserver.LibraryArtistsReader, registry *settings.Registry, configPath string, configure ...func(*apiserver.Config),
 ) worksFixture {
 	t.Helper()
 	if registry == nil {
@@ -327,7 +327,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 	running, jobRegistry := jobs.NewRunning(fake), jobs.NewRegistry()
 	logged := logbuffer.NewRing(slog.NewTextHandler(io.Discard, nil), 100)
 	resumed := &[]string{}
-	server, err := apiserver.New(apiserver.Config{
+	serverConfig := apiserver.Config{
 		Bind: "127.0.0.1", Port: 0, BaseURL: "/",
 		Running: running, JobRegistry: jobRegistry,
 		Checker:                fakeChecker{},
@@ -422,7 +422,11 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 			Registry: registry,
 			Clock:    fake,
 		},
-	})
+	}
+	for _, change := range configure {
+		change(&serverConfig)
+	}
+	server, err := apiserver.New(serverConfig)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

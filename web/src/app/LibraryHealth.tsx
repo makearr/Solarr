@@ -1,7 +1,7 @@
 import { ItemPath } from "./ItemPath";
 import { Link } from "@tanstack/react-router";
 import { PageHeader } from "@/ui/PageHeader";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -106,6 +106,16 @@ export function LibraryHealth() {
 /** What is wrong with this instance now, each line with the page that fixes it. */
 function HealthChecks() {
   const health = useQuery({ queryKey: ["system-health"], queryFn: () => ok(api.GET("/system/health")) });
+  const queryClient = useQueryClient();
+  const dismiss = useMutation({
+    mutationFn: async ({ id, hide }: { id: string; hide: boolean }) => {
+      const path = "/system/health/{checkId}/dismissal";
+      const params = { params: { path: { checkId: id } } };
+      const { error } = hide ? await api.PUT(path, params) : await api.DELETE(path, params);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["system-health"] }),
+  });
   if (!health.data) return health.isError ? <ReadFailed error={health.error} /> : null;
   return (
     <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface text-sm">
@@ -118,8 +128,13 @@ function HealthChecks() {
       {health.data.map((check) => (
         <li key={`${check.id}:${check.message}`} className="flex items-start gap-2 px-4 py-2">
           {check.severity === "error" ? <XCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" /> : <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warn" />}
-          <span className="min-w-0 flex-1">{healthMessage(check)}</span>
+          <span className={check.dismissed ? "min-w-0 flex-1 text-ink-muted" : "min-w-0 flex-1"}>{healthMessage(check)}</span>
           {check.link != null && <Link to={check.link} className="shrink-0 text-xs text-accent hover:underline">{t("dashboard.fix")}</Link>}
+          {check.dismissible && (
+            <button type="button" disabled={dismiss.isPending} onClick={() => dismiss.mutate({ id: check.id, hide: !check.dismissed })} className="shrink-0 text-xs text-ink-muted hover:text-ink">
+              {check.dismissed ? t("health.showAgain") : t("health.dismiss")}
+            </button>
+          )}
         </li>
       ))}
     </ul>

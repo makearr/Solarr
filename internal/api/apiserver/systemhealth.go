@@ -3,7 +3,9 @@ package apiserver
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
@@ -18,6 +20,15 @@ type HealthCheck struct {
 	Link     string
 	// Until is when a check that clears itself is next tried; the web formats it.
 	Until *time.Time
+	// Dismissible marks a warning that work is paused (invariant 29).
+	Dismissible bool
+}
+
+// HealthDismissals remembers which warnings an administrator dismissed.
+type HealthDismissals interface {
+	Dismissed(ctx context.Context) ([]string, error)
+	Dismiss(ctx context.Context, checkID string) error
+	Restore(ctx context.Context, checkIDs ...string) error
 }
 
 // Severities. An error means something cannot work at all; a warning means it
@@ -40,10 +51,8 @@ func (s *Server) GetSystemHealth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	checks := s.settingsHealthChecks()
-	if s.systemHealth != nil {
-		checks = append(checks, s.systemHealth.Checks(r.Context())...)
-	}
+	checks := s.healthChecks(r.Context())
+	dismissed := s.dismissedChecks(r.Context(), checks)
 
 	views := make([]gen.HealthCheck, 0, len(checks))
 	for _, check := range errorsFirst(checks) {
@@ -54,9 +63,81 @@ func (s *Server) GetSystemHealth(w http.ResponseWriter, r *http.Request) {
 			view.Link = &check.Link
 		}
 		view.Until = check.Until
+		if check.Dismissible {
+			hidden := dismissed[check.ID]
+			view.Dismissible, view.Dismissed = &check.Dismissible, &hidden
+		}
 		views = append(views, view)
 	}
 	writeJSON(w, s.logger, http.StatusOK, views)
+}
+
+func (s *Server) healthChecks(ctx context.Context) []HealthCheck {
+	checks := s.settingsHealthChecks()
+	if s.systemHealth != nil {
+		checks = append(checks, s.systemHealth.Checks(ctx)...)
+	}
+	return checks
+}
+
+// dismissedChecks are the standing warnings dismissed; a dismissal whose warning is gone is dropped, so the next one shows.
+func (s *Server) dismissedChecks(ctx context.Context, checks []HealthCheck) map[string]bool {
+	if s.healthDismissals == nil {
+		return nil
+	}
+	ids, err := s.healthDismissals.Dismissed(ctx)
+	if err != nil {
+		s.logger.WarnContext(ctx, "dismissed warnings not read", slog.Any("error", err))
+		return nil
+	}
+	standing := map[string]bool{}
+	for _, check := range checks {
+		standing[check.ID] = true
+	}
+	dismissed := map[string]bool{}
+	var gone []string
+	for _, id := range ids {
+		if standing[id] {
+			dismissed[id] = true
+		} else {
+			gone = append(gone, id)
+		}
+	}
+	if err := s.healthDismissals.Restore(ctx, gone...); err != nil {
+		s.logger.WarnContext(ctx, "ended warnings not forgotten", slog.Any("error", err))
+	}
+	return dismissed
+}
+
+// DismissHealthCheck hides a standing pause warning until it has gone and come again.
+func (s *Server) DismissHealthCheck(w http.ResponseWriter, r *http.Request, checkID string) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	standing := slices.ContainsFunc(s.healthChecks(r.Context()), func(check HealthCheck) bool { return check.ID == checkID && check.Dismissible })
+	if s.healthDismissals == nil || !standing {
+		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "there is no such warning to dismiss")
+		return
+	}
+	if err := s.healthDismissals.Dismiss(r.Context(), checkID); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// RestoreHealthCheck shows a dismissed warning again.
+func (s *Server) RestoreHealthCheck(w http.ResponseWriter, r *http.Request, checkID string) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.healthDismissals != nil {
+		if err := s.healthDismissals.Restore(r.Context(), checkID); err != nil {
+			writeError(w, s.logger, err)
+			return
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // settingsHealthChecks are the checks answerable from the settings snapshot

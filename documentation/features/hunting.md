@@ -30,6 +30,9 @@
   by parallel searches. Indexer admins like that. You like keeping your account.
 - **No silent failures.** A full client, a full disk, a dead torrent or a release the indexer stopped serving is a
   visible state with a reason, not a mystery.
+- **Paused work says so.** Safe mode, the Solarr mode, tasks you paused, a full client queue, a paused client, a
+  provider that keeps failing, a switched-off node or paired instance and a library out of free space each raise a warning (bell, Health page, health webhooks)
+  with the reason, the measured value and what ends it. You can dismiss one; it returns the next time.
 
 ## Technical details
 

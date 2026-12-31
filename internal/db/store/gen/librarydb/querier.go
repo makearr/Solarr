@@ -224,6 +224,7 @@ type Querier interface {
 	CountOpenFromIndexer(ctx context.Context, indexerID sql.NullInt64) (int64, error)
 	// Everything not finished through one client: a delete or a change of address would orphan these (DEL-1).
 	CountOpenOnDownloader(ctx context.Context, downloaderID int64) (int64, error)
+	CountOpenPeerFetches(ctx context.Context, peerID int64) (int64, error)
 	// What one paired instance has sent for a library's items, and what is still to come.
 	CountPeerFetchesOfPair(ctx context.Context, arg CountPeerFetchesOfPairParams) (CountPeerFetchesOfPairRow, error)
 	CountPeerFollowed(ctx context.Context, arg CountPeerFollowedParams) (int64, error)

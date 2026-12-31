@@ -1350,6 +1350,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/health/{checkId}/dismissal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checkId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Dismiss a pause warning until it has gone and come again. Administrators only. */
+        put: operations["dismissHealthCheck"];
+        post?: never;
+        /** Show a dismissed warning again. Administrators only. */
+        delete: operations["restoreHealthCheck"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -14162,6 +14182,10 @@ export interface components {
              * @description When the condition is next tried again, for a check that clears itself (a paused provider); the interface formats it in the viewer's zone.
              */
             until?: string;
+            /** @description A warning that work is paused, which may be dismissed until it has gone and come again. */
+            dismissible?: boolean;
+            /** @description Dismissed by an administrator; still true, so still listed. */
+            dismissed?: boolean;
         };
         /**
          * @description Which *Arr application a connection talks to (ADR-52). Only lidarr has a real sync this pass (music exists); the other four can be connected for when their own stage ships. prowlarr has no library: its active indexers and download clients are used from it.
@@ -21540,6 +21564,51 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HealthCheck"][];
                 };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    dismissHealthCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dismissed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    restoreHealthCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shown again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];

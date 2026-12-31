@@ -88,7 +88,7 @@ var allowedInternalImports = map[string][]string{
 	"cmd/solarr/adapters/monitoring": {
 		"internal/acquiring/poll", "internal/api/apiserver", "internal/db/library", "internal/db/recovery",
 		"internal/db/settings", "internal/db/statistics", "internal/db/store", "internal/identify/model", "internal/jobs",
-		"internal/jobs/cachebudget", "internal/media", "internal/platform/clock", "internal/platform/disklatency",
+		"internal/jobs/cachebudget", "internal/media", "internal/nodes", "internal/platform/clock", "internal/platform/disklatency",
 		"internal/platform/disktopo", "internal/platform/fsx", "internal/platform/httpx", "internal/platform/iogate",
 		"internal/platform/measure", "internal/scanning/watch",
 	},

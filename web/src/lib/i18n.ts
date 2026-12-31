@@ -115,6 +115,8 @@ const catalogue = {
   "replace.button": "Move them and remove {name}",
   "replace.none": "There is no other one of this kind to move them to.",
   "replace.keep": "Keep {name}",
+  "health.dismiss": "Dismiss",
+  "health.showAgain": "Show again",
   "health.ffprobeOutput": "What ffprobe said",
   "settings.activityKeep": "Days of activity history kept",
   "settings.activityKeepHelp": "Activity recorded longer ago is removed daily. 7 to 3650 days.",

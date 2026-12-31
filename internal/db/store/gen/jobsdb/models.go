@@ -19,6 +19,11 @@ type EventLog struct {
 	DataJson      string
 }
 
+type HealthDismissal struct {
+	CheckID     string
+	DismissedAt int64
+}
+
 type ItemRetry struct {
 	Scope     string
 	Item      string
