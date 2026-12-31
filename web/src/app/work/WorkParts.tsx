@@ -25,6 +25,7 @@ import { FileFindings } from "../FileFindings";
 import { TargetChip } from "./TargetChip";
 import { TranscodeBadge, useTranscodeAction } from "./FileExpert";
 import { RowMenu } from "@/ui/RowMenu";
+import { useHolderName } from "@/lib/albumStatus";
 import { fileTagChips, formatMinutes, partState, sceneNumber, type PartState } from "./workFormat";
 import { formatPlaytime } from "@/lib/format";
 
@@ -288,7 +289,9 @@ function PartRow({
   const unsearched = useUnsearched(info, categoryId);
   const [removing, setRemoving] = useState(false);
   const [deleteFiles, setDeleteFiles] = useState(false);
-  const state = STATE[partState(part, undefined, workOut)];
+  const holder = useHolderName()(categoryId);
+  const shown = partState(part, undefined, workOut);
+  const state = shown === "elsewhere" && holder ? { ...STATE[shown], label: t("albumStatus.elsewhere", { name: holder }) } : STATE[shown];
   const title = part.preferred_title ?? part.title ?? part.media_ref;
   const [opened] = useState(() => Date.now());
   // The hour matters only for what is still to come.

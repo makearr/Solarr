@@ -41,14 +41,21 @@ export function albumStatusLabel(status: AlbumStatus): string {
   return LABEL[status];
 }
 
-/** albumStatusLabel naming the instance that keeps a title: the library's holder, or the only one there is. */
-export function useStatusLabel(): (status: AlbumStatus, categoryId?: number | string) => string {
+/** The instance that keeps a library's titles elsewhere: the library's holder, or the only one there is. */
+export function useHolderName(): (categoryId?: number | string) => string | undefined {
   const holders = useQuery({ queryKey: ["cold", "holders"], queryFn: () => ok(api.GET("/cold/holders")), staleTime: 300_000 }).data;
-  return (status, categoryId) => {
-    if (status !== "elsewhere") return LABEL[status];
+  return (categoryId) => {
     const own = holders?.find((holder) => String(holder.category_id) === String(categoryId));
     const only = holders && new Set(holders.map((holder) => holder.name)).size === 1 ? holders[0] : undefined;
-    const name = (own ?? only)?.name;
+    return (own ?? only)?.name;
+  };
+}
+
+/** albumStatusLabel naming the instance that keeps a title. */
+export function useStatusLabel(): (status: AlbumStatus, categoryId?: number | string) => string {
+  const holderName = useHolderName();
+  return (status, categoryId) => {
+    const name = status === "elsewhere" ? holderName(categoryId) : undefined;
     return name ? t("albumStatus.elsewhere", { name }) : LABEL[status];
   };
 }

@@ -4,6 +4,8 @@ import { type MediaTypeInfo } from "@/lib/useMediaTypes";
 import { Chip } from "@/ui/Chip";
 import { EmptyState } from "@/ui/EmptyState";
 import { useUnsearched } from "@/lib/useUnsearched";
+import { useHolderName } from "@/lib/albumStatus";
+import { useIsAdministrator } from "@/lib/useAdministrator";
 import { ReadFailed } from "@/ui/Failed";
 
 import { ExpertFileInfo, type ExpertFiles, useExpertFiles } from "../FileExpert";
@@ -23,10 +25,14 @@ export function FilesTab({ work, words, info, categoryId }: { work: Work; words:
   const expert = useExpertFiles(work.id, categoryId);
   const present = parts.filter((part) => part.file);
   const unsearched = useUnsearched(info, categoryId);
+  const elsewhereNote = useElsewhereNote(categoryId);
   if (!info?.part.one) return <WholeFiles work={work} categoryId={categoryId} expert={expert} unsearched={unsearched} />;
   if (loading) return <p className="text-xs text-ink-muted">{t("work.loading")}</p>;
   if (error !== null && present.length === 0) return <ReadFailed error={error} />;
-  if (present.length === 0) return <EmptyState title={t("workPage.noOnDiskYet", { parts: words.parts ?? "" })} />;
+  if (present.length === 0) {
+    const away = work.elsewhere || parts.some((part) => part.elsewhere);
+    return <EmptyState title={away ? elsewhereNote(true) : t("workPage.noOnDiskYet", { parts: words.parts ?? "" })} />;
+  }
   return (
     <table className="w-full text-sm">
       <tbody>
@@ -57,10 +63,24 @@ export function FilesTab({ work, words, info, categoryId }: { work: Work; words:
   );
 }
 
+/** Where files cold storage left on a paired instance are, and how to get them back. */
+function useElsewhereNote(categoryId: string | undefined): (several: boolean) => string {
+  const holderName = useHolderName();
+  const administrator = useIsAdministrator();
+  return (several) => {
+    const name = holderName(categoryId) ?? t("work.file.anotherInstance");
+    const where = several ? t("work.file.elsewhereMany", { name }) : t("work.file.elsewhere", { name });
+    if (!administrator) return where;
+    return `${where} ${several ? t("work.file.keepBringsThem") : t("work.file.keepBringsIt")}`;
+  };
+}
+
 /** The files of a work with no parts (a movie): where each is and what the probe measured, a version each. */
 export function WholeFiles({ work, categoryId, expert, unsearched }: { work: Work; categoryId: string | undefined; expert?: ExpertFiles; unsearched: boolean }) {
   const files = work.files ?? [];
+  const elsewhereNote = useElsewhereNote(categoryId);
   if (files.length === 0) {
+    if (work.elsewhere) return <EmptyState title={elsewhereNote(false)} />;
     return <EmptyState title={work.wanted?.monitored ? t("work.file.missing") : t("work.file.none")} />;
   }
   return (
