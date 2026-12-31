@@ -86,8 +86,10 @@ function PeerTransfers() {
             {[item.artist, item.title].filter(Boolean).join(" — ")}
           </Link>
           <span className="max-w-64 truncate text-ink-muted" title={item.file}>{item.file}</span>
-          <span className="text-ink-muted">
-            {item.importing
+          <span className={item.failed ? "text-danger" : "text-ink-muted"}>
+            {item.failed
+              ? t("queue.fromInstance.failed", { name: item.peer })
+              : item.importing
               ? t("queue.fromInstance.importing", { name: item.peer })
               : t("queue.fromInstance.receiving", { name: item.peer, percent: Math.floor((item.received_bytes / Math.max(item.size_bytes, 1)) * 100) })}
           </span>

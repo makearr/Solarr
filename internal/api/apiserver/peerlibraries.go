@@ -99,7 +99,7 @@ func (s *Server) ListPeerTransfers(w http.ResponseWriter, r *http.Request) {
 		peer, _ := snapshot.Peer(one.PeerID)
 		items = append(items, gen.PeerTransfer{
 			Peer: peer.Name, WorkId: one.WorkID, Title: one.Title, Artist: one.Artist, File: one.File,
-			SizeBytes: one.SizeBytes, ReceivedBytes: one.ReceivedBytes, Importing: one.Importing, Problem: one.Problem,
+			SizeBytes: one.SizeBytes, ReceivedBytes: one.ReceivedBytes, Importing: one.Importing, Failed: one.Failed, Problem: one.Problem,
 		})
 	}
 	writeJSON(w, s.logger, http.StatusOK, gen.PeerTransferList{Items: items})

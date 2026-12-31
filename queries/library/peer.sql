@@ -77,7 +77,8 @@ FROM peer_fetch WHERE desired_item_id = ? ORDER BY id;
 
 -- name: ListOpenPeerFetches :many
 SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at
-FROM peer_fetch WHERE state IN ('wanted', 'importing') ORDER BY id LIMIT sqlc.arg(page);
+FROM peer_fetch WHERE state IN ('wanted', 'importing') OR (state = 'failed' AND updated_at >= sqlc.arg(failed_since))
+ORDER BY state = 'failed', id LIMIT sqlc.arg(page);
 
 -- name: ListPartsOfWorks :many
 SELECT p.work_id, p.id, p.media_ref, p.monitored, e.provider, e.external_id

@@ -189,7 +189,9 @@ searching the indexers; no download client is involved.
   connection, and is accepted only with the size and content hash the other instance stated. Then it is imported like any
   download, so the library's quality rules apply to it.
 - A file that cannot be had in three tries, or that the import refuses, is not asked for again, and the item goes back
-  to the indexers. The pair's speed limit applies to these transfers.
+  to the indexers. The pair's speed limit applies to these transfers. A file the
+  import refuses (a length that does not fit, say) ends as failed with that reason, stays on the list for a week and is
+  not held for review; a changed file on the other side is fetched anew.
 
 Files on their way show in Downloads with their progress; History names the instance they came from.
 

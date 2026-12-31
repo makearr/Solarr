@@ -734,11 +734,17 @@ func (q *Queries) ListLibraryWorkIDs(ctx context.Context, categoryID int64) ([]i
 
 const listOpenPeerFetches = `-- name: ListOpenPeerFetches :many
 SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at
-FROM peer_fetch WHERE state IN ('wanted', 'importing') ORDER BY id LIMIT ?1
+FROM peer_fetch WHERE state IN ('wanted', 'importing') OR (state = 'failed' AND updated_at >= ?1)
+ORDER BY state = 'failed', id LIMIT ?2
 `
 
-func (q *Queries) ListOpenPeerFetches(ctx context.Context, page int64) ([]PeerFetch, error) {
-	rows, err := q.db.QueryContext(ctx, listOpenPeerFetches, page)
+type ListOpenPeerFetchesParams struct {
+	FailedSince int64
+	Page        int64
+}
+
+func (q *Queries) ListOpenPeerFetches(ctx context.Context, arg ListOpenPeerFetchesParams) ([]PeerFetch, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenPeerFetches, arg.FailedSince, arg.Page)
 	if err != nil {
 		return nil, err
 	}

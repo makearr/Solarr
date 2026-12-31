@@ -13445,6 +13445,9 @@ type PeerSync struct {
 // PeerTransfer defines model for PeerTransfer.
 type PeerTransfer struct {
 	Artist string `json:"artist"`
+
+	// Failed The file was given up, for the reason in problem.
+	Failed bool   `json:"failed"`
 	File   string `json:"file"`
 
 	// Importing The file is here and waits for the import.

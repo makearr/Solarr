@@ -238,7 +238,9 @@ type Transfer struct {
 	SizeBytes, ReceivedBytes   int64
 	// Importing says the file is here and waits for the import.
 	Importing bool
-	Problem   string
+	// Failed says the file was given up; a changed one there is fetched anew.
+	Failed  bool
+	Problem string
 }
 
 // Unreachable is an active pairing that has not worked for a while.

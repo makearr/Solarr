@@ -5464,6 +5464,7 @@ const catalogue = {
   "instances.speedLimit.save": "Save",
   "queue.fromInstances": "From paired instances",
   "queue.fromInstance.receiving": "from {name}: {percent}%",
+  "queue.fromInstance.failed": "from {name} could not be imported",
   "queue.fromInstance.importing": "from {name}: waiting for the import",
   "instances.sync.now": "Sync now",
   "instances.sync.started": "Started.",

@@ -33,7 +33,7 @@ func TestImportOutcome(t *testing.T) {
 	}{
 		"not started":          {nil, peerImportOpen},
 		"running":              {[]library.Session{{State: library.ImportInspecting}}, peerImportOpen},
-		"waiting for a person": {[]library.Session{{State: library.ImportDone, UnitsQueued: 1}}, peerImportOpen},
+		"held for review":      {[]library.Session{{State: library.ImportDone, UnitsQueued: 1}}, peerImportRefused},
 		"waiting for a root":   {[]library.Session{{State: library.ImportDone, UnitsWaiting: 1}}, peerImportOpen},
 		"placed":               {[]library.Session{done}, peerImportPlaced},
 		"refused":              {[]library.Session{{State: library.ImportFailed}}, peerImportRefused},

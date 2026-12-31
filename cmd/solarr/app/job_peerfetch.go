@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/makearr/Solarr/internal/acquiring/download"
 	"github.com/makearr/Solarr/internal/db/library"
@@ -220,11 +222,12 @@ const (
 	peerImportRefused
 )
 
-// importOutcome reads the sessions of one folder: open while one runs or has something waiting for a person.
+// importOutcome reads the sessions of one folder: open while one runs or has units no library can take yet.
+// A unit held for review is a refusal: the item is already known, so what the import holds against the file is final.
 func importOutcome(sessions []library.Session) peerImport {
 	outcome := peerImportOpen
 	for _, session := range sessions {
-		if session.UnitsQueued > 0 || session.UnitsWaiting > 0 || session.State == library.ImportInspecting || session.State == library.ImportCancelling {
+		if session.UnitsWaiting > 0 || session.State == library.ImportInspecting || session.State == library.ImportCancelling {
 			return peerImportOpen
 		}
 		if session.UnitsCommitted > 0 {
@@ -257,23 +260,34 @@ func (p *process) finishPeerFetches(ctx context.Context) error {
 				continue
 			}
 			staging := peerStaging(root, itemID)
+			fetches, err := store.Fetches(ctx, itemID)
+			if err != nil {
+				return err
+			}
+			// Sessions of an earlier try read the same folder and say nothing about these files.
+			since := int64(math.MaxInt64)
+			for _, fetch := range fetches {
+				if fetch.State == library.PeerFetchImporting {
+					since = min(since, fetch.CreatedAt)
+				}
+			}
 			var sessions []library.Session
 			for _, state := range []string{library.ImportInspecting, library.ImportCancelling, library.ImportDone, library.ImportFailed, library.ImportReverted, library.ImportCancelled} {
 				found, err := imports.ListBySourcePath(ctx, staging, state)
 				if err != nil {
 					return err
 				}
-				sessions = append(sessions, found...)
+				for _, session := range found {
+					if session.StartedAt >= since {
+						sessions = append(sessions, session)
+					}
+				}
 			}
 			outcome := importOutcome(sessions)
 			if outcome == peerImportOpen {
 				continue
 			}
-			state, kind := library.PeerFetchDone, download.HistoryImported
-			if outcome == peerImportRefused {
-				state, kind = library.PeerFetchFailed, download.HistoryFailed
-			}
-			fetches, err := store.Fetches(ctx, itemID)
+			refused, failure, err := refuseHeldUnits(ctx, imports, sessions)
 			if err != nil {
 				return err
 			}
@@ -284,7 +298,13 @@ func (p *process) finishPeerFetches(ctx context.Context) error {
 				if fetch.State != library.PeerFetchImporting {
 					continue
 				}
-				if err := store.SetFetch(ctx, fetch.ID, state, false, "", clock.NewSystem().Now().Unix()); err != nil {
+				state, kind, reason := library.PeerFetchDone, download.HistoryImported, ""
+				if held, found := refusalOf(refused, fetch.RelPath); found {
+					state, kind, reason = library.PeerFetchFailed, download.HistoryFailed, held
+				} else if outcome == peerImportRefused {
+					state, kind, reason = library.PeerFetchFailed, download.HistoryFailed, failure
+				}
+				if err := store.SetFetch(ctx, fetch.ID, state, false, reason, clock.NewSystem().Now().Unix()); err != nil {
 					return err
 				}
 				p.recordPeerFetch(ctx, fetch, kind)
@@ -295,6 +315,56 @@ func (p *process) finishPeerFetches(ctx context.Context) error {
 		}
 		if len(items) < 100 {
 			return nil
+		}
+	}
+}
+
+// refuseHeldUnits takes the units the import held back off the review list, their files going with the staging
+// folder, and answers why by unit; failure is what a session that placed nothing said.
+func refuseHeldUnits(ctx context.Context, imports library.ImportSessions, sessions []library.Session) (held map[string]string, failure string, err error) {
+	held = map[string]string{}
+	failure = "the import refused the file"
+	for _, session := range sessions {
+		if session.Error != "" {
+			failure = session.Error
+		}
+		if session.UnitsQueued == 0 {
+			continue
+		}
+		units, err := imports.ListUnits(ctx, session.ID)
+		if err != nil {
+			return nil, "", err
+		}
+		var skipped []library.UnitDecision
+		for _, unit := range units {
+			if unit.Decision != library.UnitQueue {
+				continue
+			}
+			held[unit.RelPath] = unit.Reason
+			failure = unit.Reason
+			skipped = append(skipped, library.UnitDecision{
+				UnitID: unit.ID, Decision: library.UnitSkip, Confidence: unit.Confidence, CandidatesJSON: unit.CandidatesJSON, Reason: unit.Reason,
+			})
+		}
+		if err := imports.SetUnitDecisions(ctx, session.ID, skipped); err != nil {
+			return nil, "", err
+		}
+	}
+	return held, failure, nil
+}
+
+// refusalOf finds the held unit a fetched file is part of: the file itself or a folder above it.
+func refusalOf(held map[string]string, relPath string) (string, bool) {
+	name, folder, ok := stagedName(relPath)
+	if !ok {
+		return "", false
+	}
+	for at := path.Join(folder, name); ; at = path.Dir(at) {
+		if reason, found := held[at]; found {
+			return reason, true
+		}
+		if at == "." {
+			return "", false
 		}
 	}
 }
@@ -316,12 +386,16 @@ func (p *process) recordPeerFetch(ctx context.Context, fetch library.PeerFetch, 
 	})
 }
 
-// transferPage is how many files on their way a list shows.
-const transferPage = 100
+// transferPage is how many files on their way a list shows, failedShown how long one given up stays on it.
+const (
+	transferPage = 100
+	failedShown  = 7 * 24 * time.Hour
+)
 
 // peerTransfers lists the files on their way, with how much of each has arrived.
 func (p *process) peerTransfers(ctx context.Context) ([]instancelink.Transfer, error) {
-	fetches, err := library.NewPeers(p.library).OpenFetches(ctx, transferPage)
+	now := clock.NewSystem().Now()
+	fetches, err := library.NewPeers(p.library).OpenFetches(ctx, now.Add(-failedShown).Unix(), transferPage)
 	if err != nil {
 		return nil, err
 	}
@@ -332,7 +406,7 @@ func (p *process) peerTransfers(ctx context.Context) ([]instancelink.Transfer, e
 		data, workID := describe(library.Acquisition{DesiredItemID: &fetch.ItemID})
 		one := instancelink.Transfer{
 			PeerID: fetch.PeerID, WorkID: workID, CategoryID: data.CategoryID, Title: data.Album, Artist: data.Artist,
-			File: path.Base(fetch.RelPath), SizeBytes: fetch.SizeBytes, Importing: fetch.State == library.PeerFetchImporting, Problem: fetch.LastError,
+			File: path.Base(fetch.RelPath), SizeBytes: fetch.SizeBytes, Importing: fetch.State == library.PeerFetchImporting, Failed: fetch.State == library.PeerFetchFailed, Problem: fetch.LastError,
 		}
 		if one.Importing {
 			one.ReceivedBytes = fetch.SizeBytes

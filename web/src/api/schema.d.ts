@@ -12688,6 +12688,8 @@ export interface components {
             received_bytes: number;
             /** @description The file is here and waits for the import. */
             importing: boolean;
+            /** @description The file was given up, for the reason in problem. */
+            failed: boolean;
             /** @description Why the last try failed; empty when it did not. */
             problem: string;
         };

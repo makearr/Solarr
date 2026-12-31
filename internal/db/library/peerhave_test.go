@@ -55,7 +55,7 @@ func TestPeersHeldAndWaiting(t *testing.T) {
 		}
 	}
 	fetches, err := peers.Fetches(t.Context(), 1)
-	wantFetch := library.PeerFetch{ItemID: 1, PeerID: 3, PeerMediaObjectID: 9, PeerRootID: 4, RelPath: "d/e.mkv", FileKey: wanted[0].FileKey, State: library.PeerFetchWanted}
+	wantFetch := library.PeerFetch{ItemID: 1, PeerID: 3, PeerMediaObjectID: 9, PeerRootID: 4, RelPath: "d/e.mkv", FileKey: wanted[0].FileKey, State: library.PeerFetchWanted, CreatedAt: 50}
 	if err != nil || len(fetches) != 1 {
 		t.Fatalf("fetches %+v, %v", fetches, err)
 	}
