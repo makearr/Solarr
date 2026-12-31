@@ -295,20 +295,6 @@ func (m ManualCommitter) placeHeld(
 	if err != nil {
 		return library.Placement{}, fmt.Errorf("importjob: commit unit %d: %w", unit.ID, err)
 	}
-	// A held unit records the override; a retried one drops why its library could not take it.
-	if unit.Decision == library.UnitQueue || unit.Reason != "" {
-		reason := "manual override"
-		if unit.Decision == library.UnitCommit {
-			reason = ""
-		}
-		decision := library.UnitDecision{
-			UnitID: unit.ID, Decision: library.UnitCommit, Confidence: 1, WorkID: &placement.WorkID,
-			CandidatesJSON: unit.CandidatesJSON, Reason: reason,
-		}
-		if err := m.recordOverride(ctx, session.ID, unit, decision, reconstructed, paired, placement); err != nil {
-			return library.Placement{}, fmt.Errorf("importjob: record decision override for unit %d: %w", unit.ID, err)
-		}
-	}
 	placement.ByHand = named != nil
 	placement.Release = m.releases.originOf(ctx, importer, session.AcquisitionID, nameOfSource(session.SourcePath, own != nil))
 	if m.choice.Source != "" {
@@ -321,7 +307,20 @@ func (m ManualCommitter) placeHeld(
 		origin.Source = m.choice.Source
 		placement.Release = &origin
 	}
-	if err := m.sessions.RecordPlacement(ctx, unit.ID, placement); err != nil {
+	// A held unit records the override; a retried one drops why its library could not take it.
+	if unit.Decision == library.UnitQueue || unit.Reason != "" {
+		reason := "manual override"
+		if unit.Decision == library.UnitCommit {
+			reason = ""
+		}
+		decision := library.UnitDecision{
+			UnitID: unit.ID, Decision: library.UnitCommit, Confidence: 1, WorkID: &placement.WorkID,
+			CandidatesJSON: unit.CandidatesJSON, Reason: reason, Placed: &placement,
+		}
+		if err := m.recordOverride(ctx, session.ID, unit, decision, reconstructed, paired, placement); err != nil {
+			return library.Placement{}, fmt.Errorf("importjob: record decision override for unit %d: %w", unit.ID, err)
+		}
+	} else if err := m.sessions.RecordPlacement(ctx, unit.ID, placement); err != nil {
 		return library.Placement{}, fmt.Errorf("importjob: record placement for unit %d: %w", unit.ID, err)
 	}
 	if unit.PackID != nil {

@@ -870,6 +870,56 @@ func TestJob_ResumeKeepsAnOldSourceWhoseContentDiffers(t *testing.T) {
 	}
 }
 
+// A move stopped after any step is finished by running the job again, and the file is never lost on the way.
+func TestJob_ResumesFromEveryStep(t *testing.T) {
+	const from, to, content = "Artist/Album/track.flac", "Artist/Album/track.flac", "the bytes"
+	for _, tc := range []struct {
+		stoppedAfter       string
+		oldThere, newThere bool
+		recorded           int64
+	}{
+		{"planning", true, false, 1},
+		{"copy and verify", true, true, 1},
+		{"recording the new path", true, true, 2},
+		{"removing the old copy", false, true, 2},
+	} {
+		fx := newFixture(t)
+		if tc.oldThere {
+			fx.writeFile(t, "/root1/"+from, content)
+		}
+		if tc.newThere {
+			fx.writeFile(t, "/root2/"+to, content)
+		}
+		objectID := fx.registerObject(t, tc.recorded, from, content)
+		moveJobs := library.NewMoveJobs(fx.store)
+		jobID, err := moveJobs.Create(t.Context(), library.NewMoveJob{
+			Reason: string(mover.ReasonCategory), FilesTotal: 1, BytesTotal: 9, PlanJSON: "{}", CreatedAt: fx.clock.Now().Unix(),
+		})
+		if err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+		if err := moveJobs.AddItems(t.Context(), jobID, []library.NewMoveItem{{
+			MediaObjectID: objectID, DestRootID: 2, DestRelPath: to, Bytes: 9, SourceRootID: 1, SourceRelPath: from,
+		}}); err != nil {
+			t.Fatalf("AddItems: %v", err)
+		}
+		roots := fakeRoots{1: {Path: "/root1", FSID: "fs-a"}, 2: {Path: "/root2", FSID: "fs-b"}}
+
+		if err := fx.run(t, fx.job(roots), jobID); err != nil {
+			t.Fatalf("stopped after %s: Run: %v", tc.stoppedAfter, err)
+		}
+
+		items, err := moveJobs.ListItems(t.Context(), jobID)
+		if err != nil {
+			t.Fatalf("ListItems: %v", err)
+		}
+		if fx.exists("/root1/"+from) || !fx.exists("/root2/"+to) || items[0].State != library.MoveItemDone {
+			t.Errorf("stopped after %s: old there %v, new there %v, item %s", tc.stoppedAfter,
+				fx.exists("/root1/"+from), fx.exists("/root2/"+to), items[0].State)
+		}
+	}
+}
+
 // TestJob_PausedOrCancelledJobMovesNothing proves the loop honours the state a person set, and a resume carries on.
 func TestJob_PausedOrCancelledJobMovesNothing(t *testing.T) {
 	fx := newFixture(t)

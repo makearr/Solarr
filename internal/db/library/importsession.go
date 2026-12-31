@@ -273,6 +273,11 @@ func (s ImportSessions) SplitUnit(ctx context.Context, sessionID int64, kept Uni
 		}); err != nil {
 			return err
 		}
+		if kept.Placed != nil {
+			if err := s.recordPlacement(ctx, queries, kept.UnitID, *kept.Placed); err != nil {
+				return err
+			}
+		}
 		if err := queries.SetImportUnitSize(ctx, librarydb.SetImportUnitSizeParams{ID: kept.UnitID, FileCount: keptFiles, Bytes: keptBytes}); err != nil {
 			return err
 		}
@@ -338,6 +343,8 @@ type UnitDecision struct {
 	Confidence             float64
 	WorkID, EditionID      *int64
 	CandidatesJSON, Reason string
+	// Placed is written with the decision, so no stop can leave a placed unit looking like one still to place.
+	Placed *Placement
 }
 
 // SetUnitDecisions records a cluster's decisions in one transaction with one count recompute (Invariant 3, todo 4.21), instead of N reads and transactions.
@@ -354,6 +361,11 @@ func (s ImportSessions) SetUnitDecisions(ctx context.Context, sessionID int64, d
 				CandidatesJson: nullString(d.CandidatesJSON), Reason: nullString(d.Reason),
 			}); err != nil {
 				return fmt.Errorf("set unit %d decision: %w", d.UnitID, err)
+			}
+			if d.Placed != nil {
+				if err := s.recordPlacement(ctx, queries, d.UnitID, *d.Placed); err != nil {
+					return err
+				}
 			}
 		}
 		return queries.RecomputeImportSessionCounts(ctx, sessionID)
@@ -421,58 +433,65 @@ type UnitExtra struct {
 func (s ImportSessions) RecordPlacement(ctx context.Context, unitID int64, placement Placement) error {
 	return s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
-		if err := queries.SetImportUnitPlacement(ctx, librarydb.SetImportUnitPlacementParams{
-			ID: unitID, WorkID: sql.NullInt64{Int64: placement.WorkID, Valid: true},
-			EditionID:      nullInt64(placement.EditionID),
-			WorkCreated:    boolToInt(placement.WorkCreated),
-			EditionCreated: boolToInt(placement.EditionCreated),
-			CreatedItemID:  placement.ItemID,
-		}); err != nil {
-			return fmt.Errorf("set unit %d placement: %w", unitID, err)
-		}
-		for index, mediaObjectID := range placement.MediaObjectIDs {
-			if placement.ByHand {
-				if err := queries.RecordManualIdentification(ctx, librarydb.RecordManualIdentificationParams{
-					MediaObjectID: mediaObjectID, WorkID: placement.WorkID, DecidedAt: s.store.Now().Unix(),
-				}); err != nil {
-					return fmt.Errorf("record the person's choice for file %d: %w", mediaObjectID, err)
-				}
-			}
-			var libraryPathID *int64
-			if index < len(placement.LibraryPathIDs) {
-				libraryPathID = &placement.LibraryPathIDs[index]
-			}
-			var transferMethod sql.NullString
-			if index < len(placement.TransferMethods) && placement.TransferMethods[index] != "" {
-				transferMethod = sql.NullString{String: placement.TransferMethods[index], Valid: true}
-			}
-			if err := queries.InsertImportUnitFile(ctx, librarydb.InsertImportUnitFileParams{
-				UnitID: unitID, MediaObjectID: mediaObjectID, LibraryPathID: nullInt64(libraryPathID),
-				TransferMethod: transferMethod,
-			}); err != nil {
-				return fmt.Errorf("insert unit %d file %d: %w", unitID, mediaObjectID, err)
-			}
-		}
-		if placement.Release != nil {
-			for _, mediaObjectID := range placement.MediaObjectIDs {
-				if err := queries.UpsertMediaObjectRelease(ctx, librarydb.UpsertMediaObjectReleaseParams{
-					MediaObjectID: mediaObjectID, ReleaseTitle: placement.Release.Title, Source: placement.Release.Source,
-					ReleaseGroup: placement.Release.Group, Revision: int64(max(placement.Release.Revision, 1)),
-					IndexerID: nullInt64(placement.Release.IndexerID), GrabbedAt: placement.Release.GrabbedAt,
-				}); err != nil {
-					return fmt.Errorf("record release of file %d: %w", mediaObjectID, err)
-				}
-			}
-		}
-		for _, extra := range placement.Extras {
-			if err := queries.InsertImportUnitExtra(ctx, librarydb.InsertImportUnitExtraParams{
-				UnitID: unitID, RootFolderID: extra.RootFolderID, RelPath: extra.RelPath,
-			}); err != nil {
-				return fmt.Errorf("insert unit %d extra %q: %w", unitID, extra.RelPath, err)
-			}
+		if err := s.recordPlacement(ctx, queries, unitID, placement); err != nil {
+			return err
 		}
 		return recomputeCountsOfUnits(ctx, queries, unitID)
 	})
+}
+
+func (s ImportSessions) recordPlacement(ctx context.Context, queries *librarydb.Queries, unitID int64, placement Placement) error {
+	if err := queries.SetImportUnitPlacement(ctx, librarydb.SetImportUnitPlacementParams{
+		ID: unitID, WorkID: sql.NullInt64{Int64: placement.WorkID, Valid: true},
+		EditionID:      nullInt64(placement.EditionID),
+		WorkCreated:    boolToInt(placement.WorkCreated),
+		EditionCreated: boolToInt(placement.EditionCreated),
+		CreatedItemID:  placement.ItemID,
+	}); err != nil {
+		return fmt.Errorf("set unit %d placement: %w", unitID, err)
+	}
+	for index, mediaObjectID := range placement.MediaObjectIDs {
+		if placement.ByHand {
+			if err := queries.RecordManualIdentification(ctx, librarydb.RecordManualIdentificationParams{
+				MediaObjectID: mediaObjectID, WorkID: placement.WorkID, DecidedAt: s.store.Now().Unix(),
+			}); err != nil {
+				return fmt.Errorf("record the person's choice for file %d: %w", mediaObjectID, err)
+			}
+		}
+		var libraryPathID *int64
+		if index < len(placement.LibraryPathIDs) {
+			libraryPathID = &placement.LibraryPathIDs[index]
+		}
+		var transferMethod sql.NullString
+		if index < len(placement.TransferMethods) && placement.TransferMethods[index] != "" {
+			transferMethod = sql.NullString{String: placement.TransferMethods[index], Valid: true}
+		}
+		if err := queries.InsertImportUnitFile(ctx, librarydb.InsertImportUnitFileParams{
+			UnitID: unitID, MediaObjectID: mediaObjectID, LibraryPathID: nullInt64(libraryPathID),
+			TransferMethod: transferMethod,
+		}); err != nil {
+			return fmt.Errorf("insert unit %d file %d: %w", unitID, mediaObjectID, err)
+		}
+	}
+	if placement.Release != nil {
+		for _, mediaObjectID := range placement.MediaObjectIDs {
+			if err := queries.UpsertMediaObjectRelease(ctx, librarydb.UpsertMediaObjectReleaseParams{
+				MediaObjectID: mediaObjectID, ReleaseTitle: placement.Release.Title, Source: placement.Release.Source,
+				ReleaseGroup: placement.Release.Group, Revision: int64(max(placement.Release.Revision, 1)),
+				IndexerID: nullInt64(placement.Release.IndexerID), GrabbedAt: placement.Release.GrabbedAt,
+			}); err != nil {
+				return fmt.Errorf("record release of file %d: %w", mediaObjectID, err)
+			}
+		}
+	}
+	for _, extra := range placement.Extras {
+		if err := queries.InsertImportUnitExtra(ctx, librarydb.InsertImportUnitExtraParams{
+			UnitID: unitID, RootFolderID: extra.RootFolderID, RelPath: extra.RelPath,
+		}); err != nil {
+			return fmt.Errorf("insert unit %d extra %q: %w", unitID, extra.RelPath, err)
+		}
+	}
+	return nil
 }
 
 // recomputeCountsOfUnits refreshes the session counters of every session the units belong to, so a write that changes a unit's work leaves them right in the same transaction.

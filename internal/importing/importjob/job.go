@@ -1030,20 +1030,18 @@ func (j *Job) commitCluster(
 				groupDecisions[k].Reason = importbatch.ReasonNoLibrary
 			}
 		}
-		if err := j.sessions.SetUnitDecisions(ctx, sessionID, groupDecisions); err != nil {
-			return fmt.Errorf("importjob: record decisions: %w", err)
-		}
 		origin := j.releases.originOf(ctx, group.importer, session.AcquisitionID, nameOfSource(session.SourcePath, loose))
-		for k, i := range group.members {
+		for k := range group.members {
 			if result.Placements[k] == nil {
 				continue
 			}
 			placed := *result.Placements[k]
 			placed.Release = origin
-			// A placement that is not recorded is a unit in the library the session cannot revert: not a thing to log and go on.
-			if err := j.sessions.RecordPlacement(ctx, ids[i], placed); err != nil {
-				return fmt.Errorf("importjob: record placement of unit %d: %w", ids[i], err)
-			}
+			groupDecisions[k].Placed = &placed
+		}
+		// A placement that is not recorded is a unit in the library the session cannot revert: not a thing to log and go on.
+		if err := j.sessions.SetUnitDecisions(ctx, sessionID, groupDecisions); err != nil {
+			return fmt.Errorf("importjob: record decisions: %w", err)
 		}
 	}
 	j.publishProgress(ctx, sessionID, importPhaseWalking, batch[len(batch)-1].Directory)
