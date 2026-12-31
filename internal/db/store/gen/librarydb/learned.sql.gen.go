@@ -296,16 +296,30 @@ func (q *Queries) LearnedWorkTitle(ctx context.Context, id int64) (string, error
 const listLearnedRules = `-- name: ListLearnedRules :many
 SELECT id, category_id, kind, key, shown, refuses, provider, external_id, work_id, title, over_provider, origin, state,
        created_at, applied_count, applied_at
-FROM learned_rule WHERE id < ?1 ORDER BY id DESC LIMIT ?2
+FROM learned_rule
+WHERE id < ?1
+  AND (CAST(?2 AS TEXT) = '' OR state = CAST(?2 AS TEXT))
+  AND (CAST(?3 AS INTEGER) = 0 OR category_id = CAST(?3 AS INTEGER))
+  AND (CAST(?4 AS TEXT) = '' OR instr(lower(shown || ' ' || title), CAST(?4 AS TEXT)) > 0)
+ORDER BY id DESC LIMIT ?5
 `
 
 type ListLearnedRulesParams struct {
-	Before int64
-	Page   int64
+	Before     int64
+	State      string
+	CategoryID int64
+	Words      string
+	Page       int64
 }
 
 func (q *Queries) ListLearnedRules(ctx context.Context, arg ListLearnedRulesParams) ([]LearnedRule, error) {
-	rows, err := q.db.QueryContext(ctx, listLearnedRules, arg.Before, arg.Page)
+	rows, err := q.db.QueryContext(ctx, listLearnedRules,
+		arg.Before,
+		arg.State,
+		arg.CategoryID,
+		arg.Words,
+		arg.Page,
+	)
 	if err != nil {
 		return nil, err
 	}

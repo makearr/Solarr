@@ -19,7 +19,12 @@ FROM learned_rule WHERE kind = 'provider' AND state = 'active' ORDER BY id;
 -- name: ListLearnedRules :many
 SELECT id, category_id, kind, key, shown, refuses, provider, external_id, work_id, title, over_provider, origin, state,
        created_at, applied_count, applied_at
-FROM learned_rule WHERE id < sqlc.arg('before') ORDER BY id DESC LIMIT sqlc.arg('page');
+FROM learned_rule
+WHERE id < sqlc.arg('before')
+  AND (CAST(sqlc.arg('state') AS TEXT) = '' OR state = CAST(sqlc.arg('state') AS TEXT))
+  AND (CAST(sqlc.arg('category_id') AS INTEGER) = 0 OR category_id = CAST(sqlc.arg('category_id') AS INTEGER))
+  AND (CAST(sqlc.arg('words') AS TEXT) = '' OR instr(lower(shown || ' ' || title), CAST(sqlc.arg('words') AS TEXT)) > 0)
+ORDER BY id DESC LIMIT sqlc.arg('page');
 
 -- name: GetLearnedRule :one
 SELECT id, category_id, kind, key, shown, refuses, provider, external_id, work_id, title, over_provider, origin, state,

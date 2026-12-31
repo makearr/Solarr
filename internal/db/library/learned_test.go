@@ -39,7 +39,7 @@ func TestLearned_Teach(t *testing.T) {
 	// The same correction in a second library suggests a rule for all, which holds only once confirmed.
 	correction.CategoryID = 2
 	teach(correction)
-	all, err := rules.List(ctx, 0, 100)
+	all, err := rules.List(ctx, learned.Filter{}, 0, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,6 +54,12 @@ func TestLearned_Teach(t *testing.T) {
 	}
 	if third, err := rules.Lookup(ctx, 3, []string{"harbour lights 2001"}); err != nil || len(third) != 0 {
 		t.Fatalf("a suggestion applies: %+v, %v", third, err)
+	}
+	if found, err := rules.List(ctx, learned.Filter{State: learned.StateSuggested, Words: "HARBOUR"}, 0, 100); err != nil || len(found) != 2 {
+		t.Fatalf("filtered = %+v, %v", found, err)
+	}
+	if found, err := rules.List(ctx, learned.Filter{CategoryID: 2}, 0, 100); err != nil || len(found) != 2 {
+		t.Fatalf("one library = %+v, %v", found, err)
 	}
 	if err := rules.Answer(ctx, suggested[0].ID, true); err != nil {
 		t.Fatal(err)

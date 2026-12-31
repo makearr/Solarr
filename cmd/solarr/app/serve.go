@@ -1062,7 +1062,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		IndexerKinds:    connect.IndexerKinds{Specs: p.specs},
 		ProviderHidden:  p.providerHidden, ProviderTuned: p.providerTuned,
 		ProviderDefinitions: definitionsAdmin{p: p},
-		Webhooks:            webhookAdmin{p: p}, AliasLists: aliasListAdmin{p: p}, Rules: ruleAdmin{p: p}, InboundWebhooks: inboundWebhookAdmin{p: p}, ConfigExtras: configExtras{p: p},
+		Webhooks:            webhookAdmin{p: p}, AliasLists: aliasListAdmin{p: p}, LearnedRules: library.NewLearned(p.library), Rules: ruleAdmin{p: p}, InboundWebhooks: inboundWebhookAdmin{p: p}, ConfigExtras: configExtras{p: p},
 		CandidateSearcher: p.candidateSearcher(),
 		TVProviders:       p.tvProviders(),
 		RemoteImages:      p.remoteImages(),

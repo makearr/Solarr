@@ -343,6 +343,7 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/discover", component: lazyRouteComponent(() => import("./Settings"), "DiscoverSettingsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/subtitles", component: lazyRouteComponent(() => import("./SubtitleSettings"), "SubtitleSettingsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/metadata", component: lazyRouteComponent(() => import("./Settings"), "MetadataSettingsPage") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/learned", component: lazyRouteComponent(() => import("./Learned"), "Learned") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/alias-lists", component: lazyRouteComponent(() => import("./AliasLists"), "AliasLists") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/providers", component: lazyRouteComponent(() => import("./ProviderDefinitions"), "ProviderDefinitionsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/quality", component: lazyRouteComponent(() => import("./QualityProfileEditor"), "QualityProfilesPage") }),

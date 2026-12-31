@@ -1,6 +1,8 @@
 // Package learned turns what a person corrected into keys a later name is looked up by (plan/03, ADR-45).
 package learned
 
+import "errors"
+
 // Kind is how far a rule reaches.
 type Kind string
 
@@ -33,6 +35,17 @@ const (
 	StateSuggested State = "suggested"
 	StateRefused   State = "refused"
 )
+
+// ErrNoRule is a rule that is not there, or not in the state the action needs.
+var ErrNoRule = errors.New("learned: no such rule")
+
+// Filter narrows a list of rules; the zero value is every one.
+type Filter struct {
+	State      State
+	CategoryID int64
+	// Words are looked for in the name and the title.
+	Words string
+}
 
 // Rule is one thing learned.
 type Rule struct {

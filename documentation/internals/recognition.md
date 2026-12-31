@@ -51,3 +51,6 @@ statement: it places the unit (a shared pattern does not override an id the file
 contradiction). A refusal (from Unmatch) caps that work's confidence through `match.Combine`. The newest word about a
 name replaces the earlier one. Nothing spreads by itself: the same correction in a second library, or three corrections
 away from one source, only *suggest* a wider rule.
+
+Settings > Learned lists the rules (`GET /learned-rules`), undoes one (`DELETE /learned-rules/{id}`) and confirms or
+refuses a suggestion (`POST /learned-rules/{id}/answer`). A refused suggestion is kept so that it is not asked again.

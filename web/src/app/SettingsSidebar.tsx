@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   ArrowLeft, Captions, Clapperboard, Compass, Database, FileCog, Gauge, HardDrive, Library, ListPlus, Network, Palette, Play, Plug, Scale, Search, Settings, ShieldBan, Tags, Users, Workflow,
-  type LucideIcon, Languages } from "lucide-react";
+  type LucideIcon, GraduationCap, Languages } from "lucide-react";
 import { useState } from "react";
 
 import { api, ok } from "@/api/client";
@@ -24,6 +24,7 @@ const ICONS: Readonly<Record<string, LucideIcon>> = {
   "/settings/quality": Gauge,
   "/settings/metadata": Clapperboard,
   "/settings/alias-lists": Languages,
+  "/settings/learned": GraduationCap,
   "/settings/subtitles": Captions,
   "/settings/tags": Tags,
   "/settings/searching": Search,

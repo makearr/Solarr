@@ -405,6 +405,8 @@ type Config struct {
 	ProviderDefinitions ProviderDefinitions
 	// Webhooks administers the outgoing webhooks; optional.
 	Webhooks Webhooks
+	// LearnedRules lists and undoes what corrections taught; optional.
+	LearnedRules LearnedRules
 	// AliasLists administers the lists of other names; optional.
 	AliasLists AliasLists
 	// Rules administers the rules; optional.
@@ -596,6 +598,7 @@ type Server struct {
 	providerDefinitions     ProviderDefinitions
 	webhooks                Webhooks
 	aliasLists              AliasLists
+	learnedRules            LearnedRules
 	rules                   Rules
 	inbound                 InboundWebhooks
 	configExtras            ConfigExtras
@@ -797,6 +800,7 @@ func New(config Config) (*Server, error) {
 		providerDefinitions:     config.ProviderDefinitions,
 		webhooks:                config.Webhooks,
 		aliasLists:              config.AliasLists,
+		learnedRules:            config.LearnedRules,
 		rules:                   config.Rules,
 		inbound:                 config.InboundWebhooks,
 		configExtras:            config.ConfigExtras,
@@ -1110,6 +1114,9 @@ func New(config Config) (*Server, error) {
 			secured.Get("/works/lookup", server.routeLookupWorks)
 			secured.Get("/works/describe", server.routeDescribeWork)
 			secured.Post("/works", server.AddWork)
+			secured.Get("/learned-rules", wrapped.ListLearnedRules)
+			secured.Delete("/learned-rules/{id}", wrapped.DeleteLearnedRule)
+			secured.Post("/learned-rules/{id}/answer", wrapped.AnswerLearnedRule)
 			secured.Get("/alias-lists", server.ListAliasLists)
 			secured.Post("/alias-lists", server.AddAliasList)
 			secured.Get("/alias-lists/export", wrapped.ExportAliases)

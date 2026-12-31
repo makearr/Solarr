@@ -186,6 +186,7 @@ export const SETTINGS_MENU: readonly SettingsGroup[] = [
       page(t("sections.libraries"), "/settings/libraries", admin),
       page(t("sections.quality"), "/settings/quality", { ...expert, ...admin }),
       page(t("sections.metadata"), "/settings/metadata", { ...expert, ...admin }),
+      page(t("sections.learned"), "/settings/learned", { ...advanced, ...admin }),
       page(t("sections.aliasLists"), "/settings/alias-lists", { ...advanced, ...admin }),
       page(t("sections.subtitles"), "/settings/subtitles", admin),
       page(t("sections.tags"), "/settings/tags", admin),

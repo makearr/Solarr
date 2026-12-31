@@ -7,15 +7,13 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/identify/learned"
 )
-
-// ErrNoLearnedRule is a rule that is not there, or not in the state the action needs.
-var ErrNoLearnedRule = errors.New("library: no such learned rule")
 
 // providerEvidence is how many corrections away from another source suggest the one chosen for the library.
 const providerEvidence = 3
@@ -254,12 +252,14 @@ func (l Learned) Applied(ctx context.Context, at time.Time, ids []int64) error {
 	})
 }
 
-// List is the rules newest first, those below before (0 for the first page).
-func (l Learned) List(ctx context.Context, before int64, page int) ([]learned.Rule, error) {
+// List is the rules of a filter, newest first, those below before (0 for the first page).
+func (l Learned) List(ctx context.Context, filter learned.Filter, before int64, page int) ([]learned.Rule, error) {
 	if before == 0 {
 		before = math.MaxInt64
 	}
-	rows, err := librarydb.New(l.store.Read()).ListLearnedRules(ctx, librarydb.ListLearnedRulesParams{Before: before, Page: int64(page)})
+	rows, err := librarydb.New(l.store.Read()).ListLearnedRules(ctx, librarydb.ListLearnedRulesParams{
+		Before: before, Page: int64(page), State: string(filter.State), CategoryID: filter.CategoryID, Words: strings.ToLower(filter.Words),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list learned rules: %w", err)
 	}
@@ -274,7 +274,7 @@ func (l Learned) List(ctx context.Context, before int64, page int) ([]learned.Ru
 func (l Learned) Get(ctx context.Context, id int64) (learned.Rule, error) {
 	row, err := librarydb.New(l.store.Read()).GetLearnedRule(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return learned.Rule{}, ErrNoLearnedRule
+		return learned.Rule{}, learned.ErrNoRule
 	}
 	if err != nil {
 		return learned.Rule{}, fmt.Errorf("read learned rule %d: %w", id, err)
@@ -302,7 +302,7 @@ func (l Learned) Answer(ctx context.Context, id int64, confirm bool) error {
 
 func oneRule(rows int64, err error) error {
 	if err == nil && rows == 0 {
-		return ErrNoLearnedRule
+		return learned.ErrNoRule
 	}
 	return err
 }

@@ -3566,6 +3566,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/learned-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What corrections taught, newest first. Administrator only. */
+        get: operations["listLearnedRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/learned-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Undo a rule, which applies no more from now on. Administrator only. */
+        delete: operations["deleteLearnedRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/learned-rules/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm or refuse a suggested rule. Administrator only. */
+        post: operations["answerLearnedRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/alias-lists": {
         parameters: {
             query?: never;
@@ -14737,6 +14788,47 @@ export interface components {
             /** @enum {string} */
             outcome: "sent" | "library" | "media_type" | "tag" | "reason" | "quality" | "quality_unknown" | "connection_gone" | "connection_off" | "connection_library" | "adult_library" | "tag_limit" | "already_sent" | "limited";
         };
+        LearnedRulePage: {
+            rules: components["schemas"]["LearnedRule"][];
+            /**
+             * Format: int64
+             * @description Pass as before for the next page; absent on the last.
+             */
+            next?: number;
+        };
+        LearnedRule: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: int64
+             * @description The library it holds in; absent means every library.
+             */
+            category_id?: number;
+            /** @enum {string} */
+            kind: "name" | "pattern" | "provider";
+            /** @description The name as it was read */
+            name: string;
+            /** @description What a later name is compared by. */
+            key?: string;
+            /** @description The name is not the title rather than that it is. */
+            refuses: boolean;
+            title: string;
+            /** Format: int64 */
+            work_id?: number;
+            /** @enum {string} */
+            origin: "review" | "import" | "rematch" | "unmatch" | "search" | "suggestion";
+            /** @enum {string} */
+            state: "active" | "suggested" | "refused";
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: int64
+             * @description How many matches it changed.
+             */
+            applied: number;
+            /** Format: date-time */
+            applied_at?: string;
+        };
         AliasList: {
             /** Format: int64 */
             id: number;
@@ -25633,6 +25725,87 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProviderDefinitionTestResult"];
                 };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listLearnedRules: {
+        parameters: {
+            query?: {
+                state?: "active" | "suggested" | "refused";
+                category_id?: number;
+                q?: string;
+                /** @description The next of the previous page. */
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnedRulePage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    deleteLearnedRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Undone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    answerLearnedRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    confirm: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Answered. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];

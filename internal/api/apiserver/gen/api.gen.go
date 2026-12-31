@@ -2284,6 +2284,78 @@ func (e KnownForLane) Valid() bool {
 	}
 }
 
+// Defines values for LearnedRuleKind.
+const (
+	LearnedRuleKindName     LearnedRuleKind = "name"
+	LearnedRuleKindPattern  LearnedRuleKind = "pattern"
+	LearnedRuleKindProvider LearnedRuleKind = "provider"
+)
+
+// Valid indicates whether the value is a known member of the LearnedRuleKind enum.
+func (e LearnedRuleKind) Valid() bool {
+	switch e {
+	case LearnedRuleKindName:
+		return true
+	case LearnedRuleKindPattern:
+		return true
+	case LearnedRuleKindProvider:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LearnedRuleOrigin.
+const (
+	LearnedRuleOriginImport     LearnedRuleOrigin = "import"
+	LearnedRuleOriginRematch    LearnedRuleOrigin = "rematch"
+	LearnedRuleOriginReview     LearnedRuleOrigin = "review"
+	LearnedRuleOriginSearch     LearnedRuleOrigin = "search"
+	LearnedRuleOriginSuggestion LearnedRuleOrigin = "suggestion"
+	LearnedRuleOriginUnmatch    LearnedRuleOrigin = "unmatch"
+)
+
+// Valid indicates whether the value is a known member of the LearnedRuleOrigin enum.
+func (e LearnedRuleOrigin) Valid() bool {
+	switch e {
+	case LearnedRuleOriginImport:
+		return true
+	case LearnedRuleOriginRematch:
+		return true
+	case LearnedRuleOriginReview:
+		return true
+	case LearnedRuleOriginSearch:
+		return true
+	case LearnedRuleOriginSuggestion:
+		return true
+	case LearnedRuleOriginUnmatch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LearnedRuleState.
+const (
+	LearnedRuleStateActive    LearnedRuleState = "active"
+	LearnedRuleStateRefused   LearnedRuleState = "refused"
+	LearnedRuleStateSuggested LearnedRuleState = "suggested"
+)
+
+// Valid indicates whether the value is a known member of the LearnedRuleState enum.
+func (e LearnedRuleState) Valid() bool {
+	switch e {
+	case LearnedRuleStateActive:
+		return true
+	case LearnedRuleStateRefused:
+		return true
+	case LearnedRuleStateSuggested:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LibraryLevelEntity.
 const (
 	LibraryLevelEntityCollection   LibraryLevelEntity = "collection"
@@ -6286,6 +6358,27 @@ func (e ListImportUnitsParamsDecision) Valid() bool {
 	case ListImportUnitsParamsDecisionQUEUE:
 		return true
 	case ListImportUnitsParamsDecisionSKIP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListLearnedRulesParamsState.
+const (
+	ListLearnedRulesParamsStateActive    ListLearnedRulesParamsState = "active"
+	ListLearnedRulesParamsStateRefused   ListLearnedRulesParamsState = "refused"
+	ListLearnedRulesParamsStateSuggested ListLearnedRulesParamsState = "suggested"
+)
+
+// Valid indicates whether the value is a known member of the ListLearnedRulesParamsState enum.
+func (e ListLearnedRulesParamsState) Valid() bool {
+	switch e {
+	case ListLearnedRulesParamsStateActive:
+		return true
+	case ListLearnedRulesParamsStateRefused:
+		return true
+	case ListLearnedRulesParamsStateSuggested:
 		return true
 	default:
 		return false
@@ -11530,6 +11623,48 @@ type LanguageProfileWrite struct {
 	RejectDubbed        *bool     `json:"reject_dubbed,omitempty"`
 	SubtitlePreferred   *[]string `json:"subtitle_preferred,omitempty"`
 	SubtitleRequired    *[]string `json:"subtitle_required,omitempty"`
+}
+
+// LearnedRule defines model for LearnedRule.
+type LearnedRule struct {
+	// Applied How many matches it changed.
+	Applied   int64      `json:"applied"`
+	AppliedAt *time.Time `json:"applied_at,omitempty"`
+
+	// CategoryId The library it holds in; absent means every library.
+	CategoryId *int64    `json:"category_id,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
+	Id         int64     `json:"id"`
+
+	// Key What a later name is compared by.
+	Key  *string         `json:"key,omitempty"`
+	Kind LearnedRuleKind `json:"kind"`
+
+	// Name The name as it was read
+	Name   string            `json:"name"`
+	Origin LearnedRuleOrigin `json:"origin"`
+
+	// Refuses The name is not the title rather than that it is.
+	Refuses bool             `json:"refuses"`
+	State   LearnedRuleState `json:"state"`
+	Title   string           `json:"title"`
+	WorkId  *int64           `json:"work_id,omitempty"`
+}
+
+// LearnedRuleKind defines model for LearnedRule.Kind.
+type LearnedRuleKind string
+
+// LearnedRuleOrigin defines model for LearnedRule.Origin.
+type LearnedRuleOrigin string
+
+// LearnedRuleState defines model for LearnedRule.State.
+type LearnedRuleState string
+
+// LearnedRulePage defines model for LearnedRulePage.
+type LearnedRulePage struct {
+	// Next Pass as before for the next page; absent on the last.
+	Next  *int64        `json:"next,omitempty"`
+	Rules []LearnedRule `json:"rules"`
 }
 
 // LegalText defines model for LegalText.
@@ -18531,6 +18666,24 @@ type ListJobsParams struct {
 	State *JobState `form:"state,omitempty" json:"state,omitempty"`
 }
 
+// ListLearnedRulesParams defines parameters for ListLearnedRules.
+type ListLearnedRulesParams struct {
+	State      *ListLearnedRulesParamsState `form:"state,omitempty" json:"state,omitempty"`
+	CategoryId *int64                       `form:"category_id,omitempty" json:"category_id,omitempty"`
+	Q          *string                      `form:"q,omitempty" json:"q,omitempty"`
+
+	// Before The next of the previous page.
+	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// ListLearnedRulesParamsState defines parameters for ListLearnedRules.
+type ListLearnedRulesParamsState string
+
+// AnswerLearnedRuleJSONBody defines body for AnswerLearnedRule for application/json ContentType.
+type AnswerLearnedRuleJSONBody struct {
+	Confirm bool `json:"confirm"`
+}
+
 // SetLibraryLastLevelJSONBody defines body for SetLibraryLastLevel for application/json ContentType.
 type SetLibraryLastLevelJSONBody struct {
 	Level string `json:"level"`
@@ -20108,6 +20261,9 @@ type CreateLanguageProfileJSONRequestBody = LanguageProfileWrite
 // UpdateLanguageProfileJSONRequestBody defines body for UpdateLanguageProfile for application/json ContentType.
 type UpdateLanguageProfileJSONRequestBody = LanguageProfileWrite
 
+// AnswerLearnedRuleJSONRequestBody defines body for AnswerLearnedRule for application/json ContentType.
+type AnswerLearnedRuleJSONRequestBody AnswerLearnedRuleJSONBody
+
 // CreateImportListJSONRequestBody defines body for CreateImportList for application/json ContentType.
 type CreateImportListJSONRequestBody = ImportListWrite
 
@@ -21322,6 +21478,15 @@ type ServerInterface interface {
 	// UpdateLanguageProfile Replace a language profile's policy. Administrator only.
 	// (PATCH /languageprofiles/{id})
 	UpdateLanguageProfile(w http.ResponseWriter, r *http.Request, id int64)
+	// ListLearnedRules What corrections taught, newest first. Administrator only.
+	// (GET /learned-rules)
+	ListLearnedRules(w http.ResponseWriter, r *http.Request, params ListLearnedRulesParams)
+	// DeleteLearnedRule Undo a rule, which applies no more from now on. Administrator only.
+	// (DELETE /learned-rules/{id})
+	DeleteLearnedRule(w http.ResponseWriter, r *http.Request, id int64)
+	// AnswerLearnedRule Confirm or refuse a suggested rule. Administrator only.
+	// (POST /learned-rules/{id}/answer)
+	AnswerLearnedRule(w http.ResponseWriter, r *http.Request, id int64)
 	// ListLibraries The navigation tree -- libraries the caller may see, with their levels (ADR-54).
 	// (GET /libraries)
 	ListLibraries(w http.ResponseWriter, r *http.Request)
@@ -24072,6 +24237,24 @@ func (_ Unimplemented) DeleteLanguageProfile(w http.ResponseWriter, r *http.Requ
 // UpdateLanguageProfile Replace a language profile's policy. Administrator only.
 // (PATCH /languageprofiles/{id})
 func (_ Unimplemented) UpdateLanguageProfile(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListLearnedRules What corrections taught, newest first. Administrator only.
+// (GET /learned-rules)
+func (_ Unimplemented) ListLearnedRules(w http.ResponseWriter, r *http.Request, params ListLearnedRulesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteLearnedRule Undo a rule, which applies no more from now on. Administrator only.
+// (DELETE /learned-rules/{id})
+func (_ Unimplemented) DeleteLearnedRule(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AnswerLearnedRule Confirm or refuse a suggested rule. Administrator only.
+// (POST /learned-rules/{id}/answer)
+func (_ Unimplemented) AnswerLearnedRule(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33611,6 +33794,130 @@ func (siw *ServerInterfaceWrapper) UpdateLanguageProfile(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateLanguageProfile(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLearnedRules operation middleware
+func (siw *ServerInterfaceWrapper) ListLearnedRules(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLearnedRulesParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLearnedRules(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteLearnedRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLearnedRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteLearnedRule(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AnswerLearnedRule operation middleware
+func (siw *ServerInterfaceWrapper) AnswerLearnedRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AnswerLearnedRule(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -46320,6 +46627,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/provider-definitions/{kind}/{key}/test", wrapper.TestProviderDefinition)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/learned-rules", wrapper.ListLearnedRules)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/learned-rules/{id}", wrapper.DeleteLearnedRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/learned-rules/{id}/answer", wrapper.AnswerLearnedRule)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/alias-lists", wrapper.ListAliasLists)
