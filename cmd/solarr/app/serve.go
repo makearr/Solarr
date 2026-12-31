@@ -1243,6 +1243,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 	// A nil service left as a typed nil would look configured to the server.
 	if p.federation != nil {
 		config.Federation = p.federation
+		config.Cold = coldView{p: p}
 	}
 	return apiserver.New(config)
 }

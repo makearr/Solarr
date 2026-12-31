@@ -254,6 +254,25 @@ func (c *Client) Played(ctx context.Context, userID string, since int64, offset,
 	return plays, len(page.Items) < limit, nil
 }
 
+// Playing implements mediaserver.NowPlayer.
+func (c *Client) Playing(ctx context.Context) ([]string, error) {
+	var sessions []struct {
+		NowPlaying *struct {
+			Path string `json:"Path"`
+		} `json:"NowPlayingItem"`
+	}
+	if err := c.call(ctx, http.MethodGet, mediaserver.Join(c.base, "/Sessions"), nil, &sessions); err != nil {
+		return nil, mediaserver.Refused(err)
+	}
+	var paths []string
+	for _, session := range sessions {
+		if session.NowPlaying != nil && session.NowPlaying.Path != "" {
+			paths = append(paths, session.NowPlaying.Path)
+		}
+	}
+	return paths, nil
+}
+
 // OwnsImage implements mediaserver.ImageFetcher: only the item picture addresses toItem writes.
 func (c *Client) OwnsImage(address string) bool {
 	prefix := mediaserver.Join(c.base, "/Items/")

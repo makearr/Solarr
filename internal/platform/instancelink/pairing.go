@@ -115,6 +115,7 @@ type HeldFile struct {
 	RootFolderID int64
 	RelPath      string
 	Parts        []string
+	AddedAt      int64
 }
 
 // Having is what an instance has of one item and is getting of it.

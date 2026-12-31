@@ -250,6 +250,10 @@ func (p *process) registerFederationJobs(registry *jobs.Registry, executor *jobs
 		return err
 	}
 	executor.Handle(peerSyncJobType, peerSyncJob{p: p})
+	if err := registry.Register(coldDefinition); err != nil {
+		return err
+	}
+	executor.Handle(coldJobType, coldJob{p: p})
 	return nil
 }
 

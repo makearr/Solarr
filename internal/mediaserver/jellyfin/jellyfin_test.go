@@ -216,3 +216,14 @@ func TestEmbyClientCallsUnderEmbyWithItsOwnTokenHeader(t *testing.T) {
 		t.Errorf("requests = %q, want %q", seen, want)
 	}
 }
+
+func TestClient_PlayingListsTheOpenFiles(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[{"NowPlayingItem":{"Path":"/media/a.mkv"}},{}]`))
+	}))
+	defer server.Close()
+	paths, err := jellyfin.New(mediaservertest.Direct(), server.URL, "k1").Playing(t.Context())
+	if err != nil || len(paths) != 1 || paths[0] != "/media/a.mkv" {
+		t.Errorf("playing = %v, %v", paths, err)
+	}
+}

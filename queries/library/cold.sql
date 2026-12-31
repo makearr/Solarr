@@ -1,0 +1,50 @@
+-- name: ListColdWorks :many
+SELECT DISTINCT work_id FROM desired_item WHERE category_id = sqlc.arg(category_id) AND work_id > sqlc.arg(after_id)
+ORDER BY work_id LIMIT sqlc.arg(page);
+
+-- name: ListColdFiles :many
+SELECT d.id AS item_id, d.monitored, f.media_ref, o.id AS media_object_id, o.size_bytes, o.quick_hash, f.added_at, lp.root_folder_id, lp.rel_path
+FROM desired_item d
+JOIN desired_item_file f ON f.desired_item_id = d.id AND f.role = 'primary'
+JOIN media_object o ON o.id = f.media_object_id
+JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+WHERE d.work_id = sqlc.arg(work_id) AND d.category_id = sqlc.arg(category_id)
+ORDER BY d.id, f.media_ref, o.id;
+
+-- name: ListColdParts :many
+SELECT c.desired_item_id, c.media_ref, c.size_bytes, c.added_at, c.was_monitored
+FROM cold_part c JOIN desired_item d ON d.id = c.desired_item_id
+WHERE d.work_id = sqlc.arg(work_id) AND d.category_id = sqlc.arg(category_id)
+ORDER BY c.desired_item_id, c.media_ref;
+
+-- name: ListColdWatch :many
+SELECT part_id, CAST(MAX(played) AS INTEGER) AS played,
+  CAST(MAX(CASE WHEN played = 0 AND position_ms > 0 THEN 1 ELSE 0 END) AS INTEGER) AS started,
+  CAST(COALESCE(MAX(last_played_at), 0) AS INTEGER) AS last_played_at
+FROM playback_state WHERE work_id = ? GROUP BY part_id ORDER BY part_id;
+
+-- name: InsertColdPart :exec
+INSERT INTO cold_part (desired_item_id, media_ref, size_bytes, added_at, was_monitored, left_at) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (desired_item_id, media_ref) DO NOTHING;
+
+-- name: DeleteColdPart :exec
+DELETE FROM cold_part WHERE desired_item_id = ? AND media_ref = ?;
+
+-- name: CountColdParts :one
+SELECT COUNT(*) FROM cold_part WHERE desired_item_id = ?;
+
+-- name: CountColdPin :one
+SELECT COUNT(*) FROM cold_pin WHERE work_id = ?;
+
+-- name: InsertColdPin :exec
+INSERT INTO cold_pin (work_id) VALUES (?) ON CONFLICT (work_id) DO NOTHING;
+
+-- name: DeleteColdPin :exec
+DELETE FROM cold_pin WHERE work_id = ?;
+
+-- name: CountConvertingFile :one
+SELECT COUNT(*) FROM transcode_item WHERE media_object_id = ? AND (state = 'running' OR replace_stage <> '');
+
+-- A part that left is fetched again when it comes back, so what was fetched before is forgotten.
+-- name: ForgetColdFetches :exec
+DELETE FROM peer_fetch WHERE desired_item_id = ?;

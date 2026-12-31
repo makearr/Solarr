@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Cold storage for paired instances: keep only what is being watched, is new or you pin on this one; a file leaves only after the other side's copy is verified, through the recycle bin, with a preview before it is switched on.
 - Paired instances can sync users (name, role, library access, password), switched on on both sides, over HTTPS or a private network only; a higher role waits for an administrator.
 - A paired instance can work for the other one as a worker node: one switch on its row, off by default, approved once under Nodes.
 - Metadata between paired instances is much faster: what the other side has looked up is taken over in pages instead of being asked one title at a time (where its key is an administrator's), pictures it already keeps are taken from it, and a single question waits for it less than a second.

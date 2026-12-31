@@ -187,6 +187,7 @@ func (s *Server) peerLinkView(link settings.PeerLibrary) gen.PeerLink {
 		CategoryId: link.CategoryID, Direction: gen.PeerLinkDirection(link.Direction), Files: gen.PeerLinkFiles(link.Files),
 		SyncRemovals: link.SyncRemovals, Acquire: gen.PeerLinkAcquire(link.Acquire), SyncWatch: link.SyncWatch,
 		SendNew: link.SendNew, AcceptNew: link.AcceptNew, KeepRemovals: link.KeepRemovals,
+		Cold: &link.Cold, ColdNext: &link.ColdNext, ColdNewDays: &link.ColdNewDays, ColdWatchedDays: &link.ColdWatchedDays, ColdLimitGb: &link.ColdLimit,
 	}
 	if counts, found := s.federation.LastSync(instancelink.Pair{PeerID: link.PeerID, CategoryID: link.CategoryID, PeerCategoryID: link.PeerCategoryID}); found {
 		view.LastSync = &gen.PeerSync{At: counts.At, Added: counts.Added, Updated: counts.Updated, Removed: counts.Removed,
@@ -282,6 +283,16 @@ func (s *Server) LinkPeerLibrary(w http.ResponseWriter, r *http.Request, id, lib
 		Direction: settings.PeerDirection(body.Direction), Files: settings.PeerFiles(body.Files), SyncRemovals: body.SyncRemovals,
 		Acquire: settings.PeerAcquire(body.Acquire), SyncWatch: body.SyncWatch,
 		SendNew: body.SendNew, AcceptNew: body.AcceptNew, KeepRemovals: body.KeepRemovals,
+		Cold: derefOr(body.Cold, false), ColdNext: derefOr(body.ColdNext, 5), ColdNewDays: derefOr(body.ColdNewDays, 30),
+		ColdWatchedDays: derefOr(body.ColdWatchedDays, 7), ColdLimit: derefOr(body.ColdLimitGb, 0),
+	}
+	if min(link.ColdNext, link.ColdNewDays, link.ColdWatchedDays, link.ColdLimit) < 0 {
+		s.badRequest(w, "the hot-set rules are 0 or more")
+		return
+	}
+	if link.Cold && (!link.Direction.Pulls() || link.Files == settings.PeerFilesNone) {
+		s.badRequest(w, "cold storage needs a link that takes files from the other side")
+		return
 	}
 	detection, err := federation.Detected(r.Context(), id, false)
 	if err != nil {
@@ -515,7 +526,7 @@ func (s *Server) LookupFederationHave(w http.ResponseWriter, r *http.Request) {
 		for _, file := range one.Files {
 			parts := append([]string{}, file.Parts...)
 			view.Files = append(view.Files, gen.FederationHeldFile{MediaObjectId: file.MediaObjectID, Size: file.Size, QuickHash: file.QuickHash, Parts: parts,
-				RootFolderId: file.RootFolderID, RelPath: file.RelPath})
+				RootFolderId: file.RootFolderID, RelPath: file.RelPath, AddedAt: file.AddedAt})
 		}
 		answer.Items[at] = view
 	}

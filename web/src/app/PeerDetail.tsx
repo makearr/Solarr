@@ -8,6 +8,7 @@ import { useCategories } from "@/lib/resources";
 import { Button } from "@/ui/Button";
 import { HelpTip } from "@/ui/HelpTip";
 import { inputStyle } from "@/ui/form";
+import { ColdStorage } from "./ColdStorage";
 import { PeerCompare } from "./PeerCompare";
 import { PeerMigrate } from "./PeerMigrate";
 import { PeerSkipped } from "./PeerSkipped";
@@ -110,6 +111,9 @@ function LibraryRow({ peerId, library, onChanged }: { peerId: number; library: R
         <div key={link.category_id} className="flex flex-col gap-1">
           <LinkRow name={nameOf(link.category_id)} link={link} busy={save.isPending || unlink.isPending}
             onChange={(next) => save.mutate(next)} onUnlink={() => unlink.mutate(link.category_id)} />
+          {(link.direction === "pull" || link.direction === "both") && link.files !== "none" && (
+            <ColdStorage peerId={peerId} libraryId={library.id} link={link} busy={save.isPending} onChange={(next) => save.mutate(next)} />
+          )}
           {(link.direction === "pull" || link.direction === "both") && (
             <>
               <PeerCompare peerId={peerId} categoryId={link.category_id} />

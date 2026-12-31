@@ -1107,6 +1107,22 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /federation/files/{id}/digest:
+    get:
+      operationId: getFederationFileDigest
+      tags: [federation]
+      summary: Reads a file in full and says its size and SHA-256, so the other side knows the copy here is whole right now.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationDigest" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /federation/accounts:
     get:
       operationId: listFederationAccounts
@@ -1231,6 +1247,28 @@ paths:
         - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
       responses:
         "202": { description: Queued. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /peers/{id}/libraries/{library_id}/cold:
+    get:
+      operationId: previewColdStorage
+      tags: [peers]
+      summary: What would leave and come back with these hot-set rules, without changing anything. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: library_id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: category_id, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: cold_next, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: cold_new_days, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: cold_watched_days, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: cold_limit_gb, in: query, schema: { type: integer, minimum: 0 } }
+      responses:
+        "200":
+          description: The preview.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ColdPreview" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
@@ -7076,6 +7114,36 @@ paths:
               schema: { $ref: "#/components/schemas/WorkPartPage" }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /works/{id}/pin:
+    get:
+      operationId: getWorkPin
+      tags: [works]
+      summary: Whether cold storage keeps this work here. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The pin.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkPin" }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setWorkPin
+      tags: [works]
+      summary: Keeps a work here whatever the hot-set rules say, or lets them decide. Administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkPinChange" }
+      responses:
+        "204": { description: Done. }
+        "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
   /works/{id}/monitor:
@@ -16785,7 +16853,7 @@ components:
           items: { $ref: "#/components/schemas/FederationItem" }
     FederationHeldFile:
       type: object
-      required: [media_object_id, size, quick_hash, parts, root_folder_id, rel_path]
+      required: [media_object_id, size, quick_hash, parts, root_folder_id, rel_path, added_at]
       properties:
         media_object_id: { type: integer, format: int64 }
         size: { type: integer, format: int64 }
@@ -16793,6 +16861,7 @@ components:
         parts: { type: array, items: { type: string } }
         root_folder_id: { type: integer, format: int64 }
         rel_path: { type: string, description: "Below that root folder, for a shared folder." }
+        added_at: { type: integer, format: int64, description: When the holder added the file. }
     FederationHaveItem:
       type: object
       required: [files, getting_whole, getting_parts]
@@ -17088,6 +17157,11 @@ components:
         send_new: { type: boolean, description: Ask the other side to fetch new files of this library at once. }
         accept_new: { type: boolean, description: Fetch at once what the other side asks to be fetched. }
         keep_removals: { type: boolean, description: Removals made here do not reach the other side. }
+        cold: { type: boolean, description: Cold storage; keeps only the hot set here and leaves everything to the other side. }
+        cold_next: { type: integer, minimum: 0, description: Unwatched episodes kept after the last watched one. }
+        cold_new_days: { type: integer, minimum: 0, description: Days a new file is kept. }
+        cold_watched_days: { type: integer, minimum: 0, description: Days a watched file is kept. }
+        cold_limit_gb: { type: integer, minimum: 0, description: Size of the hot set; 0 is no limit. }
         last_sync: { $ref: "#/components/schemas/PeerSync" }
 
     PeerMigration:
@@ -17246,6 +17320,52 @@ components:
       properties:
         library_id: { type: integer, format: int64 }
         permission: { type: string }
+
+    FederationDigest:
+      type: object
+      required: [size, sha256]
+      properties:
+        size: { type: integer, format: int64 }
+        sha256: { type: string }
+
+    ColdPreview:
+      type: object
+      required: [leave, arrive]
+      properties:
+        leave: { $ref: "#/components/schemas/ColdPreviewSet" }
+        arrive: { $ref: "#/components/schemas/ColdPreviewSet" }
+
+    ColdPreviewSet:
+      type: object
+      required: [files, bytes, titles]
+      properties:
+        files: { type: integer }
+        bytes: { type: integer, format: int64 }
+        titles:
+          type: array
+          description: The first of them.
+          items: { $ref: "#/components/schemas/ColdPreviewTitle" }
+
+    ColdPreviewTitle:
+      type: object
+      required: [title, ref, size]
+      properties:
+        title: { type: string }
+        ref: { type: string }
+        size: { type: integer, format: int64 }
+
+    WorkPin:
+      type: object
+      required: [pinned, cold_storage]
+      properties:
+        pinned: { type: boolean }
+        cold_storage: { type: boolean, description: Whether any linked library here has cold storage on. }
+
+    WorkPinChange:
+      type: object
+      required: [pinned]
+      properties:
+        pinned: { type: boolean }
 
     PeerUserChange:
       type: object

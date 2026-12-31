@@ -40,6 +40,7 @@ type PeerFile struct {
 	RootFolderID int64
 	RelPath      string
 	Parts        []string
+	AddedAt      int64
 }
 
 // Held is what these libraries have of an item asked about by provider ids.
@@ -109,7 +110,7 @@ func (p Peers) Held(ctx context.Context, item PeerItem, categoryIDs []int64) (He
 					index = len(held.Files)
 					at[row.ID] = index
 					held.Files = append(held.Files, PeerFile{MediaObjectID: row.ID, FileKey: FileKey{SizeBytes: row.SizeBytes, QuickHash: row.QuickHash},
-						RootFolderID: row.RootFolderID, RelPath: row.RelPath})
+						RootFolderID: row.RootFolderID, RelPath: row.RelPath, AddedAt: row.AddedAt})
 				}
 				if row.MediaRef != "" && !slices.Contains(held.Files[index].Parts, row.MediaRef) {
 					held.Files[index].Parts = append(held.Files[index].Parts, row.MediaRef)

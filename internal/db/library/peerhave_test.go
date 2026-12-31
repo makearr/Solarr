@@ -31,7 +31,7 @@ func TestPeersHeldAndWaiting(t *testing.T) {
 	}
 	// The movie with the same id is another thing; a file with no path on disk is not held.
 	held, err := peers.Held(t.Context(), item, []int64{7})
-	wantHeld := library.Held{ItemIDs: []int64{1}, Files: []library.PeerFile{{MediaObjectID: 5, FileKey: library.FileKey{SizeBytes: 10, QuickHash: "aa"}, RootFolderID: 1, RelPath: "a.mkv", Parts: []string{"s01e01", "s01e02"}}}}
+	wantHeld := library.Held{ItemIDs: []int64{1}, Files: []library.PeerFile{{MediaObjectID: 5, FileKey: library.FileKey{SizeBytes: 10, QuickHash: "aa"}, RootFolderID: 1, RelPath: "a.mkv", Parts: []string{"s01e01", "s01e02"}, AddedAt: 1}}}
 	if err != nil || !reflect.DeepEqual(held, wantHeld) {
 		t.Fatalf("held %+v, %v", held, err)
 	}

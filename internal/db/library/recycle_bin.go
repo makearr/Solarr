@@ -37,6 +37,8 @@ const (
 	ReasonTranscodeReverted Reason = "transcode_reverted"
 	// ReasonUnclaimed is a file in one of Solarr's download categories that no client claimed.
 	ReasonUnclaimed Reason = "unclaimed"
+	// ReasonColdStorage is a file the paired instance keeps, moved off this one.
+	ReasonColdStorage Reason = "cold_storage"
 )
 
 // ErrAlreadyRestored reports that a recycle bin entry was already restored

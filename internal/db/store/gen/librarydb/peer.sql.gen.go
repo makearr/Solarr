@@ -938,7 +938,7 @@ func (q *Queries) ListPeerFetches(ctx context.Context, desiredItemID int64) ([]P
 }
 
 const listPeerItemFiles = `-- name: ListPeerItemFiles :many
-SELECT o.id, o.size_bytes, o.quick_hash, f.media_ref, lp.root_folder_id, lp.rel_path
+SELECT o.id, o.size_bytes, o.quick_hash, f.media_ref, lp.root_folder_id, lp.rel_path, f.added_at
 FROM desired_item_file f
 JOIN media_object o ON o.id = f.media_object_id
 JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
@@ -953,6 +953,7 @@ type ListPeerItemFilesRow struct {
 	MediaRef     string
 	RootFolderID int64
 	RelPath      string
+	AddedAt      int64
 }
 
 func (q *Queries) ListPeerItemFiles(ctx context.Context, desiredItemID int64) ([]ListPeerItemFilesRow, error) {
@@ -971,6 +972,7 @@ func (q *Queries) ListPeerItemFiles(ctx context.Context, desiredItemID int64) ([
 			&i.MediaRef,
 			&i.RootFolderID,
 			&i.RelPath,
+			&i.AddedAt,
 		); err != nil {
 			return nil, err
 		}

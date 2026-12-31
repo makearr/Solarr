@@ -1,0 +1,448 @@
+package app
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"path"
+	"slices"
+
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
+	"github.com/makearr/Solarr/internal/acquiring/dispatch"
+	"github.com/makearr/Solarr/internal/api/apiserver"
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/mediaserver"
+	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/instancelink"
+	"github.com/makearr/Solarr/internal/service/coldstorage"
+	"github.com/makearr/Solarr/internal/service/federation"
+)
+
+const coldJobType = jobs.Type("federation.cold")
+
+var coldDefinition = jobs.Definition{Type: coldJobType, Name: "Cold storage", Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 1}
+
+const coldScheduleCron = "43 * * * *"
+
+// coldPerRun bounds the files read, removed or asked for in one pass, since each is read in full on both sides.
+const coldPerRun = 20
+
+const coldWorkPage = 200
+
+// coldLinks are the linked libraries of which only the hot set is kept here.
+func coldLinks(snapshot *settings.Snapshot) []settings.PeerLibrary {
+	return slices.DeleteFunc(slices.Clone(snapshot.PeerLibraries()), func(link settings.PeerLibrary) bool {
+		peer, found := snapshot.Peer(link.PeerID)
+		return !found || peer.State != settings.PeerActive || !link.Cold || !link.Direction.Pulls() || link.Files == settings.PeerFilesNone
+	})
+}
+
+// enqueueCold asks for one pass, only where cold storage is on.
+func (p *process) enqueueCold(ctx context.Context) (jobs.EnqueueResult, error) {
+	if len(coldLinks(p.cache.Snapshot())) == 0 {
+		return jobs.EnqueueResult{}, nil
+	}
+	return p.queue.Enqueue(ctx, jobs.Request{Type: coldJobType, ActionKey: "federation:cold", Priority: jobs.PriorityNormal, Repeat: true})
+}
+
+type coldJob struct{ p *process }
+
+// Run implements jobs.Handler.
+func (j coldJob) Run(ctx context.Context, _ jobs.Job) error {
+	var failed []error
+	for _, link := range coldLinks(j.p.cache.Snapshot()) {
+		if err := j.p.coldPass(ctx, link); err != nil {
+			failed = append(failed, err)
+		}
+	}
+	return errors.Join(failed...)
+}
+
+// coldUnits judges every work of one library against the rules of a link, the size limit over all of them.
+func (p *process) coldUnits(ctx context.Context, link settings.PeerLibrary) ([]coldstorage.ColdUnit, error) {
+	store := library.NewCold(p.library)
+	now := clock.NewSystem().Now()
+	var units []coldstorage.ColdUnit
+	for after := int64(0); ; {
+		works, err := store.Works(ctx, link.CategoryID, after, coldWorkPage)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range works {
+			after = id
+			work, err := store.Work(ctx, link.CategoryID, id)
+			if err != nil {
+				return nil, err
+			}
+			units = append(units, coldstorage.JudgeCold(id, work, link, now)...)
+		}
+		if len(works) < coldWorkPage {
+			break
+		}
+	}
+	coldstorage.LimitCold(units, link.ColdLimit)
+	return units, nil
+}
+
+func (p *process) coldPass(ctx context.Context, link settings.PeerLibrary) error {
+	units, err := p.coldUnits(ctx, link)
+	if err != nil {
+		return err
+	}
+	var failed []error
+	arrivals := 0
+	for _, unit := range units {
+		switch {
+		case !unit.Cold:
+		case unit.Hot && len(unit.Files) > 0:
+			// It is back: monitored as it was, and no longer away.
+			if err := p.coldMonitor(ctx, unit, unit.WasMonitored); err != nil {
+				return err
+			}
+			if err := library.NewCold(p.library).Back(ctx, unit.ItemID, unit.Ref); err != nil {
+				return err
+			}
+		case unit.Hot && arrivals < coldPerRun:
+			arrivals++
+			hunt := peerHunt{p: p}
+			if err := hunt.arrive(ctx, unit.ItemID, link.PeerID); err != nil {
+				failed = append(failed, err)
+			}
+		case !unit.Hot && unit.Monitored:
+			// Switched on again by a sync or a sweep: it is still away.
+			if err := p.coldMonitor(ctx, unit, false); err != nil {
+				return err
+			}
+		}
+	}
+	removed := 0
+	for _, file := range coldstorage.ColdLeaving(units) {
+		if removed == coldPerRun {
+			break
+		}
+		kept, err := p.coldLeave(ctx, link, units, file)
+		if err != nil {
+			failed = append(failed, fmt.Errorf("cold storage: file %d: %w", file.MediaObjectID, err))
+		}
+		if kept != "" {
+			p.logger.Debug("cold storage keeps a file", slog.Int64("media_object_id", file.MediaObjectID), slog.String("reason", string(kept)))
+			continue
+		}
+		removed++
+	}
+	return errors.Join(failed...)
+}
+
+// coldMonitor switches what a unit stands for: its part, or the whole item where it has none.
+func (p *process) coldMonitor(ctx context.Context, unit coldstorage.ColdUnit, monitored bool) error {
+	desired := library.NewDesired(p.library)
+	if unit.PartID != 0 && unit.Ref != "" {
+		return desired.SetPartsMonitored(ctx, unit.WorkID, []int64{unit.PartID}, monitored)
+	}
+	return desired.SetItemMonitored(ctx, unit.ItemID, monitored)
+}
+
+func (p *process) coldLeave(ctx context.Context, link settings.PeerLibrary, units []coldstorage.ColdUnit, file library.ColdFile) (coldstorage.ColdBusy, error) {
+	root, found := p.cache.Snapshot().RootFolder(file.RootFolderID)
+	if !found {
+		return coldstorage.KeptNoCopy, nil
+	}
+	name := path.Join(root.Path, file.RelPath)
+	var holding []coldstorage.ColdUnit
+	for _, unit := range units {
+		if slices.ContainsFunc(unit.Files, func(one library.ColdFile) bool { return one.MediaObjectID == file.MediaObjectID }) {
+			holding = append(holding, unit)
+		}
+	}
+	store := library.NewCold(p.library)
+	steps := coldstorage.Steps{
+		Use: func(ctx context.Context) (coldstorage.ColdUse, error) { return p.coldUse(ctx, file, name, holding) },
+		Copy: func(ctx context.Context) (coldstorage.PeerCopy, bool, error) {
+			item, found, err := library.NewPeers(p.library).PeerItem(ctx, file.ItemID)
+			if err != nil || !found {
+				return coldstorage.PeerCopy{}, false, err
+			}
+			for _, answer := range p.federation.AskHave(ctx, instancelink.Item{MediaType: item.MediaType, ExternalIDs: item.ExternalIDs, MediaRef: item.MediaRef}) {
+				if answer.PeerID != link.PeerID {
+					continue
+				}
+				for _, held := range answer.Files {
+					if held.Size == file.Size && held.QuickHash == file.QuickHash {
+						return coldstorage.PeerCopy{Root: held.RootFolderID, MediaObject: held.MediaObjectID, Size: held.Size, QuickHash: held.QuickHash}, true, nil
+					}
+				}
+			}
+			return coldstorage.PeerCopy{}, false, nil
+		},
+		State: func(ctx context.Context, peerRoot int64) (settings.PeerPathState, error) {
+			paths, err := p.cache.PeerPaths(ctx, link.PeerID)
+			if err != nil {
+				return "", err
+			}
+			for _, one := range paths {
+				if one.PeerRootID == peerRoot {
+					return one.State, nil
+				}
+			}
+			return settings.PeerPathUnknown, nil
+		},
+		Ours: func(context.Context) (coldstorage.Digest, error) {
+			opened, err := p.fsys.Open(name)
+			if err != nil {
+				return coldstorage.Digest{}, err
+			}
+			defer func() { _ = opened.Close() }()
+			sum := sha256.New()
+			size, err := io.Copy(sum, opened)
+			return coldstorage.Digest{Size: size, Sum: hex.EncodeToString(sum.Sum(nil))}, err
+		},
+		Theirs: func(ctx context.Context, mediaObject int64) (coldstorage.Digest, error) {
+			size, sum, err := p.federation.Digest(ctx, link.PeerID, mediaObject)
+			return coldstorage.Digest{Size: size, Sum: sum}, err
+		},
+		Record: func(ctx context.Context) error {
+			now := clock.NewSystem().Now().Unix()
+			for _, unit := range holding {
+				// Unmonitored first, so nothing searches for it in between.
+				if err := p.coldMonitor(ctx, unit, false); err != nil {
+					return err
+				}
+				if err := store.Leave(ctx, []library.ColdPart{{ItemID: unit.ItemID, Ref: unit.Ref, Size: unit.Size, AddedAt: unit.AddedAt, WasMonitored: unit.Monitored}}, now); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+		Recycle: func(ctx context.Context) error {
+			recycling := settingsview.RecyclingFor(settingsview.Categories{Cache: p.cache}, []int64{link.CategoryID})
+			return p.fileRemover().RecycleFor(ctx, file.MediaObjectID, recycling, library.ReasonColdStorage, 0)
+		},
+		Undo: func(ctx context.Context) error {
+			for _, unit := range holding {
+				if err := p.coldMonitor(ctx, unit, unit.Monitored); err != nil {
+					return err
+				}
+				if err := store.Back(ctx, unit.ItemID, unit.Ref); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+	}
+	return coldstorage.Leave(ctx, file, steps, clock.NewSystem().Now)
+}
+
+// coldUse reads what is using a file: a conversion, a media server's viewer, a second name of its bytes.
+func (p *process) coldUse(ctx context.Context, file library.ColdFile, name string, holding []coldstorage.ColdUnit) (coldstorage.ColdUse, error) {
+	var use coldstorage.ColdUse
+	converting, err := library.NewCold(p.library).Converting(ctx, file.MediaObjectID)
+	if err != nil {
+		return use, err
+	}
+	info, err := p.fsys.Stat(name)
+	if err != nil {
+		return use, err
+	}
+	use.Converting, use.Names = converting, info.Nlink
+	for _, unit := range holding {
+		use.LastPlayed = max(use.LastPlayed, unit.LastPlayed)
+	}
+	use.Playing, err = p.playingNow(ctx, path.Base(name))
+	return use, err
+}
+
+// playingNow asks every connected media server that can say; one that cannot be asked stops the removal.
+func (p *process) playingNow(ctx context.Context, fileName string) (bool, error) {
+	servers, err := p.cache.MediaServers(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, server := range servers {
+		if !server.Enabled {
+			continue
+		}
+		credential, err := p.cache.DecryptedMediaServerCredential(ctx, server.ID)
+		if err != nil {
+			return false, err
+		}
+		client, err := p.mediaServerClients(server.Kind, server.BaseURL, server.Username, credential)
+		if err != nil {
+			return false, err
+		}
+		player, ok := client.(mediaserver.NowPlayer)
+		if !ok {
+			continue
+		}
+		paths, err := player.Playing(ctx)
+		if err != nil {
+			return false, fmt.Errorf("media server %s: %w", server.Name, err)
+		}
+		// By name: the server knows the file under its own folders.
+		if slices.ContainsFunc(paths, func(one string) bool { return path.Base(one) == fileName }) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// arrive fetches a part that belongs here again, from the peer that holds it.
+func (h peerHunt) arrive(ctx context.Context, itemID, peerID int64) error {
+	item, found, err := library.NewPeers(h.p.library).PeerItem(ctx, itemID)
+	if err != nil || !found {
+		return err
+	}
+	answers := h.p.federation.AskHave(ctx, instancelink.Item{MediaType: item.MediaType, ExternalIDs: item.ExternalIDs, MediaRef: item.MediaRef})
+	_, _, err = h.fetch(ctx, itemID, slices.DeleteFunc(answers, func(one federation.PeerHaving) bool { return one.PeerID != peerID }))
+	return err
+}
+
+// stored says whether an item is left with a paired instance, so nothing fetches or searches for it on its own: it is
+// recorded as such, or the peer of a cold-storage pair holds files of it that are not in the hot set here.
+func (h peerHunt) stored(ctx context.Context, itemID int64, origin dispatch.GrabOrigin, answers []federation.PeerHaving) (bool, []federation.PeerHaving, error) {
+	cold := library.NewCold(h.p.library)
+	recorded, err := cold.Is(ctx, itemID)
+	if err != nil {
+		return false, nil, err
+	}
+	if origin == dispatch.GrabUser {
+		return false, answers, nil
+	}
+	if recorded {
+		return true, nil, nil
+	}
+	item, err := library.NewDesired(h.p.library).Get(ctx, itemID)
+	if err != nil {
+		return false, nil, err
+	}
+	links := coldLinks(h.p.cache.Snapshot())
+	at := slices.IndexFunc(links, func(link settings.PeerLibrary) bool { return link.CategoryID == item.CategoryID })
+	if at < 0 {
+		return false, answers, nil
+	}
+	link := links[at]
+	pinned, err := cold.Pinned(ctx, item.WorkID)
+	if err != nil {
+		return false, nil, err
+	}
+	own, err := library.NewPeers(h.p.library).ItemFiles(ctx, itemID)
+	if err != nil {
+		return false, nil, err
+	}
+	now := clock.NewSystem().Now()
+	var away []library.ColdPart
+	kept := slices.Clone(answers)
+	for index, answer := range kept {
+		if answer.PeerID != link.PeerID {
+			continue
+		}
+		var arriving []instancelink.HeldFile
+		for _, file := range answer.Files {
+			if len(own) > 0 || coldstorage.ArrivesHot(pinned, file.AddedAt, link, now) {
+				arriving = append(arriving, file)
+				continue
+			}
+			refs := file.Parts
+			if len(refs) == 0 {
+				refs = []string{""}
+			}
+			for _, ref := range refs {
+				away = append(away, library.ColdPart{ItemID: itemID, Ref: ref, Size: file.Size, AddedAt: file.AddedAt, WasMonitored: item.Monitored != 0})
+			}
+		}
+		kept[index].Files = arriving
+	}
+	if len(away) == 0 {
+		return false, kept, nil
+	}
+	if err := h.p.coldAway(ctx, item.WorkID, away, now.Unix()); err != nil {
+		return false, nil, err
+	}
+	return !slices.ContainsFunc(kept, func(one federation.PeerHaving) bool { return one.PeerID == link.PeerID && len(one.Files) > 0 }), kept, nil
+}
+
+// coldAway records parts that never arrived, unmonitored so they are not reported missing.
+func (p *process) coldAway(ctx context.Context, workID int64, away []library.ColdPart, now int64) error {
+	work, err := library.NewCold(p.library).Work(ctx, 0, workID)
+	if err != nil {
+		return err
+	}
+	for at, part := range away {
+		unit := coldstorage.ColdUnit{WorkID: workID, ItemID: part.ItemID, Ref: part.Ref}
+		if piece := slices.IndexFunc(work.Pieces, func(one library.ColdPiece) bool { return one.Ref == part.Ref }); piece >= 0 {
+			unit.PartID, away[at].WasMonitored = work.Pieces[piece].ID, work.Pieces[piece].Monitored
+		}
+		if err := p.coldMonitor(ctx, unit, false); err != nil {
+			return err
+		}
+	}
+	return library.NewCold(p.library).Leave(ctx, away, now)
+}
+
+// coldView is cold storage as the web interface asks about it.
+type coldView struct{ p *process }
+
+const coldPreviewTitles = 200
+
+// Preview implements apiserver.ColdStorage.
+func (v coldView) Preview(ctx context.Context, link settings.PeerLibrary) (leave, arrive apiserver.ColdSet, err error) {
+	units, err := v.p.coldUnits(ctx, link)
+	if err != nil {
+		return leave, arrive, err
+	}
+	titles := map[int64]string{}
+	add := func(set *apiserver.ColdSet, unit coldstorage.ColdUnit, size int64) error {
+		set.Files++
+		set.Bytes += size
+		if len(set.Titles) == coldPreviewTitles {
+			return nil
+		}
+		if _, known := titles[unit.WorkID]; !known {
+			head, err := library.NewWorks(v.p.library).Headline(ctx, unit.WorkID)
+			if err != nil {
+				return err
+			}
+			titles[unit.WorkID] = head.Work.CanonicalTitle
+		}
+		set.Titles = append(set.Titles, apiserver.ColdTitle{Title: titles[unit.WorkID], Ref: unit.Ref, Size: size})
+		return nil
+	}
+	for _, file := range coldstorage.ColdLeaving(units) {
+		at := slices.IndexFunc(units, func(unit coldstorage.ColdUnit) bool {
+			return slices.ContainsFunc(unit.Files, func(one library.ColdFile) bool { return one.MediaObjectID == file.MediaObjectID })
+		})
+		if err := add(&leave, units[at], file.Size); err != nil {
+			return leave, arrive, err
+		}
+	}
+	for _, unit := range units {
+		if unit.Cold && unit.Hot && len(unit.Files) == 0 {
+			if err := add(&arrive, unit, unit.Size); err != nil {
+				return leave, arrive, err
+			}
+		}
+	}
+	return leave, arrive, nil
+}
+
+// Pinned implements apiserver.ColdStorage.
+func (v coldView) Pinned(ctx context.Context, workID int64) (bool, error) {
+	return library.NewCold(v.p.library).Pinned(ctx, workID)
+}
+
+// SetPinned implements apiserver.ColdStorage; a pinned work's parts are brought back by the next pass.
+func (v coldView) SetPinned(ctx context.Context, workID int64, pinned bool) error {
+	if _, err := library.NewWorks(v.p.library).Headline(ctx, workID); err != nil {
+		return err
+	}
+	if err := library.NewCold(v.p.library).SetPinned(ctx, workID, pinned); err != nil {
+		return err
+	}
+	_, err := v.p.enqueueCold(ctx)
+	return err
+}

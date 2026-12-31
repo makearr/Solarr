@@ -29,6 +29,7 @@ import { grabNote } from "./grabNote";
 import { IdentifyUnverifiedWork } from "./IdentifyUnverifiedWork";
 import { LibraryMoveDialog } from "./LibraryMoveDialog";
 import { NumberingDialog, useNumberingChoices } from "./NumberingDialog";
+import { PinButton } from "./PinButton";
 import { ReleaseFiltersDialog } from "./ReleaseFiltersDialog";
 import { RetagDialog } from "./RetagDialog";
 import { TakeBackMatch } from "./TakeBackMatch";
@@ -115,6 +116,7 @@ export function useWorkActions({ work, info, words, categoryId, interactive, onR
   const heartAction = (
     <>
       <HeartButton subject="work" id={work.id} name={work.title} className="self-center" />
+      <PinButton workId={work.id} />
     </>
   );
   const monitorAction = (

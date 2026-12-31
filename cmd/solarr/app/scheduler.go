@@ -262,6 +262,11 @@ func (p *process) buildTaskRegistry() *jobs.TaskRegistry {
 		Enqueue: p.enqueuePeerSync,
 	})
 	registry.MustRegister(jobs.Task{
+		Key: "cold_storage", Name: "Cold storage", DefaultCadence: coldScheduleCron,
+		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMaintenance, Startup: jobs.StartupOff,
+		Enqueue: p.enqueueCold,
+	})
+	registry.MustRegister(jobs.Task{
 		Key: "provider_order", Name: "Apply metadata provider order", DefaultCadence: providerOrderScheduleCron,
 		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMaintenance, Startup: jobs.StartupOn,
 		Enqueue: p.enqueueProviderOrder,

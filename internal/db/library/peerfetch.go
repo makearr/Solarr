@@ -44,7 +44,7 @@ func (p Peers) ItemFiles(ctx context.Context, itemID int64) ([]PeerFile, error) 
 			index = len(files)
 			at[row.ID] = index
 			files = append(files, PeerFile{MediaObjectID: row.ID, FileKey: FileKey{SizeBytes: row.SizeBytes, QuickHash: row.QuickHash},
-				RootFolderID: row.RootFolderID, RelPath: row.RelPath})
+				RootFolderID: row.RootFolderID, RelPath: row.RelPath, AddedAt: row.AddedAt})
 		}
 		if row.MediaRef != "" {
 			files[index].Parts = append(files[index].Parts, row.MediaRef)

@@ -211,3 +211,22 @@ dot, `.local`, `.lan`, `.internal`, `.home.arpa`). API keys never travel.
   deleted, and one deleted here is not created again.
 
 Changes arrive with the next pass over the paired instances (hourly, or *Sync now*).
+
+## Cold storage
+
+One instance holds everything (the archive), the other only a hot set. It is switched on per linked library on the hot
+side, under the link; the link has to pull and take files. Look at the preview first: it lists what would leave.
+
+Hot is: what is being watched, the next episodes after the last watched one (5), unwatched files added in the last 30
+days, and titles with **Keep here** on their page. A watched file leaves 7 days after the last play. With a size limit
+the oldest files go first; started and kept ones stay.
+
+A file is removed only when all of this holds at that moment: the archive has another file with the same size and
+fingerprint in a folder this instance does **not** see, both copies read in full give the same SHA-256, no conversion
+runs on it, no Jellyfin or Emby session plays it, it was not played in the last six hours, and it has no second hard
+link (a seeding download). It goes to the recycle bin. A media server that cannot be asked stops the removal. Other
+kinds of media server are not asked about what is playing. A pass runs hourly and moves at most 20 files.
+
+What has left is not monitored here, so it is not reported missing, searched or fetched, and leaving is never a removal
+the archive follows. A rule or **Keep here** brings it back from the archive and monitors it as before. Switching cold
+storage off leaves what has left where it is.

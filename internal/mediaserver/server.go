@@ -118,6 +118,12 @@ type PlaybackReader interface {
 	Played(ctx context.Context, userID string, since int64, offset, limit int) (items []Play, done bool, err error)
 }
 
+// NowPlayer is implemented by the kinds that tell which files are being played right now.
+type NowPlayer interface {
+	// Playing answers the server's paths of the files that are open for somebody.
+	Playing(ctx context.Context) ([]string, error)
+}
+
 // Credit is a person on an item and what they did there.
 type Credit struct {
 	Name string

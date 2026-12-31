@@ -186,7 +186,7 @@ func (c *Client) Have(ctx context.Context, items []Item) ([]Having, error) {
 		have := Having{GettingWhole: one.GettingWhole, GettingParts: one.GettingParts}
 		for _, file := range one.Files {
 			have.Files = append(have.Files, HeldFile{MediaObjectID: file.MediaObjectId, FileKey: FileKey{Size: file.Size, QuickHash: file.QuickHash},
-				RootFolderID: file.RootFolderId, RelPath: file.RelPath, Parts: file.Parts})
+				RootFolderID: file.RootFolderId, RelPath: file.RelPath, Parts: file.Parts, AddedAt: file.AddedAt})
 		}
 		having[at] = have
 	}
@@ -321,6 +321,18 @@ func (c *Client) Accounts(ctx context.Context) ([]Account, error) {
 		accounts[at] = Account{ID: one.Id, Name: one.Name}
 	}
 	return accounts, nil
+}
+
+// Digest asks it to read one of its files in full and say what it is.
+func (c *Client) Digest(ctx context.Context, mediaObjectID int64) (size int64, sum string, err error) {
+	answer, err := c.api.GetFederationFileDigestWithResponse(ctx, mediaObjectID)
+	if err != nil {
+		return 0, "", fmt.Errorf("instancelink: digest: %w", classify(err))
+	}
+	if answer.JSON200 == nil {
+		return 0, "", fmt.Errorf("instancelink: digest: %w: status %d", ErrAnswer, answer.StatusCode())
+	}
+	return answer.JSON200.Size, answer.JSON200.Sha256, nil
 }
 
 // ErrNotShared is a peer that does not have user sync on for this pairing.

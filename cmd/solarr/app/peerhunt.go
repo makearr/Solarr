@@ -25,7 +25,7 @@ func (c federationCatalog) Having(ctx context.Context, item instancelink.Item, c
 	for _, file := range held.Files {
 		having.Files = append(having.Files, instancelink.HeldFile{MediaObjectID: file.MediaObjectID,
 			FileKey:      instancelink.FileKey{Size: file.SizeBytes, QuickHash: file.QuickHash},
-			RootFolderID: file.RootFolderID, RelPath: file.RelPath, Parts: file.Parts})
+			RootFolderID: file.RootFolderID, RelPath: file.RelPath, Parts: file.Parts, AddedAt: file.AddedAt})
 	}
 	for _, id := range held.ItemIDs {
 		parts, whole, err := c.acquisitions.InFlightParts(ctx, id)
@@ -52,6 +52,10 @@ func (h peerHunt) Ask(ctx context.Context, itemID int64, origin dispatch.GrabOri
 		return false, nil
 	}
 	store := library.NewPeers(h.p.library)
+	// What cold storage left with a peer is not searched for, whether or not the peer answers now.
+	if away, _, err := h.stored(ctx, itemID, origin, nil); err != nil || away {
+		return away, err
+	}
 	if h.p.federation.Fetchable() {
 		item, found, err := store.PeerItem(ctx, itemID)
 		if err != nil {
@@ -59,6 +63,10 @@ func (h peerHunt) Ask(ctx context.Context, itemID int64, origin dispatch.GrabOri
 		}
 		if found {
 			answers := h.p.federation.AskHave(ctx, instancelink.Item{MediaType: item.MediaType, ExternalIDs: item.ExternalIDs, MediaRef: item.MediaRef})
+			away, answers, err := h.stored(ctx, itemID, origin, answers)
+			if err != nil || away {
+				return away, err
+			}
 			if peer, getting := federation.Getting(answers); getting {
 				return true, store.Wait(ctx, itemID, peer, library.PeerAcquiring, clock.NewSystem().Now().Unix())
 			}

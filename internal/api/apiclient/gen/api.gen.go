@@ -306,6 +306,12 @@ type FederationChanges struct {
 	Works []FederationChange `json:"works"`
 }
 
+// FederationDigest defines model for FederationDigest.
+type FederationDigest struct {
+	Sha256 string `json:"sha256"`
+	Size   int64  `json:"size"`
+}
+
 // FederationDownloadClient defines model for FederationDownloadClient.
 type FederationDownloadClient struct {
 	BaseUrl      string  `json:"base_url"`
@@ -407,6 +413,8 @@ type FederationHaveRequest struct {
 
 // FederationHeldFile defines model for FederationHeldFile.
 type FederationHeldFile struct {
+	// AddedAt When the holder added the file.
+	AddedAt       int64    `json:"added_at"`
 	MediaObjectId int64    `json:"media_object_id"`
 	Parts         []string `json:"parts"`
 	QuickHash     string   `json:"quick_hash"`
@@ -1090,6 +1098,11 @@ type ClientInterface interface {
 	// Corresponds with GET /federation/files/{id} (the `GetFederationFile` operationId).
 	GetFederationFile(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetFederationFileDigest Reads a file in full and says its size and SHA-256, so the other side knows the copy here is whole right now.
+	//
+	// Corresponds with GET /federation/files/{id}/digest (the `GetFederationFileDigest` operationId).
+	GetFederationFileDigest(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// LookupFederationHaveWithBody What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
 	//
 	// Takes any type of body and a specified content type.
@@ -1430,6 +1443,21 @@ func (c *Client) LookupFederationFacts(ctx context.Context, body LookupFederatio
 // Corresponds with GET /federation/files/{id} (the `GetFederationFile` operationId).
 func (c *Client) GetFederationFile(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetFederationFileRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetFederationFileDigest Reads a file in full and says its size and SHA-256, so the other side knows the copy here is whole right now.
+//
+// Corresponds with GET /federation/files/{id}/digest (the `GetFederationFileDigest` operationId).
+func (c *Client) GetFederationFileDigest(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFederationFileDigestRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -2280,6 +2308,40 @@ func NewGetFederationFileRequest(server string, id int64) (*http.Request, error)
 	}
 
 	operationPath := "/federation/files/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetFederationFileDigestRequest constructs an http.Request for the GetFederationFileDigest method
+func NewGetFederationFileDigestRequest(server string, id int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/files/" + pathParam0 + "/digest"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -3736,6 +3798,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /federation/files/{id} (the `GetFederationFile` operationId).
 	GetFederationFileWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*GetFederationFileResponse, error)
 
+	// GetFederationFileDigestWithResponse Reads a file in full and says its size and SHA-256, so the other side knows the copy here is whole right now.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /federation/files/{id}/digest (the `GetFederationFileDigest` operationId).
+	GetFederationFileDigestWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*GetFederationFileDigestResponse, error)
+
 	// LookupFederationHaveWithBodyWithResponse What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -4293,6 +4362,61 @@ func (r GetFederationFileResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetFederationFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetFederationFileDigestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FederationDigest
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFederationFileDigestResponse) GetJSON200() *FederationDigest {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetFederationFileDigestResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetFederationFileDigestResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFederationFileDigestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFederationFileDigestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFederationFileDigestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFederationFileDigestResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6177,6 +6301,19 @@ func (c *ClientWithResponses) GetFederationFileWithResponse(ctx context.Context,
 	return ParseGetFederationFileResponse(rsp)
 }
 
+// GetFederationFileDigestWithResponse Reads a file in full and says its size and SHA-256, so the other side knows the copy here is whole right now.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /federation/files/{id}/digest (the `GetFederationFileDigest` operationId).
+func (c *ClientWithResponses) GetFederationFileDigestWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*GetFederationFileDigestResponse, error) {
+	rsp, err := c.GetFederationFileDigest(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFederationFileDigestResponse(rsp)
+}
+
 // LookupFederationHaveWithBodyWithResponse What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -6896,6 +7033,46 @@ func ParseGetFederationFileResponse(rsp *http.Response) (*GetFederationFileRespo
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetFederationFileDigestResponse parses an HTTP response from a GetFederationFileDigestWithResponse call
+func ParseGetFederationFileDigestResponse(rsp *http.Response) (*GetFederationFileDigestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFederationFileDigestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FederationDigest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
 		var dest Problem

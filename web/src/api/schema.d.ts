@@ -952,6 +952,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/federation/files/{id}/digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reads a file in full and says its size and SHA-256, so the other side knows the copy here is whole right now. */
+        get: operations["getFederationFileDigest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/federation/accounts": {
         parameters: {
             query?: never;
@@ -1082,6 +1099,23 @@ export interface paths {
         put?: never;
         /** Starts a sync pass over the linked libraries now. Administrator only. */
         post: operations["syncPeer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/peers/{id}/libraries/{library_id}/cold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What would leave and come back with these hot-set rules, without changing anything. Administrator only. */
+        get: operations["previewColdStorage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4951,6 +4985,24 @@ export interface paths {
         /** One page of a work's parts (tracks, episodes), of one group or of all, in order. */
         get: operations["listWorkParts"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/works/{id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether cold storage keeps this work here. Administrator only. */
+        get: operations["getWorkPin"];
+        /** Keeps a work here whatever the hot-set rules say, or lets them decide. Administrator only. */
+        put: operations["setWorkPin"];
         post?: never;
         delete?: never;
         options?: never;
@@ -12123,6 +12175,11 @@ export interface components {
             root_folder_id: number;
             /** @description Below that root folder, for a shared folder. */
             rel_path: string;
+            /**
+             * Format: int64
+             * @description When the holder added the file.
+             */
+            added_at: number;
         };
         FederationHaveItem: {
             files: components["schemas"]["FederationHeldFile"][];
@@ -12394,6 +12451,16 @@ export interface components {
             accept_new: boolean;
             /** @description Removals made here do not reach the other side. */
             keep_removals: boolean;
+            /** @description Cold storage; keeps only the hot set here and leaves everything to the other side. */
+            cold?: boolean;
+            /** @description Unwatched episodes kept after the last watched one. */
+            cold_next?: number;
+            /** @description Days a new file is kept. */
+            cold_new_days?: number;
+            /** @description Days a watched file is kept. */
+            cold_watched_days?: number;
+            /** @description Size of the hot set; 0 is no limit. */
+            cold_limit_gb?: number;
             last_sync?: components["schemas"]["PeerSync"];
         };
         PeerMigration: {
@@ -12537,6 +12604,36 @@ export interface components {
             /** Format: int64 */
             library_id: number;
             permission: string;
+        };
+        FederationDigest: {
+            /** Format: int64 */
+            size: number;
+            sha256: string;
+        };
+        ColdPreview: {
+            leave: components["schemas"]["ColdPreviewSet"];
+            arrive: components["schemas"]["ColdPreviewSet"];
+        };
+        ColdPreviewSet: {
+            files: number;
+            /** Format: int64 */
+            bytes: number;
+            /** @description The first of them. */
+            titles: components["schemas"]["ColdPreviewTitle"][];
+        };
+        ColdPreviewTitle: {
+            title: string;
+            ref: string;
+            /** Format: int64 */
+            size: number;
+        };
+        WorkPin: {
+            pinned: boolean;
+            /** @description Whether any linked library here has cold storage on. */
+            cold_storage: boolean;
+        };
+        WorkPinChange: {
+            pinned: boolean;
         };
         PeerUserChange: {
             /** Format: int64 */
@@ -20625,6 +20722,30 @@ export interface operations {
             403: components["responses"]["Problem"];
         };
     };
+    getFederationFileDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationDigest"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     listFederationAccounts: {
         parameters: {
             query?: never;
@@ -20817,6 +20938,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    previewColdStorage: {
+        parameters: {
+            query: {
+                category_id: number;
+                cold_next?: number;
+                cold_new_days?: number;
+                cold_watched_days?: number;
+                cold_limit_gb?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColdPreview"];
+                };
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
@@ -27878,6 +28030,55 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getWorkPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pin. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPin"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    setWorkPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPinChange"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };
     };

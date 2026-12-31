@@ -8280,6 +8280,28 @@ type ClientError struct {
 	Stack   *string `json:"stack,omitempty"`
 }
 
+// ColdPreview defines model for ColdPreview.
+type ColdPreview struct {
+	Arrive ColdPreviewSet `json:"arrive"`
+	Leave  ColdPreviewSet `json:"leave"`
+}
+
+// ColdPreviewSet defines model for ColdPreviewSet.
+type ColdPreviewSet struct {
+	Bytes int64 `json:"bytes"`
+	Files int   `json:"files"`
+
+	// Titles The first of them.
+	Titles []ColdPreviewTitle `json:"titles"`
+}
+
+// ColdPreviewTitle defines model for ColdPreviewTitle.
+type ColdPreviewTitle struct {
+	Ref   string `json:"ref"`
+	Size  int64  `json:"size"`
+	Title string `json:"title"`
+}
+
 // ConnectionTestResult defines model for ConnectionTestResult.
 type ConnectionTestResult struct {
 	// DownloadFolder Where a download client puts finished downloads, as it reports it.
@@ -9287,6 +9309,12 @@ type FederationChanges struct {
 	Works []FederationChange `json:"works"`
 }
 
+// FederationDigest defines model for FederationDigest.
+type FederationDigest struct {
+	Sha256 string `json:"sha256"`
+	Size   int64  `json:"size"`
+}
+
 // FederationDownloadClient defines model for FederationDownloadClient.
 type FederationDownloadClient struct {
 	BaseUrl      string  `json:"base_url"`
@@ -9388,6 +9416,8 @@ type FederationHaveRequest struct {
 
 // FederationHeldFile defines model for FederationHeldFile.
 type FederationHeldFile struct {
+	// AddedAt When the holder added the file.
+	AddedAt       int64    `json:"added_at"`
 	MediaObjectId int64    `json:"media_object_id"`
 	Parts         []string `json:"parts"`
 	QuickHash     string   `json:"quick_hash"`
@@ -13201,11 +13231,26 @@ type PeerIPMode string
 // PeerLink defines model for PeerLink.
 type PeerLink struct {
 	// AcceptNew Fetch at once what the other side asks to be fetched.
-	AcceptNew  bool              `json:"accept_new"`
-	Acquire    PeerLinkAcquire   `json:"acquire"`
-	CategoryId int64             `json:"category_id"`
-	Direction  PeerLinkDirection `json:"direction"`
-	Files      PeerLinkFiles     `json:"files"`
+	AcceptNew  bool            `json:"accept_new"`
+	Acquire    PeerLinkAcquire `json:"acquire"`
+	CategoryId int64           `json:"category_id"`
+
+	// Cold Cold storage; keeps only the hot set here and leaves everything to the other side.
+	Cold *bool `json:"cold,omitempty"`
+
+	// ColdLimitGb Size of the hot set; 0 is no limit.
+	ColdLimitGb *int `json:"cold_limit_gb,omitempty"`
+
+	// ColdNewDays Days a new file is kept.
+	ColdNewDays *int `json:"cold_new_days,omitempty"`
+
+	// ColdNext Unwatched episodes kept after the last watched one.
+	ColdNext *int `json:"cold_next,omitempty"`
+
+	// ColdWatchedDays Days a watched file is kept.
+	ColdWatchedDays *int              `json:"cold_watched_days,omitempty"`
+	Direction       PeerLinkDirection `json:"direction"`
+	Files           PeerLinkFiles     `json:"files"`
 
 	// KeepRemovals Removals made here do not reach the other side.
 	KeepRemovals bool      `json:"keep_removals"`
@@ -17275,6 +17320,18 @@ type WorkPartPage struct {
 	NextCursor *string    `json:"next_cursor,omitempty"`
 }
 
+// WorkPin defines model for WorkPin.
+type WorkPin struct {
+	// ColdStorage Whether any linked library here has cold storage on.
+	ColdStorage bool `json:"cold_storage"`
+	Pinned      bool `json:"pinned"`
+}
+
+// WorkPinChange defines model for WorkPinChange.
+type WorkPinChange struct {
+	Pinned bool `json:"pinned"`
+}
+
 // WorkPlay defines model for WorkPlay.
 type WorkPlay struct {
 	DurationMs   int64  `json:"duration_ms"`
@@ -18414,6 +18471,15 @@ type ComparePeerLibraryParamsSide string
 // UnlinkPeerLibraryParams defines parameters for UnlinkPeerLibrary.
 type UnlinkPeerLibraryParams struct {
 	CategoryId int64 `form:"category_id" json:"category_id"`
+}
+
+// PreviewColdStorageParams defines parameters for PreviewColdStorage.
+type PreviewColdStorageParams struct {
+	CategoryId      int64 `form:"category_id" json:"category_id"`
+	ColdNext        *int  `form:"cold_next,omitempty" json:"cold_next,omitempty"`
+	ColdNewDays     *int  `form:"cold_new_days,omitempty" json:"cold_new_days,omitempty"`
+	ColdWatchedDays *int  `form:"cold_watched_days,omitempty" json:"cold_watched_days,omitempty"`
+	ColdLimitGb     *int  `form:"cold_limit_gb,omitempty" json:"cold_limit_gb,omitempty"`
 }
 
 // ListPeerSkippedParams defines parameters for ListPeerSkipped.
@@ -20066,6 +20132,9 @@ type UseFileForPartJSONRequestBody = UseFileRequest
 // SetTrackWantedJSONRequestBody defines body for SetTrackWanted for application/json ContentType.
 type SetTrackWantedJSONRequestBody SetTrackWantedJSONBody
 
+// SetWorkPinJSONRequestBody defines body for SetWorkPin for application/json ContentType.
+type SetWorkPinJSONRequestBody = WorkPinChange
+
 // SetWorkReleaseFiltersJSONRequestBody defines body for SetWorkReleaseFilters for application/json ContentType.
 type SetWorkReleaseFiltersJSONRequestBody = SetWorkReleaseFiltersJSONBody
 
@@ -20527,6 +20596,9 @@ type ServerInterface interface {
 	// GetFederationFile A file's bytes for a paired instance, resumable by Range; its size and quick hash are in the X-Solarr headers.
 	// (GET /federation/files/{id})
 	GetFederationFile(w http.ResponseWriter, r *http.Request, id int64)
+	// GetFederationFileDigest Reads a file in full and says its size and SHA-256, so the other side knows the copy here is whole right now.
+	// (GET /federation/files/{id}/digest)
+	GetFederationFileDigest(w http.ResponseWriter, r *http.Request, id int64)
 	// LookupFederationHave What this instance has of these items, or is getting, in the libraries the calling instance's key reads.
 	// (POST /federation/have)
 	LookupFederationHave(w http.ResponseWriter, r *http.Request)
@@ -21208,6 +21280,9 @@ type ServerInterface interface {
 	// LinkPeerLibrary Links a library here to one of the instance's. Administrator only.
 	// (PUT /peers/{id}/libraries/{library_id})
 	LinkPeerLibrary(w http.ResponseWriter, r *http.Request, id int64, libraryId int64)
+	// PreviewColdStorage What would leave and come back with these hot-set rules, without changing anything. Administrator only.
+	// (GET /peers/{id}/libraries/{library_id}/cold)
+	PreviewColdStorage(w http.ResponseWriter, r *http.Request, id int64, libraryId int64, params PreviewColdStorageParams)
 	// DecidePeerRemovals Removes the held removals of a pair here too, or keeps those works. Administrator only.
 	// (POST /peers/{id}/libraries/{library_id}/removals)
 	DecidePeerRemovals(w http.ResponseWriter, r *http.Request, id int64, libraryId int64)
@@ -21985,6 +22060,12 @@ type ServerInterface interface {
 	// SetTrackWanted Want (or stop wanting) this one track on its own, independent of the album (section 19.6's track-level SINGLE, todo 4.4).
 	// (POST /works/{id}/parts/{partId}/wanted)
 	SetTrackWanted(w http.ResponseWriter, r *http.Request, id int64, partId int64)
+	// GetWorkPin Whether cold storage keeps this work here. Administrator only.
+	// (GET /works/{id}/pin)
+	GetWorkPin(w http.ResponseWriter, r *http.Request, id int64)
+	// SetWorkPin Keeps a work here whatever the hot-set rules say, or lets them decide. Administrator only.
+	// (PUT /works/{id}/pin)
+	SetWorkPin(w http.ResponseWriter, r *http.Request, id int64)
 	// GetWorkPlayback What media server users have played of a work, per part, as the caller may see it.
 	// (GET /works/{id}/playback)
 	GetWorkPlayback(w http.ResponseWriter, r *http.Request, id int64)
@@ -22914,6 +22995,12 @@ func (_ Unimplemented) LookupFederationFacts(w http.ResponseWriter, r *http.Requ
 // GetFederationFile A file's bytes for a paired instance, resumable by Range; its size and quick hash are in the X-Solarr headers.
 // (GET /federation/files/{id})
 func (_ Unimplemented) GetFederationFile(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFederationFileDigest Reads a file in full and says its size and SHA-256, so the other side knows the copy here is whole right now.
+// (GET /federation/files/{id}/digest)
+func (_ Unimplemented) GetFederationFileDigest(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24276,6 +24363,12 @@ func (_ Unimplemented) UnlinkPeerLibrary(w http.ResponseWriter, r *http.Request,
 // LinkPeerLibrary Links a library here to one of the instance's. Administrator only.
 // (PUT /peers/{id}/libraries/{library_id})
 func (_ Unimplemented) LinkPeerLibrary(w http.ResponseWriter, r *http.Request, id int64, libraryId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewColdStorage What would leave and come back with these hot-set rules, without changing anything. Administrator only.
+// (GET /peers/{id}/libraries/{library_id}/cold)
+func (_ Unimplemented) PreviewColdStorage(w http.ResponseWriter, r *http.Request, id int64, libraryId int64, params PreviewColdStorageParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25830,6 +25923,18 @@ func (_ Unimplemented) UseFileForPart(w http.ResponseWriter, r *http.Request, id
 // SetTrackWanted Want (or stop wanting) this one track on its own, independent of the album (section 19.6's track-level SINGLE, todo 4.4).
 // (POST /works/{id}/parts/{partId}/wanted)
 func (_ Unimplemented) SetTrackWanted(w http.ResponseWriter, r *http.Request, id int64, partId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetWorkPin Whether cold storage keeps this work here. Administrator only.
+// (GET /works/{id}/pin)
+func (_ Unimplemented) GetWorkPin(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetWorkPin Keeps a work here whatever the hot-set rules say, or lets them decide. Administrator only.
+// (PUT /works/{id}/pin)
+func (_ Unimplemented) SetWorkPin(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29793,6 +29898,32 @@ func (siw *ServerInterfaceWrapper) GetFederationFile(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetFederationFile(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFederationFileDigest operation middleware
+func (siw *ServerInterfaceWrapper) GetFederationFileDigest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFederationFileDigest(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36622,6 +36753,109 @@ func (siw *ServerInterfaceWrapper) LinkPeerLibrary(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.LinkPeerLibrary(w, r, id, libraryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewColdStorage operation middleware
+func (siw *ServerInterfaceWrapper) PreviewColdStorage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "library_id" -------------
+	var libraryId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "library_id", chi.URLParam(r, "library_id"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "library_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewColdStorageParams
+
+	// ------------- Required query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cold_next" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cold_next", r.URL.Query(), &params.ColdNext, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cold_next"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cold_next", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cold_new_days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cold_new_days", r.URL.Query(), &params.ColdNewDays, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cold_new_days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cold_new_days", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cold_watched_days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cold_watched_days", r.URL.Query(), &params.ColdWatchedDays, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cold_watched_days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cold_watched_days", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cold_limit_gb" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cold_limit_gb", r.URL.Query(), &params.ColdLimitGb, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cold_limit_gb"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cold_limit_gb", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewColdStorage(w, r, id, libraryId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -43837,6 +44071,58 @@ func (siw *ServerInterfaceWrapper) SetTrackWanted(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetWorkPin operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkPin(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkPin(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetWorkPin operation middleware
+func (siw *ServerInterfaceWrapper) SetWorkPin(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetWorkPin(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetWorkPlayback operation middleware
 func (siw *ServerInterfaceWrapper) GetWorkPlayback(w http.ResponseWriter, r *http.Request) {
 
@@ -44703,6 +44989,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/federation/users", wrapper.ListFederationUsers)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/files/{id}/digest", wrapper.GetFederationFileDigest)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/federation/accounts", wrapper.ListFederationAccounts)
 	})
 	r.Group(func(r chi.Router) {
@@ -44725,6 +45014,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers/{id}/sync", wrapper.SyncPeer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/peers/{id}/libraries/{library_id}/cold", wrapper.PreviewColdStorage)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/peers/{id}/libraries/{library_id}/removals", wrapper.DecidePeerRemovals)
@@ -45508,6 +45800,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/works/{id}/parts", wrapper.ListWorkParts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/works/{id}/pin", wrapper.GetWorkPin)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/works/{id}/pin", wrapper.SetWorkPin)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/works/{id}/monitor", wrapper.SetWorkMonitored)

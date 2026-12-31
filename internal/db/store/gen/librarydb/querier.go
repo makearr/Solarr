@@ -174,7 +174,10 @@ type Querier interface {
 	CountCalendarDates(ctx context.Context, arg CountCalendarDatesParams) ([]CountCalendarDatesRow, error)
 	CountCalendarEpisodeDates(ctx context.Context, arg CountCalendarEpisodeDatesParams) ([]CountCalendarEpisodeDatesRow, error)
 	CountCategoryFilesOnRoot(ctx context.Context, arg CountCategoryFilesOnRootParams) (int64, error)
+	CountColdParts(ctx context.Context, desiredItemID int64) (int64, error)
+	CountColdPin(ctx context.Context, workID int64) (int64, error)
 	CountCollectionRefusals(ctx context.Context, arg CountCollectionRefusalsParams) (int64, error)
+	CountConvertingFile(ctx context.Context, mediaObjectID int64) (int64, error)
 	CountCrossoverMissingParts(ctx context.Context, collectionID int64) (int64, error)
 	// library.db references settings.db by id with no foreign key (ADR-25), so only the
 	// application can find a reference a restore has orphaned. The count is what makes
@@ -370,6 +373,8 @@ type Querier interface {
 	// What was derived from a file's old bytes goes with them (SetMediaObjectContent).
 	DeleteAudioFingerprint(ctx context.Context, mediaObjectID int64) error
 	DeleteClassificationValue(ctx context.Context, arg DeleteClassificationValueParams) error
+	DeleteColdPart(ctx context.Context, arg DeleteColdPartParams) error
+	DeleteColdPin(ctx context.Context, workID int64) error
 	DeleteCollection(ctx context.Context, id int64) error
 	DeleteCollectionDeclaredKeys(ctx context.Context, arg DeleteCollectionDeclaredKeysParams) error
 	DeleteCollectionLink(ctx context.Context, arg DeleteCollectionLinkParams) error
@@ -597,6 +602,8 @@ type Querier interface {
 	// Only a completed sweep moves the watermark and clears the cursor.
 	FinishScan(ctx context.Context, arg FinishScanParams) error
 	ForgetCategoryInImportUnits(ctx context.Context, categoryID sql.NullInt64) error
+	// A part that left is fetched again when it comes back, so what was fetched before is forgotten.
+	ForgetColdFetches(ctx context.Context, desiredItemID int64) error
 	// A provider's fresh answer is about to be written: what it held before counts again only where the answer holds it.
 	ForgetDelivered(ctx context.Context, arg ForgetDeliveredParams) error
 	ForgetObjectsInAcquisitions(ctx context.Context, objectIds any) error
@@ -749,6 +756,8 @@ type Querier interface {
 	IndexOtherWorkTitles(ctx context.Context) error
 	IndexPartTitles(ctx context.Context) error
 	IndexWorkTitles(ctx context.Context) error
+	InsertColdPart(ctx context.Context, arg InsertColdPartParams) error
+	InsertColdPin(ctx context.Context, workID int64) error
 	InsertFinding(ctx context.Context, arg InsertFindingParams) error
 	// Identification attempts (migration 0033). Column lists follow table order.
 	// A "queued" run of a file that keeps its work and waits in no queue is not recorded: the file does not wait in Review.
@@ -909,6 +918,10 @@ type Querier interface {
 	// Genres stored before they were tags, a page of works at a time.
 	ListClassificationGenres(ctx context.Context, pageSize int64) ([]ListClassificationGenresRow, error)
 	ListClassificationsOfType(ctx context.Context, arg ListClassificationsOfTypeParams) ([]ListClassificationsOfTypeRow, error)
+	ListColdFiles(ctx context.Context, arg ListColdFilesParams) ([]ListColdFilesRow, error)
+	ListColdParts(ctx context.Context, arg ListColdPartsParams) ([]ListColdPartsRow, error)
+	ListColdWatch(ctx context.Context, workID int64) ([]ListColdWatchRow, error)
+	ListColdWorks(ctx context.Context, arg ListColdWorksParams) ([]int64, error)
 	// The collections a work belongs to, any library.
 	ListCollectionIDsOfWork(ctx context.Context, workID int64) ([]int64, error)
 	// The lead people of the works a collection holds, for finding the books of the same writers it does not hold yet.

@@ -51,8 +51,10 @@ const (
 type Config struct {
 	// Federation is the pairings with other instances; nil answers them with 503.
 	Federation Federation
-	Bind       string
-	Port       int
+	// Cold is the hot set of cold-storage pairs; nil answers with 503.
+	Cold ColdStorage
+	Bind string
+	Port int
 	// BaseURL lets the API sit behind a reverse proxy on a subpath.
 	BaseURL string
 	Build   BuildInfo
@@ -495,6 +497,7 @@ type Server struct {
 	fileDefects             FileDefects
 	findings                LibraryFindings
 	federation              Federation
+	cold                    ColdStorage
 	tagChanges              TagChanges
 	retag                   Retag
 	ignores                 IgnoreStore
@@ -697,6 +700,7 @@ func New(config Config) (*Server, error) {
 		findings:             config.Findings,
 		tagChanges:           config.TagChanges, retag: config.Retag,
 		federation:              config.Federation,
+		cold:                    config.Cold,
 		ignores:                 config.Ignores,
 		links:                   config.Links,
 		incompleteDiscographies: config.IncompleteDiscographies,
@@ -894,6 +898,7 @@ func New(config Config) (*Server, error) {
 			secured.Get("/federation/libraries", server.ListFederationLibraries)
 			secured.Post("/federation/facts", wrapped.LookupFederationFacts)
 			secured.Get("/federation/files/{id}", wrapped.GetFederationFile)
+			secured.Get("/federation/files/{id}/digest", wrapped.GetFederationFileDigest)
 			secured.Post("/federation/have", wrapped.LookupFederationHave)
 			secured.Get("/federation/previews/{id}/{kind}", wrapped.GetFederationPreview)
 			secured.Get("/federation/metadata/entries", wrapped.ListFederationMetadata)
@@ -919,6 +924,9 @@ func New(config Config) (*Server, error) {
 			secured.Post("/peers/{id}/skipped", wrapped.AddPeerSkippedAgain)
 			secured.Get("/peers/transfers", wrapped.ListPeerTransfers)
 			secured.Get("/peers/{id}/users", wrapped.ListPeerUsers)
+			secured.Get("/peers/{id}/libraries/{library_id}/cold", wrapped.PreviewColdStorage)
+			secured.Get("/works/{id}/pin", wrapped.GetWorkPin)
+			secured.Put("/works/{id}/pin", wrapped.SetWorkPin)
 			secured.Put("/peers/{id}/users/{peer_user_id}", wrapped.SetPeerUser)
 			secured.Post("/peers/{id}/users/{peer_user_id}/role", wrapped.AcceptPeerRole)
 			secured.Post("/peers/{id}/libraries/{library_id}/removals", wrapped.DecidePeerRemovals)

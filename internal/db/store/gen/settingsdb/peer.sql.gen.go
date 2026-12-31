@@ -150,7 +150,7 @@ func (q *Queries) ListPeerAccounts(ctx context.Context, peerID int64) ([]PeerAcc
 }
 
 const listPeerLibraries = `-- name: ListPeerLibraries :many
-SELECT peer_id, category_id, peer_category_id, peer_name, direction, files, sync_removals, acquire, sync_watch, cursor, send_new, accept_new, keep_removals
+SELECT peer_id, category_id, peer_category_id, peer_name, direction, files, sync_removals, acquire, sync_watch, cursor, send_new, accept_new, keep_removals, cold, cold_next, cold_new_days, cold_watched_days, cold_limit_gb
 FROM peer_library ORDER BY peer_id, category_id, peer_category_id
 `
 
@@ -177,6 +177,11 @@ func (q *Queries) ListPeerLibraries(ctx context.Context) ([]PeerLibrary, error) 
 			&i.SendNew,
 			&i.AcceptNew,
 			&i.KeepRemovals,
+			&i.Cold,
+			&i.ColdNext,
+			&i.ColdNewDays,
+			&i.ColdWatchedDays,
+			&i.ColdLimitGb,
 		); err != nil {
 			return nil, err
 		}
@@ -380,27 +385,34 @@ func (q *Queries) SetPeerHello(ctx context.Context, arg SetPeerHelloParams) erro
 }
 
 const setPeerLibrary = `-- name: SetPeerLibrary :exec
-INSERT INTO peer_library (peer_id, category_id, peer_category_id, peer_name, direction, files, sync_removals, acquire, sync_watch, send_new, accept_new, keep_removals)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO peer_library (peer_id, category_id, peer_category_id, peer_name, direction, files, sync_removals, acquire, sync_watch, send_new, accept_new, keep_removals, cold, cold_next, cold_new_days, cold_watched_days, cold_limit_gb)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (peer_id, category_id, peer_category_id) DO UPDATE SET
   peer_name = excluded.peer_name, direction = excluded.direction, files = excluded.files,
   sync_removals = excluded.sync_removals, acquire = excluded.acquire, sync_watch = excluded.sync_watch,
-  send_new = excluded.send_new, accept_new = excluded.accept_new, keep_removals = excluded.keep_removals
+  send_new = excluded.send_new, accept_new = excluded.accept_new, keep_removals = excluded.keep_removals,
+  cold = excluded.cold, cold_next = excluded.cold_next, cold_new_days = excluded.cold_new_days,
+  cold_watched_days = excluded.cold_watched_days, cold_limit_gb = excluded.cold_limit_gb
 `
 
 type SetPeerLibraryParams struct {
-	PeerID         int64
-	CategoryID     int64
-	PeerCategoryID int64
-	PeerName       string
-	Direction      string
-	Files          string
-	SyncRemovals   int64
-	Acquire        string
-	SyncWatch      int64
-	SendNew        int64
-	AcceptNew      int64
-	KeepRemovals   int64
+	PeerID          int64
+	CategoryID      int64
+	PeerCategoryID  int64
+	PeerName        string
+	Direction       string
+	Files           string
+	SyncRemovals    int64
+	Acquire         string
+	SyncWatch       int64
+	SendNew         int64
+	AcceptNew       int64
+	KeepRemovals    int64
+	Cold            int64
+	ColdNext        int64
+	ColdNewDays     int64
+	ColdWatchedDays int64
+	ColdLimitGb     int64
 }
 
 func (q *Queries) SetPeerLibrary(ctx context.Context, arg SetPeerLibraryParams) error {
@@ -417,6 +429,11 @@ func (q *Queries) SetPeerLibrary(ctx context.Context, arg SetPeerLibraryParams) 
 		arg.SendNew,
 		arg.AcceptNew,
 		arg.KeepRemovals,
+		arg.Cold,
+		arg.ColdNext,
+		arg.ColdNewDays,
+		arg.ColdWatchedDays,
+		arg.ColdLimitGb,
 	)
 	return err
 }

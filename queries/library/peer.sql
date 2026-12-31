@@ -43,7 +43,7 @@ SELECT id FROM desired_item
 WHERE work_id = sqlc.arg(work_id) AND media_ref = sqlc.arg(media_ref) AND category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)));
 
 -- name: ListPeerItemFiles :many
-SELECT o.id, o.size_bytes, o.quick_hash, f.media_ref, lp.root_folder_id, lp.rel_path
+SELECT o.id, o.size_bytes, o.quick_hash, f.media_ref, lp.root_folder_id, lp.rel_path, f.added_at
 FROM desired_item_file f
 JOIN media_object o ON o.id = f.media_object_id
 JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL

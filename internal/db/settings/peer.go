@@ -119,6 +119,9 @@ type PeerLibrary struct {
 	SendNew, AcceptNew bool
 	// KeepRemovals keeps what a person removes here from the other side.
 	KeepRemovals bool
+	// Cold keeps only the hot set of the library here; the rules below say what is hot.
+	Cold                                              bool
+	ColdNext, ColdNewDays, ColdWatchedDays, ColdLimit int
 	// Cursor is the last change of the peer's library this side has taken.
 	Cursor string
 }
@@ -201,6 +204,7 @@ func (c *Cache) loadPeers(ctx context.Context, snapshot *Snapshot) error {
 			Direction: PeerDirection(row.Direction), Files: PeerFiles(row.Files), SyncRemovals: row.SyncRemovals != 0,
 			Acquire: PeerAcquire(row.Acquire), SyncWatch: row.SyncWatch != 0, Cursor: row.Cursor,
 			SendNew: row.SendNew != 0, AcceptNew: row.AcceptNew != 0, KeepRemovals: row.KeepRemovals != 0,
+			Cold: row.Cold != 0, ColdNext: int(row.ColdNext), ColdNewDays: int(row.ColdNewDays), ColdWatchedDays: int(row.ColdWatchedDays), ColdLimit: int(row.ColdLimitGb),
 		})
 	}
 	return nil
@@ -406,6 +410,8 @@ func (c *Cache) SetPeerLibrary(ctx context.Context, link PeerLibrary) error {
 			Direction: string(link.Direction), Files: string(link.Files), SyncRemovals: boolToInt(link.SyncRemovals),
 			Acquire: string(link.Acquire), SyncWatch: boolToInt(link.SyncWatch),
 			SendNew: boolToInt(link.SendNew), AcceptNew: boolToInt(link.AcceptNew), KeepRemovals: boolToInt(link.KeepRemovals),
+			Cold: boolToInt(link.Cold), ColdNext: int64(link.ColdNext), ColdNewDays: int64(link.ColdNewDays),
+			ColdWatchedDays: int64(link.ColdWatchedDays), ColdLimitGb: int64(link.ColdLimit),
 		})
 	})
 	if err != nil {

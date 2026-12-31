@@ -213,6 +213,19 @@ type CheckKept struct {
 	KeptAt int64
 }
 
+type ColdPart struct {
+	DesiredItemID int64
+	MediaRef      string
+	SizeBytes     int64
+	AddedAt       int64
+	WasMonitored  int64
+	LeftAt        int64
+}
+
+type ColdPin struct {
+	WorkID int64
+}
+
 type Collection struct {
 	ID             int64
 	MediaType      string

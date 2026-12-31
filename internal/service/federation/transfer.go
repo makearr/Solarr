@@ -53,6 +53,23 @@ func (s *Service) OpenFile(ctx context.Context, peerID, mediaObjectID, from int6
 	return incoming, nil
 }
 
+// Digest has a peer read one of its files in full, with the time a transfer of it would be given.
+func (s *Service) Digest(ctx context.Context, peerID, mediaObjectID int64) (int64, string, error) {
+	peer, found := s.snapshot().Peer(peerID)
+	if !found || peer.State != settings.PeerActive || !s.Online(peerID) {
+		return 0, "", ErrOffline
+	}
+	remote, err := s.remote(peer, s.reverseOf(peer), transferTimeout)
+	if err != nil {
+		return 0, "", err
+	}
+	size, sum, err := remote.Digest(ctx, mediaObjectID)
+	if err != nil {
+		return 0, "", fmt.Errorf("federation: %s: %w", peer.Name, err)
+	}
+	return size, sum, nil
+}
+
 type pacedBody struct {
 	io.Reader
 	io.Closer

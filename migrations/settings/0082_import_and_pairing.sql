@@ -39,3 +39,10 @@ CREATE TABLE peer_account (
   PRIMARY KEY (peer_id, peer_user_id)
 ) WITHOUT ROWID;
 CREATE INDEX peer_account_by_user ON peer_account(user_id) WHERE user_id IS NOT NULL;
+
+-- Cold storage per linked library: keep only the hot set here, the other side holds everything.
+ALTER TABLE peer_library ADD COLUMN cold INTEGER NOT NULL DEFAULT 0 CHECK (cold IN (0, 1));
+ALTER TABLE peer_library ADD COLUMN cold_next INTEGER NOT NULL DEFAULT 5 CHECK (cold_next >= 0);
+ALTER TABLE peer_library ADD COLUMN cold_new_days INTEGER NOT NULL DEFAULT 30 CHECK (cold_new_days >= 0);
+ALTER TABLE peer_library ADD COLUMN cold_watched_days INTEGER NOT NULL DEFAULT 7 CHECK (cold_watched_days >= 0);
+ALTER TABLE peer_library ADD COLUMN cold_limit_gb INTEGER NOT NULL DEFAULT 0 CHECK (cold_limit_gb >= 0);

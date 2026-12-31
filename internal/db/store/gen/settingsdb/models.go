@@ -430,19 +430,24 @@ type PeerAccount struct {
 }
 
 type PeerLibrary struct {
-	PeerID         int64
-	CategoryID     int64
-	PeerCategoryID int64
-	PeerName       string
-	Direction      string
-	Files          string
-	SyncRemovals   int64
-	Acquire        string
-	SyncWatch      int64
-	Cursor         string
-	SendNew        int64
-	AcceptNew      int64
-	KeepRemovals   int64
+	PeerID          int64
+	CategoryID      int64
+	PeerCategoryID  int64
+	PeerName        string
+	Direction       string
+	Files           string
+	SyncRemovals    int64
+	Acquire         string
+	SyncWatch       int64
+	Cursor          string
+	SendNew         int64
+	AcceptNew       int64
+	KeepRemovals    int64
+	Cold            int64
+	ColdNext        int64
+	ColdNewDays     int64
+	ColdWatchedDays int64
+	ColdLimitGb     int64
 }
 
 type PeerPath struct {
