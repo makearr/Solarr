@@ -118,6 +118,11 @@ Enrichment's edition choice for a work identified without an edition uses the sa
 (`chooseRelease`): the best release a file fits, else the best-ranked release with a tracklist,
 logged as not fitting, so the album never waits for metadata for ever.
 
+An edition with more than four and a half times the tracks of the album's smallest official edition (six tracks at
+least for an album, so a promo sampler does not measure it) is a box set and never picked by itself; choosing it by
+hand works and nothing owned changes. Where the files on hand outnumber what every other edition holds, they are
+the box set, and it is chosen as any edition (`chooseRelease`).
+
 ## Recall
 
 Up to 10 release groups per folder, in evidence order: the release group the identified

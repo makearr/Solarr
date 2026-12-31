@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A box set (more than four and a half times the tracks of the same album's smallest edition) is no longer chosen as an album's edition by itself, unless your files can only be the box set.
 - Followed artists also get releases **Discogs** lists and MusicBrainz lacks, beside Deezer (needs your Discogs token under Metadata sources). A release both list appears once; the mark now reads **Not on MusicBrainz**.
 - Music libraries know the composer: an album list column, sort and filter **Composer**, and on an artist's page the order **Composer** (surname first, then year).
 - Renaming now works when files take each other's names (two episodes swapping places, or a longer round), which used to end with "destination is occupied": the files move in turn, one waiting under a temporary name in its own folder, and their subtitles go with them.

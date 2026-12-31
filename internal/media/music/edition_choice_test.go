@@ -1,6 +1,7 @@
 package music
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -84,5 +85,43 @@ func TestChooseRelease_NothingWithoutATracklist(t *testing.T) {
 
 	if chosen, ok := chooseRelease(trauma, releases, files("Detisisu Binip"), ""); ok {
 		t.Errorf("chose %+v, want no choice when no release has tracks", chosen)
+	}
+}
+
+func TestChooseRelease_ABoxSetIsNeverPickedByItself(t *testing.T) {
+	titles := func(prefix string, count int) []string {
+		made := make([]string, count)
+		for i := range made {
+			made[i] = fmt.Sprintf("%s %d", prefix, i+1)
+		}
+		return made
+	}
+	album := release("album", "official", "1991", titles("Song", 10)...)
+	deluxe := release("deluxe", "official", "2001", titles("Song", 45)...)
+	box := release("box", "official", "2011", titles("Song", 46)...)
+	sampler := release("sampler", "promotion", "1991", "Song 1")
+	short := release("short", "official", "1991", "Song 1", "Song 2")
+	for _, tc := range []struct {
+		name     string
+		releases []musicbrainz.Release
+		files    int
+		want     []string
+	}{
+		{"four and a half times stays, more does not", []musicbrainz.Release{box, deluxe, album}, 3, []string{"deluxe", "album"}},
+		{"neither a promo nor a sampler measures the album", []musicbrainz.Release{box, album, sampler, short}, 3, []string{"album", "sampler", "short"}},
+		{"files only the box can hold are the box", []musicbrainz.Release{box, album}, 11, []string{"box", "album"}},
+	} {
+		var got []string
+		for _, one := range withoutBoxSets(trauma, tc.releases, tc.files) {
+			got = append(got, one.MBID)
+		}
+		if !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: kept %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	// A file that only the box holds does not pick it: the album is taken, marked as not fitting.
+	chosen, ok := chooseRelease(trauma, []musicbrainz.Release{box, album}, files("Song 46"), "")
+	if !ok || chosen.Release.MBID != "album" {
+		t.Errorf("chose %q (ok=%v), want the album", chosen.Release.MBID, ok)
 	}
 }

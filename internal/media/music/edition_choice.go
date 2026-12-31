@@ -2,6 +2,7 @@ package music
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
@@ -20,6 +21,7 @@ type editionChoice struct {
 func chooseRelease(
 	group musicbrainz.ReleaseGroup, releases []musicbrainz.Release, locals []LocalTrack, prefer settings.Advisory,
 ) (editionChoice, bool) {
+	releases = withoutBoxSets(group, releases, len(locals))
 	candidates := make([]AlbumCandidate, len(releases))
 	for i, release := range releases {
 		candidates[i] = AlbumCandidate{ReleaseGroup: group, ArtistCredit: creditNames(group.ArtistCredit), Release: release}
@@ -40,6 +42,39 @@ func chooseRelease(
 		return editionChoice{Release: scores[best].Candidate.Release}, true
 	}
 	return editionChoice{}, false
+}
+
+// withoutBoxSets leaves out the editions more than four and a half times the album's smallest, which are never picked
+// by themselves; files that no other edition could hold are the box set, so then every edition stays.
+func withoutBoxSets(group musicbrainz.ReleaseGroup, releases []musicbrainz.Release, files int) []musicbrainz.Release {
+	smallest := 0
+	for _, release := range releases {
+		count := trackCount(release)
+		// A promo sampler is not the album whose size the others are measured by.
+		sampler := strings.EqualFold(group.PrimaryType, "album") && count < albumTracks
+		if count == 0 || sampler || (release.Status != "" && !strings.EqualFold(release.Status, "official")) {
+			continue
+		}
+		if smallest == 0 || count < smallest {
+			smallest = count
+		}
+	}
+	if smallest == 0 {
+		return releases
+	}
+	var kept []musicbrainz.Release
+	largest := 0
+	for _, release := range releases {
+		// Twice the counts, so four and a half stays whole numbers.
+		if count := trackCount(release); 2*count <= 9*smallest {
+			kept = append(kept, release)
+			largest = max(largest, count)
+		}
+	}
+	if files > largest {
+		return releases
+	}
+	return kept
 }
 
 // trackCount counts a release's tracks without its hidden pregaps.
