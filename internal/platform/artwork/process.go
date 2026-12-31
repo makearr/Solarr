@@ -48,16 +48,40 @@ func acquire(ctx context.Context) (release func(), err error) {
 // Small and Full -- the whole pipeline a caller needs to populate the
 // artwork table's three cache_key sizes from one fetched image.
 func Process(ctx context.Context, source []byte) (map[Size]Image, error) {
-	release, err := acquire(ctx)
+	img, release, err := decodeAdmitted(ctx, source)
 	if err != nil {
 		return nil, err
 	}
 	defer release()
+	return processImage(img)
+}
+
+// decodeAdmitted decodes once a slot is free and the pixels fit the budget; release gives both back.
+func decodeAdmitted(ctx context.Context, source []byte) (image.Image, func(), error) {
+	slot, err := acquire(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	pixels, err := pixelsOf(source)
+	if err != nil {
+		slot()
+		return nil, nil, err
+	}
+	budget, err := decodeBudget.take(ctx, pixels)
+	if err != nil {
+		slot()
+		return nil, nil, err
+	}
+	release := func() {
+		budget()
+		slot()
+	}
 	img, err := Decode(source)
 	if err != nil {
-		return nil, err
+		release()
+		return nil, nil, err
 	}
-	return processImage(img)
+	return img, release, nil
 }
 
 // ProcessImage is Process without the decode step, for a caller that already

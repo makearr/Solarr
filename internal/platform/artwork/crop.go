@@ -45,15 +45,11 @@ func ProcessCropped(ctx context.Context, source []byte, crop *Crop) (map[Size]Im
 	if !crop.Valid() {
 		return nil, ErrBadCrop
 	}
-	release, err := acquire(ctx)
+	img, release, err := decodeAdmitted(ctx, source)
 	if err != nil {
 		return nil, err
 	}
 	defer release()
-	img, err := Decode(source)
-	if err != nil {
-		return nil, err
-	}
 	rect := crop.Rect(img.Bounds())
 	// A copy, so the full-size source is not held while the sizes are made.
 	kept := image.NewRGBA(image.Rect(0, 0, rect.Dx(), rect.Dy()))

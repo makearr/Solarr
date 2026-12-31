@@ -142,3 +142,6 @@ file and lists the changes to disc and track numbers, totals, date, release id, 
   the value each field held. The writes are in the tag log as a retag, so each can be undone, and the automatic
   writer no longer overwrites those fields.
 - The album in Solarr stays matched as before: tracklist and wanted state do not move to the chosen release.
+
+Pictures are made a few at a time (half the cores, at least two), and together hold at most 100 million decoded source
+pixels, about 400 MB: a large scan waits for the others instead of adding to them.
