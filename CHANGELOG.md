@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Albums left without an artist after a metadata refresh, and followed albums that never got their type and genres, are now filled in by the next runs.
 - A folder recognised from its audio that fits two editions of an album about equally now takes the edition AcoustID knows most of its files from.
 
 - Release names are read better: a genre tag in front, a date in brackets, audiophile pressing codes (MFSL, XRCD), "wav+mp3" and a group glued behind an edition bracket no longer end up in the album title.

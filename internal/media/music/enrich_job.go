@@ -113,7 +113,7 @@ type EnrichJob struct {
 	preferAdvisory  func(ctx context.Context, workID int64) settings.Advisory
 	explicit        func(ctx context.Context, barcode string) (bool, error)
 	checkpointEvery int
-	// editionlessAfter carries enrichEditionless' place between runs, so works that never gain an edition cannot hold every later one back.
+	// editionlessAfter carries enrichUnfinished' place between runs, so works that never gain an edition cannot hold every later one back.
 	editionlessAfter atomic.Int64
 }
 
@@ -309,7 +309,7 @@ func (j *EnrichJob) Run(ctx context.Context, job jobs.Job) error {
 	}
 	j.logger.Info("music enrichment finished", slog.Int("processed", total), slog.Int("failed", failed))
 
-	refinedWorkIDs = append(refinedWorkIDs, j.enrichEditionless(ctx, artists)...)
+	refinedWorkIDs = append(refinedWorkIDs, j.enrichUnfinished(ctx, artists)...)
 	j.handOn(ctx, refinedWorkIDs, payload.Manual)
 	j.backfillPeople(ctx, &backfill, backfill.budget)
 	// A request made while this run was busy was dropped as its duplicate: what it asked for is looked at here.
@@ -339,8 +339,8 @@ func (j *EnrichJob) handOn(ctx context.Context, refinedWorkIDs []int64, manual b
 	}
 }
 
-// enrichEditionless gives release-group-level works (no edition) their artist, genres, description, year and type; no tracklist, since choosing an edition is not this pass's call; bounded by editionlessBudget.
-func (j *EnrichJob) enrichEditionless(ctx context.Context, artists artistMemo) (withEdition []int64) {
+// enrichUnfinished gives works the sweep does not reach their artist, genres, description, year and type, and one with files but no edition a chosen edition; bounded by editionlessBudget.
+func (j *EnrichJob) enrichUnfinished(ctx context.Context, artists artistMemo) (withEdition []int64) {
 	enriched, failed, retired := 0, 0, 0
 	afterWorkID := j.editionlessAfter.Load()
 	defer func() { j.editionlessAfter.Store(afterWorkID) }()
@@ -348,7 +348,7 @@ func (j *EnrichJob) enrichEditionless(ctx context.Context, artists artistMemo) (
 		if ctx.Err() != nil {
 			return withEdition
 		}
-		batch, err := j.identity.EditionlessWorks(ctx, afterWorkID, editionlessBatchSize)
+		batch, err := j.identity.UnenrichedWorks(ctx, afterWorkID, editionlessBatchSize)
 		if err != nil {
 			j.logger.WarnContext(ctx, "editionless works failed", slog.Any("error", err))
 			return withEdition
@@ -366,7 +366,7 @@ func (j *EnrichJob) enrichEditionless(ctx context.Context, artists artistMemo) (
 		for index, work := range batch {
 			afterWorkID = work.WorkID
 			rg, err := answers[index].rg, answers[index].err
-			if errors.Is(err, musicbrainz.ErrNotFound) {
+			if errors.Is(err, musicbrainz.ErrNotFound) && !work.HasEdition {
 				// Asked again every run it would fail every run; its files are identified afresh instead.
 				retired++
 				j.returnRetiredToReview(ctx, work.WorkID, work.ReleaseGroupMBID)
@@ -391,7 +391,7 @@ func (j *EnrichJob) enrichEditionless(ctx context.Context, artists artistMemo) (
 			j.enrichCreditsAndGenres(workCtx, work.WorkID, rg, artists)
 			j.enrichDescription(ctx, work.WorkID, answers[index])
 			enriched++
-			if j.chooseEdition(workCtx, work, rg, artists) {
+			if !work.HasEdition && j.chooseEdition(workCtx, work, rg, artists) {
 				withEdition = append(withEdition, work.WorkID)
 				j.alignClaimed(ctx, work.WorkID)
 			}
@@ -430,7 +430,7 @@ func (j *EnrichJob) alignClaimed(ctx context.Context, workID int64) {
 
 // chooseEdition picks the edition a release-group-level work's files fit best, refines it (building the tracklist), and reports whether files can now be matched.
 func (j *EnrichJob) chooseEdition(
-	ctx context.Context, work library.EditionlessWork, group musicbrainz.ReleaseGroup, artists artistMemo,
+	ctx context.Context, work library.UnenrichedWork, group musicbrainz.ReleaseGroup, artists artistMemo,
 ) bool {
 	if j.tags == nil || j.roots == nil {
 		return false
@@ -665,7 +665,7 @@ func (j *EnrichJob) replaceRetiredRelease(
 		j.returnRetiredToReview(ctx, edition.WorkID, album.releaseGroup)
 		return false
 	}
-	if err != nil || !j.chooseEdition(ctx, library.EditionlessWork{WorkID: edition.WorkID, ReleaseGroupMBID: album.releaseGroup}, group, artists) {
+	if err != nil || !j.chooseEdition(ctx, library.UnenrichedWork{WorkID: edition.WorkID, ReleaseGroupMBID: album.releaseGroup}, group, artists) {
 		return false
 	}
 	if err := j.identity.WithdrawEdition(ctx, edition.EditionID); err != nil {

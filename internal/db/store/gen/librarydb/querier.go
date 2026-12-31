@@ -1004,11 +1004,6 @@ type Querier interface {
 	ListEditionDetailsOfWork(ctx context.Context, workID int64) ([]EditionDetail, error)
 	// The external ids of several editions at once, ids given as a JSON array.
 	ListEditionExternalIDsOf(ctx context.Context, editionIds any) ([]EditionExternalID, error)
-	// Works identified at release-group level only (the text search never picks an
-	// edition): no edition, and either not enriched yet (no credit) or with files on
-	// disk still waiting for an edition to be chosen. 'musicbrainz:release-group'
-	// must match internal/media/music.ProviderReleaseGroup.
-	ListEditionlessWorks(ctx context.Context, arg ListEditionlessWorksParams) ([]ListEditionlessWorksRow, error)
 	ListEditions(ctx context.Context, workID int64) ([]Edition, error)
 	ListEnabledSubscriptions(ctx context.Context) ([]Subscription, error)
 	// The sweep's order: never read first, then the longest unread.
@@ -1440,6 +1435,11 @@ type Querier interface {
 	ListUnchangedAttachedPaths(ctx context.Context, arg ListUnchangedAttachedPathsParams) ([]string, error)
 	// Media objects not yet given a kind, oldest first, each with its primary path: what the start-up pass classifies.
 	ListUnclassifiedMediaObjects(ctx context.Context, arg ListUnclassifiedMediaObjectsParams) ([]ListUnclassifiedMediaObjectsRow, error)
+	// Works with a release-group id that enrichment still owes something: no edition and no credit, no primary type (only
+	// enrichment records one) or a file waiting for an edition to be chosen; or files and no credit, which a credit that
+	// failed to resolve leaves behind. A placeholder edition is the sweep's own. 'musicbrainz:release-group' must match
+	// internal/media/music.ProviderReleaseGroup.
+	ListUnenrichedWorks(ctx context.Context, arg ListUnenrichedWorksParams) ([]ListUnenrichedWorksRow, error)
 	// filter_root_folders=0 means unfiltered; =1 filters to root_folder_ids, which is
 	// empty when the caller can see nothing -- same ADR-27 shape as search.sql's
 	// SearchWorks, json_each passing a Go slice as a JSON array.

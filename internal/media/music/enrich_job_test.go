@@ -1183,12 +1183,12 @@ func TestEnrichJob_EnrichesAWorkIdentifiedWithoutAnEdition(t *testing.T) {
 	if !work.LeadPersonID.Valid || work.Year.Int64 != 1991 || work.Subtype.String != "Album" {
 		t.Errorf("work = %+v, want primary artist set, year 1991, type Album", work)
 	}
-	remaining, err := library.NewIdentity(opened).EditionlessWorks(t.Context(), 0, 10)
+	remaining, err := library.NewIdentity(opened).UnenrichedWorks(t.Context(), 0, 10)
 	if err != nil {
-		t.Fatalf("EditionlessWorks: %v", err)
+		t.Fatalf("UnenrichedWorks: %v", err)
 	}
 	if len(remaining) != 0 {
-		t.Errorf("EditionlessWorks = %+v, want the enriched work gone from the pass", remaining)
+		t.Errorf("UnenrichedWorks = %+v, want the enriched work gone from the pass", remaining)
 	}
 }
 
@@ -2244,5 +2244,41 @@ func TestEnrichJob_PacesTheArtistImageCropsItAndKeepsItsAddress(t *testing.T) {
 	}
 	if want := original.Width / 2; decoded.Bounds().Dx() < want-1 || decoded.Bounds().Dx() > want+1 {
 		t.Errorf("stored width %d, want about half of %d", decoded.Bounds().Dx(), original.Width)
+	}
+}
+
+// An edition refined while its artist could not be resolved, and a followed album enrichment never reached, are both
+// still owed something; a work with its credit and type is not.
+func TestUnenrichedWorks_HoldsWhatEnrichmentStillOwes(t *testing.T) {
+	_, opened, _ := newEnrichJob(t, &fakeSource{})
+	identity, people := library.NewIdentity(opened), library.NewPeople(opened)
+	resolve := func(id string) int64 {
+		t.Helper()
+		resolved, err := identity.ResolveWorks(t.Context(), firstSeen, []library.WorkLink{{
+			Provider: music.ProviderReleaseGroup, ExternalID: id, Confidence: 1,
+			Work: library.WorkIdentity{MediaType: "music", CanonicalTitle: id, SortTitle: id},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resolved[0]
+	}
+	untyped, done := resolve("rg-untyped"), resolve("rg-done")
+	person, err := people.ResolvePerson(t.Context(), firstSeen, music.ArtistLink("heka", library.PersonIdentity{Name: "Heka"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, workID := range []int64{untyped, done} {
+		if err := people.AddLeadCredit(t.Context(), workID, person, music.CreditRoleArtist); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := identity.RefineWork(t.Context(), 1, done, nil, "", "Album"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := identity.UnenrichedWorks(t.Context(), 0, 10)
+	want := []library.UnenrichedWork{{WorkID: untyped, ReleaseGroupMBID: "rg-untyped"}}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("UnenrichedWorks = %+v, %v; want %+v", got, err, want)
 	}
 }

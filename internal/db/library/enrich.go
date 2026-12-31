@@ -354,23 +354,24 @@ func refineWork(
 	return nil
 }
 
-// EditionlessWork is a work identified at release-group level only -- by the
-// text search, which never picks an edition -- that has not been enriched yet.
-type EditionlessWork struct {
+// UnenrichedWork is a work identified by its release group that enrichment has not finished.
+type UnenrichedWork struct {
 	WorkID           int64
 	ReleaseGroupMBID string
+	HasEdition       bool
 }
 
-// EditionlessWorks returns works after afterWorkID with a release-group id, no edition and no credit, which placeholder-edition enrichment never reached.
-func (i Identity) EditionlessWorks(ctx context.Context, afterWorkID, pageSize int64) ([]EditionlessWork, error) {
-	rows, err := librarydb.New(i.store.Read()).ListEditionlessWorks(ctx,
-		librarydb.ListEditionlessWorksParams{AfterID: afterWorkID, PageSize: pageSize})
+// UnenrichedWorks returns works after afterWorkID with a release-group id that placeholder-edition enrichment does not
+// reach or left without a credit.
+func (i Identity) UnenrichedWorks(ctx context.Context, afterWorkID, pageSize int64) ([]UnenrichedWork, error) {
+	rows, err := librarydb.New(i.store.Read()).ListUnenrichedWorks(ctx,
+		librarydb.ListUnenrichedWorksParams{AfterID: afterWorkID, PageSize: pageSize})
 	if err != nil {
-		return nil, fmt.Errorf("library: editionless works: %w", err)
+		return nil, fmt.Errorf("library: unenriched works: %w", err)
 	}
-	works := make([]EditionlessWork, len(rows))
+	works := make([]UnenrichedWork, len(rows))
 	for index, row := range rows {
-		works[index] = EditionlessWork{WorkID: row.WorkID, ReleaseGroupMBID: row.ReleaseGroupMbid}
+		works[index] = UnenrichedWork{WorkID: row.WorkID, ReleaseGroupMBID: row.ReleaseGroupMbid, HasEdition: row.HasEdition != 0}
 	}
 	return works, nil
 }

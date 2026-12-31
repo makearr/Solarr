@@ -342,19 +342,29 @@ WHERE p.work_id = sqlc.arg(work_id)
   AND a.scheme = sqlc.arg(scheme)
   AND a.alt_ref = sqlc.arg(alt_ref);
 
--- Works identified at release-group level only (the text search never picks an
--- edition): no edition, and either not enriched yet (no credit) or with files on
--- disk still waiting for an edition to be chosen. 'musicbrainz:release-group'
--- must match internal/media/music.ProviderReleaseGroup.
--- name: ListEditionlessWorks :many
-SELECT x.work_id AS work_id, CAST(MIN(x.external_id) AS TEXT) AS release_group_mbid
+-- Works with a release-group id that enrichment still owes something: no edition and no credit, no primary type (only
+-- enrichment records one) or a file waiting for an edition to be chosen; or files and no credit, which a credit that
+-- failed to resolve leaves behind. A placeholder edition is the sweep's own. 'musicbrainz:release-group' must match
+-- internal/media/music.ProviderReleaseGroup.
+-- name: ListUnenrichedWorks :many
+SELECT x.work_id AS work_id, CAST(MIN(x.external_id) AS TEXT) AS release_group_mbid,
+       CAST(EXISTS (SELECT 1 FROM edition e WHERE e.work_id = x.work_id) AS INTEGER) AS has_edition
 FROM work_external_id x
+JOIN work w ON w.id = x.work_id
 WHERE x.provider = 'musicbrainz:release-group'
   AND x.work_id > sqlc.arg(after_id)
-  AND NOT EXISTS (SELECT 1 FROM edition e WHERE e.work_id = x.work_id)
   AND (
-    NOT EXISTS (SELECT 1 FROM credit c WHERE c.work_id = x.work_id)
-    OR EXISTS (SELECT 1 FROM work_file f WHERE f.work_id = x.work_id)
+    (
+      NOT EXISTS (SELECT 1 FROM edition e WHERE e.work_id = x.work_id)
+      AND (w.subtype IS NULL
+           OR NOT EXISTS (SELECT 1 FROM credit c WHERE c.work_id = x.work_id)
+           OR EXISTS (SELECT 1 FROM work_file f WHERE f.work_id = x.work_id))
+    )
+    OR (
+      NOT EXISTS (SELECT 1 FROM credit c WHERE c.work_id = x.work_id)
+      AND EXISTS (SELECT 1 FROM work_file f WHERE f.work_id = x.work_id)
+      AND NOT EXISTS (SELECT 1 FROM edition e WHERE e.work_id = x.work_id AND e.kind = 'unknown')
+    )
   )
 GROUP BY x.work_id
 ORDER BY x.work_id

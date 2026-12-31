@@ -1343,58 +1343,6 @@ func (q *Queries) ListEditionExternalIDsOf(ctx context.Context, editionIds any) 
 	return items, nil
 }
 
-const listEditionlessWorks = `-- name: ListEditionlessWorks :many
-SELECT x.work_id AS work_id, CAST(MIN(x.external_id) AS TEXT) AS release_group_mbid
-FROM work_external_id x
-WHERE x.provider = 'musicbrainz:release-group'
-  AND x.work_id > ?1
-  AND NOT EXISTS (SELECT 1 FROM edition e WHERE e.work_id = x.work_id)
-  AND (
-    NOT EXISTS (SELECT 1 FROM credit c WHERE c.work_id = x.work_id)
-    OR EXISTS (SELECT 1 FROM work_file f WHERE f.work_id = x.work_id)
-  )
-GROUP BY x.work_id
-ORDER BY x.work_id
-LIMIT ?2
-`
-
-type ListEditionlessWorksParams struct {
-	AfterID  int64
-	PageSize int64
-}
-
-type ListEditionlessWorksRow struct {
-	WorkID           int64
-	ReleaseGroupMbid string
-}
-
-// Works identified at release-group level only (the text search never picks an
-// edition): no edition, and either not enriched yet (no credit) or with files on
-// disk still waiting for an edition to be chosen. 'musicbrainz:release-group'
-// must match internal/media/music.ProviderReleaseGroup.
-func (q *Queries) ListEditionlessWorks(ctx context.Context, arg ListEditionlessWorksParams) ([]ListEditionlessWorksRow, error) {
-	rows, err := q.db.QueryContext(ctx, listEditionlessWorks, arg.AfterID, arg.PageSize)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListEditionlessWorksRow{}
-	for rows.Next() {
-		var i ListEditionlessWorksRow
-		if err := rows.Scan(&i.WorkID, &i.ReleaseGroupMbid); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listEditions = `-- name: ListEditions :many
 SELECT id, work_id, kind, label, year, format, catalogue_number,
        barcode, runtime_ms, is_default
@@ -1619,6 +1567,69 @@ func (q *Queries) ListPlaceholderEditions(ctx context.Context, arg ListPlacehold
 			&i.RuntimeMs,
 			&i.IsDefault,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnenrichedWorks = `-- name: ListUnenrichedWorks :many
+SELECT x.work_id AS work_id, CAST(MIN(x.external_id) AS TEXT) AS release_group_mbid,
+       CAST(EXISTS (SELECT 1 FROM edition e WHERE e.work_id = x.work_id) AS INTEGER) AS has_edition
+FROM work_external_id x
+JOIN work w ON w.id = x.work_id
+WHERE x.provider = 'musicbrainz:release-group'
+  AND x.work_id > ?1
+  AND (
+    (
+      NOT EXISTS (SELECT 1 FROM edition e WHERE e.work_id = x.work_id)
+      AND (w.subtype IS NULL
+           OR NOT EXISTS (SELECT 1 FROM credit c WHERE c.work_id = x.work_id)
+           OR EXISTS (SELECT 1 FROM work_file f WHERE f.work_id = x.work_id))
+    )
+    OR (
+      NOT EXISTS (SELECT 1 FROM credit c WHERE c.work_id = x.work_id)
+      AND EXISTS (SELECT 1 FROM work_file f WHERE f.work_id = x.work_id)
+      AND NOT EXISTS (SELECT 1 FROM edition e WHERE e.work_id = x.work_id AND e.kind = 'unknown')
+    )
+  )
+GROUP BY x.work_id
+ORDER BY x.work_id
+LIMIT ?2
+`
+
+type ListUnenrichedWorksParams struct {
+	AfterID  int64
+	PageSize int64
+}
+
+type ListUnenrichedWorksRow struct {
+	WorkID           int64
+	ReleaseGroupMbid string
+	HasEdition       int64
+}
+
+// Works with a release-group id that enrichment still owes something: no edition and no credit, no primary type (only
+// enrichment records one) or a file waiting for an edition to be chosen; or files and no credit, which a credit that
+// failed to resolve leaves behind. A placeholder edition is the sweep's own. 'musicbrainz:release-group' must match
+// internal/media/music.ProviderReleaseGroup.
+func (q *Queries) ListUnenrichedWorks(ctx context.Context, arg ListUnenrichedWorksParams) ([]ListUnenrichedWorksRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUnenrichedWorks, arg.AfterID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUnenrichedWorksRow{}
+	for rows.Next() {
+		var i ListUnenrichedWorksRow
+		if err := rows.Scan(&i.WorkID, &i.ReleaseGroupMbid, &i.HasEdition); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
