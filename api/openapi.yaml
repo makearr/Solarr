@@ -813,6 +813,28 @@ paths:
               schema: { $ref: "#/components/schemas/PeerTransferList" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /peers/transfers/retry:
+    post:
+      operationId: retryPeerTransfers
+      tags: [peers]
+      summary: Try a failed file from a paired instance again, or every failed one. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id: { type: integer, format: int64, description: The failed transfer; absent tries all. }
+      responses:
+        "200":
+          description: How many are tried again.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeerTransferRetried" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /peers/{id}:
     patch:
       operationId: updatePeer
@@ -17400,8 +17422,9 @@ components:
 
     PeerTransfer:
       type: object
-      required: [peer, work_id, title, artist, file, size_bytes, received_bytes, importing, failed, problem]
+      required: [id, peer, work_id, title, artist, file, size_bytes, received_bytes, importing, failed, problem]
       properties:
+        id: { type: integer, format: int64 }
         peer: { type: string, description: The instance the file comes from. }
         work_id: { type: integer, format: int64 }
         title: { type: string }
@@ -17412,6 +17435,12 @@ components:
         importing: { type: boolean, description: The file is here and waits for the import. }
         failed: { type: boolean, description: "The file was given up, for the reason in problem." }
         problem: { type: string, description: Why the last try failed; empty when it did not. }
+
+    PeerTransferRetried:
+      type: object
+      required: [retried]
+      properties:
+        retried: { type: integer }
 
     PeerRemovalsDecision:
       type: object

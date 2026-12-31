@@ -72,11 +72,11 @@ VALUES (sqlc.arg(desired_item_id), sqlc.arg(peer_id), sqlc.arg(peer_media_object
 ON CONFLICT (desired_item_id, size_bytes, quick_hash) DO NOTHING;
 
 -- name: ListPeerFetches :many
-SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at
+SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at, retry_at, refused_by
 FROM peer_fetch WHERE desired_item_id = ? ORDER BY id;
 
 -- name: ListOpenPeerFetches :many
-SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at
+SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at, retry_at, refused_by
 FROM peer_fetch WHERE state IN ('wanted', 'importing') OR (state = 'failed' AND updated_at >= sqlc.arg(failed_since))
 ORDER BY state = 'failed', id LIMIT sqlc.arg(page);
 
@@ -91,17 +91,50 @@ ORDER BY p.work_id, p.id, e.provider, e.external_id;
 -- name: ListItemsToAskPeersAgain :many
 SELECT DISTINCT d.id FROM peer_work p JOIN desired_item d ON d.work_id = p.work_id AND d.category_id = sqlc.arg(category_id)
 WHERE p.peer_id = sqlc.arg(peer_id) AND p.declined_at IS NULL AND d.state IN ('MISSING', 'PARTIAL') AND d.id > sqlc.arg(after_id)
-  AND NOT EXISTS (SELECT 1 FROM peer_fetch f WHERE f.desired_item_id = d.id AND f.state IN ('importing', 'failed'))
+  AND NOT EXISTS (SELECT 1 FROM peer_fetch f WHERE f.desired_item_id = d.id AND f.state = 'importing')
 ORDER BY d.id LIMIT sqlc.arg(page);
 
 -- name: ListItemsWithImportingFetches :many
 SELECT DISTINCT desired_item_id FROM peer_fetch WHERE state = 'importing' AND desired_item_id > sqlc.arg(after_id) ORDER BY desired_item_id LIMIT sqlc.arg(page);
 
 -- name: SetPeerFetchState :exec
-UPDATE peer_fetch SET state = sqlc.arg(state), attempts = attempts + sqlc.arg(tried), last_error = sqlc.arg(last_error), updated_at = sqlc.arg(at) WHERE id = sqlc.arg(id);
+UPDATE peer_fetch SET state = sqlc.arg(state), attempts = attempts + sqlc.arg(tried), last_error = sqlc.arg(last_error), updated_at = sqlc.arg(at),
+  retry_at = 0, refused_by = ''
+WHERE id = sqlc.arg(id);
+
+-- name: FailPeerFetch :exec
+UPDATE peer_fetch SET state = 'failed', attempts = attempts + sqlc.arg(tried), last_error = sqlc.arg(last_error), updated_at = sqlc.arg(at),
+  retry_at = sqlc.arg(retry_at), refused_by = sqlc.arg(refused_by)
+WHERE id = sqlc.arg(id);
+
+-- The failed fetches to try again: the wait is over, or another version refused them; not while the item's files are importing.
+-- name: ListDuePeerFetches :many
+SELECT f.id, f.desired_item_id FROM peer_fetch f JOIN desired_item d ON d.id = f.desired_item_id
+WHERE f.state = 'failed' AND f.id > sqlc.arg(after_id) AND d.state IN ('MISSING', 'PARTIAL')
+  AND ((f.retry_at > 0 AND f.retry_at <= sqlc.arg(now)) OR (f.retry_at = 0 AND f.refused_by <> sqlc.arg(version)))
+  AND NOT EXISTS (SELECT 1 FROM peer_fetch g WHERE g.desired_item_id = f.desired_item_id AND g.state = 'importing')
+ORDER BY f.id LIMIT sqlc.arg(page);
+
+-- Every failed fetch, or the one named, for a person who asks for another try.
+-- name: ListFailedPeerFetches :many
+SELECT f.id, f.desired_item_id FROM peer_fetch f
+WHERE f.state = 'failed' AND f.id > sqlc.arg(after_id) AND (sqlc.arg(only) = 0 OR f.id = sqlc.arg(only))
+ORDER BY f.id LIMIT sqlc.arg(page);
+
+-- A person's try starts the count over; the sweep keeps it, so the wait grows.
+-- name: RetryPeerFetch :exec
+UPDATE peer_fetch SET state = 'wanted', attempts = CASE WHEN CAST(sqlc.arg(afresh) AS INTEGER) = 1 THEN 0 ELSE attempts END,
+  last_error = '', retry_at = 0, refused_by = '', updated_at = sqlc.arg(at)
+WHERE id = sqlc.arg(id) AND state = 'failed';
+
+-- A failed fetch of a file the other instance has since replaced is dropped with the new one recorded.
+-- name: DeleteReplacedPeerFetches :exec
+DELETE FROM peer_fetch WHERE desired_item_id = sqlc.arg(desired_item_id) AND peer_id = sqlc.arg(peer_id)
+  AND peer_media_object_id = sqlc.arg(peer_media_object_id) AND state = 'failed'
+  AND (size_bytes <> sqlc.arg(size_bytes) OR quick_hash <> sqlc.arg(quick_hash));
 
 -- name: DeletePeerFetchesOfPeer :exec
-DELETE FROM peer_fetch WHERE peer_id = ? AND state IN ('wanted', 'importing');
+DELETE FROM peer_fetch WHERE peer_id = ? AND state <> 'done';
 
 -- name: ListChangedWorks :many
 SELECT c.work_id, c.seq FROM work_change c

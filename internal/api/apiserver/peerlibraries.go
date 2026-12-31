@@ -98,11 +98,33 @@ func (s *Server) ListPeerTransfers(w http.ResponseWriter, r *http.Request) {
 	for _, one := range transfers {
 		peer, _ := snapshot.Peer(one.PeerID)
 		items = append(items, gen.PeerTransfer{
-			Peer: peer.Name, WorkId: one.WorkID, Title: one.Title, Artist: one.Artist, File: one.File,
+			Id: one.ID, Peer: peer.Name, WorkId: one.WorkID, Title: one.Title, Artist: one.Artist, File: one.File,
 			SizeBytes: one.SizeBytes, ReceivedBytes: one.ReceivedBytes, Importing: one.Importing, Failed: one.Failed, Problem: one.Problem,
 		})
 	}
 	writeJSON(w, s.logger, http.StatusOK, gen.PeerTransferList{Items: items})
+}
+
+// RetryPeerTransfers tries failed files from paired instances again. Administrator only.
+func (s *Server) RetryPeerTransfers(w http.ResponseWriter, r *http.Request) {
+	federation, ok := s.peerAccess(w, r)
+	if !ok {
+		return
+	}
+	var body gen.RetryPeerTransfersJSONRequestBody
+	if !s.decodeBody(w, r, maxPeerBody, &body, "expected a JSON object") {
+		return
+	}
+	var id int64
+	if body.Id != nil {
+		id = *body.Id
+	}
+	count, err := federation.RetryTransfers(r.Context(), id)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, gen.PeerTransferRetried{Retried: count})
 }
 
 // GetPeerDetail shows a paired instance's folders and libraries and their links. Administrator only.

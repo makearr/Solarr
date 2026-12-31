@@ -38,3 +38,8 @@ WHERE NOT EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_ob
   AND NOT EXISTS (SELECT 1 FROM desired_item g WHERE g.work_id = d.work_id AND g.monitored = 1 AND g.state IN ('MISSING', 'PARTIAL')
                   AND (COALESCE(g.required_count, 0) > 0
                        OR NOT EXISTS (SELECT 1 FROM cold_part gc WHERE gc.desired_item_id = g.id AND gc.media_ref <> '')));
+
+-- A failed fetch from a paired instance comes back: at retry_at when the transfer broke, or with another version when the
+-- import refused the file (refused_by is the version that did).
+ALTER TABLE peer_fetch ADD COLUMN retry_at INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE peer_fetch ADD COLUMN refused_by TEXT NOT NULL DEFAULT '';

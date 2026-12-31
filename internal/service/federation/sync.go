@@ -155,6 +155,11 @@ func (s *Service) Transfers(ctx context.Context) ([]instancelink.Transfer, error
 	return s.config.Catalog.Transfers(ctx)
 }
 
+// RetryTransfers tries failed files again.
+func (s *Service) RetryTransfers(ctx context.Context, id int64) (int, error) {
+	return s.config.Catalog.RetryTransfers(ctx, id)
+}
+
 // Counters is what was taken from one peer.
 func (s *Service) Counters(ctx context.Context, peerID int64) (instancelink.Counters, error) {
 	files, bytes, err := s.config.Catalog.Fetched(ctx, peerID)

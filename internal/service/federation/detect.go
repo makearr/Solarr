@@ -42,6 +42,8 @@ type Catalog interface {
 	Compare(ctx context.Context, peerID, categoryID int64, side, afterTitle string, afterID int64) (instancelink.Compared, error)
 	SkipAgain(ctx context.Context, peerID, categoryID, peerWorkID int64) error
 	Transfers(ctx context.Context) ([]instancelink.Transfer, error)
+	// RetryTransfers wants a failed file again, or with id 0 every one, and answers how many.
+	RetryTransfers(ctx context.Context, id int64) (int, error)
 	Removed(ctx context.Context, categoryID, after int64) ([]instancelink.Removal, error)
 	Waves(ctx context.Context) ([]instancelink.HeldRemovals, error)
 	DecideWave(ctx context.Context, held instancelink.HeldRemovals, keep bool) (bool, error)

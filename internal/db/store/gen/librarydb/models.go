@@ -937,6 +937,8 @@ type PeerFetch struct {
 	LastError         string
 	CreatedAt         int64
 	UpdatedAt         int64
+	RetryAt           int64
+	RefusedBy         string
 }
 
 type PeerFollowed struct {

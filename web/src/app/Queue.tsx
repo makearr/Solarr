@@ -13,6 +13,7 @@ import { EmptyState } from "@/ui/EmptyState";
 import { Message } from "@/ui/Message";
 import { formatBytes } from "@/lib/format";
 import { Failed } from "@/ui/Failed";
+import { Button } from "@/ui/Button";
 
 type QueueItem = components["schemas"]["QueueItem"];
 type QueueClient = components["schemas"]["QueueClient"];
@@ -75,13 +76,24 @@ function PeerTransfers() {
     refetchInterval: REFRESH_MS,
     retry: false,
   });
+  const queryClient = useQueryClient();
+  const retry = useMutation({
+    mutationFn: (id?: number) => ok(api.POST("/peers/transfers/retry", { body: { id } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["peers", "transfers"] }),
+  });
   const items = transfers.data?.items ?? [];
   if (items.length === 0) return null;
   return (
     <section className="flex flex-col gap-1">
-      <h2 className="text-sm font-semibold">{t("queue.fromInstances")}</h2>
+      <div className="flex items-center gap-3">
+        <h2 className="text-sm font-semibold">{t("queue.fromInstances")}</h2>
+        {items.some((item) => item.failed) && (
+          <Button variant="secondary" disabled={retry.isPending} onClick={() => retry.mutate(undefined)}>{t("queue.fromInstance.retryAll")}</Button>
+        )}
+      </div>
+      {retry.isError && <Failed error={retry.error}>{t("queue.fromInstance.retryFailed")}</Failed>}
       {items.map((item) => (
-        <div key={`${item.work_id} ${item.file}`} className="flex flex-wrap items-center gap-2 text-sm">
+        <div key={item.id} className="flex flex-wrap items-center gap-2 text-sm">
           <Link to="/works/$id" params={{ id: String(item.work_id) }} className="hover:underline">
             {[item.artist, item.title].filter(Boolean).join(" — ")}
           </Link>
@@ -94,6 +106,9 @@ function PeerTransfers() {
               : t("queue.fromInstance.receiving", { name: item.peer, percent: Math.floor((item.received_bytes / Math.max(item.size_bytes, 1)) * 100) })}
           </span>
           {item.problem && <span className="text-danger">{item.problem}</span>}
+          {item.failed && (
+            <Button variant="secondary" disabled={retry.isPending} onClick={() => retry.mutate(item.id)}>{t("queue.fromInstance.retry")}</Button>
+          )}
         </div>
       ))}
     </section>

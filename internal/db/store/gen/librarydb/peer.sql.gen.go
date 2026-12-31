@@ -209,7 +209,7 @@ func (q *Queries) DeclinePeerWork(ctx context.Context, arg DeclinePeerWorkParams
 }
 
 const deletePeerFetchesOfPeer = `-- name: DeletePeerFetchesOfPeer :exec
-DELETE FROM peer_fetch WHERE peer_id = ? AND state IN ('wanted', 'importing')
+DELETE FROM peer_fetch WHERE peer_id = ? AND state <> 'done'
 `
 
 func (q *Queries) DeletePeerFetchesOfPeer(ctx context.Context, peerID int64) error {
@@ -297,6 +297,32 @@ func (q *Queries) DeletePeerWorks(ctx context.Context, arg DeletePeerWorksParams
 	return result.RowsAffected()
 }
 
+const deleteReplacedPeerFetches = `-- name: DeleteReplacedPeerFetches :exec
+DELETE FROM peer_fetch WHERE desired_item_id = ?1 AND peer_id = ?2
+  AND peer_media_object_id = ?3 AND state = 'failed'
+  AND (size_bytes <> ?4 OR quick_hash <> ?5)
+`
+
+type DeleteReplacedPeerFetchesParams struct {
+	DesiredItemID     int64
+	PeerID            int64
+	PeerMediaObjectID int64
+	SizeBytes         int64
+	QuickHash         string
+}
+
+// A failed fetch of a file the other instance has since replaced is dropped with the new one recorded.
+func (q *Queries) DeleteReplacedPeerFetches(ctx context.Context, arg DeleteReplacedPeerFetchesParams) error {
+	_, err := q.db.ExecContext(ctx, deleteReplacedPeerFetches,
+		arg.DesiredItemID,
+		arg.PeerID,
+		arg.PeerMediaObjectID,
+		arg.SizeBytes,
+		arg.QuickHash,
+	)
+	return err
+}
+
 const dropPeerSkip = `-- name: DropPeerSkip :exec
 DELETE FROM peer_skip WHERE peer_id = ? AND category_id = ? AND peer_work_id = ?
 `
@@ -323,6 +349,33 @@ type DropPeerWorkOfWorkParams struct {
 
 func (q *Queries) DropPeerWorkOfWork(ctx context.Context, arg DropPeerWorkOfWorkParams) error {
 	_, err := q.db.ExecContext(ctx, dropPeerWorkOfWork, arg.PeerID, arg.WorkID)
+	return err
+}
+
+const failPeerFetch = `-- name: FailPeerFetch :exec
+UPDATE peer_fetch SET state = 'failed', attempts = attempts + ?1, last_error = ?2, updated_at = ?3,
+  retry_at = ?4, refused_by = ?5
+WHERE id = ?6
+`
+
+type FailPeerFetchParams struct {
+	Tried     int64
+	LastError string
+	At        int64
+	RetryAt   int64
+	RefusedBy string
+	ID        int64
+}
+
+func (q *Queries) FailPeerFetch(ctx context.Context, arg FailPeerFetchParams) error {
+	_, err := q.db.ExecContext(ctx, failPeerFetch,
+		arg.Tried,
+		arg.LastError,
+		arg.At,
+		arg.RetryAt,
+		arg.RefusedBy,
+		arg.ID,
+	)
 	return err
 }
 
@@ -452,6 +505,96 @@ func (q *Queries) ListChangedWorks(ctx context.Context, arg ListChangedWorksPara
 	for rows.Next() {
 		var i WorkChange
 		if err := rows.Scan(&i.WorkID, &i.Seq); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDuePeerFetches = `-- name: ListDuePeerFetches :many
+SELECT f.id, f.desired_item_id FROM peer_fetch f JOIN desired_item d ON d.id = f.desired_item_id
+WHERE f.state = 'failed' AND f.id > ?1 AND d.state IN ('MISSING', 'PARTIAL')
+  AND ((f.retry_at > 0 AND f.retry_at <= ?2) OR (f.retry_at = 0 AND f.refused_by <> ?3))
+  AND NOT EXISTS (SELECT 1 FROM peer_fetch g WHERE g.desired_item_id = f.desired_item_id AND g.state = 'importing')
+ORDER BY f.id LIMIT ?4
+`
+
+type ListDuePeerFetchesParams struct {
+	AfterID int64
+	Now     int64
+	Version string
+	Page    int64
+}
+
+type ListDuePeerFetchesRow struct {
+	ID            int64
+	DesiredItemID int64
+}
+
+// The failed fetches to try again: the wait is over, or another version refused them; not while the item's files are importing.
+func (q *Queries) ListDuePeerFetches(ctx context.Context, arg ListDuePeerFetchesParams) ([]ListDuePeerFetchesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDuePeerFetches,
+		arg.AfterID,
+		arg.Now,
+		arg.Version,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDuePeerFetchesRow{}
+	for rows.Next() {
+		var i ListDuePeerFetchesRow
+		if err := rows.Scan(&i.ID, &i.DesiredItemID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFailedPeerFetches = `-- name: ListFailedPeerFetches :many
+SELECT f.id, f.desired_item_id FROM peer_fetch f
+WHERE f.state = 'failed' AND f.id > ?1 AND (?2 = 0 OR f.id = ?2)
+ORDER BY f.id LIMIT ?3
+`
+
+type ListFailedPeerFetchesParams struct {
+	AfterID int64
+	Only    any
+	Page    int64
+}
+
+type ListFailedPeerFetchesRow struct {
+	ID            int64
+	DesiredItemID int64
+}
+
+// Every failed fetch, or the one named, for a person who asks for another try.
+func (q *Queries) ListFailedPeerFetches(ctx context.Context, arg ListFailedPeerFetchesParams) ([]ListFailedPeerFetchesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFailedPeerFetches, arg.AfterID, arg.Only, arg.Page)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFailedPeerFetchesRow{}
+	for rows.Next() {
+		var i ListFailedPeerFetchesRow
+		if err := rows.Scan(&i.ID, &i.DesiredItemID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -600,7 +743,7 @@ func (q *Queries) ListFollowedPeople(ctx context.Context, categoryID sql.NullInt
 const listItemsToAskPeersAgain = `-- name: ListItemsToAskPeersAgain :many
 SELECT DISTINCT d.id FROM peer_work p JOIN desired_item d ON d.work_id = p.work_id AND d.category_id = ?1
 WHERE p.peer_id = ?2 AND p.declined_at IS NULL AND d.state IN ('MISSING', 'PARTIAL') AND d.id > ?3
-  AND NOT EXISTS (SELECT 1 FROM peer_fetch f WHERE f.desired_item_id = d.id AND f.state IN ('importing', 'failed'))
+  AND NOT EXISTS (SELECT 1 FROM peer_fetch f WHERE f.desired_item_id = d.id AND f.state = 'importing')
 ORDER BY d.id LIMIT ?4
 `
 
@@ -733,7 +876,7 @@ func (q *Queries) ListLibraryWorkIDs(ctx context.Context, categoryID int64) ([]i
 }
 
 const listOpenPeerFetches = `-- name: ListOpenPeerFetches :many
-SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at
+SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at, retry_at, refused_by
 FROM peer_fetch WHERE state IN ('wanted', 'importing') OR (state = 'failed' AND updated_at >= ?1)
 ORDER BY state = 'failed', id LIMIT ?2
 `
@@ -766,6 +909,8 @@ func (q *Queries) ListOpenPeerFetches(ctx context.Context, arg ListOpenPeerFetch
 			&i.LastError,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.RetryAt,
+			&i.RefusedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -902,7 +1047,7 @@ func (q *Queries) ListPeerCompare(ctx context.Context, arg ListPeerCompareParams
 }
 
 const listPeerFetches = `-- name: ListPeerFetches :many
-SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at
+SELECT id, desired_item_id, peer_id, peer_media_object_id, peer_root_id, rel_path, size_bytes, quick_hash, state, attempts, last_error, created_at, updated_at, retry_at, refused_by
 FROM peer_fetch WHERE desired_item_id = ? ORDER BY id
 `
 
@@ -929,6 +1074,8 @@ func (q *Queries) ListPeerFetches(ctx context.Context, desiredItemID int64) ([]P
 			&i.LastError,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.RetryAt,
+			&i.RefusedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -1379,8 +1526,28 @@ func (q *Queries) PeerWantedItem(ctx context.Context, id int64) (PeerWantedItemR
 	return i, err
 }
 
+const retryPeerFetch = `-- name: RetryPeerFetch :exec
+UPDATE peer_fetch SET state = 'wanted', attempts = CASE WHEN CAST(?1 AS INTEGER) = 1 THEN 0 ELSE attempts END,
+  last_error = '', retry_at = 0, refused_by = '', updated_at = ?2
+WHERE id = ?3 AND state = 'failed'
+`
+
+type RetryPeerFetchParams struct {
+	Afresh int64
+	At     int64
+	ID     int64
+}
+
+// A person's try starts the count over; the sweep keeps it, so the wait grows.
+func (q *Queries) RetryPeerFetch(ctx context.Context, arg RetryPeerFetchParams) error {
+	_, err := q.db.ExecContext(ctx, retryPeerFetch, arg.Afresh, arg.At, arg.ID)
+	return err
+}
+
 const setPeerFetchState = `-- name: SetPeerFetchState :exec
-UPDATE peer_fetch SET state = ?1, attempts = attempts + ?2, last_error = ?3, updated_at = ?4 WHERE id = ?5
+UPDATE peer_fetch SET state = ?1, attempts = attempts + ?2, last_error = ?3, updated_at = ?4,
+  retry_at = 0, refused_by = ''
+WHERE id = ?5
 `
 
 type SetPeerFetchStateParams struct {

@@ -233,9 +233,9 @@ type PairFetches struct{ Files, Bytes, Pending, Failed int64 }
 
 // Transfer is one file on its way from a paired instance.
 type Transfer struct {
-	PeerID, WorkID, CategoryID int64
-	Title, Artist, File        string
-	SizeBytes, ReceivedBytes   int64
+	ID, PeerID, WorkID, CategoryID int64
+	Title, Artist, File            string
+	SizeBytes, ReceivedBytes       int64
 	// Importing says the file is here and waits for the import.
 	Importing bool
 	// Failed says the file was given up; a changed one there is fetched anew.

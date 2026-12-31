@@ -676,6 +676,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/peers/transfers/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Try a failed file from a paired instance again, or every failed one. Administrator only. */
+        post: operations["retryPeerTransfers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/peers/{id}": {
         parameters: {
             query?: never;
@@ -12675,6 +12692,8 @@ export interface components {
             items: components["schemas"]["PeerTransfer"][];
         };
         PeerTransfer: {
+            /** Format: int64 */
+            id: number;
             /** @description The instance the file comes from. */
             peer: string;
             /** Format: int64 */
@@ -12692,6 +12711,9 @@ export interface components {
             failed: boolean;
             /** @description Why the last try failed; empty when it did not. */
             problem: string;
+        };
+        PeerTransferRetried: {
+            retried: number;
         };
         PeerRemovalsDecision: {
             /** Format: int64 */
@@ -20329,6 +20351,38 @@ export interface operations {
                     "application/json": components["schemas"]["PeerTransferList"];
                 };
             };
+            403: components["responses"]["Problem"];
+        };
+    };
+    retryPeerTransfers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: int64
+                     * @description The failed transfer; absent tries all.
+                     */
+                    id?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description How many are tried again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerTransferRetried"];
+                };
+            };
+            400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
         };
     };

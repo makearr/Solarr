@@ -77,13 +77,13 @@ func TestPeerSync_AsksAgainForWhatIsLacking(t *testing.T) {
 	syncExec(t, opened, `UPDATE peer_fetch SET state = 'done' WHERE desired_item_id = 1`)
 	syncExec(t, opened, `UPDATE peer_fetch SET state = 'importing' WHERE desired_item_id = 3`)
 	syncExec(t, opened, `UPDATE peer_fetch SET state = 'failed' WHERE desired_item_id = 5`)
-	if items, err := peers.ItemsToAskAgain(ctx, 3, 7, 0, 9); err != nil || !reflect.DeepEqual(items, []int64{1}) {
-		t.Errorf("one waiting for the import or refused is asked again: %v %v", items, err)
+	if items, err := peers.ItemsToAskAgain(ctx, 3, 7, 0, 9); err != nil || !reflect.DeepEqual(items, []int64{1, 5}) {
+		t.Errorf("one waiting for the import is asked again, or a failed one is not: %v %v", items, err)
 	}
 	if items, err := peers.ItemsToAskAgain(ctx, 3, 7, 0, 1); err != nil || !reflect.DeepEqual(items, []int64{1}) {
 		t.Errorf("a fetched one still lacking is asked again: %v %v", items, err)
 	}
-	if items, err := peers.ItemsToAskAgain(ctx, 3, 7, 1, 1); err != nil || len(items) != 0 {
+	if items, err := peers.ItemsToAskAgain(ctx, 3, 7, 1, 1); err != nil || !reflect.DeepEqual(items, []int64{5}) {
 		t.Errorf("after the place %v %v", items, err)
 	}
 }

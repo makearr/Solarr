@@ -432,6 +432,8 @@ func (fakeCatalog) SkipAgain(_ context.Context, _, _, peerWorkID int64) error {
 func (fakeCatalog) PairFetches(context.Context, int64, int64) (instancelink.PairFetches, error) {
 	return instancelink.PairFetches{Files: 4, Bytes: 900, Pending: 1}, nil
 }
+func (fakeCatalog) RetryTransfers(context.Context, int64) (int, error) { return 0, nil }
+
 func (fakeCatalog) Transfers(context.Context) ([]instancelink.Transfer, error) {
 	return []instancelink.Transfer{{WorkID: 4, Title: "The Lantern Keeper", File: "01.flac", SizeBytes: 10, ReceivedBytes: 3}}, nil
 }

@@ -199,7 +199,9 @@ type process struct {
 	// media is every media type compiled in; core asks it instead of naming one.
 	media *media.Registry
 	// recovered are the metadata providers back from an outage, waiting for the task that retries their files.
-	recoveredMu     sync.Mutex
+	recoveredMu sync.Mutex
+	// peerSettling keeps the two settlers of fetched files, the import's end and the sweep, one at a time.
+	peerSettling    sync.Mutex
 	recovered       map[string]bool
 	lastOutageRetry map[string]time.Time
 	bus             *events.Bus

@@ -460,6 +460,8 @@ type Querier interface {
 	DeleteRecordingWorks(ctx context.Context, workID int64) error
 	DeleteRecycleBinEntry(ctx context.Context, id int64) error
 	DeleteRelationship(ctx context.Context, arg DeleteRelationshipParams) error
+	// A failed fetch of a file the other instance has since replaced is dropped with the new one recorded.
+	DeleteReplacedPeerFetches(ctx context.Context, arg DeleteReplacedPeerFetchesParams) error
 	DeleteRuleRunsOf(ctx context.Context, ruleID int64) error
 	// A root that is removed from configuration leaves no progress behind.
 	DeleteScanState(ctx context.Context, rootFolderID int64) error
@@ -563,6 +565,7 @@ type Querier interface {
 	EndProviderRankPass(ctx context.Context) error
 	// Primed so something dispatches the instant a slot frees (section 10.5).
 	EnqueueReady(ctx context.Context, arg EnqueueReadyParams) error
+	FailPeerFetch(ctx context.Context, arg FailPeerFetchParams) error
 	FillCategoryTagCounts(ctx context.Context) error
 	FillOrganisationDetails(ctx context.Context, arg FillOrganisationDetailsParams) error
 	FillOrganisationLibrary(ctx context.Context, organisationIds []int64) error
@@ -992,6 +995,8 @@ type Querier interface {
 	ListDownloadedFilesForWork(ctx context.Context, workID int64) ([]int64, error)
 	// A row waits a minute after its first failure and twice as long after each further one, counted from when it was queued.
 	ListDueMediaServerPending(ctx context.Context, arg ListDueMediaServerPendingParams) ([]MediaServerPending, error)
+	// The failed fetches to try again: the wait is over, or another version refused them; not while the item's files are importing.
+	ListDuePeerFetches(ctx context.Context, arg ListDuePeerFetchesParams) ([]ListDuePeerFetchesRow, error)
 	// The queued files whose automatic retry is due; ListUnidentified without the due test lists them all.
 	ListDueUnidentified(ctx context.Context, arg ListDueUnidentifiedParams) ([]IdentificationQueue, error)
 	ListDueWebhookPending(ctx context.Context, arg ListDueWebhookPendingParams) ([]WebhookPending, error)
@@ -1010,6 +1015,8 @@ type Querier interface {
 	ListEnabledSubscriptionsOldestRead(ctx context.Context) ([]Subscription, error)
 	ListExpiredRecycleBin(ctx context.Context, arg ListExpiredRecycleBinParams) ([]RecycleBin, error)
 	ListExternalIDsOfCollection(ctx context.Context, collectionID int64) ([]ListExternalIDsOfCollectionRow, error)
+	// Every failed fetch, or the one named, for a person who asks for another try.
+	ListFailedPeerFetches(ctx context.Context, arg ListFailedPeerFetchesParams) ([]ListFailedPeerFetchesRow, error)
 	ListFavoriteIDs(ctx context.Context, arg ListFavoriteIDsParams) ([]int64, error)
 	// The roots of the given files, so a bulk action can be checked against the library it was asked in.
 	ListFileDefectRoots(ctx context.Context, ids any) ([]ListFileDefectRootsRow, error)
@@ -1867,6 +1874,8 @@ type Querier interface {
 	// A client that is given the same download again answers the same reference (a torrent's info hash), which one row per
 	// reference holds: a row that is no longer in flight gives it up.
 	RetireAcquisitionClientRef(ctx context.Context, arg RetireAcquisitionClientRefParams) error
+	// A person's try starts the count over; the sweep keeps it, so the wait grows.
+	RetryPeerFetch(ctx context.Context, arg RetryPeerFetchParams) error
 	RetryWebhookPending(ctx context.Context, arg RetryWebhookPendingParams) error
 	// Whether the library still has a file on a root that is not missing: an empty root then is an unmounted disk.
 	RootHoldsFiles(ctx context.Context, rootFolderID int64) (int64, error)

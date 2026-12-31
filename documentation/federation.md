@@ -188,10 +188,12 @@ searching the indexers; no download client is involved.
 - Anything else is downloaded into `.solarr-recycle/.federation/` of the library's first folder, carries on after a cut
   connection, and is accepted only with the size and content hash the other instance stated. Then it is imported like any
   download, so the library's quality rules apply to it.
-- A file that cannot be had in three tries, or that the import refuses, is not asked for again, and the item goes back
-  to the indexers. The pair's speed limit applies to these transfers. A file the
-  import refuses (a length that does not fit, say) ends as failed with that reason, stays on the list for a week and is
-  not held for review; a changed file on the other side is fetched anew.
+- A file that cannot be had ends as failed and the item goes back to the indexers; its other files are not held back.
+  It is tried again by itself, after 5 minutes and then with a wait four times longer each time, at most a day.
+- A file the import refuses (a length that does not fit, say) ends as failed with that reason and is not held for review.
+  It is not fetched again until the file on the other side changes or this Solarr is another version.
+- **Try again** beside a failed file in Downloads, or **Try all again**, asks at once. The list keeps failed files for a
+  week. The pair's speed limit applies to these transfers.
 
 Files on their way show in Downloads with their progress; History names the instance they came from.
 

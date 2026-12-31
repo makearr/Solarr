@@ -59,6 +59,11 @@ func (p Peers) Want(ctx context.Context, itemID, peerID int64, files []PeerFile,
 	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
 		for _, file := range files {
+			if err := queries.DeleteReplacedPeerFetches(ctx, librarydb.DeleteReplacedPeerFetchesParams{
+				DesiredItemID: itemID, PeerID: peerID, PeerMediaObjectID: file.MediaObjectID, SizeBytes: file.SizeBytes, QuickHash: file.QuickHash,
+			}); err != nil {
+				return err
+			}
 			if err := queries.InsertPeerFetch(ctx, librarydb.InsertPeerFetchParams{
 				DesiredItemID: itemID, PeerID: peerID, PeerMediaObjectID: file.MediaObjectID, PeerRootID: file.RootFolderID,
 				RelPath: file.RelPath, SizeBytes: file.SizeBytes, QuickHash: file.QuickHash, At: at,
@@ -122,6 +127,74 @@ func (p Peers) SetFetch(ctx context.Context, id int64, state PeerFetchState, tri
 	})
 	if err != nil {
 		return fmt.Errorf("library: set fetch %d: %w", id, err)
+	}
+	return nil
+}
+
+// FailHold says when a failed fetch may be tried again: from RetryAt after a broken transfer, or by a version other than
+// RefusedBy after the import refused the file.
+type FailHold struct {
+	RetryAt   int64
+	RefusedBy string
+}
+
+// Fail gives a fetch up for now.
+func (p Peers) Fail(ctx context.Context, id int64, tried bool, cause string, hold FailHold, at int64) error {
+	count := int64(0)
+	if tried {
+		count = 1
+	}
+	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).FailPeerFetch(ctx, librarydb.FailPeerFetchParams{
+			Tried: count, LastError: cause, At: at, RetryAt: hold.RetryAt, RefusedBy: hold.RefusedBy, ID: id,
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("library: fail fetch %d: %w", id, err)
+	}
+	return nil
+}
+
+// FailedFetch names a fetch given up and the item it is for.
+type FailedFetch struct{ ID, ItemID int64 }
+
+// DueFetches pages the failed fetches whose time has come, for this version.
+func (p Peers) DueFetches(ctx context.Context, afterID, now int64, version string, limit int64) ([]FailedFetch, error) {
+	rows, err := librarydb.New(p.store.Read()).ListDuePeerFetches(ctx, librarydb.ListDuePeerFetchesParams{AfterID: afterID, Now: now, Version: version, Page: limit})
+	if err != nil {
+		return nil, fmt.Errorf("library: due fetches: %w", err)
+	}
+	out := make([]FailedFetch, len(rows))
+	for at, row := range rows {
+		out[at] = FailedFetch{ID: row.ID, ItemID: row.DesiredItemID}
+	}
+	return out, nil
+}
+
+// FailedFetches pages every failed fetch, or only the one named when only is not 0.
+func (p Peers) FailedFetches(ctx context.Context, afterID, only, limit int64) ([]FailedFetch, error) {
+	rows, err := librarydb.New(p.store.Read()).ListFailedPeerFetches(ctx, librarydb.ListFailedPeerFetchesParams{AfterID: afterID, Only: only, Page: limit})
+	if err != nil {
+		return nil, fmt.Errorf("library: failed fetches: %w", err)
+	}
+	out := make([]FailedFetch, len(rows))
+	for at, row := range rows {
+		out[at] = FailedFetch{ID: row.ID, ItemID: row.DesiredItemID}
+	}
+	return out, nil
+}
+
+// Retry wants a failed fetch again; afresh starts its count of tries over.
+func (p Peers) Retry(ctx context.Context, id int64, afresh bool, at int64) error {
+	start := int64(0)
+	if afresh {
+		start = 1
+	}
+	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).RetryPeerFetch(ctx, librarydb.RetryPeerFetchParams{Afresh: start, At: at, ID: id})
+	})
+	if err != nil {
+		return fmt.Errorf("library: retry fetch %d: %w", id, err)
 	}
 	return nil
 }

@@ -90,7 +90,7 @@ func (p *process) newFederation() *federation.Service {
 			}
 		},
 		Work:    p.workForPeer,
-		Catalog: federationCatalog{library.NewPeers(p.library), library.NewAcquisitions(p.library), p.cache, p.peerTransfers},
+		Catalog: federationCatalog{library.NewPeers(p.library), library.NewAcquisitions(p.library), p.cache, p.peerTransfers, p.retryTransfers},
 		ForgetWatch: func(ctx context.Context, peerID int64) error {
 			return library.NewPlayback(p.library).ClearServer(ctx, -peerID)
 		},
@@ -234,7 +234,10 @@ type federationPresenceJob struct{ p *process }
 func (j federationPresenceJob) Run(ctx context.Context, _ jobs.Job) error {
 	j.p.federation.Presence(ctx)
 	j.p.tellPeers(ctx)
-	return j.p.finishPeerFetches(ctx)
+	if err := j.p.finishPeerFetches(ctx); err != nil {
+		return err
+	}
+	return j.p.retryPeerFetches(ctx)
 }
 
 func (p *process) registerFederationJobs(registry *jobs.Registry, executor *jobs.Executor) error {

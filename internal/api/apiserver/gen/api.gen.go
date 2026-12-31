@@ -13464,6 +13464,7 @@ type PeerTransfer struct {
 	// Failed The file was given up, for the reason in problem.
 	Failed bool   `json:"failed"`
 	File   string `json:"file"`
+	Id     int64  `json:"id"`
 
 	// Importing The file is here and waits for the import.
 	Importing bool `json:"importing"`
@@ -13482,6 +13483,11 @@ type PeerTransfer struct {
 // PeerTransferList defines model for PeerTransferList.
 type PeerTransferList struct {
 	Items []PeerTransfer `json:"items"`
+}
+
+// PeerTransferRetried defines model for PeerTransferRetried.
+type PeerTransferRetried struct {
+	Retried int `json:"retried"`
 }
 
 // PeerUser defines model for PeerUser.
@@ -18531,6 +18537,12 @@ type LinkSameContentJSONBody struct {
 	PartId int64 `json:"part_id"`
 }
 
+// RetryPeerTransfersJSONBody defines body for RetryPeerTransfers for application/json ContentType.
+type RetryPeerTransfersJSONBody struct {
+	// Id The failed transfer; absent tries all.
+	Id *int64 `json:"id,omitempty"`
+}
+
 // ComparePeerLibraryParams defines parameters for ComparePeerLibrary.
 type ComparePeerLibraryParams struct {
 	CategoryId int64                         `form:"category_id" json:"category_id"`
@@ -19908,6 +19920,9 @@ type LinkSameContentJSONRequestBody LinkSameContentJSONBody
 
 // AddPeerJSONRequestBody defines body for AddPeer for application/json ContentType.
 type AddPeerJSONRequestBody = PeerAdd
+
+// RetryPeerTransfersJSONRequestBody defines body for RetryPeerTransfers for application/json ContentType.
+type RetryPeerTransfersJSONRequestBody RetryPeerTransfersJSONBody
 
 // UpdatePeerJSONRequestBody defines body for UpdatePeer for application/json ContentType.
 type UpdatePeerJSONRequestBody = PeerChange
@@ -21321,6 +21336,9 @@ type ServerInterface interface {
 	// ListPeerTransfers Files on their way from paired instances. Administrator only.
 	// (GET /peers/transfers)
 	ListPeerTransfers(w http.ResponseWriter, r *http.Request)
+	// RetryPeerTransfers Try a failed file from a paired instance again, or every failed one. Administrator only.
+	// (POST /peers/transfers/retry)
+	RetryPeerTransfers(w http.ResponseWriter, r *http.Request)
 	// RemovePeer Declines or ends a pairing. Administrator only.
 	// (DELETE /peers/{id})
 	RemovePeer(w http.ResponseWriter, r *http.Request, id int64)
@@ -24374,6 +24392,12 @@ func (_ Unimplemented) AddPeer(w http.ResponseWriter, r *http.Request) {
 // ListPeerTransfers Files on their way from paired instances. Administrator only.
 // (GET /peers/transfers)
 func (_ Unimplemented) ListPeerTransfers(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RetryPeerTransfers Try a failed file from a paired instance again, or every failed one. Administrator only.
+// (POST /peers/transfers/retry)
+func (_ Unimplemented) RetryPeerTransfers(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -36440,6 +36464,20 @@ func (siw *ServerInterfaceWrapper) ListPeerTransfers(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// RetryPeerTransfers operation middleware
+func (siw *ServerInterfaceWrapper) RetryPeerTransfers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetryPeerTransfers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemovePeer operation middleware
 func (siw *ServerInterfaceWrapper) RemovePeer(w http.ResponseWriter, r *http.Request) {
 
@@ -45033,6 +45071,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/peers/transfers", wrapper.ListPeerTransfers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/peers/transfers/retry", wrapper.RetryPeerTransfers)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/peers/{id}", wrapper.RemovePeer)

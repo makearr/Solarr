@@ -76,53 +76,135 @@ func (j peerFetchJob) Run(ctx context.Context, request jobs.Job) error {
 	}
 	staging := peerStaging(root, payload.ItemID)
 	var staged []library.PeerFetch
-	var failed error
+	var broke []brokenFetch
 	for _, fetch := range fetches {
 		if fetch.State != library.PeerFetchWanted {
 			continue
 		}
 		state, err := j.bring(ctx, item.CategoryID, root, staging, fetch)
-		now := clock.NewSystem().Now().Unix()
 		switch {
 		case err != nil:
 			// A stop says nothing about the peer or the file.
 			if ctx.Err() != nil {
 				return jobs.Retryablef("federation.context", string(peerFetchJobType), ctx.Err())
 			}
-			state = library.PeerFetchWanted
-			if fetch.Attempts+1 >= peerFetchTries {
-				state = library.PeerFetchFailed
-			} else {
-				failed = err
-			}
 			j.p.logger.Warn("fetch from a paired instance", slog.Int64("item_id", payload.ItemID), slog.Any("error", err))
-			if err := store.SetFetch(ctx, fetch.ID, state, true, err.Error(), now); err != nil {
-				return err
-			}
+			broke = append(broke, brokenFetch{fetch, err})
 		case state == library.PeerFetchImporting:
 			staged = append(staged, fetch)
 		default:
-			if err := store.SetFetch(ctx, fetch.ID, state, false, "", now); err != nil {
+			if err := store.SetFetch(ctx, fetch.ID, state, false, "", clock.NewSystem().Now().Unix()); err != nil {
 				return err
 			}
 		}
 	}
-	if failed != nil {
-		return jobs.Retryablef("federation.fetch", string(peerFetchJobType), failed)
+	// A file that broke does not hold back the ones that arrived: it waits for its own next try.
+	var again error
+	now := clock.NewSystem().Now().Unix()
+	for _, one := range broke {
+		if len(staged) == 0 && one.fetch.Attempts+1 < peerFetchTries {
+			again = one.cause
+			if err := store.SetFetch(ctx, one.fetch.ID, library.PeerFetchWanted, true, one.cause.Error(), now); err != nil {
+				return err
+			}
+			continue
+		}
+		hold := library.FailHold{RetryAt: now + int64(peerRetryWait(one.fetch.Attempts+1).Seconds())}
+		if err := store.Fail(ctx, one.fetch.ID, true, one.cause.Error(), hold, now); err != nil {
+			return err
+		}
+	}
+	if again != nil {
+		return jobs.Retryablef("federation.fetch", string(peerFetchJobType), again)
 	}
 	if len(staged) == 0 {
 		return nil
 	}
 	category := item.CategoryID
-	if _, err := importjob.Enqueue(ctx, j.p.queue, importjob.Payload{SourcePath: staging, Origin: library.ImportOriginPeer, CategoryID: &category, ItemID: &payload.ItemID}); err != nil {
-		return fmt.Errorf("federation.fetch: queue the import: %w", err)
-	}
-	for _, fetch := range staged {
-		if err := store.SetFetch(ctx, fetch.ID, library.PeerFetchImporting, false, "", clock.NewSystem().Now().Unix()); err != nil {
-			return err
+	// Marked before the import is queued, so that it finds them when it ends however soon.
+	mark := func(state library.PeerFetchState) error {
+		for _, fetch := range staged {
+			if err := store.SetFetch(ctx, fetch.ID, state, false, "", clock.NewSystem().Now().Unix()); err != nil {
+				return err
+			}
 		}
+		return nil
+	}
+	if err := mark(library.PeerFetchImporting); err != nil {
+		return err
+	}
+	if _, err := importjob.Enqueue(ctx, j.p.queue, importjob.Payload{SourcePath: staging, Origin: library.ImportOriginPeer, CategoryID: &category, ItemID: &payload.ItemID}); err != nil {
+		return errors.Join(fmt.Errorf("federation.fetch: queue the import: %w", err), mark(library.PeerFetchWanted))
 	}
 	return nil
+}
+
+type brokenFetch struct {
+	fetch library.PeerFetch
+	cause error
+}
+
+// The wait before a broken transfer is tried again, growing with each try.
+const (
+	peerRetryFirst = 5 * time.Minute
+	peerRetryMost  = 24 * time.Hour
+)
+
+// peerRetryWait is the wait after a file's attempts so far.
+func peerRetryWait(attempts int64) time.Duration {
+	wait := peerRetryFirst
+	for range max(0, attempts-peerFetchTries) {
+		if wait *= 4; wait >= peerRetryMost {
+			return peerRetryMost
+		}
+	}
+	return wait
+}
+
+// retryPeerFetches wants again the failed fetches whose time has come.
+func (p *process) retryPeerFetches(ctx context.Context) error {
+	store := library.NewPeers(p.library)
+	_, err := p.retryFetches(ctx, false, func(after int64) ([]library.FailedFetch, error) {
+		return store.DueFetches(ctx, after, clock.NewSystem().Now().Unix(), p.build.Version, 100)
+	})
+	return err
+}
+
+// retryTransfers is a person's "try again", of one failed file or with id 0 of all.
+func (p *process) retryTransfers(ctx context.Context, id int64) (int, error) {
+	store := library.NewPeers(p.library)
+	return p.retryFetches(ctx, true, func(after int64) ([]library.FailedFetch, error) {
+		return store.FailedFetches(ctx, after, id, 100)
+	})
+}
+
+func (p *process) retryFetches(ctx context.Context, afresh bool, page func(after int64) ([]library.FailedFetch, error)) (int, error) {
+	store := library.NewPeers(p.library)
+	items := map[int64]bool{}
+	count, after := 0, int64(0)
+	for {
+		fetches, err := page(after)
+		if err != nil {
+			return count, err
+		}
+		for _, fetch := range fetches {
+			after = fetch.ID
+			if err := store.Retry(ctx, fetch.ID, afresh, clock.NewSystem().Now().Unix()); err != nil {
+				return count, err
+			}
+			items[fetch.ItemID] = true
+			count++
+		}
+		if len(fetches) < 100 {
+			break
+		}
+	}
+	for itemID := range items {
+		if err := p.enqueuePeerFetch(ctx, itemID); err != nil {
+			return count, err
+		}
+	}
+	return count, nil
 }
 
 // bring gets one file: done when it lies in the library's own folders already, importing once it is in the staging folder.
@@ -239,6 +321,8 @@ func importOutcome(sessions []library.Session) peerImport {
 
 // finishPeerFetches settles the fetches whose import has ended and removes their staging folders.
 func (p *process) finishPeerFetches(ctx context.Context) error {
+	p.peerSettling.Lock()
+	defer p.peerSettling.Unlock()
 	store := library.NewPeers(p.library)
 	imports := library.NewImportSessions(p.library)
 	after := int64(0)
@@ -285,7 +369,7 @@ func (p *process) finishPeerFetches(ctx context.Context) error {
 			if outcome == peerImportOpen {
 				continue
 			}
-			refused, failure, err := refuseHeldUnits(ctx, imports, sessions)
+			refused, failure, broken, err := refuseHeldUnits(ctx, imports, sessions)
 			if err != nil {
 				return err
 			}
@@ -296,13 +380,24 @@ func (p *process) finishPeerFetches(ctx context.Context) error {
 				if fetch.State != library.PeerFetchImporting {
 					continue
 				}
-				state, kind, reason := library.PeerFetchDone, download.HistoryImported, ""
+				kind, reason := download.HistoryImported, ""
 				if held, found := refusalOf(refused, fetch.RelPath); found {
-					state, kind, reason = library.PeerFetchFailed, download.HistoryFailed, held
+					kind, reason = download.HistoryFailed, held
 				} else if outcome == peerImportRefused {
-					state, kind, reason = library.PeerFetchFailed, download.HistoryFailed, failure
+					kind, reason = download.HistoryFailed, failure
 				}
-				if err := store.SetFetch(ctx, fetch.ID, state, false, reason, clock.NewSystem().Now().Unix()); err != nil {
+				now := clock.NewSystem().Now().Unix()
+				var err error
+				switch {
+				case kind == download.HistoryImported:
+					err = store.SetFetch(ctx, fetch.ID, library.PeerFetchDone, false, "", now)
+				case broken:
+					// The import broke down and judged nothing: tried again in a while.
+					err = store.Fail(ctx, fetch.ID, true, reason, library.FailHold{RetryAt: now + int64(peerRetryWait(fetch.Attempts+1).Seconds())}, now)
+				default:
+					err = store.Fail(ctx, fetch.ID, false, reason, library.FailHold{RefusedBy: p.build.Version}, now)
+				}
+				if err != nil {
 					return err
 				}
 				p.recordPeerFetch(ctx, fetch, kind)
@@ -318,23 +413,27 @@ func (p *process) finishPeerFetches(ctx context.Context) error {
 }
 
 // refuseHeldUnits takes the units the import held back off the review list, their files going with the staging
-// folder, and answers why by unit; failure is what a session that placed nothing said.
-func refuseHeldUnits(ctx context.Context, imports library.ImportSessions, sessions []library.Session) (held map[string]string, failure string, err error) {
+// folder, and answers why by unit; failure is what a session that placed nothing said, broken that a unit or a session
+// failed rather than was turned down.
+func refuseHeldUnits(ctx context.Context, imports library.ImportSessions, sessions []library.Session) (held map[string]string, failure string, broken bool, err error) {
 	held = map[string]string{}
 	failure = "the import refused the file"
 	for _, session := range sessions {
 		if session.Error != "" {
-			failure = session.Error
+			failure, broken = session.Error, true
 		}
-		if session.UnitsQueued == 0 {
+		if session.UnitsQueued == 0 && session.UnitsFailed == 0 {
 			continue
 		}
 		units, err := imports.ListUnits(ctx, session.ID)
 		if err != nil {
-			return nil, "", err
+			return nil, "", false, err
 		}
 		var skipped []library.UnitDecision
 		for _, unit := range units {
+			if unit.Decision == library.UnitFailed {
+				failure, broken = unit.Reason, true
+			}
 			if unit.Decision != library.UnitQueue {
 				continue
 			}
@@ -345,10 +444,10 @@ func refuseHeldUnits(ctx context.Context, imports library.ImportSessions, sessio
 			})
 		}
 		if err := imports.SetUnitDecisions(ctx, session.ID, skipped); err != nil {
-			return nil, "", err
+			return nil, "", false, err
 		}
 	}
-	return held, failure, nil
+	return held, failure, broken, nil
 }
 
 // refusalOf finds the held unit a fetched file is part of: the file itself or a folder above it.
@@ -403,7 +502,7 @@ func (p *process) peerTransfers(ctx context.Context) ([]instancelink.Transfer, e
 	for _, fetch := range fetches {
 		data, workID := describe(library.Acquisition{DesiredItemID: &fetch.ItemID})
 		one := instancelink.Transfer{
-			PeerID: fetch.PeerID, WorkID: workID, CategoryID: data.CategoryID, Title: data.Album, Artist: data.Artist,
+			ID: fetch.ID, PeerID: fetch.PeerID, WorkID: workID, CategoryID: data.CategoryID, Title: data.Album, Artist: data.Artist,
 			File: path.Base(fetch.RelPath), SizeBytes: fetch.SizeBytes, Importing: fetch.State == library.PeerFetchImporting, Failed: fetch.State == library.PeerFetchFailed, Problem: fetch.LastError,
 		}
 		if one.Importing {

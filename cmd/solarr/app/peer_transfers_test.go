@@ -116,6 +116,13 @@ func TestPeerFetch_ARefusedFileEndsAsFailed(t *testing.T) {
 	if after[0].State != library.PeerFetchFailed || after[0].LastError != "length does not fit" || after[1].State != library.PeerFetchDone || after[1].LastError != "" {
 		t.Errorf("fetches %+v", after)
 	}
+	// A refusal waits for another version or file, not for time.
+	if due, err := peers.DueFetches(ctx, 0, 1<<40, p.build.Version, 10); err != nil || len(due) != 0 {
+		t.Errorf("due under the version that refused: %+v %v", due, err)
+	}
+	if due, err := peers.DueFetches(ctx, 0, 0, "another", 10); err != nil || len(due) != 1 {
+		t.Errorf("due under another version: %+v %v", due, err)
+	}
 	units, err := sessions.ListUnits(ctx, held)
 	if err != nil || len(units) != 2 || units[0].Decision != library.UnitSkip || units[1].Decision != library.UnitCommit {
 		t.Errorf("still on the review list: %+v %v", units, err)

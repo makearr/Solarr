@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"os/user"
 	"path"
@@ -33,7 +34,7 @@ func (p *process) registerImportJob(registry *jobs.Registry, executor *jobs.Exec
 		return err
 	}
 	job := importjob.NewJob(p.importConfig())
-	executor.Handle(importjob.JobType, job)
+	executor.Handle(importjob.JobType, p.settlingPeerFiles(job))
 	if err := registry.Register(importjob.RetryDefinition); err != nil {
 		return err
 	}
@@ -43,6 +44,20 @@ func (p *process) registerImportJob(registry *jobs.Registry, executor *jobs.Exec
 	}
 	executor.Handle(importjob.CommitJobType, importjob.NewCommitJob(library.NewImportSessions(p.library), p.manualCommitter(), p.bus, p.logger))
 	return nil
+}
+
+// settlingPeerFiles settles fetched files as soon as their import ends; the federation sweep catches what this misses.
+func (p *process) settlingPeerFiles(next jobs.Handler) jobs.Handler {
+	return jobs.HandlerFunc(func(ctx context.Context, job jobs.Job) error {
+		err := next.Run(ctx, job)
+		var payload importjob.Payload
+		if json.Unmarshal(job.Payload, &payload) == nil && payload.Origin == library.ImportOriginPeer && ctx.Err() == nil {
+			if failed := p.finishPeerFetches(ctx); failed != nil {
+				p.logger.Warn("settle fetched files", slog.Any("error", failed))
+			}
+		}
+		return err
+	})
 }
 
 // importConfig is what the import job is built from.

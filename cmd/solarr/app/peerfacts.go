@@ -21,6 +21,12 @@ type federationCatalog struct {
 	acquisitions library.Acquisitions
 	cache        *settings.Cache
 	transfers    func(ctx context.Context) ([]instancelink.Transfer, error)
+	retry        func(ctx context.Context, id int64) (int, error)
+}
+
+// RetryTransfers implements federation.Catalog.
+func (c federationCatalog) RetryTransfers(ctx context.Context, id int64) (int, error) {
+	return c.retry(ctx, id)
 }
 
 // Transfers implements federation.Catalog.

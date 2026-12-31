@@ -2,7 +2,6 @@ package app
 
 import (
 	"archive/zip"
-	"context"
 	"encoding/json"
 	"errors"
 	"image"
@@ -116,8 +115,26 @@ func TestPeerFilesArePlacedOnTheirItemForEveryType(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := importjob.NewJob(p.importConfig()).Run(context.WithoutCancel(ctx), jobs.Job{Type: importjob.JobType, Payload: payload}); err != nil {
+			// A file on its way for the item, which the import's end settles without waiting for the sweep.
+			peers := library.NewPeers(p.library)
+			if err := peers.Want(ctx, item, 3, []library.PeerFile{{MediaObjectID: 1, FileKey: library.FileKey{SizeBytes: 1, QuickHash: "q"}, RelPath: row.file}}, 1); err != nil {
 				t.Fatal(err)
+			}
+			fetches, err := peers.Fetches(ctx, item)
+			if err != nil || len(fetches) != 1 {
+				t.Fatal(fetches, err)
+			}
+			if err := peers.SetFetch(ctx, fetches[0].ID, library.PeerFetchImporting, false, "", 2); err != nil {
+				t.Fatal(err)
+			}
+			if err := p.settlingPeerFiles(importjob.NewJob(p.importConfig())).Run(ctx, jobs.Job{Type: importjob.JobType, Payload: payload}); err != nil {
+				t.Fatal(err)
+			}
+			if fetches, err = peers.Fetches(ctx, item); err != nil || fetches[0].State != library.PeerFetchDone {
+				t.Errorf("fetch after the import ended: %+v %v", fetches, err)
+			}
+			if _, err := os.Stat(staging); !os.IsNotExist(err) {
+				t.Errorf("the staging folder stays: %v", err)
 			}
 			var workID, placed int64
 			var reason string

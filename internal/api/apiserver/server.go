@@ -923,6 +923,7 @@ func New(config Config) (*Server, error) {
 			secured.Get("/peers/{id}/skipped", wrapped.ListPeerSkipped)
 			secured.Post("/peers/{id}/skipped", wrapped.AddPeerSkippedAgain)
 			secured.Get("/peers/transfers", wrapped.ListPeerTransfers)
+			secured.Post("/peers/transfers/retry", wrapped.RetryPeerTransfers)
 			secured.Get("/peers/{id}/users", wrapped.ListPeerUsers)
 			secured.Get("/peers/{id}/libraries/{library_id}/cold", wrapped.PreviewColdStorage)
 			secured.Get("/cold/holders", wrapped.ListColdHolders)
