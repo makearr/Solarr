@@ -2,6 +2,8 @@ module github.com/makearr/Solarr
 
 go 1.27.0
 
+toolchain go1.27.5
+
 require (
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/bodgit/sevenzip v1.6.5
