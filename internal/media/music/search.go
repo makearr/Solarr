@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -458,6 +459,9 @@ func evaluateRawItems(
 		if distance.Total > maxCandidateMatchDistance || albumTitleSimilarity(claimed.Title, against) < minReleaseTitleSimilarity {
 			continue
 		}
+		if otherRecord(claimed.Title, against) {
+			continue
+		}
 		// A single or EP named like the wanted album plus words ("We Go Happy" for "We Go") is another record.
 		if smallFormat(raw.Title) && match.ExtraDistinctiveWords(albumTarget.Title, claimed.Title) {
 			continue
@@ -513,6 +517,21 @@ func albumTitleSimilarity(claimed string, album match.Candidate) float64 {
 		best = max(best, match.TitleSimilarity(claimed, alternate))
 	}
 	return best
+}
+
+// otherRecord says the claimed title lacks a word that every name of the album has ("Grey Era" for "Grey").
+func otherRecord(claimed string, album match.Candidate) bool {
+	names := append([]string{album.Title}, album.AlternateTitles...)
+	// A release often leaves a subtitle out.
+	for _, name := range names {
+		if head, _, found := strings.Cut(name, ":"); found && len(strings.Fields(head)) > 1 {
+			names = append(names, head)
+		}
+	}
+	return !slices.ContainsFunc(names, func(name string) bool {
+		lacked, _ := match.MissingWords(name, claimed)
+		return lacked == 0
+	})
 }
 
 // smallFormatRe matches the scene tokens of a single or EP.

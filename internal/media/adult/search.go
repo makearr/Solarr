@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/parseadult"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/identify/score"
+	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/media/works"
 )
 
@@ -144,25 +145,29 @@ func (sceneSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Tim
 // group writes "NightStudio" for "Night Studio") or its words hold the title or a performer; an undated one needs the
 // title and the studio.
 func (w wanted) isTheScene(name string) bool {
-	words := " " + NameKey(name) + " "
-	titleKey := NameKey(w.title)
+	words := " " + studioKey(name) + " "
+	titleKey := studioKey(w.title)
 	hasTitle := titleKey != "" && strings.Contains(words, " "+titleKey+" ")
-	studioKey := compact(w.studio)
+	studio := compact(w.studio)
 	if info, dated := parseadult.ParseRelease(name); dated {
-		if w.date == "" || info.Date != w.date {
+		if w.date == "" || info.Date != w.date || titlekey.OtherPart(name, w.title) {
 			return false
 		}
-		if studioKey != "" && compact(info.Studio) == studioKey || hasTitle {
+		// A bracketed listing writes the scene's own title, so a day's other scenes are told apart by it.
+		if strings.HasPrefix(name, "[") {
+			return hasTitle
+		}
+		if studio != "" && compact(info.Studio) == studio || hasTitle {
 			return true
 		}
 		for _, performer := range w.performers {
-			if key := NameKey(performer); key != "" && strings.Contains(words, " "+key+" ") {
+			if key := studioKey(performer); key != "" && strings.Contains(words, " "+key+" ") {
 				return true
 			}
 		}
 		return false
 	}
-	return hasTitle && (studioKey == "" || strings.Contains(compact(name), studioKey))
+	return hasTitle && (studio == "" || strings.Contains(compact(name), studio))
 }
 
 // compact is a name with no spaces: how scene groups write a studio.

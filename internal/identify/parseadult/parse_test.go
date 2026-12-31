@@ -128,3 +128,11 @@ func TestParseRelease_KeepsADottedTailAndRefusesAnImpossibleDay(t *testing.T) {
 		t.Errorf("31 February read as a date: %+v", got)
 	}
 }
+
+func TestParseRelease_ReadsTheBracketedStudioAndDate(t *testing.T) {
+	got, ok := parseadult.ParseRelease("[Night Studio] 2020-05-14 A Long Evening")
+	want := parseadult.Info{Studio: "Night Studio", Year: 2020, Date: "2020-05-14", Title: "A Long Evening", Words: "A Long Evening"}
+	if !ok || !reflect.DeepEqual(got, want) {
+		t.Errorf("ParseRelease = %+v, %v; want %+v", got, ok, want)
+	}
+}

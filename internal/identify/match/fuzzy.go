@@ -162,14 +162,7 @@ func typos(got, wanted []fuzzyToken) bool {
 		case got[i].number || wanted[i].number:
 			return false
 		default:
-			length := min(len([]rune(got[i].text)), len([]rune(wanted[i].text)))
-			allowed := 0
-			if length >= twoTypoLength {
-				allowed = 2
-			} else if length >= oneTypoLength {
-				allowed = 1
-			}
-			if editDistance([]rune(got[i].text), []rune(wanted[i].text)) > allowed {
+			if editDistance([]rune(got[i].text), []rune(wanted[i].text)) > allowedTypos(got[i], wanted[i]) {
 				return false
 			}
 			wrong++

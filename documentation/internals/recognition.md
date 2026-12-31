@@ -35,6 +35,14 @@ A film or series search runs it only when nothing it found is accepted (`judge.P
 `search.fuzzy`): first over the releases already listed, then with up to three wider queries (`works.widerQueries`).
 A release it takes carries a `fuzzy-match` score component saying why, and ranks behind an exact one of its quality.
 
+## Words and numbers that tell releases apart
+
+Similarity alone takes a sibling for the wanted record, so these are refused whatever the score:
+
+- `match.MissingWords`: a music release lacking a distinctive word of every name of the album (a subtitle may be left out).
+- `titlekey.OtherPart`: a book, recording or dated scene numbered as another part, volume or chapter.
+- A bracketed scene listing ("[Studio] 2020-05-14 Title") writes the scene's own title, so the date alone is not enough.
+
 ## What corrections teach
 
 A person's correction (Identify and Review, committing or naming a held import, Fix a wrong match, Unmatch a folder,

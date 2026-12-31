@@ -384,6 +384,32 @@ func TestSearchItem_ASingleWithExtraTitleWordsIsNoMatch(t *testing.T) {
 	}
 }
 
+// A release lacking a word of the album is another record; one leaving only the subtitle out is not.
+func TestSearchItem_AReleaseLackingAWordOfTheAlbumIsNoMatch(t *testing.T) {
+	env := newSearchTestEnv(t)
+	item := env.createSearchableWork(t, "Kavelori", "Amber Tide Rarities: Harbour Sessions", 2013, alwaysAcceptRules)
+	searcher := &fakeIndexerSearcher{
+		responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
+			return []indexer.RawItem{
+				rawItem("guid-short", "Kavelori-Amber Tide-WEB-2013-GROUP"),
+				rawItem("guid-headline", "Kavelori-Amber Tide Rarities-WEB-2013-GROUP"),
+			}, nil
+		},
+	}
+	result, err := env.search().SearchItem(t.Context(), item.ID,
+		[]music.IndexerConn{{ID: 1, Impl: "newznab", Client: searcher}}, env.clock.Now())
+	if err != nil {
+		t.Fatalf("SearchItem: %v", err)
+	}
+	var guids []string
+	for _, decision := range result.Decisions {
+		guids = append(guids, decision.ReleaseCandidate.GUID)
+	}
+	if want := []string{"guid-headline"}; !slices.Equal(guids, want) {
+		t.Errorf("decided on %v, want %v", guids, want)
+	}
+}
+
 // A self-titled album's year let a discography pack and a single through (accepted live 2026-10-21).
 func TestSearchItem_ADiscographyOrAnotherTitleIsNoMatchForASelfTitledAlbum(t *testing.T) {
 	env := newSearchTestEnv(t)

@@ -42,6 +42,8 @@ var (
 	dayFirstName = regexp.MustCompile(`^(?:\d{1,3}\s+)?(?:\[([^\]]*)\]\s*)?(?:\(\d+\)\s*)?(.*?)\s*\((\d{1,2})[ ._/-](\d{1,2})[ ._/-](\d{4})\)\s*$`)
 	// releaseName is "Studio.20.05.14.rest" with a two or four digit year.
 	releaseName = regexp.MustCompile(`^([A-Za-z0-9]+)[. _-](\d{4}|\d{2})[. _-](\d{2})[. _-](\d{2})[. _-](.+)$`)
+	// indexedName is "[Studio] 2020-05-14 rest", as sites and their indexers list a scene.
+	indexedName = regexp.MustCompile(`^\[([^\]]+)\]\s*(\d{4})-(\d{2})-(\d{2})\s+(.+)$`)
 	// fileEnding is a file extension a release name may carry; any other dotted tail (".x265-GRP") is part of the name.
 	fileEnding = regexp.MustCompile(`(?i)\.(?:mp4|mkv|avi|wmv|mov|m4v|ts|nzb|torrent)$`)
 	// qualityStart ends the title words of a release name.
@@ -134,6 +136,9 @@ func isDate(date string) bool {
 func ParseRelease(name string) (Info, bool) {
 	name = strings.TrimSpace(fileEnding.ReplaceAllString(name, ""))
 	match := releaseName.FindStringSubmatch(name)
+	if match == nil {
+		match = indexedName.FindStringSubmatch(name)
+	}
 	if match == nil {
 		return Info{}, false
 	}

@@ -175,3 +175,19 @@ func TestParse_ATitleMayBeAYear(t *testing.T) {
 		t.Errorf("a title with its year: %+v", got)
 	}
 }
+
+func TestNames_AnotherPartOfTheSeriesIsAnotherBook(t *testing.T) {
+	for _, c := range []struct {
+		name, title string
+		want        bool
+	}{
+		{"Mara Quell - Harbour Tales, Book 3 [M4B]", "Harbour Tales, Book 2", false},
+		{"Mara Quell - Harbour Tales, Book 2 [M4B]", "Harbour Tales, Book 2", true},
+		{"Mara Quell - Ember Roads: Year One (2 of 3)", "Ember Roads: Year One (1 of 3)", false},
+		{"Mara Quell - Ember Roads Part 1", "Ember Roads", true},
+	} {
+		if got := parsebook.Names(c.name, c.title, []string{"Mara Quell"}); got != c.want {
+			t.Errorf("Names(%q, %q) = %v, want %v", c.name, c.title, got, c.want)
+		}
+	}
+}

@@ -547,7 +547,7 @@ func siblingDays(candidates []Candidate, info parseadult.Info) bool {
 	return len(days) > 1
 }
 
-// studioKey is a studio's name without the apostrophes sites spell differently ("Devil's Film", "Devils Film").
+// studioKey is a name's key without the apostrophes sites spell differently ("Devil's Film", "Devils Film").
 func studioKey(name string) string {
 	return NameKey(strings.NewReplacer("'", "", "\u2019", "").Replace(name))
 }

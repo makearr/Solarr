@@ -37,6 +37,10 @@ func TestAReleaseIsWantedWhenItNamesTheSeriesAndAWantedPart(t *testing.T) {
 		{"a volume", wanted{kind: PartVolume, manga: true, title: "Night Harbor", missing: map[int]string{2: ""}, names: map[string]bool{"nightharbor": true}}, "Night Harbor v02 (Digital)", 80 * mib, []int{2}, 1, true},
 		{"a manga volume reprinted in another year", wanted{kind: PartVolume, manga: true, title: "Night Harbor", year: 2002, missing: map[int]string{1: ""}, names: map[string]bool{"nightharbor": true}}, "Night Harbor v01 [2026] [Omnibus Edition] [Digital]", 80 * mib, []int{1}, 1, true},
 		{"a chapter is not a volume", wanted{kind: PartVolume, manga: true, title: "Night Harbor", missing: map[int]string{2: ""}, names: map[string]bool{"nightharbor": true}}, "Night Harbor c002", 10 * mib, nil, 0, false},
+		{"a later issue of an old series, by its cover year", wanted{kind: PartIssue, year: 1963, missing: map[int]string{570: ""}, dated: map[int]int64{570: 2008}, names: map[string]bool{"nightharbor": true}}, "Night Harbor 570 (2008) (Digital)", 30 * mib, []int{570}, 1, true},
+		{"a year that is neither the series' nor the issue's", wanted{kind: PartIssue, year: 1963, missing: map[int]string{4: ""}, dated: map[int]int64{4: 1964}, names: map[string]bool{"nightharbor": true}}, "Night Harbor 004 (2016)", 30 * mib, nil, 0, false},
+		{"the title's article dropped, the year stated", wanted{kind: PartIssue, year: 2019, missing: map[int]string{3: ""}, names: map[string]bool{"thenightharbor": true}}, "Night Harbor 003 (2019)", 30 * mib, []int{3}, 1, true},
+		{"the title's article dropped, no year to tell it", wanted{kind: PartIssue, year: 2019, missing: map[int]string{3: ""}, names: map[string]bool{"thenightharbor": true}}, "Night Harbor 003", 30 * mib, nil, 0, false},
 		{"a complete pack holds every wanted part", wantedIssues(3, 5), "Night Harbor Complete (2019) (Digital)", 300 * mib, []int{3, 5}, 2, true},
 		{"a complete pack of another series", wantedIssues(3, 5), "Dusk Harbor Complete (2019)", 300 * mib, nil, 0, false},
 	}

@@ -79,3 +79,14 @@ func TestGoldenCorpus(t *testing.T) {
 		t.Fatalf("corpus too small: %v", lines)
 	}
 }
+
+func TestParse_WhatADownloadSiteLeavesBehindIsNoTitle(t *testing.T) {
+	for _, c := range []struct{ name, series, issue string }{
+		{"Harbour Watch 004 (2016) Comicsite.INFO.cbz", "Harbour Watch", "4"},
+		{"Harbour Watch 694 (2012)cbr.cbz", "Harbour Watch", "694"},
+	} {
+		if got := Parse(c.name); got.Series != c.series || got.IssueNumber != c.issue {
+			t.Errorf("Parse(%q) = %q #%q, want %q #%q", c.name, got.Series, got.IssueNumber, c.series, c.issue)
+		}
+	}
+}

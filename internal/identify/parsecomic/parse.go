@@ -51,6 +51,8 @@ var (
 	yearTail        = regexp.MustCompile(`^(.*\S)\s+((?:19|20)\d{2})\s*$`)
 	decimalDot      = regexp.MustCompile(`^\d{1,2}(?:\D|$)`)
 	markerDot       = regexp.MustCompile(`([A-Za-z0-9])\.([vVcC]\d)`)
+	// downloadTail is what a download site or a doubled extension leaves behind the name's brackets.
+	downloadTail = regexp.MustCompile(`(?i)\s(?:[a-z0-9-]+\.(?:info|com|org|net)|cbr|cbz)\s*$`)
 )
 
 var publishers = map[string]string{"marvel": "Marvel", "dc": "DC", "image": "Image", "dark horse": "Dark Horse", "idw": "IDW", "boom": "Boom", "viz": "Viz", "kodansha": "Kodansha", "yen press": "Yen Press", "seven seas": "Seven Seas", "dynamite": "Dynamite", "oni press": "Oni Press"}
@@ -67,7 +69,7 @@ func Parse(name string) Claim {
 			base = base[:dot]
 		}
 	}
-	rest := c.takeBrackets(base)
+	rest := downloadTail.ReplaceAllString(c.takeBrackets(base), "")
 	if !strings.Contains(rest, " ") {
 		rest = dotsToSpaces(rest)
 	}

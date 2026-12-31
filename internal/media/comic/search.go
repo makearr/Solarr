@@ -72,6 +72,8 @@ type wanted struct {
 	// pack, not alone.
 	missing map[int]string
 	names   map[string]bool
+	// dated are the parts' cover years by number.
+	dated map[int]int64
 	// single says the series has one issue or volume and no other, so a release of it need not state a number.
 	single bool
 }
@@ -93,7 +95,7 @@ func (c comicSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, only 
 	if s.KindOf != nil {
 		kind = s.KindOf(item.CategoryID)
 	}
-	w := wanted{kind: item.MediaRef, manga: isMangaKind(kind), title: detail.Summary.Title, aliases: detail.Aliases, year: detail.Summary.Year, missing: map[int]string{}, names: map[string]bool{}}
+	w := wanted{kind: item.MediaRef, manga: isMangaKind(kind), title: detail.Summary.Title, aliases: detail.Aliases, year: detail.Summary.Year, missing: map[int]string{}, dated: map[int]int64{}, names: map[string]bool{}}
 	for _, title := range append([]string{w.title}, w.aliases...) {
 		if key := titleKey(title); key != "" {
 			w.names[key] = true
@@ -112,6 +114,9 @@ func (c comicSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, only 
 		whole, err := strconv.Atoi(number)
 		if partKind != item.MediaRef || err != nil || whole < 0 || strconv.Itoa(whole) != number {
 			continue
+		}
+		if year, _, _ := strings.Cut(part.Date, "-"); year != "" {
+			w.dated[whole], _ = strconv.ParseInt(year, 10, 64)
 		}
 		aired := library.PartOut(part.AvailableAt, part.AvailableGrace, part.Date, "", now) || (part.AvailableAt == 0 && part.Date == "")
 		switch {
@@ -181,14 +186,15 @@ func text(term string) judge.Query { return judge.Query{Function: "search", Text
 // one) and holds a wanted part, alone or in a range.
 func (comicSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Time) (works.Release, bool) {
 	claim := parsecomic.Parse(raw.Title)
-	if !w.names[titleKey(claim.Series)] {
-		return works.Release{}, false
-	}
-	// A manga volume's year is its own edition's, not the series' first year.
-	if claim.Year > 0 && w.year > 0 && !w.manga && (int64(claim.Year)-w.year > 1 || w.year-int64(claim.Year) > 1) {
+	// A release often drops the title's article; its year then tells the series from a namesake.
+	if !w.names[titleKey(claim.Series)] && (claim.Year == 0 || !w.names[titleKey("The "+claim.Series)]) {
 		return works.Release{}, false
 	}
 	held := heldNumbers(w, claim)
+	// A manga volume's year is its own edition's, not the series' first year.
+	if claim.Year > 0 && w.year > 0 && !w.manga && !w.datedIn(claim.Year, held) {
+		return works.Release{}, false
+	}
 	pack := claim.Complete && len(held) == 0
 	if pack || (w.single && len(held) == 0 && claim.IssueNumber == "" && claim.Volume == 0 && claim.Chapter == "" && claim.Format != "annual") {
 		held = wantedNumbers(w)
@@ -207,6 +213,12 @@ func (comicSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Tim
 		Facts:     ReleaseFacts(claim, raw, conn.Impl), ReleaseGroup: claim.Group, Revised: claim.Edition == "repack" || claim.Edition == "proper" || claim.Edition == "fixed",
 		Parts: parts, Held: len(held), Share: float64(len(parts)) / float64(len(w.missing)),
 	}, true
+}
+
+// datedIn says year is the series' or a named part's: a release states either the volume's year or the issue's cover year.
+func (w wanted) datedIn(year int, parts []int) bool {
+	near := func(other int64) bool { return other > 0 && int64(year)-other <= 1 && other-int64(year) <= 1 }
+	return near(w.year) || slices.ContainsFunc(parts, func(part int) bool { return near(w.dated[part]) })
 }
 
 // requirePlausibleArchiveSize rejects an accepted release whose size cannot be its named parts: a stub per part, or a
