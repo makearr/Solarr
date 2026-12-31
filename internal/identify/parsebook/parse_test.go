@@ -191,3 +191,20 @@ func TestNames_AnotherPartOfTheSeriesIsAnotherBook(t *testing.T) {
 		}
 	}
 }
+
+func TestNames_AnotherBookOfTheSeriesBeforeTheColonIsNotTheBook(t *testing.T) {
+	for _, c := range []struct {
+		name, title string
+		want        bool
+	}{
+		{"Mara Quell - Ember Roads: Flame (2020) [M4B]", "Ember Roads: Inferno", false},
+		{"Mara Quell - Ember Roads: Inferno (2020) [M4B]", "Ember Roads: Inferno", true},
+		{"Mara Quell - Ember Roads [EPUB]", "Ember Roads: Inferno", true},
+		{"Mara Quell - Ember Roads: A Novel", "Ember Roads: The Inferno Years", true},
+		{"Mara Quell - Ember Roads: Flame", "Ember Roads: A Novel", true},
+	} {
+		if got := parsebook.Names(c.name, c.title, []string{"Mara Quell"}); got != c.want {
+			t.Errorf("Names(%q, %q) = %v, want %v", c.name, c.title, got, c.want)
+		}
+	}
+}

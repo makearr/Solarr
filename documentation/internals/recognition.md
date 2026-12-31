@@ -41,6 +41,7 @@ Similarity alone takes a sibling for the wanted record, so these are refused wha
 
 - `match.MissingWords`: a music release lacking a distinctive word of every name of the album (a subtitle may be left out).
 - `titlekey.OtherPart`: a book, recording or dated scene numbered as another part, volume or chapter.
+- A book whose title is "Series: Own title" is refused for a name going on differently after the same series.
 - A bracketed scene listing ("[Studio] 2020-05-14 Title") writes the scene's own title, so the date alone is not enough.
 
 ## What corrections teach
