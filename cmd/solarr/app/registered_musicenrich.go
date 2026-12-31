@@ -26,6 +26,17 @@ import (
 // enabled, direct MusicBrainz always -- it is what the proxy falls back to), permanent cache, music's interpretation of
 // what comes back.
 func (p *process) enrichJobs() []media.JobRegistration {
+	job := p.musicEnrichment()
+	return []media.JobRegistration{
+		{Definition: music.EnrichDefinition, Handler: job},
+		{Definition: music.RefreshArtistDefinition, Handler: music.RefreshArtistJob{Enrich: job}},
+		{Definition: music.RefreshAlbumDefinition, Handler: music.RefreshAlbumJob{Enrich: job}},
+		{Definition: music.RefreshArtistsDefinition, Handler: music.RefreshArtistsJob{Enrich: job}},
+	}
+}
+
+// musicEnrichment is what reads music's metadata, for its jobs and for anything else that reads one item again.
+func (p *process) musicEnrichment() *music.EnrichJob {
 	// Person images come from the Commons hosts on a bucket of their own, apart from Wikidata's and Wikipedia's.
 	imageClient := p.providerClient(providerWikimediaImage, nil, httpx.ClientConfig{})
 
@@ -66,12 +77,7 @@ func (p *process) enrichJobs() []media.JobRegistration {
 		Clock:     clock.NewSystem(),
 		Logger:    p.logger,
 	})
-	return []media.JobRegistration{
-		{Definition: music.EnrichDefinition, Handler: job},
-		{Definition: music.RefreshArtistDefinition, Handler: music.RefreshArtistJob{Enrich: job}},
-		{Definition: music.RefreshAlbumDefinition, Handler: music.RefreshAlbumJob{Enrich: job}},
-		{Definition: music.RefreshArtistsDefinition, Handler: music.RefreshArtistsJob{Enrich: job}},
-	}
+	return job
 }
 
 // preferAdvisory is the preference of the library a work belongs to.

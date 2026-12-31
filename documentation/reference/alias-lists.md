@@ -11,6 +11,10 @@ its names at once. A read that fails keeps the names of the last good one.
 
 Their other names are not part of alias lists. They are kept from the providers that give them: MusicBrainz (labels, read when a label is first linked), Stash-box servers (studios, with each scene) and TMDB (collection titles in other languages, read with the collection's facts). A label or studio named by another name is linked to the one already known only when no second one of its kind shares that name. TVDB companies, TMDB companies and networks and ComicVine publishers also publish other names; these need a request per organisation and are not read. ThePornDB sites carry none.
 
+## What was already in the library
+
+Titles added before other names were all kept are read once more by the task **Read other names of titles already in the library**: hourly, 40 a run, through each type's ordinary refresh and the providers' own paces. Films, series, comics, scenes and labels are on its list; collections are asked again by the collection task. Music and books already kept their names. A source that does not answer is asked again a day later. The list only empties.
+
 ## Sources
 
 | Source | What it reads |

@@ -28,6 +28,7 @@ const (
 	bookSeriesKeysScheduleCron     = "15 5 * * *"    // daily; one bulk read of Wikidata for the book series
 	discoverScheduleCron           = "30 3 * * *"    // daily; reads at most five pages of each enabled feed of each enabled library
 	importListScheduleCron         = "35 * * * *"    // hourly; each list runs once its own cadence has passed
+	aliasFillScheduleCron          = "5 * * * *"     // hourly; done for good once the backlog is empty
 	aliasListScheduleCron          = "50 * * * *"    // hourly; each list is read once its own cadence has passed
 	arrPullScheduleCron            = "20 * * * *"    // hourly; only connections whose pull is automatic
 	prowlarrSyncScheduleCron       = "5 * * * *"     // hourly; only connections whose sync is automatic
@@ -169,6 +170,10 @@ func (p *process) buildTaskRegistry() *jobs.TaskRegistry {
 	registry.MustRegister(jobs.Task{
 		Key: "alias_lists", Name: "Read the alias lists", DefaultCadence: aliasListScheduleCron,
 		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMetadata, Enqueue: p.enqueueAliasLists,
+	})
+	registry.MustRegister(jobs.Task{
+		Key: "alias_fill", Name: "Read other names of titles already in the library", DefaultCadence: aliasFillScheduleCron,
+		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMetadata, Startup: jobs.StartupOn, Enqueue: p.enqueueAliasFill,
 	})
 	registry.MustRegister(jobs.Task{
 		Key: "discover_refresh", Name: "Refresh recommendations", DefaultCadence: discoverScheduleCron,

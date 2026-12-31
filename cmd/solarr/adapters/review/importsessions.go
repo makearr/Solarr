@@ -577,6 +577,12 @@ func importCandidatesFrom(candidates []model.Identification) []apiserver.ImportC
 		for _, evidence := range c.Evidence {
 			view.Evidence = append(view.Evidence, apiserver.IdentificationEvidence{Kind: evidence.Kind, Detail: evidence.Detail})
 		}
+		if c.Fit != nil {
+			view.Against = c.Fit.Contradiction
+			for _, share := range c.Fit.Shares {
+				view.Why = append(view.Why, apiserver.MatchComparison{Kind: share.Kind, Agreement: share.Agreement})
+			}
+		}
 		views[i] = view
 	}
 	return views

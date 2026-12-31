@@ -15,10 +15,14 @@ import (
 
 // tvRefreshJob is the series refresh sweep: new episodes, seasons, air times and credits without a click.
 func (p *process) tvRefreshJob() media.JobRegistration {
-	return media.JobRegistration{Definition: tv.RefreshDefinition, Handler: p.repeating(tv.NewRefreshJob(tv.RefreshConfig{
+	return media.JobRegistration{Definition: tv.RefreshDefinition, Handler: p.repeating(p.tvRefreshSweep())}
+}
+
+func (p *process) tvRefreshSweep() works.RefreshJob {
+	return tv.NewRefreshJob(tv.RefreshConfig{
 		Reader: library.NewSeriesReader(p.library), Service: p.tvService(), DefaultProfileID: p.defaultQualityProfileID,
 		Categories: settingsview.Categories{Cache: p.cache}, Clock: clock.NewSystem(), Logger: p.logger,
-	}))}
+	})
 }
 
 // repeating lets a refresh sweep go on while works are due, so a library's provider answers are all fetched rather

@@ -17642,6 +17642,19 @@ export interface components {
             confidence: number;
             /** @description The facts the candidate's verdict rests on, as IdentificationCandidate's. */
             evidence?: components["schemas"]["IdentificationEvidence"][];
+            /** @description What was compared to reach the confidence. */
+            why?: components["schemas"]["MatchComparison"][];
+            /** @description The hard contradiction that keeps the candidate from being placed on its own. */
+            against?: string;
+        };
+        MatchComparison: {
+            /** @description title, date, maker, number, runtime, siblings, relation, learned and the like. */
+            kind: string;
+            /**
+             * Format: float
+             * @description 0 differs, 1 agrees.
+             */
+            agreement: number;
         };
         /** @description How many of a unit's files arrived by one transfer method. */
         TransferMethodCount: {

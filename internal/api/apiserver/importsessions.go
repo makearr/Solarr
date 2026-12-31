@@ -186,6 +186,14 @@ type ImportCandidate struct {
 	Provider, ExternalID string
 	Confidence           float64
 	Evidence             []IdentificationEvidence
+	Why                  []MatchComparison
+	Against              string
+}
+
+// MatchComparison is one thing compared for a candidate and how far it agreed.
+type MatchComparison struct {
+	Kind      string
+	Agreement float64
 }
 
 // ImportUnitRow is one import_unit row.
@@ -855,6 +863,16 @@ func importUnitView(row ImportUnitRow) gen.ImportUnit {
 		if len(c.Evidence) > 0 {
 			evidence := toEvidenceViews(c.Evidence)
 			view.Evidence = &evidence
+		}
+		if len(c.Why) > 0 {
+			why := make([]gen.MatchComparison, len(c.Why))
+			for at, compared := range c.Why {
+				why[at] = gen.MatchComparison{Kind: compared.Kind, Agreement: float32(compared.Agreement)}
+			}
+			view.Why = &why
+		}
+		if c.Against != "" {
+			view.Against = &c.Against
 		}
 		candidates[i] = view
 	}

@@ -54,8 +54,10 @@ func Fit(claim, listing Facts) *model.Fit {
 	}
 	// Cubed, so only a near title stays near: a longer title that merely holds the claimed one falls away.
 	fit := &model.Fit{Score: exactTitleFit * similarity * similarity * similarity, Work: name, Title: title}
+	explain(fit, KindTitle, similarity, 0.5)
 	if numbersDiffer && name != "" {
 		fit.Contradiction = "number"
+		explain(fit, KindNumber, 0, fit.Score)
 	}
 	year, listedYear := yearOf(claim.Date), yearOf(listing.Date)
 	if year != 0 {
@@ -65,8 +67,10 @@ func Fit(claim, listing Facts) *model.Fit {
 	if claim.Maker != "" && listing.Maker != "" {
 		if sameMaker = TitleSimilarity(claim.Maker, listing.Maker) >= 0.85; !sameMaker {
 			fit.Contradiction = "maker"
+			explain(fit, KindMaker, 0, fit.Score)
 		}
 	}
+	dateAgreement, dated, before := 1.0, year != 0 && listedYear != 0, fit.Score
 	switch {
 	case year == 0 || listedYear == 0:
 	case len(claim.Date) >= 10 && strings.HasPrefix(listing.Date, claim.Date):
@@ -78,17 +82,26 @@ func Fit(claim, listing Facts) *model.Fit {
 		// A month or a bare year is partial evidence: enough to lead with, not to place by itself.
 		fit.Score += 0.08
 	case year == listedYear:
+		dateAgreement = 0.5
 	case year-listedYear == 1 || listedYear-year == 1:
-		fit.Score += 0.05
+		fit.Score, dateAgreement = fit.Score+0.05, 0.5
 	default:
-		fit.Contradiction = "year"
+		fit.Contradiction, dateAgreement = "year", 0
+	}
+	if dated {
+		explain(fit, KindDate, dateAgreement, before)
 	}
 	if sameMaker {
+		before = fit.Score
 		fit.Score += 0.1
+		explain(fit, KindMaker, 1, before)
 	}
 	if claim.Seconds > 0 && listing.Seconds > 0 {
 		if ratio := float64(claim.Seconds) / float64(listing.Seconds); ratio < shortestLength || ratio > longestLength {
 			fit.Contradiction = "length"
+			explain(fit, KindRuntime, 0, fit.Score)
+		} else {
+			explain(fit, KindRuntime, 1, fit.Score)
 		}
 	}
 	fit.Score = min(fit.Score, 0.99)

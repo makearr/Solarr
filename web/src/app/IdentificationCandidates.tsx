@@ -1,4 +1,4 @@
-import { t } from "@/lib/i18n";
+import { t, tOr } from "@/lib/i18n";
 import { DataTable, type DataColumn } from "@/ui/DataTable";
 import {
   editionSummary,
@@ -14,6 +14,20 @@ export interface IdentificationCandidateView {
   external_id?: string;
   confidence: number;
   evidence?: readonly EvidenceFact[];
+  why?: readonly Comparison[];
+  against?: string;
+}
+
+interface Comparison {
+  kind: string;
+  agreement: number;
+}
+
+/** What agreed and what differed, each kind once, the last word on it counting. */
+export function compared(why: readonly Comparison[], against?: string): { kind: string; verdict: "agrees" | "partly" | "differs" }[] {
+  const byKind = new Map(why.map((entry) => [entry.kind, entry.agreement]));
+  if (against) byKind.set(against === "year" ? "date" : against === "length" ? "runtime" : against, 0);
+  return [...byKind].map(([kind, agreement]) => ({ kind, verdict: agreement >= 0.8 ? "agrees" : agreement <= 0.2 ? "differs" : "partly" }));
 }
 
 const RELEASE_GROUP = "musicbrainz:release-group";
@@ -83,6 +97,13 @@ export function IdentificationCandidates({
         return (
           <>
             {verdictOf(facts)}
+            {(candidate.why?.length ?? 0) > 0 && (
+              <div className="text-ink-muted">
+                {compared(candidate.why ?? [], candidate.against)
+                  .map((entry) => t(`identificationCandidates.why.${entry.verdict}`, { what: tOr(`identificationCandidates.kind.${entry.kind}`, entry.kind) }))
+                  .join(", ")}
+              </div>
+            )}
             {facts.distance && <div className="text-ink-muted">{t("identificationCandidates.distance", { distance: facts.distance })}</div>}
           </>
         );

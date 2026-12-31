@@ -65,6 +65,20 @@ func (q *Queries) DeleteCollectionAliases(ctx context.Context, arg DeleteCollect
 	return err
 }
 
+const dropAliasBacklog = `-- name: DropAliasBacklog :exec
+DELETE FROM alias_backlog WHERE entity = ? AND entity_id = ?
+`
+
+type DropAliasBacklogParams struct {
+	Entity   string
+	EntityID int64
+}
+
+func (q *Queries) DropAliasBacklog(ctx context.Context, arg DropAliasBacklogParams) error {
+	_, err := q.db.ExecContext(ctx, dropAliasBacklog, arg.Entity, arg.EntityID)
+	return err
+}
+
 const findOrganisationsByAlias = `-- name: FindOrganisationsByAlias :many
 SELECT DISTINCT o.id FROM organisation_alias a
 JOIN organisation o ON o.id = a.organisation_id
@@ -90,6 +104,60 @@ func (q *Queries) FindOrganisationsByAlias(ctx context.Context, arg FindOrganisa
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAliasBacklog = `-- name: ListAliasBacklog :many
+SELECT b.entity, b.entity_id,
+  CAST(COALESCE(w.media_type, '') AS TEXT) AS media_type,
+  CAST(COALESCE((SELECT d.category_id FROM desired_item d WHERE d.work_id = w.id ORDER BY d.id LIMIT 1), 0) AS INTEGER) AS category_id,
+  CAST(COALESCE((SELECT e.external_id FROM organisation_external_id e WHERE b.entity = 'label' AND e.organisation_id = b.entity_id AND e.provider = 'musicbrainz:label' LIMIT 1), '') AS TEXT) AS external_id
+FROM alias_backlog b
+LEFT JOIN work w ON b.entity = 'work' AND w.id = b.entity_id
+WHERE b.not_before <= ?
+ORDER BY b.not_before, b.entity, b.entity_id
+LIMIT ?
+`
+
+type ListAliasBacklogParams struct {
+	NotBefore int64
+	Limit     int64
+}
+
+type ListAliasBacklogRow struct {
+	Entity     string
+	EntityID   int64
+	MediaType  string
+	CategoryID int64
+	ExternalID string
+}
+
+func (q *Queries) ListAliasBacklog(ctx context.Context, arg ListAliasBacklogParams) ([]ListAliasBacklogRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAliasBacklog, arg.NotBefore, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAliasBacklogRow{}
+	for rows.Next() {
+		var i ListAliasBacklogRow
+		if err := rows.Scan(
+			&i.Entity,
+			&i.EntityID,
+			&i.MediaType,
+			&i.CategoryID,
+			&i.ExternalID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -132,4 +200,19 @@ func (q *Queries) ListCollectionAliases(ctx context.Context, collectionIds any) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const putOffAliasBacklog = `-- name: PutOffAliasBacklog :exec
+UPDATE alias_backlog SET not_before = ? WHERE entity = ? AND entity_id = ?
+`
+
+type PutOffAliasBacklogParams struct {
+	NotBefore int64
+	Entity    string
+	EntityID  int64
+}
+
+func (q *Queries) PutOffAliasBacklog(ctx context.Context, arg PutOffAliasBacklogParams) error {
+	_, err := q.db.ExecContext(ctx, putOffAliasBacklog, arg.NotBefore, arg.Entity, arg.EntityID)
+	return err
 }

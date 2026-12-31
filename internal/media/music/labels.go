@@ -2,6 +2,7 @@ package music
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 
@@ -47,17 +48,27 @@ func (j *EnrichJob) linkLabel(ctx context.Context, workID int64, release musicbr
 	if !created || link == nil || link.ExternalID == "" {
 		return
 	}
-	label, err := j.provider.Label(ctx, musicbrainz.PriorityBackfill, link.ExternalID)
-	if err != nil {
-		j.logger.WarnContext(ctx, "label lookup failed", slog.String("mbid", link.ExternalID), slog.Any("error", err))
-		return
+	if err := j.RereadLabel(ctx, id, link.ExternalID); err != nil {
+		j.logger.WarnContext(ctx, "label details failed", slog.Int64("organisation_id", id), slog.String("mbid", link.ExternalID), slog.Any("error", err))
 	}
-	if err := j.organisations.FillDetails(ctx, id, library.OrganisationDetails{
+}
+
+// RereadLabel reads a label's own details from MusicBrainz; a label it no longer knows has none to read.
+func (j *EnrichJob) RereadLabel(ctx context.Context, organisationID int64, mbid string) error {
+	if j.organisations == nil {
+		return nil
+	}
+	label, err := j.provider.Label(ctx, musicbrainz.PriorityBackfill, mbid)
+	if errors.Is(err, musicbrainz.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return j.organisations.FillDetails(ctx, organisationID, library.OrganisationDetails{
 		Country: label.Country, Type: label.Type, Founded: label.Founded, Defunct: label.Defunct,
 		Aliases: label.Aliases, Source: ProviderLabel,
-	}); err != nil {
-		j.logger.WarnContext(ctx, "label details failed", slog.Int64("organisation_id", id), slog.Any("error", err))
-	}
+	})
 }
 
 // backfillLabels asks every album not yet asked for its label, from the cached releases mostly.

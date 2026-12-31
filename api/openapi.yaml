@@ -22865,6 +22865,19 @@ components:
           type: array
           description: The facts the candidate's verdict rests on, as IdentificationCandidate's.
           items: { $ref: "#/components/schemas/IdentificationEvidence" }
+        why:
+          type: array
+          description: What was compared to reach the confidence.
+          items: { $ref: "#/components/schemas/MatchComparison" }
+        against:
+          type: string
+          description: The hard contradiction that keeps the candidate from being placed on its own.
+    MatchComparison:
+      type: object
+      required: [kind, agreement]
+      properties:
+        kind: { type: string, description: "title, date, maker, number, runtime, siblings, relation, learned and the like." }
+        agreement: { type: number, format: float, description: "0 differs, 1 agrees." }
 
     TransferMethodCount:
       type: object

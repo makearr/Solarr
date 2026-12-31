@@ -1,7 +1,9 @@
 package match_test
 
 import (
+	"fmt"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/identify/match"
@@ -36,5 +38,16 @@ func TestFit(t *testing.T) {
 	}
 	if longer := match.Fit(title("Lantern", ""), title("Lantern Keeper of the North", "")); longer.Score >= 0.75 {
 		t.Errorf("a longer title = %.3f, want under the floor", longer.Score)
+	}
+}
+
+func TestFitSaysWhatItCompared(t *testing.T) {
+	fit := match.Fit(match.Facts{Titles: []string{"Blue Harbor"}, Date: "1999"}, match.Facts{Titles: []string{"Blue Harbor"}, Date: "2004"})
+	var got []string
+	for _, share := range fit.Shares {
+		got = append(got, fmt.Sprintf("%s %.1f", share.Kind, share.Agreement))
+	}
+	if want := []string{"title 1.0", "date 0.0"}; !slices.Equal(got, want) {
+		t.Fatalf("compared = %q, want %q", got, want)
 	}
 }

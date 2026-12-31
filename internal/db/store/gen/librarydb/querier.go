@@ -549,6 +549,7 @@ type Querier interface {
 	// distinguishes "no such session, or still running" from "now hidden".
 	DismissImportSession(ctx context.Context, arg DismissImportSessionParams) (int64, error)
 	DismissRecommendation(ctx context.Context, arg DismissRecommendationParams) error
+	DropAliasBacklog(ctx context.Context, arg DropAliasBacklogParams) error
 	DropCategoryCollections(ctx context.Context, categoryID int64) error
 	DropCategoryCounters(ctx context.Context, scope string) error
 	DropCategoryDesiredItems(ctx context.Context, categoryID int64) error
@@ -866,6 +867,7 @@ type Querier interface {
 	ListAlbumItemsForCutoff(ctx context.Context, arg ListAlbumItemsForCutoffParams) ([]ListAlbumItemsForCutoffRow, error)
 	// The music albums with a file on the roots, by id, with what the checks of a whole album read.
 	ListAlbumSubjects(ctx context.Context, arg ListAlbumSubjectsParams) ([]ListAlbumSubjectsRow, error)
+	ListAliasBacklog(ctx context.Context, arg ListAliasBacklogParams) ([]ListAliasBacklogRow, error)
 	ListAliasesForPeople(ctx context.Context, personIds []int64) ([]ListAliasesForPeopleRow, error)
 	// The person detail page's own need: every alias this person is known by.
 	ListAliasesForPerson(ctx context.Context, personID int64) ([]string, error)
@@ -1837,6 +1839,7 @@ type Querier interface {
 	// Auto entries expire because indexers repair things; manual ones do not.
 	PurgeExpiredBlocklist(ctx context.Context, expiresAt sql.NullInt64) error
 	PurgeExpiredReady(ctx context.Context, expiresAt int64) error
+	PutOffAliasBacklog(ctx context.Context, arg PutOffAliasBacklogParams) error
 	// Recomputed from import_unit rather than incremented as units are added or
 	// redecided -- the same drift-and-repair shape CategoryCounters already uses,
 	// cheaper to reason about than keeping a running total consistent through

@@ -10883,6 +10883,8 @@ type ImageVersions struct {
 
 // ImportCandidate One IDENTIFY strategy's ranked answer for a unit.
 type ImportCandidate struct {
+	// Against The hard contradiction that keeps the candidate from being placed on its own.
+	Against    *string `json:"against,omitempty"`
 	Confidence float32 `json:"confidence"`
 
 	// Evidence The facts the candidate's verdict rests on, as IdentificationCandidate's.
@@ -10890,7 +10892,10 @@ type ImportCandidate struct {
 	ExternalId *string                   `json:"external_id,omitempty"`
 	Provider   *string                   `json:"provider,omitempty"`
 	Strategy   string                    `json:"strategy"`
-	WorkId     *int64                    `json:"work_id,omitempty"`
+
+	// Why What was compared to reach the confidence.
+	Why    *[]MatchComparison `json:"why,omitempty"`
+	WorkId *int64             `json:"work_id,omitempty"`
 }
 
 // ImportCommitHeldRequest Which held units to commit. An empty or absent list means all of them.
@@ -12278,6 +12283,15 @@ type MachineUsage struct {
 
 	// Points The last few minutes, oldest first; empty for a node that has not reported.
 	Points []ProcessUsage `json:"points"`
+}
+
+// MatchComparison defines model for MatchComparison.
+type MatchComparison struct {
+	// Agreement 0 differs, 1 agrees.
+	Agreement float32 `json:"agreement"`
+
+	// Kind title, date, maker, number, runtime, siblings, relation, learned and the like.
+	Kind string `json:"kind"`
 }
 
 // Me defines model for Me.

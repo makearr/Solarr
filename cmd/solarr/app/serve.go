@@ -768,7 +768,7 @@ func (p *process) startJobs(ctx context.Context) error {
 		p.registerTagCountsJob, p.registerFederationJobs, p.registerProviderOrderJobs, p.registerWebhookJob, p.registerMediaServerPushJob, p.registerMediaServerPlaybackJob,
 		p.registerSimilarVideosJob, p.registerComingOutJob, p.registerProbeJob, p.registerCapacityJob,
 		p.registerDownloadWatchJob, p.registerFollowJob, p.registerFranchiseExpandJob, p.registerArrPushJob,
-		p.registerArrPullJob, p.registerProwlarrSyncJob, p.registerImportListJob, p.registerAliasListJob, p.registerDiscoverJob,
+		p.registerArrPullJob, p.registerProwlarrSyncJob, p.registerImportListJob, p.registerAliasListJob, p.registerAliasFillJob, p.registerDiscoverJob,
 		p.registerTranscodeJobs, p.registerImportJob, p.registerLinkJob, p.registerMoverJob,
 		p.registerPeopleJobs, p.registerOrganisationLogoJob, p.registerOrphanJob, p.registerSubtitleJob, p.registerCoverJobs,
 		p.registerPlanJobs, p.registerCutoffJob, p.registerCacheJob, p.registerLibraryCheckJobs,

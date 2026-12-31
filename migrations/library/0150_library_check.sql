@@ -143,3 +143,18 @@ CREATE TABLE collection_alias (
   source        TEXT    NOT NULL,
   PRIMARY KEY (collection_id, alias)
 );
+
+-- What was here before other names were all kept, read once more by the slow fill; it empties and stays empty.
+CREATE TABLE alias_backlog (
+  entity     TEXT    NOT NULL CHECK (entity IN ('work', 'label')),
+  entity_id  INTEGER NOT NULL,
+  not_before INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (entity, entity_id)
+);
+-- Music and book names were already kept; studios come with their scenes.
+INSERT INTO alias_backlog (entity, entity_id)
+SELECT 'work', id FROM work WHERE media_type IN ('movie', 'tv', 'comic', 'adult');
+INSERT INTO alias_backlog (entity, entity_id)
+SELECT 'label', organisation_id FROM organisation_external_id WHERE provider = 'musicbrainz:label' GROUP BY organisation_id;
+-- The collection facts pass asks each again, now for its names too.
+UPDATE collection SET facts_checked_at = 0 WHERE media_type = 'movie';

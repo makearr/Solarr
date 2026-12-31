@@ -1,11 +1,15 @@
 package library_test
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/store"
 )
 
 // A network is found through the libraries whose series it airs, and nowhere else.
@@ -138,5 +142,41 @@ func TestAnOrganisationIsFoundByAnotherNameUnlessTwoShareIt(t *testing.T) {
 	listed, err := organisations.List(t.Context(), library.OrganisationFilter{Category: 2, Visible: []int64{2}, NameContains: "port bl"}, library.PeopleCursor{}, 10)
 	if err != nil || len(listed) != 1 || listed[0].Name != "Blue Harbor" {
 		t.Errorf("search by another name = %+v, %v; want Blue Harbor", listed, err)
+	}
+}
+
+func TestAliasBacklogHoldsOnlyWhatIsStillToRead(t *testing.T) {
+	opened, queries := newLibrary(t)
+	work := newWorkForCredits(t, library.NewIdentity(opened), queries, "rg-1")
+	createDesiredInCategory(t, opened, work, 2)
+	backlog := library.NewAliasBacklog(opened)
+	if items, err := backlog.Due(t.Context(), seriesAt, 10); err != nil || len(items) != 0 {
+		t.Fatalf("a new library's backlog = %+v, %v; want none", items, err)
+	}
+	if err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, "INSERT INTO alias_backlog (entity, entity_id) VALUES ('work', ?)", work)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	items, err := backlog.Due(t.Context(), seriesAt, 10)
+	if err != nil || len(items) != 1 || items[0].ID != work || items[0].MediaType != "music" || items[0].CategoryID != 2 {
+		t.Fatalf("due = %+v, %v", items, err)
+	}
+	if err := backlog.PutOff(t.Context(), items[0], seriesAt.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := backlog.Due(t.Context(), seriesAt, 10); len(now) != 0 {
+		t.Errorf("put off, still due: %+v", now)
+	}
+	later, _ := backlog.Due(t.Context(), seriesAt.Add(2*time.Hour), 10)
+	if len(later) != 1 {
+		t.Fatalf("due later = %+v", later)
+	}
+	if err := backlog.Done(t.Context(), later[0]); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := backlog.Due(t.Context(), seriesAt.Add(2*time.Hour), 10); len(left) != 0 {
+		t.Errorf("after done = %+v", left)
 	}
 }

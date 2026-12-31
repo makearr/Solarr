@@ -66,6 +66,12 @@ type AcquisitionStall struct {
 	ImportingFinished int64
 }
 
+type AliasBacklog struct {
+	Entity    string
+	EntityID  int64
+	NotBefore int64
+}
+
 type AllowedRelease struct {
 	IndexerID int64
 	Guid      string
