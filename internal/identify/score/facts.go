@@ -44,6 +44,8 @@ type FileFacts struct {
 	EditionTokens   []string
 	ReleaseGroup    string
 	ProperRepack    bool
+	// AddedAt is when an owned file arrived, Unix seconds; 0 for a release and where it is not read.
+	AddedAt int64
 	// ReleaseKnown says Source, ReleaseGroup and ProperRepack are what was recorded when the file was grabbed, not a guess.
 	ReleaseKnown   bool
 	VideoBitrate   int64 // bits/sec

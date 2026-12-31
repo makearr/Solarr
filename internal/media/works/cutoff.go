@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/makearr/Solarr/internal/acquiring/cutoff"
 	"github.com/makearr/Solarr/internal/acquiring/judge"
@@ -315,27 +314,28 @@ func (c Cutoff) tally(snapshot *settings.Snapshot, category settings.Category, i
 
 // BelowCutoff are the item's files that miss the library's cutoff, by part, the first of each: what an upgrade
 // replaces. A file added after newest (Unix seconds), or unmeasured, has not settled and is left alone.
-func BelowCutoff(snapshot *settings.Snapshot, categoryID int64, files []File, newest int64) map[string]File {
+func BelowCutoff(snapshot *settings.Snapshot, categoryID int64, files []File) map[string]File {
 	category, found := snapshot.Category(categoryID)
 	if !found {
 		return nil
 	}
-	return belowCutoffOf(snapshot, category, files, newest)
+	return belowCutoffOf(snapshot, category, files)
 }
 
-func belowCutoffOf(snapshot *settings.Snapshot, category settings.Category, files []File, newest int64) map[string]File {
+func belowCutoffOf(snapshot *settings.Snapshot, category settings.Category, files []File) map[string]File {
 	if !category.QualityUpgrades {
 		return nil
 	}
 	below := map[string]File{}
 	for _, file := range files {
-		if !file.Measured || file.AddedAt > newest {
+		if !file.Measured {
 			continue
 		}
 		if _, has := below[file.Ref]; has {
 			continue
 		}
 		if judged, ok := quality.Judge(snapshot, category, file.Facts); ok && !judged.MeetsCutoff {
+			file.Facts.File.AddedAt = file.AddedAt
 			below[file.Ref] = file
 		}
 	}
@@ -386,17 +386,17 @@ func countTarget(tally *cutoff.Tally, item library.CutoffItem, file File, judgem
 }
 
 // OwnedBelowCutoff is the facts of the whole-item file an upgrade must strictly beat, nil when the item has none below its cutoff.
-func OwnedBelowCutoff(ctx context.Context, snapshot *settings.Snapshot, categoryID int64, files []File, now time.Time) *score.Facts {
+func OwnedBelowCutoff(snapshot *settings.Snapshot, categoryID int64, files []File) *score.Facts {
 	category, found := snapshot.Category(categoryID)
 	if !found {
 		return nil
 	}
-	return OwnedBelowCutoffOf(ctx, snapshot, category, files, now)
+	return OwnedBelowCutoffOf(snapshot, category, files)
 }
 
 // OwnedBelowCutoffOf is OwnedBelowCutoff for a library whose items of this kind are judged by another quality than its own.
-func OwnedBelowCutoffOf(ctx context.Context, snapshot *settings.Snapshot, category settings.Category, files []File, now time.Time) *score.Facts {
-	owned, below := belowCutoffOf(snapshot, category, files, UpgradeNewest(ctx, snapshot, category.ID, now))[""]
+func OwnedBelowCutoffOf(snapshot *settings.Snapshot, category settings.Category, files []File) *score.Facts {
+	owned, below := belowCutoffOf(snapshot, category, files)[""]
 	if !below {
 		return nil
 	}

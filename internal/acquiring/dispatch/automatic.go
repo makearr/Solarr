@@ -50,9 +50,6 @@ func (a Automatic) Send(ctx context.Context, itemID int64, decisions []library.D
 	if held, err := a.aboveRating(ctx, itemID, origin); err != nil || held {
 		return Best{AboveRating: held}, err
 	}
-	if held, err := a.heldAsUpgrade(ctx, itemID, origin, at); err != nil || held {
-		return Best{UpgradeHeld: held}, err
-	}
 	room, err := a.headroom(ctx, itemID, origin)
 	if err != nil {
 		return Best{}, fmt.Errorf("%s: grab item %d: %w", a.Name, itemID, err)
@@ -83,30 +80,6 @@ func (a Automatic) aboveRating(ctx context.Context, itemID int64, origin GrabOri
 	}
 	return !a.Dispatch.Admits(categoryID, age), nil
 }
-
-// heldAsUpgrade says the item is complete and its upgrade has to wait (section 9.2); a feed's release gets no way round
-// the hysteresis a search is planned by, and a person's own grab is never held.
-func (a Automatic) heldAsUpgrade(ctx context.Context, itemID int64, origin GrabOrigin, at time.Time) (bool, error) {
-	if origin == GrabUser || a.Dispatch.Upgrades == nil {
-		return false, nil
-	}
-	item, err := a.Dispatch.Desired.Get(ctx, itemID)
-	if err != nil {
-		return false, fmt.Errorf("%s: grab item %d: %w", a.Name, itemID, err)
-	}
-	if item.State != stateUpgradable {
-		return false, nil
-	}
-	minAge, maxPerWindow, window := a.Dispatch.Upgrades(item.CategoryID)
-	arrivedAt, imports, err := a.Dispatch.Acquisitions.UpgradeHistory(ctx, itemID, at.Add(-window).Unix())
-	if err != nil {
-		return false, fmt.Errorf("%s: grab item %d: %w", a.Name, itemID, err)
-	}
-	return (arrivedAt > 0 && at.Sub(time.Unix(arrivedAt, 0)) < minAge) || (maxPerWindow > 0 && imports >= maxPerWindow), nil
-}
-
-// stateUpgradable is the cutoff check's state for a complete item below its cutoff.
-const stateUpgradable = "UPGRADABLE"
 
 // headroom is how much an automatic grab for itemID may bring in; a person's own grab is never gated.
 func (a Automatic) headroom(ctx context.Context, itemID int64, origin GrabOrigin) (Headroom, error) {

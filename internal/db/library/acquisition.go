@@ -443,12 +443,3 @@ func acquisitionFromRow(row librarydb.Acquisition) Acquisition {
 		ContentHash: row.ContentHash.String, SizeBytes: row.SizeBytes.Int64, Parts: partsOf(row.PartsJson),
 	}
 }
-
-// UpgradeHistory is when an item's work last got a file (0 never) and how often the item was imported since a time.
-func (a Acquisitions) UpgradeHistory(ctx context.Context, desiredItemID, since int64) (arrivedAt, imports int64, err error) {
-	row, err := librarydb.New(a.store.Read()).UpgradeHistoryForItem(ctx, librarydb.UpgradeHistoryForItemParams{ItemID: desiredItemID, ImportsSince: since})
-	if err != nil {
-		return 0, 0, fmt.Errorf("library: upgrade history of item %d: %w", desiredItemID, err)
-	}
-	return row.ArrivedAt, row.RecentImports, nil
-}

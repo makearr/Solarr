@@ -32,8 +32,6 @@ type Best struct {
 	PeerWait bool
 	// AboveRating means the work exceeds its library's maximum rating, so an automatic grab sent nothing.
 	AboveRating bool
-	// UpgradeHeld says nothing was sent because the item is complete and its upgrade has to wait.
-	UpgradeHeld bool
 }
 
 // Headroom is how much an automatic grab may bring into a library (ADR-12: free space is a hard precondition).

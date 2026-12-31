@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters/connect"
 	"github.com/makearr/Solarr/internal/acquiring/dispatch"
@@ -178,10 +177,6 @@ func (p *process) dispatchFor(mediaType string) dispatch.Dispatch {
 		BoundClient: p.boundClient, DownloadRoom: p.downloadRoom,
 		Fetch: p.fetchRelease, History: p.recordDownloadHistory, Ready: &ready, Blocklist: &blocklist,
 		ReadyLimit: func() int64 { return p.cache.Snapshot().ReadyQueueLimit() }, Admits: p.ratingAdmits,
-		Upgrades: func(categoryID int64) (time.Duration, int64, time.Duration) {
-			held := judge.UpgradeHysteresis(p.cache.Snapshot(), categoryID)
-			return held.MinFileAge, held.MaxPerWindow, held.Window
-		},
 		Paused: func() bool { return p.solarrMode().DownloadsPaused() }, Locks: &p.sendLocks,
 		Peers: peerHunt{p: p},
 	}

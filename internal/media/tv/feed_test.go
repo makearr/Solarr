@@ -69,6 +69,10 @@ func TestFeed_OffersAReleaseToTheWantedSeasonOfTheSeriesItNames(t *testing.T) {
 		Sources: func() []rss.Source { return []rss.Source{{Name: "tv", Feed: source}} },
 		Clock:   clockAt(addNow), Logger: slog.New(slog.DiscardHandler),
 	})
+	// The season still says UPGRADABLE although its episodes are missing: what fills a gap is never held (B3).
+	if err := desired.SetAlbumState(t.Context(), seasonItem["s01"], tv.ItemStateUpgradable, 2); err != nil {
+		t.Fatal(err)
+	}
 	if err := job.Run(t.Context(), jobs.Job{}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -85,6 +89,9 @@ func TestFeed_OffersAReleaseToTheWantedSeasonOfTheSeriesItNames(t *testing.T) {
 		}
 		for _, decision := range decisions {
 			recorded[ref] = append(recorded[ref], decision.ReleaseCandidate.GUID+" by "+decision.ReleaseCandidate.Source)
+			if decision.Decision.Outcome != "ACCEPT" {
+				t.Errorf("%s: %s %s", decision.ReleaseCandidate.GUID, decision.Decision.Outcome, decision.Decision.RejectionsJSON)
+			}
 		}
 		sort.Strings(recorded[ref])
 	}

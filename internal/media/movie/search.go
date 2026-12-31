@@ -75,7 +75,7 @@ type wanted struct {
 type movieSpec struct{ search Search }
 
 // Wanted implements works.Spec: a movie wants a file until it has one, then one that beats a file below its cutoff.
-func (m movieSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int, now time.Time) (wanted, bool, error) {
+func (m movieSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int, _ time.Time) (wanted, bool, error) {
 	if err := works.WholeItem(item); err != nil {
 		return wanted{}, false, err
 	}
@@ -99,7 +99,7 @@ func (m movieSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int
 	if err != nil {
 		return w, false, err
 	}
-	w.owned = works.OwnedBelowCutoff(ctx, m.search.Settings.Snapshot(), item.CategoryID, files, now)
+	w.owned = works.OwnedBelowCutoff(m.search.Settings.Snapshot(), item.CategoryID, files)
 	return w, w.owned != nil, nil
 }
 

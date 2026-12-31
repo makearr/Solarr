@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/makearr/Solarr/internal/acquiring/judge"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -202,7 +203,8 @@ func (j *SearchCategoryJob) wantedVideos() library.WantedVideos {
 func (j *SearchCategoryJob) grabOne(
 	ctx context.Context, categoryID, itemID int64, indexers []IndexerConn, tally *searchTally,
 ) {
-	result, err := j.grab.SearchAndSend(ctx, itemID, indexers, GrabAutomatic, j.clock.Now())
+	// Only a person starts this job, so nothing holds its upgrades back.
+	result, err := j.grab.SearchAndSend(judge.AskedFor(ctx), itemID, indexers, GrabAutomatic, j.clock.Now())
 	tally.progress.Add(1)
 	switch {
 	case errors.Is(err, ErrTrackSearchNotSupported), result.AlreadyInFlight:

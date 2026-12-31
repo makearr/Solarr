@@ -79,6 +79,13 @@ func NewChallenger(rules []RankedProfile, language *score.LanguagePolicy, prefer
 	}
 }
 
+// Mends says the release is a proper of what is owned: it wins by being one and by nothing else.
+func (c Challenger) Mends(owned model.Decision, ownedFile score.FileFacts) bool {
+	plain := c
+	plain.revised = false
+	return c.revised && c.preferPropers && c.Beats(owned, ownedFile) && !plain.Beats(owned, ownedFile)
+}
+
 // Beats says the release strictly wins over an owned file and its decision.
 func (c Challenger) Beats(owned model.Decision, ownedFile score.FileFacts) bool {
 	candidate := c.likeForLike

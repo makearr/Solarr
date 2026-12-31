@@ -271,7 +271,7 @@ func (s Search) addUpgrades(ctx context.Context, item librarydb.DesiredItem, onl
 	if err != nil {
 		return err
 	}
-	below := works.BelowCutoff(s.Settings.Snapshot(), item.CategoryID, files, works.UpgradeNewest(ctx, s.Settings.Snapshot(), item.CategoryID, s.Clock.Now()))
+	below := works.BelowCutoff(s.Settings.Snapshot(), item.CategoryID, files)
 	for _, episode := range detail.Episodes {
 		if file, isBelow := below[strconv.Itoa(episode.Number)]; isBelow && episode.Season == w.season && episode.Monitored {
 			w.missing[episode.Number] = episode

@@ -34,7 +34,7 @@ func (s Searching) SearchWanted(ctx context.Context, search media.WantedSearch) 
 		}
 		custom = &SearchTerms{Artist: artist, Album: album}
 	}
-	return s.Acquire.Search.SearchItemWithTerms(ctx, search.ItemID, conns, now, custom)
+	return s.Acquire.Search.SearchItemWithTerms(judge.AskedFor(ctx), search.ItemID, conns, now, custom)
 }
 
 // GrabWanted implements media.Searching.
@@ -43,7 +43,7 @@ func (s Searching) GrabWanted(ctx context.Context, search media.WantedSearch) (j
 	if err != nil {
 		return judge.Result{}, dispatch.Best{}, err
 	}
-	result, err := s.Acquire.SearchAndSend(ctx, search.ItemID, conns, dispatch.GrabUser, now)
+	result, err := s.Acquire.SearchAndSend(judge.AskedFor(ctx), search.ItemID, conns, dispatch.GrabUser, now)
 	if err == nil {
 		err = media.GrabRefusal(conns, result.Best)
 	}

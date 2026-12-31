@@ -2,10 +2,8 @@ package works
 
 import (
 	"testing"
-	"time"
 
 	"github.com/makearr/Solarr/internal/acquiring/judge"
-	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/score"
 )
@@ -43,17 +41,6 @@ func TestAWholeWorkIsUpgradedOnlyByABetterFile(t *testing.T) {
 	none.requireUpgrade(&filling, Release{})
 	if filling.Outcome != model.OutcomeAccept {
 		t.Errorf("a search filling a gap rejects nothing for quality: %+v", filling)
-	}
-}
-
-func TestUpgradeNewest_AskedForSearchIgnoresTheWait(t *testing.T) {
-	now := time.Unix(1_000_000, 0)
-	nothing := &settings.Snapshot{}
-	if got, want := UpgradeNewest(t.Context(), nothing, 1, now), now.Add(-24*time.Hour).Unix(); got != want {
-		t.Errorf("automatic search newest = %d, want %d", got, want)
-	}
-	if got, want := UpgradeNewest(AskedFor(t.Context()), nothing, 1, now), now.Unix(); got != want {
-		t.Errorf("asked-for search newest = %d, want %d", got, want)
 	}
 }
 

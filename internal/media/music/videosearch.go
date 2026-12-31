@@ -70,7 +70,7 @@ func (s Search) videoItem(ctx context.Context, item librarydb.DesiredItem) (bool
 }
 
 // Wanted implements works.Spec: a video wants a file until it has one, then one that beats a file below its cutoff.
-func (v videoSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int, now time.Time) (videoWanted, bool, error) {
+func (v videoSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int, _ time.Time) (videoWanted, bool, error) {
 	if err := works.WholeItem(item); err != nil {
 		return videoWanted{}, false, err
 	}
@@ -101,7 +101,7 @@ func (v videoSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int
 	if !found {
 		return wanted, false, nil
 	}
-	wanted.owned = works.OwnedBelowCutoffOf(ctx, snapshot, videoQuality(snapshot, category), files, now)
+	wanted.owned = works.OwnedBelowCutoffOf(snapshot, videoQuality(snapshot, category), files)
 	return wanted, wanted.owned != nil, nil
 }
 

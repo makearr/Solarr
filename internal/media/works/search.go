@@ -21,21 +21,6 @@ import (
 // ErrNotSearchable reports an item a media type does not search: not the one wanted item of a work it knows.
 var ErrNotSearchable = media.Refusal("works: search: the item is not one the media type searches")
 
-type searchAskedFor struct{}
-
-// AskedFor marks a search a person started: it lists upgrades for files of any age, as the library's wait is for automatic ones.
-func AskedFor(ctx context.Context) context.Context {
-	return context.WithValue(ctx, searchAskedFor{}, true)
-}
-
-// UpgradeNewest is the newest file added time (Unix seconds) an upgrade search may replace in a library.
-func UpgradeNewest(ctx context.Context, snapshot *settings.Snapshot, categoryID int64, now time.Time) int64 {
-	if asked, _ := ctx.Value(searchAskedFor{}).(bool); asked {
-		return now.Unix()
-	}
-	return now.Add(-judge.UpgradeHysteresis(snapshot, categoryID).MinFileAge).Unix()
-}
-
 // Spec is a media type's part of a search: what an item wants (W is the type's own account of it), the queries that
 // look for it, and what a release is to it. The judging, the library's rules and the upgrade rule are the same for all.
 type Spec[W any] interface {
@@ -186,8 +171,10 @@ type yardstick[W any] struct {
 	incumbents map[int]model.Decision
 	// ownedFiles are those files' facts, for judging whether each is already on target.
 	ownedFiles map[int]score.FileFacts
-	filters    []judge.ReleaseFilter
-	mediaRef   string
+	// waiting holds an automatic upgrade back; nil when nothing is owned or a person asked.
+	waiting  *judge.Waiting
+	filters  []judge.ReleaseFilter
+	mediaRef string
 }
 
 func (s Search[W]) yardstick(ctx context.Context, item librarydb.DesiredItem, wanted W) (yardstick[W], error) {
@@ -210,6 +197,11 @@ func (s Search[W]) yardstick(ctx context.Context, item librarydb.DesiredItem, wa
 	}
 	if s.ReleaseFilters != nil {
 		if built.filters, err = judge.WorkFilters(ctx, *s.ReleaseFilters, item.WorkID); err != nil {
+			return yardstick[W]{}, err
+		}
+	}
+	if len(owned) > 0 {
+		if built.waiting, err = judge.WaitingFor(ctx, s.Desired, snapshot, item.CategoryID, item.ID, built.now); err != nil {
 			return yardstick[W]{}, err
 		}
 	}
@@ -275,9 +267,12 @@ func (y yardstick[W]) requireUpgrade(decision *model.Decision, release Release) 
 	if release.Parts == nil {
 		wanted = "better than the file you have"
 	}
+	newest, mends, gap := int64(0), true, len(parts) == 0
 	for _, part := range parts {
 		owned, replacing := y.incumbents[part]
 		if !replacing {
+			// It brings something not held, which nothing holds back.
+			gap = true
 			continue
 		}
 		if !challenger.Beats(owned, y.ownedFiles[part]) {
@@ -285,6 +280,11 @@ func (y yardstick[W]) requireUpgrade(decision *model.Decision, release Release) 
 			decision.Rejections = append(decision.Rejections, model.Rejection{Rule: "upgrade", Field: "quality", Wanted: wanted, Got: "not better"})
 			return
 		}
+		newest = max(newest, y.ownedFiles[part].AddedAt)
+		mends = mends && challenger.Mends(owned, y.ownedFiles[part])
+	}
+	if !gap {
+		y.waiting.Hold(decision, y.now, newest, mends)
 	}
 }
 

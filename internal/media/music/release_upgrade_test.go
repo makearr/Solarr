@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/acquiring/indexer"
+	"github.com/makearr/Solarr/internal/acquiring/judge"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
@@ -128,5 +129,60 @@ func TestReleaseFactsOf_ReadsAMusicRelease(t *testing.T) {
 		if got != want || ok != (want != batch.ReleaseFacts{}) {
 			t.Errorf("%q = %+v, %v; want %+v", title, got, ok, want)
 		}
+	}
+}
+
+// An album that arrived two hours ago takes a proper of the same quality and nothing else from a search nobody asked
+// for; a person's own search holds nothing back (B3).
+func TestSearchItem_ANewAlbumWaitsUnlessAProperOrAskedFor(t *testing.T) {
+	env := newSearchTestEnv(t)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, losslessFirstRules)
+	physical := library.NewPhysical(env.library)
+	recent := env.clock.Now().Add(-2 * time.Hour)
+	registered, err := physical.RegisterBatch(t.Context(), 1, []library.PhysicalFile{
+		{RelPath: "Nosi Zada/Devokavur/01.mp3", SizeBytes: 1, QuickHash: "h1", FirstSeenAt: recent},
+	})
+	if err != nil {
+		t.Fatalf("RegisterBatch: %v", err)
+	}
+	object := registered[0].MediaObjectID
+	if err := env.library.Write(t.Context(), store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO work_arrival (work_id, arrived_at) VALUES (?, ?)", item.WorkID, recent.Unix()); err != nil {
+			return err
+		}
+		return librarydb.New(tx).AttachFile(ctx, librarydb.AttachFileParams{DesiredItemID: item.ID, MediaObjectID: object, Role: "primary", MediaRef: "1", AddedAt: recent.Unix()})
+	}); err != nil {
+		t.Fatalf("AttachFile: %v", err)
+	}
+	if err := physical.RecordMeasured(t.Context(), object, library.AttributeClaim{AudioCodec: "mp3", Container: "mp3"},
+		library.MeasuredScalars{AudioBitrate: 320_000, OverallBitrate: 320_000}, "", 1); err != nil {
+		t.Fatalf("RecordMeasured: %v", err)
+	}
+	recordRelease(t, env.library, 1, "Nosi Zada-Devokavur-2001-MP3-320-GROUP", object)
+	if err := library.NewDesired(env.library).SetAlbumState(t.Context(), item.ID, music.ItemStateUpgradable, 1); err != nil {
+		t.Fatalf("SetAlbumState: %v", err)
+	}
+	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
+		return []indexer.RawItem{
+			rawItem("guid-flac", "Nosi Zada-Devokavur-2001-FLAC-GROUP"),
+			rawItem("guid-repack", "Nosi Zada-Devokavur-REPACK-2001-MP3-320-GROUP"),
+		}, nil
+	}}
+	outcomes := func(ctx context.Context) map[string]string {
+		result, err := env.search().SearchItem(ctx, item.ID, []music.IndexerConn{{ID: 1, Impl: "newznab", Client: searcher}}, env.clock.Now())
+		if err != nil {
+			t.Fatalf("SearchItem: %v", err)
+		}
+		got := map[string]string{}
+		for _, decision := range result.Decisions {
+			got[decision.ReleaseCandidate.GUID] = decision.Decision.Outcome
+		}
+		return got
+	}
+	if got, want := outcomes(t.Context()), map[string]string{"guid-flac": "REJECT", "guid-repack": "ACCEPT"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("automatic = %v, want %v", got, want)
+	}
+	if got, want := outcomes(judge.AskedFor(t.Context())), map[string]string{"guid-flac": "ACCEPT", "guid-repack": "ACCEPT"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("asked for = %v, want %v", got, want)
 	}
 }

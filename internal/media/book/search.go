@@ -89,7 +89,7 @@ func (b bookSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int,
 	if err != nil {
 		return w, false, err
 	}
-	w.owned = works.OwnedBelowCutoff(ctx, s.Settings.Snapshot(), item.CategoryID, files, now)
+	w.owned = works.OwnedBelowCutoff(s.Settings.Snapshot(), item.CategoryID, files)
 	return w, w.owned != nil, nil
 }
 

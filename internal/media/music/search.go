@@ -206,6 +206,8 @@ type yardstick struct {
 	incumbent *model.Decision
 	// incumbentFile is the facts of that file, for judging whether it is already on target.
 	incumbentFile score.FileFacts
+	waiting       *judge.Waiting
+	now           time.Time
 	// cutoffMet rejects every release, as Lidarr's "existing files meet cutoff": the album wants nothing.
 	cutoffMet bool
 	// delay is the library's delay profile: the other protocol's releases wait (D16); zero is none.
@@ -287,6 +289,10 @@ func (s Search) yardstickFor(ctx context.Context, item librarydb.DesiredItem) (y
 		if built.incumbent, built.incumbentFile, err = s.incumbentFor(ctx, item.WorkID, built); err != nil {
 			return yardstick{}, err
 		}
+		built.now = s.Clock.Now()
+		if built.waiting, err = judge.WaitingFor(ctx, s.Desired, snapshot, item.CategoryID, item.ID, built.now); err != nil {
+			return yardstick{}, err
+		}
 	}
 	return built, nil
 }
@@ -348,12 +354,16 @@ func (j yardstick) judged(raws []indexer.RawItem, conn IndexerConn) []judge.Find
 			continue
 		}
 		facts := factsFromRelease(parse.Parse(finds[index].Raw.Title), finds[index].Raw, conn.Impl)
-		if !judge.NewChallenger(j.rules, j.languagePolicy, j.preferPropers, facts, facts.File.ProperRepack).Beats(*j.incumbent, j.incumbentFile) {
+		challenger := judge.NewChallenger(j.rules, j.languagePolicy, j.preferPropers, facts, facts.File.ProperRepack)
+		if !challenger.Beats(*j.incumbent, j.incumbentFile) {
 			decision.Outcome = model.OutcomeReject
 			decision.Rejections = append(decision.Rejections, model.Rejection{
 				Rule: "upgrade", Field: "quality", Wanted: "better than the files you have", Got: "not better",
 			})
+			continue
 		}
+		// An UPGRADABLE album is complete, so a release of it only replaces.
+		j.waiting.Hold(decision, j.now, 0, challenger.Mends(*j.incumbent, j.incumbentFile))
 	}
 	return finds
 }
