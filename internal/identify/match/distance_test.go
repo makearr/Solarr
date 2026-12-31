@@ -322,3 +322,12 @@ func TestTitleDistance_ADifferentSequelNumberIsADifferentAlbum(t *testing.T) {
 		}
 	}
 }
+
+// A release named by another of the work's names fits as well as one using the canonical title.
+func TestCompute_AMatchedAliasIsTheTitle(t *testing.T) {
+	claimed := Claimed{Identity: Identity{Title: "Glass Harbour", Year: 1999}}
+	candidate := Candidate{ID: "1", Identity: Identity{Title: "Vitrum Portus", Year: 1999, AlternateTitles: []string{"Glass Harbour"}}}
+	if got := Compute(claimed, candidate, nil); got.Total != 0 {
+		t.Errorf("distance = %+v, want a full match through the alias", got)
+	}
+}

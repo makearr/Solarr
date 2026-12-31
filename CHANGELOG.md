@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Albums are searched for and recognised under their other names too (translations, former titles), and a release or folder using one is no longer turned down for differing from the main title.
 - Music files tagged with an ISRC are placed on their track by it even without MusicBrainz ids; albums keep their tracks' ISRCs from the next metadata refresh.
 - A search that found nothing at a metadata provider is asked again after 12 hours instead of being remembered for a week or longer.
 - "Send now" for monitoring back no longer breaks off on a large Chaptarr: only linked items are read, it runs in the background and the connection shows the result. A Chaptarr import shows how many authors it has read.

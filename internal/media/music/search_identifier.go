@@ -115,6 +115,9 @@ func (s SearchIdentifier) Identify(ctx context.Context, file model.FileRef) ([]m
 			credit = artist
 		}
 		candidate := match.Candidate{ID: one.MBID, Identity: match.Identity{Title: combinedTitle(credit, one.Title)}}
+		for _, alias := range one.Aliases {
+			candidate.AlternateTitles = append(candidate.AlternateTitles, combinedTitle(credit, alias))
+		}
 		// A tribute or karaoke act never wins for the artist it plays, and stays a choice for a person.
 		if match.DerivativeAct(artist, one.ArtistCredit) {
 			derivative = append(derivative, candidate)

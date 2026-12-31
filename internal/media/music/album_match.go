@@ -523,9 +523,16 @@ func albumTitlePenalty(facts folderFacts, candidate AlbumCandidate) float64 {
 		if title == "" {
 			continue
 		}
-		penalty = min(penalty, match.EditPenalty(title, candidate.Release.Title), match.EditPenalty(title, candidate.ReleaseGroup.Title))
+		for _, known := range albumNames(candidate) {
+			penalty = min(penalty, match.EditPenalty(title, known))
+		}
 	}
 	return penalty
+}
+
+// albumNames are the titles a candidate's album is known by: the pressing's, the group's and the group's aliases.
+func albumNames(candidate AlbumCandidate) []string {
+	return append([]string{candidate.Release.Title, candidate.ReleaseGroup.Title}, candidate.ReleaseGroup.Aliases...)
 }
 
 // comparableArtist says the artist the files give can be read against the candidate's credit or names.
@@ -536,7 +543,7 @@ func comparableArtist(artist string, candidate AlbumCandidate) bool {
 // comparableAlbum says some title the files give can be read against the candidate's.
 func comparableAlbum(facts folderFacts, candidate AlbumCandidate) bool {
 	return slices.ContainsFunc(facts.albumTitles, func(title string) bool {
-		return title != "" && (!match.Incomparable(title, candidate.Release.Title) || !match.Incomparable(title, candidate.ReleaseGroup.Title))
+		return title != "" && slices.ContainsFunc(albumNames(candidate), func(known string) bool { return !match.Incomparable(title, known) })
 	})
 }
 

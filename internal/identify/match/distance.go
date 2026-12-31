@@ -62,6 +62,8 @@ type DistancePart struct {
 	Distance  float64 // 0 = perfect, 1 = no agreement
 	Weight    float64
 	Detail    string
+	// matched is the alias an alias part agreed on.
+	matched string
 }
 
 // Compute measures the Distance between a claimed identity and a candidate; a dimension with no data on either side is skipped with its weight, disagreement counts, and nothing comparable gives Total 1.
@@ -78,11 +80,17 @@ func Compute(claimed Claimed, candidate Candidate, weights Weights) Distance {
 	}
 
 	add(externalIDDistance(claimed.ExternalIDs, candidate.ExternalIDs))
-	add(titleDistance(claimed.Title, candidate.Title))
+	alias, aliased := aliasDistance(claimed, candidate)
+	// A name the work is known by is its title too: judged against the canonical one alone, a matched alias still loses.
+	title := candidate.Title
+	if aliased && alias.Distance == 0 {
+		title = alias.matched
+	}
+	add(titleDistance(claimed.Title, title))
 	add(yearDistance(claimed.Year, candidate.Year))
 	add(itemCountDistance(claimed.ItemCount, candidate.ItemCount))
 	add(setDistance(DimensionNumbering, claimed.Numbering, candidate.Numbering))
-	add(aliasDistance(claimed, candidate))
+	add(alias, aliased)
 	add(setDistance(DimensionPath, claimed.PathSegments, candidate.PathSegments))
 
 	var weightedSum, weightSum float64
@@ -377,7 +385,7 @@ func aliasDistance(claimed Claimed, candidate Candidate) (DistancePart, bool) {
 		}
 		for _, alias := range candidate.AlternateTitles {
 			if normalizeTitle(alias) == normalized {
-				return DistancePart{Dimension: DimensionAlias, Distance: 0,
+				return DistancePart{Dimension: DimensionAlias, Distance: 0, matched: alias,
 					Detail: fmt.Sprintf("alias %q matched", alias)}, true
 			}
 		}

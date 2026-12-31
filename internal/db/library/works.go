@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store"
@@ -584,7 +585,8 @@ func (w Works) PersonAliases(ctx context.Context, personID int64) ([]string, err
 	return aliases, nil
 }
 
-// AlternateTitles answers a work's alias/original/translit titles (ADR-41, work_title) except "primary"; empty until something populates work_title, so a search tier on it finds nothing extra yet.
+// AlternateTitles answers a work's alias, original and transliterated titles: work_title except "primary", and the
+// aliases each provider delivered as a work field.
 func (w Works) AlternateTitles(ctx context.Context, workID int64) ([]string, error) {
 	rows, err := librarydb.New(w.store.Read()).ListWorkTitles(ctx, workID)
 	if err != nil {
@@ -596,6 +598,20 @@ func (w Works) AlternateTitles(ctx context.Context, workID int64) ([]string, err
 			continue
 		}
 		titles = append(titles, row.Title)
+	}
+	fields, err := librarydb.New(w.store.Read()).ListWorkFields(ctx, workID)
+	if err != nil {
+		return nil, fmt.Errorf("library: alias fields of work %d: %w", workID, err)
+	}
+	for _, field := range fields {
+		if field.Field != WorkFieldAliases {
+			continue
+		}
+		for _, alias := range strings.Split(field.Value.String, "\n") {
+			if alias != "" && !slices.Contains(titles, alias) {
+				titles = append(titles, alias)
+			}
+		}
 	}
 	return titles, nil
 }

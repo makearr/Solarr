@@ -1,6 +1,7 @@
 package library_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -37,5 +38,18 @@ func TestWritesIntoARemovedWorkAreQuietNoOps(t *testing.T) {
 		if err := write(); err != nil {
 			t.Errorf("%s into a removed work: %v, want nil", name, err)
 		}
+	}
+}
+
+// A provider's aliases are names the work is searched and matched by, beside its titles.
+func TestAlternateTitles_HoldsTheAliasesAProviderDelivered(t *testing.T) {
+	opened, _ := newLibrary(t)
+	work := createWork(t, opened, "music", "Vitrum Portus")
+	if err := library.NewPeople(opened).SetAliases(t.Context(), work.ID, "example", []string{"Glass Harbour", "Glass Harbour"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	got, err := library.NewWorks(opened).AlternateTitles(t.Context(), work.ID)
+	if err != nil || !slices.Equal(got, []string{"Glass Harbour"}) {
+		t.Errorf("AlternateTitles = %v, %v; want the delivered alias once", got, err)
 	}
 }
