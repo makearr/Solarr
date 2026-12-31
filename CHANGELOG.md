@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A scene release folder is read better: an .nfo under any name identifies the film when it is the folder's only one, and an episode file named by initials is matched by the folder's series name.
 - **Fewer wrong releases, more right ones** in searches: a music release lacking a word of the album ("Live", "Era") or a book numbered as another part is refused; catalogue numbers and a year in the album's own title no longer hide a music release; scene listings written "[Studio] 2020-05-14 Title" are recognised; comic issues of a long-running series are no longer refused for their cover year, or for a left-out "The" or a download site's tag in the name.
 - **Fuzzy search** for films and series: when a search finds nothing you would take, releases with a mistyped, split or differently numbered title are read again, and the indexers are asked up to three more times with shorter titles. Such a release says so under its reasons; a different year or sequel number is still refused. On by default, one switch per library.
 - Comic issues inside a volume folder ("Volume 01 (1963)") are matched by the series' year, not the issue's cover year, so far more of an existing comic library is recognised. "The Series" at the end of a name no longer hides a title you hold.

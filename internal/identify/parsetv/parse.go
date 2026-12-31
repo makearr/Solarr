@@ -761,6 +761,10 @@ func NormalizeEpisodeTitle(title string) string {
 func ParsePath(path string, now time.Time) (Info, bool) {
 	dir, file := splitPath(path)
 	info, ok := Parse(file, now)
+	// A scene file is often named by its initials ("abc.s01e02"); the release folder then names the series.
+	if folder, folderOK := Parse(dir, now); ok && folderOK && folder.SeasonNumber == info.SeasonNumber && abbreviates(info.SeriesTitle, folder.SeriesTitle) {
+		info.SeriesTitle, info.TitleWithoutYear, info.AllTitles, info.Year = folder.SeriesTitle, folder.TitleWithoutYear, folder.AllTitles, folder.Year
+	}
 
 	if numbers := firstMatch(simpleEpisodeNumber, file); numbers != nil && dir != "" && (!ok || info.MiniSeries || len(info.AbsoluteNumbers) > 0) {
 		if season := firstMatch(seasonFolderRe, dir); season != nil {
@@ -801,6 +805,20 @@ func ParsePath(path string, now time.Time) (Info, bool) {
 		info, ok = Parse(dir+extensionOf(file), now)
 	}
 	return info, ok
+}
+
+// abbreviates says short is one brief word made of title's letters in order, its first one first.
+func abbreviates(short, title string) bool {
+	short, title = CleanTitle(short), CleanTitle(title)
+	if len(short) < 2 || len(short) > 6 || len(title) < 2*len(short) || short[0] != title[0] {
+		return false
+	}
+	for i := 0; i < len(title) && short != ""; i++ {
+		if title[i] == short[0] {
+			short = short[1:]
+		}
+	}
+	return short == ""
 }
 
 func splitPath(path string) (dir, file string) {
