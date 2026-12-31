@@ -320,3 +320,14 @@ func (l ListAliases) Own(ctx context.Context, take func(ListAlias) error) error 
 		}
 	}
 }
+
+// NamesFor are the names a list says alias stands for in a library.
+func (l ListAliases) NamesFor(ctx context.Context, mediaType string, categoryID int64, alias string) ([]string, error) {
+	names, err := librarydb.New(l.store.Read()).ListNamesByListedAlias(ctx, librarydb.ListNamesByListedAliasParams{
+		AliasKey: AliasKey(alias), MediaType: mediaType, CategoryID: categoryID,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: names for an alias: %w", err)
+	}
+	return names, nil
+}

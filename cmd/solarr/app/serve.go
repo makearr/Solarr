@@ -1531,11 +1531,12 @@ func (p *process) workAdding() webhookWorkAdder {
 	return webhookWorkAdder{p: p, WorkAdder: workcatalog.WorkAdding{
 		Categories: settingsview.Categories{Cache: p.cache},
 		Adding:     workcatalog.MediaTypes{Registry: p.media}.AddingOf, AddKinds: workcatalog.MediaTypes{Registry: p.media}.AddKinds,
-		Describing: workcatalog.MediaTypes{Registry: p.media}.DescribingOf,
-		AfterAdd:   func(ctx context.Context) { p.requestCategoryCounts(ctx) },
-		Suggest:    p.suggester().ForCandidate,
-		Placement:  p.addPlacement(),
-		Forget:     library.NewRecommendations(p.library).ForgetExternalID,
-		Logger:     p.logger,
+		Describing:  workcatalog.MediaTypes{Registry: p.media}.DescribingOf,
+		AfterAdd:    func(ctx context.Context) { p.requestCategoryCounts(ctx) },
+		Suggest:     p.suggester().ForCandidate,
+		Placement:   p.addPlacement(),
+		Forget:      library.NewRecommendations(p.library).ForgetExternalID,
+		ListedNames: library.NewListAliases(p.library).NamesFor,
+		Logger:      p.logger,
 	}}
 }

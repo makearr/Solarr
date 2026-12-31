@@ -80,3 +80,8 @@ SELECT f.work_id, f.provider, w.media_type, w.canonical_title, f.value
 FROM work_field f JOIN work w ON w.id = f.work_id
 WHERE f.field = sqlc.arg(field) AND ((f.work_id > sqlc.arg(after_work)) OR (f.work_id = sqlc.arg(after_work) AND f.provider > sqlc.arg(after_provider)))
 ORDER BY f.work_id, f.provider LIMIT sqlc.arg(page);
+
+-- name: ListNamesByListedAlias :many
+SELECT DISTINCT name FROM list_alias
+WHERE entity = 'work' AND alias_key = ? AND media_type = ? AND name <> '' AND category_id IN (0, ?)
+ORDER BY name LIMIT 3;

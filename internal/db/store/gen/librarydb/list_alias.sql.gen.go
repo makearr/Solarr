@@ -518,6 +518,41 @@ func (q *Queries) ListListedPersonAliases(ctx context.Context, aliasKey string) 
 	return items, nil
 }
 
+const listNamesByListedAlias = `-- name: ListNamesByListedAlias :many
+SELECT DISTINCT name FROM list_alias
+WHERE entity = 'work' AND alias_key = ? AND media_type = ? AND name <> '' AND category_id IN (0, ?)
+ORDER BY name LIMIT 3
+`
+
+type ListNamesByListedAliasParams struct {
+	AliasKey   string
+	MediaType  string
+	CategoryID int64
+}
+
+func (q *Queries) ListNamesByListedAlias(ctx context.Context, arg ListNamesByListedAliasParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listNamesByListedAlias, arg.AliasKey, arg.MediaType, arg.CategoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTitlesByListedID = `-- name: ListTitlesByListedID :many
 SELECT w.id AS work_id, a.alias, w.year
 FROM list_alias a

@@ -31,6 +31,8 @@ type WorkAdding struct {
 	// Placement records the root an add chose; nil ignores the choice.
 	Placement *AddPlacement
 	Logger    *slog.Logger
+	// ListedNames are the names an alias list says a search term stands for; nil knows none.
+	ListedNames func(ctx context.Context, mediaType string, categoryID int64, alias string) ([]string, error)
 }
 
 // AddPlacement turns the root an add dialog chose into the work's placement affinity, so its first file lands there.
@@ -92,6 +94,7 @@ func (a WorkAdding) Lookup(ctx context.Context, categoryID int64, kind, query st
 		return nil, lookupFailure(err)
 	}
 	mediaType, _ := a.Categories.MediaTypeOf(categoryID)
+	found = a.withListed(ctx, adding, media.AddLookup{CategoryID: categoryID, Kind: kind, Query: query, Limit: limit, CatalogueLinks: catalogueLinks}, mediaType, found)
 	rows := make([]apiserver.AddCandidateRow, len(found))
 	for i, candidate := range found {
 		rows[i] = apiserver.AddCandidateRow{
@@ -118,6 +121,42 @@ func (a WorkAdding) Lookup(ctx context.Context, categoryID int64, kind, query st
 		}
 	}
 	return rows, nil
+}
+
+// withListed adds what the sources answer for the names a list gives the search term; the term's own hits stay first.
+func (a WorkAdding) withListed(ctx context.Context, adding media.Adding, lookup media.AddLookup, mediaType string, found []media.AddCandidate) []media.AddCandidate {
+	if a.ListedNames == nil {
+		return found
+	}
+	names, err := a.ListedNames(ctx, mediaType, lookup.CategoryID, lookup.Query)
+	if err != nil {
+		a.warn(ctx, "listed names not read", err)
+		return found
+	}
+	seen := make(map[[2]string]bool, len(found))
+	for _, candidate := range found {
+		seen[[2]string{candidate.Provider, candidate.ExternalID}] = true
+	}
+	for _, name := range names {
+		lookup.Query = name
+		more, err := adding.LookupWorks(ctx, lookup)
+		if err != nil {
+			a.warn(ctx, "search by a listed name failed", err)
+			continue
+		}
+		for _, candidate := range more {
+			if key := [2]string{candidate.Provider, candidate.ExternalID}; !seen[key] {
+				seen[key], found = true, append(found, candidate)
+			}
+		}
+	}
+	return found
+}
+
+func (a WorkAdding) warn(ctx context.Context, message string, err error) {
+	if a.Logger != nil {
+		a.Logger.WarnContext(ctx, message, slog.Any("error", err))
+	}
 }
 
 // audiobookLibraryFor is the audiobook library a spoken recording belongs in: the one whose rules its traits fit (Audio drama,
