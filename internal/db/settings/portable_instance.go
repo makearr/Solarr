@@ -32,7 +32,7 @@ var unregisteredExported = map[string]SettingKind{
 // notExported are stored values that are this install's own, never configuration to carry.
 var notExported = map[string]string{
 	KeyNetworkProxyCredentials: "secret", KeyInstanceID: "identity", KeyOrphanIgnored: "paths on this machine",
-	KeySearchingDecided: "a one-time marker",
+	KeySearchingDecided: "a one-time marker", KeyScanFingerprints: "state of this machine's folders",
 }
 
 // sectionPrefixes are keys the document's own discover, transcode and type_defaults sections carry.

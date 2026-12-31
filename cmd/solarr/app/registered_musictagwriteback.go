@@ -47,8 +47,19 @@ func (p *process) tagWriter() *music.TagWritebackJob {
 func (p *process) recordingCreditsJob() media.JobRegistration {
 	return media.JobRegistration{Definition: music.RecordingCreditsDefinition, Handler: music.RecordingCreditsJob{
 		Credits: library.NewRecordingCredits(p.library), Source: p.musicBrainzProvider(), Roots: p.tagRoots, Logger: p.logger,
-		Names: &music.NameFetch{Store: library.NewNamesStore(p.library), Source: p.musicBrainzProvider(), Clock: clock.NewSystem(), Logger: p.logger},
+		Names: &music.NameFetch{Store: library.NewNamesStore(p.library), Source: p.musicBrainzProvider(), Clock: clock.NewSystem(), Logger: p.logger, Libraries: p.musicLibraryNames},
 	}}
+}
+
+// musicLibraryNames is the form of names each music library shows.
+func (p *process) musicLibraryNames() []music.LibraryNames {
+	var libraries []music.LibraryNames
+	for _, category := range p.cache.Snapshot().Categories() {
+		if category.MediaType == string(music.MediaType) {
+			libraries = append(libraries, music.LibraryNames{CategoryID: category.ID, Style: category.FileManagement.Tagging.Names})
+		}
+	}
+	return libraries
 }
 
 func (p *process) enqueueRecordingCredits(ctx context.Context) (jobs.EnqueueResult, error) {

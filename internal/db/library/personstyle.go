@@ -23,14 +23,14 @@ type PersonToName struct {
 }
 
 // PeopleToName answers the artists never asked for style, after afterID, by id.
-func (n NamesStore) PeopleToName(ctx context.Context, of NamesAskedOf, style string, rootFolderIDs []int64, afterID int64, limit int) ([]PersonToName, error) {
-	roots, err := json.Marshal(rootFolderIDs)
+func (n NamesStore) PeopleToName(ctx context.Context, of NamesAskedOf, style string, categoryIDs []int64, afterID int64, limit int) ([]PersonToName, error) {
+	categories, err := json.Marshal(categoryIDs)
 	if err != nil {
 		return nil, err
 	}
 	rows, err := librarydb.New(n.store.Read()).ListPeopleToName(ctx, librarydb.ListPeopleToNameParams{
 		ArtistProvider: of.ArtistProvider, AfterID: afterID, Style: style, ArtistRole: of.ArtistRole,
-		RootFolderIds: string(roots), PageSize: int64(limit),
+		CategoryIds: string(categories), PageSize: int64(limit),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("library: list artists to ask names: %w", err)

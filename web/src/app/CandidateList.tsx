@@ -149,7 +149,7 @@ export function CandidateList({
                 <li key={index}>
                   {rejection.rule === AMBIGUOUS
                     ? t("candidateList.ambiguousNumbering", { first: rejection.wanted, others: rejection.got })
-                    : t("candidateList.wantedGot", { field: rejection.field, wanted: rejection.wanted, got: rejection.got })}
+                    : t("candidateList.wantedGot", { field: rejection.field.replaceAll("_", " "), wanted: rejection.wanted, got: rejection.got })}
                 </li>
               ))}
             </ul>

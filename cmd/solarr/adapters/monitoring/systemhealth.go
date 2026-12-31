@@ -233,7 +233,7 @@ func (a SystemHealth) pausedTasks() []apiserver.HealthCheck {
 	if a.Pauses == nil {
 		return nil
 	}
-	since := func(at time.Time) string { return "paused by hand on " + at.UTC().Format("2 Jan 15:04 UTC") }
+	since := func(at time.Time) string { return "by hand on " + at.UTC().Format("2 Jan 15:04 UTC") }
 	if at, all := a.Pauses.PausedAt(jobs.AllTasks); all {
 		return []apiserver.HealthCheck{paused("paused_all_tasks", "All scheduled tasks are", since(at),
 			"They resume when you resume them.", "/settings/scheduler")}

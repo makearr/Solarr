@@ -121,12 +121,20 @@ type NameSource interface {
 	Artist(ctx context.Context, priority musicbrainz.Priority, mbid string) (musicbrainz.Artist, error)
 }
 
+// LibraryNames is which form of names one music library shows.
+type LibraryNames struct {
+	CategoryID int64
+	Style      string
+}
+
 // NameFetch asks, once per album and style, for the names of the libraries that want other than the original ones.
 type NameFetch struct {
-	Store  library.NamesStore
-	Source NameSource
-	Clock  clock.Clock
-	Logger *slog.Logger
+	// Libraries are all music libraries, those whose folders are offline or read only included.
+	Libraries func() []LibraryNames
+	Store     library.NamesStore
+	Source    NameSource
+	Clock     clock.Clock
+	Logger    *slog.Logger
 }
 
 // run takes up where the last one stopped: at most recordingCreditsPerRun albums.
@@ -172,10 +180,14 @@ func (f NameFetch) run(ctx context.Context, roots []TagRoot) error {
 			}
 		}
 	}
+	libraries := map[string][]int64{}
+	for _, one := range f.Libraries() {
+		libraries[one.Style] = append(libraries[one.Style], one.CategoryID)
+	}
 	for _, style := range []string{settings.NamesEnglish, settings.NamesRomanised} {
-		if len(byStyle[style]) > 0 {
+		if len(libraries[style]) > 0 {
 			// One name is shown per artist, so one style leads where libraries differ.
-			return f.showArtists(ctx, style, byStyle[style])
+			return f.showArtists(ctx, style, libraries[style])
 		}
 	}
 	return f.Store.ShowOriginal(ctx)
@@ -183,9 +195,9 @@ func (f NameFetch) run(ctx context.Context, roots []TagRoot) error {
 
 // showArtists asks, once per artist and style, what they are called in it, and shows everyone asked under that name;
 // at most recordingCreditsPerRun are asked a run.
-func (f NameFetch) showArtists(ctx context.Context, style string, roots []int64) error {
+func (f NameFetch) showArtists(ctx context.Context, style string, categoryIDs []int64) error {
 	of := library.NamesAskedOf{ArtistProvider: ProviderArtist, ArtistRole: CreditRoleArtist}
-	people, err := f.Store.PeopleToName(ctx, of, style, roots, 0, recordingCreditsPerRun)
+	people, err := f.Store.PeopleToName(ctx, of, style, categoryIDs, 0, recordingCreditsPerRun)
 	if err != nil {
 		return err
 	}

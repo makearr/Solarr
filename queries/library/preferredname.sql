@@ -28,17 +28,16 @@ ON CONFLICT (work_id, style) DO UPDATE SET asked_at = excluded.asked_at;
 -- name: ListPreferredNames :many
 SELECT kind, recording, name FROM preferred_name WHERE work_id = ? AND style = ? ORDER BY kind, recording;
 
--- Artists not asked for this style yet: those followed, and those credited on an album with a file under these roots.
+-- Artists not asked for this style yet: those followed, and those credited on an album of these libraries, files or not.
 -- name: ListPeopleToName :many
 SELECT p.id, p.name, CAST(x.external_id AS TEXT) AS artist_id
 FROM person p
 JOIN person_external_id x ON x.person_id = p.id AND x.provider = sqlc.arg(artist_provider)
 WHERE p.id > sqlc.arg(after_id) AND p.name_locked = 0
   AND NOT EXISTS (SELECT 1 FROM person_name_style s WHERE s.person_id = p.id AND s.style = sqlc.arg(style))
-  AND (p.monitored = 1 OR EXISTS (SELECT 1 FROM credit c
-    JOIN work_file wf ON wf.work_id = c.work_id JOIN library_path lp ON lp.media_object_id = wf.media_object_id
-    WHERE c.person_id = p.id AND c.role = sqlc.arg(artist_role) AND lp.missing_since IS NULL
-      AND lp.root_folder_id IN (SELECT value FROM json_each(sqlc.arg(root_folder_ids)))))
+  AND (p.monitored = 1 OR EXISTS (SELECT 1 FROM credit c JOIN desired_item d ON d.work_id = c.work_id
+    WHERE c.person_id = p.id AND c.role = sqlc.arg(artist_role)
+      AND d.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))))
 ORDER BY p.id LIMIT sqlc.arg(page_size);
 
 -- name: SetPersonNameStyle :exec

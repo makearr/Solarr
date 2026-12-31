@@ -44,6 +44,12 @@ it("leaves the question to Review when nobody knows", () => {
   expect(onSend.mock.calls).toEqual([[7, undefined]]);
 });
 
+it("names the rule that refused in words", () => {
+  const refused = decision({ outcome: "REJECT", rejections: [{ rule: "release_filter_required_word", field: "release_filter_required_word", wanted: "any of live", got: "none" }] });
+  render(<CandidateList decisions={[refused]} loading={false} onSend={vi.fn()} sendPendingId={undefined} sendError={undefined} />);
+  expect(screen.getByText("release filter required word: wanted any of live, got none")).toBeTruthy();
+});
+
 it("sends a refused release only as sent anyway, and offers it for no blocked one", () => {
   const onSend = vi.fn();
   const refused = decision({ outcome: "REJECT", rejections: [{ rule: "size", field: "size", wanted: "under 1 GB", got: "2 GB" }] });

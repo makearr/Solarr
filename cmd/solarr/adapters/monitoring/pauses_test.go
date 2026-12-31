@@ -31,11 +31,11 @@ func TestPausedTasks_SayWhatIsHeldSinceWhenAndHowItEnds(t *testing.T) {
 		"nothing": {heldScopes{}, nil},
 		"two tasks": {heldScopes{"rss": late, "hunt": early}, []apiserver.HealthCheck{{
 			ID: "paused_tasks", Severity: apiserver.HealthWarning, Link: "/settings/scheduler", Dismissible: true,
-			Message: "Search, RSS sync are paused: paused by hand on 1 Dec 08:00 UTC. Resume them in the scheduler.",
+			Message: "Search, RSS sync are paused: by hand on 1 Dec 08:00 UTC. Resume them in the scheduler.",
 		}}},
 		"everything": {heldScopes{jobs.AllTasks: early, "rss": late}, []apiserver.HealthCheck{{
 			ID: "paused_all_tasks", Severity: apiserver.HealthWarning, Link: "/settings/scheduler", Dismissible: true,
-			Message: "All scheduled tasks are paused: paused by hand on 1 Dec 08:00 UTC. They resume when you resume them.",
+			Message: "All scheduled tasks are paused: by hand on 1 Dec 08:00 UTC. They resume when you resume them.",
 		}}},
 	} {
 		got := SystemHealth{Pauses: one.held, Tasks: tasks}.pausedTasks()

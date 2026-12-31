@@ -24,6 +24,9 @@ func TestPortable_InstanceSettingsAndRootPolicyRoundTrip(t *testing.T) {
 	if err := source.SetRootFolderPolicy(t.Context(), root.ID, true, true, 123, 7); err != nil {
 		t.Fatal(err)
 	}
+	if err := source.SetScanFingerprint(t.Context(), fake, root.ID, "used=1;entries=1"); err != nil {
+		t.Fatal(err)
+	}
 	exported := source.Export()
 	encoded, err := yaml.Marshal(exported)
 	if err != nil {
@@ -35,6 +38,9 @@ func TestPortable_InstanceSettingsAndRootPolicyRoundTrip(t *testing.T) {
 	}
 	if document.InstanceSettings["history.activity_keep_days"] != "30" {
 		t.Fatalf("instance_settings = %v", document.InstanceSettings)
+	}
+	if state, carried := document.InstanceSettings[settings.KeyScanFingerprints]; carried {
+		t.Errorf("the scanner's state of this machine is exported: %q", state)
 	}
 	document.InstanceSettings["metadata.tmdb.api_key"] = "planted"
 	document.InstanceSettings["instance.id"] = "planted"

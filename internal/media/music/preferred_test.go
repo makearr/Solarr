@@ -23,7 +23,10 @@ func (n namedSource) Releases(context.Context, musicbrainz.Priority, string) ([]
 	return []musicbrainz.Release{{MBID: "p", Title: "Harbor Light", Status: "pseudo-release", Language: "eng", Script: "Latn"}}, nil
 }
 
-func (namedSource) Artist(context.Context, musicbrainz.Priority, string) (musicbrainz.Artist, error) {
+func (namedSource) Artist(_ context.Context, _ musicbrainz.Priority, mbid string) (musicbrainz.Artist, error) {
+	if mbid != "mb-singer" {
+		return musicbrainz.Artist{Name: "Name of " + mbid, Localised: []musicbrainz.LocalisedName{{Name: "English " + mbid, Locale: "en"}}}, nil
+	}
 	return musicbrainz.Artist{Name: "Gasshodan", Localised: []musicbrainz.LocalisedName{{Name: "Harbour Choir", Locale: "en"}}}, nil
 }
 
@@ -46,9 +49,38 @@ func TestPreferredNames_AskedOnceAndUsedInNaming(t *testing.T) {
 	if err := credited.AddCredit(t.Context(), work.WorkID, singer, "artist", 1); err != nil {
 		t.Fatal(err)
 	}
+	for externalID, inLibrary := range map[string]bool{"mb-wanted": true, "mb-elsewhere": false} {
+		albums, err := identity.ResolveWorks(t.Context(), env.search.clock.Now(), []library.WorkLink{{
+			Provider: music.ProviderReleaseGroup, ExternalID: "album-" + externalID, Confidence: 1,
+			Work: library.WorkIdentity{MediaType: string(music.MediaType), CanonicalTitle: "Album of " + externalID, SortTitle: "album of " + externalID},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		person, err := credited.ResolvePerson(t.Context(), env.search.clock.Now(), library.PersonLink{
+			Provider: music.ProviderArtist, ExternalID: externalID, Person: library.PersonIdentity{Name: "Name of " + externalID},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := credited.AddCredit(t.Context(), albums[0], person, "artist", 1); err != nil {
+			t.Fatal(err)
+		}
+		if !inLibrary {
+			continue
+		}
+		if _, err := library.NewDesired(env.search.library).EnsureAlbumItem(t.Context(), library.AlbumRequest{
+			WorkID: albums[0], CategoryID: env.item.CategoryID, ProfileID: env.item.ProfileID,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	job := music.RecordingCreditsJob{
 		Credits: library.NewRecordingCredits(env.search.library), Logger: slog.New(slog.DiscardHandler),
-		Names: &music.NameFetch{Store: store, Source: namedSource{asked: &asked}, Clock: env.search.clock, Logger: slog.New(slog.DiscardHandler)},
+		Names: &music.NameFetch{Store: store, Source: namedSource{asked: &asked}, Clock: env.search.clock, Logger: slog.New(slog.DiscardHandler),
+			Libraries: func() []music.LibraryNames {
+				return []music.LibraryNames{{CategoryID: env.item.CategoryID, Style: settings.NamesEnglish}}
+			}},
 		Roots: func(context.Context) ([]music.TagRoot, error) {
 			return []music.TagRoot{{ID: commitDestRootID, Options: music.TagOptions{Names: settings.NamesEnglish, Classical: settings.ClassicalOff}}}, nil
 		},
@@ -56,6 +88,18 @@ func TestPreferredNames_AskedOnceAndUsedInNaming(t *testing.T) {
 	for range 2 {
 		if err := job.Run(t.Context(), jobs.Job{}); err != nil {
 			t.Fatal(err)
+		}
+	}
+	// An artist whose album is only wanted is shown in the style too; one of no library of it is not asked.
+	for externalID, want := range map[string]string{"mb-wanted": "English mb-wanted", "mb-elsewhere": ""} {
+		person, err := credited.ResolvePerson(t.Context(), env.search.clock.Now(), library.PersonLink{
+			Provider: music.ProviderArtist, ExternalID: externalID, Person: library.PersonIdentity{Name: "Name of " + externalID},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := librarydb.New(env.search.library.Read()).GetPerson(t.Context(), person); err != nil || got.ShownName.String != want {
+			t.Errorf("%s shown as %q, %v; want %q", externalID, got.ShownName.String, err, want)
 		}
 	}
 	names, err := store.Of(t.Context(), work.WorkID, settings.NamesEnglish)

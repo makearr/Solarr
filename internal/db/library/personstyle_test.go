@@ -2,6 +2,7 @@ package library_test
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -60,6 +61,15 @@ func TestNameStyle_WorksSortAsTheirArtistIsShownAndAMergeKeepsTheNames(t *testin
 	person, err := people.Person(ctx, kept)
 	if err != nil || person.Name != "Zan" || person.ShownName.String != "Amber" {
 		t.Errorf("merged person = %q shown %q, %v", person.Name, person.ShownName.String, err)
+	}
+
+	// The page names the original first, before every other spelling.
+	if err := people.BackfillDetails(ctx, kept, library.PersonIdentity{Name: "Zan", Aliases: []string{"Abel", "Zan"}}); err != nil {
+		t.Fatal(err)
+	}
+	profile, err := people.Get(ctx, kept, nil)
+	if err != nil || profile.Name != "Amber" || len(profile.Aliases) < 2 || profile.Aliases[0] != "Zan" || !slices.Contains(profile.Aliases, "Abel") || slices.Contains(profile.Aliases[1:], "Zan") {
+		t.Errorf("profile = %q, also known as %v, %v; want Zan first", profile.Name, profile.Aliases, err)
 	}
 
 	// Another style shows nobody under the old one's name while they have not been asked for it.

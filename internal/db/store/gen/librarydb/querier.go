@@ -1264,7 +1264,7 @@ type Querier interface {
 	// internal/media/music.ProviderArtist.
 	ListPeopleNeedingArtwork(ctx context.Context, arg ListPeopleNeedingArtworkParams) ([]ListPeopleNeedingArtworkRow, error)
 	ListPeopleOfWork(ctx context.Context, workID int64) ([]int64, error)
-	// Artists not asked for this style yet: those followed, and those credited on an album with a file under these roots.
+	// Artists not asked for this style yet: those followed, and those credited on an album of these libraries, files or not.
 	ListPeopleToName(ctx context.Context, arg ListPeopleToNameParams) ([]ListPeopleToNameRow, error)
 	// One batch of people whose shown name is not the style's yet; one not asked for this style shows their own name
 	// meanwhile, never another style's, and a name typed by hand is left alone.

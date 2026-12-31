@@ -52,10 +52,9 @@ FROM person p
 JOIN person_external_id x ON x.person_id = p.id AND x.provider = ?1
 WHERE p.id > ?2 AND p.name_locked = 0
   AND NOT EXISTS (SELECT 1 FROM person_name_style s WHERE s.person_id = p.id AND s.style = ?3)
-  AND (p.monitored = 1 OR EXISTS (SELECT 1 FROM credit c
-    JOIN work_file wf ON wf.work_id = c.work_id JOIN library_path lp ON lp.media_object_id = wf.media_object_id
-    WHERE c.person_id = p.id AND c.role = ?4 AND lp.missing_since IS NULL
-      AND lp.root_folder_id IN (SELECT value FROM json_each(?5))))
+  AND (p.monitored = 1 OR EXISTS (SELECT 1 FROM credit c JOIN desired_item d ON d.work_id = c.work_id
+    WHERE c.person_id = p.id AND c.role = ?4
+      AND d.category_id IN (SELECT value FROM json_each(?5))))
 ORDER BY p.id LIMIT ?6
 `
 
@@ -64,7 +63,7 @@ type ListPeopleToNameParams struct {
 	AfterID        int64
 	Style          string
 	ArtistRole     string
-	RootFolderIds  any
+	CategoryIds    any
 	PageSize       int64
 }
 
@@ -74,14 +73,14 @@ type ListPeopleToNameRow struct {
 	ArtistID string
 }
 
-// Artists not asked for this style yet: those followed, and those credited on an album with a file under these roots.
+// Artists not asked for this style yet: those followed, and those credited on an album of these libraries, files or not.
 func (q *Queries) ListPeopleToName(ctx context.Context, arg ListPeopleToNameParams) ([]ListPeopleToNameRow, error) {
 	rows, err := q.db.QueryContext(ctx, listPeopleToName,
 		arg.ArtistProvider,
 		arg.AfterID,
 		arg.Style,
 		arg.ArtistRole,
-		arg.RootFolderIds,
+		arg.CategoryIds,
 		arg.PageSize,
 	)
 	if err != nil {
