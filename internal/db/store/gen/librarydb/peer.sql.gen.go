@@ -366,7 +366,7 @@ func (q *Queries) GetPeerWait(ctx context.Context, desiredItemID int64) (PeerWai
 }
 
 const getPeerWork = `-- name: GetPeerWork :one
-SELECT work_id, their_seq, declined_at, their_monitored, their_parts_off FROM peer_work WHERE peer_id = ? AND peer_work_id = ?
+SELECT work_id, their_seq, declined_at, their_monitored, their_parts_off, their_files_at FROM peer_work WHERE peer_id = ? AND peer_work_id = ?
 `
 
 type GetPeerWorkParams struct {
@@ -380,6 +380,7 @@ type GetPeerWorkRow struct {
 	DeclinedAt     sql.NullInt64
 	TheirMonitored int64
 	TheirPartsOff  string
+	TheirFilesAt   int64
 }
 
 func (q *Queries) GetPeerWork(ctx context.Context, arg GetPeerWorkParams) (GetPeerWorkRow, error) {
@@ -391,6 +392,7 @@ func (q *Queries) GetPeerWork(ctx context.Context, arg GetPeerWorkParams) (GetPe
 		&i.DeclinedAt,
 		&i.TheirMonitored,
 		&i.TheirPartsOff,
+		&i.TheirFilesAt,
 	)
 	return i, err
 }
@@ -1151,7 +1153,9 @@ const listSharedWorks = `-- name: ListSharedWorks :many
 SELECT w.id, w.media_type, w.canonical_title, w.year, CAST(MAX(d.monitored) AS INTEGER) AS monitored,
   CAST((SELECT COUNT(DISTINCT f.media_object_id) FROM desired_item i JOIN desired_item_file f ON f.desired_item_id = i.id AND f.role = 'primary'
     JOIN library_path lp ON lp.media_object_id = f.media_object_id AND lp.missing_since IS NULL
-    WHERE i.work_id = w.id AND i.category_id = ?1) AS INTEGER) AS files
+    WHERE i.work_id = w.id AND i.category_id = ?1) AS INTEGER) AS files,
+  CAST(COALESCE((SELECT MAX(f.added_at) FROM desired_item i JOIN desired_item_file f ON f.desired_item_id = i.id AND f.role = 'primary'
+    WHERE i.work_id = w.id AND i.category_id = ?1), 0) AS INTEGER) AS files_at
 FROM work w JOIN desired_item d ON d.work_id = w.id
 WHERE d.category_id = ?1 AND w.id IN (SELECT value FROM json_each(?2))
 GROUP BY w.id ORDER BY w.id
@@ -1169,6 +1173,7 @@ type ListSharedWorksRow struct {
 	Year           sql.NullInt64
 	Monitored      int64
 	Files          int64
+	FilesAt        int64
 }
 
 // The works of the ids that the library holds, with whether any of their items there is monitored.
@@ -1188,6 +1193,7 @@ func (q *Queries) ListSharedWorks(ctx context.Context, arg ListSharedWorksParams
 			&i.Year,
 			&i.Monitored,
 			&i.Files,
+			&i.FilesAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1490,12 +1496,12 @@ func (q *Queries) SetPeerWait(ctx context.Context, arg SetPeerWaitParams) error 
 }
 
 const setPeerWork = `-- name: SetPeerWork :exec
-INSERT INTO peer_work (peer_id, peer_work_id, work_id, their_seq, declined_at, synced_at, their_monitored, their_parts_off, their_files)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO peer_work (peer_id, peer_work_id, work_id, their_seq, declined_at, synced_at, their_monitored, their_parts_off, their_files, their_files_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (peer_id, peer_work_id) DO UPDATE SET
   work_id = excluded.work_id, their_seq = excluded.their_seq, declined_at = excluded.declined_at,
   synced_at = excluded.synced_at, their_monitored = excluded.their_monitored,
-  their_parts_off = excluded.their_parts_off, their_files = excluded.their_files
+  their_parts_off = excluded.their_parts_off, their_files = excluded.their_files, their_files_at = excluded.their_files_at
 `
 
 type SetPeerWorkParams struct {
@@ -1508,6 +1514,7 @@ type SetPeerWorkParams struct {
 	TheirMonitored int64
 	TheirPartsOff  string
 	TheirFiles     int64
+	TheirFilesAt   int64
 }
 
 func (q *Queries) SetPeerWork(ctx context.Context, arg SetPeerWorkParams) error {
@@ -1521,6 +1528,7 @@ func (q *Queries) SetPeerWork(ctx context.Context, arg SetPeerWorkParams) error 
 		arg.TheirMonitored,
 		arg.TheirPartsOff,
 		arg.TheirFiles,
+		arg.TheirFilesAt,
 	)
 	return err
 }

@@ -12133,6 +12133,11 @@ export interface components {
             monitored: boolean;
             /** @description How many files the library holds of it. */
             files?: number;
+            /**
+             * Format: int64
+             * @description When the newest of them was attached.
+             */
+            files_at?: number;
             fields: components["schemas"]["FederationField"][];
             tags: string[];
             parts: components["schemas"]["FederationPart"][];

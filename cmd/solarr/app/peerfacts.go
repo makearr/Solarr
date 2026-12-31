@@ -208,7 +208,7 @@ func (c federationCatalog) Works(ctx context.Context, categoryID int64, ids []in
 	}
 	works := make([]instancelink.Work, len(known))
 	for at, one := range known {
-		works[at] = instancelink.Work{ID: one.ID, MediaType: one.MediaType, Title: one.Title, Year: one.Year, ExternalIDs: one.ExternalIDs, Monitored: one.Monitored, Files: one.Files, Tags: one.Tags}
+		works[at] = instancelink.Work{ID: one.ID, MediaType: one.MediaType, Title: one.Title, Year: one.Year, ExternalIDs: one.ExternalIDs, Monitored: one.Monitored, Files: one.Files, FilesAt: one.FilesAt, Tags: one.Tags}
 		for _, field := range one.Fields {
 			works[at].Fields = append(works[at].Fields, instancelink.Field{Field: field.Field, Provider: field.Provider, Value: field.Value, FetchedAt: field.FetchedAt})
 		}

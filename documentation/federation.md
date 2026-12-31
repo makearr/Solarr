@@ -48,7 +48,7 @@ files are (as of the last sync).
 ## Sending and removals
 
 - **Send new files to it** (the side that gives): the other instance is told of a change at once and fetches the files of
-  what changed, when it has **Fetch what it sends** on. Every transfer stays a pull; only missing files are taken.
+  what has a new or replaced file (a change of the title alone sends nothing), when it has **Fetch what it sends** on. Every transfer stays a pull; only missing files are taken.
   A full pass (the first, and weekly) is not "new" and takes nothing this way.
 - **My removals do not reach it** (the side that gives): what a person removes here is not reported to the other side.
   What was removed while it was on stays unreported after it is switched off again.

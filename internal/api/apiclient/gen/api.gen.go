@@ -557,7 +557,10 @@ type FederationWork struct {
 	Fields      []FederationField `json:"fields"`
 
 	// Files How many files the library holds of it.
-	Files     *int             `json:"files,omitempty"`
+	Files *int `json:"files,omitempty"`
+
+	// FilesAt When the newest of them was attached.
+	FilesAt   *int64           `json:"files_at,omitempty"`
 	Id        int64            `json:"id"`
 	MediaType string           `json:"media_type"`
 	Monitored bool             `json:"monitored"`

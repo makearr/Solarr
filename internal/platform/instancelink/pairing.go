@@ -147,11 +147,12 @@ type Work struct {
 	Year        int
 	ExternalIDs map[string]string
 	Monitored   bool
-	// Files is how many files the library holds of it.
-	Files  int
-	Fields []Field
-	Tags   []string
-	Parts  []Part
+	// Files is how many files the library holds of it, FilesAt when the newest was attached.
+	FilesAt int64
+	Files   int
+	Fields  []Field
+	Tags    []string
+	Parts   []Part
 }
 
 // Part is an episode or a track of a work: by its ids, else its place in the work.

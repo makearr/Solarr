@@ -249,6 +249,9 @@ func (c *Client) Works(ctx context.Context, libraryID int64, ids []int64) ([]Wor
 		if one.Files != nil {
 			work.Files = *one.Files
 		}
+		if one.FilesAt != nil {
+			work.FilesAt = *one.FilesAt
+		}
 		for _, field := range one.Fields {
 			work.Fields = append(work.Fields, Field{Field: field.Field, Provider: field.Provider, Value: field.Value, FetchedAt: field.FetchedAt})
 		}

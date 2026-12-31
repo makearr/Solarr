@@ -113,7 +113,9 @@ ORDER BY c.seq LIMIT sqlc.arg(page);
 SELECT w.id, w.media_type, w.canonical_title, w.year, CAST(MAX(d.monitored) AS INTEGER) AS monitored,
   CAST((SELECT COUNT(DISTINCT f.media_object_id) FROM desired_item i JOIN desired_item_file f ON f.desired_item_id = i.id AND f.role = 'primary'
     JOIN library_path lp ON lp.media_object_id = f.media_object_id AND lp.missing_since IS NULL
-    WHERE i.work_id = w.id AND i.category_id = sqlc.arg(category_id)) AS INTEGER) AS files
+    WHERE i.work_id = w.id AND i.category_id = sqlc.arg(category_id)) AS INTEGER) AS files,
+  CAST(COALESCE((SELECT MAX(f.added_at) FROM desired_item i JOIN desired_item_file f ON f.desired_item_id = i.id AND f.role = 'primary'
+    WHERE i.work_id = w.id AND i.category_id = sqlc.arg(category_id)), 0) AS INTEGER) AS files_at
 FROM work w JOIN desired_item d ON d.work_id = w.id
 WHERE d.category_id = sqlc.arg(category_id) AND w.id IN (SELECT value FROM json_each(sqlc.arg(ids)))
 GROUP BY w.id ORDER BY w.id;
@@ -130,15 +132,15 @@ WHERE s.subject_type = 'person' AND s.enabled = 1 AND s.category_id = sqlc.arg(c
 ORDER BY e.person_id, e.provider;
 
 -- name: GetPeerWork :one
-SELECT work_id, their_seq, declined_at, their_monitored, their_parts_off FROM peer_work WHERE peer_id = ? AND peer_work_id = ?;
+SELECT work_id, their_seq, declined_at, their_monitored, their_parts_off, their_files_at FROM peer_work WHERE peer_id = ? AND peer_work_id = ?;
 
 -- name: SetPeerWork :exec
-INSERT INTO peer_work (peer_id, peer_work_id, work_id, their_seq, declined_at, synced_at, their_monitored, their_parts_off, their_files)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO peer_work (peer_id, peer_work_id, work_id, their_seq, declined_at, synced_at, their_monitored, their_parts_off, their_files, their_files_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (peer_id, peer_work_id) DO UPDATE SET
   work_id = excluded.work_id, their_seq = excluded.their_seq, declined_at = excluded.declined_at,
   synced_at = excluded.synced_at, their_monitored = excluded.their_monitored,
-  their_parts_off = excluded.their_parts_off, their_files = excluded.their_files;
+  their_parts_off = excluded.their_parts_off, their_files = excluded.their_files, their_files_at = excluded.their_files_at;
 
 -- The titles of a library with files here, at the paired instance or both, by title. A side of -1 takes either.
 -- name: ListPeerCompare :many

@@ -16814,6 +16814,7 @@ components:
         external_ids: { type: object, additionalProperties: { type: string } }
         monitored: { type: boolean }
         files: { type: integer, description: How many files the library holds of it. }
+        files_at: { type: integer, format: int64, description: When the newest of them was attached. }
         fields: { type: array, items: { $ref: "#/components/schemas/FederationField" } }
         tags: { type: array, items: { type: string } }
         parts: { type: array, items: { $ref: "#/components/schemas/FederationPart" } }

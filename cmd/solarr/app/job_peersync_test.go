@@ -184,7 +184,7 @@ func TestPeerSync_Sent(t *testing.T) {
 	}
 	other := &otherSide{works: []instancelink.Work{
 		{ID: 1, MediaType: "movie", ExternalIDs: map[string]string{"tmdb:movie": "1"}},
-		{ID: 2, MediaType: "movie", ExternalIDs: map[string]string{"tmdb:movie": "2"}},
+		{ID: 2, MediaType: "movie", ExternalIDs: map[string]string{"tmdb:movie": "2"}, Files: 1, FilesAt: 100},
 	}}
 	var taken []int64
 	pass := peerSync{
@@ -192,17 +192,21 @@ func TestPeerSync_Sent(t *testing.T) {
 		link: settings.PeerLibrary{PeerID: 3, CategoryID: 7, PeerCategoryID: 8}, sentOnly: true,
 		took: func(_ context.Context, items []int64) { taken = append(taken, items...) },
 	}
+	// In order: not asked for; a full pass; sent but the file last seen there is the same, as after a change of the
+	// title alone; sent with a newer file.
 	for _, one := range []struct {
-		send  bool
-		after int64
-		want  []int64
-	}{{false, 1, nil}, {true, 0, nil}, {true, 1, []int64{2}}} {
+		send    bool
+		after   int64
+		filesAt int64
+		want    []int64
+	}{{false, 1, 100, nil}, {true, 0, 100, nil}, {true, 1, 100, nil}, {true, 1, 200, []int64{2}}, {true, 1, 200, nil}} {
+		other.works[1].FilesAt = one.filesAt
 		other.send, taken = one.send, nil
 		if _, err := pass.run(t.Context(), one.after, func(int64) error { return nil }); err != nil {
 			t.Fatal(err)
 		}
 		if !slices.Equal(taken, one.want) {
-			t.Errorf("send %v after %d: took %v, want %v", one.send, one.after, taken, one.want)
+			t.Errorf("send %v after %d, file of %d: took %v, want %v", one.send, one.after, one.filesAt, taken, one.want)
 		}
 	}
 }

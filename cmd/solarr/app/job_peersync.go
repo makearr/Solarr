@@ -191,7 +191,7 @@ func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, a
 	if err != nil {
 		return err
 	}
-	link := library.PeerWorkLink{TheirSeq: seq, TheirMonitored: work.Monitored, TheirFiles: work.Files, TheirPartsOff: before.TheirPartsOff}
+	link := library.PeerWorkLink{TheirSeq: seq, TheirMonitored: work.Monitored, TheirFiles: work.Files, TheirFilesAt: work.FilesAt, TheirPartsOff: before.TheirPartsOff}
 	var workID int64
 	added := false
 	var elsewhere []int64
@@ -262,7 +262,9 @@ func (s peerSync) work(ctx context.Context, work instancelink.Work, seq int64, a
 	if err := s.skip(ctx, work, ""); err != nil {
 		return err
 	}
-	if s.took != nil && (!s.sentOnly || s.sent[work.ID]) {
+	// A file is new when the file is, not when the title changed: one moved away here on purpose stays away.
+	fresh := !seen || (before.TheirFilesAt >= 0 && work.FilesAt > before.TheirFilesAt)
+	if s.took != nil && (!s.sentOnly || (s.sent[work.ID] && fresh)) {
 		items, err := s.store.ItemsOfWork(ctx, workID, s.link.CategoryID)
 		if err != nil {
 			return err
