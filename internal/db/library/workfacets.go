@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/metadata/metaresolve"
@@ -52,7 +53,8 @@ func FacetFields(base map[string]listfilter.Field, facets []WorkFacet) map[strin
 		fields[key] = field
 	}
 	for _, facet := range facets {
-		if facet.Source == FacetPartDate {
+		// A part date orders the list; only one declared as a date is compared too.
+		if facet.Source == FacetPartDate && facet.Kind != listfilter.Date {
 			continue
 		}
 		fields[facet.Key] = listfilter.Field{Kind: facet.Kind, Choices: facet.Choices}
@@ -61,8 +63,14 @@ func FacetFields(base map[string]listfilter.Field, facets []WorkFacet) map[strin
 }
 
 // facetCondition is one custom-filter condition on a facet as a predicate over work; false for a facet it cannot read.
-func facetCondition(condition listfilter.Condition, facet WorkFacet) (string, []any, bool) {
+func facetCondition(condition listfilter.Condition, facet WorkFacet, now int64) (string, []any, bool) {
 	switch facet.Source {
+	case FacetPartDate:
+		if facet.Kind != listfilter.Date {
+			return "", nil, false
+		}
+		fragment, arguments := condition.DateSQL("SUBSTR("+partDate(facet.Name, now)+", 1, 10)", time.Unix(now, 0).UTC())
+		return fragment, arguments, true
 	case FacetColumn:
 		if !slices.Contains(facetColumns, facet.Name) {
 			return "", nil, false
@@ -132,16 +140,24 @@ func facetSortColumn(facet WorkFacet, now int64) string {
 	case FacetRating:
 		return "printf('%06.2f', COALESCE(" + workRating("sr") + ", 0))"
 	case FacetPartDate:
-		at := strconv.FormatInt(now, 10)
 		if facet.Name == "next" {
 			// A work with nothing coming sorts after every date, as Sonarr lists it.
-			return "COALESCE((SELECT strftime('%Y-%m-%dT%H:%M', MIN(np.available_at), 'unixepoch') FROM work_part np" +
-				" WHERE np.work_id = work.id AND np.monitored = 1 AND np.available_at > " + at + "), '9999')"
+			return "COALESCE(NULLIF(" + partDate(facet.Name, now) + ", ''), '9999')"
 		}
-		return "COALESCE((SELECT strftime('%Y-%m-%dT%H:%M', MAX(pp.available_at), 'unixepoch') FROM work_part pp" +
-			" WHERE pp.work_id = work.id AND pp.available_at <= " + at + "), '')"
+		return partDate(facet.Name, now)
 	}
 	return "''"
+}
+
+// partDate is when a work's next monitored part comes, or its latest one came, "" for neither.
+func partDate(name string, now int64) string {
+	at := strconv.FormatInt(now, 10)
+	if name == "next" {
+		return "COALESCE((SELECT strftime('%Y-%m-%dT%H:%M', MIN(np.available_at), 'unixepoch') FROM work_part np" +
+			" WHERE np.work_id = work.id AND np.monitored = 1 AND np.available_at > " + at + "), '')"
+	}
+	return "COALESCE((SELECT strftime('%Y-%m-%dT%H:%M', MAX(pp.available_at), 'unixepoch') FROM work_part pp" +
+		" WHERE pp.work_id = work.id AND pp.available_at <= " + at + "), '')"
 }
 
 // leadRecordingCredit is the name ("name") or sort form ("sort_name") of who is credited in role, a quoted SQL
@@ -175,7 +191,7 @@ func existsValue(condition listfilter.Condition, from, column, argument string) 
 }
 
 // addFacetConditions adds the conditions naming a facet; the others are left to the list's own fields.
-func addFacetConditions(predicates *store.Predicates, conditions []listfilter.Condition, facets []WorkFacet) []listfilter.Condition {
+func addFacetConditions(predicates *store.Predicates, conditions []listfilter.Condition, facets []WorkFacet, now int64) []listfilter.Condition {
 	var rest []listfilter.Condition
 	for _, condition := range conditions {
 		index := slices.IndexFunc(facets, func(facet WorkFacet) bool { return facet.Key == condition.Field })
@@ -183,7 +199,7 @@ func addFacetConditions(predicates *store.Predicates, conditions []listfilter.Co
 			rest = append(rest, condition)
 			continue
 		}
-		if fragment, arguments, ok := facetCondition(condition, facets[index]); ok {
+		if fragment, arguments, ok := facetCondition(condition, facets[index], now); ok {
 			predicates.Add(fragment, arguments...)
 		}
 	}

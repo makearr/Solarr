@@ -5380,6 +5380,7 @@ const catalogue = {
   "filterFields.artist": "Artist",
   "filterFields.year": "Year",
   "filterFields.notInMusicbrainz": "Not in MusicBrainz",
+  "filterFields.path": "File path",
   "filterFields.finding": "Open finding",
   "filterFields.album": "Album",
   "filterFields.hasAFile": "Has a file",

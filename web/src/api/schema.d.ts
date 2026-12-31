@@ -15829,7 +15829,7 @@ export interface components {
             /** @enum {string} */
             entity: "work" | "work_part" | "person" | "organisation" | "collection" | "franchise";
             /** @enum {string} */
-            kind: "text" | "number" | "enum" | "list" | "duration";
+            kind: "text" | "number" | "enum" | "list" | "duration" | "date";
             choices?: {
                 key: string;
                 label: string;

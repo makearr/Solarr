@@ -88,6 +88,8 @@ func (m MediaTypes) WorkFacets(mediaType string) []library.WorkFacet {
 			}
 			read := library.WorkFacet{Key: facet.Key, Source: string(facet.Source.Kind), Name: facet.Source.Name, Kind: listfilter.Text, Sortable: facet.Sortable, Badge: facet.Badge}
 			switch facet.Kind {
+			case media.FacetDate:
+				read.Kind = listfilter.Date
 			case media.FacetNumber, media.FacetDuration:
 				read.Kind = listfilter.Number
 			case media.FacetEnum:

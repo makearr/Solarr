@@ -32,6 +32,15 @@ type Works struct {
 	RatingLimit func(categoryID int64) (library.RatingLimit, bool)
 	// WantedVideos answers the video works the Wanted list includes; nil includes none.
 	WantedVideos func() library.WantedVideos
+	// RootPaths answers the root folders' paths by id, for a filter on a file's path; nil matches none.
+	RootPaths func() map[int64]string
+}
+
+func rootPaths(read func() map[int64]string) map[int64]string {
+	if read == nil {
+		return nil
+	}
+	return read()
 }
 
 func (a Works) wantedVideos() library.WantedVideos {
@@ -90,6 +99,7 @@ func (a Works) filterOf(filter apiserver.WorksFilter) (library.WorkFilter, error
 	}
 	return library.WorkFilter{
 		Where:           where,
+		RootPaths:       rootPaths(a.RootPaths),
 		Facets:          facets,
 		SortFacet:       sortFacet,
 		RootFolderIDs:   filter.RootFolderIDs,

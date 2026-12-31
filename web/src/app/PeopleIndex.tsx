@@ -116,6 +116,8 @@ export function PeopleIndex() {
       { key: "wanted", label: t("workIndex.status.wanted"), kind: "number" },
       { key: "complete", label: t("peopleIndex.complete"), kind: "number" },
       { key: "monitored", label: t("organisationIndex.followed"), kind: "bool" },
+      { key: "size_mb", label: t("workIndex.sizeOnDiskMb"), kind: "number" },
+      { key: "path", label: t("filterFields.path"), kind: "text" },
       { key: "photo", label: t("peopleIndex.hasAPhoto"), kind: "bool" },
       { key: "country", label: t("organisationIndex.country"), kind: "text" },
       { key: "gender", label: t("peopleIndex.gender"), kind: "text" },

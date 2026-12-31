@@ -18,7 +18,9 @@ const artistCreditRole = "artist"
 type Artists struct {
 	People library.People
 	// Now is the clock the "not yet released" status is read at.
-	Now func() int64
+	// RootPaths answers the root folders' paths by id, for a filter on a file's path; nil matches none.
+	RootPaths func() map[int64]string
+	Now       func() int64
 }
 
 func (a Artists) ListLibraryArtists(
@@ -31,7 +33,8 @@ func (a Artists) ListLibraryArtists(
 	}
 	rows, err := a.People.List(ctx,
 		library.PeopleFilter{
-			Visible: filter.CategoryIDs, Roles: []string{role}, NameContains: filter.NameContains, Monitored: filter.Monitored, Where: where,
+			RootPaths: a.rootPaths(),
+			Visible:   filter.CategoryIDs, Roles: []string{role}, NameContains: filter.NameContains, Monitored: filter.Monitored, Where: where,
 			Desc: filter.Descending, FavoriteUserID: filter.FavoriteUserID, Status: filter.Status, Now: settingsview.Instant(a.Now),
 		},
 		library.PeopleCursor{Name: cursor.SortName, ID: cursor.ID, Set: cursor.SortName != "" || cursor.ID != 0}, pageSize)
@@ -48,4 +51,11 @@ func (a Artists) ListLibraryArtists(
 		}
 	}
 	return views, nil
+}
+
+func (a Artists) rootPaths() map[int64]string {
+	if a.RootPaths == nil {
+		return nil
+	}
+	return a.RootPaths()
 }

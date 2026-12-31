@@ -81,6 +81,12 @@ active filter is in the address, so a link keeps it. A **Person** filter beside 
 one person's works (type-ahead over people). A saved filter also keeps the list's search text, tags and person, so one
 filter restores the whole view.
 
+**File path** is the root folder's path and the file's path below it, as Solarr sees them (a container's mount, not
+another host's). On a list of people it and **size on disk** cover the works that person leads. **Next airing** and
+**Previous airing** take a day (before, after) or a number of days (in or not in the next or last); a series with nothing
+coming matches only the negated ones. A Lidarr or Sonarr saved filter on `path`, `sizeOnDisk`, `nextAiring` or
+`previousAiring` is taken over; a path written with a mount Solarr does not have then matches nothing.
+
 ## Quality, naming and files per library (🟡)
 
 | Setting | Page |

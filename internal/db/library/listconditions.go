@@ -1,6 +1,7 @@
 package library
 
 import (
+	"encoding/json"
 	"strconv"
 
 	"github.com/makearr/Solarr/internal/db/store"
@@ -18,6 +19,7 @@ var WorkFields = map[string]listfilter.Field{
 	"genre":     {Kind: listfilter.Text},
 	"tag":       {Kind: listfilter.Text},
 	"size_mb":   {Kind: listfilter.Number},
+	"path":      {Kind: listfilter.Text},
 	"on_disk":   {Kind: listfilter.Bool},
 	"verified":  {Kind: listfilter.Bool},
 	// catalogue_only is a release MusicBrainz does not list.
@@ -62,12 +64,24 @@ const (
 		" WHERE wf.work_id = work.id), 0) AS INTEGER)"
 )
 
+// pathCondition is "a file of these works has a path matching", the root folder's own path included: rootPaths come
+// from settings.db, so they are passed in, and works names which work_file rows count.
+func pathCondition(condition listfilter.Condition, rootPaths map[int64]string, works string, workArguments ...any) (string, []any) {
+	roots, _ := json.Marshal(rootPaths)
+	fragment, arguments := existsText(condition, "FROM work_file pf JOIN library_path pp ON pp.media_object_id = pf.media_object_id"+
+		" JOIN json_each(?) pr ON CAST(pr.key AS INTEGER) = pp.root_folder_id WHERE "+works+" AND pp.missing_since IS NULL",
+		"pr.value || '/' || pp.rel_path")
+	return fragment, append(append([]any{string(roots)}, workArguments...), arguments...)
+}
+
 // addWorkConditions adds every condition of an Albums custom filter as a predicate over work.
-func addWorkConditions(predicates *store.Predicates, conditions []listfilter.Condition) {
+func addWorkConditions(predicates *store.Predicates, conditions []listfilter.Condition, rootPaths map[int64]string) {
 	for _, condition := range conditions {
 		var fragment string
 		var arguments []any
 		switch condition.Field {
+		case "path":
+			fragment, arguments = pathCondition(condition, rootPaths, "pf.work_id = work.id")
 		case "title":
 			fragment, arguments = condition.SQL(listfilter.Text, "work.canonical_title")
 		case "artist":

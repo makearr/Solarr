@@ -1,7 +1,7 @@
 // Custom filters (Sonarr's and Lidarr's "custom filter"): a list of conditions that must all hold, built and saved by a
 // person. The same JSON travels in the URL (`where`) and to the server for lists the server pages.
 
-export type FilterKind = "text" | "number" | "bool" | "enum";
+export type FilterKind = "text" | "number" | "bool" | "enum" | "date";
 
 export interface FilterField {
   key: string;
@@ -35,7 +35,19 @@ export const OPERATORS: Record<FilterKind, readonly (readonly [string, string])[
   number: [["eq", "="], ["ne", "≠"], ["gt", ">"], ["ge", "≥"], ["lt", "<"], ["le", "≤"]],
   bool: [["is", "is"]],
   enum: [["is", "is"], ["is_not", "is not"]],
+  date: [["before", "before"], ["after", "after"], ["in_next", "in the next (days)"], ["not_in_next", "not in the next (days)"], ["in_last", "in the last (days)"], ["not_in_last", "not in the last (days)"]],
 };
+
+/** Whether a date condition takes a day rather than a number of days. */
+export const takesDay = (op: string) => op === "before" || op === "after";
+
+function dateHolds(condition: Condition, value: string): boolean {
+  if (takesDay(condition.op)) return value !== "" && (condition.op === "before" ? value < condition.value : value > condition.value);
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const days = Number(condition.value);
+  const [from, to] = condition.op.endsWith("in_last") ? [day(-days), day(0)] : [day(0), day(days)];
+  return condition.op.startsWith("not_") !== (value >= from && value <= to);
+}
 
 /** The conditions a `where` parameter carries; anything unreadable is no filter. */
 export function parseWhere(raw: string | undefined): Condition[] {
@@ -93,6 +105,8 @@ export function holds(condition: Condition, kind: FilterKind, values: readonly (
     }
     case "bool":
       return (have.length > 0 && Boolean(have[0])) === (condition.value === "true");
+    case "date":
+      return dateHolds(condition, have.length > 0 ? String(have[0]).slice(0, 10) : "");
     case "enum": {
       const is = have.some((value) => String(value) === condition.value);
       return condition.op === "is_not" ? !is : is;

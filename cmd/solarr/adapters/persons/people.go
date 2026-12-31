@@ -26,9 +26,11 @@ import (
 // People satisfies apiserver.PeopleReader, PeopleSubscriber and SubscriptionPreviewer over library.People; Provider is needed only for Preview (todo 4.4).
 type People struct {
 	// Now is the clock the "not yet released" status is read at.
-	Now    func() int64
-	People library.People
-	Works  library.Works
+	Now func() int64
+	// RootPaths answers the root folders' paths by id, for a filter on a file's path; nil matches none.
+	RootPaths func() map[int64]string
+	People    library.People
+	Works     library.Works
 	// Profiling answers the media type of a library as a profiling one, when it is.
 	Profiling func(categoryID int64) (media.Profiling, bool)
 	// OrganisationProfiling is Profiling for a studio's, label's or publisher's page.
@@ -82,7 +84,8 @@ func (a People) ListPeople(ctx context.Context, query apiserver.PeopleQuery, aft
 		cursor.Value = value
 	}
 	rows, err := a.People.List(ctx, library.PeopleFilter{
-		Visible: query.Visible, Category: query.Category, Roles: query.Roles, Monitored: query.Monitored, FavoriteUserID: query.FavoriteUserID,
+		RootPaths: a.rootPaths(),
+		Visible:   query.Visible, Category: query.Category, Roles: query.Roles, Monitored: query.Monitored, FavoriteUserID: query.FavoriteUserID,
 		NameContains: query.NameContains, Where: where, Status: query.Status, Now: settingsview.Instant(a.Now), Sort: query.Sort, Desc: query.Desc,
 	}, cursor, limit)
 	if err != nil {
@@ -515,4 +518,11 @@ func (a People) lacksReadableID(profile library.PersonProfile) bool {
 		}
 	}
 	return false
+}
+
+func (a People) rootPaths() map[int64]string {
+	if a.RootPaths == nil {
+		return nil
+	}
+	return a.RootPaths()
 }

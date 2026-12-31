@@ -942,6 +942,7 @@ func (e FacetEntity) Valid() bool {
 
 // Defines values for FacetKind.
 const (
+	FacetKindDate     FacetKind = "date"
 	FacetKindDuration FacetKind = "duration"
 	FacetKindEnum     FacetKind = "enum"
 	FacetKindList     FacetKind = "list"
@@ -952,6 +953,8 @@ const (
 // Valid indicates whether the value is a known member of the FacetKind enum.
 func (e FacetKind) Valid() bool {
 	switch e {
+	case FacetKindDate:
+		return true
 	case FacetKindDuration:
 		return true
 	case FacetKindEnum:

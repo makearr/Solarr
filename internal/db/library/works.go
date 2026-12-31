@@ -143,6 +143,8 @@ type WorkFilter struct {
 	OwnProfileOnly bool
 	// Where are the conditions of a custom filter, all of which must hold.
 	Where []listfilter.Condition
+	// RootPaths are the root folders' paths by id, which a "path" condition is read against.
+	RootPaths map[int64]string
 	// Facets are the media type's facets a condition of Where may name.
 	Facets []WorkFacet
 	// SortFacet is the facet WorkSortFacet orders by.
@@ -263,7 +265,7 @@ func listPredicates(filter WorkFilter) store.Predicates {
 	predicates.AddIf(filter.YearTo != 0, "year <= ?", filter.YearTo)
 	addPrefix(&predicates, filter.TitlePrefix)
 	addVisibility(&predicates, filter.RootFolderIDs, filter.CategoryIDs)
-	addWorkConditions(&predicates, addFacetConditions(&predicates, filter.Where, filter.Facets))
+	addWorkConditions(&predicates, addFacetConditions(&predicates, filter.Where, filter.Facets, filter.Now), filter.RootPaths)
 	for _, id := range filter.TagIDs {
 		predicates.Add("EXISTS "+workTagTree, id)
 	}

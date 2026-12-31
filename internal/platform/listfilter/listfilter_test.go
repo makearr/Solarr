@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/platform/listfilter"
 )
@@ -76,5 +77,34 @@ func TestParse_BoundsTextAndTheWholeFilter(t *testing.T) {
 	}
 	if _, err := listfilter.Parse(filter(strings.Repeat(" ", 9000)), fields); err == nil || err.Error() != "a filter is at most 8192 bytes" {
 		t.Errorf("9000 bytes: %v", err)
+	}
+}
+
+func TestDateSQL_ReadsDaysAroundToday(t *testing.T) {
+	fields := map[string]listfilter.Field{"next": {Kind: listfilter.Date}}
+	today := time.Date(2026, 3, 10, 23, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		op, value, sql string
+		arguments      []any
+	}{
+		{"before", "2026-04-01", "((d) <> '' AND (d) < ?)", []any{"2026-04-01"}},
+		{"after", "2026-04-01", "(d) > ?", []any{"2026-04-01"}},
+		{"in_next", "7", "(d) BETWEEN ? AND ?", []any{"2026-03-10", "2026-03-17"}},
+		{"not_in_next", "7", "(d) NOT BETWEEN ? AND ?", []any{"2026-03-10", "2026-03-17"}},
+		{"in_last", "10", "(d) BETWEEN ? AND ?", []any{"2026-02-28", "2026-03-10"}},
+		{"not_in_last", "0", "(d) NOT BETWEEN ? AND ?", []any{"2026-03-10", "2026-03-10"}},
+	} {
+		conditions, err := listfilter.Parse(`[{"field":"next","op":"`+tc.op+`","value":"`+tc.value+`"}]`, fields)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.op, err)
+		}
+		if sql, arguments := conditions[0].DateSQL("d", today); sql != tc.sql || !reflect.DeepEqual(arguments, tc.arguments) {
+			t.Errorf("%s = %q %v, want %q %v", tc.op, sql, arguments, tc.sql, tc.arguments)
+		}
+	}
+	for _, bad := range [][2]string{{"before", "7"}, {"after", "soon"}, {"in_next", "-1"}, {"in_next", "2026-01-01"}, {"in_last", "99999"}, {"eq", "1"}} {
+		if _, err := listfilter.Parse(`[{"field":"next","op":"`+bad[0]+`","value":"`+bad[1]+`"}]`, fields); err == nil {
+			t.Errorf("%v was taken", bad)
+		}
 	}
 }

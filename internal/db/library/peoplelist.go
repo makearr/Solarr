@@ -26,6 +26,8 @@ func PersonFields(roles []string) map[string]listfilter.Field {
 		"tattoos":      {Kind: listfilter.Text},
 		"piercings":    {Kind: listfilter.Text},
 		"monitored":    {Kind: listfilter.Bool},
+		"path":         {Kind: listfilter.Text},
+		"size_mb":      {Kind: listfilter.Number},
 		"photo":        {Kind: listfilter.Bool},
 		"works":        {Kind: listfilter.Number},
 		"wanted":       {Kind: listfilter.Number},
@@ -56,6 +58,8 @@ type PeopleFilter struct {
 	// NameContains narrows to people whose name contains it, any case.
 	NameContains string
 	Where        []listfilter.Condition
+	// RootPaths are the root folders' paths by id, which a "path" condition is read against.
+	RootPaths map[int64]string
 	// Status keeps the people with a work in the scope that shows this status or preset (the work list's own), so an
 	// artist is "missing items" when one of their albums is; Now is the instant "not yet released" is read at.
 	Status string
@@ -156,6 +160,8 @@ type peopleQuery struct {
 	member sqlPart
 	works  sqlPart
 	latest sqlPart
+	// rootPaths is the filter's own.
+	rootPaths map[int64]string
 }
 
 func newPeopleQuery(filter PeopleFilter) peopleQuery {
@@ -174,7 +180,8 @@ func newPeopleQuery(filter PeopleFilter) peopleQuery {
 	rows := " FROM person_library pl WHERE pl.person_id = p.id AND " + roles.sql + " AND " + category.sql
 	rowArgs := append(slices.Clone(roles.args), category.args...)
 	query := peopleQuery{
-		scope: scope, roles: filter.Roles, member: member,
+		rootPaths: filter.RootPaths,
+		scope:     scope, roles: filter.Roles, member: member,
 		works:  sqlPart{sql: "CAST(COALESCE((SELECT SUM(pl.works)" + rows + "), 0) AS INTEGER)", args: rowArgs},
 		latest: sqlPart{sql: "CAST(COALESCE((SELECT MAX(pl.latest)" + rows + "), 0) AS INTEGER)", args: rowArgs},
 	}
@@ -190,6 +197,9 @@ func newPeopleQuery(filter PeopleFilter) peopleQuery {
 	}
 	return query
 }
+
+// ledWorks opens the works a person leads that are wanted in a library the viewer sees; a scope condition closes it.
+const ledWorks = "SELECT lw.id FROM work lw JOIN desired_item di ON di.work_id = lw.id WHERE lw.lead_person_id = p.id AND "
 
 // coverage counts the person's wanted works in scope and the complete ones, from their monitored items: a set, or a whole-work single (a film, a scene).
 func (q peopleQuery) coverage(complete bool) sqlPart {
@@ -240,6 +250,17 @@ func (q peopleQuery) condition(condition listfilter.Condition) sqlPart {
 	case "status":
 		fragment, arguments := condition.SQL(listfilter.Enum, "COALESCE("+personAttribute("status")+", CASE WHEN COALESCE(p.died, '') <> '' THEN 'deceased' ELSE 'active' END)")
 		return sqlPart{fragment, arguments}
+	case "path":
+		// Theirs are the works they lead, an artist's albums, not every work that credits them.
+		scope := inScope("di.category_id", q.scope)
+		fragment, arguments := pathCondition(condition, q.rootPaths, "pf.work_id IN ("+ledWorks+scope.sql+")", scope.args...)
+		return sqlPart{fragment, arguments}
+	case "size_mb":
+		scope := inScope("di.category_id", q.scope)
+		fragment, arguments := condition.SQL(listfilter.Number, "CAST(COALESCE((SELECT SUM(mo.size_bytes) FROM work_file wf"+
+			" JOIN media_object mo ON mo.id = wf.media_object_id WHERE wf.work_id IN ("+ledWorks+scope.sql+
+			")), 0) AS INTEGER) / 1048576.0")
+		return sqlPart{fragment, append(slices.Clone(scope.args), arguments...)}
 	case "monitored":
 		fragment, arguments := condition.SQL(listfilter.Bool, "p.monitored = 1")
 		return sqlPart{fragment, arguments}

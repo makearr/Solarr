@@ -6,7 +6,7 @@ import { t } from "@/lib/i18n";
 
 import { usePreference } from "@/lib/usePreference";
 import { Button } from "@/ui/Button";
-import { describe, OPERATORS, parseWhere, quickKey, toWhere, type Condition, type FilterField, type SavedFilter } from "@/list/customFilter";
+import { describe, OPERATORS, parseWhere, quickKey, takesDay, toWhere, type Condition, type FilterField, type SavedFilter } from "@/list/customFilter";
 
 const control = "rounded-md border border-border-subtle bg-canvas px-2 py-1 text-sm text-ink";
 
@@ -210,7 +210,9 @@ function FilterBuilder({
                       </option>
                     ))}
                   </select>
-                  <select value={condition.op} onChange={(event) => set(index, { op: event.target.value })} aria-label={t("customFilterMenu.condition")} className={control}>
+                  <select value={condition.op} onChange={(event) => set(index, field.kind === "date" && takesDay(event.target.value) !== takesDay(condition.op)
+                    // A day and a number of days do not read as each other.
+                    ? { op: event.target.value, value: "" } : { op: event.target.value })} aria-label={t("customFilterMenu.condition")} className={control}>
                     {OPERATORS[field.kind].map(([key, text]) => (
                       <option key={key} value={key}>
                         {text}
@@ -232,7 +234,7 @@ function FilterBuilder({
                     </select>
                   ) : (
                     <input
-                      type={field.kind === "number" ? "number" : "text"}
+                      type={field.kind === "date" ? (takesDay(condition.op) ? "date" : "number") : field.kind === "number" ? "number" : "text"}
                       value={condition.value}
                       onChange={(event) => set(index, { value: event.target.value })}
                       aria-label={t("libraryRules.value")}

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/makearr/Solarr/internal/importing/arrimport"
 	"github.com/makearr/Solarr/internal/platform/language"
@@ -30,7 +31,8 @@ func ListsItems(filter arrimport.CustomFilter) bool {
 var filterFields = map[string]string{
 	"title": "title", "sortTitle": "title", "artistName": "name", "sortName": "name", "year": "year", "monitored": "monitored",
 	"genres": "genre", "tags": "tag", "network": "network", "studio": "studio", "originalLanguage": "original_language", "status": "status",
-	"seriesType": "series_type", "sizeOnDisk": "size_mb", "qualityProfileId": "profile",
+	"seriesType": "series_type", "sizeOnDisk": "size_mb", "qualityProfileId": "profile", "path": "path",
+	"nextAiring": "next_airing", "previousAiring": "previous_airing",
 }
 
 // The rule types, by the kind of field they are used on; a list field "contains" one whole entry.
@@ -40,6 +42,14 @@ var (
 	numberRules = map[string]string{
 		"equal": "eq", "notEqual": "ne", "greaterThan": "gt", "greaterThanOrEqual": "ge", "lessThan": "lt", "lessThanOrEqual": "le",
 	}
+)
+
+// The *Arrs' rules on a date: a day, or a time span around now.
+var (
+	dayRules  = map[string]string{"lessThan": "before", "greaterThan": "after"}
+	spanRules = map[string]string{"inNext": "in_next", "notInNext": "not_in_next", "inLast": "in_last", "notInLast": "not_in_last"}
+	// spanDays is how many days one of the *Arrs' time units is; anything shorter than a day has no counterpart.
+	spanDays = map[string]float64{"days": 1, "weeks": 7, "months": 30, "years": 365}
 )
 
 // statusWords are the *Arrs' status values that are spelled differently here.
@@ -69,6 +79,10 @@ func ConvertFilter(filter arrimport.CustomFilter, fields map[string]listfilter.F
 func convertRule(rule arrimport.CustomFilterRule, fields map[string]listfilter.Field, names FilterNames) ([]listfilter.Condition, bool) {
 	name := filterFields[rule.Key]
 	field, known := fields[name]
+	if known && field.Kind == listfilter.Date {
+		condition, ok := dateCondition(name, rule)
+		return []listfilter.Condition{condition}, ok
+	}
 	values := ruleValues(rule.Value)
 	negated := rule.Type == "notContains" || rule.Type == "notEqual"
 	if !known || len(values) == 0 || (len(values) > 1 && !negated) {
@@ -107,6 +121,37 @@ func convertRule(rule arrimport.CustomFilterRule, fields map[string]listfilter.F
 	}
 	_, err = listfilter.Parse(string(encoded), fields)
 	return conditions, err == nil
+}
+
+// dateCondition reads a date rule: its value is a day, or for a span {"time": unit, "value": count}.
+func dateCondition(name string, rule arrimport.CustomFilterRule) (listfilter.Condition, bool) {
+	raw := rule.Value
+	var list []json.RawMessage
+	if json.Unmarshal(raw, &list) == nil {
+		if len(list) != 1 {
+			return listfilter.Condition{}, false
+		}
+		raw = list[0]
+	}
+	if op, relative := spanRules[rule.Type]; relative {
+		var span struct {
+			Time  string      `json:"time"`
+			Value json.Number `json:"value"`
+		}
+		if json.Unmarshal(raw, &span) != nil {
+			return listfilter.Condition{}, false
+		}
+		count, err := span.Value.Float64()
+		unit, known := spanDays[span.Time]
+		return listfilter.Condition{Field: name, Op: op, Value: strconv.Itoa(int(count * unit))}, err == nil && known && count >= 0
+	}
+	var day string
+	op, known := dayRules[rule.Type]
+	if !known || json.Unmarshal(raw, &day) != nil || len(day) < len(time.DateOnly) {
+		return listfilter.Condition{}, false
+	}
+	_, err := time.Parse(time.DateOnly, day[:len(time.DateOnly)])
+	return listfilter.Condition{Field: name, Op: op, Value: day[:len(time.DateOnly)]}, err == nil
 }
 
 // ruleValue is one value of a rule as the field here spells it; false when nothing here corresponds.

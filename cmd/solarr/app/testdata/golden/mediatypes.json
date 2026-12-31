@@ -404,18 +404,18 @@
       {
         "column": false,
         "entity": "work",
-        "filterable": false,
+        "filterable": true,
         "key": "next_airing",
-        "kind": "text",
+        "kind": "date",
         "label": "Next airing",
         "sortable": true
       },
       {
         "column": false,
         "entity": "work",
-        "filterable": false,
+        "filterable": true,
         "key": "previous_airing",
-        "kind": "text",
+        "kind": "date",
         "label": "Previous airing",
         "sortable": true
       },

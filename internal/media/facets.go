@@ -17,6 +17,8 @@ const (
 	FacetEnum     FacetKind = "enum"
 	FacetList     FacetKind = "list"
 	FacetDuration FacetKind = "duration"
+	// FacetDate is a day, read from a work's parts.
+	FacetDate FacetKind = "date"
 )
 
 // SourceKind is where core reads a facet from; every source is an existing generic table (plan 09 section 3).
@@ -94,8 +96,8 @@ func checkFacet(facet Facet) error {
 		}
 	case SourceRating:
 	case SourcePartDate:
-		if (facet.Source.Name != PartNext && facet.Source.Name != PartPrevious) || facet.Filterable {
-			return fmt.Errorf("facet %s is a part date: name next or previous, sortable only", facet.Key)
+		if (facet.Source.Name != PartNext && facet.Source.Name != PartPrevious) || (facet.Filterable && facet.Kind != FacetDate) {
+			return fmt.Errorf("facet %s is a part date: name next or previous, filtered only as a date", facet.Key)
 		}
 	default:
 		return fmt.Errorf("facet %s has an unknown source %q", facet.Key, facet.Source.Kind)

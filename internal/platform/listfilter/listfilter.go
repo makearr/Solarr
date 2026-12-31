@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Kind is what a field holds, which decides the operators it takes.
@@ -20,6 +21,8 @@ const (
 	Number Kind = "number"
 	Bool   Kind = "bool"
 	Enum   Kind = "enum"
+	// Date takes a day ("2006-01-02") or a number of days around today.
+	Date Kind = "date"
 )
 
 // Field declares one filterable field of a list; Choices are the values of an Enum, Valid those of an Enum whose values
@@ -42,7 +45,11 @@ var operators = map[Kind][]string{
 	Number: {"eq", "ne", "gt", "ge", "lt", "le"},
 	Bool:   {"is"},
 	Enum:   {"is", "is_not"},
+	Date:   {"before", "after", "in_next", "not_in_next", "in_last", "not_in_last"},
 }
+
+// maxDays bounds a relative date, well past any airing.
+const maxDays = 36500
 
 // maxConditions bounds one filter: a list is not a query language.
 const maxConditions = 12
@@ -98,6 +105,14 @@ func Parse(raw string, fields map[string]Field) ([]Condition, error) {
 			} else if !slices.Contains(field.Choices, condition.Value) {
 				problems = append(problems, fmt.Sprintf("condition %d: %q is not one of %s", index+1, condition.Value, strings.Join(field.Choices, ", ")))
 			}
+		case Date:
+			if condition.Op == "before" || condition.Op == "after" {
+				if _, err := time.Parse(time.DateOnly, condition.Value); err != nil {
+					problems = append(problems, fmt.Sprintf("condition %d: %q is not a date", index+1, condition.Value))
+				}
+			} else if days, err := strconv.Atoi(condition.Value); err != nil || days < 0 || days > maxDays {
+				problems = append(problems, fmt.Sprintf("condition %d: %q is not a number of days", index+1, condition.Value))
+			}
 		case Text:
 			if len(condition.Value) > maxTextBytes {
 				problems = append(problems, fmt.Sprintf("condition %d: the text is at most %d bytes", index+1, maxTextBytes))
@@ -147,6 +162,27 @@ func (c Condition) SQL(kind Kind, expression string) (string, []any) {
 		}
 		return "(" + expression + ") = ?", []any{c.Value}
 	}
+}
+
+// DateSQL is a Date condition over an expression that is a day ("2006-01-02") or empty for none, which only a negated
+// relative condition holds of.
+func (c Condition) DateSQL(expression string, today time.Time) (string, []any) {
+	switch c.Op {
+	case "before":
+		return "((" + expression + ") <> '' AND (" + expression + ") < ?)", []any{c.Value}
+	case "after":
+		return "(" + expression + ") > ?", []any{c.Value}
+	}
+	days, _ := strconv.Atoi(c.Value)
+	from, to := today, today.AddDate(0, 0, days)
+	if strings.HasSuffix(c.Op, "in_last") {
+		from, to = today.AddDate(0, 0, -days), today
+	}
+	within := "(" + expression + ") BETWEEN ? AND ?"
+	if strings.HasPrefix(c.Op, "not_") {
+		within = "(" + expression + ") NOT BETWEEN ? AND ?"
+	}
+	return within, []any{from.Format(time.DateOnly), to.Format(time.DateOnly)}
 }
 
 // containsWords needs every word somewhere in the text, in any order; a trailing space means the last word is finished

@@ -1138,8 +1138,9 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		UnreadableFiles:          unreadableFiles{process: p},
 		ConfigPath:               p.configPath,
 		People: persons.People{
-			Now:    func() int64 { return p.now().Unix() },
-			People: library.NewPeople(p.library), Works: library.NewWorks(p.library), Roles: workcatalog.MediaTypes{Registry: p.media}.RoleKeys,
+			RootPaths: p.rootPaths,
+			Now:       func() int64 { return p.now().Unix() },
+			People:    library.NewPeople(p.library), Works: library.NewWorks(p.library), Roles: workcatalog.MediaTypes{Registry: p.media}.RoleKeys,
 			Categories:            settingsview.Categories{Cache: p.cache},
 			Profiling:             workcatalog.MediaTypes{Registry: p.media}.ProfilingIn(settingsview.Categories{Cache: p.cache}),
 			OrganisationProfiling: workcatalog.MediaTypes{Registry: p.media}.OrganisationProfilingIn(settingsview.Categories{Cache: p.cache}),
@@ -1238,7 +1239,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		Navigation:     workcatalog.MediaTypes{Registry: p.media},
 		MediaTypes:     workcatalog.MediaTypes{Registry: p.media},
 		LibraryTracks:  workcatalog.Tracks{Tracks: library.NewTrackParts(p.library)},
-		LibraryArtists: persons.Artists{People: library.NewPeople(p.library), Now: func() int64 { return p.now().Unix() }},
+		LibraryArtists: persons.Artists{People: library.NewPeople(p.library), RootPaths: p.rootPaths, Now: func() int64 { return p.now().Unix() }},
 		RenameStarter:  storage.Rename{Registry: p.media, Settings: p.cache, Engine: p.renameEngine()},
 		LibraryMover:   p.libraryMove(),
 		Replanning:     library.NewDesired(p.library),
@@ -1339,7 +1340,8 @@ func (p *process) reportRootFolders() {
 // worksList is the library list, shared with the bulk actions so a selection matches what the list showed.
 func (p *process) worksList() workcatalog.Works {
 	return workcatalog.Works{
-		Works: library.NewWorks(p.library), Clock: clock.NewSystem(), Fresh: p.freshWindow,
+		RootPaths: p.rootPaths,
+		Works:     library.NewWorks(p.library), Clock: clock.NewSystem(), Fresh: p.freshWindow,
 		Facets: workcatalog.MediaTypes{Registry: p.media}.WorkFacets, MediaTypeOf: settingsview.Categories{Cache: p.cache}.MediaTypeOf,
 		RatingLimit: p.ratingLimit, WantedVideos: p.wantedVideos,
 	}

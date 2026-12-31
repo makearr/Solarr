@@ -82,6 +82,7 @@ const BASE_FIELDS: readonly FilterField[] = [
   { key: "on_disk", label: t("workIndex.hasFiles"), kind: "bool" },
   { key: "verified", label: t("workIndex.identified"), kind: "bool" },
   { key: "size_mb", label: t("workIndex.sizeOnDiskMb"), kind: "number" },
+  { key: "path", label: t("filterFields.path"), kind: "text" },
   { key: "finding", label: t("filterFields.finding"), kind: "enum", choices: CHECK_CHOICES },
 ];
 
@@ -98,7 +99,7 @@ function filterFieldsOf(info: MediaTypeInfo | undefined, profiles: readonly { id
     const field: FilterField =
       facet.kind === "enum"
         ? { key: facet.key, label: facet.label, kind: "enum", choices: (facet.choices ?? []).map((choice) => [choice.key, choice.label] as const) }
-        : { key: facet.key, label: facet.label, kind: facet.kind === "number" || facet.kind === "duration" ? "number" : "text" };
+        : { key: facet.key, label: facet.label, kind: facet.kind === "number" || facet.kind === "duration" ? "number" : facet.kind === "date" ? "date" : "text" };
     const at = fields.findIndex((existing) => existing.key === facet.key);
     if (at >= 0) fields[at] = field;
     else fields.push(field);
