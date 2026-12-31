@@ -39,3 +39,11 @@ RETURNING body_bytes AS bytes;
 -- The manual "always safe" clear (Invariant 5).
 -- name: ClearMetadataCache :exec
 DELETE FROM metadata_cache;
+
+-- What was fetched after a place, oldest first, for a paired instance to take over in pages.
+-- name: ListCachedMetadataAfter :many
+SELECT kind, external_id, source, body, fetched_at, body_bytes
+FROM metadata_cache
+WHERE fetched_at >= sqlc.arg(fetched_at)
+  AND (fetched_at > sqlc.arg(fetched_at) OR kind > sqlc.arg(kind) OR (kind = sqlc.arg(kind) AND external_id > sqlc.arg(external_id)))
+ORDER BY fetched_at, kind, external_id LIMIT sqlc.arg(page);

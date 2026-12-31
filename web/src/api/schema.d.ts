@@ -762,6 +762,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/federation/metadata/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page of the provider answers this instance keeps, oldest first; only for a key of an administrator. */
+        get: operations["listFederationMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/federation/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A picture this instance already keeps, by the address it came from, so a paired one need not fetch it. */
+        get: operations["getFederationPicture"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/federation/have": {
         parameters: {
             query?: never;
@@ -12243,6 +12277,17 @@ export interface components {
         FederationFacts: {
             facts: components["schemas"]["FederationFact"][];
         };
+        FederationKeptAnswer: {
+            kind: string;
+            id: string;
+            source: string;
+            body: string;
+            /** Format: date-time */
+            fetched_at: string;
+        };
+        FederationCachedAnswers: {
+            entries: components["schemas"]["FederationKeptAnswer"][];
+        };
         FederationCachedAnswer: {
             source: string;
             body: string;
@@ -20215,6 +20260,57 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listFederationMetadata: {
+        parameters: {
+            query?: {
+                after_at?: number;
+                after_kind?: string;
+                after_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page; empty when there is no more. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationCachedAnswers"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getFederationPicture: {
+        parameters: {
+            query: {
+                address: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];

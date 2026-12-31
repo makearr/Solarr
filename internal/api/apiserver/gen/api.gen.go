@@ -9229,6 +9229,11 @@ type FederationCachedAnswer struct {
 	Source    string    `json:"source"`
 }
 
+// FederationCachedAnswers defines model for FederationCachedAnswers.
+type FederationCachedAnswers struct {
+	Entries []FederationKeptAnswer `json:"entries"`
+}
+
 // FederationChange defines model for FederationChange.
 type FederationChange struct {
 	Id int64 `json:"id"`
@@ -9393,6 +9398,15 @@ type FederationItem struct {
 	ExternalIds map[string]string `json:"external_ids"`
 	MediaRef    string            `json:"media_ref"`
 	MediaType   string            `json:"media_type"`
+}
+
+// FederationKeptAnswer defines model for FederationKeptAnswer.
+type FederationKeptAnswer struct {
+	Body      string    `json:"body"`
+	FetchedAt time.Time `json:"fetched_at"`
+	Id        string    `json:"id"`
+	Kind      string    `json:"kind"`
+	Source    string    `json:"source"`
 }
 
 // FederationLibraries defines model for FederationLibraries.
@@ -17720,6 +17734,18 @@ type GetFederationMetadataParams struct {
 	Id   string `form:"id" json:"id"`
 }
 
+// ListFederationMetadataParams defines parameters for ListFederationMetadata.
+type ListFederationMetadataParams struct {
+	AfterAt   *int64  `form:"after_at,omitempty" json:"after_at,omitempty"`
+	AfterKind *string `form:"after_kind,omitempty" json:"after_kind,omitempty"`
+	AfterId   *string `form:"after_id,omitempty" json:"after_id,omitempty"`
+}
+
+// GetFederationPictureParams defines parameters for GetFederationPicture.
+type GetFederationPictureParams struct {
+	Address string `form:"address" json:"address"`
+}
+
 // GetFederationPreviewParamsKind defines parameters for GetFederationPreview.
 type GetFederationPreviewParamsKind string
 
@@ -20456,9 +20482,15 @@ type ServerInterface interface {
 	// GetFederationMetadata A provider's answer this instance keeps, so a paired one need not ask the provider again.
 	// (GET /federation/metadata)
 	GetFederationMetadata(w http.ResponseWriter, r *http.Request, params GetFederationMetadataParams)
+	// ListFederationMetadata A page of the provider answers this instance keeps, oldest first; only for a key of an administrator.
+	// (GET /federation/metadata/entries)
+	ListFederationMetadata(w http.ResponseWriter, r *http.Request, params ListFederationMetadataParams)
 	// OfferFederationPairing Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands.
 	// (POST /federation/offer)
 	OfferFederationPairing(w http.ResponseWriter, r *http.Request)
+	// GetFederationPicture A picture this instance already keeps, by the address it came from, so a paired one need not fetch it.
+	// (GET /federation/pictures)
+	GetFederationPicture(w http.ResponseWriter, r *http.Request, params GetFederationPictureParams)
 	// GetFederationPreview The preview picture of a video, for a paired instance that holds the same file.
 	// (GET /federation/previews/{id}/{kind})
 	GetFederationPreview(w http.ResponseWriter, r *http.Request, id int64, kind GetFederationPreviewParamsKind)
@@ -22870,9 +22902,21 @@ func (_ Unimplemented) GetFederationMetadata(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListFederationMetadata A page of the provider answers this instance keeps, oldest first; only for a key of an administrator.
+// (GET /federation/metadata/entries)
+func (_ Unimplemented) ListFederationMetadata(w http.ResponseWriter, r *http.Request, params ListFederationMetadataParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // OfferFederationPairing Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands.
 // (POST /federation/offer)
 func (_ Unimplemented) OfferFederationPairing(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFederationPicture A picture this instance already keeps, by the address it came from, so a paired one need not fetch it.
+// (GET /federation/pictures)
+func (_ Unimplemented) GetFederationPicture(w http.ResponseWriter, r *http.Request, params GetFederationPictureParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -30053,11 +30097,103 @@ func (siw *ServerInterfaceWrapper) GetFederationMetadata(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// ListFederationMetadata operation middleware
+func (siw *ServerInterfaceWrapper) ListFederationMetadata(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFederationMetadataParams
+
+	// ------------- Optional query parameter "after_at" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after_at", r.URL.Query(), &params.AfterAt, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after_at"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after_at", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after_kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after_kind", r.URL.Query(), &params.AfterKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after_kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after_kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after_id", r.URL.Query(), &params.AfterId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFederationMetadata(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // OfferFederationPairing operation middleware
 func (siw *ServerInterfaceWrapper) OfferFederationPairing(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.OfferFederationPairing(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFederationPicture operation middleware
+func (siw *ServerInterfaceWrapper) GetFederationPicture(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFederationPictureParams
+
+	// ------------- Required query parameter "address" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "address", r.URL.Query(), &params.Address, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "address"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "address", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFederationPicture(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -44384,6 +44520,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/federation/metadata", wrapper.GetFederationMetadata)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/metadata/entries", wrapper.ListFederationMetadata)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/federation/pictures", wrapper.GetFederationPicture)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/federation/have", wrapper.LookupFederationHave)

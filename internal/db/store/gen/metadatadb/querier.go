@@ -21,6 +21,8 @@ type Querier interface {
 	// Column lists follow table order, or sqlc stops reusing the generated model.
 	GetCachedMetadata(ctx context.Context, arg GetCachedMetadataParams) (MetadataCache, error)
 	GetImdbRating(ctx context.Context, tconst string) (ImdbRating, error)
+	// What was fetched after a place, oldest first, for a paired instance to take over in pages.
+	ListCachedMetadataAfter(ctx context.Context, arg ListCachedMetadataAfterParams) ([]MetadataCache, error)
 	SetCachedMetadata(ctx context.Context, arg SetCachedMetadataParams) error
 	// ADR-60's budget: bytes stored (body_bytes is a BLOB's length, not characters), not the file, which DELETE does not shrink.
 	// A covering scan of the age index: no body is read.

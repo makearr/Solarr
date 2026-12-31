@@ -266,6 +266,11 @@ type FederationCachedAnswer struct {
 	Source    string    `json:"source"`
 }
 
+// FederationCachedAnswers defines model for FederationCachedAnswers.
+type FederationCachedAnswers struct {
+	Entries []FederationKeptAnswer `json:"entries"`
+}
+
 // FederationChange defines model for FederationChange.
 type FederationChange struct {
 	Id int64 `json:"id"`
@@ -430,6 +435,15 @@ type FederationItem struct {
 	ExternalIds map[string]string `json:"external_ids"`
 	MediaRef    string            `json:"media_ref"`
 	MediaType   string            `json:"media_type"`
+}
+
+// FederationKeptAnswer defines model for FederationKeptAnswer.
+type FederationKeptAnswer struct {
+	Body      string    `json:"body"`
+	FetchedAt time.Time `json:"fetched_at"`
+	Id        string    `json:"id"`
+	Kind      string    `json:"kind"`
+	Source    string    `json:"source"`
 }
 
 // FederationLibraries defines model for FederationLibraries.
@@ -860,6 +874,18 @@ type GetFederationMetadataParams struct {
 	Id   string `form:"id" json:"id"`
 }
 
+// ListFederationMetadataParams defines parameters for ListFederationMetadata.
+type ListFederationMetadataParams struct {
+	AfterAt   *int64  `form:"after_at,omitempty" json:"after_at,omitempty"`
+	AfterKind *string `form:"after_kind,omitempty" json:"after_kind,omitempty"`
+	AfterId   *string `form:"after_id,omitempty" json:"after_id,omitempty"`
+}
+
+// GetFederationPictureParams defines parameters for GetFederationPicture.
+type GetFederationPictureParams struct {
+	Address string `form:"address" json:"address"`
+}
+
 // GetFederationPreviewParamsKind defines parameters for GetFederationPreview.
 type GetFederationPreviewParamsKind string
 
@@ -1095,6 +1121,11 @@ type ClientInterface interface {
 	// Corresponds with GET /federation/metadata (the `GetFederationMetadata` operationId).
 	GetFederationMetadata(ctx context.Context, params *GetFederationMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListFederationMetadata A page of the provider answers this instance keeps, oldest first; only for a key of an administrator.
+	//
+	// Corresponds with GET /federation/metadata/entries (the `ListFederationMetadata` operationId).
+	ListFederationMetadata(ctx context.Context, params *ListFederationMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// OfferFederationPairingWithBody Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands.
 	//
 	// Takes any type of body and a specified content type.
@@ -1108,6 +1139,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /federation/offer (the `OfferFederationPairing` operationId).
 	OfferFederationPairing(ctx context.Context, body OfferFederationPairingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetFederationPicture A picture this instance already keeps, by the address it came from, so a paired one need not fetch it.
+	//
+	// Corresponds with GET /federation/pictures (the `GetFederationPicture` operationId).
+	GetFederationPicture(ctx context.Context, params *GetFederationPictureParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetFederationPreview The preview picture of a video, for a paired instance that holds the same file.
 	//
@@ -1570,6 +1606,21 @@ func (c *Client) GetFederationMetadata(ctx context.Context, params *GetFederatio
 	return c.Client.Do(req)
 }
 
+// ListFederationMetadata A page of the provider answers this instance keeps, oldest first; only for a key of an administrator.
+//
+// Corresponds with GET /federation/metadata/entries (the `ListFederationMetadata` operationId).
+func (c *Client) ListFederationMetadata(ctx context.Context, params *ListFederationMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFederationMetadataRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // OfferFederationPairingWithBody Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands.
 //
 // Takes any type of body and a specified content type.
@@ -1594,6 +1645,21 @@ func (c *Client) OfferFederationPairingWithBody(ctx context.Context, contentType
 // Corresponds with POST /federation/offer (the `OfferFederationPairing` operationId).
 func (c *Client) OfferFederationPairing(ctx context.Context, body OfferFederationPairingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewOfferFederationPairingRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetFederationPicture A picture this instance already keeps, by the address it came from, so a paired one need not fetch it.
+//
+// Corresponds with GET /federation/pictures (the `GetFederationPicture` operationId).
+func (c *Client) GetFederationPicture(ctx context.Context, params *GetFederationPictureParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFederationPictureRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -2732,6 +2798,84 @@ func NewGetFederationMetadataRequest(server string, params *GetFederationMetadat
 	return req, nil
 }
 
+// NewListFederationMetadataRequest constructs an http.Request for the ListFederationMetadata method
+func NewListFederationMetadataRequest(server string, params *ListFederationMetadataParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/metadata/entries"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.AfterAt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after_at", *params.AfterAt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AfterKind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after_kind", *params.AfterKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AfterId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after_id", *params.AfterId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewOfferFederationPairingRequest calls the generic OfferFederationPairing builder with application/json body
 func NewOfferFederationPairingRequest(server string, body OfferFederationPairingJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -2768,6 +2912,56 @@ func NewOfferFederationPairingRequestWithBody(server string, contentType string,
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetFederationPictureRequest constructs an http.Request for the GetFederationPicture method
+func NewGetFederationPictureRequest(server string, params *GetFederationPictureParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/federation/pictures"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "address", params.Address, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -3544,6 +3738,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /federation/metadata (the `GetFederationMetadata` operationId).
 	GetFederationMetadataWithResponse(ctx context.Context, params *GetFederationMetadataParams, reqEditors ...RequestEditorFn) (*GetFederationMetadataResponse, error)
 
+	// ListFederationMetadataWithResponse A page of the provider answers this instance keeps, oldest first; only for a key of an administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /federation/metadata/entries (the `ListFederationMetadata` operationId).
+	ListFederationMetadataWithResponse(ctx context.Context, params *ListFederationMetadataParams, reqEditors ...RequestEditorFn) (*ListFederationMetadataResponse, error)
+
 	// OfferFederationPairingWithBodyWithResponse Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -3557,6 +3758,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /federation/offer (the `OfferFederationPairing` operationId).
 	OfferFederationPairingWithResponse(ctx context.Context, body OfferFederationPairingJSONRequestBody, reqEditors ...RequestEditorFn) (*OfferFederationPairingResponse, error)
+
+	// GetFederationPictureWithResponse A picture this instance already keeps, by the address it came from, so a paired one need not fetch it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /federation/pictures (the `GetFederationPicture` operationId).
+	GetFederationPictureWithResponse(ctx context.Context, params *GetFederationPictureParams, reqEditors ...RequestEditorFn) (*GetFederationPictureResponse, error)
 
 	// GetFederationPreviewWithResponse The preview picture of a video, for a paired instance that holds the same file.
 	//
@@ -4715,6 +4923,61 @@ func (r GetFederationMetadataResponse) ContentType() string {
 	return ""
 }
 
+type ListFederationMetadataResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FederationCachedAnswers
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListFederationMetadataResponse) GetJSON200() *FederationCachedAnswers {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListFederationMetadataResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListFederationMetadataResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ListFederationMetadataResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFederationMetadataResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFederationMetadataResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListFederationMetadataResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type OfferFederationPairingResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -4782,6 +5045,61 @@ func (r OfferFederationPairingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r OfferFederationPairingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetFederationPictureResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetFederationPictureResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetFederationPictureResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetFederationPictureResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFederationPictureResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFederationPictureResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFederationPictureResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFederationPictureResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -5883,6 +6201,19 @@ func (c *ClientWithResponses) GetFederationMetadataWithResponse(ctx context.Cont
 	return ParseGetFederationMetadataResponse(rsp)
 }
 
+// ListFederationMetadataWithResponse A page of the provider answers this instance keeps, oldest first; only for a key of an administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /federation/metadata/entries (the `ListFederationMetadata` operationId).
+func (c *ClientWithResponses) ListFederationMetadataWithResponse(ctx context.Context, params *ListFederationMetadataParams, reqEditors ...RequestEditorFn) (*ListFederationMetadataResponse, error) {
+	rsp, err := c.ListFederationMetadata(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFederationMetadataResponse(rsp)
+}
+
 // OfferFederationPairingWithBodyWithResponse Another instance asks to pair and hands over a key of its own. Asked again, it only answers where the pairing stands.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -5907,6 +6238,19 @@ func (c *ClientWithResponses) OfferFederationPairingWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseOfferFederationPairingResponse(rsp)
+}
+
+// GetFederationPictureWithResponse A picture this instance already keeps, by the address it came from, so a paired one need not fetch it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /federation/pictures (the `GetFederationPicture` operationId).
+func (c *ClientWithResponses) GetFederationPictureWithResponse(ctx context.Context, params *GetFederationPictureParams, reqEditors ...RequestEditorFn) (*GetFederationPictureResponse, error) {
+	rsp, err := c.GetFederationPicture(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFederationPictureResponse(rsp)
 }
 
 // GetFederationPreviewWithResponse The preview picture of a video, for a paired instance that holds the same file.
@@ -6955,6 +7299,46 @@ func ParseGetFederationMetadataResponse(rsp *http.Response) (*GetFederationMetad
 	return response, nil
 }
 
+// ParseListFederationMetadataResponse parses an HTTP response from a ListFederationMetadataWithResponse call
+func ParseListFederationMetadataResponse(rsp *http.Response) (*ListFederationMetadataResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFederationMetadataResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FederationCachedAnswers
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseOfferFederationPairingResponse parses an HTTP response from a OfferFederationPairingWithResponse call
 func ParseOfferFederationPairingResponse(rsp *http.Response) (*OfferFederationPairingResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -7005,6 +7389,46 @@ func ParseOfferFederationPairingResponse(rsp *http.Response) (*OfferFederationPa
 			return nil, err
 		}
 		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetFederationPictureResponse parses an HTTP response from a GetFederationPictureWithResponse call
+func ParseGetFederationPictureResponse(rsp *http.Response) (*GetFederationPictureResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFederationPictureResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	}
 

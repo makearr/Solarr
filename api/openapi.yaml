@@ -907,6 +907,41 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /federation/metadata/entries:
+    get:
+      operationId: listFederationMetadata
+      tags: [federation]
+      summary: A page of the provider answers this instance keeps, oldest first; only for a key of an administrator.
+      parameters:
+        - { name: after_at, in: query, schema: { type: integer, format: int64 } }
+        - { name: after_kind, in: query, schema: { type: string } }
+        - { name: after_id, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: One page; empty when there is no more.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FederationCachedAnswers" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /federation/pictures:
+    get:
+      operationId: getFederationPicture
+      tags: [federation]
+      summary: A picture this instance already keeps, by the address it came from, so a paired one need not fetch it.
+      parameters:
+        - { name: address, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The picture.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /federation/have:
     post:
       operationId: lookupFederationHave
@@ -16932,6 +16967,22 @@ components:
         facts:
           type: array
           items: { $ref: "#/components/schemas/FederationFact" }
+    FederationKeptAnswer:
+      type: object
+      required: [kind, id, source, body, fetched_at]
+      properties:
+        kind: { type: string }
+        id: { type: string }
+        source: { type: string }
+        body: { type: string }
+        fetched_at: { type: string, format: date-time }
+
+    FederationCachedAnswers:
+      type: object
+      required: [entries]
+      properties:
+        entries: { type: array, items: { $ref: "#/components/schemas/FederationKeptAnswer" } }
+
     FederationCachedAnswer:
       type: object
       required: [source, body, fetched_at]

@@ -61,7 +61,7 @@ func (q *Queries) DeletePeerPath(ctx context.Context, arg DeletePeerPathParams) 
 
 const getPeer = `-- name: GetPeer :one
 SELECT id, instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, ip_mode, share_metadata,
-  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name
+  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name, answers_cursor
 FROM peer WHERE id = ?
 `
 
@@ -85,6 +85,7 @@ func (q *Queries) GetPeer(ctx context.Context, id int64) (Peer, error) {
 		&i.FetchLimitKbps,
 		&i.CreatedAt,
 		&i.LocalName,
+		&i.AnswersCursor,
 	)
 	return i, err
 }
@@ -220,7 +221,7 @@ func (q *Queries) ListPeerUsers(ctx context.Context, peerID int64) ([]PeerUser, 
 const listPeers = `-- name: ListPeers :many
 
 SELECT id, instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, ip_mode, share_metadata,
-  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name
+  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name, answers_cursor
 FROM peer ORDER BY COALESCE(NULLIF(local_name, ''), name) COLLATE NOCASE, id
 `
 
@@ -251,6 +252,7 @@ func (q *Queries) ListPeers(ctx context.Context) ([]Peer, error) {
 			&i.FetchLimitKbps,
 			&i.CreatedAt,
 			&i.LocalName,
+			&i.AnswersCursor,
 		); err != nil {
 			return nil, err
 		}
@@ -263,6 +265,20 @@ func (q *Queries) ListPeers(ctx context.Context) ([]Peer, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const setPeerAnswersCursor = `-- name: SetPeerAnswersCursor :exec
+UPDATE peer SET answers_cursor = ? WHERE id = ?
+`
+
+type SetPeerAnswersCursorParams struct {
+	AnswersCursor string
+	ID            int64
+}
+
+func (q *Queries) SetPeerAnswersCursor(ctx context.Context, arg SetPeerAnswersCursorParams) error {
+	_, err := q.db.ExecContext(ctx, setPeerAnswersCursor, arg.AnswersCursor, arg.ID)
+	return err
 }
 
 const setPeerHello = `-- name: SetPeerHello :exec
@@ -451,7 +467,7 @@ ON CONFLICT (instance_id) DO UPDATE SET
   name = excluded.name, url = excluded.url, key_sealed = excluded.key_sealed, inbound_key_id = excluded.inbound_key_id,
   state = excluded.state, accepts_changes = excluded.accepts_changes
 RETURNING id, instance_id, name, url, key_sealed, inbound_key_id, state, accepts_changes, ip_mode, share_metadata,
-  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name
+  share_facts, fetch_files, sync_watch, fetch_limit_kbps, created_at, local_name, answers_cursor
 `
 
 type UpsertPeerParams struct {
@@ -494,6 +510,7 @@ func (q *Queries) UpsertPeer(ctx context.Context, arg UpsertPeerParams) (Peer, e
 		&i.FetchLimitKbps,
 		&i.CreatedAt,
 		&i.LocalName,
+		&i.AnswersCursor,
 	)
 	return i, err
 }

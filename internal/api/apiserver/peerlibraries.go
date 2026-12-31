@@ -342,6 +342,63 @@ func (s *Server) GetFederationMetadata(w http.ResponseWriter, r *http.Request, p
 	}
 }
 
+// ListFederationMetadata hands a paired instance a page of the kept answers. They name everything looked up here,
+// whatever library it was for, so only a key of an administrator reads them.
+func (s *Server) ListFederationMetadata(w http.ResponseWriter, r *http.Request, params gen.ListFederationMetadataParams) {
+	peer, ok := s.pairedAccess(w, r)
+	if !ok {
+		return
+	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	if !peer.ShareMetadata || access.Role() != settings.RoleAdmin {
+		writeProblem(w, s.logger, http.StatusForbidden, TypeForbidden, "Forbidden", "the kept metadata is not shared with this instance")
+		return
+	}
+	var after instancelink.AnswerPlace
+	if params.AfterAt != nil {
+		after.FetchedAt = *params.AfterAt
+	}
+	if params.AfterKind != nil {
+		after.Kind = *params.AfterKind
+	}
+	if params.AfterId != nil {
+		after.ID = *params.AfterId
+	}
+	page, err := s.federation.Kept(r.Context(), after)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	answer := gen.FederationCachedAnswers{Entries: []gen.FederationKeptAnswer{}}
+	for _, one := range page {
+		answer.Entries = append(answer.Entries, gen.FederationKeptAnswer{Kind: one.Kind, Id: one.ID, Source: one.Source, Body: one.Body, FetchedAt: one.FetchedAt})
+	}
+	writeJSON(w, s.logger, http.StatusOK, answer)
+}
+
+// GetFederationPicture hands a paired instance a picture already kept here; nothing is fetched for it.
+func (s *Server) GetFederationPicture(w http.ResponseWriter, r *http.Request, params gen.GetFederationPictureParams) {
+	peer, ok := s.pairedAccess(w, r)
+	if !ok {
+		return
+	}
+	if !peer.ShareMetadata {
+		writeProblem(w, s.logger, http.StatusForbidden, TypeForbidden, "Forbidden", "metadata is not shared with this instance")
+		return
+	}
+	data, found := s.federation.KeptPicture(r.Context(), params.Address)
+	if !found {
+		s.notFound(w, "no such picture is kept here")
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	_, _ = w.Write(data)
+}
+
 // factsShared is a pairing that may be told file facts.
 func (s *Server) factsShared(w http.ResponseWriter, r *http.Request) (authz.Access, bool) {
 	peer, ok := s.pairedAccess(w, r)

@@ -12,6 +12,8 @@ import (
 
 const (
 	// askAgainAfter is how soon a peer still fetching is asked again, and waitForPeer how long that goes on.
+	// questionWait bounds one question to a peer, so a slow one does not hold up the provider.
+	questionWait  = 800 * time.Millisecond
 	askAgainAfter = 2 * time.Second
 	waitForPeer   = 30 * time.Second
 )
@@ -41,7 +43,10 @@ func (s *Service) Ask(ctx context.Context, kind, externalID string, maxAge time.
 			asked.Go(func() {
 				var answer instancelink.CachedAnswer
 				var has, busy bool
-				err := s.Call(ctx, id, func(ctx context.Context, remote Remote) error {
+				// The bound is the caller's here, so running into it says nothing about the peer.
+				bounded, cancel := context.WithTimeout(ctx, questionWait)
+				defer cancel()
+				err := s.Call(bounded, id, func(ctx context.Context, remote Remote) error {
 					var err error
 					answer, has, err = remote.Metadata(ctx, kind, externalID)
 					if busy = errors.Is(err, instancelink.ErrFetching); busy {

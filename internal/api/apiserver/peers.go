@@ -53,6 +53,8 @@ type Federation interface {
 	Migrating(peerID int64, pairs []instancelink.Pair)
 	Skipped(ctx context.Context, peerID, categoryID int64, afterTitle string, afterID int64) (instancelink.Skipped, error)
 	Compare(ctx context.Context, peerID, categoryID int64, side, afterTitle string, afterID int64) (instancelink.Compared, error)
+	Kept(ctx context.Context, after instancelink.AnswerPlace) ([]instancelink.KeptAnswer, error)
+	KeptPicture(ctx context.Context, address string) ([]byte, bool)
 	SkipAgain(ctx context.Context, peerID, categoryID, peerWorkID int64) error
 	Migration(ctx context.Context, peerID int64) ([]instancelink.Migrated, error)
 	HeldRemovals(ctx context.Context) ([]instancelink.HeldRemovals, error)

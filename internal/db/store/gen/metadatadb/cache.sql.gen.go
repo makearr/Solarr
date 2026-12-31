@@ -109,6 +109,57 @@ func (q *Queries) GetCachedMetadata(ctx context.Context, arg GetCachedMetadataPa
 	return i, err
 }
 
+const listCachedMetadataAfter = `-- name: ListCachedMetadataAfter :many
+SELECT kind, external_id, source, body, fetched_at, body_bytes
+FROM metadata_cache
+WHERE fetched_at >= ?1
+  AND (fetched_at > ?1 OR kind > ?2 OR (kind = ?2 AND external_id > ?3))
+ORDER BY fetched_at, kind, external_id LIMIT ?4
+`
+
+type ListCachedMetadataAfterParams struct {
+	FetchedAt  int64
+	Kind       string
+	ExternalID string
+	Page       int64
+}
+
+// What was fetched after a place, oldest first, for a paired instance to take over in pages.
+func (q *Queries) ListCachedMetadataAfter(ctx context.Context, arg ListCachedMetadataAfterParams) ([]MetadataCache, error) {
+	rows, err := q.db.QueryContext(ctx, listCachedMetadataAfter,
+		arg.FetchedAt,
+		arg.Kind,
+		arg.ExternalID,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MetadataCache{}
+	for rows.Next() {
+		var i MetadataCache
+		if err := rows.Scan(
+			&i.Kind,
+			&i.ExternalID,
+			&i.Source,
+			&i.Body,
+			&i.FetchedAt,
+			&i.BodyBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setCachedMetadata = `-- name: SetCachedMetadata :exec
 INSERT INTO metadata_cache (kind, external_id, source, body, fetched_at, body_bytes)
 VALUES (?1, ?2, ?3, ?4, ?5, LENGTH(CAST(?4 AS BLOB)))

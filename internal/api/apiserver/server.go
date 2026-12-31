@@ -896,6 +896,8 @@ func New(config Config) (*Server, error) {
 			secured.Get("/federation/files/{id}", wrapped.GetFederationFile)
 			secured.Post("/federation/have", wrapped.LookupFederationHave)
 			secured.Get("/federation/previews/{id}/{kind}", wrapped.GetFederationPreview)
+			secured.Get("/federation/metadata/entries", wrapped.ListFederationMetadata)
+			secured.Get("/federation/pictures", wrapped.GetFederationPicture)
 			secured.Get("/federation/libraries/{id}/sample", wrapped.SampleFederationLibrary)
 			secured.Get("/federation/libraries/{id}/changes", wrapped.ListFederationChanges)
 			secured.Post("/federation/libraries/{id}/works", wrapped.LookupFederationWorks)

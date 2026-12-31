@@ -11,3 +11,6 @@ ALTER TABLE peer ADD COLUMN local_name TEXT NOT NULL DEFAULT '';
 ALTER TABLE peer_library ADD COLUMN send_new INTEGER NOT NULL DEFAULT 0 CHECK (send_new IN (0, 1));
 ALTER TABLE peer_library ADD COLUMN accept_new INTEGER NOT NULL DEFAULT 0 CHECK (accept_new IN (0, 1));
 ALTER TABLE peer_library ADD COLUMN keep_removals INTEGER NOT NULL DEFAULT 0 CHECK (keep_removals IN (0, 1));
+
+-- Where the exchange of cached metadata answers with a paired instance has come to.
+ALTER TABLE peer ADD COLUMN answers_cursor TEXT NOT NULL DEFAULT '';

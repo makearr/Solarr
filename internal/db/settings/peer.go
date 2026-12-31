@@ -41,8 +41,10 @@ const (
 // Peer is one paired instance; its key stays sealed until PeerKey asks.
 type Peer struct {
 	// Name is LocalName where one was given here, else ReportedName.
-	ReportedName     string
-	LocalName        string
+	ReportedName string
+	LocalName    string
+	// AnswersCursor is where the exchange of cached answers with it has come to.
+	AnswersCursor    string
 	ID               int64
 	InstanceID, Name string
 	// URL is empty for a peer that cannot be connected to.
@@ -202,7 +204,7 @@ func (c *Cache) loadPeers(ctx context.Context, snapshot *Snapshot) error {
 
 func peerFromRow(row settingsdb.Peer) Peer {
 	return Peer{
-		ID: row.ID, InstanceID: row.InstanceID, Name: cmp.Or(row.LocalName, row.Name), ReportedName: row.Name, LocalName: row.LocalName, URL: row.Url, HasKey: len(row.KeySealed) > 0,
+		ID: row.ID, InstanceID: row.InstanceID, Name: cmp.Or(row.LocalName, row.Name), ReportedName: row.Name, LocalName: row.LocalName, AnswersCursor: row.AnswersCursor, URL: row.Url, HasKey: len(row.KeySealed) > 0,
 		InboundKeyID: row.InboundKeyID.Int64, State: PeerState(row.State), AcceptsChanges: row.AcceptsChanges != 0,
 		IPMode: PeerIPMode(row.IpMode), ShareMetadata: row.ShareMetadata != 0, ShareFacts: row.ShareFacts != 0,
 		FetchFiles: row.FetchFiles != 0, SyncWatch: row.SyncWatch != 0, FetchLimitKbps: int(row.FetchLimitKbps),
@@ -274,7 +276,7 @@ func (c *Cache) SetPeerState(ctx context.Context, id int64, state PeerState) err
 // SetPeerHello keeps what the peer last said of itself; what a peer says is no settings change worth a backup.
 func (c *Cache) SetPeerHello(ctx context.Context, id int64, name string, acceptsChanges bool) error {
 	peer, found := c.Snapshot().Peer(id)
-	if !found || (peer.Name == name && peer.AcceptsChanges == acceptsChanges) {
+	if !found || (peer.ReportedName == name && peer.AcceptsChanges == acceptsChanges) {
 		return nil
 	}
 	err := c.writeFact(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
@@ -282,6 +284,17 @@ func (c *Cache) SetPeerHello(ctx context.Context, id int64, name string, accepts
 	})
 	if err != nil {
 		return fmt.Errorf("settings: keep the hello of peer %d: %w", id, err)
+	}
+	return nil
+}
+
+// SetPeerAnswersCursor keeps where the exchange of cached answers came to; no settings change worth a backup.
+func (c *Cache) SetPeerAnswersCursor(ctx context.Context, id int64, cursor string) error {
+	err := c.writeFact(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.SetPeerAnswersCursor(ctx, settingsdb.SetPeerAnswersCursorParams{AnswersCursor: cursor, ID: id})
+	})
+	if err != nil {
+		return fmt.Errorf("settings: keep the answers cursor of peer %d: %w", id, err)
 	}
 	return nil
 }

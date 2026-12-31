@@ -79,6 +79,11 @@ func (p *process) newFederation() *federation.Service {
 			}
 			return instancelink.CachedAnswer{Source: entry.Source, Body: entry.Body, FetchedAt: entry.FetchedAt}, true
 		},
+		Kept: p.keptAnswers,
+		Keep: p.keepAnswers,
+		KeptPicture: func(ctx context.Context, address string) ([]byte, bool) {
+			return p.remoteImages().Kept(ctx, address)
+		},
 		Notified: func(int64) {
 			if _, err := p.enqueuePeerSync(context.Background()); err != nil {
 				p.logger.Debug("sync pass not queued", slog.Any("error", err))
@@ -149,6 +154,55 @@ func (p *process) federationAddress(wall clock.Clock) func(context.Context) stri
 		}
 		return ""
 	}
+}
+
+const (
+	// answerPage and answerBytes bound one page of cached answers handed to a paired instance.
+	answerPage  = 200
+	answerBytes = 4 << 20
+)
+
+// keptAnswers is a page of the metadata cache after a place, cut where it grows too large.
+func (p *process) keptAnswers(ctx context.Context, after instancelink.AnswerPlace) ([]instancelink.KeptAnswer, error) {
+	kept, err := metacache.New(p.metadata).After(ctx, metacache.Place{FetchedAt: after.FetchedAt, Kind: after.Kind, ExternalID: after.ID}, answerPage)
+	if err != nil {
+		return nil, err
+	}
+	var page []instancelink.KeptAnswer
+	size := 0
+	for _, one := range kept {
+		if size += len(one.Body); size > answerBytes && len(page) > 0 {
+			break
+		}
+		page = append(page, instancelink.KeptAnswer{Kind: one.Kind, ID: one.ExternalID,
+			CachedAnswer: instancelink.CachedAnswer{Source: one.Source, Body: one.Body, FetchedAt: one.FetchedAt}})
+	}
+	return page, nil
+}
+
+// keepAnswers stores a peer's page; an answer already here that is as new stays.
+func (p *process) keepAnswers(ctx context.Context, page []instancelink.KeptAnswer) error {
+	cache := metacache.New(p.metadata)
+	for _, one := range page {
+		if have, err := cache.Peek(ctx, one.Kind, one.ID); err == nil && !have.FetchedAt.Before(one.FetchedAt) {
+			continue
+		}
+		if err := cache.Set(ctx, one.Kind, one.ID, metacache.Entry{Source: one.Source, Body: one.Body, FetchedAt: one.FetchedAt}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// peerPictures reads the federation service at each call, as peerCache does.
+type peerPictures struct{ p *process }
+
+// Picture implements remoteimage.Peers.
+func (c peerPictures) Picture(ctx context.Context, address string) ([]byte, bool) {
+	if c.p.federation == nil {
+		return nil, false
+	}
+	return c.p.federation.Picture(ctx, address)
 }
 
 // metadataCache is the metadata cache with the paired instances as its peers.

@@ -410,6 +410,7 @@ type Peer struct {
 	FetchLimitKbps int64
 	CreatedAt      int64
 	LocalName      string
+	AnswersCursor  string
 }
 
 type PeerLibrary struct {

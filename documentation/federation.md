@@ -54,6 +54,13 @@ files are (as of the last sync).
   What was removed while it was on stays unreported after it is switched off again.
 - **Removals too** (the side that takes) is still off unless switched on.
 
+## Metadata between instances
+
+With **Metadata** on, each sync pass takes over what the other instance has looked up since the last one, 200 answers
+a page, so later questions are answered from the own cache. That list names everything looked up there, so it is only
+handed to a pairing whose key belongs to an administrator; other pairings are asked one answer at a time, which waits
+at most 0.8 seconds. A picture the other side already keeps is taken from it before the provider is asked.
+
 ## Public address and provider paces
 
 Providers limit by address. While a pairing is set to "Detect", each side looks up its public address (at most every

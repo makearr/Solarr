@@ -260,3 +260,27 @@ func TestAnAddressTheLibraryHoldsIsFetchedWhateverItsHostButOnlyOverHTTPS(t *tes
 		t.Errorf("Original of a held address: %v", err)
 	}
 }
+
+type peersHave map[string][]byte
+
+func (p peersHave) Picture(_ context.Context, address string) ([]byte, bool) {
+	data, found := p[address]
+	return data, found
+}
+
+// A picture a paired instance keeps is not fetched again, and only what is stored here is handed on.
+func TestPeerPictures(t *testing.T) {
+	address := "https://image.tmdb.org/t/p/original/abc.jpg"
+	fake := &fakeHTTP{body: picture(t)}
+	cache, _ := newCache(t, fake)
+	if _, found := cache.Kept(t.Context(), address); found {
+		t.Fatal("a picture never fetched was handed on")
+	}
+	cache.Peers = peersHave{address: picture(t)}
+	if _, err := cache.Ensure(t.Context(), address); err != nil || len(fake.asked) != 0 {
+		t.Fatalf("ensure from a peer: %v, asked %v", err, fake.asked)
+	}
+	if data, found := cache.Kept(t.Context(), address); !found || len(data) == 0 {
+		t.Error("the stored picture is not handed on")
+	}
+}

@@ -263,6 +263,7 @@ type Querier interface {
 	SetNodePaused(ctx context.Context, arg SetNodePausedParams) error
 	SetNodeSeen(ctx context.Context, arg SetNodeSeenParams) error
 	SetNodeState(ctx context.Context, arg SetNodeStateParams) error
+	SetPeerAnswersCursor(ctx context.Context, arg SetPeerAnswersCursorParams) error
 	SetPeerHello(ctx context.Context, arg SetPeerHelloParams) error
 	SetPeerLibrary(ctx context.Context, arg SetPeerLibraryParams) error
 	SetPeerLibraryCursor(ctx context.Context, arg SetPeerLibraryCursorParams) error

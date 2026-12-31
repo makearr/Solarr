@@ -51,6 +51,11 @@ type Local interface {
 	Fetch(ctx context.Context, address string, limit int64) ([]byte, error)
 }
 
+// Peers are the paired instances, asked for a picture by its address.
+type Peers interface {
+	Picture(ctx context.Context, address string) ([]byte, bool)
+}
+
 // Held says whether the library itself names an address as a picture of a work or person, whatever host it is on.
 type Held interface {
 	Holds(ctx context.Context, address string) (bool, error)
@@ -68,6 +73,8 @@ type Cache struct {
 	Hosts []string
 	// Held lets through any public https address the library holds as a picture, so a studio's CDN is not refused; optional.
 	Held Held
+	// Peers hands over a picture a paired instance already keeps, asked before the provider; optional.
+	Peers Peers
 	// Local serves the pictures of the person's media servers; optional.
 	Local Local
 	// Lookups counts the pictures found already cached; optional.
@@ -339,6 +346,33 @@ func PromoteFiles(fsys fsx.FS, from, to, key string) error {
 	return nil
 }
 
+// Kept is the full rendition of a picture already stored, for a paired instance; nothing is fetched for it, and a
+// cropped one is not handed on as if it were the provider's.
+func (c *Cache) Kept(ctx context.Context, address string) ([]byte, bool) {
+	if !publicAddress(address) {
+		return nil, false
+	}
+	if c.Crops != nil {
+		if _, cropped := c.Crops.CropOf(ctx, address); cropped {
+			return nil, false
+		}
+	}
+	stored := c.storedPath(Key(address), artwork.Full)
+	if stored == "" && c.CoverDir != "" {
+		stored, _ = artwork.FindFile(c.FS, c.CoverDir, stemOf(Key(address), artwork.Full))
+	}
+	if stored == "" {
+		return nil, false
+	}
+	file, err := c.FS.Open(stored)
+	if err != nil {
+		return nil, false
+	}
+	defer func() { _ = file.Close() }()
+	data, err := httpx.ReadLimited(file, maxBytes)
+	return data, err == nil
+}
+
 // Original answers the picture at the address as the provider serves it, for a file a media server reads; nothing is
 // cached, and only the providers' image hosts are asked.
 func (c *Cache) Original(ctx context.Context, address string) ([]byte, error) {
@@ -371,6 +405,11 @@ func (c *Cache) cached(key string) bool {
 const tmdbOriginal = "/t/p/original/"
 
 func (c *Cache) download(ctx context.Context, address string) ([]byte, error) {
+	if c.Peers != nil && publicAddress(address) && (c.Local == nil || !c.Local.Owns(ctx, address)) {
+		if source, found := c.Peers.Picture(ctx, address); found {
+			return source, nil
+		}
+	}
 	if strings.HasPrefix(address, "https://image.tmdb.org"+tmdbOriginal) {
 		smaller := strings.Replace(address, tmdbOriginal, "/t/p/w500/", 1)
 		if source, err := c.fetch(ctx, smaller); err == nil {

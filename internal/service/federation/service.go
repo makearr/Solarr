@@ -44,6 +44,8 @@ type Remote interface {
 	Libraries(ctx context.Context) ([]gen.FederationLibrary, error)
 	LibrarySample(ctx context.Context, libraryID int64) ([]map[string]string, error)
 	Metadata(ctx context.Context, kind, externalID string) (instancelink.CachedAnswer, bool, error)
+	Answers(ctx context.Context, after instancelink.AnswerPlace) ([]instancelink.KeptAnswer, error)
+	Picture(ctx context.Context, address string) ([]byte, bool, error)
 	Facts(ctx context.Context, keys []instancelink.FileKey) ([]instancelink.FileFact, error)
 	Preview(ctx context.Context, mediaObjectID int64, kind string) ([]byte, string, bool, error)
 	Have(ctx context.Context, items []instancelink.Item) ([]instancelink.Having, error)
@@ -89,6 +91,11 @@ type Config struct {
 	CanDownload func(context.Context) bool
 	PublicIP    func(context.Context) string
 	Divide      func(map[string]int)
+	// Kept pages the cached answers for a peer, and Keep stores a page taken from one; optional.
+	Kept func(ctx context.Context, after instancelink.AnswerPlace) ([]instancelink.KeptAnswer, error)
+	Keep func(ctx context.Context, page []instancelink.KeptAnswer) error
+	// KeptPicture reads the picture cache for a peer's question; optional.
+	KeptPicture func(ctx context.Context, address string) ([]byte, bool)
 	// Answers reads the metadata cache for a peer's question.
 	Answers func(ctx context.Context, kind, externalID string) (instancelink.CachedAnswer, bool)
 	// ForgetWatch drops what was taken over of a peer's watch state, when who is who changes.
