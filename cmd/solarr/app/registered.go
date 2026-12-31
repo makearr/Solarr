@@ -1387,5 +1387,6 @@ func typeFactsOf(descriptor media.Descriptor) settings.TypeFacts {
 
 // recall is what a person's corrections taught, asked by every type's matcher.
 func (p *process) recall() batch.Recall {
-	return batch.Recall{Rules: library.NewLearned(p.library), Clock: clock.NewSystem(), Logger: p.logger}
+	rules := library.NewLearned(p.library)
+	return batch.Recall{Rules: rules, Relatives: rules, Clock: clock.NewSystem(), Logger: p.logger}
 }

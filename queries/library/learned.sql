@@ -56,3 +56,24 @@ SELECT DISTINCT wf.work_id, lp.rel_path FROM library_path lp
 JOIN work_file wf ON wf.media_object_id = lp.media_object_id
 WHERE lp.root_folder_id = sqlc.arg('root_folder_id') AND lp.rel_path >= sqlc.arg('from_path') AND lp.rel_path < sqlc.arg('to_path')
 ORDER BY wf.work_id, lp.rel_path LIMIT 500;
+
+-- Works of the first list that share a series or franchise with one of the second, or are related to it. A person's own
+-- collections say nothing of kinship.
+-- name: WorksRelatedTo :many
+SELECT m.work_id FROM collection_member m
+JOIN collection c ON c.id = m.collection_id AND c.kind <> 'custom'
+JOIN collection_member s ON s.collection_id = m.collection_id AND s.work_id <> m.work_id
+WHERE m.work_id IN (SELECT value FROM json_each(sqlc.arg('works'))) AND s.work_id IN (SELECT value FROM json_each(sqlc.arg('others')))
+UNION
+SELECT from_id FROM relationship
+WHERE from_type = 'work' AND to_type = 'work' AND from_id IN (SELECT value FROM json_each(sqlc.arg('works')))
+  AND to_id IN (SELECT value FROM json_each(sqlc.arg('others')))
+UNION
+SELECT to_id FROM relationship
+WHERE to_type = 'work' AND from_type = 'work' AND to_id IN (SELECT value FROM json_each(sqlc.arg('works')))
+  AND from_id IN (SELECT value FROM json_each(sqlc.arg('others')));
+
+-- name: WorksOfTheSameMaker :many
+SELECT DISTINCT w.id FROM work w
+JOIN work o ON o.lead_person_id = w.lead_person_id AND o.id <> w.id
+WHERE w.id IN (SELECT value FROM json_each(sqlc.arg('works'))) AND o.id IN (SELECT value FROM json_each(sqlc.arg('others')));

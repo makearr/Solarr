@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"math"
+	"path"
 	"slices"
 	"time"
 
@@ -14,8 +15,11 @@ import (
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
-// EvidenceLearned marks a candidate a person's earlier correction named or ruled out.
-const EvidenceLearned = "learned"
+// The evidence of a candidate a person's earlier correction named or ruled out, and of one its neighbours support.
+const (
+	EvidenceLearned = "learned"
+	EvidenceRelated = "related"
+)
 
 // What a person said of this very name, and of the same name with another episode or quality: both are statements, so
 // they clear the commit threshold.
@@ -33,11 +37,17 @@ type Learner interface {
 	Applied(ctx context.Context, at time.Time, ids []int64) error
 }
 
-// Recall applies a library's learned rules to what a matcher read. The zero value changes nothing.
+// Relatives says which candidates have something in common with works recognised beside them.
+type Relatives interface {
+	Kin(ctx context.Context, candidates []model.Identification, others []int64) ([]learned.Tie, error)
+}
+
+// Recall applies a library's learned rules and relations to what a matcher read. The zero value changes nothing.
 type Recall struct {
-	Rules  Learner
-	Clock  clock.Clock
-	Logger *slog.Logger
+	Rules     Learner
+	Relatives Relatives
+	Clock     clock.Clock
+	Logger    *slog.Logger
 }
 
 // Apply is found, the match of one unit, as what corrections say of the unit's names changes it.
@@ -187,23 +197,28 @@ func targets(rule learned.Rule, candidate model.Identification) bool {
 	return rule.Targets(provider, externalID, workID)
 }
 
-// weigh adds one signal to a candidate's confidence through the shared aggregator, its own confidence as the prior.
-func weigh(candidate model.Identification, signal match.Signal) model.Identification {
+// weigh adds signals to a candidate's confidence through the shared aggregator, its own confidence as the prior.
+func weigh(candidate model.Identification, signals ...match.Signal) model.Identification {
 	prior := min(max(candidate.Confidence, 0.001), 0.999)
 	verdict := match.Combine(match.Profile{
-		Bias: math.Log(prior / (1 - prior)), Weights: map[match.Kind]match.Weight{match.KindLearned: preference},
-	}, []match.Signal{signal})
+		Bias:    math.Log(prior / (1 - prior)),
+		Weights: map[match.Kind]match.Weight{match.KindLearned: preference, match.KindRelation: relationWeight, match.KindSiblings: siblingWeight},
+	}, signals)
 	candidate.Confidence = verdict.Confidence
 	fit := model.Fit{}
 	if candidate.Fit != nil {
 		fit = *candidate.Fit
 	}
 	fit.Shares = append(slices.Clone(fit.Shares), verdict.Shares...)
-	if signal.Contradiction {
-		fit.Contradiction = string(signal.Kind)
+	evidence := model.MatchEvidence{Kind: EvidenceRelated, Detail: "what lies beside it"}
+	if verdict.Contradiction != "" {
+		fit.Contradiction = string(verdict.Contradiction)
+	}
+	if signals[0].Kind == match.KindLearned {
+		evidence = model.MatchEvidence{Kind: EvidenceLearned, Detail: "a correction"}
 	}
 	candidate.Fit = &fit
-	candidate.Evidence = append(slices.Clone(candidate.Evidence), model.MatchEvidence{Kind: EvidenceLearned, Detail: "a correction"})
+	candidate.Evidence = append(slices.Clone(candidate.Evidence), evidence)
 	return candidate
 }
 
@@ -270,4 +285,100 @@ func (r Recall) Chain(ctx context.Context, request MatchRequest, unit inspect.Un
 		result.Best = nil
 	}
 	return result, changed
+}
+
+// What kinship with a neighbour is worth: it tips a near tie, and alone places nothing that was far from the threshold.
+var (
+	relationWeight = match.Weight{Agree: 1}
+	siblingWeight  = match.Weight{Agree: 0.6}
+)
+
+// Settle places a held unit whose candidate is kin to what was recognised in the same folder or the one above, when
+// that lifts it over floor and clear of the others. Only units placed on their own evidence count, so one wrong guess
+// does not pull the rest along.
+func (r Recall) Settle(ctx context.Context, request MatchRequest, matches []UnitMatch, floor float64) []UnitMatch {
+	if r.Relatives == nil || len(matches) < 2 {
+		return matches
+	}
+	beside := map[string][]int64{}
+	for index, found := range matches {
+		if found.WorkID > 0 && found.Confidence >= floor && index < len(request.Units) {
+			for _, folder := range neighbourhoods(request.Units[index]) {
+				beside[folder] = append(beside[folder], found.WorkID)
+			}
+		}
+	}
+	for index, found := range matches {
+		if found.WorkID != 0 || found.External != nil || found.Files != nil || len(found.Candidates) == 0 || index >= len(request.Units) {
+			continue
+		}
+		var others []int64
+		for _, folder := range neighbourhoods(request.Units[index]) {
+			others = append(others, beside[folder]...)
+		}
+		if len(others) == 0 {
+			continue
+		}
+		ties, err := r.Relatives.Kin(ctx, found.Candidates, others)
+		if err != nil {
+			if r.Logger != nil {
+				r.Logger.Warn("relations unreadable", slog.Any("error", err))
+			}
+			continue
+		}
+		matches[index] = settle(found, ties, floor)
+	}
+	return matches
+}
+
+// neighbourhoods are the folder a unit lies in and the one above it, never the source's own root.
+func neighbourhoods(unit inspect.Unit) []string {
+	if len(unit.Media) == 0 {
+		return nil
+	}
+	var folders []string
+	for folder := path.Dir(unit.Media[0].RelPath); folder != "." && folder != "/" && len(folders) < 2; folder = path.Dir(folder) {
+		folders = append(folders, folder)
+	}
+	return folders
+}
+
+func settle(found UnitMatch, ties []learned.Tie, floor float64) UnitMatch {
+	candidates := slices.Clone(found.Candidates)
+	boosted := false
+	for index, candidate := range candidates {
+		if index >= len(ties) || candidate.Fit != nil && candidate.Fit.Contradiction != "" {
+			continue
+		}
+		var signals []match.Signal
+		if ties[index].Related {
+			signals = append(signals, match.Signal{Kind: match.KindRelation, Source: match.SourceLibrary, Agreement: 1, Reliability: 1})
+		}
+		if ties[index].Maker {
+			signals = append(signals, match.Signal{Kind: match.KindSiblings, Source: match.SourceFolder, Agreement: 1, Reliability: 1})
+		}
+		if len(signals) > 0 {
+			candidates[index], boosted = weigh(candidate, signals...), true
+		}
+	}
+	if !boosted {
+		return found
+	}
+	candidates = model.MergeIdentifications(candidates)
+	found.Candidates = candidates
+	best := candidates[0]
+	found.Confidence = best.Confidence
+	ahead := len(candidates) == 1 || best.Precedence > candidates[1].Precedence || best.Confidence > candidates[1].Confidence
+	if !ahead || best.Confidence < floor {
+		return found
+	}
+	switch {
+	case best.WorkID != nil:
+		found.WorkID = *best.WorkID
+	case best.ExternalID != nil && !best.ExternalID.Local():
+		external := *best.ExternalID
+		external.Confidence = best.Confidence
+		found.External = &external
+	}
+	return found
 }

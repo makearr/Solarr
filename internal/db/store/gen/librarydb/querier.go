@@ -2224,6 +2224,10 @@ type Querier interface {
 	WorkHasLiveFile(ctx context.Context, workID int64) (int64, error)
 	// A work's release day: its earliest dated release, '' when it has none to the day.
 	WorkReleaseDay(ctx context.Context, workID int64) (string, error)
+	WorksOfTheSameMaker(ctx context.Context, arg WorksOfTheSameMakerParams) ([]int64, error)
+	// Works of the first list that share a series or franchise with one of the second, or are related to it. A person's own
+	// collections say nothing of kinship.
+	WorksRelatedTo(ctx context.Context, arg WorksRelatedToParams) ([]int64, error)
 }
 
 var _ Querier = (*Queries)(nil)

@@ -66,3 +66,43 @@ func TestRecallApply(t *testing.T) {
 		t.Errorf("a refused work = %+v", got)
 	}
 }
+
+type kin map[string]learned.Tie
+
+func (k kin) Kin(_ context.Context, candidates []model.Identification, _ []int64) ([]learned.Tie, error) {
+	ties := make([]learned.Tie, len(candidates))
+	for index, candidate := range candidates {
+		ties[index] = k[candidate.ExternalID.ExternalID]
+	}
+	return ties, nil
+}
+
+func TestRecallSettle(t *testing.T) {
+	request := MatchRequest{Units: []inspect.Unit{
+		{Media: []inspect.File{{RelPath: "Saga/one.mkv"}}}, {Media: []inspect.File{{RelPath: "Saga/two.mkv"}}},
+	}}
+	candidate := func(id string, confidence float64) model.Identification {
+		return model.Identification{ExternalID: &model.ExternalID{Provider: "p", ExternalID: id}, Confidence: confidence}
+	}
+	settle := func(ties kin, first UnitMatch, candidates ...model.Identification) UnitMatch {
+		found := []UnitMatch{first, {Candidates: candidates, Confidence: BestConfidence(candidates)}}
+		return Recall{Relatives: ties}.Settle(context.Background(), request, found, 0.9)[1]
+	}
+	placed := UnitMatch{WorkID: 1, Confidence: 1}
+	got := settle(kin{"b": {Related: true}}, placed, candidate("a", 0.8), candidate("b", 0.8))
+	if got.External == nil || got.External.ExternalID != "b" {
+		t.Errorf("a related candidate of a tie = %+v", got)
+	}
+	// Far below the threshold, kinship alone places nothing.
+	if got := settle(kin{"b": {Related: true}}, placed, candidate("b", 0.5)); got.External != nil {
+		t.Errorf("a weak candidate was placed: %+v", got)
+	}
+	// Two candidates with the same support stay a tie.
+	if got := settle(kin{"a": {Related: true}, "b": {Related: true}}, placed, candidate("a", 0.8), candidate("b", 0.8)); got.External != nil {
+		t.Errorf("an equal pair was settled: %+v", got)
+	}
+	// A neighbour that was itself held supports nothing.
+	if got := settle(kin{"b": {Related: true}}, UnitMatch{WorkID: 1, Confidence: 0.5}, candidate("b", 0.85)); got.External != nil {
+		t.Errorf("an unrecognised neighbour supported: %+v", got)
+	}
+}

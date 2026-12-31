@@ -388,3 +388,82 @@ func (q *Queries) SetLearnedRuleState(ctx context.Context, arg SetLearnedRuleSta
 	}
 	return result.RowsAffected()
 }
+
+const worksOfTheSameMaker = `-- name: WorksOfTheSameMaker :many
+SELECT DISTINCT w.id FROM work w
+JOIN work o ON o.lead_person_id = w.lead_person_id AND o.id <> w.id
+WHERE w.id IN (SELECT value FROM json_each(?1)) AND o.id IN (SELECT value FROM json_each(?2))
+`
+
+type WorksOfTheSameMakerParams struct {
+	Works  any
+	Others any
+}
+
+func (q *Queries) WorksOfTheSameMaker(ctx context.Context, arg WorksOfTheSameMakerParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, worksOfTheSameMaker, arg.Works, arg.Others)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const worksRelatedTo = `-- name: WorksRelatedTo :many
+SELECT m.work_id FROM collection_member m
+JOIN collection c ON c.id = m.collection_id AND c.kind <> 'custom'
+JOIN collection_member s ON s.collection_id = m.collection_id AND s.work_id <> m.work_id
+WHERE m.work_id IN (SELECT value FROM json_each(?1)) AND s.work_id IN (SELECT value FROM json_each(?2))
+UNION
+SELECT from_id FROM relationship
+WHERE from_type = 'work' AND to_type = 'work' AND from_id IN (SELECT value FROM json_each(?1))
+  AND to_id IN (SELECT value FROM json_each(?2))
+UNION
+SELECT to_id FROM relationship
+WHERE to_type = 'work' AND from_type = 'work' AND to_id IN (SELECT value FROM json_each(?1))
+  AND from_id IN (SELECT value FROM json_each(?2))
+`
+
+type WorksRelatedToParams struct {
+	Works  any
+	Others any
+}
+
+// Works of the first list that share a series or franchise with one of the second, or are related to it. A person's own
+// collections say nothing of kinship.
+func (q *Queries) WorksRelatedTo(ctx context.Context, arg WorksRelatedToParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, worksRelatedTo, arg.Works, arg.Others)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var work_id int64
+		if err := rows.Scan(&work_id); err != nil {
+			return nil, err
+		}
+		items = append(items, work_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

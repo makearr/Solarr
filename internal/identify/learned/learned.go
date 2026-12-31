@@ -75,3 +75,11 @@ type Rule struct {
 func (r Rule) Targets(provider, externalID string, workID int64) bool {
 	return r.ExternalID != "" && r.Provider == provider && r.ExternalID == externalID || r.WorkID != 0 && r.WorkID == workID
 }
+
+// Tie is what a candidate has in common with what was recognised beside it.
+type Tie struct {
+	// Related is a shared series or franchise, or a stated relation.
+	Related bool
+	// Maker is the same author, artist or studio.
+	Maker bool
+}

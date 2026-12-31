@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -13,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/identify/learned"
+	"github.com/makearr/Solarr/internal/identify/model"
 )
 
 // providerEvidence is how many corrections away from another source suggest the one chosen for the library.
@@ -319,4 +321,59 @@ func learnedRule(row librarydb.LearnedRule) learned.Rule {
 		rule.CategoryID = &row.CategoryID.Int64
 	}
 	return rule
+}
+
+// Kin says of each candidate what it has in common with the works recognised beside it.
+func (l Learned) Kin(ctx context.Context, candidates []model.Identification, others []int64) ([]learned.Tie, error) {
+	queries := librarydb.New(l.store.Read())
+	works := make([]int64, len(candidates))
+	byProvider := map[string][]string{}
+	for index, candidate := range candidates {
+		switch {
+		case candidate.WorkID != nil:
+			works[index] = *candidate.WorkID
+		case candidate.ExternalID != nil:
+			byProvider[candidate.ExternalID.Provider] = append(byProvider[candidate.ExternalID.Provider], candidate.ExternalID.ExternalID)
+		}
+	}
+	for provider, ids := range byProvider {
+		encoded, err := json.Marshal(ids)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := queries.ListWorkIDsByExternalIDs(ctx, librarydb.ListWorkIDsByExternalIDsParams{Provider: provider, ExternalIds: string(encoded)})
+		if err != nil {
+			return nil, fmt.Errorf("read the candidates' works: %w", err)
+		}
+		for _, row := range rows {
+			for index, candidate := range candidates {
+				if works[index] == 0 && candidate.ExternalID != nil && candidate.ExternalID.Provider == provider && candidate.ExternalID.ExternalID == row.ExternalID {
+					works[index] = row.WorkID
+				}
+			}
+		}
+	}
+	wanted, err := json.Marshal(works)
+	if err != nil {
+		return nil, err
+	}
+	beside, err := json.Marshal(others)
+	if err != nil {
+		return nil, err
+	}
+	related, err := queries.WorksRelatedTo(ctx, librarydb.WorksRelatedToParams{Works: string(wanted), Others: string(beside)})
+	if err != nil {
+		return nil, fmt.Errorf("read related works: %w", err)
+	}
+	made, err := queries.WorksOfTheSameMaker(ctx, librarydb.WorksOfTheSameMakerParams{Works: string(wanted), Others: string(beside)})
+	if err != nil {
+		return nil, fmt.Errorf("read works of one maker: %w", err)
+	}
+	ties := make([]learned.Tie, len(candidates))
+	for index, work := range works {
+		if work != 0 {
+			ties[index] = learned.Tie{Related: slices.Contains(related, work), Maker: slices.Contains(made, work)}
+		}
+	}
+	return ties, nil
 }

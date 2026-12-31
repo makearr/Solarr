@@ -54,3 +54,11 @@ away from one source, only *suggest* a wider rule.
 
 Settings > Learned lists the rules (`GET /learned-rules`), undoes one (`DELETE /learned-rules/{id}`) and confirms or
 refuses a suggestion (`POST /learned-rules/{id}/answer`). A refused suggestion is kept so that it is not asked again.
+
+## What lies beside a file
+
+`batch.Recall.Settle` looks at units still held when a matcher has answered a request. A candidate that shares a series
+or franchise with, or is related to, a work recognised in the same folder or the one above gets a `relation` signal; one
+by the same author or studio a `siblings` signal. It is placed only if that lifts it over the threshold and clear of the
+other candidates. Only units placed on their own evidence support others, the source's root folder counts as no
+neighbourhood, and a person's own collections say nothing.

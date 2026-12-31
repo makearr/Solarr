@@ -84,7 +84,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 		matches[index] = m.Recall.Apply(ctx, request, unit, batch.UnitMatchOfResolved(resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named)).Lead(
 			works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request)))
 	})
-	return matches
+	return m.Recall.Settle(ctx, request, matches, resolver.Threshold())
 }
 
 // matchInPlace is one series folder of a library, or the loose files naming one series: the series, then each file's episodes.

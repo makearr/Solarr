@@ -91,7 +91,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 	for index := range matches {
 		matches[index] = m.Recall.Apply(ctx, request, request.Units[index], matches[index])
 	}
-	return matches
+	return m.Recall.Settle(ctx, request, matches, resolver.Threshold())
 }
 
 // oshashOf is the fingerprint of a unit's file: what a scan took, read now for an import, none by names alone.

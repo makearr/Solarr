@@ -34,7 +34,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
 		matches[index] = m.matchUnit(ctx, resolver, request, request.Units[index])
 	})
-	return matches
+	return m.Recall.Settle(ctx, request, matches, resolver.Threshold())
 }
 
 func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch.MatchRequest, unit inspect.Unit) batch.UnitMatch {

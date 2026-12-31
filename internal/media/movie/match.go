@@ -36,7 +36,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 		matches[index] = m.Recall.Apply(ctx, request, request.Units[index], batch.UnitMatchOfResolved(m.matchUnit(ctx, resolver, request, request.Units[index])).Lead(
 			works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request)))
 	})
-	return matches
+	return m.Recall.Settle(ctx, request, matches, resolver.Threshold())
 }
 
 func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch.MatchRequest, unit inspect.Unit) (int64, *model.ExternalID, []model.Identification) {
