@@ -14,7 +14,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Click a node's or paired instance's name to rename it; a name given to a pairing here wins over the one it reports. This instance's name is a field in Settings > General.
 - Nodes and paired instances have one on/off switch per row (off: no new work, running work finishes), and their settings have help tips.
 - rDownloader as a download client, one entry for Usenet and torrents; the setup assistant finds it.
-- Comicarr connects for comics and manga: import, sync and sending monitoring (pause, resume, wanted and skipped issues) back.
+- Comicarr connects for comics and manga: import (with its wanted and skipped issues), sync and sending monitoring (pause, resume, wanted and skipped issues) back.
 - Chaptarr connects like Readarr: import, sync and sending monitoring back, with ebooks and audiobooks kept apart.
 - New dashboard widgets to add from Customize: clock, month calendar, Solarr's own and each node's processor, memory and disk use, recent history, missing subtitles, cache and "on this day".
 - A file path on a review, maintenance or transcoding page links to the item the file belongs to.

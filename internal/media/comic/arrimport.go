@@ -3,6 +3,7 @@ package comic
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -63,10 +64,19 @@ func (m ManagerImport) link(ctx context.Context, run arrmap.Run, sourceID string
 
 // Import walks the manager's series.
 func (m ManagerImport) Import(ctx context.Context, run arrmap.Run) (library.ArrImportCounts, error) {
+	// One signed-in Comicarr for the run: Connect signs it in before the workers share it.
+	var comicarr *arrimport.ComicarrClient
+	if m.App == settings.ArrAppComicarr {
+		comicarr = run.Client.Comicarr()
+	}
 	return arrmap.Walk(ctx, run, arrmap.Source[arrimport.ComicSeries]{
 		Connect: func(ctx context.Context) error {
 			if m.Adding == nil {
 				return errors.New("no comic service")
+			}
+			if comicarr != nil {
+				_, err := comicarr.SystemStatus(ctx)
+				return err
 			}
 			return m.connect(ctx, run.Client)
 		},
@@ -83,16 +93,17 @@ func (m ManagerImport) Import(ctx context.Context, run arrmap.Run) (library.ArrI
 			workID, held, err := m.Monitors.Work(ctx, categoryID, MediaType, provider, id, series.Monitored)
 			if held && err == nil {
 				m.link(ctx, run, series.ID, workID)
+				err = m.carryIssues(ctx, comicarr, workID, series)
 			}
 			return arrmap.Found(held, err)
 		},
 		Sync: func(ctx context.Context, categoryID int64, series arrimport.ComicSeries) (library.ArrImportCounts, error) {
-			return arrmap.Tally(m.syncSeries(ctx, run, categoryID, series))
+			return arrmap.Tally(m.syncSeries(ctx, run, comicarr, categoryID, series))
 		},
 	})
 }
 
-func (m ManagerImport) syncSeries(ctx context.Context, run arrmap.Run, categoryID int64, series arrimport.ComicSeries) (bool, error) {
+func (m ManagerImport) syncSeries(ctx context.Context, run arrmap.Run, comicarr *arrimport.ComicarrClient, categoryID int64, series arrimport.ComicSeries) (bool, error) {
 	provider, id := identity(series)
 	if id == "" {
 		return false, errors.New("no ComicVine id")
@@ -111,7 +122,46 @@ func (m ManagerImport) syncSeries(ctx context.Context, run arrmap.Run, categoryI
 		return false, err
 	}
 	m.link(ctx, run, series.ID, workID)
-	return result.Created, nil
+	if result.Created {
+		return true, m.carryIssues(ctx, comicarr, workID, series)
+	}
+	return false, nil
+}
+
+// carryIssues gives a series the wanted and skipped issues Comicarr holds; other statuses say what happened, not what is wanted.
+func (m ManagerImport) carryIssues(ctx context.Context, comicarr *arrimport.ComicarrClient, workID int64, series arrimport.ComicSeries) error {
+	if comicarr == nil {
+		return nil
+	}
+	issues, err := comicarr.Issues(ctx, series.ID)
+	if err != nil {
+		return fmt.Errorf("issues: %w", err)
+	}
+	parts, err := m.Monitors.Desired.PartsByRef(ctx, workID)
+	if err != nil {
+		return err
+	}
+	kind := PartIssue
+	if series.Manga {
+		kind = PartChapter
+	}
+	changed := map[bool][]int64{}
+	for _, issue := range issues {
+		part, held := parts[kind+":"+issue.Number]
+		if !held || (issue.Status != arrimport.ComicIssueWanted && issue.Status != arrimport.ComicIssueSkipped) {
+			continue
+		}
+		// A paused series wants nothing, whatever its issues say.
+		if wanted := series.Monitored && issue.Status == arrimport.ComicIssueWanted; wanted != part.Monitored {
+			changed[wanted] = append(changed[wanted], part.ID)
+		}
+	}
+	for _, wanted := range []bool{true, false} {
+		if err := m.Monitors.Desired.SetPartsMonitored(ctx, workID, changed[wanted], wanted); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Preview reads the manager's series; Mylar3 has no root folders, so the folders its series live in stand for them.
