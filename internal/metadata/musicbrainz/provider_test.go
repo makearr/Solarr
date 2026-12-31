@@ -1071,3 +1071,27 @@ func TestProvider_ISRCASourceWithoutTheCodePassesTheQuestionOn(t *testing.T) {
 		t.Errorf("a code nowhere = %v, want ErrNotFound", err)
 	}
 }
+
+func TestProvider_ASearchThatFoundNothingIsAskedAgainTheSameDay(t *testing.T) {
+	direct := &fakeSearchSource{fakeSource: fakeSource{name: "direct"}, matches: []musicbrainz.ReleaseGroupMatch{}}
+	provider, fake, _ := newRefreshingProvider(t, 90*24*time.Hour, direct)
+
+	search := func() []musicbrainz.ReleaseGroupMatch {
+		t.Helper()
+		matches, err := provider.Search(t.Context(), musicbrainz.PriorityEnrich, "Invented Band", "Invented Record", 5)
+		if err != nil {
+			t.Fatalf("Search: %v", err)
+		}
+		return matches
+	}
+	search()
+	direct.matches = []musicbrainz.ReleaseGroupMatch{{ReleaseGroup: musicbrainz.ReleaseGroup{MBID: "rg1"}}}
+	fake.Advance(metacache.NotFoundFresh - time.Minute)
+	if got := search(); len(got) != 0 {
+		t.Fatalf("inside the short life got %d matches, want the kept empty answer", len(got))
+	}
+	fake.Advance(2 * time.Minute)
+	if got := search(); len(got) != 1 {
+		t.Errorf("past the short life got %d matches, want the source asked again", len(got))
+	}
+}

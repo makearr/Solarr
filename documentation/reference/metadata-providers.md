@@ -294,6 +294,11 @@ at a time, a failing provider is retried after five minutes), and a failed fetch
 answers are kept, the connection test is never answered from it, and what is held or missing is always computed live from the
 library. Entries count toward the Settings cache budget and age out with it.
 
+An answer that found nothing (only nulls, or empty lists with nothing beside them but paging, status and the echoed query)
+lives 12 hours, like a 404: after that the provider is asked before answering, and the kept answer is used only if it
+fails (`metacache.Lifetime`). A record with an empty field keeps the full time. The MusicBrainz cache follows the same
+rule; TheXEM's answers live 12 hours anyway.
+
 Paired instances (documentation/federation.md) extend this: before a provider is asked, a paired instance's cached
 answer is used, and instances behind one public address split each provider's pace between them.
 

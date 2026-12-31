@@ -585,11 +585,10 @@ func wantsFresh(ctx context.Context) bool {
 	return fresh
 }
 
-// stale reports whether entry is old enough to force a re-fetch. RefreshAfter
-// zero means never -- today's permanent-cache behaviour, so existing callers
-// that leave it unset are unaffected.
+// stale reports whether entry is old enough to force a re-fetch; a RefreshAfter of zero keeps all but empty answers.
 func (p Provider) stale(entry metacache.Entry) bool {
-	return p.refreshAfter > 0 && p.clock.Now().Sub(entry.FetchedAt) >= p.refreshAfter
+	lifetime := metacache.Lifetime(entry.Body, p.refreshAfter)
+	return lifetime > 0 && p.clock.Now().Sub(entry.FetchedAt) >= lifetime
 }
 
 func (p Provider) remember(ctx context.Context, r route, source string, rg ReleaseGroup, release Release) {

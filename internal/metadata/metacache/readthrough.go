@@ -114,7 +114,8 @@ func (r *ReadThrough) Do(ctx context.Context, request *http.Request) (*http.Resp
 	live, _ := ctx.Value(liveKey{}).(bool)
 	entry, err := r.cache.Get(ctx, kind, id)
 	kept := err == nil
-	if kept && !live {
+	// An expired "nothing" is asked again before answering: serving it once more would hide what the provider has now.
+	if kept && !live && !r.expiredNothing(entry) {
 		if r.clock.Since(entry.FetchedAt) > r.fresh {
 			r.refreshInBackground(ctx, request, kind, id)
 		}
@@ -129,7 +130,7 @@ func (r *ReadThrough) Do(ctx context.Context, request *http.Request) (*http.Resp
 	if !live {
 		borrowed, found, done := r.cache.Borrow(ctx, kind, id, r.fresh)
 		defer done()
-		if found {
+		if found && !r.expiredNothing(borrowed) {
 			return answerOf(borrowed.Body), nil
 		}
 	}
@@ -138,6 +139,10 @@ func (r *ReadThrough) Do(ctx context.Context, request *http.Request) (*http.Resp
 		return answerOf(entry.Body), nil //nolint:nilerr // the last good answer outlives a failing provider
 	}
 	return answered, err
+}
+
+func (r *ReadThrough) expiredNothing(entry Entry) bool {
+	return Nothing(entry.Body) && r.clock.Since(entry.FetchedAt) > Lifetime(entry.Body, r.fresh)
 }
 
 // fetch asks the provider and keeps its answer (a GET's 404 apart, shorter-lived); a cache write that fails never fails the read.

@@ -297,3 +297,31 @@ func TestReadThrough_ARefusalInsideA200IsPassedOnAndNotKept(t *testing.T) {
 		t.Errorf("%d calls, want 2: a refusal is asked again", provider.called())
 	}
 }
+
+func TestReadThrough_AnAnswerThatFoundNothingIsAskedAgainAfterItsShortTime(t *testing.T) {
+	through, provider, paced := newThrough(t)
+	const address = "https://api.example/3/search/tv?query=invented"
+	provider.set(`{"results":[],"total_results":0}`, http.StatusOK, nil)
+	read(t, through, http.MethodGet, address)
+	paced.Advance(metacache.NotFoundFresh - time.Minute)
+	if _, body := read(t, through, http.MethodGet, address); body != `{"results":[],"total_results":0}` || provider.called() != 1 {
+		t.Fatalf("got %q after %d calls, want the kept empty answer and one call", body, provider.called())
+	}
+	provider.set(`{"results":[{"id":4}],"total_results":1}`, http.StatusOK, nil)
+	paced.Advance(2 * time.Minute)
+	if _, body := read(t, through, http.MethodGet, address); body != `{"results":[{"id":4}],"total_results":1}` || provider.called() != 2 {
+		t.Fatalf("got %q after %d calls, want the provider asked before answering", body, provider.called())
+	}
+}
+
+func TestReadThrough_AnExpiredNothingIsStillTheAnswerWhenTheProviderFails(t *testing.T) {
+	through, provider, paced := newThrough(t)
+	const address = "https://api.example/3/search/tv?query=invented"
+	provider.set(`{"results":[]}`, http.StatusOK, nil)
+	read(t, through, http.MethodGet, address)
+	provider.set("", http.StatusInternalServerError, nil)
+	paced.Advance(metacache.NotFoundFresh + time.Minute)
+	if status, body := read(t, through, http.MethodGet, address); status != http.StatusOK || body != `{"results":[]}` || provider.called() != 2 {
+		t.Fatalf("got %d %q after %d calls, want the kept answer after a failed ask", status, body, provider.called())
+	}
+}

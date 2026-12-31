@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A search that found nothing at a metadata provider is asked again after 12 hours instead of being remembered for a week or longer.
 - "Send now" for monitoring back no longer breaks off on a large Chaptarr: only linked items are read, it runs in the background and the connection shows the result. A Chaptarr import shows how many authors it has read.
 - A file from a paired instance that the import refuses now ends as failed with the reason, instead of showing "importing" for ever.
 - The list of running conversions shows those made on another node too, with the node's name, engine and progress.

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/makearr/Solarr/internal/metadata/metacache"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
@@ -37,7 +38,7 @@ func through[C, T any](
 		borrowed, found, done := p.cache.Borrow(ctx, call.kind+r.tag, call.key, p.refreshAfter)
 		defer done()
 		var value T
-		if found && json.Unmarshal([]byte(borrowed.Body), &value) == nil {
+		if found && (!metacache.Nothing(borrowed.Body) || !p.stale(borrowed)) && json.Unmarshal([]byte(borrowed.Body), &value) == nil {
 			return value, nil
 		}
 	}
