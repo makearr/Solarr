@@ -114,6 +114,31 @@ func (a Artworks) NeedingEmbeddedArtwork(
 	return candidates, nil
 }
 
+// ArtworkFiles answers up to limit of a work's present files, in path order.
+func (a Artworks) ArtworkFiles(ctx context.Context, workID, limit int64) ([]EmbeddedArtworkCandidate, error) {
+	rows, err := librarydb.New(a.store.Read()).ListWorkArtworkFiles(ctx, librarydb.ListWorkArtworkFilesParams{WorkID: workID, RowLimit: limit})
+	if err != nil {
+		return nil, fmt.Errorf("library: files of work %d: %w", workID, err)
+	}
+	files := make([]EmbeddedArtworkCandidate, len(rows))
+	for i, row := range rows {
+		files[i] = EmbeddedArtworkCandidate{WorkID: row.WorkID, RootFolderID: row.RootFolderID, RelPath: row.RelPath}
+	}
+	return files, nil
+}
+
+// FolderHoldsOtherWork says whether another work has a file below the folder.
+func (a Artworks) FolderHoldsOtherWork(ctx context.Context, rootFolderID int64, folder string, workID int64) (bool, error) {
+	// '0' follows '/', so the two bounds hold exactly the paths below the folder.
+	shared, err := librarydb.New(a.store.Read()).FolderHoldsOtherWork(ctx, librarydb.FolderHoldsOtherWorkParams{
+		RootFolderID: rootFolderID, FromPath: folder + "/", ToPath: folder + "0", WorkID: workID,
+	})
+	if err != nil {
+		return false, fmt.Errorf("library: folder %q shared: %w", folder, err)
+	}
+	return shared != 0, nil
+}
+
 // EmbeddedArtworkFile answers the file a work's picture is taken from inside, the one NeedingEmbeddedArtwork names; false without a file.
 func (a Artworks) EmbeddedArtworkFile(ctx context.Context, workID int64) (EmbeddedArtworkCandidate, bool, error) {
 	row, err := librarydb.New(a.store.Read()).GetWorkEmbeddedArtworkFile(ctx, workID)

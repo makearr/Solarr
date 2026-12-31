@@ -2654,6 +2654,7 @@ func (e MetadataProviderInfoStatus) Valid() bool {
 const (
 	MetadataSettingsCoverSourcesCoverartarchive MetadataSettingsCoverSources = "coverartarchive"
 	MetadataSettingsCoverSourcesEmbedded        MetadataSettingsCoverSources = "embedded"
+	MetadataSettingsCoverSourcesFolder          MetadataSettingsCoverSources = "folder"
 	MetadataSettingsCoverSourcesTheaudiodb      MetadataSettingsCoverSources = "theaudiodb"
 )
 
@@ -2663,6 +2664,8 @@ func (e MetadataSettingsCoverSources) Valid() bool {
 	case MetadataSettingsCoverSourcesCoverartarchive:
 		return true
 	case MetadataSettingsCoverSourcesEmbedded:
+		return true
+	case MetadataSettingsCoverSourcesFolder:
 		return true
 	case MetadataSettingsCoverSourcesTheaudiodb:
 		return true

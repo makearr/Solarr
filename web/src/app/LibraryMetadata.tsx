@@ -167,6 +167,7 @@ export function LibraryMetadata() {
 }
 
 const COVER_SOURCES = [
+  { id: "folder", label: t("libraryMetadata.folderPicture"), note: t("libraryMetadata.theCoverFileInTheAlbum") },
   { id: "coverartarchive", label: t("libraryMetadata.coverArtArchive"), note: "MusicBrainz's cover archive, fetched by release and then by release group." },
   { id: "embedded", label: t("libraryMetadata.embeddedArt"), note: t("libraryMetadata.thePictureAlreadyInsideYour") },
   { id: "theaudiodb", label: t("libraryMetadata.theaudiodb"), note: t("libraryMetadata.albumCoversFromTheaudiodbCom") },

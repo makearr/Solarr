@@ -105,16 +105,17 @@ const maxPeopleBackfillPerRun = 10000
 
 // The cover sources, in the artwork job's terms.
 const (
+	CoverSourceFolder     = "folder"
 	CoverSourceArchive    = "coverartarchive"
 	CoverSourceEmbedded   = "embedded"
 	CoverSourceTheAudioDB = "theaudiodb"
 )
 
-// DefaultCoverSources is the archive, then the files, then TheAudioDB for what neither has.
-var DefaultCoverSources = []string{CoverSourceArchive, CoverSourceEmbedded, CoverSourceTheAudioDB}
+// DefaultCoverSources is the album folder's own picture, the archive, the files, then TheAudioDB.
+var DefaultCoverSources = []string{CoverSourceFolder, CoverSourceArchive, CoverSourceEmbedded, CoverSourceTheAudioDB}
 
 func validCoverSource(name string) bool {
-	return name == CoverSourceArchive || name == CoverSourceEmbedded || name == CoverSourceTheAudioDB
+	return name == CoverSourceFolder || name == CoverSourceArchive || name == CoverSourceEmbedded || name == CoverSourceTheAudioDB
 }
 
 // The TV providers, matching internal/media/tv's own names.
@@ -263,7 +264,7 @@ func validateMetadataSettings(ms MetadataSettings) config.Problems {
 		if !validCoverSource(name) || coverSeen[name] {
 			problems = append(problems, config.Problem{
 				Path: KeyMetadataCoverSources, Value: name,
-				Expectation: "coverartarchive, embedded or theaudiodb, each at most once",
+				Expectation: "folder, coverartarchive, embedded or theaudiodb, each at most once",
 			})
 		}
 		coverSeen[name] = true

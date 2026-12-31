@@ -599,6 +599,34 @@ func (q *Queries) FindWorkByTitleAndLead(ctx context.Context, arg FindWorkByTitl
 	return id, err
 }
 
+const folderHoldsOtherWork = `-- name: FolderHoldsOtherWork :one
+SELECT CAST(EXISTS (
+    SELECT 1 FROM library_path lp JOIN work_file f ON f.media_object_id = lp.media_object_id
+    WHERE lp.root_folder_id = ?1 AND lp.rel_path >= ?2 AND lp.rel_path < ?3
+      AND lp.missing_since IS NULL AND f.work_id <> ?4
+  ) AS INTEGER) AS shared
+`
+
+type FolderHoldsOtherWorkParams struct {
+	RootFolderID int64
+	FromPath     string
+	ToPath       string
+	WorkID       int64
+}
+
+// Whether the folder also holds another work's files, and so is not one work's own; from_path and to_path bound it.
+func (q *Queries) FolderHoldsOtherWork(ctx context.Context, arg FolderHoldsOtherWorkParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, folderHoldsOtherWork,
+		arg.RootFolderID,
+		arg.FromPath,
+		arg.ToPath,
+		arg.WorkID,
+	)
+	var shared int64
+	err := row.Scan(&shared)
+	return shared, err
+}
+
 const getArtwork = `-- name: GetArtwork :one
 SELECT cache_key FROM artwork WHERE subject_type = ? AND subject_id = ? AND kind = ?
 `
@@ -2670,6 +2698,52 @@ func (q *Queries) ListUnrelatedWorkPairs(ctx context.Context, mediaType string) 
 	for rows.Next() {
 		var i ListUnrelatedWorkPairsRow
 		if err := rows.Scan(&i.FromID, &i.ToID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkArtworkFiles = `-- name: ListWorkArtworkFiles :many
+SELECT f.work_id AS work_id, lp.root_folder_id AS root_folder_id, lp.rel_path AS rel_path
+FROM work_file f
+JOIN library_path lp ON lp.id = (
+    SELECT MIN(lp2.id) FROM library_path lp2 WHERE lp2.media_object_id = f.media_object_id AND lp2.missing_since IS NULL
+  )
+WHERE f.work_id = ?1
+ORDER BY lp.rel_path
+LIMIT ?2
+`
+
+type ListWorkArtworkFilesParams struct {
+	WorkID   int64
+	RowLimit int64
+}
+
+type ListWorkArtworkFilesRow struct {
+	WorkID       int64
+	RootFolderID int64
+	RelPath      string
+}
+
+// A work's files that are still where they were, one path each, to look for a picture inside or beside them.
+func (q *Queries) ListWorkArtworkFiles(ctx context.Context, arg ListWorkArtworkFilesParams) ([]ListWorkArtworkFilesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkArtworkFiles, arg.WorkID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkArtworkFilesRow{}
+	for rows.Next() {
+		var i ListWorkArtworkFilesRow
+		if err := rows.Scan(&i.WorkID, &i.RootFolderID, &i.RelPath); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -224,6 +224,25 @@ JOIN library_path lp ON lp.id = (
 WHERE f.work_id = sqlc.arg(work_id)
   AND f.media_object_id = (SELECT MIN(f2.media_object_id) FROM work_file f2 WHERE f2.work_id = f.work_id);
 
+-- A work's files that are still where they were, one path each, to look for a picture inside or beside them.
+-- name: ListWorkArtworkFiles :many
+SELECT f.work_id AS work_id, lp.root_folder_id AS root_folder_id, lp.rel_path AS rel_path
+FROM work_file f
+JOIN library_path lp ON lp.id = (
+    SELECT MIN(lp2.id) FROM library_path lp2 WHERE lp2.media_object_id = f.media_object_id AND lp2.missing_since IS NULL
+  )
+WHERE f.work_id = sqlc.arg(work_id)
+ORDER BY lp.rel_path
+LIMIT sqlc.arg(row_limit);
+
+-- Whether the folder also holds another work's files, and so is not one work's own; from_path and to_path bound it.
+-- name: FolderHoldsOtherWork :one
+SELECT CAST(EXISTS (
+    SELECT 1 FROM library_path lp JOIN work_file f ON f.media_object_id = lp.media_object_id
+    WHERE lp.root_folder_id = sqlc.arg(root_folder_id) AND lp.rel_path >= sqlc.arg(from_path) AND lp.rel_path < sqlc.arg(to_path)
+      AND lp.missing_since IS NULL AND f.work_id <> sqlc.arg(work_id)
+  ) AS INTEGER) AS shared;
+
 -- name: RecordArtworkMiss :exec
 INSERT INTO artwork_miss (subject_type, subject_id, source, missed_at) VALUES ('work', ?, ?, ?)
 ON CONFLICT (subject_type, subject_id, source) DO UPDATE SET missed_at = excluded.missed_at;

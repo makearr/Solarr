@@ -21980,7 +21980,7 @@ components:
             on a PATCH leaves it alone.
           items:
             type: string
-            enum: [coverartarchive, embedded, theaudiodb]
+            enum: [folder, coverartarchive, embedded, theaudiodb]
         tv_sources:
           type: array
           description: >-

@@ -605,6 +605,8 @@ type Querier interface {
 	FinishMoveJob(ctx context.Context, arg FinishMoveJobParams) error
 	// Only a completed sweep moves the watermark and clears the cursor.
 	FinishScan(ctx context.Context, arg FinishScanParams) error
+	// Whether the folder also holds another work's files, and so is not one work's own; from_path and to_path bound it.
+	FolderHoldsOtherWork(ctx context.Context, arg FolderHoldsOtherWorkParams) (int64, error)
 	ForgetCategoryInImportUnits(ctx context.Context, categoryID sql.NullInt64) error
 	// A part that left is fetched again when it comes back, so what was fetched before is forgotten.
 	ForgetColdFetches(ctx context.Context, desiredItemID int64) error
@@ -1498,6 +1500,8 @@ type Querier interface {
 	ListWebhooksOfTag(ctx context.Context, tagID int64) ([]int64, error)
 	// The files of a work with no parts (a movie): the primary files of its whole-work items, a version each.
 	ListWholeFilesForWork(ctx context.Context, workID int64) ([]ListWholeFilesForWorkRow, error)
+	// A work's files that are still where they were, one path each, to look for a picture inside or beside them.
+	ListWorkArtworkFiles(ctx context.Context, arg ListWorkArtworkFilesParams) ([]ListWorkArtworkFilesRow, error)
 	ListWorkClassifications(ctx context.Context, workID int64) ([]WorkClassification, error)
 	ListWorkDates(ctx context.Context, workID int64) ([]WorkDate, error)
 	// One row per removal (the ids of one removed work share title and moment), read in pages.

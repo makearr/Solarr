@@ -3621,6 +3621,8 @@ const catalogue = {
   "libraryLevelList.thisViewCouldNotBe": "This view could not be read.",
   "libraryMetadata.coverArtArchive": "Cover Art Archive",
   "libraryMetadata.embeddedArt": "Embedded art",
+  "libraryMetadata.folderPicture": "Picture in the album folder",
+  "libraryMetadata.theCoverFileInTheAlbum": "The cover.jpg, folder.jpg or front.jpg beside the tracks, when it is at least 300 pixels on its short edge.",
   "libraryMetadata.theaudiodb": "TheAudioDB",
   "libraryMetadata.stopUsing": "Stop using",
   "libraryMetadata.useLast": "Use last",

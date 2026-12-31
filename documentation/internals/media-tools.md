@@ -113,9 +113,11 @@ requests **positionally**, never by the filename a tool echoes back.
 ## Running outside Docker
 
 `ffprobe`, `fpcalc`, `ffmpeg` and `solarr-tag` (with Python 3 and mutagen) must be on `PATH`.
-`ffmpeg` copies a file's embedded cover art out unchanged (`EmbeddedPicture`), the fallback
-album picture when the Cover Art Archive has none (2026-09-17); `metadata.cover_sources`
-orders or drops either. Startup logs
+`ffmpeg` copies a file's embedded cover art out unchanged (`EmbeddedPicture`). Album covers come
+from the sources `metadata.cover_sources` orders: the cover file in the album folder (`folder`: `cover`,
+`folder` or `front`, jpg or png, at least 300 px on the short edge, not in a folder shared with another
+album), the Cover Art Archive, the first audio file of the album that carries a picture, TheAudioDB.
+Startup logs
 one warning naming every missing tool rather than each file failing obscurely at scan time,
 and a missing tool degrades: the import proceeds, and tag write-back is recorded as deferred
 rather than dropped.

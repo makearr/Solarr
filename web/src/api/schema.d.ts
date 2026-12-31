@@ -16983,7 +16983,7 @@ export interface components {
             /** @description Which metadata sources are tried, in order. A source left out is not consulted at all, except musicbrainz, which always answers as a last resort. Omitted on a PATCH leaves the stored order alone. */
             source_order?: components["schemas"]["MetadataSource"][];
             /** @description Where album covers come from, in order; each fills only covers the earlier ones left missing. A source left out is not used. Omitted on a PATCH leaves it alone. */
-            cover_sources?: ("coverartarchive" | "embedded" | "theaudiodb")[];
+            cover_sources?: ("folder" | "coverartarchive" | "embedded" | "theaudiodb")[];
             /** @description Which TV provider supplies a series' text, genres, rating and artwork first, in order; one left out is not used. Numbering stays with TheTVDB's. Omitted on a PATCH leaves it alone. */
             tv_sources?: ("skyhook" | "tvmaze" | "tmdb" | "tvdb" | "anilist")[];
             /** @description Which movie provider supplies a film's text, ratings and artwork first, in order; the next fills what is missing and one left out is not used. Omitted on a PATCH leaves it alone. */

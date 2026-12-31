@@ -1,22 +1,27 @@
 package music
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"log/slog"
 	"net/http"
 	"path"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/artwork"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/filekind"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -108,8 +113,7 @@ type ArtworkJobConfig struct {
 	ImagesDir string
 	Clock     clock.Clock
 	Logger    *slog.Logger
-	// CoverSources is the configured order, read per run: settings.CoverSourceArchive and
-	// settings.CoverSourceEmbedded, a source left out not used. Nil is the archive, then the files.
+	// CoverSources is the configured order, read per run; a source left out is not used.
 	CoverSources func() []string
 	// TheAudioDBCover is optional: a release group's cover URL from TheAudioDB, or
 	// musicbrainz.ErrNoCoverArt when it has none.
@@ -163,8 +167,18 @@ func (j *ArtworkJob) Run(ctx context.Context, job jobs.Job) error {
 				j.coverArt.FetchReleaseGroup); err != nil {
 				return err
 			}
+		case settings.CoverSourceFolder:
+			if j.roots == nil {
+				continue
+			}
+			if err := j.sweepFiles(ctx, job.Progress, library.ArtworkAsk{Source: "folder", MissedSince: missedSince}, j.folderOne); err != nil {
+				return err
+			}
 		case settings.CoverSourceEmbedded:
-			if err := j.sweepEmbedded(ctx, job.Progress, library.ArtworkAsk{Source: "embedded", MissedSince: missedSince}); err != nil {
+			if j.pictures == nil || j.roots == nil {
+				continue
+			}
+			if err := j.sweepFiles(ctx, job.Progress, library.ArtworkAsk{Source: "embedded", MissedSince: missedSince}, j.embeddedOne); err != nil {
 				return err
 			}
 		case settings.CoverSourceTheAudioDB:
@@ -245,12 +259,12 @@ func (j *ArtworkJob) sweepPeopleImages(ctx context.Context, progress *jobs.Progr
 	return nil
 }
 
-// sweepEmbedded reads cover art out of one known file per work still without
-// a cover, walked by work id for the same reason sweep is.
-func (j *ArtworkJob) sweepEmbedded(ctx context.Context, progress *jobs.Progress, ask library.ArtworkAsk) error {
-	if j.pictures == nil || j.roots == nil {
-		return nil
-	}
+// fileCover takes one work's cover from its files or their folder.
+type fileCover func(ctx context.Context, candidate library.EmbeddedArtworkCandidate) error
+
+// sweepFiles takes a cover from the library itself for each work still without one, walked by work id for the same
+// reason sweep is. One work at a time: parallel content reads on a share are not measured to be safe.
+func (j *ArtworkJob) sweepFiles(ctx context.Context, progress *jobs.Progress, ask library.ArtworkAsk, take fileCover) error {
 	total, failed, skipped := 0, 0, 0
 	var afterWorkID int64
 	for {
@@ -266,21 +280,17 @@ func (j *ArtworkJob) sweepEmbedded(ctx context.Context, progress *jobs.Progress,
 			break
 		}
 
-		// Each read is a file opened on a share: they overlap the way a provider batch does.
-		outcomes := parallel.Do(ctx, len(batch), artworkWorkers, func(ctx context.Context, index int) error {
-			return j.embeddedOne(ctx, batch[index])
-		})
 		var missed []int64
-		for index, candidate := range batch {
+		for _, candidate := range batch {
 			total++
 			afterWorkID = candidate.WorkID
-			switch err := outcomes[index]; {
+			switch err := take(ctx, candidate); {
 			case artworkMiss(err):
 				skipped++
 				missed = append(missed, candidate.WorkID)
 			case err != nil:
 				failed++
-				j.logger.WarnContext(ctx, "embedded cover art failed",
+				j.logger.WarnContext(ctx, "cover art from the library failed", slog.String("kind", ask.Source),
 					slog.Int64("work_id", candidate.WorkID), slog.Any("error", err))
 			}
 		}
@@ -297,16 +307,118 @@ func (j *ArtworkJob) sweepEmbedded(ctx context.Context, progress *jobs.Progress,
 	return nil
 }
 
+// embeddedFilesPerWork bounds the files opened for one album without any picture.
+const embeddedFilesPerWork = 30
+
+// embeddedOne takes the first picture any of the album's audio files carries.
 func (j *ArtworkJob) embeddedOne(ctx context.Context, candidate library.EmbeddedArtworkCandidate) error {
 	root, found := j.roots.RootFolder(candidate.RootFolderID)
 	if !found {
 		return fmt.Errorf("root folder %d: %w", candidate.RootFolderID, errRootNotConfigured)
 	}
-	source, err := j.pictures.EmbeddedPicture(ctx, path.Join(root.Path, candidate.RelPath))
+	files, err := j.artworks.ArtworkFiles(ctx, candidate.WorkID, embeddedFilesPerWork)
 	if err != nil {
 		return err
 	}
-	return j.storeCover(ctx, candidate.WorkID, "", source)
+	none := mediatool.ErrNoEmbeddedPicture
+	for _, file := range files {
+		// A file in another root is read in that root's own turn, never by a guessed path.
+		if file.RootFolderID != root.ID || filekind.Of(file.RelPath) != filekind.Audio {
+			continue
+		}
+		source, err := j.pictures.EmbeddedPicture(ctx, path.Join(root.Path, file.RelPath))
+		if errors.Is(err, mediatool.ErrNoEmbeddedPicture) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		return j.storeCover(ctx, candidate.WorkID, "", source)
+	}
+	return none
+}
+
+// minFolderCoverEdge keeps a thumbnail in the folder from blocking a better picture from the next source.
+const minFolderCoverEdge = 300
+
+// errNoFolderCover is an album folder with no picture to use, or one shared with another album.
+var errNoFolderCover = errors.New("no cover file in the album folder")
+
+// folderOne takes the cover file beside the album's tracks, or in the folder above its disc folders.
+func (j *ArtworkJob) folderOne(ctx context.Context, candidate library.EmbeddedArtworkCandidate) error {
+	root, found := j.roots.RootFolder(candidate.RootFolderID)
+	if !found {
+		return fmt.Errorf("root folder %d: %w", candidate.RootFolderID, errRootNotConfigured)
+	}
+	tracks := path.Dir(candidate.RelPath)
+	folders := []string{tracks}
+	if _, disc := inspect.DiscNumber(path.Base(tracks)); disc {
+		folders = []string{path.Dir(tracks), tracks}
+	}
+	album := folders[0]
+	if album == "." {
+		return errNoFolderCover
+	}
+	// A folder holding several albums' tracks has a picture of none of them, an artist's photo at best.
+	shared, err := j.artworks.FolderHoldsOtherWork(ctx, root.ID, album, candidate.WorkID)
+	if err != nil {
+		return err
+	}
+	if shared {
+		return errNoFolderCover
+	}
+	for _, folder := range folders {
+		source, err := j.folderPicture(path.Join(root.Path, folder))
+		if errors.Is(err, errNoFolderCover) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		return j.storeCover(ctx, candidate.WorkID, "", source)
+	}
+	return errNoFolderCover
+}
+
+// folderPicture reads the first of the folder's cover files that is large enough.
+func (j *ArtworkJob) folderPicture(folder string) ([]byte, error) {
+	entries, err := j.fs.ReadDir(folder)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", folder, err)
+	}
+	named := make(map[string]string, len(entries))
+	for _, entry := range entries {
+		if !entry.IsDir {
+			named[strings.ToLower(entry.Name)] = entry.Name
+		}
+	}
+	for _, wanted := range coverFileNames {
+		name, found := named[wanted]
+		if !found {
+			continue
+		}
+		source, err := j.readPicture(path.Join(folder, name))
+		if err != nil {
+			return nil, err
+		}
+		if config, _, err := image.DecodeConfig(bytes.NewReader(source)); err == nil && min(config.Width, config.Height) >= minFolderCoverEdge {
+			return source, nil
+		}
+	}
+	return nil, errNoFolderCover
+}
+
+func (j *ArtworkJob) readPicture(name string) ([]byte, error) {
+	file, err := j.fs.Open(name)
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", name, err)
+	}
+	defer func() { _ = file.Close() }()
+	source, err := httpx.ReadLimited(file, maxImageBytes)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", name, err)
+	}
+	return source, nil
 }
 
 type artworkPage func(ctx context.Context, ask library.ArtworkAsk, afterWorkID, pageSize int64) ([]library.ArtworkCandidate, error)
@@ -417,7 +529,7 @@ func artworkMiss(err error) bool {
 	var tooLarge *httpx.TooLargeError
 	switch {
 	case errors.Is(err, musicbrainz.ErrNoCoverArt), errors.Is(err, mediatool.ErrNoEmbeddedPicture),
-		errors.Is(err, errNotAnImage), errors.Is(err, errRootNotConfigured), errors.As(err, &tooLarge):
+		errors.Is(err, errNotAnImage), errors.Is(err, errRootNotConfigured), errors.Is(err, errNoFolderCover), errors.As(err, &tooLarge):
 		return true
 	case errors.As(err, &refused):
 		return refused.Status >= 400 && refused.Status < 500 &&

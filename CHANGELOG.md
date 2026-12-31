@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Album covers are also taken from the cover.jpg or folder.jpg in the album folder (first in the order on new installs; add it under a music library's cover sources otherwise), and from any track's embedded picture, not only the first.
 - Albums left without an artist after a metadata refresh, and followed albums that never got their type and genres, are now filled in by the next runs.
 - A folder recognised from its audio that fits two editions of an album about equally now takes the edition AcoustID knows most of its files from.
 
