@@ -11,6 +11,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/migrations"
@@ -40,7 +41,7 @@ func TestDuplicateResolver_AFailedLinkPutsEveryOriginalBack(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(directory, "backups"), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	opened, err := store.Open(t.Context(), fake, store.Config{Name: "library", Path: filepath.Join(directory, "library.db")})
+	opened, err := storetest.Open(t, fake, store.Config{Name: "library", Path: filepath.Join(directory, "library.db")})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/identify/parseadult"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/stashbox"
@@ -134,7 +135,7 @@ func newFilmServiceOn(t *testing.T, server Server) (Service, *store.Store) {
 	t.Helper()
 	directory := t.TempDir()
 	fake := clock.NewFakeAtEpoch()
-	opened, err := store.Open(t.Context(), fake, store.Config{Name: "library", Path: filepath.Join(directory, "library.db")})
+	opened, err := storetest.Open(t, fake, store.Config{Name: "library", Path: filepath.Join(directory, "library.db")})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

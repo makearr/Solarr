@@ -62,7 +62,7 @@ var allowedInternalImports = map[string][]string{
 		"internal/identify/model", "internal/jobs", "internal/media", "internal/platform/clock",
 		"internal/platform/paginate", "internal/service/importlist",
 	},
-	"cmd/solarr/adapters/adaptertest": {
+	"cmd/solarr/adapters/adaptertest": {"internal/db/store/storetest",
 		"internal/db/settings", "internal/db/store", "internal/platform/clock", "migrations",
 	},
 	"cmd/solarr/adapters/arrlink": {
@@ -470,7 +470,8 @@ var allowedInternalImports = map[string][]string{
 	"internal/db/store/gen/jobsdb":          {},
 	"internal/db/store/gen/statisticsdb":    {},
 	"internal/platform/filekind":            {},
-	"internal/db/statistics/statisticstest": {"internal/db/store", "internal/platform/clock", "internal/platform/fsx", "migrations"},
+	"internal/db/store/storetest":           {"internal/db/store", "internal/platform/clock", "internal/platform/fsx", "migrations"},
+	"internal/db/statistics/statisticstest": {"internal/db/store/storetest", "internal/db/store", "internal/platform/clock", "internal/platform/fsx", "migrations"},
 	"internal/db/statistics":                {"internal/db/library", "internal/db/store", "internal/db/store/gen/statisticsdb"},
 	"internal/db/store/gen/librarydb":       {},
 	"internal/db/store/gen/metadatadb":      {},

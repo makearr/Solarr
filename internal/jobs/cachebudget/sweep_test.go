@@ -11,6 +11,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/jobs/cachebudget"
 	"github.com/makearr/Solarr/internal/metadata/metacache"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -39,7 +40,7 @@ func newFixture(t *testing.T) fixture {
 		t.Fatalf("create backup directory: %v", err)
 	}
 
-	metadataStore, err := store.Open(t.Context(), fake, store.Config{
+	metadataStore, err := storetest.Open(t, fake, store.Config{
 		Name: "metadata", Path: filepath.Join(directory, "metadata.db"), Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
@@ -55,7 +56,7 @@ func newFixture(t *testing.T) fixture {
 	}
 	metadataCache := metacache.New(metadataStore)
 
-	settingsStore, err := store.Open(t.Context(), fake, store.Config{
+	settingsStore, err := storetest.Open(t, fake, store.Config{
 		Name: "settings", Path: filepath.Join(directory, "settings.db"), Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {

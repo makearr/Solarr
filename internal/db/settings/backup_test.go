@@ -11,6 +11,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/migrations"
 )
@@ -26,7 +27,7 @@ func newCacheWithBackupDir(t *testing.T) (*settings.Cache, *store.Store, string,
 	}
 
 	fake := clock.NewFakeAtEpoch()
-	opened, err := store.Open(t.Context(), fake, store.Config{
+	opened, err := storetest.Open(t, fake, store.Config{
 		Name: "settings", Path: filepath.Join(directory, "settings.db"),
 	})
 	if err != nil {

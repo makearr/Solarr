@@ -244,6 +244,10 @@ func Open(ctx context.Context, c clock.Clock, config Config) (*Store, error) {
 		_ = store.closeHandles()
 		return nil, err
 	}
+	if err := restrictSidecars(ctx, store); err != nil {
+		_ = store.closeHandles()
+		return nil, err
+	}
 
 	go store.writeLoop()
 	go store.checkpointLoop()
@@ -350,12 +354,31 @@ func createRestricted(config Config) error {
 		return fmt.Errorf("store %s: check %s: %w", config.Name, config.Path, err)
 	}
 
-	file, err := config.FS.CreateSecret(config.Path)
+	return createSecretFile(config, config.Path)
+}
+
+// restrictSidecars narrows the log and its index: the ncruces driver creates them world-readable.
+func restrictSidecars(ctx context.Context, store *Store) error {
+	// A read makes both exist, so neither appears after this with the wider mode.
+	var version int
+	if err := store.write.QueryRowContext(ctx, "PRAGMA schema_version").Scan(&version); err != nil {
+		return fmt.Errorf("store %s: read: %w", store.config.Name, err)
+	}
+	for _, path := range []string{store.config.Path + "-wal", store.config.Path + "-shm"} {
+		if err := store.fs.Chmod(path, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("store %s: restrict %s: %w", store.config.Name, path, err)
+		}
+	}
+	return nil
+}
+
+func createSecretFile(config Config, path string) error {
+	file, err := config.FS.CreateSecret(path)
 	if err != nil {
-		return fmt.Errorf("store %s: create %s: %w", config.Name, config.Path, err)
+		return fmt.Errorf("store %s: create %s: %w", config.Name, path, err)
 	}
 	if err := file.Close(); err != nil {
-		return fmt.Errorf("store %s: close %s: %w", config.Name, config.Path, err)
+		return fmt.Errorf("store %s: close %s: %w", config.Name, path, err)
 	}
 	return nil
 }

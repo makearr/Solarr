@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/migrations"
@@ -20,7 +21,7 @@ func Open(t testing.TB) *store.Store {
 	if err := fsx.NewOS().MkdirAll(backups, 0o755); err != nil {
 		t.Fatalf("statistics backups: %v", err)
 	}
-	opened, err := store.Open(t.Context(), clock.NewFakeAtEpoch(), store.Config{
+	opened, err := storetest.Open(t, clock.NewFakeAtEpoch(), store.Config{
 		Name: "statistics", Path: filepath.Join(directory, "statistics.db"), Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {

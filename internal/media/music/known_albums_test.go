@@ -9,6 +9,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/metadata/metacache"
@@ -42,7 +43,7 @@ func (w wikidataArtists) MusicBrainzArtists(_ context.Context, qids []string) (m
 func openKnownAlbumsLibrary(t *testing.T) *store.Store {
 	t.Helper()
 	directory := t.TempDir()
-	opened, err := store.Open(t.Context(), clock.NewFakeAtEpoch(), store.Config{
+	opened, err := storetest.Open(t, clock.NewFakeAtEpoch(), store.Config{
 		Name: "library", Path: filepath.Join(directory, "library.db"), Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
@@ -62,7 +63,7 @@ func openKnownAlbumsLibrary(t *testing.T) *store.Store {
 func newMetadataCache(t *testing.T) metacache.Cache {
 	t.Helper()
 	directory := t.TempDir()
-	opened, err := store.Open(t.Context(), clock.NewFakeAtEpoch(), store.Config{
+	opened, err := storetest.Open(t, clock.NewFakeAtEpoch(), store.Config{
 		Name: "metadata", Path: filepath.Join(directory, "metadata.db"), Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {

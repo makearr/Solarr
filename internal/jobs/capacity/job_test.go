@@ -10,6 +10,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/jobs/capacity"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -25,7 +26,7 @@ func newCache(t *testing.T) *settings.Cache {
 		t.Fatalf("create backup directory: %v", err)
 	}
 
-	opened, err := store.Open(t.Context(), clock.NewFakeAtEpoch(), store.Config{
+	opened, err := storetest.Open(t, clock.NewFakeAtEpoch(), store.Config{
 		Name: "settings", Path: filepath.Join(directory, "settings.db"),
 		Logger: slog.New(slog.DiscardHandler),
 	})

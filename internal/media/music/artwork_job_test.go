@@ -21,6 +21,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
@@ -174,7 +175,7 @@ func newArtworkJobAt(
 		t.Fatalf("create backup directory: %v", err)
 	}
 
-	libraryStore, err := store.Open(t.Context(), fake, store.Config{
+	libraryStore, err := storetest.Open(t, fake, store.Config{
 		Name: "library", Path: filepath.Join(directory, "library.db"),
 		Logger: slog.New(slog.DiscardHandler),
 	})
@@ -203,7 +204,7 @@ func newArtworkJobAt(
 		Provider: "test-image-server", UserAgent: "test",
 	})
 
-	jobStore, err := store.Open(t.Context(), fake, store.Config{Name: "jobs", Path: filepath.Join(directory, "jobs.db"), Logger: slog.New(slog.DiscardHandler)})
+	jobStore, err := storetest.Open(t, fake, store.Config{Name: "jobs", Path: filepath.Join(directory, "jobs.db"), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatalf("Open jobs: %v", err)
 	}

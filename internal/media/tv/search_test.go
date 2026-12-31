@@ -17,6 +17,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/db/statistics/statisticstest"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/media/tv"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/skyhook"
@@ -41,7 +42,7 @@ func settingsCache(t *testing.T) *settings.Cache {
 	if err := os.MkdirAll(filepath.Join(dir, "backups"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	opened, err := store.Open(t.Context(), clock.NewFakeAtEpoch(), store.Config{Name: "settings", Path: filepath.Join(dir, "settings.db"), Logger: slog.New(slog.DiscardHandler)})
+	opened, err := storetest.Open(t, clock.NewFakeAtEpoch(), store.Config{Name: "settings", Path: filepath.Join(dir, "settings.db"), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}

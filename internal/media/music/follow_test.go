@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/importing/arrimport"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/music"
@@ -72,7 +73,7 @@ func newFollowing(t *testing.T, source musicbrainz.Source, categories music.Cate
 	}
 	fake := clock.NewFakeAtEpoch()
 
-	libraryStore, err := store.Open(t.Context(), fake, store.Config{
+	libraryStore, err := storetest.Open(t, fake, store.Config{
 		Name: "library", Path: filepath.Join(directory, "library.db"),
 		Logger: slog.New(slog.DiscardHandler),
 	})
@@ -88,7 +89,7 @@ func newFollowing(t *testing.T, source musicbrainz.Source, categories music.Cate
 		t.Fatalf("Migrate library: %v", err)
 	}
 
-	metadataStore, err := store.Open(t.Context(), fake, store.Config{
+	metadataStore, err := storetest.Open(t, fake, store.Config{
 		Name: "metadata", Path: filepath.Join(directory, "metadata.db"),
 		Logger: slog.New(slog.DiscardHandler),
 	})

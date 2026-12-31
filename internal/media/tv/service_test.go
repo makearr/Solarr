@@ -16,6 +16,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/tv"
 	"github.com/makearr/Solarr/internal/mediaserver"
@@ -39,7 +40,7 @@ func newLibrary(t *testing.T) *store.Store {
 		t.Fatal(err)
 	}
 	// The library's own clock decides which episodes are out, so it reads the hour the tests add at.
-	opened, err := store.Open(t.Context(), clock.NewFake(addNow), store.Config{
+	opened, err := storetest.Open(t, clock.NewFake(addNow), store.Config{
 		Name: "library", Path: filepath.Join(directory, "library.db"), Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {

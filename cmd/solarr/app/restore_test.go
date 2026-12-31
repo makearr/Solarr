@@ -15,6 +15,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/config"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -32,7 +33,7 @@ func writeConfig(t *testing.T, g goldenServer) {
 // everyRow is the whole content of a database file, table by table.
 func everyRow(t *testing.T, path string) map[string]string {
 	t.Helper()
-	opened, err := store.Open(t.Context(), clock.NewSystem(), store.Config{Name: "copy", Path: path, Logger: slog.New(slog.DiscardHandler)})
+	opened, err := storetest.Open(t, clock.NewSystem(), store.Config{Name: "copy", Path: path, Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}

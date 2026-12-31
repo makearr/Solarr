@@ -19,6 +19,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/importjob"
@@ -181,7 +182,7 @@ func newFixture(t *testing.T, files ...string) *fixture {
 		writeFile(t, memory, filepath.Join(root, relPath), 200*1024)
 	}
 
-	opened, err := store.Open(t.Context(), fake, store.Config{
+	opened, err := storetest.Open(t, fake, store.Config{
 		Name: "library", Path: filepath.Join(directory, "library.db"),
 		Logger: slog.New(slog.DiscardHandler),
 	})

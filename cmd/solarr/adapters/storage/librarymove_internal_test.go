@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -29,7 +30,7 @@ func twoRootLibrary(t *testing.T, bFree int64, bOnline bool) (*settings.Snapshot
 	if err := os.MkdirAll(filepath.Join(directory, "backups"), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	opened, err := store.Open(t.Context(), clock.NewFakeAtEpoch(), store.Config{
+	opened, err := storetest.Open(t, clock.NewFakeAtEpoch(), store.Config{
 		Name: "settings", Path: filepath.Join(directory, "settings.db"), Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {

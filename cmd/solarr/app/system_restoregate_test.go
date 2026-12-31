@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -49,7 +50,7 @@ func TestNextRestoreRetry(t *testing.T) {
 // A task a person had paused stays paused after the gate, also when Solarr restarts while the gate holds the others.
 func TestRestoreHeldTasks_LeavesOutWhatAPersonPaused(t *testing.T) {
 	directory := t.TempDir()
-	opened, err := store.Open(t.Context(), clock.NewSystem(), store.Config{Name: "jobs", Path: filepath.Join(directory, "jobs.db")})
+	opened, err := storetest.Open(t, clock.NewSystem(), store.Config{Name: "jobs", Path: filepath.Join(directory, "jobs.db")})
 	if err != nil {
 		t.Fatal(err)
 	}

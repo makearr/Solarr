@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -47,7 +48,7 @@ func newConsumerForCategory(t *testing.T, category settings.Category) (music.Con
 	}
 
 	fake := clock.NewFakeAtEpoch()
-	opened, err := store.Open(t.Context(), fake, store.Config{
+	opened, err := storetest.Open(t, fake, store.Config{
 		Name: "library", Path: filepath.Join(directory, "library.db"),
 		Logger: slog.New(slog.DiscardHandler),
 	})

@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/migrations"
 )
@@ -26,7 +27,7 @@ func (l oneLibrary) Category(id int64) (settings.Category, bool) {
 // A unit is moved only within its own session, to a library that exists and whose type commits held units by hand.
 func TestMoveImportUnit_RefusesAnotherSessionsUnitAndALibraryThatCannotTakeIt(t *testing.T) {
 	directory := t.TempDir()
-	opened, err := store.Open(t.Context(), clock.NewFakeAtEpoch(), store.Config{
+	opened, err := storetest.Open(t, clock.NewFakeAtEpoch(), store.Config{
 		Name: "library", Path: filepath.Join(directory, "library.db"), Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {

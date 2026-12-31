@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library/fixture"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/migrations"
@@ -35,7 +36,7 @@ func build(t *testing.T, spec fixture.Spec) string {
 
 func openBuilt(t *testing.T, path string) *store.Store {
 	t.Helper()
-	opened, err := store.Open(t.Context(), clock.NewSystem(), store.Config{
+	opened, err := storetest.Open(t, clock.NewSystem(), store.Config{
 		Name: "library", Path: path, Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
@@ -167,7 +168,7 @@ func TestPopulate_KeepsEveryTransactionInsideTheHardBudget(t *testing.T) {
 		t.Fatalf("create backup directory: %v", err)
 	}
 
-	opened, err := store.Open(t.Context(), clock.NewSystem(), store.Config{
+	opened, err := storetest.Open(t, clock.NewSystem(), store.Config{
 		Name: "library", Path: filepath.Join(directory, "library.db"),
 		Logger: slog.New(slog.DiscardHandler),
 		OnBudgetExceeded: func(report store.TransactionReport) {
@@ -281,7 +282,7 @@ func TestEnsure_RefusesARelativeDirectory(t *testing.T) {
 // the test could no longer tell a reuse from a rebuild.
 func marker(t *testing.T, path string) {
 	t.Helper()
-	opened, err := store.Open(t.Context(), clock.NewSystem(), store.Config{
+	opened, err := storetest.Open(t, clock.NewSystem(), store.Config{
 		Name: "library", Path: path, Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {

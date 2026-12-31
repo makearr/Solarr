@@ -9,6 +9,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/metadata/metacache"
@@ -28,7 +29,7 @@ func newResolveFixture(t *testing.T, source musicbrainz.Source) (
 	}
 	fake := clock.NewFakeAtEpoch()
 
-	libraryStore, err := store.Open(t.Context(), fake, store.Config{
+	libraryStore, err := storetest.Open(t, fake, store.Config{
 		Name: "library", Path: filepath.Join(directory, "library.db"), Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
@@ -43,7 +44,7 @@ func newResolveFixture(t *testing.T, source musicbrainz.Source) (
 		t.Fatalf("Migrate library: %v", err)
 	}
 
-	metadataStore, err := store.Open(t.Context(), fake, store.Config{
+	metadataStore, err := storetest.Open(t, fake, store.Config{
 		Name: "metadata", Path: filepath.Join(directory, "metadata.db"), Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {

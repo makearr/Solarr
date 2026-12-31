@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/plan"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/identify/priority"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -42,7 +43,7 @@ func newEnv(t *testing.T) *env {
 	}
 	fake := clock.NewFakeAtEpoch()
 	fake.Set(time.Date(2026, time.September, 29, 12, 0, 0, 0, time.UTC))
-	opened, err := store.Open(t.Context(), fake, store.Config{
+	opened, err := storetest.Open(t, fake, store.Config{
 		Name: "library", Path: filepath.Join(directory, "library.db"), Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/metadata/metacache"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/migrations"
@@ -23,7 +24,7 @@ func newCache(t *testing.T) metacache.Cache {
 		t.Fatalf("create backup directory: %v", err)
 	}
 
-	opened, err := store.Open(t.Context(), clock.NewFakeAtEpoch(), store.Config{
+	opened, err := storetest.Open(t, clock.NewFakeAtEpoch(), store.Config{
 		Name: "metadata", Path: filepath.Join(directory, "metadata.db"),
 		Logger: slog.New(slog.DiscardHandler),
 	})

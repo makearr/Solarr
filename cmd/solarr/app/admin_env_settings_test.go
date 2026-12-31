@@ -9,6 +9,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/config"
 	"github.com/makearr/Solarr/internal/platform/secrets"
@@ -22,7 +23,7 @@ func envProcess(t *testing.T, pairs ...string) *process {
 	if err := os.MkdirAll(backups, 0o755); err != nil {
 		t.Fatalf("create backup directory: %v", err)
 	}
-	opened, err := store.Open(t.Context(), clock.NewFakeAtEpoch(), store.Config{
+	opened, err := storetest.Open(t, clock.NewFakeAtEpoch(), store.Config{
 		Name: "settings", Path: filepath.Join(directory, "settings.db"),
 	})
 	if err != nil {

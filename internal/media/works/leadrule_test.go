@@ -7,6 +7,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media/works"
@@ -39,7 +40,7 @@ func (c cachedCategories) Category(id int64) (settings.Category, bool) {
 
 func TestLeadRuleIsOffWhereTheLibrarySwitchedItOff(t *testing.T) {
 	directory := t.TempDir()
-	opened, err := store.Open(t.Context(), clock.NewSystem(), store.Config{Name: "settings", Path: filepath.Join(directory, "settings.db")})
+	opened, err := storetest.Open(t, clock.NewSystem(), store.Config{Name: "settings", Path: filepath.Join(directory, "settings.db")})
 	if err != nil {
 		t.Fatal(err)
 	}

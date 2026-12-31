@@ -10,6 +10,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/metadata/hardcover"
 	"github.com/makearr/Solarr/internal/metadata/openlibrary"
@@ -37,7 +38,7 @@ func foldsATranslation(t *testing.T, edition openlibrary.Edition, position strin
 	t.Helper()
 	opened := openFollowLibrary(t)
 	fake := clock.NewFakeAtEpoch()
-	jobStore, err := store.Open(t.Context(), fake, store.Config{Name: "jobs", Path: filepath.Join(t.TempDir(), "jobs.db"), Logger: slog.New(slog.DiscardHandler)})
+	jobStore, err := storetest.Open(t, fake, store.Config{Name: "jobs", Path: filepath.Join(t.TempDir(), "jobs.db"), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +127,7 @@ func TestAWorkNoRecordExplainsIsFoldedByTheEditionsAnotherProviderLists(t *testi
 	} {
 		opened := openFollowLibrary(t)
 		fake := clock.NewFakeAtEpoch()
-		jobStore, err := store.Open(t.Context(), fake, store.Config{Name: "jobs", Path: filepath.Join(t.TempDir(), "jobs.db"), Logger: slog.New(slog.DiscardHandler)})
+		jobStore, err := storetest.Open(t, fake, store.Config{Name: "jobs", Path: filepath.Join(t.TempDir(), "jobs.db"), Logger: slog.New(slog.DiscardHandler)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -209,7 +210,7 @@ func TestATranslationIsMatchedToItsOriginalByTheProvidersBookIDOrAFoldedTitle(t 
 	} {
 		opened := openFollowLibrary(t)
 		fake := clock.NewFakeAtEpoch()
-		jobStore, err := store.Open(t.Context(), fake, store.Config{Name: "jobs", Path: filepath.Join(t.TempDir(), "jobs.db"), Logger: slog.New(slog.DiscardHandler)})
+		jobStore, err := storetest.Open(t, fake, store.Config{Name: "jobs", Path: filepath.Join(t.TempDir(), "jobs.db"), Logger: slog.New(slog.DiscardHandler)})
 		if err != nil {
 			t.Fatal(err)
 		}

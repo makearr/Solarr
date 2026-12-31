@@ -23,6 +23,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/statistics/statisticstest"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -52,7 +53,7 @@ func newSearchTestEnv(t *testing.T) *searchTestEnv {
 	if err := os.MkdirAll(filepath.Join(libDir, "backups"), 0o755); err != nil {
 		t.Fatalf("mkdir library backups: %v", err)
 	}
-	libraryStore, err := store.Open(t.Context(), fake, store.Config{
+	libraryStore, err := storetest.Open(t, fake, store.Config{
 		Name: "library", Path: filepath.Join(libDir, "library.db"), Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
@@ -71,7 +72,7 @@ func newSearchTestEnv(t *testing.T) *searchTestEnv {
 	if err := os.MkdirAll(filepath.Join(settingsDir, "backups"), 0o755); err != nil {
 		t.Fatalf("mkdir settings backups: %v", err)
 	}
-	settingsStore, err := store.Open(t.Context(), fake, store.Config{
+	settingsStore, err := storetest.Open(t, fake, store.Config{
 		Name: "settings", Path: filepath.Join(settingsDir, "settings.db"), Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {

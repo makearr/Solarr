@@ -12,6 +12,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	importbatch "github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -24,7 +25,7 @@ func abandonFixture(t *testing.T) (*Job, library.ImportSessions, int64, []int64)
 	if err := os.MkdirAll(filepath.Join(directory, "backups"), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	opened, err := store.Open(t.Context(), clock.NewFakeAtEpoch(), store.Config{Name: "library", Path: filepath.Join(directory, "library.db")})
+	opened, err := storetest.Open(t, clock.NewFakeAtEpoch(), store.Config{Name: "library", Path: filepath.Join(directory, "library.db")})
 	if err != nil {
 		t.Fatal(err)
 	}

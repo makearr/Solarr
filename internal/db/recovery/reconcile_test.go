@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/jobsdb"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/migrations"
@@ -37,7 +38,7 @@ func newFixture(t *testing.T) fixture {
 	fake := clock.NewFakeAtEpoch()
 
 	open := func(name string, owner func() (store.Owner, error)) *store.Store {
-		opened, err := store.Open(t.Context(), fake, store.Config{
+		opened, err := storetest.Open(t, fake, store.Config{
 			Name: name, Path: filepath.Join(directory, name+".db"),
 			Logger: slog.New(slog.DiscardHandler),
 		})

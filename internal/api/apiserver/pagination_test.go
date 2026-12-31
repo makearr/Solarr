@@ -17,6 +17,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/auth"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/migrations"
@@ -107,7 +108,7 @@ func newJobQueue(t *testing.T) *jobs.Queue {
 	}
 
 	fake := clock.NewFakeAtEpoch()
-	opened, err := store.Open(t.Context(), fake, store.Config{
+	opened, err := storetest.Open(t, fake, store.Config{
 		Name: "jobs", Path: filepath.Join(directory, "jobs.db"),
 		Logger: slog.New(slog.DiscardHandler),
 	})
@@ -152,7 +153,7 @@ func newJobsFixture(t *testing.T, queue *jobs.Queue) jobsFixture {
 	}
 
 	fake := clock.NewFakeAtEpoch()
-	opened, err := store.Open(t.Context(), fake, store.Config{
+	opened, err := storetest.Open(t, fake, store.Config{
 		Name: "settings", Path: filepath.Join(directory, "settings.db"),
 		Logger: slog.New(slog.DiscardHandler),
 	})

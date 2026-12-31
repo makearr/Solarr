@@ -17,6 +17,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/media/tv"
@@ -75,6 +76,9 @@ func newGoldenProcess(t *testing.T, tool mediatool.Tool, extra ...media.Module) 
 		if err := os.MkdirAll(dir, 0o750); err != nil {
 			t.Fatalf("mkdir %s: %v", dir, err)
 		}
+	}
+	for _, name := range []string{"library", "settings", "jobs", "statistics"} {
+		storetest.Seed(t, name, filepath.Join(loaded.Paths.DBDir, name+".db"))
 	}
 	key, err := config.GenerateKey()
 	if err != nil {

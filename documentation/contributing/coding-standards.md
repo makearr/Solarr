@@ -130,6 +130,9 @@ the API filters; translation stays possible.
 - **Standard library only.** No testify, no assertion DSL: `if got != want { t.Errorf(...) }`,
   with `reflect.DeepEqual` or small helpers local to the package for whole values. One idiom, no
   dependency in every test file, failure output under our control.
+- A test that needs a migrated database opens it with `storetest.Open` (`internal/db/store/storetest`): each test
+  process migrates one template per database and copies it. Only tests of migration itself use `store.Open` and
+  `store.Migrate` from empty.
 - Table-driven by default. Test names describe behaviour: `TestPlacement_PrefersAffinityRoot`.
 - **Assert whole values, not fragments.** A scorer test asserts the full `Decision` including
   its components — a right answer for the wrong reasons is a bug when the reasons are the

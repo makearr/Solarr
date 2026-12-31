@@ -27,6 +27,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/auth"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/events"
 	"github.com/makearr/Solarr/migrations"
@@ -59,7 +60,7 @@ func newAuthFixtureInSafeMode(t *testing.T, mode apiserver.AuthMode, safe bool, 
 	}
 
 	fake := clock.NewFakeAtEpoch()
-	opened, err := store.Open(t.Context(), fake, store.Config{
+	opened, err := storetest.Open(t, fake, store.Config{
 		Name: "settings", Path: filepath.Join(directory, "settings.db"),
 		Logger: slog.New(slog.DiscardHandler),
 	})

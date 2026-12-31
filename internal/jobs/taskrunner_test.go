@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/migrations"
@@ -63,7 +64,7 @@ func newScheduleStatesWithStore(t *testing.T) (*jobs.ScheduleStates, *store.Stor
 	}
 
 	fake := clock.NewFakeAtEpoch()
-	opened, err := store.Open(t.Context(), fake, store.Config{
+	opened, err := storetest.Open(t, fake, store.Config{
 		Name: "jobs", Path: filepath.Join(directory, "jobs.db"),
 	})
 	if err != nil {

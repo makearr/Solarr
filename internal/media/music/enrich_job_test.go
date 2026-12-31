@@ -25,6 +25,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/metadata/metacache"
@@ -150,7 +151,7 @@ func newEnrichJobRealigning(
 	}
 	fake := clock.NewFakeAtEpoch()
 
-	libraryStore, err := store.Open(t.Context(), fake, store.Config{
+	libraryStore, err := storetest.Open(t, fake, store.Config{
 		Name: "library", Path: filepath.Join(directory, "library.db"),
 		Logger: slog.New(slog.DiscardHandler),
 	})
@@ -166,7 +167,7 @@ func newEnrichJobRealigning(
 		t.Fatalf("Migrate library: %v", err)
 	}
 
-	metadataStore, err := store.Open(t.Context(), fake, store.Config{
+	metadataStore, err := storetest.Open(t, fake, store.Config{
 		Name: "metadata", Path: filepath.Join(directory, "metadata.db"),
 		Logger: slog.New(slog.DiscardHandler),
 	})
@@ -221,7 +222,7 @@ func newEnrichJobWithImageFetch(
 	}
 	fake := clock.NewFakeAtEpoch()
 
-	libraryStore, err := store.Open(t.Context(), fake, store.Config{
+	libraryStore, err := storetest.Open(t, fake, store.Config{
 		Name: "library", Path: filepath.Join(directory, "library.db"),
 		Logger: slog.New(slog.DiscardHandler),
 	})
@@ -237,7 +238,7 @@ func newEnrichJobWithImageFetch(
 		t.Fatalf("Migrate library: %v", err)
 	}
 
-	metadataStore, err := store.Open(t.Context(), fake, store.Config{
+	metadataStore, err := storetest.Open(t, fake, store.Config{
 		Name: "metadata", Path: filepath.Join(directory, "metadata.db"),
 		Logger: slog.New(slog.DiscardHandler),
 	})

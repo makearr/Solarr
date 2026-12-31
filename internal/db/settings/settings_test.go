@@ -10,6 +10,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/config"
 	"github.com/makearr/Solarr/migrations"
@@ -25,7 +26,7 @@ func newCache(t *testing.T) (*settings.Cache, *clock.Fake) {
 
 	fake := clock.NewFakeAtEpoch()
 	// The store times its transactions on the real clock: a test advancing fake mid-write is not a slow write.
-	opened, err := store.Open(t.Context(), clock.NewSystem(), store.Config{
+	opened, err := storetest.Open(t, clock.NewSystem(), store.Config{
 		Name: "settings",
 		Path: filepath.Join(directory, "settings.db"),
 		OnBudgetExceeded: func(report store.TransactionReport) {

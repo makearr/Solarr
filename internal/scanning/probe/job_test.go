@@ -18,6 +18,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/db/store/storetest"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -34,7 +35,7 @@ func newLibrary(t *testing.T) *store.Store {
 	if err := os.MkdirAll(filepath.Join(directory, "backups"), 0o755); err != nil {
 		t.Fatalf("create backup directory: %v", err)
 	}
-	opened, err := store.Open(t.Context(), clock.NewFakeAtEpoch(), store.Config{
+	opened, err := storetest.Open(t, clock.NewFakeAtEpoch(), store.Config{
 		Name: "library", Path: filepath.Join(directory, "library.db"),
 		Logger: slog.New(slog.DiscardHandler),
 	})
@@ -596,7 +597,7 @@ func TestPicturesJob_HandsOverToTheOneSweepInsteadOfRunningIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	fake := clock.NewFakeAtEpoch()
-	jobsStore, err := store.Open(t.Context(), fake, store.Config{Name: "jobs", Path: filepath.Join(directory, "jobs.db")})
+	jobsStore, err := storetest.Open(t, fake, store.Config{Name: "jobs", Path: filepath.Join(directory, "jobs.db")})
 	if err != nil {
 		t.Fatal(err)
 	}
