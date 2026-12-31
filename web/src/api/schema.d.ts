@@ -3566,6 +3566,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/alias-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every list of other names, with what its last read did. Administrator only. */
+        get: operations["listAliasLists"];
+        put?: never;
+        /** Add a list of other names and read it in the background. Administrator only. */
+        post: operations["addAliasList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/alias-lists/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The other names the library stored itself, as a list file. Administrator only. */
+        get: operations["exportAliases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/alias-lists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a list; one turned off loses its names at once. */
+        put: operations["updateAliasList"];
+        post?: never;
+        /** Remove a list and only the names it brought. */
+        delete: operations["deleteAliasList"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/alias-lists/{id}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a list now. */
+        post: operations["refreshAliasList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks": {
         parameters: {
             query?: never;
@@ -14663,6 +14737,51 @@ export interface components {
             /** @enum {string} */
             outcome: "sent" | "library" | "media_type" | "tag" | "reason" | "quality" | "quality_unknown" | "connection_gone" | "connection_off" | "connection_library" | "adult_library" | "tag_limit" | "already_sent" | "limited";
         };
+        AliasList: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @enum {string} */
+            kind: "url" | "file" | "anidb" | "imdb";
+            location: string;
+            /** @enum {string} */
+            format: "json" | "csv";
+            /**
+             * Format: int64
+             * @description The library the names apply to; 0 is every library.
+             */
+            category_id: number;
+            enabled: boolean;
+            /** Format: int64 */
+            refresh_hours: number;
+            /** Format: date-time */
+            checked_at?: string;
+            /** Format: date-time */
+            loaded_at?: string;
+            /** Format: int64 */
+            entries: number;
+            /** Format: int64 */
+            skipped: number;
+            failure?: string;
+            problems: components["schemas"]["AliasListProblem"][];
+        };
+        AliasListProblem: {
+            line: number;
+            code: string;
+        };
+        AliasListWrite: {
+            name: string;
+            /** @enum {string} */
+            kind: "url" | "file" | "anidb" | "imdb";
+            location?: string;
+            /** @enum {string} */
+            format?: "json" | "csv";
+            /** Format: int64 */
+            category_id?: number;
+            enabled?: boolean;
+            /** Format: int64 */
+            refresh_hours?: number;
+        };
         Webhook: {
             /** Format: int64 */
             id: number;
@@ -25516,6 +25635,155 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listAliasLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lists, by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AliasList"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    addAliasList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AliasListWrite"];
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AliasList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    exportAliases: {
+        parameters: {
+            query?: {
+                format?: "json" | "csv";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    updateAliasList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AliasListWrite"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AliasList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteAliasList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    refreshAliasList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The read is queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];

@@ -8,6 +8,22 @@ import (
 	"database/sql"
 )
 
+type AliasList struct {
+	ID           int64
+	Name         string
+	Kind         string
+	Location     string
+	Format       string
+	CategoryID   int64
+	Enabled      int64
+	RefreshHours int64
+	Etag         string
+	CheckedAt    int64
+	LoadedAt     int64
+	Entries      int64
+	ReportJson   string
+}
+
 type ApiKey struct {
 	ID         int64
 	UserID     int64

@@ -75,6 +75,7 @@ interface levels *normal / advanced / expert* in the account menu → User profi
 | [media-servers.md](reference/media-servers.md) | Jellyfin, Navidrome and the others: path mapping, what is pushed, watch state, the Watched list |
 | [provider-definitions.md](reference/provider-definitions.md) | Providers as YAML files: folder layout, schema, safety model, Settings > Provider definitions |
 | [webhooks.md](reference/webhooks.md) | Outgoing webhooks: events, payload, presets, signature |
+| [alias-lists.md](reference/alias-lists.md) | Other names titles go by: lists from an address, a file or a title dump; the format; export |
 | [metadata-providers.md](reference/metadata-providers.md) | What each provider carries and which library it serves |
 | [outbound-requests.md](reference/outbound-requests.md) | The user, fresh and background request lanes and their shares |
 | [books.md](reference/books.md) | Books and audiobooks |

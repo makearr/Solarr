@@ -4862,6 +4862,109 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /alias-lists:
+    get:
+      operationId: listAliasLists
+      tags: [settings]
+      summary: Every list of other names, with what its last read did. Administrator only.
+      responses:
+        "200":
+          description: The lists, by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AliasList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: addAliasList
+      tags: [settings]
+      summary: Add a list of other names and read it in the background. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AliasListWrite" }
+      responses:
+        "201":
+          description: Added.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AliasList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /alias-lists/export:
+    get:
+      operationId: exportAliases
+      tags: [settings]
+      summary: The other names the library stored itself, as a list file. Administrator only.
+      parameters:
+        - name: format
+          in: query
+          schema: { type: string, enum: [json, csv], default: json }
+      responses:
+        "200":
+          description: The list.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /alias-lists/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      operationId: updateAliasList
+      tags: [settings]
+      summary: Change a list; one turned off loses its names at once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AliasListWrite" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AliasList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteAliasList
+      tags: [settings]
+      summary: Remove a list and only the names it brought.
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /alias-lists/{id}/refresh:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: refreshAliasList
+      tags: [settings]
+      summary: Read a list now.
+      responses:
+        "202": { description: The read is queued. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /webhooks:
     get:
       operationId: listWebhooks
@@ -19493,6 +19596,43 @@ components:
         outcome:
           type: string
           enum: [sent, library, media_type, tag, reason, quality, quality_unknown, connection_gone, connection_off, connection_library, adult_library, tag_limit, already_sent, limited]
+    AliasList:
+      type: object
+      required: [id, name, kind, location, format, category_id, enabled, refresh_hours, entries, skipped, problems]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        kind: { type: string, enum: [url, file, anidb, imdb] }
+        location: { type: string }
+        format: { type: string, enum: [json, csv] }
+        category_id: { type: integer, format: int64, description: The library the names apply to; 0 is every library. }
+        enabled: { type: boolean }
+        refresh_hours: { type: integer, format: int64 }
+        checked_at: { type: string, format: date-time }
+        loaded_at: { type: string, format: date-time }
+        entries: { type: integer, format: int64 }
+        skipped: { type: integer, format: int64 }
+        failure: { type: string }
+        problems:
+          type: array
+          items: { $ref: "#/components/schemas/AliasListProblem" }
+    AliasListProblem:
+      type: object
+      required: [line, code]
+      properties:
+        line: { type: integer }
+        code: { type: string }
+    AliasListWrite:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string }
+        kind: { type: string, enum: [url, file, anidb, imdb] }
+        location: { type: string }
+        format: { type: string, enum: [json, csv] }
+        category_id: { type: integer, format: int64 }
+        enabled: { type: boolean }
+        refresh_hours: { type: integer, format: int64 }
     Webhook:
       type: object
       required: [id, name, enabled, preset, address_hint, has_secret, events, category_ids, include_paths, include_adult, last_error, pending]

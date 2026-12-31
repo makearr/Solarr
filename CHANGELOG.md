@@ -2,10 +2,10 @@
 
 Changes since the last release; earlier releases are on the [GitHub releases page](https://github.com/makearr/Solarr/releases) and in the git history. Version is `YYYY.MM.R.BBBB` (year.month.release.build); see `documentation/contributing/versioning.md`.
 
-
 ## Unreleased
 
 - A library scan and an import now find a title you hold when the name writes it differently: split or joined words ("Spider Man"), "G.I." or "GI", "III" or "3", "Zwölf" or "Zwoelf", a left-out "the", "movie" or "part". Only when nothing matched as written, only if exactly one work reads that way, and never across a different year or sequel number.
+- **Alias lists** (Settings > Alias lists): add the other names titles go by from a web address, a file (JSON or CSV) or the AniDB and IMDb title dumps, per library, read again on a schedule, with a report of skipped lines and an export of the library's own names. Listed names are used to recognise files and releases and to build searches; a name shared by several works never decides alone.
 - More of the other names providers list are now kept: TheTVDB's translated film titles and other series names, ComicVine volume aliases, and the alternative titles of MyAnimeList and Kitsu. Files and releases named that way are recognised.
 - More film releases are recognised: names with a site in front ("www.site.org - ", "[site.to]"), a year in brackets followed by a comma ("[1977, BDRip]") and films released with their extras ("+ Extras").
 - Custom filters can name a file's **path** (lists of works and of people, and people also by **size on disk**), and a series list its **next** and **previous airing** (before or after a day, in or not in the next or last days). Lidarr's and Sonarr's saved filters using these are now taken over.

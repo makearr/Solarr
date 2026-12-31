@@ -619,6 +619,20 @@ func (w Works) AlternateTitles(ctx context.Context, workID int64) ([]string, err
 			}
 		}
 	}
+	queries := librarydb.New(w.store.Read())
+	work, err := queries.GetWork(ctx, workID)
+	if err != nil {
+		return nil, fmt.Errorf("library: work %d: %w", workID, err)
+	}
+	listed, _, err := listedAliases(ctx, queries, workID, work.CanonicalTitle)
+	if err != nil {
+		return nil, err
+	}
+	for _, alias := range listed {
+		if !slices.Contains(titles, alias) {
+			titles = append(titles, alias)
+		}
+	}
 	return titles, nil
 }
 

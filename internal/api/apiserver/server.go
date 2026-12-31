@@ -405,6 +405,8 @@ type Config struct {
 	ProviderDefinitions ProviderDefinitions
 	// Webhooks administers the outgoing webhooks; optional.
 	Webhooks Webhooks
+	// AliasLists administers the lists of other names; optional.
+	AliasLists AliasLists
 	// Rules administers the rules; optional.
 	Rules Rules
 	// InboundWebhooks administers and runs the incoming ones; optional.
@@ -593,6 +595,7 @@ type Server struct {
 	providerTuned           func(kind, key string) ProviderTune
 	providerDefinitions     ProviderDefinitions
 	webhooks                Webhooks
+	aliasLists              AliasLists
 	rules                   Rules
 	inbound                 InboundWebhooks
 	configExtras            ConfigExtras
@@ -793,6 +796,7 @@ func New(config Config) (*Server, error) {
 		providerTuned:           config.ProviderTuned,
 		providerDefinitions:     config.ProviderDefinitions,
 		webhooks:                config.Webhooks,
+		aliasLists:              config.AliasLists,
 		rules:                   config.Rules,
 		inbound:                 config.InboundWebhooks,
 		configExtras:            config.ConfigExtras,
@@ -1106,6 +1110,12 @@ func New(config Config) (*Server, error) {
 			secured.Get("/works/lookup", server.routeLookupWorks)
 			secured.Get("/works/describe", server.routeDescribeWork)
 			secured.Post("/works", server.AddWork)
+			secured.Get("/alias-lists", server.ListAliasLists)
+			secured.Post("/alias-lists", server.AddAliasList)
+			secured.Get("/alias-lists/export", wrapped.ExportAliases)
+			secured.Put("/alias-lists/{id}", wrapped.UpdateAliasList)
+			secured.Delete("/alias-lists/{id}", wrapped.DeleteAliasList)
+			secured.Post("/alias-lists/{id}/refresh", wrapped.RefreshAliasList)
 			secured.Get("/webhooks", server.ListWebhooks)
 			secured.Post("/webhooks", server.AddWebhook)
 			secured.Get("/webhooks/events", server.ListWebhookEvents)

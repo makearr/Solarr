@@ -77,3 +77,27 @@ CREATE TABLE work_disambiguation (
   work_id INTEGER PRIMARY KEY REFERENCES work(id) ON DELETE CASCADE,
   text    TEXT    NOT NULL
 ) WITHOUT ROWID;
+
+-- Names from the user's alias lists and the bulk title dumps, apart from what providers stored: removing a list removes
+-- only its rows. name_key and alias_key are the folded words of the title, without a leading article.
+CREATE TABLE list_alias (
+  id          INTEGER PRIMARY KEY,
+  list_id     INTEGER NOT NULL,
+  category_id INTEGER NOT NULL DEFAULT 0,
+  media_type  TEXT    NOT NULL,
+  entity      TEXT    NOT NULL CHECK (entity IN ('work', 'part', 'person')),
+  name        TEXT    NOT NULL DEFAULT '',
+  name_key    TEXT    NOT NULL DEFAULT '',
+  provider    TEXT    NOT NULL DEFAULT '',
+  external_id TEXT    NOT NULL DEFAULT '',
+  part_ref    TEXT    NOT NULL DEFAULT '',
+  alias       TEXT    NOT NULL,
+  alias_key   TEXT    NOT NULL,
+  language    TEXT    NOT NULL DEFAULT '',
+  kind        TEXT    NOT NULL DEFAULT 'alias',
+  confidence  REAL    NOT NULL DEFAULT 1
+);
+CREATE INDEX list_alias_list ON list_alias(list_id);
+CREATE INDEX list_alias_name ON list_alias(media_type, entity, name_key) WHERE name_key <> '';
+CREATE INDEX list_alias_id ON list_alias(provider, external_id) WHERE provider <> '';
+CREATE INDEX list_alias_alias ON list_alias(entity, alias_key);

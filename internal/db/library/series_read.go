@@ -156,6 +156,11 @@ func (r SeriesReader) GetOf(ctx context.Context, mediaType string, categoryID, w
 	for _, title := range titles {
 		detail.Aliases = append(detail.Aliases, title.Title)
 	}
+	listed, listedParts, err := listedAliases(ctx, queries, workID, detail.Summary.Title)
+	if err != nil {
+		return SeriesDetailRow{}, err
+	}
+	detail.Aliases = append(detail.Aliases, listed...)
 
 	if detail.Credits, err = r.credits(ctx, workID); err != nil {
 		return SeriesDetailRow{}, err
@@ -224,7 +229,7 @@ func (r SeriesReader) GetOf(ctx context.Context, mediaType string, categoryID, w
 			Scene: numbersOf[AltSchemeScene][part.ID], SceneAbsolute: numbersOf[AltSchemeSceneAbsolute][part.ID], Orders: ordersOf[part.ID], Title: part.Title.String, Date: part.Date.String,
 			RuntimeMs: part.RuntimeMs.Int64, Monitored: part.Monitored == 1, Present: hasFile[part.MediaRef], InEdition: editionOf[part.MediaRef],
 			AvailableAt: part.AvailableAt.Int64, AvailableConfidence: part.AvailableConfidence,
-			AvailableGrace: PartGrace(part.AvailableGrace, part.AvailableConfidence), AltTitles: altOf[part.ID],
+			AvailableGrace: PartGrace(part.AvailableGrace, part.AvailableConfidence), AltTitles: append(altOf[part.ID], listedParts[part.MediaRef]...),
 		})
 	}
 	return detail, nil
@@ -397,7 +402,7 @@ func (r SeriesReader) TitlesOf(ctx context.Context, mediaType string, categoryID
 	for i, row := range rows {
 		titles[i] = SeriesTitle{WorkID: row.WorkID, Title: row.Title, Year: row.Year.Int64, Canonical: row.Canonical == 1}
 	}
-	return titles, nil
+	return listedTitles(ctx, librarydb.New(r.store.Read()), mediaType, categoryID, titles)
 }
 
 // CreditedNames are the people credited on the work itself in the role, in credit order.
@@ -656,6 +661,11 @@ func (r SeriesReader) Basics(ctx context.Context, workID int64) (WorkBasics, err
 	for _, title := range titles {
 		basics.Aliases = append(basics.Aliases, title.Title)
 	}
+	listed, _, err := listedAliases(ctx, queries, workID, work.CanonicalTitle)
+	if err != nil {
+		return WorkBasics{}, err
+	}
+	basics.Aliases = append(basics.Aliases, listed...)
 	fields, err := queries.ListWorkFields(ctx, workID)
 	if err != nil {
 		return WorkBasics{}, fmt.Errorf("library: fields of work %d: %w", workID, err)

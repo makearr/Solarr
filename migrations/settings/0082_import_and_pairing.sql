@@ -78,3 +78,20 @@ ALTER TABLE peer_path ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0;
 UPDATE peer_path SET state = 'unknown', local_path = NULL WHERE source = 'auto' AND state = 'shared';
 UPDATE node_path SET verified = 0;
 UPDATE node_path SET writable = 0 WHERE source = 'auto';
+
+-- A list of other names a title goes by, read from a URL, a file or a published dump; its rows live in library.db.
+CREATE TABLE alias_list (
+  id            INTEGER PRIMARY KEY,
+  name          TEXT    NOT NULL,
+  kind          TEXT    NOT NULL CHECK (kind IN ('url', 'file', 'anidb', 'imdb')),
+  location      TEXT    NOT NULL DEFAULT '',
+  format        TEXT    NOT NULL DEFAULT 'json' CHECK (format IN ('json', 'csv')),
+  category_id   INTEGER NOT NULL DEFAULT 0,
+  enabled       INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+  refresh_hours INTEGER NOT NULL DEFAULT 168,
+  etag          TEXT    NOT NULL DEFAULT '',
+  checked_at    INTEGER NOT NULL DEFAULT 0,
+  loaded_at     INTEGER NOT NULL DEFAULT 0,
+  entries       INTEGER NOT NULL DEFAULT 0,
+  report_json   TEXT    NOT NULL DEFAULT ''
+);

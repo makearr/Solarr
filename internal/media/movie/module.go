@@ -144,6 +144,7 @@ func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
 		RefusedPayload:  media.ProgramExtensions,
 		VideoFiles:      true,
+		NamesAnime:      true,
 		Key:             media.Key(MediaType),
 		TargetFamily:    "video",
 		MetadataSources: settings.DefaultMovieSources,

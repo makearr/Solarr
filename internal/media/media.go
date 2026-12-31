@@ -129,6 +129,8 @@ type Descriptor struct {
 	// DuplicatesByName says a duplicate is one recording under any work, matched by artist, title and length (music);
 	// otherwise two files are duplicates only when they cover the same part.
 	DuplicatesByName bool
+	// NamesAnime says anime are held as works of this type, so an anime title dump names them.
+	NamesAnime bool `json:"-"`
 	// VideoFiles says the type's files are video, so the perceptual-hash similarity report applies to its libraries.
 	VideoFiles bool
 	// RetagsReleases says a work's files can be moved to another release of it.

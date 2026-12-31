@@ -251,6 +251,7 @@ func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
 		RefusedPayload:  media.ProgramExtensions,
 		Key:             media.Key(MediaType),
+		NamesAnime:      true,
 		TargetFamily:    "video",
 		MetadataSources: settings.DefaultSeriesSources,
 		Providers:       []string{settings.SourceWikidata, settings.TVSourceSkyhook, settings.TVSourceTMDB, settings.TVSourceTVDB, settings.TVSourceTVmaze, settings.TVSourceAniList, settings.TVSourceKitsu, settings.TVSourceMAL, settings.TVSourceAniDB, settings.MovieSourceIMDb, settings.MovieSourceOMDb, settings.MovieSourceFanart, settings.LocalSource("jellyfin"), settings.LocalSource("emby")},

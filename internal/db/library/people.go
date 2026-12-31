@@ -118,6 +118,9 @@ func (p People) ResolveFolderArtist(ctx context.Context, at time.Time, provider,
 	if err == nil && len(matches) == 0 {
 		matches, err = queries.FindIdentifiedPeopleByAlias(ctx, name)
 	}
+	if err == nil && len(matches) == 0 {
+		matches, err = listedPeople(ctx, queries, name)
+	}
 	if err != nil {
 		return 0, fmt.Errorf("library: find people named %q: %w", name, err)
 	}
@@ -673,4 +676,30 @@ func (p People) AddExternalID(ctx context.Context, personID int64, provider, ext
 		return fmt.Errorf("library: add %s id to person %d: %w", provider, personID, err)
 	}
 	return nil
+}
+
+// listedPeople are the identified people the alias lists know under a name.
+func listedPeople(ctx context.Context, queries *librarydb.Queries, name string) ([]int64, error) {
+	rows, err := queries.ListListedPersonAliases(ctx, AliasKey(name))
+	if err != nil {
+		return nil, err
+	}
+	var found []int64
+	for _, row := range rows {
+		var ids []int64
+		if row.Provider != "" {
+			ids, err = queries.FindIdentifiedPeopleByExternalID(ctx, librarydb.FindIdentifiedPeopleByExternalIDParams{Provider: row.Provider, ExternalID: row.ExternalID})
+		} else {
+			ids, err = queries.FindIdentifiedPeopleByName(ctx, row.Name)
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			if !slices.Contains(found, id) {
+				found = append(found, id)
+			}
+		}
+	}
+	return found, nil
 }

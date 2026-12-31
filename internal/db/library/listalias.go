@@ -1,0 +1,294 @@
+package library
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"slices"
+
+	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/titlekey"
+)
+
+// listAliasChunk keeps one write of a list short (ADR-4).
+const listAliasChunk = 200
+
+// AliasKey is the form two spellings of one name share in the alias lists.
+func AliasKey(name string) string { return titlekey.Fold(name, titlekey.WordsNoArticle) }
+
+// ListAlias is one other name a list gives a work, one of its parts or a person.
+type ListAlias struct {
+	MediaType, Entity     string
+	Name                  string
+	Provider, ExternalID  string
+	PartRef               string
+	Alias, Language, Kind string
+	Confidence            float64
+}
+
+// ListAliases are the rows of the user's alias lists and the title dumps.
+type ListAliases struct{ store *store.Store }
+
+// NewListAliases builds it over the open library store.
+func NewListAliases(opened *store.Store) ListAliases { return ListAliases{store: opened} }
+
+// Replace drops a list's rows and writes these, for the library category the list is limited to (0 for every one).
+func (l ListAliases) Replace(ctx context.Context, listID, categoryID int64, entries []ListAlias) error {
+	if err := l.Delete(ctx, listID); err != nil {
+		return err
+	}
+	for chunk := range slices.Chunk(entries, listAliasChunk) {
+		err := l.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+			queries := librarydb.New(tx)
+			for _, entry := range chunk {
+				name := AliasKey(entry.Name)
+				if err := queries.AddListAlias(ctx, librarydb.AddListAliasParams{
+					ListID: listID, CategoryID: categoryID, MediaType: entry.MediaType, Entity: entry.Entity, Name: entry.Name, NameKey: name,
+					Provider: entry.Provider, ExternalID: entry.ExternalID, PartRef: entry.PartRef, Alias: entry.Alias,
+					AliasKey: AliasKey(entry.Alias), Language: entry.Language, Kind: entry.Kind, Confidence: entry.Confidence,
+				}); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return fmt.Errorf("library: add aliases of list %d: %w", listID, err)
+		}
+	}
+	return nil
+}
+
+// Delete removes a list's rows, nothing another source stored.
+func (l ListAliases) Delete(ctx context.Context, listID int64) error {
+	for {
+		var removed int64
+		err := l.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+			var err error
+			removed, err = librarydb.New(tx).DeleteListAliasChunk(ctx, librarydb.DeleteListAliasChunkParams{ListID: listID, Chunk: listAliasChunk})
+			return err
+		})
+		if err != nil {
+			return fmt.Errorf("library: remove aliases of list %d: %w", listID, err)
+		}
+		if removed < listAliasChunk {
+			return nil
+		}
+	}
+}
+
+// HeldExternalIDs are the ids of one provider the library holds works under, with each work's media type.
+func (l ListAliases) HeldExternalIDs(ctx context.Context, provider string) (map[string]string, error) {
+	rows, err := librarydb.New(l.store.Read()).ListHeldExternalIDs(ctx, provider)
+	if err != nil {
+		return nil, fmt.Errorf("library: held %s ids: %w", provider, err)
+	}
+	held := make(map[string]string, len(rows))
+	for _, row := range rows {
+		held[row.ExternalID] = row.MediaType
+	}
+	return held, nil
+}
+
+// HeldTitleKeys are the keys of the names the works of a media type are stored under.
+func (l ListAliases) HeldTitleKeys(ctx context.Context, mediaType string) (map[string]bool, error) {
+	titles, err := librarydb.New(l.store.Read()).ListCanonicalTitlesOfType(ctx, mediaType)
+	if err != nil {
+		return nil, fmt.Errorf("library: %s titles: %w", mediaType, err)
+	}
+	keys := make(map[string]bool, len(titles))
+	for _, title := range titles {
+		keys[AliasKey(title)] = true
+	}
+	return keys, nil
+}
+
+// listedTitles adds what the lists call the works of a category to their titles. A listed name that is another work's
+// own name, or that several works are given, decides nothing and is left out.
+func listedTitles(ctx context.Context, queries *librarydb.Queries, mediaType string, categoryID int64, titles []SeriesTitle) ([]SeriesTitle, error) {
+	byID, err := queries.ListTitlesByListedID(ctx, librarydb.ListTitlesByListedIDParams{MediaType: mediaType, CategoryID: categoryID})
+	if err != nil {
+		return nil, fmt.Errorf("library: listed titles by id: %w", err)
+	}
+	owners := map[string][]int64{}
+	years := map[int64]int64{}
+	for _, title := range titles {
+		if !title.Canonical {
+			continue
+		}
+		key := AliasKey(title.Title)
+		owners[key] = append(owners[key], title.WorkID)
+		years[title.WorkID] = title.Year
+	}
+	keys, err := json.Marshal(slices.Collect(func(yield func(string) bool) {
+		for key := range owners {
+			if key != "" && !yield(key) {
+				return
+			}
+		}
+	}))
+	if err != nil {
+		return nil, fmt.Errorf("library: listed titles: %w", err)
+	}
+	byName, err := queries.ListTitlesByListedName(ctx, librarydb.ListTitlesByListedNameParams{MediaType: mediaType, CategoryID: categoryID, NameKeys: string(keys)})
+	if err != nil {
+		return nil, fmt.Errorf("library: listed titles by name: %w", err)
+	}
+	listed := map[string]map[int64]string{}
+	add := func(workID int64, alias string) {
+		key := AliasKey(alias)
+		if listed[key] == nil {
+			listed[key] = map[int64]string{}
+		}
+		listed[key][workID] = alias
+	}
+	for _, row := range byID {
+		add(row.WorkID, row.Alias)
+		years[row.WorkID] = row.Year.Int64
+	}
+	for _, row := range byName {
+		// A name two works share files its aliases under neither.
+		if works := owners[row.NameKey]; len(works) == 1 {
+			add(works[0], row.Alias)
+		}
+	}
+	for key, works := range listed {
+		if len(works) != 1 {
+			continue
+		}
+		for workID, alias := range works {
+			if own := owners[key]; len(own) > 0 && !slices.Contains(own, workID) {
+				continue
+			}
+			titles = append(titles, SeriesTitle{WorkID: workID, Title: alias, Year: years[workID]})
+		}
+	}
+	return titles, nil
+}
+
+// listedAliases are what the lists call one work ("") and its parts, by part reference.
+func listedAliases(ctx context.Context, queries *librarydb.Queries, workID int64, canonical string) (work []string, parts map[string][]string, err error) {
+	byID, err := queries.ListListedAliasesByID(ctx, workID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("library: listed aliases of work %d: %w", workID, err)
+	}
+	byName, err := queries.ListListedAliasesByName(ctx, librarydb.ListListedAliasesByNameParams{NameKey: AliasKey(canonical), WorkID: workID})
+	if err != nil {
+		return nil, nil, fmt.Errorf("library: listed aliases of work %d by name: %w", workID, err)
+	}
+	parts = map[string][]string{}
+	add := func(entity, ref, alias string) {
+		switch {
+		case entity == "part":
+			if !slices.Contains(parts[ref], alias) {
+				parts[ref] = append(parts[ref], alias)
+			}
+		case !slices.Contains(work, alias):
+			work = append(work, alias)
+		}
+	}
+	for _, row := range byID {
+		add(row.Entity, row.PartRef, row.Alias)
+	}
+	for _, row := range byName {
+		add(row.Entity, row.PartRef, row.Alias)
+	}
+	return work, parts, nil
+}
+
+// anyType marks an exported person alias: people are one across the media types.
+const anyType = "any"
+
+// exportPage bounds one read of the export.
+const exportPage = 500
+
+// Own hands every alias the library stored itself to take, a page at a time, in the shape a list gives them.
+func (l ListAliases) Own(ctx context.Context, take func(ListAlias) error) error {
+	queries := librarydb.New(l.store.Read())
+	ids := map[int64][]librarydb.ExportWorkIDsRow{}
+	identify := func(workIDs []int64) error {
+		data, err := json.Marshal(workIDs)
+		if err != nil {
+			return err
+		}
+		rows, err := queries.ExportWorkIDs(ctx, string(data))
+		if err != nil {
+			return err
+		}
+		clear(ids)
+		for _, row := range rows {
+			ids[row.WorkID] = append(ids[row.WorkID], row)
+		}
+		return nil
+	}
+	emit := func(workID int64, entry ListAlias) error {
+		if own := ids[workID]; len(own) > 0 {
+			entry.Provider, entry.ExternalID = own[0].Provider, own[0].ExternalID
+		}
+		entry.Kind, entry.Confidence = cmp.Or(entry.Kind, "alias"), 1
+		return take(entry)
+	}
+	for after := int64(0); ; {
+		rows, err := queries.ExportWorkAliases(ctx, librarydb.ExportWorkAliasesParams{AfterID: after, Page: exportPage})
+		if err != nil {
+			return fmt.Errorf("library: export work aliases: %w", err)
+		}
+		works := make([]int64, len(rows))
+		for i, row := range rows {
+			works[i] = row.WorkID
+		}
+		if err := identify(works); err != nil {
+			return fmt.Errorf("library: export work ids: %w", err)
+		}
+		for _, row := range rows {
+			after = row.ID
+			if err := emit(row.WorkID, ListAlias{MediaType: row.MediaType, Entity: "work", Name: row.CanonicalTitle, Alias: row.Title, Language: row.Language, Kind: row.Kind}); err != nil {
+				return err
+			}
+		}
+		if len(rows) < exportPage {
+			break
+		}
+	}
+	for after := int64(0); ; {
+		rows, err := queries.ExportPartAliases(ctx, librarydb.ExportPartAliasesParams{AfterID: after, Page: exportPage})
+		if err != nil {
+			return fmt.Errorf("library: export part aliases: %w", err)
+		}
+		works := make([]int64, len(rows))
+		for i, row := range rows {
+			works[i] = row.WorkID
+		}
+		if err := identify(works); err != nil {
+			return fmt.Errorf("library: export work ids: %w", err)
+		}
+		for _, row := range rows {
+			after = row.ID
+			if err := emit(row.WorkID, ListAlias{MediaType: row.MediaType, Entity: "part", Name: row.CanonicalTitle, PartRef: row.MediaRef, Alias: row.Title, Language: row.Language}); err != nil {
+				return err
+			}
+		}
+		if len(rows) < exportPage {
+			break
+		}
+	}
+	afterPerson, afterAlias := int64(0), ""
+	for {
+		rows, err := queries.ExportPersonAliases(ctx, librarydb.ExportPersonAliasesParams{AfterPerson: afterPerson, AfterAlias: afterAlias, Page: exportPage})
+		if err != nil {
+			return fmt.Errorf("library: export person aliases: %w", err)
+		}
+		for _, row := range rows {
+			afterPerson, afterAlias = row.PersonID, row.Alias
+			if err := take(ListAlias{MediaType: anyType, Entity: "person", Name: row.Name, Alias: row.Alias, Kind: "alias", Confidence: 1}); err != nil {
+				return err
+			}
+		}
+		if len(rows) < exportPage {
+			return nil
+		}
+	}
+}

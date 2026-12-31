@@ -42,6 +42,7 @@ type Querier interface {
 	CountRootFoldersInCategory(ctx context.Context, categoryID int64) (int64, error)
 	CountUsersWithCategoryAccess(ctx context.Context, categoryID int64) (int64, error)
 	CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (ApiKey, error)
+	CreateAliasList(ctx context.Context, arg CreateAliasListParams) (AliasList, error)
 	// *Arr instance connections (todo 4.13, ADR-52). Column lists follow table order.
 	CreateArrInstance(ctx context.Context, arg CreateArrInstanceParams) (ArrInstance, error)
 	CreateCategory(ctx context.Context, arg CreateCategoryParams) (Category, error)
@@ -70,6 +71,7 @@ type Querier interface {
 	CreateTargetProfile(ctx context.Context, arg CreateTargetProfileParams) (int64, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (AppUser, error)
 	DeleteAPIKey(ctx context.Context, id int64) error
+	DeleteAliasList(ctx context.Context, id int64) (int64, error)
 	DeleteArrInstance(ctx context.Context, id int64) error
 	DeleteCalendarFeed(ctx context.Context, userID int64) error
 	DeleteCategory(ctx context.Context, id int64) error
@@ -112,6 +114,7 @@ type Querier interface {
 	DropCategoryAccess(ctx context.Context, categoryID int64) error
 	DropCategoryRootFolders(ctx context.Context, categoryID int64) error
 	DropPlacementAffinity(ctx context.Context, categoryID int64) error
+	GetAliasList(ctx context.Context, id int64) (AliasList, error)
 	GetArrInstance(ctx context.Context, id int64) (ArrInstance, error)
 	GetCalendarFeed(ctx context.Context, userID int64) (CalendarFeed, error)
 	GetCalendarFeedByHash(ctx context.Context, tokenHash string) (CalendarFeed, error)
@@ -146,6 +149,7 @@ type Querier interface {
 	InsertWebhook(ctx context.Context, arg InsertWebhookParams) (int64, error)
 	InsertWebhookInbound(ctx context.Context, arg InsertWebhookInboundParams) (int64, error)
 	ListAPIKeysForUser(ctx context.Context, userID int64) ([]ApiKey, error)
+	ListAliasLists(ctx context.Context) ([]AliasList, error)
 	ListAllCategoryAccess(ctx context.Context) ([]UserCategoryAccess, error)
 	ListAllMediaServerLibraries(ctx context.Context) ([]MediaServerLibrary, error)
 	ListAllUserBlockedTags(ctx context.Context) ([]UserBlockedTag, error)
@@ -228,6 +232,7 @@ type Querier interface {
 	RevokeCategoryAccess(ctx context.Context, arg RevokeCategoryAccessParams) error
 	SaveDetectedNodePath(ctx context.Context, arg SaveDetectedNodePathParams) error
 	SetAPIKeyDisabled(ctx context.Context, arg SetAPIKeyDisabledParams) error
+	SetAliasListState(ctx context.Context, arg SetAliasListStateParams) error
 	// A separate statement from UpdateArrInstance so a caller that is not
 	// changing the key never re-seals and rewrites it -- Seal generates a fresh
 	// nonce every call, so writing it back unconditionally would be silent,
@@ -303,6 +308,8 @@ type Querier interface {
 	TouchAPIKey(ctx context.Context, arg TouchAPIKeyParams) error
 	TouchWebhookInbound(ctx context.Context, arg TouchWebhookInboundParams) error
 	UpdateAPIKey(ctx context.Context, arg UpdateAPIKeyParams) error
+	// A changed source forgets what was read from the old one.
+	UpdateAliasList(ctx context.Context, arg UpdateAliasListParams) (int64, error)
 	UpdateArrInstance(ctx context.Context, arg UpdateArrInstanceParams) error
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) error
 	UpdateDownloadFolder(ctx context.Context, arg UpdateDownloadFolderParams) error

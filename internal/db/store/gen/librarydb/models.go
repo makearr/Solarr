@@ -691,6 +691,24 @@ type LibraryPath struct {
 	OwnerWorkID   int64
 }
 
+type ListAlias struct {
+	ID         int64
+	ListID     int64
+	CategoryID int64
+	MediaType  string
+	Entity     string
+	Name       string
+	NameKey    string
+	Provider   string
+	ExternalID string
+	PartRef    string
+	Alias      string
+	AliasKey   string
+	Language   string
+	Kind       string
+	Confidence float64
+}
+
 type LiveLibraryPath struct {
 	ID            int64
 	MediaObjectID int64

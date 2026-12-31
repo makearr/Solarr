@@ -115,6 +115,90 @@ func (e AddDownloaderRequestProtocol) Valid() bool {
 	}
 }
 
+// Defines values for AliasListFormat.
+const (
+	AliasListFormatCsv  AliasListFormat = "csv"
+	AliasListFormatJson AliasListFormat = "json"
+)
+
+// Valid indicates whether the value is a known member of the AliasListFormat enum.
+func (e AliasListFormat) Valid() bool {
+	switch e {
+	case AliasListFormatCsv:
+		return true
+	case AliasListFormatJson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AliasListKind.
+const (
+	AliasListKindAnidb AliasListKind = "anidb"
+	AliasListKindFile  AliasListKind = "file"
+	AliasListKindImdb  AliasListKind = "imdb"
+	AliasListKindUrl   AliasListKind = "url"
+)
+
+// Valid indicates whether the value is a known member of the AliasListKind enum.
+func (e AliasListKind) Valid() bool {
+	switch e {
+	case AliasListKindAnidb:
+		return true
+	case AliasListKindFile:
+		return true
+	case AliasListKindImdb:
+		return true
+	case AliasListKindUrl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AliasListWriteFormat.
+const (
+	AliasListWriteFormatCsv  AliasListWriteFormat = "csv"
+	AliasListWriteFormatJson AliasListWriteFormat = "json"
+)
+
+// Valid indicates whether the value is a known member of the AliasListWriteFormat enum.
+func (e AliasListWriteFormat) Valid() bool {
+	switch e {
+	case AliasListWriteFormatCsv:
+		return true
+	case AliasListWriteFormatJson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AliasListWriteKind.
+const (
+	AliasListWriteKindAnidb AliasListWriteKind = "anidb"
+	AliasListWriteKindFile  AliasListWriteKind = "file"
+	AliasListWriteKindImdb  AliasListWriteKind = "imdb"
+	AliasListWriteKindUrl   AliasListWriteKind = "url"
+)
+
+// Valid indicates whether the value is a known member of the AliasListWriteKind enum.
+func (e AliasListWriteKind) Valid() bool {
+	switch e {
+	case AliasListWriteKindAnidb:
+		return true
+	case AliasListWriteKindFile:
+		return true
+	case AliasListWriteKindImdb:
+		return true
+	case AliasListWriteKindUrl:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ArrApp.
 const (
 	ArrAppChaptarr ArrApp = "chaptarr"
@@ -5920,6 +6004,24 @@ func (e WorkWatchStatus) Valid() bool {
 	}
 }
 
+// Defines values for ExportAliasesParamsFormat.
+const (
+	ExportAliasesParamsFormatCsv  ExportAliasesParamsFormat = "csv"
+	ExportAliasesParamsFormatJson ExportAliasesParamsFormat = "json"
+)
+
+// Valid indicates whether the value is a known member of the ExportAliasesParamsFormat enum.
+func (e ExportAliasesParamsFormat) Valid() bool {
+	switch e {
+	case ExportAliasesParamsFormatCsv:
+		return true
+	case ExportAliasesParamsFormatJson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SetLibraryMetadataSourcesJSONBodyPreferAdvisory.
 const (
 	SetLibraryMetadataSourcesJSONBodyPreferAdvisoryClean    SetLibraryMetadataSourcesJSONBodyPreferAdvisory = "clean"
@@ -7400,6 +7502,54 @@ type AddWorkResult struct {
 	Searching bool   `json:"searching"`
 	WorkId    *int64 `json:"work_id,omitempty"`
 }
+
+// AliasList defines model for AliasList.
+type AliasList struct {
+	// CategoryId The library the names apply to; 0 is every library.
+	CategoryId   int64              `json:"category_id"`
+	CheckedAt    *time.Time         `json:"checked_at,omitempty"`
+	Enabled      bool               `json:"enabled"`
+	Entries      int64              `json:"entries"`
+	Failure      *string            `json:"failure,omitempty"`
+	Format       AliasListFormat    `json:"format"`
+	Id           int64              `json:"id"`
+	Kind         AliasListKind      `json:"kind"`
+	LoadedAt     *time.Time         `json:"loaded_at,omitempty"`
+	Location     string             `json:"location"`
+	Name         string             `json:"name"`
+	Problems     []AliasListProblem `json:"problems"`
+	RefreshHours int64              `json:"refresh_hours"`
+	Skipped      int64              `json:"skipped"`
+}
+
+// AliasListFormat defines model for AliasList.Format.
+type AliasListFormat string
+
+// AliasListKind defines model for AliasList.Kind.
+type AliasListKind string
+
+// AliasListProblem defines model for AliasListProblem.
+type AliasListProblem struct {
+	Code string `json:"code"`
+	Line int    `json:"line"`
+}
+
+// AliasListWrite defines model for AliasListWrite.
+type AliasListWrite struct {
+	CategoryId   *int64                `json:"category_id,omitempty"`
+	Enabled      *bool                 `json:"enabled,omitempty"`
+	Format       *AliasListWriteFormat `json:"format,omitempty"`
+	Kind         AliasListWriteKind    `json:"kind"`
+	Location     *string               `json:"location,omitempty"`
+	Name         string                `json:"name"`
+	RefreshHours *int64                `json:"refresh_hours,omitempty"`
+}
+
+// AliasListWriteFormat defines model for AliasListWrite.Format.
+type AliasListWriteFormat string
+
+// AliasListWriteKind defines model for AliasListWrite.Kind.
+type AliasListWriteKind string
 
 // ArrApp Which *Arr application a connection talks to (ADR-52). Only lidarr has a real sync this pass (music exists); the other four can be connected for when their own stage ships. prowlarr has no library: its active indexers and download clients are used from it.
 type ArrApp string
@@ -17678,6 +17828,14 @@ type SearchGroup = string
 // SearchPart defines model for SearchPart.
 type SearchPart = int64
 
+// ExportAliasesParams defines parameters for ExportAliases.
+type ExportAliasesParams struct {
+	Format *ExportAliasesParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+}
+
+// ExportAliasesParamsFormat defines parameters for ExportAliases.
+type ExportAliasesParamsFormat string
+
 // ListArrImportsParams defines parameters for ListArrImports.
 type ListArrImportsParams struct {
 	InstanceId int64 `form:"instance_id" json:"instance_id"`
@@ -19683,6 +19841,12 @@ type ListWorkTimelineParams struct {
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// AddAliasListJSONRequestBody defines body for AddAliasList for application/json ContentType.
+type AddAliasListJSONRequestBody = AliasListWrite
+
+// UpdateAliasListJSONRequestBody defines body for UpdateAliasList for application/json ContentType.
+type UpdateAliasListJSONRequestBody = AliasListWrite
+
 // AddArrInstanceJSONRequestBody defines body for AddArrInstance for application/json ContentType.
 type AddArrInstanceJSONRequestBody = AddArrInstanceRequest
 
@@ -20414,6 +20578,24 @@ type ServerInterface interface {
 	// GetAboutLicense The full AGPL-3.0-or-later text (section 13).
 	// (GET /about/license)
 	GetAboutLicense(w http.ResponseWriter, r *http.Request)
+	// ListAliasLists Every list of other names, with what its last read did. Administrator only.
+	// (GET /alias-lists)
+	ListAliasLists(w http.ResponseWriter, r *http.Request)
+	// AddAliasList Add a list of other names and read it in the background. Administrator only.
+	// (POST /alias-lists)
+	AddAliasList(w http.ResponseWriter, r *http.Request)
+	// ExportAliases The other names the library stored itself, as a list file. Administrator only.
+	// (GET /alias-lists/export)
+	ExportAliases(w http.ResponseWriter, r *http.Request, params ExportAliasesParams)
+	// DeleteAliasList Remove a list and only the names it brought.
+	// (DELETE /alias-lists/{id})
+	DeleteAliasList(w http.ResponseWriter, r *http.Request, id int64)
+	// UpdateAliasList Change a list; one turned off loses its names at once.
+	// (PUT /alias-lists/{id})
+	UpdateAliasList(w http.ResponseWriter, r *http.Request, id int64)
+	// RefreshAliasList Read a list now.
+	// (POST /alias-lists/{id}/refresh)
+	RefreshAliasList(w http.ResponseWriter, r *http.Request, id int64)
 	// DiscoverArrServices Look for *Arr apps, SABnzbd and qBittorrent on their usual addresses. Administrator only.
 	// (POST /arr/discover)
 	DiscoverArrServices(w http.ResponseWriter, r *http.Request)
@@ -22402,6 +22584,42 @@ func (_ Unimplemented) GetAboutAttribution(w http.ResponseWriter, r *http.Reques
 // GetAboutLicense The full AGPL-3.0-or-later text (section 13).
 // (GET /about/license)
 func (_ Unimplemented) GetAboutLicense(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAliasLists Every list of other names, with what its last read did. Administrator only.
+// (GET /alias-lists)
+func (_ Unimplemented) ListAliasLists(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddAliasList Add a list of other names and read it in the background. Administrator only.
+// (POST /alias-lists)
+func (_ Unimplemented) AddAliasList(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportAliases The other names the library stored itself, as a list file. Administrator only.
+// (GET /alias-lists/export)
+func (_ Unimplemented) ExportAliases(w http.ResponseWriter, r *http.Request, params ExportAliasesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteAliasList Remove a list and only the names it brought.
+// (DELETE /alias-lists/{id})
+func (_ Unimplemented) DeleteAliasList(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAliasList Change a list; one turned off loses its names at once.
+// (PUT /alias-lists/{id})
+func (_ Unimplemented) UpdateAliasList(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RefreshAliasList Read a list now.
+// (POST /alias-lists/{id}/refresh)
+func (_ Unimplemented) RefreshAliasList(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26383,6 +26601,145 @@ func (siw *ServerInterfaceWrapper) GetAboutLicense(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAboutLicense(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAliasLists operation middleware
+func (siw *ServerInterfaceWrapper) ListAliasLists(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAliasLists(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddAliasList operation middleware
+func (siw *ServerInterfaceWrapper) AddAliasList(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddAliasList(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportAliases operation middleware
+func (siw *ServerInterfaceWrapper) ExportAliases(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportAliasesParams
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportAliases(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAliasList operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAliasList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAliasList(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAliasList operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAliasList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAliasList(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RefreshAliasList operation middleware
+func (siw *ServerInterfaceWrapper) RefreshAliasList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RefreshAliasList(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -45963,6 +46320,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/provider-definitions/{kind}/{key}/test", wrapper.TestProviderDefinition)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/alias-lists", wrapper.ListAliasLists)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/alias-lists", wrapper.AddAliasList)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/alias-lists/export", wrapper.ExportAliases)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/alias-lists/{id}", wrapper.DeleteAliasList)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/alias-lists/{id}", wrapper.UpdateAliasList)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/alias-lists/{id}/refresh", wrapper.RefreshAliasList)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/webhooks", wrapper.ListWebhooks)

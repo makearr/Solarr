@@ -1,0 +1,8 @@
+{"format":"solarr-aliases","version":1,"aliases":[
+{"type":"movie","entity":"work","name":"The Lantern Keeper","alias":"Der Laternenwärter","language":"de","kind":"alias"},
+{"type":"tv","entity":"work","name":"Harbour Lights","alias":"Minato no Akari","language":"ja","kind":"alias"},
+{"type":"tv","entity":"part","name":"Harbour Lights","part":"s01:e01","alias":"Arrival","language":"en","kind":"alias"},
+{"type":"music","entity":"work","name":"Night Tide","alias":"Nachtflut","language":"de","kind":"alias"},
+{"type":"music","entity":"person","name":"The Paper Gulls","alias":"Paper Gulls","kind":"alias"},
+{"type":"book","entity":"work","name":"The Salt Road","alias":"La Route du sel","language":"fr","kind":"alias"}
+]}

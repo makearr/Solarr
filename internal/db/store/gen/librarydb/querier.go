@@ -32,6 +32,7 @@ type Querier interface {
 	AddFavorite(ctx context.Context, arg AddFavoriteParams) error
 	// The second half of importing a file, and execlastid for the same reason.
 	AddLibraryPath(ctx context.Context, arg AddLibraryPathParams) (int64, error)
+	AddListAlias(ctx context.Context, arg AddListAliasParams) error
 	// Paths a media server has still to be told about. Column lists follow table order.
 	AddMediaServerPending(ctx context.Context, arg AddMediaServerPendingParams) error
 	// What a file's own name says of its release; a recorded grab is never replaced.
@@ -413,6 +414,7 @@ type Querier interface {
 	DeleteImportUnits(ctx context.Context, arg DeleteImportUnitsParams) error
 	DeleteIndexersOfTag(ctx context.Context, tagID int64) error
 	DeleteLibraryPath(ctx context.Context, id int64) error
+	DeleteListAliasChunk(ctx context.Context, arg DeleteListAliasChunkParams) (int64, error)
 	DeleteMediaObject(ctx context.Context, id int64) error
 	DeleteMediaServerPending(ctx context.Context, ids any) error
 	DeleteMediaServerPendingOf(ctx context.Context, serverID int64) error
@@ -567,6 +569,11 @@ type Querier interface {
 	EndProviderRankPass(ctx context.Context) error
 	// Primed so something dispatches the instant a slot frees (section 10.5).
 	EnqueueReady(ctx context.Context, arg EnqueueReadyParams) error
+	ExportPartAliases(ctx context.Context, arg ExportPartAliasesParams) ([]ExportPartAliasesRow, error)
+	ExportPersonAliases(ctx context.Context, arg ExportPersonAliasesParams) ([]ExportPersonAliasesRow, error)
+	// The library's own aliases, a page at a time, for the export.
+	ExportWorkAliases(ctx context.Context, arg ExportWorkAliasesParams) ([]ExportWorkAliasesRow, error)
+	ExportWorkIDs(ctx context.Context, workIds any) ([]ExportWorkIDsRow, error)
 	FailPeerFetch(ctx context.Context, arg FailPeerFetchParams) error
 	FillCategoryTagCounts(ctx context.Context) error
 	FillOrganisationDetails(ctx context.Context, arg FillOrganisationDetailsParams) error
@@ -586,6 +593,7 @@ type Querier interface {
 	FindEditionTwin(ctx context.Context, arg FindEditionTwinParams) (int64, error)
 	// The same by a MusicBrainz alias: an artist renamed upstream is still found by its old folder name.
 	FindIdentifiedPeopleByAlias(ctx context.Context, name string) ([]int64, error)
+	FindIdentifiedPeopleByExternalID(ctx context.Context, arg FindIdentifiedPeopleByExternalIDParams) ([]int64, error)
 	// A provider-identified person by this name, ignoring case: an unverified album's folder artist joins them.
 	FindIdentifiedPeopleByName(ctx context.Context, name string) ([]int64, error)
 	// The cheap identity check an incremental scan runs before reading a file.
@@ -908,6 +916,8 @@ type Querier interface {
 	ListCalendarEntries(ctx context.Context, arg ListCalendarEntriesParams) ([]ListCalendarEntriesRow, error)
 	// Dated parts (episodes, issues) in a window, for the calendar: monitored parts of works of the media types that list wanted parts, held by the caller's libraries.
 	ListCalendarEpisodes(ctx context.Context, arg ListCalendarEpisodesParams) ([]ListCalendarEpisodesRow, error)
+	// The names works of one media type are stored under, to narrow a dump that files its titles by name.
+	ListCanonicalTitlesOfType(ctx context.Context, mediaType string) ([]string, error)
 	// The catalogue releases held of an artist by name, so a folder of one can be matched to it.
 	ListCatalogueAlbumsByArtist(ctx context.Context, artist string) ([]string, error)
 	// A person's works held from the other catalogue that MusicBrainz has not been seen to hold, with what proves one the same.
@@ -1066,6 +1076,8 @@ type Querier interface {
 	ListHashedVideos(ctx context.Context) ([]ListHashedVideosRow, error)
 	// The parts of a work that a held collected edition stands for, with the edition's work and title.
 	ListHeldCoverageOfWork(ctx context.Context, workID int64) ([]ListHeldCoverageOfWorkRow, error)
+	// The external ids the library holds works under, what a bulk dump is narrowed to.
+	ListHeldExternalIDs(ctx context.Context, provider string) ([]ListHeldExternalIDsRow, error)
 	// Of the given paths of a root, those whose file a person took the match back of.
 	ListHeldPaths(ctx context.Context, arg ListHeldPathsParams) ([]string, error)
 	// The artists with something held in a library, and the release groups they hold there: what a discography is
@@ -1154,6 +1166,10 @@ type Querier interface {
 	ListLinkedCollectionCounts(ctx context.Context) ([]ListLinkedCollectionCountsRow, error)
 	// The further paths of shared files on a root, each with the one work whose naming it follows: what a rename of the shared file's other series moves.
 	ListLinkedRenameFilesOnRoot(ctx context.Context, arg ListLinkedRenameFilesOnRootParams) ([]ListLinkedRenameFilesOnRootRow, error)
+	ListListedAliasesByID(ctx context.Context, workID int64) ([]ListListedAliasesByIDRow, error)
+	ListListedAliasesByName(ctx context.Context, arg ListListedAliasesByNameParams) ([]ListListedAliasesByNameRow, error)
+	// The people a list says go by a name, by their id or by the name the list knows them by.
+	ListListedPersonAliases(ctx context.Context, aliasKey string) ([]ListListedPersonAliasesRow, error)
 	// Every live path of a work's files, with how each was placed.
 	ListLivePathsForWork(ctx context.Context, workID int64) ([]ListLivePathsForWorkRow, error)
 	// Identified files under the given roots that were never asked about, or asked and not found before the cutoff.
@@ -1414,6 +1430,8 @@ type Querier interface {
 	ListTimelineItems(ctx context.Context, workID int64) ([]ListTimelineItemsRow, error)
 	ListTimelineRequests(ctx context.Context, arg ListTimelineRequestsParams) ([]ListTimelineRequestsRow, error)
 	ListTimelineSearches(ctx context.Context, arg ListTimelineSearchesParams) ([]ItemSearch, error)
+	ListTitlesByListedID(ctx context.Context, arg ListTitlesByListedIDParams) ([]ListTitlesByListedIDRow, error)
+	ListTitlesByListedName(ctx context.Context, arg ListTitlesByListedNameParams) ([]ListTitlesByListedNameRow, error)
 	// The genres of the most works in a library.
 	ListTopGenresOfCategory(ctx context.Context, arg ListTopGenresOfCategoryParams) ([]ListTopGenresOfCategoryRow, error)
 	// The artists with the most works held in a library, which seed the music feeds that follow its taste.
