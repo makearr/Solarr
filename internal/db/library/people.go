@@ -457,6 +457,8 @@ type DiscographyRow struct {
 	Unverified bool
 	// CatalogueOnly is WorkListRow.CatalogueOnly.
 	CatalogueOnly bool
+	// Elsewhere says the paired instance keeps it.
+	Elsewhere bool
 	// SecondaryTypes are the release's secondary types joined by ";".
 	SecondaryTypes string
 }
@@ -475,7 +477,7 @@ const discographyStatusColumns = `(SELECT di.present_count FROM desired_item di
       ORDER BY di.satisfaction_kind = 'SET' DESC, di.id LIMIT 1) AS available_from,
    EXISTS (SELECT 1 FROM acquisition a JOIN desired_item di ON di.id = a.desired_item_id
       WHERE di.work_id = work.id
-        AND a.state NOT IN ('IMPORTED', 'CLEANED', 'FAILED', 'CANCELLED')) AS downloading`
+        AND a.state NOT IN ('IMPORTED', 'CLEANED', 'FAILED', 'CANCELLED')) AS downloading, ` + workElsewhereColumn
 
 // Discography pages works credited to a person (any role if empty), oldest first; raw SQL because sqlc would type the wanted_state subquery as non-null and panic on a work with no monitored item.
 func (p People) Discography(ctx context.Context, personID int64, role string) ([]DiscographyRow, error) {
@@ -503,7 +505,7 @@ ORDER BY work.year, work.sort_title, work.id`
 		if err := rows.Scan(&row.ID, &row.MediaType, &row.CanonicalTitle, &row.SortTitle,
 			&row.OriginalLanguage, &row.Year, &row.RuntimeMs, &row.AddedAt, &row.UpdatedAt, &row.AddedBy,
 			&row.Subtype, &row.WantedState, &row.OnDiskCount,
-			&row.PresentCount, &row.RequiredCount, &row.AvailableFrom, &row.Downloading, &row.Unverified, &row.CatalogueOnly, &row.SecondaryTypes); err != nil {
+			&row.PresentCount, &row.RequiredCount, &row.AvailableFrom, &row.Downloading, &row.Elsewhere, &row.Unverified, &row.CatalogueOnly, &row.SecondaryTypes); err != nil {
 			return nil, fmt.Errorf("library: scan discography row: %w", err)
 		}
 		discography = append(discography, row)

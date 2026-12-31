@@ -48,3 +48,28 @@ SELECT COUNT(*) FROM transcode_item WHERE media_object_id = ? AND (state = 'runn
 -- A part that left is fetched again when it comes back, so what was fetched before is forgotten.
 -- name: ForgetColdFetches :exec
 DELETE FROM peer_fetch WHERE desired_item_id = ?;
+
+-- Items of which this instance has nothing and records nothing as away, though the paired instance has files of the work.
+-- name: ListColdNeverArrived :many
+SELECT d.id FROM desired_item d
+WHERE d.category_id = sqlc.arg(category_id) AND d.id > sqlc.arg(after_id)
+  AND EXISTS (SELECT 1 FROM peer_work p WHERE p.work_id = d.work_id AND p.peer_id = sqlc.arg(peer_id) AND p.their_files > 0)
+  AND NOT EXISTS (SELECT 1 FROM desired_item_file f WHERE f.desired_item_id = d.id)
+  AND NOT EXISTS (SELECT 1 FROM cold_part c WHERE c.desired_item_id = d.id)
+ORDER BY d.id LIMIT sqlc.arg(page);
+
+-- Parts recorded as away whose work the paired instance was last seen without any file of.
+-- name: ListColdGone :many
+SELECT c.desired_item_id, d.work_id, c.media_ref, c.was_monitored FROM cold_part c
+JOIN desired_item d ON d.id = c.desired_item_id
+WHERE d.category_id = sqlc.arg(category_id)
+  AND EXISTS (SELECT 1 FROM peer_work p WHERE p.work_id = d.work_id AND p.peer_id = sqlc.arg(peer_id) AND p.their_files_at >= 0)
+  AND NOT EXISTS (SELECT 1 FROM peer_work p WHERE p.work_id = d.work_id AND p.peer_id = sqlc.arg(peer_id) AND p.their_files > 0)
+  AND NOT EXISTS (SELECT 1 FROM desired_item_file f WHERE f.desired_item_id = c.desired_item_id AND f.media_ref = c.media_ref)
+ORDER BY c.desired_item_id, c.media_ref LIMIT sqlc.arg(page);
+
+-- name: ListColdRefsOfWork :many
+SELECT c.media_ref FROM cold_part c JOIN desired_item d ON d.id = c.desired_item_id WHERE d.work_id = ?;
+
+-- name: CountElsewhereWork :one
+SELECT COUNT(*) FROM work_elsewhere WHERE work_id = ?;

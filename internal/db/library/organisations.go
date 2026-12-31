@@ -274,7 +274,7 @@ ORDER BY ` + list
 		if err := rows.Scan(&credit.CategoryID, &credit.Role,
 			&row.ID, &row.MediaType, &row.CanonicalTitle, &row.SortTitle, &row.OriginalLanguage, &row.Year, &row.RuntimeMs,
 			&row.AddedAt, &row.UpdatedAt, &row.AddedBy, &row.Subtype, &row.WantedState, &row.OnDiskCount,
-			&row.PresentCount, &row.RequiredCount, &row.AvailableFrom, &row.Downloading, &row.Unverified, &row.CatalogueOnly, &row.SecondaryTypes); err != nil {
+			&row.PresentCount, &row.RequiredCount, &row.AvailableFrom, &row.Downloading, &row.Elsewhere, &row.Unverified, &row.CatalogueOnly, &row.SecondaryTypes); err != nil {
 			return nil, nil, fmt.Errorf("library: scan organisation %d work: %w", id, err)
 		}
 		credits = append(credits, credit)

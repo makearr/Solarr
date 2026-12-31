@@ -42,6 +42,17 @@ func (q *Queries) CountConvertingFile(ctx context.Context, mediaObjectID int64) 
 	return count, err
 }
 
+const countElsewhereWork = `-- name: CountElsewhereWork :one
+SELECT COUNT(*) FROM work_elsewhere WHERE work_id = ?
+`
+
+func (q *Queries) CountElsewhereWork(ctx context.Context, workID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countElsewhereWork, workID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteColdPart = `-- name: DeleteColdPart :exec
 DELETE FROM cold_part WHERE desired_item_id = ? AND media_ref = ?
 `
@@ -170,6 +181,103 @@ func (q *Queries) ListColdFiles(ctx context.Context, arg ListColdFilesParams) ([
 	return items, nil
 }
 
+const listColdGone = `-- name: ListColdGone :many
+SELECT c.desired_item_id, d.work_id, c.media_ref, c.was_monitored FROM cold_part c
+JOIN desired_item d ON d.id = c.desired_item_id
+WHERE d.category_id = ?1
+  AND EXISTS (SELECT 1 FROM peer_work p WHERE p.work_id = d.work_id AND p.peer_id = ?2 AND p.their_files_at >= 0)
+  AND NOT EXISTS (SELECT 1 FROM peer_work p WHERE p.work_id = d.work_id AND p.peer_id = ?2 AND p.their_files > 0)
+  AND NOT EXISTS (SELECT 1 FROM desired_item_file f WHERE f.desired_item_id = c.desired_item_id AND f.media_ref = c.media_ref)
+ORDER BY c.desired_item_id, c.media_ref LIMIT ?3
+`
+
+type ListColdGoneParams struct {
+	CategoryID int64
+	PeerID     int64
+	Page       int64
+}
+
+type ListColdGoneRow struct {
+	DesiredItemID int64
+	WorkID        int64
+	MediaRef      string
+	WasMonitored  int64
+}
+
+// Parts recorded as away whose work the paired instance was last seen without any file of.
+func (q *Queries) ListColdGone(ctx context.Context, arg ListColdGoneParams) ([]ListColdGoneRow, error) {
+	rows, err := q.db.QueryContext(ctx, listColdGone, arg.CategoryID, arg.PeerID, arg.Page)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListColdGoneRow{}
+	for rows.Next() {
+		var i ListColdGoneRow
+		if err := rows.Scan(
+			&i.DesiredItemID,
+			&i.WorkID,
+			&i.MediaRef,
+			&i.WasMonitored,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listColdNeverArrived = `-- name: ListColdNeverArrived :many
+SELECT d.id FROM desired_item d
+WHERE d.category_id = ?1 AND d.id > ?2
+  AND EXISTS (SELECT 1 FROM peer_work p WHERE p.work_id = d.work_id AND p.peer_id = ?3 AND p.their_files > 0)
+  AND NOT EXISTS (SELECT 1 FROM desired_item_file f WHERE f.desired_item_id = d.id)
+  AND NOT EXISTS (SELECT 1 FROM cold_part c WHERE c.desired_item_id = d.id)
+ORDER BY d.id LIMIT ?4
+`
+
+type ListColdNeverArrivedParams struct {
+	CategoryID int64
+	AfterID    int64
+	PeerID     int64
+	Page       int64
+}
+
+// Items of which this instance has nothing and records nothing as away, though the paired instance has files of the work.
+func (q *Queries) ListColdNeverArrived(ctx context.Context, arg ListColdNeverArrivedParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listColdNeverArrived,
+		arg.CategoryID,
+		arg.AfterID,
+		arg.PeerID,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listColdParts = `-- name: ListColdParts :many
 SELECT c.desired_item_id, c.media_ref, c.size_bytes, c.added_at, c.was_monitored
 FROM cold_part c JOIN desired_item d ON d.id = c.desired_item_id
@@ -209,6 +317,33 @@ func (q *Queries) ListColdParts(ctx context.Context, arg ListColdPartsParams) ([
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listColdRefsOfWork = `-- name: ListColdRefsOfWork :many
+SELECT c.media_ref FROM cold_part c JOIN desired_item d ON d.id = c.desired_item_id WHERE d.work_id = ?
+`
+
+func (q *Queries) ListColdRefsOfWork(ctx context.Context, workID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listColdRefsOfWork, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var media_ref string
+		if err := rows.Scan(&media_ref); err != nil {
+			return nil, err
+		}
+		items = append(items, media_ref)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

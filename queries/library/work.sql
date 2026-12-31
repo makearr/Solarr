@@ -391,7 +391,8 @@ SELECT w.id, w.canonical_title, w.sort_title, w.subtype,
        COALESCE(pa.name, '') AS artist_name,
        MIN(wd.date) AS release_date,
        EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id
-               WHERE wf.work_id = w.id AND lp.missing_since IS NULL) AS on_disk
+               WHERE wf.work_id = w.id AND lp.missing_since IS NULL) AS on_disk,
+       CAST(EXISTS (SELECT 1 FROM work_elsewhere ew WHERE ew.work_id = w.id) AS INTEGER) AS elsewhere
 FROM work_date wd
 JOIN work w ON w.id = wd.work_id
 LEFT JOIN person pa ON pa.id = w.lead_person_id

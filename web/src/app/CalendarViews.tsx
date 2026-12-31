@@ -75,6 +75,7 @@ export function entryKey(entry: CalendarEntry): string {
 // Lidarr's colours: have it, wanted and coming, wanted and out.
 function tone(entry: CalendarEntry, today: string): string {
   if (entry.on_disk) return "border-l-ok";
+  if (entry.elsewhere) return "border-l-accent";
   return entry.release_date > today ? "border-l-accent" : "border-l-danger";
 }
 
@@ -90,7 +91,7 @@ function ReleaseCard({ entry, today, compact }: { entry: CalendarEntry; today: s
   return (
     <Link
       {...target}
-      title={`${entry.title}${entry.artist ? ` - ${entry.artist}` : ""} (${entry.on_disk ? "have it" : "wanted"})`}
+      title={`${entry.title}${entry.artist ? ` - ${entry.artist}` : ""} (${entry.on_disk ? "have it" : entry.elsewhere ? t("albumStatus.elsewhereUnnamed") : "wanted"})`}
       className={`flex items-center gap-2 rounded border border-l-4 border-border-subtle bg-surface hover:bg-canvas ${tone(entry, today)} ${
         compact ? "px-1.5 py-0.5 text-[0.6875rem]" : "p-2 text-xs"
       }`}

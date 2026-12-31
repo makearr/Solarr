@@ -9,7 +9,7 @@ import { showToast } from "@/lib/toast";
 import { api, ok } from "@/api/client";
 import { invalidateWorkLists, useQualityProfiles } from "@/lib/resources";
 import type { components } from "@/api/schema";
-import { albumStatusLabel } from "@/lib/albumStatus";
+import { StatusLabel } from "@/lib/albumStatus";
 import { t, vocabularyOf } from "@/lib/i18n";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { useLibrary } from "@/lib/useLibrary";
@@ -520,7 +520,7 @@ function buildColumns(info: MediaTypeInfo | undefined, categoryId: string, hidde
     { key: "parts", header: (info ? vocabularyOf(info, kind).Parts : undefined) ?? t("workIndex.parts"), width: "6rem", render: (work) => (work.totals ? `${work.totals.present}/${work.totals.required}` : "") },
     { key: "added", header: t("peopleIndex.added"), width: "8rem", sortable: true, render: (work) => new Date(work.added_at).toLocaleDateString() },
     { key: "size", header: t("transcode.files.size"), width: "6rem", sortable: true, render: (work) => (work.size_bytes ? formatBytes(work.size_bytes) : "") },
-    { key: "status", header: t("workIndex.availability"), width: "8rem", sortable: true, render: (work) => (work.status ? albumStatusLabel(work.status) : "") },
+    { key: "status", header: t("workIndex.availability"), width: "8rem", sortable: true, render: (work) => (work.status ? <StatusLabel status={work.status} categoryId={categoryId} /> : "") },
     { key: "watch", header: t("watch.column"), width: "5rem", render: (work) => <WatchBadge watch={work.watch} /> },
     { key: "monitored", header: t("franchise.monitored"), width: "6rem", render: (work) => <RowActions column="monitored" entry={workEntry(work, categoryId, info, kind)} /> },
     { key: "favorite", header: t("libraryLevelList.favorite"), width: "5rem", render: (work) => <RowActions column="favorite" entry={workEntry(work, categoryId, info, kind)} /> },

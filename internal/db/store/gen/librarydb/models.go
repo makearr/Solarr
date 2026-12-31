@@ -1588,6 +1588,10 @@ type WorkDate struct {
 	Source string
 }
 
+type WorkElsewhere struct {
+	WorkID int64
+}
+
 type WorkExclusion struct {
 	MediaType  string
 	Provider   string

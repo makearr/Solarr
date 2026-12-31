@@ -110,6 +110,10 @@ func (p *process) coldPass(ctx context.Context, link settings.PeerLibrary) error
 			}
 		case unit.Hot && arrivals < coldPerRun:
 			arrivals++
+			// Wanted here again while it arrives: a part switched off would not be fetched.
+			if err := p.coldMonitor(ctx, unit, true); err != nil {
+				return err
+			}
 			hunt := peerHunt{p: p}
 			if err := hunt.arrive(ctx, unit.ItemID, link.PeerID); err != nil {
 				failed = append(failed, err)
@@ -119,6 +123,17 @@ func (p *process) coldPass(ctx context.Context, link settings.PeerLibrary) error
 			if err := p.coldMonitor(ctx, unit, false); err != nil {
 				return err
 			}
+		}
+	}
+	if err := p.coldForget(ctx, link); err != nil {
+		return err
+	}
+	if p.federation.Online(link.PeerID) {
+		ask := func(ctx context.Context, item instancelink.Item) []federation.PeerHaving {
+			return p.federation.AskHave(ctx, item)
+		}
+		if err := p.coldNeverArrived(ctx, link, ask); err != nil {
+			failed = append(failed, err)
 		}
 	}
 	removed := 0
@@ -139,11 +154,81 @@ func (p *process) coldPass(ctx context.Context, link settings.PeerLibrary) error
 	return errors.Join(failed...)
 }
 
+const coldAskPage = 200
+
+// coldNeverArrived records what the peer holds, this instance never had and the rules do not want, so that it reads as
+// kept there and not as missing.
+func (p *process) coldNeverArrived(ctx context.Context, link settings.PeerLibrary, ask func(context.Context, instancelink.Item) []federation.PeerHaving) error {
+	store := library.NewCold(p.library)
+	hunt := peerHunt{p: p}
+	for after := int64(0); ; {
+		ids, err := store.NeverArrived(ctx, link.CategoryID, link.PeerID, after, coldAskPage)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			after = id
+			item, found, err := library.NewPeers(p.library).PeerItem(ctx, id)
+			if err != nil {
+				return err
+			}
+			if !found {
+				continue
+			}
+			answers := ask(ctx, instancelink.Item{MediaType: item.MediaType, ExternalIDs: item.ExternalIDs, MediaRef: item.MediaRef})
+			if _, _, err := hunt.keptAway(ctx, id, link, answers); err != nil {
+				return err
+			}
+		}
+		if len(ids) < coldAskPage {
+			return nil
+		}
+	}
+}
+
+// coldForget gives up what the peer no longer has: a title neither side holds is missing.
+func (p *process) coldForget(ctx context.Context, link settings.PeerLibrary) error {
+	store := library.NewCold(p.library)
+	for {
+		gone, err := store.Gone(ctx, link.CategoryID, link.PeerID, coldAskPage)
+		if err != nil {
+			return err
+		}
+		for _, one := range gone {
+			parts, err := library.NewDesired(p.library).PartsByRef(ctx, one.WorkID)
+			if err != nil {
+				return err
+			}
+			unit := coldstorage.ColdUnit{WorkID: one.WorkID, ItemID: one.ItemID, Ref: one.Ref, PartID: parts[one.Ref].ID}
+			if err := p.coldMonitor(ctx, unit, one.WasMonitored); err != nil {
+				return err
+			}
+			if err := store.Back(ctx, one.ItemID, one.Ref); err != nil {
+				return err
+			}
+		}
+		if len(gone) < coldAskPage {
+			return nil
+		}
+	}
+}
+
 // coldMonitor switches what a unit stands for: its part, or the whole item where it has none.
 func (p *process) coldMonitor(ctx context.Context, unit coldstorage.ColdUnit, monitored bool) error {
 	desired := library.NewDesired(p.library)
-	if unit.PartID != 0 && unit.Ref != "" {
-		return desired.SetPartsMonitored(ctx, unit.WorkID, []int64{unit.PartID}, monitored)
+	if unit.PartID == 0 || unit.Ref == "" {
+		return desired.SetItemMonitored(ctx, unit.ItemID, monitored)
+	}
+	if err := desired.SetPartsMonitored(ctx, unit.WorkID, []int64{unit.PartID}, monitored); err != nil {
+		return err
+	}
+	item, err := desired.Get(ctx, unit.ItemID)
+	if err != nil {
+		return err
+	}
+	// An item that is no season keeps its own flag: switched with its last part, or it would read as wanted and empty.
+	if !monitored && item.RequiredCount.Int64 > 0 {
+		return nil
 	}
 	return desired.SetItemMonitored(ctx, unit.ItemID, monitored)
 }
@@ -325,7 +410,16 @@ func (h peerHunt) stored(ctx context.Context, itemID int64, origin dispatch.Grab
 	if at < 0 {
 		return false, answers, nil
 	}
-	link := links[at]
+	return h.keptAway(ctx, itemID, links[at], answers)
+}
+
+// keptAway records what of the peer's answer the rules leave there, and answers with what is to arrive here.
+func (h peerHunt) keptAway(ctx context.Context, itemID int64, link settings.PeerLibrary, answers []federation.PeerHaving) (bool, []federation.PeerHaving, error) {
+	cold := library.NewCold(h.p.library)
+	item, err := library.NewDesired(h.p.library).Get(ctx, itemID)
+	if err != nil {
+		return false, nil, err
+	}
 	pinned, err := cold.Pinned(ctx, item.WorkID)
 	if err != nil {
 		return false, nil, err

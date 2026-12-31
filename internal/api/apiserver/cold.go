@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
+	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
 )
 
@@ -108,4 +109,36 @@ func (s *Server) SetWorkPin(w http.ResponseWriter, r *http.Request, id int64) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// ListColdHolders names, for each library the caller can see, the paired instance that keeps what is shown as elsewhere.
+func (s *Server) ListColdHolders(w http.ResponseWriter, r *http.Request) {
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	snapshot := s.auth.Settings.Snapshot()
+	_, visible := s.visibleAt(access, settings.PermissionRead)
+	links := slices.Clone(snapshot.PeerLibraries())
+	// A library linked twice is named by its cold-storage link.
+	slices.SortStableFunc(links, func(a, b settings.PeerLibrary) int { return cmp.Compare(boolRank(b.Cold), boolRank(a.Cold)) })
+	named := map[int64]bool{}
+	holders := []gen.ColdHolder{}
+	for _, link := range links {
+		peer, found := snapshot.Peer(link.PeerID)
+		if !found || named[link.CategoryID] || visible != nil && !slices.Contains(visible, link.CategoryID) {
+			continue
+		}
+		named[link.CategoryID] = true
+		holders = append(holders, gen.ColdHolder{CategoryId: link.CategoryID, Name: peer.Name})
+	}
+	writeJSON(w, s.logger, http.StatusOK, holders)
+}
+
+func boolRank(value bool) int {
+	if value {
+		return 1
+	}
+	return 0
 }

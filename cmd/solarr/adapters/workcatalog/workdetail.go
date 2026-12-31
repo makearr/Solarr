@@ -12,6 +12,7 @@ import (
 // WorkDetail satisfies apiserver.WorkDetailReader over library.Works.
 type WorkDetail struct {
 	Works library.Works
+	Cold  library.Cold
 	// Facets answers a media type's facets; nil shows none.
 	Facets func(mediaType string) []library.WorkFacet
 	// GroupLabel names a group of a media type's work; nil names it by its ref.
@@ -54,6 +55,10 @@ func (a WorkDetail) GetWorkDetail(ctx context.Context, id int64) (apiserver.Work
 		RootFolderIDs: detail.RootFolderIDs,
 		CategoryIDs:   detail.CategoryIDs,
 		Provisional:   detail.Provisional,
+	}
+	cold := a.Cold
+	if row.Elsewhere, err = cold.Elsewhere(ctx, id); err != nil {
+		return apiserver.WorkDetailRow{}, err
 	}
 	if a.Names != nil {
 		names, err := a.Names(ctx, id, detail.CategoryIDs)
@@ -146,6 +151,13 @@ func (a WorkDetail) ListWorkParts(ctx context.Context, id int64, group string, a
 		return nil, err
 	}
 	rows := a.partRows(mediaType, parts)
+	away, err := a.Cold.Refs(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	for index := range rows {
+		rows[index].Elsewhere = rows[index].File == nil && away[rows[index].MediaRef]
+	}
 	if a.Names == nil {
 		return rows, nil
 	}

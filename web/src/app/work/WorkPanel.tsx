@@ -6,7 +6,7 @@ import { Ellipsis, X } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
-import { albumStatusLabel } from "@/lib/albumStatus";
+import { StatusLabel } from "@/lib/albumStatus";
 import { t, vocabularyOf } from "@/lib/i18n";
 import { remoteImage } from "@/lib/remoteImage";
 import { useLibrary } from "@/lib/useLibrary";
@@ -99,7 +99,7 @@ function PanelBody({ work, info, categoryId, listed, onClose }: { work: Detail; 
         <h2 className="text-lg font-semibold leading-snug">{work.preferred_title ?? work.title}</h2>
         {facts.length > 0 && <p className="text-xs text-ink-muted">{facts.join(" · ")}</p>}
         <OpenPageButton to="/library/$categoryId/works/$workId" params={{ categoryId, workId: String(work.id) }} />
-        {listed?.status && <span className="w-fit rounded-full border border-border-subtle px-2 py-0.5 text-xs">{albumStatusLabel(listed.status)}</span>}
+        {listed?.status && <span className="w-fit rounded-full border border-border-subtle px-2 py-0.5 text-xs"><StatusLabel status={listed.status} categoryId={categoryId} /></span>}
         {work.description && <p className="line-clamp-5 text-sm text-ink-muted">{work.description}</p>}
         <div className="flex items-center gap-1.5 whitespace-nowrap text-xs [&_button]:px-2.5">
           {actions.searchAction}

@@ -527,6 +527,10 @@ func (j peerSyncJob) Run(ctx context.Context, _ jobs.Job) error {
 			failed = append(failed, fmt.Errorf("federation: sync %s with %s: %w", category.Name, peer.Name, err))
 		}
 	}
+	// A sync may bring titles, or switch on again what stays with the peer.
+	if _, err := p.enqueueCold(ctx); err != nil {
+		failed = append(failed, err)
+	}
 	return errors.Join(failed...)
 }
 

@@ -5010,6 +5010,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cold/holders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which paired instance keeps what each library shows as elsewhere. */
+        get: operations["listColdHolders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/works/{id}/monitor": {
         parameters: {
             query?: never;
@@ -12610,6 +12627,12 @@ export interface components {
             size: number;
             sha256: string;
         };
+        ColdHolder: {
+            /** Format: int64 */
+            category_id: number;
+            /** @description The paired instance's name. */
+            name: string;
+        };
         ColdPreview: {
             leave: components["schemas"]["ColdPreviewSet"];
             arrive: components["schemas"]["ColdPreviewSet"];
@@ -13232,7 +13255,7 @@ export interface components {
              * @description What the library's wanted item says of it; absent for one the library lacks.
              * @enum {string}
              */
-            status?: "complete" | "incomplete" | "unreleased";
+            status?: "complete" | "incomplete" | "unreleased" | "elsewhere";
             /** Format: int64 */
             present_count?: number;
             /** Format: int64 */
@@ -13614,7 +13637,7 @@ export interface components {
              * @description The poster wall's colour, PersonWork.status' own vocabulary.
              * @enum {string}
              */
-            status?: "complete" | "incomplete" | "downloading" | "unreleased" | "unverified";
+            status?: "complete" | "incomplete" | "downloading" | "unreleased" | "unverified" | "elsewhere";
             monitored?: boolean;
             /**
              * Format: int64
@@ -13966,6 +13989,8 @@ export interface components {
         };
         /** @description One release in the calendar window. */
         CalendarEntry: {
+            /** @description Kept by a paired instance under cold storage; neither missing nor wanted here. */
+            elsewhere?: boolean;
             /** Format: int64 */
             work_id: number;
             title: string;
@@ -15614,7 +15639,7 @@ export interface components {
              * @description The colour this album carries wherever it is listed -- green complete, red incomplete, purple downloading, yellow not released yet. Unreleased outranks everything: an album that is not out is not missing.
              * @enum {string}
              */
-            status: "complete" | "incomplete" | "downloading" | "unreleased" | "unverified";
+            status: "complete" | "incomplete" | "downloading" | "unreleased" | "unverified" | "elsewhere";
         };
         PersonEntry: components["schemas"]["Person"] & {
             /** @description A provider's photo, when one is known. */
@@ -15974,6 +15999,8 @@ export interface components {
             skipped: number;
         };
         WorkPart: {
+            /** @description Kept by a paired instance under cold storage; neither missing nor wanted here. */
+            elsewhere?: boolean;
             /** Format: int64 */
             id: number;
             media_ref: string;
@@ -16376,6 +16403,8 @@ export interface components {
             next_cursor?: string;
         };
         WorkDetail: {
+            /** @description Kept by a paired instance under cold storage; neither missing nor wanted here. */
+            elsewhere?: boolean;
             /** @description The album's title in the library's name style; absent when it keeps its own. */
             preferred_title?: string;
             /** @description The artist's name in the library's name style; absent when it keeps its own. */
@@ -17508,7 +17537,7 @@ export interface components {
              * @description PersonWork.status' own vocabulary, so the poster wall and the artist page colour a row the same way. Absent on a level with nothing to colour.
              * @enum {string}
              */
-            status?: "complete" | "incomplete" | "downloading" | "unreleased" | "unverified";
+            status?: "complete" | "incomplete" | "downloading" | "unreleased" | "unverified" | "elsewhere";
             /** @description An album with no cover of its own, whose artwork falls back to its primary artist's image; the poster marks it. Albums only. */
             artist_cover?: boolean;
             /**
@@ -24087,7 +24116,7 @@ export interface operations {
                      * @description The list's status filter.
                      * @enum {string}
                      */
-                    status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
+                    status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode" | "elsewhere";
                     /** @description The library level the list was of, which may show only some kinds of work. */
                     level?: string;
                     /** @description The letter the list was started at; needs sort. */
@@ -24678,7 +24707,7 @@ export interface operations {
                 /** @description With wanted, only works with an item missing for this reason (GET /wanted/causes counts them). */
                 cause?: "downloading" | "not_released" | "wrong_content" | "broken_audio" | "program_files" | "lossy_audio" | "waiting" | "download_failed" | "search_failed" | "nothing_found" | "refused" | "not_searched";
                 /** @description The availability shown on each row: present (everything is here), wanted (something is missing and nothing is on its way), downloading, or upcoming (not released yet and not here); or a preset: missing (nothing on disk), incomplete (some parts here, some missing), unmonitored, needs_transcode (a file is judged to need converting). Wanted is monitored and missing. Unset lists every work. */
-                status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
+                status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode" | "elsewhere";
                 /** @description Only the works the library's maximum rating does not admit (held, never searched); needs category_id. */
                 above_rating?: boolean;
                 /** @description Only the works with an item that carries a quality profile of its own (an override), not the library's. */
@@ -28082,6 +28111,26 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    listColdHolders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per library the caller can see that is linked to a paired instance. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColdHolder"][];
+                };
+            };
+        };
+    };
     setWorkMonitored: {
         parameters: {
             query?: never;
@@ -28475,7 +28524,7 @@ export interface operations {
                      * @description The list's status filter.
                      * @enum {string}
                      */
-                    status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
+                    status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode" | "elsewhere";
                     /** @description The library level the list was of, which may show only some kinds of work. */
                     level?: string;
                     /** @description The letter the list was started at; needs sort. */
@@ -28572,7 +28621,7 @@ export interface operations {
                      * @description The list's status filter.
                      * @enum {string}
                      */
-                    status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
+                    status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode" | "elsewhere";
                     /** @description The library level the list was of, which may show only some kinds of work. */
                     level?: string;
                     /** @description The letter the list was started at; needs sort. */
@@ -30627,7 +30676,7 @@ export interface operations {
                 /** @description At the Artists level, only monitored (true) or only unmonitored (false) artists; absent means both. Other levels ignore it. */
                 monitored?: boolean;
                 /** @description One status or preset, as GET /works reads it. At the Artists level an artist matches when any of their albums does (missing items: an artist with an incomplete album). The Tracks level ignores it. */
-                status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
+                status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode" | "elsewhere";
                 /** @description At the Albums level, only works released within the freshness window. Other levels ignore it. */
                 fresh?: boolean;
                 /** @description Only what the caller hearted, at the Albums, Artists and Tracks levels. Other levels ignore it. */
@@ -34070,7 +34119,7 @@ export interface operations {
                 /** @description Comma-separated roles (network, label, studio, publisher); any when absent. */
                 role?: string;
                 /** @description Only those with a work showing this status or preset, as GET /works reads it (missing items: one with an incomplete work). */
-                status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
+                status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode" | "elsewhere";
                 monitored?: boolean;
                 /** @description Only what the caller hearted. */
                 favorite?: boolean;
@@ -34174,7 +34223,7 @@ export interface operations {
                 cursor?: string;
                 limit?: number;
                 /** @description Only those with a work showing this status or preset, as GET /works reads it (missing items: one with an incomplete work). */
-                status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
+                status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode" | "elsewhere";
                 monitored?: boolean;
                 /** @description Only what the caller hearted. */
                 favorite?: boolean;

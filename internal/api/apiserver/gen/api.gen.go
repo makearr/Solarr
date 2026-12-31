@@ -1270,6 +1270,7 @@ func (e FranchiseMemberOriginReason) Valid() bool {
 // Defines values for FranchiseMemberStatus.
 const (
 	FranchiseMemberStatusComplete   FranchiseMemberStatus = "complete"
+	FranchiseMemberStatusElsewhere  FranchiseMemberStatus = "elsewhere"
 	FranchiseMemberStatusIncomplete FranchiseMemberStatus = "incomplete"
 	FranchiseMemberStatusUnreleased FranchiseMemberStatus = "unreleased"
 )
@@ -1278,6 +1279,8 @@ const (
 func (e FranchiseMemberStatus) Valid() bool {
 	switch e {
 	case FranchiseMemberStatusComplete:
+		return true
+	case FranchiseMemberStatusElsewhere:
 		return true
 	case FranchiseMemberStatusIncomplete:
 		return true
@@ -2195,6 +2198,7 @@ func (e LibraryLevelEntity) Valid() bool {
 const (
 	LibraryLevelItemStatusComplete    LibraryLevelItemStatus = "complete"
 	LibraryLevelItemStatusDownloading LibraryLevelItemStatus = "downloading"
+	LibraryLevelItemStatusElsewhere   LibraryLevelItemStatus = "elsewhere"
 	LibraryLevelItemStatusIncomplete  LibraryLevelItemStatus = "incomplete"
 	LibraryLevelItemStatusUnreleased  LibraryLevelItemStatus = "unreleased"
 	LibraryLevelItemStatusUnverified  LibraryLevelItemStatus = "unverified"
@@ -2206,6 +2210,8 @@ func (e LibraryLevelItemStatus) Valid() bool {
 	case LibraryLevelItemStatusComplete:
 		return true
 	case LibraryLevelItemStatusDownloading:
+		return true
+	case LibraryLevelItemStatusElsewhere:
 		return true
 	case LibraryLevelItemStatusIncomplete:
 		return true
@@ -3464,6 +3470,7 @@ func (e PersonMergeEntryReason) Valid() bool {
 const (
 	PersonWorkStatusComplete    PersonWorkStatus = "complete"
 	PersonWorkStatusDownloading PersonWorkStatus = "downloading"
+	PersonWorkStatusElsewhere   PersonWorkStatus = "elsewhere"
 	PersonWorkStatusIncomplete  PersonWorkStatus = "incomplete"
 	PersonWorkStatusUnreleased  PersonWorkStatus = "unreleased"
 	PersonWorkStatusUnverified  PersonWorkStatus = "unverified"
@@ -3475,6 +3482,8 @@ func (e PersonWorkStatus) Valid() bool {
 	case PersonWorkStatusComplete:
 		return true
 	case PersonWorkStatusDownloading:
+		return true
+	case PersonWorkStatusElsewhere:
 		return true
 	case PersonWorkStatusIncomplete:
 		return true
@@ -5702,6 +5711,7 @@ func (e WantedCausesItemsCause) Valid() bool {
 const (
 	WorkStatusComplete    WorkStatus = "complete"
 	WorkStatusDownloading WorkStatus = "downloading"
+	WorkStatusElsewhere   WorkStatus = "elsewhere"
 	WorkStatusIncomplete  WorkStatus = "incomplete"
 	WorkStatusUnreleased  WorkStatus = "unreleased"
 	WorkStatusUnverified  WorkStatus = "unverified"
@@ -5713,6 +5723,8 @@ func (e WorkStatus) Valid() bool {
 	case WorkStatusComplete:
 		return true
 	case WorkStatusDownloading:
+		return true
+	case WorkStatusElsewhere:
 		return true
 	case WorkStatusIncomplete:
 		return true
@@ -6154,6 +6166,7 @@ func (e ListLibraryLevelParamsDir) Valid() bool {
 // Defines values for ListLibraryLevelParamsStatus.
 const (
 	ListLibraryLevelParamsStatusDownloading    ListLibraryLevelParamsStatus = "downloading"
+	ListLibraryLevelParamsStatusElsewhere      ListLibraryLevelParamsStatus = "elsewhere"
 	ListLibraryLevelParamsStatusIncomplete     ListLibraryLevelParamsStatus = "incomplete"
 	ListLibraryLevelParamsStatusMissing        ListLibraryLevelParamsStatus = "missing"
 	ListLibraryLevelParamsStatusNeedsTranscode ListLibraryLevelParamsStatus = "needs_transcode"
@@ -6167,6 +6180,8 @@ const (
 func (e ListLibraryLevelParamsStatus) Valid() bool {
 	switch e {
 	case ListLibraryLevelParamsStatusDownloading:
+		return true
+	case ListLibraryLevelParamsStatusElsewhere:
 		return true
 	case ListLibraryLevelParamsStatusIncomplete:
 		return true
@@ -6265,6 +6280,7 @@ func (e ListMoveJobsParamsState) Valid() bool {
 // Defines values for ListOrganisationsParamsStatus.
 const (
 	ListOrganisationsParamsStatusDownloading    ListOrganisationsParamsStatus = "downloading"
+	ListOrganisationsParamsStatusElsewhere      ListOrganisationsParamsStatus = "elsewhere"
 	ListOrganisationsParamsStatusIncomplete     ListOrganisationsParamsStatus = "incomplete"
 	ListOrganisationsParamsStatusMissing        ListOrganisationsParamsStatus = "missing"
 	ListOrganisationsParamsStatusNeedsTranscode ListOrganisationsParamsStatus = "needs_transcode"
@@ -6278,6 +6294,8 @@ const (
 func (e ListOrganisationsParamsStatus) Valid() bool {
 	switch e {
 	case ListOrganisationsParamsStatusDownloading:
+		return true
+	case ListOrganisationsParamsStatusElsewhere:
 		return true
 	case ListOrganisationsParamsStatusIncomplete:
 		return true
@@ -6406,6 +6424,7 @@ func (e ListPeopleParamsDir) Valid() bool {
 // Defines values for ListPeopleParamsStatus.
 const (
 	ListPeopleParamsStatusDownloading    ListPeopleParamsStatus = "downloading"
+	ListPeopleParamsStatusElsewhere      ListPeopleParamsStatus = "elsewhere"
 	ListPeopleParamsStatusIncomplete     ListPeopleParamsStatus = "incomplete"
 	ListPeopleParamsStatusMissing        ListPeopleParamsStatus = "missing"
 	ListPeopleParamsStatusNeedsTranscode ListPeopleParamsStatus = "needs_transcode"
@@ -6419,6 +6438,8 @@ const (
 func (e ListPeopleParamsStatus) Valid() bool {
 	switch e {
 	case ListPeopleParamsStatusDownloading:
+		return true
+	case ListPeopleParamsStatusElsewhere:
 		return true
 	case ListPeopleParamsStatusIncomplete:
 		return true
@@ -6769,6 +6790,7 @@ func (e ListWorksParamsCause) Valid() bool {
 // Defines values for ListWorksParamsStatus.
 const (
 	ListWorksParamsStatusDownloading    ListWorksParamsStatus = "downloading"
+	ListWorksParamsStatusElsewhere      ListWorksParamsStatus = "elsewhere"
 	ListWorksParamsStatusIncomplete     ListWorksParamsStatus = "incomplete"
 	ListWorksParamsStatusMissing        ListWorksParamsStatus = "missing"
 	ListWorksParamsStatusNeedsTranscode ListWorksParamsStatus = "needs_transcode"
@@ -6782,6 +6804,8 @@ const (
 func (e ListWorksParamsStatus) Valid() bool {
 	switch e {
 	case ListWorksParamsStatusDownloading:
+		return true
+	case ListWorksParamsStatusElsewhere:
 		return true
 	case ListWorksParamsStatusIncomplete:
 		return true
@@ -6844,6 +6868,7 @@ func (e BulkEditWorksJSONBodySort) Valid() bool {
 // Defines values for BulkEditWorksJSONBodyStatus.
 const (
 	BulkEditWorksJSONBodyStatusDownloading    BulkEditWorksJSONBodyStatus = "downloading"
+	BulkEditWorksJSONBodyStatusElsewhere      BulkEditWorksJSONBodyStatus = "elsewhere"
 	BulkEditWorksJSONBodyStatusIncomplete     BulkEditWorksJSONBodyStatus = "incomplete"
 	BulkEditWorksJSONBodyStatusMissing        BulkEditWorksJSONBodyStatus = "missing"
 	BulkEditWorksJSONBodyStatusNeedsTranscode BulkEditWorksJSONBodyStatus = "needs_transcode"
@@ -6857,6 +6882,8 @@ const (
 func (e BulkEditWorksJSONBodyStatus) Valid() bool {
 	switch e {
 	case BulkEditWorksJSONBodyStatusDownloading:
+		return true
+	case BulkEditWorksJSONBodyStatusElsewhere:
 		return true
 	case BulkEditWorksJSONBodyStatusIncomplete:
 		return true
@@ -6919,6 +6946,7 @@ func (e BulkMoveWorksToLibraryJSONBodySort) Valid() bool {
 // Defines values for BulkMoveWorksToLibraryJSONBodyStatus.
 const (
 	BulkMoveWorksToLibraryJSONBodyStatusDownloading    BulkMoveWorksToLibraryJSONBodyStatus = "downloading"
+	BulkMoveWorksToLibraryJSONBodyStatusElsewhere      BulkMoveWorksToLibraryJSONBodyStatus = "elsewhere"
 	BulkMoveWorksToLibraryJSONBodyStatusIncomplete     BulkMoveWorksToLibraryJSONBodyStatus = "incomplete"
 	BulkMoveWorksToLibraryJSONBodyStatusMissing        BulkMoveWorksToLibraryJSONBodyStatus = "missing"
 	BulkMoveWorksToLibraryJSONBodyStatusNeedsTranscode BulkMoveWorksToLibraryJSONBodyStatus = "needs_transcode"
@@ -6932,6 +6960,8 @@ const (
 func (e BulkMoveWorksToLibraryJSONBodyStatus) Valid() bool {
 	switch e {
 	case BulkMoveWorksToLibraryJSONBodyStatusDownloading:
+		return true
+	case BulkMoveWorksToLibraryJSONBodyStatusElsewhere:
 		return true
 	case BulkMoveWorksToLibraryJSONBodyStatusIncomplete:
 		return true
@@ -6994,6 +7024,7 @@ func (e BulkSetWorkMonitoredJSONBodySort) Valid() bool {
 // Defines values for BulkSetWorkMonitoredJSONBodyStatus.
 const (
 	BulkSetWorkMonitoredJSONBodyStatusDownloading    BulkSetWorkMonitoredJSONBodyStatus = "downloading"
+	BulkSetWorkMonitoredJSONBodyStatusElsewhere      BulkSetWorkMonitoredJSONBodyStatus = "elsewhere"
 	BulkSetWorkMonitoredJSONBodyStatusIncomplete     BulkSetWorkMonitoredJSONBodyStatus = "incomplete"
 	BulkSetWorkMonitoredJSONBodyStatusMissing        BulkSetWorkMonitoredJSONBodyStatus = "missing"
 	BulkSetWorkMonitoredJSONBodyStatusNeedsTranscode BulkSetWorkMonitoredJSONBodyStatus = "needs_transcode"
@@ -7007,6 +7038,8 @@ const (
 func (e BulkSetWorkMonitoredJSONBodyStatus) Valid() bool {
 	switch e {
 	case BulkSetWorkMonitoredJSONBodyStatusDownloading:
+		return true
+	case BulkSetWorkMonitoredJSONBodyStatusElsewhere:
 		return true
 	case BulkSetWorkMonitoredJSONBodyStatusIncomplete:
 		return true
@@ -8002,6 +8035,9 @@ type CalendarEntry struct {
 	// CategoryId The TV library an episode is in, for linking to its series.
 	CategoryId *int64 `json:"category_id,omitempty"`
 
+	// Elsewhere Kept by a paired instance under cold storage; neither missing nor wanted here.
+	Elsewhere *bool `json:"elsewhere,omitempty"`
+
 	// MediaRef The episode's reference inside its series (s01e02), for a link that opens it.
 	MediaRef *string `json:"media_ref,omitempty"`
 
@@ -8278,6 +8314,14 @@ type ClientError struct {
 	Message string  `json:"message"`
 	Page    *string `json:"page,omitempty"`
 	Stack   *string `json:"stack,omitempty"`
+}
+
+// ColdHolder defines model for ColdHolder.
+type ColdHolder struct {
+	CategoryId int64 `json:"category_id"`
+
+	// Name The paired instance's name.
+	Name string `json:"name"`
 }
 
 // ColdPreview defines model for ColdPreview.
@@ -17036,8 +17080,11 @@ type WorkDetail struct {
 	Credits    []Credit `json:"credits"`
 
 	// Description A Wikidata-sourced summary, when the work has a linked Wikidata entity (ADR-8). Absent otherwise -- MusicBrainz itself carries no such field.
-	Description *string      `json:"description,omitempty"`
-	Editions    []Edition    `json:"editions"`
+	Description *string   `json:"description,omitempty"`
+	Editions    []Edition `json:"editions"`
+
+	// Elsewhere Kept by a paired instance under cold storage; neither missing nor wanted here.
+	Elsewhere   *bool        `json:"elsewhere,omitempty"`
 	ExternalIds []ExternalID `json:"external_ids"`
 
 	// Facets The media type's own fields of this work, by facet key.
@@ -17270,8 +17317,11 @@ type WorkPart struct {
 	Composition *string `json:"composition,omitempty"`
 
 	// Credits The part's own credits (an episode's guest stars, director, writers).
-	Credits     *[]Credit    `json:"credits,omitempty"`
-	Date        *string      `json:"date,omitempty"`
+	Credits *[]Credit `json:"credits,omitempty"`
+	Date    *string   `json:"date,omitempty"`
+
+	// Elsewhere Kept by a paired instance under cold storage; neither missing nor wanted here.
+	Elsewhere   *bool        `json:"elsewhere,omitempty"`
 	ExternalIds []ExternalID `json:"external_ids"`
 
 	// File What is on disk for this part, absent when nothing is. Aligned through the same media_ref the album's own present_count is counted from, so the two can never disagree.
@@ -20428,6 +20478,9 @@ type ServerInterface interface {
 	// AddLibraryType Let a library hold a further media type (an Anime library holding movies as well as series). Administrator only. The type gets its own settings and root folders inside the library; name, priority, maximum rating, search share and access stay the library's.
 	// (POST /categories/{id}/types)
 	AddLibraryType(w http.ResponseWriter, r *http.Request, id int64)
+	// ListColdHolders Which paired instance keeps what each library shows as elsewhere.
+	// (GET /cold/holders)
+	ListColdHolders(w http.ResponseWriter, r *http.Request)
 	// ListCrossovers A library's crossover events, and episodes that look like one broadcast listed under two series.
 	// (GET /crossovers)
 	ListCrossovers(w http.ResponseWriter, r *http.Request, params ListCrossoversParams)
@@ -22659,6 +22712,12 @@ func (_ Unimplemented) GetCategoryTargetSize(w http.ResponseWriter, r *http.Requ
 // AddLibraryType Let a library hold a further media type (an Anime library holding movies as well as series). Administrator only. The type gets its own settings and root folders inside the library; name, priority, maximum rating, search share and access stay the library's.
 // (POST /categories/{id}/types)
 func (_ Unimplemented) AddLibraryType(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListColdHolders Which paired instance keeps what each library shows as elsewhere.
+// (GET /cold/holders)
+func (_ Unimplemented) ListColdHolders(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28479,6 +28538,20 @@ func (siw *ServerInterfaceWrapper) AddLibraryType(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AddLibraryType(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListColdHolders operation middleware
+func (siw *ServerInterfaceWrapper) ListColdHolders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListColdHolders(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -45806,6 +45879,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/works/{id}/pin", wrapper.SetWorkPin)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/cold/holders", wrapper.ListColdHolders)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/works/{id}/monitor", wrapper.SetWorkMonitored)

@@ -7,7 +7,7 @@ import { ArrowDown, ArrowUp, Columns3, Inbox } from "lucide-react";
 import { t } from "@/lib/i18n";
 
 import { api, ok } from "@/api/client";
-import { albumStatusFill, albumStatusLabel } from "@/lib/albumStatus";
+import { albumStatusFill, StatusLabel } from "@/lib/albumStatus";
 import { usePreference } from "@/lib/usePreference";
 import { useWhenChanged } from "@/lib/useWhenChanged";
 import { useLibraryList } from "@/list/useLibraryList";
@@ -453,7 +453,7 @@ function cellFor(column: OptionalColumn, item: LevelItem, level?: string): React
       return item.status ? (
         <span className="flex items-center gap-1.5">
           <span className={`size-2 shrink-0 rounded-full ${albumStatusFill(item.status)}`} />
-          {albumStatusLabel(item.status)}
+          <StatusLabel status={item.status} />
         </span>
       ) : (
         ""

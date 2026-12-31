@@ -230,3 +230,9 @@ kinds of media server are not asked about what is playing. A pass runs hourly an
 What has left is not monitored here, so it is not reported missing, searched or fetched, and leaving is never a removal
 the archive follows. A rule or **Keep here** brings it back from the archive and monitors it as before. Switching cold
 storage off leaves what has left where it is.
+
+A title the archive keeps and this instance does not is shown as **On <name of the instance>**, in lists, on its page
+with **Keep here** beside it, and in the calendar, and has its own value in the status filter. It is not counted as
+missing or wanted. That covers a title that left and one that never arrived because the rules do not want it here; the
+hourly pass (also run after each sync) records the latter. When the archive loses its file too, the title is missing
+and wanted again.

@@ -297,7 +297,7 @@ func (a People) knownForViews(titles []media.KnownFor, categoryID int64, visible
 func personWorkRow(work library.DiscographyRow) apiserver.PersonWorkRow {
 	row := apiserver.PersonWorkRow{
 		ID: work.ID, MediaType: work.MediaType, Title: work.CanonicalTitle, SortTitle: work.SortTitle,
-		OnDisk: work.OnDiskCount > 0, Downloading: work.Downloading, Unverified: work.Unverified,
+		OnDisk: work.OnDiskCount > 0, Elsewhere: work.Elsewhere, Downloading: work.Downloading, Unverified: work.Unverified,
 		CatalogueOnly:  work.CatalogueOnly,
 		SecondaryTypes: strings.FieldsFunc(work.SecondaryTypes, func(r rune) bool { return r == ';' }),
 	}

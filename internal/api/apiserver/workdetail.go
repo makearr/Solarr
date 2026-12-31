@@ -87,10 +87,12 @@ type EditionLink struct {
 
 // PartRow is one part (track, episode, chapter, ...) of a work.
 type PartRow struct {
-	ID       int64
-	MediaRef string
-	SortKey  string
-	Title    *string
+	// Elsewhere says a paired instance keeps the part's file.
+	Elsewhere bool
+	ID        int64
+	MediaRef  string
+	SortKey   string
+	Title     *string
 	// MediumTitle and ArtistCredit are empty when the disc has no name and the track has the album's artist.
 	MediumTitle, ArtistCredit string
 	// PreferredTitle is what the library's name style calls the part, empty when it keeps its own.
@@ -189,13 +191,15 @@ type WorkDetailRow struct {
 	Language                        *string
 	Description                     *string
 	OnDisk                          bool
-	AddedAt                         time.Time
-	UpdatedAt                       time.Time
-	ExternalIDs                     []ExternalIDRow
-	Editions                        []EditionRow
-	PartCount                       int64
-	Credits                         []CreditRow
-	Genres                          []string
+	// Elsewhere says a paired instance keeps the work.
+	Elsewhere   bool
+	AddedAt     time.Time
+	UpdatedAt   time.Time
+	ExternalIDs []ExternalIDRow
+	Editions    []EditionRow
+	PartCount   int64
+	Credits     []CreditRow
+	Genres      []string
 	// Tags are the work's tags with their ids, each once.
 	Tags []TagRef
 	// Rating is the work's certification ("" for none), RatingAge its youngest age (-1 unrated), AboveLimit whether a
@@ -882,7 +886,7 @@ func buildWorkDetailView(row WorkDetailRow) gen.WorkDetail {
 		Id: row.ID, MediaType: row.MediaType, Title: row.Title, SortTitle: row.SortTitle,
 		PreferredTitle: strPtr(row.PreferredTitle), PreferredArtist: strPtr(row.PreferredArtist),
 		Year: yearOf(row.Year), RuntimeMs: row.RuntimeMs, Language: row.Language,
-		Description: row.Description, OnDisk: row.OnDisk, LibraryIds: &row.CategoryIDs,
+		Description: row.Description, OnDisk: row.OnDisk, Elsewhere: onlyTrue(row.Elsewhere), LibraryIds: &row.CategoryIDs,
 		AddedAt: row.AddedAt, UpdatedAt: row.UpdatedAt,
 		ExternalIds: buildExternalIDViews(row.ExternalIDs),
 		Editions:    buildEditionViews(row.Editions),
@@ -1061,7 +1065,7 @@ func buildPartViews(rows []PartRow) []gen.WorkPart {
 	for index, row := range rows {
 		views[index] = gen.WorkPart{
 			Id: row.ID, MediaRef: row.MediaRef, SortKey: row.SortKey, Title: row.Title,
-			RuntimeMs: row.RuntimeMs, Date: row.Date, Monitored: row.Monitored,
+			RuntimeMs: row.RuntimeMs, Date: row.Date, Monitored: row.Monitored, Elsewhere: onlyTrue(row.Elsewhere),
 			MediumTitle: strPtr(row.MediumTitle), ArtistCredit: strPtr(row.ArtistCredit), Composition: strPtr(row.Composition), PreferredTitle: strPtr(row.PreferredTitle),
 			ExternalIds: buildExternalIDViews(row.ExternalIDs),
 		}
@@ -1316,4 +1320,12 @@ func (s *Server) cancelDownloadsOf(ctx context.Context, workID int64) error {
 		}
 	}
 	return nil
+}
+
+// onlyTrue leaves an optional flag out of an answer it does not apply to.
+func onlyTrue(v bool) *bool {
+	if !v {
+		return nil
+	}
+	return &v
 }

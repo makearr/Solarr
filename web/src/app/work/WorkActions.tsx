@@ -116,7 +116,7 @@ export function useWorkActions({ work, info, words, categoryId, interactive, onR
   const heartAction = (
     <>
       <HeartButton subject="work" id={work.id} name={work.title} className="self-center" />
-      <PinButton workId={work.id} />
+      <PinButton workId={work.id} categoryId={categoryId} elsewhere={work.elsewhere} />
     </>
   );
   const monitorAction = (

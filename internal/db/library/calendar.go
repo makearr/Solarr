@@ -27,6 +27,8 @@ type CalendarEntry struct {
 	// date, since a month-precision release is a real thing to say.
 	ReleaseDate string
 	OnDisk      bool
+	// Elsewhere says a paired instance keeps it.
+	Elsewhere bool
 	// PartID is the episode, zero for a release; CategoryID is the TV library an episode is in.
 	PartID     int64
 	CategoryID int64
@@ -75,7 +77,7 @@ func (c Calendar) Entries(
 		entries[i] = CalendarEntry{
 			WorkID: row.ID, Title: row.CanonicalTitle, Artist: row.ArtistName,
 			Subtype: row.Subtype.String, ReleaseDate: asString(row.ReleaseDate),
-			OnDisk: row.OnDisk,
+			OnDisk: row.OnDisk, Elsewhere: row.Elsewhere != 0,
 		}
 	}
 	episodes, err := librarydb.New(c.store.Read()).ListCalendarEpisodes(ctx, librarydb.ListCalendarEpisodesParams{

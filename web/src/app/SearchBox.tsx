@@ -3,7 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus, Search, X } from "lucide-react";
 
 import type { components } from "@/api/schema";
-import { albumStatusLabel } from "@/lib/albumStatus";
+import { StatusLabel } from "@/lib/albumStatus";
 import { t, type MessageKey } from "@/lib/i18n";
 import { useLibraryLabel } from "@/lib/libraryLabel";
 import { mediaTypeIcon, mediaTypeName } from "@/lib/mediaTypeIcon";
@@ -258,7 +258,7 @@ export function SearchBox({ variant = "compact" }: { variant?: "compact" | "larg
                         <span className="block truncate font-medium">{work.title}</span>
                         <span className="block truncate text-xs text-ink-muted">{[mediaTypeName(work.media_type), work.artist, work.year].filter(Boolean).join(" · ")}</span>
                       </span>
-                      {work.status && <span className="shrink-0 rounded-full border border-border-subtle px-2 py-px text-xs">{albumStatusLabel(work.status)}</span>}
+                      {work.status && <span className="shrink-0 rounded-full border border-border-subtle px-2 py-px text-xs"><StatusLabel status={work.status} /></span>}
                     </Link>
                   </li>
                 ))}

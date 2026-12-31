@@ -54,6 +54,8 @@ type PersonWorkRow struct {
 	// own wanted_state doc comment.
 	WantedState *string
 	OnDisk      bool
+	// Elsewhere says a paired instance keeps it: neither missing nor wanted here.
+	Elsewhere bool
 	// PresentCount and RequiredCount are the album's own "9 of 12".
 	PresentCount  *int64
 	RequiredCount *int64
@@ -78,6 +80,7 @@ const (
 	AlbumDownloading AlbumStatus = "downloading"
 	AlbumComplete    AlbumStatus = "complete"
 	AlbumIncomplete  AlbumStatus = "incomplete"
+	AlbumElsewhere   AlbumStatus = "elsewhere"
 )
 
 // albumStatus decides one album's colour. Unreleased outranks all but a complete album: one not out yet is not missing,
@@ -92,6 +95,8 @@ func albumStatus(row PersonWorkRow, now time.Time) AlbumStatus {
 		return AlbumUnreleased
 	case row.Downloading:
 		return AlbumDownloading
+	case row.Elsewhere:
+		return AlbumElsewhere
 	case allHere:
 		return AlbumComplete
 	case row.WantedState == nil && row.OnDisk:

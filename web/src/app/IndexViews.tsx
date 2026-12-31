@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { LayoutGrid, Rows3, Settings2, StretchHorizontal } from "lucide-react";
 
-import { albumStatusFill, albumStatusLabel, type AlbumStatus } from "@/lib/albumStatus";
+import { albumStatusFill, useStatusLabel, type AlbumStatus } from "@/lib/albumStatus";
 import type { components } from "@/api/schema";
 import type { useLibraryList } from "@/list/useLibraryList";
 import { t, vocabularyOf } from "@/lib/i18n";
@@ -278,6 +278,7 @@ export function OverviewList<T>({
 
 function OverviewRow({ entry }: { entry: IndexEntry }) {
   const actions = useItemActions(entry.kind, entry.id, entry.monitored);
+  const statusLabel = useStatusLabel();
   const libraryId = (entry.link as { params?: { categoryId?: string } } | null | undefined)?.params?.categoryId;
   const library = useLibrary(libraryId);
   const own = useMediaTypes().find((info) => info.key === library?.media_type);
@@ -287,7 +288,7 @@ function OverviewRow({ entry }: { entry: IndexEntry }) {
     entry.requiredCount != null
       ? `${entry.presentCount ?? 0} of ${entry.requiredCount} ${entry.kind === "artists" ? "albums" : parts}`
       : null,
-    entry.status ? albumStatusLabel(entry.status) : null,
+    entry.status ? statusLabel(entry.status, libraryId) : null,
     entry.sizeBytes ? formatBytes(entry.sizeBytes) : null,
   ].filter((detail): detail is string => detail !== null);
   const body = (

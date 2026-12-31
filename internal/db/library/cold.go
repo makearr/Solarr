@@ -171,3 +171,54 @@ func (c Cold) Converting(ctx context.Context, mediaObjectID int64) (bool, error)
 	}
 	return count > 0, nil
 }
+
+// NeverArrived pages the items of a category the peer has files for and this instance neither has nor records as away.
+func (c Cold) NeverArrived(ctx context.Context, categoryID, peerID, after, limit int64) ([]int64, error) {
+	ids, err := librarydb.New(c.store.Read()).ListColdNeverArrived(ctx, librarydb.ListColdNeverArrivedParams{CategoryID: categoryID, PeerID: peerID, AfterID: after, Page: limit})
+	if err != nil {
+		return nil, fmt.Errorf("library: items of category %d never arrived: %w", categoryID, err)
+	}
+	return ids, nil
+}
+
+// ColdGone is a part recorded as away that the peer no longer has.
+type ColdGone struct {
+	ItemID, WorkID int64
+	Ref            string
+	WasMonitored   bool
+}
+
+// Gone lists at most limit parts of a category recorded as away whose work the peer no longer has any file of.
+func (c Cold) Gone(ctx context.Context, categoryID, peerID, limit int64) ([]ColdGone, error) {
+	rows, err := librarydb.New(c.store.Read()).ListColdGone(ctx, librarydb.ListColdGoneParams{CategoryID: categoryID, PeerID: peerID, Page: limit})
+	if err != nil {
+		return nil, fmt.Errorf("library: parts of category %d the peer lost: %w", categoryID, err)
+	}
+	gone := make([]ColdGone, len(rows))
+	for index, row := range rows {
+		gone[index] = ColdGone{ItemID: row.DesiredItemID, WorkID: row.WorkID, Ref: row.MediaRef, WasMonitored: row.WasMonitored != 0}
+	}
+	return gone, nil
+}
+
+// Refs are the part refs of a work recorded as away.
+func (c Cold) Refs(ctx context.Context, workID int64) (map[string]bool, error) {
+	rows, err := librarydb.New(c.store.Read()).ListColdRefsOfWork(ctx, workID)
+	if err != nil {
+		return nil, fmt.Errorf("library: parts of work %d away: %w", workID, err)
+	}
+	refs := make(map[string]bool, len(rows))
+	for _, ref := range rows {
+		refs[ref] = true
+	}
+	return refs, nil
+}
+
+// Elsewhere says whether a work is kept by the paired instance.
+func (c Cold) Elsewhere(ctx context.Context, workID int64) (bool, error) {
+	count, err := librarydb.New(c.store.Read()).CountElsewhereWork(ctx, workID)
+	if err != nil {
+		return false, fmt.Errorf("library: work %d elsewhere: %w", workID, err)
+	}
+	return count > 0, nil
+}

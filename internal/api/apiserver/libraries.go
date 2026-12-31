@@ -623,7 +623,7 @@ func (s *Server) listLibraryLevelWorks(
 	views := make([]gen.LibraryLevelItem, len(items))
 	for index, row := range items {
 		status := gen.LibraryLevelItemStatus(albumStatus(PersonWorkRow{
-			WantedState: row.WantedState, OnDisk: row.OnDisk,
+			WantedState: row.WantedState, OnDisk: row.OnDisk, Elsewhere: row.Elsewhere,
 			AvailableFrom: row.AvailableFrom, Downloading: row.Downloading, Unverified: row.Unverified,
 		}, now))
 		views[index] = gen.LibraryLevelItem{

@@ -3754,7 +3754,7 @@ paths:
                 person_id: { type: integer, format: int64, description: The list's person filter. }
                 favorite: { type: boolean, default: false, description: The list's favorites-only filter. }
                 watched: { type: string, enum: [yes, no, in_progress], description: The list's watch-status filter as the caller sees it. }
-                status: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode], description: The list's status filter. }
+                status: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode, elsewhere], description: The list's status filter. }
                 level: { type: string, description: 'The library level the list was of, which may show only some kinds of work.' }
                 from: { type: string, pattern: '^[a-z]$', description: The letter the list was started at; needs sort. }
                 sort: { type: string, enum: [title, artist], description: 'With from, the ordering the letter is of.' }
@@ -4305,7 +4305,7 @@ paths:
             downloading, or upcoming (not released yet and not here); or a preset: missing (nothing on disk), incomplete
             (some parts here, some missing), unmonitored, needs_transcode (a file is judged to need converting). Wanted is
             monitored and missing. Unset lists every work.
-          schema: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode] }
+          schema: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode, elsewhere] }
         - name: above_rating
           in: query
           description: Only the works the library's maximum rating does not admit (held, never searched); needs category_id.
@@ -7146,6 +7146,18 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /cold/holders:
+    get:
+      operationId: listColdHolders
+      tags: [works]
+      summary: Which paired instance keeps what each library shows as elsewhere.
+      responses:
+        "200":
+          description: One entry per library the caller can see that is linked to a paired instance.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ColdHolder" } }
+
   /works/{id}/monitor:
     parameters:
       - name: id
@@ -7480,7 +7492,7 @@ paths:
                 person_id: { type: integer, format: int64, description: The list's person filter. }
                 favorite: { type: boolean, default: false, description: The list's favorites-only filter. }
                 watched: { type: string, enum: [yes, no, in_progress], description: The list's watch-status filter as the caller sees it. }
-                status: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode], description: The list's status filter. }
+                status: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode, elsewhere], description: The list's status filter. }
                 level: { type: string, description: 'The library level the list was of, which may show only some kinds of work.' }
                 from: { type: string, pattern: '^[a-z]$', description: The letter the list was started at; needs sort. }
                 sort: { type: string, enum: [title, artist], description: 'With from, the ordering the letter is of.' }
@@ -7535,7 +7547,7 @@ paths:
                 person_id: { type: integer, format: int64, description: The list's person filter. }
                 favorite: { type: boolean, default: false, description: The list's favorites-only filter. }
                 watched: { type: string, enum: [yes, no, in_progress], description: The list's watch-status filter as the caller sees it. }
-                status: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode], description: The list's status filter. }
+                status: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode, elsewhere], description: The list's status filter. }
                 level: { type: string, description: 'The library level the list was of, which may show only some kinds of work.' }
                 from: { type: string, pattern: '^[a-z]$', description: The letter the list was started at; needs sort. }
                 sort: { type: string, enum: [title, artist], description: 'With from, the ordering the letter is of.' }
@@ -9520,7 +9532,7 @@ paths:
           description: >-
             One status or preset, as GET /works reads it. At the Artists level an artist matches when any of their albums
             does (missing items: an artist with an incomplete album). The Tracks level ignores it.
-          schema: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode] }
+          schema: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode, elsewhere] }
         - name: fresh
           in: query
           description: At the Albums level, only works released within the freshness window. Other levels ignore it.
@@ -12251,7 +12263,7 @@ paths:
           description: >-
             Only those with a work showing this status or preset, as GET /works reads it (missing items: one with an
             incomplete work).
-          schema: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode] }
+          schema: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode, elsewhere] }
         - name: monitored
           in: query
           schema: { type: boolean }
@@ -12378,7 +12390,7 @@ paths:
           description: >-
             Only those with a work showing this status or preset, as GET /works reads it (missing items: one with an
             incomplete work).
-          schema: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode] }
+          schema: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode, elsewhere] }
         - name: monitored
           in: query
           schema: { type: boolean }
@@ -17328,6 +17340,13 @@ components:
         size: { type: integer, format: int64 }
         sha256: { type: string }
 
+    ColdHolder:
+      type: object
+      required: [category_id, name]
+      properties:
+        category_id: { type: integer, format: int64 }
+        name: { type: string, description: The paired instance's name. }
+
     ColdPreview:
       type: object
       required: [leave, arrive]
@@ -18028,7 +18047,7 @@ components:
         year: { type: integer }
         monitored: { type: boolean }
         has_file: { type: boolean }
-        status: { type: string, enum: [complete, incomplete, unreleased], description: What the library's wanted item says of it; absent for one the library lacks. }
+        status: { type: string, enum: [complete, incomplete, unreleased, elsewhere], description: What the library's wanted item says of it; absent for one the library lacks. }
         present_count: { type: integer, format: int64 }
         required_count: { type: integer, format: int64 }
         origin_reason: { type: string, enum: [crossover], description: "Why Solarr put the work in this collection when a provider did not say so." }
@@ -18396,7 +18415,7 @@ components:
             known.
         status:
           type: string
-          enum: [complete, incomplete, downloading, unreleased, unverified]
+          enum: [complete, incomplete, downloading, unreleased, unverified, elsewhere]
           description: The poster wall's colour, PersonWork.status' own vocabulary.
         monitored: { type: boolean }
         size_bytes: { type: integer, format: int64, description: Size on disk of the album's files. }
@@ -18783,6 +18802,7 @@ components:
       description: One release in the calendar window.
       required: [work_id, title, release_date, on_disk]
       properties:
+        elsewhere: { type: boolean, description: Kept by a paired instance under cold storage; neither missing nor wanted here. }
         work_id: { type: integer, format: int64 }
         title: { type: string }
         artist: { type: string }
@@ -20467,7 +20487,7 @@ components:
         poster_url: { type: string, description: "A provider's poster, for a work with no cover of its own." }
         status:
           type: string
-          enum: [complete, incomplete, downloading, unreleased, unverified]
+          enum: [complete, incomplete, downloading, unreleased, unverified, elsewhere]
           description: >-
             The colour this album carries wherever it is listed -- green
             complete, red incomplete, purple downloading, yellow not released
@@ -20887,6 +20907,7 @@ components:
       type: object
       required: [id, media_ref, sort_key, monitored, external_ids]
       properties:
+        elsewhere: { type: boolean, description: Kept by a paired instance under cold storage; neither missing nor wanted here. }
         id: { type: integer, format: int64 }
         media_ref: { type: string }
         sort_key: { type: string }
@@ -21269,6 +21290,7 @@ components:
         - credits
         - genres
       properties:
+        elsewhere: { type: boolean, description: Kept by a paired instance under cold storage; neither missing nor wanted here. }
         preferred_title: { type: string, description: The album's title in the library's name style; absent when it keeps its own. }
         preferred_artist: { type: string, description: The artist's name in the library's name style; absent when it keeps its own. }
         organisations: { type: array, items: { $ref: "#/components/schemas/WorkOrganisation" }, description: "The studios, networks or labels the work belongs to." }
@@ -22795,7 +22817,7 @@ components:
           description: How much it would take to be complete.
         status:
           type: string
-          enum: [complete, incomplete, downloading, unreleased, unverified]
+          enum: [complete, incomplete, downloading, unreleased, unverified, elsewhere]
           description: >-
             PersonWork.status' own vocabulary, so the poster wall and the
             artist page colour a row the same way. Absent on a level with

@@ -49,7 +49,7 @@ export function discographyRows(works: readonly PersonWork[]): DiscographyRow[] 
       const heading = {
         label: key === "" ? t("personPage.notYetClassified") : (LABELS[key] ?? key),
         count: held.length,
-        complete: held.filter((work) => work.status === "complete").length,
+        complete: held.filter((work) => work.status === "complete" || work.status === "elsewhere").length,
       };
       return [heading, ...held.map((work) => ({ ...heading, work }))];
     });

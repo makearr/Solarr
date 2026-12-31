@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+
+import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 
@@ -6,13 +9,14 @@ export type AlbumStatus = PersonWork["status"];
 
 // One colour vocabulary for every place an album is listed (2026-09-19):
 // red incomplete, purple downloading, yellow not released yet, green
-// complete, grey unverified (D6). The server decides which one; nothing here re-derives it.
+// complete, grey unverified (D6), accent kept by a paired instance. The server decides which one; nothing here re-derives it.
 const FILL: Record<AlbumStatus, string> = {
   complete: "bg-ok",
   incomplete: "bg-danger",
   downloading: "bg-busy",
   unreleased: "bg-warn",
   unverified: "bg-ink-muted",
+  elsewhere: "bg-accent",
 };
 
 const TEXT: Record<AlbumStatus, string> = {
@@ -21,6 +25,7 @@ const TEXT: Record<AlbumStatus, string> = {
   downloading: "text-busy",
   unreleased: "text-warn",
   unverified: "text-ink-muted",
+  elsewhere: "text-accent",
 };
 
 const LABEL: Record<AlbumStatus, string> = {
@@ -29,10 +34,28 @@ const LABEL: Record<AlbumStatus, string> = {
   downloading: t("albumStatus.downloading"),
   unreleased: t("albumStatus.notReleasedYet"),
   unverified: t("albumStatus.unverified"),
+  elsewhere: t("albumStatus.elsewhereUnnamed"),
 };
 
 export function albumStatusLabel(status: AlbumStatus): string {
   return LABEL[status];
+}
+
+/** albumStatusLabel naming the instance that keeps a title: the library's holder, or the only one there is. */
+export function useStatusLabel(): (status: AlbumStatus, categoryId?: number | string) => string {
+  const holders = useQuery({ queryKey: ["cold", "holders"], queryFn: () => ok(api.GET("/cold/holders")), staleTime: 300_000 }).data;
+  return (status, categoryId) => {
+    if (status !== "elsewhere") return LABEL[status];
+    const own = holders?.find((holder) => String(holder.category_id) === String(categoryId));
+    const only = holders && new Set(holders.map((holder) => holder.name)).size === 1 ? holders[0] : undefined;
+    const name = (own ?? only)?.name;
+    return name ? t("albumStatus.elsewhere", { name }) : LABEL[status];
+  };
+}
+
+/** A status as text, where only an element can ask for the holder's name. */
+export function StatusLabel({ status, categoryId }: { status: AlbumStatus; categoryId?: number | string }) {
+  return useStatusLabel()(status, categoryId);
 }
 
 export function albumStatusText(status: AlbumStatus): string {
@@ -53,11 +76,12 @@ export function AvailabilityBar({
   required?: number;
   className?: string;
 }) {
+  const label = useStatusLabel()(status);
   const total = required ?? 0;
   const have = present ?? 0;
   const fraction = total > 0 ? Math.min(1, have / total) : status === "complete" ? 1 : 0;
   const title =
-    total > 0 ? `${have} of ${total} — ${LABEL[status]}` : LABEL[status];
+    total > 0 ? `${have} of ${total} — ${label}` : label;
 
   return (
     <div

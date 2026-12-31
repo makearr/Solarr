@@ -504,7 +504,7 @@ function ReleaseList({ entries }: { entries: readonly CalendarEntry[] }) {
                   <span className="shrink-0 text-xs text-ink-muted">{release.primary_type}</span>
                 )}
                 <span className={`shrink-0 text-xs ${release.on_disk ? "text-ink-muted" : "text-accent"}`}>
-                  {release.on_disk ? t("calendar.haveIt") : t("calendar.wanted")}
+                  {release.on_disk ? t("calendar.haveIt") : release.elsewhere ? t("albumStatus.elsewhereUnnamed") : t("calendar.wanted")}
                 </span>
               </li>
             ))}

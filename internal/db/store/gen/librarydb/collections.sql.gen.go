@@ -1222,7 +1222,8 @@ SELECT m.collection_id, w.id AS work_id, w.canonical_title AS title, CAST(COALES
        CAST(COALESCE((SELECT d.required_count FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(?1))
                       ORDER BY d.satisfaction_kind = 'SET' DESC, d.id LIMIT 1), 0) AS INTEGER) AS required_count,
        CAST(COALESCE((SELECT d.available_from FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(?1))
-                      ORDER BY d.satisfaction_kind = 'SET' DESC, d.id LIMIT 1), 0) AS INTEGER) AS available_from
+                      ORDER BY d.satisfaction_kind = 'SET' DESC, d.id LIMIT 1), 0) AS INTEGER) AS available_from,
+       CAST(EXISTS (SELECT 1 FROM work_elsewhere ew WHERE ew.work_id = w.id) AS INTEGER) AS elsewhere
 FROM collection_member m
 JOIN work w ON w.id = m.work_id
 WHERE m.collection_id IN (SELECT value FROM json_each(?2))
@@ -1247,6 +1248,7 @@ type ListCollectionMembersInCategoryRow struct {
 	PresentCount  int64
 	RequiredCount int64
 	AvailableFrom int64
+	Elsewhere     int64
 }
 
 // The works of a library in the collections, monitored as the library's own item says, files counted.
@@ -1271,6 +1273,7 @@ func (q *Queries) ListCollectionMembersInCategory(ctx context.Context, arg ListC
 			&i.PresentCount,
 			&i.RequiredCount,
 			&i.AvailableFrom,
+			&i.Elsewhere,
 		); err != nil {
 			return nil, err
 		}

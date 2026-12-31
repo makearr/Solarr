@@ -74,7 +74,7 @@ export function fileTagChips(file: PartFile): FileChip[] {
 /** The same chips as plain text. */
 export const fileChips = (file: PartFile): string[] => fileTagChips(file).map((chip) => chip.text);
 
-export type PartState = "present" | "missing" | "upcoming" | "unmonitored";
+export type PartState = "present" | "elsewhere" | "missing" | "upcoming" | "unmonitored";
 
 /** The number scene releases carry for an episode (TheXEM), as "S02E05"; undefined where it is the episode's own. */
 export function sceneNumber(part: Pick<Part, "media_ref" | "alt_numbers">): string | undefined {
@@ -86,6 +86,7 @@ export function sceneNumber(part: Pick<Part, "media_ref" | "alt_numbers">): stri
 /** Where a part stands: on disk, wanted and missing, not out yet, or not wanted. One without a date of its own (a track) is out with its work. */
 export function partState(part: Part, now = Date.now(), workOut?: string): PartState {
   if (part.file) return "present";
+  if (part.elsewhere) return "elsewhere";
   if (!part.monitored) return "unmonitored";
   const out = part.available_at ? Date.parse(part.available_at) : part.date ? Date.parse(part.date) : part.available_basis ? NaN : workOut ? Date.parse(workOut) : 0;
   return Number.isNaN(out) || out > now ? "upcoming" : "missing";

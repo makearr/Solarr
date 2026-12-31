@@ -109,6 +109,7 @@ function outNote(part: Part): string | undefined {
 
 const STATE: Record<PartState, { label: string; tone: string }> = {
   present: { label: t("workParts.onDisk"), tone: "text-ok" },
+  elsewhere: { label: t("albumStatus.elsewhereUnnamed"), tone: "text-accent" },
   missing: { label: t("workIndex.status.missing"), tone: "text-danger" },
   upcoming: { label: t("workParts.notOutYet"), tone: "text-ink-muted" },
   unmonitored: { label: t("workIndex.status.unmonitored"), tone: "text-ink-muted" },

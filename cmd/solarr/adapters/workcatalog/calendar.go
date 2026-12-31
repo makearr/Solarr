@@ -37,7 +37,7 @@ func calendarRows(entries []library.CalendarEntry) []apiserver.CalendarRow {
 	for i, entry := range entries {
 		rows[i] = apiserver.CalendarRow{
 			WorkID: entry.WorkID, Title: entry.Title, Artist: entry.Artist,
-			PrimaryType: entry.Subtype, ReleaseDate: entry.ReleaseDate, OnDisk: entry.OnDisk,
+			PrimaryType: entry.Subtype, ReleaseDate: entry.ReleaseDate, OnDisk: entry.OnDisk, Elsewhere: entry.Elsewhere,
 			PartID: entry.PartID, MediaRef: entry.MediaRef, CategoryID: entry.CategoryID, AirTime: entry.AirTime,
 		}
 	}

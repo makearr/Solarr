@@ -925,6 +925,7 @@ func New(config Config) (*Server, error) {
 			secured.Get("/peers/transfers", wrapped.ListPeerTransfers)
 			secured.Get("/peers/{id}/users", wrapped.ListPeerUsers)
 			secured.Get("/peers/{id}/libraries/{library_id}/cold", wrapped.PreviewColdStorage)
+			secured.Get("/cold/holders", wrapped.ListColdHolders)
 			secured.Get("/works/{id}/pin", wrapped.GetWorkPin)
 			secured.Put("/works/{id}/pin", wrapped.SetWorkPin)
 			secured.Put("/peers/{id}/users/{peer_user_id}", wrapped.SetPeerUser)
@@ -1710,7 +1711,7 @@ func (s *Server) routeListJobs(w http.ResponseWriter, r *http.Request) {
 var worksSortPattern = regexp.MustCompile(`^(title|year|added|artist|searched|imported|size|profile|status|genre|tag|facet:[a-z_]+)$`)
 
 // listStatuses are the statuses and presets a list's `status` parameter may name.
-var listStatuses = []string{"present", "wanted", "downloading", "upcoming", "missing", "incomplete", "unmonitored", "needs_transcode"}
+var listStatuses = []string{"present", "wanted", "downloading", "upcoming", "missing", "incomplete", "unmonitored", "needs_transcode", "elsewhere"}
 
 // readListStatus reads a list's optional `status`; an unknown value is answered 400 and false is returned.
 func (s *Server) readListStatus(w http.ResponseWriter, r *http.Request) (status string, ok bool) {

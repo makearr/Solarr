@@ -19,6 +19,7 @@ type CalendarRow struct {
 	PrimaryType string
 	ReleaseDate string
 	OnDisk      bool
+	Elsewhere   bool
 	// PartID and CategoryID are set for a TV episode.
 	PartID, CategoryID int64
 	MediaRef           string
@@ -139,7 +140,7 @@ func (s *Server) writeCalendar(w http.ResponseWriter, r *http.Request, access au
 	views := make([]gen.CalendarEntry, len(rows))
 	for i, row := range rows {
 		view := gen.CalendarEntry{
-			WorkId: row.WorkID, Title: row.Title, ReleaseDate: row.ReleaseDate, OnDisk: row.OnDisk,
+			WorkId: row.WorkID, Title: row.Title, ReleaseDate: row.ReleaseDate, OnDisk: row.OnDisk, Elsewhere: onlyTrue(row.Elsewhere),
 		}
 		if row.Artist != "" {
 			view.Artist = &row.Artist

@@ -187,6 +187,7 @@ type Querier interface {
 	CountDesiredItemsByState(ctx context.Context, categoryID int64) ([]CountDesiredItemsByStateRow, error)
 	CountDesiredItemsInCategory(ctx context.Context, arg CountDesiredItemsInCategoryParams) (int64, error)
 	CountEditionFiles(ctx context.Context, editionID sql.NullInt64) (int64, error)
+	CountElsewhereWork(ctx context.Context, workID int64) (int64, error)
 	CountEnabledSubscriptionsForSubject(ctx context.Context, arg CountEnabledSubscriptionsForSubjectParams) (int64, error)
 	CountEnabledSubscriptionsWithoutLibrary(ctx context.Context) (int64, error)
 	CountFailedTranscodeItemsByCategory(ctx context.Context, targetID int64) ([]CountFailedTranscodeItemsByCategoryRow, error)
@@ -919,7 +920,12 @@ type Querier interface {
 	ListClassificationGenres(ctx context.Context, pageSize int64) ([]ListClassificationGenresRow, error)
 	ListClassificationsOfType(ctx context.Context, arg ListClassificationsOfTypeParams) ([]ListClassificationsOfTypeRow, error)
 	ListColdFiles(ctx context.Context, arg ListColdFilesParams) ([]ListColdFilesRow, error)
+	// Parts recorded as away whose work the paired instance was last seen without any file of.
+	ListColdGone(ctx context.Context, arg ListColdGoneParams) ([]ListColdGoneRow, error)
+	// Items of which this instance has nothing and records nothing as away, though the paired instance has files of the work.
+	ListColdNeverArrived(ctx context.Context, arg ListColdNeverArrivedParams) ([]int64, error)
 	ListColdParts(ctx context.Context, arg ListColdPartsParams) ([]ListColdPartsRow, error)
+	ListColdRefsOfWork(ctx context.Context, workID int64) ([]string, error)
 	ListColdWatch(ctx context.Context, workID int64) ([]ListColdWatchRow, error)
 	ListColdWorks(ctx context.Context, arg ListColdWorksParams) ([]int64, error)
 	// The collections a work belongs to, any library.

@@ -152,6 +152,8 @@ type WorkRow struct {
 	Downloading   bool
 	// OnDisk reports a file for this work, for albumStatus' own fallback.
 	OnDisk bool
+	// Elsewhere is PersonWorkRow's.
+	Elsewhere bool
 	// LastSearchedAt is nil for an album never searched.
 	LastSearchedAt *time.Time
 	// Unverified is an album known only by its own tags or folder (D6).
@@ -519,7 +521,7 @@ func buildWorkPage(rows []WorkRow, limit int, sort WorkSort, now time.Time) gen.
 		}
 		// What Radarr's poster, overview and table show (2026-09-30); status is the poster wall's own colour.
 		status := gen.WorkStatus(albumStatus(PersonWorkRow{
-			WantedState: row.WantedState, OnDisk: row.OnDisk, AvailableFrom: row.AvailableFrom,
+			WantedState: row.WantedState, OnDisk: row.OnDisk, Elsewhere: row.Elsewhere, AvailableFrom: row.AvailableFrom,
 			Downloading: row.Downloading, Unverified: row.Unverified,
 		}, now))
 		monitored, size := row.Monitored, row.SizeBytes

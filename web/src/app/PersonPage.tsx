@@ -8,7 +8,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
-import { albumStatusLabel, albumStatusText } from "@/lib/albumStatus";
+import { StatusLabel, albumStatusText } from "@/lib/albumStatus";
 import { mediaTypeName } from "@/lib/mediaTypeIcon";
 import { MediaTypeIcon } from "@/ui/MediaTypeIcon";
 import { originalArtwork, remoteImage } from "@/lib/remoteImage";
@@ -1093,7 +1093,7 @@ function AvailabilityBadge({ work }: { work: PersonWork }) {
       <span
         className={`rounded-full border border-current px-2 py-0.5 text-xs ${albumStatusText(work.status)}`}
       >
-        {albumStatusLabel(work.status)}
+        <StatusLabel status={work.status} />
       </span>
     </span>
   );

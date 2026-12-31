@@ -84,10 +84,12 @@ export function heldLabel(franchise: Franchise): string {
 
 /** The artists' bar for a collection: the works with a file against the works that exist. */
 function CoverageBar({ franchise }: { franchise: Franchise }) {
-  const present = franchise.members.filter((member) => member.has_file).length;
+  const here = franchise.members.filter((member) => member.has_file).length;
+  const away = franchise.members.filter((member) => !member.has_file && member.status === "elsewhere").length;
+  const present = here + away;
   const required = Math.max(franchise.total ?? 0, franchise.members.length);
   if (required === 0) return null;
-  return <AvailabilityBar status={present >= required ? "complete" : "incomplete"} present={present} required={required} />;
+  return <AvailabilityBar status={present < required ? "incomplete" : away > 0 ? "elsewhere" : "complete"} present={present} required={required} />;
 }
 
 /** A collection's own picture, else a mosaic of its members' covers (the provider's, or the library's own), else the type's icon. */

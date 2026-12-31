@@ -191,6 +191,7 @@ func (a Works) ListWorks(
 		}
 		view.Downloading = row.Downloading
 		view.OnDisk = row.OnDisk
+		view.Elsewhere = row.Elsewhere
 		view.Unverified = row.Unverified
 		view.CatalogueOnly = row.CatalogueOnly
 		view.ArrivedAt = row.ArrivedAt

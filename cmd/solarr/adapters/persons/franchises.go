@@ -414,6 +414,8 @@ func memberStatus(member library.FranchiseMember, now time.Time) gen.FranchiseMe
 	switch {
 	case whole:
 		return gen.FranchiseMemberStatusComplete
+	case member.Elsewhere:
+		return gen.FranchiseMemberStatusElsewhere
 	case member.AvailableFrom > 0 && time.Unix(member.AvailableFrom, 0).After(now):
 		return gen.FranchiseMemberStatusUnreleased
 	}

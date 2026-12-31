@@ -41,6 +41,11 @@ const workStateColumn = `(SELECT di.state FROM desired_item di
       WHERE di.work_id = work.id AND di.monitored = 1
       ORDER BY di.satisfaction_kind = 'SET' DESC, di.id LIMIT 1) AS wanted_state`
 
+// workElsewhereSQL is the schema's rule for a work the paired instance keeps.
+const workElsewhereSQL = "EXISTS (SELECT 1 FROM work_elsewhere ew WHERE ew.work_id = work.id)"
+
+const workElsewhereColumn = "CAST(" + workElsewhereSQL + " AS INTEGER) AS elsewhere"
+
 // WorkSort selects which column the list is ordered by. The zero value sorts
 // by title, matching every caller that does not set it.
 type WorkSort string
@@ -178,6 +183,8 @@ type WorkListRow struct {
 	// OnDisk reports a root folder link, so an album nothing wants but whose
 	// files are present is not coloured as missing.
 	OnDisk bool
+	// Elsewhere says the paired instance keeps it: neither missing nor wanted here.
+	Elsewhere bool
 	// LastSearchedAt is when any of the work's desired items was last searched; 0 is never.
 	LastSearchedAt int64
 	// Unverified is an album known only by its own tags or folder: every id it has is local (D6).
@@ -543,7 +550,7 @@ func (w Works) List(ctx context.Context, filter WorkFilter, after WorkCursor, pa
 		if err := rows.Scan(&work.ID, &work.MediaType, &work.CanonicalTitle, &work.SortTitle,
 			&work.OriginalLanguage, &work.Year, &work.RuntimeMs, &work.AddedAt,
 			&work.UpdatedAt, &work.AddedBy, &work.Artist, &work.WantedState,
-			&work.PresentCount, &work.RequiredCount, &work.AvailableFrom, &work.Downloading,
+			&work.PresentCount, &work.RequiredCount, &work.AvailableFrom, &work.Downloading, &work.Elsewhere,
 			&work.OnDisk, &work.ArtistSortName, &work.LastSearchedAt, &work.Unverified, &work.CatalogueOnly, &work.ArrivedAt, &work.ArtistCover, &work.NoArtwork,
 			&work.Monitored, &work.Description, &work.SortNumber, &work.SortText, &work.SizeBytes,
 			&work.PresentTotal, &work.RequiredTotal, &work.Upgradable, &work.LeadPersonID, &work.Narrators); err != nil {
@@ -633,13 +640,15 @@ func statusPredicate(status string, now int64) (string, []any, bool) {
 	case "present":
 		return "(" + "NOT " + workUpcomingSQL + " AND NOT " + workDownloadingSQL + " AND " + workPresentSQL + ")", []any{now}, true
 	case "wanted":
-		return "(" + workMonitoredSQL + " AND NOT " + workUpcomingSQL + " AND NOT " + workDownloadingSQL + " AND NOT " + workPresentSQL + ")", []any{now}, true
+		return "(" + workMonitoredSQL + " AND NOT " + workUpcomingSQL + " AND NOT " + workDownloadingSQL + " AND NOT " + workPresentSQL + " AND NOT " + workElsewhereSQL + ")", []any{now}, true
 	case "missing":
-		return "NOT " + workOnDiskSQL, nil, true
+		return "(NOT " + workOnDiskSQL + " AND NOT " + workElsewhereSQL + ")", nil, true
+	case "elsewhere":
+		return "(NOT " + workUpcomingSQL + " AND NOT " + workDownloadingSQL + " AND " + workElsewhereSQL + ")", []any{now}, true
 	case "incomplete":
 		return "(" + workStateExpression + " = 'PARTIAL')", nil, true
 	case "unmonitored":
-		return "NOT " + workMonitoredSQL, nil, true
+		return "(NOT " + workMonitoredSQL + " AND NOT " + workElsewhereSQL + ")", nil, true
 	case "needs_transcode":
 		return workNeedsTranscodeSQL, nil, true
 	}

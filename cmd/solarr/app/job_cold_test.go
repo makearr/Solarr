@@ -1,11 +1,17 @@
 package app
 
 import (
+	"context"
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/acquiring/dispatch"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/instancelink"
 	"github.com/makearr/Solarr/internal/service/coldstorage"
+	"github.com/makearr/Solarr/internal/service/federation"
 )
 
 // A title that left the hot set is fetched and searched by nothing on its own, is not missing, and its leaving is no
@@ -72,5 +78,105 @@ func TestColdWork(t *testing.T) {
 	}
 	if converting, err := cold.Converting(ctx, 1); err != nil || converting {
 		t.Errorf("converting = %t, %v", converting, err)
+	}
+}
+
+// A film's last part leaving takes the film's own flag with it, and coming back restores both.
+func TestColdMonitorSwitchesAnItemWithItsLastPart(t *testing.T) {
+	ctx := t.Context()
+	opened := openSyncLibrary(t)
+	syncExec(t, opened, `INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (1, 'movie', 'Film', 'film', 1, 1)`)
+	syncExec(t, opened, `INSERT INTO work_part (id, work_id, media_ref, sort_key) VALUES (1, 1, 'movie', '0')`)
+	syncExec(t, opened, `INSERT INTO desired_item (id, work_id, category_id, profile_id, state, satisfaction_kind, monitored, required_count) VALUES (1, 1, 7, 1, 'MISSING', 'SET', 1, 1)`)
+	p := &process{library: opened}
+	unit := coldstorage.ColdUnit{WorkID: 1, ItemID: 1, PartID: 1, Ref: "movie"}
+	for _, monitored := range []bool{false, true} {
+		if err := p.coldMonitor(ctx, unit, monitored); err != nil {
+			t.Fatal(err)
+		}
+		item, err := library.NewDesired(opened).Get(ctx, 1)
+		if err != nil || (item.Monitored != 0) != monitored {
+			t.Errorf("monitored %t: item = %d, %v", monitored, item.Monitored, err)
+		}
+	}
+}
+
+// What the peer holds and the rules do not want is recorded as kept there; what it loses again is wanted as before; a
+// title neither side has stays missing.
+func TestColdNeverArrivedAndGone(t *testing.T) {
+	ctx := t.Context()
+	opened := openSyncLibrary(t)
+	for id := 1; id <= 3; id++ {
+		syncExec(t, opened, `INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (?, 'movie', 'Film', 'film', 1, 1)`, id)
+		syncExec(t, opened, `INSERT INTO work_external_id (work_id, provider, external_id, confidence, first_seen_at) VALUES (?, 'tmdb', ?, 1, 1)`, id, id)
+		syncExec(t, opened, `INSERT INTO desired_item (id, work_id, category_id, profile_id, state, monitored, satisfaction_kind) VALUES (?, ?, 7, 1, 'MISSING', 1, 'SET')`, id, id)
+	}
+	// Film 3 is one the peer has no file of either.
+	syncExec(t, opened, `INSERT INTO peer_work (peer_id, peer_work_id, work_id, synced_at, their_files, their_files_at) VALUES (4, 1, 1, 1, 1, 1), (4, 2, 2, 1, 1, 1), (4, 3, 3, 1, 0, 0)`)
+	p := &process{library: opened}
+	link := settings.PeerLibrary{PeerID: 4, CategoryID: 7, ColdNewDays: 30}
+	now := clock.NewSystem().Now().Unix()
+	ask := func(_ context.Context, item instancelink.Item) []federation.PeerHaving {
+		added := int64(1)
+		// Film 2 is new there: it belongs here and keeps being wanted.
+		if item.ExternalIDs["tmdb"] == "2" {
+			added = now
+		}
+		return []federation.PeerHaving{{PeerID: 4, Having: instancelink.Having{Files: []instancelink.HeldFile{{AddedAt: added, FileKey: instancelink.FileKey{Size: 10, QuickHash: "q"}}}}}}
+	}
+	if err := p.coldNeverArrived(ctx, link, ask); err != nil {
+		t.Fatal(err)
+	}
+	elsewhere := func() []bool {
+		var out []bool
+		for id := int64(1); id <= 3; id++ {
+			away, err := library.NewCold(opened).Elsewhere(ctx, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, away)
+		}
+		return out
+	}
+	monitored := func(id int64) bool {
+		item, err := library.NewDesired(opened).Get(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return item.Monitored != 0
+	}
+	if got := elsewhere(); !slices.Equal(got, []bool{true, false, false}) || monitored(1) || !monitored(2) || !monitored(3) {
+		t.Errorf("elsewhere = %v, monitored %t %t %t", got, monitored(1), monitored(2), monitored(3))
+	}
+	// Every list reads the one rule: away is its own status and never missing, wanted or unmonitored.
+	for status, want := range map[string][]int64{"elsewhere": {1}, "missing": {2, 3}, "wanted": {2, 3}, "unmonitored": nil} {
+		rows, err := library.NewWorks(opened).List(ctx, library.WorkFilter{MediaType: "movie", Status: status, Now: now}, library.WorkCursor{}, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []int64
+		for _, row := range rows {
+			got = append(got, row.ID)
+			if row.Elsewhere != (row.ID == 1) {
+				t.Errorf("status %s: work %d elsewhere = %t", status, row.ID, row.Elsewhere)
+			}
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("status %s lists %v, want %v", status, got, want)
+		}
+	}
+	// Something of it that no paired instance keeps and is still wanted makes it missing again.
+	syncExec(t, opened, `INSERT INTO desired_item (id, work_id, category_id, profile_id, state, monitored) VALUES (9, 1, 8, 1, 'MISSING', 1)`)
+	if got := elsewhere(); got[0] {
+		t.Error("a title with a wanted part of its own counts as kept elsewhere")
+	}
+	syncExec(t, opened, `DELETE FROM desired_item WHERE id = 9`)
+	syncExec(t, opened, `UPDATE peer_work SET their_files = 0 WHERE work_id = 1`)
+	if err := p.coldForget(ctx, link); err != nil {
+		t.Fatal(err)
+	}
+	if got := elsewhere(); got[0] || !monitored(1) {
+		t.Errorf("after the peer lost it: elsewhere = %v, monitored %t", got, monitored(1))
 	}
 }

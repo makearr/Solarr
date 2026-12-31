@@ -116,6 +116,8 @@ type FranchiseMember struct {
 	// WantedState, PresentCount, RequiredCount and AvailableFrom are the library's own wanted item, for the coverage bar.
 	WantedState                                string
 	PresentCount, RequiredCount, AvailableFrom int64
+	// Elsewhere says the paired instance keeps it.
+	Elsewhere bool
 }
 
 // FranchiseRow is a collection as a library holds it: its members, and the member count the provider states.
@@ -236,7 +238,7 @@ func (f Franchises) collections(ctx context.Context, scopes []FranchiseScope, on
 	for _, row := range members {
 		entry := &out[at[row.CollectionID]]
 		entry.Members = append(entry.Members, FranchiseMember{WorkID: row.WorkID, Title: row.Title, Year: row.Year, Monitored: row.Monitored > 0, Files: row.Files, PosterURL: posterOf(row.Images),
-			WantedState: row.WantedState, PresentCount: row.PresentCount, RequiredCount: row.RequiredCount, AvailableFrom: row.AvailableFrom})
+			WantedState: row.WantedState, PresentCount: row.PresentCount, RequiredCount: row.RequiredCount, AvailableFrom: row.AvailableFrom, Elsewhere: row.Elsewhere != 0})
 	}
 	return out, nil
 }
