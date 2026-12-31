@@ -611,6 +611,10 @@ func TestPeerMetadata(t *testing.T) {
 	if _, found := here.service.Ask(t.Context(), "kind", "kept", 0); found {
 		t.Error("answered although sharing is off there")
 	}
+	// Being told that one thing is not shared says nothing against the key.
+	if status := here.service.Status(here.peer(t).ID); status.Refused || !status.Online {
+		t.Errorf("after a refused question the pairing reads %+v", status)
+	}
 }
 
 // The files on their way are an administrator's to see.

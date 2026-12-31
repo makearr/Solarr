@@ -183,8 +183,8 @@ func (s *Service) Call(ctx context.Context, peerID int64, call func(context.Cont
 	bounded, cancel := context.WithTimeout(ctx, s.snapshot().PeerTimeout())
 	defer cancel()
 	err = call(bounded, remote)
-	// A caller that gave up says nothing about the peer.
-	if ctx.Err() == nil {
+	// A caller that gave up says nothing about the peer, and one kind of data it does not share nothing about the key.
+	if ctx.Err() == nil && !errors.Is(err, instancelink.ErrForbidden) {
 		s.record(peerID, nil, err)
 	}
 	if err != nil {

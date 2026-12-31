@@ -25,6 +25,8 @@ var (
 	ErrIncompatible = errors.New("instancelink: the other instance speaks another protocol version")
 	// ErrRefused is the other side turning the key down.
 	ErrRefused = errors.New("instancelink: the other instance refused the key")
+	// ErrForbidden comes with ErrRefused for a 403: once paired it is one kind of data not shared, not the key.
+	ErrForbidden = errors.New("instancelink: the other instance does not allow it")
 	// ErrAnswer is any other answer than the expected one.
 	ErrAnswer = errors.New("instancelink: unexpected answer")
 )
@@ -111,8 +113,13 @@ func (c *Client) Hello(ctx context.Context) (gen.FederationHello, error) {
 // classify names a refused key among httpx's status errors.
 func classify(err error) error {
 	var status *httpx.StatusError
-	if errors.As(err, &status) && (status.Status == http.StatusUnauthorized || status.Status == http.StatusForbidden) {
-		return fmt.Errorf("%w: %w", ErrRefused, err)
+	if errors.As(err, &status) {
+		switch status.Status {
+		case http.StatusUnauthorized:
+			return fmt.Errorf("%w: %w", ErrRefused, err)
+		case http.StatusForbidden:
+			return fmt.Errorf("%w: %w: %w", ErrRefused, ErrForbidden, err)
+		}
 	}
 	return err
 }
@@ -121,8 +128,10 @@ func check(status int) error {
 	switch status {
 	case http.StatusOK:
 		return nil
-	case http.StatusUnauthorized, http.StatusForbidden:
+	case http.StatusUnauthorized:
 		return fmt.Errorf("%w: status %d", ErrRefused, status)
+	case http.StatusForbidden:
+		return fmt.Errorf("%w: %w: status %d", ErrRefused, ErrForbidden, status)
 	}
 	return fmt.Errorf("%w: status %d", ErrAnswer, status)
 }
