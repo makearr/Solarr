@@ -465,6 +465,7 @@ func (r Resolver) fitted(ctx context.Context, categoryID int64, candidates []Can
 	if len(out) > 0 && info.DurationSec >= 60 && out[best].Fit.Score >= model.ClearLeadFloor && !r.runtimeFits(ctx, categoryID, candidates[best], info.DurationSec, true) {
 		out[best].Fit.Contradiction = "length"
 	}
+	r.weighRuntimes(ctx, categoryID, candidates, out, info)
 	return out
 }
 
