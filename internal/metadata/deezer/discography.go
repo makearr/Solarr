@@ -4,38 +4,24 @@ import (
 	"context"
 	"net/url"
 	"strconv"
+
+	"github.com/makearr/Solarr/internal/metadata/catalogue"
 )
 
 // discographyPages bounds the pages read of one list; a page is 100 entries.
 const discographyPages, discographyPageSize = 5, 100
 
 // ArtistHit is one artist of a name search.
-type ArtistHit struct {
-	ID   int64
-	Name string
-}
+type ArtistHit = catalogue.ArtistHit
 
-// Entry is one album of an artist's list, which carries no barcode and no tracks.
-type Entry struct {
-	ID    int64
-	Title string
-	// ReleaseDate is "2006-01-02", and RecordType Deezer's "album", "ep", "single" or "compile".
-	ReleaseDate, RecordType string
-}
+// Entry is one album of an artist's list; RecordType is Deezer's "album", "ep", "single" or "compile".
+type Entry = catalogue.Entry
 
 // Pressing is one album with what only its own page and track list answer.
-type Pressing struct {
-	Entry
-	UPC, Artist string
-	Tracks      []Track
-}
+type Pressing = catalogue.Pressing
 
 // Track is one track of a pressing.
-type Track struct {
-	Disc, Position int
-	Title, ISRC    string
-	Seconds        int64
-}
+type Track = catalogue.Track
 
 type wireEntry struct {
 	ID          int64  `json:"id"`

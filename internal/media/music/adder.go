@@ -37,7 +37,7 @@ type Adder struct {
 	Clock            clock.Clock
 	Logger           *slog.Logger
 	// Catalogue reads a pasted Deezer address where a person is naming what files are.
-	Catalogue Catalogue
+	Catalogue Catalogues
 	// Enrich starts fetching an added album's tracklist now rather than at the next hourly sweep; nil waits.
 	Enrich func(context.Context)
 	// SearchAlbum searches one added album at once; ExpandArtist adds a new artist's albums now. Nil does neither.

@@ -94,7 +94,7 @@ func TestLacking_LeavesOutWhatMusicBrainzListsUnderAnotherSpelling(t *testing.T)
 func catalogueFollowing(t *testing.T, catalogue *fakeCatalogue, source musicbrainz.Source) (music.Following, media.Follow, library.Desired, library.Identity) {
 	t.Helper()
 	following, opened := newFollowing(t, source, fixedCategory{ID: 1, MediaType: "music"})
-	following.Catalogue = &music.Catalogue{Source: catalogue}
+	following.Catalogue = music.Catalogues{{Name: "deezer", Source: catalogue}}
 	following.Exclusions = new(library.NewExclusions(opened))
 	following.Releases = following.Discography.(musicbrainz.Provider)
 	following.Logger = slog.New(slog.DiscardHandler)
@@ -201,13 +201,13 @@ func TestFollowing_AFollowFromBeforeTakesNoBackCatalogueAndADeadSourceRemovesNot
 
 func TestCatalogue_AnAlbumReadsAsAReleaseWithItsDiscs(t *testing.T) {
 	catalogue, _ := catalogueFixture()
-	group, release, err := music.Catalogue{Source: catalogue}.Album(t.Context(), "deezer:11")
+	group, release, err := music.Catalogue{Name: "deezer", Source: catalogue}.Album(t.Context(), "deezer:11")
 	if err != nil || group.MBID != "deezer:11" || group.PrimaryType != "Album" || release.Barcode != "500000000029" ||
 		len(release.Media) != 1 || len(release.Media[0].Tracks) != 2 || release.Media[0].Tracks[1].DurationMs != 100_000 {
 		t.Errorf("Album = %+v %+v, %v", group, release, err)
 	}
 	for _, id := range []string{"deezer:404", "deezer:x"} {
-		if _, _, err := (music.Catalogue{Source: catalogue}).Album(t.Context(), id); !errors.Is(err, musicbrainz.ErrNotFound) {
+		if _, _, err := (music.Catalogue{Name: "deezer", Source: catalogue}).Album(t.Context(), id); !errors.Is(err, musicbrainz.ErrNotFound) {
 			t.Errorf("%s = %v, want ErrNotFound", id, err)
 		}
 	}
@@ -261,7 +261,7 @@ func TestFollowing_AHeldSingleDoesNotHoldBackTheAlbumOfItsName(t *testing.T) {
 
 func TestFollowing_WithDeezerOffNothingIsAskedOfIt(t *testing.T) {
 	following, follow, catalogue, source := holdTora(t, "album")
-	following.Catalogue = &music.Catalogue{Source: catalogue, On: func() bool { return false }}
+	following.Catalogue = music.Catalogues{{Name: "deezer", Source: catalogue, On: func() bool { return false }}}
 	catalogue.calls = 0
 
 	candidates, err := later(t, following, source).FollowCandidates(t.Context(), follow)
@@ -391,7 +391,7 @@ func TestCatalogue_TheArtistIsTheOneNamesakeProvenBest(t *testing.T) {
 			artists: []deezer.ArtistHit{{ID: 1, Name: "Katupoken"}, {ID: 2, Name: "Katupoken"}},
 			albums:  map[int64][]deezer.Entry{1: one.first, 2: one.second},
 		}
-		got, err := music.Catalogue{Source: catalogue}.Albums(t.Context(), "Katupoken", one.known)
+		got, err := music.Catalogue{Name: "deezer", Source: catalogue}.Albums(t.Context(), "Katupoken", one.known)
 		if err != nil || len(got) != one.want {
 			t.Errorf("%s: %d entries, %v; want %d", one.name, len(got), err, one.want)
 		}
@@ -412,5 +412,103 @@ func TestFollowing_WithNoSourceToAskABarcodeNothingIsAdded(t *testing.T) {
 	}
 	if _, found, err := identity.KnownWork(t.Context(), music.ProviderCatalogueAlbum, "deezer:11"); err != nil || found {
 		t.Errorf("added without proof: %v, %v", found, err)
+	}
+}
+
+func TestCatalogues_AReleaseTwoSourcesListIsOfferedOnce(t *testing.T) {
+	known := []musicbrainz.ReleaseGroup{{Title: "Nebo", PrimaryType: "Album", FirstReleaseDate: "2001"}}
+	artist := []deezer.ArtistHit{{ID: 1, Name: "Katupoken"}}
+	first := &fakeCatalogue{artists: artist, albums: map[int64][]deezer.Entry{1: {
+		entry(5, "Nebo", "album", "2001-03-01"), entry(6, "Vakor", "album", "2003-01-01"), entry(7, "Mel", "single", "2004-01-01"),
+	}}}
+	second := &fakeCatalogue{artists: artist, albums: map[int64][]deezer.Entry{1: {
+		entry(50, "Nebo", "", "2001"),
+		// The same album under an edition's name, its type unnamed.
+		entry(60, "Vakor (Deluxe Edition)", "", "2003"),
+		// An album of a single's name is another release.
+		entry(70, "Mel", "album", "2005"),
+		entry(80, "Zanuvode", "", "2007"),
+	}}}
+	sources := music.Catalogues{{Name: "deezer", Source: first}, {Name: "discogs", Source: second}}
+	gaps, err := sources.Gaps(t.Context(), "Katupoken", known)
+	var ids []string
+	for _, group := range gaps {
+		ids = append(ids, group.MBID)
+	}
+	if want := []string{"deezer:6", "deezer:7", "discogs:70", "discogs:80"}; err != nil || !slices.Equal(ids, want) {
+		t.Errorf("gaps = %v, %v; want %v", ids, err, want)
+	}
+	// A list naming no type cannot tell a release from the single of its name.
+	single := []musicbrainz.ReleaseGroup{{Title: "Zanuvode", PrimaryType: "Single", FirstReleaseDate: "2007"}}
+	if got := music.Lacking(single, []deezer.Entry{entry(80, "Zanuvode", "", "2007")}); len(got) != 0 {
+		t.Errorf("an unnamed type beside a single = %+v", got)
+	}
+	// One source failing leaves the other's answer.
+	first.down = errors.New("down")
+	gaps, err = sources.Gaps(t.Context(), "Katupoken", known)
+	if err == nil || len(gaps) != 3 {
+		t.Errorf("with one source down: %d releases, %v", len(gaps), err)
+	}
+}
+
+// A second source never adds what is held under the first one's id, by title or by barcode, and reads its release's
+// own type before adding.
+func TestFollowing_ASecondSourceAddsNothingTheFirstAlreadyDid(t *testing.T) {
+	catalogue, source := catalogueFixture()
+	following, follow, _, identity := catalogueFollowing(t, catalogue, source)
+	candidates, err := following.FollowCandidates(t.Context(), follow)
+	if err != nil || len(candidates) != 2 {
+		t.Fatalf("candidates = %v, %v", candidates, err)
+	}
+	if err := following.AddFollowed(t.Context(), follow, candidates[0]); err != nil {
+		t.Fatal(err)
+	}
+	added, _, err := identity.KnownWork(t.Context(), music.ProviderCatalogueAlbum, "deezer:11")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	other := &fakeCatalogue{
+		artists: []deezer.ArtistHit{{ID: 3, Name: "Katupoken"}},
+		albums:  map[int64][]deezer.Entry{3: {entry(20, "Nebo", "", "2001"), entry(21, "Tora", "", "2010"), entry(22, "Tora Again", "", "2010")}},
+		pressings: map[int64]deezer.Pressing{22: {
+			Entry: entry(22, "Tora Again", "album", "2010"), UPC: "0500000000029", Artist: "Katupoken",
+			Tracks: []deezer.Track{{Disc: 1, Position: 1, Title: "A"}},
+		}},
+	}
+	following.Catalogue = append(following.Catalogue, music.Catalogue{Name: "discogs", Source: other})
+	candidates, err = following.FollowCandidates(t.Context(), follow)
+	got := candidateIDs(candidates)
+	slices.Sort(got)
+	if want := []string{"deezer:11", "discogs:22", "rg-nebo"}; err != nil || !slices.Equal(got, want) {
+		t.Fatalf("with both sources = %v, %v; want %v", got, err, want)
+	}
+	// The first source switched off: the second still lists nothing held under the first one's id.
+	following.Catalogue[0].On = func() bool { return false }
+	alone, err := following.FollowCandidates(t.Context(), follow)
+	got = candidateIDs(alone)
+	slices.Sort(got)
+	if want := []string{"discogs:22", "rg-nebo"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("the second source alone = %v, %v; want %v", got, err, want)
+	}
+	following.Catalogue[0].On = nil
+
+	at := slices.IndexFunc(candidates, func(c media.FollowCandidate) bool { return c.ExternalID == "discogs:22" })
+	if err := following.AddFollowed(t.Context(), follow, candidates[at]); err != nil {
+		t.Fatal(err)
+	}
+	noted, found, err := identity.KnownWork(t.Context(), music.ProviderCatalogueAlbum, "discogs:22")
+	if err != nil || !found || noted.WorkID != added.WorkID {
+		t.Errorf("the same barcode = %+v, %v, %v; want work %d", noted, found, err, added.WorkID)
+	}
+
+	// Its page says single, which this follow leaves out.
+	other.pressings[23] = deezer.Pressing{Entry: entry(23, "Short One", "single", "2012"), Artist: "Katupoken", Tracks: []deezer.Track{{Disc: 1, Position: 1, Title: "A"}}}
+	follow.FiltersJSON = `{"include_primary_types":["Album"]}`
+	if err := following.AddFollowed(t.Context(), follow, media.FollowCandidate{Provider: music.ProviderCatalogueAlbum, ExternalID: "discogs:23"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, err := identity.KnownWork(t.Context(), music.ProviderCatalogueAlbum, "discogs:23"); err != nil || found {
+		t.Errorf("a single was added: %v, %v", found, err)
 	}
 }

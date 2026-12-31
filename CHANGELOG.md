@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Followed artists also get releases **Discogs** lists and MusicBrainz lacks, beside Deezer (needs your Discogs token under Metadata sources). A release both list appears once; the mark now reads **Not on MusicBrainz**.
 - Music libraries know the composer: an album list column, sort and filter **Composer**, and on an artist's page the order **Composer** (surname first, then year).
 - Renaming now works when files take each other's names (two episodes swapping places, or a longer round), which used to end with "destination is occupied": the files move in turn, one waiting under a temporary name in its own folder, and their subtitles go with them.
 - The music **Names** setting now applies wherever an artist's name is shown, not only in tags, file names and the album page: lists, search, credits and artist pages show and sort by the chosen form. Every spelling stays searchable, the artist page keeps the original, and switching back restores it.

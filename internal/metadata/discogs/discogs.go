@@ -1,14 +1,16 @@
-// Package discogs reads Discogs' database with the owner's personal token: the community's rating of an album.
+// Package discogs reads Discogs' database with the owner's personal token: ratings, and an artist's releases.
 package discogs
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/makearr/Solarr/internal/metadata/catalogue"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
@@ -18,7 +20,7 @@ const (
 )
 
 // ErrNotFound means Discogs holds no release of that artist and title.
-var ErrNotFound = errors.New("discogs: not found")
+var ErrNotFound = fmt.Errorf("discogs: %w", catalogue.ErrNotFound)
 
 // ErrNoKey means no token is stored, so nothing is asked.
 var ErrNoKey = errors.New("discogs: no token")

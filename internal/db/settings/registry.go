@@ -829,7 +829,7 @@ func NewDefaultRegistry() *Registry {
 	registry.MustRegister(SettingDef{
 		Key: KeyDiscogsToken, Kind: KindString, Tier: TierNormal,
 		Name:     "Discogs token",
-		HelpText: "Your own personal access token from discogs.com/settings/developers: the community's rating of a release.",
+		HelpText: "Your own personal access token from discogs.com/settings/developers: the community's rating of a release, and the releases of followed artists that MusicBrainz lacks.",
 		Default:  "",
 	})
 	registry.MustRegister(SettingDef{

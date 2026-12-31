@@ -8,6 +8,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/metadata/deezer"
+	"github.com/makearr/Solarr/internal/metadata/discogs"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/metadata/spotify"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -20,7 +21,7 @@ type albumLookup struct {
 	spotify.Client
 	spotifyOn func() bool
 	logger    *slog.Logger
-	catalogue music.Catalogue
+	catalogue music.Catalogues
 	people    library.People
 }
 
@@ -54,7 +55,7 @@ func (l albumLookup) CatalogueAlbums(ctx context.Context, artist string) []strin
 	return ids
 }
 
-func (l albumLookup) catalogueOn() bool { return l.catalogue.On == nil || l.catalogue.On() }
+func (l albumLookup) catalogueOn() bool { return l.catalogue.On() }
 
 // ExactIDFailed reports a folder's ids that could not be resolved, which only narrows what is recalled.
 func (l albumLookup) ExactIDFailed(ctx context.Context, err error) {
@@ -75,9 +76,17 @@ func (p *process) albumLookup() albumLookup {
 	}
 }
 
-func (p *process) musicCatalogue() music.Catalogue {
-	return music.Catalogue{
-		Source: deezer.New(p.providerClient(providerDeezer, nil, httpx.ClientConfig{})),
-		On:     func() bool { return p.cache.Snapshot().ProviderEnabled(settings.SourceDeezer) },
+// musicCatalogue is every release catalogue beside MusicBrainz: Deezer needs no key, Discogs the owner's token.
+func (p *process) musicCatalogue() music.Catalogues {
+	dc := discogs.New(p.providerClient(providerDiscogs, nil, httpx.ClientConfig{}), p.providerKey(settings.SourceDiscogs))
+	return music.Catalogues{
+		{
+			Name: settings.SourceDeezer, Source: deezer.New(p.providerClient(providerDeezer, nil, httpx.ClientConfig{})),
+			On: func() bool { return p.cache.Snapshot().ProviderEnabled(settings.SourceDeezer) },
+		},
+		{
+			Name: settings.SourceDiscogs, Source: dc,
+			On: func() bool { return p.cache.Snapshot().ProviderEnabled(settings.SourceDiscogs) && dc.Configured() },
+		},
 	}
 }

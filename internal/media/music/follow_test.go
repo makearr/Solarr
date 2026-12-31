@@ -305,10 +305,10 @@ func TestFollowing_AnArtistWithoutTheBackCatalogueBringsOnlyNewReleases(t *testi
 	following.Listed = func(context.Context, int64, string) ([]arrimport.LidarrAlbum, error) {
 		return []arrimport.LidarrAlbum{{ForeignAlbumID: "listed-old", Title: "A", ReleaseDate: "2004-03-02T00:00:00Z"}, {ForeignAlbumID: "listed-new", Title: "B", ReleaseDate: "2026-08-02T00:00:00Z"}}, nil
 	}
-	following.Catalogue = &music.Catalogue{Source: &fakeCatalogue{
+	following.Catalogue = music.Catalogues{{Name: "deezer", Source: &fakeCatalogue{
 		artists: []deezer.ArtistHit{{ID: 2, Name: "Katupoken"}},
 		albums:  map[int64][]deezer.Entry{2: {entry(10, "Old", "album", "2001-02-03"), entry(13, "New", "album", "2026-06-01"), entry(11, "Tora", "album", "2010-05-05"), entry(12, "Mira", "album", "2026-09-01")}},
-	}}
+	}}}
 	following.Exclusions = new(library.NewExclusions(opened))
 	following.Releases = following.Discography.(musicbrainz.Provider)
 	following.Logger = slog.New(slog.DiscardHandler)

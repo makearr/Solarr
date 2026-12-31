@@ -132,8 +132,8 @@ export function WorkHeader({
                 </Chip>
               )}
               {isOnlyInCatalogue(work.external_ids) && (
-                <Chip tone="caution" title={t("workPage.onlyOnDeezerHint")}>
-                  {t("workPage.onlyOnDeezer")}
+                <Chip tone="caution" title={t("workPage.notOnMusicBrainzHint")}>
+                  {t("workPage.notOnMusicBrainz")}
                 </Chip>
               )}
               {work.provisional && (

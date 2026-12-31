@@ -286,7 +286,7 @@ var MetadataProviders = []MetadataProvider{
 		Published: "one file on GitHub, read once a day"},
 	{Key: SourceLastFM, Role: RoleEnrich, Label: "Last.fm", Carries: []string{"how many people listen to an album", "similar artists"}, NeedsKey: true,
 		PerMinute: 120, Published: "about 5 requests a second; asked at 2 a second"},
-	{Key: SourceDiscogs, Role: RoleEnrich, Label: "Discogs", Carries: []string{"the community's rating of a release"}, NeedsKey: true,
+	{Key: SourceDiscogs, Role: RoleEnrich, Label: "Discogs", Carries: []string{"the community's rating of a release", "releases MusicBrainz lacks"}, NeedsKey: true,
 		PerMinute: 60, MaxPerMinute: 60, Published: "60 a minute with a token"},
 	{Key: SourceSpotify, Role: RoleEnrich, Label: "Spotify", Carries: []string{"an album's popularity", "covers"}, NeedsKey: true,
 		PerMinute: 120, Published: "none published; a rolling 30 second window"},

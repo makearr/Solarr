@@ -35,8 +35,9 @@ library.
 | A network | Its new series |
 | A label | What it releases from then on, or its back catalogue, up to 25 albums a run, with the release types you tick |
 
-- An artist follow also takes releases Deezer lists and MusicBrainz does not (**Deezer only**), unless **Releases
-  MusicBrainz lacks** is set to leave them out or Deezer is switched off. They are marked on lists, Wanted and the
+- An artist follow also takes releases Deezer or Discogs list and MusicBrainz does not (**Not on MusicBrainz**),
+  unless **Releases MusicBrainz lacks** is set to leave them out. Deezer needs no key; Discogs is asked once its token
+  is stored and it is switched on. They are marked on lists, Wanted and the
   artist page, and the custom filter **Not in MusicBrainz** lists them:
   - The Deezer artist is the namesake sharing the most album titles with the MusicBrainz discography, two at least (one
     of the same year where MusicBrainz lists fewer than three). Its own name and generic titles do not count.
@@ -47,6 +48,9 @@ library.
   - A discography too long to be read whole lacks nothing.
   - Follows that existed before take only releases from 30 days before the upgrade on. **Also take the back catalogue**
     on the follow says how many older ones there are and, once confirmed, takes them too.
+  - A release both list is added once, from Deezer: the same title (edition names aside), or the same barcode. A
+    Discogs list that names no type counts as either, so a single and an album of one name may be offered only once.
+    Where the release's own page then shows a type the follow leaves out, it is not added.
   - When MusicBrainz adds the release (same barcode, or year within one and the same track count), the album keeps its
     files and gains the MusicBrainz id.
 - An artist follow takes an album only when it holds a release of a ticked **Release status**. Official (which covers

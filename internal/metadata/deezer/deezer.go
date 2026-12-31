@@ -3,12 +3,12 @@ package deezer
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
 
+	"github.com/makearr/Solarr/internal/metadata/catalogue"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
@@ -18,7 +18,7 @@ const (
 )
 
 // ErrNotFound means Deezer holds no album of that artist and title.
-var ErrNotFound = errors.New("deezer: not found")
+var ErrNotFound = fmt.Errorf("deezer: %w", catalogue.ErrNotFound)
 
 // codeNoData is Deezer's error code for an id or barcode it does not hold.
 const codeNoData = 800

@@ -17,7 +17,7 @@ func TestAdder_LookupReadsADeezerAddressOnlyWhenAskedTo(t *testing.T) {
 	catalogue := &fakeCatalogue{pressings: map[int64]deezer.Pressing{
 		71: {Entry: entry(71, "Velvet Quarry", "album", "2004-05-01"), Artist: "Orla Fenwick"},
 	}}
-	adder.Catalogue = music.Catalogue{Source: catalogue}
+	adder.Catalogue = music.Catalogues{{Name: "deezer", Source: catalogue}}
 	want := []media.AddCandidate{{
 		Kind: music.AddKindAlbum, Provider: music.ProviderCatalogueAlbum, ExternalID: "deezer:71",
 		Title: "Velvet Quarry", Subtitle: "Orla Fenwick", Year: 2004,
@@ -47,7 +47,7 @@ func TestAdder_LookupReadsADeezerAddressOnlyWhenAskedTo(t *testing.T) {
 	if got := look("https://www.deezer.com/album/404", true); len(got) != 0 {
 		t.Errorf("an unknown album: %+v", got)
 	}
-	adder.Catalogue.On = func() bool { return false }
+	adder.Catalogue[0].On = func() bool { return false }
 	if got := look("https://www.deezer.com/album/71", true); len(got) != 0 {
 		t.Errorf("switched off: %+v", got)
 	}

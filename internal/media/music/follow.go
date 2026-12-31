@@ -69,7 +69,7 @@ type Following struct {
 	// Listed answers the albums a connected Lidarr lists for an artist; nil asks none.
 	Listed ArrAlbumListing
 	// Catalogue lists releases MusicBrainz lacks; nil lists none.
-	Catalogue *Catalogue
+	Catalogue Catalogues
 	// Releases lists a release group's releases, to prove a held catalogue release is the same.
 	// Releases reads what a release group holds, and finds one by its barcode.
 	Releases interface {

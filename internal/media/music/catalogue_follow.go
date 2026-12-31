@@ -18,7 +18,7 @@ import (
 // gapReleases are the artist's releases MusicBrainz lacks that the follow admits, and the held ones whose MusicBrainz
 // entry, if one appeared, is not proven the same. A failure only means the run lists none.
 func (f Following) gapReleases(ctx context.Context, follow media.Follow, filters SubscriptionFilters) ([]musicbrainz.ReleaseGroup, []library.CatalogueWork) {
-	if f.Catalogue == nil || follow.SubjectType != "person" {
+	if len(f.Catalogue) == 0 || follow.SubjectType != "person" {
 		return nil, nil
 	}
 	artistMBID, ok, err := f.People.ExternalIDFor(ctx, follow.SubjectID, ProviderArtist)
@@ -45,24 +45,48 @@ func (f Following) gapReleases(ctx context.Context, follow media.Follow, filters
 		f.Logger.WarnContext(ctx, "releases MusicBrainz lacks not listed", slog.Any("error", err))
 		return nil, held
 	}
-	entries, err := f.Catalogue.Albums(ctx, name, known)
+	lacking, err := f.Catalogue.Gaps(ctx, name, known)
 	if err != nil {
-		f.Logger.WarnContext(ctx, "releases MusicBrainz lacks not listed", slog.String("artist", name), slog.Any("error", err))
-		return nil, held
+		f.Logger.WarnContext(ctx, "releases MusicBrainz lacks not all listed", slog.String("artist", name), slog.Any("error", err))
 	}
 	since := ""
 	if follow.CatalogueSince > 0 {
 		since = time.Unix(follow.CatalogueSince, 0).UTC().Add(-newReleaseWindow).Format(time.DateOnly)
 	}
 	var gaps []musicbrainz.ReleaseGroup
-	for _, entry := range Lacking(known, entries) {
-		group := catalogueGroup(entry)
-		if match.DerivativeRelease(name, entry.Title) || !filters.Admits(group) || releasedBefore(group.FirstReleaseDate, since) {
+	for _, group := range f.notHeldElsewhere(ctx, follow, lacking) {
+		if match.DerivativeRelease(name, group.Title) || !filters.Admits(group) || releasedBefore(group.FirstReleaseDate, since) {
 			continue
 		}
 		gaps = append(gaps, group)
 	}
 	return gaps, held
+}
+
+// notHeldElsewhere drops a release whose title is already held under another catalogue's id, so a second source never
+// adds it again.
+func (f Following) notHeldElsewhere(ctx context.Context, follow media.Follow, groups []musicbrainz.ReleaseGroup) []musicbrainz.ReleaseGroup {
+	if len(groups) == 0 {
+		return nil
+	}
+	works, err := f.People.CatalogueWorksOfPerson(ctx, follow.SubjectID)
+	if err != nil {
+		f.Logger.WarnContext(ctx, "releases MusicBrainz lacks not read", slog.Any("error", err))
+		return nil
+	}
+	ids := make([]string, len(groups))
+	for i, group := range groups {
+		ids[i] = group.MBID
+	}
+	held, err := f.Identity.WorksByExternalIDs(ctx, ProviderCatalogueAlbum, ids)
+	if err != nil {
+		f.Logger.WarnContext(ctx, "releases MusicBrainz lacks not read", slog.Any("error", err))
+		return nil
+	}
+	return slices.DeleteFunc(groups, func(group musicbrainz.ReleaseGroup) bool {
+		_, own := held[group.MBID]
+		return !own && holdsBack(works, group)
+	})
 }
 
 // holdsBack says a MusicBrainz group may be a held release not proven the same: adding it could hold it twice.
@@ -201,6 +225,13 @@ func (f Following) addCatalogueAlbum(
 	if err != nil {
 		return fmt.Errorf("music: catalogue album %s: %w", candidate.ExternalID, err)
 	}
+	// A list that named no type let it through; its own page may say it is one the follow leaves out.
+	if !EffectiveFilters(follow.FiltersJSON, category, true).Admits(group) {
+		return nil
+	}
+	if noted, err := f.noteHeldBarcode(ctx, follow, release.Barcode, candidate.ExternalID); noted || err != nil {
+		return err
+	}
 	// A renamed, translated or re-spelled title looks lacking; its barcode does not. A lookup that fails adds nothing.
 	found, err := f.knownByBarcode(ctx, release.Barcode)
 	if err != nil {
@@ -224,7 +255,7 @@ func (f Following) addCatalogueAlbum(
 		return fmt.Errorf("music: resolve catalogue album %s: %w", candidate.ExternalID, err)
 	}
 	workID := resolutions[0].WorkID
-	if err := f.Identity.SetSecondaryTypes(ctx, workID, "deezer", group.SecondaryTypes); err != nil {
+	if err := f.Identity.SetSecondaryTypes(ctx, workID, catalogueName(candidate.ExternalID), group.SecondaryTypes); err != nil {
 		f.Logger.WarnContext(ctx, "secondary types not recorded", slog.Int64("work_id", workID), slog.Any("error", err))
 	}
 	if err := f.People.AddLeadCredit(ctx, workID, follow.SubjectID, CreditRoleArtist); err != nil {
@@ -238,4 +269,31 @@ func (f Following) addCatalogueAlbum(
 		return fmt.Errorf("music: ensure album item: %w", err)
 	}
 	return nil
+}
+
+func catalogueName(id string) string {
+	name, _, _ := strings.Cut(id, ":")
+	return name
+}
+
+// noteHeldBarcode notes a second source's id on the release already held under the same barcode.
+func (f Following) noteHeldBarcode(ctx context.Context, follow media.Follow, barcode, catalogueID string) (bool, error) {
+	digits := strings.TrimLeft(barcodeDigits(barcode), "0")
+	if digits == "" {
+		return false, nil
+	}
+	works, err := f.People.CatalogueWorksOfPerson(ctx, follow.SubjectID)
+	if err != nil {
+		return false, fmt.Errorf("music: catalogue album %s: %w", catalogueID, err)
+	}
+	for _, work := range works {
+		if strings.TrimLeft(barcodeDigits(work.Barcode), "0") != digits {
+			continue
+		}
+		if err := f.Identity.LinkExternalIDIfFree(ctx, f.Clock.Now(), work.WorkID, ProviderCatalogueAlbum, catalogueID, 1); err != nil {
+			return true, fmt.Errorf("music: note catalogue release: %w", err)
+		}
+		return true, nil
+	}
+	return false, nil
 }
