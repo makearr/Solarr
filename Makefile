@@ -110,7 +110,7 @@ cache-init:
 	   done'
 
 ## ---- the gate: everything that must pass before a subsystem is "done" ----
-verify: pull fmt-check vet lint test test-media sqlc-check license-check audit  ## Full check, as CI runs it
+verify: pull fmt-check vet lint test test-media sqlc-check api-check license-check audit  ## Full check, as CI runs it
 
 # Images track channels, not versions: each verify picks up the newest toolchain.
 pull:       ## Refresh the floating toolchain images
@@ -200,6 +200,15 @@ api: cache-init  ## Regenerate Go server + TS client from api/openapi.yaml
 	  api/openapi.yaml -o web/src/api/schema.d.ts
 	$(RUN_GO) go run $(OAPI_CODEGEN) -config api/oapi-codegen-client.yaml api/openapi.yaml
 	$(RUN_GO) gofmt -w internal/api/apiserver/gen internal/api/apiclient/gen
+
+API_GENERATED := internal/api/apiserver/gen/*.go internal/api/apiclient/gen/*.go web/src/api/schema.d.ts
+
+# Compares before and after rather than with git, so it also works on a tree with uncommitted changes.
+api-check:  ## Fail if the generated API code is stale (regenerates it in place)
+	@before=$$(cat $(API_GENERATED) | sha256sum); \
+	 $(MAKE) --no-print-directory api >/dev/null || exit 1; \
+	 after=$$(cat $(API_GENERATED) | sha256sum); \
+	 [ "$$before" = "$$after" ] || { echo "api-check: the generated API code was stale; commit the regenerated files"; exit 1; }
 
 ## ---- web ----
 ## Old bundles are cleared first: vite keeps the folder (for its .gitkeep), and go:embed takes everything in it.
