@@ -145,3 +145,22 @@ func TestAFilmNoProviderKnowsHasNoIdentityToKeep(t *testing.T) {
 		t.Errorf("work %d, identity %+v; want neither", id, external)
 	}
 }
+
+func TestAFolderThatWritesAHeldFilmsTitleDifferentlyIsFoundInTheLibrary(t *testing.T) {
+	example := theExample()
+	example.Title, example.ReleaseDate = "G.I. Vorp and the Plimber", "2009-05-01"
+	service, opened := newService(t, fakeTMDB{configured: true, movie: example}, nil)
+	added, err := service.Add(t.Context(), movie.AddRequest{IDs: movie.IDs{TMDB: 603}, CategoryID: 5, ProfileID: 1, Monitor: movie.MonitorNone})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinProfile(t, opened, added.WorkID, 1)
+	resolver := movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{},
+		Threshold: func() float64 { return 1.01 }}
+	if id, _ := resolveAdded(t, resolver, 5, parsemovie.Info{Title: "GI Vorp Plimber", Year: 2009}, movie.IDs{}); id != added.WorkID {
+		t.Errorf("the folder was placed on %d, want %d", id, added.WorkID)
+	}
+	if id, _ := resolveAdded(t, resolver, 5, parsemovie.Info{Title: "GI Vorp Plimber", Year: 1990}, movie.IDs{}); id == added.WorkID {
+		t.Error("another year was placed on the film")
+	}
+}

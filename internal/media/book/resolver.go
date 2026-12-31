@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/edition"
 	"github.com/makearr/Solarr/internal/identify/match"
@@ -381,6 +382,14 @@ func (r Resolver) inLibrary(ctx context.Context, categoryID int64, info parseboo
 		}
 		if len(found) == 0 || found[len(found)-1] != held.WorkID {
 			found = append(found, held.WorkID)
+		}
+	}
+	if len(found) == 0 {
+		claimed := append([]string{info.Title}, info.Titles...)
+		if id, ok := works.FuzzyHeld(ctx, r.Service.Reader, r.Service.Format.MediaType, categoryID, claimed, func(held library.SeriesTitle) bool {
+			return yearsAgree(info.Year, int(held.Year), r.Service.Format.ByFolder)
+		}); ok {
+			found = []int64{id}
 		}
 	}
 	if len(found) != 1 {

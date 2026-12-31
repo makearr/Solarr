@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -258,7 +259,12 @@ func (r Resolver) inLibrary(ctx context.Context, categoryID int64, info parseadu
 	if len(found) == 1 {
 		return found[0], true
 	}
-	return 0, false
+	if len(found) > 1 {
+		return 0, false
+	}
+	return works.FuzzyHeld(ctx, r.Service.Reader, MediaType, categoryID, []string{info.Title}, func(held library.SeriesTitle) bool {
+		return info.Year == 0 || held.Year == 0 || int(held.Year) == info.Year
+	})
 }
 
 // EnsureWork implements batch.WorkAdder: it stores the scene with the library's profile and monitoring, from what

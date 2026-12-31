@@ -13,6 +13,7 @@ import (
 	"sync"
 	"unicode"
 
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/comicinfo"
 	"github.com/makearr/Solarr/internal/identify/edition"
@@ -220,7 +221,12 @@ func (r Resolver) inLibrary(ctx context.Context, categoryID int64, ev Evidence) 
 	if len(matches) == 1 {
 		return matches[0], true
 	}
-	return 0, false
+	if len(matches) > 1 {
+		return 0, false
+	}
+	return works.FuzzyHeld(ctx, r.Service.Reader, MediaType, categoryID, []string{ev.Series}, func(held library.SeriesTitle) bool {
+		return yearsAgree(ev.Year, int(held.Year))
+	})
 }
 
 // yearsAgree: a series that began a year either side of the named year is the same run (cover and store dates differ).

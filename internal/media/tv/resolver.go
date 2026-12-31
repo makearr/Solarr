@@ -22,6 +22,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/skyhook"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
@@ -374,6 +375,8 @@ func (c Resolver) inLibrary(ctx context.Context, categoryID int64, guess FolderG
 			unqualified[title.WorkID] = unqualified[title.WorkID] || plainTitleKey(title.Title) == plainTitleKey(guess.Title)
 		}
 	}
+	// A title matched as written and then set aside is a decision, which the second comparison does not reopen.
+	named := len(seen) > 0
 	if guess.Year == 0 {
 		// A yearless folder is not shown to be a namesake that differs in a qualifier or an article ("Title (2024)",
 		// "The Title"): the other may be unheld, so the providers' list and the episodes decide.
@@ -390,6 +393,15 @@ func (c Resolver) inLibrary(ctx context.Context, categoryID int64, guess FolderG
 				delete(seen, id)
 			}
 		}
+	}
+	if !named {
+		return works.FuzzyHeld(ctx, c.Reader, MediaType, categoryID, []string{guess.Title}, func(held library.SeriesTitle) bool {
+			// Without a year an article is all that may tell two series apart.
+			if guess.Year == 0 {
+				return held.Canonical && hasArticle(held.Title) == hasArticle(guess.Title)
+			}
+			return held.Canonical && (held.Year == 0 || held.Year-int64(guess.Year) >= -1 && held.Year-int64(guess.Year) <= 1)
+		})
 	}
 	if len(seen) != 1 {
 		return 0, false
@@ -564,6 +576,11 @@ func formlessMatches(candidates []Candidate, guess FolderGuess) []Candidate {
 }
 
 // plainTitleKey is a title's letters and digits alone, lower case and without accents, articles kept.
+// hasArticle says title begins with "the", "a" or "an".
+func hasArticle(title string) bool {
+	return titlekey.Fold(title, titlekey.Words) != titlekey.Fold(title, titlekey.WordsNoArticle)
+}
+
 func plainTitleKey(title string) string { return titlekey.Fold(title, titlekey.Compact) }
 
 // yearsAgree is a candidate first aired within a year of the folder's, or one whose own title carries that year in

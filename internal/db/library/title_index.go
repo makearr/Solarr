@@ -16,6 +16,8 @@ const titleIndexTTL = 30 * time.Second
 type titleScope struct {
 	mediaType  string
 	categoryID int64
+	// fuzzy marks the index built by the second comparison's key, held beside the type's own.
+	fuzzy bool
 }
 
 // TitleIndex answers "which works answer to one of these titles" from the titles of a category read once, instead of
@@ -46,13 +48,25 @@ type titleEntry struct {
 // Lookup returns the held titles whose normalised form (key, one normaliser per media type) is one of wanted, with the
 // canonical title of each work they belong to, ordered by work.
 func (t *TitleIndex) Lookup(ctx context.Context, mediaType string, categoryID int64, key func(string) string, wanted []string) ([]SeriesTitle, error) {
-	scope := titleScope{mediaType, categoryID}
+	return t.lookup(ctx, titleScope{mediaType: mediaType, categoryID: categoryID}, key, wanted)
+}
+
+// LookupFuzzy is Lookup by the second comparison's key; a title whose key is empty is never found.
+func (t *TitleIndex) LookupFuzzy(ctx context.Context, mediaType string, categoryID int64, key func(string) string, wanted []string) ([]SeriesTitle, error) {
+	wanted = slices.DeleteFunc(slices.Clone(wanted), func(name string) bool { return name == "" })
+	if len(wanted) == 0 {
+		return nil, nil
+	}
+	return t.lookup(ctx, titleScope{mediaType: mediaType, categoryID: categoryID, fuzzy: true}, key, wanted)
+}
+
+func (t *TitleIndex) lookup(ctx context.Context, scope titleScope, key func(string) string, wanted []string) ([]SeriesTitle, error) {
 	entry := t.entry(scope)
 
 	entry.mu.Lock()
 	defer entry.mu.Unlock()
 	if !entry.built || t.clock.Now().Sub(entry.builtAt) >= titleIndexTTL {
-		titles, err := t.source.TitlesOf(ctx, mediaType, categoryID)
+		titles, err := t.source.TitlesOf(ctx, scope.mediaType, scope.categoryID)
 		if err != nil {
 			return nil, err
 		}
@@ -115,7 +129,7 @@ func (t *TitleIndex) entry(scope titleScope) *titleEntry {
 // All returns every title of a category, read at most once per TTL: what a caller that matches by its own normaliser
 // asks for once per item.
 func (t *TitleIndex) All(ctx context.Context, mediaType string, categoryID int64) ([]SeriesTitle, error) {
-	entry := t.entry(titleScope{mediaType, categoryID})
+	entry := t.entry(titleScope{mediaType: mediaType, categoryID: categoryID})
 	entry.mu.Lock()
 	defer entry.mu.Unlock()
 	if !entry.allBuilt || t.clock.Now().Sub(entry.allAt) >= titleIndexTTL {
@@ -130,13 +144,15 @@ func (t *TitleIndex) All(ctx context.Context, mediaType string, categoryID int64
 
 // Invalidate drops the titles held for a category, after a work was added to it.
 func (t *TitleIndex) Invalidate(mediaType string, categoryID int64) {
-	t.mu.Lock()
-	entry := t.entries[titleScope{mediaType, categoryID}]
-	t.mu.Unlock()
-	if entry == nil {
-		return
+	for _, fuzzy := range []bool{false, true} {
+		t.mu.Lock()
+		entry := t.entries[titleScope{mediaType, categoryID, fuzzy}]
+		t.mu.Unlock()
+		if entry == nil {
+			continue
+		}
+		entry.mu.Lock()
+		entry.built, entry.allBuilt = false, false
+		entry.mu.Unlock()
 	}
-	entry.mu.Lock()
-	entry.built, entry.allBuilt = false, false
-	entry.mu.Unlock()
 }

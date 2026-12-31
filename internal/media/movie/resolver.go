@@ -265,7 +265,12 @@ func (r Resolver) inLibrary(ctx context.Context, categoryID int64, info parsemov
 	if len(found) == 1 {
 		return found[0], true
 	}
-	return 0, false
+	if len(found) > 1 {
+		return 0, false
+	}
+	return works.FuzzyHeld(ctx, r.Reader, MediaType, categoryID, append([]string{info.Title}, info.AllTitles...), func(held library.SeriesTitle) bool {
+		return yearsAgree(int(held.Year), info.Year)
+	})
 }
 
 // yearsAgree says two years are the same film's: equal, one apart, or one of them unknown while the other is given.

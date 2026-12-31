@@ -426,6 +426,11 @@ func (r SeriesReader) TitlesHeld(ctx context.Context, mediaType string, category
 	return r.titles.All(ctx, mediaType, categoryID)
 }
 
+// TitlesReading is TitlesMatching by the second comparison's key, for a name no title matched as written.
+func (r SeriesReader) TitlesReading(ctx context.Context, mediaType string, categoryID int64, key func(string) string, wanted []string) ([]SeriesTitle, error) {
+	return r.titles.LookupFuzzy(ctx, mediaType, categoryID, key, wanted)
+}
+
 // ForgetTitles drops the titles held for matching, after a work was added to the category.
 func (r SeriesReader) ForgetTitles(mediaType string, categoryID int64) {
 	r.titles.Invalidate(mediaType, categoryID)
