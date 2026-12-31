@@ -7629,7 +7629,9 @@ type AliasListProblem struct {
 
 // AliasListWrite defines model for AliasListWrite.
 type AliasListWrite struct {
-	CategoryId   *int64                `json:"category_id,omitempty"`
+	CategoryId *int64 `json:"category_id,omitempty"`
+
+	// Enabled Left out, true for an address or a file and false for a published dump, whose licence a person accepts first.
 	Enabled      *bool                 `json:"enabled,omitempty"`
 	Format       *AliasListWriteFormat `json:"format,omitempty"`
 	Kind         AliasListWriteKind    `json:"kind"`

@@ -17,8 +17,8 @@ Their other names are not part of alias lists. They are kept from the providers 
 |---|---|
 | Address | a list in the format below, over http or https; unchanged lists are not rewritten |
 | File | the same, from a path Solarr can read |
-| AniDB titles | AniDB's `anime-titles` dump, narrowed to the anime your libraries hold. Fetched by your instance, at most once a day; its titles are not redistributed |
-| IMDb titles | IMDb's `title.akas` dataset (personal and non-commercial use), narrowed to the titles you hold by IMDb id. A large download, at most once a day |
+| AniDB titles | AniDB's `anime-titles` dump, narrowed to the anime your libraries hold. Under AniDB's own non-commercial terms: fetched by your instance for your own use, at most once a day, never shipped with Solarr. Off until you turn it on |
+| IMDb titles | IMDb's `title.akas` dataset, which IMDb allows for personal and non-commercial use only, narrowed to the titles you hold by IMDb id. Fetched by your instance, never shipped with Solarr. A large download, at most once a day. Off until you turn it on |
 
 ## Format
 

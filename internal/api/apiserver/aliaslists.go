@@ -109,7 +109,8 @@ func (s *Server) saveAliasList(w http.ResponseWriter, r *http.Request, id int64,
 	}
 	saved, err := lists.Save(r.Context(), id, AliasListInput{
 		Name: body.Name, Kind: string(body.Kind), Location: derefOr(body.Location, ""), Format: string(derefOr(body.Format, "json")),
-		CategoryID: derefOr(body.CategoryId, 0), RefreshHours: derefOr(body.RefreshHours, 168), Enabled: derefOr(body.Enabled, true),
+		CategoryID: derefOr(body.CategoryId, 0), RefreshHours: derefOr(body.RefreshHours, 168), // A published dump has a licence to accept, so it is off until a person turns it on.
+		Enabled: derefOr(body.Enabled, body.Kind == "url" || body.Kind == "file"),
 	})
 	var problems config.Problems
 	if errors.As(err, &problems) {

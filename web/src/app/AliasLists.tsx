@@ -20,6 +20,11 @@ const KINDS: Kind[] = ["url", "file", "anidb", "imdb"];
 
 export type AliasForm = { name: string; kind: Kind; location: string; hours: number };
 
+// A published dump has a licence to accept, so it is off until a person turns it on.
+export function startsEnabled(kind: string, chosen: boolean | undefined): boolean {
+  return chosen ?? (kind === "url" || kind === "file");
+}
+
 /** What stops a list from being saved, as message keys. */
 export function aliasProblems(form: AliasForm): string[] {
   const problems: string[] = [];
@@ -130,10 +135,11 @@ function AliasListForm({ list, onDone, onCancel }: { list?: AliasList; onDone: (
   const [format, setFormat] = useState<AliasList["format"]>(list?.format ?? "json");
   const [library, setLibrary] = useState(list?.category_id ?? 0);
   const [hours, setHours] = useState(list?.refresh_hours ?? 168);
-  const [enabled, setEnabled] = useState(list?.enabled ?? true);
+  const [chosen, setEnabled] = useState(list?.enabled);
   const [failure, setFailure] = useState<string | undefined>();
   const problems = aliasProblems({ name, kind, location, hours });
   const own = kind === "url" || kind === "file";
+  const enabled = startsEnabled(kind, chosen);
 
   const save = useMutation({
     meta: { handlesErrors: true },

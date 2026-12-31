@@ -14872,6 +14872,7 @@ export interface components {
             format?: "json" | "csv";
             /** Format: int64 */
             category_id?: number;
+            /** @description Left out, true for an address or a file and false for a published dump, whose licence a person accepts first. */
             enabled?: boolean;
             /** Format: int64 */
             refresh_hours?: number;
