@@ -461,6 +461,8 @@ type DiscographyRow struct {
 	Elsewhere bool
 	// SecondaryTypes are the release's secondary types joined by ";".
 	SecondaryTypes string
+	// Composer and ComposerSort are empty for a work no recording names one of.
+	Composer, ComposerSort string
 }
 
 // discographyStatusColumns are the four facts the artist page colours a row
@@ -487,7 +489,8 @@ func (p People) Discography(ctx context.Context, personID int64, role string) ([
        ` + discographyStatusColumns + `,
        ` + unverifiedColumn + ` AS unverified,
        ` + catalogueOnlyColumn + ` AS catalogue_only,
-       ` + secondaryTypesColumn + ` AS secondary_types
+       ` + secondaryTypesColumn + ` AS secondary_types,
+       ` + composerColumns + `
 FROM work
 JOIN credit c ON c.work_id = work.id
 WHERE c.person_id = ? AND (? = '' OR c.role = ?)
@@ -505,7 +508,7 @@ ORDER BY work.year, work.sort_title, work.id`
 		if err := rows.Scan(&row.ID, &row.MediaType, &row.CanonicalTitle, &row.SortTitle,
 			&row.OriginalLanguage, &row.Year, &row.RuntimeMs, &row.AddedAt, &row.UpdatedAt, &row.AddedBy,
 			&row.Subtype, &row.WantedState, &row.OnDiskCount,
-			&row.PresentCount, &row.RequiredCount, &row.AvailableFrom, &row.Downloading, &row.Elsewhere, &row.Unverified, &row.CatalogueOnly, &row.SecondaryTypes); err != nil {
+			&row.PresentCount, &row.RequiredCount, &row.AvailableFrom, &row.Downloading, &row.Elsewhere, &row.Unverified, &row.CatalogueOnly, &row.SecondaryTypes, &row.Composer, &row.ComposerSort); err != nil {
 			return nil, fmt.Errorf("library: scan discography row: %w", err)
 		}
 		discography = append(discography, row)

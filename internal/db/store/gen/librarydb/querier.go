@@ -1263,7 +1263,8 @@ type Querier interface {
 	ListPeopleOfWork(ctx context.Context, workID int64) ([]int64, error)
 	// Artists not asked for this style yet: those followed, and those credited on an album with a file under these roots.
 	ListPeopleToName(ctx context.Context, arg ListPeopleToNameParams) ([]ListPeopleToNameRow, error)
-	// One batch of people whose shown name is not the style's yet; a name typed by hand is left alone.
+	// One batch of people whose shown name is not the style's yet; one not asked for this style shows their own name
+	// meanwhile, never another style's, and a name typed by hand is left alone.
 	ListPeopleToShow(ctx context.Context, arg ListPeopleToShowParams) ([]ListPeopleToShowRow, error)
 	// What subscription.expand needs to go from a subscribed person back to the
 	// provider id their discography is browsed by.

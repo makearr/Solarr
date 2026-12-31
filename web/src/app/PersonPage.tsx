@@ -702,7 +702,7 @@ function onePerWork(credits: Credit[]): { credit: Credit; roles: string[] }[] {
 /** How many credits of a discography are read without being scrolled to. */
 const DISCOGRAPHY_AUTOLOAD = 1000;
 
-const WORK_ORDERS: readonly (readonly [string, string])[] = [["", t("personPage.orderDefault")], ["title", t("watched.columnTitle")], ["year", t("libraryLevelList.year")], ["status", t("personPage.availability")]];
+const WORK_ORDERS: readonly (readonly [string, string])[] = [["", t("personPage.orderDefault")], ["title", t("watched.columnTitle")], ["year", t("libraryLevelList.year")], ["status", t("personPage.availability")], ["composer", t("personPage.composer")]];
 const STATUS_RANK = ["complete", "downloading", "incomplete", "unreleased", "unverified"];
 
 /** The works in the order the person chose, as the library's own list offers it; the default keeps the server's. */
@@ -712,6 +712,9 @@ function sortWorks<T>(items: readonly T[], workOf: (item: T) => PersonWork, sort
     switch (sort) {
       case "year":
         return (a.year ?? Number.MAX_SAFE_INTEGER) - (b.year ?? Number.MAX_SAFE_INTEGER);
+      case "composer":
+        // Works nobody is named for go last, and a composer's own follow by year.
+        return (a.composer_sort ?? "\uffff").localeCompare(b.composer_sort ?? "\uffff") || (a.year ?? Number.MAX_SAFE_INTEGER) - (b.year ?? Number.MAX_SAFE_INTEGER);
       case "status":
         return STATUS_RANK.indexOf(a.status) - STATUS_RANK.indexOf(b.status);
       default:
@@ -742,6 +745,7 @@ function LibrarySection({ name, type, kind, credits, videos, hasMore, onNearEnd,
   const words = vocabularyOf(type, kind);
   const works = (workCount === 1 ? words.work : words.works) ?? (workCount === 1 ? "work" : "works");
   const { sort = "", dir = "" } = useSearch({ strict: false }) as { sort?: string; dir?: string };
+  const composed = shown.some((credit) => credit.work.composer);
   const navigate = useNavigate();
   const order = (next: { sort?: string; dir?: string }) =>
     void navigate({ to: ".", replace: true, search: (previous: Record<string, unknown>) => ({ ...previous, ...next }) });
@@ -768,7 +772,7 @@ function LibrarySection({ name, type, kind, credits, videos, hasMore, onNearEnd,
         {workCount > 1 && (
           <span className="ml-auto flex items-center gap-1 text-xs">
             <select aria-label={t("searching.order")} value={sort} onChange={(event) => order({ sort: event.target.value || undefined })} className="rounded-md border border-border-subtle bg-canvas px-2 py-1 text-xs text-ink">
-              {WORK_ORDERS.map(([key, text]) => (
+              {WORK_ORDERS.filter(([key]) => key !== "composer" || composed || sort === "composer").map(([key, text]) => (
                 <option key={key} value={key}>
                   {text}
                 </option>
@@ -792,7 +796,7 @@ function LibrarySection({ name, type, kind, credits, videos, hasMore, onNearEnd,
           render={(row) =>
             row.work ? (
               <ul className="rounded-lg border border-border-subtle bg-surface">
-                <AlbumRow work={row.work} />
+                <AlbumRow work={row.work} composer={sort === "composer" ? row.work.composer : undefined} />
               </ul>
             ) : (
               <SectionHeading label={row.label} count={row.count} complete={hasMore ? undefined : row.complete} />
@@ -1020,7 +1024,7 @@ function KnownForTile({ title, onAdd }: { title: KnownFor; onAdd: () => void }) 
 // One discography row, expandable in place to its own tracklist (lazy --
 // fetched only once expanded, and only once per row) rather than always
 // sending the user to WorkDetail just to see what is on an album.
-function AlbumRow({ work }: { work: PersonWork }) {
+function AlbumRow({ work, composer }: { work: PersonWork; composer?: string }) {
   const [expanded, setExpanded] = useState(false);
 
   const tracks = useAllParts(work.id, undefined, expanded);
@@ -1046,6 +1050,7 @@ function AlbumRow({ work }: { work: PersonWork }) {
         <Link to="/works/$id" params={{ id: String(work.id) }} className="min-w-0 flex-1 truncate hover:underline">
           {work.title}
         </Link>
+        {composer && <span className="shrink-0 truncate text-xs text-ink-muted">{composer}</span>}
         {work.year != null && <span className="shrink-0 text-xs text-ink-muted">{work.year}</span>}
         {work.catalogue_only && <CatalogueBadge />}
         <AvailabilityBadge work={work} />

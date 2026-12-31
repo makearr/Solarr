@@ -15,14 +15,15 @@ import (
 
 // The sources a work facet is read from, as media.Facet declares them.
 const (
-	FacetColumn         = "column"
-	FacetField          = "field"
-	FacetOrganisation   = "organisation"
-	FacetCredit         = "credit"
-	FacetClassification = "classification"
-	FacetGenreTree      = "genre_tree"
-	FacetRating         = "rating"
-	FacetPartDate       = "part_date"
+	FacetColumn          = "column"
+	FacetField           = "field"
+	FacetOrganisation    = "organisation"
+	FacetCredit          = "credit"
+	FacetRecordingCredit = "recording_credit"
+	FacetClassification  = "classification"
+	FacetGenreTree       = "genre_tree"
+	FacetRating          = "rating"
+	FacetPartDate        = "part_date"
 )
 
 // facetColumns are the work columns a facet may read; the media registry refuses any other.
@@ -83,6 +84,8 @@ func facetCondition(condition listfilter.Condition, facet WorkFacet) (string, []
 	case FacetCredit:
 		return existsValue(condition, "FROM credit fcr JOIN person fcp ON fcp.id = fcr.person_id"+
 			" WHERE fcr.work_id = work.id AND fcr.role = ?", "fcp.name", facet.Name)
+	case FacetRecordingCredit:
+		return existsValue(condition, "FROM recording_credit frc WHERE frc.work_id = work.id AND frc.role = ?", "frc.name", facet.Name)
 	case FacetClassification:
 		return existsValue(condition, "FROM work_classification fc WHERE fc.work_id = work.id AND fc.kind = ?", "fc.value", facet.Name)
 	case FacetGenreTree:
@@ -119,6 +122,8 @@ func facetSortColumn(facet WorkFacet, now int64) string {
 	case FacetCredit:
 		return "COALESCE((SELECT MIN(COALESCE(scp.shown_name, scp.name)) FROM credit scr JOIN person scp ON scp.id = scr.person_id" +
 			" WHERE scr.work_id = work.id AND scr.role = " + name + "), '') COLLATE NOCASE"
+	case FacetRecordingCredit:
+		return "COALESCE(" + leadRecordingCredit(name, "sort_name") + ", '') COLLATE NOCASE"
 	case FacetClassification:
 		return "COALESCE((SELECT MIN(sc.value) FROM work_classification sc WHERE sc.work_id = work.id AND sc.kind = " + name + "), '') COLLATE NOCASE"
 	case FacetGenreTree:
@@ -137,6 +142,17 @@ func facetSortColumn(facet WorkFacet, now int64) string {
 			" WHERE pp.work_id = work.id AND pp.available_at <= " + at + "), '')"
 	}
 	return "''"
+}
+
+// leadRecordingCredit is the name ("name") or sort form ("sort_name") of who is credited in role, a quoted SQL
+// literal, on most of the work's recordings.
+func leadRecordingCredit(role, column string) string {
+	picked := "rc.name"
+	if column == "sort_name" {
+		picked = "COALESCE(NULLIF(rc.sort_name, ''), rc.name)"
+	}
+	return "(SELECT " + picked + " FROM recording_credit rc WHERE rc.work_id = work.id AND rc.role = " + role +
+		" GROUP BY rc.artist_id, rc.name ORDER BY COUNT(*) DESC, COALESCE(NULLIF(rc.sort_name, ''), rc.name) LIMIT 1)"
 }
 
 // existsValue is existsText over a subquery with one argument: "has a value matching", and for the negative
@@ -227,6 +243,8 @@ func (w Works) FacetValues(ctx context.Context, facets []WorkFacet, workIDs []in
 			" WHERE wo.work_id IN (%s) AND wo.role IN (%s) ORDER BY wo.work_id, o.name",
 		FacetCredit: "SELECT DISTINCT cr.work_id, cr.role, COALESCE(p.shown_name, p.name) FROM credit cr JOIN person p ON p.id = cr.person_id" +
 			" WHERE cr.work_id IN (%s) AND cr.role IN (%s) ORDER BY cr.work_id, COALESCE(p.shown_name, p.name)",
+		FacetRecordingCredit: "SELECT work_id, role, name FROM recording_credit WHERE work_id IN (%s) AND role IN (%s)" +
+			" GROUP BY work_id, role, artist_id, name ORDER BY work_id, COUNT(*) DESC, COALESCE(NULLIF(sort_name, ''), name)",
 		FacetClassification: "SELECT work_id, kind, value FROM work_classification WHERE work_id IN (%s) AND kind IN (%s) ORDER BY work_id, value",
 		FacetGenreTree: "SELECT DISTINCT ta.subject_id, t.genre_tree, t.name FROM tag_assignment ta JOIN tag t ON t.id = ta.tag_id" +
 			" WHERE ta.subject_type = 'work' AND ta.subject_id IN (%s) AND t.genre_tree IN (%s) ORDER BY ta.subject_id, t.name",

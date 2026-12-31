@@ -62,6 +62,17 @@ func TestNameStyle_WorksSortAsTheirArtistIsShownAndAMergeKeepsTheNames(t *testin
 		t.Errorf("merged person = %q shown %q, %v", person.Name, person.ShownName.String, err)
 	}
 
+	// Another style shows nobody under the old one's name while they have not been asked for it.
+	if err := names.Show(ctx, "romanised"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := sorted(), []string{"Zan", "Zan", "Zan"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("another style, not asked yet = %v, want %v", got, want)
+	}
+	if err := names.Show(ctx, "english"); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := names.ShowOriginal(ctx); err != nil {
 		t.Fatal(err)
 	}

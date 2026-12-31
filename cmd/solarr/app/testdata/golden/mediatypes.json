@@ -66,6 +66,15 @@
         "sortable": true
       },
       {
+        "column": true,
+        "entity": "work",
+        "filterable": true,
+        "key": "composer",
+        "kind": "list",
+        "label": "Composer",
+        "sortable": true
+      },
+      {
         "column": false,
         "entity": "work",
         "filterable": true,

@@ -1015,6 +1015,7 @@ const catalogue = {
   "searching.perHour": "Searches per hour",
   "searching.perHourHelp": "0 turns automatic searching off.",
   "searching.order": "Order",
+  "personPage.composer": "Composer",
   "searching.orderHelp": "The order within each kind of search: new releases, gaps and upgrades.",
   "searching.split.new": "New releases",
   "searching.split.gap": "Gaps",

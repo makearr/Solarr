@@ -20595,6 +20595,8 @@ components:
           format: int64
           description: How many it needs, absent when nothing has counted them yet.
         poster_url: { type: string, description: "A provider's poster, for a work with no cover of its own." }
+        composer: { type: string, description: "Who composed most of the work's recordings, when they are known." }
+        composer_sort: { type: string, description: "The composer as sorted, surname first." }
         status:
           type: string
           enum: [complete, incomplete, downloading, unreleased, unverified, elsewhere]

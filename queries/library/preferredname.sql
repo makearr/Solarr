@@ -44,13 +44,14 @@ ORDER BY p.id LIMIT sqlc.arg(page_size);
 -- name: SetPersonNameStyle :exec
 INSERT OR REPLACE INTO person_name_style (person_id, style, name) VALUES (?, ?, ?);
 
--- One batch of people whose shown name is not the style's yet; a name typed by hand is left alone.
+-- One batch of people whose shown name is not the style's yet; one not asked for this style shows their own name
+-- meanwhile, never another style's, and a name typed by hand is left alone.
 -- name: ListPeopleToShow :many
-SELECT p.id, s.name AS styled
-FROM person_name_style s
-JOIN person p ON p.id = s.person_id
-WHERE s.style = sqlc.arg(style) AND p.name_locked = 0 AND p.id > sqlc.arg(after_id)
-  AND COALESCE(p.shown_name, p.name) <> CASE WHEN s.name = '' THEN p.name ELSE s.name END
+SELECT p.id, CAST(COALESCE(s.name, '') AS TEXT) AS styled
+FROM person p
+LEFT JOIN person_name_style s ON s.person_id = p.id AND s.style = sqlc.arg(style)
+WHERE p.name_locked = 0 AND p.id > sqlc.arg(after_id) AND (s.person_id IS NOT NULL OR p.shown_name IS NOT NULL)
+  AND COALESCE(p.shown_name, p.name) <> COALESCE(NULLIF(s.name, ''), p.name)
 ORDER BY p.id LIMIT sqlc.arg(page_size);
 
 -- name: ShowPersonAs :exec

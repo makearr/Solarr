@@ -298,7 +298,7 @@ func personWorkRow(work library.DiscographyRow) apiserver.PersonWorkRow {
 	row := apiserver.PersonWorkRow{
 		ID: work.ID, MediaType: work.MediaType, Title: work.CanonicalTitle, SortTitle: work.SortTitle,
 		OnDisk: work.OnDiskCount > 0, Elsewhere: work.Elsewhere, Downloading: work.Downloading, Unverified: work.Unverified,
-		CatalogueOnly:  work.CatalogueOnly,
+		CatalogueOnly: work.CatalogueOnly, Composer: work.Composer, ComposerSort: work.ComposerSort,
 		SecondaryTypes: strings.FieldsFunc(work.SecondaryTypes, func(r rune) bool { return r == ';' }),
 	}
 	if work.Year.Valid {

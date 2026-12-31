@@ -22,6 +22,10 @@ var facets = []media.Facet{
 		Source: media.FacetSource{Kind: media.SourceOrganisation, Name: RoleLabel}, Column: true, Sortable: true, Filterable: true,
 	},
 	{
+		Key: "composer", Label: "Composer", Entity: model.LevelEntityWork, Kind: media.FacetList,
+		Source: media.FacetSource{Kind: media.SourceRecordingCredit, Name: "composer"}, Column: true, Sortable: true, Filterable: true,
+	},
+	{
 		Key: "genre", Label: "Genre", Entity: model.LevelEntityWork, Kind: media.FacetList,
 		Source: media.FacetSource{Kind: media.SourceGenreTree, Name: GenreTree.Key}, Sortable: true, Filterable: true,
 	},

@@ -448,6 +448,10 @@ const catalogueOnlyColumn = "(EXISTS (SELECT 1 FROM work_external_id cx WHERE cx
 const secondaryTypesColumn = "COALESCE((SELECT GROUP_CONCAT(sc.value, ';') FROM work_classification sc" +
 	" WHERE sc.work_id = work.id AND sc.kind = '" + SecondaryClassification + "'), '')"
 
+// composerColumns are the composer of most of a work's recordings, as named and as sorted.
+var composerColumns = "COALESCE(" + leadRecordingCredit("'composer'", "name") + ", '') AS composer, COALESCE(" +
+	leadRecordingCredit("'composer'", "sort_name") + ", '') AS composer_sort"
+
 // lastSearchedColumn is when the work was last searched, 0 for never. Not indexed: the only list
 // sorting on it is Wanted, which holds the incomplete albums alone.
 const lastSearchedColumn = "COALESCE((SELECT MAX(h.last_searched_at) FROM hunt_queue h " +

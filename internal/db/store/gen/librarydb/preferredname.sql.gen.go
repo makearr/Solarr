@@ -106,11 +106,11 @@ func (q *Queries) ListPeopleToName(ctx context.Context, arg ListPeopleToNamePara
 }
 
 const listPeopleToShow = `-- name: ListPeopleToShow :many
-SELECT p.id, s.name AS styled
-FROM person_name_style s
-JOIN person p ON p.id = s.person_id
-WHERE s.style = ?1 AND p.name_locked = 0 AND p.id > ?2
-  AND COALESCE(p.shown_name, p.name) <> CASE WHEN s.name = '' THEN p.name ELSE s.name END
+SELECT p.id, CAST(COALESCE(s.name, '') AS TEXT) AS styled
+FROM person p
+LEFT JOIN person_name_style s ON s.person_id = p.id AND s.style = ?1
+WHERE p.name_locked = 0 AND p.id > ?2 AND (s.person_id IS NOT NULL OR p.shown_name IS NOT NULL)
+  AND COALESCE(p.shown_name, p.name) <> COALESCE(NULLIF(s.name, ''), p.name)
 ORDER BY p.id LIMIT ?3
 `
 
@@ -125,7 +125,8 @@ type ListPeopleToShowRow struct {
 	Styled string
 }
 
-// One batch of people whose shown name is not the style's yet; a name typed by hand is left alone.
+// One batch of people whose shown name is not the style's yet; one not asked for this style shows their own name
+// meanwhile, never another style's, and a name typed by hand is left alone.
 func (q *Queries) ListPeopleToShow(ctx context.Context, arg ListPeopleToShowParams) ([]ListPeopleToShowRow, error) {
 	rows, err := q.db.QueryContext(ctx, listPeopleToShow, arg.Style, arg.AfterID, arg.PageSize)
 	if err != nil {

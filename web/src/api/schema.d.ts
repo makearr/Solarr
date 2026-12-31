@@ -15749,6 +15749,10 @@ export interface components {
             required_count?: number;
             /** @description A provider's poster, for a work with no cover of its own. */
             poster_url?: string;
+            /** @description Who composed most of the work's recordings, when they are known. */
+            composer?: string;
+            /** @description The composer as sorted, surname first. */
+            composer_sort?: string;
             /**
              * @description The colour this album carries wherever it is listed -- green complete, red incomplete, purple downloading, yellow not released yet. Unreleased outranks everything: an album that is not out is not missing.
              * @enum {string}

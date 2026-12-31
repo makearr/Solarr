@@ -209,7 +209,8 @@ func (p People) CreditsPage(ctx context.Context, id int64, visible []int64, afte
        ` + discographyStatusColumns + `,
        ` + unverifiedColumn + ` AS unverified,
        ` + catalogueOnlyColumn + ` AS catalogue_only,
-       ` + secondaryTypesColumn + ` AS secondary_types
+       ` + secondaryTypesColumn + ` AS secondary_types,
+       ` + composerColumns + `
 FROM credit c
 JOIN work ON work.id = c.work_id
 JOIN desired_item d ON d.work_id = c.work_id AND ` + scope.sql + `
@@ -231,7 +232,7 @@ ORDER BY ` + list + `, COALESCE(pt.sort_key, '')`
 		if err := rows.Scan(&credit.CategoryID, &credit.Role, &credit.Character, &part, &sortKey,
 			&row.ID, &row.MediaType, &row.CanonicalTitle, &row.SortTitle, &row.OriginalLanguage, &row.Year, &row.RuntimeMs,
 			&row.AddedAt, &row.UpdatedAt, &row.AddedBy, &row.Subtype, &row.WantedState, &row.OnDiskCount,
-			&row.PresentCount, &row.RequiredCount, &row.AvailableFrom, &row.Downloading, &row.Elsewhere, &row.Unverified, &row.CatalogueOnly, &row.SecondaryTypes); err != nil {
+			&row.PresentCount, &row.RequiredCount, &row.AvailableFrom, &row.Downloading, &row.Elsewhere, &row.Unverified, &row.CatalogueOnly, &row.SecondaryTypes, &row.Composer, &row.ComposerSort); err != nil {
 			return nil, nil, fmt.Errorf("library: scan person %d credit: %w", id, err)
 		}
 		last := len(credits) - 1

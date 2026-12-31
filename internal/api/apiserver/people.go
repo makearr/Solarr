@@ -42,12 +42,14 @@ type PeopleQuery struct {
 // page's own "available / missing / requested" signal (Lidarr-like
 // discography, user request 2026-09-12).
 type PersonWorkRow struct {
-	ID          int64
-	MediaType   string
-	Title       string
-	SortTitle   string
-	Year        *int64
-	PrimaryType *string
+	ID        int64
+	MediaType string
+	Title     string
+	SortTitle string
+	// Composer and ComposerSort are empty for a work no recording names one of.
+	Composer, ComposerSort string
+	Year                   *int64
+	PrimaryType            *string
 	// PosterURL is a provider's poster, for a work with no cover of its own.
 	PosterURL string
 	// WantedState is nil when nothing has ever wanted this work -- Work's
@@ -616,6 +618,9 @@ func personWorkView(row PersonWorkRow, now time.Time) gen.PersonWork {
 		Year: yearOf(row.Year), PrimaryType: row.PrimaryType, OnDisk: row.OnDisk,
 		PresentCount: row.PresentCount, RequiredCount: row.RequiredCount,
 		Status: gen.PersonWorkStatus(albumStatus(row, now)),
+	}
+	if row.Composer != "" {
+		view.Composer, view.ComposerSort = &row.Composer, &row.ComposerSort
 	}
 	if len(row.SecondaryTypes) > 0 {
 		view.SecondaryTypes = &row.SecondaryTypes

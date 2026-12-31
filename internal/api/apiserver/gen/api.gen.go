@@ -13849,7 +13849,13 @@ type PersonWebLink struct {
 type PersonWork struct {
 	// CatalogueOnly A release only a catalogue beside MusicBrainz lists so far. Absent means false.
 	CatalogueOnly *bool `json:"catalogue_only,omitempty"`
-	Id            int64 `json:"id"`
+
+	// Composer Who composed most of the work's recordings, when they are known.
+	Composer *string `json:"composer,omitempty"`
+
+	// ComposerSort The composer as sorted, surname first.
+	ComposerSort *string `json:"composer_sort,omitempty"`
+	Id           int64   `json:"id"`
 
 	// MediaType Example: music
 	MediaType string `json:"media_type"`

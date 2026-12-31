@@ -254,7 +254,8 @@ func (o Organisations) CreditsPage(ctx context.Context, id int64, visible []int6
        ` + discographyStatusColumns + `,
        ` + unverifiedColumn + ` AS unverified,
        ` + catalogueOnlyColumn + ` AS catalogue_only,
-       ` + secondaryTypesColumn + ` AS secondary_types
+       ` + secondaryTypesColumn + ` AS secondary_types,
+       ` + composerColumns + `
 FROM work_organisation wo
 JOIN work ON work.id = wo.work_id
 JOIN desired_item d ON d.work_id = wo.work_id AND ` + scope.sql + `
@@ -274,7 +275,7 @@ ORDER BY ` + list
 		if err := rows.Scan(&credit.CategoryID, &credit.Role,
 			&row.ID, &row.MediaType, &row.CanonicalTitle, &row.SortTitle, &row.OriginalLanguage, &row.Year, &row.RuntimeMs,
 			&row.AddedAt, &row.UpdatedAt, &row.AddedBy, &row.Subtype, &row.WantedState, &row.OnDiskCount,
-			&row.PresentCount, &row.RequiredCount, &row.AvailableFrom, &row.Downloading, &row.Elsewhere, &row.Unverified, &row.CatalogueOnly, &row.SecondaryTypes); err != nil {
+			&row.PresentCount, &row.RequiredCount, &row.AvailableFrom, &row.Downloading, &row.Elsewhere, &row.Unverified, &row.CatalogueOnly, &row.SecondaryTypes, &row.Composer, &row.ComposerSort); err != nil {
 			return nil, nil, fmt.Errorf("library: scan organisation %d work: %w", id, err)
 		}
 		credits = append(credits, credit)

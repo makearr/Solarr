@@ -88,6 +88,10 @@ movement replace what the file says. Where MusicBrainz relates a track to no wor
 its title. How many movements a work has is asked once per work, for at most 12 works of a release. Works come from
 MusicBrainz itself only; the BrainzMash and Servarr mirrors carry none.
 
+The same credits give a music library the facet **Composer** (who composed most of an album's tracks: a list column, a
+filter and a sort by surname) and an artist's page the order **Composer** (then year), offered when any release there has
+one. Credits are asked for the libraries named above, so other libraries show none.
+
 An album with no matched MusicBrainz release gets only `artist`, `artists`, `albumartist` and `albumartists`, fill-only, when metadata writing or the Navidrome profile is on.
 
 - **Only the library's own root folders**, never a download folder, and never a root that is
