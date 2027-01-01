@@ -1,6 +1,7 @@
 package parsemovie_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/identify/parsemovie"
@@ -145,5 +146,22 @@ func TestParsePathAtReadsFileFolderAndDiscParentWithTheYearItKnows(t *testing.T)
 	}
 	if info, _ := parsemovie.ParsePath("Sample Runner 2049/Sample.Runner.2049.1080p.mkv"); info.Year != 2049 {
 		t.Errorf("no clock: %+v", info)
+	}
+}
+
+func TestTitlesEndingInEditionWords(t *testing.T) {
+	for name, want := range map[string]parsemovie.Info{
+		"Copper.Lantern.Q.EXTENDED.CUT.2013.German.DL.1080p.BluRay.x264-GRP":   {Title: "Copper Lantern Q EXTENDED CUT", AllTitles: []string{"Copper Lantern Q EXTENDED CUT", "Copper Lantern Q"}, Year: 2013, Edition: "Extended"},
+		"Copper.Lantern.Imax.2018.1080p.WEB-DL.H.264-GRP":                      {Title: "Copper Lantern Imax", AllTitles: []string{"Copper Lantern Imax", "Copper Lantern"}, Year: 2018, Edition: "IMAX"},
+		"The.Final.Cut.2004.1080p.BluRay.x264-GRP":                             {Title: "The Final Cut", Year: 2004},
+		"Copper.Lantern.German.DL.AC3.Dubbed..BluRay.x264-GRP":                 {Title: "Copper Lantern"},
+		"[grp] Toward the Lantern (1980) [BD 1080p TrueHD].mkv":                {Title: "Toward the Lantern", Year: 1980},
+		"[Grp] Copper Lantern v2 (1080p BD HEVC FLAC) [BF42B1C8].mkv":          {Title: "Copper Lantern"},
+		"[grp] Copper Lantern - Goblin's Crown [BD 1080p FLAC] [CD298D48].mkv": {Title: "Copper Lantern - Goblin's Crown"},
+	} {
+		got, _ := parsemovie.Parse(name)
+		if got.Title != want.Title || !slices.Equal(got.AllTitles, want.AllTitles) || got.Year != want.Year || got.Edition != want.Edition {
+			t.Errorf("%q: %q %q %d %q, want %q %q %d %q", name, got.Title, got.AllTitles, got.Year, got.Edition, want.Title, want.AllTitles, want.Year, want.Edition)
+		}
 	}
 }
