@@ -94,6 +94,12 @@ func stem(words []string, key string) string {
 	return cut
 }
 
+// Dated says a key states a year after its first word, which tells a title's releases from its namesakes'.
+func Dated(key string) bool {
+	words := strings.Fields(key)
+	return len(words) > 1 && slices.ContainsFunc(words[1:], yearWord.MatchString)
+}
+
 // Convention is how a name key tells one release from another: by date, by number, or by title alone.
 func Convention(key string) string {
 	words := strings.Fields(key)

@@ -129,6 +129,12 @@ func (r Recall) Matching(ctx context.Context, request MatchRequest, unit inspect
 		}
 		return nil
 	}
+	// A name corrected with its year speaks for other releases of it too, as a pattern: never to refuse one.
+	for index, rule := range rules {
+		if rule.Kind == learned.KindName && !rule.Refuses && !names[learned.KindName][rule.Key] && names[learned.KindPattern][rule.Key] && learned.Dated(rule.Key) {
+			rules[index].Kind = learned.KindPattern
+		}
+	}
 	rules = slices.DeleteFunc(rules, func(rule learned.Rule) bool {
 		if rule.Kind != learned.KindProvider {
 			return !names[rule.Kind][rule.Key]

@@ -87,3 +87,11 @@ func TestConventionAndMakerOf(t *testing.T) {
 		}
 	}
 }
+
+func TestDated(t *testing.T) {
+	for key, want := range map[string]bool{"invented tale 2001": true, "2001 invented tale": false, "2001": false, "invented tale": false} {
+		if got := Dated(key); got != want {
+			t.Errorf("Dated(%q) = %v", key, got)
+		}
+	}
+}

@@ -162,6 +162,26 @@ func TestRecallSettle_FilesAnsweredOneByOne(t *testing.T) {
 	}
 }
 
+func TestRecallMatching_ANameWithItsYearSpeaksForOtherReleases(t *testing.T) {
+	matched := func(key, relPath string, refuses bool) []learned.Rule {
+		rules := &taught{rules: []learned.Rule{{ID: 4, Kind: learned.KindName, Key: key, WorkID: 9, Refuses: refuses}}}
+		unit := inspect.Unit{Media: []inspect.File{{RelPath: relPath}}}
+		return Recall{Rules: rules, Clock: clock.NewFake(time.Unix(0, 0))}.Matching(context.Background(), MatchRequest{InPlace: true}, unit)
+	}
+	if got := matched("invented tale 2001", "Invented.Tale.2001.1080p.BluRay.x264-GRP.mkv", false); len(got) != 1 || got[0].Kind != learned.KindPattern {
+		t.Errorf("another release of a corrected name = %+v", got)
+	}
+	// Without a year the stem may be a namesake's, and a refusal holds for its own name only.
+	for name, got := range map[string][]learned.Rule{
+		"no year":   matched("invented tale", "Invented.Tale.1080p.BluRay.x264-GRP.mkv", false),
+		"a refusal": matched("invented tale 2001", "Invented.Tale.2001.1080p.BluRay.x264-GRP.mkv", true),
+	} {
+		if len(got) != 0 {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
 func TestRecallRefusesFile(t *testing.T) {
 	rules := &taught{rules: []learned.Rule{{ID: 4, Kind: learned.KindName, Key: "show s01e01", WorkID: 9, Refuses: true}}}
 	recall := Recall{Rules: rules, Clock: clock.NewFake(time.Unix(0, 0))}

@@ -100,6 +100,9 @@ away from one source, only *suggest* a wider rule.
 Settings > Learned lists the rules (`GET /learned-rules`), undoes one (`DELETE /learned-rules/{id}`) and confirms or
 refuses a suggestion (`POST /learned-rules/{id}/answer`). A refused suggestion is kept so that it is not asked again.
 
+A corrected name that states a year also speaks, as a pattern, for a release whose stem it is (`Title (2001).mkv` for
+`Title.2001.1080p.BluRay-GRP`); a refusal stays with its own name.
+
 ## What lies beside a file
 
 `batch.Recall.Settle` looks at units still held when a matcher has answered a request. A candidate that shares a series
