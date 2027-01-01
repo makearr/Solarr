@@ -636,18 +636,17 @@ func (m ManualCommitter) reconstructUnit(ctx context.Context, root string, unit 
 		return inspect.Unit{}, err
 	}
 	if len(sharing) <= 1 {
-		found, err := inspect.Run(ctx, m.fsys, root, inspect.Options{MediaSizeFloorBytes: floorBytes, Books: books})
+		found, err := inspect.Run(ctx, m.fsys, root, inspect.Options{MediaSizeFloorBytes: floorBytes, Books: books, Folder: unit.RelPath != ""})
 		if errors.Is(err, fs.ErrNotExist) {
 			return inspect.Unit{}, fmt.Errorf("importjob: unit %d: its folder is gone: %w", unit.ID, ErrUnitChanged)
 		}
 		if err != nil {
 			return inspect.Unit{}, fmt.Errorf("importjob: re-walk unit %d: %w", unit.ID, err)
 		}
-		if len(found.Units) != 1 {
-			return inspect.Unit{}, fmt.Errorf("importjob: unit %d: re-walk found %d unit(s), expected exactly 1: %w",
-				unit.ID, len(found.Units), ErrUnitChanged)
+		reconstructed, err = wholeFolder(found.Units)
+		if err != nil {
+			return inspect.Unit{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, err)
 		}
-		reconstructed = found.Units[0]
 	} else {
 		units, err := inspect.SplitDirectory(ctx, m.fsys, root, nil, floorBytes, books)
 		if err != nil {
@@ -677,6 +676,44 @@ func (m ManualCommitter) reconstructUnit(ctx context.Context, root string, unit 
 	return reconstructed, nil
 }
 
+// wholeFolder is the one unit of a folder a unit had to itself. This walk reads no tags and knows no type's names, so it
+// may split what the first one kept together; folders below with units of their own stay theirs.
+func wholeFolder(units []inspect.Unit) (inspect.Unit, error) {
+	var whole inspect.Unit
+	found := false
+	for _, unit := range units {
+		if unit.Directory != "" {
+			continue
+		}
+		if !found {
+			whole, found = unit, true
+			continue
+		}
+		whole.Media = append(whole.Media, unit.Media...)
+		for _, file := range unit.Other {
+			if !slices.ContainsFunc(whole.Other, func(have inspect.File) bool { return have.RelPath == file.RelPath }) {
+				whole.Other = append(whole.Other, file)
+			}
+		}
+	}
+	if !found {
+		return inspect.Unit{}, fmt.Errorf("re-walk found nothing of its own: %w", ErrUnitChanged)
+	}
+	return whole, nil
+}
+
+// besides is the folder's other files a unit of these media keeps: not those named after a media file of another unit.
+func besides(folder inspect.Unit, own []inspect.File) []inspect.File {
+	stem := func(file inspect.File) string {
+		return strings.TrimSuffix(path.Base(file.RelPath), path.Ext(file.RelPath)) + "."
+	}
+	return slices.DeleteFunc(folder.Other, func(other inspect.File) bool {
+		name := path.Base(other.RelPath)
+		named := func(media inspect.File) bool { return strings.HasPrefix(name, stem(media)) }
+		return !slices.ContainsFunc(own, named) && slices.ContainsFunc(folder.Media, named)
+	})
+}
+
 // storedUnit rebuilds a unit that shares its folder from the media files kept for it: each must still be there at the
 // size it had. The folder's other files (artwork, sidecars) are the ones no unit owns.
 func (m ManualCommitter) storedUnit(ctx context.Context, root string, unit library.Unit, stored []library.UnitMedia, floorBytes int64, books bool) (inspect.Unit, error) {
@@ -697,8 +734,12 @@ func (m ManualCommitter) storedUnit(ctx context.Context, root string, unit libra
 			RelPath: file.RelPath, SizeBytes: info.Size, ModTime: info.ModTime, Class: inspect.ClassMedia,
 		})
 	}
-	if folder, err := inspect.SplitDirectory(ctx, m.fsys, root, nil, floorBytes, books); err == nil && len(folder) > 0 {
-		reconstructed.Other = folder[0].Other
+	found, err := inspect.Run(ctx, m.fsys, root, inspect.Options{MediaSizeFloorBytes: floorBytes, Books: books, Folder: unit.RelPath != ""})
+	if err != nil {
+		return inspect.Unit{}, fmt.Errorf("importjob: re-walk unit %d: %w", unit.ID, err)
+	}
+	if folder, err := wholeFolder(found.Units); err == nil {
+		reconstructed.Other = besides(folder, reconstructed.Media)
 	}
 	return reconstructed, nil
 }

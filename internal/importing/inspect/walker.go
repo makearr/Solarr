@@ -31,6 +31,8 @@ type WalkOptions struct {
 	Books bool
 	// Only, when set, is the files (relative to the root) the walk may see; everything else is as if absent.
 	Only map[string]bool
+	// Folder says the root is one release's own folder, not a download folder whose loose videos are each a release.
+	Folder bool
 	// Skip is the files (relative to the root) taken up elsewhere, as an opened archive is: they make no unit here.
 	Skip map[string]bool
 }
@@ -172,7 +174,7 @@ func (w *walkerRun) visit(ctx context.Context, relative string, asDisc bool) (cl
 
 	// The download folder itself is no release: each video lying loose in it is its own unit.
 	var looseVideos []File
-	if relative == "" {
+	if relative == "" && !w.opts.Folder {
 		ownMedia, looseVideos = splitLooseVideos(ownMedia)
 	}
 	allMedia := append(append([]File(nil), ownMedia...), bubbled.media...)

@@ -20,7 +20,7 @@ func TestImport_StoppedWhilePlacing(t *testing.T) {
 	scene := stashbox.Scene{ID: "s1", Title: "Long Summer", ReleaseDate: "2020-05-14", Duration: 600}
 	scene.Studio = &stashbox.Studio{ID: "st1", Name: "Invented Pictures"}
 	journaltest.Run(t, journaltest.Pipeline{
-		MediaType: MediaType, Folder: folder, Placed: 2, PlacedByHand: 1,
+		MediaType: MediaType, Folder: folder, Placed: 2,
 		Files: map[string]string{folder + ".mp4": "the scene", folder + ".srt": "the subtitle"},
 		Importer: func(_ testing.TB, world journaltest.World) batch.Importer {
 			identity := library.NewIdentity(world.Store)

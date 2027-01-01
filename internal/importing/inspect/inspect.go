@@ -30,6 +30,8 @@ type Options struct {
 	MediaSizeFloorBytes int64
 	// Books counts ebook files as media, for a book library's import.
 	Books bool
+	// Folder says the root is one release's own folder, not a download folder whose loose videos are each a release.
+	Folder bool
 }
 
 // Session is everything one Run found under one root.
@@ -45,7 +47,7 @@ type Session struct {
 func Run(ctx context.Context, fsys fsx.FS, root string, opts Options) (Session, error) {
 	var units []Unit
 	_, err := NewWalker().Walk(ctx, fsys, root, WalkState{}, WalkOptions{
-		Tags: opts.Tags, MediaSizeFloorBytes: opts.MediaSizeFloorBytes, Books: opts.Books,
+		Tags: opts.Tags, MediaSizeFloorBytes: opts.MediaSizeFloorBytes, Books: opts.Books, Folder: opts.Folder,
 	}, func(_ context.Context, cluster []Unit) error {
 		units = append(units, cluster...)
 		return nil

@@ -45,6 +45,7 @@ type fakeCommitterCall struct {
 	// externalID (and fileCount, when siblings happen to be the same size)
 	// looking correct while committing the wrong sibling's actual files.
 	mediaPaths []string
+	otherPaths []string
 	externalID string
 	categoryID int64
 	monitor    string
@@ -61,7 +62,12 @@ func (f *fakeCommitter) CommitMatchedUnit(
 	for i, m := range unit.Media {
 		mediaPaths[i] = m.RelPath
 	}
+	var otherPaths []string
+	for _, other := range unit.Other {
+		otherPaths = append(otherPaths, other.RelPath)
+	}
 	f.calls = append(f.calls, fakeCommitterCall{
+		otherPaths: otherPaths,
 		sourceRoot: sourceRoot, directory: unit.Directory, fileCount: len(unit.Media), mediaPaths: mediaPaths,
 		externalID: best.ExternalID.ExternalID, categoryID: categoryID, monitor: monitor,
 	})

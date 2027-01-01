@@ -41,7 +41,7 @@ const stoppedRelease = "The.Example.Film.1999.1080p.BluRay.x264-GRP"
 // A film stopped at any step of its import is placed, and reverted, like one never stopped.
 func TestImport_StoppedWhilePlacing(t *testing.T) {
 	journaltest.Run(t, journaltest.Pipeline{
-		MediaType: "movie", Folder: stoppedRelease, Placed: 2, PlacedByHand: 1, Importer: stoppedFilm,
+		MediaType: "movie", Folder: stoppedRelease, Placed: 2, Importer: stoppedFilm,
 		Files: map[string]string{stoppedRelease + ".mkv": "the film", stoppedRelease + ".srt": "the subtitle"},
 	})
 }

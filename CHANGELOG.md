@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Importing a held folder of several files by hand (a season, a film in two parts) no longer fails with "re-walk found 2 unit(s)", and takes the folder's subtitles and artwork along.
 - A series the provider found by a translated name no longer sinks below unrelated suggestions: its first hits are compared by their titles in other languages, and its top answer stays among the first three.
 - A series folder named in another language is compared with the other titles of the best few search results.
 - A comic written as one word or two ("Lampman", "Lamp Man") is found when the sources list it hyphenated, and "Facsimile Edition" is no longer read as part of the series' name.
