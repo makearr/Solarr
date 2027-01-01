@@ -8,22 +8,6 @@ import (
 	"database/sql"
 )
 
-type AliasList struct {
-	ID           int64
-	Name         string
-	Kind         string
-	Location     string
-	Format       string
-	CategoryID   int64
-	Enabled      int64
-	RefreshHours int64
-	Etag         string
-	CheckedAt    int64
-	LoadedAt     int64
-	Entries      int64
-	ReportJson   string
-}
-
 type ApiKey struct {
 	ID         int64
 	UserID     int64
@@ -68,6 +52,21 @@ type ArrInstance struct {
 	LastPushedAt   sql.NullInt64
 	SyncJson       sql.NullString
 	LastPushJson   string
+}
+
+type BlockEntry struct {
+	ID        int64
+	ListID    int64
+	MediaType string
+	MatchKind string
+	Value     string
+	ValueKey  string
+	Name      string
+	Category  string
+	Note      string
+	Origin    string
+	Licence   string
+	Allow     int64
 }
 
 type CalendarFeed struct {
@@ -357,6 +356,23 @@ type MediaServerUser struct {
 	Name         string
 	UserID       sql.NullInt64
 	Counted      int64
+}
+
+type NameList struct {
+	ID           int64
+	Name         string
+	Purpose      string
+	Kind         string
+	Location     string
+	Format       string
+	CategoryID   int64
+	Enabled      int64
+	RefreshHours int64
+	Etag         string
+	CheckedAt    int64
+	LoadedAt     int64
+	Entries      int64
+	ReportJson   string
 }
 
 type NamingFormat struct {

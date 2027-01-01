@@ -222,6 +222,7 @@ type Querier interface {
 	// The root_folder_id half of the ADR-25 orphan check. See CountDesiredItemsByCategory.
 	CountLibraryPathsByRootFolder(ctx context.Context) ([]CountLibraryPathsByRootFolderRow, error)
 	CountLibraryWorks(ctx context.Context, categoryID int64) (int64, error)
+	CountListAliases(ctx context.Context, listID int64) (int64, error)
 	// Probe coverage, the same per-root shape CountLibraryPathsByRootFolder already
 	// answers for the denominator (library.CategoryCounters' own precedent) --
 	// "probed" is the numerator a coverage counter reconciles against it.
@@ -428,6 +429,7 @@ type Querier interface {
 	DeleteIndexersOfTag(ctx context.Context, tagID int64) error
 	DeleteLearnedRule(ctx context.Context, id int64) (int64, error)
 	DeleteLibraryPath(ctx context.Context, id int64) error
+	DeleteListAlias(ctx context.Context, arg DeleteListAliasParams) (int64, error)
 	DeleteListAliasChunk(ctx context.Context, arg DeleteListAliasChunkParams) (int64, error)
 	DeleteMediaObject(ctx context.Context, id int64) error
 	DeleteMediaServerPending(ctx context.Context, ids any) error
@@ -616,6 +618,7 @@ type Querier interface {
 	FindIdentifiedPeopleByExternalID(ctx context.Context, arg FindIdentifiedPeopleByExternalIDParams) ([]int64, error)
 	// A provider-identified person by this name, ignoring case: an unverified album's folder artist joins them.
 	FindIdentifiedPeopleByName(ctx context.Context, name string) ([]int64, error)
+	FindListAlias(ctx context.Context, arg FindListAliasParams) (int64, error)
 	// The cheap identity check an incremental scan runs before reading a file.
 	FindMediaObjectsByQuickHash(ctx context.Context, quickHash string) ([]MediaObject, error)
 	FindOrganisationByName(ctx context.Context, arg FindOrganisationByNameParams) (Organisation, error)
@@ -1237,6 +1240,8 @@ type Querier interface {
 	// when the person also has work in another library, which a merge in this one must leave alone.
 	ListMergeCandidatesForCategory(ctx context.Context, categoryID int64) ([]ListMergeCandidatesForCategoryRow, error)
 	ListMergeDuplicates(ctx context.Context, arg ListMergeDuplicatesParams) ([]ListMergeDuplicatesRow, error)
+	// The merged view of every list: one line per name of one thing, whichever lists bring it.
+	ListMergedAliases(ctx context.Context, arg ListMergedAliasesParams) ([]ListMergedAliasesRow, error)
 	// A franchise member whose media type differs from its franchise: it joined before siblings per media type existed.
 	ListMisfiledFranchiseMembers(ctx context.Context, limit int64) ([]ListMisfiledFranchiseMembersRow, error)
 	ListMissingRecounts(ctx context.Context) ([]MissingRecount, error)
@@ -2212,6 +2217,7 @@ type Querier interface {
 	UnmonitorWorkItems(ctx context.Context, workID int64) error
 	UpdateEdition(ctx context.Context, arg UpdateEditionParams) error
 	UpdateFindingSeen(ctx context.Context, arg UpdateFindingSeenParams) error
+	UpdateListAlias(ctx context.Context, arg UpdateListAliasParams) (int64, error)
 	UpdateSubscriptionScope(ctx context.Context, arg UpdateSubscriptionScopeParams) error
 	// A provider fills what a work lacks and corrects what it measured; the language, once set, stays, and the year only a
 	// refresh corrects (corrected_year).

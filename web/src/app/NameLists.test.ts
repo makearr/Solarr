@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
 
-import { aliasProblems, builtInFirst, startsEnabled, waitsForRead } from "./AliasLists";
+import { listProblems, builtInFirst, startsEnabled, waitsForRead } from "./NameLists";
 
 test("a list needs a name, a usable source and a dump at most one read a day", () => {
-  expect(aliasProblems({ name: "Titles", kind: "url", location: "https://lists.example/a.json", hours: 168 })).toEqual([]);
-  expect(aliasProblems({ name: " ", kind: "url", location: "ftp://x", hours: 0 })).toEqual(["aliases.needName", "aliases.needAddress", "aliases.needHours"]);
-  expect(aliasProblems({ name: "F", kind: "file", location: "lists/a.csv", hours: 1 })).toEqual(["aliases.needPath"]);
-  expect(aliasProblems({ name: "D", kind: "anidb", location: "", hours: 12 })).toEqual(["aliases.needHours"]);
+  expect(listProblems({ name: "Titles", kind: "url", location: "https://lists.example/a.json", hours: 168 })).toEqual([]);
+  expect(listProblems({ name: " ", kind: "url", location: "ftp://x", hours: 0 })).toEqual(["lists.needName", "lists.needAddress", "lists.needHours"]);
+  expect(listProblems({ name: "F", kind: "file", location: "lists/a.csv", hours: 1 })).toEqual(["lists.needPath"]);
+  expect(listProblems({ name: "D", kind: "anidb", location: "", hours: 12 })).toEqual(["lists.needHours"]);
 });
 
 test("a published dump starts off until a person turns it on", () => {

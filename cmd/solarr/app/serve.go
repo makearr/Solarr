@@ -785,7 +785,7 @@ func (p *process) startJobs(ctx context.Context) error {
 		p.registerTagCountsJob, p.registerFederationJobs, p.registerProviderOrderJobs, p.registerWebhookJob, p.registerMediaServerPushJob, p.registerMediaServerPlaybackJob,
 		p.registerSimilarVideosJob, p.registerComingOutJob, p.registerProbeJob, p.registerCapacityJob,
 		p.registerDownloadWatchJob, p.registerFollowJob, p.registerFranchiseExpandJob, p.registerArrPushJob,
-		p.registerArrPullJob, p.registerProwlarrSyncJob, p.registerImportListJob, p.registerAliasListJob, p.registerAliasFillJob, p.registerDiscoverJob,
+		p.registerArrPullJob, p.registerProwlarrSyncJob, p.registerImportListJob, p.registerNameListJob, p.registerAliasFillJob, p.registerDiscoverJob,
 		p.registerTranscodeJobs, p.registerImportJob, p.registerLinkJob, p.registerMoverJob,
 		p.registerPeopleJobs, p.registerOrganisationLogoJob, p.registerOrphanJob, p.registerSubtitleJob, p.registerCoverJobs,
 		p.registerPlanJobs, p.registerCutoffJob, p.registerCacheJob, p.registerLibraryCheckJobs,
@@ -794,7 +794,7 @@ func (p *process) startJobs(ctx context.Context) error {
 			return err
 		}
 	}
-	p.enqueueShippedAliases(ctx)
+	p.loadShippedLists(ctx)
 	p.dispatcher = jobs.NewDispatcher(queue, wall, executor, jobs.DispatcherConfig{
 		ShutdownGrace: p.config.Workers.ShutdownGrace.AsDuration(),
 		Pressure:      func() float64 { return p.timings.rec.Load(measure.Disk) },
@@ -1084,7 +1084,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		IndexerKinds:    connect.IndexerKinds{Specs: p.specs},
 		ProviderHidden:  p.providerHidden, ProviderTuned: p.providerTuned,
 		ProviderDefinitions: definitionsAdmin{p: p},
-		Webhooks:            webhookAdmin{p: p}, AliasLists: aliasListAdmin{p: p}, LearnedRules: library.NewLearned(p.library), Rules: ruleAdmin{p: p}, InboundWebhooks: inboundWebhookAdmin{p: p}, ConfigExtras: configExtras{p: p},
+		Webhooks:            webhookAdmin{p: p}, NameLists: nameListAdmin{p: p}, LearnedRules: library.NewLearned(p.library), Rules: ruleAdmin{p: p}, InboundWebhooks: inboundWebhookAdmin{p: p}, ConfigExtras: configExtras{p: p},
 		CandidateSearcher: p.candidateSearcher(),
 		TVProviders:       p.tvProviders(),
 		RemoteImages:      p.remoteImages(),

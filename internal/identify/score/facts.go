@@ -40,6 +40,8 @@ type ReleaseFacts struct {
 	DownloadVolumeFactor *float64
 	// PeerBytesPerSec is how fast the one peer offering it sends; 0 when not known.
 	PeerBytesPerSec int64
+	// Blocked are the block list entries the name carries; only a release somebody offers has any.
+	Blocked []model.Block
 }
 
 // FileFacts mirrors library.db's media_attributes table (measured half, ADR-39) --

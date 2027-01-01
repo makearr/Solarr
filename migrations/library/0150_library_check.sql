@@ -96,13 +96,14 @@ CREATE TABLE list_alias (
   language    TEXT    NOT NULL DEFAULT '',
   kind        TEXT    NOT NULL DEFAULT 'alias',
   confidence  REAL    NOT NULL DEFAULT 1,
-  -- A row of the list shipped with Solarr, which any other list's word on the same name outranks.
-  builtin     INTEGER NOT NULL DEFAULT 0 CHECK (builtin IN (0, 1))
+  -- Whose word counts when two lists disagree on a name: -1 the shipped list, 0 an added one, 1 the entries typed here.
+  rank        INTEGER NOT NULL DEFAULT 0 CHECK (rank IN (-1, 0, 1))
 );
 CREATE INDEX list_alias_list ON list_alias(list_id);
 CREATE INDEX list_alias_name ON list_alias(media_type, entity, name_key) WHERE name_key <> '';
 CREATE INDEX list_alias_id ON list_alias(provider, external_id) WHERE provider <> '';
 CREATE INDEX list_alias_alias ON list_alias(entity, alias_key);
+CREATE INDEX list_alias_key ON list_alias(alias_key, id);
 
 -- What a person's corrections taught: a name, or a name without its episode or quality, is (or is not) a work.
 CREATE TABLE learned_rule (

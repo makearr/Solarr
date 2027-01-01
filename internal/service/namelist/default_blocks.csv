@@ -1,0 +1,9 @@
+type,match,value,name,category,note,source,licence,allow
+,source,cam,,source,Camera recording,Radarr QualityParser,GPL-3.0,
+,source,telesync,,source,Telesync,Radarr QualityParser,GPL-3.0,
+,source,telecine,,source,Telecine,Radarr QualityParser,GPL-3.0,
+,source,workprint,,source,Workprint,Radarr QualityParser,GPL-3.0,
+,source,screener,,source,Screener,Radarr QualityParser,GPL-3.0,
+,source,regional,,source,Regional release (R5),Radarr QualityParser,GPL-3.0,
+,source,brdisk,,source,Whole Blu-ray disc,Radarr QualityParser,GPL-3.0,
+,source,dvdr,,source,Whole DVD (DVD-R),Radarr QualityParser,GPL-3.0,

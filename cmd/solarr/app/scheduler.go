@@ -29,7 +29,7 @@ const (
 	discoverScheduleCron           = "30 3 * * *"    // daily; reads at most five pages of each enabled feed of each enabled library
 	importListScheduleCron         = "35 * * * *"    // hourly; each list runs once its own cadence has passed
 	aliasFillScheduleCron          = "5 * * * *"     // hourly; done for good once the backlog is empty
-	aliasListScheduleCron          = "50 * * * *"    // hourly; each list is read once its own cadence has passed
+	nameListScheduleCron           = "50 * * * *"    // hourly; each list is read once its own cadence has passed
 	arrPullScheduleCron            = "20 * * * *"    // hourly; only connections whose pull is automatic
 	prowlarrSyncScheduleCron       = "5 * * * *"     // hourly; only connections whose sync is automatic
 	arrPushScheduleCron            = "50 */6 * * *"  // every six hours; only connections that send monitoring back
@@ -168,8 +168,8 @@ func (p *process) buildTaskRegistry() *jobs.TaskRegistry {
 		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMetadata, Enqueue: p.enqueueImportListSync,
 	})
 	registry.MustRegister(jobs.Task{
-		Key: "alias_lists", Name: "Read the alias lists", DefaultCadence: aliasListScheduleCron,
-		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMetadata, Enqueue: p.enqueueAliasLists,
+		Key: "name_lists", Name: "Read the alias and block lists", DefaultCadence: nameListScheduleCron,
+		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMetadata, Enqueue: p.enqueueNameLists,
 	})
 	registry.MustRegister(jobs.Task{
 		Key: "alias_fill", Name: "Read other names of titles already in the library", DefaultCadence: aliasFillScheduleCron,

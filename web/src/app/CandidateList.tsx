@@ -159,6 +159,8 @@ export function CandidateList({
                     ? t("candidateList.bonusMaterial")
                     : rejection.rule === "not_the_book"
                     ? (NOT_THE_BOOK[rejection.got]?.() ?? rejection.got)
+                    : rejection.rule === "blocked"
+                    ? t("candidateList.blocked", { entry: rejection.got, list: rejection.wanted })
                     : rejection.rule === AMBIGUOUS
                     ? t("candidateList.ambiguousNumbering", { first: rejection.wanted, others: rejection.got })
                     : t("candidateList.wantedGot", { field: rejection.field.replaceAll("_", " "), wanted: rejection.wanted, got: rejection.got })}

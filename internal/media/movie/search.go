@@ -120,6 +120,9 @@ func (movieSpec) Owned(w wanted) map[int]score.Facts {
 // Queries implements works.Spec.
 func (movieSpec) Queries(w wanted) [][]judge.Query { return w.queries() }
 
+// Names implements works.Spec.
+func (movieSpec) Names(w wanted) []string { return append([]string{w.title}, w.aliases...) }
+
 // Read implements works.Spec: a release is the movie when it names one of its titles in its year, give or take one.
 func (movieSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Time) (works.Release, bool) {
 	info, ok := parsemovie.Parse(raw.Title)

@@ -38,8 +38,8 @@ type Requirements struct {
 	// the matching "overall_bitrate" target, Radarr's size limits per quality.
 	Size         string   `json:"size,omitempty"`
 	RejectCodecs []string `json:"reject_codecs,omitempty"`
-	// AllowSources takes releases of these sources, which are refused by default (RefusedSources).
-	AllowSources []string `json:"allow_sources,omitempty"`
+	// Accept takes releases the block lists refuse: by an entry's value or name, or by a whole category.
+	Accept []string `json:"accept,omitempty"`
 }
 
 // ResolutionRange bounds are resolved against tiers["resolution"], not a numeric

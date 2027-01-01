@@ -113,6 +113,11 @@ func (sceneSpec) Owned(w wanted) map[int]score.Facts {
 	return works.OwnedOf(w.owned)
 }
 
+// Names implements works.Spec.
+func (sceneSpec) Names(w wanted) []string {
+	return slices.Concat([]string{w.title, w.studio}, w.studioAliases, w.performers, w.performerAliases)
+}
+
 // Queries implements works.Spec: the studio and the day a scene group names a release by, then the studio and title, then
 // the title with its first performer.
 func (sceneSpec) Queries(w wanted) [][]judge.Query {

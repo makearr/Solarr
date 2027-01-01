@@ -11,7 +11,7 @@ import (
 )
 
 const addListAlias = `-- name: AddListAlias :exec
-INSERT INTO list_alias (list_id, category_id, media_type, entity, name, name_key, provider, external_id, part_ref, alias, alias_key, language, kind, confidence, builtin)
+INSERT INTO list_alias (list_id, category_id, media_type, entity, name, name_key, provider, external_id, part_ref, alias, alias_key, language, kind, confidence, rank)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
@@ -30,7 +30,7 @@ type AddListAliasParams struct {
 	Language   string
 	Kind       string
 	Confidence float64
-	Builtin    int64
+	Rank       int64
 }
 
 func (q *Queries) AddListAlias(ctx context.Context, arg AddListAliasParams) error {
@@ -49,9 +49,37 @@ func (q *Queries) AddListAlias(ctx context.Context, arg AddListAliasParams) erro
 		arg.Language,
 		arg.Kind,
 		arg.Confidence,
-		arg.Builtin,
+		arg.Rank,
 	)
 	return err
+}
+
+const countListAliases = `-- name: CountListAliases :one
+SELECT CAST(COUNT(*) AS INTEGER) FROM list_alias WHERE list_id = ?
+`
+
+func (q *Queries) CountListAliases(ctx context.Context, listID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countListAliases, listID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const deleteListAlias = `-- name: DeleteListAlias :execrows
+DELETE FROM list_alias WHERE id = ? AND list_id = ?
+`
+
+type DeleteListAliasParams struct {
+	ID     int64
+	ListID int64
+}
+
+func (q *Queries) DeleteListAlias(ctx context.Context, arg DeleteListAliasParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteListAlias, arg.ID, arg.ListID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const deleteListAliasChunk = `-- name: DeleteListAliasChunk :execrows
@@ -309,6 +337,38 @@ func (q *Queries) FindIdentifiedPeopleByExternalID(ctx context.Context, arg Find
 	return items, nil
 }
 
+const findListAlias = `-- name: FindListAlias :one
+SELECT id FROM list_alias WHERE list_id = ? AND alias_key = ? AND media_type = ? AND entity = ? AND name_key = ? AND provider = ?
+  AND external_id = ? AND part_ref = ? LIMIT 1
+`
+
+type FindListAliasParams struct {
+	ListID     int64
+	AliasKey   string
+	MediaType  string
+	Entity     string
+	NameKey    string
+	Provider   string
+	ExternalID string
+	PartRef    string
+}
+
+func (q *Queries) FindListAlias(ctx context.Context, arg FindListAliasParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, findListAlias,
+		arg.ListID,
+		arg.AliasKey,
+		arg.MediaType,
+		arg.Entity,
+		arg.NameKey,
+		arg.Provider,
+		arg.ExternalID,
+		arg.PartRef,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const listCanonicalTitlesOfType = `-- name: ListCanonicalTitlesOfType :many
 SELECT canonical_title FROM work WHERE media_type = ?
 `
@@ -412,7 +472,7 @@ JOIN list_alias a ON a.provider = x.provider AND a.external_id = x.external_id
 JOIN work w ON w.id = x.work_id
 WHERE x.work_id = ?1 AND a.provider <> '' AND a.media_type = w.media_type AND a.entity <> 'person'
   AND (a.category_id = 0 OR EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = a.category_id))
-  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+  AND (a.rank = 1 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.rank > a.rank))
 `
 
 type ListListedAliasesByIDRow struct {
@@ -451,7 +511,7 @@ JOIN list_alias a ON a.media_type = w.media_type AND a.name_key = ?1
 WHERE w.id = ?2 AND a.name_key <> '' AND a.entity IN ('work', 'part')
   AND NOT (a.provider <> '' AND EXISTS (SELECT 1 FROM work_external_id x WHERE x.work_id = w.id AND x.provider = a.provider AND x.external_id <> a.external_id))
   AND (a.category_id = 0 OR EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = a.category_id))
-  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+  AND (a.rank = 1 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.rank > a.rank))
 `
 
 type ListListedAliasesByNameParams struct {
@@ -491,7 +551,7 @@ func (q *Queries) ListListedAliasesByName(ctx context.Context, arg ListListedAli
 const listListedAliasesOfName = `-- name: ListListedAliasesOfName :many
 SELECT DISTINCT a.alias FROM list_alias a
 WHERE a.media_type = ?1 AND a.entity = 'work' AND a.name_key = ?2 AND a.name_key <> '' AND a.category_id IN (0, ?3)
-  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+  AND (a.rank = 1 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.rank > a.rank))
 ORDER BY a.alias LIMIT 500
 `
 
@@ -528,7 +588,7 @@ func (q *Queries) ListListedAliasesOfName(ctx context.Context, arg ListListedAli
 const listListedNamePage = `-- name: ListListedNamePage :many
 SELECT a.id, a.name, a.alias FROM list_alias a
 WHERE a.media_type = ?1 AND a.entity = 'work' AND a.category_id IN (0, ?2) AND a.id > ?3
-  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+  AND (a.rank = 1 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.rank > a.rank))
 ORDER BY a.id LIMIT ?4
 `
 
@@ -576,7 +636,7 @@ func (q *Queries) ListListedNamePage(ctx context.Context, arg ListListedNamePage
 const listListedOrganisationNames = `-- name: ListListedOrganisationNames :many
 SELECT a.name, a.alias, a.kind FROM list_alias a
 WHERE a.entity = ?1 AND (a.alias_key = ?2 OR a.name_key = ?2)
-  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+  AND (a.rank = 1 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.rank > a.rank))
 LIMIT 200
 `
 
@@ -618,7 +678,7 @@ func (q *Queries) ListListedOrganisationNames(ctx context.Context, arg ListListe
 const listListedPersonAliases = `-- name: ListListedPersonAliases :many
 SELECT a.name, a.provider, a.external_id FROM list_alias a
 WHERE a.entity = 'person' AND a.alias_key = ?1 AND a.media_type IN ('music', 'any')
-  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+  AND (a.rank = 1 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.rank > a.rank))
 `
 
 type ListListedPersonAliasesRow struct {
@@ -655,7 +715,7 @@ const listListedStandingFor = `-- name: ListListedStandingFor :many
 SELECT DISTINCT a.name, a.provider, a.external_id FROM list_alias a
 WHERE a.entity = ?1 AND a.alias_key = ?2 AND a.media_type IN (?3, 'any')
   AND a.category_id IN (0, ?4)
-  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+  AND (a.rank = 1 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.rank > a.rank))
 ORDER BY a.name, a.provider, a.external_id LIMIT 20
 `
 
@@ -701,10 +761,90 @@ func (q *Queries) ListListedStandingFor(ctx context.Context, arg ListListedStand
 	return items, nil
 }
 
+const listMergedAliases = `-- name: ListMergedAliases :many
+SELECT a.alias_key, CAST(MIN(a.id) AS INTEGER) AS first_id, a.media_type, a.entity, a.provider, a.external_id, a.part_ref,
+  CAST(MAX(a.name) AS TEXT) AS name, CAST(MAX(a.alias) AS TEXT) AS alias, CAST(MAX(a.language) AS TEXT) AS language,
+  CAST(MAX(a.kind) AS TEXT) AS kind, CAST(GROUP_CONCAT(DISTINCT a.list_id) AS TEXT) AS list_ids,
+  CAST(MAX(CASE WHEN a.rank = 1 THEN a.id ELSE 0 END) AS INTEGER) AS own_id
+FROM list_alias a
+WHERE a.alias_key >= ?1
+  AND (CAST(?2 AS TEXT) = '' OR instr(a.alias_key, CAST(?2 AS TEXT)) > 0
+    OR instr(a.name_key, CAST(?2 AS TEXT)) > 0)
+GROUP BY a.alias_key, a.media_type, a.entity, a.name_key, a.provider, a.external_id, a.part_ref
+HAVING a.alias_key > ?1 OR MIN(a.id) > ?3
+ORDER BY a.alias_key, first_id LIMIT ?4
+`
+
+type ListMergedAliasesParams struct {
+	AfterKey string
+	Search   string
+	AfterID  int64
+	Page     int64
+}
+
+type ListMergedAliasesRow struct {
+	AliasKey   string
+	FirstID    int64
+	MediaType  string
+	Entity     string
+	Provider   string
+	ExternalID string
+	PartRef    string
+	Name       string
+	Alias      string
+	Language   string
+	Kind       string
+	ListIds    string
+	OwnID      int64
+}
+
+// The merged view of every list: one line per name of one thing, whichever lists bring it.
+func (q *Queries) ListMergedAliases(ctx context.Context, arg ListMergedAliasesParams) ([]ListMergedAliasesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMergedAliases,
+		arg.AfterKey,
+		arg.Search,
+		arg.AfterID,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMergedAliasesRow{}
+	for rows.Next() {
+		var i ListMergedAliasesRow
+		if err := rows.Scan(
+			&i.AliasKey,
+			&i.FirstID,
+			&i.MediaType,
+			&i.Entity,
+			&i.Provider,
+			&i.ExternalID,
+			&i.PartRef,
+			&i.Name,
+			&i.Alias,
+			&i.Language,
+			&i.Kind,
+			&i.ListIds,
+			&i.OwnID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNamesByListedAlias = `-- name: ListNamesByListedAlias :many
 SELECT DISTINCT a.name FROM list_alias a
 WHERE a.entity = 'work' AND a.alias_key = ? AND a.media_type = ? AND a.name <> '' AND a.category_id IN (0, ?)
-  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+  AND (a.rank = 1 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.rank > a.rank))
 ORDER BY a.name LIMIT 3
 `
 
@@ -786,7 +926,7 @@ JOIN work w ON w.id = x.work_id
 WHERE a.provider <> '' AND a.entity = 'work' AND a.media_type = ?1 AND w.media_type = a.media_type
   AND a.category_id IN (0, ?2)
   AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = ?2)
-  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+  AND (a.rank = 1 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.rank > a.rank))
 `
 
 type ListTitlesByListedIDParams struct {
@@ -827,7 +967,7 @@ const listTitlesByListedName = `-- name: ListTitlesByListedName :many
 SELECT a.name_key, a.alias, a.provider, a.external_id FROM list_alias a
 WHERE a.media_type = ?1 AND a.entity = 'work' AND a.name_key <> '' AND a.category_id IN (0, ?2)
   AND a.name_key IN (SELECT value FROM json_each(?3))
-  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+  AND (a.rank = 1 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.rank > a.rank))
 `
 
 type ListTitlesByListedNameParams struct {
@@ -869,4 +1009,50 @@ func (q *Queries) ListTitlesByListedName(ctx context.Context, arg ListTitlesByLi
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateListAlias = `-- name: UpdateListAlias :execrows
+UPDATE list_alias SET media_type = ?, entity = ?, name = ?, name_key = ?, provider = ?, external_id = ?, part_ref = ?,
+  alias = ?, alias_key = ?, language = ?, kind = ?, confidence = ?
+WHERE id = ? AND list_id = ?
+`
+
+type UpdateListAliasParams struct {
+	MediaType  string
+	Entity     string
+	Name       string
+	NameKey    string
+	Provider   string
+	ExternalID string
+	PartRef    string
+	Alias      string
+	AliasKey   string
+	Language   string
+	Kind       string
+	Confidence float64
+	ID         int64
+	ListID     int64
+}
+
+func (q *Queries) UpdateListAlias(ctx context.Context, arg UpdateListAliasParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateListAlias,
+		arg.MediaType,
+		arg.Entity,
+		arg.Name,
+		arg.NameKey,
+		arg.Provider,
+		arg.ExternalID,
+		arg.PartRef,
+		arg.Alias,
+		arg.AliasKey,
+		arg.Language,
+		arg.Kind,
+		arg.Confidence,
+		arg.ID,
+		arg.ListID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

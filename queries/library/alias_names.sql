@@ -59,7 +59,7 @@ SELECT DISTINCT a.alias FROM credit c
 JOIN person_external_id x ON x.person_id = c.person_id
 JOIN list_alias a ON a.provider = x.provider AND a.external_id = x.external_id AND a.entity = 'person'
 WHERE c.work_id = sqlc.arg(work_id) AND c.role = sqlc.arg(role) AND a.provider <> '' AND a.category_id IN (0, sqlc.arg(category_id))
-  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+  AND (a.rank = 1 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.rank > a.rank))
 ORDER BY a.alias;
 
 -- The same by the name a list knows a person by.
@@ -67,7 +67,7 @@ ORDER BY a.alias;
 SELECT DISTINCT a.alias FROM list_alias a
 WHERE a.media_type = sqlc.arg(media_type) AND a.entity = 'person' AND a.name_key = sqlc.arg(name_key) AND a.name_key <> ''
   AND a.category_id IN (0, sqlc.arg(category_id))
-  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+  AND (a.rank = 1 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.rank > a.rank))
 ORDER BY a.alias;
 
 -- The other works of the people credited on a work in a role: a release naming a longer one of them is not this one.

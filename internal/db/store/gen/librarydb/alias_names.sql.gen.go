@@ -311,7 +311,7 @@ const listListedAliasesOfPersonName = `-- name: ListListedAliasesOfPersonName :m
 SELECT DISTINCT a.alias FROM list_alias a
 WHERE a.media_type = ?1 AND a.entity = 'person' AND a.name_key = ?2 AND a.name_key <> ''
   AND a.category_id IN (0, ?3)
-  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+  AND (a.rank = 1 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.rank > a.rank))
 ORDER BY a.alias
 `
 
@@ -350,7 +350,7 @@ SELECT DISTINCT a.alias FROM credit c
 JOIN person_external_id x ON x.person_id = c.person_id
 JOIN list_alias a ON a.provider = x.provider AND a.external_id = x.external_id AND a.entity = 'person'
 WHERE c.work_id = ?1 AND c.role = ?2 AND a.provider <> '' AND a.category_id IN (0, ?3)
-  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+  AND (a.rank = 1 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.rank > a.rank))
 ORDER BY a.alias
 `
 

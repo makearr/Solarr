@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/blockrules"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/score"
 	"github.com/makearr/Solarr/internal/media"
@@ -32,6 +33,8 @@ type Spec[W any] interface {
 	// Owned are the facts of the files an upgrade would replace, by part (0 for a work without parts); nil when the
 	// search fills a gap.
 	Owned(wanted W) map[int]score.Facts
+	// Names are every name the wanted item goes by; nothing a block list holds counts where one of these says it.
+	Names(wanted W) []string
 	// Read is what one release is to the item; false when it is none of what is wanted.
 	Read(wanted W, raw indexer.RawItem, conn judge.Conn, now time.Time) (Release, bool)
 }
@@ -198,6 +201,9 @@ type yardstick[W any] struct {
 	waiting  *judge.Waiting
 	filters  []judge.ReleaseFilter
 	mediaRef string
+	// blocks are the block lists as they stood when this search began.
+	blocks    *blockrules.Set
+	mediaType string
 }
 
 func (s Search[W]) yardstick(ctx context.Context, item librarydb.DesiredItem, wanted W) (yardstick[W], error) {
@@ -217,6 +223,7 @@ func (s Search[W]) yardstick(ctx context.Context, item librarydb.DesiredItem, wa
 	built := yardstick[W]{
 		spec: s.Spec, wanted: wanted, rules: rules, languagePolicy: languagePolicy,
 		preferPropers: judge.PreferPropers(snapshot, item.CategoryID), now: s.Clock.Now(), incumbents: map[int]model.Decision{}, ownedFiles: map[int]score.FileFacts{}, mediaRef: item.MediaRef,
+		blocks: snapshot.BlockRules(),
 	}
 	if s.ReleaseFilters != nil {
 		if built.filters, err = judge.WorkFilters(ctx, *s.ReleaseFilters, item.WorkID); err != nil {
@@ -233,6 +240,7 @@ func (s Search[W]) yardstick(ctx context.Context, item librarydb.DesiredItem, wa
 		built.ownedFiles[part] = facts.File
 	}
 	if category, found := snapshot.Category(item.CategoryID); found {
+		built.mediaType = category.MediaType
 		built.delay = judge.ProtocolDelay{
 			Preferred: category.PreferredProtocol, Window: time.Duration(category.ProtocolDelayMinutes) * time.Minute, Now: built.now,
 			FirstSeen: s.firstSeen(ctx),
@@ -255,6 +263,9 @@ func (y yardstick[W]) judged(raws []indexer.RawItem, conn judge.Conn, read func(
 		if !ok {
 			continue
 		}
+		release.Facts.Release.Blocked = judge.Blocked(y.blocks, blockrules.Release{
+			Title: raw.Title, Group: release.ReleaseGroup, Source: release.Facts.File.Source, MediaType: y.mediaType, Wanted: y.spec.Names(y.wanted),
+		}, y.filters, y.mediaRef)
 		decision := judge.WithRevision(judge.EvaluateInOrder(y.rules, release.Facts, y.languagePolicy), release.Revision, y.preferPropers)
 		decision = judge.ApplyFilters(decision, y.filters, raw.Title, release.ReleaseGroup, y.mediaRef)
 		if release.Parts == nil {

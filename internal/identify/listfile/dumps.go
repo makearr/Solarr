@@ -1,4 +1,4 @@
-package aliasfile
+package listfile
 
 import (
 	"bufio"
@@ -11,7 +11,7 @@ const maxDumpLine = 1 << 16
 // ReadAniDB reads AniDB's anime-titles dump ("aid|type|language|title"), keeping every title of the anime keep names
 // by id or main title, as the media type held. Titles of type 1 are the main ones and come first: the others are filed under them.
 func ReadAniDB(source io.Reader, keep func(id, main string) (mediaType string, ok bool), take func(Entry)) (Report, error) {
-	r := &reader{take: take, limit: maxDumpEntries}
+	r := &reader{take: take, tally: tally{limit: maxDumpEntries}}
 	lines := bufio.NewScanner(source)
 	lines.Buffer(make([]byte, 0, maxDumpLine), maxDumpLine)
 	var main, current, mediaType string
@@ -51,7 +51,7 @@ func ReadAniDB(source io.Reader, keep func(id, main string) (mediaType string, o
 
 // ReadIMDbAKAs reads IMDb's title.akas.tsv, keeping the rows of the titles keep names, as the media type held under them.
 func ReadIMDbAKAs(source io.Reader, keep func(id string) (mediaType string, ok bool), take func(Entry)) (Report, error) {
-	r := &reader{take: take, limit: maxDumpEntries}
+	r := &reader{take: take, tally: tally{limit: maxDumpEntries}}
 	lines := bufio.NewScanner(source)
 	lines.Buffer(make([]byte, 0, maxDumpLine), maxDumpLine)
 	for number := 1; lines.Scan(); number++ {
