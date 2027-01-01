@@ -119,6 +119,7 @@ var allowedInternalImports = map[string][]string{
 	},
 	"cmd/solarr/adapters/workcatalog": {
 		"internal/acquiring/releasefacts",
+		"internal/identify/match",
 		"internal/acquiring/plan",
 		"internal/platform/language",
 		"cmd/solarr/adapters/settingsview", "internal/api/apiserver", "internal/api/apiserver/gen", "internal/db/library",

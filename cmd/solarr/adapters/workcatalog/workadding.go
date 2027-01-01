@@ -1,16 +1,21 @@
 package workcatalog
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
+	"time"
+	"unicode"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
@@ -34,6 +39,8 @@ type WorkAdding struct {
 	Logger    *slog.Logger
 	// ListedNames are the names an alias list says a search term stands for; nil knows none.
 	ListedNames func(ctx context.Context, mediaType string, categoryID int64, alias string) ([]string, error)
+	// KnownNames hands over every name the type's works go by here and on the lists; nil knows none.
+	KnownNames func(ctx context.Context, mediaType string, categoryID int64, take func(string)) error
 }
 
 // AddPlacement turns the root an add dialog chose into the work's placement affinity, so its first file lands there.
@@ -90,6 +97,9 @@ func (a WorkAdding) Lookup(ctx context.Context, categoryID int64, kind, query st
 	if err != nil {
 		return nil, err
 	}
+	// The looser words share what the first answer leaves of the budget.
+	bounded, cancel := context.WithTimeout(ctx, looserBudget)
+	defer cancel()
 	found, err := adding.LookupWorks(ctx, media.AddLookup{CategoryID: categoryID, Kind: kind, Query: query, Limit: limit, CatalogueLinks: catalogueLinks})
 	if err != nil {
 		return nil, lookupFailure(err)
@@ -99,7 +109,7 @@ func (a WorkAdding) Lookup(ctx context.Context, categoryID int64, kind, query st
 	found = a.withListed(ctx, adding, lookup, mediaType, found)
 	var searchedAs string
 	if len(found) == 0 && settings.GetLibrary(a.Categories.Cache.Snapshot(), categoryID, settings.FuzzySearchKey) {
-		found, searchedAs = a.looser(ctx, adding, lookup)
+		found, searchedAs = a.looser(bounded, adding, lookup, mediaType)
 	}
 	rows := make([]apiserver.AddCandidateRow, len(found))
 	for i, candidate := range found {
@@ -129,20 +139,131 @@ func (a WorkAdding) Lookup(ctx context.Context, categoryID int64, kind, query st
 	return rows, nil
 }
 
-// looser asks again with fewer words until the sources answer, and says which words did.
-func (a WorkAdding) looser(ctx context.Context, adding media.Adding, lookup media.AddLookup) ([]media.AddCandidate, string) {
-	for _, words := range releasefacts.LooserQueries(lookup.Query) {
+const (
+	// looserBudget bounds how long a lookup that found nothing keeps asking.
+	looserBudget = 6 * time.Second
+	// maxAlikeNames bounds how many names Solarr holds are asked for one mistyped term.
+	maxAlikeNames = 2
+)
+
+// looser asks again, first with names Solarr holds that the typed words resemble, then with fewer words, and says
+// which words answered.
+func (a WorkAdding) looser(ctx context.Context, adding media.Adding, lookup media.AddLookup, mediaType string) ([]media.AddCandidate, string) {
+	typed := lookup.Query
+	names, known := a.alikeNames(ctx, mediaType, lookup.CategoryID, typed)
+	asked := map[string]bool{strings.ToLower(typed): true}
+	ask := func(words string, checked bool) []media.AddCandidate {
+		if asked[strings.ToLower(words)] || ctx.Err() != nil {
+			return nil
+		}
+		asked[strings.ToLower(words)] = true
 		lookup.Query = words
 		found, err := adding.LookupWorks(ctx, lookup)
 		if err != nil {
 			a.warn(ctx, "looser search failed", err)
-			break
+			return nil
 		}
-		if len(found) > 0 {
+		// Words picked out of the term can match anything, so their answers have to resemble all of it.
+		if checked {
+			found = slices.DeleteFunc(found, func(candidate media.AddCandidate) bool {
+				_, alike := match.NameAlike(typed, candidate.Title)
+				return !alike
+			})
+		}
+		return found
+	}
+	for _, name := range names {
+		if found := ask(name, false); len(found) > 0 {
+			return found, name
+		}
+	}
+	for _, words := range releasefacts.LooserQueries(typed) {
+		if found := ask(words, !strings.Contains(strings.ToLower(typed), strings.ToLower(words))); len(found) > 0 {
+			return found, words
+		}
+	}
+	for _, words := range releasefacts.FewerWords(typed, known) {
+		if found := ask(words, true); len(found) > 0 {
 			return found, words
 		}
 	}
 	return nil, ""
+}
+
+// alikeNames are the closest of the names Solarr holds to the typed words, and whether any of them has a word.
+func (a WorkAdding) alikeNames(ctx context.Context, mediaType string, categoryID int64, typed string) ([]string, func(string) bool) {
+	type near struct {
+		name    string
+		penalty float64
+	}
+	var closest []near
+	words := map[string]bool{}
+	for _, word := range strings.Fields(strings.ToLower(releasefacts.CleanQuery(typed))) {
+		words[word] = false
+	}
+	known := func(word string) bool { return words[word] }
+	if a.KnownNames == nil {
+		return nil, func(string) bool { return true }
+	}
+	pairs := letterPairs(typed)
+	have := make(map[[2]rune]bool, len(pairs))
+	for _, pair := range pairs {
+		have[pair] = true
+	}
+	err := a.KnownNames(ctx, mediaType, categoryID, func(name string) {
+		for _, word := range strings.Fields(strings.ToLower(releasefacts.CleanQuery(name))) {
+			if _, typedToo := words[word]; typedToo {
+				words[word] = true
+			}
+		}
+		// Reading a name closely is slow and there are very many: one that is far longer or shares few letter pairs cannot pass.
+		if len(name) > len(typed)*3/2+8 || strings.EqualFold(name, typed) || !sharesHalf(letterPairs(name), have) {
+			return
+		}
+		penalty, alike := match.NameAlike(typed, name)
+		if !alike || slices.ContainsFunc(closest, func(one near) bool { return strings.EqualFold(one.name, name) }) {
+			return
+		}
+		closest = append(closest, near{name, penalty})
+		slices.SortStableFunc(closest, func(a, b near) int { return cmp.Compare(a.penalty, b.penalty) })
+		closest = closest[:min(len(closest), maxAlikeNames)]
+	})
+	if err != nil {
+		a.warn(ctx, "names not read", err)
+	}
+	names := make([]string, len(closest))
+	for i, one := range closest {
+		names[i] = one.name
+	}
+	return names, known
+}
+
+// letterPairs are the neighbouring letters and digits of the words of text.
+func letterPairs(text string) [][2]rune {
+	var pairs [][2]rune
+	previous := ' '
+	for _, r := range text {
+		r = unicode.ToLower(r)
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			previous = ' '
+			continue
+		}
+		if previous != ' ' {
+			pairs = append(pairs, [2]rune{previous, r})
+		}
+		previous = r
+	}
+	return pairs
+}
+
+func sharesHalf(pairs [][2]rune, have map[[2]rune]bool) bool {
+	shared := 0
+	for _, pair := range pairs {
+		if have[pair] {
+			shared++
+		}
+	}
+	return shared*2 >= len(pairs)
 }
 
 // withListed adds what the sources answer for the names a list gives the search term; the term's own hits stay first.

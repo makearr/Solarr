@@ -39,7 +39,11 @@ A wider query pages like any other, so the second attempt costs an indexer at mo
 paced by that indexer's own limit; one that just failed is not asked.
 
 The add search has the same order: `works.LooserQueries` (no year, no subtitle, no article, two longest words) are
-asked one at a time, only when nothing answered the typed words, and `searched_as` names the words that did.
+asked one at a time, only when nothing answered the typed words, and `searched_as` names the words that did. Before
+them, every name the type's works go by (library titles and alias lists) is compared with the typed words
+(`match.NameAlike`) and the two closest are asked; after them `releasefacts.FewerWords` asks with only the words some
+held name has, then the leading half. Answers to words picked out of the term must resemble it, and the whole attempt
+shares a six second budget with the first answer.
 
 ## How a release was named
 

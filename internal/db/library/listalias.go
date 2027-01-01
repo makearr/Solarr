@@ -331,3 +331,42 @@ func (l ListAliases) NamesFor(ctx context.Context, mediaType string, categoryID 
 	}
 	return names, nil
 }
+
+// EachName hands over every name a work of the type goes by, in the library or on a list; one may come twice.
+func (l ListAliases) EachName(ctx context.Context, mediaType string, categoryID int64, take func(string)) error {
+	queries := librarydb.New(l.store.Read())
+	canonical, err := queries.ListCanonicalTitlesOfType(ctx, mediaType)
+	if err != nil {
+		return fmt.Errorf("library: %s titles: %w", mediaType, err)
+	}
+	for _, title := range canonical {
+		take(title)
+	}
+	for after := int64(0); ; {
+		rows, err := queries.ListTitlePageOfType(ctx, librarydb.ListTitlePageOfTypeParams{MediaType: mediaType, AfterID: after, Page: exportPage})
+		if err != nil {
+			return fmt.Errorf("library: %s titles after %d: %w", mediaType, after, err)
+		}
+		for _, row := range rows {
+			take(row.Title)
+			after = row.ID
+		}
+		if len(rows) < exportPage {
+			break
+		}
+	}
+	for after := int64(0); ; {
+		rows, err := queries.ListListedNamePage(ctx, librarydb.ListListedNamePageParams{MediaType: mediaType, CategoryID: categoryID, AfterID: after, Page: exportPage})
+		if err != nil {
+			return fmt.Errorf("library: listed %s names after %d: %w", mediaType, after, err)
+		}
+		for _, row := range rows {
+			take(row.Name)
+			take(row.Alias)
+			after = row.ID
+		}
+		if len(rows) < exportPage {
+			return nil
+		}
+	}
+}

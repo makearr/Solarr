@@ -22,3 +22,16 @@ func TestLooserQueriesLoosenOneThingAtATime(t *testing.T) {
 		}
 	}
 }
+
+func TestFewerWords(t *testing.T) {
+	known := func(word string) bool { return word == "new" || word == "the" }
+	for typed, want := range map[string][]string{
+		"Zorblatz The New Harbsur (2001)": {"The New", "Zorblatz The"},
+		"Zorblatz Harbsur":                nil,
+		"https://example.test/a b c":      nil,
+	} {
+		if got := releasefacts.FewerWords(typed, known); !slices.Equal(got, want) {
+			t.Errorf("FewerWords(%q) = %q, want %q", typed, got, want)
+		}
+	}
+}

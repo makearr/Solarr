@@ -483,6 +483,53 @@ func (q *Queries) ListListedAliasesByName(ctx context.Context, arg ListListedAli
 	return items, nil
 }
 
+const listListedNamePage = `-- name: ListListedNamePage :many
+SELECT id, name, alias FROM list_alias
+WHERE media_type = ?1 AND entity = 'work' AND category_id IN (0, ?2) AND id > ?3
+ORDER BY id LIMIT ?4
+`
+
+type ListListedNamePageParams struct {
+	MediaType  string
+	CategoryID int64
+	AfterID    int64
+	Page       int64
+}
+
+type ListListedNamePageRow struct {
+	ID    int64
+	Name  string
+	Alias string
+}
+
+func (q *Queries) ListListedNamePage(ctx context.Context, arg ListListedNamePageParams) ([]ListListedNamePageRow, error) {
+	rows, err := q.db.QueryContext(ctx, listListedNamePage,
+		arg.MediaType,
+		arg.CategoryID,
+		arg.AfterID,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListListedNamePageRow{}
+	for rows.Next() {
+		var i ListListedNamePageRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Alias); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listListedPersonAliases = `-- name: ListListedPersonAliases :many
 SELECT name, provider, external_id FROM list_alias
 WHERE entity = 'person' AND alias_key = ?1
@@ -543,6 +590,47 @@ func (q *Queries) ListNamesByListedAlias(ctx context.Context, arg ListNamesByLis
 			return nil, err
 		}
 		items = append(items, name)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTitlePageOfType = `-- name: ListTitlePageOfType :many
+SELECT t.id, t.title FROM work_title t JOIN work w ON w.id = t.work_id
+WHERE w.media_type = ?1 AND t.id > ?2
+ORDER BY t.id LIMIT ?3
+`
+
+type ListTitlePageOfTypeParams struct {
+	MediaType string
+	AfterID   int64
+	Page      int64
+}
+
+type ListTitlePageOfTypeRow struct {
+	ID    int64
+	Title string
+}
+
+// Every title of the works of a type, what a mistyped search term is compared with.
+func (q *Queries) ListTitlePageOfType(ctx context.Context, arg ListTitlePageOfTypeParams) ([]ListTitlePageOfTypeRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTitlePageOfType, arg.MediaType, arg.AfterID, arg.Page)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTitlePageOfTypeRow{}
+	for rows.Next() {
+		var i ListTitlePageOfTypeRow
+		if err := rows.Scan(&i.ID, &i.Title); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

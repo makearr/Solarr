@@ -32,11 +32,43 @@ func TestASearchAlsoAsksTheNamesAListGivesTheTerm(t *testing.T) {
 
 func TestALookupThatFindsNothingAsksWithFewerWords(t *testing.T) {
 	adding := answering{answers: map[string][]media.AddCandidate{"Blue Harbor": {{Provider: "p", ExternalID: "1"}}}}
-	found, words := WorkAdding{}.looser(t.Context(), adding, media.AddLookup{Query: "Blue Harbor: Night Tide (2001)"})
+	found, words := WorkAdding{}.looser(t.Context(), adding, media.AddLookup{Query: "Blue Harbor: Night Tide (2001)"}, "film")
 	if len(found) != 1 || words != "Blue Harbor" {
 		t.Errorf("found %d by %q, want one by %q", len(found), words, "Blue Harbor")
 	}
-	if found, words = (WorkAdding{}).looser(t.Context(), adding, media.AddLookup{Query: "Grey Meadow Road"}); found != nil || words != "" {
+	if found, words = (WorkAdding{}).looser(t.Context(), adding, media.AddLookup{Query: "Grey Meadow Road"}, "film"); found != nil || words != "" {
 		t.Errorf("found %d by %q, want nothing", len(found), words)
+	}
+}
+
+func TestAMistypedTermIsAskedAsTheHeldNameItResembles(t *testing.T) {
+	adding := answering{answers: map[string][]media.AddCandidate{
+		"Zorblats 2: The New Harbour":   {{Provider: "p", ExternalID: "1", Title: "Zorblats 2: The New Harbour"}},
+		"The Seven Lanterns of Quillon": {{Provider: "p", ExternalID: "2", Title: "The Seven Lanterns of Quillon"}},
+		// Words that answer with something else altogether.
+		"Quiet Copper":  {{Provider: "p", ExternalID: "3", Title: "Quiet Copper Kettles"}},
+		"Saltwind Reef": {{Provider: "p", ExternalID: "4", Title: "Saltwind Reef"}},
+	}}
+	works := WorkAdding{KnownNames: func(_ context.Context, _ string, _ int64, take func(string)) error {
+		for _, name := range []string{"The Seven Lanterns of Quillon", "Zorblats 2: The New Harbour", "Saltwind Atlas", "Reef Walkers"} {
+			take(name)
+		}
+		return nil
+	}}
+	for _, one := range []struct{ typed, words, id string }{
+		{"Zorblatz 2 The New Harbsur", "Zorblats 2: The New Harbour", "1"},
+		{"The Seven Lanterns of Quillon Marsh Adventure", "The Seven Lanterns of Quillon", "2"},
+		// Only the words some held name has are asked.
+		{"Saltwind Xx Reef", "Saltwind Reef", "4"},
+		{"Quiet Copper Meridian Nobody", "", ""},
+	} {
+		found, words := works.looser(t.Context(), adding, media.AddLookup{Query: one.typed}, "film")
+		id := ""
+		if len(found) > 0 {
+			id = found[0].ExternalID
+		}
+		if words != one.words || id != one.id {
+			t.Errorf("%q: found %q by %q, want %q by %q", one.typed, id, words, one.id, one.words)
+		}
 	}
 }

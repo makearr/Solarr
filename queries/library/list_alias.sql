@@ -85,3 +85,14 @@ ORDER BY f.work_id, f.provider LIMIT sqlc.arg(page);
 SELECT DISTINCT name FROM list_alias
 WHERE entity = 'work' AND alias_key = ? AND media_type = ? AND name <> '' AND category_id IN (0, ?)
 ORDER BY name LIMIT 3;
+
+-- Every title of the works of a type, what a mistyped search term is compared with.
+-- name: ListTitlePageOfType :many
+SELECT t.id, t.title FROM work_title t JOIN work w ON w.id = t.work_id
+WHERE w.media_type = sqlc.arg(media_type) AND t.id > sqlc.arg(after_id)
+ORDER BY t.id LIMIT sqlc.arg(page);
+
+-- name: ListListedNamePage :many
+SELECT id, name, alias FROM list_alias
+WHERE media_type = sqlc.arg(media_type) AND entity = 'work' AND category_id IN (0, sqlc.arg(category_id)) AND id > sqlc.arg(after_id)
+ORDER BY id LIMIT sqlc.arg(page);

@@ -1529,6 +1529,7 @@ func (p *process) workAdding() webhookWorkAdder {
 		Placement:   p.addPlacement(),
 		Forget:      library.NewRecommendations(p.library).ForgetExternalID,
 		ListedNames: library.NewListAliases(p.library).NamesFor,
+		KnownNames:  library.NewListAliases(p.library).EachName,
 		Logger:      p.logger,
 	}}
 }

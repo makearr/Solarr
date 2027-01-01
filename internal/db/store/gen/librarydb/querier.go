@@ -1196,6 +1196,7 @@ type Querier interface {
 	ListLinkedRenameFilesOnRoot(ctx context.Context, arg ListLinkedRenameFilesOnRootParams) ([]ListLinkedRenameFilesOnRootRow, error)
 	ListListedAliasesByID(ctx context.Context, workID int64) ([]ListListedAliasesByIDRow, error)
 	ListListedAliasesByName(ctx context.Context, arg ListListedAliasesByNameParams) ([]ListListedAliasesByNameRow, error)
+	ListListedNamePage(ctx context.Context, arg ListListedNamePageParams) ([]ListListedNamePageRow, error)
 	// The people a list says go by a name, by their id or by the name the list knows them by.
 	ListListedPersonAliases(ctx context.Context, aliasKey string) ([]ListListedPersonAliasesRow, error)
 	// Every live path of a work's files, with how each was placed.
@@ -1461,6 +1462,8 @@ type Querier interface {
 	ListTimelineItems(ctx context.Context, workID int64) ([]ListTimelineItemsRow, error)
 	ListTimelineRequests(ctx context.Context, arg ListTimelineRequestsParams) ([]ListTimelineRequestsRow, error)
 	ListTimelineSearches(ctx context.Context, arg ListTimelineSearchesParams) ([]ItemSearch, error)
+	// Every title of the works of a type, what a mistyped search term is compared with.
+	ListTitlePageOfType(ctx context.Context, arg ListTitlePageOfTypeParams) ([]ListTitlePageOfTypeRow, error)
 	ListTitlesByListedID(ctx context.Context, arg ListTitlesByListedIDParams) ([]ListTitlesByListedIDRow, error)
 	ListTitlesByListedName(ctx context.Context, arg ListTitlesByListedNameParams) ([]ListTitlesByListedNameRow, error)
 	// The genres of the most works in a library.

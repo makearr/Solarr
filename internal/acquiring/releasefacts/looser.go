@@ -51,3 +51,18 @@ func LongestWords(name string, count int) string {
 	slices.SortStableFunc(longest, func(a, b string) int { return len([]rune(b)) - len([]rune(a)) })
 	return strings.Join(slices.DeleteFunc(words, func(word string) bool { return !slices.Contains(longest[:count], word) }), " ")
 }
+
+// FewerWords are guesses for typed words that found nothing: only those some name Solarr holds also has, then the
+// leading half. Their answers have to be checked against what was typed.
+func FewerWords(typed string, known func(word string) bool) []string {
+	words := strings.Fields(CleanQuery(typedYear.ReplaceAllString(strings.TrimSpace(typed), "")))
+	if strings.Contains(typed, "://") || len(words) < 3 {
+		return nil
+	}
+	held := slices.DeleteFunc(slices.Clone(words), func(word string) bool { return !known(strings.ToLower(word)) })
+	queries := []string{}
+	if len(held) > 1 && len(held) < len(words) {
+		queries = append(queries, strings.Join(held, " "))
+	}
+	return append(queries, strings.Join(words[:(len(words)+1)/2], " "))
+}
