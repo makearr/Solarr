@@ -1,4 +1,4 @@
-import { t } from "@/lib/i18n";
+import { t, tOr } from "@/lib/i18n";
 import { PageHeader } from "@/ui/PageHeader";
 import { SubTabs } from "@/ui/SubTabs";
 import { useState } from "react";
@@ -13,6 +13,7 @@ import { QualityTargetsSection } from "./QualityTargets";
 import { TargetProfilesSection } from "./TargetProfiles";
 import type { components } from "@/api/schema";
 import { mediaTypeName } from "@/lib/mediaTypeIcon";
+import { GROUP_PICKS } from "@/lib/releasePicks";
 import { useMediaTypes } from "@/lib/useMediaTypes";
 import {
   buildAudioRules, buildVideoRules, containerOf, parseAudioRules, parseVideoRules, summarise, SUGGESTED_SIZES, type AudioRules, type Range, type SizeRange, type VideoRules,
@@ -22,6 +23,7 @@ import { isTierVisible, useTier } from "@/lib/useTier";
 import { labelStyle } from "@/ui/form";
 import { ReadFailed } from "@/ui/Failed";
 import { RemoveButton } from "@/ui/RemoveButton";
+import { Button } from "@/ui/Button";
 import { ReplaceOnRemove } from "@/ui/ReplaceOnRemove";
 
 import { LanguagePicker } from "./LanguagePicker";
@@ -290,7 +292,7 @@ export function ProfileForm({
       </div>
 
       {hasForm && !asJSON && !isVideo && <AudioRulesForm rules={rules} onChange={setRules} />}
-      {hasForm && !asJSON && isVideo && <VideoRulesForm rules={video} onChange={setVideo} />}
+      {hasForm && !asJSON && isVideo && <VideoRulesForm mediaType={mediaType} rules={video} onChange={setVideo} />}
       {isVideo && (
         <fieldset className="flex flex-col gap-1.5">
           <legend className="text-xs font-medium">{t("qualityProfileEditor.subtitles")}</legend>
@@ -393,7 +395,7 @@ export function ProfileForm({
 }
 
 /** A video profile's parts: what it prefers, in order, what it never accepts and which languages and groups it wants. */
-function VideoRulesForm({ rules, onChange }: { rules: VideoRules; onChange: (rules: VideoRules) => void }) {
+function VideoRulesForm({ mediaType, rules, onChange }: { mediaType: string; rules: VideoRules; onChange: (rules: VideoRules) => void }) {
   const set = (patch: Partial<VideoRules>) => onChange({ ...rules, ...patch });
   const order = Object.keys(RESOLUTIONS);
   return (
@@ -484,6 +486,14 @@ function VideoRulesForm({ rules, onChange }: { rules: VideoRules; onChange: (rul
         onChange={(audioLanguages) => set({ audioLanguages })}
       />
       <PreferredGroups value={rules.preferredGroups} onChange={(preferredGroups) => set({ preferredGroups })} />
+      <GroupPicks mediaType={mediaType} value={rules.preferredGroups} onChange={(preferredGroups) => set({ preferredGroups })} />
+      <label className="flex items-start gap-2 text-xs">
+        <input type="checkbox" checked={rules.avoidX265} onChange={(event) => set({ avoidX265: event.target.checked })} />
+        <span>
+          <span className="font-medium">{t("qualityProfileEditor.avoidX265")}</span>
+          <span className="block text-ink-muted">{t("qualityProfileEditor.avoidX265Help")}</span>
+        </span>
+      </label>
       <FreeleechScore value={rules.freeleech} onChange={(freeleech) => set({ freeleech })} />
     </div>
   );
@@ -681,6 +691,22 @@ function FreeleechScore({ value, onChange }: { value: string; onChange: (weight:
       <input type="number" min={0} max={1000} step="any" inputMode="decimal" placeholder="1" value={value} onChange={(event) => onChange(event.target.value)} className={`${input} w-24`} />
       <span className="text-xs text-ink-muted">{t("qualityProfileEditor.freeleechHelp")}</span>
     </label>
+  );
+}
+
+/** Ready-made sets of preferred groups; picking one adds its groups to the chips above. */
+function GroupPicks({ mediaType, value, onChange }: { mediaType: string; value: string[]; onChange: (groups: string[]) => void }) {
+  const picks = Object.entries(GROUP_PICKS[mediaType] ?? {});
+  if (picks.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <span className="text-ink-muted">{t("qualityProfileEditor.addTrashGroups")}</span>
+      {picks.map(([kind, groups]) => (
+        <Button key={kind} disabled={groups.every((group) => value.includes(group))} onClick={() => onChange([...new Set([...value, ...groups])])}>
+          {tOr(`qualityProfileEditor.picks.${kind}`, kind)}
+        </Button>
+      ))}
+    </div>
   );
 }
 

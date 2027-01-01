@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The quality profile editor (films and series) can add the release groups TRaSH Guides ranks first, and rank x265 in HD without HDR below an equal release. Both are off until you pick them.
 - A book or comic series an alias list names wins over another literally called that, when the literal one is in a language you do not want (for comics, a language its metadata source states).
 - More book releases that are not the book are refused: "Title V" for the first of a series, "The Secrets of <author>'s <title>", and "<Title> Chronicles" bundles written with "by <author>", in scene style or with "Complete".
 - A book or audiobook release that names another of the author's titles in a part of its own ("Author - Other Title - Title") is refused; a series, subtitle or series position beside the title is not mistaken for one.

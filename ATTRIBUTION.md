@@ -285,6 +285,16 @@ Wikidata (CC0-1.0).
 
 ---
 
+### Release picks of the quality profile editor — from TRaSH Guides (MIT)
+
+- Source: `github.com/TRaSH-Guides/Guides`, commit 64dbf10, the Radarr and Sonarr tier-01 release group custom formats
+  (HD and UHD Bluray, WEB, remux) and `x265-hd`. Copyright (c) 2021 TRaSH, MIT License.
+- Taken: release group names, and the idea of ranking x265 behind in HD unless it carries HDR or Dolby Vision.
+- Changed: groups become a profile's preferred groups and the x265 format one scoring rule; neither is on until picked.
+- Files: `web/src/lib/releasePicks.ts`, `web/src/lib/qualityRules.ts`.
+
+---
+
 ## Corpus data (not code)
 
 `internal/identify/parse/testdata/releases/seed.jsonl` — the ADR-18 parser golden corpus's original 45
