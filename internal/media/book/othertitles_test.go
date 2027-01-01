@@ -19,7 +19,7 @@ func (cycleOpenLibrary) ByAuthor(context.Context, string, int) ([]openlibrary.Do
 	}
 	return []openlibrary.Doc{
 		doc("OL1001W", "The Lantern Keeper", "Mara Quell"), doc("OL1002W", "Lantern Keeper Reborn", "Mara Quell"),
-		doc("OL1003W", "The Lantern Cycle", "Mara Quell"), doc("OL1004W", "Somebody's Book", "Someone Else"),
+		doc("OL1003W", "The Lantern Cycle", "Mara Quell"), doc("OL1005W", "The Lantern Cycle Collection", "Mara Quell"), doc("OL1004W", "Somebody's Book", "Someone Else"), doc("OL1001W", "Der Lantern Keeper", "Mara Quell"),
 	}, nil
 }
 
@@ -29,6 +29,7 @@ func (cycleSeries) BookSeries(context.Context, []string) ([]wikidata.SeriesBook,
 	return []wikidata.SeriesBook{
 		{SeriesName: "The Lantern Cycle", Title: "The Lantern Keeper", OpenLibrary: []string{"OL1001W"}},
 		{SeriesName: "The Lantern Cycle", Title: "Children of the Lantern Keeper"},
+		{SeriesName: "The Lantern Cycle", Title: "The Keeper's Lantern", OpenLibrary: []string{"OL1001W"}},
 	}, nil
 }
 

@@ -84,6 +84,8 @@ Similarity alone takes a sibling for the wanted record, so these are refused wha
 - `parsebook.NamesSibling`: a book release carrying another title that holds the wanted one. The other titles are those
   of the author's held books and, per book, the author's works Open Library lists (one request) and the series' books
   Wikidata lists, both read at refresh into the `other_titles` field; never during a search.
+- `parsebook.NotTheBook`: packs (also named or counted in de, fr, es, it, nl, pt), fragments, films, books about the
+  book and comic adaptations, unless the wanted title says the word itself.
 - A book whose title is "Series: Own title" is refused for a name going on differently after the same series.
 - A series release named exactly like another held series belongs to that one.
 - A bracketed scene listing ("[Studio] 2020-05-14 Title") writes the scene's own title, so the date alone is not enough.

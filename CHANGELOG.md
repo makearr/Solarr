@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A book or audiobook search also refuses sets named in other languages ("Colección Completa", "6 tomos", "L'Intégrale"), a "Chronicles" bundle, encyclopedias, companions, biographies and "secrets of" books, the comic adaptation, and a volume in roman numerals.
 - A book search also refuses another book of the author or series when the library does not hold it ("Title Reborn" for "Title"): the author's and the series' other titles are kept at each refresh.
 - Alias lists now also help with titles you do not have yet: a file or folder that goes by a listed other name (a stylised spelling, a romanised title, a pen name) is searched under the listed name too and recognised as that title, unless the name is shared or is another title's own.
 - Comic search no longer answers with an unrelated thing's name when it looks up how a run-together title is spelt.

@@ -13,6 +13,8 @@ import (
 var (
 	// numberUnits follow a number that counts something other than books ("64 kbps", "2 CDs", "1 of 2").
 	numberUnits  = []string{"k", "kb", "kbit", "kbps", "khz", "bit", "mb", "gb", "cd", "cds", "disc", "discs", "of", "hr", "hrs", "hours", "h", "mp3", "min"}
+	// romanVolumes are the numerals read as a volume; "i", "v" and "x" are words and letters as often.
+	romanVolumes = map[string]int{"ii": 2, "iii": 3, "iv": 4, "vi": 6, "vii": 7, "viii": 8, "ix": 9, "xi": 11, "xii": 12}
 	volumeWordRe = regexp.MustCompile(`^(?:book|bk|vol|volume|band)$`)
 	// editionExtras are what a longer title adds without being another book.
 	// countingWords only number or describe a copy.
@@ -37,6 +39,11 @@ func OtherVolume(name string, titles []string, position string) bool {
 				rest := strings.Fields(after)
 				if len(rest) > 1 && volumeWordRe.MatchString(rest[0]) {
 					rest = rest[1:]
+				}
+				if len(rest) > 0 {
+					if number := romanVolumes[rest[0]]; number != 0 && (!known || number != int(own)) {
+						return true
+					}
 				}
 				if len(rest) == 0 || len(rest[0]) > 2 || len(rest) > 1 && slices.Contains(numberUnits, rest[1]) {
 					continue

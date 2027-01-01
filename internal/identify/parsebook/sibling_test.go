@@ -37,7 +37,7 @@ func TestOtherVolume(t *testing.T) {
 
 func TestNamesSibling(t *testing.T) {
 	others := []string{"Ember Messiah", "Ember (Illustrated Edition)", "Ember: A Novel", "If It Smoulders", "Ember",
-		"Ember Mara Quell", "Ember Book 1", "Ember (Northlight Classics)", "Ember, or The Cold Hearth", "God Queen of Ember", "The Ember Cycle"}
+		"Ember Mara Quell", "Ember Book 1", "Ember (Northlight Classics)", "Ember, or Cold Hearth", "God Queen of Ember", "The Ember Cycle"}
 	cases := []struct {
 		name, title string
 		want        bool
@@ -54,7 +54,7 @@ func TestNamesSibling(t *testing.T) {
 		{"Mara Quell - Ember Mara Quell", "Ember", false},
 		{"Mara Quell - Ember Book 1", "Ember", false},
 		{"Mara Quell - Ember Northlight Classics", "Ember", false},
-		{"Mara Quell - Ember, or The Cold Hearth", "Ember", false},
+		{"Mara Quell - Ember, or Cold Hearth", "Ember", false},
 		{"Mara Quell - Ember (The Ember Cycle 1)", "Ember", false},
 		{"Mara Quell - Ember [Ember Cycle, Book 1] (epub)", "Ember", false},
 	}
