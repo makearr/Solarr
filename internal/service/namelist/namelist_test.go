@@ -1,4 +1,4 @@
-package aliaslist_test
+package namelist_test
 
 import (
 	"bytes"
@@ -12,21 +12,21 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/clock"
-	"github.com/makearr/Solarr/internal/service/aliaslist"
+	"github.com/makearr/Solarr/internal/service/namelist"
 )
 
 type lists struct {
-	aliaslist.Lists
-	saved []settings.AliasList
+	namelist.Lists
+	saved []settings.NameList
 }
 
-func (l *lists) SetAliasListState(_ context.Context, list settings.AliasList) error {
+func (l *lists) SetNameListState(_ context.Context, list settings.NameList) error {
 	l.saved = append(l.saved, list)
 	return nil
 }
 
 type names struct {
-	aliaslist.Names
+	namelist.Names
 	replaced [][]library.ListAlias
 }
 
@@ -58,22 +58,22 @@ func (a *answer) Fetch(_ context.Context, url, etag string) (io.ReadCloser, stri
 func TestRefreshReplacesOnlyWhatChangedAndKeepsNamesOfAFailedRead(t *testing.T) {
 	stored, held := &lists{}, &names{}
 	remote := &answer{etag: `"1"`, body: []byte(`{"format":"solarr-aliases","aliases":[{"type":"movie","name":"Harbour","alias":"Hafen"},{"type":"movie"}]}`)}
-	service := aliaslist.Service{Lists: stored, Names: held, Fetch: remote, Clock: clock.NewFakeAtEpoch()}
-	list := settings.AliasList{ID: 1, Kind: settings.AliasListURL, Location: "https://lists.example/a.json", Format: "json", Enabled: true}
+	service := namelist.Service{Lists: stored, Names: held, Fetch: remote, Clock: clock.NewFakeAtEpoch()}
+	list := settings.NameList{ID: 1, Kind: settings.NameListURL, Location: "https://lists.example/a.json", Format: "json", Enabled: true}
 
 	if err := service.Refresh(t.Context(), list); err != nil {
 		t.Fatal(err)
 	}
 	read := stored.saved[0]
-	outcome := aliaslist.OutcomeOf(read)
-	if len(held.replaced) != 1 || read.Entries != 1 || read.ETag != `"1"` || outcome.Skipped != 1 || outcome.Failure != aliaslist.FailureNone {
+	outcome := namelist.OutcomeOf(read)
+	if len(held.replaced) != 1 || read.Entries != 1 || read.ETag != `"1"` || outcome.Skipped != 1 || outcome.Failure != namelist.FailureNone {
 		t.Fatalf("list = %+v, outcome = %+v", read, outcome)
 	}
 	// Unchanged: nothing is rewritten and the report stays.
 	if err := service.Refresh(t.Context(), read); err != nil {
 		t.Fatal(err)
 	}
-	if len(held.replaced) != 1 || aliaslist.OutcomeOf(stored.saved[1]).Skipped != 1 {
+	if len(held.replaced) != 1 || namelist.OutcomeOf(stored.saved[1]).Skipped != 1 {
 		t.Fatalf("unchanged list was rewritten: %+v", stored.saved[1])
 	}
 	remote.etag, remote.body = `"2"`, []byte(`<html>`)
@@ -81,7 +81,7 @@ func TestRefreshReplacesOnlyWhatChangedAndKeepsNamesOfAFailedRead(t *testing.T) 
 		t.Fatal(err)
 	}
 	broken := stored.saved[2]
-	if len(held.replaced) != 1 || broken.Entries != 1 || broken.ETag != `"1"` || aliaslist.OutcomeOf(broken).Failure != aliaslist.FailureFormat {
+	if len(held.replaced) != 1 || broken.Entries != 1 || broken.ETag != `"1"` || namelist.OutcomeOf(broken).Failure != namelist.FailureFormat {
 		t.Fatalf("broken = %+v", broken)
 	}
 }
@@ -93,12 +93,12 @@ func TestIMDbDumpKeepsTheHeldTitlesUnderTheirType(t *testing.T) {
 	_ = writer.Close()
 	stored, held := &lists{}, &names{}
 	remote := &answer{body: packed.Bytes()}
-	service := aliaslist.Service{Lists: stored, Names: held, Fetch: remote, Clock: clock.NewFakeAtEpoch()}
-	if err := service.Refresh(t.Context(), settings.AliasList{ID: 2, Kind: settings.AliasListIMDb, Format: "json", Enabled: true}); err != nil {
+	service := namelist.Service{Lists: stored, Names: held, Fetch: remote, Clock: clock.NewFakeAtEpoch()}
+	if err := service.Refresh(t.Context(), settings.NameList{ID: 2, Kind: settings.NameListIMDb, Format: "json", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	want := [][]library.ListAlias{{{MediaType: "movie", Entity: "work", Provider: "imdb", ExternalID: "tt1", Alias: "Hafen", Language: "de", Kind: "alias", Confidence: 1}}}
-	if !reflect.DeepEqual(held.replaced, want) || !reflect.DeepEqual(remote.asked, []string{aliaslist.IMDbDumpURL + " "}) {
+	if !reflect.DeepEqual(held.replaced, want) || !reflect.DeepEqual(remote.asked, []string{namelist.IMDbDumpURL + " "}) {
 		t.Fatalf("replaced = %+v, asked %v", held.replaced, remote.asked)
 	}
 }

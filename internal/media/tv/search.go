@@ -591,6 +591,15 @@ func (t seasonSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, epis
 // Queries implements works.Spec.
 func (seasonSpec) Queries(w wanted) [][]judge.Query { return w.queries() }
 
+// Names implements works.Spec: the series' names and the titles of the episodes asked for.
+func (seasonSpec) Names(w wanted) []string {
+	names := append([]string{w.title}, w.aliases...)
+	for _, episode := range w.missing {
+		names = append(names, episode.Title)
+	}
+	return names
+}
+
 // Owned implements works.Spec.
 func (seasonSpec) Owned(w wanted) map[int]score.Facts { return w.owned }
 

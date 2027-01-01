@@ -1,4 +1,4 @@
-package aliasfile
+package listfile
 
 import (
 	"bytes"

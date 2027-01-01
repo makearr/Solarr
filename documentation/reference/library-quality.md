@@ -87,13 +87,10 @@ enough: the shipped profiles have no gates, so every release "passes" every one 
 
 Files the probe has not measured yet are not judged either way.
 
-## Sources refused by default
+## Refused by the block lists
 
-A release whose name says camera recording (CAM), telesync, telecine, workprint, screener, regional (R5), a whole Blu-ray
-or a whole DVD is refused (gate `source`), whatever its resolution: `require.allow_sources` takes the ones a profile lists
-(`cam`, `telesync`, `telecine`, `workprint`, `screener`, `regional`, `brdisk`, `dvdr`), and so does a source ranking that
-names one. Words that also occur in titles (CAM, TS) count only behind the year or the resolution. Only offered releases are
-refused; a file already in a library keeps its place. A library with a target quality and no profile has no way to allow one.
+Camera recordings, telesyncs, screeners, whole discs and whatever else the [block lists](block-lists.md) name are refused
+whatever their quality. A profile takes an entry under **Also accept** (`require.accept`).
 
 ## Cutoff unmet
 

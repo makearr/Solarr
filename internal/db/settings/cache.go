@@ -14,6 +14,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
+	"github.com/makearr/Solarr/internal/identify/blockrules"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/secrets"
 )
@@ -201,6 +202,10 @@ func (c *Cache) build(ctx context.Context) (*Snapshot, error) {
 		return nil, fmt.Errorf("settings: list exclusion patterns: %w", err)
 	}
 
+	blocked, err := c.BlockEntries(ctx)
+	if err != nil {
+		return nil, err
+	}
 	qualityTargets, err := c.queries.ListQualityTargets(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("settings: list quality targets: %w", err)
@@ -311,6 +316,10 @@ func (c *Cache) build(ctx context.Context) (*Snapshot, error) {
 		convertExclusionPatterns(exclusionPatterns),
 		policy,
 	)
+	snapshot.blockEntries = make([]blockrules.Entry, len(blocked))
+	for index, entry := range blocked {
+		snapshot.blockEntries[index] = blockrules.Entry{Block: entry.Block, List: entry.ListName}
+	}
 	snapshot.proxyCredentials = c.openProxyCredentials(policy)
 	snapshot.targetProfiles = convertTargetProfiles(targetProfiles)
 	snapshot.defaultLanguages = defaultLanguages

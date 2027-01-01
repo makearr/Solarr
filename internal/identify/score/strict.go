@@ -66,9 +66,9 @@ func ValidateStrict(data []byte) []Problem {
 			add(fmt.Sprintf("require.reject_codecs[%d]", index), codec, "lower case, as the probe reports codecs")
 		}
 	}
-	for index, source := range profile.Require.AllowSources {
-		if !slices.Contains(RefusedSources, source) {
-			add(fmt.Sprintf("require.allow_sources[%d]", index), source, "one of "+strings.Join(RefusedSources, ", "))
+	for index, accepted := range profile.Require.Accept {
+		if strings.TrimSpace(accepted) == "" {
+			add(fmt.Sprintf("require.accept[%d]", index), accepted, "a category or an entry of a block list")
 		}
 	}
 	for _, dimension := range slices.Sorted(maps.Keys(profile.Tiers)) {

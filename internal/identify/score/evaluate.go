@@ -9,6 +9,11 @@ func Evaluate(profile Profile, facts Facts, preferred []string) model.Decision {
 	bitrate := distances["bitrate"]
 
 	gates, rejections, deferrals, outcome := evaluateGates(profile.Require, profile.Tiers, bitrate.target, bitrate.hasTarget, distances["overall_bitrate"], facts)
+	for _, refused := range refusedByLists(profile, facts) {
+		gates = append(gates, model.GateResult{Gate: refused.Rule, Wanted: refused.Wanted, Got: refused.Got})
+		rejections = append(rejections, refused)
+		outcome = model.OutcomeReject
+	}
 	vector := buildQualityVector(profile.Compare, profile.Tiers, facts, distances)
 	components := append(evaluateScoring(profile.Scoring, facts, preferred), evaluateFreeleech(profile, facts)...)
 	if len(facts.File.LossyOrigin) > 0 {

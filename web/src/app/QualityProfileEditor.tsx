@@ -39,9 +39,15 @@ const RESOLUTIONS: Record<string, string> = {
 const SOURCES: Record<string, string> = {
   remux: t("release.claim.remux"), bluray: "Blu-ray", webdl: "WEB-DL", webrip: t("qualityProfileEditor.webrip"), hdtv: t("qualityProfileEditor.hdtv"), dvd: t("qualityProfileEditor.dvd"), sdtv: t("qualityProfileEditor.sdtv"),
 };
-const REFUSED_SOURCES: Record<string, string> = {
+const ACCEPT_KINDS: Record<string, string> = {
+  fake: t("qualityProfileEditor.acceptFake"), group: t("qualityProfileEditor.acceptGroup"), version: t("qualityProfileEditor.acceptVersion"), junk: t("qualityProfileEditor.acceptJunk"),
+};
+// The block list's built-in entries a video profile is likely to take, by their value or name.
+const ACCEPT_VIDEO: Record<string, string> = {
   cam: t("qualityProfileEditor.sourceCam"), telesync: t("qualityProfileEditor.sourceTelesync"), telecine: t("qualityProfileEditor.sourceTelecine"), workprint: t("qualityProfileEditor.sourceWorkprint"),
   screener: t("qualityProfileEditor.sourceScreener"), regional: t("qualityProfileEditor.sourceRegional"), brdisk: t("qualityProfileEditor.sourceBrdisk"), dvdr: t("qualityProfileEditor.sourceDvdr"),
+  "3d": t("qualityProfileEditor.accept3d"), upscaled: t("qualityProfileEditor.acceptUpscaled"), "hardcoded subtitles": t("qualityProfileEditor.acceptHardsubs"),
+  ...ACCEPT_KINDS,
 };
 const VIDEO_CODECS: Record<string, string> = { h265: "H.265 (HEVC)", av1: "AV1", h264: "H.264 (AVC)", vp9: "VP9", mpeg2: "MPEG-2", xvid: t("qualityProfileEditor.xvid"), divx: t("qualityProfileEditor.divx") };
 const HDR_KINDS: Record<string, string> = {
@@ -436,8 +442,7 @@ function VideoRulesForm({ rules, onChange }: { rules: VideoRules; onChange: (rul
         )}
       </fieldset>
       <RankedList label={t("qualityProfileEditor.sourceBestFirst")} options={SOURCES} value={rules.sources} onChange={(sources) => set({ sources })} />
-      <Chips label={t("qualityProfileEditor.alsoAcceptTheseSources")} options={REFUSED_SOURCES} value={rules.allowSources} onChange={(allowSources) => set({ allowSources })} />
-      <p className="max-w-[70ch] text-xs text-ink-muted">{t("qualityProfileEditor.refusedSourcesHelp")}</p>
+      <AlsoAccept options={ACCEPT_VIDEO} value={rules.accept} onChange={(accept) => set({ accept })} />
       <RankedList label={t("qualityProfileEditor.videoCodecBestFirst")} options={VIDEO_CODECS} value={rules.videoCodecs} onChange={(videoCodecs) => set({ videoCodecs })} />
       <Chips label={t("qualityProfileEditor.neverAcceptTheseVideoCodecs")} options={VIDEO_CODECS} value={rules.rejectCodecs} onChange={(rejectCodecs) => set({ rejectCodecs })} />
       <RankedList label={t("qualityProfileEditor.hdrBestFirst")} options={HDR_KINDS} value={rules.hdr} onChange={(hdr) => set({ hdr })} />
@@ -602,6 +607,7 @@ function AudioRulesForm({ rules, onChange }: { rules: AudioRules; onChange: (rul
           />
         ))}
       </fieldset>
+      <AlsoAccept options={ACCEPT_KINDS} value={rules.accept} onChange={(accept) => set({ accept })} />
       <PreferredGroups value={rules.preferredGroups} onChange={(preferredGroups) => set({ preferredGroups })} />
       <FreeleechScore value={rules.freeleech} onChange={(freeleech) => set({ freeleech })} />
     </div>
@@ -798,6 +804,30 @@ function RankedList({
         </select>
       )}
     </fieldset>
+  );
+}
+
+/** What the block lists refuse and this profile takes: the usual ones to tick, any other entry or group by name. */
+function AlsoAccept({ options, value, onChange }: { options: Record<string, string>; value: string[]; onChange: (value: string[]) => void }) {
+  const ticked = value.filter((item) => item in options);
+  const other = value.filter((item) => !(item in options));
+  const [text, setText] = useState(other.join(", "));
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Chips label={t("qualityProfileEditor.alsoAccept")} options={options} value={ticked} onChange={(next) => onChange([...next, ...other])} />
+      <label className={labelStyle}>
+        {t("qualityProfileEditor.acceptOther")}
+        <input
+          className={input}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            onChange([...ticked, ...event.target.value.split(",").map((item) => item.trim()).filter(Boolean)]);
+          }}
+        />
+      </label>
+      <p className="max-w-[70ch] text-xs text-ink-muted">{t("qualityProfileEditor.alsoAcceptHelp")}</p>
+    </div>
   );
 }
 

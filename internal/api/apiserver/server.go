@@ -407,8 +407,8 @@ type Config struct {
 	Webhooks Webhooks
 	// LearnedRules lists and undoes what corrections taught; optional.
 	LearnedRules LearnedRules
-	// AliasLists administers the lists of other names; optional.
-	AliasLists AliasLists
+	// NameLists administers the alias and block lists; optional.
+	NameLists NameLists
 	// Rules administers the rules; optional.
 	Rules Rules
 	// InboundWebhooks administers and runs the incoming ones; optional.
@@ -597,7 +597,7 @@ type Server struct {
 	providerTuned           func(kind, key string) ProviderTune
 	providerDefinitions     ProviderDefinitions
 	webhooks                Webhooks
-	aliasLists              AliasLists
+	nameLists               NameLists
 	learnedRules            LearnedRules
 	rules                   Rules
 	inbound                 InboundWebhooks
@@ -799,7 +799,7 @@ func New(config Config) (*Server, error) {
 		providerTuned:           config.ProviderTuned,
 		providerDefinitions:     config.ProviderDefinitions,
 		webhooks:                config.Webhooks,
-		aliasLists:              config.AliasLists,
+		nameLists:               config.NameLists,
 		learnedRules:            config.LearnedRules,
 		rules:                   config.Rules,
 		inbound:                 config.InboundWebhooks,
@@ -1117,12 +1117,21 @@ func New(config Config) (*Server, error) {
 			secured.Get("/learned-rules", wrapped.ListLearnedRules)
 			secured.Delete("/learned-rules/{id}", wrapped.DeleteLearnedRule)
 			secured.Post("/learned-rules/{id}/answer", wrapped.AnswerLearnedRule)
-			secured.Get("/alias-lists", server.ListAliasLists)
-			secured.Post("/alias-lists", server.AddAliasList)
-			secured.Get("/alias-lists/export", wrapped.ExportAliases)
-			secured.Put("/alias-lists/{id}", wrapped.UpdateAliasList)
-			secured.Delete("/alias-lists/{id}", wrapped.DeleteAliasList)
-			secured.Post("/alias-lists/{id}/refresh", wrapped.RefreshAliasList)
+			secured.Get("/name-lists", wrapped.ListNameLists)
+			secured.Post("/name-lists", server.AddNameList)
+			secured.Get("/name-lists/export", wrapped.ExportNameList)
+			secured.Post("/name-lists/import", server.ImportNameList)
+			secured.Put("/name-lists/{id}", wrapped.UpdateNameList)
+			secured.Delete("/name-lists/{id}", wrapped.DeleteNameList)
+			secured.Post("/name-lists/{id}/refresh", wrapped.RefreshNameList)
+			secured.Get("/alias-entries", wrapped.ListAliasEntries)
+			secured.Post("/alias-entries", server.AddAliasEntry)
+			secured.Put("/alias-entries/{id}", wrapped.UpdateAliasEntry)
+			secured.Delete("/alias-entries/{id}", wrapped.DeleteAliasEntry)
+			secured.Get("/block-entries", wrapped.ListBlockEntries)
+			secured.Post("/block-entries", server.AddBlockEntry)
+			secured.Put("/block-entries/{id}", wrapped.UpdateBlockEntry)
+			secured.Delete("/block-entries/{id}", wrapped.DeleteBlockEntry)
 			secured.Get("/webhooks", server.ListWebhooks)
 			secured.Post("/webhooks", server.AddWebhook)
 			secured.Get("/webhooks/events", server.ListWebhookEvents)

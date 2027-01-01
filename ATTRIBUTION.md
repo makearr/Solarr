@@ -254,7 +254,7 @@ When code is incorporated, record it as:
   commit 9d855a6, `comicarr/app/search/_release_title.py`.
 - Taken: which imprint belongs to which publisher, and the short and long forms of publisher names.
 - Changed: written as rows of Solarr's alias list format; an imprint given to two publishers is left out.
-- Files: `internal/service/aliaslist/default.csv`.
+- Files: `internal/service/namelist/default.csv`.
 
 Everything else in that file (other titles of films, series and comics, artist and label names, pen names) is from
 Wikidata (CC0-1.0).

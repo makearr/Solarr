@@ -2,7 +2,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
-  ArrowLeft, Captions, Clapperboard, Compass, Database, FileCog, Gauge, HardDrive, Library, ListPlus, Network, Palette, Play, Plug, Scale, Search, Settings, ShieldBan, Tags, Users, Workflow,
+  ArrowLeft, Ban, Captions, Clapperboard, Compass, Database, FileCog, Gauge, HardDrive, Library, ListPlus, Network, Palette, Play, Plug, Scale, Search, Settings, ShieldBan, Tags, Users, Workflow,
   type LucideIcon, GraduationCap, Languages } from "lucide-react";
 import { useState } from "react";
 
@@ -24,6 +24,7 @@ const ICONS: Readonly<Record<string, LucideIcon>> = {
   "/settings/quality": Gauge,
   "/settings/metadata": Clapperboard,
   "/settings/alias-lists": Languages,
+  "/settings/block-lists": Ban,
   "/settings/learned": GraduationCap,
   "/settings/subtitles": Captions,
   "/settings/tags": Tags,

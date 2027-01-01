@@ -3,12 +3,18 @@
 > **Level: 🟡 Advanced.** Other names that titles go by, from a web address, a file or a published title dump.
 
 Solarr keeps the other names its metadata sources list (translations, original and short titles) and uses them to
-recognise files and releases. **Settings > Alias lists** adds more. A listed name that several works are given, or that
+recognise files and releases. **Settings > Alias lists** adds more: lists from elsewhere and entries typed there. A listed name that several works are given, or that
 is another work's own name, decides nothing. A title the library does not hold yet is found by a listed name too, in scans
 and imports of every media type: the name the list says it stands for is searched as well, and the result it means
 (by id, else by name) counts as going by the file's name. An artist's or author's listed other name does the same for
 the maker. A music list limited to one library category does not take part in this identification. Removing a list removes only the names it brought; a list turned off loses
 its names at once. A read that fails keeps the names of the last good one.
+
+## Your own entries, and the merged list
+
+The page shows every list's names as one, searchable, each with the lists that bring it. **Add** types an entry of your
+own; it counts before every other list's for the same name. **Import** takes a pasted list in the format below, and
+**Export** writes your own entries with the names your library stored itself. [Block lists](block-lists.md) work the same way.
 
 ## The list Solarr ships
 
@@ -21,7 +27,7 @@ It holds other titles of films, series and comics, other names of music artists 
 (Wikidata, CC0), and comic publisher names and imprints (from Issuarr and Comicarr, GPL-3.0; see `ATTRIBUTION.md`).
 An artist's other name finds the artist of a folder; only `music` and `any` entries of the entity `person` do that.
 A row that names a work by id and by name is not applied to a work of that name that holds another id of the same
-source, and a name two different things share is left out of the row, which then applies by id only. Each row of `internal/service/aliaslist/default.csv` names its source and licence.
+source, and a name two different things share is left out of the row, which then applies by id only. Each row of `internal/service/namelist/default.csv` names its source and licence.
 
 ## Labels, studios, publishers and networks
 
@@ -78,4 +84,4 @@ type,entity,name,provider,id,part,alias,language,kind,confidence
 tv,part,Harbour Lights,,,s01:e01,Arrival,en,,
 ```
 
-**Export** writes the names your library stored itself in the same format.
+**Export** writes your own entries and the names your library stored itself in the same format.

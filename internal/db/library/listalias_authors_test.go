@@ -10,7 +10,7 @@ import (
 func TestAListedPenNameIsAnotherNameOfTheAuthorInItsOwnMediaType(t *testing.T) {
 	opened, _ := newLibrary(t)
 	entry := func(mediaType, alias string) library.ListAlias {
-		return library.ListAlias{MediaType: mediaType, Entity: "person", Name: "Nora Vale", Alias: alias, Kind: "pen_name", Confidence: 1, Builtin: true}
+		return library.ListAlias{MediaType: mediaType, Entity: "person", Name: "Nora Vale", Alias: alias, Kind: "pen_name", Confidence: 1, Rank: library.RankShipped}
 	}
 	if err := library.NewListAliases(opened).Replace(t.Context(), 1, 0, []library.ListAlias{entry("book", "N. V. Harbour"), entry("music", "DJ Lantern")}); err != nil {
 		t.Fatal(err)
@@ -25,7 +25,7 @@ func TestTheUsersListOutranksTheShippedOneOnAPenName(t *testing.T) {
 	opened, _ := newLibrary(t)
 	lists := library.NewListAliases(opened)
 	entry := func(name string, builtin bool) []library.ListAlias {
-		return []library.ListAlias{{MediaType: "book", Entity: "person", Name: name, Alias: "N. V. Harbour", Kind: "pen_name", Confidence: 1, Builtin: builtin}}
+		return []library.ListAlias{{MediaType: "book", Entity: "person", Name: name, Alias: "N. V. Harbour", Kind: "pen_name", Confidence: 1, Rank: rankOf(builtin)}}
 	}
 	if err := lists.Replace(t.Context(), 1, 0, entry("Nora Vale", true)); err != nil {
 		t.Fatal(err)

@@ -20,6 +20,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/blockrules"
 	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parse"
@@ -225,6 +226,9 @@ type yardstick struct {
 	artistAliases []string
 	// filters are the release rules this album is held against.
 	filters []judge.ReleaseFilter
+	// blocks are the block lists as they stood when this search began.
+	blocks   *blockrules.Set
+	mediaRef string
 	// advisory is the library's preference between an explicit and a clean release.
 	advisory settings.Advisory
 }
@@ -278,6 +282,7 @@ func (s Search) yardstickFor(ctx context.Context, item librarydb.DesiredItem) (y
 		work: detail.Work, aliases: aliases, artistName: artistName, wantedArtist: artistName,
 		target: target, albumTarget: albumTarget, rules: rules,
 		languagePolicy: languagePolicy, preferPropers: judge.PreferPropers(snapshot, item.CategoryID), delay: delay, advisory: advisory,
+		blocks: snapshot.BlockRules(), mediaRef: item.MediaRef,
 	}
 	for _, credit := range detail.Credits {
 		if credit.Role == CreditRoleArtist {
@@ -370,7 +375,7 @@ func (j yardstick) weighed(finds []judge.Find) []judge.Find {
 }
 
 func (j yardstick) judged(raws []indexer.RawItem, conn IndexerConn) []judge.Find {
-	finds := readRawItems(j.written, raws, conn, j.target, j.albumTarget, j.wantedArtist, j.artistAliases, j.rules, j.languagePolicy, j.preferPropers)
+	finds := readRawItems(j.written, raws, conn, j.target, j.albumTarget, j.wantedArtist, j.artistAliases, j.rules, j.languagePolicy, j.preferPropers, j.blockedIn)
 	j.delay.Apply(finds)
 	if j.cutoffMet {
 		for index := range finds {
@@ -461,9 +466,16 @@ func (s Search) BlocklistRelease(ctx context.Context, itemID, decisionID int64, 
 }
 
 // readRawItems keeps one indexer's releases that are the album; written takes its title only as written differently.
+// blockedIn is what of the block lists a release of this album carries.
+func (j yardstick) blockedIn(title, group, source string) []model.Block {
+	names := slices.Concat([]string{j.wantedArtist, j.albumTarget.Title}, j.artistAliases, j.albumTarget.AlternateTitles)
+	return judge.Blocked(j.blocks, blockrules.Release{Title: title, Group: group, Source: source, MediaType: string(MediaType), Wanted: names}, j.filters, "")
+}
+
 func readRawItems(
 	written bool, raws []indexer.RawItem, conn IndexerConn, target, albumTarget match.Candidate, wantedArtist string,
 	artistAliases []string, rules []judge.RankedProfile, languagePolicy *score.LanguagePolicy, preferPropers bool,
+	blocked func(title, group, source string) []model.Block,
 ) []judge.Find {
 	var accepted []judge.Find
 	for _, raw := range raws {
@@ -516,6 +528,7 @@ func readRawItems(
 		}
 
 		facts := factsFromRelease(parsed, raw, conn.Impl)
+		facts.Release.Blocked = blocked(raw.Title, parsed.Attributes.ReleaseGroup, facts.File.Source)
 		decision := judge.WithRevision(judge.EvaluateInOrder(rules, facts, languagePolicy), facts.File.RevisionNumber(), preferPropers)
 		accepted = append(accepted, judge.Find{
 			Conn: conn, Raw: raw, ParseConfidence: parsed.Confidence, Distance: distance.Total, Decision: decision,

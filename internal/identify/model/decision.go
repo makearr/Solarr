@@ -133,3 +133,14 @@ type Deferral struct {
 	RetryAfter time.Time
 	Detail     map[string]any
 }
+
+// RuleBlocked turns away a release that carries a name on a block list.
+const RuleBlocked = "blocked"
+
+// Block is one entry of a block list that a release name carries.
+type Block struct {
+	// Match is source, word, group or pattern; Value is the entry's; Text is what of the release it matched.
+	Match, Value, Text string
+	// Name is what a profile may accept beside Value and Category; List is the list that brought the entry.
+	Name, Category, List string
+}

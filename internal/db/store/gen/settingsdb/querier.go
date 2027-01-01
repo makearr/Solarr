@@ -29,6 +29,7 @@ type Querier interface {
 	CopyUserBlockedTag(ctx context.Context, arg CopyUserBlockedTagParams) error
 	CountArrInstancesClashing(ctx context.Context, arg CountArrInstancesClashingParams) (int64, error)
 	CountArrInstancesForCategory(ctx context.Context, categoryID sql.NullInt64) (int64, error)
+	CountBlockEntries(ctx context.Context, listID int64) (int64, error)
 	// Invariant 41: deleting an entity in use is refused with a count of what
 	// references it, so the user gets a reason rather than a constraint violation.
 	CountCategoriesUsingRootFolder(ctx context.Context, rootFolderID int64) (int64, error)
@@ -42,9 +43,9 @@ type Querier interface {
 	CountRootFoldersInCategory(ctx context.Context, categoryID int64) (int64, error)
 	CountUsersWithCategoryAccess(ctx context.Context, categoryID int64) (int64, error)
 	CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (ApiKey, error)
-	CreateAliasList(ctx context.Context, arg CreateAliasListParams) (AliasList, error)
 	// *Arr instance connections (todo 4.13, ADR-52). Column lists follow table order.
 	CreateArrInstance(ctx context.Context, arg CreateArrInstanceParams) (ArrInstance, error)
+	CreateBlockEntry(ctx context.Context, arg CreateBlockEntryParams) (int64, error)
 	CreateCategory(ctx context.Context, arg CreateCategoryParams) (Category, error)
 	// Download folders (todo 4.18): watched for imports, with an optional library hint and their
 	// own transfer order.
@@ -62,6 +63,7 @@ type Querier interface {
 	CreateLanguageProfile(ctx context.Context, arg CreateLanguageProfileParams) (LanguageProfile, error)
 	// Media server connections. Column lists follow table order.
 	CreateMediaServer(ctx context.Context, arg CreateMediaServerParams) (MediaServer, error)
+	CreateNameList(ctx context.Context, arg CreateNameListParams) (NameList, error)
 	CreateNamingProfile(ctx context.Context, arg CreateNamingProfileParams) (int64, error)
 	// Proxies an indexer can use. Column lists follow table order.
 	CreateProxy(ctx context.Context, arg CreateProxyParams) (Proxy, error)
@@ -71,8 +73,9 @@ type Querier interface {
 	CreateTargetProfile(ctx context.Context, arg CreateTargetProfileParams) (int64, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (AppUser, error)
 	DeleteAPIKey(ctx context.Context, id int64) error
-	DeleteAliasList(ctx context.Context, id int64) (int64, error)
 	DeleteArrInstance(ctx context.Context, id int64) error
+	DeleteBlockEntries(ctx context.Context, listID int64) error
+	DeleteBlockEntry(ctx context.Context, arg DeleteBlockEntryParams) (int64, error)
 	DeleteCalendarFeed(ctx context.Context, userID int64) error
 	DeleteCategory(ctx context.Context, id int64) error
 	DeleteCategoryDiscoverTypes(ctx context.Context, categoryID int64) error
@@ -90,6 +93,7 @@ type Querier interface {
 	DeleteMediaServerLibraries(ctx context.Context, serverID int64) error
 	DeleteMediaServerPaths(ctx context.Context, serverID int64) error
 	DeleteMediaServerUsers(ctx context.Context, serverID int64) error
+	DeleteNameList(ctx context.Context, id int64) (int64, error)
 	DeleteNamingFormats(ctx context.Context, namingProfileID int64) error
 	DeleteNamingProfile(ctx context.Context, id int64) error
 	DeleteNode(ctx context.Context, id int64) (int64, error)
@@ -114,7 +118,7 @@ type Querier interface {
 	DropCategoryAccess(ctx context.Context, categoryID int64) error
 	DropCategoryRootFolders(ctx context.Context, categoryID int64) error
 	DropPlacementAffinity(ctx context.Context, categoryID int64) error
-	GetAliasList(ctx context.Context, id int64) (AliasList, error)
+	FindBlockEntry(ctx context.Context, arg FindBlockEntryParams) (int64, error)
 	GetArrInstance(ctx context.Context, id int64) (ArrInstance, error)
 	GetCalendarFeed(ctx context.Context, userID int64) (CalendarFeed, error)
 	GetCalendarFeedByHash(ctx context.Context, tokenHash string) (CalendarFeed, error)
@@ -125,6 +129,7 @@ type Querier interface {
 	GetIndexer(ctx context.Context, id int64) (Indexer, error)
 	GetInstanceSetting(ctx context.Context, key string) (InstanceSetting, error)
 	GetMediaServer(ctx context.Context, id int64) (MediaServer, error)
+	GetNameList(ctx context.Context, id int64) (NameList, error)
 	GetPeer(ctx context.Context, id int64) (Peer, error)
 	GetPlacementAffinity(ctx context.Context, arg GetPlacementAffinityParams) (int64, error)
 	GetPreference(ctx context.Context, arg GetPreferenceParams) (UserPreference, error)
@@ -149,11 +154,12 @@ type Querier interface {
 	InsertWebhook(ctx context.Context, arg InsertWebhookParams) (int64, error)
 	InsertWebhookInbound(ctx context.Context, arg InsertWebhookInboundParams) (int64, error)
 	ListAPIKeysForUser(ctx context.Context, userID int64) ([]ApiKey, error)
-	ListAliasLists(ctx context.Context) ([]AliasList, error)
 	ListAllCategoryAccess(ctx context.Context) ([]UserCategoryAccess, error)
 	ListAllMediaServerLibraries(ctx context.Context) ([]MediaServerLibrary, error)
 	ListAllUserBlockedTags(ctx context.Context) ([]UserBlockedTag, error)
 	ListArrInstances(ctx context.Context) ([]ArrInstance, error)
+	// The entries that judge, in precedence: a person's own, then an added list's, then the shipped one's.
+	ListBlockEntries(ctx context.Context) ([]ListBlockEntriesRow, error)
 	ListCategories(ctx context.Context) ([]Category, error)
 	ListCategoryAdvisory(ctx context.Context) ([]CategoryAdvisory, error)
 	ListCategoryBootlegOnly(ctx context.Context) ([]int64, error)
@@ -185,6 +191,7 @@ type Querier interface {
 	ListMediaServerPaths(ctx context.Context, serverID int64) ([]MediaServerPath, error)
 	ListMediaServerUsers(ctx context.Context, serverID int64) ([]MediaServerUser, error)
 	ListMediaServers(ctx context.Context) ([]MediaServer, error)
+	ListNameLists(ctx context.Context) ([]NameList, error)
 	ListNamingFormats(ctx context.Context) ([]NamingFormat, error)
 	// One naming profile per library (category.naming_profile_id), its templates per slot.
 	ListNamingProfiles(ctx context.Context) ([]NamingProfile, error)
@@ -232,7 +239,6 @@ type Querier interface {
 	RevokeCategoryAccess(ctx context.Context, arg RevokeCategoryAccessParams) error
 	SaveDetectedNodePath(ctx context.Context, arg SaveDetectedNodePathParams) error
 	SetAPIKeyDisabled(ctx context.Context, arg SetAPIKeyDisabledParams) error
-	SetAliasListState(ctx context.Context, arg SetAliasListStateParams) error
 	// A separate statement from UpdateArrInstance so a caller that is not
 	// changing the key never re-seals and rewrites it -- Seal generates a fresh
 	// nonce every call, so writing it back unconditionally would be silent,
@@ -268,6 +274,7 @@ type Querier interface {
 	// A separate statement so an edit that keeps the credential never reseals it (a fresh nonce every call).
 	SetMediaServerCredential(ctx context.Context, arg SetMediaServerCredentialParams) error
 	SetMediaServerResult(ctx context.Context, arg SetMediaServerResultParams) error
+	SetNameListState(ctx context.Context, arg SetNameListStateParams) error
 	SetNodePaused(ctx context.Context, arg SetNodePausedParams) error
 	SetNodeSeen(ctx context.Context, arg SetNodeSeenParams) error
 	SetNodeState(ctx context.Context, arg SetNodeStateParams) error
@@ -309,9 +316,8 @@ type Querier interface {
 	TouchAPIKey(ctx context.Context, arg TouchAPIKeyParams) error
 	TouchWebhookInbound(ctx context.Context, arg TouchWebhookInboundParams) error
 	UpdateAPIKey(ctx context.Context, arg UpdateAPIKeyParams) error
-	// A changed source forgets what was read from the old one.
-	UpdateAliasList(ctx context.Context, arg UpdateAliasListParams) (int64, error)
 	UpdateArrInstance(ctx context.Context, arg UpdateArrInstanceParams) error
+	UpdateBlockEntry(ctx context.Context, arg UpdateBlockEntryParams) (int64, error)
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) error
 	UpdateDownloadFolder(ctx context.Context, arg UpdateDownloadFolderParams) error
 	UpdateDownloader(ctx context.Context, arg UpdateDownloaderParams) error
@@ -320,6 +326,8 @@ type Querier interface {
 	UpdateIndexer(ctx context.Context, arg UpdateIndexerParams) error
 	UpdateLanguageProfile(ctx context.Context, arg UpdateLanguageProfileParams) error
 	UpdateMediaServer(ctx context.Context, arg UpdateMediaServerParams) error
+	// A changed source forgets what was read from the old one.
+	UpdateNameList(ctx context.Context, arg UpdateNameListParams) (int64, error)
 	UpdateNamingProfile(ctx context.Context, arg UpdateNamingProfileParams) error
 	UpdateNodeRegistration(ctx context.Context, arg UpdateNodeRegistrationParams) error
 	UpdateNodeSettings(ctx context.Context, arg UpdateNodeSettingsParams) error
