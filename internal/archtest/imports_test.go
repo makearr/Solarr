@@ -392,7 +392,7 @@ var allowedInternalImports = map[string][]string{
 	// The cutoff check of every media type: paging, state writes and counting once, each type judging its own.
 	"internal/acquiring/cutoff":   {"internal/db/library", "internal/db/settings", "internal/jobs"},
 	"internal/acquiring/dispatch": {"internal/db/statistics", "internal/acquiring/download", "internal/db/library", "internal/identify/model", "internal/identify/priority", "internal/platform/keyedlock", "internal/platform/httpx"},
-	"internal/media/music": {"internal/identify/releasename", "internal/identify/learned", "internal/metadata/catalogue", "internal/identify/audiotruth", "internal/identify/spokenword", "internal/identify/titlekey", "internal/metadata/deezer", "internal/metadata/lrclib", "internal/moving/sidecar", "internal/metadata/specprovider", "internal/mediaserver", "internal/platform/iogate", "internal/platform/httpx", "internal/platform/filekind", "internal/importing/arrmap", "internal/importing/arrimport", "internal/db/statistics", "internal/acquiring/cutoff", "internal/acquiring/rss", "internal/acquiring/judge", "internal/platform/parallel",
+	"internal/media/music": {"internal/identify/listing", "internal/platform/fsx", "internal/identify/releasename", "internal/identify/learned", "internal/metadata/catalogue", "internal/identify/audiotruth", "internal/identify/spokenword", "internal/identify/titlekey", "internal/metadata/deezer", "internal/metadata/lrclib", "internal/moving/sidecar", "internal/metadata/specprovider", "internal/mediaserver", "internal/platform/iogate", "internal/platform/httpx", "internal/platform/filekind", "internal/importing/arrmap", "internal/importing/arrimport", "internal/db/statistics", "internal/acquiring/cutoff", "internal/acquiring/rss", "internal/acquiring/judge", "internal/platform/parallel",
 		"internal/media", "internal/media/works", "internal/acquiring/releasefacts", "internal/identify/parsemovie", "internal/acquiring/plan", "internal/acquiring/dispatch",
 		"internal/acquiring/indexer", "internal/acquiring/download", "internal/identify/priority",
 		"internal/platform/artwork", "internal/platform/clock", "internal/platform/fsx",
@@ -615,6 +615,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/identify/titlekey":         {},
 	"internal/identify/learned":          {"internal/identify/titlekey"},
 	"internal/identify/releasename":      {},
+	"internal/identify/listing":          {},
 	"internal/identify/parseadult":       {},
 	// Radarr's own keyless movie metadata service, the fallback behind TMDB.
 	"internal/metadata/radarrmeta":      {"internal/platform/httpx"},

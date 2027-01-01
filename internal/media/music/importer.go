@@ -22,6 +22,7 @@ import (
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/filekind"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/platform/parallel"
 )
@@ -68,6 +69,8 @@ type ImporterConfig struct {
 	Profile *ProfileGate
 	// Audio holds arriving files to their samples before anything is placed; nil checks nothing.
 	Audio *AudioGate
+	// FS reads the sheets beside a download's files; nil reads none.
+	FS fsx.FS
 	// Spoken is the spoken-word check of an identified album; nil trusts every identification.
 	Spoken SpokenSource
 	Logger *slog.Logger
@@ -270,6 +273,7 @@ func (i Importer) identify(ctx context.Context, request batch.Request) (identifi
 	if err != nil {
 		return identifiedBatch{}, fmt.Errorf("music: probe batch: %w", err)
 	}
+	i.withSheets(request, probes)
 	tags := UnitTagSourceFor(request.SourcePath, probes)
 	// A second opinion raises request.Threshold; the chain must not stop early on a candidate it would then refuse.
 	cfg := model.ChainConfig{

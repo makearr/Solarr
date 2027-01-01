@@ -48,6 +48,12 @@ key, no typo), which needs no knowledge of the other works. Adult scenes have no
 | Episodes | First and last of a name that holds several |
 | Edition, cut | Read only after the year or the quality words, so a title's own words stay the title's |
 
+## Sheets beside audio files
+
+At import, `identify/listing` reads a folder's `.cue`, `.m3u` and `.sfv`, and music fills from them only what a file's
+tags and name leave out: position, title, album and artist. A playlist in alphabetical order numbers nothing, a cue of
+one image file for the record names no track, and an `.sfv` only says which files belong.
+
 ## A claim against the measured file
 
 A name is a claim until the file is probed. `releasefacts.Contradictions` lists fewer lines than the name says, and a

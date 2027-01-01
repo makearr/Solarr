@@ -159,6 +159,7 @@ func (p *process) musicImporter() music.Importer {
 		Committer: pushingCommitter{Committer: p.importCommitter(), push: p.afterPlacing}, Provenance: p.acquisitionReleaseGroups, Profile: p.musicProfileGate(), Logger: p.logger,
 		Audio:     p.audioGate(),
 		Spoken:    music.BrainzSpoken{Provider: p.musicBrainzProvider()},
+		FS:        p.fsys,
 		Threshold: p.acceptThreshold, Categories: settingsview.Categories{Cache: p.cache},
 		Identity: library.NewIdentity(p.library),
 	})

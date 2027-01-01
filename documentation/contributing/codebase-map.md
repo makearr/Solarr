@@ -46,7 +46,7 @@ internal/
 │               openlibrary  googlebooks  audible  itunes  fantlab  bookbrainz  lrclib  hardcover  specprovider (providers as YAML files)  stashbox  theporndb  whisparr
 │               deezer  spotify  discogs  lastfm  listenbrainz  anidb  animeids  kitsu  myanimelist  comicvine  metron  gcd
 │               mangadex  mangaupdates  imdbdata  podcast  bazarr  subtitleprovider
-├── identify/   model  releasename (convention, group, revision, edition: shared by the parsers)  parse  parsetv  parsemovie  parsebook  parsecomic  comicinfo  nfo  readinglist  bookmeta  parseadult  match  score  priority  edition  titlekey  spokenword  subtitlefile  subtitlesync
+├── identify/   model  releasename (convention, group, revision, edition: shared by the parsers)  listing (.cue, .m3u, .sfv)  parse  parsetv  parsemovie  parsebook  parsecomic  comicinfo  nfo  readinglist  bookmeta  parseadult  match  score  priority  edition  titlekey  spokenword  subtitlefile  subtitlesync
 ├── scanning/   scan  probe
 ├── importing/  inspect  importjob  batch  placer  rules  unpack (archives into a workspace)  downloadwatch  arrimport  arrmap  pack
 ├── moving/     mover  moverjob  drainjob  renamejob  placement  naming  sidecar  linker  linkjob (identical copies become links)
