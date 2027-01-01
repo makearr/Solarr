@@ -462,6 +462,7 @@ const catalogue = {
   "subtitleSearch.rejected.blocked": "Blocked",
   "subtitleSearch.component.hash": "Exact file",
   "subtitleSearch.component.release_group": "Release group",
+  "subtitleSearch.component.cut": "Another cut",
   "subtitleSearch.component.source": "Source",
   "subtitleSearch.component.resolution": "Resolution",
   "subtitleSearch.component.title": "Title",

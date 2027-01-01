@@ -48,7 +48,10 @@ Searches carry the work's IMDb and TMDb ids where a provider accepts them.
 A candidate is refused when its language or forced mark does not fit, when the profile keeps no hearing-impaired ones and
 it is one, or when the provider says
 it belongs to another title, year or episode. The rest score out of 100: an exact file-hash match 40, the same release
-group 20, source 12, resolution 8, title 10, year or episode 10. Without a hash match a perfect release match scores 60,
+group 20, source 12, resolution 8, title 10, year or episode 10. A source counts within its family (web download and
+web rip; Blu-ray and its encodes; DVD; the broadcast captures), groups that share their masters count as one, and a hash
+match is not believed when the subtitle's name states another family than the video's. A name of another cut (extended,
+unrated, director's or final cut) loses 30. Without a hash match a perfect release match scores 60,
 which is why 60 is the default minimum. Candidates of the kind the
 profile asks for first rank above the others, and a downloaded subtitle of the other kind is replaced when one appears. Components are returned as data and shown in the manual search dialog.
 

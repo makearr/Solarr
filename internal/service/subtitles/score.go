@@ -2,6 +2,8 @@ package subtitles
 
 import (
 	"path"
+	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -19,6 +21,8 @@ const (
 	pointsResolution = 8
 	pointsTitle      = 10
 	pointsNumbering  = 10
+	// A subtitle of another cut runs out of step, so it loses more than its release likeness earns.
+	pointsOtherCut = -30
 )
 
 // Target is the video and the one subtitle wanted for it.
@@ -98,14 +102,16 @@ func Score(target Target, candidate subtitleprovider.Candidate) Decision {
 		decision.Components = append(decision.Components, Component{Name: name, Points: points})
 		decision.Score += points
 	}
-	if candidate.HashMatch {
+	file, release := parsetv.ParseClaims(target.FileName), parsetv.ParseClaims(candidate.Release)
+	fileSource, releaseSource := sourceFamily(file.Source), sourceFamily(release.Source)
+	// Providers hold hashes a wrong upload brought along; a stated source that contradicts the file gives it away.
+	if candidate.HashMatch && (fileSource == "" || releaseSource == "" || fileSource == releaseSource) {
 		add("hash", pointsHash)
 	}
-	file, release := parsetv.ParseClaims(target.FileName), parsetv.ParseClaims(candidate.Release)
-	if group := parsetv.ParseReleaseGroup(target.FileName); group != "" && strings.EqualFold(group, parsetv.ParseReleaseGroup(candidate.Release)) {
+	if sameGroup(parsetv.ParseReleaseGroup(target.FileName), parsetv.ParseReleaseGroup(candidate.Release)) {
 		add("release_group", pointsGroup)
 	}
-	if file.Source != "" && file.Source == release.Source {
+	if fileSource != "" && fileSource == releaseSource {
 		add("source", pointsSource)
 	}
 	if file.Resolution != 0 && file.Resolution == release.Resolution {
@@ -113,7 +119,48 @@ func Score(target Target, candidate subtitleprovider.Candidate) Decision {
 	}
 	add("title", pointsTitle)
 	add("numbering", pointsNumbering)
+	if candidate.Release != "" && cut(target.FileName) != cut(candidate.Release) {
+		add("cut", pointsOtherCut)
+	}
 	return decision
+}
+
+// sourceFamily is the master a source was made from: subtitles timed for one fit its siblings.
+func sourceFamily(source string) string {
+	switch source {
+	case "webdl", "webrip":
+		return "web"
+	case "bluray", "bdrip", "brrip":
+		return "bluray"
+	case "dvd", "dvdr":
+		return "dvd"
+	case "hdtv", "pdtv", "dsr", "sdtv", "tvrip":
+		return "broadcast"
+	}
+	return source
+}
+
+// sisterGroups release the same masters under several names.
+var sisterGroups = [][]string{{"framestor", "w4nk3r", "bhdstudio"}, {"lol", "dimension"}, {"asap", "immerse", "fleet"}, {"avs", "sva"}}
+
+func sameGroup(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	return strings.EqualFold(a, b) || slices.ContainsFunc(sisterGroups, func(group []string) bool {
+		return slices.Contains(group, strings.ToLower(a)) && slices.Contains(group, strings.ToLower(b))
+	})
+}
+
+var cutRe = regexp.MustCompile(`(?i)\b(extended|unrated|uncut|theatrical|director'?s[ ._-]?cut|final[ ._-]?cut)\b`)
+
+// cut is the edition a name states, "" for none; the theatrical cut is what an unmarked name holds.
+func cut(name string) string {
+	stated := squash(cutRe.FindString(name))
+	if stated == "theatrical" {
+		return ""
+	}
+	return stated
 }
 
 // squash is a title as titles are compared: lower case letters and digits only.

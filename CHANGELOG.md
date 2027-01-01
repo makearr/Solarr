@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Subtitle scoring treats web download and web rip (and Blu-ray encodes) alike, knows sister release groups, marks down another cut and distrusts a hash match of another source.
 - A name TheXEM gives one season of a series ("Title Sequel - 03") is read as that season's episodes, from the next refresh on.
 - A scene release is recognised by another name of its studio or of a performer.
 - Titles with accents or umlauts are also searched for without them, and a series named "The …" also without its article.
