@@ -23,7 +23,7 @@ type Claim struct {
 	// Source is digital, webrip, scan, c2c or hybrid.
 	Source string
 	Group  string
-	// Edition is deluxe, fixed, repack, proper or remastered.
+	// Edition is deluxe, facsimile, fixed, repack, proper or remastered.
 	Edition      string
 	Language     string
 	PageSizeHint int
@@ -47,6 +47,7 @@ var (
 	formatPattern   = regexp.MustCompile(`(?i)(?:^|\s)(tpb|hc|hardcover|gn|graphic novel|omnibus|one[- ]?shot)(?:\s|$)`)
 	hashPattern     = regexp.MustCompile(`(?:^|\s)#\s?(-?\d+(?:\.\d+)?[A-Za-z]{0,3}|½)(?:\s?-\s?(\d+(?:\.\d+)?))?(?:\s|$)`)
 	trailingPattern = regexp.MustCompile(`(?:^|\s)(-?\d+(?:\.\d+)?(?:\.?[A-Z]{1,3}|[a-z])?|½)(?:\s?-\s?(\d+(?:\.\d+)?))?\s*$`)
+	facsimileWords  = regexp.MustCompile(`(?i)(?:^|\s)facsimile(?:\s+edition)?(?:\s|$)`)
 	completeTail    = regexp.MustCompile(`(?i)^(.*\S)\s+(?:complete(?:\s+(?:series|collection|set|run))?|collection)\s*$`)
 	yearTail        = regexp.MustCompile(`^(.*\S)\s+((?:19|20)\d{2})\s*$`)
 	decimalDot      = regexp.MustCompile(`^\d{1,2}(?:\D|$)`)
@@ -161,6 +162,11 @@ func (c *Claim) takeTitleMarkers(rest string) string {
 	if m := formatPattern.FindStringSubmatch(rest); m != nil {
 		c.Format = formatKey(m[1])
 		rest = formatPattern.ReplaceAllString(rest, " ")
+	}
+	// A facsimile reprints an issue: the words are about the printing, not part of the series' name.
+	if facsimileWords.MatchString(rest) {
+		c.Edition = "facsimile"
+		rest = facsimileWords.ReplaceAllString(rest, " ")
 	}
 	rest = strings.TrimSpace(rest)
 	if m := completeTail.FindStringSubmatch(rest); m != nil {

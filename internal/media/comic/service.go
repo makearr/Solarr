@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -83,14 +84,20 @@ func (s Service) Search(ctx context.Context, categoryID int64, query string, lim
 	kind := s.kind(categoryID)
 	var found []Candidate
 	var failure error
-	for _, key := range s.order(categoryID) {
-		candidates, err := s.searchOne(ctx, key, kind, query)
-		if err != nil {
-			s.warn(key, query, err)
-			failure = err
+	for _, asked := range append([]string{query}, hyphenated(query)...) {
+		for _, key := range s.order(categoryID) {
+			candidates, err := s.searchOne(ctx, key, kind, asked)
+			if err != nil {
+				s.warn(key, asked, err)
+				failure = err
+			}
+			for _, candidate := range candidates {
+				found = joinCandidate(found, candidate)
+			}
 		}
-		for _, candidate := range candidates {
-			found = joinCandidate(found, candidate)
+		// Another spelling is asked only when every source answered and none knows this one.
+		if len(found) > 0 || failure != nil {
+			break
 		}
 	}
 	if len(found) == 0 && failure != nil {
@@ -114,6 +121,18 @@ func (s Service) Search(ctx context.Context, categoryID int64, query string, lim
 		out = out[:limit]
 	}
 	return out, nil
+}
+
+// compoundName is a name such as "Spiderman" or "Spider Man", which the sources list hyphenated.
+var compoundName = regexp.MustCompile(`(?i)\b([a-z]{3,}?) ?(woman|man|men|girl|boy)\b`)
+
+// hyphenated is the query with such a name hyphenated, none when it holds no such name.
+func hyphenated(query string) []string {
+	at := compoundName.FindStringSubmatchIndex(query)
+	if at == nil {
+		return nil
+	}
+	return []string{query[:at[3]] + "-" + query[at[4]:]}
 }
 
 // joinCandidate adds a provider's candidate to those found: to each it shares an id with, which are then one, else as another.

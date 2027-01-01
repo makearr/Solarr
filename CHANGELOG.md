@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A comic written as one word or two ("Lampman", "Lamp Man") is found when the sources list it hyphenated, and "Facsimile Edition" is no longer read as part of the series' name.
 - A film named in another language than its listed title is looked up by the other titles of the best few search results.
 - A file named only with the last words of a film's title is no longer placed as that film: it is offered for review unless its length is the film's.
 - Music folder names with "BOXSET", a closing list of formats or "&amp;" for "&" are searched by the album's own name, and a film named with "The Movie" before its subtitle is found.
