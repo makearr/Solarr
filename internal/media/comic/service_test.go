@@ -18,6 +18,7 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/mangadex"
 	"github.com/makearr/Solarr/internal/metadata/metron"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/migrations"
 )
 
@@ -400,4 +401,38 @@ func TestRefreshOfASeriesRemovedMeanwhileStoresNothing(t *testing.T) {
 	if err := opened.WriteDB().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM work`).Scan(&works); err != nil || works != 0 {
 		t.Errorf("works after the refresh = %d (%v), want 0", works, err)
 	}
+}
+
+// pausedComicVine refuses every search until its time.
+type pausedComicVine struct {
+	countingComicVine
+	until time.Time
+}
+
+func (c pausedComicVine) SearchSeries(context.Context, string, int) ([]comicvine.Series, error) {
+	*c.searches++
+	return nil, &httpx.PausedError{Provider: "catalogue", Until: c.until}
+}
+
+func TestResolver_ASilentSourceIsAskedOnceUntilItsPauseEnds(t *testing.T) {
+	var searches int
+	fake := clock.NewFakeAtEpoch()
+	until := fake.Now().Add(time.Hour)
+	service := comicService(t, Sources{ComicVine: pausedComicVine{countingComicVine: countingComicVine{searches: &searches}, until: until}})
+	service.ProvidersOf = func(int64) []string { return []string{settings.ComicSourceComicVine} }
+	resolver := Resolver{Service: service, Searched: &SearchMemo{Clock: fake}}
+	ask := func(want int) {
+		t.Helper()
+		ctx, silences := httpx.Listen(t.Context())
+		_, err := resolver.search(ctx, 1, "Lantern Wardens")
+		silence, silent := silences.Longest()
+		if err == nil || searches != want || want == 1 && (!silent || silence != httpx.Silence{Source: "catalogue", Until: until}) {
+			t.Fatalf("searches = %d, silence %+v %v, err %v", searches, silence, silent, err)
+		}
+	}
+	ask(1)
+	fake.Advance(30 * time.Minute)
+	ask(1)
+	fake.Advance(time.Hour)
+	ask(2)
 }

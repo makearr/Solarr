@@ -181,6 +181,7 @@ func (c *Client) Do(ctx context.Context, request *http.Request) (*http.Response,
 	}
 	c.dropConnectionsOnProxyChange()
 	if err := c.breaker.Allow(c.provider); err != nil {
+		Heed(ctx, err)
 		return nil, err
 	}
 
@@ -189,6 +190,7 @@ func (c *Client) Do(ctx context.Context, request *http.Request) (*http.Response,
 		// The request never happened, so it is not evidence about the provider either way:
 		// failure would let a cancelled shutdown open every circuit, success would close one still down.
 		c.breaker.Abandon(c.provider)
+		Heed(ctx, err)
 		return nil, err
 	}
 	defer release()
@@ -226,6 +228,7 @@ func (c *Client) Do(ctx context.Context, request *http.Request) (*http.Response,
 		} else {
 			c.limiter.Observe(c.provider, Outcome{Success: false})
 			c.breaker.Observe(c.provider, false)
+			unheard(ctx, c.provider, time.Time{})
 		}
 		redacted := RedactURL(request.URL)
 		return nil, fmt.Errorf("httpx: %s %s: %w", request.Method, redacted,
@@ -255,6 +258,13 @@ func (c *Client) Do(ctx context.Context, request *http.Request) (*http.Response,
 	}
 	cancel()
 	_ = response.Body.Close()
+	if class == ClassRetryable {
+		var until time.Time
+		if retryAfter > 0 {
+			until = c.clock.Now().Add(retryAfter)
+		}
+		unheard(ctx, c.provider, until)
+	}
 	return nil, &StatusError{
 		Body:       refusal,
 		Provider:   c.provider,

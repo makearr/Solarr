@@ -341,3 +341,9 @@ SELECT DISTINCT source_path FROM import_session
 WHERE state IN ('INSPECTING', 'IMPORTING')
    OR (dismissed_at IS NULL AND (state = 'FAILED'
        OR EXISTS (SELECT 1 FROM import_unit WHERE import_unit.session_id = import_session.id AND import_unit.decision = 'QUEUE')));
+
+-- name: ListSilentUnits :many
+-- Held units whose match a source did not answer, for the retry sweep; a person's decision leaves QUEUE.
+SELECT id, session_id, reason FROM import_unit
+WHERE id > sqlc.arg(after_id) AND decision = 'QUEUE' AND reason LIKE 'SOURCE_SILENT|%'
+ORDER BY id LIMIT sqlc.arg(page_size);

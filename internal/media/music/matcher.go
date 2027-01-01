@@ -153,7 +153,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 	identifiers := m.identifiers(request.SourcePath, tags)
 	refine := m.recalled(request.CategoryID, request.SourcePath, m.albumRefiner(request.SourcePath, relPaths, probes, cfg.AmbiguityThreshold, nil))
 	matches := make([]batch.UnitMatch, len(request.Units))
-	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
+	batch.ResolveAll(ctx, request.Units, func(ctx context.Context, index int) {
 		decision, result, _ := identifyUnit(ctx, 0, request.Units[index], identifiers, cfg, refine)
 		matches[index] = unitMatchOf(decision, result)
 	})
@@ -291,7 +291,7 @@ func (m Matcher) matchNames(ctx context.Context, request batch.MatchRequest) []b
 	ctx = musicbrainz.ForLibrary(ctx, request.CategoryID)
 	identifiers := []model.Identifier{NewSearchIdentifier(SearchIdentifierConfig{Tags: unreadTags{}, Search: m.search})}
 	cfg := model.ChainConfig{AcceptThreshold: DefaultAcceptThreshold, AmbiguityThreshold: request.Threshold}
-	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
+	batch.ResolveAll(ctx, request.Units, func(ctx context.Context, index int) {
 		unit := request.Units[index]
 		if len(unit.Media) == 0 {
 			return

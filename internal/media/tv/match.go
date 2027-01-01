@@ -62,7 +62,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 		resolver.Resolved = m.memory
 	}
 	matches := make([]batch.UnitMatch, len(request.Units))
-	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
+	batch.ResolveAll(ctx, request.Units, func(ctx context.Context, index int) {
 		if request.InPlace {
 			matches[index] = m.matchInPlace(ctx, resolver, request, request.Units[index])
 			return

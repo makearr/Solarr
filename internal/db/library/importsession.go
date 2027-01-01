@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
@@ -1024,4 +1026,52 @@ func (s ImportSessions) DeleteCreatedItem(ctx context.Context, workID, itemID in
 		return fmt.Errorf("library: delete created item %d: %w", itemID, err)
 	}
 	return nil
+}
+
+// silentPrefix opens the reason of a unit a source did not answer for; ListSilentUnits matches the same text.
+const silentPrefix = "SOURCE_SILENT|"
+
+// SilentReason is the reason of a held unit source did not answer for, until when it said so; zero names no time.
+func SilentReason(source string, until time.Time) string {
+	when := ""
+	if !until.IsZero() {
+		when = until.UTC().Format(time.RFC3339)
+	}
+	return silentPrefix + source + "|" + when
+}
+
+// ParseSilentReason reads SilentReason back.
+func ParseSilentReason(reason string) (source string, until time.Time, ok bool) {
+	rest, ok := strings.CutPrefix(reason, silentPrefix)
+	if !ok {
+		return "", time.Time{}, false
+	}
+	source, when, ok := strings.Cut(rest, "|")
+	if !ok {
+		return "", time.Time{}, false
+	}
+	until, err := time.Parse(time.RFC3339, when)
+	if err != nil {
+		until = time.Time{}
+	}
+	return source, until, true
+}
+
+// SilentUnit is one held unit waiting for a source to answer.
+type SilentUnit struct {
+	ID, SessionID int64
+	Reason        string
+}
+
+// SilentUnits pages the held units a source did not answer for, by id.
+func (s ImportSessions) SilentUnits(ctx context.Context, afterID, limit int64) ([]SilentUnit, error) {
+	rows, err := librarydb.New(s.store.Read()).ListSilentUnits(ctx, librarydb.ListSilentUnitsParams{AfterID: afterID, PageSize: limit})
+	if err != nil {
+		return nil, fmt.Errorf("library: list units a source did not answer for: %w", err)
+	}
+	units := make([]SilentUnit, len(rows))
+	for i, row := range rows {
+		units[i] = SilentUnit{ID: row.ID, SessionID: row.SessionID, Reason: row.Reason.String}
+	}
+	return units, nil
 }

@@ -44,3 +44,15 @@ the identifying pass uses but without nfo, tag, fingerprint or archive reads (mu
 artist and album). A match of at least `batch.NameMatchFloor` (0.90) is shown on the provisional unit (work and title) at once.
 The identifying pass then reads the files as before; when it settles on another work than the names did, the unit is held in
 Review (`batch.ReasonNameDisagrees`) instead of committed. Agreement commits as usual and stays revertible.
+
+## A source that did not answer
+
+A held unit that found no work while a source it asked was paused, refused or unavailable is not "nothing found". Its
+reason is `SOURCE_SILENT|<source>|<until>` (`library.SilentReason`), which Review shows as a sentence. The
+`import.place_unplaced` sweep matches such units again once that time has passed, one batch per session and library;
+a unit a person has since decided, or whose session was dismissed or reverted, is left alone.
+
+`httpx` records the silence: `httpx.Listen` collects the sources that did not answer the calls made under a context,
+and `batch.Listening` gives each unit its own. A type that answers a search from memory calls `httpx.Heed` with the
+kept error. Files brought for a known item are not matched again.
+

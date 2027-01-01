@@ -1144,6 +1144,47 @@ func (q *Queries) ListSessionsWithUnplacedCommits(ctx context.Context, arg ListS
 	return items, nil
 }
 
+const listSilentUnits = `-- name: ListSilentUnits :many
+SELECT id, session_id, reason FROM import_unit
+WHERE id > ?1 AND decision = 'QUEUE' AND reason LIKE 'SOURCE_SILENT|%'
+ORDER BY id LIMIT ?2
+`
+
+type ListSilentUnitsParams struct {
+	AfterID  int64
+	PageSize int64
+}
+
+type ListSilentUnitsRow struct {
+	ID        int64
+	SessionID int64
+	Reason    sql.NullString
+}
+
+// Held units whose match a source did not answer, for the retry sweep; a person's decision leaves QUEUE.
+func (q *Queries) ListSilentUnits(ctx context.Context, arg ListSilentUnitsParams) ([]ListSilentUnitsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSilentUnits, arg.AfterID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSilentUnitsRow{}
+	for rows.Next() {
+		var i ListSilentUnitsRow
+		if err := rows.Scan(&i.ID, &i.SessionID, &i.Reason); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUnplacedCommitUnits = `-- name: ListUnplacedCommitUnits :many
 SELECT id, session_id, rel_path, shape, file_count, bytes, confidence, decision,
        work_id, edition_id, evidence_json, candidates_json, reason, work_created,

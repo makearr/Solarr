@@ -292,6 +292,7 @@ func (i Importer) identify(ctx context.Context, request batch.Request) (identifi
 	videoIdentities := make([][]*VideoIdentity, len(request.Units))
 	identifiers := i.matcher.identifiers(request.SourcePath, tags)
 	identified := parallel.Do(ctx, len(request.Units), identifyParallelism, func(ctx context.Context, index int) error {
+		ctx = batch.Listening(ctx, request.Units[index])
 		if isVideoUnit(request.Units[index]) {
 			decisions[index] = i.decideVideoUnit(ctx, request, index, relPaths, probes, videoIdentities, cfg.AmbiguityThreshold)
 			return nil

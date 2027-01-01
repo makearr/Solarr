@@ -32,6 +32,14 @@ type RetryJob struct {
 	sessions  library.ImportSessions
 	committer ManualCommitter
 	logger    *slog.Logger
+	// matcher matches again what a source did not answer for; nil leaves those held.
+	matcher *Job
+}
+
+// WithMatching has the sweep also match again the units a source did not answer for.
+func (j *RetryJob) WithMatching(matcher *Job) *RetryJob {
+	j.matcher = matcher
+	return j
 }
 
 // NewRetryJob builds the handler; logger may be nil.
@@ -60,10 +68,17 @@ func (j *RetryJob) Run(ctx context.Context, _ jobs.Job) error {
 			}
 		}
 		if len(ids) < retryPageSize {
-			return nil
+			break
 		}
 		afterID = ids[len(ids)-1]
 	}
+	if j.matcher == nil {
+		return nil
+	}
+	if err := j.matcher.rematch(ctx, j.committer); err != nil {
+		return jobs.Retryablef("import.retry", string(RetryJobType), err)
+	}
+	return nil
 }
 
 // EnqueueRetry submits one retry sweep, deduplicated by RetryActionKey.

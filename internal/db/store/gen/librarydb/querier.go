@@ -1408,6 +1408,8 @@ type Querier interface {
 	ListSharedObjectPaths(ctx context.Context) ([]ListSharedObjectPathsRow, error)
 	// The works of the ids that the library holds, with whether any of their items there is monitored.
 	ListSharedWorks(ctx context.Context, arg ListSharedWorksParams) ([]ListSharedWorksRow, error)
+	// Held units whose match a source did not answer, for the retry sweep; a person's decision leaves QUEUE.
+	ListSilentUnits(ctx context.Context, arg ListSilentUnitsParams) ([]ListSilentUnitsRow, error)
 	// Files whose probe predates what the probe now reads of every file (below_version), read once more, and those that kept
 	// a three-letter language before languages_version turned them into two letters.
 	ListStaleProbes(ctx context.Context, arg ListStaleProbesParams) ([]ListStaleProbesRow, error)

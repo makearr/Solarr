@@ -7,13 +7,14 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/importing/inspect"
 )
 
 func TestResolveAll_AnswersEveryIndexWithFewAtOnce(t *testing.T) {
 	const units = 12
 	var running, widest atomic.Int32
 	answers := make([]int, units)
-	batch.ResolveAll(context.Background(), units, func(_ context.Context, index int) {
+	batch.ResolveAll(context.Background(), make([]inspect.Unit, units), func(_ context.Context, index int) {
 		now := running.Add(1)
 		for seen := widest.Load(); now > seen && !widest.CompareAndSwap(seen, now); seen = widest.Load() {
 		}
@@ -33,7 +34,7 @@ func TestResolveAll_AnswersEveryIndexWithFewAtOnce(t *testing.T) {
 
 func TestResolveAll_APanicLeavesOnlyItsSlotEmpty(t *testing.T) {
 	answers := make([]int, 3)
-	batch.ResolveAll(context.Background(), 3, func(_ context.Context, index int) {
+	batch.ResolveAll(context.Background(), make([]inspect.Unit, 3), func(_ context.Context, index int) {
 		if index == 1 {
 			panic("provider exploded")
 		}

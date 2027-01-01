@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A metadata source that stops answering (rate limit, outage) no longer reads as "nothing found": Review says which source was silent and until when, and those items are matched again by themselves once it is back. Nothing you decided in the meantime is overwritten.
 - A Best match import and a library scan ask only libraries that hold video about a video file: it is no longer searched as an audiobook, ebook or comic, or in a music library without music videos. That is faster and sends the file name to fewer services.
 - The quality step of the setup assistant shows the name of the program you come from instead of a literal "{app}".
 - Importing a folder with loose files and archives takes both: a single archive no longer hides the books, comics and other files lying beside it. A file that is also inside an archive is imported once, and an archive that cannot be opened is listed with the reason while the others are imported.

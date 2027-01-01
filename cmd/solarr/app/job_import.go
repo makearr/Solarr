@@ -39,7 +39,7 @@ func (p *process) registerImportJob(registry *jobs.Registry, executor *jobs.Exec
 	if err := registry.Register(importjob.RetryDefinition); err != nil {
 		return err
 	}
-	executor.Handle(importjob.RetryJobType, importjob.NewRetryJob(library.NewImportSessions(p.library), p.manualCommitter(), p.logger))
+	executor.Handle(importjob.RetryJobType, importjob.NewRetryJob(library.NewImportSessions(p.library), p.manualCommitter(), p.logger).WithMatching(job))
 	if err := registry.Register(importjob.CommitDefinition); err != nil {
 		return err
 	}
@@ -148,7 +148,7 @@ func (p *process) closeOrphanedImportSessions(ctx context.Context) {
 // importRetryTask is the registered sweep that places what a library could not take when it was imported.
 func (p *process) importRetryTask() jobs.Task {
 	return jobs.Task{
-		Key: importjob.RetryScheduleKey, Name: "Retry imports a library could not take", DefaultCadence: importRetryScheduleCron,
+		Key: importjob.RetryScheduleKey, Name: "Retry imports a library could not take or a source did not answer for", DefaultCadence: importRetryScheduleCron,
 		Tier: string(settings.TierNormal), Category: jobs.CategoryDownloads, Startup: jobs.StartupOn,
 		Enqueue: func(ctx context.Context) (jobs.EnqueueResult, error) { return importjob.EnqueueRetry(ctx, p.queue) },
 	}

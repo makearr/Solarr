@@ -621,6 +621,13 @@ function reasonText(reason: string): string {
   if (reason === "NOT_PLACED") return t("importSessions.notPlaced");
   const unreadable = /^ARCHIVE_UNREADABLE: (.*)$/s.exec(reason);
   if (unreadable) return t("importSessions.archiveUnreadable", { detail: unreadable[1]! });
+  const silent = /^SOURCE_SILENT\|([^|]*)\|(.*)$/.exec(reason);
+  if (silent) {
+    const source = silent[1]!;
+    return silent[2]
+      ? t("importSessions.sourceSilentUntil", { source, time: new Date(silent[2]).toLocaleString() })
+      : t("importSessions.sourceSilent", { source });
+  }
   return reason;
 }
 

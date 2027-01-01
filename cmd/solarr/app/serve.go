@@ -106,6 +106,8 @@ type process struct {
 	// resolverLocks makes one new title resolve once at a time per media type across scan, import and watch.
 	resolverLocks   map[string]*keyedlock.Locks
 	resolverLocksMu sync.Mutex
+	// searches is shared so a silent source is asked once; resolverLocksMu guards it.
+	searches sharedSearches
 	// hunt is the search hunt, kept for the budget view.
 	hunt *plan.HuntJob
 	// backfill paces every background picture fill together; see backfillImages.

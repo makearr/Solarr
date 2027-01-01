@@ -979,11 +979,25 @@ func (p *process) comicResolver() comic.Resolver {
 	return comic.Resolver{
 		Service: p.comicService(), Logger: p.logger, Categories: settingsview.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID,
 		Locks: p.locksFor("comic"), Enrich: p.enrichAfterAdd("comic"), Threshold: p.acceptThreshold, Named: comic.NewNamedSeries(),
+		Searched: p.comicSearches(),
 		Languages: func(categoryID int64) []string {
 			category, found := p.cache.Snapshot().Category(categoryID)
 			return settings.LanguageProfileFor(p.cache.Snapshot().DefaultLanguages(), found && category.Kind == "manga").AudioPreferred
 		},
 	}
+}
+
+// sharedSearches are the provider answers kept between imports and scans.
+type sharedSearches struct{ comic *comic.SearchMemo }
+
+// comicSearches is the one search memo of the comic type, so imports and scans share what a silent source said.
+func (p *process) comicSearches() *comic.SearchMemo {
+	p.resolverLocksMu.Lock()
+	defer p.resolverLocksMu.Unlock()
+	if p.searches.comic == nil {
+		p.searches.comic = &comic.SearchMemo{Clock: clock.NewSystem()}
+	}
+	return p.searches.comic
 }
 
 // comicCatalog is the comic type's add over the providers, as an import adds a series.

@@ -1098,7 +1098,7 @@ func (j *Job) commitCluster(
 		}
 		// A clear lead is final only after the other types were asked (settleHeld).
 		request.DeferLead = slices.ContainsFunc(j.routableLibraries(), func(library Library) bool { return library.MediaType != group.mediaType })
-		placing := j.judged(ctx, request)
+		placing, heard := importbatch.Listen(j.judged(ctx, request))
 		result, err := group.importer.ImportBatch(placing, request)
 		if err != nil {
 			return fmt.Errorf("importjob: import batch: %w", err)
@@ -1113,6 +1113,10 @@ func (j *Job) commitCluster(
 			// Without a library nothing is placed, whatever the type's lookup says of its files.
 			if request.CategoryID == 0 && groupDecisions[k].Decision == library.UnitQueue && groupDecisions[k].Reason != importbatch.ReasonPreview {
 				groupDecisions[k].Reason = importbatch.ReasonNoLibrary
+			}
+			// Files brought for a known item are placed by hand, not matched again.
+			if itemID == nil && request.CategoryID != 0 {
+				markSilent(heard, request.Units[k], &groupDecisions[k])
 			}
 		}
 		origin := j.releases.originOf(ctx, group.importer, session.AcquisitionID, nameOfSource(session.SourcePath, loose))

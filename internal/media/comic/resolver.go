@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -23,6 +24,8 @@ import (
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
+	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
 	"github.com/makearr/Solarr/internal/platform/language"
 )
@@ -112,7 +115,7 @@ type Resolver struct {
 	Threshold func() float64
 	// Languages are the editions the library prefers, best first (ISO 639-1); nil prefers none.
 	Languages func(categoryID int64) []string
-	// Searched, when set, answers a title already searched in this batch, so units of one unidentified series cost one search.
+	// Searched, when set, answers a title already searched; nil has each match batch keep its own.
 	Searched *SearchMemo
 	// Named keeps what IDENTIFY read of a series it names for ENSURE; nil keeps nothing.
 	Named *works.PendingAdds[NamedSeries]
@@ -129,8 +132,11 @@ type NamedSeries struct {
 // NewNamedSeries is the store a Resolver keeps what it read of the series it will add in.
 func NewNamedSeries() *works.PendingAdds[NamedSeries] { return works.NewPendingAdds[NamedSeries]() }
 
-// SearchMemo keeps the answers of one match batch's provider searches.
+// SearchMemo keeps provider searches, so units of one unidentified series cost one search: answers for a while, a
+// silence until its source may be asked again. The zero value keeps everything, for one match batch.
 type SearchMemo struct {
+	// Clock ages the answers; nil never does.
+	Clock   clock.Clock
 	mu      sync.Mutex
 	answers map[string]searchAnswer
 }
@@ -138,6 +144,43 @@ type SearchMemo struct {
 type searchAnswer struct {
 	found []Candidate
 	err   error
+	until time.Time
+}
+
+const (
+	searchKeptFor = 10 * time.Minute
+	// failureKeptFor holds a failure whose source named no time.
+	failureKeptFor = time.Minute
+	searchesKept   = 1000
+)
+
+func (m *SearchMemo) recall(key string) (searchAnswer, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	answer, seen := m.answers[key]
+	if seen && m.Clock != nil && !m.Clock.Now().Before(answer.until) {
+		return searchAnswer{}, false
+	}
+	return answer, seen
+}
+
+func (m *SearchMemo) keep(key string, answer searchAnswer) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.Clock != nil {
+		now := m.Clock.Now()
+		answer.until = now.Add(searchKeptFor)
+		if answer.err != nil {
+			answer.until = now.Add(failureKeptFor)
+			if silence, silent := httpx.SilentUntil(answer.err); silent && silence.Until.After(now) {
+				answer.until = silence.Until
+			}
+		}
+	}
+	if m.answers == nil || len(m.answers) >= searchesKept {
+		m.answers = map[string]searchAnswer{}
+	}
+	m.answers[key] = answer
 }
 
 func (r Resolver) search(ctx context.Context, categoryID int64, title string) ([]Candidate, error) {
@@ -145,19 +188,17 @@ func (r Resolver) search(ctx context.Context, categoryID int64, title string) ([
 		return r.Service.Search(ctx, categoryID, title, 8)
 	}
 	key := strconv.FormatInt(categoryID, 10) + "|" + titleKey(title)
-	r.Searched.mu.Lock()
-	answer, seen := r.Searched.answers[key]
-	r.Searched.mu.Unlock()
-	if seen {
+	if answer, seen := r.Searched.recall(key); seen {
+		// A kept failure is this unit's silence too.
+		httpx.Heed(ctx, answer.err)
 		return answer.found, answer.err
 	}
 	found, err := r.Service.Search(ctx, categoryID, title, 8)
-	r.Searched.mu.Lock()
-	if r.Searched.answers == nil {
-		r.Searched.answers = map[string]searchAnswer{}
+	httpx.Heed(ctx, err)
+	// A call its own caller gave up on says nothing of the source.
+	if ctx.Err() == nil {
+		r.Searched.keep(key, searchAnswer{found: found, err: err})
 	}
-	r.Searched.answers[key] = searchAnswer{found: found, err: err}
-	r.Searched.mu.Unlock()
 	return found, err
 }
 

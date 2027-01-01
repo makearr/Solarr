@@ -67,14 +67,14 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 			return m.matchEpisodesInPlace(ctx, request)
 		}
 		asked := batch.Request{CategoryID: request.CategoryID, SourcePath: request.SourcePath, Threshold: request.Threshold}
-		batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
+		batch.ResolveAll(ctx, request.Units, func(ctx context.Context, index int) {
 			if files := bookFilesOf(m.format(), request.Units[index]); len(files) > 0 {
 				matches[index] = batch.UnitMatchOf(m.showOf(ctx, asked, files))
 			}
 		})
 		return matches
 	}
-	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
+	batch.ResolveAll(ctx, request.Units, func(ctx context.Context, index int) {
 		matches[index] = m.matchBook(ctx, resolver, request, request.Units[index])
 	})
 	return m.Recall.Settle(ctx, request, matches, resolver.Threshold())
