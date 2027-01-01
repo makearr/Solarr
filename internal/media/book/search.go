@@ -270,7 +270,7 @@ func (w wanted) refused(release works.Release, raw indexer.RawItem) works.Releas
 // othersRefused lists a release that is not the book alone as refused, so that a person can see why and still send it.
 func (w wanted) othersRefused(release works.Release, name string) works.Release {
 	titles := w.spellings()
-	kind := parsebook.NotTheBook(name, titles)
+	kind := parsebook.NotTheBook(name, titles, w.authorNames()...)
 	if kind == "" && match.DerivativeBook(strings.Join(append(titles, w.authors...), " "), name) {
 		kind = "summary"
 	}

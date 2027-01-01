@@ -41,7 +41,12 @@ func OtherVolume(name string, titles []string, position string) bool {
 					rest = rest[1:]
 				}
 				if len(rest) > 0 {
-					if number := romanVolumes[rest[0]]; number != 0 && (!known || number != int(own)) {
+					number := romanVolumes[rest[0]]
+					// "V" is an initial or a word as often, so only where nothing but the format follows it.
+					if rest[0] == "v" && known && strings.TrimSpace(noiseWords.ReplaceAllString(strings.Join(rest[1:], " "), "")) == "" {
+						number = 5
+					}
+					if number != 0 && (!known || number != int(own)) {
 						return true
 					}
 				}

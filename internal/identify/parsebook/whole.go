@@ -44,8 +44,8 @@ var (
 	aboutWords = []string{"secrets of", "science of", "philosophy of", "making of", "art of", "world of", "wisdom of", "guide to", "road to",
 		"geheimnisse von", "secretos de", "secrets de", "segreti di", "geheimen van", "segredos de"} //nolint:misspell // words of other languages
 	adaptedWords = []string{"the graphic novel", "graphic novel adaptation", "comic adaptation", "manga adaptation", "the comic book"}
-	// fieldEndRe parts a name into what its dashes and brackets separate.
-	fieldEndRe = regexp.MustCompile(`\s+-\s+|[\[\]()]|\s*[\x{2013}\x{2014};]\s*`)
+	// fieldEndRe ends a title at a spaced dash, a bracket, and before "by Author".
+	fieldEndRe = regexp.MustCompile(`(?i)\s+-\s+|[\[\]()]|\s*[\x{2013}\x{2014};]\s*|\sby\s`)
 	// bracketRangeRe is a series in brackets with the numbers it spans ("[Title of the Series 01-03]").
 	bracketRangeRe = regexp.MustCompile(`[\[(][^\])]*\pL[^\])]*?\s0?(\d{1,2})\s*-\s*0?(\d{1,2})\s*[\])]`)
 	// rangeRe is a bare range, read only where it follows "series" or the title.
@@ -60,7 +60,7 @@ var (
 
 // NotTheBook says why a release naming one of titles is not that book alone, empty when nothing says so. What a title
 // itself says ("The Omnibus", "Chapter 27") never counts against it.
-func NotTheBook(name string, titles []string) string {
+func NotTheBook(name string, titles []string, authors ...string) string {
 	name = releasename.Plain(name)
 	spaced := dotsToSpaces(name)
 	asked := make([]string, 0, len(titles))
@@ -82,9 +82,9 @@ func NotTheBook(name string, titles []string) string {
 	}
 	words := " " + titlekey.Fold(spaced, titlekey.Words) + " "
 	switch {
-	case anyUnasked(foreignPackRe, words), bundlesChronicles(spaced, titles):
+	case anyUnasked(foreignPackRe, words), bundlesChronicles(spaced, titles, authors):
 		return NotBookPack
-	case anyUnasked(companionRe, words), saysAbout(words, asked, unasked):
+	case anyUnasked(companionRe, words), saysAbout(words, asked, authors, unasked):
 		return NotBookCompanion
 	case slices.ContainsFunc(adaptedWords, func(said string) bool { return strings.Contains(words, " "+said+" ") && unasked(said) }):
 		return NotBookAdaptation
@@ -100,22 +100,40 @@ func NotTheBook(name string, titles []string) string {
 	return ""
 }
 
-// saysAbout finds "the secrets of Title" where the title itself is not so called.
-func saysAbout(words string, asked []string, unasked func(string) bool) bool {
+// saysAbout finds "the secrets of Title", and "the secrets of Author's Title", where the title itself is not so called.
+func saysAbout(words string, asked, authors []string, unasked func(string) bool) bool {
+	owners := []string{"", "the "}
+	for _, author := range authors {
+		parts := strings.Fields(CleanTitle(author))
+		if len(parts) > 0 {
+			for _, owner := range []string{strings.Join(parts, " "), parts[len(parts)-1]} {
+				owners = append(owners, owner+"s ", owner+"s the ")
+			}
+		}
+	}
 	return slices.ContainsFunc(asked, func(title string) bool {
 		bare := strings.TrimSpace(title)
 		return bare != "" && slices.ContainsFunc(aboutWords, func(about string) bool {
-			said := about + " " + bare
-			return (strings.Contains(words, " "+said+" ") || strings.Contains(words, " "+about+" the "+bare+" ")) && unasked(said)
+			return unasked(about+" "+bare) && slices.ContainsFunc(owners, func(owner string) bool {
+				return strings.Contains(words, " "+about+" "+owner+bare+" ")
+			})
 		})
 	})
 }
 
 // bundlesChronicles finds "Title Chronicles" as the whole of what a name offers: with a number, or with the book named
 // beside it, it is the series a single book is annotated with.
-func bundlesChronicles(name string, titles []string) bool {
+func bundlesChronicles(name string, titles, authors []string) bool {
 	own := func(field string) bool {
 		return slices.ContainsFunc(titles, func(title string) bool { return CleanTitle(field) == CleanTitle(title) })
+	}
+	var writers []string
+	for _, author := range authors {
+		writers = append(writers, strings.Fields(CleanTitle(author))...)
+	}
+	// A scene name ends in its group.
+	if found := groupPattern.FindStringIndex(name); found != nil && !strings.Contains(name, " - ") {
+		name = name[:found[0]]
 	}
 	bundle := false
 	for _, field := range fieldEndRe.Split(noiseWords.ReplaceAllString(name, " "), -1) {
@@ -123,6 +141,10 @@ func bundlesChronicles(name string, titles []string) bool {
 			return false
 		}
 		words := strings.Fields(CleanTitle(field))
+		words = slices.DeleteFunc(words, func(word string) bool { return slices.Contains(writers, word) })
+		for len(words) > 0 && (words[len(words)-1] == "complete" || words[len(words)-1] == "collection") {
+			words = words[:len(words)-1]
+		}
 		if len(words) > 1 && words[len(words)-1] == "chronicles" {
 			bundle = bundle || !slices.ContainsFunc(titles, func(title string) bool { return strings.Contains(" "+CleanTitle(title)+" ", " chronicles ") })
 		}

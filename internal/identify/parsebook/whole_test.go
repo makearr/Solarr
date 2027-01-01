@@ -57,3 +57,44 @@ func TestNotTheBook(t *testing.T) {
 		}
 	}
 }
+
+func TestNotTheBookWithAuthors(t *testing.T) {
+	title := []string{"The Glass Orchard"}
+	for name, want := range map[string]string{
+		"The Glass Orchard Chronicles by Mara Quell":                 parsebook.NotBookPack,
+		"Mara.Quell.The.Glass.Orchard.Chronicles.EPUB-GRP":           parsebook.NotBookPack,
+		"Mara Quell - The Glass Orchard Chronicles, Complete":        parsebook.NotBookPack,
+		"Mara Quell - The Secrets of Mara Quell's The Glass Orchard": parsebook.NotBookCompanion,
+		"Mara Quell - The Secrets of Quell’s Glass Orchard":          parsebook.NotBookCompanion,
+		// The series beside the book, or with its number, is an annotation.
+		"The Glass Orchard Chronicles, Book 1 - The Glass Orchard by Mara Quell": "",
+		"Mara Quell - The Glass Orchard Chronicles 1 - The Glass Orchard":        "",
+		"Mara Quell - The Glass Orchard by Mara Quell":                           "",
+		"Mara.Quell.The.Glass.Orchard.2019.EPUB-GRP":                             "",
+		"Mara Quell - Quell's The Glass Orchard":                                 "",
+		"Mara Quell - The Glass Orchard (The Glass Orchard Chronicles 1)":        "",
+	} {
+		if got := parsebook.NotTheBook(name, title, "Mara Quell"); got != want {
+			t.Errorf("NotTheBook(%q) = %q, want %q", name, got, want)
+		}
+	}
+	if got := parsebook.NotTheBook("Mara Quell - The Martian Chronicles", []string{"The Martian Chronicles"}, "Mara Quell"); got != "" {
+		t.Errorf("a title with Chronicles in it: %q", got)
+	}
+	for name, want := range map[string]bool{
+		"Mara Quell - The Glass Orchard V":             true,
+		"Mara Quell - The Glass Orchard V (epub)":      true,
+		"The Glass Orchard V E Quell":                  false,
+		"Mara Quell - The Glass Orchard - V":           false,
+		"Mara Quell - The Glass Orchard v2":            false,
+		"Mara Quell - The Glass Orchard Vol 1":         false,
+		"Mara Quell - The Glass Orchard V for Victory": false,
+	} {
+		if got := parsebook.OtherVolume(name, title, "1"); got != want {
+			t.Errorf("OtherVolume(%q) = %v", name, got)
+		}
+	}
+	if parsebook.OtherVolume("Mara Quell - The Glass Orchard V", title, "5") || parsebook.OtherVolume("Mara Quell - The Glass Orchard V", title, "") {
+		t.Error("the fifth book, or one whose place is unknown, is refused")
+	}
+}
