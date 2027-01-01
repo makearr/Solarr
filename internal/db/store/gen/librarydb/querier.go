@@ -378,6 +378,8 @@ type Querier interface {
 	DeclinePeerWork(ctx context.Context, arg DeclinePeerWorkParams) error
 	DeleteAcquisitionMissing(ctx context.Context, acquisitionID int64) error
 	DeleteAcquisitionStall(ctx context.Context, acquisitionID int64) error
+	DeleteAllPlacingFiles(ctx context.Context) error
+	DeleteAllPlacingMade(ctx context.Context) error
 	DeleteAllProbeFailures(ctx context.Context) (int64, error)
 	// A refresh rewrites the numbers one provider gave a part, so a mapping it dropped goes too.
 	DeleteAltNumberingByProvider(ctx context.Context, arg DeleteAltNumberingByProviderParams) error
@@ -458,6 +460,10 @@ type Querier interface {
 	DeletePersonSubscriptions(ctx context.Context, subjectID int64) error
 	DeletePersonTagAssignments(ctx context.Context, subjectID int64) error
 	DeletePlacedUnidentified(ctx context.Context) error
+	DeletePlacingFile(ctx context.Context, arg DeletePlacingFileParams) error
+	DeletePlacingFiles(ctx context.Context, run string) error
+	DeletePlacingMade(ctx context.Context, arg DeletePlacingMadeParams) error
+	DeletePlacingMadeOfRun(ctx context.Context, run string) error
 	DeletePlaybackStateChunk(ctx context.Context, serverID int64) (int64, error)
 	DeletePlaybackSyncOf(ctx context.Context, serverID int64) error
 	DeletePreferredNames(ctx context.Context, arg DeletePreferredNamesParams) error
@@ -814,6 +820,9 @@ type Querier interface {
 	InsertMoveItemCompanion(ctx context.Context, arg InsertMoveItemCompanionParams) error
 	InsertPackItem(ctx context.Context, arg InsertPackItemParams) error
 	InsertPeerFetch(ctx context.Context, arg InsertPeerFetchParams) error
+	// The journal of files being placed (migration 0150): written ahead of each file, removed with the unit's decision.
+	InsertPlacingFile(ctx context.Context, arg InsertPlacingFileParams) error
+	InsertPlacingMade(ctx context.Context, arg InsertPlacingMadeParams) error
 	InsertSubtitleTrack(ctx context.Context, arg InsertSubtitleTrackParams) error
 	InsertTagWrite(ctx context.Context, arg InsertTagWriteParams) error
 	InsertTranscodeCopy(ctx context.Context, arg InsertTranscodeCopyParams) error
@@ -1326,6 +1335,8 @@ type Querier interface {
 	ListPersonLibraryCategories(ctx context.Context, personID int64) ([]int64, error)
 	ListPlacedWorks(ctx context.Context, arg ListPlacedWorksParams) ([]int64, error)
 	ListPlaceholderEditions(ctx context.Context, arg ListPlaceholderEditionsParams) ([]Edition, error)
+	ListPlacingFiles(ctx context.Context) ([]PlacingFile, error)
+	ListPlacingMade(ctx context.Context) ([]PlacingMade, error)
 	// The planner's facts for one page of items (section 9.1): the dirty set, or with dirty_only 0
 	// the paced sweep. Absent hunt columns read as zero.
 	ListPlanInputs(ctx context.Context, arg ListPlanInputsParams) ([]ListPlanInputsRow, error)
@@ -1706,6 +1717,7 @@ type Querier interface {
 	// it stops reporting rows once nothing is left clean.
 	MarkDesiredItemsDirtyBatch(ctx context.Context, batchSize int64) (int64, error)
 	MarkLearnedRuleApplied(ctx context.Context, arg MarkLearnedRuleAppliedParams) error
+	MarkLibraryPathMissing(ctx context.Context, arg MarkLibraryPathMissingParams) error
 	// Bounded per Invariant 2: the caller loops this until a pass affects zero rows,
 	// never one UPDATE over the whole root.
 	MarkLibraryPathsMissing(ctx context.Context, arg MarkLibraryPathsMissingParams) (int64, error)
@@ -2240,6 +2252,8 @@ type Querier interface {
 	WithdrawEdition(ctx context.Context, id int64) error
 	// An album going unverified: its placeholders would otherwise be asked about for a release group it no longer has.
 	WithdrawWorkEditions(ctx context.Context, workID int64) error
+	// An item of the work that the run did not make: someone else wants the work by now.
+	WorkHasItemOfOthers(ctx context.Context, arg WorkHasItemOfOthersParams) (int64, error)
 	// A work has files while one of them has a path no sweep found gone.
 	WorkHasLiveFile(ctx context.Context, workID int64) (int64, error)
 	// A work's release day: its earliest dated release, '' when it has none to the day.

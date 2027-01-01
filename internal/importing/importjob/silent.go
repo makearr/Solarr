@@ -118,6 +118,9 @@ func (j *Job) rematchBatch(ctx context.Context, committer ManualCommitter, sessi
 		Threshold: session.Threshold, ReleaseTitle: j.releases.titleOf(ctx, session.AcquisitionID),
 		Unknown: j.unknownFor(Payload{Origin: session.Origin}), CategoryID: categoryID,
 	}
+	if err := j.journal.Ready(ctx, session.SourcePath); err != nil {
+		return err
+	}
 	var waiting []library.Unit
 	group := importGroup{mediaType: mediaType, importer: importer, category: &categoryID}
 	var ids []int64
@@ -151,6 +154,11 @@ func (j *Job) rematchBatch(ctx context.Context, committer ManualCommitter, sessi
 	}
 	request.DeferLead = slices.ContainsFunc(j.routableLibraries(), func(library Library) bool { return library.MediaType != mediaType })
 	placing, heard := importbatch.Listen(j.judged(ctx, request))
+	placing, run, err := j.journal.Begin(placing)
+	if err != nil {
+		return err
+	}
+	defer run.End(ctx)
 	result, err := importer.ImportBatch(placing, request)
 	if err != nil {
 		return fmt.Errorf("import batch: %w", err)
@@ -174,7 +182,7 @@ func (j *Job) rematchBatch(ctx context.Context, committer ManualCommitter, sessi
 		}
 		decisions = append(decisions, decision)
 	}
-	if err := j.sessions.SetUnitDecisions(ctx, sessionID, decisions); err != nil {
+	if err := j.sessions.SetUnitDecisions(run.Recording(ctx), sessionID, decisions); err != nil {
 		return fmt.Errorf("record decisions: %w", err)
 	}
 	for k, unit := range waiting {

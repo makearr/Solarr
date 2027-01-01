@@ -283,6 +283,9 @@ func (s ImportSessions) SplitUnit(ctx context.Context, sessionID int64, kept Uni
 				return err
 			}
 		}
+		if err := endPlacing(ctx, queries); err != nil {
+			return err
+		}
 		if err := queries.SetImportUnitSize(ctx, librarydb.SetImportUnitSizeParams{ID: kept.UnitID, FileCount: keptFiles, Bytes: keptBytes}); err != nil {
 			return err
 		}
@@ -373,6 +376,9 @@ func (s ImportSessions) SetUnitDecisions(ctx context.Context, sessionID int64, d
 				}
 			}
 		}
+		if err := endPlacing(ctx, queries); err != nil {
+			return err
+		}
 		return queries.RecomputeImportSessionCounts(ctx, sessionID)
 	})
 	if err != nil {
@@ -439,6 +445,9 @@ func (s ImportSessions) RecordPlacement(ctx context.Context, unitID int64, place
 	return s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
 		if err := s.recordPlacement(ctx, queries, unitID, placement); err != nil {
+			return err
+		}
+		if err := endPlacing(ctx, queries); err != nil {
 			return err
 		}
 		return recomputeCountsOfUnits(ctx, queries, unitID)

@@ -378,6 +378,9 @@ func upsertSeriesWork(ctx context.Context, queries *librarydb.Queries, at time.T
 		if err != nil {
 			return 0, false, 0, fmt.Errorf("library: create series work: %w", err)
 		}
+		if err := noteMade(ctx, queries, PlacingMadeWork, row.ID, row.ID); err != nil {
+			return 0, false, 0, fmt.Errorf("library: create series work: %w", err)
+		}
 		workID, created = row.ID, true
 	}
 	if write.Work.Subtype != "" {

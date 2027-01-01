@@ -79,6 +79,32 @@ func NewMem(c clock.Clock) *Mem {
 	return m
 }
 
+// Clone is an independent copy of the filesystem as it is now, hardlinks still sharing their bytes.
+func (m *Mem) Clone(c clock.Clock) *Mem {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	clone := NewMem(c)
+	clone.reflinkSupported, clone.hardlinkSupported, clone.renameSupported = m.reflinkSupported, m.hardlinkSupported, m.renameSupported
+	clone.nextInode, clone.diskTotalBytes, clone.diskFreeBytes = m.nextInode, m.diskTotalBytes, m.diskFreeBytes
+	for directory, denied := range m.writeDenied {
+		clone.SetWriteDenied(directory, denied)
+	}
+	contents := map[*memContent]*memContent{}
+	for path, node := range m.nodes {
+		copied := *node
+		if node.content != nil {
+			if contents[node.content] == nil {
+				node.content.mu.Lock()
+				contents[node.content] = &memContent{inode: node.content.inode, data: append([]byte(nil), node.content.data...)}
+				node.content.mu.Unlock()
+			}
+			copied.content = contents[node.content]
+		}
+		clone.nodes[path] = &copied
+	}
+	return clone
+}
+
 // SetReflinkSupported switches block cloning on or off, standing in for a
 // filesystem without it — OpenZFS below 2.2, for instance.
 func (m *Mem) SetReflinkSupported(supported bool) {

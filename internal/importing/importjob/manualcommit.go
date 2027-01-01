@@ -16,6 +16,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/model"
 	importbatch "github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/importing/journal"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
@@ -36,6 +37,8 @@ type ManualCommitter struct {
 	committed func(ctx context.Context)
 	// choice is what the person chose for this commit.
 	choice Choice
+	// journal takes back what a stopped placing left; nil journals nothing.
+	journal *journal.Journal
 	// taught is told what a person said of a unit's names; nil learns nothing.
 	taught func(ctx context.Context, teaching library.Teaching)
 }
@@ -94,6 +97,12 @@ func (m ManualCommitter) WithGuessFloor(floor func(categoryID int64) float64) Ma
 // WithReleases makes the committer keep a grabbed release's name facts with the files it places (QUAL-1).
 func (m ManualCommitter) WithReleases(acquisitions importbatch.AcquisitionSource, clk clock.Clock) ManualCommitter {
 	m.releases = releaseNotes{acquisitions: acquisitions, clock: clk}
+	return m
+}
+
+// WithJournal makes a placing by hand survive a stop: the process's one journal, shared with the import job.
+func (m ManualCommitter) WithJournal(placings *journal.Journal) ManualCommitter {
+	m.journal = placings
 	return m
 }
 
@@ -264,6 +273,9 @@ func (m ManualCommitter) placeHeld(
 	if !ok {
 		return library.Placement{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, ErrHeldCommitNotBuilt)
 	}
+	if err := m.journal.Ready(ctx, session.SourcePath); err != nil {
+		return library.Placement{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, err)
+	}
 	reconstructed, err := m.rewalk(ctx, session, unit, importer)
 	if err != nil {
 		return library.Placement{}, err
@@ -300,7 +312,12 @@ func (m ManualCommitter) placeHeld(
 	if request.Guess > 0 && m.guessFloor != nil && request.Guess < m.guessFloor(categoryID) {
 		return library.Placement{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, importbatch.ErrGuessTooWeak)
 	}
-	placement, err := committer.CommitHeld(ctx, request)
+	placing, run, err := m.journal.Begin(ctx)
+	if err != nil {
+		return library.Placement{}, err
+	}
+	defer run.End(ctx)
+	placement, err := committer.CommitHeld(placing, request)
 	if err != nil {
 		return library.Placement{}, fmt.Errorf("importjob: commit unit %d: %w", unit.ID, err)
 	}
@@ -326,10 +343,10 @@ func (m ManualCommitter) placeHeld(
 			UnitID: unit.ID, Decision: library.UnitCommit, Confidence: 1, WorkID: &placement.WorkID,
 			CandidatesJSON: unit.CandidatesJSON, Reason: reason, Placed: &placement,
 		}
-		if err := m.recordOverride(ctx, session.ID, unit, decision, reconstructed, paired, placement); err != nil {
+		if err := m.recordOverride(run.Recording(ctx), session.ID, unit, decision, reconstructed, paired, placement); err != nil {
 			return library.Placement{}, fmt.Errorf("importjob: record decision override for unit %d: %w", unit.ID, err)
 		}
-	} else if err := m.sessions.RecordPlacement(ctx, unit.ID, placement); err != nil {
+	} else if err := m.sessions.RecordPlacement(run.Recording(ctx), unit.ID, placement); err != nil {
 		return library.Placement{}, fmt.Errorf("importjob: record placement for unit %d: %w", unit.ID, err)
 	}
 	if unit.PackID != nil {

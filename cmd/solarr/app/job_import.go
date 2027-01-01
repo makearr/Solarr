@@ -20,7 +20,9 @@ import (
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/importjob"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/importing/journal"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/jobs/capacity"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -98,6 +100,7 @@ func (p *process) importConfig() importjob.Config {
 			}
 			return slices.ContainsFunc(detail.Parts, func(part library.PartDetail) bool { return part.Part.ID == partID && part.File != nil }), nil
 		},
+		Journal:     p.placings,
 		OnCommitted: p.afterImport,
 		Clock:       clock.NewSystem(),
 		Logger:      p.logger,
@@ -142,6 +145,37 @@ func (p *process) closeOrphanedImportSessions(ctx context.Context) {
 	}
 	if closed > 0 {
 		p.logger.Info("closed import sessions no job was carrying", slog.Int("count", closed))
+	}
+}
+
+// newPlacingJournal builds the journal that lets a stopped import be taken back.
+func (p *process) newPlacingJournal() *journal.Journal {
+	return journal.New(journal.Config{
+		FS: p.fsys, Placings: library.NewPlacings(p.library), Clock: clock.NewSystem(), Logger: p.logger,
+		Roots: func() []journal.Root {
+			folders := p.cache.Snapshot().RootFolders()
+			roots := make([]journal.Root, len(folders))
+			for index, folder := range folders {
+				roots[index] = journal.Root{ID: folder.ID, Path: folder.Path}
+			}
+			return roots
+		},
+		Reachable: func(_ context.Context, rootFolderID int64) bool {
+			root, found := p.cache.Snapshot().RootFolder(rootFolderID)
+			if !found {
+				return true
+			}
+			reached, _, _ := capacity.Reach(p.fsys, root)
+			return root.Online && reached
+		},
+	})
+}
+
+// takeBackInterruptedImports undoes what an import was placing when the last process stopped; its job or a person
+// places it again.
+func (p *process) takeBackInterruptedImports(ctx context.Context) {
+	if err := p.placings.Recover(ctx); err != nil {
+		p.logger.Warn("interrupted import not taken back yet", slog.Any("error", err))
 	}
 }
 
@@ -214,7 +248,7 @@ func (p *process) manualCommitter() importjob.ManualCommitter {
 			return 0
 		}
 		return module.Descriptor().GuessFloor
-	}).WithCommitted(p.afterImport)
+	}).WithCommitted(p.afterImport).WithJournal(p.placings)
 }
 
 // afterImport queues what follows files placed by an import or by hand. A new edition's tracklist is what lets them

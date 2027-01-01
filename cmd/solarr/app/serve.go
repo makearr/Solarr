@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -41,6 +42,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/identify/score"
 	"github.com/makearr/Solarr/internal/importing/importjob"
+	"github.com/makearr/Solarr/internal/importing/journal"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/jobs/cachebudget"
 	"github.com/makearr/Solarr/internal/media"
@@ -103,6 +105,8 @@ type process struct {
 	health healthWatch
 	// sendLocks makes a release go to a download client once per item at a time, across every media type's dispatch.
 	sendLocks keyedlock.Locks
+	// placings is the one journal of files being placed, shared by the import job and every placing by hand.
+	placings *journal.Journal
 	// resolverLocks makes one new title resolve once at a time per media type across scan, import and watch.
 	resolverLocks   map[string]*keyedlock.Locks
 	resolverLocksMu sync.Mutex
@@ -542,6 +546,9 @@ func (p *process) openDatabases(ctx context.Context) error {
 	return p.reconcileRestore(ctx, wall, restored)
 }
 
+// salvagedFrom is a report's From for a library rebuilt from its own damaged files instead of a backup.
+const salvagedFrom = "salvage"
+
 // salvageLibrary rebuilds a damaged library.db from what can still be read of it; unrecoverable stands when that fails.
 func (p *process) salvageLibrary(ctx context.Context, wall clock.Clock, backupDir string, unrecoverable error) (*store.Store, store.RecoveryReport, error) {
 	config := p.storeConfig(libraryProfile)
@@ -555,7 +562,7 @@ func (p *process) salvageLibrary(ctx context.Context, wall clock.Clock, backupDi
 		slog.Int64("rows_lost", lost), slog.Bool("more_lost_uncounted", uncounted),
 		slog.String("damaged_files_kept_in", salvaged.Kept))
 	opened, report, err := store.OpenChecked(ctx, wall, p.storeConfig(libraryProfile), store.RecoveryOptions{BackupDir: backupDir})
-	report.Database, report.Recovered, report.From, report.CorruptPath, report.BackupAt = libraryProfile.name, true, "salvage", salvaged.Replaced, wall.Now()
+	report.Database, report.Recovered, report.From, report.CorruptPath, report.BackupAt = libraryProfile.name, true, salvagedFrom, salvaged.Replaced, wall.Now()
 	return opened, report, err
 }
 
@@ -593,6 +600,13 @@ func (p *process) reconcileRestore(ctx context.Context, cl clock.Clock, restored
 	report, err := recovery.Reconcile(ctx, cl, p.library, p.jobs, p.knownReferences(), restored, p.restoreDownloadClients(ctx))
 	if err != nil {
 		return err
+	}
+	if slices.ContainsFunc(restored, func(one store.RecoveryReport) bool {
+		return one.Database == libraryProfile.name && one.From != salvagedFrom
+	}) {
+		if err := library.NewPlacings(p.library).Forget(ctx); err != nil {
+			return err
+		}
 	}
 	p.holdForRestore(report)
 	p.logger.Warn("post-restore reconciliation",
@@ -711,6 +725,7 @@ func (p *process) storeConfig(profile databaseProfile) store.Config {
 }
 
 func (p *process) startJobs(ctx context.Context) error {
+	p.placings = p.newPlacingJournal()
 	wall := clock.NewSystem()
 	p.bus = events.NewBus(wall)
 	registry := jobs.NewRegistry()
@@ -886,6 +901,8 @@ func (p *process) startServer(ctx context.Context) error {
 	dispatcherDone := make(chan struct{})
 	go func() {
 		defer close(dispatcherDone)
+		// Before any job: a scan or a cleanup would otherwise meet files no import has recorded.
+		p.takeBackInterruptedImports(stopping)
 		p.dispatcher.Run(stopping)
 	}()
 

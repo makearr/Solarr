@@ -161,3 +161,28 @@ INSERT INTO alias_backlog (entity, entity_id)
 SELECT 'label', organisation_id FROM organisation_external_id WHERE provider = 'musicbrainz:label' GROUP BY organisation_id;
 -- The collection facts pass asks each again, now for its names too.
 UPDATE collection SET facts_checked_at = 0 WHERE media_type = 'movie';
+
+-- Files an import is placing, written before each one is placed and removed with the unit's decision: what is left
+-- here after a stop is what the next start takes back. run names one placing of one process.
+CREATE TABLE placing_file (
+  run            TEXT    NOT NULL,
+  dest_path      TEXT    NOT NULL,
+  source_path    TEXT    NOT NULL,
+  -- 0 and '' when the destination lies in no known root folder.
+  root_folder_id INTEGER NOT NULL,
+  rel_path       TEXT    NOT NULL,
+  size_bytes     INTEGER NOT NULL,
+  quick_hash     TEXT    NOT NULL,
+  -- The catalogue knew this path before (a missing file), so its row is not the import's to delete.
+  path_known     INTEGER NOT NULL CHECK (path_known IN (0, 1)),
+  PRIMARY KEY (run, dest_path)
+) WITHOUT ROWID;
+
+-- What an import that is placing files created for them: released with them when it is taken back.
+CREATE TABLE placing_made (
+  run     TEXT    NOT NULL,
+  kind    TEXT    NOT NULL CHECK (kind IN ('work', 'edition', 'item')),
+  made_id INTEGER NOT NULL,
+  work_id INTEGER NOT NULL,
+  PRIMARY KEY (run, kind, made_id)
+) WITHOUT ROWID;

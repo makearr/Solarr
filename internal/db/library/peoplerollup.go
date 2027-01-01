@@ -99,6 +99,9 @@ func createDesiredItem(ctx context.Context, queries *librarydb.Queries, params l
 	if err != nil {
 		return librarydb.DesiredItem{}, err
 	}
+	if err := noteMade(ctx, queries, PlacingMadeItem, created.ID, params.WorkID); err != nil {
+		return librarydb.DesiredItem{}, err
+	}
 	return created, enteredCategory(ctx, queries, params.WorkID, params.CategoryID)
 }
 

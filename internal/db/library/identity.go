@@ -285,6 +285,12 @@ func findOrCreateWorks(
 				" confidence, first_seen_at) VALUES "+strings.Join(externals, ", "), externalArgs...); err != nil {
 				return nil, nil, fmt.Errorf("library: link work external ids: %w", err)
 			}
+			for position := range chunk {
+				id := maxID + int64(start+position) + 1
+				if err := noteMade(ctx, queries, PlacingMadeWork, id, id); err != nil {
+					return nil, nil, fmt.Errorf("library: create works: %w", err)
+				}
+			}
 		}
 	}
 
@@ -322,6 +328,9 @@ func resolveEdition(
 		WorkID: workID, Kind: link.Edition.Kind, Label: link.Edition.Label, IsDefault: 0,
 	})
 	if err != nil {
+		return 0, false, fmt.Errorf("create edition: %w", err)
+	}
+	if err := noteMade(ctx, queries, PlacingMadeEdition, edition.ID, workID); err != nil {
 		return 0, false, fmt.Errorf("create edition: %w", err)
 	}
 	if err := queries.LinkEditionExternalID(ctx, librarydb.LinkEditionExternalIDParams{
@@ -662,23 +671,26 @@ func (i Identity) ReleaseUnplacedWork(ctx context.Context, workID int64) (delete
 	if i.store == nil {
 		return false, nil
 	}
-	encoded, err := json.Marshal([]int64{workID})
-	if err != nil {
-		return false, err
-	}
 	err = i.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		queries := librarydb.New(tx)
-		removable, err := queries.ListFilelessUnrequestedWorks(ctx, string(encoded))
-		if err != nil || len(removable) == 0 {
-			return err
-		}
-		deleted = true
-		return deleteFilelessWork(ctx, queries, workID)
+		deleted, err = releaseUnplacedWorkTx(ctx, librarydb.New(tx), workID)
+		return err
 	})
 	if err != nil {
 		return false, fmt.Errorf("library: release unplaced work %d: %w", workID, err)
 	}
 	return deleted, nil
+}
+
+func releaseUnplacedWorkTx(ctx context.Context, queries *librarydb.Queries, workID int64) (deleted bool, err error) {
+	encoded, err := json.Marshal([]int64{workID})
+	if err != nil {
+		return false, err
+	}
+	removable, err := queries.ListFilelessUnrequestedWorks(ctx, string(encoded))
+	if err != nil || len(removable) == 0 {
+		return false, err
+	}
+	return true, deleteFilelessWork(ctx, queries, workID)
 }
 
 // ReleaseUnplacedEdition deletes an edition an import created on a held work when no wanted item has a file of it.

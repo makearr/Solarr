@@ -60,7 +60,7 @@ Everything else is `library.db`. Applying that test:
 **`library.db`** — identity (`work`, `work_part`, `edition`, titles, external ids), files (`media_object`,
 `library_path`, `media_attributes`), desired state (`desired_item`, `desired_item_file`,
 `hunt_queue`, `counter`), acquisition (`candidate`, `acquisition`, `blocklisted_release`,
-`recycleBin`), people and organisations (`person`, `credit`, `organisation`), tags,
+`recycleBin`), the placing journal (`placing_file`, `placing_made`: [an import cut short](../reference/file-management.md#an-import-cut-short)), people and organisations (`person`, `credit`, `organisation`), tags,
 subscriptions, collections, `artwork`, learned reputation and the conversion pipeline (`transcode_item`, one row per judged file with its state, plan and result; `transcode_health`, the failure streak per kind). The statistics page's figures (`stat_rollup`, and the
 discography coverage in it) are measured from `library.db` by the statistics job and stored in `statistics.db`; so are the conversions and bytes saved per day (`transcode_stat`).
 
@@ -372,6 +372,9 @@ It runs *after* migrations, where architecture section 15.1 puts it at step 3 be
 them: it queries both databases at the current schema and needs `settings.db`'s
 categories and root folders to find orphans, neither of which exists earlier. ADR-15
 only requires that it precede workers, which it does.
+
+The placing journal is emptied after a restore from a backup: its lines describe the disk as it was then, and an
+import that has long been finished must not be taken back. A salvaged database keeps them.
 
 In-flight downloads are compared with what each download client holds; a client that cannot be asked is named in the
 report's `gaps`, as is the one check still missing: `candidate.indexer_id` and `acquisition.downloader_id` are not compared

@@ -25,6 +25,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/model"
 	importbatch "github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/importing/journal"
 	"github.com/makearr/Solarr/internal/importing/pack"
 	"github.com/makearr/Solarr/internal/importing/unpack"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -147,6 +148,7 @@ type Job struct {
 	// workTitle shows a matched work by its title; nil shows none.
 	workTitle  func(ctx context.Context, workID int64) (string, error)
 	placeUse   func(ctx context.Context, sessionID int64, use UseFile) error
+	journal    *journal.Journal
 	partFilled func(ctx context.Context, workID, partID int64) (bool, error)
 }
 
@@ -191,8 +193,10 @@ type Config struct {
 	PlaceUse func(ctx context.Context, sessionID int64, use UseFile) error
 	// PartFilled says a part has a file; nil leaves it to the placing.
 	PartFilled func(ctx context.Context, workID, partID int64) (bool, error)
-	Clock      clock.Clock
-	Logger     *slog.Logger
+	// Journal takes back what a stopped import placed; the process's one, shared with the ManualCommitter. Nil journals nothing.
+	Journal *journal.Journal
+	Clock   clock.Clock
+	Logger  *slog.Logger
 }
 
 // NewJob builds the handler.
@@ -206,7 +210,7 @@ func NewJob(config Config) *Job {
 		workspace: config.Workspace, recycleArchive: config.RecycleArchive, archiveLimits: config.ArchiveLimits, maxArchive: config.MaxArchiveBytes,
 		importers: config.Importers, mediaTypeOf: config.MediaTypeOf, unassigned: config.Unassigned, libraries: config.Libraries,
 		rules: config.Rules, tracked: config.Tracked, events: config.Events, onCommitted: config.OnCommitted, clock: config.Clock, logger: logger,
-		placeUse: config.PlaceUse, partFilled: config.PartFilled,
+		placeUse: config.PlaceUse, journal: config.Journal, partFilled: config.PartFilled,
 		releases: releaseNotes{acquisitions: config.Acquisitions, clock: config.Clock}, workTitle: config.WorkTitle, quality: config.Quality, target: config.Target,
 	}
 }
@@ -238,6 +242,8 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 	if len(payload.Only) > 0 {
 		return j.runSession(ctx, job, payload)
 	}
+	// Before the source is read: files of a stopped import belong in it.
+	waiting := j.journal.Ready(ctx, payload.SourcePath)
 	opened := j.unpack(ctx, payload)
 	if opened.contents {
 		inner := payload
@@ -256,7 +262,7 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 		}
 	}
 	if opened.handled {
-		if len(opened.failed) == 0 && !j.hasLooseMedia(ctx, payload, opened.skip) {
+		if waiting == nil && len(opened.failed) == 0 && !j.hasLooseMedia(ctx, payload, opened.skip) {
 			return nil
 		}
 		payload.skip, payload.unopened = opened.skip, opened.failed
@@ -488,6 +494,9 @@ func (j *Job) runSession(ctx context.Context, job jobs.Job, payload Payload) err
 		// silently starting a duplicate session over the same path.
 		j.publishProgress(ctx, sessionID, importPhaseCancelled, "")
 		return j.sessions.Finish(ctx, sessionID, library.ImportCancelled, j.clock.Now().Unix(), "")
+	}
+	if err := j.journal.Ready(ctx, payload.SourcePath); err != nil {
+		return j.failSessionIfFinal(ctx, job, sessionID, err)
 	}
 	root, own := unitsRoot(j.fsys, payload.SourcePath)
 	if own != nil {
@@ -1077,7 +1086,7 @@ func (j *Job) commitCluster(
 	if err := j.sessions.SetUnitDecisions(ctx, sessionID, skipped); err != nil {
 		return fmt.Errorf("importjob: record decisions: %w", err)
 	}
-	for _, group := range groups {
+	commit := func(group importGroup) error {
 		request := importbatch.Request{
 			SessionID: sessionID, AcquisitionID: session.AcquisitionID, SourcePath: root, Loose: loose || itemID != nil, ItemID: itemID,
 			Preview: preview, Ladder: ladder, Threshold: threshold, ReleaseTitle: j.releases.titleOf(ctx, session.AcquisitionID),
@@ -1102,6 +1111,11 @@ func (j *Job) commitCluster(
 		// A clear lead is final only after the other types were asked (settleHeld).
 		request.DeferLead = slices.ContainsFunc(j.routableLibraries(), func(library Library) bool { return library.MediaType != group.mediaType })
 		placing, heard := importbatch.Listen(j.judged(ctx, request))
+		placing, run, err := j.journal.Begin(placing)
+		if err != nil {
+			return err
+		}
+		defer run.End(ctx)
 		result, err := group.importer.ImportBatch(placing, request)
 		if err != nil {
 			return fmt.Errorf("importjob: import batch: %w", err)
@@ -1132,8 +1146,14 @@ func (j *Job) commitCluster(
 			groupDecisions[k].Placed = &placed
 		}
 		// A placement that is not recorded is a unit in the library the session cannot revert: not a thing to log and go on.
-		if err := j.sessions.SetUnitDecisions(ctx, sessionID, groupDecisions); err != nil {
+		if err := j.sessions.SetUnitDecisions(run.Recording(ctx), sessionID, groupDecisions); err != nil {
 			return fmt.Errorf("importjob: record decisions: %w", err)
+		}
+		return nil
+	}
+	for _, group := range groups {
+		if err := commit(group); err != nil {
+			return err
 		}
 	}
 	j.publishProgress(ctx, sessionID, importPhaseWalking, batch[len(batch)-1].Directory)

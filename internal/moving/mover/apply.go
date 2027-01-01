@@ -169,10 +169,8 @@ func PlaceOne(ctx context.Context, fsys fsx.FS, sourceAbs, destAbs string, sizeB
 			return "", fmt.Errorf("%w: %q", ErrUnknownMethod, method)
 		}
 	}
-	if _, err := fsys.Lstat(destAbs); err == nil {
-		return "", fmt.Errorf("mover: destination %q already exists", destAbs)
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("mover: check destination %q: %w", destAbs, err)
+	if err := destinationFree(fsys, destAbs); err != nil {
+		return "", err
 	}
 	if err := fsys.MkdirAll(path.Dir(destAbs), 0o755); err != nil {
 		return "", fmt.Errorf("mover: create destination directory for %q: %w", destAbs, err)

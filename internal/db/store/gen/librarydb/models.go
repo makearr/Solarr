@@ -1124,6 +1124,24 @@ type PlacedByPartType struct {
 	MediaType string
 }
 
+type PlacingFile struct {
+	Run          string
+	DestPath     string
+	SourcePath   string
+	RootFolderID int64
+	RelPath      string
+	SizeBytes    int64
+	QuickHash    string
+	PathKnown    int64
+}
+
+type PlacingMade struct {
+	Run    string
+	Kind   string
+	MadeID int64
+	WorkID int64
+}
+
 type PlaybackState struct {
 	ServerID     int64
 	ServerUserID string

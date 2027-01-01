@@ -116,6 +116,26 @@ Each file is asked once (`lyrics_attempt` in `library.db`); one LRCLIB had nothi
 
 A revert recycles every file the session placed, then removes the works and editions it created, and only then forgets each unit's placement: a revert that stops part-way (a busy disk, a shutdown) finishes the other units and can simply be run again. Sessions reverted before this was so can have left works with no files behind; a work with no files and no request is removed from the library screen.
 
+## An import cut short
+
+A stop (crash, kill, restart) while an import is placing files is undone, never half kept. Each file is written down in
+`library.db` (`placing_file`) before it is placed, and so is every work, edition and item created for it (`placing_made`); the
+unit's decision removes those lines in its own transaction. Whatever is still listed at the next start, before the next import or
+after a decision that could not be recorded is taken back, and the unit can then be imported and reverted as if nothing had happened:
+
+| What is found | What happens |
+|---|---|
+| The download is there, the library file too, both alike | The library file is removed; the download stays |
+| The download is gone (a move), the library file is the one written down | It is moved back into the download folder |
+| The library file differs from what was written down, or the download is now only a link to it | Nothing is touched; the file stays in the library and the log names it |
+| The root folder is not reachable, or the download's folder is missing | It waits, and importing that download waits with it; after 24 hours the file stays in the library |
+
+Files are compared by size and by a hash of their beginning and end. A work is released only when nothing else has a file of it or
+wants it. Taking back can itself be stopped and is finished at the next start.
+
+**Not covered**: a power loss or a crash of the whole machine can lose the last lines written, as can a stop in the mode that keeps
+the databases in memory. The file is then left in the library, neither catalogued nor removed. Empty folders made for the import stay.
+
 ## Name style
 
 A music library's **Names** setting (Naming and tags) chooses which names lead: as MusicBrainz has them (default),

@@ -40,7 +40,7 @@ var allowedInternalImports = map[string][]string{
 		"internal/api/apiserver", "internal/api/auth", "internal/api/authz", "internal/api/health",
 		"internal/api/webui", "internal/db/library", "internal/db/recovery", "internal/db/settings", "internal/db/statistics",
 		"internal/db/store", "internal/identify/priority", "internal/identify/score", "internal/importing/unpack", "internal/importing/arrimport",
-		"internal/importing/downloadwatch", "internal/importing/importjob", "internal/jobs",
+		"internal/importing/downloadwatch", "internal/importing/importjob", "internal/importing/journal", "internal/jobs",
 		"internal/jobs/cachebudget", "internal/jobs/capacity", "internal/importing/batch", "internal/media/music", "internal/media/tv", "internal/identify/quality", "internal/acquiring/dispatch", "internal/acquiring/judge", "internal/metadata/skyhook", "internal/metadata/tvmaze", "internal/metadata/tmdb", "internal/metadata/tvdb", "internal/metadata/anilist", "internal/metadata/metacache", "internal/metadata/thexem",
 		"internal/metadata/acoustid", "internal/metadata/musicbrainz", "internal/metadata/theaudiodb",
 		"internal/metadata/wikidata", "internal/moving/drainjob",
@@ -428,7 +428,12 @@ var allowedInternalImports = map[string][]string{
 	// ADR-48's import.inspect job: internal/importing/inspect for WALK/GROUP/SHAPE,
 	// internal/identify/model for the ADR-24 chain's own types; every media type is reached
 	// through internal/importing/batch, as internal/scanning/scan reaches its Consumer.
-	"internal/importing/importjob": {"internal/identify/learned", "internal/platform/parallel", "internal/platform/filekind", "internal/importing/batch",
+	"internal/importing/journal": {"internal/db/library", "internal/moving/mover", "internal/platform/clock", "internal/platform/fsx"},
+	// The crash harness drives a whole import job, so it may import what the job does.
+	"internal/importing/journal/journaltest": {"internal/db/library", "internal/db/settings", "internal/db/store", "internal/db/store/storetest",
+		"internal/importing/batch", "internal/importing/importjob", "internal/importing/inspect", "internal/importing/journal", "internal/jobs",
+		"internal/moving/mover", "internal/platform/clock", "internal/platform/fsx"},
+	"internal/importing/importjob": {"internal/importing/journal", "internal/identify/learned", "internal/platform/parallel", "internal/platform/filekind", "internal/importing/batch",
 		"internal/platform/clock", "internal/platform/fsx", "internal/importing/inspect", "internal/importing/unpack", "internal/platform/archive", "internal/importing/pack",
 		"internal/jobs", "internal/db/library", "internal/identify/model", "internal/platform/events",
 	},

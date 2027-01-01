@@ -48,7 +48,7 @@ internal/
 │               mangadex  mangaupdates  imdbdata  podcast  bazarr  subtitleprovider
 ├── identify/   model  releasename (convention, group, revision, edition: shared by the parsers)  listing (.cue, .m3u, .sfv)  parse  parsetv  parsemovie  parsebook  parsecomic  comicinfo  nfo  readinglist  bookmeta  parseadult  match  score  priority  edition  titlekey  spokenword  subtitlefile  subtitlesync
 ├── scanning/   scan  probe
-├── importing/  inspect  importjob  batch  placer  rules  unpack (archives into a workspace)  downloadwatch  arrimport  arrmap  pack
+├── importing/  inspect  importjob  batch  placer  journal (takes back what a stopped import placed)  rules  unpack (archives into a workspace)  downloadwatch  arrimport  arrmap  pack
 ├── moving/     mover  moverjob  drainjob  renamejob  placement  naming  sidecar  linker  linkjob (identical copies become links)
 ├── acquiring/  indexer (Newznab/Torznab client, indexer base and catalog, flaresolverr)  specclient  download (client interface and bases)
 │               poll  plan  judge  releasefacts (what a release name claims)  dispatch  rss  clienttest (fakes the client tests share)

@@ -52,6 +52,10 @@ func NewRetryJob(sessions library.ImportSessions, committer ManualCommitter, log
 
 // Run tries every waiting session once; a unit that still cannot be placed waits for the next run.
 func (j *RetryJob) Run(ctx context.Context, _ jobs.Job) error {
+	// Files of a stopped import whose disk was not there at the start: it may be by now.
+	if err := j.committer.journal.Recover(ctx); err != nil {
+		j.logger.Warn("interrupted import not taken back yet", slog.Any("error", err))
+	}
 	var afterID int64
 	for {
 		ids, err := j.sessions.SessionsWithUnplacedCommits(ctx, afterID, retryPageSize)
