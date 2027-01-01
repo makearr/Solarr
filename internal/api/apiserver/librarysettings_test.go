@@ -128,6 +128,28 @@ func TestLibrarySettings_FileKeysAreOfferedInTheTypesWords(t *testing.T) {
 	}
 
 	path := "/api/v1/libraries/" + strconv.FormatInt(series.ID, 10) + "/settings"
+	settings.RegisterLibrarySettings(settings.FuzzySearchKey.Def())
+	fuzzy := func() any {
+		var view gen.LibrarySettings
+		if err := json.Unmarshal(fixture.do(authedGet(t, cookies, path)).Body.Bytes(), &view); err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range view.Settings {
+			if entry.Key == "search.fuzzy" {
+				return entry.Value
+			}
+		}
+		return nil
+	}
+	if got := fuzzy(); got != true {
+		t.Fatalf("search.fuzzy = %v, want on by default", got)
+	}
+	if recorder := fixture.do(authedPatch(t, cookies, path, `{"values":{"search.fuzzy":false}}`)); recorder.Code != http.StatusOK {
+		t.Fatalf("PATCH = %d (%s)", recorder.Code, recorder.Body)
+	}
+	if got := fuzzy(); got != false {
+		t.Errorf("search.fuzzy = %v after switching it off", got)
+	}
 	if recorder := fixture.do(authedPatch(t, cookies, path, `{"values":{"files.extra_file_extensions":[" .NFO","nfo",""]}}`)); recorder.Code != http.StatusOK {
 		t.Fatalf("PATCH = %d (%s)", recorder.Code, recorder.Body)
 	}

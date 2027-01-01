@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 import { ReadFailed } from "@/ui/Failed";
 import { inputStyle } from "@/ui/form";
 
+import { FuzzySearchCard } from "./FuzzySearchCard";
 import { SafeModeBanner } from "./SafeModeBanner";
 import { Card, Field, SaveBar } from "./SettingsCard";
 import { Failed } from "@/ui/Failed";
@@ -102,6 +103,7 @@ export function Searching() {
       )}
       {saveGlobal.isError && <Failed error={saveGlobal.error} className="text-sm text-danger">{t("importLists.refused")}</Failed>}
       <LibraryTable libraries={searching.data.libraries} general={priority.data.search_split ?? DEFAULT_SPLIT} generalOldMissing={searching.data.hunt_old_missing} />
+      <FuzzySearchCard libraries={searching.data.libraries} />
     </div>
   );
 }
