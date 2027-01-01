@@ -19,6 +19,12 @@ later is unreliable, and AGPL-3.0 §5 requires that modified files carry promine
 - `internal/identify/match/derivative.go`, book words: the guide, sample and summary kinds of LazyLibrarian's
   `lazylibrarian/samebook.py` (`e606d90`, GPL-3.0) and Narratarr's search filter, as phrases.
 
+### Audio claim spellings — from Lidarr (GPL-3.0)
+
+- `internal/identify/parse/spellings.go`: the shapes of `src/NzbDrone.Core/Parser/QualityParser.cs` and the rows of its
+  fixtures (`418eef9`): WEBFLAC, FLAC24, Ogg quality steps, "@256", WavPack, tracker tags. Changed: rewritten into the
+  form Solarr's vocabulary reads, with invented names in the tests.
+
 ### Release-name rules and words — from the group's upstream projects (2027-01-01)
 
 Ported are patterns, word lists and test shapes; the program around them is Solarr's own, and the tests use invented names.
