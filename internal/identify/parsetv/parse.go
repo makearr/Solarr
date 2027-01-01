@@ -250,6 +250,7 @@ func (info Info) clone() Info {
 }
 
 func parse(title string, now time.Time) (Info, bool) {
+	title = releasename.Plain(title)
 	if !validBeforeParsing(title) {
 		return Info{}, false
 	}

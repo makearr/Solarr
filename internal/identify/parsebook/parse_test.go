@@ -225,3 +225,20 @@ func TestAHigherNumberInASeriesFolderIsNotTheFoldersTitle(t *testing.T) {
 		t.Errorf("a second book was read as %q", info.Title)
 	}
 }
+
+func TestParsePath_ADiscFolderIsNotTheBook(t *testing.T) {
+	cases := []struct{ path, author, title string }{
+		{"Mara Quell/The Lantern Keeper/CD1/01.mp3", "Mara Quell", "The Lantern Keeper"},
+		{"Mara Quell/The Lantern Keeper/Disc 2 - Part Two/01.mp3", "Mara Quell", "The Lantern Keeper"},
+		{"Mara Quell/Ember Roads/Volume 2/01.mp3", "Mara Quell", "Volume 2"},
+		{"Mara Quell/01 - The Lantern Keeper/01.mp3", "Mara Quell", "The Lantern Keeper"},
+		{"Mara Quell/Ember Roads/01. The Lantern Keeper/01.mp3", "Mara Quell", "The Lantern Keeper"},
+		{"Mara Quell/Ember Roads/01 - The Lantern Keeper/CD 1/01.mp3", "Mara Quell", "The Lantern Keeper"},
+	}
+	for _, c := range cases {
+		got, ok := parsebook.ParsePath(c.path, true)
+		if !ok || got.Author != c.author || got.Title != c.title {
+			t.Errorf("ParsePath(%q) = %q by %q, want %q by %q", c.path, got.Title, got.Author, c.title, c.author)
+		}
+	}
+}

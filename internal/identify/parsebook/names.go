@@ -4,11 +4,13 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
 )
 
 // Names says a name is the book when its title appears as whole words with one of its authors (full name, surname or "Surname, First"), Readarr's search-criteria match; with no comparable authors the title alone decides.
 func Names(name, title string, authors []string) bool {
+	name = releasename.Plain(name)
 	words := " " + CleanTitle(dotsToSpaces(name)) + " "
 	if !containsTitle(words, title) || titlekey.OtherPart(name, title) || otherInSeries(name, title) {
 		return false

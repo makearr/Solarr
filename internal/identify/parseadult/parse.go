@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/makearr/Solarr/internal/identify/releasename"
 )
 
 // Info is what a name says. Date is yyyy-mm-dd when the name has a day, Year when it has only a year.
@@ -87,7 +89,7 @@ func ParsePath(relPath string) (Info, bool) {
 
 // ParseName reads a name without its extension, in either layout.
 func ParseName(name string) (Info, bool) {
-	info, ok := parseName(strings.TrimSpace(name))
+	info, ok := parseName(strings.TrimSpace(releasename.Plain(name)))
 	info.Code = Code(name)
 	return info, ok
 }
@@ -170,7 +172,7 @@ func isDate(date string) bool {
 
 // ParseRelease reads a scene group's release name.
 func ParseRelease(name string) (Info, bool) {
-	name = strings.TrimSpace(fileEnding.ReplaceAllString(name, ""))
+	name = strings.TrimSpace(fileEnding.ReplaceAllString(releasename.Plain(name), ""))
 	match := releaseName.FindStringSubmatch(name)
 	if match == nil {
 		match = indexedName.FindStringSubmatch(name)

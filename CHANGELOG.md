@@ -4,6 +4,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Release names written with long dashes (`Artist – Album`) or with character codes (`&amp;`, `&#039;`) are read like any other, by every media type.
+- An audiobook ripped into `CD1`, `Disc 2` folders keeps its folder's title, and a folder numbered `01 - Title` is no longer read as written by "01".
 - A film or episode whose title happens to hold a studio's name is no longer suggested for the adult library.
 - A video whose file and folder names say nothing is identified by the title stored inside it.
 - Subtitle scoring treats web download and web rip (and Blu-ray encodes) alike, knows sister release groups, marks down another cut and distrusts a hash match of another source.

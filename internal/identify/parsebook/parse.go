@@ -57,6 +57,9 @@ var (
 	groupPattern     = regexp.MustCompile(`-([A-Za-z0-9]{2,15})$`)
 	numberingPattern = regexp.MustCompile(`(?i)^(?:(?:book|vol(?:ume)?|part|no)\.?\s*)?[0-9]{1,3}(?:\.[0-9])?\s*(?:[-.:)]\s*|\s+)`)
 	trailingNumber   = regexp.MustCompile(`\s[0-9]{1,3}$`)
+	// listNumber is a part that only counts ("01"), punctuatedNumber a name numbered as a list is ("01. Title").
+	listNumber       = regexp.MustCompile(`^(?:0[0-9]|[0-9]{1,2})$`)
+	punctuatedNumber = regexp.MustCompile(`^[0-9]{1,3}(?:\.[0-9])?\s*[-.)]\s`)
 	separatorPattern = regexp.MustCompile(`\s+-\s+|\s*[–—]\s*`)
 	// exportDate is the " on 02+04+2013" an Open Library export puts after the author.
 	exportDate  = regexp.MustCompile(`\s+on\s+\d{2}\+\d{2}\+\d{4}\b`)
@@ -71,7 +74,7 @@ var (
 // Parse reads a release name; ok is false when it names no title at all.
 func Parse(name string) (Info, bool) {
 	info := Info{}
-	name = strings.TrimSpace(name)
+	name = strings.TrimSpace(releasename.Plain(name))
 	info.Language = edition.FromName(name)
 	if extension := strings.ToLower(strings.TrimPrefix(path.Ext(name), ".")); isFormat(extension) {
 		info.Formats = append(info.Formats, extension)
@@ -143,6 +146,9 @@ func (info *Info) read(name string) {
 func (info *Info) split(clean string) {
 	clean = collapse(clean)
 	parts := partsOf(clean)
+	if len(parts) > 1 && listNumber.MatchString(parts[0]) {
+		parts = parts[1:]
+	}
 	switch {
 	case len(parts) == 0:
 		return
@@ -242,8 +248,14 @@ func ParsePath(relPath string, byFolder bool) (Info, bool) {
 	}
 	// A lone "01.epub" under "Author/Title/" says nothing itself; a higher number there may be a series's other book.
 	byFolder = byFolder || (firstNumber.MatchString(strings.TrimSuffix(base, path.Ext(base))) && path.Dir(folder) != ".")
+	named := strings.TrimSuffix(base, path.Ext(base))
 	if byFolder && folder != "." {
-		info, ok = Parse(path.Base(folder))
+		// A set ripped disc by disc keeps the book's name above the "CD1" folders.
+		for isDiscFolder(path.Base(folder)) && path.Dir(folder) != "." {
+			folder = path.Dir(folder)
+		}
+		named = path.Base(folder)
+		info, ok = Parse(named)
 		folder = path.Dir(folder)
 		if isFormat(extension) {
 			info.Formats = append([]string{extension}, slices.DeleteFunc(info.Formats, func(format string) bool { return format == extension })...)
@@ -274,7 +286,7 @@ func ParsePath(relPath string, byFolder bool) (Info, bool) {
 	if info.Author == "" && folder != "." {
 		author := path.Base(folder)
 		// "Author/Series/Title": a folder above a numbered book names the series, the one above that the author.
-		if parent := path.Base(path.Dir(folder)); parent != "." && parent != "/" && numberingPattern.MatchString(info.Titles[0]+" ") {
+		if parent := path.Base(path.Dir(folder)); parent != "." && parent != "/" && (punctuatedNumber.MatchString(named) || numberingPattern.MatchString(info.Titles[0]+" ")) {
 			author = parent
 		}
 		if parsed, found := Parse(author); found {
@@ -293,6 +305,12 @@ func folderNamesTheTitleNotTheAuthor(folder string, info Info) bool {
 	}
 	parsed, found := Parse(path.Base(outer))
 	return found && CleanTitle(parsed.Title) == CleanTitle(info.Title)
+}
+
+// isDiscFolder says a folder is one disc of a set; a "Volume 2" or "BD 2" folder may be a book of its own.
+func isDiscFolder(name string) bool {
+	medium, _, ok := releasename.DiscFolder(name)
+	return ok && (medium == "cd" || medium == "disc" || medium == "disk")
 }
 
 func isFormat(extension string) bool {
