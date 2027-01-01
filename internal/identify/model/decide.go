@@ -23,6 +23,8 @@ const (
 	ReasonBlockedContent = "BLOCKED_CONTENT"
 	// ReasonDiscStructure holds a Blu-ray or DVD folder for a person; it is never placed automatically.
 	ReasonDiscStructure = "DISC_STRUCTURE"
+	// ReasonArchiveUnreadable skips an archive that could not be opened.
+	ReasonArchiveUnreadable = "ARCHIVE_UNREADABLE"
 	// ReasonIdentifying marks a unit the listing pass found whose files the identifying pass has not read yet.
 	ReasonIdentifying = "IDENTIFYING"
 )

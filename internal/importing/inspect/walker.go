@@ -31,6 +31,8 @@ type WalkOptions struct {
 	Books bool
 	// Only, when set, is the files (relative to the root) the walk may see; everything else is as if absent.
 	Only map[string]bool
+	// Skip is the files (relative to the root) taken up elsewhere, as an opened archive is: they make no unit here.
+	Skip map[string]bool
 }
 
 // WalkResult is what one resumable walk did.
@@ -250,6 +252,12 @@ func (w *walkerRun) emitUnits(ctx context.Context, units []Unit, relative string
 
 // leftoverUnit is a top-level folder, or the inspected folder itself, with no media anywhere below it, as a unit that says why it holds nothing to import.
 func (w *walkerRun) leftoverUnit(ctx context.Context, relative string) (Unit, bool, error) {
+	// A folder whose archive or pages were taken up elsewhere holds nothing to report.
+	for file := range w.opts.Skip {
+		if relative == "" || strings.HasPrefix(file, relative+"/") {
+			return Unit{}, false, nil
+		}
+	}
 	_, other, err := w.readWholeTree(ctx, relative)
 	if err != nil {
 		return Unit{}, false, err
@@ -309,7 +317,7 @@ func readDirectory(
 			continue
 		}
 		childRelative := path.Join(relative, entry.Name)
-		if opts.Only != nil && !opts.Only[childRelative] {
+		if opts.Only != nil && !opts.Only[childRelative] || opts.Skip[childRelative] {
 			continue
 		}
 		// Never a symlink: what it points at is not the download's to import (ADR-11).

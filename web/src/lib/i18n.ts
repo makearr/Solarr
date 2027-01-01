@@ -1621,6 +1621,7 @@ const catalogue = {
   "retag.title": "Retag to a release",
   "importSessions.trackFilled": "the track got a file in the meantime, so nothing was placed",
   "importSessions.notPlaced": "it was not placed; the file is where it was. Tasks says why",
+  "importSessions.archiveUnreadable": "this archive could not be opened: {detail}",
   "useFile.action": "Use a file I have",
   "useFile.title": "A file for {title}",
   "useFile.explain": "A copy of the file is placed in this album. The file you choose is left where it is, and its tags are not rewritten.",

@@ -66,7 +66,11 @@ Lidarr, Sonarr, Radarr, Readarr or Whisparr uses is left alone, and while one of
 
 A zip, rar or 7z (multipart sets as one, archives inside archives too) is opened into a workspace under the
 cache folder, and its contents are inspected and committed exactly like a folder. A download that is only an
-archive imports the same way.
+archive imports the same way. A folder's other files are imported beside what its archives hold; the archive
+itself is no item, and a file that lies both loose and inside an archive is imported once.
+
+An archive that cannot be opened (damaged, a volume missing, over the size limit) gets a skipped line of its own
+saying why, and does not stop the rest.
 
 A folder you pointed at keeps its archives until everything in them is in the library, then they move into a
 `.solarr-recycle` folder inside it (deleted after a week by the next import of that folder). A read-only source

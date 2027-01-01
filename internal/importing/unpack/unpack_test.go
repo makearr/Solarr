@@ -65,12 +65,12 @@ func TestExpand_OpensNestedArchivesIntoTheWorkspaceAndLeavesTheSource(t *testing
 	put(t, fsys, "/dl/Artist/Album.zip", outer)
 	put(t, fsys, "/dl/Artist/cover.jpg", []byte("art"))
 
-	opened, err := unpack.Expand(t.Context(), fsys, "/dl", "/cache/ws", limits())
+	result, err := unpack.Expand(t.Context(), fsys, "/dl", "/cache/ws", limits())
 	if err != nil {
 		t.Fatalf("Expand: %v", err)
 	}
-	if opened != 2 {
-		t.Errorf("opened %d archives, want the album and the one inside it", opened)
+	if result.Opened != 2 {
+		t.Errorf("opened %d archives, want the album and the one inside it", result.Opened)
 	}
 	for _, want := range []string{"/cache/ws/Artist/Album/01.mp3", "/cache/ws/Artist/Album/02.mp3", "/cache/ws/Artist/Album/bonus/extra/03.mp3"} {
 		if _, err := fsys.Stat(want); err != nil {
@@ -131,17 +131,57 @@ func TestSweepOlderThan_RemovesOnlyTheOldWorkspaces(t *testing.T) {
 	}
 }
 
-// Every volume of every archive set is listed whole, and nothing that is not part of one (API-2 step 3).
-func TestArchiveFiles_ListsEveryVolumeOfEverySet(t *testing.T) {
+// Every volume of every archive set is named: all to leave out of the walk, those opened to retire.
+func TestExpand_NamesEveryVolumeOfEverySet(t *testing.T) {
 	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
-	for _, name := range []string{"Album.part01.rar", "Album.part02.rar", "Other.zip", "notes.txt"} {
-		put(t, fsys, "/dl/sub/"+name, []byte("x"))
+	put(t, fsys, "/dl/sub/Album.part01.rar", []byte("x"))
+	put(t, fsys, "/dl/sub/Album.part02.rar", []byte("x"))
+	put(t, fsys, "/dl/sub/Other.zip", zipOf(t, map[string][]byte{"01.mp3": []byte("one")}))
+	put(t, fsys, "/dl/sub/notes.txt", []byte("x"))
+
+	result, err := unpack.Expand(t.Context(), fsys, "/dl", "/cache/ws", limits())
+	if err != nil {
+		t.Fatal(err)
 	}
-	files, err := unpack.ArchiveFiles(t.Context(), fsys, "/dl")
-	slices.Sort(files)
-	want := []string{"/dl/sub/Album.part01.rar", "/dl/sub/Album.part02.rar", "/dl/sub/Other.zip"}
-	if err != nil || !slices.Equal(files, want) {
-		t.Errorf("ArchiveFiles = %v, %v; want %v", files, err, want)
+	slices.Sort(result.Volumes)
+	if want := []string{"sub/Album.part01.rar", "sub/Album.part02.rar", "sub/Other.zip"}; !slices.Equal(result.Volumes, want) {
+		t.Errorf("Volumes = %v, want %v", result.Volumes, want)
+	}
+	if want := []string{"/dl/sub/Other.zip"}; !slices.Equal(result.Complete, want) {
+		t.Errorf("Complete = %v, want %v", result.Complete, want)
+	}
+	if len(result.Failed) != 1 || result.Failed[0].Archive != "sub/Album.part01.rar" || result.Failed[0].Bytes != 2 {
+		t.Errorf("Failed = %+v, want the set with both volumes' size", result.Failed)
+	}
+}
+
+// A broken archive leaves nothing behind and stops no other, one inside another included.
+func TestExpand_OpensTheRestBesideABrokenArchive(t *testing.T) {
+	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
+	put(t, fsys, "/dl/Broken.zip", []byte("not a zip"))
+	put(t, fsys, "/dl/Fine.zip", zipOf(t, map[string][]byte{"01.mp3": []byte("one"), "inner.zip": []byte("neither")}))
+
+	result, err := unpack.Expand(t.Context(), fsys, "/dl", "/cache/ws", limits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var failed []string
+	for _, failure := range result.Failed {
+		failed = append(failed, failure.Archive)
+	}
+	if want := []string{"Broken.zip", "Fine.zip/inner.zip"}; !slices.Equal(failed, want) {
+		t.Errorf("Failed = %v, want %v", failed, want)
+	}
+	if result.Opened != 1 || len(result.Complete) != 0 {
+		t.Errorf("opened %d, complete %v; want one opened and none to retire", result.Opened, result.Complete)
+	}
+	if _, err := fsys.Stat("/cache/ws/Fine/01.mp3"); err != nil {
+		t.Errorf("the good archive's file is missing: %v", err)
+	}
+	for _, gone := range []string{"/cache/ws/Broken", "/cache/ws/Fine/inner"} {
+		if _, err := fsys.Stat(gone); err == nil {
+			t.Errorf("%s is left behind", gone)
+		}
 	}
 }
 
@@ -150,9 +190,9 @@ func TestExpand_OpensALooseArchiveAlone(t *testing.T) {
 	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
 	put(t, fsys, "/dl/Album.zip", zipOf(t, map[string][]byte{"01.mp3": []byte("one")}))
 	put(t, fsys, "/dl/Other.zip", zipOf(t, map[string][]byte{"02.mp3": []byte("two")}))
-	opened, err := unpack.Expand(t.Context(), fsys, "/dl/Album.zip", "/cache/ws", archive.DefaultLimits())
-	if err != nil || opened != 1 {
-		t.Fatalf("opened = %d, %v", opened, err)
+	result, err := unpack.Expand(t.Context(), fsys, "/dl/Album.zip", "/cache/ws", limits())
+	if err != nil || result.Opened != 1 {
+		t.Fatalf("result = %+v, %v", result, err)
 	}
 	if _, err := fsys.Stat("/cache/ws/Album/01.mp3"); err != nil {
 		t.Error(err)

@@ -619,6 +619,8 @@ function reasonText(reason: string): string {
   if (reason === "DISMISSED") return t("importSessions.dismissedUnpaired");
   if (reason === "TRACK_FILLED") return t("importSessions.trackFilled");
   if (reason === "NOT_PLACED") return t("importSessions.notPlaced");
+  const unreadable = /^ARCHIVE_UNREADABLE: (.*)$/s.exec(reason);
+  if (unreadable) return t("importSessions.archiveUnreadable", { detail: unreadable[1]! });
   return reason;
 }
 

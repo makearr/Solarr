@@ -31,6 +31,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/archive"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/events"
+	"github.com/makearr/Solarr/internal/platform/filekind"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
@@ -93,6 +94,10 @@ type Payload struct {
 	Monitor string `json:"monitor,omitempty"`
 	// Use places the one file of the source on a named track once it has been inspected.
 	Use *UseFile `json:"use,omitempty"`
+
+	// skip and unopened are set by Run for the source's own walk beside its archives; never queued.
+	skip     map[string]bool
+	unopened []unpack.Failure
 }
 
 // Policy is what this job needs from settings.db, asked fresh per run; no internal/db/settings import (architecture section 2), cmd/solarr/adapters bridges it.
@@ -233,24 +238,28 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 	if len(payload.Only) > 0 {
 		return j.runSession(ctx, job, payload)
 	}
-	if workspace, opened, pages := j.unpack(ctx, payload); opened > 0 {
+	opened := j.unpack(ctx, payload)
+	if opened.contents {
 		inner := payload
-		inner.SourcePath = workspace
+		inner.SourcePath = opened.workspace
 		if err := j.runSession(ctx, job, inner); err != nil {
 			return err
 		}
 		// Units held for review still read their files from the workspace; the weekly sweep clears it later.
-		if !j.holdsQueuedUnits(ctx, workspace) {
-			if _, err := fsx.RemoveTree(j.fsys, workspace); err != nil {
-				j.logger.Warn("import workspace not removed", slog.String("workspace", workspace), slog.Any("error", err))
-			} else if payload.Origin == library.ImportOriginManual && !payload.Preview && j.placedAll(ctx, workspace) {
-				j.retireArchives(ctx, payload.SourcePath, payload.CategoryID)
-				j.recycleSourceFiles(ctx, payload.SourcePath, payload.CategoryID, pages, "page images")
+		if !j.holdsQueuedUnits(ctx, opened.workspace) {
+			if _, err := fsx.RemoveTree(j.fsys, opened.workspace); err != nil {
+				j.logger.Warn("import workspace not removed", slog.String("workspace", opened.workspace), slog.Any("error", err))
+			} else if payload.Origin == library.ImportOriginManual && !payload.Preview && j.placedAll(ctx, opened.workspace) {
+				j.recycleSourceFiles(ctx, payload.SourcePath, payload.CategoryID, opened.archives, "archives")
+				j.recycleSourceFiles(ctx, payload.SourcePath, payload.CategoryID, opened.pages, "page images")
 			}
 		}
-		if !j.hasMedia(ctx, payload.SourcePath) {
+	}
+	if opened.handled {
+		if len(opened.failed) == 0 && !j.hasLooseMedia(ctx, payload, opened.skip) {
 			return nil
 		}
+		payload.skip, payload.unopened = opened.skip, opened.failed
 	}
 	return j.runSession(ctx, job, payload)
 }
@@ -293,21 +302,8 @@ func (j *Job) placedAll(ctx context.Context, sourcePath string) bool {
 	return true
 }
 
-// retireArchives sends the archives of a folder the user pointed at to the recycle bin once their contents are in the
-// library; a source that cannot be written to (a read-only download mount) simply keeps them.
-func (j *Job) retireArchives(ctx context.Context, sourcePath string, categoryID *int64) {
-	if j.recycleArchive == nil {
-		return
-	}
-	files, err := unpack.ArchiveFiles(ctx, j.fsys, sourcePath)
-	if err != nil {
-		j.logger.Info("source archives kept in place", slog.String("source_path", sourcePath), slog.Any("error", err))
-		return
-	}
-	j.recycleSourceFiles(ctx, sourcePath, categoryID, files, "archives")
-}
-
-// recycleSourceFiles sends files of an imported source to the recycle bin; one that cannot move stays.
+// recycleSourceFiles sends files of an imported source to the recycle bin; one that cannot move, as on a read-only
+// download mount, stays.
 func (j *Job) recycleSourceFiles(ctx context.Context, sourcePath string, categoryID *int64, files []string, what string) {
 	if j.recycleArchive == nil || len(files) == 0 {
 		return
@@ -333,38 +329,87 @@ func (j *Job) sweepWorkspaces() {
 	}
 }
 
+// opening is what unpack made of a source's archives and folders of pages.
+type opening struct {
+	workspace string
+	// handled says archives or folders of pages were taken up, and the source's own walk leaves them out (skip).
+	handled bool
+	// contents says the workspace holds something to import.
+	contents bool
+	// archives and pages are the source files to retire once all of the workspace is placed.
+	archives, pages []string
+	skip            map[string]bool
+	failed          []unpack.Failure
+}
+
 // unpack opens the source's archives into a workspace of its own and has the library's type pack its folders of loose
 // pages there; nothing written, or a failure, leaves the source to be imported as it is. A workspace is never itself
-// unpacked again. pages are the source files a packed file was made from.
-func (j *Job) unpack(ctx context.Context, payload Payload) (workspace string, opened int, pages []string) {
+// unpacked again.
+func (j *Job) unpack(ctx context.Context, payload Payload) opening {
 	sourcePath := payload.SourcePath
 	if j.workspace == "" || fsx.Within(j.workspace, sourcePath) {
-		return "", 0, nil
+		return opening{}
 	}
 	j.sweepWorkspaces()
 	sum := sha256.Sum256([]byte(sourcePath))
 	// Named after the source so a workspace session reads as what it came from, and the hash keeps two sources apart.
-	workspace = path.Join(j.workspace, fsx.SanitiseComponent(path.Base(sourcePath))+"-"+hex.EncodeToString(sum[:])[:8])
+	workspace := path.Join(j.workspace, fsx.SanitiseComponent(path.Base(sourcePath))+"-"+hex.EncodeToString(sum[:])[:8])
 	if j.holdsQueuedUnits(ctx, workspace) {
 		// Held units still read their files from here: opening the archives again would wipe them.
 		j.logger.Info("source waits for its held units; archives not opened again", slog.String("source_path", sourcePath))
-		return workspace, 0, nil
+		return opening{}
 	}
 	if _, err := fsx.RemoveTree(j.fsys, workspace); err != nil {
 		j.logger.Warn("import workspace not cleared", slog.String("workspace", workspace), slog.Any("error", err))
-		return "", 0, nil
+		return opening{}
 	}
-	opened, err := unpack.Expand(ctx, j.fsys, sourcePath, workspace, j.limits())
+	expanded, err := unpack.Expand(ctx, j.fsys, sourcePath, workspace, j.limits())
 	if err != nil {
 		j.logger.Warn("archives could not be opened", slog.String("source_path", sourcePath), slog.Any("error", err))
 		_, _ = fsx.RemoveTree(j.fsys, workspace)
-		return "", 0, nil
+		return opening{}
 	}
-	if opened > 0 {
-		j.logger.Info("archives opened for import", slog.String("source_path", sourcePath), slog.Int("archives", opened))
+	for _, failure := range expanded.Failed {
+		j.logger.Warn("archive could not be opened", slog.String("source_path", sourcePath),
+			slog.String("archive", failure.Archive), slog.Any("error", failure.Err))
 	}
-	packed, pages := j.packFolders(ctx, payload, workspace, opened > 0)
-	return workspace, opened + packed, pages
+	if expanded.Opened > 0 {
+		j.logger.Info("archives opened for import", slog.String("source_path", sourcePath), slog.Int("archives", expanded.Opened))
+		j.dropDuplicates(ctx, payload, expanded)
+	}
+	packed, pages := j.packFolders(ctx, payload, workspace, expanded.Opened > 0)
+	result := opening{
+		workspace: workspace, handled: len(expanded.Volumes) > 0 || packed > 0,
+		archives: expanded.Complete, pages: pages, failed: expanded.Failed, skip: map[string]bool{},
+	}
+	entries, err := j.fsys.ReadDir(workspace)
+	result.contents = err == nil && len(entries) > 0
+	for _, volume := range expanded.Volumes {
+		result.skip[volume] = true
+	}
+	root, _ := unitsRoot(j.fsys, sourcePath)
+	for _, page := range pages {
+		result.skip[strings.TrimPrefix(page, root+"/")] = true
+	}
+	return result
+}
+
+// dropDuplicates leaves out of the workspace what the source also holds loose; a failure only imports such a file twice.
+func (j *Job) dropDuplicates(ctx context.Context, payload Payload, expanded unpack.Result) {
+	if _, own := unitsRoot(j.fsys, payload.SourcePath); own != nil {
+		return
+	}
+	books := j.walkOptions(payload.SourcePath, payload).Books
+	dropped, err := unpack.DropDuplicates(ctx, j.fsys, payload.SourcePath, expanded.Volumes, expanded.Folders,
+		func(relPath string) bool { return countsAsMedia(relPath, books) })
+	if err != nil {
+		j.logger.Warn("archive contents not compared with the loose files",
+			slog.String("source_path", payload.SourcePath), slog.Any("error", err))
+	}
+	if dropped > 0 {
+		j.logger.Info("files already loose left in their archives",
+			slog.String("source_path", payload.SourcePath), slog.Int("files", dropped))
+	}
 }
 
 // packFolders has the library's type pack folders of loose pages, from the source and from the archives just opened,
@@ -411,21 +456,25 @@ func (j *Job) limits() archive.Limits {
 	return limits
 }
 
-// hasMedia reports whether the source holds media files of its own, beside its archives.
-func (j *Job) hasMedia(ctx context.Context, sourcePath string) bool {
-	if info, err := j.fsys.Stat(sourcePath); err == nil && !info.IsDir {
-		return isMedia(sourcePath)
+// hasLooseMedia reports whether the source holds media of its own, beside what was taken up into the workspace.
+func (j *Job) hasLooseMedia(ctx context.Context, payload Payload, skip map[string]bool) bool {
+	root, own := unitsRoot(j.fsys, payload.SourcePath)
+	if own != nil {
+		return slices.ContainsFunc(own, func(name string) bool { return !skip[name] && isMedia(name) })
 	}
-	files, err := inspect.ListFiles(ctx, j.fsys, sourcePath, 0)
+	files, err := inspect.ListFiles(ctx, j.fsys, root, 0)
 	if err != nil {
 		return true
 	}
-	for _, file := range files {
-		if file.Class == inspect.ClassMedia {
-			return true
-		}
-	}
-	return false
+	books := j.walkOptions(root, payload).Books
+	return slices.ContainsFunc(files, func(file inspect.File) bool {
+		return !skip[file.RelPath] && countsAsMedia(file.RelPath, books)
+	})
+}
+
+// countsAsMedia says a walk would take the file as media by its name; ebooks and comics only for a book library.
+func countsAsMedia(relPath string, books bool) bool {
+	return inspect.ClassOfName(relPath) == inspect.ClassMedia && (books || filekind.Of(relPath) != filekind.Book)
 }
 
 // runSession imports one source folder as one session.
@@ -481,6 +530,9 @@ func (j *Job) runSession(ctx context.Context, job jobs.Job, payload Payload) err
 		slog.Int("units_emitted", result.UnitsEmitted), slog.Bool("completed", result.Completed))
 
 	j.detectPacks(ctx, sessionID, payload.SourcePath, payload.Origin)
+	if err := j.recordUnopened(ctx, sessionID, payload.unopened); err != nil {
+		return err
+	}
 
 	if err := j.sessions.Finish(ctx, sessionID, library.ImportDone, j.clock.Now().Unix(), ""); err != nil {
 		return err
@@ -491,6 +543,35 @@ func (j *Job) runSession(ctx context.Context, job jobs.Job, payload Payload) err
 		return j.use(ctx, job, sessionID, *payload.Use)
 	}
 	return nil
+}
+
+// recordUnopened gives each archive that could not be opened a skipped unit saying why.
+func (j *Job) recordUnopened(ctx context.Context, sessionID int64, failed []unpack.Failure) error {
+	if len(failed) == 0 {
+		return nil
+	}
+	evidence, err := json.Marshal(inspect.Evidence{})
+	if err != nil {
+		return err
+	}
+	units := make([]library.NewUnit, len(failed))
+	for i, failure := range failed {
+		units[i] = library.NewUnit{
+			RelPath: failure.Archive, Shape: string(inspect.ShapeOf(inspect.Unit{})), FileCount: 1, Bytes: failure.Bytes,
+			EvidenceJSON: string(evidence), Reason: model.ReasonIdentifying,
+		}
+	}
+	ids, err := j.sessions.AddUnits(ctx, sessionID, units)
+	if err != nil {
+		return fmt.Errorf("importjob: add units for unreadable archives: %w", err)
+	}
+	decisions := make([]library.UnitDecision, len(failed))
+	for i, failure := range failed {
+		decisions[i] = library.UnitDecision{
+			UnitID: ids[i], Decision: library.UnitSkip, Reason: model.ReasonArchiveUnreadable + ": " + failure.Err.Error(),
+		}
+	}
+	return j.sessions.SetUnitDecisions(ctx, sessionID, decisions)
 }
 
 // use places the chosen file; a refusal leaves it held in its session, with the job failed to say why.
@@ -664,15 +745,19 @@ func (j *Job) resumePoint(ctx context.Context, sessionID int64) (cursor string, 
 	}
 	var undecided []int64
 	partial := map[string]bool{}
+	// An unreadable archive's line is written after the walk, and again by the attempt that gets there.
+	unfinished := func(unit library.Unit) bool {
+		return unit.Reason == model.ReasonIdentifying || strings.HasPrefix(unit.Reason, model.ReasonArchiveUnreadable)
+	}
 	for _, unit := range units {
-		if unit.Reason == model.ReasonIdentifying {
+		if unfinished(unit) {
 			undecided = append(undecided, unit.ID)
 			partial[unit.RelPath] = true
 		}
 	}
 	done = map[string][]library.Unit{}
 	for _, unit := range units {
-		if unit.Reason == model.ReasonIdentifying {
+		if unfinished(unit) {
 			continue
 		}
 		done[unit.RelPath] = append(done[unit.RelPath], unit)
@@ -1249,7 +1334,7 @@ func (j *Job) walkOptions(root string, payload Payload) inspect.WalkOptions {
 			options.Tags = named.InspectNames(root)
 		}
 	}
-	options.Only = onlyThese(payload.Only)
+	options.Only, options.Skip = onlyThese(payload.Only), payload.skip
 	return options
 }
 

@@ -215,6 +215,15 @@ func TestWalker_OnlySeesTheFilesItIsGiven(t *testing.T) {
 	}
 }
 
+// A file taken up elsewhere, as an opened archive is, is no companion of the units beside it.
+func TestWalker_LeavesSkippedFilesOutOfAUnit(t *testing.T) {
+	tr := newTree(t, "Katupoken/01 Sesoge.flac", "Katupoken/KI Pecezinu.zip")
+	units, _ := walkAll(t, tr, inspect.WalkOptions{Skip: map[string]bool{"Katupoken/KI Pecezinu.zip": true}})
+	if len(units) != 1 || len(units[0].Media) != 1 || len(units[0].Other) != 0 {
+		t.Errorf("units = %+v, want the one track with nothing beside it", units)
+	}
+}
+
 // A download is untrusted: a symlink in it is never imported, so it cannot bring the file it points at into a library.
 func TestWalker_AndListFilesNeverImportASymlink(t *testing.T) {
 	tr := newTree(t, "Katupoken/KI Pecezinu/01 Sesoge.flac")

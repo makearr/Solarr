@@ -101,29 +101,104 @@ func primaries(files []inspect.File) []string {
 	return slices.Compact(found)
 }
 
+// Result is what Expand made of a source's archives; paths are relative to the source unless said otherwise.
+type Result struct {
+	// Opened counts the archives extracted, nested ones included.
+	Opened int
+	// Volumes are the files of every archive found, opened or not.
+	Volumes []string
+	// Complete are the volumes of the archives opened with everything inside them, by absolute path.
+	Complete []string
+	// Folders are the workspace folders the opened archives were extracted into, by absolute path.
+	Folders []string
+	Failed  []Failure
+}
+
+// Failure is an archive that could not be opened; one found inside another is named "outer.zip/inner.zip".
+type Failure struct {
+	Archive string
+	Bytes   int64
+	Err     error
+}
+
 // Expand opens every archive under source into its own folder of workspace, named like the archive without its
-// extension, and then every archive found inside those, up to limits.MaxDepth levels. It answers how many archives
-// were opened; an archive that cannot be read fails the whole expansion, so nothing half-opened is imported.
-func Expand(ctx context.Context, fsys fsx.FS, source, workspace string, limits archive.Limits) (int, error) {
+// extension, and then every archive found inside those, up to limits.MaxDepth levels. An archive that cannot be read
+// is reported and leaves nothing behind; the others are opened all the same.
+func Expand(ctx context.Context, fsys fsx.FS, source, workspace string, limits archive.Limits) (Result, error) {
+	var result Result
 	source, archives, err := archivesOf(ctx, fsys, source)
-	if err != nil || len(archives) == 0 {
-		return 0, err
+	if err != nil {
+		return result, err
 	}
-	opened := 0
 	for _, relative := range archives {
-		destination := path.Join(workspace, folderName(relative))
-		count, err := open(ctx, fsys, path.Join(source, relative), destination, limits, 1)
-		opened += count
+		volumes, err := volumes(fsys, source, relative)
 		if err != nil {
-			return opened, fmt.Errorf("unpack: %s: %w", relative, err)
+			return result, err
+		}
+		result.Volumes = append(result.Volumes, volumes...)
+		destination := path.Join(workspace, folderName(relative))
+		// "a.zip" and "a.rar" get a folder each, so a failure removes only its own.
+		if _, err := fsys.Stat(destination); err == nil {
+			destination += " (" + strings.TrimPrefix(path.Ext(relative), ".") + ")"
+		}
+		var nested []Failure
+		count, err := open(ctx, fsys, path.Join(source, relative), destination, limits, 1, &nested)
+		result.Opened += count
+		if ctx.Err() != nil {
+			return result, ctx.Err()
+		}
+		if err != nil {
+			if _, removeErr := fsx.RemoveTree(fsys, destination); removeErr != nil && !isMissing(removeErr) {
+				return result, removeErr
+			}
+			result.Failed = append(result.Failed, Failure{Archive: relative, Bytes: sizeOf(fsys, source, volumes), Err: err})
+			continue
+		}
+		result.Folders = append(result.Folders, destination)
+		for _, failure := range nested {
+			failure.Archive = path.Join(relative, strings.TrimPrefix(failure.Archive, destination+"/"))
+			result.Failed = append(result.Failed, failure)
+		}
+		if len(nested) == 0 {
+			for _, volume := range volumes {
+				result.Complete = append(result.Complete, path.Join(source, volume))
+			}
 		}
 	}
-	return opened, nil
+	return result, nil
+}
+
+// volumes are the files of the set whose primary volume is relative, as paths beside it.
+func volumes(fsys fsx.FS, source, relative string) ([]string, error) {
+	entries, err := fsys.ReadDir(path.Dir(path.Join(source, relative)))
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, len(entries))
+	for index, entry := range entries {
+		names[index] = entry.Name
+	}
+	found := volumesOf(names, path.Base(relative))
+	for index, name := range found {
+		found[index] = path.Join(path.Dir(relative), name)
+	}
+	return found, nil
+}
+
+func sizeOf(fsys fsx.FS, source string, files []string) (bytes int64) {
+	for _, file := range files {
+		if info, err := fsys.Stat(path.Join(source, file)); err == nil {
+			bytes += info.Size
+		}
+	}
+	return bytes
 }
 
 // open extracts one archive into destination and recurses into the archives it held, in place: the workspace is
-// ours, so a nested archive is replaced by the folder it opens to.
-func open(ctx context.Context, fsys fsx.FS, source, destination string, limits archive.Limits, depth int) (int, error) {
+// ours, so a nested archive is replaced by the folder it opens to. One that cannot be read stays as it is, in failed.
+func open(
+	ctx context.Context, fsys fsx.FS, source, destination string, limits archive.Limits, depth int, failed *[]Failure,
+) (int, error) {
 	if err := fsys.MkdirAll(destination, 0o755); err != nil {
 		return 0, err
 	}
@@ -140,10 +215,21 @@ func open(ctx context.Context, fsys fsx.FS, source, destination string, limits a
 	}
 	for _, relative := range nested {
 		inner := path.Join(destination, relative)
-		count, err := open(ctx, fsys, inner, strings.TrimSuffix(inner, path.Ext(inner)), limits, depth+1)
+		folder := strings.TrimSuffix(inner, path.Ext(inner))
+		_, existed := fsys.Stat(folder)
+		count, err := open(ctx, fsys, inner, folder, limits, depth+1, failed)
 		opened += count
+		if ctx.Err() != nil {
+			return opened, ctx.Err()
+		}
 		if err != nil {
-			return opened, fmt.Errorf("%s: %w", relative, err)
+			if existed != nil {
+				if _, removeErr := fsx.RemoveTree(fsys, folder); removeErr != nil && !isMissing(removeErr) {
+					return opened, removeErr
+				}
+			}
+			*failed = append(*failed, Failure{Archive: inner, Bytes: sizeOf(fsys, destination, []string{relative}), Err: err})
+			continue
 		}
 		if err := removeVolumes(fsys, inner); err != nil {
 			return opened, err
@@ -251,28 +337,4 @@ func SweepOlderThan(fsys fsx.FS, dir string, cutoff time.Time) (int, error) {
 		removed++
 	}
 	return removed, nil
-}
-
-// ArchiveFiles lists every file of every archive set under source (all volumes of each), by absolute path.
-func ArchiveFiles(ctx context.Context, fsys fsx.FS, source string) ([]string, error) {
-	source, archives, err := archivesOf(ctx, fsys, source)
-	if err != nil {
-		return nil, err
-	}
-	var files []string
-	for _, relative := range archives {
-		directory := path.Dir(path.Join(source, relative))
-		entries, err := fsys.ReadDir(directory)
-		if err != nil {
-			return files, err
-		}
-		names := make([]string, len(entries))
-		for index, entry := range entries {
-			names[index] = entry.Name
-		}
-		for _, name := range volumesOf(names, path.Base(relative)) {
-			files = append(files, path.Join(directory, name))
-		}
-	}
-	return files, nil
 }
