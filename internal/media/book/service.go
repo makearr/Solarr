@@ -221,9 +221,13 @@ func (s Service) FetchFor(ctx context.Context, categoryID int64, ids IDs, hint H
 		}
 	}
 	var book Book
+	var held []Book
 	found := false
 	for _, name := range order {
 		answer, ok := answers[name]
+		if ok {
+			held = append(held, answer)
+		}
 		switch {
 		case !ok:
 		case !found:
@@ -236,6 +240,7 @@ func (s Service) FetchFor(ctx context.Context, categoryID int64, ids IDs, hint H
 	if !found || book.Title == "" {
 		return Book{}, ErrNoSource
 	}
+	book = fuller(book, held)
 	book.IDs = Merge(Book{IDs: book.IDs}, Book{IDs: ids}).IDs
 	if len(book.Genres) == 0 {
 		book.Genres = book.spareGenres

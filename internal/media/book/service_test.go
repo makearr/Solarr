@@ -99,7 +99,7 @@ func (fakeWikidata) BookIDsByISBN(context.Context, string) (wikidata.WorkIDs, bo
 }
 
 func (fakeWikidata) FactsOf(_ context.Context, _ wikidata.FactKind, ids []string) (map[string]wikidata.WorkFacts, error) {
-	return map[string]wikidata.WorkFacts{ids[0]: {QID: "Q500", OriginalTitle: "Der Laternenhüter", Summary: "Wikipedia's lead.", Date: "1986-11-02",
+	return map[string]wikidata.WorkFacts{ids[0]: {QID: "Q500", OriginalTitle: "Der Laternenhüter", Summary: "Wikipedia's lead about the lantern keeper.", Date: "1986-11-02",
 		Makers: []string{"Mara Quell"}, Series: &wikidata.SeriesPlace{QID: "Q600", Name: "The Lantern Cycle", Position: "1"}}}, nil
 }
 
@@ -120,7 +120,7 @@ func TestFetchFor_WikidataLeadsWhatItHoldsAndNeverTheTitle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if book.Title != "The Lantern Keeper" || book.Overview != "Wikipedia's lead." || book.Year != 1986 || book.Pages != 312 {
+	if book.Title != "The Lantern Keeper" || book.Overview != "Wikipedia's lead about the lantern keeper." || book.Year != 1986 || book.Pages != 312 {
 		t.Errorf("book = %+v", book)
 	}
 	if !reflect.DeepEqual(book.IDs, IDs{OpenLibrary: "OL1001W", GoogleBooks: "abcDEF123", ISBN: "9780000000002", Goodreads: "77", Wikidata: "Q500"}) {
@@ -147,8 +147,8 @@ func TestFetchFor_TheLibrarysOwnOrderDecides(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if book.Overview != "Google's words." || book.Pages != 320 || book.Series != nil {
-		t.Errorf("Google first, Wikidata not asked: %+v", book)
+	if book.Overview != "Open Library's own words." || book.Pages != 320 || book.Series != nil {
+		t.Errorf("Google first, the fuller description still taken, Wikidata not asked: %+v", book)
 	}
 }
 
@@ -550,11 +550,11 @@ func TestFetchFor_AnAddSkipsWikidataAndTheEnrichingFetchAsksIt(t *testing.T) {
 	bridge := &countingWikidata{}
 	service := Service{Format: Ebook, OpenLibrary: &fakeOpenLibrary{}, GoogleBooks: fakeGoogle{}, Wikidata: bridge}
 	added, err := service.FetchFor(media.WithFastAdd(t.Context()), 0, IDs{OpenLibrary: "OL1001W"}, Hint{})
-	if err != nil || bridge.asked != 0 || added.IDs.Wikidata != "" || added.Overview == "Wikipedia's lead." {
+	if err != nil || bridge.asked != 0 || added.IDs.Wikidata != "" || added.Overview == "Wikipedia's lead about the lantern keeper." {
 		t.Errorf("add: asked %d, ids %+v, overview %q, %v", bridge.asked, added.IDs, added.Overview, err)
 	}
 	enriched, err := service.FetchFor(t.Context(), 0, IDs{OpenLibrary: "OL1001W"}, Hint{})
-	if err != nil || bridge.asked != 1 || enriched.IDs.Wikidata != "Q500" || enriched.Overview != "Wikipedia's lead." {
+	if err != nil || bridge.asked != 1 || enriched.IDs.Wikidata != "Q500" || enriched.Overview != "Wikipedia's lead about the lantern keeper." {
 		t.Errorf("enrich: asked %d, ids %+v, overview %q, %v", bridge.asked, enriched.IDs, enriched.Overview, err)
 	}
 }

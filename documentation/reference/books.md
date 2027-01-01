@@ -41,7 +41,9 @@ other spellings of a book's authors (`People.MergeSpellings`, `parsebook.WriterK
    in a second round.
 
 Wikidata leads its overview (the English Wikipedia lead), first publication, language, authors and series; never the
-title. Open Library's subjects become genres after its bookkeeping tags ("Accessible book") are dropped, mapped onto
+title. The year is the earliest credible one of all answers (none of 101 or less) and the description the longest one in
+the book's language that is not a reprinter's text; a metadata file of the library's own answers before both. Open
+Library's subjects become genres after its bookkeeping tags ("Accessible book") are dropped, mapped onto
 the `books` genre tree (`genretree.go`), which both types share. A series is the work's franchise (`book:series`, by
 the series' name, so Audible's several ASINs for one series are one collection; the refresh sweep merges same-named ones)
 and the book's place in it is the `series_position` field.
