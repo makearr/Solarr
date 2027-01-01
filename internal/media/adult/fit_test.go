@@ -265,3 +265,38 @@ func TestImporter_ScreenClaimsAUnitFromASourceFolderNamedAdult(t *testing.T) {
 		}
 	}
 }
+
+// Many studios are one ordinary word: it claims only where a release puts a studio, and never what its own library
+// identified; a name of several words claims wherever it stands.
+func TestImporter_ScreenPathTakesAOneWordStudioOnlyWhereAReleasePutsOne(t *testing.T) {
+	importer := NewImporter(ImporterConfig{
+		Held:       fixedNames{studios: []string{"Harbour", "Invented Pictures"}},
+		ImportDeps: works.ImportDeps{FS: fsx.NewMem(clock.NewFakeAtEpoch()), Clock: clock.NewFakeAtEpoch()},
+	})
+	const word, phrase = "it names the studio harbour, held in the adult library", "it names the studio invented pictures, held in the adult library"
+	for name, tc := range map[string]struct {
+		path       string
+		identified bool
+		want       string
+	}{
+		"a word of a film's title":       {"The Harbour Lights (2001)/The Harbour Lights (2001).mkv", false, ""},
+		"a word ending a title":          {"Safe Harbour.mkv", false, ""},
+		"a title of dotted words":        {"Harbour.Lights.2001.1080p.mkv", false, ""},
+		"a tag at the end":               {"Night Class [Harbour].mp4", false, ""},
+		"a word of an album":             {"Band/Harbour Songs (2001)/01 Harbour.flac", false, ""},
+		"studio before a dash":           {"Harbour - Night Class.mp4", false, word},
+		"studio before a date":           {"Harbour.20.05.14.Night.Class.mp4", false, word},
+		"studio before a long date":      {"Harbour.2020.05.14.Night.Class.mp4", false, word},
+		"studio in brackets":             {"[Harbour] Night Class (2020-05-14).mp4", false, word},
+		"a release folder":               {"Harbour - Night Class/file.mp4", false, word},
+		"a folder of that name":          {"Harbour/Night Class.mp4", false, word},
+		"identified by its own library":  {"Harbour - Night Class.mp4", true, ""},
+		"identified, folder and phrase":  {"Harbour/Invented Pictures.mp4", true, ""},
+		"several words anywhere":         {"The Invented Pictures Story.mp4", false, phrase},
+		"identified, marked all the way": {"Night Class XXX.mp4", true, "its name is marked XXX"},
+	} {
+		if got := importer.ScreenPath(t.Context(), tc.path, tc.identified); got != tc.want {
+			t.Errorf("%s: screen = %q, want %q", name, got, tc.want)
+		}
+	}
+}

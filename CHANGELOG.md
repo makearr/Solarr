@@ -6,6 +6,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 - The Import page's "Place all identified" also takes entries matched to something the library already holds, a Best match import offers "Commit all held" once every waiting entry has a library, a matched entry shows its file name under File and its linked title under Item, and files left behind are named without their folders (the full paths on hover).
 - An import refused by the import rules says why in words, each rule once, instead of "tv: refused by the import rules: sample, sample"; confirming a single such entry says the same instead of "internal error".
+- Films, series and albums are no longer suggested for the adult library because a title holds a studio's name: a studio alone claims nothing a metadata source already identified, and a one-word studio counts only where a release puts it ("Studio - Title", "Studio.YY.MM.DD", a folder of that name).
 - The Review badge and "Wrong library" count each suggestion once; a library of several kinds counted it once per kind.
 - The Lidarr import preview shows the artists at once and counts the albums behind them, with the number read so far; the import can be started without waiting.
 - An upgrade is searched once the item's own oldest file is old enough; a new episode or track elsewhere in the same work no longer puts it off.

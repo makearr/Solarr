@@ -41,6 +41,42 @@ func (q *Queries) ListHeldStudioNames(ctx context.Context, mediaType string) ([]
 	return items, nil
 }
 
+const listIdentifiedPathsOnRoot = `-- name: ListIdentifiedPathsOnRoot :many
+SELECT lp.rel_path FROM live_library_path lp
+WHERE lp.root_folder_id = ?1 AND lp.rel_path IN (SELECT value FROM json_each(?2))
+  AND EXISTS (SELECT 1 FROM work_file f JOIN work_external_id x ON x.work_id = f.work_id
+              WHERE f.media_object_id = lp.media_object_id AND x.provider NOT LIKE 'local:%')
+`
+
+type ListIdentifiedPathsOnRootParams struct {
+	RootFolderID int64
+	RelPaths     any
+}
+
+// Which of a root's files belong to a work a provider id names: a screen takes no ordinary word of their name for a claim.
+func (q *Queries) ListIdentifiedPathsOnRoot(ctx context.Context, arg ListIdentifiedPathsOnRootParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listIdentifiedPathsOnRoot, arg.RootFolderID, arg.RelPaths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var rel_path string
+		if err := rows.Scan(&rel_path); err != nil {
+			return nil, err
+		}
+		items = append(items, rel_path)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkPathsInCategory = `-- name: ListWorkPathsInCategory :many
 SELECT f.work_id, CAST(MIN(lp.rel_path) AS TEXT) AS rel_path
 FROM work_file f

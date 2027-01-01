@@ -336,6 +336,8 @@ type MediaSweeps struct {
 
 // ScreenHolder keeps claimed files out of a library, each with the reason it was claimed.
 type ScreenHolder interface {
+	// Identified answers which of the root's files belong to a work a provider id already names.
+	Identified(ctx context.Context, root settings.RootFolder, files []scan.Observed) (map[string]bool, error)
 	Hold(ctx context.Context, root settings.RootFolder, files []scan.Observed, reasons []string) error
 }
 
@@ -378,7 +380,11 @@ func (c screeningConsumer) Observe(ctx context.Context, root settings.RootFolder
 	if len(targets) == 0 {
 		return c.inner.Observe(ctx, root, categoryID, batch)
 	}
-	reasons := c.screens.Screener.ScreenFiles(ctx, targets[0], root, batch)
+	identified, err := c.screens.Hold.Identified(ctx, root, batch)
+	if err != nil {
+		return err
+	}
+	reasons := c.screens.Screener.ScreenFiles(ctx, targets[0], root, batch, identified)
 	var rest, claimed []scan.Observed
 	var why []string
 	for i, observed := range batch {

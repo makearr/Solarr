@@ -37,6 +37,18 @@ kind's shipped ones (`media.LibraryKind.Rules`, `internal/media/screen/kinds.go`
 
 A further media type of a library uses the library's rules and kind.
 
+## The adult screen
+
+A file of another type's library is claimed for the adult library (on a scan, on a Best match import and under Belongs
+elsewhere, `adult.Importer.screenName`) when its name or folders are marked (XXX, porn, nsfw), a stash-box server knows
+its fingerprint (scan and import), or it names a studio the adult library holds (`heldCache.claim`). Many studios are
+one ordinary word, so the studio alone is a weak sign:
+
+- It is no claim against a file of a work a provider id already names in its own library.
+- A one-word name counts only where a release puts a studio: a folder of exactly that name, or a folder or file name
+  starting "Studio - ...", "[Studio] ..." or "Studio.YY.MM.DD...". A name of several words counts wherever it stands.
+- Names shorter than five letters never count.
+
 ## Into a library of another type
 
 A type whose descriptor sets `AdoptsVideoWorks` (adult) takes a work of another video type (a film or series the adult

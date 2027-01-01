@@ -34,7 +34,7 @@ type Suggester struct {
 	// ScreenType and ScreenPath let a library's works whose file names the screening type claims be listed as belonging
 	// to its library; Paths reads one file path per work. Any nil leaves the screen out.
 	ScreenType string
-	ScreenPath func(ctx context.Context, relPath string) string
+	ScreenPath func(ctx context.Context, relPath string, identified bool) string
 	Paths      func(ctx context.Context, categoryID int64) (map[int64]string, error)
 	// Now is the clock a Keep is stamped by.
 	Now func() int64
@@ -303,7 +303,7 @@ func (s Suggester) Check(ctx context.Context, categoryID int64) (apiserver.Libra
 		if err != nil {
 			return apiserver.LibraryCheck{}, err
 		}
-		claimed, err := s.Screened(ctx, category)
+		claimed, err := s.Screened(ctx, category, works)
 		if err != nil {
 			return apiserver.LibraryCheck{}, err
 		}
@@ -361,7 +361,7 @@ func factsOf(work library.WorkTraits) facts {
 
 // Screened is the works of a library of another type whose file names the screening type claims, each with the library
 // of that type it belongs in; empty without such a library.
-func (s Suggester) Screened(ctx context.Context, category settings.Category) (map[int64]apiserver.LibrarySuggestion, error) {
+func (s Suggester) Screened(ctx context.Context, category settings.Category, works []library.WorkTraits) (map[int64]apiserver.LibrarySuggestion, error) {
 	snapshot := s.Settings.Snapshot()
 	targets := snapshot.CategoryIDsOf(s.ScreenType)
 	if s.ScreenPath == nil || s.Paths == nil || len(targets) == 0 || category.MediaType == s.ScreenType {
@@ -375,9 +375,13 @@ func (s Suggester) Screened(ctx context.Context, category settings.Category) (ma
 	if err != nil {
 		return nil, err
 	}
+	identified := make(map[int64]bool, len(works))
+	for _, work := range works {
+		identified[work.WorkID] = work.Matched
+	}
 	claimed := map[int64]apiserver.LibrarySuggestion{}
 	for workID, relPath := range paths {
-		if why := s.ScreenPath(ctx, relPath); why != "" {
+		if why := s.ScreenPath(ctx, relPath, identified[workID]); why != "" {
 			claimed[workID] = apiserver.LibrarySuggestion{CategoryID: target.ID, Name: target.Name, Reason: why}
 		}
 	}

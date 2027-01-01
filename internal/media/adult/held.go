@@ -2,6 +2,7 @@ package adult
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -25,8 +26,10 @@ type heldCache struct {
 	clock  clock.Clock
 	mu     sync.Mutex
 	at     time.Time
-	// studios are NameKeys, padded with a space on both sides so a whole-word search is a substring one.
-	studios []string
+	// phrases are the NameKeys of several words, padded with a space on both sides so a whole-word search is a substring one.
+	phrases []string
+	// words are the NameKeys of one word.
+	words map[string]bool
 }
 
 func (c *heldCache) load(ctx context.Context) {
@@ -39,32 +42,59 @@ func (c *heldCache) load(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	c.at, c.studios = c.clock.Now(), padded(studios)
-}
-
-func padded(names []string) []string {
-	var keys []string
-	for _, name := range names {
-		if key := NameKey(name); len(key) >= minHeldName {
-			keys = append(keys, " "+key+" ")
+	c.at = c.clock.Now()
+	c.phrases, c.words = nil, map[string]bool{}
+	for _, name := range studios {
+		switch key := NameKey(name); {
+		case len(key) < minHeldName:
+		case strings.Contains(key, " "):
+			c.phrases = append(c.phrases, " "+key+" ")
+		default:
+			c.words[key] = true
 		}
 	}
-	return keys
 }
 
-// claim says why a text (a folder and file name) belongs to the adult library: a held studio. A credited name is no
-// claim: a common name sits inside titles of films and episodes, and no second signal exists that is not a claim itself.
-func (c *heldCache) claim(ctx context.Context, text string) string {
-	if c == nil || c.source == nil {
+// releaseStudio is where a release name puts its studio: "[Studio] Title", "Studio - Title", "Studio.20.05.14.Title".
+var releaseStudio = regexp.MustCompile(`^(?:\[([^\]]+)\]|(.+?)(?:\s+[-\x{2013}\x{2014}]\s+|[._ -]+(?:\d{4}|\d{2})[._ -]\d{2}[._ -]\d{2}(?:\D|$)))`)
+
+// claim says why a folder and file name belong to the adult library: a held studio. A credited name is no claim: a
+// common name sits inside titles of films and episodes, and no second signal exists that is not a claim itself. Nor is
+// a studio's name for what its own library already identified by a provider id: many studios are one ordinary word.
+func (c *heldCache) claim(ctx context.Context, directory, file string, identified bool) string {
+	if c == nil || c.source == nil || identified {
 		return ""
 	}
 	c.load(ctx)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	key := " " + NameKey(text) + " "
-	for _, studio := range c.studios {
-		if strings.Contains(key, studio) {
-			return "it names the studio " + strings.TrimSpace(studio) + ", held in the adult library"
+	studio := c.wordStudio(directory, file)
+	key := " " + NameKey(directory+" "+file) + " "
+	for _, phrase := range c.phrases {
+		if studio == "" && strings.Contains(key, phrase) {
+			studio = strings.TrimSpace(phrase)
+		}
+	}
+	if studio == "" {
+		return ""
+	}
+	return "it names the studio " + studio + ", held in the adult library"
+}
+
+// wordStudio is the one-word studio a folder is named exactly, or a folder or file name carries where a release puts one:
+// anywhere else the word is just a word of a title.
+func (c *heldCache) wordStudio(directory, file string) string {
+	folders := strings.Split(directory, "/")
+	for _, folder := range folders {
+		if key := NameKey(folder); c.words[key] {
+			return key
+		}
+	}
+	for _, name := range append(folders, file) {
+		if found := releaseStudio.FindStringSubmatch(name); found != nil {
+			if key := NameKey(found[1] + found[2]); c.words[key] {
+				return key
+			}
 		}
 	}
 	return ""

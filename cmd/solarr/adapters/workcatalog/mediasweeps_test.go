@@ -135,17 +135,24 @@ func TestMediaSweeps_ARootSharedByTheTypesOfOneLibraryGivesEachFileToTheTypeThat
 
 type claimsNamed struct{}
 
-func (claimsNamed) ScreenFiles(_ context.Context, _ int64, _ settings.RootFolder, batch []scan.Observed) []string {
+func (claimsNamed) ScreenFiles(_ context.Context, _ int64, _ settings.RootFolder, batch []scan.Observed, identified map[string]bool) []string {
 	reasons := make([]string, len(batch))
 	for i, one := range batch {
-		if strings.Contains(one.File.RelPath, "claimed") {
+		if strings.Contains(one.File.RelPath, "claimed") && !identified[one.File.RelPath] {
 			reasons[i] = "it says so"
 		}
 	}
 	return reasons
 }
 
-type recordingHold struct{ held []string }
+type recordingHold struct {
+	held       []string
+	identified map[string]bool
+}
+
+func (h *recordingHold) Identified(context.Context, settings.RootFolder, []scan.Observed) (map[string]bool, error) {
+	return h.identified, nil
+}
 
 func (h *recordingHold) Hold(_ context.Context, _ settings.RootFolder, files []scan.Observed, reasons []string) error {
 	for i, one := range files {
@@ -184,5 +191,10 @@ func TestMediaSweeps_AFileTheScreeningTypeClaimsIsHeldAndNeverReachesTheTypeOfTh
 	observe()
 	if !slices.Equal(observations, []string{"movie's:b/plain.mkv"}) || !slices.Equal(hold.held, []string{"a/claimed.mkv|it says so"}) {
 		t.Errorf("with an adult library: observed %v, held %v; want the claimed file held and the other observed", observations, hold.held)
+	}
+	hold.identified = map[string]bool{"a/claimed.mkv": true}
+	observe()
+	if !slices.Equal(observations, []string{"movie's:a/claimed.mkv", "movie's:b/plain.mkv"}) || len(hold.held) != 0 {
+		t.Errorf("an identified file: observed %v, held %v; want it left to its type", observations, hold.held)
 	}
 }

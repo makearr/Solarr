@@ -53,7 +53,7 @@ func (i Importer) Screen(ctx context.Context, categoryID int64, sourcePath strin
 	if !ok {
 		return ""
 	}
-	if why := i.screenName(ctx, unit.Directory, feature.RelPath); why != "" {
+	if why := i.screenName(ctx, unit.Directory, feature.RelPath, false); why != "" {
 		return why
 	}
 	if adultFolder.MatchString(sourcePath) {
@@ -63,19 +63,20 @@ func (i Importer) Screen(ctx context.Context, categoryID int64, sourcePath strin
 }
 
 // ScreenPath is the claim a library file's path makes by its name alone, with no file read and no server asked.
-func (i Importer) ScreenPath(ctx context.Context, relPath string) string {
-	return i.screenName(ctx, path.Dir(relPath), relPath)
+// identified says a provider id already names the file's work in its own library.
+func (i Importer) ScreenPath(ctx context.Context, relPath string, identified bool) string {
+	return i.screenName(ctx, path.Dir(relPath), relPath, identified)
 }
 
 // screenName is the claim a file's name and folders make alone, with no file read.
-func (i Importer) screenName(ctx context.Context, directory, relPath string) string {
+func (i Importer) screenName(ctx context.Context, directory, relPath string, identified bool) string {
 	if adultMarker.MatchString(relPath) || adultMarker.MatchString(directory) {
 		return "its name is marked XXX"
 	}
 	if adultFolder.MatchString(directory + "/" + relPath) {
 		return "its folder names it adult"
 	}
-	return i.held.claim(ctx, directory+" "+path.Base(relPath))
+	return i.held.claim(ctx, directory, path.Base(relPath), identified)
 }
 
 // screenFingerprints asks the servers about the files at absolute paths (by index, sizes parallel) in one batch.
@@ -111,7 +112,7 @@ var _ scan.FileScreener = Importer{}
 
 // ScreenFiles implements scan.FileScreener for a scan of another type's root: names first, then the servers once for
 // the batch's videos that no name claimed.
-func (i Importer) ScreenFiles(ctx context.Context, categoryID int64, root settings.RootFolder, batch []scan.Observed) []string {
+func (i Importer) ScreenFiles(ctx context.Context, categoryID int64, root settings.RootFolder, batch []scan.Observed, identified map[string]bool) []string {
 	reasons := make([]string, len(batch))
 	paths := map[int]string{}
 	sizes := make([]int64, len(batch))
@@ -120,7 +121,7 @@ func (i Importer) ScreenFiles(ctx context.Context, categoryID int64, root settin
 		if filekind.Of(rel) != filekind.Video {
 			continue
 		}
-		if reasons[index] = i.screenName(ctx, path.Dir(rel), rel); reasons[index] == "" {
+		if reasons[index] = i.screenName(ctx, path.Dir(rel), rel, identified[rel]); reasons[index] == "" {
 			paths[index], sizes[index] = path.Join(root.Path, rel), observed.File.SizeBytes
 		}
 	}

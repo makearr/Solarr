@@ -21,6 +21,15 @@ type ScreenHold struct {
 	Clock        clock.Clock
 }
 
+// Identified answers which of the root's files a provider id already names.
+func (h ScreenHold) Identified(ctx context.Context, root settings.RootFolder, files []scan.Observed) (map[string]bool, error) {
+	relPaths := make([]string, len(files))
+	for i, observed := range files {
+		relPaths[i] = observed.File.RelPath
+	}
+	return h.Physical.IdentifiedPaths(ctx, root.ID, relPaths)
+}
+
 // Hold registers the files and queues each with its reason.
 func (h ScreenHold) Hold(ctx context.Context, root settings.RootFolder, files []scan.Observed, reasons []string) error {
 	now := h.Clock.Now()

@@ -1127,6 +1127,8 @@ type Querier interface {
 	// detail's own "last searched" column. Absent means never.
 	ListHuntSearchTimesForWork(ctx context.Context, workID int64) ([]ListHuntSearchTimesForWorkRow, error)
 	ListIdentificationAttempts(ctx context.Context, mediaObjectID int64) ([]IdentificationAttempt, error)
+	// Which of a root's files belong to a work a provider id names: a screen takes no ordinary word of their name for a claim.
+	ListIdentifiedPathsOnRoot(ctx context.Context, arg ListIdentifiedPathsOnRootParams) ([]string, error)
 	// The ignores of one media type with the owner; the person's own rows come before the everyone ones.
 	ListIgnoredItems(ctx context.Context, arg ListIgnoredItemsParams) ([]ListIgnoredItemsRow, error)
 	// What a person ignores, and what an administrator ignores for everyone (user 0), of one media type.
