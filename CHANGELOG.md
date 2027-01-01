@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Comics: a scanned file whose number no issue carries (a "v01" of a series numbered 1, 2, 3) shows its series as the suggestion in Review.
 - Comics: a publisher can be followed (from its page): every series whose first issue comics.org lists under it or one of its imprints is added. Imprints can be left out per follow, and are shown on the publisher's page.
 - Comics: Calendar > Pull list shows each week's new releases from comics.org by publisher, with Add on every series you do not have. comics.org is filled in by volunteers: past weeks fill over some weeks and coming weeks are nearly empty.
 - Comics: an optional comics.org account (Settings > Metadata > Grand Comics Database, with a test button) raises what may be asked from 30 requests an hour to thousands a day; if comics.org refuses it, Solarr asks without it.

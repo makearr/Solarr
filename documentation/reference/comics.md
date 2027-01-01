@@ -48,6 +48,9 @@ A scan reads each archive (cbz, cbr, cb7, cbt, pdf) once: page count, median pag
    A publisher or imprint the file names (ComicInfo, a bracket, or else a folder above it such as `Publisher/Series (2019)/`)
    narrows several series of the title to that publisher's first. It only narrows: a word no candidate carries excludes nothing.
 
+A file of a known series whose issue cannot be told waits in Review with that series as the suggestion: a "v01" of a
+series numbered by issue may collect several, so it is not placed by itself.
+
 Anything below the threshold waits in Review with the candidates. A series added by a scan is unmonitored: its files, not
 the provider's whole back catalogue, are what you asked to keep; a file's issue becomes wanted once it has one.
 
