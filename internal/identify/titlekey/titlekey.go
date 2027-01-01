@@ -30,7 +30,7 @@ var WordsNoArticle = Options{Words: true, AndForAmpersand: true, DropLeadingArti
 
 // unfoldedLetters are the letters that carry no combining mark to drop, spelled the way an ASCII catalogue does.
 var unfoldedLetters = strings.NewReplacer(
-	"ß", "ss", "æ", "ae", "œ", "oe", "ø", "o", "đ", "d", "ð", "d", "þ", "th", "ł", "l", "ı", "i", "ħ", "h", "ŧ", "t", "ĸ", "k",
+	"ß", "ss", "æ", "ae", "œ", "oe", "ø", "o", "đ", "d", "ð", "d", "þ", "th", "ł", "l", "ı", "i", "ħ", "h", "ŧ", "t", "ĸ", "k", "×", "x",
 )
 
 // FoldAccents decomposes the text (so "o" + U+0308 and "ö" read alike), drops the combining marks, then spells the
